@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QuickChatWindow — צ'אט מהיר: נעילת "מקומי בלבד" וצ'יפ הקשר</title>
+<style>
+:root {
+  --bg: #121213; --panel: #18181a; --panel-2: #1f1f22;
+  --border: rgb(255 255 255 / 0.07); --border-strong: rgb(255 255 255 / 0.12);
+  --text: #ededee; --text-2: #c6c6cb; --muted: #94949c;
+  --accent: #98a3ff; --accent-soft: rgb(152 163 255 / 0.13);
+  --good: #6fd3a5; --warn: #f2b66d; --bad: #f08a8a;
+  --radius: 16px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 15px/1.5 system-ui, "Segoe UI", Arial, sans-serif; overflow-x: hidden; }
+main { max-width: 1280px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 18px; font-weight: 600; margin: 0 0 12px; }
+h3 { font-size: 15px; font-weight: 600; margin: 16px 0 8px; color: var(--text-2); }
+p { margin: 0 0 12px; color: var(--text-2); }
+section { margin-top: 28px; }
+bdi { unicode-bidi: isolate; }
+button { font: inherit; color: inherit; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.phone { max-width: 390px; }
+.frame { min-width: 0; }
+.qc { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; width: 100%; display: flex; flex-direction: column; }
+.qc-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 44px; padding: 6px 14px; border-bottom: 1px solid var(--border); }
+.qc-title { flex: 1 1 120px; min-width: 0; font-weight: 600; }
+.qc-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--border-strong); font-size: 13px; color: var(--text-2); }
+.qc-pill.lock { border-color: var(--good); color: var(--good); background: rgb(111 211 165 / 0.1); font-weight: 600; }
+.qc-switch { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px; border-bottom: 1px solid var(--border); }
+.qc-switch .label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.qc-switch small { display: block; color: var(--muted); }
+.qc-toggle { width: 44px; height: 26px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border-strong); position: relative; flex: none; }
+.qc-toggle::after { content: ""; position: absolute; top: 2px; inset-inline-start: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); }
+.qc-toggle.on { background: var(--accent-soft); border-color: var(--accent); }
+.qc-toggle.on::after { inset-inline-start: 20px; background: var(--accent); }
+.qc-models { display: flex; flex-direction: column; }
+.qc-model { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 14px; border-top: 1px solid var(--border); }
+.qc-model:first-child { border-top: 0; }
+.qc-model.on { background: var(--accent-soft); }
+.qc-model.off { opacity: 0.55; }
+.qc-model .name { flex: 1 1 120px; min-width: 0; overflow-wrap: anywhere; }
+.qc-model small { color: var(--muted); }
+.qc-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.qc-chip { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 6px 4px 12px; border: 1px dashed var(--border-strong); border-radius: 12px; background: var(--panel-2); }
+.qc-chip .txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+.qc-chip .kind { font-size: 13px; color: var(--accent); flex: none; }
+.qc-x { width: 44px; height: 44px; flex: none; border: 0; background: transparent; font-size: 18px; color: var(--muted); }
+.qc-input { display: flex; gap: 8px; }
+.qc-input .field { flex: 1; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 12px; font-size: 16px; color: var(--muted); }
+.qc-send { min-width: 64px; min-height: 44px; border: 0; border-radius: 12px; background: var(--accent); color: #121213; font-weight: 600; }
+.desk .qc { max-width: 420px; }
+.chat { max-width: 560px; display: flex; flex-direction: column; gap: 10px; }
+.msg { background: var(--panel-2); border-radius: 12px; padding: 10px 14px; max-width: 85%; }
+.msg.me { align-self: flex-start; background: var(--accent-soft); }
+@media (min-width: 900px) { main { padding: 32px 32px 64px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>QuickChatWindow — צ'אט מהיר</h1>
+  <p>נעילת "מקומי בלבד": כשהמתג דלוק, רשימת המודלים מראה רק מודלים שרצים במעבד או בכרטיס המסך של המחשב, ובראש החלון מופיעה כפסולה נעילה עם המילה "מקומי בלבד" (לא בצבע בלבד). לפני השליחה מופיע צ'יפ הקשר (לוח או בחירה) שאפשר לסגור. שמות מודלים מבודדים ב-<bdi dir="ltr">bdi</bdi>.</p>
+
+  <section id="phone">
+    <h2>טלפון, 390px</h2>
+    <div class="grid phone">
+      <div class="frame">
+        <h3>מקומי בלבד דלוק: מודלי ענן מעומעמים ולא ניתנים לבחירה</h3>
+        <div class="qc">
+          <div class="qc-head"><span class="qc-title">צ'אט מהיר</span><span class="qc-pill lock"><span aria-hidden="true">🔒</span> מקומי בלבד</span></div>
+          <div class="qc-switch"><span class="label">מקומי בלבד<small>רק מודלים שרצים במחשב</small></span><span class="qc-toggle on" role="switch" aria-checked="true" aria-label="מקומי בלבד"></span></div>
+          <div class="qc-models" role="radiogroup" aria-label="מודל">
+            <div class="qc-model on" role="radio" aria-checked="true"><span aria-hidden="true">✓</span><span class="name"><bdi dir="ltr">Qwen3 32B</bdi> <small>מעבד גרפי</small></span></div>
+            <div class="qc-model" role="radio" aria-checked="false"><span aria-hidden="true"></span><span class="name"><bdi dir="ltr">Gemma 3</bdi> <small>מעבד</small></span></div>
+            <div class="qc-model off" role="radio" aria-checked="false" aria-disabled="true"><span aria-hidden="true">⛔</span><span class="name"><bdi dir="ltr">Claude Sonnet</bdi> <small>בענן, חסום</small></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="frame">
+        <h3>צ'יפ הקשר לפני שליחה: טקסט מהלוח, אפשר לסגור</h3>
+        <div class="qc">
+          <div class="qc-head"><span class="qc-title">צ'אט מהיר</span><span class="qc-pill lock"><span aria-hidden="true">🔒</span> מקומי בלבד</span></div>
+          <div class="qc-body">
+            <div class="qc-chip"><span class="kind">לוח</span><span class="txt">פגישה ביום שלישי בשעה 10:00 עם…</span><button class="qc-x" aria-label="הסר הקשר">✕</button></div>
+            <div class="qc-input"><span class="field">שאל משהו…</span><button class="qc-send">שלח</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="desktop" class="desk">
+    <h2>מחשב, 1280px</h2>
+    <div class="grid">
+      <div class="frame">
+        <h3>חלון הצ'אט המהיר: נעילה כבויה, כל המודלים זמינים</h3>
+        <div class="qc">
+          <div class="qc-head"><span class="qc-title">צ'אט מהיר</span><span class="qc-pill">פתוח לענן</span></div>
+          <div class="qc-switch"><span class="label">מקומי בלבד<small>כבוי</small></span><span class="qc-toggle" role="switch" aria-checked="false" aria-label="מקומי בלבד"></span></div>
+          <div class="qc-models">
+            <div class="qc-model on"><span aria-hidden="true">✓</span><span class="name"><bdi dir="ltr">Claude Sonnet</bdi> <small>בענן</small></span></div>
+            <div class="qc-model"><span aria-hidden="true"></span><span class="name"><bdi dir="ltr">Qwen3 32B</bdi> <small>מעבד גרפי</small></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="frame">
+        <h3>מקומי בלבד דלוק עם בחירה מסומנת: צ'יפ ההקשר נשאר, המודל מקומי</h3>
+        <div class="qc">
+          <div class="qc-head"><span class="qc-title">צ'אט מהיר</span><span class="qc-pill lock"><span aria-hidden="true">🔒</span> מקומי בלבד</span><span class="qc-pill"><bdi dir="ltr">Qwen3 32B</bdi></span></div>
+          <div class="qc-body">
+            <div class="qc-chip"><span class="kind">בחירה</span><span class="txt">הקטע שסימנת באפליקציה האחרת</span><button class="qc-x" aria-label="הסר הקשר">✕</button></div>
+            <div class="qc-input"><span class="field">שאל משהו…</span><button class="qc-send">שלח</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="in-chat">
+    <h2>בתוך הצ'אט</h2>
+    <div class="chat">
+      <div class="msg me">סכם את מה שהעתקתי</div>
+      <div class="qc">
+        <div class="qc-head"><span class="qc-pill lock"><span aria-hidden="true">🔒</span> מקומי בלבד</span><span class="qc-title">נענה על ידי <bdi dir="ltr">Qwen3 32B</bdi>, במחשב</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>
