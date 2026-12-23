@@ -158,6 +158,10 @@ pub fn apply_changes(table: &mut Table, changes: &[Change], stat: &mut impl Stat
             live.dirty = true;
             continue;
         }
+        if c.reason & REASON_FILE_CREATE != 0 && live.growth.get(&r).is_some_and(|d| *d < 0) {
+            // NTFS reuses a deleted file's record number: its loss must not hide what the new file grows by.
+            live.growth.remove(&r);
+        }
         if c.reason & (REASON_FILE_CREATE | REASON_RENAME_NEW_NAME) != 0 || (c.touches_size() && !c.is_dir) {
             table.upsert(r, p, Some(&c.name), c.is_dir);
             live.dirty = true;
@@ -287,5 +291,22 @@ mod tests {
         let mut img = image();
         img.0[3..11].copy_from_slice(b"FAT32   ");
         assert!(matches!(scan_volume(&mut img), Err(ScanError::NotNtfs)));
+    }
+
+    #[test]
+    fn a_new_file_in_a_deleted_files_record_counts_as_growth() {
+        let mut t = scan_volume(&mut image()).unwrap();
+        struct New;
+        impl Stat for New {
+            fn stat(&mut self, _: u64) -> Option<(u64, i64)> {
+                Some((50 * MB, 1))
+            }
+        }
+        let ch = |reason: u32, name: &str| Change { file_ref: 6, record: 6, parent: 4, usn: 0, reason, is_dir: false, name: name.into() };
+        let mut live = Live::default();
+        // game.pak (700 MB) is deleted; NTFS gives its record number to the next new file.
+        apply_changes(&mut t, &[ch(REASON_FILE_DELETE, "game.pak")], &mut New, &mut live);
+        apply_changes(&mut t, &[ch(REASON_FILE_CREATE, "new.bin")], &mut New, &mut live);
+        assert_eq!(live.growth.get(&6), Some(&(50 * MB as i64)));
     }
 }
