@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GeminiBatchInChat — כרטיס האצווה ל-Gemini בצ'אט</title>
+<style>
+:root {
+  --bg: #121213; --panel: #18181a; --panel-2: #1f1f22;
+  --border: rgb(255 255 255 / 0.07); --border-strong: rgb(255 255 255 / 0.12);
+  --text: #ededee; --text-2: #c6c6cb; --muted: #94949c;
+  --accent: #98a3ff; --accent-soft: rgb(152 163 255 / 0.13);
+  --good: #6fd3a5; --warn: #f2b66d; --bad: #f08a8a;
+  --radius: 16px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 15px/1.5 system-ui, "Segoe UI", Arial, sans-serif; overflow-x: hidden; }
+main { max-width: 1280px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 18px; font-weight: 600; margin: 0 0 12px; }
+h3 { font-size: 15px; font-weight: 600; margin: 16px 0 8px; color: var(--text-2); }
+p { margin: 0 0 12px; color: var(--text-2); }
+section { margin-top: 28px; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.phone { max-width: 390px; }
+.frame { min-width: 0; }
+.en { direction: ltr; text-align: left; }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 560px; min-width: 0; }
+.row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.grow { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+button { min-height: 44px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; padding: 6px 16px; border-radius: 12px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--text); font: inherit; }
+button.ghost { border-color: var(--border-strong); background: transparent; color: var(--text-2); }
+progress { width: 100%; height: 10px; accent-color: var(--accent); }
+.small { font-size: 13px; } .muted { color: var(--muted); margin: 0; }
+.skel { height: 36px; border-radius: 10px; background: var(--panel-2); }
+.err { color: var(--bad); margin: 0; } .ok { color: var(--good); margin: 0; font-weight: 600; }
+.old { opacity: .7; border-style: dashed; }
+.chat { max-width: 560px; display: flex; flex-direction: column; gap: 10px; }
+.msg { background: var(--panel-2); border-radius: 12px; padding: 10px 14px; max-width: 85%; }
+.msg.me { align-self: flex-start; background: var(--accent-soft); }
+@media (min-width: 900px) { main { padding: 32px 32px 64px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>GeminiBatchInChat — כרטיס האצווה ל-Gemini בצ'אט</h1>
+  <p>הכרטיס החדש (עד 560px): 📦 כותרת, ↻ רענון, ואחד מחמשת המצבים: טעינה, ריק, שגיאה, בטיפול (התקדמות + ⬇ ייבוא + ✕ ביטול) והושלם. כל מצב במילים ולא בצבע בלבד, כפתורים של 44px.</p>
+
+  <section id="phone">
+    <h2>טלפון, 390px · עברית</h2>
+    <div class="grid phone">
+      <div class="frame"><h3>לפני: כרטיס הסטטוס הישן, טקסט בלבד ו״למשימות ›״ בלי התקדמות ובלי פעולות</h3>
+        <div class="card old"><strong>📦 העתקה מרוכזת ל-Gemini</strong><p class="muted">אין משימות שממתינות ל-Gemini.</p><button class="ghost">למשימות ›</button></div></div>
+      <div class="frame"><h3>טעינה: שתי שורות שלד ו״טוען את מצב האצווה…״</h3>
+        <div class="card" data-state="loading"><div class="row"><strong class="grow">📦 העתקה מרוכזת ל-Gemini</strong><button class="ghost">↻ רענון</button></div><div class="skel"></div><div class="skel"></div><p class="small muted" role="status">טוען את מצב האצווה…</p></div></div>
+      <div class="frame"><h3>ריק: ״אין פריטים באצווה כרגע.״</h3>
+        <div class="card" data-state="empty"><div class="row"><strong class="grow">📦 העתקה מרוכזת ל-Gemini</strong><button class="ghost">↻ רענון</button></div><p class="muted">אין פריטים באצווה כרגע.</p></div></div>
+      <div class="frame"><h3>שגיאה: ״לא הצלחנו לטעון את האצווה.״ וכפתור ״נסו שוב״</h3>
+        <div class="card" data-state="error"><div class="row"><strong class="grow">📦 העתקה מרוכזת ל-Gemini</strong><button class="ghost">↻ רענון</button></div><p class="err" role="alert">לא הצלחנו לטעון את האצווה.</p><div><button>נסו שוב</button></div></div></div>
+      <div class="frame"><h3>בטיפול: 2 מתוך 8 בטיפול ב-Gemini, ייבוא וביטול</h3>
+        <div class="card" data-state="live"><div class="row"><strong class="grow">📦 העתקה מרוכזת ל-Gemini</strong><button class="ghost">↻ רענון</button></div><progress max="8" value="2" aria-label="התקדמות"></progress><p class="small muted" role="status">2 מתוך 8 בטיפול ב-Gemini</p><div class="row"><button>⬇ ייבוא</button><button class="ghost">✕ ביטול</button></div></div></div>
+      <div class="frame"><h3>הושלם: ״✓ הכול הושלם.״ אחרי ייבוא או ביטול</h3>
+        <div class="card" data-state="done"><div class="row"><strong class="grow">📦 העתקה מרוכזת ל-Gemini</strong><button class="ghost">↻ רענון</button></div><p class="ok" role="status">✓ הכול הושלם.</p></div></div>
+    </div>
+  </section>
+
+  <section id="phone-en" class="en" dir="ltr" lang="en">
+    <h2>Phone, 390px · English (LTR)</h2>
+    <div class="grid phone">
+      <div class="frame"><h3>Before: the old status card, text only and Tasks › with no progress and no actions</h3>
+        <div class="card old"><strong>📦 Copy many for Gemini</strong><p class="muted">Nothing waits for Gemini.</p><button class="ghost">Tasks ›</button></div></div>
+      <div class="frame"><h3>Loading: two skeleton rows and "Loading the batch…"</h3>
+        <div class="card" data-state="loading"><div class="row"><strong class="grow">📦 Copy many for Gemini</strong><button class="ghost">↻ Refresh</button></div><div class="skel"></div><div class="skel"></div><p class="small muted" role="status">Loading the batch…</p></div></div>
+      <div class="frame"><h3>Empty: "Nothing in the batch right now."</h3>
+        <div class="card" data-state="empty"><div class="row"><strong class="grow">📦 Copy many for Gemini</strong><button class="ghost">↻ Refresh</button></div><p class="muted">Nothing in the batch right now.</p></div></div>
+      <div class="frame"><h3>Error: "Could not load the batch." with a Try again button</h3>
+        <div class="card" data-state="error"><div class="row"><strong class="grow">📦 Copy many for Gemini</strong><button class="ghost">↻ Refresh</button></div><p class="err" role="alert">Could not load the batch.</p><div><button>Try again</button></div></div></div>
+      <div class="frame"><h3>In progress: 2 of 8 in progress at Gemini, Import and Cancel</h3>
+        <div class="card" data-state="live"><div class="row"><strong class="grow">📦 Copy many for Gemini</strong><button class="ghost">↻ Refresh</button></div><progress max="8" value="2" aria-label="Progress"></progress><p class="small muted" role="status">2 of 8 in progress at Gemini</p><div class="row"><button>⬇ Import</button><button class="ghost">✕ Cancel</button></div></div></div>
+      <div class="frame"><h3>Done: "✓ All done." after Import or Cancel</h3>
+        <div class="card" data-state="done"><div class="row"><strong class="grow">📦 Copy many for Gemini</strong><button class="ghost">↻ Refresh</button></div><p class="ok" role="status">✓ All done.</p></div></div>
+    </div>
+  </section>
+
+  <section id="in-chat">
+    <h2>בתוך הצ'אט (עד 560px) · In the chat (max 560px)</h2>
+    <div class="grid">
+      <div class="frame"><h3>בעברית: הכרטיס בבועת הצ'אט, בטיפול</h3>
+        <div class="chat">
+          <div class="msg me">מה קורה עם האצווה של Gemini?</div>
+          <div class="card" data-state="live"><div class="row"><strong class="grow">📦 העתקה מרוכזת ל-Gemini</strong><button class="ghost">↻ רענון</button></div><progress max="8" value="2" aria-label="התקדמות"></progress><p class="small muted" role="status">2 מתוך 8 בטיפול ב-Gemini</p><div class="row"><button>⬇ ייבוא</button><button class="ghost">✕ ביטול</button></div></div>
+        </div></div>
+      <div class="frame en" dir="ltr" lang="en"><h3>English (LTR): the card in the chat bubble, error</h3>
+        <div class="chat">
+          <div class="msg me">What is up with the Gemini batch?</div>
+          <div class="card" data-state="error"><div class="row"><strong class="grow">📦 Copy many for Gemini</strong><button class="ghost">↻ Refresh</button></div><p class="err" role="alert">Could not load the batch.</p><div><button>Try again</button></div></div>
+        </div></div>
+    </div>
+  </section>
+</main>
+</body>
+</html>
