@@ -63,7 +63,7 @@ test("the settings sections and the chat bar patch: kesherd's answers equal the 
   const options = { enabled: true, target: { url: `http://127.0.0.1:${port}`, token: TOKEN } };
   const read = async (path: string, send?: { method: "PUT"; body: unknown }) => {
     for (let i = 0; ; i++) {
-      const text = await askKesherdRoute(path, dir, options, send);
+      const text = await askKesherdRoute(path, dir, options, {}, send);
       if (text !== undefined || i >= 50) return text;
       await new Promise((done) => setTimeout(done, 100));
     }

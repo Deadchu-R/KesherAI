@@ -2,10 +2,16 @@
 //! while `kesherd.enabled` is on, and answers itself on anything but a 200 (packages/core/src/kesherd-port.ts). A file
 //! here holds `pub(super) static ROUTES: &[Route]`; `build.rs` finds it, so no list is edited.
 
+use std::fmt::Write as _;
+use std::fs;
+use std::io::{Read, Write};
+use std::net::TcpStream;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::Duration;
 
-use crate::api::{Host, Request, Response, DATA_HEADER};
-use crate::protocol;
+use crate::api::{Host, Json, Request, Response, DATA_HEADER};
+use crate::protocol::{self, json_response};
 use crate::routing::Reply;
 
 include!(concat!(env!("OUT_DIR"), "/port.rs"));
@@ -55,12 +61,73 @@ fn find<'a>(routes: impl Iterator<Item = &'a Route>, method: &str, path: &str) -
     best.ok_or(known)
 }
 
-/// The app's data folder of this request.
-struct RequestHost(Option<PathBuf>);
+/// The header of the events a route told: percent-encoded JSON, `[[name, data], …]`.
+const EVENTS_HEADER: &str = "X-Kesher-Events";
+/// More than this would not fit the app's header limit: the events then go without their data.
+const MAX_EVENTS: usize = 8 * 1024;
+/// How long a slow reader of a file may leave one write waiting.
+const FILE_WRITE: Duration = Duration::from_secs(120);
+
+/// The app's data folder of this request, and the events its route told.
+struct RequestHost {
+    data: Option<PathBuf>,
+    events: Mutex<Vec<(String, Json)>>,
+}
 
 impl Host for RequestHost {
     fn data_dir(&self) -> Option<&Path> {
-        self.0.as_deref()
+        self.data.as_deref()
+    }
+    fn event(&self, name: &str, data: &Json) {
+        if let Ok(mut events) = self.events.lock() {
+            events.push((name.to_string(), data.clone()));
+        }
+    }
+}
+
+/// A header's value as a full path, percent-encoded as `encodeURIComponent` writes it.
+pub(super) fn header_path(head: &protocol::Request, name: &str) -> Option<PathBuf> {
+    head.header(name).and_then(|v| protocol::form_decode(&v.replace('+', "%2B"))).map(PathBuf::from).filter(|p| p.is_absolute())
+}
+
+fn events_header(events: &[(String, Json)]) -> String {
+    if events.is_empty() {
+        return String::new();
+    }
+    let encode = |with_data: bool| {
+        let list = events.iter().map(|(name, data)| Json::Arr(vec![Json::text(name), if with_data { data.clone() } else { Json::Null }]));
+        let mut out = String::new();
+        for b in Json::Arr(list.collect()).write().bytes() {
+            if b.is_ascii_alphanumeric() || b"-_.~".contains(&b) {
+                out.push(char::from(b));
+            } else {
+                let _ = write!(out, "%{b:02X}");
+            }
+        }
+        out
+    };
+    let full = encode(true);
+    format!("{EVENTS_HEADER}: {}\r\n", if full.len() > MAX_EVENTS { encode(false) } else { full })
+}
+
+/// Writes a route's answer: its JSON, or its file's bytes.
+fn send(stream: &mut TcpStream, response: &Response, events: &[(String, Json)]) {
+    let extra = events_header(events);
+    let json = |status: u16, body: &str| json_response(status, body).replacen("\r\n", &format!("\r\n{extra}"), 1);
+    let Some(answer) = &response.file else {
+        let _ = stream.write_all(json(response.status, &response.body).as_bytes());
+        return;
+    };
+    let Some((file, length)) = fs::File::open(&answer.path).ok().and_then(|f| f.metadata().ok().map(|m| (f, m.len()))) else {
+        let _ = stream.write_all(json(503, &Response::declined().body).as_bytes());
+        return;
+    };
+    let disposition = answer.disposition.as_ref().map(|d| format!("Content-Disposition: {d}\r\n")).unwrap_or_default();
+    let head = format!("HTTP/1.1 200 OK\r\n{extra}Content-Type: {}\r\nContent-Length: {length}\r\n{disposition}Cache-Control: no-store\r\nConnection: close\r\n\r\n", answer.content_type);
+    let _ = stream.set_write_timeout(Some(FILE_WRITE));
+    if stream.write_all(head.as_bytes()).is_ok() {
+        // A file that shrank meanwhile ends short of the length, so the app sees a broken answer.
+        let _ = std::io::copy(&mut file.take(length), stream);
     }
 }
 
@@ -81,14 +148,16 @@ pub(crate) fn reply(head: &protocol::Request) -> Option<Reply> {
         Some(Ok(length)) if length <= MAX_BODY => length,
         _ => return Some(crate::routing::error_json(400, "the body is too long")),
     };
-    let data = head.header(DATA_HEADER).and_then(|v| protocol::form_decode(&v.replace('+', "%2B"))).map(PathBuf::from).filter(|p| p.is_absolute());
-    let host = RequestHost(data);
+    let host = RequestHost { data: header_path(head, DATA_HEADER), events: Mutex::default() };
     let head = head.clone();
-    let answer = move |body: &[u8]| {
-        let response = (route.handle)(&Request { head: &head, params, body: body.to_vec() }, &host);
-        (response.status, response.body)
-    };
-    Some(if length == 0 { Reply::work(move |_| answer(&[])) } else { Reply::body(length, move |body, _| answer(body)) })
+    Some(Reply::Answer(
+        length,
+        Box::new(move |body, stream| {
+            let response = (route.handle)(&Request { head: &head, params, body: body.to_vec() }, &host);
+            let events = host.events.lock().map(|e| e.clone()).unwrap_or_default();
+            send(stream, &response, &events);
+        }),
+    ))
 }
 
 #[cfg(test)]
@@ -103,6 +172,12 @@ mod tests {
     fn a_chunked_body_is_never_taken_for_an_empty_one() {
         let head = protocol::parse_request(b"GET /api/history HTTP/1.1\r\nTransfer-Encoding: chunked").unwrap();
         assert!(matches!(reply(&head), Some(Reply::Json(400, _))));
+    }
+
+    #[test]
+    fn events_ride_in_one_header_line() {
+        assert_eq!(events_header(&[]), "");
+        assert_eq!(events_header(&[("a b".into(), Json::Null)]), "X-Kesher-Events: %5B%5B%22a%20b%22%2Cnull%5D%5D\r\n");
     }
 
     #[test]

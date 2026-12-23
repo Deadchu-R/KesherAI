@@ -170,6 +170,12 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &
             };
             let _ = stream.write_all(json_response(code, &body).as_bytes());
         }
+        Reply::Answer(length, answer) => match read_body(&mut stream, early, length) {
+            Some(body) => answer(&body, &mut stream),
+            None => {
+                let _ = stream.write_all(json_response(400, &error_body("the body did not arrive")).as_bytes());
+            }
+        },
         Reply::Stream(take) => take(&mut stream, heartbeat, status),
     }
 }

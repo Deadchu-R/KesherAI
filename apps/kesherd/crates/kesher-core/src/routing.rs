@@ -36,6 +36,8 @@ impl Endpoint {
 pub type Work = Box<dyn FnOnce(&ServiceStatus) -> (u16, String)>;
 /// A JSON answer to a request body.
 pub type BodyWork = Box<dyn FnOnce(&[u8], &ServiceStatus) -> (u16, String)>;
+/// Writes its own answer (headers too) once a request body of the given length (0 for none) has been read.
+pub type Answer = Box<dyn FnOnce(&[u8], &mut TcpStream)>;
 /// Takes over the connection; gets the heartbeat interval.
 pub type Stream = Box<dyn FnOnce(&mut TcpStream, Duration, &ServiceStatus)>;
 
@@ -47,6 +49,8 @@ pub enum Reply {
     Work(Work),
     /// The same, once a request body of this length has been read.
     Body(usize, BodyWork),
+    /// A moved route's answer: JSON with its events, or a file's bytes.
+    Answer(usize, Answer),
     /// A stream (events, a WebSocket) on the connection.
     Stream(Stream),
 }
@@ -82,6 +86,7 @@ impl fmt::Debug for Reply {
             Reply::Json(code, body) => f.debug_tuple("Json").field(code).field(body).finish(),
             Reply::Work(_) => f.write_str("Work"),
             Reply::Body(length, _) => f.debug_tuple("Body").field(length).finish(),
+            Reply::Answer(length, _) => f.debug_tuple("Answer").field(length).finish(),
             Reply::Stream(_) => f.write_str("Stream"),
         }
     }

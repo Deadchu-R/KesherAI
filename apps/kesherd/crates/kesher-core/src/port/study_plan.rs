@@ -28,7 +28,7 @@ fn answer(host: &dyn Host, name: &str, empty: &str, clean: fn(&Json) -> bool) ->
     let Some(dir) = host.data_dir() else { return Response::declined() };
     let file = dir.join("study").join(name);
     if matches!(std::fs::metadata(&file), Err(e) if e.kind() == std::io::ErrorKind::NotFound) {
-        return Response { status: 200, body: empty.to_string() };
+        return Response { status: 200, body: empty.to_string(), file: None };
     }
     match read_json(&file) {
         Some(value) if clean(&value) => Response::ok(&value),

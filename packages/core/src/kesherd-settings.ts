@@ -18,7 +18,7 @@ import type { KesherServices } from "./services.js";
 export async function askKesherdPatch<K extends keyof KesherConfig>(path: string, body: unknown, keys: readonly K[], s: Pick<KesherServices, "config" | "paths" | "kesherd">): Promise<Pick<KesherConfig, K> | undefined> {
   // A missing or odd body is the app's to answer.
   if (!body || typeof body !== "object" || Array.isArray(body)) return undefined;
-  const text = await askKesherdFor(path, s, { method: "PUT", body });
+  const text = await askKesherdFor(path, s, undefined, { method: "PUT", body });
   if (text === undefined) return undefined;
   try {
     const patch = (JSON.parse(text) as { patch?: Record<string, unknown> }).patch;

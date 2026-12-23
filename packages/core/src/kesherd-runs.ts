@@ -17,7 +17,7 @@ const MAX_FOLLOWS = 30;
 
 /** One answer of `/v1/runs`, or undefined. */
 async function ask<T>(path: string, s: Services, body?: unknown): Promise<T | undefined> {
-  const text = await askKesherdFor(path, s, body === undefined ? undefined : { method: "POST", body });
+  const text = await askKesherdFor(path, s, undefined, body === undefined ? undefined : { method: "POST", body });
   if (text === undefined) return undefined;
   try {
     return JSON.parse(text) as T;
