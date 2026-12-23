@@ -324,6 +324,14 @@ The list and search, the phone's change feed and one item, from `history.db` (`p
 its history is SQLite; writes stay in the app. A search that reads every item's text runs off the app's event loop (not
 measured). Not the same: a snippet never ends in half an emoji.
 
+## Work moved into kesherd: project facts, mini-apps, training datasets
+Three reads of files in the app's data folder, asked only while `kesherd.enabled` is on; the app answers on anything but
+a 200. Identity test: `packages/core/src/kesherd-port-files.test.ts` (with `KESHERD_BIN`).
+- `GET /api/project-facts` (K92, `port/project_facts.rs`): declined for a folder `path.normalize` would respell.
+- `GET /api/mini-apps` and `/:id/versions` (K99, `port/mini_apps.rs`): from `mini-apps.db`, read-only; the JSON store is
+  declined.
+- `GET /api/training/datasets` (K101, `port/training.rs`): declined for file names beyond ASCII.
+
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
 1 s up to 60 s), given up on after a crash loop, left alone after a clean exit. `/v1/status` then shows its real
@@ -436,6 +444,11 @@ starting programs, downloads and sending with keys often stays in TypeScript. Pa
 - K143: status, compile, Python, open, package, plugins and porting, the Niagara tools, the material approval preview.
 - K146: an Unreal asset's class and users in the index (package headers); nothing else.
 
+**K69 to K101, what is not moved (23.12).** K79, K88, K94, K95 and K96 wait for a crate. Much of the rest answers from
+state the app holds in memory (the settings, running chats, jobs and programs), which kesherd cannot see; reading
+`config.json` instead would be a second copy of it. The file-only reads left (Godot and Unity scenes, Unreal source and
+logs, pipelines) need the project finding or JavaScript's sort order ported first.
+
 **Where the files go** (all under `apps/kesherd/crates/kesher-core/src/`): `port/` routes, `store/`, `tasks/`,
 `agent/`, `providers/`, `engines/`, `games/`, `appauth/`, `net/`. K30 creates these folders with a `build.rs` that lists
 their modules, and adds one fallback in `routing.rs` to the endpoints they register, so a later item adds files only
@@ -524,7 +537,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K77 | speech, voice, voice clone and translate routes | S | 3 | Claude | port/speech.rs | routes/speech.ts, routes/voice.ts, routes/voice-clone.ts, routes/translate.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K78 | media preparation and vision routes | M | 4 | Claude | port/media_prep.rs | routes/media-prep.ts, routes/vision.ts; encoder-bench.ts, media-export.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K79 | image edit, background removal and web image routes (image library) (waits for a crate) | S | 2 | GhostCLI/Codex | port/image_edit.rs | routes/image-edit.ts, routes/bg-remove.ts, routes/web-image.ts | HTTP replay: status and body, same pixels | K30 |
-| K101 | training routes | S | 2 | Claude | port/training.rs | routes/training.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30, K29 |
+| K101 | training routes (part built) | S | 2 | Claude | port/training.rs | routes/training.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30, K29 |
 
 #### Routes: PC
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
@@ -545,7 +558,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K89 | notification, approval inbox, watch chat and privacy routes | S | 3 | Claude | port/notifications.rs | routes/notifications.ts, routes/inbox.ts, routes/watch-chats.ts, routes/privacy.ts | HTTP replay: status, body, files; push sending stays in TypeScript | K30 |
 | K90 | companion, MCP client, connector tool and schedule routes | S | 3 | Claude | port/companion.rs | routes/companion.ts, routes/mcp.ts, routes/connector-tools.ts, routes/schedules.ts, routes/pipelines.ts, routes/runs.ts, routes/resume.ts | HTTP replay: status, body, files | K30 |
 | K91 | MCP server routes | M | 4 | Claude | port/mcp_server.rs | routes/mcp-server.ts; claude-extension.ts (zip part stays), mcp-travel-tools.ts | same JSON-RPC lines and tool list | K30 |
-| K92 | extension and plugin routes (zip and HTTPS stay in TypeScript) | M | 4 | Claude | port/extensions.rs | routes/extensions.ts, routes/plugins.ts, routes/checkpoints.ts, routes/project-facts.ts; claude-import.ts, claude-settings-hooks.ts | HTTP replay: status, body, files | K30 |
+| K92 | extension and plugin routes (zip and HTTPS stay in TypeScript) (part built) | M | 4 | Claude | port/extensions.rs | routes/extensions.ts, routes/plugins.ts, routes/checkpoints.ts, routes/project-facts.ts; claude-import.ts, claude-settings-hooks.ts | HTTP replay: status, body, files | K30 |
 | K93 | git panel and code review routes (rest of what /v1/git-state does not cover) | M | 4 | Claude | port/git.rs | routes/git.ts; code-review.ts | HTTP replay with a fake program: argv, env, stdin, answer on a made-up repository | K30 |
 | K94 | GitHub, Google and OneDrive routes (HTTPS) (waits for a crate) | M | 4 | Claude | port/github.rs | routes/github.ts, routes/google.ts, routes/onedrive.ts | HTTP replay: status and body against a recorded server | K30 |
 | K95 | Telegram, hub, free cloud, Gemini and Claude usage routes (HTTPS) (waits for a crate) | S | 3 | Claude | port/telegram.rs | routes/telegram.ts, routes/hub.ts, routes/free-cloud.ts, routes/gemini-reader.ts, routes/gemini-batch.ts, routes/claude-usage.ts, routes/tor.ts; hub-check.ts | HTTP replay: status and body against a recorded server | K30 |
@@ -556,7 +569,7 @@ in its own place (a file and its fixtures) and no shared file.
 |---|---|---|---|---|---|---|---|---|
 | K97 | task inbox routes: list, create, update, delete | M | 6 | Claude | port/task_inbox.rs | routes/task-inbox.ts (tasks); task-chat-stream.ts, inbox-delta.ts, rate-window.ts | HTTP replay: status, body, files | K30, K29 |
 | K98 | task inbox routes: run, stop, dispatcher settings, events | M | 5 | Claude | port/task_inbox_run.rs | routes/task-inbox.ts (run control) | HTTP replay with a recorded model: same SSE events | K30, K29 |
-| K99 | one list, task sync, ask router, self work and project asset routes | M | 4 | Claude | port/one_list.rs | routes/one-list.ts, routes/tasks-sync.ts, routes/ask-router.ts, routes/self-work.ts, routes/project-assets.ts, routes/lens.ts, routes/mini-apps.ts, routes/text-helper.ts, routes/shortcuts.ts; question-router.ts, steps-tool.ts, project-assets.ts | HTTP replay: status, body, files | K30 |
+| K99 | one list, task sync, ask router, self work and project asset routes (part built) | M | 4 | Claude | port/one_list.rs | routes/one-list.ts, routes/tasks-sync.ts, routes/ask-router.ts, routes/self-work.ts, routes/project-assets.ts, routes/lens.ts, routes/mini-apps.ts, routes/text-helper.ts, routes/shortcuts.ts; question-router.ts, steps-tool.ts, project-assets.ts | HTTP replay: status, body, files | K30 |
 | K100 | logs, diagnostics and copilot routes | S | 3 | Claude | port/logs.rs | routes/logs.ts, routes/diagnostics.ts, routes/copilot.ts; log-open.ts, log-explain-runner.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 
 #### Server

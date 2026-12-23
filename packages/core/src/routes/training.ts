@@ -14,7 +14,7 @@ import { join } from "node:path";
  * @param app - Fastify instance.
  * @param d - The trainers, and the graphics card's memory in GB.
  */
-export async function trainingRoutes(app: FastifyInstance, d: { training: Training; chatTrainer: ChatTrainer; vramGb: () => Promise<number>; runner: TrainingRunner; datasetDir: () => string }): Promise<void> {
+export async function trainingRoutes(app: FastifyInstance, d: { training: Training; chatTrainer: ChatTrainer; vramGb: () => Promise<number>; runner: TrainingRunner; datasetDir: () => string; fast?: (url: string) => Promise<string | undefined> }): Promise<void> {
   // One training at a time on the graphics card, whichever of the three trainers runs it.
   const busy = () => d.chatTrainer.running() || d.training.list().some((j) => j.status === "running") || d.runner.list().some((j) => j.status === "running");
   const BUSY = "A training is already running; wait for it to finish or stop it.";
@@ -48,7 +48,12 @@ export async function trainingRoutes(app: FastifyInstance, d: { training: Traini
       return reply.code(400).send({ error: (e as Error).message });
     }
   });
-  app.get("/api/training/datasets", async () => d.training.datasets());
+  app.get("/api/training/datasets", async (req, reply) => {
+    // kesherd reads the same folder when it is on (kesherd-port.ts).
+    const read = await d.fast?.(req.url);
+    if (read !== undefined) return reply.type("application/json; charset=utf-8").send(read);
+    return d.training.datasets();
+  });
   app.post<{ Body: { name?: string; chats?: string[]; documents?: boolean } }>("/api/training/datasets", async (req, reply) => {
     try {
       return await d.training.buildChatDataset({ name: String(req.body?.name ?? "my-texts"), chats: Array.isArray(req.body?.chats) ? req.body.chats.filter((x) => typeof x === "string") : [], documents: req.body?.documents === true });
