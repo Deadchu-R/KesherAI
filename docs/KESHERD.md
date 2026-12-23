@@ -820,6 +820,54 @@ through the `Host` trait), `packages/agent` and `packages/shared` code not named
 interface. Training runners, the hub client's sync logic, chat storage internals and research and night-work runners
 are in that rest. `routes/history.ts` is K6 and K7.
 
+## D3: one owner for the settings (design, 23.12)
+
+**The file.** `config.json` in the app's data folder. It holds keys and tokens (sealed by the desktop app; in the clear
+for a copy run from the command line), so kesherd never gives back the file or a whole object from it.
+
+**Steps.** The owner moves only when nothing in the app writes the settings any other way (about 150 `saveConfig` calls).
+1. **kesherd reads, the app writes** (this step). The app stays the only writer and its memory stays the truth.
+   kesherd reads the file for named sections only (`port/settings.rs`, the allow list): `chatBar`, `webFilter`,
+   `keyboardShortcuts` and `keyboardOff`. A section is answered only when it is in the file in the schema's exact
+   shape; anything else (missing, so the app's default applies; an extra key; another type) is declined and the app
+   answers itself. A change is **a patch**: `PUT` with the route's body answers `{"patch": {key: value}}` and writes
+   nothing. The app (`askKesherdPatch`) takes only the keys that route names, checks each with the config's own schema,
+   applies them to its memory and saves as before. A patch it does not accept is ignored and the app does the change
+   itself.
+2. **The app writes through one place:** every change becomes a patch (`key path, value`) through one function.
+3. **The file moves:** kesherd applies patches and writes (atomic, mode 0600), the app sends them and keeps no copy it
+   writes from. Sealing stays in the app (the desktop's key store): the app sends secrets already sealed, and kesherd
+   keeps them as opaque text.
+
+**Rules.** A route that loosens what runs without asking (permissions, auto review, the web filter's `PUT`) keeps its
+"only from this computer" check in the app, before it asks kesherd. A new section is added to the allow list by name,
+never by pattern, and never one that holds a secret.
+
+**Moved in step 1:** `GET /api/chat-bar`, `GET /api/web-filter`, `GET /api/settings/keyboard`, `PUT /api/chat-bar`
+(part of K41).
+
+## D5: the runtime moves (design, 23.12)
+
+**A run** is one piece of long work that starts and lives in kesherd (`kesher-core::runs`): a number, a kind, a state
+(`running`, `done`, `failed`) and, when done, its result. Runs are kept in memory only: after a restart of kesherd the
+number is unknown (404) and the app does the work itself. At most 4 run at once; the last 8 finished are kept.
+- **The kinds are a fixed list in kesherd.** A request chooses a kind and its arguments, never a program or a command.
+  A kind that runs a program or writes files needs its own decision, as `/v1/pty` did.
+- **Start:** `POST /v1/runs` with `{"kind": …, …}` answers the run's number. An unknown kind is 400, a full table 429.
+- **Follow:** `GET /v1/runs?run=<n>&wait=<seconds, at most 10>` answers at once when the run has ended, else when it
+  ends or the wait is over. Next, with the first kind that has progress: a `watch` call on `/v1/socket` pushes a `run`
+  event at every change, and the same endpoint gives the result.
+- **Fallback:** the app asks only with `kesherd.enabled` on. Any answer it cannot use (not running, 429, `failed`,
+  its own time limit) means it does the work in TypeScript, as before.
+- **Cancel** comes with the first kind whose work can be stopped half way; until then an unwanted run ends by itself.
+
+**Order:** read-only scans (model folders, K80's file parts), then downloads and install jobs, then programs
+(K61 to K68, K75, K78), then the running chats (K36 to K40).
+
+**First kind, `model-scan`** (this step): the app sends the folders to look in (the known apps' folders and the user's
+own, as `scanComputer` would), kesherd walks them (`engines/gguf.rs`) and returns the model files; the app adds its
+estimates. Used by `POST /api/models/scan`. It reads file names and sizes (and Ollama's manifests), writes nothing.
+
 ## Route event-loop stalls (K4)
 
 Measured on Windows with Node 26.13.0. Run from the repo root with
