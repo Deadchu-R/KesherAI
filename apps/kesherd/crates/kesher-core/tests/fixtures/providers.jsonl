@@ -1,0 +1,12 @@
+{"type":"ProviderConfig","v":{"id":"lm","type":"openai-compatible","name":"LM","baseUrl":"http://127.0.0.1:1234/v1","apiKey":"not-a-real-key","location":"local","options":{"a":[1,"b"]}}}
+{"type":"ProviderConfig","v":{"id":"x","type":"anthropic"}}
+{"type":"ProviderCapabilities","v":{"chat":true,"tools":true}}
+{"type":"ModelInfo","v":{"id":"lm/q","providerId":"lm","providerModelId":"q","name":"Q","category":"chat","location":"server","details":{"ctx":8192,"q":"Q4"},"privacy":{"trainsOnData":false,"region":"eu"}}}
+{"type":"ProviderChatRequest","v":{"providerModelId":"q","messages":[{"role":"user","content":"היי"},{"role":"tool","content":"r","toolCallId":"c"}],"temperature":0.7,"maxTokens":64,"thinking":"off"}}
+{"type":"ProviderToolChatRequest","v":{"providerModelId":"q","messages":[{"role":"user","content":"go"}],"tools":[{"name":"t","description":"d","inputSchema":{"type":"object"}}],"temperature":0,"topP":0.95,"topK":40,"minP":0,"presencePenalty":1.1,"stop":["</s>"],"maxTokens":100,"logitBias":[["x",-5]],"slotKind":"helper","thinking":"high","jsonSchema":{"name":"t","schema":{}},"thinkingBudget":200}}
+{"type":"ProviderToolChatResult","v":{"text":"","toolCalls":[{"id":"c","name":"t","arguments":{}}],"usage":{"inputTokens":3},"truncated":false}}
+{"type":"ChatStreamEvent","v":{"type":"delta","text":"a"}}
+{"type":"ChatStreamEvent","v":{"type":"reasoning","text":"b"}}
+{"type":"ChatStreamEvent","v":{"type":"done","usage":{"inputTokens":1,"outputTokens":2,"cachedTokens":0}}}
+{"type":"ChatStreamEvent","v":{"type":"done"}}
+{"type":"ChatStreamEvent","v":{"type":"error","message":"no"}}
