@@ -9,4 +9,5 @@ mod js;
 pub mod safety;
 pub mod text;
 pub mod undo;
+pub mod usage;
 pub mod web_parse;
