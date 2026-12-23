@@ -89,13 +89,25 @@ export function parseWindowsGpus(stdout: string): HardwareInfo["gpus"] {
   return out;
 }
 
-/** AMD and Intel cards on Windows, from the display driver's registry entries (their real memory size). */
+/** How long Windows' list of AMD and Intel cards is kept (ms): cards rarely change and each look starts PowerShell. */
+const WINDOWS_GPUS_MS = 3_600_000;
+let windowsCards: { at: number; cards: Promise<HardwareInfo["gpus"] | undefined> } | undefined;
+
+/** AMD and Intel cards on Windows, read at most once an hour (a failed look is tried again the next time). */
 async function windowsGpus(): Promise<HardwareInfo["gpus"]> {
+  if (!windowsCards || Date.now() - windowsCards.at > WINDOWS_GPUS_MS) windowsCards = { at: Date.now(), cards: readWindowsGpus() };
+  const cards = await windowsCards.cards;
+  if (!cards) windowsCards = undefined;
+  return cards ?? [];
+}
+
+/** AMD and Intel cards on Windows, from the display driver's registry entries (their real memory size). */
+async function readWindowsGpus(): Promise<HardwareInfo["gpus"] | undefined> {
   const script =
     "Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*' -ErrorAction SilentlyContinue | " +
     "ForEach-Object { '{0}|{1}|{2}' -f $_.DriverDesc, $_.'HardwareInformation.qwMemorySize', $_.MatchingDeviceId }";
-  const { stdout } = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { timeout: 5000, windowsHide: true }).catch(() => ({ stdout: "" }));
-  return parseWindowsGpus(stdout);
+  const out = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { timeout: 5000, windowsHide: true }).catch(() => undefined);
+  return out && parseWindowsGpus(out.stdout);
 }
 
 /**
@@ -135,7 +147,7 @@ export async function detectHardware(): Promise<HardwareInfo> {
   const gpus: HardwareInfo["gpus"] = [];
   for (const fields of ["index,name,memory.total,memory.free,compute_cap", "index,name,memory.total,memory.free"]) {
     try {
-      const { stdout } = await run("nvidia-smi", [`--query-gpu=${fields}`, "--format=csv,noheader,nounits"], { timeout: 3000 });
+      const { stdout } = await run("nvidia-smi", [`--query-gpu=${fields}`, "--format=csv,noheader,nounits"], { timeout: 3000, windowsHide: true });
       gpus.push(...parseNvidiaSmi(stdout));
       break;
     } catch {

@@ -112,7 +112,7 @@ export async function appPids(): Promise<number[]> {
 export async function startApp(headless: boolean): Promise<void> {
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
-  const child = spawn(appExe(), headless ? ["--headless"] : [], { detached: true, stdio: "ignore", env });
+  const child = spawn(appExe(), headless ? ["--headless"] : [], { detached: true, stdio: "ignore", env, windowsHide: false });
   await new Promise<void>((resolve, reject) => {
     child.once("error", reject);
     child.once("spawn", resolve);
@@ -322,10 +322,10 @@ export function openAppWindow(url: string): void {
     .map((d) => join(d, "Microsoft", "Edge", "Application", "msedge.exe"))
     .find((p) => existsSync(p));
   if (!edge) return openUrl(url);
-  spawn(edge, [`--app=${url}`, "--window-size=440,600"], { detached: true, stdio: "ignore" }).unref();
+  spawn(edge, [`--app=${url}`, "--window-size=440,600"], { detached: true, stdio: "ignore", windowsHide: false }).unref();
 }
 
 /** Opens an address in the default browser. */
 export function openUrl(url: string): void {
-  if (process.platform === "win32") spawn("explorer.exe", [url], { detached: true, stdio: "ignore" }).unref();
+  if (process.platform === "win32") spawn("explorer.exe", [url], { detached: true, stdio: "ignore", windowsHide: false }).unref();
 }

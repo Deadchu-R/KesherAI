@@ -25,7 +25,7 @@ export async function godotRoutes(app: FastifyInstance, s: KesherServices): Prom
     if (ed) {
       const { spawn } = await import("node:child_process");
       const { dirname } = await import("node:path");
-      spawn(ed.path, ["--editor", "--path", dir], { cwd: dirname(ed.path), detached: true, stdio: "ignore" }).unref();
+      spawn(ed.path, ["--editor", "--path", dir], { cwd: dirname(ed.path), detached: true, stdio: "ignore", windowsHide: false }).unref();
     }
     return { ok: true, opened: ed?.path ?? null };
   });

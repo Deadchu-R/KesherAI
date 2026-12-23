@@ -415,7 +415,7 @@ async function runInstaller(file: string): Promise<void | { exited: Promise<numb
     startInstallWatch({ root: kesherDataDir(), resources: process.resourcesPath, he: app.getLocale().startsWith("he"), spawn: (cmd, args) => spawn(cmd, args, { detached: true, stdio: "ignore", windowsHide: false }).on("error", (err) => mainLog?.(`install watch could not start: ${err.message}`)).unref() });
   }
   // NSIS: /S installs without questions, --force-run opens the new version when done.
-  const child = spawn(file, process.platform === "win32" ? ["/S", "--force-run"] : [], { detached: true, stdio: "ignore" });
+  const child = spawn(file, process.platform === "win32" ? ["/S", "--force-run"] : [], { detached: true, stdio: "ignore", windowsHide: false });
   child.unref();
   // The installer's end, so a silent failure (the app still the old one) is noticed and the lock is lifted (updates.ts).
   const exited = new Promise<number | null>((resolve) => {
@@ -1570,7 +1570,7 @@ app.on("before-quit", (event) => {
     void noteCompanion();
     noteInstall(file);
     // A file removed meanwhile (the next download empties the folder) must not crash the closing app.
-    const child = spawn(file, process.platform === "win32" ? ["/S"] : [], { detached: true, stdio: "ignore" });
+    const child = spawn(file, process.platform === "win32" ? ["/S"] : [], { detached: true, stdio: "ignore", windowsHide: false });
     child.on("error", (err) => mainLog?.(`update on quit could not start: ${err.message}`));
     child.unref();
   }

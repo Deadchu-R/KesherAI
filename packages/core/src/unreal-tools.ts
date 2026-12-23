@@ -471,7 +471,7 @@ export function unrealTools(state: { project?: string }, logsDir: string, jobs?:
       run: async () => {
         const p = await need();
         const e = await engineOf(p.engine);
-        spawn(editorExe(e.path), [p.file], { detached: true, stdio: "ignore" }).unref();
+        spawn(editorExe(e.path), [p.file], { detached: true, stdio: "ignore", windowsHide: false }).unref();
         return { output: `Opening ${p.file} in Unreal ${e.version}. It takes a minute or more the first time (shaders).` };
       },
     },

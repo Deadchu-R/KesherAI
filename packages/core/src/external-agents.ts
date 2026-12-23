@@ -164,7 +164,7 @@ export type GitRun = (args: string[]) => Promise<string>;
 export function gitIn(cwd: string): GitRun {
   return (args) =>
     new Promise((resolve, reject) => {
-      execFile("git", args, { cwd, timeout: 30_000, maxBuffer: 4_000_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }, (err, out) => (err ? reject(err) : resolve(String(out))));
+      execFile("git", args, { cwd, windowsHide: true, timeout: 30_000, maxBuffer: 4_000_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } }, (err, out) => (err ? reject(err) : resolve(String(out))));
     });
 }
 

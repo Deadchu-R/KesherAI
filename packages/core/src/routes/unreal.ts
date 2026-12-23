@@ -929,7 +929,7 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
     if (!e) return reply.code(400).send({ error: `Unreal ${p.engine ?? ""} is not installed on this computer.`.replace("  ", " ") });
     const exe = editorExe(e.path);
     if (!existsSync(exe)) return reply.code(400).send({ error: `Unreal ${e.version}'s editor was not found.` });
-    spawn(exe, [join(p.path, `${p.name}.uproject`)], { detached: true, stdio: "ignore" }).unref();
+    spawn(exe, [join(p.path, `${p.name}.uproject`)], { detached: true, stdio: "ignore", windowsHide: false }).unref();
     return { ok: true, engine: e.version };
   });
 

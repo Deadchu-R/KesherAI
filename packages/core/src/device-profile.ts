@@ -252,16 +252,23 @@ async function readPowerNow(platform: NodeJS.Platform): Promise<PowerReading | u
 
 /** How long a power reading is kept (ms): the router may ask often, the platform is read once a minute at most. */
 export const POWER_CACHE_MS = 60_000;
+/** The same on Windows, where each reading starts PowerShell. */
+export const WIN_POWER_CACHE_MS = 10 * 60_000;
 let cached: { at: number; value: PowerReading | undefined } | undefined;
 
 /**
- * This computer's battery and power source, read at most once a minute.
+ * This computer's battery and power source, read at most once a minute (Windows: every 10 minutes, and only once on a
+ * computer without a battery).
  *
  * @param platform - The platform (default: this one).
  * @param now - The clock (ms).
  */
 export async function readPower(platform: NodeJS.Platform = process.platform, now = Date.now()): Promise<PowerReading | undefined> {
-  if (cached && now - cached.at < POWER_CACHE_MS) return cached.value;
+  if (cached) {
+    const win = platform === "win32";
+    if (win && cached.value?.battery === false) return cached.value;
+    if (now - cached.at < (win ? WIN_POWER_CACHE_MS : POWER_CACHE_MS)) return cached.value;
+  }
   const value = await readPowerNow(platform).catch(() => undefined);
   cached = { at: now, value };
   return value;
