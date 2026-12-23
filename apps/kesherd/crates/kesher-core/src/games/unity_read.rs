@@ -1,14 +1,13 @@
-//! Unity's read tools that need only the project's files (K139), as unity-tools.ts and unity-vfx-read.ts answer them:
-//! `unity_list_scripts`, `unity_read_script` and `unity_vfx_read`. Not here yet: the tools that ask the open Editor
-//! (status, console, performance, screenshot, recompile) and unity-fast.ts. Library only, no endpoint.
+//! Unity's read tools (K139): project scripts, VFX graphs, scene hierarchy and editor readiness.
+//! The other live reads are in [`super::unity_live`]. Library only.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
 use super::mesh::maths::round;
 use super::mesh::skin::to_number;
-use super::unity_edit::{length, project_path, text};
+use super::unity_edit::{clamp_int, hierarchy_cs, js, length, project_path, text};
 use crate::engines::js::head;
 use crate::json::Value;
 
@@ -16,6 +15,198 @@ const MAX_TEXT: u64 = 300_000;
 const MAX_VFX_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_LIST: usize = 100;
 const MAX_CONTEXTS: usize = 400;
+const MAX_OUT: usize = 8000;
+
+/// How Unity was connected for a readiness check.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EditorConnection {
+    Connected,
+    OpenEditor,
+    Started,
+}
+
+impl EditorConnection {
+    fn description(self) -> &'static str {
+        match self {
+            Self::Connected => "the connected editor",
+            Self::OpenEditor => "your open Unity Editor",
+            Self::Started => "a background editor KesherAI started",
+        }
+    }
+}
+
+/// An editor's readiness reply, with any diagnostics already formatted for display.
+#[derive(Debug, PartialEq, Eq)]
+pub struct EditorReadiness {
+    pub state: String,
+    pub diagnostics: Vec<String>,
+}
+
+/// Editor operations needed by the fast readiness tool. The caller owns the bridge,
+/// warm editor processes and their idle timers.
+pub trait ReadinessHost {
+    fn allowed(&self, project: &Path) -> bool;
+    fn prepare_link(&mut self, project: &Path) -> Result<(), String>;
+    fn connected(&self, project: &Path) -> bool;
+    fn is_warm(&self, project: &Path) -> bool;
+    fn connect_open_editor(&mut self, project: &Path) -> Result<(), String>;
+    fn start_warm_editor(&mut self, project: &Path) -> Result<(), String>;
+    fn keep_warm(&mut self, project: &Path);
+    fn wait_ready(&mut self, project: &Path, timeout_ms: f64) -> EditorReadiness;
+}
+
+/// Format the compiler diagnostics from Unity's background Editor log.
+/// Duplicate locations and codes are omitted, errors precede warnings.
+pub fn warm_log_diagnostics(log: &str) -> Vec<String> {
+    let mut seen = HashSet::new();
+    let mut errors = Vec::new();
+    let mut warnings = Vec::new();
+    for raw in log.lines() {
+        let Some((file, line, column, severity, code, message)) = compiler_diagnostic(raw.trim()) else {
+            continue;
+        };
+        if !seen.insert((file, line, column, code)) {
+            continue;
+        }
+        let diagnostic = format!(
+            "{}({},{}): {severity} {code}: {}",
+            file.replace('\\', "/"),
+            js(line.parse().unwrap_or(f64::INFINITY)),
+            js(column.parse().unwrap_or(f64::INFINITY)),
+            head(message, 400)
+        );
+        if severity == "error" {
+            errors.push(diagnostic);
+            if errors.len() == 20 {
+                break;
+            }
+        } else if warnings.len() < 20 {
+            warnings.push(diagnostic);
+        }
+    }
+    errors.extend(warnings);
+    errors.truncate(20);
+    errors
+}
+
+type CompilerDiagnostic<'a> = (&'a str, &'a str, &'a str, &'a str, &'a str, &'a str);
+
+fn compiler_diagnostic(line: &str) -> Option<CompilerDiagnostic<'_>> {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let mut start = 0;
+    line.match_indices("):").find_map(|(end, _)| {
+        let prefix = &line[start..end];
+        start = end + 2;
+        let (filename_end, location) = prefix.rsplit_once('(')?;
+        let file = &line[..end - prefix.len() + filename_end.len()];
+        let rest = &line[start..];
+        let (row, column) = location.split_once(',')?;
+        let (severity, code) = rest.trim_start().split_once(char::is_whitespace)?;
+        let (code, message) = code.trim_start().split_once(':')?;
+        if file.is_empty() || !digits(row) || !digits(column)
+            || !matches!(severity, "error" | "warning")
+            || !code.strip_prefix("CS").is_some_and(digits)
+            || !rest.starts_with(char::is_whitespace)
+            || !message.starts_with(char::is_whitespace)
+        {
+            return None;
+        }
+        Some((file, row, column, severity, code, message.trim_start()))
+    })
+}
+
+/// The read action of `unity_scene`. The caller evaluates the generated C# in the open Editor.
+pub fn scene_hierarchy(
+    input: &Value,
+    eval: impl FnOnce(&str) -> Result<String, String>,
+) -> Result<String, String> {
+    if input.get("action").and_then(Value::as_str) == Some("save") {
+        return Err("Use the Unity write tools to save a scene.".to_string());
+    }
+    let depth = clamp_int(input.get("depth"), 0.0, 20.0, 4.0);
+    let root = text(input.get("root"));
+    let filter = text(input.get("filter"));
+    let code = hierarchy_cs(depth, head(filter.trim(), 80), head(root.trim(), 300), 300.0);
+    eval(&code).map(|out| cut(&out, MAX_OUT))
+}
+
+/// Implements the read tool `unity_wait_ready` using the host's editor and bridge operations.
+pub fn wait_ready(
+    host: &mut impl ReadinessHost,
+    active_project: Option<&Path>,
+    input: &Value,
+) -> Result<String, String> {
+    let project = input.get("projectPath").and_then(Value::as_str).map(str::trim)
+        .filter(|p| !p.is_empty()).map(Path::new).or(active_project)
+        .filter(|p| !p.as_os_str().is_empty())
+        .ok_or("No Unity project is chosen: make one with unity_create_project, or ask the user to pick one.")?;
+    let absolute = std::path::absolute(project).map_err(|e| e.to_string())?;
+    let mut project = PathBuf::new();
+    for part in absolute.components() {
+        if part == Component::ParentDir {
+            project.pop();
+        } else {
+            project.push(part);
+        }
+    }
+    if !host.allowed(&project) {
+        return Err("That folder is not one of your Unity projects (add it first, or make it with unity_create_project).".to_string());
+    }
+    if !project.join("Assets").exists() {
+        return Err("That is not a Unity project folder (no Assets/).".to_string());
+    }
+    let seconds = match input.get("timeoutSeconds") {
+        Some(Value::Num(n)) => n.parse::<f64>().map_or(600.0, |n| n.clamp(5.0, 1800.0)),
+        _ => 600.0,
+    };
+    let timeout_ms = seconds * 1000.0;
+    host.prepare_link(&project)?;
+    let (connection, mut ready) = if host.connected(&project) {
+        host.keep_warm(&project);
+        (EditorConnection::Connected, host.wait_ready(&project, timeout_ms))
+    } else if project.join("Temp/UnityLockfile").exists() && !host.is_warm(&project) {
+        host.connect_open_editor(&project)?;
+        let ready = host.wait_ready(&project, timeout_ms.min(60_000.0));
+        if ready.state != "ready" && !host.connected(&project) {
+            return Err("The project looks open in Unity, but its KesherLink did not connect within a minute. Let Unity finish compiling (KesherLink.cs is in Assets/Editor), or close Unity so KesherAI can start its own.".to_string());
+        }
+        (EditorConnection::OpenEditor, ready)
+    } else {
+        if !host.is_warm(&project) {
+            host.start_warm_editor(&project)?;
+        }
+        host.keep_warm(&project);
+        (EditorConnection::Started, host.wait_ready(&project, timeout_ms))
+    };
+    if connection == EditorConnection::Started && ready.state != "ready" && ready.diagnostics.is_empty() {
+        let log = project_path(&project, "Logs/kesher-warm.log", &["Logs"])
+            .ok()
+            .and_then(|(path, _)| fs::read(path).ok());
+        if let Some(log) = log {
+            ready.diagnostics = warm_log_diagnostics(&String::from_utf8_lossy(&log));
+        }
+    }
+    let who = connection.description();
+    let diagnostics = ready.diagnostics.join("\n");
+    if ready.state == "ready" {
+        let suffix = if diagnostics.is_empty() {
+            " No compile errors.".to_string()
+        } else {
+            format!(" Compile errors:\n{diagnostics}")
+        };
+        Ok(format!("Unity is ready ({who}).{suffix}"))
+    } else {
+        let suffix = if diagnostics.is_empty() {
+            String::new()
+        } else {
+            format!("\n{diagnostics}")
+        };
+        Ok(format!(
+            "Unity ({who}) did not become ready within {} s (state: {}).{suffix}",
+            js(seconds), ready.state
+        ))
+    }
+}
 
 fn has_extension(name: &str, list: &[&str]) -> bool {
     name.rsplit_once('.').is_some_and(|(_, e)| list.iter().any(|x| e.eq_ignore_ascii_case(x)))
@@ -258,4 +449,135 @@ pub fn vfx_read(project: &Path, input: &Value) -> Result<String, String> {
     }
     let yaml = fs::read(&full).map_err(|e| e.to_string())?;
     Ok(describe_vfx(file.rsplit(['/', '\\']).next().unwrap_or(file), &String::from_utf8_lossy(&yaml)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    struct TestProject(PathBuf);
+
+    impl TestProject {
+        fn new() -> Self {
+            let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_nanos();
+            let path = std::env::temp_dir().join(format!("kesher-readiness-{}-{now}", std::process::id()));
+            fs::create_dir(&path).unwrap();
+            let project = Self(path);
+            for folder in ["Assets", "Logs", "Temp"] {
+                fs::create_dir(project.0.join(folder)).unwrap();
+            }
+            project
+        }
+    }
+
+    impl Drop for TestProject {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[derive(Default)]
+    struct Editor {
+        connected: bool,
+        warm: bool,
+        state: &'static str,
+        diagnostics: Vec<String>,
+        calls: Vec<&'static str>,
+        timeout_ms: f64,
+    }
+
+    impl ReadinessHost for Editor {
+        fn allowed(&self, _: &Path) -> bool {
+            true
+        }
+
+        fn prepare_link(&mut self, _: &Path) -> Result<(), String> {
+            self.calls.push("prepare");
+            Ok(())
+        }
+
+        fn connected(&self, _: &Path) -> bool {
+            self.connected
+        }
+
+        fn is_warm(&self, _: &Path) -> bool {
+            self.warm
+        }
+
+        fn connect_open_editor(&mut self, _: &Path) -> Result<(), String> {
+            self.calls.push("attach");
+            Ok(())
+        }
+
+        fn start_warm_editor(&mut self, _: &Path) -> Result<(), String> {
+            self.calls.push("start");
+            self.warm = true;
+            Ok(())
+        }
+
+        fn keep_warm(&mut self, _: &Path) {
+            self.calls.push("keep warm");
+        }
+
+        fn wait_ready(&mut self, _: &Path, timeout_ms: f64) -> EditorReadiness {
+            self.calls.push("wait");
+            self.timeout_ms = timeout_ms;
+            EditorReadiness { state: self.state.to_string(), diagnostics: self.diagnostics.clone() }
+        }
+    }
+
+    #[test]
+    fn waits_for_the_right_editor_and_reports_compiler_diagnostics() {
+        let project = TestProject::new();
+        let active = Some(project.0.as_path());
+        let input = Value::parse(r#"{"timeoutSeconds":2}"#).unwrap();
+        let mut editor = Editor { connected: true, state: "ready", ..Editor::default() };
+        assert_eq!(wait_ready(&mut editor, active, &input).unwrap(), "Unity is ready (the connected editor). No compile errors.");
+        assert_eq!(editor.timeout_ms, 5000.0);
+        assert_eq!(editor.calls, ["prepare", "keep warm", "wait"]);
+
+        fs::write(project.0.join("Temp/UnityLockfile"), "").unwrap();
+        editor = Editor { state: "ready", ..Editor::default() };
+        assert_eq!(wait_ready(&mut editor, active, &Value::Null).unwrap(), "Unity is ready (your open Unity Editor). No compile errors.");
+        assert_eq!(editor.timeout_ms, 60_000.0);
+        assert_eq!(editor.calls, ["prepare", "attach", "wait"]);
+        editor.state = "timeout";
+        assert!(wait_ready(&mut editor, active, &input).unwrap_err().contains("did not connect within a minute"));
+
+        fs::remove_file(project.0.join("Temp/UnityLockfile")).unwrap();
+        fs::write(
+            project.0.join("Logs/kesher-warm.log"),
+            "Log opened\r\nAssets\\World.cs(2,3): warning CS0168: Unused\r\nAssets/Player.cs(01,5): error CS1002: ; expected\r\nAssets/Player.cs(01,5): error CS1002: Repeated\r\n",
+        ).unwrap();
+        editor.calls.clear();
+        let input = Value::parse(r#"{"timeoutSeconds":3000}"#).unwrap();
+        assert_eq!(
+            wait_ready(&mut editor, active, &input).unwrap(),
+            "Unity (a background editor KesherAI started) did not become ready within 1800 s (state: timeout).\nAssets/Player.cs(1,5): error CS1002: ; expected\nAssets/World.cs(2,3): warning CS0168: Unused"
+        );
+        assert_eq!(editor.timeout_ms, 1_800_000.0);
+        assert_eq!(editor.calls, ["prepare", "start", "keep warm", "wait"]);
+
+        editor.calls.clear();
+        editor.diagnostics.push("Assets/Player.cs(3,1): error CS1002: ; expected".to_string());
+        assert_eq!(
+            wait_ready(&mut editor, active, &Value::Null).unwrap(),
+            "Unity (a background editor KesherAI started) did not become ready within 600 s (state: timeout).\nAssets/Player.cs(3,1): error CS1002: ; expected"
+        );
+        assert_eq!(editor.calls, ["prepare", "keep warm", "wait"]);
+    }
+
+    #[test]
+    fn reads_the_scene_hierarchy_with_the_typescript_options() {
+        let input = Value::parse(r##"{"action":"hierarchy","depth":22,"filter":" Hero ","root":" #7 "}"##).unwrap();
+        let result = scene_hierarchy(&input, |code| {
+            assert_eq!(code, hierarchy_cs(20.0, "Hero", "#7", 300.0));
+            Ok("Main\n  Hero #7".to_string())
+        }).unwrap();
+        assert_eq!(result, "Main\n  Hero #7");
+        assert!(scene_hierarchy(&Value::parse(r#"{"action":"save"}"#).unwrap(), |_| {
+            panic!("saving must not evaluate C#")
+        }).is_err());
+    }
 }
