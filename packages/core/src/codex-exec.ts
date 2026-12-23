@@ -393,6 +393,28 @@ export function runCodex(o: { cli: CodexCli; cwd: string; args: string[]; lastFi
   });
 }
 
+/**
+ * {@link runCodex} for one quick answer. The read-only sandbox still lets a command read any file on the computer, and
+ * the question may come from an outside program, so the first command or MCP tool call ends the run and nothing of it
+ * is returned.
+ *
+ * @param o - See {@link runCodex}.
+ */
+export async function runCodexAsk(o: Omit<Parameters<typeof runCodex>[0], "onEvent">): Promise<CodexRunEnd> {
+  const stop = new AbortController();
+  let ran = false;
+  const end = await runCodex({
+    ...o,
+    signal: AbortSignal.any([o.signal, stop.signal]),
+    onEvent: (e) => {
+      if (e.kind !== "step" || (e.step.tool !== "shell" && !e.step.tool.startsWith("mcp:"))) return;
+      ran = true;
+      stop.abort();
+    },
+  });
+  return ran ? { code: end.code, ok: false, text: "", error: "Codex tried to run a command in a quick answer, so it was stopped.", stderr: "" } : end;
+}
+
 /** What the install and sign-in check found. */
 export interface CodexCheck {
   /** The `codex` program was found and answered `--version`. */
