@@ -1,3 +1,4 @@
+import type { WorkRollup } from "./work-estimate.js";
 /**
  * The task inbox (docs/RESEARCH_LOG.md, "A task inbox"): coding tasks Claude (or Roee from the phone, or the Kesher
  * Cloud hub) writes to the `kesher-inbox` git branch; KesherAI on the PC lists them, runs each one with the executor it
@@ -648,9 +649,10 @@ export type InboxFrom = "claude" | "roee" | "self-work" | "hub" | "device";
  * - `running`, `needs-approval` (an agent step waits for the user), then one of the ends:
  * - `done`, `partial` (work kept as a `-partial` branch), `failed`, `declined` (refused by a rule),
  *   `deferred-quota` (the plan's quota ran out; Run again later), `skipped` (the user skipped it).
+ * - `held`: made from a work-list item to be estimated; it never starts until it is released (23.12).
  * - `waiting-batch`: sent in a provider's batch (about half price; core batch-runner.ts), its answer comes within a day.
  */
-export type InboxStatus = "waiting" | "queued" | "running" | "needs-approval" | "done" | "partial" | "failed" | "declined" | "deferred-quota" | "skipped" | "waiting-batch";
+export type InboxStatus = "waiting" | "queued" | "running" | "needs-approval" | "done" | "partial" | "failed" | "declined" | "deferred-quota" | "skipped" | "waiting-batch" | "held";
 
 /** A task's priority in the dispatcher's order (absent = normal). */
 export type InboxPriority = "high" | "normal" | "low";
@@ -1579,6 +1581,8 @@ export interface InboxSummaryState extends Omit<InboxState, "tasks"> {
 export interface InboxEta {
   tasks: Record<string, { estMinutes: number; etaAt: number }>;
   categories: CategoryEstimate[];
+  /** Every category's whole remaining work: open tasks and work-list items with no task (work-estimate.ts). */
+  rollup?: WorkRollup;
 }
 
 /** Where a Gemini research stands in the task lists: not sent yet, sent (or scheduled), report saved. */

@@ -94,7 +94,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
       return { ...light(t), ...(numbers.has(t.id) ? { researchNo: numbers.get(t.id)! } : {}), ...(workItem ? { workItem } : {}) };
     };
     // Rounded to the minute, so polls within a minute get the same estimates (and the same ETag).
-    const eta = inboxEta(tasks, Math.floor(Date.now() / 60_000) * 60_000, readerRows.map((p) => ({ ...(p.ref ? { ref: p.ref } : {}), deep: p.deep === true })));
+    const eta = inboxEta(tasks, Math.floor(Date.now() / 60_000) * 60_000, readerRows.map((p) => ({ ...(p.ref ? { ref: p.ref } : {}), deep: p.deep === true })), inbox.workItems?.now() ?? []);
     const head = { ...rest, eta, ...(research.length ? { research } : {}), counts: inboxCounts(tasks, prompts), ...(page.paged ? { total: page.total, offset: Math.max(0, Math.floor(Number(req.query.offset)) || 0) } : {}) };
     const ans = (summary ? summaryDeltas : deltas).answer(head, page.items.map(shape), since);
     if (ans.delta) return reply.header("cache-control", "no-store").type("application/json; charset=utf-8").send(ans.body);
@@ -332,6 +332,12 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   });
   app.post<{ Params: { id: string } }>("/api/task-inbox/chat-code/tasks/:id/release", async (req, reply) => inbox.chatCodeRelease(req.params.id).then(() => ({ ok: true }), (e) => failed(reply, e)));
   app.post<{ Params: { id: string } }>("/api/task-inbox/chat-code/tasks/:id/reoffer", async (req, reply) => inbox.chatCodeReoffer(req.params.id).then(() => ({ ok: true }), (e) => failed(reply, e)));
+
+  /** A held task (made from the work list) becomes a normal waiting one. */
+  app.post<{ Params: { id: string } }>("/api/task-inbox/tasks/:id/release", async (req, reply) => {
+    if (!verifiedBy(req)) return reply.code(403).send({ error: "Only your paired phone or this computer can release a task." });
+    return inbox.release(req.params.id).catch((e) => failed(reply, e));
+  });
 
   /** Run on the PC itself. On the phone, Run is the answer to the PC's ask (`/run-answer`). */
   app.post<{ Params: { id: string } }>("/api/task-inbox/tasks/:id/run", async (req, reply) => inbox.run(req.params.id, { here: isLocalRequest(req) }).catch((e) => failed(reply, e)));

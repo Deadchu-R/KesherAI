@@ -37,7 +37,7 @@ export function namesItem(text: string, itemId: string): boolean {
 const textOf = (t: SyncTask): string => [t.goal, t.note, t.notes].filter(Boolean).join("\n");
 
 /** A work-list item id as a task's text writes it. */
-const ITEM_ID = /(?<![\w-])w-[0-9a-z]{11}(?:-\d+)?(?![\w-])/g;
+export const ITEM_ID = /(?<![\w-])w-[0-9a-z]{11}(?:-\d+)?(?![\w-])/g;
 const MARK_OF: Record<WorkListItem["status"], string> = { done: "✅", doing: "🟨", next: "⬜", roee: "👤", paused: "⏸" };
 
 /** Whether the task's text names any work-list item. */
@@ -101,15 +101,15 @@ export interface WorkListDraft {
 }
 
 /** The categories the numbered list writes as numbers; the word ids are written back as theirs in a title. */
-const TITLE_NUMBERS: Partial<Record<TaskCategory, string>> = { engines: "11", models: "12", editors: "13", study: "14", platform: "15", redesign: "16", future: "17" };
+export const TITLE_NUMBERS: Partial<Record<TaskCategory, string>> = { engines: "11", models: "12", editors: "13", study: "14", platform: "15", redesign: "16", future: "17" };
 const CAT = "(0a2|0a|0b|0c|1[0-7]|[1-9])(?![\\w.])";
 /** Items only the owner or a device can do: no task for them. */
-const NEEDS_PERSON = /👤|check(?:ed)? on (?:the |a )?(?:pc|phone|device|mac)|on a (?:real )?device|not (?:run|checked) on the pc|roee'?s (?:choice|decision)|needs (?:roee|a mac|a device|an? [\w-]+ account)|waits on an? [\w-]+ account|store release/i;
+export const NEEDS_PERSON = /👤|check(?:ed)? on (?:the |a )?(?:pc|phone|device|mac)|on a (?:real )?device|not (?:run|checked) on the pc|roee'?s (?:choice|decision)|needs (?:roee|a mac|a device|an? [\w-]+ account)|waits on an? [\w-]+ account|store release/i;
 /** A task id: an item that names one is already on the board (or was). */
 const HAS_TASK = /(?<![\w-])[rs]-\d{8}-\d+/;
 
 /** The category an item names (`cat 0a …` in its first line), else the number of its section heading. */
-function itemCategory(title: string, section: string): TaskCategory | undefined {
+export function itemCategory(title: string, section: string): TaskCategory | undefined {
   const m = new RegExp(`\\bcat\\s+${CAT}`, "i").exec(title) ?? new RegExp(`^\\s*(?:backlog\\s+)?${CAT}`, "i").exec(section);
   if (!m) return undefined;
   const raw = m[1]!.toLowerCase();
@@ -121,7 +121,7 @@ function itemCategory(title: string, section: string): TaskCategory | undefined 
 const CATEGORY_WORDS = Object.values(TASK_CATEGORY_NAMES).map((n) => n.he).join("|");
 
 /** The item's name without its date and category prefix, cut to fit a task title. */
-function itemName(title: string): string {
+export function itemName(title: string): string {
   return title
     .replace(/^\d{1,2}\.\d{1,2}(?:\.\d{2,4})?\s+/, "")
     .replace(new RegExp(`^cat\\s+${CAT}(?:\\s+[–-]\\s+(?:${CATEGORY_WORDS}|[^\\s:·,;]+))?[\\s:·,;–-]*`, "i"), "")

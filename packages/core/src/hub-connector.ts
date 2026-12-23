@@ -12,7 +12,7 @@
  */
 import { numberedTitle, promptOnlyRows, researchNumbers, type PromptInfo } from "./research-prompt-rows.js";
 import { homedir, userInfo } from "node:os";
-import { ROUGH_WORK, ROUGH_MARK, type InboxEta,
+import { ROUGH_WORK, ROUGH_MARK, rollupText, workRollup, type OpenWorkItem, type InboxEta,
   CONNECTOR_FILTER_STATES,
   CONNECTOR_LANE_OPS,
   CONNECTOR_LIMITS,
@@ -46,6 +46,7 @@ import { ROUGH_WORK, ROUGH_MARK, type InboxEta,
   type ProviderQuota,
 } from "@kesher/shared";
 import { etaOf, type EtaInput } from "./task-eta.js";
+import { paceOf, rollupTasksOf } from "./one-list-inputs.js";
 import { minutesText, agentAttentionOf, findOverlaps, EXPOSURE_LIMITS, exposureJobData, type ExposureJobView, type ConnectorReview } from "@kesher/shared";
 import { HELPER_ASKS, INBOX_APPROVALS } from "./agent-activity.js";
 import { hubInboxTask, type PendingApproval } from "./hub-client.js";
@@ -82,6 +83,8 @@ export interface ConnectorDeps {
   addResearch?: (r: { topic: string; ref?: string; deep: boolean }) => Promise<{ id: number; title: string; deep: boolean; existing?: boolean }>;
   /** Every research prompt's number, inbox link and mode: tells a research task from a Deep Research in `kesher_tasks`. */
   researchModes?: () => Promise<Array<{ id: number; ref?: string; deep: boolean }>>;
+  /** The work list's open items, for the time left by whole category. */
+  workItems?: () => Promise<OpenWorkItem[]>;
   /** Moves a waiting research between Research and Deep Research (the card's button: gemini-reader.ts `setDeep`); `ref` is a prompt number or an inbox task id. */
   moveResearch?: (ref: string, deep: boolean) => Promise<{ id: number; title: string; deep: boolean }>;
   /** Cancels a research prompt that was not sent yet (the card's "Cancel research"). */
@@ -249,7 +252,7 @@ export class ConnectorDesk {
   private async inLane(q: ConnectorQuery, at: number): Promise<Omit<ConnectorAnswer, "queryId" | "at">> {
     if (q.op === "add" || q.op === "action") return this.write(q, at);
     const read = CONNECTOR_LANE_OPS.includes(q.op);
-    const key = read ? JSON.stringify([q.op, q.taskId ?? "", q.filter ?? "", q.executor ?? "", q.taskKind ?? ""]) : "";
+    const key = read ? JSON.stringify([q.op, q.taskId ?? "", q.filter ?? "", q.executor ?? "", q.taskKind ?? "", q.categories ?? ""]) : "";
     let work = read ? this.running.get(key) : undefined;
     if (!work) {
       work = this.run(q, at);
@@ -342,6 +345,7 @@ export class ConnectorDesk {
         const modes = (await this.deps.researchModes?.().catch(() => undefined)) ?? [];
         const overlaps = findOverlaps(reports.map(({ t }) => t));
         const eta = etaOf(etaInputs(reports, modes), at);
+        const rollup = workRollup(await this.deps.workItems?.().catch(() => []) ?? [], rollupTasksOf(reports.map(({ t }) => t), eta.runMinutes), paceOf(reports.map(({ t }) => t)), at);
         const taskRows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => ({ ...rowOf(r, kindOf(t, modes), attentionOf(t, overlaps), eta.tasks.get(r.taskId)), updatedAt: updatedOf(t) })).filter((row) => !q.taskKind || row.kind === q.taskKind);
         const research = (await this.researchRows(reports)).filter((row) => (!states || states.includes(row.state as HubInboxState)) && (!q.executor || q.executor === row.executor) && (!q.taskKind || row.kind === q.taskKind));
         // Done researches first and open ones last, so the open ones are on page 1 (the newest).
@@ -356,9 +360,10 @@ export class ConnectorDesk {
         const last = Math.max(0, ...rows.map((row) => row.etaAt ?? 0));
         const open = rows.filter((row) => row.etaAt).length;
         const set = open ? ` These ${open} open task(s): ${minutesText(Math.max(1, Math.round((last - at) / 60_000)))} until the last one is done.` : "";
-        const cats = eta.categories.map((c) => `${c.category}: ${c.open} open, ${minutesText(c.estMinutes)} left`).join("; ");
-        const rough = ROUGH_WORK.map((w) => ` Not yet split into tasks, ${ROUGH_MARK.en} (${w.date}): category ${w.label}, ${w.name.en}: ~${w.hours} agent-hours; ${w.basis.en}.`).join("");
-        return { ok: true, tasks: rows.slice(Math.max(0, end - per), end), categoryEta: eta.categories, text: `${rows.length} task(s) match; page ${page} of ${pages}.${more}${set}${cats ? ` Time left by category (measured pace): ${cats}.` : ""}${rough}` };
+        const covered = rollup.categories.some((c) => c.coversRough);
+        const rough = ROUGH_WORK.filter((w) => !covered || w.category !== "16").map((w) => ` Not yet split into tasks, ${ROUGH_MARK.en} (${w.date}): category ${w.label}, ${w.name.en}: ~${w.hours} agent-hours; ${w.basis.en}.`).join("");
+        const cats = rollup.categories.length ? rollupText(rollup, q.categories) : "";
+        return { ok: true, tasks: rows.slice(Math.max(0, end - per), end), categoryEta: rollup.categories, text: `${rows.length} task(s) match; page ${page} of ${pages}.${more}${set}${cats}${rough}` };
       }
       case "task": {
         const research = (await this.researchRows(await this.reports(at))).find((r) => r.taskId === q.taskId);
@@ -644,10 +649,12 @@ function etaInputs(reports: ReadonlyArray<{ r: HubInboxTask; t: InboxTaskView }>
  * @param tasks - The inbox's whole tasks.
  * @param at - Now (ms).
  * @param modes - The research prompts (inbox link, mode).
+ * @param items - The work list's open items (none until it was read).
  */
-export function inboxEta(tasks: readonly InboxTaskView[], at: number, modes: ReadonlyArray<{ ref?: string; deep: boolean }> = []): InboxEta {
+export function inboxEta(tasks: readonly InboxTaskView[], at: number, modes: ReadonlyArray<{ ref?: string; deep: boolean }> = [], items: readonly OpenWorkItem[] = []): InboxEta {
   const eta = etaOf(etaInputs(reportedOf(tasks, at), modes), at);
-  return { tasks: Object.fromEntries([...eta.tasks].map(([id, e]) => [id, { estMinutes: e.estMinutes, etaAt: e.etaAt }])), categories: eta.categories };
+  const rollup = workRollup(items, rollupTasksOf(tasks, eta.runMinutes), paceOf(tasks), at);
+  return { tasks: Object.fromEntries([...eta.tasks].map(([id, e]) => [id, { estMinutes: e.estMinutes, etaAt: e.etaAt }])), categories: eta.categories, ...(rollup.categories.length ? { rollup } : {}) };
 }
 
 /** Whether only the user may allow this card (a dangerous command, screen control). */

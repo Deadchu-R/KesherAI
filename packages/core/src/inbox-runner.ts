@@ -56,6 +56,7 @@ import { CommitBatcher } from "./commit-batch.js";
 import { idDay, nextTaskId, raiseSeq, type IdSeq } from "./inbox-ids.js";
 import { applyDecision, cleanChangeNote, decisionRefusal, readReview } from "./task-review.js";
 import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, priorityOf, OWNER_HELD, ownerHold, pushRef, resultFileText, routeTask, runCheckOf, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
+import { workItemsCache } from "./one-list-inputs.js";
 
 /**
  * The task inbox on the PC (docs/RESEARCH_LOG.md, "A task inbox", plan steps 2, 4 and 6): fetches the `kesher-inbox`
@@ -351,6 +352,10 @@ export interface MessageAskInfo {
 
 /** An error with an HTTP status for the route. */
 const fail = (msg: string, code: number) => Object.assign(new Error(msg), { code });
+
+/** A held task's note, and why it cannot be run yet. */
+const HELD_NOTE = "Held: made from the work list to be estimated; it does not start until you press Release. / מוחזקת: לא תתחיל עד שתלחץ שחרר.";
+const HELD_FIRST = "The task is held: release it first. / המשימה מוחזקת: צריך קודם לשחרר אותה.";
 
 /** Statuses a task can be Run from. */
 const RUNNABLE = new Set<InboxStatus>(["waiting", "failed", "partial", "deferred-quota"]);
@@ -2434,6 +2439,9 @@ export class TaskInbox {
     void this.pump().catch(() => undefined);
   }
 
+  /** The work list's open items for the whole-category estimate (read in the background, at most every 10 minutes). */
+  readonly workItems = workItemsCache(() => this.workList());
+
   /**
    * Claude's work list (`docs/WORK_LIST.md` on `main` of the inbox's project), for "Tasks on all your devices"
    * (work-list-sync.ts). Fetches only `main` into its remote-tracking ref and reads the file through git (nothing is
@@ -2704,7 +2712,7 @@ export class TaskInbox {
   }
 
   /** Adds a checked task to the queue and the board. */
-  private async enqueue(spec: InboxTaskSpec, boardId?: string): Promise<InboxTaskView> {
+  private async enqueue(spec: InboxTaskSpec, boardId?: string, held = false): Promise<InboxTaskView> {
     // The routing table; with the dispatcher on, an "auto" task goes to the scorer's top pick instead (D4).
     const routed = this.routeFor(spec);
     // The dispatcher's scorer may only move a clean task: a sensitive one stays where routeFor put it (Claude or local).
@@ -2723,8 +2731,24 @@ export class TaskInbox {
       ...(runBy === "claude" ? { note: this.claudeNote() } : runBy === "codex" ? { note: CODEX_NOTE } : runBy === "opus" ? { note: OPUS_WAIT_NOTE } : runBy === "local" ? { note: "Self-work takes it from the task board." } : runBy === "gemini" ? { note: "Runs by itself with the free Gemini key." } : runBy === "opencode" ? { note: opencodeNote(spec, this.oc, spec.executor === "auto") } : runBy === "gemini-code" ? { note: GEMINI_CODE_NOTE } : runBy === "ghostcli" ? { note: spec.kind === "research" ? "GhostCLI writes this research by itself (no sensitive content)." : "Runs on GhostCLI (its models, no sensitive content)." } : {}),
     };
     if (noAg) t.note = noAg;
+    if (held) {
+      t.status = "held";
+      t.note = HELD_NOTE;
+      this.saved.tasks.push(t);
+      this.trimTasks();
+      return t;
+    }
     if (boardId) t.boardId = boardId;
-    else if (this.d.board) {
+    else await this.addToBoard(t, spec, runBy);
+    this.saved.tasks.push(t);
+    this.trimTasks();
+    this.tellNew(t);
+    return t;
+  }
+
+  /** The task board's item for a new (or released) task. */
+  private async addToBoard(t: InboxTaskView, spec: InboxTaskSpec, runBy: InboxTaskView["runBy"]): Promise<void> {
+    if (this.d.board) {
       const b = await this.d.board.change("claude", [{ op: "add", title: `[Inbox ${spec.id}] ${spec.title}`, details: [`From the task inbox (tasks/${spec.id}.md on ${this.s.branch}).`, `Executor: ${runBy}${runBy === "antigravity" ? " (waits for Run on the PC)" : runBy === "gemini" ? " (automatic, free Gemini)" : runBy === "gemini-code" ? " (automatic, free Gemini key)" : runBy === "opencode" ? ` (automatic, OpenCode Go · ${opencodeModelName(opencodeModelFor({ ...spec, size: taskSize(spec) }, this.oc))})` : runBy === "claude" ? ` (Claude Code on the PC${this.cs.askRun ? ", waits for Run" : ", automatic"})` : runBy === "codex" ? " (Codex on the PC, automatic, ChatGPT plan)" : ""}.`, ...(runBy === "gemini" ? [] : [`Branch: ${t.branch}`])].join("\n"), size: boardSizeFor(spec, runBy) }]).catch(() => undefined);
       const added = b?.tasks.at(-1);
       if (added) {
@@ -2734,8 +2758,12 @@ export class TaskInbox {
         else if (spec.localOk && runBy === "opus") await this.d.board.change("roee", [{ op: "edit", id: added.id, localOk: true }]).catch(() => undefined);
       }
     }
-    this.saved.tasks.push(t);
-    this.trimTasks();
+  }
+
+  /** The ask or the notice of a task that just became runnable, and its executor's pump. */
+  private tellNew(t: InboxTaskView): void {
+    const spec = t;
+    const runBy = t.runBy;
     // An Antigravity task: the PC asks right away (on the PC and the phone); it starts only on the user's tap.
     // (A task the work loop makes is offered later, one ask at a time: see offerWaiting.)
     if (!this.feeding) {
@@ -2745,6 +2773,28 @@ export class TaskInbox {
     }
     if (runBy === "claude" && !this.cs.askRun) void this.pumpClaude().catch(() => undefined);
     if (runBy === "codex") void this.pumpCodex().catch(() => undefined);
+  }
+
+  /**
+   * Releases a held task: it takes its executor's usual waiting state (and runs as any new task would).
+   *
+   * @param id - The task.
+   */
+  async release(id: string): Promise<InboxTaskView> {
+    await this.load();
+    const t = this.find(id);
+    if (t.status !== "held") throw fail("The task is not held.", 409);
+    t.status = t.runBy === "local" || t.runBy === "opus" ? "queued" : "waiting";
+    if (t.runBy === "claude") t.note = this.claudeNote();
+    else delete t.note;
+    await this.addToBoard(t, t, t.runBy);
+    this.tellNew(t);
+    await this.save();
+    void this.pumpGemini().catch(() => undefined);
+    void this.pumpOpencode().catch(() => undefined);
+    void this.pumpGhostcli().catch(() => undefined);
+    void this.pumpGeminiCode().catch(() => undefined);
+    this.mirror([[`tasks/${t.id}.md`, taskFileText(t)]], `inbox: task ${t.id}`, "the task");
     return t;
   }
 
@@ -2820,7 +2870,7 @@ export class TaskInbox {
    *   `paths`: the task's own allowed paths (the Claude connector's `kesher_add_code`), instead of Settings' list; each must be a plain relative path
    *   inside Settings' allowed paths, or the task is refused.
    */
-  async add(input: { title: string; goal: string; executor?: string; risk?: string; check?: string; acceptance?: string; extraPaths?: string[]; paths?: string[]; maxFiles?: number; size?: string; kind?: string; source?: string; priority?: string; category?: string}): Promise<InboxTaskView> {
+  async add(input: { title: string; goal: string; executor?: string; risk?: string; check?: string; acceptance?: string; extraPaths?: string[]; paths?: string[]; maxFiles?: number; size?: string; kind?: string; source?: string; priority?: string; category?: string; held?: boolean }): Promise<InboxTaskView> {
     await this.load();
     const s = this.s;
     const title = String(input.title ?? "").trim().slice(0, 200);
@@ -2848,8 +2898,10 @@ export class TaskInbox {
     // The same checks as a file from git (the text is data either way).
     const parsed = parseTaskFile(taskFileText(spec), spec.id, s);
     if ("error" in parsed) throw fail(parsed.error, 400);
-    const t = await this.enqueue(parsed.spec);
+    const t = await this.enqueue(parsed.spec, undefined, input.held === true);
     await this.save();
+    // A held task is only saved here: no pump, no branch file, no board item until it is released.
+    if (input.held) return t;
     void this.pumpGemini().catch(() => undefined);
     void this.pumpOpencode().catch(() => undefined);
     void this.pumpGhostcli().catch(() => undefined);
@@ -5575,6 +5627,7 @@ export class TaskInbox {
     const t = this.find(id);
     // Google's terms for a personal plan: every message to Antigravity comes from the user's own press.
     if ("here" in how ? !how.here : !how.approvedBy) throw fail("On the phone, Run answers the PC's ask: tap Run on its card.", 403);
+    if (t.status === "held") throw fail(HELD_FIRST, 409);
     if (!("approvedBy" in how && how.approvedBy === "queue")) this.byHand.add(id);
     if (t.runBy === "claude") return this.startClaude(t);
     // A second press on a task that is already starting or running (a hub card and the phone's ask both tapped): nothing more to start.
@@ -7957,6 +8010,7 @@ export class TaskInbox {
     await this.load();
     const t = this.find(id);
     if (t.status === "running" || t.status === "needs-approval") throw fail("Stop it first.", 409);
+    if (t.status === "held") throw fail(HELD_FIRST, 409);
     if ((t.status === "done" || t.status === "partial") && !o.again) throw fail("It is done.", 409);
     if (to === "gemini" && t.kind !== "research") throw fail("Free Gemini does only research tasks.", 409);
     if (to === "opencode" && t.kind === "research") throw fail("OpenCode Go does only code tasks.", 409);

@@ -47,24 +47,59 @@ export function OneListDrafts(p: { drafts: readonly WorkListDraft[]; busy: boole
   );
 }
 
+/** What `GET /api/task-inbox/one-list/held` answers. */
+export interface HeldPlan {
+  missing: number;
+  room: number;
+  batch: number;
+}
+
+/**
+ * The button that splits the missing items into held tasks (each gets its own estimate; none starts until released).
+ * Two taps, and only on the computer.
+ *
+ * @param p - `plan`: what could be made; `busy`; `armed`: the first tap was made; `onCreate`: a tap.
+ */
+export function HeldSplit(p: { plan: HeldPlan; busy: boolean; armed: boolean; onCreate: () => void }) {
+  const { missing, batch } = p.plan;
+  if (!missing) return null;
+  if (!batch) return <p className="small muted">{L("הלוח מלא: סגור משימות לפני שמוסיפים מוחזקות.", "The board is full: close tasks before adding held ones.")}</p>;
+  return (
+    <div className="stack">
+      <p className="small muted">{L(`להערכה נפרדת לכל פריט: ${missing} פריטים לבנייה בלי משימה. משימה מוחזקת לא מתחילה עד שמשחררים אותה.`, `For an estimate of each item: ${missing} items to build have no task. A held task does not start until you release it.`)}</p>
+      <button type="button" className={p.armed ? "primary" : undefined} disabled={p.busy} onClick={p.onCreate}>
+        {p.busy ? L("יוצר…", "Creating…") : p.armed ? L(`אישור: צור ${batch} מוחזקות`, `Confirm: create ${batch} held`) : L(`צור ${batch} משימות מוחזקות`, `Create ${batch} held tasks`)}
+      </button>
+    </div>
+  );
+}
+
 /**
  * The folded card on the task inbox page.
  *
  * @param p.onAdded - Called after tasks were added (to load the list again).
+ * @param p.here - This is the computer itself (held tasks are made only there).
  */
-export function OneListSync({ onAdded }: { onAdded: () => void }) {
+export function OneListSync({ onAdded, here }: { onAdded: () => void; here?: boolean }) {
   const [open, setOpen] = useState(false);
   const [drafts, setDrafts] = useState<WorkListDraft[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState(false);
+  const [plan, setPlan] = useState<HeldPlan | null>(null);
+  const [heldArmed, setHeldArmed] = useState(false);
   const load = useCallback(() => {
     setFailed(false);
     void api<{ drafts: WorkListDraft[] }>("/api/task-inbox/one-list/drafts").then((r) => setDrafts(r.drafts), () => setFailed(true));
-  }, []);
+    // An older server has no held route: the button just does not show.
+    if (here) void api<HeldPlan>("/api/task-inbox/one-list/held").then(setPlan, () => setPlan(null));
+  }, [here]);
   useEffect(() => {
     if (open) load();
-    else setArmed(false);
+    else {
+      setArmed(false);
+      setHeldArmed(false);
+    }
   }, [open, load]);
   const add = () => {
     if (!armed) return setArmed(true);
@@ -80,6 +115,20 @@ export function OneListSync({ onAdded }: { onAdded: () => void }) {
       }, (e: Error) => toast(e.message))
       .finally(() => setBusy(false));
   };
+  const create = () => {
+    if (!heldArmed) return setHeldArmed(true);
+    setHeldArmed(false);
+    setBusy(true);
+    void api<{ added: string[]; failed: SyncResult["failed"]; left: number }>("/api/task-inbox/one-list/held", { method: "POST", body: { confirm: true } })
+      .then((r) => {
+        toast(r.failed.length
+          ? L(`נוצרו ${r.added.length}, נכשלו ${r.failed.length}: ${r.failed[0]!.error}`, `Created ${r.added.length}, ${r.failed.length} failed: ${r.failed[0]!.error}`)
+          : L(`נוצרו ${r.added.length} משימות מוחזקות, נשארו ${r.left}`, `Created ${r.added.length} held tasks, ${r.left} left`));
+        onAdded();
+        load();
+      }, (e: Error) => toast(e.message))
+      .finally(() => setBusy(false));
+  };
   return (
     <section className="card stack tinbox-wl">
       <button type="button" className="link row" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
@@ -89,6 +138,7 @@ export function OneListSync({ onAdded }: { onAdded: () => void }) {
       {open && failed && <ErrorRetry what={L("לא הצלחנו לקרוא את רשימת העבודה.", "The work list could not be read.")} onRetry={load} />}
       {open && !failed && !drafts && <LoadingRows what={L("את רשימת העבודה", "the work list")} />}
       {open && !failed && drafts && <OneListDrafts drafts={drafts} busy={busy} armed={armed} onAdd={add} />}
+      {open && !failed && here && plan && <HeldSplit plan={plan} busy={busy} armed={heldArmed} onCreate={create} />}
     </section>
   );
 }

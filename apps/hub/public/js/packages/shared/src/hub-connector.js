@@ -15,6 +15,7 @@ import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseAssignTo } from "./task-assign.js";
 import { cleanBuiltNote } from "./built-note.js";
 import { AGENT_STATES, ATTENTION_REASONS } from "./agent-board.js";
+import { parseCategorySet } from "./task-category.js";
 /**
  * The ops the hub may send a second time after a try without an answer: reads (nothing changes) and the ones that
  * ignore a repeat (`research` returns the number it already made, `research-move` and `cancel` set a state). `add`,
@@ -263,6 +264,16 @@ export const CONNECTOR_UPDATE_LIMITS = { notes: 8, noteChars: 160, waits: 6, wai
 export const CONNECTOR_JOB_ACTIONS = ["cancel", "retry"];
 export const CONNECTOR_JOB_KINDS = ["image", "audio", "video", "model3d", "other"];
 export const CONNECTOR_JOB_STATES = ["waiting", "running", "done", "failed", "cancelled"];
+/** The numbers of a category's parts, nothing else. */
+function categoryParts(r) {
+    const n = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
+    const items = r.items && typeof r.items === "object" ? r.items : undefined;
+    return {
+        ...Object.fromEntries(["tasks", "taskMinutes", "itemMinutes", "waiting"].flatMap((k) => (n(r[k]) !== undefined ? [[k, n(r[k])]] : []))),
+        ...(items ? { items: { S: n(items.S) ?? 0, M: n(items.M) ?? 0, L: n(items.L) ?? 0 } } : {}),
+        ...(r.coversRough === true ? { coversRough: true } : {}),
+    };
+}
 const ID = /^[\w-]{1,64}$/;
 /** A tool's name (letters, digits, underscore). */
 const TOOL_NAME = /^[a-z][a-z0-9_]{0,59}$/;
@@ -297,8 +308,9 @@ export function parseConnectorQuery(x) {
             const executor = typeof q.executor === "string" && /^[a-z][a-z-]{0,23}$/.test(q.executor) ? q.executor : undefined;
             // The tool says `kind`; a query that was parsed once already (the hub's, sealed to the PC) says `taskKind`.
             const taskKind = CONNECTOR_KINDS.find((k) => k === (q.taskKind ?? q.kind));
+            const categories = parseCategorySet(q.categories);
             const page = typeof q.page === "number" && Number.isInteger(q.page) && q.page > 1 && q.page <= 100 ? q.page : undefined;
-            return { ...base, filter, ...(executor ? { executor } : {}), ...(taskKind ? { taskKind } : {}), ...(page ? { page } : {}) };
+            return { ...base, filter, ...(executor ? { executor } : {}), ...(taskKind ? { taskKind } : {}), ...(page ? { page } : {}), ...(categories.length ? { categories } : {}) };
         }
         case "task":
             return typeof q.taskId === "string" && ID.test(q.taskId) ? { ...base, taskId: q.taskId } : null;
@@ -609,7 +621,7 @@ export function parseConnectorAnswer(x) {
             const open = num(r.open);
             const estMinutes = num(r.estMinutes);
             const etaAt = num(r.etaAt);
-            return category && open !== undefined && estMinutes !== undefined && etaAt !== undefined ? [{ category, open, estMinutes, etaAt }] : [];
+            return category && open !== undefined && estMinutes !== undefined && etaAt !== undefined ? [{ category, open, estMinutes, etaAt, ...categoryParts(r) }] : [];
         });
     }
     const ask = cleanAskAnswer(a.ask);

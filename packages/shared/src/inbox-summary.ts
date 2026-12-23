@@ -14,7 +14,7 @@ const str = (v: unknown, d = ""): string => (typeof v === "string" ? v : typeof 
 const num = (v: unknown, d = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : d);
 
 /** The statuses the page knows; anything else is shown as it came (see the page's status chip). */
-export const INBOX_STATUSES: readonly InboxStatus[] = ["waiting", "queued", "running", "needs-approval", "done", "partial", "failed", "declined", "deferred-quota", "skipped", "waiting-batch"];
+export const INBOX_STATUSES: readonly InboxStatus[] = ["waiting", "queued", "running", "needs-approval", "done", "partial", "failed", "declined", "deferred-quota", "skipped", "waiting-batch", "held"];
 
 /** An object's own keys without the `null` values (JSON `null` is not "absent", and `?? []` defaults skip it). */
 function dropNulls(o: Obj): Obj {
@@ -106,6 +106,6 @@ export function safeInboxSummary(raw: unknown): InboxSummaryState {
     busy: { ...busy, free: busy.free !== false, reasons: Array.isArray(busy.reasons) ? busy.reasons.filter((r): r is string => typeof r === "string") : [] },
     runHere: s.runHere === true,
     tasks,
-    eta: isObj(s.eta) && isObj(s.eta.tasks) && Array.isArray(s.eta.categories) ? { tasks: s.eta.tasks, categories: s.eta.categories.filter(isObj) } : undefined,
+    eta: isObj(s.eta) && isObj(s.eta.tasks) && Array.isArray(s.eta.categories) ? { tasks: s.eta.tasks, categories: s.eta.categories.filter(isObj), ...(isObj(s.eta.rollup) && Array.isArray(s.eta.rollup.categories) && isObj(s.eta.rollup.total) && isObj(s.eta.rollup.pace) ? { rollup: s.eta.rollup } : {}) } : undefined,
   } as unknown as InboxSummaryState;
 }

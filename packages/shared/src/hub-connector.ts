@@ -17,6 +17,7 @@ import { parseAssignTo, type AssignTo } from "./task-assign.js";
 import { cleanBuiltNote } from "./built-note.js";
 import type { StepNote } from "./task-steps.js";
 import { AGENT_STATES, ATTENTION_REASONS, type AgentState, type AttentionReason } from "./agent-board.js";
+import { parseCategorySet, type TaskCategory } from "./task-category.js";
 
 /** What the connector may ask a PC for (anything else is refused before it is sealed, and again on the PC). */
 export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "night" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get" | "jobs" | "job-action" | "tool-list" | "tool-call" | "tool-job" | "update" | "update-act" | "ask" | "quick-large";
@@ -210,6 +211,8 @@ export interface ConnectorQuery {
   executor?: string;
   /** `tasks`: only this kind of task (see {@link ConnectorKind}). */
   taskKind?: ConnectorKind;
+  /** `tasks`: also one summed time left for these categories together. */
+  categories?: TaskCategory[];
   /** `tasks`: which page of the list (1, the default, is the newest {@link CONNECTOR_LIMITS.tasks}). */
   page?: number;
   /** `add`: put the new task at the head of its executor's line (the inbox's `priority: high`, 18.12: it got place 295). */
@@ -546,6 +549,35 @@ export interface ConnectorApproval {
   at?: string;
 }
 
+/** One category's time left as the connector carries it; the parts are absent from an older PC. */
+export interface ConnectorCategoryEta {
+  category: string;
+  open: number;
+  estMinutes: number;
+  etaAt: number;
+  /** Board tasks in the time (measured), and their minutes. */
+  tasks?: number;
+  taskMinutes?: number;
+  /** Work-list items with no task, by size, and their minutes. */
+  items?: { S: number; M: number; L: number };
+  itemMinutes?: number;
+  /** Waiting for the owner or a device: not in the time. */
+  waiting?: number;
+  /** The list's items replace the hand-written rough figure. */
+  coversRough?: boolean;
+}
+
+/** The numbers of a category's parts, nothing else. */
+function categoryParts(r: Record<string, unknown>): Partial<ConnectorCategoryEta> {
+  const n = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
+  const items = r.items && typeof r.items === "object" ? (r.items as Record<string, unknown>) : undefined;
+  return {
+    ...Object.fromEntries((["tasks", "taskMinutes", "itemMinutes", "waiting"] as const).flatMap((k) => (n(r[k]) !== undefined ? [[k, n(r[k])]] : []))),
+    ...(items ? { items: { S: n(items.S) ?? 0, M: n(items.M) ?? 0, L: n(items.L) ?? 0 } } : {}),
+    ...(r.coversRough === true ? { coversRough: true } : {}),
+  };
+}
+
 /** The PC's answer (sealed to the hub). `ok: false` carries why in `text` (a short line). */
 export interface ConnectorAnswer {
   queryId: string;
@@ -553,7 +585,7 @@ export interface ConnectorAnswer {
   text?: string;
   tasks?: ConnectorTaskRow[];
   /** `tasks`: the time left per WORK_LIST category (open tasks, minutes, clock time). */
-  categoryEta?: Array<{ category: string; open: number; estMinutes: number; etaAt: number }>;
+  categoryEta?: ConnectorCategoryEta[];
   task?: ConnectorTaskDetail;
   quotas?: ProviderQuota[];
   agents?: ConnectorAgent[];
@@ -607,8 +639,9 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
       const executor = typeof q.executor === "string" && /^[a-z][a-z-]{0,23}$/.test(q.executor) ? q.executor : undefined;
       // The tool says `kind`; a query that was parsed once already (the hub's, sealed to the PC) says `taskKind`.
       const taskKind = CONNECTOR_KINDS.find((k) => k === (q.taskKind ?? q.kind));
+      const categories = parseCategorySet(q.categories);
       const page = typeof q.page === "number" && Number.isInteger(q.page) && q.page > 1 && q.page <= 100 ? q.page : undefined;
-      return { ...base, filter, ...(executor ? { executor } : {}), ...(taskKind ? { taskKind } : {}), ...(page ? { page } : {}) };
+      return { ...base, filter, ...(executor ? { executor } : {}), ...(taskKind ? { taskKind } : {}), ...(page ? { page } : {}), ...(categories.length ? { categories } : {}) };
     }
     case "task":
       return typeof q.taskId === "string" && ID.test(q.taskId) ? { ...base, taskId: q.taskId } : null;
@@ -888,7 +921,7 @@ export function parseConnectorAnswer(x: unknown): ConnectorAnswer | null {
       const open = num(r.open);
       const estMinutes = num(r.estMinutes);
       const etaAt = num(r.etaAt);
-      return category && open !== undefined && estMinutes !== undefined && etaAt !== undefined ? [{ category, open, estMinutes, etaAt }] : [];
+      return category && open !== undefined && estMinutes !== undefined && etaAt !== undefined ? [{ category, open, estMinutes, etaAt, ...categoryParts(r) }] : [];
     });
   }
   const ask = cleanAskAnswer(a.ask);

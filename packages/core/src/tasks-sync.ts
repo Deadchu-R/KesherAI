@@ -195,6 +195,7 @@ function runState(t: InboxTaskView): SyncRunState {
     case "queued":
     case "deferred-quota":
     case "waiting-batch":
+    case "held":
       return "waiting";
     case "running":
     case "needs-approval":

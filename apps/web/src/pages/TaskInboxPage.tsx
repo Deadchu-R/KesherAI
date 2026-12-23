@@ -209,6 +209,7 @@ function statusChip(t: InboxTaskSummary): { text: string; cls: string } {
     "deferred-quota": ["⏸ נדחה: מכסה", "⏸ Deferred: quota", "warn"],
     skipped: ["דולג", "Skipped", ""],
     "waiting-batch": ["⏳ ממתין ל-Batch (חצי מחיר)", "⏳ Waiting for batch (half price)", "run"],
+    held: ["⏸ מוחזקת", "⏸ Held", "warn"],
   };
   // Marked "already built" by the owner: done without a run (the feature was found in the code).
   if (t.status === "done" && t.built) return { text: L("✓ כבר נבנה", "✓ Already built"), cls: "good" };
@@ -450,7 +451,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
   const inFilter = (t: InboxTaskSummary, f: typeof filter): boolean =>
     f === "all" ? true
     : f === "open" ? !ENDED.includes(t.status)
-    : f === "waiting" ? t.status === "waiting" || t.status === "queued" || t.status === "deferred-quota"
+    : f === "waiting" ? t.status === "waiting" || t.status === "queued" || t.status === "deferred-quota" || t.status === "held"
     : f === "running" ? t.status === "running"
     : f === "ask" ? t.status === "needs-approval" || !!t.runAsk
     : ENDED.includes(t.status);
@@ -610,7 +611,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
 
       {chat && <DispatchChat s={s} onClose={() => setChat(false)} onChanged={load} />}
       <WorkListSend onSent={load} />
-      <OneListSync onAdded={load} />
+      <OneListSync onAdded={load} here={s.runHere} />
 
       <div className="row wrap small tinbox-legend">
         <span><span className="tinbox-ex agy">✦ Antigravity</span> {L("3–15 קבצים, משימה מוגדרת עם בדיקה", "3–15 files, a defined task with a check")}</span>
@@ -880,12 +881,13 @@ export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAss
           ? <><span className="tinbox-chip">{L(`בתור #${t.queued}`, `Queued #${t.queued}`)}</span><button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/unqueue`)}>{L("הסר מהתור", "Take out")}</button></>
           : <button type="button" className={busyRun ? "primary" : ""} disabled={busy} onClick={() => { clearBusy?.(); void act(`/api/task-inbox/tasks/${t.id}/queue`); }}>＋ {L("הוסף לתור", "Add to queue")}</button>)}
         {t.status === "waiting" && <button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/skip`)}>{L("דלג", "Skip")}</button>}
+        {t.status === "held" && <><button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/release`)}>{L("שחרר", "Release")}</button><button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/skip`)}>{L("דלג", "Skip")}</button></>}
         <BuiltButton t={t} busy={busy} act={act} />
         {t.order && <WhyButton t={t} exploration={dispatchConfigOf(state.settings.dispatch).exploration} />}
         {t.status === "done" && <button type="button" onClick={copy}>📋 {L("העתק ל-Claude", "Copy for Claude")}</button>}
         {t.runBy === "opus" && t.status === "queued" && <span className="small muted">{L("Claude מריץ", "Claude runs it")}</span>}
         {["running", "needs-approval", "partial", "failed", "deferred-quota", "declined"].includes(t.status) && <button type="button" onClick={open}>{L("פתח", "Open")}</button>}
-        {t.status !== "declined" && t.status !== "skipped" && <AssignPicker id={t.id} current={assignOfExecutor(t.runBy, t.model)} onDone={onAssigned} {...modelProp(t, state)} {...codexProp(t)} {...onlyProp(t)} />}
+        {t.status !== "declined" && t.status !== "skipped" && t.status !== "held" && <AssignPicker id={t.id} current={assignOfExecutor(t.runBy, t.model)} onDone={onAssigned} {...modelProp(t, state)} {...codexProp(t)} {...onlyProp(t)} />}
       </span>
     </div>
   );

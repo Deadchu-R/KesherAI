@@ -149,6 +149,7 @@ export const MCP_TOOLS = [
         filter: { type: "string", enum: ["open", "running", "ended", "all"], description: "Which tasks (default all)." },
         kind: { type: "string", enum: [...CONNECTOR_KINDS], description: "Only this kind of task." },
         executor: { type: "string", description: "Only this executor's tasks: antigravity, local, opencode, ghostcli, gemini, claude." },
+        categories: { type: "string", description: "Also one summed time estimate for these work categories together, e.g. \"0a, 0b, 16\".", maxLength: 200 },
         since: SINCE_SCHEMA,
         summary: { type: "boolean", description: "Token saver: only counts by state plus the tasks that need action (waiting for the owner, failed, partial)." },
         limit: { type: "integer", minimum: 1, maximum: 200, description: "Token saver: only the newest N rows." },
@@ -489,7 +490,7 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
     case "kesher_tasks": {
       const fault = sinceFault(args.since) ?? fieldsFault(args.fields, TASK_LIST_FIELDS);
       if (fault) return toolError(fault);
-      return viaPc(hub, grantId, args, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind, page: args.page }, (a, pc) => ({
+      return viaPc(hub, grantId, args, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind, page: args.page, categories: args.categories }, (a, pc) => ({
         data: { pc, tasks: a.tasks ?? [], ...(a.categoryEta?.length ? { categoryEta: a.categoryEta } : {}), ...(a.text ? { text: a.text } : {}) },
         text: a.text ? `${tasksShapedText(a.tasks ?? [], { ...args, now: a.at })}\n${a.text}` : tasksShapedText(a.tasks ?? [], { ...args, now: a.at }),
       }));

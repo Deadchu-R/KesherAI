@@ -389,6 +389,7 @@ export function inboxSnapshot(t: InboxTaskView, ask: InboxRunAsk | undefined, in
       queued: "queued",
       "deferred-quota": "queued",
       "waiting-batch": "queued",
+      held: "queued",
       running: "running",
       "needs-approval": "waiting",
       done: "done",

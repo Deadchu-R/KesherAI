@@ -1,4 +1,5 @@
-import { namesWorkItem, workItemLineOf, workListLines, type InboxTaskView, type OneListItem, type OneListTask, type WorkListItem } from "@kesher/shared";
+import { isRealRun, namesWorkItem, openWorkItems, sizePace, type OpenWorkItem, type RollupTask, type SizePace, type WorkSize, workItemLineOf, workListLines, type InboxTaskView, type OneListItem, type OneListTask, type WorkListItem } from "@kesher/shared";
+import { OWNER_HELD, taskSize } from "./task-inbox.js";
 
 /** The board's tasks as the report reads them (the saved category, the text where a WORK_LIST anchor may be named). */
 export function oneListTasksOf(tasks: readonly InboxTaskView[]): OneListTask[] {
@@ -40,5 +41,59 @@ export function workLineReader(read: () => Promise<string | undefined>, ttlMs = 
         });
     }
     return (t) => workItemLineOf(t, items);
+  };
+}
+
+/** The board's tasks as the whole-category rollup reads them. */
+export function rollupTasksOf(tasks: readonly InboxTaskView[], runMinutes: ReadonlyMap<string, number>): RollupTask[] {
+  return tasks.map((t) => ({ id: t.id, status: t.status, title: t.title, goal: t.goal, ...(t.note ? { note: t.note, waitsForOwner: t.note.startsWith(OWNER_HELD) } : {}), ...(t.category ? { category: t.category } : {}), ...(runMinutes.has(t.id) ? { runMinutes: runMinutes.get(t.id)! } : {}) }));
+}
+
+/** The measured time per task size, from the finished tasks' real runs. */
+export function paceOf(tasks: readonly InboxTaskView[]): Record<WorkSize, SizePace> {
+  return sizePace(tasks.flatMap((t) => {
+    if ((t.status !== "done" && t.status !== "partial") || !t.startedAt || !t.endedAt) return [];
+    const run = { size: taskSize(t), ms: t.endedAt - t.startedAt, ...(t.steps ? { steps: t.steps } : {}) };
+    return isRealRun(run) ? [run] : [];
+  }));
+}
+
+/**
+ * The work list's open items, read and parsed at most every 10 minutes (the read goes through git). `now` never waits:
+ * it gives the last items and reads again in the background. `fresh` waits for a read that is due.
+ *
+ * @param read - Reads `docs/WORK_LIST.md`.
+ */
+export function workItemsCache(read: () => Promise<string | undefined>, ttlMs = 10 * 60_000, now: () => number = Date.now): { now: () => OpenWorkItem[]; fresh: () => Promise<OpenWorkItem[]> } {
+  let items: OpenWorkItem[] = [];
+  let text: string | undefined;
+  let at: number | undefined;
+  let reading: Promise<void> | undefined;
+  const refresh = (): Promise<void> | undefined => {
+    if (reading || (at !== undefined && now() - at < ttlMs)) return reading;
+    reading = read()
+      .then((md) => {
+        // The same text is not parsed again.
+        if (md !== undefined && md !== text) {
+          text = md;
+          items = openWorkItems(md);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        at = now();
+        reading = undefined;
+      });
+    return reading;
+  };
+  return {
+    now: () => {
+      void refresh();
+      return items;
+    },
+    fresh: async () => {
+      await refresh();
+      return items;
+    },
   };
 }

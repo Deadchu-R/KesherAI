@@ -1,4 +1,5 @@
-import { categoryLabel, ROUGH_MARK, ROUGH_WORK, TASK_CATEGORY_NAMES, type InboxEta, type TaskCategory } from "@kesher/shared";
+import { useState } from "react";
+import { categoryLabel, ROUGH_MARK, ROUGH_WORK, TASK_CATEGORY_NAMES, sumRows, WORK_SIZES, type InboxEta, type SizePace, type TaskCategory, type WorkRow } from "@kesher/shared";
 import { getLocale, he$ } from "../i18n";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -22,15 +23,42 @@ export function etaText(estMinutes: number, etaAt: number): string {
   return L(`נשאר ${minutes(estMinutes)} · סיום ${finish(etaAt)}`, `${minutes(estMinutes)} left · done ${finish(etaAt)}`);
 }
 
+/** One category's (or the total) row: the time, its measured and by-size parts, and what waits for the owner. */
+function Row({ r, label, pick }: { r: WorkRow; label: string; pick?: { on: boolean; flip: () => void } }) {
+  const n = r.items.S + r.items.M + r.items.L;
+  return (
+    <div className="tinbox-eta-row">
+      <label className={pick ? "tinbox-eta-pick" : undefined}>
+        {pick && <input type="checkbox" checked={pick.on} onChange={pick.flip} />}
+        <span><b><bdi>{label}</bdi></b> · {r.estMinutes ? minutes(r.estMinutes) : L("אין מה לתזמן", "nothing to time")}</span>
+      </label>
+      {r.tasks > 0 && <div className="muted">{L(`נמדד: ${r.tasks} משימות בלוח · ${minutes(r.taskMinutes)}`, `Measured: ${r.tasks} board tasks · ${minutes(r.taskMinutes)}`)}</div>}
+      {n > 0 && <div className="muted">{L(`לפי גודל: ${n} פריטים בלי משימה · ${minutes(r.itemMinutes)}`, `By size: ${n} items with no task · ${minutes(r.itemMinutes)}`)} <bdi>({WORK_SIZES.filter((s) => r.items[s]).map((s) => `${s} ${r.items[s]}`).join(", ")})</bdi></div>}
+      {r.waiting > 0 && <div className="warn">{L(`מחכים לך: ${r.waiting} פריטים (לא בזמן)`, `Waiting for you: ${r.waiting} items (not in the time)`)}</div>}
+    </div>
+  );
+}
+
+/** Where a size's minutes come from. */
+function paceBasis(p: SizePace): string {
+  if (p.basis === "measured") return L(`נמדד מ-${p.samples} משימות`, `measured from ${p.samples} tasks`);
+  if (p.basis === "scaled") return L("מחושב מכל המשימות שהסתיימו", "worked out from all finished tasks");
+  return L("ברירת מחדל, אין היסטוריה", "default, no history");
+}
+
 /**
- * The time left: for the tasks now listed, per category over every open task, and the rough rows of work not yet split
- * into tasks (shared rough-work.ts).
+ * The time left: for the tasks now listed, per whole category (open tasks and work-list items with no task), the total,
+ * and the rough rows of work the list does not cover (shared rough-work.ts).
  *
  * @param eta - The server's estimates.
  * @param ids - The ids of the tasks the list shows now.
  */
 export function TimeLeftCard({ eta, ids }: { eta: InboxEta; ids: readonly string[] }) {
   const listed = ids.flatMap((id) => (Object.hasOwn(eta.tasks, id) ? [eta.tasks[id]!] : []));
+  const roll = eta.rollup;
+  const [picked, setPicked] = useState<readonly string[]>([]);
+  const set = roll?.categories.filter((c) => picked.includes(c.category)) ?? [];
+  const flip = (c: string) => setPicked((p) => (p.includes(c) ? p.filter((x) => x !== c) : [...p, c]));
   const last = listed.reduce((a, b) => (b.etaAt > a.etaAt ? b : a), { estMinutes: 0, etaAt: 0 });
   const name = (c: string) => (Object.hasOwn(TASK_CATEGORY_NAMES, c) ? categoryLabel(c as TaskCategory, getLocale() === "he") : c === "other" ? L("אחר", "other") : c);
   return (
@@ -39,10 +67,20 @@ export function TimeLeftCard({ eta, ids }: { eta: InboxEta; ids: readonly string
         <b>{L("זמן שנותר (הערכה)", "Time left (estimate)")}</b>
         {listed.length > 0 && <span className="muted"> · {L(`פתוחות ברשימה: ${listed.length}`, `listed: ${listed.length} open`)} · {etaText(last.estMinutes, last.etaAt)}</span>}
       </summary>
-      {eta.categories.map((c) => (
+      {roll ? (
+        <>
+          <Row r={roll.total} label={L("סך הכול", "Total")} />
+          {set.length > 0
+            ? <div className="tinbox-eta-set" role="status"><Row r={sumRows(set, Date.now())} label={L(`נבחרו ${set.length}: ${set.map((c) => name(c.category)).join(" + ")}`, `${set.length} selected: ${set.map((c) => name(c.category)).join(" + ")}`)} /><button type="button" className="link" onClick={() => setPicked([])}>{L("נקה בחירה", "Clear selection")}</button></div>
+            : <div className="muted">{L("סמן קטגוריות כדי לראות סכום של כמה יחד.", "Tick categories to see several summed together.")}</div>}
+          {roll.categories.map((c) => <Row key={c.category} r={c} label={name(c.category)} pick={{ on: picked.includes(c.category), flip: () => flip(c.category) }} />)}
+          <div className="muted">{L("זמן עבודה של סוכן, משימה אחת בכל פעם. ", "Agent time, one task at a time. ")}{!roll.listRead && L("רשימת העבודה עוד לא נקראה: רק משימות בלוח.", "The work list is not read yet: board tasks only.")}</div>
+          {roll.listRead && <div className="muted">{L("זמן לפריט לפי גודל: ", "Time per item by size: ")}{WORK_SIZES.map((s) => <div key={s}>{s} · {minutes(Math.round(roll.pace[s].minutes))} · {paceBasis(roll.pace[s])}</div>)}{L(`פריטים בלי סימון גודל נספרים כ-M (${roll.unmarked}); מה שנשאר מפריט שנבנה (🟨) כ-S.`, `Items with no size mark count as M (${roll.unmarked}); what is left of a built (🟨) item as S.`)}</div>}
+        </>
+      ) : eta.categories.map((c) => (
         <div key={c.category}><bdi>{name(c.category)}</bdi> · {L(`פתוחות: ${c.open}`, `${c.open} open`)} · {etaText(c.estMinutes, c.etaAt)}</div>
       ))}
-      {ROUGH_WORK.map((w) => (
+      {ROUGH_WORK.filter((w) => w.category !== "16" || !roll?.categories.some((c) => c.coversRough)).map((w) => (
         <div key={w.category + w.name.en}>
           <div><bdi>{w.label}</bdi> · <bdi>{L(w.name.he, w.name.en)}</bdi> · {L(`~${w.hours} שעות סוכן`, `~${w.hours} agent-hours`)} · <span className="tinbox-chip">{L(ROUGH_MARK.he, ROUGH_MARK.en)}</span></div>
           <div className="muted">{L("בסיס: ", "Basis: ")}{L(w.basis.he, w.basis.en)} ({w.date})</div>

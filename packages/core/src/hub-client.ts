@@ -224,6 +224,7 @@ export interface HubClientDeps {
   geminiBatch?: ConnectorDeps["geminiBatch"];
   /** The connector's research kinds, move and cancel (see {@link ConnectorDeps}). */
   researchModes?: ConnectorDeps["researchModes"];
+  workItems?: ConnectorDeps["workItems"];
   /** A task's review for `kesher_task` (read only; see {@link ConnectorDeps}). */
   review?: ConnectorDeps["review"];
   /** The "Model jobs" view (comfy-jobs.ts; see {@link ConnectorDeps}). */
@@ -395,6 +396,8 @@ const INBOX_REPORTED = 40;
 const INBOX_STATE: Record<InboxTaskView["status"], HubInboxState> = {
   waiting: "waiting",
   queued: "waiting",
+  // Held (made from the work list): waits for Release on the PC.
+  held: "waiting",
   // A free-Gemini task deferred by its quota is mapped to "deferred" in hubInboxTask; Antigravity's waits for Run.
   "deferred-quota": "waiting-run",
   running: "running",
@@ -614,6 +617,7 @@ export class HubClient {
         ...(deps.addResearch ? { addResearch: deps.addResearch } : {}),
         ...(deps.geminiBatch ? { geminiBatch: deps.geminiBatch } : {}),
         ...(deps.researchModes ? { researchModes: deps.researchModes } : {}),
+        ...(deps.workItems ? { workItems: deps.workItems } : {}),
         ...(deps.review ? { review: deps.review } : {}),
         ...(deps.moveResearch ? { moveResearch: deps.moveResearch } : {}),
         ...(deps.cancelResearch ? { cancelResearch: deps.cancelResearch } : {}),

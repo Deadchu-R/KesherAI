@@ -135,3 +135,10 @@ export function categoryOf(t: { category?: TaskCategory; categoryManual?: boolea
 export function categoryIsGuessed(t: { category?: TaskCategory; categoryManual?: boolean; title?: string }): boolean {
   return !(t.category && isTaskCategory(t.category)) && categoryFromTitle(t.title) === undefined;
 }
+
+/** The categories a list names ("0a, 0b, 16"): numbers as the work list writes them, or the word ids. */
+export function parseCategorySet(x: unknown): TaskCategory[] {
+  const words = Array.isArray(x) ? x.map(String) : typeof x === "string" ? x.slice(0, 200).split(/[\s,+]+/) : [];
+  const ids = words.map((w) => w.trim().toLowerCase()).flatMap((w) => (isTaskCategory(w) ? [w] : (categoryFromTitle(`${w}:`) ?? [])));
+  return [...new Set(ids)].sort((a, b) => categoryRank(a) - categoryRank(b));
+}

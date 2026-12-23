@@ -6208,3 +6208,8 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 /* Time left (TimeLeftCard.tsx). */
 .tinbox-timeleft { display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
 details.tinbox-timeleft > summary { cursor: pointer; display: block; }
+.tinbox-eta-row { padding-block: 2px; border-bottom: 1px solid var(--border-strong); }
+.tinbox-eta-row .warn { color: var(--warn); }
+.tinbox-eta-pick { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
+.tinbox-eta-pick input { flex: none; }
+.tinbox-eta-set { border: 1px solid var(--border-strong); border-radius: 12px; padding: 6px 10px; }

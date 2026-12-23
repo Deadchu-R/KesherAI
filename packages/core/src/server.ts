@@ -1689,6 +1689,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       }),
     // Research kinds, "move between Research and Deep Research" (the same code as the card's button) and cancel of a waiting prompt.
     researchModes: () => geminiReader.researchModes(),
+    // At most 5 s for the work list (a git read); after that the last read serves.
+    ...(taskInbox ? { workItems: () => Promise.race([taskInbox.workItems.fresh(), new Promise<ReturnType<typeof taskInbox.workItems.now>>((r) => setTimeout(() => r(taskInbox.workItems.now()), 5_000).unref())]) } : {}),
     review: (id) => taskInbox.review(id),
     moveResearch: async (ref, deep) => {
       const id = await geminiReader.promptIdFor(ref);
