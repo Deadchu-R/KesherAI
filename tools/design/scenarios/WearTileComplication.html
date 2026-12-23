@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WearTileComplication — אריח ותצוגת שעון</title>
+<style>
+:root {
+  --bg: #121213; --panel: #18181a; --panel-2: #1f1f22;
+  --border: rgb(255 255 255 / 0.07); --border-strong: rgb(255 255 255 / 0.12);
+  --text: #ededee; --text-2: #c6c6cb; --muted: #94949c;
+  --accent: #98a3ff; --accent-ink: #121213; --accent-soft: rgb(152 163 255 / 0.13);
+  --good: #6fd3a5; --warn: #f2b66d; --bad: #f08a8a;
+  --radius: 16px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 15px/1.5 system-ui, "Segoe UI", Arial, sans-serif; overflow-x: hidden; }
+main { max-width: 1280px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 18px; font-weight: 600; margin: 0 0 12px; }
+p { margin: 0 0 12px; color: var(--text-2); }
+.muted { color: var(--muted); }
+section { margin-top: 28px; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; min-width: 0; }
+.cap { font-size: 13px; color: var(--muted); margin-top: 10px; text-align: center; }
+.watch {
+  width: 192px; height: 192px; max-width: 100%; margin: 0 auto; border-radius: 50%;
+  background: #000; border: 2px solid var(--border-strong);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px; padding: 28px; text-align: center;
+}
+.watch.sq { border-radius: 36px; }
+.big { font-size: 44px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.lbl { font-size: 13px; color: var(--text-2); }
+.title2 { font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.btn { min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--border-strong);
+  background: var(--panel-2); color: var(--text); font: inherit; font-size: 13px; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.btn.danger { color: var(--bad); }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 13px; border: 1px solid var(--border-strong); }
+.chip.good { color: var(--good); } .chip.warn { color: var(--warn); } .chip.bad { color: var(--bad); }
+.ring { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--accent-soft); border-top-color: var(--accent); }
+bdi { unicode-bidi: isolate; }
+.chat { max-width: 560px; display: flex; flex-direction: column; gap: 10px; }
+.msg { background: var(--panel-2); border-radius: 12px; padding: 10px 14px; max-width: 85%; }
+.msg.me { align-self: flex-start; background: var(--accent-soft); }
+.live { border-color: var(--accent); background: var(--panel); }
+.live .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.live .count { font-size: 28px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.live .acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+@media (min-width: 900px) { main { padding: 32px 32px 64px; } .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } }
+@media (prefers-reduced-motion: no-preference) { .btn { transition: background 160ms ease-out; } .btn:hover { background: var(--accent-soft); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>WearTileComplication — אריח ותצוגת שעון</h1>
+  <p>מספר האישורים הממתינים על השעון. אישור רגיל מאשרים בשעון; אישור בסיכון גבוה רק דוחים או פותחים בטלפון.</p>
+
+  <section id="complication">
+    <h2>תצוגת שעון (Complication)</h2>
+    <div class="grid">
+      <div><div class="watch"><div class="big">3</div><div class="lbl">ממתינים</div></div><div class="cap">עגול: יש ממתינים</div></div>
+      <div><div class="watch"><div class="big" style="color:var(--good)" aria-hidden="true">✓</div><div class="lbl">הכול פנוי</div></div><div class="cap">עגול: אין ממתינים</div></div>
+      <div><div class="watch sq"><div class="big">3</div><div class="lbl">ממתינים</div></div><div class="cap">מרובע</div></div>
+    </div>
+  </section>
+
+  <section id="tile">
+    <h2>אריח (Tile)</h2>
+    <div class="grid">
+      <div><div class="watch"><div class="big">3</div><div class="title2">מחיקת תיקייה בכונן D</div>
+        <div class="row"><button class="btn primary">פתח</button><button class="btn danger">דחה</button></div></div><div class="cap">עם פריט ראשון</div></div>
+      <div><div class="watch"><div class="big" style="color:var(--good)" aria-hidden="true">✓</div><div class="lbl">הכול פנוי</div></div><div class="cap">אריח ריק</div></div>
+      <div><div class="watch"><div class="lbl">הטלפון רחוק</div><span class="chip warn">לא מחובר</span></div><div class="cap">לא מחובר</div></div>
+    </div>
+  </section>
+
+  <section id="approval">
+    <h2>מסך אישור</h2>
+    <div class="grid">
+      <div><div class="watch"><div class="ring" aria-hidden="true"></div><div class="title2">להריץ בדיקות בפרויקט</div>
+        <div class="row"><button class="btn primary">אשר</button><button class="btn danger">דחה</button></div></div><div class="cap">פעולה רגילה</div></div>
+      <div><div class="watch"><span class="chip bad">סיכון גבוה</span><div class="lbl">סיכון גבוה: אשר בטלפון</div>
+        <div class="row"><button class="btn danger">דחה</button><button class="btn">פתח בטלפון</button></div></div><div class="cap">סיכון גבוה: בלי אישור</div></div>
+      <div><div class="watch"><div class="lbl">פתח את השעון כדי לענות</div></div><div class="cap">שעון נעול</div></div>
+    </div>
+  </section>
+
+  <section id="phone">
+    <h2>כרטיס "שעון" בהגדרות</h2>
+    <div class="two">
+      <div class="card">
+        <div class="head" style="display:flex;justify-content:space-between;gap:8px;align-items:center"><strong>שעון</strong><span class="chip good">מזווג</span></div>
+        <p class="muted">ממתינים כעת: <strong class="live" style="border:0">3</strong></p>
+        <p class="muted">אישור בסיכון גבוה אי אפשר לאשר בשעון; רק לדחות או לפתוח בטלפון (<bdi dir="ltr">kesherai://open</bdi>).</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="in-chat">
+    <h2>בתוך הצ'אט</h2>
+    <div class="chat">
+      <div class="msg me">יש משהו שמחכה לאישור?</div>
+      <div class="card live">
+        <div class="head"><strong>אישורים בשעון</strong><span class="chip warn">ממתינים</span></div>
+        <div class="count">3</div>
+        <div class="muted title2">הראשון: מחיקת תיקייה בכונן D</div>
+        <div class="acts"><button class="btn primary">פתח את האישורים</button><button class="btn">דחה</button></div>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>
