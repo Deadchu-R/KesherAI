@@ -339,8 +339,9 @@ tells anything yet, and no `onEvent` is set.
 - Unity asset (K69): `GET /api/unity/asset` (`port/unity_scene.rs`).
 - Godot scene and asset (K70): `GET /api/godot/scene` and `/asset` (`port/godot_scene.rs`, with `readTscn`); scenes over
   16 MB, unusual paths and number spellings are declined.
-- A chat's files (K43): `GET /api/conversations/:id/files` and `/files/download` (`port/files.rs`). The app finds the
-  chat and names its folder in `x-kesher-folder`.
+- A chat's files (K43): `GET /api/conversations/:id/files`, `/files/download` and `/files/preview` (`port/files.rs`).
+  The app finds the chat and names its folder in `x-kesher-folder`. A preview of a PDF, Word or ZIP file or a folder, a
+  text that is not UTF-8 and anything the app answers with an error are declined.
 Identity test: `packages/core/src/kesherd-port-bytes.test.ts` (with `KESHERD_BIN`).
 
 ## The built web files (`--web-dir`)
@@ -507,9 +508,9 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K38 | 6 | - | running turns and approvals (D5) |
 | K39 | 5 | - | live chats (D5) |
 | K40 | 2.5 | - | import: live chats (D5) |
-| K41 | 4.5 | - | settings (D3) |
+| K41 | 2 | - | settings writes (D3 step 2), running models |
 | K42 | 6 | TLS (update check) | jobs (D5) |
-| K43 | 2.5 | - (zip avoidable) | writes: one owner (D2); zip and pictures stay TS |
+| K43 | 2 | - (zip avoidable) | writes: one owner (D2); zip and pictures stay TS |
 | K44 | 3 | - | live rooms and locks (D5) |
 | K45 | 5 | randomness (avoidable) | guest sessions (D5) |
 | K46 | 4 | - | running helpers and commands (D5) |
@@ -678,7 +679,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K40 | chat search and chat import routes (part built: the search across chats) | M | 5 | Claude | port/library_import.rs | routes/library.ts (/api/search, /api/import/*); import-session.ts | HTTP replay: status, body, files | K30, K31 |
 | K41 | permissions, web filter, model team, router and effort settings routes (part built: the settings' reads and the changes that replace a value, design D3; left: model router and light jobs (running models and memory), debate, model team, permission and general settings changes) | M | 5 | Claude | port/library_prefs.rs | routes/library.ts (/api/permissions*, web-filter, model-team, model-router, light-jobs, debate, effort, chat-bar, settings) | HTTP replay: status, body, files | K30 |
 | K42 | update and version routes | M | 6 | Claude | port/library_updates.rs | routes/library.ts (/api/version, /api/updates*, /api/jobs, quick-install) | HTTP replay: status, body, files | K30 |
-| K43 | files of a chat: list, read and write routes (part built: the list and downloads) | M | 4 | Claude | port/files.rs | routes/files.ts, routes/editor-upload.ts; editor-upload.ts | HTTP replay: status, body, files; images and zip stay in TypeScript | K30 |
+| K43 | files of a chat: list, read and write routes (part built: the list, downloads and previews; left: uploads and writes (one owner, D2); ZIP, PDF, Word and folder previews and media work stay in TypeScript) | M | 4 | Claude | port/files.rs | routes/files.ts, routes/editor-upload.ts; editor-upload.ts | HTTP replay: status, body, files; images and zip stay in TypeScript | K30 |
 | K44 | shared chats, shares, rooms and collaboration lock routes (part built: the owner's share list and a chat's share) | M | 4 | Claude | port/shared_chat.rs | routes/shared-chat.ts, routes/shares.ts, routes/rooms.ts, routes/collab-locks.ts; collab-lock-store.ts | HTTP replay: status, body, files | K30 |
 | K45 | project invites and guest routes | M | 5 | Claude | port/guests.rs | routes/guests.ts; guest-scenes.ts | HTTP replay: status, body, files; refused requests compared too | K30 |
 | K46 | chat side reports: coach, chat checks, chat reports, background commands, helpers | M | 4 | GhostCLI/Codex | port/chat_reports.rs | routes/chat-checks.ts, routes/coach.ts, routes/chat-reports.ts, routes/background.ts, routes/helpers.ts | HTTP replay: status, body, files | K30 |

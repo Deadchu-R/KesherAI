@@ -1,7 +1,8 @@
 /** The identity check of the routes of bytes, events and Godot scenes moved to kesherd (design D6). */
+import { crc32, deflateRawSync } from "node:zlib";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -108,6 +109,73 @@ test("a chat's files: the list and a download equal the app's", { skip }, async 
     assert.deepEqual([there.statusCode, there.body, there.headers["content-disposition"]], [200, here.body, here.headers["content-disposition"]], url);
   }
   assert.equal(asked.mock.callCount(), 2);
+});
+
+/** A small zip (deflated entries), the way Office writes one. */
+function zip(files: Record<string, string>): Buffer {
+  const locals: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const raw = Buffer.from(text, "utf8");
+    const packed = deflateRawSync(raw);
+    const n = Buffer.from(name, "utf8");
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(crc32(raw), 14);
+    local.writeUInt32LE(packed.length, 18);
+    local.writeUInt32LE(raw.length, 22);
+    local.writeUInt16LE(n.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(crc32(raw), 16);
+    central.writeUInt32LE(packed.length, 20);
+    central.writeUInt32LE(raw.length, 24);
+    central.writeUInt16LE(n.length, 28);
+    central.writeUInt32LE(offset, 42);
+    locals.push(local, n, packed);
+    centrals.push(central, n);
+    offset += 30 + n.length + packed.length;
+  }
+  const dir = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(Object.keys(files).length, 8);
+  end.writeUInt16LE(Object.keys(files).length, 10);
+  end.writeUInt32LE(dir.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, dir, end]);
+}
+
+const XLSX = zip({
+  "xl/workbook.xml": '<workbook><sheets><sheet name="Budget &amp; plan" sheetId="1" r:id="rId1"/><sheet name="Empty" sheetId="2" r:id="rId2"/></sheets></workbook>',
+  "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="rId1" Type="x" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="x" Target="/xl/worksheets/sheet2.xml"/></Relationships>',
+  "xl/sharedStrings.xml": "<sst><si><t>Item</t></si><si><t>Cost</t></si><si><r><t>Rent </t></r><r><t>(monthly)</t></r></si><si><t>שכירות</t></si></sst>",
+  "xl/worksheets/sheet1.xml":
+    '<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c></row><row r="2"><c r="A2" t="s"><v>2</v></c><c r="C2"><v>4500.5</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>Paid?</t></is></c><c r="B3" t="b"><v>1</v></c><c r="D3" t="s"><v>3</v></c></row></sheetData></worksheet>',
+  "xl/worksheets/sheet2.xml": "<worksheet><sheetData/></worksheet>",
+});
+
+test("a chat's files: a preview equals the app's", { skip }, async (t) => {
+  const { dir, app, same, left } = await setup(t);
+  const root = join(await realpath(dir), "preview folder");
+  const slide = (text: string) => `<p:sld><a:p><a:r><a:t>${text}</a:t></a:r></a:p></p:sld>`;
+  await files(root, { "a.txt": `\ufeffשלום\r\n"q" 😀\u2028\t`, "t.csv": '\ufeffa;b;"c;\nd"\r\n1;2;3\n', "t.tsv": "a\tb\n1\t2\n", "p.html": "<p>x</p>", "i.PNG": "png", "m.glb": "glTF", "bin.dat": "a\u0000b", "sub/.hidden": "h", "d.pdf": "%PDF", "[x].txt": "label" });
+  await writeFile(join(root, "b.xlsx"), XLSX);
+  await writeFile(join(root, "s.pptx"), zip({ "ppt/slides/slide2.xml": slide("two &amp; more"), "ppt/slides/slide1.xml": slide("one") }));
+  await writeFile(join(root, "o.odt"), zip({ "content.xml": "<office:document-content><office:body><office:text><text:p>שורה</text:p></office:text></office:body></office:document-content>" }));
+  await writeFile(join(root, "bad.xlsx"), "not a zip");
+  await writeFile(join(root, "latin.txt"), Buffer.from([0x61, 0xe9, 0x62]));
+  await fileRoutes(app, { config: { kesherd: {} }, library: { summary: () => ({}) }, conversations: { workspaceOf: async () => root } } as never);
+  const folder = { "x-kesher-folder": root };
+  const url = (path: string) => `/api/conversations/c/files/preview?path=${encodeURIComponent(path)}`;
+  for (const path of ["a.txt", "t.csv", "t.tsv", "p.html", "i.PNG", "m.glb", "bin.dat", "sub/.hidden", "b.xlsx", "s.pptx", "o.odt"]) await same(url(path), folder);
+  for (const path of ["sub", "d.pdf", "[x].txt", "bad.xlsx", "latin.txt", "none", "../up"]) await left(url(path), folder);
 });
 
 test("Godot: a scene and its files equal the app's", { skip }, async (t) => {

@@ -430,6 +430,7 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
   app.get<{ Params: { id: string }; Querystring: { path?: string } }>("/api/conversations/:id/files/preview", async (req, reply) => {
     const root = await folderOf(req.params.id);
     if (!root) return reply.code(404).send({ error: "Conversation not found" });
+    if (await fromKesherd(req.url, reply, { "x-kesher-folder": root })) return reply;
     let full: string;
     try {
       full = await resolveInWorkspace(root, (req.query.path ?? "").replace(/^\[?(?:Attached|קובץ מצורף|מצורף)\s*:\s*/i, "").replace(/\]$/, "").trim());
