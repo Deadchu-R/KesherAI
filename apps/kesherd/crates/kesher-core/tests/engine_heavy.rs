@@ -161,3 +161,24 @@ fn a_folder_moves_and_its_links_follow() {
     assert_eq!(heavy_folder::suggest_heavy_dir(&root.join("models"), &root), None);
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn a_socket_is_left_behind_and_a_relative_folder_keeps_the_files() {
+    use std::fs;
+    let dir = std::env::temp_dir().join(format!("kesherd-hv2-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let (root, to) = (dir.join("data"), dir.join("moved"));
+    fs::create_dir_all(root.join("engines")).unwrap();
+    fs::write(root.join("engines/a"), "x").unwrap();
+    let _socket = std::os::unix::net::UnixListener::bind(root.join("engines/s")).unwrap();
+    // The same folder, written from the current one.
+    let mut relative: std::path::PathBuf = std::env::current_dir().unwrap().components().skip(1).map(|_| "..").collect();
+    relative.push(to.strip_prefix("/").unwrap());
+    let mut log = Vec::new();
+    let left = heavy_folder::finish_pending(&root, &[("engines".to_string(), relative)], &mut |l| log.push(l));
+    assert!(left.is_empty(), "{log:?}");
+    assert_eq!(fs::read_to_string(root.join("engines/a")).unwrap(), "x");
+    assert!(!root.join("engines/s").exists());
+    fs::remove_dir_all(&dir).unwrap();
+}

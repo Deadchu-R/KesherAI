@@ -40,18 +40,34 @@ pub fn is_link(path: &Path) -> bool {
     fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink())
 }
 
+/// `old` is where the link leads now, `to` what the new link says, `at` where it is made.
 #[cfg(unix)]
-fn link(to: &Path, at: &Path) -> io::Result<()> {
+fn link(_old: &Path, to: &Path, at: &Path) -> io::Result<()> {
     std::os::unix::fs::symlink(to, at)
 }
 
 #[cfg(windows)]
-fn link(to: &Path, at: &Path) -> io::Result<()> {
-    if to.is_dir() {
+fn link(old: &Path, to: &Path, at: &Path) -> io::Result<()> {
+    if old.is_dir() {
         std::os::windows::fs::symlink_dir(to, at)
+    } else if old.is_file() {
+        fs::copy(old, at).map(|_| ())
     } else {
-        fs::copy(to, at).map(|_| ())
+        Ok(())
     }
+}
+
+/// For a link in `dir` that reads `named`, in a folder moving from `from` to `to`: where it leads now, and what the new
+/// link says. A target inside the old folder follows into the new one. A relative link stays as written, except on
+/// Windows (`absolute_only`), where the app's junctions and file copies need the whole path.
+fn link_target(named: &Path, dir: &Path, from: &Path, to: &Path, absolute_only: bool) -> (PathBuf, PathBuf) {
+    let old = normal(&if named.is_absolute() { named.to_path_buf() } else { dir.join(named) });
+    let new = if named.is_absolute() || absolute_only {
+        old.strip_prefix(normal(from)).map_or_else(|_| old.clone(), |inside| to.join(inside))
+    } else {
+        named.to_path_buf()
+    };
+    (old, new)
 }
 
 fn remove(path: &Path) -> io::Result<()> {
@@ -87,12 +103,14 @@ pub fn sync_folder(from: &Path, to: &Path, stop: &dyn Fn() -> bool) -> Result<u6
                 if !is_link(&target) {
                     parent(&target).and_then(|()| remove(&target)).map_err(fail)?;
                     let named = fs::read_link(&path).map_err(fail)?;
-                    let absolute = normal(&if named.is_absolute() { named.clone() } else { dir.join(&named) });
-                    let inside = absolute.strip_prefix(normal(from)).ok().map(|r| to.join(r));
-                    let at = if named.is_absolute() { inside.unwrap_or(absolute) } else { named };
-                    link(&at, &target).map_err(fail)?;
+                    let (old, new) = link_target(&named, &dir, from, to, cfg!(windows));
+                    link(&old, &new, &target).map_err(fail)?;
                     copied += 1;
                 }
+                continue;
+            }
+            // A socket or a pipe is not copied (the app copies files and links only); opening a pipe would hang.
+            if !meta.is_file() {
                 continue;
             }
             let time = meta.modified().map_err(fail)?;
@@ -125,6 +143,8 @@ pub fn finish_pending(root: &Path, pending: &[(String, PathBuf)], log: &mut dyn 
             continue;
         }
         let source = root.join(name);
+        // As Node's `resolve`: a relative folder would otherwise be copied to one place and linked to another.
+        let to = &std::path::absolute(to).map_or_else(|_| to.clone(), |full| normal(&full));
         if is_link(&source) {
             continue;
         }
@@ -136,13 +156,13 @@ pub fn finish_pending(root: &Path, pending: &[(String, PathBuf)], log: &mut dyn 
                 sync_folder(&source, to, &|| false)?;
             }
             let Some(_) = here else {
-                link(to, &source).map_err(fail)?;
+                link(to, to, &source).map_err(fail)?;
                 return Ok(None);
             };
             let now = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis());
             let aside = root.join(format!("{name}.moved-{now}"));
             fs::rename(&source, &aside).map_err(fail)?;
-            if let Err(e) = link(to, &source) {
+            if let Err(e) = link(to, to, &source) {
                 fs::rename(&aside, &source).map_err(fail)?;
                 return Err(e.to_string());
             }
@@ -160,4 +180,22 @@ pub fn finish_pending(root: &Path, pending: &[(String, PathBuf)], log: &mut dyn 
         }
     }
     left
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn links_lead_where_the_app_would_make_them_lead() {
+        let top = std::env::temp_dir();
+        let (from, to) = (top.join("data/engines"), top.join("other/engines"));
+        let dir = from.join("bin");
+        let relative = Path::new("../py/python");
+        assert_eq!(link_target(relative, &dir, &from, &to, false), (from.join("py/python"), relative.to_path_buf()));
+        assert_eq!(link_target(relative, &dir, &from, &to, true), (from.join("py/python"), to.join("py/python")));
+        assert_eq!(link_target(&from.join("py"), &dir, &from, &to, false), (from.join("py"), to.join("py")));
+        let outside = top.join("elsewhere");
+        assert_eq!(link_target(&outside, &dir, &from, &to, true), (outside.clone(), outside));
+    }
 }
