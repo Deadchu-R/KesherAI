@@ -18,7 +18,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { excludeWorktrees, getWorktreesRoot, worktreeFolder, type Git, type SessionWorktree } from "./session-worktrees.js";
+import { excludeWorktrees, getWorktreesRoot, removeWorktree, worktreeFolder, type Git, type SessionWorktree } from "./session-worktrees.js";
 import { isOwnWorktree } from "./worktree-guard.js";
 
 /** How many reused folders one lane may keep (more tasks at once fall back to a folder per task). */
@@ -201,8 +201,7 @@ export class WorktreePool {
     } catch {
       // Could not be made clean: removed as before (a new folder is made for the next task).
       await rm(this.marker(path), { force: true }).catch(() => undefined);
-      await this.git(h.repo, ["worktree", "remove", "--force", path]).catch(() => "");
-      await this.git(h.repo, ["worktree", "prune"]).catch(() => "");
+      await removeWorktree(this.git, h.repo, path, { force: true });
       this.log(worktreePerfLine("remove", this.ms() - t0, h.lane));
     } finally {
       this.held.delete(path);

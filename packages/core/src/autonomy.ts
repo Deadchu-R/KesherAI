@@ -19,7 +19,7 @@
  * The state is a JSON file in KesherAI's data folder. Everything that talks to GitHub, git or a model is a dependency,
  * so the tests run it against fakes.
  */
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { autonomySettingsOf, failedRunAlerts, isSecurityFile, isStalePr, prAgeDays, redactLeaks, REVIEW_BACKOFF_MS, REVIEW_MAX_TRIES, type AutomergePolicyView, type AutonomyPr, type AutonomySettings, type AutonomyView, type InboxCheck, type InboxTaskView, type ReleasePlan } from "@kesher/shared";
@@ -29,6 +29,7 @@ import { checkPaths } from "./inbox-policy.js";
 import { AUTOMERGE_POLICY_FILE, deletedFromDiff, policyWhy, readPolicyView, tightenSettings } from "./automerge-policy.js";
 import { pushAllowed, taskSize, validBranchName } from "./task-inbox.js";
 import type { SelfWorkState } from "./self-work.js";
+import { removeFolder } from "./session-worktrees.js";
 
 /** The title prefix of the loop's notes (like research's "🔬 מחקר:"). */
 export const CODE_PREFIX = "🧩 קוד:";
@@ -949,8 +950,9 @@ export class AutonomyLoop {
       st.plan = { ...plan, result: "failed", note: redactLeaks((e as Error).message, this.d.me).text.slice(0, 300) };
       this.note(`הגרסה לא יצאה / The release did not go out`, st.plan.note ?? "");
     } finally {
-      await git(["worktree", "remove", "--force", dir]).catch(() => undefined);
-      await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+      // Long-path safe and never through a junction (session-worktrees.ts); then git forgets the copy.
+      await removeFolder(dir);
+      await git(["worktree", "prune"]).catch(() => undefined);
     }
   }
 }

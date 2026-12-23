@@ -15,10 +15,11 @@
  */
 import { copyFile, mkdir, readFile, appendFile } from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
-import { readdir, rm, rmdir, stat, statfs } from "node:fs/promises";
-import { spawn } from "node:child_process";
-import { basename, dirname, isAbsolute, join, parse, resolve, sep, win32 } from "node:path";
+import { lstat, readdir, rm, rmdir, stat, statfs, writeFile } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, resolve, sep, win32 } from "node:path";
 import ignore from "ignore";
+import { removeTree } from "./remove-folder.js";
+import { gitdirOf } from "./worktree-guard.js";
 import { isInsideAnyRoot } from "./worktree-safety.js";
 
 /** Runs git in a folder; resolves with its output, rejects with its error text. */
@@ -188,8 +189,9 @@ export async function addWorktreeOnBranch(git: Git, repo: string, path: string, 
   const held = holder ? /^worktree (.+)$/m.exec(holder)?.[1]?.trim() : undefined;
   if (held) {
     const dirty = (await git(held, ["status", "--porcelain"]).catch(() => "?")).trim() !== "";
-    // `worktree remove` refuses a folder with changes or untracked files, so nothing unsaved can go.
-    const freed = !dirty && (await git(repo, ["worktree", "remove", held]).then(() => true, () => false));
+    // Only a folder of KesherAI's own; removeWorktree checks again that it holds no changed or untracked file.
+    const ours = isInsideAnyRoot(realLower(held), [...worktreesDirs(repo), dirname(path)].map(realLower), true);
+    const freed = !dirty && ours && (await removeWorktree(git, repo, held));
     if (!freed) {
       for (let i = 2; i <= 20; i++) {
         const other = `${branch}-${i}`;
@@ -272,8 +274,10 @@ export async function removeSessionWorktree(wt: SessionWorktree, git: Git, force
   const work = await worktreeWork(wt, git);
   if (!force && (work.changed || work.commits)) return false;
   assertCwdOutside(wt.path);
-  if (!work.gone) await gitRetry(git, wt.repo, ["worktree", "remove", "--force", wt.path]);
-  else await gitRetry(git, wt.repo, ["worktree", "prune"]).catch(() => "");
+  if (!work.gone) {
+    let why = "";
+    if (!(await removeWorktree(git, wt.repo, wt.path, { force: true, onError: (e) => (why = e) }))) throw new Error(`Could not remove ${wt.path}: ${why}`);
+  } else await gitRetry(git, wt.repo, ["worktree", "prune"]).catch(() => "");
   await git(wt.repo, ["branch", "-D", wt.branch]).catch(() => "");
   return true;
 }
@@ -293,6 +297,8 @@ export interface SweptWorktree {
   deps?: true;
   /** Only its build output (Rust `target`, `dist` and the like) was removed; the folder and its work stay. */
   outputs?: true;
+  /** The rest of a removal that an earlier sweep or run started and did not finish. */
+  resumed?: true;
 }
 
 /** A task run's worktree folder: `<lane>-<task id>-<try>`, e.g. `gcli-r-20261208-36-2` or `codex-r-20261214-63-1`. */
@@ -321,7 +327,33 @@ export interface SweepOptions {
   isActive?: (path: string) => boolean;
   /** The free bytes of the drive that holds a folder (tests give their own). */
   freeBytes?: (dir: string) => Promise<number | undefined>;
+  /**
+   * Below this much free space (GB) the drive is nearly full: a safe leftover of a task run no longer waits `minAgeMs`,
+   * only {@link NEARLY_FULL_AGE_MS}. Default 30.
+   */
+  nearlyFullGB?: number;
+  /** Called at each removal, at once, so a sweep that is cut off has logged what it did. */
+  onRemoved?: (w: SweptWorktree) => void;
+  /** Called when a removal failed (also written to the console). */
+  onFail?: (path: string, error: string) => void;
 }
+
+/** On a nearly full drive: how long a safe task leftover still waits (a run that has just started or ended). */
+const NEARLY_FULL_AGE_MS = 10 * 60_000;
+
+/** A pool slot's folder (worktree-pool.ts). */
+const POOL_FOLDER = /^pool-[a-z0-9-]+-\d+$/;
+
+/** Written next to a folder while it is being removed, so an interrupted removal is finished by the next sweep. */
+const DELETING = ".deleting";
+
+const realLower = (p: string): string => {
+  try {
+    return realpathSync.native(p).toLowerCase();
+  } catch {
+    return resolve(p).toLowerCase();
+  }
+};
 
 /** Folder names a build writes to; removed only when git ignores them (a Rust `target` also by its cache tag). */
 const OUTPUT_DIRS = new Set(["target", "dist", "build", "out", ".next", ".turbo", "coverage"]);
@@ -341,16 +373,24 @@ async function outputFolders(path: string, git: Git): Promise<string[]> {
   return [...found].map((d) => join(path, ...d.split("/")));
 }
 
+/** Whether a folder's parent really is inside the checkout: a linked package folder leads elsewhere and is left alone. */
+function within(checkout: string, dir: string): boolean {
+  const root = realLower(checkout);
+  const parent = realLower(dirname(dir));
+  return parent === root || parent.startsWith(`${root}${sep}`);
+}
+
 /**
  * Removes a checkout's build output, which the next build makes again.
  *
  * @param path - The checkout.
  * @param git - Runs git.
+ * @param onError - Told of each folder that could not be removed.
  * @returns Whether any were removed.
  */
-export async function dropOutputs(path: string, git: Git): Promise<boolean> {
+export async function dropOutputs(path: string, git: Git, onError?: (path: string, error: string) => void): Promise<boolean> {
   let any = false;
-  for (const d of await outputFolders(path, git)) if (await removeFolder(d)) any = true;
+  for (const d of await outputFolders(path, git)) if (within(path, d) && (await removeFolder(d, onError && ((e) => onError(d, e))))) any = true;
   return any;
 }
 
@@ -358,46 +398,131 @@ export async function dropOutputs(path: string, git: Git): Promise<boolean> {
 async function depsFolders(path: string): Promise<string[]> {
   const out = [join(path, "node_modules")];
   for (const group of ["packages", "apps", "tools"]) for (const d of await readdir(join(path, group)).catch(() => [])) out.push(join(path, group, d, "node_modules"));
-  return out.filter((p) => existsSync(p));
+  return out.filter((p) => existsSync(p) && within(path, p));
 }
 
 /**
- * Removes a folder for good, also when Node cannot (14.12: hundreds of worktree folders stayed half-removed because
- * `git worktree remove` and `rm` gave up on long package paths). On Windows the fallback is `rmdir /s /q` on the long
- * `\\?\` path, which removes junctions without following them, so nothing outside the folder is touched.
+ * Removes a folder for good, also one with very long paths, and never follows a link or junction out of it
+ * ({@link removeTree}). A failure is written to the console.
  *
  * @param path - The folder.
+ * @param onError - Told why, when it is not gone.
  * @returns Whether it is gone.
  */
-export async function removeFolder(path: string): Promise<boolean> {
-  if (parse(resolve(path)).root === resolve(path)) return false; // never a drive or file system root
-  await rm(path, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
-  if (existsSync(path) && process.platform === "win32") {
-    const long = `\\\\?\\${resolve(path)}`;
-    // Read-only files (git objects, package caches) make rmdir fail: clear the attribute first.
-    await new Promise<void>((done) => {
-      const a = spawn("cmd.exe", ["/d", "/c", "attrib", "-R", `${long}\\*`, "/S", "/D"], { windowsHide: true, stdio: "ignore" });
-      a.on("error", () => done());
-      a.on("close", () => done());
-    });
-    await new Promise<void>((done) => {
-      const p = spawn("cmd.exe", ["/d", "/c", "rmdir", "/s", "/q", long], { windowsHide: true, stdio: "ignore" });
-      p.on("error", () => done());
-      p.on("close", () => done());
-    });
+export async function removeFolder(path: string, onError?: (error: string) => void): Promise<boolean> {
+  const r = await removeTree(path);
+  if (r.gone) return true;
+  console.warn(`[worktrees] could not remove ${path}: ${r.error}`);
+  onError?.(r.error ?? "still there");
+  return false;
+}
+
+/**
+ * {@link removeFolder} for a whole task folder, decided to go: a note next to it says so until it is gone, so a removal
+ * cut off by a restart or a busy file is finished by the next sweep.
+ *
+ * @param path - The folder.
+ * @param o - `force`: it may hold changes (the decision was to drop them); `onError`: told why it is not gone.
+ */
+export async function removeTaskFolder(path: string, o: { force?: boolean; onError?: (error: string) => void } = {}): Promise<boolean> {
+  const st = await lstat(path).catch(() => undefined);
+  if (!st) return true;
+  const note = `${path}${DELETING}`;
+  await writeFile(note, JSON.stringify({ ino: st.ino, at: Date.now(), force: o.force === true })).catch(() => undefined);
+  const gone = await removeFolder(path, o.onError);
+  if (gone) await rm(note, { force: true }).catch(() => undefined);
+  return gone;
+}
+
+/**
+ * Removes a linked worktree of `repo` in place of `git worktree remove` (which gives up on long paths and leaves half
+ * a folder git then forgets): our own removal, then `git worktree prune`. Refused, with a logged reason, for a folder
+ * that is not this repo's linked worktree, a locked one, and, without `force`, one with changed or untracked files.
+ *
+ * @param git - Runs git (rejects on failure).
+ * @param repo - The repo root.
+ * @param path - The worktree's folder.
+ * @returns Whether the folder is gone.
+ */
+export async function removeWorktree(git: Git, repo: string, path: string, o: { force?: boolean; onError?: (error: string) => void } = {}): Promise<boolean> {
+  const no = (why: string): boolean => {
+    console.warn(`[worktrees] not removed ${path}: ${why}`);
+    o.onError?.(why);
+    return false;
+  };
+  try {
+    assertCwdOutside(path);
+  } catch (e) {
+    return no((e as Error).message);
   }
-  return !existsSync(path);
+  const prune = () => git(repo, ["worktree", "prune"]).then(() => undefined, (e: Error) => console.warn(`[worktrees] prune failed: ${e.message}`));
+  if (!existsSync(path)) {
+    await prune();
+    return true;
+  }
+  const dotGit = join(path, ".git");
+  const gitdir = (await lstat(dotGit).catch(() => undefined))?.isFile() ? gitdirOf(await readFile(dotGit, "utf8").catch(() => ""), path) : undefined;
+  if (!gitdir) return no("it has no .git file, so it is not a worktree git can vouch for");
+  const common = (await git(repo, ["rev-parse", "--git-common-dir"]).catch(() => "")).trim();
+  if (!common || realLower(dirname(gitdir)) !== realLower(join(resolve(repo, common), "worktrees"))) return no("it is not a worktree of this project");
+  if (existsSync(join(gitdir, "locked"))) return no("the worktree is locked");
+  if (!o.force) {
+    const status = await git(path, ["-c", "core.longpaths=true", "status", "--porcelain"]).catch(() => undefined);
+    if (status === undefined || status.trim()) return no("it has changed or untracked files");
+  }
+  const gone = await removeTaskFolder(path, { ...(o.force ? { force: true } : {}), ...(o.onError ? { onError: o.onError } : {}) });
+  if (gone) await prune();
+  return gone;
+}
+
+/** Whether work appeared in a half-removed worktree after its removal began: a changed file, or a new untracked one. */
+async function workSince(path: string, git: Git, at: number): Promise<boolean> {
+  if (!existsSync(join(path, ".git"))) return false;
+  const status = await git(path, ["-c", "core.longpaths=true", "status", "--porcelain", "-z", "-uall"]).catch(() => undefined);
+  if (status === undefined) return true;
+  for (const line of status.split("\0").filter(Boolean)) {
+    if (/^( D|D ) /.test(line)) continue;
+    if (!line.startsWith("?? ")) return true;
+    const made = await stat(join(path, line.slice(3))).then((s) => s.mtimeMs, () => 0);
+    if (made > at) return true;
+  }
+  return false;
+}
+
+/** Finishes the removals under `root` that an earlier sweep or run left half done (the notes next to the folders). */
+async function resumeRemovals(root: string, git: Git, o: SweepOptions, gone: (w: SweptWorktree) => void): Promise<void> {
+  for (const name of await readdir(root).catch(() => [])) {
+    if (!name.endsWith(DELETING) || name.length === DELETING.length) continue;
+    const note = join(root, name);
+    const path = note.slice(0, -DELETING.length);
+    const st = await lstat(path).catch(() => undefined);
+    const was = await readFile(note, "utf8").then((t) => JSON.parse(t) as { ino?: number; at?: number; force?: boolean }, () => undefined);
+    // Gone, or another folder under the same name since (made after the note was written).
+    if (!st || !st.isDirectory() || !was || was.ino !== st.ino || st.birthtimeMs > (was.at ?? 0) + 2000) {
+      await rm(note, { force: true }).catch(() => undefined);
+      continue;
+    }
+    if (o.isBusy?.(path)) continue;
+    if (!was.force && (await workSince(path, git, was.at ?? 0))) {
+      await rm(note, { force: true }).catch(() => undefined);
+      continue;
+    }
+    if (!(await removeFolder(path, (e) => o.onFail?.(path, e)))) continue;
+    await rm(note, { force: true }).catch(() => undefined);
+    gone({ path, resumed: true });
+  }
 }
 
 /**
  * Removes a checkout's packages (node_modules), which are most of its size and are installed again at the next run.
  *
  * @param path - The checkout.
+ * @param onError - Told of each folder that could not be removed.
  * @returns Whether any were removed.
  */
-export async function dropDeps(path: string): Promise<boolean> {
+export async function dropDeps(path: string, onError?: (path: string, error: string) => void): Promise<boolean> {
   let any = false;
-  for (const d of await depsFolders(path)) if (await removeFolder(d)) any = true;
+  for (const d of await depsFolders(path)) if (await removeFolder(d, onError && ((e) => onError(d, e)))) any = true;
   return any;
 }
 
@@ -407,7 +532,9 @@ export async function dropDeps(path: string): Promise<boolean> {
  * - A worktree with no uncommitted or untracked files goes when its task is closed (merged, skipped, declined, gone from
  *   the list) and its commits stay on a branch or a remote, or when it was last touched over a day ago and its HEAD is on a remote branch.
  *   A folder git leaves half-removed is removed in full ({@link removeFolder}).
- * - A leftover folder git no longer knows goes after a day.
+ * - A leftover folder git no longer knows goes after a day, only when its name is a task run's or a pool slot's and
+ *   it is no clone or live worktree. On a nearly full drive safe task leftovers do not wait the day.
+ * - Removals cut off earlier are finished first; each removal is reported at once.
  * - The packages (node_modules) of an idle worktree go after a day, and beyond the newest `maxWithDeps` at once, and
  *   all of them when the drive has under `minFreeGB` free; its work (commits, files) stays.
  * - The build output (Rust `target`, `dist`, …) of a finished task's folder goes at once ({@link dropOutputs}).
@@ -432,11 +559,26 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
   };
   const inside = (p: string, root: string) => real(p).startsWith(`${real(root)}${sep}`);
   const roots = worktreesDirs(repo);
+  const removed: SweptWorktree[] = [];
+  const done = (w: SweptWorktree) => {
+    removed.push(w);
+    o.onRemoved?.(w);
+  };
+  const failed = (path: string) => (e: string) => o.onFail?.(path, e);
+  const freeOf = async (root: string) => (o.freeBytes ? o.freeBytes(root) : statfs(root).then((f) => f.bavail * f.bsize).catch(() => undefined));
+  // How long a safe task leftover waits: a day, or minutes when its drive is nearly full.
+  const waitFor = async (folder: string): Promise<number> => {
+    if (!TASK_RUN_FOLDER.test(basename(folder))) return minAge;
+    const free = await freeOf(dirname(folder));
+    return free !== undefined && free < (o.nearlyFullGB ?? 30) * 1024 ** 3 ? Math.min(minAge, NEARLY_FULL_AGE_MS) : minAge;
+  };
+  for (const root of roots) await resumeRemovals(root, git, o, done);
+  // What was just finished is forgotten before the list is read, so it is not counted twice.
+  if (removed.length) await git(repo, ["worktree", "prune"]).catch(() => "");
   // No list, no sweep: without it every folder would look forgotten, unsaved work included.
   const list = await git(repo, ["worktree", "list", "--porcelain"]).catch(() => undefined);
-  if (list === undefined) return [];
+  if (list === undefined) return removed;
   const listed = list.split(/\r?\n\r?\n/);
-  const removed: SweptWorktree[] = [];
   const known = new Set<string>();
   for (const block of listed) {
     const path = /^worktree (.+)$/m.exec(block)?.[1]?.trim();
@@ -444,23 +586,24 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
     if (!path || !roots.some((r) => inside(path, r))) continue;
     if (o.isBusy?.(path)) continue;
     const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1]?.trim();
+    // Without its own .git, git would answer for a parent checkout: left to the leftover step, after the prune.
+    if (existsSync(path) && !existsSync(join(path, ".git"))) continue;
     const touched = await stat(path).then((st) => st.mtimeMs).catch(() => undefined);
     if (touched !== undefined) {
       const onRemote = (await git(path, ["branch", "-r", "--contains", "HEAD"]).catch(() => "")).trim();
       // Closed: its task was merged, skipped or dropped. Then the day's wait does not apply. (Not "HEAD on main": a new
       // chat's worktree is on main too. A pool slot, `pool-<lane>-<n>`, sits on main between tasks: the old rule only.)
       const closed = !basename(path).startsWith("pool-") && o.isClosed?.(path) === true;
-      if (!closed && now - touched < minAge) continue;
+      if (!closed && now - touched < (await waitFor(path))) continue;
       // Uncommitted work keeps the folder, closed or not. Lines that are only deletions (a half-removed folder) hold nothing.
-      const status = (await git(path, ["status", "--porcelain"]).catch(() => "x")).split(/\r?\n/).filter((l) => l.trim());
+      const status = (await git(path, ["-c", "core.longpaths=true", "status", "--porcelain"]).catch(() => "x")).split(/\r?\n/).filter((l) => l.trim());
       if (status.some((l) => !/^( D|D ) /.test(l))) continue;
       // So does a HEAD that nothing else holds: a closed task's branch keeps its commits after the folder goes.
       if (!onRemote && !(closed && branch)) continue;
       if (real(process.cwd()) === real(path) || real(process.cwd()).startsWith(`${real(path)}${sep}`)) continue;
-      await gitRetry(git, repo, ["worktree", "remove", "--force", path]).catch(() => "");
-      if (existsSync(path) && !(await removeFolder(path))) continue;
+      if (/^locked/m.test(block) || !(await removeTaskFolder(path, { onError: failed(path) }))) continue;
     }
-    removed.push({ path, ...(branch ? { branch } : {}) });
+    done({ path, ...(branch ? { branch } : {}) });
   }
   await git(repo, ["worktree", "prune"]).catch(() => "");
   // Orphans: folders directly under a worktrees folder that git has forgotten (a pushed branch kept the work).
@@ -473,9 +616,12 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
       // A live worktree of another repository (two projects with one folder name share a root) is not forgotten.
       const link = /^gitdir: (.+)$/m.exec(await readFile(join(path, ".git"), "utf8").catch(() => ""))?.[1]?.trim();
       if (link && existsSync(resolve(path, link))) continue;
+      // Provably a task folder of KesherAI's, by its name; and never a clone of its own (a `.git` folder).
+      if (!TASK_RUN_FOLDER.test(d) && !POOL_FOLDER.test(d)) continue;
+      if (await lstat(join(path, ".git")).then((st) => st.isDirectory(), () => false)) continue;
       const touched = await stat(path).then((st) => (st.isDirectory() ? st.mtimeMs : undefined)).catch(() => undefined);
-      if (touched === undefined || now - touched < minAge) continue;
-      if (await removeFolder(path)) removed.push({ path, orphan: true });
+      if (touched === undefined || now - touched < (await waitFor(path))) continue;
+      if (await removeTaskFolder(path, { onError: failed(path) })) done({ path, orphan: true });
     }
   }
   // Packages of idle folders: after a day, beyond the newest few, or all when the drive runs low.
@@ -483,7 +629,7 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
   const keep = o.maxWithDeps ?? 20;
   const minFree = (o.minFreeGB ?? 50) * 1024 ** 3;
   for (const root of roots) {
-    const free = o.freeBytes ? await o.freeBytes(root) : await statfs(root).then((f) => f.bavail * f.bsize).catch(() => undefined);
+    const free = await freeOf(root);
     const low = free !== undefined && free < minFree;
     const inUse = (p: string) => (low && o.isActive ? o.isActive(p) : o.isBusy?.(p)) === true;
     const withDeps: Array<{ path: string; touched: number }> = [];
@@ -494,7 +640,7 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
       if (!TASK_RUN_FOLDER.test(d) && !(low && d.startsWith("pool-"))) continue;
       if (inUse(path)) continue;
       // Build output goes at once: it is the big part (a Rust target is many GB) and the next build makes it again.
-      if (await dropOutputs(path, git)) removed.push({ path, outputs: true });
+      if (await dropOutputs(path, git, o.onFail)) done({ path, outputs: true });
       if (!existsSync(join(path, "node_modules"))) continue;
       const touched = await stat(path).then((st) => (st.isDirectory() ? st.mtimeMs : undefined)).catch(() => undefined);
       if (touched !== undefined) withDeps.push({ path, touched });
@@ -502,7 +648,7 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
     withDeps.sort((x, y) => y.touched - x.touched);
     for (const [i, w] of withDeps.entries()) {
       if (!low && i < keep && now - w.touched < depsAfter) continue;
-      if (await dropDeps(w.path)) removed.push({ path: w.path, deps: true });
+      if (await dropDeps(w.path, o.onFail)) done({ path: w.path, deps: true });
     }
   }
   return removed;

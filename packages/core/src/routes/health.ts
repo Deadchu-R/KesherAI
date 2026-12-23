@@ -13,6 +13,8 @@ import { readShutdownInfo } from "../shutdown-info.js";
 import { installNoctaliaPlugin, noctaliaStatus } from "../noctalia.js";
 import { healthDigest, healthItems, healthPrompt, readHealth, type HealthReading } from "../pc-health.js";
 import { runHeavy } from "../heavy-jobs.js";
+import { driveName, otherWorkDrive } from "../work-drive.js";
+import { getWorktreesRoot } from "../session-worktrees.js";
 import { DISK_ALERT_PATH, growingFast, scanRoots, shouldWarnLowDisk, wholeDriveRoots, type BigFoldersScan, type ScanProgress } from "../big-folders.js";
 import { freeDrop, pushFree, readSystemDisk, type FreePoint, type SystemDisk } from "../disk-system.js";
 import { isRecord, readJsonOr, writeJsonAtomic } from "../safe-json.js";
@@ -155,20 +157,29 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
 
   // The system drive almost full (under 30 GB): the phone is told, at most every 12 hours, every 15 minutes checked
   // (drive C went from fine to 0 bytes in a few days, 2026-12).
-  let lowToldAt: number | undefined;
+  // The drive of the task folders too, when it is another one (they filled E: while C: looked fine).
+  const lowToldAt = new Map<string, number>();
   const systemDrive = process.platform === "win32" ? `${process.env.SystemDrive ?? "C:"}\\` : "/";
-  const checkLowDisk = async () => {
+  const checkDrive = async (drive: string, what: "system" | "work") => {
     try {
-      const st = await statfs(systemDrive);
+      const st = await statfs(drive);
       const free = st.bavail * st.bsize;
-      if (!shouldWarnLowDisk(free, lowToldAt)) return;
-      lowToldAt = Date.now();
+      if (!shouldWarnLowDisk(free, lowToldAt.get(drive))) return;
+      lowToldAt.set(drive, Date.now());
       const gbFree = (free / 1024 ** 3).toFixed(1);
-      await s.notifier.send({ title: `💽 ${systemDrive.replace(/\\$/, "")} כמעט מלא: ${gbFree} GB פנויים`, body: "בריאות המחשב מראה מה גדול ומה גדל מהר. / The system drive is almost full: PC Health shows what is big and what grows fast.", path: DISK_ALERT_PATH, tags: ["computer"], phone: true });
-      void scanDisk();
+      const name = driveName(drive);
+      const body = what === "system" ? "בריאות המחשב מראה מה גדול ומה גדל מהר. / The system drive is almost full: PC Health shows what is big and what grows fast." : "שם נמצאות תיקיות המשימות. KesherAI מפנה עכשיו תיקיות שבטוח למחוק. / The task folders are on this drive: KesherAI is now removing the ones that are safe to remove.";
+      await s.notifier.send({ title: `💽 ${name} כמעט מלא: ${gbFree} GB פנויים`, body, path: DISK_ALERT_PATH, tags: ["computer"], phone: true });
+      if (what === "system") void scanDisk();
+      else void s.taskInbox?.cleanForSpace().catch(() => undefined);
     } catch {
       /* the next check tries again */
     }
+  };
+  const checkLowDisk = async () => {
+    await checkDrive(systemDrive, "system");
+    const work = await otherWorkDrive(getWorktreesRoot() ?? s.config.selfWorkDir, systemDrive);
+    if (work) await checkDrive(work, "work");
   };
   after(60_000, checkLowDisk);
   every(15 * 60_000, checkLowDisk);

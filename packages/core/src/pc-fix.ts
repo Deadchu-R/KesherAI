@@ -16,6 +16,7 @@ import { existsSync } from "node:fs";
 import { readdir, readFile, rmdir, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { folderSize } from "./pc-health.js";
+import { removeWorktree } from "./session-worktrees.js";
 
 /** One thing KesherAI can do. */
 export interface FixAction {
@@ -302,9 +303,13 @@ export async function runFixes(ids: string[], c: FixContext): Promise<{ done: st
         if (!w || !c.selfWork) throw new Error("That copy is gone.");
         // The branch (and its commits) stay; only the folder goes. "--force" is needed for untracked files such as
         // node_modules; a copy with uncommitted changes is not removed unless it was chosen knowingly.
-        const r = await git(c.selfWork.repo, ["worktree", "remove", "--force", w.path]);
-        if (r.code !== 0) throw new Error(r.out.slice(0, 300) || "git could not remove it.");
-        await git(c.selfWork.repo, ["worktree", "prune"]);
+        const strict = async (cwd: string, args: string[]) => {
+          const r = await git(cwd, args);
+          if (r.code !== 0) throw new Error(r.out.slice(0, 300));
+          return r.out;
+        };
+        let why = "";
+        if (!(await removeWorktree(strict, c.selfWork.repo, w.path, { force: true, onError: (e) => (why = e) }))) throw new Error(why.slice(0, 300) || "It could not be removed.");
         freed += a.bytes ?? 0;
       } else {
         const m = models.find((x) => `model:${basename(x.path)}:${x.size}` === a.id);

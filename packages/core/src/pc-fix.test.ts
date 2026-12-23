@@ -31,10 +31,13 @@ function setup() {
   const dirty = join(root, "wt", "dirty");
   for (const d of [repo, cur, clean, dirty]) mkdirSync(d, { recursive: true });
   writeFileSync(join(clean, "a.txt"), "x".repeat(1000));
+  // A linked worktree's `.git` file, as git makes it: only such a folder is removed.
+  writeFileSync(join(clean, ".git"), `gitdir: ${join(repo, ".git", "worktrees", "clean")}\n`);
   const calls: string[][] = [];
   const git: FixContext["git"] = async (cwd, args) => {
     calls.push([cwd, ...args]);
     if (args[0] === "worktree" && args[1] === "list") return { code: 0, out: [`worktree ${repo}\nHEAD a\nbranch refs/heads/main`, `worktree ${cur}\nHEAD b\nbranch refs/heads/kesher-self/cur`, `worktree ${clean}\nHEAD c\nbranch refs/heads/kesher-self/clean`, `worktree ${dirty}\nHEAD d\nbranch refs/heads/kesher-self/dirty`, `worktree ${join(root, "other")}\nHEAD e\nbranch refs/heads/feature`].join("\n\n") };
+    if (args[0] === "rev-parse") return { code: 0, out: join(repo, ".git") };
     if (args[0] === "status") return { code: 0, out: cwd === dirty ? " M x.ts\n" : "" };
     return { code: 0, out: "" };
   };
@@ -67,8 +70,8 @@ test("fix it: does only the chosen ids from a fresh list; unknown ids and outsid
   assert.equal(t.unloaded(), 1);
   assert.ok(!existsSync(t.old));
   assert.ok(existsSync(t.fresh) && existsSync(t.loaded));
-  assert.ok(t.calls.some((c) => c.includes("remove") && c.includes(t.clean)));
-  assert.ok(!t.calls.some((c) => c.includes("remove") && c.includes(t.dirty)));
+  assert.ok(!existsSync(t.clean));
+  assert.ok(existsSync(t.dirty));
   const busy = await runFixes(["unload"], { ...t.ctx, busy: true });
   assert.equal(busy.failed[0]!.id, "unload");
 });
