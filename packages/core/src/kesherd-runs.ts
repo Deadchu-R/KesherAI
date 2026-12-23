@@ -5,6 +5,7 @@
  */
 import { isAbsolute, join } from "node:path";
 import { askKesherdFor } from "./kesherd-port.js";
+import type { DiskIndex, IndexProgress } from "./disk-index.js";
 import { computerFolders, type FoundModel, type ModelFolder } from "./model-scan.js";
 import type { KesherServices } from "./services.js";
 
@@ -14,6 +15,8 @@ type Services = Pick<KesherServices, "config" | "paths" | "kesherd">;
 const WAIT_SECONDS = 4;
 /** After about two minutes the app does the work itself. */
 const MAX_FOLLOWS = 30;
+/** A drive's index may take its own 15 minutes. */
+const DISK_FOLLOWS = 240;
 
 /** One answer of `/v1/runs`, or undefined. */
 async function ask<T>(path: string, s: Services, body?: unknown): Promise<T | undefined> {
@@ -32,6 +35,7 @@ interface RunAnswer {
   folders?: unknown;
   bytes?: unknown;
   models?: unknown;
+  index?: unknown;
 }
 
 /**
@@ -69,4 +73,20 @@ export async function scanComputerInKesherd(s: Services, home?: string, env?: No
   if (!at || !Array.isArray(at.models)) return undefined;
   const models = at.models as FoundModel[];
   return folders.map((f) => ({ ...f, models: models.filter((m) => m.folder === f.folder) })).filter((f) => f.models.length > 0);
+}
+
+/**
+ * {@link import("./disk-index.js").buildIndex}, run in kesherd.
+ *
+ * @param s - The services (settings, data folder, the desktop app's kesherd).
+ * @param root - The drive root or folder, a tidy full path.
+ * @param onProgress - Called after each answer that is not the last.
+ * @returns The index; undefined when the app must scan itself.
+ */
+export async function buildIndexInKesherd(s: Services, root: string, onProgress?: (p: IndexProgress) => void): Promise<DiskIndex | undefined> {
+  if (s.config?.kesherd?.enabled !== true || !isAbsolute(root) || join(root) !== root) return undefined;
+  const at = new Date().toISOString();
+  const answer = await runInKesherd(s, { kind: "disk-index", root }, DISK_FOLLOWS, (folders, bytes) => onProgress?.({ folders, bytes, startedAt: at }));
+  const index = answer?.index as Omit<DiskIndex, "at"> | undefined;
+  return index?.tree && index.root === root ? { at, ...index } : undefined;
 }

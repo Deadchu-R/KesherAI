@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm, truncate, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, truncate, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { KesherConfigSchema } from "./config.js";
-import { scanComputerInKesherd } from "./kesherd-runs.js";
+import { buildIndex } from "./disk-index.js";
+import { buildIndexInKesherd, scanComputerInKesherd } from "./kesherd-runs.js";
 import { scanComputer } from "./model-scan.js";
 import type { KesherServices } from "./services.js";
 
@@ -106,4 +107,13 @@ test("the model scan: kesherd's run finds what the app's scan finds", { skip: !p
   const expected = await scanComputer([{ folder: own, source: "Folder" }], home, {});
   assert.equal(expected.length, 4);
   assert.deepEqual(found, expected);
+
+  // The disk index of the same tree, with names whose order and a link that matter.
+  for (const name of ["Z", "a", "ב", "_"]) await model(join(dir, "drive", name, "same.bin"));
+  await writeFile(join(dir, "drive", "note.txt"), "x");
+  await symlink(own, join(dir, "drive", "link"), "junction");
+  const indexed = await buildIndexInKesherd(s, join(dir, "drive"));
+  const walked = await buildIndex(join(dir, "drive"));
+  assert.ok(indexed);
+  assert.deepEqual({ ...indexed, at: "", ms: 0 }, { ...walked, at: "", ms: 0 });
 });

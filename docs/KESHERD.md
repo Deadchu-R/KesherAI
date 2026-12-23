@@ -562,7 +562,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K78 | 4 | - | programs (D5) |
 | K79 | 2 | image codecs | - |
 | K101 | 1.5 | - | training jobs (D5) |
-| K80 | 5 | - | scan jobs (D5); file parts can go now |
+| K80 | 4 | - | part built: the drive index is the `disk-index` run; the other scans and routes remain |
 | K81 | 5 | - | programs, settings (D3) |
 | K82 | 5 | - | settings (D3), restart the app |
 | K83 | 6 | - | capture and input stay in the app (D4) |
@@ -935,6 +935,11 @@ number is unknown (404) and the app does the work itself. At most 4 run at once;
 **First kind, `model-scan`** (this step): the app sends the folders to look in (the known apps' folders and the user's
 own, as `scanComputer` would), kesherd walks them (`engines/gguf.rs`) and returns the model files; the app adds its
 estimates. Used by `POST /api/models/scan`. It reads file names and sizes (and Ollama's manifests), writes nothing.
+
+**Second kind, `disk-index`** (K80's file part): the disk manager's walk of a drive (`disk_index.rs`, 8 folders at
+once), with progress and cancel; the app saves the index as before. Windows' fast MFT scanner stays in the app (it is a
+program). The folder path is the only argument; the limits are fixed (15 minutes, 6 million entries). Not moved: the
+duplicate search (hashes) and the big-folders and storage walks.
 
 ## Route event-loop stalls (K4)
 

@@ -4,6 +4,7 @@ import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { runHeavy } from "../heavy-jobs.js";
 import { browse, loadIndex, saveIndex, type DiskIndex, type IndexProgress } from "../disk-index.js";
+import { buildIndexInKesherd } from "../kesherd-runs.js";
 import { diskEnv, guardPath, GUARD_TEXT, MIN_REC_BYTES, recommend, riskOf, type DiskRec } from "../disk-rules.js";
 import { envForDrive, listDrives, pickDrive, type DriveInfo } from "../disk-drives.js";
 import { checkDevArtifacts, fsProbe, type Withheld } from "../disk-dev-projects.js";
@@ -109,7 +110,10 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
     const state = st(d);
     const letter = driveLetterOf(d.root);
     const mft = fast && scanner && letter ? { binary: scanner, dir: mftDir, watchMinutes: WATCH_MINUTES } : undefined;
-    return (state.scanning ??= runHeavy({ kind: "diskIndex", root: d.root, ...(mft ? { mft } : {}) }, { onProgress: (p) => (state.progress = p as IndexProgress) }) // in a low-priority child process (heavy-jobs.ts)
+    const onProgress = (p: unknown) => (state.progress = p as IndexProgress);
+    // The plain walk may run in kesherd; else in a low-priority child process (heavy-jobs.ts), where the fast scanner always runs.
+    const build = async () => (mft ? undefined : await buildIndexInKesherd(s, d.root, onProgress)) ?? runHeavy({ kind: "diskIndex", root: d.root, ...(mft ? { mft } : {}) }, { onProgress });
+    return (state.scanning ??= build()
       .then(async (idx) => {
         state.index = idx;
         await saveIndex(s.paths.root, idx, d.key);

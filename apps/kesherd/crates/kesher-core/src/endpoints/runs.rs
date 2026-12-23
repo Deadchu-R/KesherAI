@@ -19,18 +19,21 @@ fn accept(req: &Request) -> Reply {
     let wait = req.query_value("wait").and_then(|v| v.parse::<u64>().ok()).unwrap_or(0).min(MAX_WAIT);
     Reply::work(move |_| {
         let Some(run) = RUNS.follow(id, Duration::from_secs(wait)) else { return (404, error_body("no such run")) };
-        let models = match &run.state {
-            State::Done(result) => (**result).clone(),
-            _ => Value::Arr(Vec::new()),
+        let result = match &run.state {
+            State::Done(result) => Some((**result).clone()),
+            _ => None,
         };
-        let answer = Value::Obj(vec![
+        // A disk-index's result is `index`; `models` is the model-scan's.
+        let (models, index) = if run.kind == "disk-index" { (None, result) } else { (result, None) };
+        let mut answer = vec![
             ("run".into(), Value::number(run.id as f64)),
             ("kind".into(), Value::text(run.kind)),
             ("state".into(), Value::text(run.state.as_str())),
             ("folders".into(), Value::number(run.progress.folders as f64)),
             ("bytes".into(), Value::number(run.progress.bytes as f64)),
-            ("models".into(), models),
-        ]);
-        (200, answer.write())
+            ("models".into(), models.unwrap_or_else(|| Value::Arr(Vec::new()))),
+        ];
+        answer.extend(index.map(|index| ("index".into(), index)));
+        (200, Value::Obj(answer).write())
     })
 }

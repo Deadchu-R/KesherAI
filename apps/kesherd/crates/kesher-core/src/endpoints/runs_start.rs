@@ -1,5 +1,6 @@
 //! `POST /v1/runs`: starts a run of one of the fixed kinds ([`crate::runs`]).
 
+use crate::disk_index;
 use crate::json::Value;
 use crate::model_scan::{parse_folders, scan};
 use crate::protocol::{error_body, Request};
@@ -28,10 +29,26 @@ fn start(body: &[u8]) -> (u16, String) {
             Ok(folders) => RUNS.start("model-scan", move |control| scan(&folders, control)),
             Err(message) => return (400, error_body(message)),
         },
+        Some("disk-index") => match disk_index::parse_root(&body) {
+            Ok(root) => RUNS.start("disk-index", move |control| disk_index::scan(&root, disk_index::LIMITS, control)),
+            Err(message) => return (400, error_body(message)),
+        },
         _ => return (400, error_body("no such kind of run")),
     };
     match run {
         Some(id) => (200, Value::Obj(vec![("run".into(), Value::number(id as f64))]).write()),
         None => (429, error_body("too many runs are at work")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_is_refused() {
+        for bad in ["", "[]", "{}", r#"{"kind":"run","program":"sh"}"#, r#"{"kind":"disk-index"}"#, r#"{"kind":"disk-index","root":"."}"#, r#"{"kind":"model-scan","folders":["/"]}"#] {
+            assert_eq!(start(bad.as_bytes()).0, 400, "{bad}");
+        }
     }
 }
