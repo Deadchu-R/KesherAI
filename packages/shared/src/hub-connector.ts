@@ -823,7 +823,23 @@ function cleanStep(x: unknown): StepNote | undefined {
   const s = x as Record<string, unknown>;
   const tool = str(s.tool, 40).trim();
   if (!tool) return undefined;
-  return { tool, ...optStr("target", s.target, 120), at: num(s.at) ?? 0, ...(s.error === true ? { error: true } : {}) };
+  const f = s.fail && typeof s.fail === "object" ? (s.fail as Record<string, unknown>) : {};
+  const fail = /^[a-z][a-z-]{0,39}$/.test(String(f.side)) && /^[a-z][a-z0-9-]{0,39}$/.test(String(f.code)) ? ({ side: f.side, code: f.code } as NonNullable<StepNote["fail"]>) : undefined;
+  return { tool, ...optStr("target", s.target, 120), at: num(s.at) ?? 0, ...(s.error === true ? { error: true } : {}), ...optStr("reason", s.reason, 160), ...(fail ? { fail } : {}) };
+}
+
+/** A task's review from untrusted input: counts, paths and the diff (its lines kept), capped as the PC caps them. */
+function cleanReview(x: unknown): ConnectorReview | undefined {
+  if (!x || typeof x !== "object") return undefined;
+  const r = x as Record<string, unknown>;
+  const files = (Array.isArray(r.files) ? r.files.slice(0, 40) : []).flatMap((f) => {
+    if (!f || typeof f !== "object") return [];
+    const v = f as Record<string, unknown>;
+    const path = str(v.path, 300);
+    return path ? [{ path, status: str(v.status, 20), added: num(v.added) ?? 0, removed: num(v.removed) ?? 0, binary: v.binary === true }] : [];
+  });
+  const diff = typeof r.diff === "string" ? r.diff.replace(/\p{Cc}/gu, (c) => (c === "\n" || c === "\t" ? c : " ")).slice(0, 6000) : "";
+  return { totalFiles: num(r.totalFiles) ?? files.length, added: num(r.added) ?? 0, removed: num(r.removed) ?? 0, files, ...(diff ? { diff } : {}), ...optStr("decision", r.decision, 40) };
 }
 
 /** A task row from untrusted input. */
@@ -937,7 +953,8 @@ export function parseConnectorAnswer(x: unknown): ConnectorAnswer | null {
     const row = cleanRow({ ...t, title: str(t.title, 200) });
     if (row) {
       const steps = Array.isArray(t.stepLog) ? t.stepLog.slice(-CONNECTOR_LIMITS.steps).map(cleanStep).filter((s): s is StepNote => !!s) : [];
-      out.task = { ...row, title: str(t.title, 200).trim() || row.title, ...optStr("branch", t.branch, 200), ...optStr("result", t.result, 300), ...optStr("cause", t.cause, 160), ...optNum("startedAt", t.startedAt), ...optNum("endedAt", t.endedAt), stepLog: steps };
+      const review = cleanReview(t.review);
+      out.task = { ...row, title: str(t.title, 200).trim() || row.title, ...optStr("branch", t.branch, 200), ...optStr("result", t.result, 300), ...optStr("cause", t.cause, 160), ...optNum("startedAt", t.startedAt), ...optNum("endedAt", t.endedAt), ...optNum("tokens", t.tokens), ...optStr("lineReason", t.lineReason, 200), stepLog: steps, ...(review ? { review } : {}) };
     }
   }
   if (Array.isArray(a.quotas)) out.quotas = cleanProviderQuotas(a.quotas);
@@ -1035,14 +1052,15 @@ export const CONNECTOR_FILTER_STATES: Record<Exclude<ConnectorFilter, "all">, re
  */
 export function mapConnectorText(a: ConnectorAnswer, fn: (s: string) => string): ConnectorAnswer {
   const row = <T extends ConnectorTaskRow>(r: T): T => ({ ...r, title: fn(r.title), ...(r.model ? { model: fn(r.model) } : {}) });
-  const step = (s: StepNote): StepNote => ({ ...s, tool: fn(s.tool), ...(s.target ? { target: fn(s.target) } : {}) });
+  const step = (s: StepNote): StepNote => ({ ...s, tool: fn(s.tool), ...(s.target ? { target: fn(s.target) } : {}), ...(s.reason ? { reason: fn(s.reason) } : {}) });
+  const review = (r: ConnectorReview): ConnectorReview => ({ ...r, files: r.files.map((f) => ({ ...f, path: fn(f.path) })), ...(r.diff ? { diff: fn(r.diff) } : {}) });
   return {
     ...a,
     ...(a.text ? { text: fn(a.text) } : {}),
     ...(a.doc !== undefined ? { doc: fn(a.doc) } : {}),
     ...(a.tasks ? { tasks: a.tasks.map(row) } : {}),
     ...(a.task
-      ? { task: { ...row(a.task), ...(a.task.branch ? { branch: fn(a.task.branch) } : {}), ...(a.task.result ? { result: fn(a.task.result) } : {}), ...(a.task.cause ? { cause: fn(a.task.cause) } : {}), stepLog: a.task.stepLog.map(step) } }
+      ? { task: { ...row(a.task), ...(a.task.branch ? { branch: fn(a.task.branch) } : {}), ...(a.task.result ? { result: fn(a.task.result) } : {}), ...(a.task.cause ? { cause: fn(a.task.cause) } : {}), ...(a.task.lineReason ? { lineReason: fn(a.task.lineReason) } : {}), ...(a.task.review ? { review: review(a.task.review) } : {}), stepLog: a.task.stepLog.map(step) } }
       : {}),
     ...(a.quotas ? { quotas: a.quotas.map((q) => ({ ...q, name: fn(q.name), ...(q.model ? { model: fn(q.model) } : {}), ...(q.health ? { health: { ...q.health, model: fn(q.health.model) } } : {}), ...(q.movedTo ? { movedTo: q.movedTo.map((m) => ({ ...m, name: fn(m.name) })) } : {}) })) } : {}),
     ...(a.approvals ? { approvals: a.approvals.map((x) => ({ ...x, title: fn(x.title), tool: fn(x.tool), preview: fn(x.preview), reason: fn(x.reason), ...(x.who ? { who: fn(x.who) } : {}) })) } : {}),
