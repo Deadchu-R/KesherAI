@@ -194,7 +194,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   // The Travel page's saved options, their comparison and scheduled price trackings (also rows of the Scheduled list).
   travelSavedRoutes(app, travel.saved, travel.watches, () => services.config.travel.everyHours);
   // The Travel page's searches run the chat's own travel tools (same rules, same providers).
-  travelPageRoutes(app, () => travelTools({ ...travel, ask: () => (services.worker ? undefined : engineAsk({ baseUrl: () => services.engine.baseUrl, apiKey: services.engine.apiKey, ready: () => services.engine.status().running && !!services.engine.status().modelPath, slots: () => services.engine.slots(), parallelChats: () => services.engine.parallelChats(), maxTokens: 1500 })) }), () => travel.flights, () => travel.weather);
+  travelPageRoutes(app, () => travelTools({ ...travel, ask: () => (services.worker ? undefined : engineAsk({ baseUrl: () => services.engine.baseUrl, apiKey: services.engine.apiKey, ready: () => services.engine.status().running && !!services.engine.status().modelPath, slots: () => services.engine.slots(), parallelChats: () => services.engine.parallelChats(), maxTokens: 1500 })) }), () => travel.flights, () => travel.weather, () => travel.geocoder);
   if (services.geminiReader) await geminiReaderRoutes(app, services.geminiReader, () => services.hub, ((ti) => (ti ? () => ti.list() : undefined))(services.taskInbox));
   await hfTokenRoutes(app, services);
   await freeCloudRoutes(app, services);

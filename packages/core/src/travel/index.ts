@@ -20,6 +20,8 @@ export { StaySearchService, type StaysResult } from "./stays.js";
 export { TourSearchService, type ToursResult } from "./tours.js";
 export { tripFromLink, tripFromLinkText, type TripFromLinkResult, type TripPlace } from "./trip-from-link.js";
 export type { PageRead, PrivateReader } from "./site-read.js";
+import { Geocoder } from "./geocode.js";
+export { Geocoder } from "./geocode.js";
 export { TripWeather } from "./weather.js";
 export { SavedTravel, type SavedItem } from "./saved.js";
 
@@ -46,7 +48,7 @@ export function buildTravel(
   notify: (title: string, body: string) => Promise<void>,
   http: HttpFetch = realFetch,
   browser: { reader: () => PrivateReader | undefined; log?: (host: string, ok: boolean, note: string) => void } = { reader: () => undefined },
-): { service: TravelService; watches: TravelWatches; flights: FlightPricesService; flightSites: FlightSiteSearch; stays: StaySearchService; tours: TourSearchService; weather: TripWeather; saved: SavedTravel } {
+): { service: TravelService; watches: TravelWatches; flights: FlightPricesService; flightSites: FlightSiteSearch; stays: StaySearchService; tours: TourSearchService; weather: TripWeather; saved: SavedTravel; geocoder: Geocoder } {
   const service = new TravelService(settings, http, new IlsRates(http, join(dir, "travel-rates.json")));
   const watches = new TravelWatches(join(dir, "travel-watches.json"), {
     notify,
@@ -68,7 +70,7 @@ export function buildTravel(
   const flightSites = new FlightSiteSearch({ reader: browser.reader, rates: ecb, log: browser.log });
   const stays = new StaySearchService({ reader: browser.reader, rates: ecb, log: browser.log });
   const tours = new TourSearchService({ reader: browser.reader, rates: ecb, log: browser.log });
-  return { service, watches, flights, flightSites, stays, tours, weather: new TripWeather(http), saved: new SavedTravel(join(dir, "travel-saved.json"), Date.now, (amount, currency) => toIls(ecb, amount, currency)) };
+  return { geocoder: new Geocoder(join(dir, "travel-geocode.json"), http), service, watches, flights, flightSites, stays, tours, weather: new TripWeather(http), saved: new SavedTravel(join(dir, "travel-saved.json"), Date.now, (amount, currency) => toIls(ecb, amount, currency)) };
 }
 
 /** @returns `amount` of `currency` in shekels at the ECB rate, or undefined when a rate is unknown. */

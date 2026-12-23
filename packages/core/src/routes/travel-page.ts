@@ -7,6 +7,7 @@ import { NO_KEY_TEXT } from "../travel/service.js";
 import type { BestResult } from "../travel/best-option.js";
 import { cleanBestBody, runBest } from "../travel/best-run.js";
 import type { TripWeather } from "../travel/weather.js";
+import type { Geocoder } from "../travel/geocode.js";
 
 /**
  * The searches of the Travel page (`#/travel`, computer and phone), one route for each tab. Each runs the SAME chat tool
@@ -52,8 +53,20 @@ export interface TravelPageResult {
  *
  * @param weather - The Open-Meteo lookups for the best option (none: options are ranked without weather).
  */
-export function travelPageRoutes(app: FastifyInstance, tools: () => AgentTool[], flights: () => FlightPricesService | undefined = () => undefined, weather: () => TripWeather | undefined = () => undefined): void {
+export function travelPageRoutes(app: FastifyInstance, tools: () => AgentTool[], flights: () => FlightPricesService | undefined = () => undefined, weather: () => TripWeather | undefined = () => undefined, geocoder: () => Geocoder | undefined = () => undefined): void {
   bestRoute(app, tools, weather);
+
+  // Stay coordinates for the map: asked only when a map is opened, never as part of a search (travel/geocode.ts).
+  app.post<{ Body: { city?: unknown; names?: unknown } | null }>("/api/travel/geocode", async (req, reply) => {
+    const g = geocoder();
+    if (!g) return reply.code(404).send({ error: "The map places are not available here." });
+    const city = typeof req.body?.city === "string" ? req.body.city.trim().slice(0, 60) : "";
+    const names = Array.isArray(req.body?.names) ? req.body.names.filter((n): n is string => typeof n === "string").slice(0, 100) : [];
+    if (!city || !names.length) return reply.code(400).send({ error: "city and names are needed." });
+    const stop = new AbortController();
+    reply.raw.once("close", () => stop.abort());
+    return g.lookup(names, city, stop.signal);
+  });
 
   app.get<{ Querystring: Record<string, string | undefined> }>("/api/travel/flights/grid", async (req, reply) => {
     const svc = flights();
