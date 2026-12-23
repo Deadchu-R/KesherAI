@@ -6,7 +6,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { FailureWatch, NO_AUTO_ANTIGRAVITY, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, planRescue, rescueAsk, rescueKey, type RescuePlan, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, matchRelayModel, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, pickClaudeModel, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeCostMeasure, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, lineOrder, lineReason, type LineInput, categoryIsGuessed, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { GHOSTCLI_MAX_PARALLEL, FailureWatch, NO_AUTO_ANTIGRAVITY, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, planRescue, rescueAsk, rescueKey, type RescuePlan, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, matchRelayModel, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, pickClaudeModel, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeCostMeasure, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, lineOrder, lineReason, type LineInput, categoryIsGuessed, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
@@ -591,12 +591,12 @@ export class PullBackoff {
   }
 }
 
-/** GhostCLI's most tasks at once (11.12: more than 3 heavy runs drew "too many requests"). */
-export const GHOSTCLI_MAX_LANES = 3;
+/** How long a provider runs one task at a time after a "too many requests" answer. */
+export const BUSY_SERIAL_MS = 60 * 60_000;
 
 /**
- * The GhostCLI lanes that may run now: the setting (1–3), or 1 while the hour after a "too many at once" answer lasts.
- * At most 3 (11.12: the 10.12 trial ran 3 heavy tasks fine; more drew "too many requests").
+ * The GhostCLI lanes that may run now: the setting (default 3; the owner may raise it, though more than 3 heavy runs drew
+ * "too many requests" on 11.12), or 1 while the hour after a "too many at once" answer lasts.
  *
  * @param parallel - The `ghostcli.parallel` setting (absent: 3).
  * @param serialUntil - End of the one-at-a-time hour (ms), 0 when none.
@@ -605,7 +605,19 @@ export const GHOSTCLI_MAX_LANES = 3;
 export function ghostcliLanes(parallel: number | undefined, serialUntil: number, now: number): number {
   if (serialUntil > now) return 1;
   const n = Math.round(Number(parallel ?? 3));
-  return Number.isFinite(n) ? Math.min(GHOSTCLI_MAX_LANES, Math.max(1, n)) : 3;
+  return Number.isFinite(n) ? Math.min(GHOSTCLI_MAX_PARALLEL, Math.max(1, n)) : 3;
+}
+
+/**
+ * The Codex tasks that may run at once now: the setting (default 3), or 1 while the hour after a "too many requests"
+ * answer lasts.
+ *
+ * @param parallel - The `codex.parallel` setting, already cleaned (codexSettingsOf).
+ * @param serialUntil - End of the one-at-a-time hour (ms), 0 when none.
+ * @param now - The clock (ms).
+ */
+export function codexLanes(parallel: number, serialUntil: number, now: number): number {
+  return serialUntil > now ? 1 : parallel;
 }
 
 /** Minutes GhostCLI rests after each "too many at once" answer in a row (the first only drops it to one lane). */
@@ -1431,7 +1443,7 @@ export class TaskInbox {
     if (fo.askFirst) return this.rescueAskPass(fo);
     for (const t of this.saved.tasks) {
       if (t.status !== "waiting" && t.status !== "queued" && t.status !== "deferred-quota") continue;
-      if (this.active?.id === t.id) continue;
+      if (this.active?.id === t.id || this.codexRuns.has(t.id)) continue;
       const rooms = this.failoverRooms(t);
       const d = pickFailover(this.failoverTask(t), rooms, fo);
       if (d.action === "move") {
@@ -1827,7 +1839,7 @@ export class TaskInbox {
     const inputs: OrderInput[] = [];
     for (const t of this.saved.tasks) {
       if (t.status !== "waiting" && t.status !== "queued" && t.status !== "deferred-quota") continue;
-      if (this.active?.id === t.id) continue;
+      if (this.active?.id === t.id || this.codexRuns.has(t.id)) continue;
       const rooms = this.failoverRooms(t);
       const r = scoreExecutors({ ...this.failoverTask(t), cls: taskClassOf(t) }, stats, rooms, fo, { explore: dc.exploration }, hours);
       const pick = r.picks.find((p) => p.executor === t.runBy);
@@ -2118,7 +2130,23 @@ export class TaskInbox {
    * @param branch - The run's branch.
    * @param base - What the branch starts from.
    */
-  private async taskWorktree(repo: string, t: InboxTaskView, name: string, branch: string, base: string): Promise<Awaited<ReturnType<typeof createSessionWorktree>>> {
+  private taskWorktree(repo: string, t: InboxTaskView, name: string, branch: string, base: string): Promise<Awaited<ReturnType<typeof createSessionWorktree>>> {
+    return this.gitTurn(() => this.makeTaskWorktree(repo, t, name, branch, base));
+  }
+
+  private gitTail: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Runs one change to the shared repository (a fetch, a new work folder) after the one before it: parallel runs would
+   * otherwise meet on git's ref and config locks.
+   */
+  private gitTurn<T>(job: () => Promise<T>): Promise<T> {
+    const next = this.gitTail.then(job, job);
+    this.gitTail = next.catch(() => undefined);
+    return next;
+  }
+
+  private async makeTaskWorktree(repo: string, t: InboxTaskView, name: string, branch: string, base: string): Promise<Awaited<ReturnType<typeof createSessionWorktree>>> {
     const pooled = await this.pool.take(repo, t.runBy, t.id, { branch, base }).catch(() => undefined);
     if (pooled) return pooled;
     const t0 = Date.now();
@@ -2135,7 +2163,7 @@ export class TaskInbox {
    * @returns true when it ran (false: a task is running; tried again at the next loop tick).
    */
   async gcIdleOnce(): Promise<boolean> {
-    const busy = !!this.active || !!this.claudeStop || !!this.codexStop || !!this.opencodeStop || !!this.geminiCodeStop || this.ghostcliStops.size > 0 || this.pool.busyCount > 0;
+    const busy = !!this.active || !!this.claudeStop || this.codexStops.size > 0 || !!this.opencodeStop || !!this.geminiCodeStop || this.ghostcliStops.size > 0 || this.pool.busyCount > 0;
     if (busy) return false;
     const t0 = Date.now();
     const r = await this.d.git(this.repo(), ["-c", "gc.auto=6700", "-c", "gc.autoDetach=false", "gc", "--auto", "--quiet"], 30 * 60_000);
@@ -2272,7 +2300,11 @@ export class TaskInbox {
     await this.ghostcliRun;
     await this.geminiCodeRun;
     await this.claudeRun;
-    await this.codexRun;
+    await this.codexPumping;
+    while (this.codexRuns.size) {
+      await Promise.all(this.codexRuns.values());
+      await this.codexPumping;
+    }
   }
 
   /**
@@ -2298,6 +2330,7 @@ export class TaskInbox {
 
   /** Starts fetching every few minutes while the inbox is on (Settings); call again after a settings change. */
   start(): void {
+    this.codexHalted = false;
     void this.load();
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
@@ -2360,6 +2393,7 @@ export class TaskInbox {
 
   /** Stops fetching (Off is the kill switch: it also stops a run). */
   async stopAll(): Promise<void> {
+    this.codexHalted = true;
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
     if (this.batchTimer) clearInterval(this.batchTimer);
@@ -2371,7 +2405,7 @@ export class TaskInbox {
       this.claudeStop.why = "stop";
       this.claudeStop.ctl.abort();
     }
-    for (const r of [this.opencodeStop, ...this.ghostcliStops.values(), this.geminiCodeStop, this.codexStop]) {
+    for (const r of [this.opencodeStop, ...this.ghostcliStops.values(), this.geminiCodeStop, ...this.codexStops.values()]) {
       if (!r) continue;
       r.why = "stop";
       r.ctl.abort();
@@ -3891,7 +3925,7 @@ export class TaskInbox {
       return;
     }
     const repo = this.repo();
-    await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog);
+    await this.gitTurn(() => fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog));
     const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
     // A partial attempt's pushed branch is where this one continues from (its work is kept, not redone).
     const resume = await this.resumeRef(repo, t);
@@ -4526,7 +4560,7 @@ export class TaskInbox {
     const ctl = (name: string, r: { id: string; ctl: AbortController; why?: "stop" | "privacy" | StopReason } | undefined, run: Promise<void> | undefined, free: () => void, pump: () => Promise<unknown>) =>
       void (r && slots.push({ name, id: r.id, stop: async () => void ((r.why = "stall"), r.ctl.abort()), run, free, pump }));
     ctl("Claude Code", this.claudeStop, this.claudeRun, () => (this.claudeStop = undefined), () => this.pumpClaude());
-    ctl("Codex", this.codexStop, this.codexRun, () => (this.codexStop = undefined), () => this.pumpCodex());
+    for (const r of this.codexStops.values()) ctl("Codex", r, this.codexRuns.get(r.id), () => (this.codexStops.delete(r.id), this.codexRuns.delete(r.id)), () => this.pumpCodex());
     ctl("OpenCode", this.opencodeStop, this.opencodeRun, () => (this.opencodeStop = undefined), () => this.pumpOpencode());
     ctl("Gemini Code", this.geminiCodeStop, this.geminiCodeRun, () => (this.geminiCodeStop = undefined), () => this.pumpGeminiCode());
     for (const r of this.ghostcliStops.values()) ctl("GhostCLI", r, this.ghostcliRun, () => void this.ghostcliStops.delete(r.id), () => this.pumpGhostcli());
@@ -4601,7 +4635,7 @@ export class TaskInbox {
       slot?.end?.();
     });
     add("Claude Code", this.claudeStop, () => (this.claudeStop = undefined));
-    add("Codex", this.codexStop, () => (this.codexStop = undefined));
+    for (const r of this.codexStops.values()) add("Codex", r, () => (this.codexStops.delete(r.id), this.codexRuns.delete(r.id)));
     add("OpenCode", this.opencodeStop, () => (this.opencodeStop = undefined));
     add("Gemini Code", this.geminiCodeStop, () => (this.geminiCodeStop = undefined));
     for (const r of this.ghostcliStops.values()) add("GhostCLI", r, () => void this.ghostcliStops.delete(r.id));
@@ -4807,9 +4841,19 @@ export class TaskInbox {
 
   /** Tasks whose run ends with no hand-on (a privacy stop: the task goes to Claude instead; see {@link finish}). */
   private readonly noHandoff = new Set<string>();
-  /** The Codex run going on now (one at a time), and how to stop it. */
-  private codexRun?: Promise<void>;
-  private codexStop?: { id: string; ctl: AbortController; why?: "stop" | "privacy" | StopReason };
+  /** The Codex runs going on now (up to `codex.parallel`), by task id; a task is here from the moment a lane takes it. */
+  private readonly codexRuns = new Map<string, Promise<void>>();
+  /** Each running Codex task's own stop. */
+  private readonly codexStops = new Map<string, { id: string; ctl: AbortController; why?: "stop" | "privacy" | StopReason }>();
+  /** The lane-filling pass going on now (one at a time, so two pumps never take the same task or overfill). */
+  private codexPumping?: Promise<void>;
+  private codexPumpAgain = false;
+  /** Set by {@link stopAll}, cleared by {@link start}: a freed lane takes no new task while everything is stopping. */
+  private codexHalted = false;
+  /** After a "too many requests" answer: until when Codex runs one task at a time (ms). */
+  private codexSerialUntil = 0;
+  /** Lanes that took a task and have not counted it in today's tally yet (so the daily cap is not passed). */
+  private readonly codexUncounted = new Set<string>();
   /** The last install and sign-in check of Codex (refreshed by {@link refreshCodex}). */
   private codexCache: { check?: CodexCheck; checkedAt?: number } = {};
 
@@ -4852,8 +4896,8 @@ export class TaskInbox {
     const day = this.codexToday();
     const until = Math.max(day.until ?? 0, limitUntil(this.saved.limits, "codex", now) ?? 0);
     if (until > now) return { msg: `Codex's usage limit was reached; it can run again at ${new Date(until).toISOString()}.`, code: 429, until };
-    if (day.used >= this.cx.dailyCap) return { msg: `Today's limit of ${this.cx.dailyCap} Codex tasks is reached (Settings › Task inbox › Codex).`, code: 429, until: nextUtcMidnight(now) };
-    if (this.codexRun && !o.ignoreRun) return { msg: "Codex is running another task; one at a time.", code: 409 };
+    if (day.used + (o.ignoreRun ? 0 : this.codexUncounted.size) >= this.cx.dailyCap) return { msg: `Today's limit of ${this.cx.dailyCap} Codex tasks is reached (Settings › Task inbox › Codex).`, code: 429, until: nextUtcMidnight(now) };
+    if (!o.ignoreRun && this.codexRuns.size >= codexLanes(this.cx.parallel, this.codexSerialUntil, now)) return { msg: `Codex is already running ${this.codexRuns.size} task(s), the most for now (Settings › Task inbox › Codex).`, code: 409 };
     return undefined;
   }
 
@@ -4892,7 +4936,7 @@ export class TaskInbox {
     const c = this.codexCache.check ?? { installed: false };
     const day = this.codexToday();
     const no = this.codexBlocked();
-    const blocked = no && !this.codexRun ? { why: no.msg, ...(no.until ? { until: no.until } : {}) } : undefined;
+    const blocked = no && (no.code === 429 || !this.codexRuns.size) ? { why: no.msg, ...(no.until ? { until: no.until } : {}) } : undefined;
     const log = this.saved.codexLog ?? [];
     return {
       ...c,
@@ -4923,47 +4967,76 @@ export class TaskInbox {
   }
 
   /**
-   * Runs the waiting Codex tasks by themselves, one at a time, while nothing holds Codex back (the task keeps the reason
+   * Runs the waiting Codex tasks by themselves, up to `codex.parallel` at once ({@link codexLanes}), each in its own worktree, while nothing holds Codex back (the task keeps the reason
    * as its note). A limit or today's cap lets the quota failover move them on by its usual rules.
    *
    * @returns Resolves when no task is left to start now.
    */
-  async pumpCodex(): Promise<void> {
+  pumpCodex(): Promise<void> {
+    if (this.codexPumping) {
+      this.codexPumpAgain = true;
+      return this.codexPumping;
+    }
+    const pass = (async () => {
+      do {
+        this.codexPumpAgain = false;
+        await this.fillCodexLanes();
+      } while (this.codexPumpAgain);
+    })().finally(() => {
+      this.codexPumping = undefined;
+    });
+    this.codexPumping = pass;
+    return pass;
+  }
+
+  /** Starts Codex tasks until every lane is taken or nothing may start. */
+  private async fillCodexLanes(): Promise<void> {
     await this.load();
-    const s = this.s;
-    if (!this.d.codex || !s.enabled || s.paused || !s.repo || this.codexRun) return;
-    let t = this.pickNext((x) => x.runBy === "codex" && (x.status === "waiting" || (x.status === "deferred-quota" && (x.retryAt ?? 0) <= this.now())));
-    if (!t && this.cx.pull) {
-      // Nothing of its own: take the next allowed task from the other queues, in their category order.
-      await this.refreshCodex();
-      if (this.codexRun || this.codexBlocked()) return;
-      t = await this.pullToCodex();
-    }
-    if (!t) return;
-    if (await this.drainNote(t)) return;
-    await this.refreshCodex();
-    // Another pump started a run while this one waited: it picks the next task when it ends.
-    if (this.codexRun) return;
-    const no = this.codexBlocked();
-    if (no) {
-      if (t.note !== no.msg) {
-        t.note = no.msg;
-        await this.save();
+    for (;;) {
+      const s = this.s;
+      if (this.codexHalted || !this.d.codex || !s.enabled || s.paused || !s.repo || this.codexRuns.size >= codexLanes(this.cx.parallel, this.codexSerialUntil, this.now())) return;
+      let t = this.pickNext((x) => x.runBy === "codex" && !this.codexRuns.has(x.id) && (x.status === "waiting" || (x.status === "deferred-quota" && (x.retryAt ?? 0) <= this.now())));
+      if (!t && this.cx.pull) {
+        // Nothing of its own: take the next allowed task from the other queues, in their category order.
+        await this.refreshCodex();
+        if (this.codexBlocked()) return;
+        t = await this.pullToCodex();
       }
-      if (no.code === 429) await this.quotaFailover().catch(() => undefined);
-      return;
+      if (!t) return;
+      if (await this.drainNote(t)) return;
+      await this.refreshCodex();
+      const no = this.codexBlocked();
+      if (no) {
+        // Every lane taken is not a reason to write on the task.
+        if (no.code === 409 && this.codexRuns.size) return;
+        if (t.note !== no.msg) {
+          t.note = no.msg;
+          await this.save();
+        }
+        if (no.code === 429) await this.quotaFailover().catch(() => undefined);
+        return;
+      }
+      this.startCodex(t);
     }
-    this.codexRun = this.withProgress(t, () => this.runCodexTask(t))
+  }
+
+  /** Takes a lane for a task and runs it; the lane is freed and the next task picked when it ends. */
+  private startCodex(t: InboxTaskView): void {
+    this.codexUncounted.add(t.id);
+    const run: Promise<void> = this.withProgress(t, () => this.runCodexTask(t))
       .catch(async (e: unknown) => {
-        this.codexStop = undefined;
+        this.codexStops.delete(t.id);
         if (t.status !== "running") return;
         Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: `Codex could not run: ${((e as Error).message || String(e)).slice(0, 200)}` });
         await this.save();
       })
       .finally(() => {
-        this.codexRun = undefined;
+        this.codexUncounted.delete(t.id);
+        if (this.codexRuns.get(t.id) !== run) return;
+        this.codexRuns.delete(t.id);
         void this.pumpCodex().catch(() => undefined);
       });
+    this.codexRuns.set(t.id, run);
   }
 
   /**
@@ -4974,7 +5047,7 @@ export class TaskInbox {
    * @returns The task, now Codex's, or undefined when none may move.
    */
   private async pullToCodex(): Promise<InboxTaskView | undefined> {
-    const busy = new Set(this.saved.tasks.filter((x) => x.status === "running").map((x) => x.id));
+    const busy = new Set([...this.saved.tasks.filter((x) => x.status === "running").map((x) => x.id), ...this.ghostcliActive, ...this.codexRuns.keys()]);
     const skip = new Set<string>();
     const now = this.now();
     for (let i = 0; i < 25; i++) {
@@ -5026,11 +5099,11 @@ export class TaskInbox {
     }
     const repo = this.repo();
     const run: { id: string; ctl: AbortController; why?: "stop" | "privacy" | StopReason } = { id: t.id, ctl: new AbortController() };
-    this.codexStop = run;
+    this.codexStops.set(t.id, run);
     t.status = "running";
     t.note = "Starting…";
     await this.save();
-    await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog);
+    await this.gitTurn(() => fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog));
     const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
     const resume = await this.resumeRef(repo, t);
     const base = resume ?? taskBase;
@@ -5041,7 +5114,7 @@ export class TaskInbox {
       if (!validBranchName(branch)) throw new Error("Bad branch name.");
       wt = await this.taskWorktree(repo, t, `codex-${t.id}-${attempt}`.slice(0, 60), branch, base);
     } catch (e) {
-      this.codexStop = undefined;
+      this.codexStops.delete(t.id);
       Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: `Could not make the work folder: ${(e as Error).message.slice(0, 200)}` });
       await this.save();
       return;
@@ -5056,6 +5129,7 @@ export class TaskInbox {
     if (resume) t.note = `Continuing from the partial branch ${resume.replace(/^refs\/(heads|remotes\/origin)\//, "")}.`;
     // A started task counts in today's tally (a failed one too: it used the plan's window).
     this.codexToday().used++;
+    this.codexUncounted.delete(t.id);
     await this.save();
     this.d.notify("◎ Codex התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks", ref: progressRef(t.id) });
     await this.installDeps(wt.path);
@@ -5101,7 +5175,7 @@ export class TaskInbox {
       out = { code: -1, ok: false, text: "", stderr: (e as Error).message };
     } finally {
       end();
-      this.codexStop = undefined;
+      this.codexStops.delete(t.id);
     }
     this.paidRuns.set(t.id, false);
     if (out.tokens) this.codexToday().tokens = (this.codexToday().tokens ?? 0) + out.tokens;
@@ -5113,6 +5187,8 @@ export class TaskInbox {
     // A short refusal (429, too many at once) or a limit with no reset named: only this task waits a few minutes.
     const held = !run.why && !limited && (!!out.busy || !!out.limit);
     const server = !run.why && !limited && !held && !!out.server;
+    // Too many requests at once: one task at a time for an hour, then back to the setting. Running ones go on.
+    if (held) this.codexSerialUntil = this.now() + BUSY_SERIAL_MS;
     let why = "";
     if (limited) {
       const until = out.limit!.until!;
@@ -5182,7 +5258,8 @@ export class TaskInbox {
     this.guarded.set(t.id, t.runBy);
     this.log(t, "run-start", "info", { requests: 0 });
     if (same) this.log(t, "anomaly", "warning", {}, "Two runs of the same task at once.");
-    if (sameExecutor) this.log(t, "anomaly", "warning", { running: sameExecutor + 1 }, `More agents running than allowed for ${t.runBy} (one at a time).`);
+    const allowed = t.runBy === "codex" ? this.cx.parallel : t.runBy === "ghostcli" ? this.ghostcliLaneCount() : 1;
+    if (sameExecutor >= allowed) this.log(t, "anomaly", "warning", { running: sameExecutor + 1 }, `More agents running than allowed for ${t.runBy} (${allowed} at once).`);
     const hooks: GuardHooks = {
       log: (text) => {
         t.watchLog = [...(t.watchLog ?? []), { at: this.now(), text }].slice(-30);
@@ -6223,11 +6300,11 @@ export class TaskInbox {
     const task = this.saved.tasks.find((x) => x.id === id);
     // A user's stop is final for this attempt: the end of the run does not send it back to the queue (retryLater).
     if (task && (task.status === "running" || task.status === "needs-approval")) this.userStops.add(id);
-    const cx = this.codexStop;
-    if (cx?.id === id) {
+    const cx = this.codexStops.get(id);
+    if (cx) {
       cx.why = "stop";
       cx.ctl.abort();
-      await this.codexRun;
+      await this.codexRuns.get(id);
       return true;
     }
     const cl = this.claudeStop;
@@ -6928,7 +7005,7 @@ export class TaskInbox {
    */
   private async cleanupOnce(ids: string[]): Promise<void> {
     if (this.s.worktreeCleanup === false || this.d.gameActive?.() === true) return;
-    const busy = !!this.active || !!this.claudeStop || !!this.codexStop || !!this.opencodeStop || !!this.geminiCodeStop || this.ghostcliStops.size > 0 || this.pool.busyCount > 0;
+    const busy = !!this.active || !!this.claudeStop || this.codexStops.size > 0 || !!this.opencodeStop || !!this.geminiCodeStop || this.ghostcliStops.size > 0 || this.pool.busyCount > 0;
     if (busy) return;
     const git = async (cwd: string, args: string[]) => {
       const r = await this.d.git(cwd, args);

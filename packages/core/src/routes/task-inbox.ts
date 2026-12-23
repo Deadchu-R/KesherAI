@@ -651,7 +651,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         if (typeof o.goodHoursOnly === "boolean") gc.goodHoursOnly = o.goodHoursOnly;
         if (o.parallel !== undefined) {
           const n = Number(o.parallel);
-          if (!Number.isInteger(n) || n < 1 || n > 5) throw new Error("GhostCLI tasks at once must be 1–5.");
+          if (!Number.isInteger(n) || n < 1 || n > 12) throw new Error("GhostCLI tasks at once must be 1–12.");
           gc.parallel = n;
         }
         if (o.hours !== undefined) {
@@ -761,8 +761,13 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         }
         if (o.dailyCap !== undefined) {
           const v = Number(o.dailyCap);
-          if (!Number.isInteger(v) || v < 0 || v > 200) throw new Error("The Codex daily limit must be 0–200.");
+          if (!Number.isInteger(v) || v < 0 || v > 1000) throw new Error("The Codex daily limit must be 0–1000.");
           cx.dailyCap = v;
+        }
+        if (o.parallel !== undefined) {
+          const v = Number(o.parallel);
+          if (!Number.isInteger(v) || v < 1 || v > 12) throw new Error("Codex tasks at once must be 1–12.");
+          cx.parallel = v;
         }
         if (o.model !== undefined) {
           const m = String(o.model).trim();
@@ -795,6 +800,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     inbox.start();
     void inbox.pumpOpencode().catch(() => undefined);
     void inbox.pumpGhostcli().catch(() => undefined);
+    void inbox.pumpCodex().catch(() => undefined);
     return inbox.state(isLocalRequest(req), tzOf(req));
     });
 }

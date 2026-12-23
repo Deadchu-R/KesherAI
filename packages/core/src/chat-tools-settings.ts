@@ -90,6 +90,9 @@ export const SETTABLE: Record<string, Settable> = {
   "taskInbox.codex.askModel": codexModel("Codex quick-answer model (empty uses the task model). מודל Codex לתשובות מהירות.", isCodexModel),
   "taskInbox.codex.askEffort": codexEffort(`Codex quick-answer reasoning (low, medium, high; default ${CODEX_DEFAULTS.askEffort}). רמת חשיבה לתשובות מהירות של Codex.`),
   "taskInbox.codex.askCap": dailyCap("Codex quick answers per day (0 disables them). מכסה יומית לתשובות מהירות של Codex.", 2000),
+  "taskInbox.codex.parallel": int("Codex tasks that run at once, each in its own worktree (default 3; more loads this PC). כמה משימות Codex רצות במקביל.", 1, 12),
+  "taskInbox.codex.dailyCap": dailyCap("Codex tasks started a day (default 500; 0 stops them). מכסה יומית למשימות Codex.", 1000),
+  "taskInbox.ghostcli.parallel": int("GhostCLI tasks that run at once (default 3; more than 3 was refused with too many requests before). כמה משימות GhostCLI רצות במקביל.", 1, 12),
   "quickAsk.providerCap": dailyCap("Default daily cap per named quick-answer provider (0 disables it). מכסה יומית לתשובות מהירות לכל ספק.", 5000),
   "speech.language": { about: 'The spoken language for dictation, e.g. "he", "en" or "auto".', check: (v) => (typeof v === "string" && /^(auto|[a-z]{2,3}(-[A-Za-z]{2})?)$/.test(v) ? { value: v } : { error: 'Give a language code like "he" or "auto".' }) },
   ...Object.fromEntries(

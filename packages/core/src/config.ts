@@ -390,8 +390,8 @@ export const KesherConfigSchema = z.object({
           takeHeavy: z.boolean().optional(),
           // Run only in the 3-hour bands where it works well (learned, or the manual `hours`); off = every hour.
           goodHoursOnly: z.boolean().default(true),
-          // Tasks that run at once, each in its own worktree (1–5).
-          parallel: z.number().int().min(1).max(5).default(3),
+          // Tasks that run at once, each in its own worktree (1–12; more than 3 drew "too many requests" once).
+          parallel: z.number().int().min(1).max(12).default(3),
           hours: z.array(z.number().int().min(0).max(7)).max(8).optional(),
         })
         .prefault({}),
@@ -435,7 +435,8 @@ export const KesherConfigSchema = z.object({
       codex: z
         .object({
           enabled: z.boolean().default(false),
-          dailyCap: z.number().int().min(0).max(200).default(20),
+          dailyCap: z.number().int().min(0).max(1000).default(500),
+          parallel: z.number().int().min(1).max(12).default(3),
           /** Code tasks: Sol at medium (Roee 14.12; empty = Codex's own default, Astra, which ate the plan). */
           model: z.string().max(80).default("gpt-6.2-sol"),
           effort: z.enum(["low", "medium", "high"]).default("medium"),

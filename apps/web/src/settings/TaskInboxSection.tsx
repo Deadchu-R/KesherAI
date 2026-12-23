@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CLAUDE_DEFAULTS, leadAlertSettings, leadMorningSettings, cleanFailoverOrder, FAILOVER_DEFAULTS, staleChainOf, staleMoveLine, staleRunHours, type FailoverTarget, GEMINI_CHAT_DEFAULTS, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
+import { CLAUDE_DEFAULTS, leadAlertSettings, leadMorningSettings, cleanFailoverOrder, FAILOVER_DEFAULTS, staleChainOf, staleMoveLine, staleRunHours, type FailoverTarget, GEMINI_CHAT_DEFAULTS, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, GHOSTCLI_MAX_PARALLEL, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
 import { ClaudeQuotaLine, claudeWhen } from "../ClaudeCodeCard";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
@@ -151,10 +151,11 @@ function GhostcliSettings({ s, put }: { s: InboxState; put: (body: Record<string
       </label>
       <label className="row wrap small">
         <span className="grow">{L("משימות במקביל (אחת בכל פעם לשעה אחרי שגיאת עומס)", "Tasks at once (one at a time for an hour after a too-many-requests answer)")}</span>
-        <select value={Math.min(3, c.parallel ?? 3)} disabled={!c.enabled} onChange={(e) => set({ parallel: Number(e.target.value) })} aria-label={L("משימות GhostCLI במקביל", "GhostCLI tasks at once")}>
-          {[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}
+        <select value={c.parallel ?? 3} disabled={!c.enabled} onChange={(e) => set({ parallel: Number(e.target.value) })} aria-label={L("משימות GhostCLI במקביל", "GhostCLI tasks at once")}>
+          {Array.from({ length: GHOSTCLI_MAX_PARALLEL }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </label>
+      {(c.parallel ?? 3) > 3 && <p className="small warn">{L("יותר מ-3 במקביל נדחו בעבר (\"יותר מדי בקשות\"), והן גם מעמיסות על המחשב.", "More than 3 at once was refused before (\"too many requests\"), and it also loads this PC.")}</p>}
       <span className="small muted">{L("סדר המודלים (הקש כדי להעביר לראש הרשימה)", "Model order (tap to move to the front)")}</span>
       <ul className="small stack tinbox-ocmodels" dir="ltr">
         {[...order, ...rest].map((m, i) => (

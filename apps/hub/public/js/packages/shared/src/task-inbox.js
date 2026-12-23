@@ -2,6 +2,8 @@ import { freeTierTrains } from "./training-risk.js";
 import { isTextModelId, textModelsOnly } from "./text-models.js";
 /** The connection id of the user's OpenCode Go plan (packages/providers/src/presets.ts). */
 export const OPENCODE_PROVIDER = "opencode-go";
+/** The most GhostCLI tasks at once the owner may choose (more than 3 drew "too many requests" on 11.12). */
+export const GHOSTCLI_MAX_PARALLEL = 12;
 /** GhostCLI's defaults: on, 30 tasks a day, the relay's own best-first order, only at its good hours. */
 export const GHOSTCLI_DEFAULTS = { enabled: true, dailyCap: 300, models: [], goodHoursOnly: true, parallel: 3 };
 /** Gemini code's defaults: on, a current Flash model, 30 tasks a day, training allowed for safe tasks. */
