@@ -5,7 +5,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { generateHubKeys, mapConnectorText, openEnvelope, packConnectorAnswer, sealMessage, type ConnectorAnswer, type ConnectorApproval, type ConnectorCategoryEta, type ConnectorJob, type ConnectorTaskDetail, type ConnectorTaskRow, type ConnectorUpdate, type HubFrame, type ProviderQuota } from "../../../packages/shared/src/hub.js";
+import { generateHubKeys, mapConnectorText, openEnvelope, packConnectorAnswer, parseEnvelope, sealMessage, type ConnectorAnswer, type ConnectorApproval, type ConnectorCategoryEta, type ConnectorJob, type ConnectorTaskDetail, type ConnectorTaskRow, type ConnectorUpdate, type HubFrame, type ProviderQuota } from "../../../packages/shared/src/hub.js";
 import { Hub, isHubError, type DeviceSockets } from "./hub.js";
 import { callTool, MCP_TOOLS } from "./mcp.js";
 import { MemoryStore } from "./store.js";
@@ -35,6 +35,7 @@ async function setup() {
     onSend = (f) => {
       if (f.t !== "deliver" || f.env.kind !== "connector_query") return;
       void (async () => {
+        assert.ok(parseEnvelope(f.env), "the PC takes the envelope");
         const q = (await openEnvelope(f.env, keys.privateKey, done.hubKey)) as unknown as Record<string, unknown> & { queryId: string };
         asked.push(q);
         const packed = await packConnectorAnswer(mapConnectorText({ queryId: q.queryId, at: 1, ...reply }, (s) => s));
@@ -204,4 +205,11 @@ test("every tool that asks the PC has a case in this file", async () => {
   const me = await readFile(new URL(import.meta.url), "utf8");
   const hubOnly = ["list_devices", "get_agent_status", "waiting_for_approval", "list_tasks", "send_task"];
   assert.deepEqual(MCP_TOOLS.map((t) => t.name).filter((n) => !hubOnly.includes(n) && !me.includes(`"${n}"`)), []);
+});
+
+test("a 6000-character Hebrew goal fits the envelope on its way to the PC", async () => {
+  const call = await setup();
+  const goal = "ש".repeat(6000);
+  const got = await call("kesher_add_task", { title: "כ".repeat(200), goal }, { ok: true, text: "Added." });
+  assert.equal(got.asked[0]!.goal, goal);
 });

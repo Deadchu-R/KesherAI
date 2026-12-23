@@ -1711,7 +1711,10 @@ export class Hub {
     const key = await this.ownKey();
     if (!key) return { error: "The hub has no key yet." };
     const { queryId, ...rest } = q;
-    const env = await sealMessage({ from: "hub", to: pc.id, kind: "connector_query", ttl: 60 }, { type: "connector_query", queryId, ...rest }, key.privateKey, pc.publicKey);
+    // Gzipped only when too big for the envelope (a long Hebrew goal): a small query stays plain for an older PC.
+    const body = { type: "connector_query" as const, queryId, ...rest };
+    const compress = new TextEncoder().encode(JSON.stringify(body)).length > CONNECTOR_LIMITS.sealedBytes;
+    const env = await sealMessage({ from: "hub", to: pc.id, kind: "connector_query", ttl: 60, compress }, body, key.privateKey, pc.publicKey);
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
         this.asks.delete(queryId);
