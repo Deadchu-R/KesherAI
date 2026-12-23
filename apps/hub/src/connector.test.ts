@@ -642,8 +642,9 @@ test("MCP Apps: tools name their views; resources/list and resources/read serve 
   assert.equal(uriOf("kesher_task"), "ui://kesher/task");
   assert.equal(uriOf("kesher_approvals"), "ui://kesher/approvals");
   assert.equal(uriOf("kesher_jobs"), "ui://kesher/jobs");
+    assert.equal(uriOf("kesher_updates"), "ui://kesher/updates");
   const list = ((await rpc(hub, access, "resources/list")).data.result as { resources: Array<{ uri: string; mimeType: string }> }).resources;
-  assert.deepEqual(list.map((r) => r.uri), ["ui://kesher/board", "ui://kesher/quotas", "ui://kesher/task", "ui://kesher/jobs", "ui://kesher/approvals"]);
+  assert.deepEqual(list.map((r) => r.uri), ["ui://kesher/board", "ui://kesher/quotas", "ui://kesher/task", "ui://kesher/jobs", "ui://kesher/approvals", "ui://kesher/updates"]);
   assert.ok(list.every((r) => r.mimeType === "text/html;profile=mcp-app"));
   for (const { uri } of list) {
     const read = (await rpc(hub, access, "resources/read", { uri })).data.result as { contents: Array<{ uri: string; mimeType: string; text: string }> };

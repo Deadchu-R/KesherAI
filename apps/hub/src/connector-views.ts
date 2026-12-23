@@ -18,7 +18,7 @@ import { categoryLabel, TASK_CATEGORIES } from "../../../packages/shared/src/tas
 export const MCP_APP_MIME = "text/html;profile=mcp-app";
 
 /** The views' addresses. */
-export const VIEW_URIS = { board: "ui://kesher/board", quotas: "ui://kesher/quotas", task: "ui://kesher/task", approvals: "ui://kesher/approvals", jobs: "ui://kesher/jobs" } as const;
+export const VIEW_URIS = { board: "ui://kesher/board", quotas: "ui://kesher/quotas", task: "ui://kesher/task", approvals: "ui://kesher/approvals", jobs: "ui://kesher/jobs", updates: "ui://kesher/updates" } as const;
 
 /** Shared look: the hub page's palette (apps/hub/public/app.css), a light variant, chips, buttons and bars. */
 const CSS = `
@@ -215,6 +215,51 @@ function render(sc){var jobs=sc.jobs||[];var wrap=h("main",{});
 boot("kesher-jobs",render);
 `;
 
+/**
+ * KesherAI's update on the PC: the installed and newest version, what is new and what the update waits for, with Check,
+ * Install when free and Update now. The buttons call kesher_updates through the host; Update now asks a second tap
+ * first (the frame is sandboxed, so there is no confirm box) and only then sends `confirm: true`.
+ */
+const UPDATES_JS = `
+var last=null,armed=false,note="",bad=false,busy=false,SC={};
+function send(action){busy=true;bad=false;note=T("שולח…","Sending…");render(SC);
+ var args={action:action};if(PC)args.device=PC;if(action==="now")args.confirm=true;
+ callTool("kesher_updates",args).then(function(r){busy=false;bad=!r.ok;
+  note=!r.ok?r.text:action==="when_free"?T("יותקן כשהמחשב יתפנה.","It installs once the PC is free."):action==="now"?T("העדכון התחיל. המחשב לא זמין כמה דקות.","The update started. The PC is offline for a few minutes."):"";
+  var sc=r.sc.update?r.sc:SC;
+  if(r.ok&&action==="when_free"&&sc.update&&!r.sc.update)sc.update.whenFree=true;
+  if(r.ok&&action==="now"&&sc.update&&!r.sc.update)sc.update.installing=true;
+  render(sc)},function(e){busy=false;bad=true;note=e.message;render(SC)})}
+function button(text,cls,on){return h("button",{"class":cls,text:text,disabled:busy,on:on})}
+function render(sc){SC=sc;var u=sc.update||null;var wrap=h("main",{});
+ wrap.appendChild(h("h1",{},T("עדכוני KesherAI","KesherAI updates"),sc.pc?h("small",{text:"· "+sc.pc}):null));
+ var box=h("div",{"class":"actions"});
+ if(!u)wrap.appendChild(h("div",{"class":"empty",dir:"auto",text:sc.error||sc.text||T("אין מידע על העדכון.","No update information.")}));
+ else{var head=u.installing?["c-run",T("מתעדכן","Updating")]:u.restartRequired?["c-run",T("מופעל מחדש","Restarting")]:u.newer?["c-wait",T("יש גרסה חדשה","New version")]:u.building?["c-off",T("המתקין נבנה","Installer building")]:["c-ok",T("מעודכן","Up to date")];
+  var card=h("div",{"class":"card"},h("div",{"class":"row"},h("span",{"class":"chip "+head[0],text:head[1]}),h("span",{"class":"title grow",text:T("מותקנת: ","Installed: ")+iso(u.installed)+(u.newer&&u.latest?T(" · חדשה: "," · newest: ")+iso(u.latest):u.building?T(" · נבנית: "," · building: ")+iso(u.building):"")})));
+  if(u.installing&&u.step)card.appendChild(h("div",{"class":"mut",dir:"auto",text:u.step}));
+  if(u.building&&u.buildEstMinutes)card.appendChild(h("div",{"class":"mut",text:T("עוד כ-"+u.buildEstMinutes+" דק׳","about "+u.buildEstMinutes+" min to go")}));
+  if(u.error)card.appendChild(h("div",{"class":"bad",dir:"auto",text:T("שגיאת ההתקנה האחרונה: ","Last install error: ")+u.error}));
+  if(u.checkError)card.appendChild(h("div",{"class":"mut",dir:"auto",text:T("הבדיקה: ","Check: ")+u.checkError}));
+  wrap.appendChild(card);
+  if(u.newer&&(u.notes||[]).length){var list=h("ol",{"class":"steps"});u.notes.forEach(function(n){list.appendChild(h("li",{dir:"auto",text:n}))});
+   wrap.appendChild(h("div",{"class":"card"},h("div",{"class":"mut",text:T("מה חדש","What is new")}),list))}
+  if(u.holding){var waits=h("div",{"class":"card"},h("div",{"class":"mut",text:T("העדכון מחכה ל-"+u.holding+" דברים שרצים","The update waits for what runs now: "+u.holding)}));
+   (u.waits||[]).forEach(function(w){waits.appendChild(h("div",{dir:"auto",text:w.what+(w.why?" ("+w.why+")":"")}))});wrap.appendChild(waits)}
+  if(u.newer&&!u.installing&&!u.restartRequired){
+   if(u.whenFree)wrap.appendChild(h("div",{"class":"note",text:T("״התקן כשהמחשב פנוי״ פועל.","Install when free is on.")}));
+   else box.appendChild(button(T("התקן כשהמחשב פנוי","Install when free"),"primary",function(){armed=false;send("when_free")}));
+   if(!u.holding||u.canForce){
+    if(armed){wrap.appendChild(h("div",{"class":"note",text:T("לעצור את כל מה שרץ ולעדכן עכשיו?","Stop everything that runs and update now?")}));
+     box.appendChild(button(T("כן, עדכן עכשיו","Yes, update now"),"danger",function(){armed=false;send("now")}));
+     box.appendChild(button(T("לא","No"),null,function(){armed=false;render(SC)}))}
+    else box.appendChild(button(T("עדכן עכשיו","Update now"),"danger",function(){armed=true;render(SC)}))}}}
+ box.appendChild(button(T("בדוק שוב","Check again"),null,function(){armed=false;send("check")}));
+ wrap.appendChild(box);
+ wrap.appendChild(h("div",{"class":"status "+(bad?"bad":""),dir:"auto",text:note}));paint(wrap)}
+boot("kesher-updates",render);
+`;
+
 /** One whole view page. */
 function page(title: string, js: string): string {
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><style>${CSS}</style></head><body><div id="app"></div><script>${BRIDGE}${js}</script></body></html>`;
@@ -227,4 +272,5 @@ export const VIEWS: ReadonlyArray<{ uri: string; name: string; description: stri
   { uri: VIEW_URIS.task, name: "Kesher task", description: "One task: progress, result and its latest steps.", html: page("Kesher task", TASK_JS) },
   { uri: VIEW_URIS.jobs, name: "Kesher model jobs", description: "The PC's ComfyUI picture, sound, video and 3D jobs, with Cancel and Retry.", html: page("Kesher model jobs", JOBS_JS) },
   { uri: VIEW_URIS.approvals, name: "Kesher approvals", description: "Approval cards waiting on the PC, with Allow, Allow for 10 minutes and Deny.", html: page("Kesher approvals", APPROVALS_JS) },
+  { uri: VIEW_URIS.updates, name: "KesherAI updates", description: "The PC's version and update, with Check, Install when free and Update now.", html: page("KesherAI updates", UPDATES_JS) },
 ];

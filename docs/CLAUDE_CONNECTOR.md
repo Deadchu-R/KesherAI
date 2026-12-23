@@ -48,8 +48,9 @@ Claude plan: custom connectors are part of the plan, and the hub runs on Cloudfl
 
 On the hub every `kesher_*` tool also takes an optional `device` (the PC's id or name; optional when one PC lets the connector in). There are no per-tool scopes: a hub connection has the one scope `hub` (all the tools above), and the owner revokes it on the hub page. The separate Gemini connector has its own submit-only scopes (see Gemini below). All task tools pass the PC's limits: at most 30 requests a minute (60 for `kesher_ask`), and the opt-in must be on.
 
-Views (MCP Apps): where Claude shows apps, the board, quotas and task views appear in the chat. Their buttons (Run,
-Queue, Stop, Assign) call `kesher_task_action` through Claude. Elsewhere the same tools answer in plain text.
+Views (MCP Apps): where Claude shows apps, the board, quotas, task and update views appear in the chat. Their buttons (Run,
+Queue, Stop, Assign) call `kesher_task_action` through Claude; the update view's (Check, Install when free, Update now
+with a second tap) call `kesher_updates`. Elsewhere the same tools answer in plain text.
 
 ## What stays safe
 

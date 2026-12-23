@@ -182,3 +182,37 @@ test("jobs view: Cancel and Retry call kesher_job through the host, then refresh
     { name: "kesher_job", arguments: { jobId: "p-9", action: "retry", device: "Desk" } },
   ]);
 });
+
+const update = (over: Record<string, unknown> = {}) => ({ installed: "0.6.1", source: "package", latest: "0.6.2", newer: true, notes: [EVIL], installing: false, whenFree: false, holding: 1, canForce: true, waits: [{ what: "a chat", why: "running" }], ...over });
+
+test("updates view: Install when free, and Update now only after a second tap, call kesher_updates", async () => {
+  const v = VIEWS.find((x) => x.uri === VIEW_URIS.updates)!;
+  assert.ok(v.html.length < 40_000 && !/<script[^>]+src=|@import|https?:\/\//i.test(v.html) && !/innerHTML/.test(v.html));
+  const calls: Array<{ name: string; arguments: Record<string, unknown> }> = [];
+  const page = runView(VIEW_URIS.updates, (m, p) => {
+    if (m === "ui/initialize") return { hostContext: { locale: "en" } };
+    if (m === "tools/call") calls.push(JSON.parse(JSON.stringify(p)));
+    return { content: [{ type: "text", text: "ok" }], structuredContent: { pc: "Desk" } };
+  });
+  await page.flush();
+  const labels = () => page.app.all().filter((n) => n.tag === "button").map((n) => n.textContent);
+  page.result({ pc: "Desk", update: update() });
+  assert.ok(page.created.every((n) => TAGS.has(n.tag)));
+  assert.ok(page.app.textContent.includes(EVIL), "the release notes show as text");
+  assert.deepEqual(labels(), ["Install when free", "Update now", "Check again"]);
+  page.press(/^Update now$/);
+  assert.equal(calls.length, 0, "the first tap only asks");
+  page.press(/^Yes, update now$/);
+  await page.flush();
+  assert.deepEqual(calls[0], { name: "kesher_updates", arguments: { action: "now", device: "Desk", confirm: true } });
+  assert.deepEqual(labels(), ["Check again"], "installing: nothing else to press");
+  page.result({ pc: "Desk", update: update() });
+  page.press(/^Install when free$/);
+  await page.flush();
+  assert.deepEqual(calls[1], { name: "kesher_updates", arguments: { action: "when_free", device: "Desk" } });
+  assert.deepEqual(labels(), ["Update now", "Check again"]);
+  page.result({ pc: "Desk", update: update({ canForce: false }) });
+  assert.deepEqual(labels(), ["Install when free", "Check again"], "work that cannot be cut off: no Update now");
+  page.result({ pc: "Desk", ok: false, error: "This PC does not let Claude read." });
+  assert.match(page.app.textContent, /does not let Claude read/);
+});

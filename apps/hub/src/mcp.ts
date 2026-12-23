@@ -87,6 +87,7 @@ export const UPDATES_TOOL = {
     additionalProperties: false,
   },
   annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
+  _meta: { ui: { resourceUri: VIEW_URIS.updates } },
 } as const;
 
 /** The tools, as `tools/list` returns them. */
