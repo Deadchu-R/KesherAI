@@ -210,8 +210,9 @@ test("the sweep: a closed task's worktree goes at once, idle task runs lose only
     const idle = await createSessionWorktree(repo, "codex-r-20261214-63-1", git);
     const busy = await createSessionWorktree(repo, "gcli-r-20261214-70-1", git);
     const chat = await createSessionWorktree(repo, "fix-login", git);
-    // An uncommitted file in the closed one: the task was skipped or merged, so it goes anyway.
-    await wf(join(closed.path, "scratch.txt"), "x");
+    // Closed with uncommitted work: kept until it is clean.
+    const unsaved = await createSessionWorktree(repo, "gcli-r-20261208-36-3", git);
+    await wf(join(unsaved.path, "scratch.txt"), "x");
     for (const w of [idle, busy, chat]) await mkdir(join(w.path, "node_modules", "pkg"), { recursive: true });
     await mkdir(join(idle.path, "packages", "core", "node_modules", "x"), { recursive: true });
     const o = { isBusy: (p: string) => p.includes("-r-20261214-70-"), isClosed: (p: string) => p.includes("-r-20261208-36-"), maxWithDeps: 0 };
@@ -219,6 +220,7 @@ test("the sweep: a closed task's worktree goes at once, idle task runs lose only
     assert.equal(existsSync(closed.path), false, "closed: removed without the day's wait");
     const leaf = (p: string) => p.split(/[\\/]/).pop();
     assert.ok(gone.some((g) => leaf(g.path) === leaf(closed.path) && !g.deps));
+    assert.equal(existsSync(join(unsaved.path, "scratch.txt")), true);
     // The idle task run keeps its folder and work, not its packages (over the cap of 0).
     assert.equal(existsSync(idle.path), true);
     assert.equal(existsSync(join(idle.path, "node_modules")), false);

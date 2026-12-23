@@ -1,4 +1,5 @@
 import { runNoteAllowed } from "../run-notify.js";
+import { freeBytesOf } from "../drive-guard.js";
 import { batchProvidersFrom } from "../batch-runner.js";
 import { spawn } from "node:child_process";
 import { mkdir, rm, stat } from "node:fs/promises";
@@ -427,6 +428,7 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     ...(p.forClaude ? { forClaude: p.forClaude } : {}),
     ...(p.draining ? { draining: p.draining } : {}),
     ...(p.lowSpace ? { lowSpace: p.lowSpace } : {}),
+    freeBytes: freeBytesOf,
     file: join(p.root, "task-inbox.json"),
     geminiDir: join(p.root, "gemini-research"),
     // New-task pushes in one burst (a research report) go out as one digest after 90 s, at most one per 15 minutes.
