@@ -1,6 +1,6 @@
 //! The graphics card and processor guard's decisions (K128), as packages/core/src/gpu-guard.ts has them: change both
-//! together. `tests/engine_guard.rs` replays what the TypeScript writes. The guard itself (the idle clocks, unloading
-//! and stopping programs) is not ported.
+//! together. `tests/engine_guard.rs` replays what the TypeScript writes. The idle clocks, unloading and holds are in
+//! `gpu_idle.rs`.
 
 use crate::agent_rules::js_space;
 
