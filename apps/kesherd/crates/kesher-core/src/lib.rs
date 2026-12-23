@@ -44,6 +44,7 @@ pub mod claude_sessions;
 pub mod code_search;
 pub mod config;
 pub mod engines;
+pub mod git_panel;
 mod endpoints;
 pub mod games;
 pub mod git_state;

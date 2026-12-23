@@ -509,7 +509,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K90 | 2 | - | schedules and runs (D5) |
 | K91 | 4 | - | model and tool runtime (D5) |
 | K92 | 3 | - (zip and HTTPS stay TS) | plugin registry, settings (D3) |
-| K93 | 4 | -; GitHub calls stay TS | - |
+| K93 | 1.5 | -; GitHub calls stay TS | model turn and the chat list in memory (D5) |
 | K94 | 4 | TLS | OAuth state (D5) |
 | K95 | 3 | TLS | bots and hub links (D5) |
 | K96 | 3 | TLS | settings (D3) |
@@ -703,7 +703,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K90 | companion, MCP client, connector tool and schedule routes (part built: the pipeline reads) | S | 3 | Claude | port/companion.rs | routes/companion.ts, routes/mcp.ts, routes/connector-tools.ts, routes/schedules.ts, routes/pipelines.ts, routes/runs.ts, routes/resume.ts | HTTP replay: status, body, files | K30 |
 | K91 | MCP server routes | M | 4 | Claude | port/mcp_server.rs | routes/mcp-server.ts; claude-extension.ts (zip part stays), mcp-travel-tools.ts | same JSON-RPC lines and tool list | K30 |
 | K92 | extension and plugin routes (zip and HTTPS stay in TypeScript) (part built) | M | 4 | Claude | port/extensions.rs | routes/extensions.ts, routes/plugins.ts, routes/checkpoints.ts, routes/project-facts.ts; claude-import.ts, claude-settings-hooks.ts | HTTP replay: status, body, files | K30 |
-| K93 | git panel and code review routes (rest of what /v1/git-state does not cover) | M | 4 | Claude | port/git.rs | routes/git.ts; code-review.ts | HTTP replay with a fake program: argv, env, stdin, answer on a made-up repository | K30 |
+| K93 | git panel and code review routes (rest of what /v1/git-state does not cover) (part built: git's steps and the texts; the routes need the model turn and the chat's folder) | M | 4 | Claude | port/git.rs | routes/git.ts; code-review.ts | HTTP replay with a fake program: argv, env, stdin, answer on a made-up repository | K30 |
 | K94 | GitHub, Google and OneDrive routes (HTTPS) (waits for a crate) | M | 4 | Claude | port/github.rs | routes/github.ts, routes/google.ts, routes/onedrive.ts | HTTP replay: status and body against a recorded server | K30 |
 | K95 | Telegram, hub, free cloud, Gemini and Claude usage routes (HTTPS) (waits for a crate) | S | 3 | Claude | port/telegram.rs | routes/telegram.ts, routes/hub.ts, routes/free-cloud.ts, routes/gemini-reader.ts, routes/gemini-batch.ts, routes/claude-usage.ts, routes/tor.ts; hub-check.ts | HTTP replay: status and body against a recorded server | K30 |
 | K96 | travel, Stremio, Civitai and web search check routes (HTTPS) (waits for a crate) | S | 3 | GhostCLI/Codex | port/travel.rs | routes/travel.ts, routes/travel-page.ts, routes/travel-saved.ts, routes/stremio.ts, routes/civitai.ts, routes/web-search-check.ts; civitai.ts | HTTP replay: status and body against a recorded server | K30 |
