@@ -163,6 +163,16 @@ export class TravelService {
   }
 
   /**
+   * Requests a single Duffel itinerary when Duffel is configured.
+   * @param legs - The checked one-way legs in itinerary order.
+   * @param signal - To cancel.
+   */
+  async searchMultiCity(legs: readonly FlightQuery[], signal?: AbortSignal) {
+    const token = this.settings().duffelToken;
+    return token ? duffel({ token, http: this.http }).searchMultiCity(legs, signal) : [];
+  }
+
+  /**
    * Stays from every provider that supports them.
    *
    * @param q - A checked query.
