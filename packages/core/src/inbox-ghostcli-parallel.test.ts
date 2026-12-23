@@ -210,6 +210,12 @@ test("ghostcli: refusals in a row rest the whole provider longer each time, and 
     assert.equal(state.starts.length, 2, "the second refusal in a row stops the pass");
     await pass();
     assert.equal(state.starts.length, 2, "nothing starts while it rests");
+    // A restart keeps the rest.
+    const again = inboxFor(repo, root, coder, { parallel: 1 }, () => now);
+    await again.sync();
+    await again.pumpGhostcli();
+    await again.idle();
+    assert.equal(state.starts.length, 2, "a restart does not end the rest");
     for (const id of IDS.slice(0, 2)) assert.equal((await inbox.task(id)).status, "waiting", "a refusal is not the task's failure");
     now += 5 * 60_000 + 1;
     await pass();

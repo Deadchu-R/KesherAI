@@ -286,6 +286,8 @@ interface Saved {
   quota?: InboxState["quota"];
   /** The free Gemini key's limit ran out: no free-Gemini task starts before this (ms since epoch). */
   geminiUntil?: number;
+  /** GhostCLI's refusals in a row and its rest, kept over a restart. */
+  ghostcliBusy?: { refusals: number; at: number; until: number };
   /** The owner's remembered tiers for kinds of steps (step-tiers.ts); applied only to steps the policy is unsure about. */
   stepRules?: StepRule[];
   /** Usage limits seen mid-run, by provider, each with its reset time (limit-fallback.ts): not tried again before then, kept over a restart. */
@@ -797,7 +799,9 @@ export class TaskInbox {
   /** After a "too many at once" answer: until when GhostCLI runs one task at a time (ms). */
   private ghostcliSerialUntil = 0;
   /** "Too many at once" answers in a row, when the last one came, and until when GhostCLI rests ({@link ghostcliBusyWait}). */
-  private readonly ghostcliBusy = { refusals: 0, at: 0, until: 0 };
+  private get ghostcliBusy(): { refusals: number; at: number; until: number } {
+    return (this.saved.ghostcliBusy ??= { refusals: 0, at: 0, until: 0 });
+  }
   /** The last GhostCLI runs (start, end, model, outcome, error class) for a support report; the last 100. */
   private readonly ghostcliRunLog: GhostcliRunLog[] = [];
   /** The Gemini code loop (one task at a time, beside the other services') and the stop for its running task. */
@@ -1684,7 +1688,7 @@ export class TaskInbox {
     this.loaded = true;
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Saved;
-      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(Array.isArray(raw.stepRules) && raw.stepRules.length ? { stepRules: stepRulesOf(raw.stepRules) } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.geminiChat ? { geminiChat: raw.geminiChat } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.codex ? { codex: raw.codex } : {}), ...(Array.isArray(raw.codexLog) ? { codexLog: raw.codexLog } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(Array.isArray(raw.builtIds) ? { builtIds: raw.builtIds } : {}), ...(raw.idSeq && typeof raw.idSeq.day === "string" && Number.isFinite(raw.idSeq.n) ? { idSeq: raw.idSeq } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}), ...(raw.batch ? { batch: cleanBatchSaved(raw.batch) } : {}) };
+      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(Array.isArray(raw.stepRules) && raw.stepRules.length ? { stepRules: stepRulesOf(raw.stepRules) } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.ghostcliBusy && [raw.ghostcliBusy.refusals, raw.ghostcliBusy.at, raw.ghostcliBusy.until].every(Number.isFinite) ? { ghostcliBusy: raw.ghostcliBusy } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.geminiChat ? { geminiChat: raw.geminiChat } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.codex ? { codex: raw.codex } : {}), ...(Array.isArray(raw.codexLog) ? { codexLog: raw.codexLog } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(Array.isArray(raw.builtIds) ? { builtIds: raw.builtIds } : {}), ...(raw.idSeq && typeof raw.idSeq.day === "string" && Number.isFinite(raw.idSeq.n) ? { idSeq: raw.idSeq } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}), ...(raw.batch ? { batch: cleanBatchSaved(raw.batch) } : {}) };
     } catch {
       this.saved = { tasks: [], today: { date: "", used: 0 } };
     }
