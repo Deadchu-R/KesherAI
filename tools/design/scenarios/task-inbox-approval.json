@@ -1,0 +1,175 @@
+{
+ "group": "סוכנים · Agents",
+ "target": "hub",
+ "mocks": [
+  {
+   "url": "**/__design/task-inbox-approval?*",
+   "contentType": "text/html; charset=utf-8",
+   "body": "<!doctype html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<style>\n:root {\n  --bg:#121213; --panel:#18181a; --panel-2:#1f1f22; --raised:#29292d;\n  --border:rgb(255 255 255 / .07); --border-strong:rgb(255 255 255 / .12);\n  --text:#ededee; --text-2:#c6c6cb; --muted:#94949c;\n  --accent:#98a3ff; --accent-ink:#121213; --accent-soft:rgb(152 163 255 / .13);\n  --good:#6fd3a5; --warn:#f2b66d;\n  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px;\n  --fs-1:11px; --fs-2:12.5px; --fs-3:14px; --fs-4:15px; --fs-5:18px; --fs-6:22px;\n  --r-1:6px; --r-2:10px; --r-3:16px; --r-pill:999px;\n  --page-gutter:var(--sp-5); --content-width:960px; --target:36px; --icon:16px;\n  color-scheme:dark; background:var(--bg); color:var(--text);\n  font:400 var(--fs-4)/1.5 Heebo,Rubik,system-ui,sans-serif;\n}\n* { box-sizing:border-box; }\nbody, h1, h2, p, pre { margin:0; }\nh1, h2, strong { font-weight:600; }\nh1 { font-size:var(--fs-6); }\nh2 { font-size:var(--fs-5); }\na { color:var(--accent); }\n.topbar { border-block-end:1px solid var(--border); background:var(--panel); }\n.frame { max-inline-size:calc(var(--content-width) + 2 * var(--page-gutter)); margin-inline:auto; padding-inline:var(--page-gutter); }\n.topbar .frame { padding-block:var(--sp-3); }\nmain { padding-block:var(--sp-5); }\n.stack { display:grid; gap:var(--sp-4); }\n.card { background:var(--panel); border:1px solid var(--border); border-radius:var(--r-3); padding:var(--sp-4); display:grid; gap:var(--sp-3); min-inline-size:0; }\n.row { display:flex; align-items:center; gap:var(--sp-2); flex-wrap:wrap; }\n.spread { justify-content:space-between; }\n.meta { color:var(--muted); font-size:var(--fs-2); }\n.copy { color:var(--text-2); font-size:var(--fs-3); }\n.time { font-variant-numeric:tabular-nums; }\n.mono { font-family:ui-monospace,monospace; }\n.chip { display:inline-flex; align-items:center; gap:var(--sp-1); padding:var(--sp-1) var(--sp-2); background:var(--panel-2); border:1px solid var(--border-strong); border-radius:var(--r-pill); font-size:var(--fs-1); }\n.warn { color:var(--warn); }\n.good { color:var(--good); }\n.icon { inline-size:var(--icon); block-size:var(--icon); flex:none; }\n.button { display:inline-flex; align-items:center; justify-content:center; min-block-size:var(--target); padding:var(--sp-1) var(--sp-3); font:inherit; font-size:var(--fs-3); color:var(--text); background:var(--panel-2); border:1px solid var(--border-strong); border-radius:var(--r-2); text-align:center; text-decoration:none; }\n.button.primary { background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:600; }\n.selected { background:var(--accent-soft); color:var(--accent); border-color:var(--accent); }\n:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }\n.task { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:var(--sp-2); padding:var(--sp-3); background:var(--panel-2); border:1px solid var(--border); border-inline-start-color:var(--tone); border-radius:var(--r-2); overflow-wrap:anywhere; }\n.task.waiting { --tone:var(--warn); }\n.task.running { --tone:var(--good); }\n.task-title { display:grid; gap:var(--sp-1); font-size:var(--fs-3); }\n.command { background:var(--panel-2); border:1px solid var(--border); border-radius:var(--r-1); padding:var(--sp-3); font-size:var(--fs-3); white-space:pre-wrap; overflow-wrap:anywhere; }\n.chat { max-inline-size:calc(var(--content-width) / 1.5); margin-inline:auto; }\n.message { justify-self:end; padding:var(--sp-2) var(--sp-3); border-radius:var(--r-2); color:var(--text-2); background:var(--accent-soft); font-size:var(--fs-3); }\n@media (max-width:600px) {\n  :root { --page-gutter:14px; --target:44px; }\n  main { padding-block:var(--sp-4); }\n  .stack { gap:var(--sp-3); }\n  .card { padding:var(--sp-3); }\n  .task { grid-template-columns:minmax(0,1fr); }\n  .task .button { justify-self:stretch; }\n  .actions .button { flex:1 0 auto; }\n}\n</style>\n</head>\n<body>\n<header class=\"topbar\"><div class=\"frame\" id=\"topbar\"></div></header>\n<main class=\"frame\" id=\"screen\"></main>\n<script>\nconst params = new URLSearchParams(location.search);\nconst he = params.get(\"lang\") !== \"en\";\nconst view = params.get(\"view\") || \"queue\";\nconst L = (hebrew, english) => he ? hebrew : english;\ndocument.documentElement.lang = L(\"he\", \"en\");\ndocument.documentElement.dir = L(\"rtl\", \"ltr\");\nconst inbox = L(\"תיבת משימות\", \"Task inbox\");\nconst chat = L(\"צ׳אט\", \"Chat\");\ndocument.title = view === \"chat\" ? inbox + \" · \" + chat : inbox;\n\nconst icon = (path) => '<svg class=\"icon\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">' + path + '</svg>';\nconst clock = icon('<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>');\nconst play = icon('<path d=\"m9 5 11 7-11 7Z\"/>');\nconst check = icon('<path d=\"m5 12 4 4L19 6\"/>');\nconst inboxIcon = icon('<path d=\"M4 5h16l2 9v5H2v-5zM2 14h6l2 2h4l2-2h6\"/>');\nconst taskTitle = L(\"להוסיף סינון לפי תאריך ביומן השימוש\", \"Add date filtering to the usage log\");\nconst runningTitle = L(\"לתקן גלילה ברשימת ההורדות בטלפון\", \"Fix scrolling in the phone downloads list\");\nconst needsApproval = L(\"צריך אישור\", \"Needs approval\");\nconst running = L(\"רצה\", \"Running\");\nconst queueLink = \"?view=queue&lang=\" + document.documentElement.lang;\nconst approvalLink = \"?view=approval&lang=\" + document.documentElement.lang;\nconst taskId = '<bdi class=\"mono\" dir=\"ltr\">t-0518</bdi>';\nconst approveButton = '<a class=\"button primary\" href=\"' + approvalLink + '\">' + L(\"אשר / דחה\", \"Allow / Deny\") + '</a>';\nconst openButton = '<a class=\"button\" href=\"' + approvalLink + '\">' + L(\"פתיחה\", \"Open\") + '</a>';\nconst waitChip = '<span class=\"chip warn\">' + clock + needsApproval + '</span>';\nconst runChip = '<span class=\"chip good\">' + play + running + '</span>';\nconst taskList = [\n  '<div class=\"task waiting\"><div class=\"task-title\"><strong>' + taskTitle + '</strong><div class=\"row meta\"><bdi dir=\"ltr\">GhostCLI</bdi>' + waitChip + '</div></div>' + approveButton + '</div>',\n  '<div class=\"task running\"><div class=\"task-title\"><strong>' + runningTitle + '</strong><div class=\"row meta\"><bdi dir=\"ltr\">Codex</bdi>' + runChip + '</div></div></div>'\n].join(\"\");\n\nconst queue = '<div class=\"stack\"><h1 class=\"row\">' + inboxIcon + inbox + '</h1><section class=\"card\" aria-label=\"' + L(\"משימות פתוחות\", \"Open tasks\") + '\">' +\n  '<div class=\"row\"><span class=\"chip selected\">' + check + L(\"פתוחות\", \"Open\") + ' <bdi dir=\"ltr\">2</bdi></span><span class=\"chip\">' + L(\"צריך אישור\", \"Needs approval\") + ' <bdi dir=\"ltr\">1</bdi></span><span class=\"chip\">' + L(\"רצות\", \"Running\") + ' <bdi dir=\"ltr\">1</bdi></span></div>' +\n  taskList + '</section></div>';\n\nconst old = view === \"before\";\nconst timing = (old ? '' : '<bdi>' + L(\"ממתין לפני 6 דק׳\", \"Waiting 6 min ago\") + '</bdi> · ') +\n  '<bdi>' + L(\"בעוד 24 דק׳\", \"in 24 min\") + '</bdi>';\nconst approval = '<div class=\"stack\"><div><h1>' + taskTitle + '</h1><div class=\"row meta\">' + taskId + '<bdi dir=\"ltr\">GhostCLI</bdi>' + waitChip + '</div></div>' +\n  '<section class=\"card\" aria-label=\"' + L(\"אישור צעד\", \"Step approval\") + '\">' +\n  '<h2>' + L(\"הסוכן רוצה להריץ צעד שלא ברשימה המותרת\", \"The agent wants a step that is not on the allowed list\") + '</h2>' +\n  '<div class=\"row spread\"><span class=\"chip warn\">' + needsApproval + '</span><span class=\"meta time\">' + timing + '</span></div>' +\n  '<pre class=\"command mono\" dir=\"ltr\">$ pnpm -s typecheck\\n# ' + L(\"ענף\", \"branch\") + ': gcli/t-0518</pre>' +\n  '<p class=\"copy\"><strong>' + L(\"למה הוא מבקש:\", \"Why it asks:\") + '</strong> ' + L(\"לבדוק שהסינון החדש עובר בדיקת טיפוסים.\", \"Check that the new filter passes type checking.\") + '</p>' +\n  '<p class=\"copy\"><strong>' + L(\"מה KesherAI אומר:\", \"What KesherAI says:\") + '</strong> ' + L(\"לא ברשימה המותרת. נשאל אותך.\", \"Outside the allowed list. We’ll ask you.\") + '</p>' +\n  '<div class=\"row actions\"><button class=\"button primary\" type=\"button\">' + L(\"אשר פעם אחת\", \"Allow once\") + '</button>' +\n  '<button class=\"button\" type=\"button\">' + L(\"דחה\", \"Deny\") + '</button><button class=\"button\" type=\"button\">' + L(\"ערוך\", \"Edit\") + '</button></div></section></div>';\n\nconst permissions = L(\"אישורי סוכנים והרשאות\", \"Agent approvals and permissions\");\nconst inChat = '<div class=\"stack chat\"><p class=\"message\">' + L(\"איזה צעד מחכה לאישור שלי?\", \"Which step is waiting for my approval?\") + '</p>' +\n  '<section class=\"card\" aria-label=\"' + permissions + '\"><div class=\"row spread\"><h2>' + permissions + '</h2>' +\n  '<span class=\"chip warn\">' + clock + L(\"צעד אחד מחכה\", \"1 step waiting\") + '</span></div>' +\n  '<div class=\"task waiting\"><div class=\"task-title\"><strong>' + taskTitle + '</strong><div class=\"row meta\"><bdi dir=\"ltr\">GhostCLI</bdi>' + waitChip + '</div></div></div>' +\n  '<pre class=\"command mono\" dir=\"ltr\">$ pnpm -s typecheck</pre>' +\n  '<p class=\"meta time\">' + L(\"נדחה בעוד 24 דק׳\", \"Denied in 24 min\") + '</p>' +\n  '<div class=\"row actions\"><button class=\"button primary\" type=\"button\">' + L('אשר פעם אחת', 'Allow once') + '</button><button class=\"button\" type=\"button\">' + L('דחה', 'Deny') + '</button>' + openButton + '</div></section></div>';\n\ndocument.querySelector(\"#topbar\").innerHTML = view === \"chat\" ? chat :\n  '<a href=\"' + queueLink + '\">' + inbox + '</a>';\ndocument.querySelector(\"#screen\").innerHTML = view === \"chat\" ? inChat : view === \"queue\" ? queue : approval;\n</script>\n</body>\n</html>"
+  }
+ ],
+ "boards": [
+  {
+   "id": "TinboxApprovalBefore",
+   "title": "אישור צעד לפני השינוי · זמן עד לפקיעה",
+   "titleEn": "Step approval before the change · Time until expiry",
+   "route": "/__design/task-inbox-approval?view=before&lang=he",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 640,
+    "phone": 680
+   },
+   "steps": [
+    {
+     "wait": ".command"
+    }
+   ]
+  },
+  {
+   "id": "TinboxApprovalBeforeEn",
+   "title": "אישור צעד לפני השינוי · זמן עד לפקיעה",
+   "titleEn": "Step approval before the change · Time until expiry",
+   "route": "/__design/task-inbox-approval?view=before&lang=en",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 640,
+    "phone": 680
+   },
+   "steps": [
+    {
+     "wait": ".command"
+    }
+   ]
+  },
+  {
+   "id": "TinboxApprovalDetail",
+   "replaces": "TinboxApprovalBefore",
+   "title": "אישור צעד · זמן המתנה וזמן עד לפקיעה",
+   "titleEn": "Step approval · Elapsed wait and time until expiry",
+   "route": "/__design/task-inbox-approval?view=approval&lang=he",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 640,
+    "phone": 680
+   },
+   "steps": [
+    {
+     "wait": ".command"
+    }
+   ]
+  },
+  {
+   "id": "TinboxApprovalDetailEn",
+   "replaces": "TinboxApprovalBeforeEn",
+   "title": "אישור צעד · זמן המתנה וזמן עד לפקיעה",
+   "titleEn": "Step approval · Elapsed wait and time until expiry",
+   "route": "/__design/task-inbox-approval?view=approval&lang=en",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 640,
+    "phone": 680
+   },
+   "steps": [
+    {
+     "wait": ".command"
+    }
+   ]
+  },
+  {
+   "id": "TinboxApprovalQueue",
+   "title": "תיבת משימות · משימה מחכה לאישור וסוכן אחר ממשיך לעבוד",
+   "titleEn": "Task inbox · One task needs approval while another agent keeps working",
+   "route": "/__design/task-inbox-approval?view=queue&lang=he",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 640,
+    "phone": 680
+   },
+   "steps": [
+    {
+     "wait": ".task.running"
+    }
+   ]
+  },
+  {
+   "id": "TinboxApprovalQueueEn",
+   "title": "תיבת משימות · משימה מחכה לאישור וסוכן אחר ממשיך לעבוד",
+   "titleEn": "Task inbox · One task needs approval while another agent keeps working",
+   "route": "/__design/task-inbox-approval?view=queue&lang=en",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 640,
+    "phone": 680
+   },
+   "steps": [
+    {
+     "wait": ".task.running"
+    }
+   ]
+  },
+  {
+   "id": "TinboxApprovalChat",
+   "title": "אישורי סוכנים בצ׳אט · צעד מחכה להחלטה",
+   "titleEn": "Agent approvals in chat · A step awaits a decision",
+   "route": "/__design/task-inbox-approval?view=chat&lang=he",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 640,
+    "phone": 680
+   },
+   "steps": [
+    {
+     "wait": ".chat .command"
+    }
+   ]
+  },
+  {
+   "id": "TinboxApprovalChatEn",
+   "title": "אישורי סוכנים בצ׳אט · צעד מחכה להחלטה",
+   "titleEn": "Agent approvals in chat · A step awaits a decision",
+   "route": "/__design/task-inbox-approval?view=chat&lang=en",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 640,
+    "phone": 680
+   },
+   "steps": [
+    {
+     "wait": ".chat .command"
+    }
+   ]
+  }
+ ]
+}
