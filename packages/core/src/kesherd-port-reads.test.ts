@@ -1,0 +1,66 @@
+/** The identity check of more file-reading routes moved to kesherd (phone logs, and the rest below). */
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import Fastify from "fastify";
+import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
+import { phoneLogRoutes } from "./routes/phone-log.js";
+
+const TOKEN = "test-token-0123456789";
+/** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
+const skip = !process.env.KESHERD_BIN;
+
+/** A free loopback port. */
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as { port: number };
+  server.close();
+  return port;
+}
+
+/** A data folder, a running kesherd and an app without kesherd to compare it with. */
+async function setup(t: TestContext) {
+  const dir = await mkdtemp(join(tmpdir(), "kesherd-reads "));
+  const port = await freePort();
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const app = Fastify();
+  t.after(async () => {
+    child.kill();
+    await app.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  const options: KesherdPortOptions = { enabled: true, target: { url: `http://127.0.0.1:${port}`, token: TOKEN } };
+  for (let i = 0; i < 100 && (await askKesherdRoute("/api/phone/logs", dir, options)) === undefined; i++) await new Promise((r) => setTimeout(r, 50));
+  const ask = (url: string) => askKesherdRoute(url, dir, options);
+  /** kesherd's answers are the app's, byte for byte. */
+  const same = async (...urls: string[]) => {
+    for (const url of urls) {
+      const here = await app.inject({ url });
+      assert.equal(here.statusCode, 200, `${url}: ${here.body}`);
+      assert.equal(await ask(url), here.body, url);
+    }
+  };
+  /** Left to the app. */
+  const left = async (...urls: string[]) => {
+    for (const url of urls) assert.equal(await ask(url), undefined, url);
+  };
+  return { dir, app, ask, same, left };
+}
+
+test("phone logs: kesherd's answers equal the app's", { skip }, async (t) => {
+  const { dir, app, same, left } = await setup(t);
+  await phoneLogRoutes(app, { paths: { root: dir } } as never);
+  await same("/api/phone/logs");
+  const logs = join(dir, "phone-logs");
+  await mkdir(logs);
+  await writeFile(join(logs, "phone-2026-12-01T10-00-00-000.txt"), "app 1 · טלפון\nsecond\r\n");
+  await writeFile(join(logs, "phone-2026-12-02T10-00-00-000.txt"), `${"x".repeat(300)}\n\u0001"`);
+  await writeFile(join(logs, "notes.txt"), "x");
+  await same("/api/phone/logs", "/api/phone/logs/phone-2026-12-01T10-00-00-000.txt?as=json", "/api/phone/logs/phone-2026-12-02T10-00-00-000.txt?as=json");
+  await left("/api/phone/logs/phone-2026-12-01T10-00-00-000.txt", "/api/phone/logs/notes.txt?as=json", "/api/phone/logs/phone-9.txt?as=json");
+});

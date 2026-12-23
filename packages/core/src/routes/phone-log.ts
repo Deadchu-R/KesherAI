@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
+import { askKesherdFor, sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
 
 /** How many phone logs the computer keeps (the oldest go). */
 export const PHONE_LOG_KEEP = 20;
@@ -38,8 +39,9 @@ export function cleanPhoneLog(text: string): string {
  *
  * @param app - The server.
  * @param s - Services (the data folder).
+ * @param kesherd - kesherd's answer of a read, when it is on.
  */
-export async function phoneLogRoutes(app: FastifyInstance, s: Pick<KesherServices, "paths">): Promise<void> {
+export async function phoneLogRoutes(app: FastifyInstance, s: Pick<KesherServices, "paths">, kesherd?: KesherdRead): Promise<void> {
   const dir = join(s.paths.root, "phone-logs");
   const names = async () => (await readdir(dir).catch(() => [] as string[])).filter((n) => /^phone-[\dT-]+\.txt$/.test(n)).sort();
   app.post<{ Body: { text?: unknown; app?: unknown; device?: unknown } }>("/api/phone/log", { bodyLimit: 1024 * 1024 }, async (req, reply) => {
@@ -55,12 +57,15 @@ export async function phoneLogRoutes(app: FastifyInstance, s: Pick<KesherService
   });
   app.get("/api/phone/logs", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Only on the computer that runs KesherAI." });
+    if (await sendFromKesherd(kesherd, req.url, reply)) return reply;
     const all = await names();
     const head = async (name: string) => (await readFile(join(dir, name), "utf8").catch(() => "")).split("\n", 1)[0]!.slice(0, 200);
     return { logs: await Promise.all(all.reverse().map(async (name) => ({ name, head: await head(name) }))) };
   });
   app.get<{ Params: { name: string }; Querystring: { as?: string } }>("/api/phone/logs/:name", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Only on the computer that runs KesherAI." });
+    // kesherd answers the JSON form only.
+    if (req.query.as === "json" && (await sendFromKesherd(kesherd, req.url, reply))) return reply;
     if (!(await names()).includes(req.params.name)) return reply.code(404).send({ error: "No such log." });
     const text = await readFile(join(dir, req.params.name), "utf8");
     if (req.query.as === "json") return { text };

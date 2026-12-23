@@ -20,17 +20,50 @@ pub(crate) fn is_id(id: &str, max: usize) -> bool {
 
 /// The file's JSON, only when it is exactly the text `JSON.stringify(JSON.parse(text))` gives back.
 pub(crate) fn read_json(path: &Path) -> Option<Value> {
+    let text = read_text(path, MAX_FILE)?;
+    let value = Value::parse(&text)?;
+    (value.write() == text && as_javascript(&value)).then_some(value)
+}
+
+/// The file's JSON however it is spaced; `None` for what `JSON.stringify(JSON.parse(text))` could write otherwise than
+/// [`Value::write`] does.
+pub(crate) fn parse_json(path: &Path) -> Option<Value> {
+    let value = Value::parse(&read_text(path, MAX_FILE)?)?;
+    as_javascript(&value).then_some(value)
+}
+
+/// A regular file's text, only when it is UTF-8 and at most `max` bytes.
+pub(crate) fn read_text(path: &Path, max: u64) -> Option<String> {
     let file = std::fs::File::open(path).ok()?;
     if !file.metadata().ok()?.is_file() {
         return None;
     }
     let mut text = String::new();
-    file.take(MAX_FILE + 1).read_to_string(&mut text).ok()?;
-    if text.len() as u64 > MAX_FILE {
-        return None;
+    file.take(max + 1).read_to_string(&mut text).ok()?;
+    (text.len() as u64 <= max).then_some(text)
+}
+
+/// The names of a folder in the order Node's `readdir` gives them (by bytes), with each entry's own type (a link is not
+/// followed). A missing folder is empty; `None` for one that cannot be listed or a name that is not UTF-8.
+pub(crate) fn list_folder(dir: &Path) -> Option<Vec<(String, std::fs::FileType)>> {
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(Vec::new()),
+        Err(_) => return None,
+    };
+    let mut out = Vec::new();
+    for entry in entries {
+        let entry = entry.ok()?;
+        out.push((entry.file_name().into_string().ok()?, entry.file_type().ok()?));
     }
-    let value = Value::parse(&text)?;
-    (value.write() == text && as_javascript(&value)).then_some(value)
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    Some(out)
+}
+
+/// Node's `stats.mtimeMs`.
+pub(crate) fn mtime_ms(meta: &std::fs::Metadata) -> Option<f64> {
+    let since = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
+    Some(since.as_secs() as f64 * 1e3 + f64::from(since.subsec_nanos()) / 1e6)
 }
 
 /// False for what JavaScript would write otherwise: a number in another form, a key it moves to the front (an array
