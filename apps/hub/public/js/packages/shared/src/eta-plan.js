@@ -99,7 +99,7 @@ export function planDeadline(input) {
     let stuck = false;
     for (const [provider, list] of byProvider) {
         const running = list.filter((i) => i.running).length;
-        const limit = Math.max(running, Math.floor(lanes(provider)));
+        const limit = Math.max(running, Math.floor(lanes(provider)) || 0);
         if (limit < 1) {
             stuck = true;
             providers.push({ provider, items: list.length, agents: 0, limit: 0 });
@@ -251,7 +251,7 @@ export function parseDeadline(text, now) {
     let year = today.getFullYear();
     let rest = s;
     const date = /(?<![\d:.])(\d{1,2})[./](\d{1,2})(?:[./](\d{4}))?(?![\d:])/.exec(s);
-    if (date && Number(date[2]) >= 1 && Number(date[2]) <= 12 && Number(date[1]) >= 1 && Number(date[1]) <= 31) {
+    if (date && Number(date[2]) >= 1 && Number(date[2]) <= 12 && Number(date[1]) >= 1 && Number(date[1]) <= new Date(2024, Number(date[2]), 0).getDate()) {
         day = Number(date[1]);
         month = Number(date[2]) - 1;
         year = date[3] ? Number(date[3]) : year;

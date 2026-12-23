@@ -163,11 +163,11 @@ export function estimateCategories(own: ReadonlyArray<{ category: string; runMin
   for (const o of own) {
     const c = by.get(o.category) ?? { open: 0, min: 0 };
     c.open++;
-    c.min += o.runMinutes;
+    c.min += Number.isFinite(o.runMinutes) ? o.runMinutes : 0;
     by.set(o.category, c);
   }
   return [...by.entries()].map(([category, c]) => {
-    const estMinutes = Math.max(1, Math.round(c.min / Math.max(1, parallel)));
+    const estMinutes = Math.max(1, Math.round(c.min / Math.max(1, Number.isFinite(parallel) ? parallel : 1)));
     return { category, open: c.open, estMinutes, etaAt: now + estMinutes * 60_000 };
   });
 }
