@@ -16,7 +16,6 @@ const MAX_UNTRACKED: usize = 200;
 /// A bigger new file is left to git (which calls a huge one binary).
 const MAX_OWN_COUNT: u64 = 32 * 1024 * 1024;
 /// The most one command may print (the TypeScript's `maxBuffer`).
-const MAX_OUTPUT: usize = 16 * 1024 * 1024;
 /// The bytes git looks at to call a file binary.
 const BINARY_SNIFF: usize = 8000;
 /// How long one answer may take; the caller then asks git itself.
@@ -78,9 +77,6 @@ fn git_state_json(s: &GitState) -> String {
 /// One git command's output, trailing space cut.
 fn read(repo: &Path, args: &[&str], deadline: Instant) -> Result<String, ListError> {
     let bytes = git(repo, &[&SETTINGS[..], args].concat(), deadline)?;
-    if bytes.len() > MAX_OUTPUT {
-        return Err(ListError::Unreadable);
-    }
     Ok(String::from_utf8_lossy(&bytes).trim_end().to_string())
 }
 
