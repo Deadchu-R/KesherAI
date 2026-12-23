@@ -2,7 +2,7 @@
 // stretches of one source video, split / trim / delete / move with the keys editors know, played back as the edit,
 // and exported by FFmpeg on the computer (video.cut). A plugin page with no build step: it talks to KesherAI only
 // through window.kesher (kesher.js).
-/* global fetch, File, window, performance, document, kesher, Blob, URL, requestAnimationFrame, addEventListener, setTimeout, clearTimeout, ResizeObserver, CanvasRenderingContext2D, FileReader, Option, getComputedStyle, setInterval, clearInterval, removeEventListener */
+/* global File, window, performance, document, kesher, Blob, URL, requestAnimationFrame, addEventListener, setTimeout, clearTimeout, ResizeObserver, CanvasRenderingContext2D, FileReader, Option, getComputedStyle, setInterval, clearInterval, removeEventListener */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -1138,7 +1138,7 @@
     try {
       const [url] = await kesher.call(restyle ? "image.edit" : "image.generate", { prompt: words, width: wide ? 1024 : 576, height: wide ? 576 : 1024, ...(image ? { image, strength: 0.6 } : {}) });
       if (!url) throw new Error("No picture came back.");
-      const blob = await (await fetch(url)).blob();
+      const blob = (await import("./data-url.js")).dataUrlBlob(url);
       const am = await import("./add-media.js");
       const file = new File([blob], `${words.slice(0, 30).replace(/[^\p{L}\p{N}]+/gu, "-")}-${Date.now().toString(36)}.png`, { type: "image/png" });
       const { path, bytes } = await am.uploadMedia(file);
@@ -1256,7 +1256,7 @@
     try {
       const [url] = await kesher.call("image.generate", { prompt: words.trim(), width: wide ? 1024 : 576, height: wide ? 576 : 1024 });
       if (!url) throw new Error("No picture came back.");
-      const blob = await (await fetch(url)).blob();
+      const blob = (await import("./data-url.js")).dataUrlBlob(url);
       const am = await import("./add-media.js");
       const file = new File([blob], `${words.trim().slice(0, 30).replace(/[^\p{L}\p{N}]+/gu, "-")}-${Date.now().toString(36)}.png`, { type: "image/png" });
       const { path, bytes } = await am.uploadMedia(file);
@@ -2084,9 +2084,10 @@
   async function textPlan() {
     if (!texts.length) return {};
     const am = await import("./add-media.js");
+    const { dataUrlBlob } = await import("./data-url.js");
     const out = [];
     for (const t of texts.filter((x) => x.end > x.start + 0.05)) {
-      const blob = await (await fetch(textPic(t))).blob();
+      const blob = dataUrlBlob(textPic(t));
       const { path } = await am.uploadMedia(new File([blob], `text-${t.id}-${Date.now().toString(36)}.png`, { type: "image/png" }));
       if (!path) throw new Error(T("needChat", "To add clips, open the video editor from a chat"));
       const pic = textPics.get(t.id);

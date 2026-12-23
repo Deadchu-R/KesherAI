@@ -1,7 +1,7 @@
 // KesherAI's 3D editor, stage 1 (docs/RESEARCH_LOG.md → "The 3D editor's screen"): the chat's model in three.js, its
 // parts as a list, each part's material, measurements, light setups, versions, and a GLB back to the chat. A plugin page
 // with no build step (three.js is vendored in ui/vendor/three/); it talks to KesherAI only through window.kesher.
-/* global window, document, Image, addEventListener, requestAnimationFrame, setTimeout, clearTimeout, ResizeObserver, FileReader, Blob, URL, setInterval, atob, confirm, TextDecoder, File, MediaRecorder, performance, fetch, setInterval, clearInterval */
+/* global window, document, Image, addEventListener, requestAnimationFrame, setTimeout, clearTimeout, ResizeObserver, FileReader, Blob, URL, setInterval, atob, confirm, TextDecoder, File, MediaRecorder, performance, setInterval, clearInterval */
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
@@ -15,6 +15,8 @@ import { brushBox, classifyActor, levelFrame, unrealToThree } from "./unreal-fra
 import { openMenu, pickDevice, pickMedia, setHebrew, takeMedia, uploadMedia } from "./add-media.js";
 import { kindOfName, saveAs, setHebrew as setOpenHebrew, wireOpen } from "./open-file.js";
 import { applyImportOptions, guessUnit, importModel, NEEDS_OPTIONS } from "./import-model.js";
+import { dataUrlBlob } from "./data-url.js";
+import { localGltfLoader } from "./local-gltf.js";
 import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
@@ -259,7 +261,7 @@ async function load(bytes, fileName = "") {
   // FBX and OBJ too ("Open from project": a Unity model or an Unreal mesh exported as FBX), at their own size.
   const gltf = /\.fbx$/i.test(fileName) ? { scene: new FBXLoader().parse(bytes, "") }
     : /\.obj$/i.test(fileName) ? { scene: new OBJLoader().parse(new TextDecoder().decode(bytes)) }
-    : await new Promise((resolve, reject) => new GLTFLoader().parse(bytes, "", resolve, reject));
+    : await new Promise((resolve, reject) => localGltfLoader({ GLTFLoader, TextureLoader: THREE.TextureLoader }).parse(bytes, "", resolve, reject));
   setModel(gltf.scene);
 }
 /** Puts an object in the scene in place of the model there. */
@@ -647,7 +649,7 @@ async function loadModel(path) {
       // glTF / GLB (Godot, Unity with glTFast), FBX and OBJ (Unity's usual models).
       const shape = /\.fbx$/i.test(path) ? new FBXLoader().parse(bytes, "")
         : /\.obj$/i.test(path) ? new OBJLoader().parse(new TextDecoder().decode(bytes))
-        : (await new Promise((resolve, reject) => new GLTFLoader().parse(bytes, "", resolve, reject))).scene;
+        : (await new Promise((resolve, reject) => localGltfLoader({ GLTFLoader, TextureLoader: THREE.TextureLoader }).parse(bytes, "", resolve, reject))).scene;
       const all = [];
       shape.traverse((m) => { if (m.isMesh) all.push(m); });
       const total = all.reduce((a, m) => a + tris(m), 0);
@@ -3982,7 +3984,7 @@ async function addFromWords(colours) {
     say(T("wordsDrawing", "Drawing the object… (a minute or two)"));
     const [url] = await kesher.call("image.generate", { prompt: `${words.trim()}, a single object, whole and centered, three-quarter view, plain white background, soft even studio light, no shadow, no text`, width: 1024, height: 1024 });
     if (!url) throw new Error("No picture came back.");
-    const blob = await (await fetch(url)).blob();
+    const blob = dataUrlBlob(url);
     const { path } = await uploadMedia(new File([blob], `${words.trim().slice(0, 30).replace(/[^\p{L}\p{N}]+/gu, "-")}-${Date.now().toString(36)}.png`, { type: "image/png" }));
     await makeModel(path, colours, say);
   } catch (e) { msg(e.message || String(e), true); } finally { say(""); }

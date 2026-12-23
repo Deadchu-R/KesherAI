@@ -15,7 +15,7 @@ export function normPath(p) {
 }
 
 /** The file's own path: inside a dropped folder, else its name. */
-const pathOf = (f) => normPath(f.relPath ?? f.webkitRelativePath ?? f.name);
+const pathOf = (f) => normPath(f.relPath || f.webkitRelativePath || f.name);
 
 /**
  * The file a reference points to: the same path ending (`textures/a.png` matches `Model/textures/a.png`), else the same

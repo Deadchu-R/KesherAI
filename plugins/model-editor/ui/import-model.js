@@ -8,6 +8,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { FBXLoader } from "three/addons/loaders/FBXLoader.js";
 import { MTLLoader } from "three/addons/loaders/MTLLoader.js";
 import { PLYLoader } from "three/addons/loaders/PLYLoader.js";
+import { localGltfLoader } from "./local-gltf.js";
 import { findSibling, resolveGltf, resolveMtl, resolveObj, splitModel } from "./model-resolve.js";
 import { UNIT_SCALE, faceCounts, parseObj, parseStl, weldTriangles } from "./mesh-import.js";
 
@@ -119,12 +120,13 @@ export async function importModel(files, read) {
   const fail = (e) => { throw new Error(`${main.name}: ${e?.message || e}`); };
   try {
     const bytes = await read(main);
+    const gltf = () => localGltfLoader({ GLTFLoader, TextureLoader: THREE.TextureLoader }, manager, (url) => findSibling(url, rest));
     let root;
-    if (format === "glb") root = (await new Promise((res, rej) => new GLTFLoader(manager).parse(bytes, "", res, rej))).scene;
+    if (format === "glb") root = (await new Promise((res, rej) => gltf().parse(bytes, "", res, rej))).scene;
     else if (format === "gltf") {
       const text = new TextDecoder().decode(bytes);
       missing.push(...resolveGltf(JSON.parse(text), rest).missing);
-      root = (await new Promise((res, rej) => new GLTFLoader(manager).parse(text, "", res, rej))).scene;
+      root = (await new Promise((res, rej) => gltf().parse(text, "", res, rej))).scene;
     } else if (format === "fbx") root = new FBXLoader(manager).parse(bytes, "");
     else if (format === "obj") {
       const text = new TextDecoder().decode(bytes);
