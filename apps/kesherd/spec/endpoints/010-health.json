@@ -1,0 +1,6 @@
+{
+  "id": "health",
+  "method": "GET",
+  "path": "/v1/health",
+  "response": { "ok": "boolean", "service": "string", "rpc": "string" }
+}

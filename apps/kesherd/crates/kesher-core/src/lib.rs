@@ -5,13 +5,18 @@
 //! `rusqlite` (the saved state) and ripgrep's `ignore`, `grep-searcher` and `grep-regex` (the code search), and `portable-pty` (the terminals): a hand-written HTTP/1.1 reader that takes one request per connection, and the
 //! WebSocket and JSON written by hand.
 //!
+//! - [`agent_files`]: the agent's read and list tools and their path roots (library only, no endpoint).
+//! - [`agent_rules`]: the agent's command parsing and permission rules (library only, no endpoint).
 //! - [`protocol`]: constants, request heads, JSON bodies, events, responses.
 //! - [`auth`]: loopback-only binding and the bearer token.
 //! - [`claude_sessions`]: Claude Code's session files with their titles (`/v1/claude-sessions`), read-only.
 //! - [`code_search`]: the agent's code search, with ripgrep's libraries (`/v1/code-search`).
 //! - [`config`]: the command line.
+//! - `endpoints`: one module per endpoint, collected by `build.rs`.
 //! - [`git_state`]: what the Changes panel reads from git (`/v1/git-state`), read-only.
+//! - [`line_order`]: the task inbox's line order (`/v1/line-order`), kept in the saved state.
 //! - [`pty`]: programs in pseudo-terminals (`/v1/pty`, only with `--allow-pty`).
+//! - [`log_patterns`]: the smart log reader's patterns of one file (`/v1/log-patterns`), read-only.
 //! - [`routing`]: which answer a request gets.
 //! - [`search`]: the text search in a folder (`/v1/folder-search`), the first work moved from the app's server.
 //! - [`chat_search`]: the ranking of the search across chats (`/v1/chat-search`), read-only; [`gzip`] reads its big files.
@@ -23,13 +28,20 @@
 //! - [`state`]: the SQLite file in the data directory (only with `--data-dir` or `KESHERD_DATA_DIR`).
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
 
+pub mod agent_files;
+pub mod agent_rules;
 pub mod agent;
 pub mod auth;
 pub mod claude_sessions;
 pub mod code_search;
 pub mod config;
+pub mod engines;
+mod endpoints;
+pub mod games;
 pub mod git_state;
 pub mod launcher;
+pub mod line_order;
+pub mod log_patterns;
 pub mod protocol;
 pub mod providers;
 pub mod pty;
@@ -52,6 +64,6 @@ pub use protocol::{
     error_body, health_json, heartbeat_json, hello_json, json_response, parse_request, sse_event, status_json, version_json, Request, DATA_DIR_ENV,
     DEFAULT_HEARTBEAT_SECS, DEFAULT_PORT, MAX_CONNECTIONS, MAX_HEAD, MIN_TOKEN_LEN, NAME, PORT_ENV, RPC, SPEC, TOKEN_ENV, VERSION,
 };
-pub use routing::{route, Reply};
+pub use routing::{route, Endpoint, Reply};
 pub use server::{handle, serve, serve_with, ServiceStatus};
 pub use state::{StateError, StateStore};

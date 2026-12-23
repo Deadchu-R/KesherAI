@@ -1,0 +1,18 @@
+{
+  "name": "kesherd",
+  "rpc": "v1",
+  "transport": "HTTP/1.1 on a loopback address only (127.0.0.1); one request per connection (/v1/events and /v1/socket stay open)",
+  "defaultPort": 7429,
+  "auth": {
+    "scheme": "Bearer",
+    "header": "Authorization",
+    "tokenEnv": "KESHERD_TOKEN",
+    "minTokenLength": 16,
+    "note": "Every endpoint needs the token. There is no default token; kesherd refuses to start without one and never prints it. Requests with an Origin header (browsers) are refused."
+  },
+  "endpoints": [],
+  "errors": {
+    "body": { "error": "string" },
+    "status": [400, 401, 403, 404, 405, 426, 503]
+  }
+}

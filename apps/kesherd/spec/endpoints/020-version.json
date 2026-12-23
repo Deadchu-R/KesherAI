@@ -1,0 +1,6 @@
+{
+  "id": "version",
+  "method": "GET",
+  "path": "/v1/version",
+  "response": { "name": "string", "version": "string", "rpc": "string", "os": "string", "arch": "string" }
+}

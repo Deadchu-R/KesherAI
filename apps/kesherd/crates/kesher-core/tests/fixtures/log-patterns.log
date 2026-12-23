@@ -1,0 +1,18 @@
+2026-11-24T10:00:00.000Z start 0.6.681 pid 4242
+2026-11-24T10:00:01.000Z [server] request 1 to /api/chat took 12 ms
+2026-11-24T10:00:02.000Z [server] request 2 to /api/logs took 48 ms
+2026-11-24T10:05:00.000Z ERROR could not open C:\Users\a\x.png: "no such file"
+    at open (node:fs:1:2)
+Caused by: ENOENT
+2026-11-24T10:06:00.000Z [warn] slow disk, 1,234 ms for 'C: drive'
+[2026.11.24-10.07.00:123][ 42]LogBlueprint: Error: Accessed None trying to read property Health
+[2026.11.24-10.08.00:123][ 43]LogBlueprint: Error: Accessed None trying to read property Ammo
+LogInit: Display: engine ready at http://127.0.0.1:8080/health?x=1
+{"at":"2026-11-24T10:09:00.000Z","level":"error","kind":"server","message":"GET /api/x failed for 550e8400-e29b-41d4-a716-446655440000"}
+{"at":"2026-11-24T10:10:00.000Z","level":30,"where":"chat","message":"reply of 0x1F bytes, hash deadbeef12, task t-42, שלום 😀"}
+{"ts":1795510800,"msg":"worker 10.0.0.7:5000 crashed","ok":false}
+2026-11-24 13:00:00,123+02:00 - core - INFO - 0 errors, 100% done in 3.5s
+2026-11-24T11:30:00.000Z NullReferenceException in Foo
+UnityEngine.Debug:Log (object)
+Foo.Bar () (at Assets/Foo.cs:12)
+2026-11-24T11:59:00.000Z [server] request 3 to /api/chat took 7 ms

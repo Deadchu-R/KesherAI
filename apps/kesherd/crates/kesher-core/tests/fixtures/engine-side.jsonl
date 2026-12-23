@@ -1,0 +1,44 @@
+{"fn":"sideId","in":{"path":"/m/Qwen 3  4B.GGUF"},"out":"llamacpp-beside/Qwen-3-4B"}
+{"fn":"quickId","in":{"device":"gpu","path":"/m/Qwen 3  4B.GGUF"},"out":"quick-gpu/Qwen-3-4B"}
+{"fn":"quickId","in":{"device":"cpu","path":"/m/Qwen 3  4B.GGUF"},"out":"quick-cpu/Qwen-3-4B"}
+{"fn":"sideId","in":{"path":"/m/a.gguf"},"out":"llamacpp-beside/a"}
+{"fn":"quickId","in":{"device":"gpu","path":"/m/a.gguf"},"out":"quick-gpu/a"}
+{"fn":"quickId","in":{"device":"cpu","path":"/m/a.gguf"},"out":"quick-cpu/a"}
+{"fn":"sideId","in":{"path":"/m/b.bin"},"out":"llamacpp-beside/b.bin"}
+{"fn":"quickId","in":{"device":"gpu","path":"/m/b.bin"},"out":"quick-gpu/b.bin"}
+{"fn":"quickId","in":{"device":"cpu","path":"/m/b.bin"},"out":"quick-cpu/b.bin"}
+{"fn":"sideId","in":{"path":"/m/x .gguf"},"out":"llamacpp-beside/x-"}
+{"fn":"quickId","in":{"device":"gpu","path":"/m/x .gguf"},"out":"quick-gpu/x-"}
+{"fn":"quickId","in":{"device":"cpu","path":"/m/x .gguf"},"out":"quick-cpu/x-"}
+{"fn":"sideId","in":{"path":"gguf"},"out":"llamacpp-beside/gguf"}
+{"fn":"quickId","in":{"device":"gpu","path":"gguf"},"out":"quick-gpu/gguf"}
+{"fn":"quickId","in":{"device":"cpu","path":"gguf"},"out":"quick-cpu/gguf"}
+{"fn":"sideId","in":{"path":"/m/שלום עולם.gguf"},"out":"llamacpp-beside/שלום-עולם"}
+{"fn":"quickId","in":{"device":"gpu","path":"/m/שלום עולם.gguf"},"out":"quick-gpu/שלום-עולם"}
+{"fn":"quickId","in":{"device":"cpu","path":"/m/שלום עולם.gguf"},"out":"quick-cpu/שלום-עולם"}
+{"fn":"quickArgs","in":{"device":"gpu","parallel":1,"threads":0},"out":["-ngl","99","-c","32768"]}
+{"fn":"quickArgs","in":{"device":"gpu","parallel":1,"threads":8},"out":["-ngl","99","-c","32768"]}
+{"fn":"quickArgs","in":{"device":"gpu","parallel":4,"threads":0},"out":["-ngl","99","-c","131072"]}
+{"fn":"quickArgs","in":{"device":"gpu","parallel":4,"threads":8},"out":["-ngl","99","-c","131072"]}
+{"fn":"quickArgs","in":{"device":"cpu","parallel":1,"threads":0},"out":["-ngl","0","--prio","-1","-t","1","-c","32768"]}
+{"fn":"quickArgs","in":{"device":"cpu","parallel":1,"threads":8},"out":["-ngl","0","--prio","-1","-t","8","-c","32768"]}
+{"fn":"quickArgs","in":{"device":"cpu","parallel":4,"threads":0},"out":["-ngl","0","--prio","-1","-t","1","-c","131072"]}
+{"fn":"quickArgs","in":{"device":"cpu","parallel":4,"threads":8},"out":["-ngl","0","--prio","-1","-t","8","-c","131072"]}
+{"fn":"smallerBeside","in":{"path":"s","main":"b","running":true},"out":"id"}
+{"fn":"smallerBeside","in":{"path":"m","main":"b","running":true},"out":null}
+{"fn":"smallerBeside","in":{"path":"s","main":"b","running":false},"out":null}
+{"fn":"smallerBeside","in":{"path":"z","main":"b","running":true},"out":null}
+{"fn":"smallerBeside","in":{"path":"s","main":"none","running":true},"out":null}
+{"fn":"smallerBeside","in":{"path":"s","running":true},"out":null}
+{"fn":"nodeDownload","in":{"platform":"linux","arch":"x64","index":[{"version":"v25.0.0","lts":false,"files":["linux-x64","win-x64-zip","osx-arm64-tar","linux-arm64"]},{"version":"v24.1.0","lts":true,"files":["linux-x64","win-x64-zip","osx-arm64-tar"]}]},"out":["https://nodejs.org/dist/v24.1.0/node-v24.1.0-linux-x64.tar.gz","node-v24.1.0-linux-x64.tar.gz","v24.1.0"]}
+{"fn":"uvAsset","in":{"platform":"linux","arch":"x64"},"out":"uv-x86_64-unknown-linux-gnu.tar.gz"}
+{"fn":"nodeDownload","in":{"platform":"linux","arch":"arm64","index":[{"version":"v25.0.0","lts":false,"files":["linux-x64","win-x64-zip","osx-arm64-tar","linux-arm64"]},{"version":"v24.1.0","lts":true,"files":["linux-x64","win-x64-zip","osx-arm64-tar"]}]},"out":null}
+{"fn":"uvAsset","in":{"platform":"linux","arch":"arm64"},"out":"uv-aarch64-unknown-linux-gnu.tar.gz"}
+{"fn":"nodeDownload","in":{"platform":"win32","arch":"x64","index":[{"version":"v25.0.0","lts":false,"files":["linux-x64","win-x64-zip","osx-arm64-tar","linux-arm64"]},{"version":"v24.1.0","lts":true,"files":["linux-x64","win-x64-zip","osx-arm64-tar"]}]},"out":["https://nodejs.org/dist/v24.1.0/node-v24.1.0-win-x64.zip","node-v24.1.0-win-x64.zip","v24.1.0"]}
+{"fn":"uvAsset","in":{"platform":"win32","arch":"x64"},"out":"uv-x86_64-pc-windows-msvc.zip"}
+{"fn":"nodeDownload","in":{"platform":"win32","arch":"arm64","index":[{"version":"v25.0.0","lts":false,"files":["linux-x64","win-x64-zip","osx-arm64-tar","linux-arm64"]},{"version":"v24.1.0","lts":true,"files":["linux-x64","win-x64-zip","osx-arm64-tar"]}]},"out":null}
+{"fn":"uvAsset","in":{"platform":"win32","arch":"arm64"},"out":"uv-aarch64-pc-windows-msvc.zip"}
+{"fn":"nodeDownload","in":{"platform":"darwin","arch":"x64","index":[{"version":"v25.0.0","lts":false,"files":["linux-x64","win-x64-zip","osx-arm64-tar","linux-arm64"]},{"version":"v24.1.0","lts":true,"files":["linux-x64","win-x64-zip","osx-arm64-tar"]}]},"out":null}
+{"fn":"uvAsset","in":{"platform":"darwin","arch":"x64"},"out":"uv-x86_64-apple-darwin.tar.gz"}
+{"fn":"nodeDownload","in":{"platform":"darwin","arch":"arm64","index":[{"version":"v25.0.0","lts":false,"files":["linux-x64","win-x64-zip","osx-arm64-tar","linux-arm64"]},{"version":"v24.1.0","lts":true,"files":["linux-x64","win-x64-zip","osx-arm64-tar"]}]},"out":["https://nodejs.org/dist/v24.1.0/node-v24.1.0-darwin-arm64.tar.gz","node-v24.1.0-darwin-arm64.tar.gz","v24.1.0"]}
+{"fn":"uvAsset","in":{"platform":"darwin","arch":"arm64"},"out":"uv-aarch64-apple-darwin.tar.gz"}

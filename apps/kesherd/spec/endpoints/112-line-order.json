@@ -1,0 +1,7 @@
+{
+  "id": "line-order",
+  "method": "GET",
+  "path": "/v1/line-order",
+  "doc": "The task inbox's saved line, next first (the order of lineOrder in dispatch-order.ts). Empty without a data directory or before a line was sent. 503 when the saved state cannot be read.",
+  "response": { "order": [{ "id": "string" }] }
+}

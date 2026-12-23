@@ -1,0 +1,82 @@
+{"fn":"context","in":"Please fix the login page","out":"Reply in the language of the user's message that comes after this block, not in the language of this block. The user's message below is in English: reply in English."}
+{"fn":"without","in":"Please fix the login page","out":"Please fix the login page"}
+{"fn":"first","in":"Please fix the login page","out":"Please fix the login page"}
+{"fn":"note","in":"Please fix the login page","out":""}
+{"fn":"context","in":"תתקן את handleClick בקובץ src/app.ts","out":"Reply in the language of the user's message that comes after this block, not in the language of this block. The user's message below is in Hebrew: reply in Hebrew. Code, file names, commands and tool arguments stay as they are (English); only your explanations are in Hebrew."}
+{"fn":"without","in":"תתקן את handleClick בקובץ src/app.ts","out":"תתקן את handleClick בקובץ src/app.ts"}
+{"fn":"first","in":"תתקן את handleClick בקובץ src/app.ts","out":"תתקן את handleClick בקובץ src/app.ts"}
+{"fn":"note","in":"תתקן את handleClick בקובץ src/app.ts","out":"The user writes in Hebrew: write everything you say to them in Hebrew (code, commands, file names and tool arguments stay as they are)."}
+{"fn":"context","in":"שלום וברכה לכולם","out":"Reply in the language of the user's message that comes after this block, not in the language of this block. The user's message below is in Hebrew: reply in Hebrew. Code, file names, commands and tool arguments stay as they are (English); only your explanations are in Hebrew."}
+{"fn":"without","in":"שלום וברכה לכולם","out":"שלום וברכה לכולם"}
+{"fn":"first","in":"שלום וברכה לכולם","out":"שלום וברכה לכולם"}
+{"fn":"note","in":"שלום וברכה לכולם","out":"The user writes in Hebrew: write everything you say to them in Hebrew (code, commands, file names and tool arguments stay as they are)."}
+{"fn":"context","in":"hi","out":"Reply in the language of the user's message that comes after this block, not in the language of this block."}
+{"fn":"without","in":"hi","out":"hi"}
+{"fn":"first","in":"hi","out":"hi"}
+{"fn":"note","in":"hi","out":""}
+{"fn":"context","in":"```js\nconst a = 1\n``` מה זה עושה כאן","out":"Reply in the language of the user's message that comes after this block, not in the language of this block. The user's message below is in Hebrew: reply in Hebrew. Code, file names, commands and tool arguments stay as they are (English); only your explanations are in Hebrew."}
+{"fn":"without","in":"```js\nconst a = 1\n``` מה זה עושה כאן","out":"```js\nconst a = 1\n``` מה זה עושה כאן"}
+{"fn":"first","in":"```js\nconst a = 1\n``` מה זה עושה כאן","out":"```js\nconst a = 1\n``` מה זה עושה כאן"}
+{"fn":"note","in":"```js\nconst a = 1\n``` מה זה עושה כאן","out":"The user writes in Hebrew: write everything you say to them in Hebrew (code, commands, file names and tool arguments stay as they are)."}
+{"fn":"context","in":"look at https://example.com/a/b and `npm test` שלום","out":"Reply in the language of the user's message that comes after this block, not in the language of this block."}
+{"fn":"without","in":"look at https://example.com/a/b and `npm test` שלום","out":"look at https://example.com/a/b and `npm test` שלום"}
+{"fn":"first","in":"look at https://example.com/a/b and `npm test` שלום","out":"look at https://example.com/a/b and `npm test` שלום"}
+{"fn":"note","in":"look at https://example.com/a/b and `npm test` שלום","out":"The user writes in Hebrew: write everything you say to them in Hebrew (code, commands, file names and tool arguments stay as they are)."}
+{"fn":"context","in":"Привет, как дела","out":"Reply in the language of the user's message that comes after this block, not in the language of this block."}
+{"fn":"without","in":"Привет, как дела","out":"Привет, как дела"}
+{"fn":"first","in":"Привет, как дела","out":"Привет, как дела"}
+{"fn":"note","in":"Привет, как дела","out":"The user writes in Russian (or the Cyrillic-script language they use): write everything you say to them in Russian (or the Cyrillic-script language they use) (code, commands, file names and tool arguments stay as they are)."}
+{"fn":"context","in":"こんにちは世界","out":"Reply in the language of the user's message that comes after this block, not in the language of this block."}
+{"fn":"without","in":"こんにちは世界","out":"こんにちは世界"}
+{"fn":"first","in":"こんにちは世界","out":"こんにちは世界"}
+{"fn":"note","in":"こんにちは世界","out":"The user writes in Japanese: write everything you say to them in Japanese (code, commands, file names and tool arguments stay as they are)."}
+{"fn":"context","in":"مرحبا بكم","out":"Reply in the language of the user's message that comes after this block, not in the language of this block."}
+{"fn":"without","in":"مرحبا بكم","out":"مرحبا بكم"}
+{"fn":"first","in":"مرحبا بكم","out":"مرحبا بكم"}
+{"fn":"note","in":"مرحبا بكم","out":"The user writes in Arabic: write everything you say to them in Arabic (code, commands, file names and tool arguments stay as they are)."}
+{"fn":"context","in":"[שלום עולם] hello there friend","out":"Reply in the language of the user's message that comes after this block, not in the language of this block."}
+{"fn":"without","in":"[שלום עולם] hello there friend","out":"[שלום עולם] hello there friend"}
+{"fn":"first","in":"[שלום עולם] hello there friend","out":"[שלום עולם] hello there friend"}
+{"fn":"note","in":"[שלום עולם] hello there friend","out":""}
+{"fn":"context","in":"`unclosed ``` x","out":"Reply in the language of the user's message that comes after this block, not in the language of this block."}
+{"fn":"without","in":"`unclosed ``` x","out":"`unclosed ``` x"}
+{"fn":"first","in":"`unclosed ``` x","out":"`unclosed ``` x"}
+{"fn":"note","in":"`unclosed ``` x","out":""}
+{"fn":"context","in":"fix it\n\n[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem).","out":"Reply in the language of the user's message that comes after this block, not in the language of this block."}
+{"fn":"without","in":"fix it\n\n[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem).","out":"fix it"}
+{"fn":"first","in":"fix it\n\n[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem).","out":"[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem).\n\nfix it"}
+{"fn":"note","in":"fix it\n\n[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem).","out":""}
+{"fn":"context","in":"[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem).\n\nfix it\n\n[KesherAI] Reply to the user in Hebrew.","out":"Reply in the language of the user's message that comes after this block, not in the language of this block."}
+{"fn":"without","in":"[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem).\n\nfix it\n\n[KesherAI] Reply to the user in Hebrew.","out":"fix it"}
+{"fn":"first","in":"[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem).\n\nfix it\n\n[KesherAI] Reply to the user in Hebrew.","out":"[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem).\n\nfix it\n\n[KesherAI] Reply to the user in Hebrew."}
+{"fn":"note","in":"[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem).\n\nfix it\n\n[KesherAI] Reply to the user in Hebrew.","out":""}
+{"fn":"context","in":"a\n\n[KesherAI] two\nlines\n\nb\n\n[KesherAI] last","out":"Reply in the language of the user's message that comes after this block, not in the language of this block. The user's message below is in English: reply in English."}
+{"fn":"without","in":"a\n\n[KesherAI] two\nlines\n\nb\n\n[KesherAI] last","out":"a\n\n[KesherAI] two\nlines\n\nb"}
+{"fn":"first","in":"a\n\n[KesherAI] two\nlines\n\nb\n\n[KesherAI] last","out":"a\n\n[KesherAI] two\nlines\n\nb\n\n[KesherAI] last"}
+{"fn":"note","in":"a\n\n[KesherAI] two\nlines\n\nb\n\n[KesherAI] last","out":""}
+{"fn":"context","in":"x\n\n[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem).\n\ny","out":"Reply in the language of the user's message that comes after this block, not in the language of this block."}
+{"fn":"without","in":"x\n\n[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem).\n\ny","out":"x\n\ny"}
+{"fn":"first","in":"x\n\n[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem).\n\ny","out":"[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem).\n\nx\n\ny"}
+{"fn":"note","in":"x\n\n[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem).\n\ny","out":""}
+{"fn":"reminder","in":"Russian (or the Cyrillic-script language they use)","out":"[KesherAI] Reply to the user in Russian."}
+{"fn":"today","in":["Sunday",2026,11,29,14,5,"Asia/Jerusalem"],"out":"[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem)."}
+{"fn":"failure","in":"ok\n  TypeError: x is not a function at a.ts:12:5\n","out":null}
+{"fn":"failure","in":"src/a.ts(3,14): error TS2304: Cannot find name 'foo'.","out":"run_command|src/a.ts: error TS#: Cannot find name …."}
+{"fn":"failure","in":"Exit code 1.","out":"run_command|Exit code #."}
+{"fn":"failure","in":"Exit code 0.","out":null}
+{"fn":"failure","in":"all good","out":null}
+{"fn":"failure","in":"failed to open \"/tmp/a\" after 30 tries: `x`","out":"run_command|failed to open … after # tries: …"}
+{"fn":"failure","in":"error 'unclosed 12","out":"run_command|error 'unclosed #"}
+{"fn":"ask","in":"no","out":[]}
+{"fn":"ask","in":[],"out":[]}
+{"fn":"ask","in":[{"header":"  A very long header that is cut off here  ","question":" Which? ","options":["one"," two ","",{"label":"three","description":"d"},"four","five"],"multiSelect":true}],"out":[{"header":"A very long header that ","question":"Which?","options":[{"label":"one"},{"label":"two"},{"label":"three","description":"d"},{"label":"four"}],"multiSelect":true}]}
+{"fn":"ask","in":[{"question":"q","options":[]},{"question":"","options":["a"]},null,{"question":"q2","options":[{"description":"no label"},{"label":"l"}]}],"out":[{"question":"q2","options":[{"label":"l"}]}]}
+{"fn":"gate","in":[{"role":"system","content":"s"},{"role":"user","content":"1"},{"role":"assistant","content":"a"},{"role":"user","content":"2"},{"role":"system","content":"s2"},{"role":"user","content":"3"},{"role":"tool","content":"t"},{"role":"user","content":"4"}],"out":[{"role":"system","content":"s"},{"role":"user","content":"2"},{"role":"system","content":"s2"},{"role":"user","content":"3"},{"role":"tool","content":"t"},{"role":"user","content":"4"}]}
+{"fn":"gate","in":[{"role":"system","content":"s"},{"role":"user","content":"1"},{"role":"assistant","content":"a"}],"out":[{"role":"system","content":"s"},{"role":"user","content":"1"},{"role":"assistant","content":"a"}]}
+{"fn":"remind","in":[{"role":"system","content":"s"},{"role":"user","content":"1"},{"role":"assistant","content":"a"},{"role":"user","content":"2"},{"role":"system","content":"s2"},{"role":"user","content":"3"},{"role":"tool","content":"t"},{"role":"user","content":"4"}],"out":[{"role":"system","content":"s"},{"role":"user","content":"1\n\n[KesherAI] Reply to the user in Hebrew."},{"role":"assistant","content":"a"},{"role":"user","content":"2\n\n[KesherAI] Reply to the user in Hebrew."},{"role":"system","content":"s2"},{"role":"user","content":"3\n\n[KesherAI] Reply to the user in Hebrew."},{"role":"tool","content":"t\n\n[KesherAI] Reply to the user in Hebrew."},{"role":"user","content":"4\n\n[KesherAI] Reply to the user in Hebrew."}]}
+{"fn":"delta","in":["",""],"out":{"added":0,"removed":0}}
+{"fn":"delta","in":["a\nb\n","a\nc\nc\n"],"out":{"added":2,"removed":1}}
+{"fn":"delta","in":["a\r\nb","a\nb\n"],"out":{"added":0,"removed":0}}
+{"fn":"delta","in":["x\nx\nx","x"],"out":{"added":0,"removed":2}}
+{"fn":"delta","in":["","one\n\ntwo"],"out":{"added":3,"removed":0}}
+{"fn":"sort","in":[{"name":"b","description":"","inputSchema":{}},{"name":"A","description":"","inputSchema":{}},{"name":"a_b","description":"","inputSchema":{}},{"name":"aa","description":"","inputSchema":{}}],"out":[{"name":"A","description":"","inputSchema":{}},{"name":"a_b","description":"","inputSchema":{}},{"name":"aa","description":"","inputSchema":{}},{"name":"b","description":"","inputSchema":{}}]}

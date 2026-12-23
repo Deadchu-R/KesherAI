@@ -1,0 +1,9 @@
+{"name":"b","text":"{\"id\":\"b\",\"title\":\"שיחה\",\"projectId\":\"p1\",\"updatedAt\":\"2026-05-02T00:00:00.000Z\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"events\":[]}"}
+{"name":"a","text":"{\"id\":\"a\",\"projectId\":null,\"title\":\"same time\",\"updatedAt\":\"2026-05-02T00:00:00.000Z\",\"messages\":[],\"extra\":{\"messages\":\"kept inside\"}}"}
+{"name":"c","text":"{\"id\":\"c\",\"title\":\"no project member\",\"updatedAt\":\"2026-05-03T00:00:00.000Z\",\"messages\":[]}"}
+{"name":"d","text":"{\"id\":\"d\",\"title\":\"old\",\"projectId\":\"p1\",\"updatedAt\":\"2026-05-01T00:00:00.000Z\",\"events\":[{\"type\":\"x\"}],\"messages\":[]}"}
+{"name":"no-id","text":"{\"title\":\"left out\",\"updatedAt\":\"2026-05-04T00:00:00.000Z\",\"messages\":[]}"}
+{"all":true,"project":null,"out":[{"id":"c","title":"no project member","updatedAt":"2026-05-03T00:00:00.000Z"},{"id":"a","projectId":null,"title":"same time","updatedAt":"2026-05-02T00:00:00.000Z","extra":{"messages":"kept inside"}},{"id":"b","title":"שיחה","projectId":"p1","updatedAt":"2026-05-02T00:00:00.000Z"},{"id":"d","title":"old","projectId":"p1","updatedAt":"2026-05-01T00:00:00.000Z"}]}
+{"all":false,"project":null,"out":[{"id":"a","projectId":null,"title":"same time","updatedAt":"2026-05-02T00:00:00.000Z","extra":{"messages":"kept inside"}}]}
+{"all":false,"project":"p1","out":[{"id":"b","title":"שיחה","projectId":"p1","updatedAt":"2026-05-02T00:00:00.000Z"},{"id":"d","title":"old","projectId":"p1","updatedAt":"2026-05-01T00:00:00.000Z"}]}
+{"all":false,"project":"none-such","out":[]}

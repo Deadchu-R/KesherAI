@@ -91,12 +91,34 @@
       "response": { "sessions": [{ "project": "string", "name": "string", "title": "string", "cwd": "string", "size": "number", "mtime": "number" }] }
     },
     {
+      "id": "log-patterns",
+      "method": "GET",
+      "path": "/v1/log-patterns",
+      "doc": "The smart log reader's patterns of one log file (file, a full path; its last 16 MB), grouped as the app groups them; read-only, a link is not followed. source is the log's id (part of each pattern's id), levels is error, warning, info or debug with commas (all when empty), since is a time in ms. total is the lines that passed the filters. Per pattern: cat is empty when it has none, first, last and sliceMs are 0 and trend is empty without times, trend and lines are numbers with commas. 503 after 10 s, or for a line it cannot read the way the app would (a time without a zone, a JSON line without a message).",
+      "query": { "file": "string", "source": "string", "levels": "string", "since": "number" },
+      "response": { "total": "number", "truncated": "boolean", "patterns": [{ "id": "string", "template": "string", "level": "string", "cat": "string", "count": "number", "first": "number", "last": "number", "sliceMs": "number", "rising": "boolean", "sample": "string", "sampleLine": "number", "trend": "string", "lines": "string" }] }
+    },
+    {
       "id": "chat-search",
       "method": "GET",
       "path": "/v1/chat-search",
       "doc": "The search across chats, ranked as the app ranks it (BM25 over titles, tags and what was said) from the chat files under dir (the library folder, a full path); read-only, links are not followed. q is the words, skip is chat ids with commas to leave out, limit is 1 to 50. One hit per chat, best first, with the passage it came from (seq 0: the title or tags) and, for a guest's words, their label (else empty); more than limit when the last ones score the same. chats is how many were searched. 503 after 10 s, or for a file it cannot read the way the app would.",
       "query": { "dir": "string", "q": "string", "skip": "string", "limit": "number" },
       "response": { "chats": "number", "hits": [{ "id": "string", "seq": "number", "role": "string", "score": "number", "text": "string", "guest": "string" }] }
+    },
+    {
+      "id": "line-order",
+      "method": "GET",
+      "path": "/v1/line-order",
+      "doc": "The task inbox's saved line, next first (the order of lineOrder in dispatch-order.ts). Empty without a data directory or before a line was sent. 503 when the saved state cannot be read.",
+      "response": { "order": [{ "id": "string" }] }
+    },
+    {
+      "id": "line-order-save",
+      "method": "POST",
+      "path": "/v1/line-order",
+      "doc": "Orders a line and keeps it in the saved state. The body is JSON, {\"tasks\": [...]}: each task its id and, when it has them, category, guessed, tapped, urgent, rank and addedAt (ordering keys only, no task text). Content-Length up to 1 MiB, at most 5000 tasks. The answer is the ids, next first.",
+      "response": { "order": [{ "id": "string" }] }
     },
     {
       "id": "pty",

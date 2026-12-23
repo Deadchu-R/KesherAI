@@ -1,0 +1,11 @@
+{
+  "id": "events",
+  "method": "GET",
+  "path": "/v1/events",
+  "stream": "text/event-stream",
+  "events": {
+    "hello": { "service": "string", "version": "string", "rpc": "string" },
+    "heartbeat": { "seq": "number", "at": "number" }
+  },
+  "heartbeatSeconds": 15
+}

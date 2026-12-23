@@ -1,0 +1,24 @@
+{"command":"printf 'a\\nb'","timeoutMs":20000,"inputWaitMs":30000,"out":{"output":"a\nb","code":0,"status":"Exit code 0."}}
+{"command":"echo שלום 1>&2; exit 3","timeoutMs":20000,"inputWaitMs":30000,"out":{"output":"שלום\n","code":3,"status":"Exit code 3."}}
+{"command":"echo \"$CI $FORCE_COLOR $GIT_AUTHOR_NAME <$GIT_COMMITTER_EMAIL> $KESHER_X\"; pwd","timeoutMs":20000,"inputWaitMs":30000,"out":{"output":"1 0 KesherAI <kesherai@noreply.invalid> from the project\n/\n","code":0,"status":"Exit code 0."}}
+{"command":"read x || echo no keyboard","timeoutMs":20000,"inputWaitMs":30000,"out":{"output":"no keyboard\n","code":0,"status":"Exit code 0."}}
+{"command":"kill -9 $$","timeoutMs":20000,"inputWaitMs":30000,"out":{"output":"","code":null,"status":"Exit code unknown."}}
+{"command":"echo start; exec sleep 5","timeoutMs":500,"inputWaitMs":30000,"out":{"output":"start\n","code":null,"status":"Killed by timeout after 0.5 s. Exit code unknown."}}
+{"command":"printf 'Continue? [y/n] '; exec sleep 9","timeoutMs":20000,"inputWaitMs":600,"out":{"output":"Continue? [y/n] ","code":null,"status":"Stopped: it waited for keyboard input for 1 s with no new output. Commands run without a keyboard: pass the answer in the command instead (a flag such as --yes or /y, or a non-interactive form such as `date /t` on Windows, `echo y | …`). Exit code unknown."}}
+{"command":"sleep 9 & echo left behind","timeoutMs":20000,"inputWaitMs":30000,"out":{"output":"left behind\n","code":0,"status":"Exit code 0."}}
+{"text":"Continue? [Y/n]","waits":true}
+{"text":"Overwrite (yes/no) ?\n\n","waits":true}
+{"text":"Password:","waits":true}
+{"text":"Enter passphrase for key:","waits":true}
+{"text":"passwords:","waits":false}
+{"text":"Press any key to continue . . .","waits":true}
+{"text":"press entering","waits":false}
+{"text":"Enter the new date:","waits":true}
+{"text":"Entered: 3","waits":false}
+{"text":"Type. Then:","waits":false}
+{"text":"select> ","waits":true}
+{"text":"Compiling:","waits":false}
+{"text":"really?\r\ndone","waits":false}
+{"text":"","waits":false}
+{"text":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx?","waits":false}
+{"text":"מה?","waits":true}

@@ -1,3 +1,16 @@
-//! Model providers (docs/KESHERD.md, "The second split"): [`api`] holds the interfaces the other parts build against.
+//! Model providers (docs/KESHERD.md, "The second split"): [`api`] holds the interfaces the other parts build against,
+//! [`stream`] reads a model's stream (K153), [`cache`] times the prompt cache and rate limits (K155),
+//! [`openai_request`] and [`openai_stream`] speak to OpenAI-compatible servers (K149, K150),
+//! [`anthropic_request`] and [`anthropic_stream`] to Anthropic (K151, K152),
+//! [`batch`] has the batch and search payloads (K157),
+//! [`registry`] the connections, their presets and the model switch (K154).
 
+pub mod anthropic_request;
+pub mod anthropic_stream;
 pub mod api;
+pub mod batch;
+pub mod cache;
+pub mod openai_request;
+pub mod openai_stream;
+pub mod registry;
+pub mod stream;

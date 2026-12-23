@@ -1,0 +1,527 @@
+{"fn":"classifyFailure","in":{"status":"failed","note":"","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"model","code":"no-output","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"Stopped by you.","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"  skipped by you","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"Held for you: needs npm","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"ours","code":"needs-owner","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"The queue was cleared when KesherAI restarted","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"ours","code":"stale-state","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"stopped, but it is still marked running","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"ours","code":"stale-state","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"Not sent to GhostCLI [rule: scan:email address]","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"ours","code":"privacy-scan","detail":"scan:email address"}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"looks sensitive","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"ours","code":"privacy-scan","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"edit outside the allowed paths","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"ours","code":"path-not-allowed","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"privacy guard","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"ours","code":"guard-refused","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"declined","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"ours","code":"guard-refused","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"no API key","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"auth","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"check its key","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"auth","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"HTTP 401","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"provider","code":"auth","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"Unauthorized","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"provider","code":"auth","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"not logged in","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"provider","code":"auth","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"The server did not complete the request","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"provider","code":"provider-error","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"quota exceeded","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"provider","code":"quota","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"usage limit","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"provider","code":"quota","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"out of credits","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"provider","code":"quota","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"429 Too Many Requests","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"provider","code":"rate-limit","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"rate-limit","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"provider","code":"rate-limit","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"cooling down","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"provider","code":"rate-limit","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"timed out after the safety limit","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"model","code":"timeout","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"ETIMEDOUT","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"model","code":"timeout","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"ECONNRESET","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"unknown","code":"network","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"fetch failed","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"unknown","code":"network","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"model provider error","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"provider","code":"provider-error","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"got 502 bad gateway","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"provider","code":"provider-error","detail":"HTTP 502"}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"status 503","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"provider","code":"provider-error","detail":"HTTP 503"}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"overloaded","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"provider","code":"provider-error","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"request budget spent","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"model","code":"step-budget","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"no progress","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"model","code":"stalled","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"the model is stuck","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"model","code":"stalled","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"tests failed","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"model","code":"tests-failed","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"1 failing test","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"model","code":"tests-failed","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"build failed","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"model","code":"build-failed","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"3 type errors","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"model","code":"build-failed","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"Done after 2 min","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"model","code":"no-output","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"something odd","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"model","code":"no-output","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"error 4290","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"model","code":"no-output","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"v1.500","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"provider","code":"provider-error","detail":"HTTP 500"}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"שגיאה","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"model","code":"no-output","detail":null}}
+{"fn":"classifyFailure","in":{"status":"done","note":"","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"Stopped by you.","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"  skipped by you","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"Held for you: needs npm","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"The queue was cleared when KesherAI restarted","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"stopped, but it is still marked running","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"Not sent to GhostCLI [rule: scan:email address]","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"looks sensitive","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"edit outside the allowed paths","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"privacy guard","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"declined","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"no API key","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"check its key","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"HTTP 401","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"Unauthorized","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"not logged in","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"The server did not complete the request","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"quota exceeded","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"usage limit","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"out of credits","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"429 Too Many Requests","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"rate-limit","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"cooling down","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"timed out after the safety limit","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"ETIMEDOUT","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"ECONNRESET","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"fetch failed","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"model provider error","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"got 502 bad gateway","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"status 503","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"overloaded","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"request budget spent","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"no progress","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"the model is stuck","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"tests failed","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"1 failing test","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"build failed","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"3 type errors","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"Done after 2 min","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"something odd","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"error 4290","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"v1.500","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"done","note":"שגיאה","steps":[],"checks":[],"files":0,"pushed":false},"out":null}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"Stopped by you.","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"  skipped by you","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"Held for you: needs npm","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"The queue was cleared when KesherAI restarted","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"stopped, but it is still marked running","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"Not sent to GhostCLI [rule: scan:email address]","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"looks sensitive","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"edit outside the allowed paths","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"privacy guard","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"declined","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"no API key","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"check its key","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"HTTP 401","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"Unauthorized","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"not logged in","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"The server did not complete the request","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"quota exceeded","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"usage limit","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"out of credits","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"429 Too Many Requests","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"rate-limit","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"cooling down","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"timed out after the safety limit","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"ETIMEDOUT","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"ECONNRESET","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"fetch failed","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"model provider error","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"got 502 bad gateway","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"status 503","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"overloaded","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"request budget spent","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"no progress","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"the model is stuck","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"tests failed","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"1 failing test","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"build failed","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"3 type errors","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"Done after 2 min","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"something odd","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"error 4290","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"v1.500","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"skipped","note":"שגיאה","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"unknown","code":"unknown","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"Stopped by you.","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"  skipped by you","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"user","code":"stopped-by-user","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"Held for you: needs npm","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"ours","code":"needs-owner","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"The queue was cleared when KesherAI restarted","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"ours","code":"stale-state","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"stopped, but it is still marked running","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"ours","code":"stale-state","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"Not sent to GhostCLI [rule: scan:email address]","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"ours","code":"privacy-scan","detail":"scan:email address"}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"looks sensitive","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"ours","code":"privacy-scan","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"edit outside the allowed paths","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"ours","code":"path-not-allowed","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"privacy guard","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"ours","code":"guard-refused","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"declined","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"ours","code":"guard-refused","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"no API key","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"user","code":"auth","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"check its key","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"user","code":"auth","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"HTTP 401","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"provider","code":"auth","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"Unauthorized","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"provider","code":"auth","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"not logged in","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"provider","code":"auth","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"The server did not complete the request","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"provider","code":"provider-error","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"quota exceeded","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"provider","code":"quota","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"usage limit","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"provider","code":"quota","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"out of credits","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"provider","code":"quota","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"429 Too Many Requests","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"provider","code":"rate-limit","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"rate-limit","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"provider","code":"rate-limit","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"cooling down","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"provider","code":"rate-limit","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"timed out after the safety limit","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"model","code":"timeout","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"ETIMEDOUT","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"model","code":"timeout","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"ECONNRESET","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"unknown","code":"network","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"fetch failed","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"unknown","code":"network","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"model provider error","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"provider","code":"provider-error","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"got 502 bad gateway","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"provider","code":"provider-error","detail":"HTTP 502"}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"status 503","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"provider","code":"provider-error","detail":"HTTP 503"}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"overloaded","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"provider","code":"provider-error","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"request budget spent","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"model","code":"step-budget","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"no progress","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"model","code":"stalled","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"the model is stuck","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"model","code":"stalled","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"tests failed","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"model","code":"tests-failed","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"1 failing test","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"model","code":"tests-failed","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"build failed","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"model","code":"build-failed","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"3 type errors","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"model","code":"build-failed","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"Done after 2 min","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"unknown","code":"unknown","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"something odd","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"unknown","code":"unknown","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"error 4290","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"unknown","code":"unknown","detail":null}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"v1.500","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"provider","code":"provider-error","detail":"HTTP 500"}}
+{"fn":"classifyFailure","in":{"status":"partial","note":"שגיאה","steps":[],"checks":[],"files":1,"pushed":true},"out":{"side":"unknown","code":"unknown","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"x","steps":[],"checks":[],"files":0,"pushed":false,"http":401},"out":{"side":"provider","code":"auth","detail":"HTTP 401"}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"x","steps":[],"checks":[],"files":0,"pushed":false,"http":403},"out":{"side":"provider","code":"auth","detail":"HTTP 403"}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"x","steps":[],"checks":[],"files":0,"pushed":false,"http":429},"out":{"side":"provider","code":"rate-limit","detail":"HTTP 429"}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"x","steps":[],"checks":[],"files":0,"pushed":false,"http":500},"out":{"side":"provider","code":"provider-error","detail":"HTTP 500"}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"x","steps":[],"checks":[],"files":0,"pushed":false,"http":200},"out":{"side":"model","code":"no-output","detail":null}}
+{"fn":"classifyFailure","in":{"status":"declined","note":"","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"ours","code":"guard-refused","detail":null}}
+{"fn":"classifyFailure","in":{"status":"deferred-quota","note":"","steps":[],"checks":[],"files":0,"pushed":false},"out":{"side":"provider","code":"quota","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"","steps":[{"code":"other","reason":"a"},{"code":"path-not-allowed","reason":"Path not allowed:  tools/x.json"}],"checks":[],"files":0,"pushed":false},"out":{"side":"ours","code":"path-not-allowed","detail":"tools/x.json"}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"","steps":[{"code":"path-not-allowed"}],"checks":[],"files":0,"pushed":false},"out":{"side":"ours","code":"path-not-allowed","detail":null}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"","steps":[],"checks":[{"name":"ok","ok":true},{"name":"unit tests","ok":false}],"files":2,"pushed":false},"out":{"side":"model","code":"tests-failed","detail":"unit tests"}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"","steps":[],"checks":[{"name":"ok","ok":true},{"name":"Typecheck","ok":false}],"files":2,"pushed":false},"out":{"side":"model","code":"build-failed","detail":"Typecheck"}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"","steps":[],"checks":[{"name":"ok","ok":true},{"name":"type-check","ok":false}],"files":2,"pushed":false},"out":{"side":"model","code":"build-failed","detail":"type-check"}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"","steps":[],"checks":[{"name":"ok","ok":true},{"name":"lint","ok":false}],"files":2,"pushed":false},"out":{"side":"model","code":"build-failed","detail":"lint"}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"","steps":[],"checks":[{"name":"ok","ok":true},{"name":"paths","ok":false}],"files":2,"pushed":false},"out":{"side":"ours","code":"path-not-allowed","detail":"paths"}}
+{"fn":"classifyFailure","in":{"status":"failed","note":"","steps":[],"checks":[{"name":"ok","ok":true},{"name":"other","ok":false}],"files":2,"pushed":false},"out":{"side":"unknown","code":"unknown","detail":null}}
+{"fn":"classifyStepError","in":{"error":"Refused: this task may not change docs/a.md. It may change only files under: src/**."},"out":["path not allowed: docs/a.md","ours","path-not-allowed"]}
+{"fn":"classifyStepError","in":{"error":"Refused: this task may not change C:\\Users\\bob\\x.ts.  It may change only files under: a."},"out":["path not allowed: <path>","ours","path-not-allowed"]}
+{"fn":"classifyStepError","in":{"error":"Refused: no"},"out":["Refused: no","ours","guard-refused"]}
+{"fn":"classifyStepError","in":{"error":"not allowed here: /home/bob/x (see ~/y)"},"out":["not allowed here: <path> (see <path>","ours","guard-refused"]}
+{"fn":"classifyStepError","in":{"error":"HTTP 429 from /etc/hosts"},"out":["HTTP 429 from <path>","provider","rate-limit"]}
+{"fn":"classifyStepError","in":{"error":"model provider 500"},"out":["model provider 500","provider","provider-error"]}
+{"fn":"classifyStepError","in":{"error":"boom at d:/a/b.ts and /usrx/y and =/tmp/z"},"out":["boom at <path> and /usrx/y and =<path>","unknown","unknown"]}
+{"fn":"classifyStepError","in":{"error":"a\n\n  b cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"},"out":["a b cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc","unknown","unknown"]}
+{"fn":"classifyStepError","in":{"error":""},"out":["","unknown","unknown"]}
+{"fn":"quotaUntil","in":{"msg":"","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":""},"out":[false,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"","max":300},"out":""}
+{"fn":"ghostcliErrorClass","in":{"msg":""},"out":""}
+{"fn":"quotaUntil","in":{"msg":"retry in 1h35m","now":1000},"out":{"until":5701000,"estimated":false}}
+{"fn":"errorFlags","in":{"msg":"retry in 1h35m"},"out":[false,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"retry in 1h35m","max":300},"out":"retry in 1h35m"}
+{"fn":"ghostcliErrorClass","in":{"msg":"retry in 1h35m"},"out":"other"}
+{"fn":"quotaUntil","in":{"msg":"Try again in 20 minutes","now":1000},"out":{"until":1201000,"estimated":false}}
+{"fn":"errorFlags","in":{"msg":"Try again in 20 minutes"},"out":[false,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"Try again in 20 minutes","max":300},"out":"Try again in 20 minutes"}
+{"fn":"ghostcliErrorClass","in":{"msg":"Try again in 20 minutes"},"out":"other"}
+{"fn":"quotaUntil","in":{"msg":"resets 3 H","now":1000},"out":{"until":10801000,"estimated":false}}
+{"fn":"errorFlags","in":{"msg":"resets 3 H"},"out":[false,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"resets 3 H","max":300},"out":"resets 3 H"}
+{"fn":"ghostcliErrorClass","in":{"msg":"resets 3 H"},"out":"other"}
+{"fn":"quotaUntil","in":{"msg":"available after 120m","now":1000},"out":{"until":7201000,"estimated":false}}
+{"fn":"errorFlags","in":{"msg":"available after 120m"},"out":[false,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"available after 120m","max":300},"out":"available after 120m"}
+{"fn":"ghostcliErrorClass","in":{"msg":"available after 120m"},"out":"other"}
+{"fn":"quotaUntil","in":{"msg":"retry later","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"retry later"},"out":[false,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"retry later","max":300},"out":"retry later"}
+{"fn":"ghostcliErrorClass","in":{"msg":"retry later"},"out":"other"}
+{"fn":"quotaUntil","in":{"msg":"quota; resetting 5m","now":1000},"out":{"until":301000,"estimated":false}}
+{"fn":"errorFlags","in":{"msg":"quota; resetting 5m"},"out":[true,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"quota; resetting 5m","max":300},"out":"quota; resetting 5m"}
+{"fn":"ghostcliErrorClass","in":{"msg":"quota; resetting 5m"},"out":"quota"}
+{"fn":"quotaUntil","in":{"msg":"retry xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 5m","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"retry xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 5m"},"out":[false,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"retry xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 5m","max":300},"out":"retry xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 5m"}
+{"fn":"ghostcliErrorClass","in":{"msg":"retry xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx 5m"},"out":"other"}
+{"fn":"quotaUntil","in":{"msg":"retry in 1234h","now":1000},"out":{"until":122401000,"estimated":false}}
+{"fn":"errorFlags","in":{"msg":"retry in 1234h"},"out":[false,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"retry in 1234h","max":300},"out":"retry in 1234h"}
+{"fn":"ghostcliErrorClass","in":{"msg":"retry in 1234h"},"out":"other"}
+{"fn":"quotaUntil","in":{"msg":"rate limit","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"rate limit"},"out":[true,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"rate limit","max":300},"out":"rate limit"}
+{"fn":"ghostcliErrorClass","in":{"msg":"rate limit"},"out":"quota"}
+{"fn":"quotaUntil","in":{"msg":"buy more credits","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"buy more credits"},"out":[true,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"buy more credits","max":300},"out":"buy more credits"}
+{"fn":"ghostcliErrorClass","in":{"msg":"buy more credits"},"out":"quota"}
+{"fn":"quotaUntil","in":{"msg":"upgrade your plan","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"upgrade your plan"},"out":[true,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"upgrade your plan","max":300},"out":"upgrade your plan"}
+{"fn":"ghostcliErrorClass","in":{"msg":"upgrade your plan"},"out":"quota"}
+{"fn":"quotaUntil","in":{"msg":"concurrent limit","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"concurrent limit"},"out":[false,true,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"concurrent limit","max":300},"out":"concurrent limit"}
+{"fn":"ghostcliErrorClass","in":{"msg":"concurrent limit"},"out":"concurrency"}
+{"fn":"quotaUntil","in":{"msg":"too many requests at once","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"too many requests at once"},"out":[false,true,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"too many requests at once","max":300},"out":"too many requests at once"}
+{"fn":"ghostcliErrorClass","in":{"msg":"too many requests at once"},"out":"concurrency"}
+{"fn":"quotaUntil","in":{"msg":"muitas solicitações","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"muitas solicitações"},"out":[false,true,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"muitas solicitações","max":300},"out":"muitas solicitações"}
+{"fn":"ghostcliErrorClass","in":{"msg":"muitas solicitações"},"out":"concurrency"}
+{"fn":"quotaUntil","in":{"msg":"503 Service Unavailable","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"503 Service Unavailable"},"out":[false,false,true,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"503 Service Unavailable","max":300},"out":"GhostCLI server unavailable (503)"}
+{"fn":"ghostcliErrorClass","in":{"msg":"503 Service Unavailable"},"out":"provider-5xx"}
+{"fn":"quotaUntil","in":{"msg":"upstream_error 502","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"upstream_error 502"},"out":[false,false,true,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"upstream_error 502","max":300},"out":"GhostCLI server unavailable"}
+{"fn":"ghostcliErrorClass","in":{"msg":"upstream_error 502"},"out":"provider-5xx"}
+{"fn":"quotaUntil","in":{"msg":"522: Retry shortly","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"522: Retry shortly"},"out":[false,false,true,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"522: Retry shortly","max":300},"out":"GhostCLI server unavailable (522)"}
+{"fn":"ghostcliErrorClass","in":{"msg":"522: Retry shortly"},"out":"provider-5xx"}
+{"fn":"quotaUntil","in":{"msg":"<!DOCTYPE html><html><body>x</body></html>","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"<!DOCTYPE html><html><body>x</body></html>"},"out":[false,false,true,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"<!DOCTYPE html><html><body>x</body></html>","max":300},"out":"GhostCLI server unavailable"}
+{"fn":"ghostcliErrorClass","in":{"msg":"<!DOCTYPE html><html><body>x</body></html>"},"out":"provider-5xx"}
+{"fn":"quotaUntil","in":{"msg":"<div><script>a()</script><h1>Oops&nbsp;&amp; no</h1></div>","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"<div><script>a()</script><h1>Oops&nbsp;&amp; no</h1></div>"},"out":[false,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"<div><script>a()</script><h1>Oops&nbsp;&amp; no</h1></div>","max":300},"out":"Oops no"}
+{"fn":"ghostcliErrorClass","in":{"msg":"<div><script>a()</script><h1>Oops&nbsp;&amp; no</h1></div>"},"out":"other"}
+{"fn":"quotaUntil","in":{"msg":"<title >t</title><style>p{}</style> done","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"<title >t</title><style>p{}</style> done"},"out":[false,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"<title >t</title><style>p{}</style> done","max":300},"out":"t done"}
+{"fn":"ghostcliErrorClass","in":{"msg":"<title >t</title><style>p{}</style> done"},"out":"other"}
+{"fn":"quotaUntil","in":{"msg":"plain yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"plain yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"},"out":[false,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"plain yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy","max":300},"out":"plain yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"}
+{"fn":"ghostcliErrorClass","in":{"msg":"plain yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy"},"out":"other"}
+{"fn":"quotaUntil","in":{"msg":"ECONNRESET","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"ECONNRESET"},"out":[false,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"ECONNRESET","max":300},"out":"ECONNRESET"}
+{"fn":"ghostcliErrorClass","in":{"msg":"ECONNRESET"},"out":"server"}
+{"fn":"quotaUntil","in":{"msg":"did not complete the request 504","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"did not complete the request 504"},"out":[false,false,true,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"did not complete the request 504","max":300},"out":"GhostCLI server unavailable"}
+{"fn":"ghostcliErrorClass","in":{"msg":"did not complete the request 504"},"out":"provider-5xx"}
+{"fn":"quotaUntil","in":{"msg":"GhostCLI said 500","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"GhostCLI said 500"},"out":[false,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"GhostCLI said 500","max":300},"out":"GhostCLI said 500"}
+{"fn":"ghostcliErrorClass","in":{"msg":"GhostCLI said 500"},"out":"server"}
+{"fn":"quotaUntil","in":{"msg":"nothing","now":1000},"out":{"until":3601000,"estimated":true}}
+{"fn":"errorFlags","in":{"msg":"nothing"},"out":[false,false,false,true,false]}
+{"fn":"cleanProviderError","in":{"msg":"nothing","max":300},"out":"nothing"}
+{"fn":"ghostcliErrorClass","in":{"msg":"nothing"},"out":"other"}
+{"fn":"errorFlags","in":{"msg":"Held for you"},"out":[false,false,false,false,false]}
+{"fn":"errorFlags","in":{"msg":"  Stopped by you"},"out":[false,false,false,false,false]}
+{"fn":"errorFlags","in":{"msg":"sign in again"},"out":[false,false,false,false,false]}
+{"fn":"errorFlags","in":{"msg":"a security rule"},"out":[false,false,false,false,false]}
+{"fn":"errorFlags","in":{"msg":"Web search returned nothing."},"out":[false,false,false,true,true]}
+{"fn":"ghostcliLanes","in":{"serialUntil":0,"now":50},"out":3}
+{"fn":"ghostcliLanes","in":{"serialUntil":100,"now":50},"out":1}
+{"fn":"ghostcliLanes","in":{"parallel":0,"serialUntil":0,"now":50},"out":1}
+{"fn":"ghostcliLanes","in":{"parallel":0,"serialUntil":100,"now":50},"out":1}
+{"fn":"ghostcliLanes","in":{"parallel":1,"serialUntil":0,"now":50},"out":1}
+{"fn":"ghostcliLanes","in":{"parallel":1,"serialUntil":100,"now":50},"out":1}
+{"fn":"ghostcliLanes","in":{"parallel":2.5,"serialUntil":0,"now":50},"out":3}
+{"fn":"ghostcliLanes","in":{"parallel":2.5,"serialUntil":100,"now":50},"out":1}
+{"fn":"ghostcliLanes","in":{"parallel":9,"serialUntil":0,"now":50},"out":3}
+{"fn":"ghostcliLanes","in":{"parallel":9,"serialUntil":100,"now":50},"out":1}
+{"fn":"numbers","in":{"n":0},"out":[0,1800000]}
+{"fn":"numbers","in":{"n":1},"out":[0,1800000]}
+{"fn":"numbers","in":{"n":2},"out":[300000,3600000]}
+{"fn":"numbers","in":{"n":3},"out":[900000,7200000]}
+{"fn":"numbers","in":{"n":6},"out":[7200000,7200000]}
+{"fn":"numbers","in":{"n":40},"out":[7200000,7200000]}
+{"fn":"requestBudget","in":{"size":"S","base":81},"out":81}
+{"fn":"requestBudget","in":{"size":"M","base":81},"out":122}
+{"fn":"requestBudget","in":{"size":"L","base":81},"out":162}
+{"fn":"requestBudget","in":{"base":81},"out":81}
+{"fn":"isScratchFile","in":{"path":"a.ts"},"out":false}
+{"fn":"isScratchFile","in":{"path":"x/y.log"},"out":true}
+{"fn":"isScratchFile","in":{"path":"out.txt"},"out":true}
+{"fn":"isScratchFile","in":{"path":"a/build-out.txt"},"out":true}
+{"fn":"isScratchFile","in":{"path":"notes.txt"},"out":true}
+{"fn":"isScratchFile","in":{"path":"a/notes.txt"},"out":false}
+{"fn":"isScratchFile","in":{"path":"README.txt"},"out":false}
+{"fn":"isScratchFile","in":{"path":"prev_x.test.ts"},"out":true}
+{"fn":"isScratchFile","in":{"path":"x.bak.ts"},"out":true}
+{"fn":"isScratchFile","in":{"path":"x_copy"},"out":true}
+{"fn":"isScratchFile","in":{"path":"x.old"},"out":true}
+{"fn":"isScratchFile","in":{"path":"!hk.has(k)).sort()"},"out":true}
+{"fn":"isScratchFile","in":{"path":"src/copy-button.tsx"},"out":true}
+{"fn":"isScratchFile","in":{"path":"src/x-orig.spec.ts"},"out":true}
+{"fn":"isScratchFile","in":{"path":"output.txt"},"out":true}
+{"fn":"isScratchFile","in":{"path":"dir/"},"out":false}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"claude","onlyThis":true},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"claude","onlyThis":true,"code":429},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"claude","onlyThis":true,"code":409},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"claude","onlyThis":false},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"claude","onlyThis":false,"code":429},"out":"opus"}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"claude","onlyThis":false,"code":409},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"opus","onlyThis":true},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"opus","onlyThis":true,"code":429},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"opus","onlyThis":true,"code":409},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"opus","onlyThis":false},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"opus","onlyThis":false,"code":429},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"opus","onlyThis":false,"code":409},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"ghostcli","onlyThis":true},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"ghostcli","onlyThis":true,"code":429},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"ghostcli","onlyThis":true,"code":409},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"ghostcli","onlyThis":false},"out":"claude"}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"ghostcli","onlyThis":false,"code":429},"out":"opus"}
+{"fn":"claudeHandoffTarget","in":{"kind":"code","runBy":"ghostcli","onlyThis":false,"code":409},"out":"opus"}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"claude","onlyThis":true},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"claude","onlyThis":true,"code":429},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"claude","onlyThis":true,"code":409},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"claude","onlyThis":false},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"claude","onlyThis":false,"code":429},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"claude","onlyThis":false,"code":409},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"opus","onlyThis":true},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"opus","onlyThis":true,"code":429},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"opus","onlyThis":true,"code":409},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"opus","onlyThis":false},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"opus","onlyThis":false,"code":429},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"opus","onlyThis":false,"code":409},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"ghostcli","onlyThis":true},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"ghostcli","onlyThis":true,"code":429},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"ghostcli","onlyThis":true,"code":409},"out":null}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"ghostcli","onlyThis":false},"out":"opus"}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"ghostcli","onlyThis":false,"code":429},"out":"opus"}
+{"fn":"claudeHandoffTarget","in":{"kind":"research","runBy":"ghostcli","onlyThis":false,"code":409},"out":"opus"}
+{"fn":"claudeHandoffTarget","in":{"runBy":"claude","onlyThis":true},"out":null}
+{"fn":"claudeHandoffTarget","in":{"runBy":"claude","onlyThis":true,"code":429},"out":null}
+{"fn":"claudeHandoffTarget","in":{"runBy":"claude","onlyThis":true,"code":409},"out":null}
+{"fn":"claudeHandoffTarget","in":{"runBy":"claude","onlyThis":false},"out":null}
+{"fn":"claudeHandoffTarget","in":{"runBy":"claude","onlyThis":false,"code":429},"out":"opus"}
+{"fn":"claudeHandoffTarget","in":{"runBy":"claude","onlyThis":false,"code":409},"out":null}
+{"fn":"claudeHandoffTarget","in":{"runBy":"opus","onlyThis":true},"out":null}
+{"fn":"claudeHandoffTarget","in":{"runBy":"opus","onlyThis":true,"code":429},"out":null}
+{"fn":"claudeHandoffTarget","in":{"runBy":"opus","onlyThis":true,"code":409},"out":null}
+{"fn":"claudeHandoffTarget","in":{"runBy":"opus","onlyThis":false},"out":null}
+{"fn":"claudeHandoffTarget","in":{"runBy":"opus","onlyThis":false,"code":429},"out":null}
+{"fn":"claudeHandoffTarget","in":{"runBy":"opus","onlyThis":false,"code":409},"out":null}
+{"fn":"claudeHandoffTarget","in":{"runBy":"ghostcli","onlyThis":true},"out":null}
+{"fn":"claudeHandoffTarget","in":{"runBy":"ghostcli","onlyThis":true,"code":429},"out":null}
+{"fn":"claudeHandoffTarget","in":{"runBy":"ghostcli","onlyThis":true,"code":409},"out":null}
+{"fn":"claudeHandoffTarget","in":{"runBy":"ghostcli","onlyThis":false},"out":"claude"}
+{"fn":"claudeHandoffTarget","in":{"runBy":"ghostcli","onlyThis":false,"code":429},"out":"opus"}
+{"fn":"claudeHandoffTarget","in":{"runBy":"ghostcli","onlyThis":false,"code":409},"out":"opus"}
+{"fn":"handoffWorth","in":{"status":"partial","files":0,"pushed":true,"summary":"","blocked":false},"out":false}
+{"fn":"handoffWorth","in":{"status":"partial","files":0,"pushed":true,"summary":"","blocked":true},"out":false}
+{"fn":"handoffWorth","in":{"status":"partial","files":0,"pushed":true,"summary":"ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss","blocked":false},"out":true}
+{"fn":"handoffWorth","in":{"status":"partial","files":0,"pushed":true,"summary":"ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss","blocked":true},"out":false}
+{"fn":"handoffWorth","in":{"status":"partial","files":2,"pushed":true,"summary":"","blocked":false},"out":true}
+{"fn":"handoffWorth","in":{"status":"partial","files":2,"pushed":true,"summary":"","blocked":true},"out":false}
+{"fn":"handoffWorth","in":{"status":"partial","files":2,"pushed":true,"summary":"ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss","blocked":false},"out":true}
+{"fn":"handoffWorth","in":{"status":"partial","files":2,"pushed":true,"summary":"ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss","blocked":true},"out":false}
+{"fn":"handoffWorth","in":{"status":"failed","files":0,"pushed":true,"summary":"","blocked":false},"out":false}
+{"fn":"handoffWorth","in":{"status":"failed","files":0,"pushed":true,"summary":"","blocked":true},"out":false}
+{"fn":"handoffWorth","in":{"status":"failed","files":0,"pushed":true,"summary":"ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss","blocked":false},"out":true}
+{"fn":"handoffWorth","in":{"status":"failed","files":0,"pushed":true,"summary":"ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss","blocked":true},"out":false}
+{"fn":"handoffWorth","in":{"status":"failed","files":2,"pushed":true,"summary":"","blocked":false},"out":true}
+{"fn":"handoffWorth","in":{"status":"failed","files":2,"pushed":true,"summary":"","blocked":true},"out":false}
+{"fn":"handoffWorth","in":{"status":"failed","files":2,"pushed":true,"summary":"ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss","blocked":false},"out":true}
+{"fn":"handoffWorth","in":{"status":"failed","files":2,"pushed":true,"summary":"ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss","blocked":true},"out":false}
+{"fn":"handoffWorth","in":{"status":"done","files":0,"pushed":true,"summary":"","blocked":false},"out":false}
+{"fn":"handoffWorth","in":{"status":"done","files":0,"pushed":true,"summary":"","blocked":true},"out":false}
+{"fn":"handoffWorth","in":{"status":"done","files":0,"pushed":true,"summary":"ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss","blocked":false},"out":false}
+{"fn":"handoffWorth","in":{"status":"done","files":0,"pushed":true,"summary":"ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss","blocked":true},"out":false}
+{"fn":"handoffWorth","in":{"status":"done","files":2,"pushed":true,"summary":"","blocked":false},"out":false}
+{"fn":"handoffWorth","in":{"status":"done","files":2,"pushed":true,"summary":"","blocked":true},"out":false}
+{"fn":"handoffWorth","in":{"status":"done","files":2,"pushed":true,"summary":"ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss","blocked":false},"out":false}
+{"fn":"handoffWorth","in":{"status":"done","files":2,"pushed":true,"summary":"ssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssssss","blocked":true},"out":false}
+{"fn":"leftoverSize","in":{"size":"S","done":0},"out":"S"}
+{"fn":"leftoverSize","in":{"size":"S","done":3},"out":"S"}
+{"fn":"leftoverSize","in":{"size":"M","done":0},"out":"M"}
+{"fn":"leftoverSize","in":{"size":"M","done":3},"out":"S"}
+{"fn":"leftoverSize","in":{"size":"L","done":0},"out":"L"}
+{"fn":"leftoverSize","in":{"size":"L","done":3},"out":"M"}
+{"fn":"chain","in":{"chain":[]},"out":[0,[],true]}
+{"fn":"chain","in":{"chain":[{"by":"claude","status":"partial"}]},"out":[1,["claude"],true]}
+{"fn":"chain","in":{"chain":[{"by":"claude","status":"failed"},{"by":"claude","status":"failed"}]},"out":[2,["claude"],false]}
+{"fn":"chain","in":{"chain":[{"by":"ghostcli","status":"failed"},{"by":"claude","status":"partial"}]},"out":[1,["ghostcli","claude"],false]}
+{"fn":"chain","in":{"chain":[{"by":"ghostcli","status":"failed"},{"by":"claude","status":"done"},{"by":"claude","status":"failed"}]},"out":[1,["claude"],true]}
+{"fn":"chain","in":{"chain":[{"by":"local","status":"failed"},{"by":"ghostcli","status":"failed"},{"by":"local","status":"failed"}]},"out":[0,["ghostcli","local"],false]}
+{"fn":"review","in":{"status":"done","branch":true,"pushed":true},"out":[null,{"approve":true,"reject":true,"changes":true}]}
+{"fn":"review","in":{"status":"done","branch":true,"pushed":true,"endedAt":10},"out":[null,{"approve":true,"reject":true,"changes":true}]}
+{"fn":"review","in":{"status":"done","branch":true,"pushed":true,"decision":"approved","at":5},"out":["approved",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":true,"pushed":true,"decision":"approved","at":5,"endedAt":10},"out":[null,{"approve":true,"reject":true,"changes":true}]}
+{"fn":"review","in":{"status":"done","branch":true,"pushed":true,"decision":"changes","at":50},"out":["changes",{"approve":true,"reject":true,"changes":true}]}
+{"fn":"review","in":{"status":"done","branch":true,"pushed":true,"decision":"changes","at":50,"endedAt":10},"out":["changes",{"approve":true,"reject":true,"changes":true}]}
+{"fn":"review","in":{"status":"done","branch":true,"pushed":true,"decision":"rejected","at":50},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":true,"pushed":true,"decision":"rejected","at":50,"endedAt":10},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":true,"pushed":false},"out":[null,{"approve":true,"reject":true,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":true,"pushed":false,"endedAt":10},"out":[null,{"approve":true,"reject":true,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":true,"pushed":false,"decision":"approved","at":5},"out":["approved",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":true,"pushed":false,"decision":"approved","at":5,"endedAt":10},"out":[null,{"approve":true,"reject":true,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":true,"pushed":false,"decision":"changes","at":50},"out":["changes",{"approve":true,"reject":true,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":true,"pushed":false,"decision":"changes","at":50,"endedAt":10},"out":["changes",{"approve":true,"reject":true,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":true,"pushed":false,"decision":"rejected","at":50},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":true,"pushed":false,"decision":"rejected","at":50,"endedAt":10},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":false,"pushed":true},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":false,"pushed":true,"endedAt":10},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":false,"pushed":true,"decision":"approved","at":5},"out":["approved",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":false,"pushed":true,"decision":"approved","at":5,"endedAt":10},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":false,"pushed":true,"decision":"changes","at":50},"out":["changes",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":false,"pushed":true,"decision":"changes","at":50,"endedAt":10},"out":["changes",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":false,"pushed":true,"decision":"rejected","at":50},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":false,"pushed":true,"decision":"rejected","at":50,"endedAt":10},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":false,"pushed":false},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":false,"pushed":false,"endedAt":10},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":false,"pushed":false,"decision":"approved","at":5},"out":["approved",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":false,"pushed":false,"decision":"approved","at":5,"endedAt":10},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":false,"pushed":false,"decision":"changes","at":50},"out":["changes",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":false,"pushed":false,"decision":"changes","at":50,"endedAt":10},"out":["changes",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":false,"pushed":false,"decision":"rejected","at":50},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"done","branch":false,"pushed":false,"decision":"rejected","at":50,"endedAt":10},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":true,"pushed":true},"out":[null,{"approve":false,"reject":true,"changes":true}]}
+{"fn":"review","in":{"status":"partial","branch":true,"pushed":true,"endedAt":10},"out":[null,{"approve":false,"reject":true,"changes":true}]}
+{"fn":"review","in":{"status":"partial","branch":true,"pushed":true,"decision":"approved","at":5},"out":["approved",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":true,"pushed":true,"decision":"approved","at":5,"endedAt":10},"out":[null,{"approve":false,"reject":true,"changes":true}]}
+{"fn":"review","in":{"status":"partial","branch":true,"pushed":true,"decision":"changes","at":50},"out":["changes",{"approve":false,"reject":true,"changes":true}]}
+{"fn":"review","in":{"status":"partial","branch":true,"pushed":true,"decision":"changes","at":50,"endedAt":10},"out":["changes",{"approve":false,"reject":true,"changes":true}]}
+{"fn":"review","in":{"status":"partial","branch":true,"pushed":true,"decision":"rejected","at":50},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":true,"pushed":true,"decision":"rejected","at":50,"endedAt":10},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":true,"pushed":false},"out":[null,{"approve":false,"reject":true,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":true,"pushed":false,"endedAt":10},"out":[null,{"approve":false,"reject":true,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":true,"pushed":false,"decision":"approved","at":5},"out":["approved",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":true,"pushed":false,"decision":"approved","at":5,"endedAt":10},"out":[null,{"approve":false,"reject":true,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":true,"pushed":false,"decision":"changes","at":50},"out":["changes",{"approve":false,"reject":true,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":true,"pushed":false,"decision":"changes","at":50,"endedAt":10},"out":["changes",{"approve":false,"reject":true,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":true,"pushed":false,"decision":"rejected","at":50},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":true,"pushed":false,"decision":"rejected","at":50,"endedAt":10},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":false,"pushed":true},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":false,"pushed":true,"endedAt":10},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":false,"pushed":true,"decision":"approved","at":5},"out":["approved",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":false,"pushed":true,"decision":"approved","at":5,"endedAt":10},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":false,"pushed":true,"decision":"changes","at":50},"out":["changes",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":false,"pushed":true,"decision":"changes","at":50,"endedAt":10},"out":["changes",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":false,"pushed":true,"decision":"rejected","at":50},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":false,"pushed":true,"decision":"rejected","at":50,"endedAt":10},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":false,"pushed":false},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":false,"pushed":false,"endedAt":10},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":false,"pushed":false,"decision":"approved","at":5},"out":["approved",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":false,"pushed":false,"decision":"approved","at":5,"endedAt":10},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":false,"pushed":false,"decision":"changes","at":50},"out":["changes",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":false,"pushed":false,"decision":"changes","at":50,"endedAt":10},"out":["changes",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":false,"pushed":false,"decision":"rejected","at":50},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"partial","branch":false,"pushed":false,"decision":"rejected","at":50,"endedAt":10},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":true,"pushed":true},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":true,"pushed":true,"endedAt":10},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":true,"pushed":true,"decision":"approved","at":5},"out":["approved",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":true,"pushed":true,"decision":"approved","at":5,"endedAt":10},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":true,"pushed":true,"decision":"changes","at":50},"out":["changes",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":true,"pushed":true,"decision":"changes","at":50,"endedAt":10},"out":["changes",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":true,"pushed":true,"decision":"rejected","at":50},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":true,"pushed":true,"decision":"rejected","at":50,"endedAt":10},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":true,"pushed":false},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":true,"pushed":false,"endedAt":10},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":true,"pushed":false,"decision":"approved","at":5},"out":["approved",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":true,"pushed":false,"decision":"approved","at":5,"endedAt":10},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":true,"pushed":false,"decision":"changes","at":50},"out":["changes",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":true,"pushed":false,"decision":"changes","at":50,"endedAt":10},"out":["changes",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":true,"pushed":false,"decision":"rejected","at":50},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":true,"pushed":false,"decision":"rejected","at":50,"endedAt":10},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":false,"pushed":true},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":false,"pushed":true,"endedAt":10},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":false,"pushed":true,"decision":"approved","at":5},"out":["approved",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":false,"pushed":true,"decision":"approved","at":5,"endedAt":10},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":false,"pushed":true,"decision":"changes","at":50},"out":["changes",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":false,"pushed":true,"decision":"changes","at":50,"endedAt":10},"out":["changes",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":false,"pushed":true,"decision":"rejected","at":50},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":false,"pushed":true,"decision":"rejected","at":50,"endedAt":10},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":false,"pushed":false},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":false,"pushed":false,"endedAt":10},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":false,"pushed":false,"decision":"approved","at":5},"out":["approved",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":false,"pushed":false,"decision":"approved","at":5,"endedAt":10},"out":[null,{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":false,"pushed":false,"decision":"changes","at":50},"out":["changes",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":false,"pushed":false,"decision":"changes","at":50,"endedAt":10},"out":["changes",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":false,"pushed":false,"decision":"rejected","at":50},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}
+{"fn":"review","in":{"status":"failed","branch":false,"pushed":false,"decision":"rejected","at":50,"endedAt":10},"out":["rejected",{"approve":false,"reject":false,"changes":false}]}

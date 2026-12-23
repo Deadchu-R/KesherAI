@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildKesherdTypes } from "./gen-kesherd-types.mjs";
+import { buildKesherdSpec, buildKesherdTypes } from "./gen-kesherd-types.mjs";
 
 const repo = join(fileURLToPath(import.meta.url), "..", "..");
 const spec = () => JSON.parse(readFileSync(join(repo, "apps", "kesherd", "rpc-v1.json"), "utf8"));
@@ -11,6 +11,11 @@ const spec = () => JSON.parse(readFileSync(join(repo, "apps", "kesherd", "rpc-v1
 test("the committed kesherd-rpc.ts is what the generator writes (CRLF or LF)", () => {
   const onDisk = readFileSync(join(repo, "packages", "shared", "src", "kesherd-rpc.ts"), "utf8").replace(/\r\n/g, "\n");
   assert.equal(onDisk, buildKesherdTypes(spec()));
+});
+
+test("the committed rpc-v1.json is what spec/ assembles to", () => {
+  const onDisk = readFileSync(join(repo, "apps", "kesherd", "rpc-v1.json"), "utf8").replace(/\r\n/g, "\n");
+  assert.equal(onDisk, buildKesherdSpec(join(repo, "apps", "kesherd", "spec")));
 });
 
 test("types, endpoint list and shape checks follow the contract", () => {

@@ -1,0 +1,42 @@
+{"fn":"limit","in":{"text":""},"out":false}
+{"fn":"limit","in":{"text":"Concurrent requests"},"out":true}
+{"fn":"limit","in":{"text":"concurrency limit"},"out":true}
+{"fn":"limit","in":{"text":"Rate Limit"},"out":true}
+{"fn":"limit","in":{"text":"rate_limit"},"out":true}
+{"fn":"limit","in":{"text":"rate-limit"},"out":true}
+{"fn":"limit","in":{"text":"ratelimit"},"out":true}
+{"fn":"limit","in":{"text":"rate  limit"},"out":false}
+{"fn":"limit","in":{"text":"rated limit"},"out":false}
+{"fn":"limit","in":{"text":"Too Many Requests"},"out":true}
+{"fn":"limit","in":{"text":"HTTP 429:"},"out":true}
+{"fn":"limit","in":{"text":"4290"},"out":false}
+{"fn":"limit","in":{"text":"x429"},"out":false}
+{"fn":"limit","in":{"text":"quota exceeded"},"out":true}
+{"fn":"limit","in":{"text":"requests per minute"},"out":true}
+{"fn":"limit","in":{"text":"request per second"},"out":true}
+{"fn":"limit","in":{"text":"try again later"},"out":true}
+{"fn":"limit","in":{"text":"Try again in 5s"},"out":true}
+{"fn":"limit","in":{"text":"try againlater"},"out":false}
+{"fn":"limit","in":{"text":"no quota"},"out":false}
+{"fn":"backoff","in":{"attempt":0,"random":0},"out":30000}
+{"fn":"backoff","in":{"attempt":0,"random":0.5},"out":32500}
+{"fn":"backoff","in":{"attempt":0,"random":0.99999},"out":35000}
+{"fn":"backoff","in":{"attempt":1,"random":0},"out":30000}
+{"fn":"backoff","in":{"attempt":1,"random":0.5},"out":32500}
+{"fn":"backoff","in":{"attempt":1,"random":0.99999},"out":35000}
+{"fn":"backoff","in":{"attempt":2,"random":0},"out":50000}
+{"fn":"backoff","in":{"attempt":2,"random":0.5},"out":52500}
+{"fn":"backoff","in":{"attempt":2,"random":0.99999},"out":55000}
+{"fn":"backoff","in":{"attempt":3,"random":0},"out":70000}
+{"fn":"backoff","in":{"attempt":3,"random":0.5},"out":72500}
+{"fn":"backoff","in":{"attempt":3,"random":0.99999},"out":75000}
+{"fn":"backoff","in":{"attempt":4,"random":0},"out":90000}
+{"fn":"backoff","in":{"attempt":4,"random":0.5},"out":90000}
+{"fn":"backoff","in":{"attempt":4,"random":0.99999},"out":90000}
+{"fn":"backoff","in":{"attempt":9,"random":0},"out":90000}
+{"fn":"backoff","in":{"attempt":9,"random":0.5},"out":90000}
+{"fn":"backoff","in":{"attempt":9,"random":0.99999},"out":90000}
+{"fn":"keeper","in":{"steps":[[0,"begin"],[0,"end","cached"],[4,"fire"],[8,"fire"],[12,"fire"],[16,"fire"],[20,"begin"]]},"out":[["5m","",false,null],[null,"",true,240000],[null,"5m",true,480000],[null,"5m,5m",true,720000],[null,"5m,5m,1h",false,null],[null,"5m,5m,1h",false,null],["1h","5m,5m,1h",false,null]]}
+{"fn":"keeper","in":{"steps":[[0,"begin"],[0,"end"],[1,"begin"],[1,"end","cached"],[2,"fire"],[5,"fire"],[9,"fire"],[10,"begin"],[10,"end","cached"],[14,"fire"],[64,"begin"],[70,"begin"]]},"out":[["5m","",false,null],[null,"",false,null],["5m","",false,null],[null,"",true,300000],[null,"",true,300000],[null,"5m",true,540000],[null,"5m,5m",true,780000],["5m","5m,5m",false,null],[null,"5m,5m",true,840000],[null,"5m,5m,1h",true,3840000],["1h","5m,5m,1h",false,null],["1h","5m,5m,1h",false,null]]}
+{"fn":"keeper","in":{"steps":[[0,"end","cached"],[4,"fire-fail"],[5,"begin"],[6,"end","cached"],[30,"fire"],[31,"begin"]]},"out":[[null,"",true,240000],[null,"5m",false,null],["5m","5m",false,null],[null,"5m",true,600000],[null,"5m",false,null],["5m","5m",false,null]]}
+{"fn":"keeper","in":{"steps":[[0,"end","cached"],[1,"stop"],[4,"fire"],[20,"begin"]]},"out":[[null,"",true,240000],[null,"",false,null],[null,"",false,null],["5m","",false,null]]}

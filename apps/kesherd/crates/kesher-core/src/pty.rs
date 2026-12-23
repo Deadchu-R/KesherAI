@@ -202,11 +202,11 @@ mod unix {
 }
 
 #[cfg(unix)]
-use unix::kill_tree;
+pub(crate) use unix::kill_tree;
 
 /// Windows: `taskkill /T` ends the program and what it started; closing the pseudo console ends what is left on it.
 #[cfg(windows)]
-fn kill_tree(leader: u32) {
+pub(crate) fn kill_tree(leader: u32) {
     let system = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
     let _ = std::process::Command::new(PathBuf::from(system).join("System32").join("taskkill.exe"))
         .args(["/T", "/F", "/PID", &leader.to_string()])
@@ -220,6 +220,22 @@ fn kill_tree(leader: u32) {
 pub fn kill_sessions_on_stop() {
     #[cfg(unix)]
     unix::on_stop(|| leaders().iter().for_each(|&pid| kill_tree(pid)));
+}
+
+/// Lists a process that is not in a pseudo-terminal ([`crate::agent::shell_host`]) with the sessions' programs, so
+/// kesherd kills it too when it is told to stop.
+pub(crate) fn track(pid: u32) {
+    leaders().push(pid);
+}
+
+/// Takes it off the list.
+pub(crate) fn untrack(pid: u32) {
+    leaders().retain(|&p| p != pid);
+}
+
+/// Kills a tracked process and what it started.
+pub(crate) fn kill_tracked(pid: u32) {
+    kill_tree(pid);
 }
 
 /// A running program. Dropping it kills what is left of it.

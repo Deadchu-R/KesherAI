@@ -1,0 +1,88 @@
+{"fn":"quota","in":{"status":429,"message":""},"out":true}
+{"fn":"quota","in":{"status":400,"message":"Usage Limit"},"out":true}
+{"fn":"quota","in":{"status":400,"message":"rate limit"},"out":true}
+{"fn":"quota","in":{"status":400,"message":"ratelimit"},"out":true}
+{"fn":"quota","in":{"status":400,"message":"rate_limit_error"},"out":true}
+{"fn":"quota","in":{"status":400,"message":"rate  limit"},"out":false}
+{"fn":"quota","in":{"status":400,"message":"Credit balance is low"},"out":true}
+{"fn":"quota","in":{"status":529,"message":"you exceeded your plan"},"out":true}
+{"fn":"quota","in":{"status":401,"message":"quota"},"out":false}
+{"fn":"quota","in":{"status":403,"message":"quota"},"out":false}
+{"fn":"quota","in":{"status":500,"message":"no"},"out":false}
+{"fn":"cooldown","in":{"retry":null},"out":300000}
+{"fn":"cooldown","in":{"retry":""},"out":300000}
+{"fn":"cooldown","in":{"retry":"abc"},"out":300000}
+{"fn":"cooldown","in":{"retry":"0"},"out":300000}
+{"fn":"cooldown","in":{"retry":"-3"},"out":300000}
+{"fn":"cooldown","in":{"retry":"0.2"},"out":1000}
+{"fn":"cooldown","in":{"retry":"30"},"out":30000}
+{"fn":"cooldown","in":{"retry":" 90 "},"out":90000}
+{"fn":"cooldown","in":{"retry":"999999"},"out":3600000}
+{"fn":"cooldown","in":{"retry":"Infinity"},"out":300000}
+{"fn":"guard","in":{},"out":[["a","c"],["b","c"],["c","c"],[null,null],["a","c"]]}
+{"fn":"own","in":{"url":"http://localhost:1","tailnet":""},"out":true}
+{"fn":"own","in":{"url":"http://localhost:1","tailnet":"tail1.ts.net"},"out":true}
+{"fn":"own","in":{"url":"http://[::1]:2/v1","tailnet":""},"out":true}
+{"fn":"own","in":{"url":"http://[::1]:2/v1","tailnet":"tail1.ts.net"},"out":true}
+{"fn":"own","in":{"url":"http://pc/v1","tailnet":""},"out":true}
+{"fn":"own","in":{"url":"http://pc/v1","tailnet":"tail1.ts.net"},"out":true}
+{"fn":"own","in":{"url":"http://a.local","tailnet":""},"out":true}
+{"fn":"own","in":{"url":"http://a.local","tailnet":"tail1.ts.net"},"out":true}
+{"fn":"own","in":{"url":"http://x.internal/","tailnet":""},"out":true}
+{"fn":"own","in":{"url":"http://x.internal/","tailnet":"tail1.ts.net"},"out":true}
+{"fn":"own","in":{"url":"http://127.0.0.1","tailnet":""},"out":true}
+{"fn":"own","in":{"url":"http://127.0.0.1","tailnet":"tail1.ts.net"},"out":true}
+{"fn":"own","in":{"url":"http://10.1.2.3","tailnet":""},"out":true}
+{"fn":"own","in":{"url":"http://10.1.2.3","tailnet":"tail1.ts.net"},"out":true}
+{"fn":"own","in":{"url":"http://172.16.0.1","tailnet":""},"out":true}
+{"fn":"own","in":{"url":"http://172.16.0.1","tailnet":"tail1.ts.net"},"out":true}
+{"fn":"own","in":{"url":"http://172.32.0.1","tailnet":""},"out":false}
+{"fn":"own","in":{"url":"http://172.32.0.1","tailnet":"tail1.ts.net"},"out":false}
+{"fn":"own","in":{"url":"http://192.168.1.1","tailnet":""},"out":true}
+{"fn":"own","in":{"url":"http://192.168.1.1","tailnet":"tail1.ts.net"},"out":true}
+{"fn":"own","in":{"url":"http://100.64.0.1","tailnet":""},"out":true}
+{"fn":"own","in":{"url":"http://100.64.0.1","tailnet":"tail1.ts.net"},"out":true}
+{"fn":"own","in":{"url":"http://100.128.0.1","tailnet":""},"out":false}
+{"fn":"own","in":{"url":"http://100.128.0.1","tailnet":"tail1.ts.net"},"out":false}
+{"fn":"own","in":{"url":"http://169.254.0.1","tailnet":""},"out":true}
+{"fn":"own","in":{"url":"http://169.254.0.1","tailnet":"tail1.ts.net"},"out":true}
+{"fn":"own","in":{"url":"http://8.8.8.8","tailnet":""},"out":false}
+{"fn":"own","in":{"url":"http://8.8.8.8","tailnet":"tail1.ts.net"},"out":false}
+{"fn":"own","in":{"url":"http://[fd12::1]","tailnet":""},"out":true}
+{"fn":"own","in":{"url":"http://[fd12::1]","tailnet":"tail1.ts.net"},"out":true}
+{"fn":"own","in":{"url":"http://[fe80::1]","tailnet":""},"out":true}
+{"fn":"own","in":{"url":"http://[fe80::1]","tailnet":"tail1.ts.net"},"out":true}
+{"fn":"own","in":{"url":"http://[2001:db8::1]","tailnet":""},"out":false}
+{"fn":"own","in":{"url":"http://[2001:db8::1]","tailnet":"tail1.ts.net"},"out":false}
+{"fn":"own","in":{"url":"https://api.example.com/v1","tailnet":""},"out":false}
+{"fn":"own","in":{"url":"https://api.example.com/v1","tailnet":"tail1.ts.net"},"out":false}
+{"fn":"own","in":{"url":"http://u:p@PC.tail1.ts.net:5/","tailnet":""},"out":false}
+{"fn":"own","in":{"url":"http://u:p@PC.tail1.ts.net:5/","tailnet":"tail1.ts.net"},"out":true}
+{"fn":"own","in":{"url":"nothing","tailnet":""},"out":false}
+{"fn":"own","in":{"url":"nothing","tailnet":"tail1.ts.net"},"out":false}
+{"fn":"own","in":{"url":"","tailnet":""},"out":false}
+{"fn":"own","in":{"url":"","tailnet":"tail1.ts.net"},"out":false}
+{"fn":"headers","in":{"baseUrl":"https://opencode.ai/zen/v1","own":[],"key":null},"out":{"content-type":"application/json","user-agent":"KesherAI/1.0"}}
+{"fn":"headers","in":{"baseUrl":"https://opencode.ai/zen/v1","own":[],"key":"  "},"out":{"content-type":"application/json","user-agent":"KesherAI/1.0"}}
+{"fn":"headers","in":{"baseUrl":"https://opencode.ai/zen/v1","own":[],"key":" made-up \n"},"out":{"content-type":"application/json","user-agent":"KesherAI/1.0","authorization":"Bearer made-up"}}
+{"fn":"headers","in":{"baseUrl":"https://opencode.ai/zen/v1","own":[["Authorization",""],["x-extra","1"],["x-title","mine"]],"key":null},"out":{"content-type":"application/json","user-agent":"KesherAI/1.0","Authorization":"","x-extra":"1","x-title":"mine"}}
+{"fn":"headers","in":{"baseUrl":"https://opencode.ai/zen/v1","own":[["Authorization",""],["x-extra","1"],["x-title","mine"]],"key":"  "},"out":{"content-type":"application/json","user-agent":"KesherAI/1.0","Authorization":"","x-extra":"1","x-title":"mine"}}
+{"fn":"headers","in":{"baseUrl":"https://opencode.ai/zen/v1","own":[["Authorization",""],["x-extra","1"],["x-title","mine"]],"key":" made-up \n"},"out":{"content-type":"application/json","user-agent":"KesherAI/1.0","x-extra":"1","x-title":"mine","authorization":"Bearer made-up"}}
+{"fn":"headers","in":{"baseUrl":"https://openrouter.ai/api/v1","own":[],"key":null},"out":{"content-type":"application/json","http-referer":"https://github.com/Deadchu-R/KesherAI","x-title":"KesherAI"}}
+{"fn":"headers","in":{"baseUrl":"https://openrouter.ai/api/v1","own":[],"key":"  "},"out":{"content-type":"application/json","http-referer":"https://github.com/Deadchu-R/KesherAI","x-title":"KesherAI"}}
+{"fn":"headers","in":{"baseUrl":"https://openrouter.ai/api/v1","own":[],"key":" made-up \n"},"out":{"content-type":"application/json","http-referer":"https://github.com/Deadchu-R/KesherAI","x-title":"KesherAI","authorization":"Bearer made-up"}}
+{"fn":"headers","in":{"baseUrl":"https://openrouter.ai/api/v1","own":[["Authorization",""],["x-extra","1"],["x-title","mine"]],"key":null},"out":{"content-type":"application/json","http-referer":"https://github.com/Deadchu-R/KesherAI","x-title":"mine","Authorization":"","x-extra":"1"}}
+{"fn":"headers","in":{"baseUrl":"https://openrouter.ai/api/v1","own":[["Authorization",""],["x-extra","1"],["x-title","mine"]],"key":"  "},"out":{"content-type":"application/json","http-referer":"https://github.com/Deadchu-R/KesherAI","x-title":"mine","Authorization":"","x-extra":"1"}}
+{"fn":"headers","in":{"baseUrl":"https://openrouter.ai/api/v1","own":[["Authorization",""],["x-extra","1"],["x-title","mine"]],"key":" made-up \n"},"out":{"content-type":"application/json","http-referer":"https://github.com/Deadchu-R/KesherAI","x-title":"mine","x-extra":"1","authorization":"Bearer made-up"}}
+{"fn":"headers","in":{"baseUrl":"https://api.example.com/v1","own":[],"key":null},"out":{"content-type":"application/json"}}
+{"fn":"headers","in":{"baseUrl":"https://api.example.com/v1","own":[],"key":"  "},"out":{"content-type":"application/json"}}
+{"fn":"headers","in":{"baseUrl":"https://api.example.com/v1","own":[],"key":" made-up \n"},"out":{"content-type":"application/json","authorization":"Bearer made-up"}}
+{"fn":"headers","in":{"baseUrl":"https://api.example.com/v1","own":[["Authorization",""],["x-extra","1"],["x-title","mine"]],"key":null},"out":{"content-type":"application/json","Authorization":"","x-extra":"1","x-title":"mine"}}
+{"fn":"headers","in":{"baseUrl":"https://api.example.com/v1","own":[["Authorization",""],["x-extra","1"],["x-title","mine"]],"key":"  "},"out":{"content-type":"application/json","Authorization":"","x-extra":"1","x-title":"mine"}}
+{"fn":"headers","in":{"baseUrl":"https://api.example.com/v1","own":[["Authorization",""],["x-extra","1"],["x-title","mine"]],"key":" made-up \n"},"out":{"content-type":"application/json","x-extra":"1","x-title":"mine","authorization":"Bearer made-up"}}
+{"fn":"headers","in":{"baseUrl":"https://not-openrouter.ai.example.com","own":[],"key":null},"out":{"content-type":"application/json"}}
+{"fn":"headers","in":{"baseUrl":"https://not-openrouter.ai.example.com","own":[],"key":"  "},"out":{"content-type":"application/json"}}
+{"fn":"headers","in":{"baseUrl":"https://not-openrouter.ai.example.com","own":[],"key":" made-up \n"},"out":{"content-type":"application/json","authorization":"Bearer made-up"}}
+{"fn":"headers","in":{"baseUrl":"https://not-openrouter.ai.example.com","own":[["Authorization",""],["x-extra","1"],["x-title","mine"]],"key":null},"out":{"content-type":"application/json","Authorization":"","x-extra":"1","x-title":"mine"}}
+{"fn":"headers","in":{"baseUrl":"https://not-openrouter.ai.example.com","own":[["Authorization",""],["x-extra","1"],["x-title","mine"]],"key":"  "},"out":{"content-type":"application/json","Authorization":"","x-extra":"1","x-title":"mine"}}
+{"fn":"headers","in":{"baseUrl":"https://not-openrouter.ai.example.com","own":[["Authorization",""],["x-extra","1"],["x-title","mine"]],"key":" made-up \n"},"out":{"content-type":"application/json","x-extra":"1","x-title":"mine","authorization":"Bearer made-up"}}
