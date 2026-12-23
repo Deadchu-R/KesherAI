@@ -10,6 +10,7 @@
 //! - [`api`]: what a route moved from the app is written against; `port` holds those routes, collected by `build.rs`.
 //! - [`net::loopback`]: the HTTP and WebSocket client for programs on this computer only.
 //! - [`protocol`]: constants, request heads, JSON bodies, events, responses.
+//! - [`appauth`]: the app's checks of a caller, ported (library only, no endpoint).
 //! - [`auth`]: loopback-only binding and the bearer token.
 //! - [`claude_sessions`]: Claude Code's session files with their titles (`/v1/claude-sessions`), read-only.
 //! - [`code_search`]: the agent's code search, with ripgrep's libraries (`/v1/code-search`).
@@ -34,6 +35,7 @@ pub mod api;
 pub mod agent_files;
 pub mod agent_rules;
 pub mod agent;
+pub mod appauth;
 pub mod auth;
 pub mod claude_sessions;
 pub mod code_search;

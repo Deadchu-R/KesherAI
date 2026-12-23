@@ -563,7 +563,7 @@ in its own place (a file and its fixtures) and no shared file.
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
 | K102 | token, session and device checks of the app (auth.ts, device keys) | M | 5 | Claude | appauth/app_auth.rs | auth.ts, device-keys.ts | golden: same accept or refuse for every fixture request | K30 |
-| K103 | server guards: origin, guest limits, rate and size limits | M | 5 | Claude | appauth/guards.rs | server.ts (hooks), request-origin.ts | golden: same status for a table of requests | K30 |
+| K103 | server guards: origin, guest limits, rate and size limits (built) | M | 5 | Claude | appauth/guards.rs | server.ts (hooks), request-origin.ts | golden: same status for a table of requests | K30 |
 
 #### Tasks
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
