@@ -171,6 +171,74 @@ export function parseFlightData(raw: unknown): FlightData | undefined {
   };
 }
 
+/** One destination of an "anywhere" search (packages/core/src/travel/flights.ts `AnywhereCity`). */
+export interface AnywhereCity { city: string; airport: string; date: string; price: number; airline: string; transfers: number; url?: string }
+
+/** The data of an "anywhere" search: the cheapest destinations from one origin, in USD. */
+export interface AnywhereData {
+  anywhere: true;
+  from: string;
+  month?: string;
+  second?: SecondCurrency | null;
+  cities: AnywhereCity[];
+  fetchedAt: number;
+  stale: boolean;
+  source: string;
+}
+
+/**
+ * Checks "anywhere" data before it is shown.
+ *
+ * @param raw - The `surface.data`, or the card's saved JSON.
+ * @returns The data with only whole cities, or undefined when it is not an "anywhere" answer.
+ */
+export function parseAnywhere(raw: unknown): AnywhereData | undefined {
+  if (!isObj(raw) || raw.anywhere !== true || typeof raw.from !== "string" || !IATA.test(raw.from) || !Array.isArray(raw.cities)) return undefined;
+  const cities = raw.cities
+    .filter((c): c is AnywhereCity => isObj(c) && typeof c.city === "string" && IATA.test(c.city) && typeof c.date === "string" && DAY.test(c.date) && num(c.price) && c.price > 0)
+    .slice(0, 100);
+  const s = raw.second;
+  const second = isObj(s) && typeof s.currency === "string" && IATA.test(s.currency) && num(s.rate) && s.rate > 0 ? { currency: s.currency, rate: s.rate, date: String(s.date ?? ""), stale: s.stale === true } : s === null ? null : undefined;
+  return {
+    anywhere: true,
+    from: raw.from,
+    ...(typeof raw.month === "string" && MONTH.test(raw.month) ? { month: raw.month } : {}),
+    ...(second !== undefined ? { second } : {}),
+    cities,
+    fetchedAt: num(raw.fetchedAt) ? raw.fetchedAt : 0,
+    stale: raw.stale === true,
+    source: typeof raw.source === "string" ? raw.source : "",
+  };
+}
+
+/** Names of common destination city codes (Hebrew, English); another code shows as it is. */
+const CITY_NAMES: Record<string, [string, string]> = {
+  AMS: ["אמסטרדם", "Amsterdam"], ATH: ["אתונה", "Athens"], BCN: ["ברצלונה", "Barcelona"], BEG: ["בלגרד", "Belgrade"], BER: ["ברלין", "Berlin"], BKK: ["בנגקוק", "Bangkok"],
+  BUD: ["בודפשט", "Budapest"], BUH: ["בוקרשט", "Bucharest"], DXB: ["דובאי", "Dubai"], IST: ["איסטנבול", "Istanbul"], LCA: ["לרנקה", "Larnaca"], LON: ["לונדון", "London"],
+  MAD: ["מדריד", "Madrid"], MIL: ["מילאנו", "Milan"], NYC: ["ניו יורק", "New York"], PAR: ["פריז", "Paris"], PFO: ["פאפוס", "Paphos"], PRG: ["פראג", "Prague"],
+  ROM: ["רומא", "Rome"], SKG: ["סלוניקי", "Thessaloniki"], SOF: ["סופיה", "Sofia"], TBS: ["טביליסי", "Tbilisi"], TIA: ["טירנה", "Tirana"], VIE: ["וינה", "Vienna"], WAW: ["ורשה", "Warsaw"], ETM: ["אילת (רמון)", "Eilat (Ramon)"],
+};
+
+/** @returns The city's name in the asked language, or "" when it is not known here. */
+export function cityName(code: string, he: boolean): string {
+  return CITY_NAMES[code]?.[he ? 0 : 1] ?? "";
+}
+
+/**
+ * The request for the "anywhere" list (the surface asks the server itself).
+ *
+ * @param d - The origin, month and second currency to keep.
+ * @returns The path and the body (`POST`).
+ */
+export function anywhereRequest(d: { from: string; month?: string; second?: SecondCurrency | null }): { path: string; body: Record<string, unknown> } {
+  return { path: "/api/travel/search/flight-prices", body: { from: d.from, ...(d.month ? { month: d.month } : {}), ...(d.second ? { currency2: d.second.currency } : {}) } };
+}
+
+/** @returns The request that opens one city's month calendar: the month of its cheapest day. */
+export function cityMonthRequest(d: Pick<AnywhereData, "from" | "second">, c: Pick<AnywhereCity, "city" | "date">): { path: string; body: Record<string, unknown> } {
+  return { path: "/api/travel/search/flight-prices", body: { from: d.from, to: c.city, month: c.date.slice(0, 7), ...(d.second ? { currency2: d.second.currency } : {}) } };
+}
+
 /**
  * The flights item a tool step made: a successful `flight_prices` step with price data. The item keeps the data as
  * JSON in `data` (the card and the panel read it from there; nothing is fetched again).
@@ -180,6 +248,8 @@ export function parseFlightData(raw: unknown): FlightData | undefined {
  */
 export function flightsFromResult(tool: string, ok: boolean, extra?: ResultExtra): { kind: string; id: string; title: string; data: string } | undefined {
   if (tool !== "flight_prices" || !ok || extra?.surface?.kind !== FLIGHT_DATA_KIND) return undefined;
+  const a = parseAnywhere(extra.surface.data);
+  if (a) return { kind: "flights", id: `${a.from}-anywhere-${a.month ?? "any"}-${a.fetchedAt}`, title: `${a.from} → ✈ ${a.month ?? ""}`.trim(), data: JSON.stringify(a) };
   const d = parseFlightData(extra.surface.data);
   if (!d) return undefined;
   return { kind: "flights", id: `${d.from}-${d.to}-${d.month}${d.returnMonth ? `-${d.returnMonth}` : ""}-${d.fetchedAt}`, title: `${d.from} → ${d.to} ${d.month}`, data: JSON.stringify(d) };

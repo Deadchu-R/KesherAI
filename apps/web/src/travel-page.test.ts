@@ -148,3 +148,11 @@ test("flights: \"nearby airports too\" goes with the set-date search only when t
   assert.ok(off.ok);
   assert.equal("nearby" in off.body.exact!, false);
 });
+
+test("buildFlights: anywhere needs no destination; the month is optional", () => {
+  const f = { from: "", to: "", depart: "", back: "", flexible: true, anywhere: true, adults: 1, hubs: "" };
+  const now = Date.parse("2026-12-23T12:00:00Z");
+  assert.deepEqual(buildFlights(f, "TLV", now), { ok: true, body: { month: { from: "TLV", currency2: "ILS" } } });
+  assert.deepEqual(buildFlights({ ...f, depart: "2027-03" }, "TLV", now), { ok: true, body: { month: { from: "TLV", month: "2027-03", currency2: "ILS" } } });
+  assert.deepEqual(buildFlights({ ...f, depart: "2026-01" }, "TLV", now), { ok: false, error: "date-past" });
+});

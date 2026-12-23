@@ -3,7 +3,13 @@ import { api } from "./api";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import {
   OPTION_KINDS,
+  anywhereRequest,
   calendarPrices,
+  cityMonthRequest,
+  cityName,
+  parseAnywhere,
+  type AnywhereCity,
+  type AnywhereData,
   defaultCurrencyMode,
   cheapestDay,
   cheapestDirect,
@@ -98,7 +104,7 @@ function useData(data: string | undefined): FlightData | undefined {
 }
 
 /** A price with its second currency small beside it, each isolated for right-to-left text. */
-function Price({ usd, mode, d, compact }: { usd: number; mode: CurrencyMode; d: FlightData; compact?: boolean }) {
+function Price({ usd, mode, d, compact }: { usd: number; mode: CurrencyMode; d: Pick<FlightData, "second">; compact?: boolean }) {
   const p = priceText(usd, mode, d.second, getLocale(), compact);
   return <><b><bdi>{p.main}</bdi></b>{p.sub && <small className="fl-sub"><bdi>{p.sub}</bdi></small>}</>;
 }
@@ -110,6 +116,20 @@ function Price({ usd, mode, d, compact }: { usd: number; mode: CurrencyMode; d: 
  */
 export function FlightsCard({ item }: SurfaceCardProps) {
   const d = useData(item.data);
+  const any = useAnywhere(item.data);
+  if (any) {
+    const low = any.cities[0];
+    return (
+      <button type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("טיסות לכל מקום מ-", "Flights anywhere from ")}${any.from}`}>
+        <span className="item-card-icon" aria-hidden="true">✈</span>
+        <span className="item-card-text" dir="auto">
+          <strong><bdi dir="ltr">{any.from}</bdi> → {L("לכל מקום", "Anywhere")}{any.month ? <> · <bdi>{monthText(any.month)}</bdi></> : null}</strong>
+          {low ? <small>{L("הכי זול", "Cheapest")}: <bdi>{cityLabel(low.city)}</bdi> · <Price usd={low.price} mode={defaultCurrencyMode(any.second)} d={any} /></small> : <small className="muted">{L("לא נמצאו יעדים עם מחיר.", "No destinations with a price were found.")}</small>}
+        </span>
+        <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
+      </button>
+    );
+  }
   if (!d) return null;
   const low = cheapestDay(d.calendar.out);
   const direct = cheapestDirect(d.calendar.out);
@@ -292,8 +312,89 @@ export function WarningSheet({ o, d, mode, onClose }: { o: FlightOption; d: Flig
  *
  * @param props - `item`: the flights item; `full` / `onFull`: full screen.
  */
-export function FlightsPanel({ item, full, onFull }: SurfacePanelProps) {
+export function FlightsPanel(props: SurfacePanelProps) {
+  const any = useAnywhere(props.item.data);
+  return any ? <AnywherePanel {...props} first={any} /> : <MonthPanel {...props} />;
+}
+
+/** @returns "Athens" (or the code alone when the name is not known). */
+const cityLabel = (code: string) => cityName(code, getLocale() === "he") || code;
+
+/** The parsed "anywhere" answer of an item, or undefined. */
+function useAnywhere(data: string | undefined): AnywhereData | undefined {
+  return useMemo(() => {
+    try {
+      return parseAnywhere(JSON.parse(data ?? "null"));
+    } catch {
+      return undefined;
+    }
+  }, [data]);
+}
+
+/**
+ * "Anywhere": city cards, cheapest first. A tap asks the server for that city's month and shows the calendar panel,
+ * with a way back to the list. No chat message and no model turn.
+ *
+ * @param props - The panel props and `first`: the list.
+ */
+function AnywherePanel({ item, full, onFull, first }: SurfacePanelProps & { first: AnywhereData }) {
+  const [city, setCity] = useState<FlightData>();
+  const [busy, setBusy] = useState("");
+  const open = async (c: AnywhereCity) => {
+    setBusy(c.city);
+    try {
+      const req = cityMonthRequest(first, c);
+      const r = await api<{ surface?: { data: unknown } }>(req.path, { method: "POST", body: req.body });
+      const next = parseFlightData(r.surface?.data);
+      if (!next) throw new Error(L("אין מחירים לחודש הזה.", "No prices for that month."));
+      setCity(next);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  };
+  if (city) {
+    return (
+      <>
+        <div className="fl-row fl-back"><button type="button" onClick={() => setCity(undefined)}>‹ {L("כל היעדים", "All destinations")}</button></div>
+        <MonthPanel item={{ ...item, data: JSON.stringify(city) }} full={full} onFull={onFull} />
+      </>
+    );
+  }
+  return (
+    <div className="fl-sf">
+      <div className="artifact-bar">
+        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <strong className="grow" dir="auto">✈ {L("לכל מקום", "Anywhere")} · <bdi>{first.from}</bdi></strong>
+        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
+        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+      </div>
+      <div className="fl-body" dir="auto">
+        <h2>{L("מ-", "From ")}<bdi dir="ltr">{first.from}</bdi> {L("לכל מקום", "to anywhere")}{first.month ? <> · <bdi>{monthText(first.month)}</bdi></> : null}</h2>
+        {first.cities.length === 0 && <p className="muted small">{L("לא נמצאו יעדים עם מחיר. נסו בלי חודש, חודש אחר או שדה תעופה קרוב.", "No destinations with a price were found. Try without a month, another month or a nearby airport.")}</p>}
+        <div className="fl-cities">
+          {first.cities.map((c) => (
+            <button key={c.city} type="button" className="fl-city" disabled={!!busy} onClick={() => void open(c)}>
+              <span><b><bdi>{cityLabel(c.city)}</bdi></b> <small className="muted"><bdi dir="ltr">{c.city}</bdi></small></span>
+              <span><Price usd={c.price} mode={defaultCurrencyMode(first.second)} d={first} /></span>
+              <small className="muted"><bdi>{dayText(c.date)}</bdi> · {c.transfers ? L(`${c.transfers} עצירות`, `${c.transfers} stop(s)`) : L("ישירה", "direct")}{busy === c.city ? ` · ${L("טוען…", "Loading…")}` : ""}</small>
+            </button>
+          ))}
+        </div>
+        <p className="fl-note small">{L("מחיר לכיוון אחד, ממטמון של חיפושים מ-48 השעות האחרונות. הקשה על עיר פותחת את לוח החודש שלה.", "One-way prices cached from searches in the last 48 h. Tap a city for its month calendar.")}</p>
+        <div className="fl-src small muted">
+          <span>{L("מחירים", "Prices")}: <bdi dir="ltr">{first.source || "Travelpayouts"}</bdi>{first.fetchedAt ? <> · <bdi>{agoText(first.fetchedAt)}</bdi></> : null}{first.stale ? ` · ${L("חלק מהמחירים ישנים", "some prices are old")}` : ""}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The month calendar panel of one route. */
+function MonthPanel({ item, full, onFull }: SurfacePanelProps) {
   const first = useData(item.data);
+  const [any, setAny] = useState<AnywhereData>();
   // ‹ › load the other month straight from the server (the same tool the chat uses): no chat message, no model turn.
   const [live, setLive] = useState<FlightData>();
   const [busy, setBusy] = useState(false);
@@ -309,6 +410,21 @@ export function FlightsPanel({ item, full, onFull }: SurfacePanelProps) {
   const list = useMemo(() => filterOptions(d?.options ?? [], on, day), [d, on, day]);
   if (!d) return <p className="muted small fl-body">{L("אין נתוני טיסות להצגה.", "No flight data to show.")}</p>;
   const toggle = (k: OptionKind) => setOn((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const askAnywhere = async () => {
+    setBusy(true);
+    try {
+      const req = anywhereRequest({ from: d.from, month: d.month, second: d.second });
+      const r = await api<{ surface?: { data: unknown } }>(req.path, { method: "POST", body: req.body });
+      const next = parseAnywhere(r.surface?.data);
+      if (!next) throw new Error(L("אין יעדים להצגה.", "No destinations to show."));
+      setAny(next);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (any) return <AnywherePanel item={item} full={full} onFull={onFull} first={any} />;
   const askMonth = async (by: number) => {
     const req = monthRequest(d, by);
     const key = JSON.stringify(req.body);
@@ -350,6 +466,7 @@ export function FlightsPanel({ item, full, onFull }: SurfacePanelProps) {
             <span className="on"><bdi>{monthText(d.month)}</bdi></span>
             <button type="button" disabled={busy} onClick={() => void askMonth(1)} aria-label={L("החודש הבא", "Next month")}>›</button>
           </span>
+          <button type="button" className="fl-chip" disabled={busy} onClick={() => void askAnywhere()}>🌍 {L("לכל מקום", "Anywhere")}</button>
           <span className="fl-grow" />
           {s && (
             <span className="fl-seg" role="group" aria-label={L("מטבע", "Currency")}>

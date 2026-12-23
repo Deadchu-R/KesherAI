@@ -1,0 +1,342 @@
+{
+ "group": "טיולים · Travel",
+ "now": "2026-12-23T08:00:00Z",
+ "boards": [
+  {
+   "id": "TravelAnywhereHe",
+   "title": "טיולים: לכל מקום — ערים מהזולה ליקרה",
+   "titleEn": "Travel: Anywhere — city cards, cheapest first",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1600,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/travel",
+     "method": "GET",
+     "json": {
+      "keys": {
+       "amadeus": true,
+       "duffel": false,
+       "travelpayouts": true
+      },
+      "amadeusHost": "production",
+      "origin": "TLV",
+      "everyHours": 6,
+      "dropPercent": 8,
+      "dropShekel": 150,
+      "maxWatches": 10,
+      "maxPollsPerDay": 6,
+      "rate": {
+       "USD": 3.62,
+       "EUR": 3.95,
+       "date": "2026-11-27",
+       "source": "Bank of Israel"
+      },
+      "watches": [
+       {
+        "id": "w1",
+        "kind": "flight",
+        "label": "TLV→ROM 2027-03-10",
+        "maxIls": 1200,
+        "paused": false,
+        "expired": false,
+        "lastIls": 1184,
+        "firstIls": 1290,
+        "lowestIls": 1184,
+        "carrier": "Wizz Air",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 2,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795879500000,
+          "ils": 1290
+         },
+         {
+          "at": 1795965900000,
+          "ils": 1184
+         }
+        ]
+       },
+       {
+        "id": "w2",
+        "kind": "stay",
+        "label": "Rome 2027-03-10→13",
+        "maxIls": null,
+        "paused": true,
+        "expired": false,
+        "lastIls": 2280,
+        "firstIls": 2280,
+        "lowestIls": 2280,
+        "carrier": "",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 0,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795965900000,
+          "ils": 2280
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/travel/search/flight-prices",
+     "method": "POST",
+     "json": {
+      "output": "Cheapest destinations",
+      "surface": {
+       "kind": "flight-prices",
+       "data": {
+        "anywhere": true,
+        "from": "TLV",
+        "cities": [
+         {
+          "city": "LCA",
+          "airport": "LCA",
+          "date": "2027-03-04",
+          "price": 38,
+          "airline": "W6",
+          "transfers": 0
+         },
+         {
+          "city": "ATH",
+          "airport": "ATH",
+          "date": "2027-03-10",
+          "price": 46,
+          "airline": "W6",
+          "transfers": 0
+         },
+         {
+          "city": "SOF",
+          "airport": "SOF",
+          "date": "2027-03-18",
+          "price": 52,
+          "airline": "W6",
+          "transfers": 0
+         },
+         {
+          "city": "ROM",
+          "airport": "FCO",
+          "date": "2027-03-11",
+          "price": 79,
+          "airline": "W6",
+          "transfers": 0
+         },
+         {
+          "city": "LON",
+          "airport": "STN",
+          "date": "2027-03-22",
+          "price": 121,
+          "airline": "W6",
+          "transfers": 1
+         }
+        ],
+        "fetchedAt": 1798012800000,
+        "stale": false,
+        "source": "Travelpayouts"
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".travel-grid"
+    },
+    {
+     "click": ".travel-check >> nth=0"
+    },
+    {
+     "click": ".travel-go"
+    },
+    {
+     "wait": ".fl-cities"
+    },
+    {
+     "top": ".travel-form"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "TravelAnywhereEn",
+   "title": "טיולים: לכל מקום — ערים מהזולה ליקרה",
+   "titleEn": "Travel: Anywhere — city cards, cheapest first",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1600,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/travel",
+     "method": "GET",
+     "json": {
+      "keys": {
+       "amadeus": true,
+       "duffel": false,
+       "travelpayouts": true
+      },
+      "amadeusHost": "production",
+      "origin": "TLV",
+      "everyHours": 6,
+      "dropPercent": 8,
+      "dropShekel": 150,
+      "maxWatches": 10,
+      "maxPollsPerDay": 6,
+      "rate": {
+       "USD": 3.62,
+       "EUR": 3.95,
+       "date": "2026-11-27",
+       "source": "Bank of Israel"
+      },
+      "watches": [
+       {
+        "id": "w1",
+        "kind": "flight",
+        "label": "TLV→ROM 2027-03-10",
+        "maxIls": 1200,
+        "paused": false,
+        "expired": false,
+        "lastIls": 1184,
+        "firstIls": 1290,
+        "lowestIls": 1184,
+        "carrier": "Wizz Air",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 2,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795879500000,
+          "ils": 1290
+         },
+         {
+          "at": 1795965900000,
+          "ils": 1184
+         }
+        ]
+       },
+       {
+        "id": "w2",
+        "kind": "stay",
+        "label": "Rome 2027-03-10→13",
+        "maxIls": null,
+        "paused": true,
+        "expired": false,
+        "lastIls": 2280,
+        "firstIls": 2280,
+        "lowestIls": 2280,
+        "carrier": "",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 0,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795965900000,
+          "ils": 2280
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/travel/search/flight-prices",
+     "method": "POST",
+     "json": {
+      "output": "Cheapest destinations",
+      "surface": {
+       "kind": "flight-prices",
+       "data": {
+        "anywhere": true,
+        "from": "TLV",
+        "cities": [
+         {
+          "city": "LCA",
+          "airport": "LCA",
+          "date": "2027-03-04",
+          "price": 38,
+          "airline": "W6",
+          "transfers": 0
+         },
+         {
+          "city": "ATH",
+          "airport": "ATH",
+          "date": "2027-03-10",
+          "price": 46,
+          "airline": "W6",
+          "transfers": 0
+         },
+         {
+          "city": "SOF",
+          "airport": "SOF",
+          "date": "2027-03-18",
+          "price": 52,
+          "airline": "W6",
+          "transfers": 0
+         },
+         {
+          "city": "ROM",
+          "airport": "FCO",
+          "date": "2027-03-11",
+          "price": 79,
+          "airline": "W6",
+          "transfers": 0
+         },
+         {
+          "city": "LON",
+          "airport": "STN",
+          "date": "2027-03-22",
+          "price": 121,
+          "airline": "W6",
+          "transfers": 1
+         }
+        ],
+        "fetchedAt": 1798012800000,
+        "stale": false,
+        "source": "Travelpayouts"
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".travel-grid"
+    },
+    {
+     "click": ".travel-check >> nth=0"
+    },
+    {
+     "click": ".travel-go"
+    },
+    {
+     "wait": ".fl-cities"
+    },
+    {
+     "top": ".travel-form"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}

@@ -201,7 +201,7 @@ function FlightsTab({ st, reload, init }: { st: TravelState; reload: () => void;
     <form className="travel-form" onSubmit={submit} noValidate>
       <div className="travel-grid">
         <Field label={L("מ-", "From")}><input dir="ltr" value={f.from} maxLength={3} placeholder={st.origin || "TLV"} autoCapitalize="characters" onChange={(e) => set({ from: e.target.value })} /></Field>
-        <Field label={L("אל", "To")}><input dir="ltr" value={f.to} maxLength={3} placeholder="ROM" autoCapitalize="characters" onChange={(e) => set({ to: e.target.value })} /></Field>
+        <Field label={L("אל", "To")}><input dir="ltr" value={f.anywhere ? "" : f.to} disabled={!!f.anywhere} maxLength={3} placeholder={f.anywhere ? L("לכל מקום", "Anywhere") : "ROM"} autoCapitalize="characters" onChange={(e) => set({ to: e.target.value })} /></Field>
         <Field label={f.flexible ? L("חודש יציאה", "Departure month") : L("יציאה", "Depart")}><input type={f.flexible ? "month" : "date"} min={f.flexible ? todayDate().slice(0, 7) : todayDate()} value={f.depart} onChange={(e) => set({ depart: e.target.value })} /></Field>
         <Field label={f.flexible ? L("חודש חזרה (לא חובה)", "Return month (optional)") : L("חזרה (לא חובה)", "Return (optional)")}><input type={f.flexible ? "month" : "date"} min={f.depart || undefined} value={f.back} onChange={(e) => set({ back: e.target.value })} /></Field>
         {!f.flexible && <Field label={L("מבוגרים", "Adults")}><input type="number" min={1} max={9} inputMode="numeric" value={f.adults} onChange={(e) => set({ adults: Number(e.target.value) })} /></Field>}
@@ -216,7 +216,8 @@ function FlightsTab({ st, reload, init }: { st: TravelState; reload: () => void;
         )}
         {(f.flexible || f.split) && <Field label={L("דרך ערים (חיבור עצמי, לא חובה)", "Via cities (self-transfer, optional)")} wide><input dir="ltr" value={f.hubs} placeholder={f.flexible ? "ATH, IST" : DEFAULT_HUBS.join(", ")} onChange={(e) => set({ hubs: e.target.value })} /></Field>}
       </div>
-      <label className="travel-check"><input type="checkbox" checked={f.flexible} onChange={(e) => set({ flexible: e.target.checked, depart: "", back: "" })} /> {L("גמיש: כל החודש, עם לוח מחירים", "Flexible: the whole month, with a price calendar")}</label>
+      <label className="travel-check"><input type="checkbox" checked={!!f.anywhere} onChange={(e) => set({ anywhere: e.target.checked, flexible: e.target.checked, depart: "", back: "" })} /> {L("לכל מקום: הערים הכי זולות (אפשר לבחור חודש)", "Anywhere: the cheapest cities (a month is optional)")}</label>
+      <label className="travel-check"><input type="checkbox" checked={f.flexible} disabled={!!f.anywhere} onChange={(e) => set({ flexible: e.target.checked, depart: "", back: "" })} /> {L("גמיש: כל החודש, עם לוח מחירים", "Flexible: the whole month, with a price calendar")}</label>
       {!f.flexible && <label className="travel-check"><input type="checkbox" checked={!!f.split} onChange={(e) => set({ split: e.target.checked })} /> {L("חפש גם כרטיסים נפרדים זולים יותר דרך עיר ביניים (עם הסיכון)", "Also look for cheaper split tickets via a hub (with the risk)")}</label>}
       {!f.flexible && <label className="travel-check"><input type="checkbox" checked={!!f.nearby} onChange={(e) => set({ nearby: e.target.checked })} /> {L("גם שדות תעופה קרובים (למשל כל שדות לונדון)", "Nearby airports too (e.g. every London airport)")}</label>}
       {!f.flexible && (

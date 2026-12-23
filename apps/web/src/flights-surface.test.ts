@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  anywhereRequest,
+  cityMonthRequest,
+  cityName,
+  parseAnywhere,
   calendarPrices,
   defaultCurrencyMode,
   cheapestDay,
@@ -235,4 +239,16 @@ test("defaultCurrencyMode: shekels first, another currency beside USD, USD alone
   assert.equal(defaultCurrencyMode({ currency: "EUR", ...rate }), "both");
   assert.equal(defaultCurrencyMode(null), "usd");
   assert.equal(defaultCurrencyMode(undefined), "usd");
+});
+
+test("anywhere: only whole cities are kept, the card is made, and a tap asks for that city's month", () => {
+  const raw = { anywhere: true, from: "TLV", month: "2027-03", cities: [{ city: "ATH", airport: "ATH", date: "2027-03-10", price: 40, airline: "W6", transfers: 0 }, { city: "x", date: "2027-03-10", price: 1 }, { city: "ROM", date: "bad", price: 5 }], fetchedAt: 5, stale: false, source: "s" };
+  const d = parseAnywhere(raw)!;
+  assert.deepEqual(d.cities.map((c) => c.city), ["ATH"]);
+  assert.equal(flightsFromResult("flight_prices", true, { surface: { kind: "flight-prices", data: raw } })?.id, "TLV-anywhere-2027-03-5");
+  assert.equal(parseAnywhere({ from: "TLV", cities: [] }), undefined);
+  assert.deepEqual(cityMonthRequest(d, d.cities[0]!).body, { from: "TLV", to: "ATH", month: "2027-03" });
+  assert.deepEqual(anywhereRequest({ from: "TLV" }).body, { from: "TLV" });
+  assert.equal(cityName("ATH", true), "אתונה");
+  assert.equal(cityName("QQQ", false), "");
 });

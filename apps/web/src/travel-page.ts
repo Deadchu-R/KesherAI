@@ -41,6 +41,8 @@ export interface FlightsForm {
   back: string;
   /** Flexible: the whole month, the cheapest days on a calendar, instead of one set date. */
   flexible: boolean;
+  /** "Anywhere": no destination; the cheapest cities (of the `depart` month when flexible). */
+  anywhere?: boolean;
   adults: number;
   /** Children's ages, as typed ("8, 1"; under 2 = lap infant); "" or unset for none. Set days only. */
   kids?: string;
@@ -62,7 +64,7 @@ export interface FlightsExactBody { from: string; to: string; depart: string; re
 /** Hubs tried for split tickets when the user names none (common cheap self-transfer cities from Israel). */
 export const DEFAULT_HUBS: readonly string[] = ["ATH", "LCA", "IST"];
 /** Body of `/api/travel/search/flight-prices` (the chat's `flight_prices`). */
-export interface FlightsMonthBody { from: string; to: string; month: string; return_month?: string; currency2: "ILS"; hubs?: string[] }
+export interface FlightsMonthBody { from: string; to?: string; month?: string; return_month?: string; currency2: "ILS"; hubs?: string[] }
 
 /**
  * What a flights form asks the server: always the month calendar (when the Travelpayouts key is set, the page decides),
@@ -75,6 +77,13 @@ export interface FlightsMonthBody { from: string; to: string; month: string; ret
 export function buildFlights(f: FlightsForm, origin: string, now: number = Date.now()): Built<{ month: FlightsMonthBody; exact?: FlightsExactBody }> {
   const from = airportCode(f.from || origin);
   const to = airportCode(f.to);
+  if (f.anywhere) {
+    if (!from) return fail("from-to");
+    const month = f.depart.slice(0, 7);
+    if (month && !MONTH.test(month)) return fail("month-needed");
+    if (month && month < today(now).slice(0, 7)) return fail("date-past");
+    return { ok: true, body: { month: { from, ...(month ? { month } : {}), currency2: "ILS" } } };
+  }
   if (!from || !to) return fail("from-to");
   if (from === to) return fail("same-airport");
   const hubs = f.hubs.split(/[\s,;]+/).filter(Boolean).map(airportCode);
