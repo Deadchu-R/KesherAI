@@ -6,6 +6,7 @@ import { isRecord, readJsonOr, writeJsonAtomic } from "../safe-json.js";
  */
 
 export const PLACE_KINDS = ["food", "cafe", "sight", "nature", "stay", "shop", "nightlife", "other"] as const;
+/** One of {@link PLACE_KINDS}. */
 export type PlaceKind = (typeof PLACE_KINDS)[number];
 
 /** Most places kept. */

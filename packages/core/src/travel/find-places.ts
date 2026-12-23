@@ -31,6 +31,7 @@ export interface FoundPlace {
  */
 export type FindStatus = "ok" | "none" | "screenshot" | "no-model" | "unreadable";
 
+/** What finding places gives. */
 export interface FindPlacesResult {
   status: FindStatus;
   places: FoundPlace[];
@@ -38,6 +39,7 @@ export interface FindPlacesResult {
   source: string;
 }
 
+/** What finding places needs. */
 export interface FindPlacesDeps {
   http: HttpFetch;
   /** The local model's JSON call; `undefined` means no model is loaded. */

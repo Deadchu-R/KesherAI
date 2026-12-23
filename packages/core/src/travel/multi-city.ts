@@ -1,5 +1,5 @@
 import type { FlightRow } from "./flight-sites.js";
-import { TravelError, type FlightQuery } from "./types.js";
+import { TravelError } from "./types.js";
 
 /**
  * Multi-city trips (2-5 one-way legs). Each leg is priced on its own with the sources KesherAI already has, so the total

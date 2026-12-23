@@ -19,6 +19,7 @@ export const GEOCODE_GAP_MS = 1100;
 /** Most answers kept (the oldest go first). */
 export const GEOCODE_CACHE_MAX = 2000;
 
+/** A point on the map. */
 export interface GeoPoint {
   lat: number;
   lon: number;
