@@ -4863,6 +4863,10 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .tinbox-settings .locked { opacity: 0.6; }
 /* Task dispatcher (WORK_LIST D5; pages/Dispatcher.tsx, settings/DispatcherCard.tsx). */
 .tinbox-dispatch { gap: 10px; padding: 10px 14px; border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); background: var(--panel-2); }
+.tinbox-dispatch { max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
+.tinbox-dispatch > * { min-width: 0; }
+.tinbox-dispatch .tinbox-dispatch-on b { overflow-wrap: anywhere; }
+.tinbox-dispatch .tinbox-dispatch-btns { min-width: 0; max-width: 100%; }
 .tinbox-paused { gap: 10px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); border-radius: calc(12px * var(--r-scale, 1)); background: color-mix(in srgb, var(--warn) 8%, var(--panel)); }
 .tinbox-paused b { color: var(--warn); }
 .tinbox-rank { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-inline-end: 6px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--border-strong); font-size: 12px; font-weight: 600; vertical-align: middle; }
@@ -5873,7 +5877,8 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
   .tinbox-dispatch .tinbox-dispatch-on { min-height: 44px; }
   .tinbox .tinbox-dispatch .tinbox-dispatch-text.grow { flex: 0 0 auto; width: 100%; min-width: 0; overflow-wrap: anywhere; }
   .tinbox-dispatch .tinbox-dispatch-btns { gap: var(--sp-2); }
-  .tinbox-dispatch .tinbox-dispatch-btns > * { min-height: 44px; display: inline-flex; align-items: center; }
+  .tinbox-dispatch .tinbox-dispatch-btns > * { min-height: 44px; display: inline-flex; align-items: center; max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+  .tinbox-dispatch .tinbox-dispatch-on { flex-wrap: wrap; }
   /* Any other card on the page: a growing text in a wrapping row takes the full width, never a one-word column. */
   .tinbox .row.wrap > .grow { flex: 1 1 100%; min-width: 0; }
 }
