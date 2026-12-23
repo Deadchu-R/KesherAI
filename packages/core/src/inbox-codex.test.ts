@@ -4,7 +4,9 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildProviderQuotas, todayTasksText } from "@kesher/shared";
+import { buildProviderQuotas, codexSettingsOf, todayTasksText } from "@kesher/shared";
+import { applySetting, currentSetting } from "./chat-tools-settings.js";
+import type { KesherConfig } from "./config.js";
 import { TaskInbox, codingAlternate, codexMayPull, codexMayTake, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
 import type { CodexCheck, CodexRunEnd } from "./codex-exec.js";
 
@@ -461,4 +463,116 @@ test("codex: the signed-out mark holds from the failure (after a long run too) a
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+/** A fake Codex whose runs stay open until released, so what runs at once can be seen. */
+function gatedCodex(end: (n: number) => Partial<CodexRunEnd> | undefined = () => undefined) {
+  const open: Array<{ worktree: string; release: () => void }> = [];
+  let started = 0;
+  let most = 0;
+  const codex: NonNullable<TaskInboxDeps["codex"]> = {
+    check: async () => ({ installed: true, loggedIn: true, account: "chatgpt" }),
+    run: async ({ worktree, signal }) => {
+      const n = ++started;
+      let release = (): void => undefined;
+      const gate = new Promise<void>((r) => (release = r));
+      signal.addEventListener("abort", () => release(), { once: true });
+      const me = { worktree, release };
+      open.push(me);
+      most = Math.max(most, open.length);
+      await gate;
+      open.splice(open.indexOf(me), 1);
+      if (signal.aborted) return { code: null, ok: false, text: "", stderr: "" };
+      const bad = end(n);
+      if (bad) return { code: 1, ok: false, text: "", stderr: "", ...bad };
+      writeFileSync(join(worktree, "apps", "a.ts"), `export const a = ${n + 1};\n`);
+      return { code: 0, ok: true, text: "Changed apps/a.ts.", stderr: "" };
+    },
+  };
+  return { codex, open, started: () => started, most: () => most };
+}
+
+const until = async (what: () => boolean) => {
+  for (let i = 0; i < 1500 && !what(); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.ok(what(), "timed out waiting");
+};
+
+const ids = (n: number) => Array.from({ length: n }, (_, i) => `c-20261223-0${i + 1}`);
+
+test("codex parallel: up to `parallel` tasks at once, each in its own worktree and branch; stop ends only its own", async () => {
+  const all = ids(4);
+  const { root, repo } = await setup(Object.fromEntries(all.map((id) => [id, TASK(id)])));
+  const g = gatedCodex();
+  const { inbox } = inboxFor(repo, root, g.codex, { codex: { enabled: true, parallel: 2, pull: false } });
+  await inbox.sync();
+  void inbox.pumpCodex();
+  await until(() => g.open.length === 2);
+  await inbox.pumpCodex();
+  assert.equal(g.open.length, 2, "no third lane");
+  assert.equal(new Set(g.open.map((o) => o.worktree)).size, 2);
+  const running = (await inbox.list()).filter((t) => t.status === "running");
+  assert.equal(running.length, 2);
+  assert.equal(await inbox.stop(running[0]!.id), true);
+  assert.equal((await inbox.task(running[1]!.id)).status, "running", "the other goes on");
+  await until(() => g.started() === 3 && g.open.length === 2);
+  while (g.started() < 4 || g.open.length) {
+    g.open[0]?.release();
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  await inbox.idle();
+  const end = await inbox.list();
+  assert.equal(g.most(), 2);
+  assert.equal(g.started(), 4, "each task starts once");
+  assert.equal(end.filter((t) => t.status === "done").length, 3);
+  assert.equal(end.filter((t) => t.pushed).length, 3);
+  assert.equal(new Set(end.map((t) => t.branch)).size, 4);
+});
+
+test("codex parallel: too many requests drops to one at a time for an hour, then back", async () => {
+  const all = ids(5);
+  const { root, repo } = await setup(Object.fromEntries(all.map((id) => [id, TASK(id)])));
+  let now = Date.parse("2026-12-23T10:00:00Z");
+  const g = gatedCodex((n) => (n === 1 ? { busy: true, error: "429 too many requests" } : undefined));
+  const { inbox } = inboxFor(repo, root, g.codex, { codex: { enabled: true, parallel: 2, pull: false } }, () => now);
+  await inbox.sync();
+  void inbox.pumpCodex();
+  await until(() => g.open.length === 2);
+  g.open[0]!.release();
+  await until(() => g.open.length === 1);
+  g.open[0]!.release();
+  await until(() => g.started() === 3 && g.open.length === 1);
+  await inbox.pumpCodex();
+  assert.equal(g.open.length, 1, "one at a time");
+  now += 61 * 60_000;
+  await inbox.pumpCodex();
+  await until(() => g.open.length === 2);
+  await inbox.stopAll();
+  await inbox.idle();
+});
+
+test("codex parallel: the daily cap is not passed by lanes that start together", async () => {
+  const all = ids(4);
+  const { root, repo } = await setup(Object.fromEntries(all.map((id) => [id, TASK(id)])));
+  const g = gatedCodex();
+  const { inbox } = inboxFor(repo, root, g.codex, { codex: { enabled: true, parallel: 4, dailyCap: 2, pull: false } });
+  await inbox.sync();
+  void inbox.pumpCodex();
+  await until(() => g.open.length === 2);
+  await inbox.pumpCodex();
+  assert.equal(g.started(), 2);
+  for (const o of [...g.open]) o.release();
+  await inbox.idle();
+  assert.equal(g.started(), 2);
+});
+
+test("codex parallel: the settings are cleaned, and a chat may change them", async () => {
+  assert.deepEqual([codexSettingsOf({}).parallel, codexSettingsOf({ parallel: 99 }).parallel, codexSettingsOf({ parallel: 0 }).parallel], [3, 12, 1]);
+  assert.equal(codexSettingsOf({ dailyCap: 700 }).dailyCap, 700);
+  const config = { taskInbox: { codex: {}, ghostcli: {} } } as unknown as KesherConfig;
+  for (const [key, value] of [["taskInbox.codex.parallel", 8], ["taskInbox.codex.dailyCap", 1000], ["taskInbox.ghostcli.parallel", 5]] as const) {
+    await applySetting(config, key, value, () => undefined);
+    assert.equal(currentSetting(config, key), value, key);
+  }
+  await applySetting(config, "taskInbox.codex.parallel", 13, () => undefined);
+  assert.equal(currentSetting(config, "taskInbox.codex.parallel"), 8);
 });

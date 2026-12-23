@@ -69,8 +69,8 @@ export function resetEtaMemory(): void {
   file = undefined;
 }
 
-/** How many tasks a provider runs at once: GhostCLI three (the `ghostcli.parallel` default), the others one. */
-export const defaultLanes = (provider: string): number => (provider === "ghostcli" ? 3 : 1);
+/** How many tasks a provider runs at once: GhostCLI and Codex three (their `parallel` default), the others one. */
+export const defaultLanes = (provider: string): number => (provider === "ghostcli" || provider === "codex" ? 3 : 1);
 
 /**
  * The time estimates for every open task and every category, from the finished tasks' measured run times, and the

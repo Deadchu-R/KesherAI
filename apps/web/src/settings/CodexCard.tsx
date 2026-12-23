@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CODEX_EFFORTS, CODEX_MODELS, codexSettingsOf, type CodexEffort, type CodexState, type InboxState } from "@kesher/shared";
+import { CODEX_EFFORTS, CODEX_MAX_PARALLEL, CODEX_MODELS, codexSettingsOf, type CodexEffort, type CodexState, type InboxState } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
@@ -69,9 +69,16 @@ export function CodexCard({ s, put }: { s: InboxState; put: (body: Record<string
       <label className="row wrap small">
         <span className="grow">{L(`סף יומי (היום ${st.used})`, `Daily limit (today ${st.used})`)}</span>
         <select value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-Codex", "Codex daily limit")}>
-          {[...new Set([5, 10, 20, 30, 50, 80, 120, 200, c.dailyCap])].sort((a, b) => a - b).map((x) => <option key={x} value={x}>{x}</option>)}
+          {[...new Set([10, 20, 50, 100, 200, 300, 500, 1000, c.dailyCap])].sort((a, b) => a - b).map((x) => <option key={x} value={x}>{x}</option>)}
         </select>
       </label>
+      <label className="row wrap small">
+        <span className="grow">{L("משימות במקביל (אחת בכל פעם לשעה אחרי שגיאת עומס)", "Tasks at once (one at a time for an hour after a too-many-requests answer)")}</span>
+        <select value={c.parallel} disabled={!c.enabled} onChange={(e) => set({ parallel: Number(e.target.value) })} aria-label={L("משימות Codex במקביל", "Codex tasks at once")}>
+          {Array.from({ length: CODEX_MAX_PARALLEL }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+      {c.parallel > 3 && <p className="small warn">{L("כל משימה מריצה גם בדיקות במחשב הזה: הרבה במקביל מעמיסות אותו, וגומרות את המכסה מהר.", "Each task also runs checks on this PC: many at once load it, and use the plan's quota faster.")}</p>}
       <label className="row wrap small">
         <input type="checkbox" checked={c.pull} disabled={!c.enabled} onChange={(e) => set({ pull: e.target.checked })} />
         <span className="grow">{L("לוקח משימות מהתור לבד, לפי סדר הקטגוריות (רק קוד, בלי אבטחה ובלי תוכן רגיש)", "Takes tasks from the queue by itself, in category order (code only, no security or sensitive content)")}</span>

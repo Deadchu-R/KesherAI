@@ -62,6 +62,9 @@ export interface OpencodeSettings {
   thinking?: "low" | "high" | "";
 }
 
+/** The most GhostCLI tasks at once the owner may choose (more than 3 drew "too many requests" on 11.12). */
+export const GHOSTCLI_MAX_PARALLEL = 12;
+
 /**
  * Settings > Task inbox > GhostCLI (config `taskInbox.ghostcli`): the flat-rate relay as its own executor (Roee, 27.11:
  * GhostCLI and OpenCode Go are different services). It runs code tasks with KesherAI's coding agent like OpenCode Go,

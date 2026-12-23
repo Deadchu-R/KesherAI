@@ -37,6 +37,8 @@ export interface CodexSettings {
    * may train). Default on; it does nothing while Codex is off.
    */
   pull: boolean;
+  /** Code tasks that run at once, each in its own worktree (default 3; one at a time for an hour after "too many requests"). */
+  parallel: number;
   /** Quick answers a day (`/v1/ask` with prefer "codex", low reasoning; 0 = none). Apart from the daily task limit. */
   askCap: number;
 }
@@ -54,8 +56,13 @@ export const CODEX_MODELS: ReadonlyArray<{ id: string; he: string; en: string }>
   { id: "gpt-6.3-astra", he: "Astra 6.3 (הכי חזק, אוכל מכסה מהר)", en: "Astra 6.3 (strongest, uses the plan fast)" },
 ];
 
-/** The defaults: off, 20 tasks a day, Sol at medium for code and at low for quick answers, no large tasks, takes from the queue once it is on, 300 quick answers a day. */
-export const CODEX_DEFAULTS: CodexSettings = { enabled: false, dailyCap: 20, model: "gpt-6.2-sol", effort: "medium", askModel: "", askEffort: "low", takeHeavy: false, pull: true, askCap: 300 };
+/** The most Codex tasks at once the owner may choose (each one runs checks on this PC). */
+export const CODEX_MAX_PARALLEL = 12;
+/** The most Codex tasks a day the owner may set. */
+export const CODEX_MAX_DAILY = 1000;
+
+/** The defaults: off, 3 at once, 500 tasks a day (the plan's own limit should stop it first), Sol at medium for code and at low for quick answers, no large tasks, takes from the queue once it is on, 300 quick answers a day. */
+export const CODEX_DEFAULTS: CodexSettings = { enabled: false, dailyCap: 500, parallel: 3, model: "gpt-6.2-sol", effort: "medium", askModel: "", askEffort: "low", takeHeavy: false, pull: true, askCap: 300 };
 
 /** Whether a text is a Codex model id (letters, digits, dots, dashes; e.g. gpt-6.2-sol). */
 export function isCodexModel(x: string): boolean {
@@ -106,12 +113,13 @@ export function codexRunChoice(pick: string | undefined, s: Pick<CodexSettings, 
  */
 export function codexSettingsOf(x: unknown): CodexSettings {
   const o = x && typeof x === "object" ? (x as Partial<Record<keyof CodexSettings, unknown>>) : {};
-  const cap = typeof o.dailyCap === "number" && Number.isFinite(o.dailyCap) ? Math.max(0, Math.min(200, Math.round(o.dailyCap))) : CODEX_DEFAULTS.dailyCap;
+  const cap = typeof o.dailyCap === "number" && Number.isFinite(o.dailyCap) ? Math.max(0, Math.min(CODEX_MAX_DAILY, Math.round(o.dailyCap))) : CODEX_DEFAULTS.dailyCap;
   const model = typeof o.model === "string" && /^[\w.:/-]{0,80}$/.test(o.model.trim()) ? o.model.trim() : CODEX_DEFAULTS.model;
   const askCap = typeof o.askCap === "number" && Number.isFinite(o.askCap) ? Math.max(0, Math.min(2000, Math.round(o.askCap))) : CODEX_DEFAULTS.askCap;
   const effortOf = (v: unknown, d: CodexEffort): CodexEffort => ((CODEX_EFFORTS as readonly unknown[]).includes(v) ? (v as CodexEffort) : d);
   const askModel = typeof o.askModel === "string" && /^[\w.:/-]{0,80}$/.test(o.askModel.trim()) ? o.askModel.trim() : CODEX_DEFAULTS.askModel;
-  return { enabled: o.enabled === true, dailyCap: cap, model, effort: effortOf(o.effort, CODEX_DEFAULTS.effort), askModel, askEffort: effortOf(o.askEffort, CODEX_DEFAULTS.askEffort), takeHeavy: o.takeHeavy === true, pull: o.pull !== false, askCap };
+  const parallel = typeof o.parallel === "number" && Number.isFinite(o.parallel) ? Math.max(1, Math.min(CODEX_MAX_PARALLEL, Math.round(o.parallel))) : CODEX_DEFAULTS.parallel;
+  return { parallel, enabled: o.enabled === true, dailyCap: cap, model, effort: effortOf(o.effort, CODEX_DEFAULTS.effort), askModel, askEffort: effortOf(o.askEffort, CODEX_DEFAULTS.askEffort), takeHeavy: o.takeHeavy === true, pull: o.pull !== false, askCap };
 }
 
 /** What the inbox, Settings and the quotas page show about Codex on this PC. */
