@@ -1660,3 +1660,17 @@ test("inbox run: generated files are rebuilt outside the task's paths, and a lin
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("worktree cleanup off: the sweep runs no git at all", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kesher-inbox-"));
+  mkdirSync(join(root, ".git"));
+  const calls: string[][] = [];
+  const spy = async (_cwd: string, args: string[]) => (calls.push(args), { code: 0, out: "" });
+  const settings = { repo: root, worktreeCleanup: false };
+  const inbox = new TaskInbox({ settings: () => settings, file: join(root, "inbox.json"), git: spy, run: spy, startAgent: () => Promise.reject(new Error("no")), notify: () => undefined, busy: async () => ({ free: true, reasons: [] }) });
+  assert.deepEqual(await inbox.sweepWorktreesOnce(), []);
+  assert.deepEqual(calls, []);
+  settings.worktreeCleanup = true;
+  await inbox.sweepWorktreesOnce();
+  assert.ok(calls.length > 0, "on: the sweep asks git");
+});

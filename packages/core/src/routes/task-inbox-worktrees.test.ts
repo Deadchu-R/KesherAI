@@ -24,3 +24,16 @@ test("worktree cleanup route: a preview unless remove is true, folder names only
   assert.equal((await post({ remove: true }, "192.168.1.9")).statusCode, 403);
   assert.deepEqual(asked, [true, true, false]);
 });
+
+test("settings route: the worktreeCleanup checkbox is saved", async () => {
+  const config = KesherConfigSchema.parse({});
+  const app = Fastify();
+  await taskInboxRoutes(app, { config, agentLabels: undefined, paths: { root: "." }, saveConfig: async () => undefined } as unknown as KesherServices, { state: async () => ({}), stopAll: async () => undefined, start: () => undefined, pumpOpencode: async () => undefined, pumpGhostcli: async () => undefined, pumpCodex: async () => undefined } as unknown as TaskInbox);
+  const put = (worktreeCleanup: unknown) => app.inject({ method: "PUT", url: "/api/task-inbox/settings", payload: { worktreeCleanup } });
+  assert.equal((await put(false)).statusCode, 200);
+  assert.equal(config.taskInbox.worktreeCleanup, false);
+  await put("yes");
+  assert.equal(config.taskInbox.worktreeCleanup, false);
+  await put(true);
+  assert.equal(config.taskInbox.worktreeCleanup, true);
+});
