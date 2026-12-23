@@ -6,11 +6,11 @@
  * every write: a record whose shape does not match the current schema is refused before it touches the store
  * (schema-aware preflight).
  *
- * Storage: `node:sqlite` where the runtime has it (Node 22.13+). On older runtimes the caller should fall back to
- * the existing JSON-based inbox state; this module only exports the SQLite path because the task requires WAL.
+ * Storage: `node:sqlite` where the runtime has it (Node 22.13+); otherwise a JSON file (`kesher-specs.json`, written
+ * atomically via temp file + rename) behind the same interface.
  */
-import { readFile, writeFileSync } from "node:fs/promises";
-import { replaceFile } from "./replace-file.js";
+import { readFile, writeFile } from "node:fs/promises";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 
 /** One of eight durable lifecycle states a task may hold in the store. */
 export type KesherTaskState =
@@ -284,63 +284,158 @@ class SqliteSpecStore implements KesherSpecStore {
   }
 }
 
+/** The JSON file's shape. */
+interface JsonFile {
+  records: KesherRecord[];
+  edges: KesherEdge[];
+  tokens: KesherInputToken[];
+}
+
 /** JSON-file storage for runtimes without `node:sqlite`. */
 class JsonSpecStore implements KesherSpecStore {
   readonly kind = "json" as const;
   private data: JsonFile | undefined;
+  /** Serializes mutations so two writes never interleave their load/save. */
+  private queue: Promise<unknown> = Promise.resolve();
   constructor(private readonly file: string) {}
 
   private async load(): Promise<JsonFile> {
     if (this.data) return this.data;
+    const empty = (): JsonFile => ({ records: [], edges: [], tokens: [] });
     try {
-      const d = JSON.parse(await readFile(this.file, "utf8")) as JsonFile;
-      this.data = Array.isArray(d?.apps) ? d : { next: 1, apps: [] };
+      const d = JSON.parse(await readFile(this.file, "utf8")) as Partial<JsonFile>;
+      this.data =
+        Array.isArray(d?.records) && Array.isArray(d?.edges) && Array.isArray(d?.tokens)
+          ? { records: d.records, edges: d.edges, tokens: d.tokens }
+          : empty();
     } catch {
-      this.data = { next: 1, apps: [] };
+      this.data = empty();
     }
     return this.data;
   }
 
   private async save(): Promise<void> {
-    const tmp = `${this.file}.${process.pid}.tmp`;
-    await writeFileSync(tmp, JSON.stringify(this.data), "utf8");
+    // Write beside it, then swap: a crash mid-write never leaves a broken file.
+    const tmp = uniqueTmp(this.file);
+    await writeFile(tmp, JSON.stringify(this.data), "utf8");
     await replaceFile(tmp, this.file);
   }
 
-  async add(app: MiniAppRecord): Promise<MiniAppRecord> {
-    const apps = await this.load();
-    const existing = apps.find((a) => a.id === app.id);
-    if (existing) throw new Error(`mini-app already exists: ${app.id}`);
+  /** Runs one load-change-save step after the earlier ones. */
+  private mutate<T>(fn: (d: JsonFile) => T): Promise<T> {
+    const run = this.queue.then(async () => {
+      const d = await this.load();
+      const out = fn(d);
+      await this.save();
+      return out;
+    });
+    this.queue = run.catch(() => undefined);
+    return run;
+  }
+
+  preflight(input: KesherRecordInput): PreflightResult {
+    const errors = validateInput(input);
+    return { ok: errors.length === 0, errors };
+  }
+
+  async upsert(input: KesherRecordInput): Promise<void> {
+    const check = this.preflight(input);
+    if (!check.ok) throw new Error(`preflight failed: ${check.errors.join("; ")}`);
     const now = Date.now();
-    const newApp = { ...app, createdAt: now, updatedAt: now, versions: [{ version: app.currentVersion, manifest: app.manifest, createdAt: now }] };
-    apps.push(newApp);
-    await this.save();
-    return this.toRecord(newApp);
+    const meta = input.meta === undefined ? undefined : JSON.stringify(input.meta);
+    await this.mutate((d) => {
+      const i = d.records.findIndex((r) => r.id === input.id);
+      const rec: KesherRecord = {
+        id: input.id,
+        kind: input.kind,
+        title: input.title,
+        state: input.state,
+        createdAt: i >= 0 ? d.records[i]!.createdAt : now,
+        updatedAt: now,
+        taskId: input.taskId,
+        meta,
+      };
+      if (i >= 0) d.records[i] = rec;
+      else d.records.push(rec);
+    });
   }
 
-  private toRecord(a: MiniAppRecord): MiniAppRecord {
-    return {
-      id: a.id,
-      currentVersion: a.currentVersion,
-      latestVersion: a.versions.at(-1)!.version,
-      manifest: a.versions.find((v) => v.version === a.currentVersion)!.manifest,
-      createdAt: a.createdAt,
-      updatedAt: a.updatedAt,
-    };
+  async get(id: string): Promise<KesherRecord | undefined> {
+    const r = (await this.load()).records.find((x) => x.id === id);
+    return r ? { ...r } : undefined;
   }
 
-  list(): MiniAppRecord[] {
-    return this.load()
-      .sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : 1))
-      .map((a) => this.toRecord(a));
+  async list(kind?: KesherRecordKind): Promise<KesherRecord[]> {
+    return (await this.load()).records
+      .filter((r) => !kind || r.kind === kind)
+      .sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+      .map((r) => ({ ...r }));
   }
 
-  get(id: string): MiniAppRecord | undefined {
-    return this.load().find((x) => x.id === id);
+  async setState(id: string, state: KesherTaskState): Promise<void> {
+    if (!(KESHER_TASK_STATES as readonly string[]).includes(state)) throw new Error(`invalid state: ${state}`);
+    await this.mutate((d) => {
+      const r = d.records.find((x) => x.id === id);
+      if (!r) throw new Error(`record not found: ${id}`);
+      r.state = state;
+      r.updatedAt = Date.now();
+    });
   }
 
-  versions(id: string): MiniAppVersion[] {
-    return this.load().find((a) => a.id === id)?.versions ?? [];
+  async addEdge(edge: KesherEdge): Promise<void> {
+    await this.mutate((d) => {
+      for (const end of [edge.fromId, edge.toId]) {
+        if (!d.records.some((r) => r.id === end)) throw new Error(`record not found: ${end}`);
+      }
+      if (d.edges.some((e) => e.fromId === edge.fromId && e.toId === edge.toId && e.kind === edge.kind)) return;
+      d.edges.push({ fromId: edge.fromId, toId: edge.toId, kind: edge.kind });
+    });
+  }
+
+  async removeEdge(fromId: string, toId: string, kind: string): Promise<void> {
+    await this.mutate((d) => {
+      d.edges = d.edges.filter((e) => !(e.fromId === fromId && e.toId === toId && e.kind === kind));
+    });
+  }
+
+  async edgesOf(id: string): Promise<KesherEdge[]> {
+    return (await this.load()).edges.filter((e) => e.fromId === id || e.toId === id).map((e) => ({ ...e }));
+  }
+
+  async addInputToken(token: Omit<KesherInputToken, "createdAt"> & { createdAt?: number }): Promise<void> {
+    await this.mutate((d) => {
+      const old = d.tokens.find((t) => t.id === token.id);
+      if (old) {
+        old.prompt = token.prompt;
+        old.requester = token.requester;
+      } else {
+        d.tokens.push({
+          id: token.id,
+          taskId: token.taskId,
+          prompt: token.prompt,
+          requester: token.requester,
+          createdAt: token.createdAt ?? Date.now(),
+        });
+      }
+    });
+  }
+
+  async resolveInputToken(id: string): Promise<void> {
+    await this.mutate((d) => {
+      const t = d.tokens.find((x) => x.id === id);
+      if (t && t.resolvedAt === undefined) t.resolvedAt = Date.now();
+    });
+  }
+
+  async inputTokens(taskId?: string): Promise<KesherInputToken[]> {
+    return (await this.load()).tokens
+      .filter((t) => (taskId ? t.taskId === taskId : t.resolvedAt === undefined))
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .map((t) => ({ ...t }));
+  }
+
+  close(): void {
+    // Every change is already on disk; nothing to release.
   }
 }
 
@@ -369,11 +464,10 @@ function rowToToken(row: Record<string, unknown>): KesherInputToken {
 }
 
 /**
- * Opens the SQLite-backed specs/changes store.
+ * Opens the specs/changes store: SQLite when `node:sqlite` loads, else the JSON-file fallback.
  *
- * @param dataRoot - KesherAI's data folder (the file is `kesher-specs.db` inside it).
+ * @param dataRoot - KesherAI's data folder (the file is `kesher-specs.db` or `kesher-specs.json` inside it).
  * @param o.forceJson - Force JSON storage even when `node:sqlite` is present.
- * @throws When `node:sqlite` is unavailable (caller should fall back outside this module).
  */
 export async function openKesherSpecStore(dataRoot: string, o: { forceJson?: boolean } = {}): Promise<KesherSpecStore> {
   const { join } = await import("node:path");
