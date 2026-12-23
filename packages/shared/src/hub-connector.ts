@@ -166,8 +166,8 @@ export const CONNECTOR_LIMITS = {
   titleChars: 120,
   /** The plain answer, in characters, before it is sealed. */
   answerChars: 10_000,
-  /** The words Claude reads with an answer (task lists, category times, the deadline): kept with their lines. */
-  textChars: 6000,
+  /** The words Claude reads with an answer (task lists, category times, the deadline, a tool's JSON): kept with their lines. */
+  textChars: 24_000,
   /** How long the hub waits for the PC's answer to one try (a try that fails is made once more: see `retryBackoffMs`). */
   waitMs: 8_000,
   /** The pause before the hub's one retry of a try that got no answer, or a "busy:" answer (ms; shortened for short waits). */
