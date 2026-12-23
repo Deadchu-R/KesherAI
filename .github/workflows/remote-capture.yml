@@ -1,14 +1,15 @@
 name: Remote capture
 
 # Clippy for the native screen capture (native/remote-capture), on any branch that changes it. ci.yml runs its tests and
-# builds the Node binding; this is a separate workflow so that a new lint never holds a release. The binding is checked
-# on Linux only: its Windows backend (node/src/win.rs) has not been run through clippy yet.
+# builds the Node binding; this is a separate workflow so that a new lint never holds a release. The Windows job covers
+# the binding's Windows backend (node/src/win.rs) and the Companion's tray (packages/companion/native), which needs
+# GTK libraries on Linux that the runner lacks.
 
 on:
   push:
-    paths: ["native/remote-capture/**", ".github/workflows/remote-capture.yml"]
+    paths: ["native/remote-capture/**", "packages/companion/native/**", ".github/workflows/remote-capture.yml"]
   pull_request:
-    paths: ["native/remote-capture/**"]
+    paths: ["native/remote-capture/**", "packages/companion/native/**"]
   workflow_dispatch:
 
 permissions:
@@ -23,3 +24,11 @@ jobs:
       - run: cargo clippy --locked --all-targets --manifest-path native/remote-capture/Cargo.toml -- -D warnings
       - run: cargo clippy --locked --all-targets --manifest-path native/remote-capture/node/Cargo.toml -- -D warnings
       - run: cargo clippy --locked --all-targets --features fake --manifest-path native/remote-capture/node/Cargo.toml -- -D warnings
+
+  clippy-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup component add clippy
+      - run: cargo clippy --locked --all-targets --manifest-path native/remote-capture/node/Cargo.toml -- -D warnings
+      - run: cargo clippy --locked --all-targets --manifest-path packages/companion/native/Cargo.toml -- -D warnings

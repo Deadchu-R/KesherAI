@@ -451,7 +451,6 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K20 | 2 | - | - |
 | K23 | 6 | TLS+crypto | hub state (D5) |
 | K24 | 6 | TLS | runtime (D5) |
-| K26 | 1 | - | tray and Windows clippy run on Windows |
 | K36 | 5 | - | settings (D3), live chats (D5) |
 | K37 | 6 | - | live chats (D5) |
 | K38 | 6 | - | running turns and approvals (D5) |
@@ -531,11 +530,10 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K143 | 2.5 | - | status, compile, Python, package, plugins, Niagara |
 
 **Found in the reviews (K28), not changed:**
-- `native/remote-capture/node/src/win.rs`, `grab`: after `ACCESS_LOST` the output is duplicated again without comparing
-  its size with the textures made at `start`. After a resolution or rotation change `CopyResource` then gets two sizes,
-  which D3D11 ignores, so the picture would stay frozen. Fix: keep the duplication's width, height and rotation, and
-  return an error when they differ (the session then stops and the next `open` starts again). Read in the code, not run:
-  there is no Windows here.
+- `native/remote-capture/node/src/win.rs`, `grab` (fixed 23.12, not run: no Windows here): after `ACCESS_LOST` the
+  output was duplicated again without comparing its size with the textures made at `start`, so a resolution or
+  rotation change left the picture frozen. It now returns an error when width, height or rotation differ (the session
+  stops and the next `open` starts again).
 - The tray reads its input line with no limit before the 64 KiB check. Its only writer is the Companion that started
   it, so it was left as it is.
 - K-G6: on a scene with Windows line ends the TypeScript loses object names (`yamlScalar` does not match a line that
@@ -579,7 +577,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K23 | Hub links | hub client framing and end-to-end encryption (waits for crates) | M | 6 | Claude | K22, K3 |
 | K24 | Hub links | provider streaming over HTTPS (keys stay protected) (waits for crates) | M | 6 | Claude | K22, K33 |
 | K25 | Server | the next measured hot spot (read-only search and scan) into kesherd (built) | M | 5 | Claude | - |
-| K26 | Other crates | tests and clippy hardening of disk-scan, the Companion tray and remote capture (part built: disk-scan tests and clippy, tray tests, capture tests and clippy) | M | 4 | Claude | - |
+| K26 | Other crates | tests and clippy hardening of disk-scan, the Companion tray and remote capture (built) | M | 4 | Claude | - |
 | K27 | Other crates | review the disk scanner's unsafe Windows calls and MFT parsing of bad input (built: reviewed 23.12; the calls in `win.rs` and the record, run, boot sector and journal parsing; no defect found) | S | 3 | Claude | K26 |
 | K28 | Other crates | review the capture binding's unsafe code and the tray's protocol input (built: reviewed 23.12; one defect in the Windows capture, under "What is left") | S | 3 | Claude | K26 |
 | K-G1 | Checks | tests for the gzip reader (r-20261223-66) (built) | S | 1.5 | GhostCLI | - |
