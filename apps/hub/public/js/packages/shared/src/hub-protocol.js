@@ -7,6 +7,7 @@
  * Everything here is plain data and small validators, with no Node or browser API, so the Worker, the PC (core) and
  * the phone page share one copy.
  */
+import { cleanTimeLeft } from "./hub-time.js";
 import { cleanAgentLabel } from "./agent-label.js";
 import { cleanBuiltNote } from "./built-note.js";
 import { parseAssignTo } from "./task-assign.js";
@@ -91,7 +92,7 @@ export const HUB_LIMITS = {
 export function cleanDeviceKind(x) {
     return x === "phone" || x === "claude-chat" || x === "companion" ? x : "pc";
 }
-const SEALED_KINDS = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "providers", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "taskchat_partial", "research_part", "research_outbox", "research_lease", "companion_cmd", "companion_result"];
+const SEALED_KINDS = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "time_left", "relays", "providers", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "taskchat_partial", "research_part", "research_outbox", "research_lease", "companion_cmd", "companion_result"];
 /** The opt-in a new PC starts with. */
 export const DEFAULT_OPT_IN = { appear: true, acceptTasks: false, acceptLocal: false, acceptAntigravity: false, reportLinks: false, reportActivity: false, reportFileNames: false, connector: false };
 const EXECUTORS = ["auto", "claude-cloud", "pc-local", "pc-antigravity", "pc-any"];
@@ -165,6 +166,7 @@ export const BODY_FOR_KIND = {
     command_result: "command_result",
     ask_note: "ask_note",
     board: "board",
+    time_left: "time_left",
     relays: "relays",
     providers: "providers",
     quotas: "quotas",
@@ -456,6 +458,10 @@ export function parseSealedBody(x, kind) {
                 return null;
             const items = b.items.slice(0, HUB_LIMITS.boardActive + HUB_LIMITS.boardDone).map(cleanBoardItem).filter((i) => !!i);
             return { type: "board", rev: num(b.rev), items, doneTotal: Math.max(num(b.doneTotal), items.filter((i) => i.status === "done").length), at: num(b.at) };
+        }
+        case "time_left": {
+            const t = cleanTimeLeft(b.rollup, b.plan);
+            return t ? { type: "time_left", ...t, at: num(b.at) } : null;
         }
         case "relays":
             return { type: "relays", keys: cleanRelayKeys(b.keys), at: num(b.at) };

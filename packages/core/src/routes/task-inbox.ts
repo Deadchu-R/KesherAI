@@ -94,7 +94,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
       return { ...light(t), ...(numbers.has(t.id) ? { researchNo: numbers.get(t.id)! } : {}), ...(workItem ? { workItem } : {}) };
     };
     // Rounded to the minute, so polls within a minute get the same estimates (and the same ETag).
-    const eta = inboxEta(tasks, Math.floor(Date.now() / 60_000) * 60_000, readerRows.map((p) => ({ ...(p.ref ? { ref: p.ref } : {}), deep: p.deep === true })), inbox.workItems?.now() ?? [], { ...(st.claude?.quota ? { quota: st.claude.quota } : {}), ...(st.settings?.claude ? { ceilings: { fiveHourMax: st.settings.claude.fiveHourMax, weekMax: st.settings.claude.weekMax } } : {}) });
+    const eta = inboxEta(tasks, Math.floor(Date.now() / 60_000) * 60_000, readerRows.map((p) => ({ ...(p.ref ? { ref: p.ref } : {}), deep: p.deep === true })), inbox.workItems?.now() ?? [], { ...(st.claude?.quota ? { quota: st.claude.quota } : {}), ...(st.claude?.cost ? { measuring: st.claude.cost } : {}), ...(st.settings?.claude ? { ceilings: { fiveHourMax: st.settings.claude.fiveHourMax, weekMax: st.settings.claude.weekMax } } : {}) });
     const head = { ...rest, eta, ...(research.length ? { research } : {}), counts: inboxCounts(tasks, prompts), ...(page.paged ? { total: page.total, offset: Math.max(0, Math.floor(Number(req.query.offset)) || 0) } : {}) };
     const ans = (summary ? summaryDeltas : deltas).answer(head, page.items.map(shape), since);
     if (ans.delta) return reply.header("cache-control", "no-store").type("application/json; charset=utf-8").send(ans.body);

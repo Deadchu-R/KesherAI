@@ -7,6 +7,7 @@
  * Everything here is plain data and small validators, with no Node or browser API, so the Worker, the PC (core) and
  * the phone page share one copy.
  */
+import { cleanTimeLeft } from "./hub-time.js";
 import { cleanAgentLabel, type AgentLabel } from "./agent-label.js";
 import { cleanBuiltNote } from "./built-note.js";
 import { parseAssignTo, type AssignTo } from "./task-assign.js";
@@ -103,9 +104,9 @@ export function cleanDeviceKind(x: unknown): HubDeviceKind {
 }
 
 /** What a sealed envelope carries (the hub routes by this; the content stays sealed). */
-export type SealedKind = "task" | "progress" | "result" | "cancel" | "approval_request" | "approval_answer" | "cloud" | "cloud_started" | "agent_event" | "inbox_task" | "approvals" | "command" | "command_result" | "ask_note" | "board" | "relays" | "providers" | "quotas" | "claude_work" | "connector_query" | "connector_answer" | "taskchat" | "taskchat_answer" | "taskchat_partial" | "research_part" | "research_outbox" | "research_lease" | "companion_cmd" | "companion_result";
+export type SealedKind = "task" | "progress" | "result" | "cancel" | "approval_request" | "approval_answer" | "cloud" | "cloud_started" | "agent_event" | "inbox_task" | "approvals" | "command" | "command_result" | "ask_note" | "board" | "time_left" | "relays" | "providers" | "quotas" | "claude_work" | "connector_query" | "connector_answer" | "taskchat" | "taskchat_answer" | "taskchat_partial" | "research_part" | "research_outbox" | "research_lease" | "companion_cmd" | "companion_result";
 
-const SEALED_KINDS: readonly SealedKind[] = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "providers", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "taskchat_partial", "research_part", "research_outbox", "research_lease", "companion_cmd", "companion_result"];
+const SEALED_KINDS: readonly SealedKind[] = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "time_left", "relays", "providers", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "taskchat_partial", "research_part", "research_outbox", "research_lease", "companion_cmd", "companion_result"];
 
 /** A message the hub relays without reading: `ct` is AES-GCM under a key only the two devices can derive. */
 export interface SealedEnvelope {
@@ -280,6 +281,8 @@ export type SealedBody =
   | ({ type: "inbox_task" } & HubInboxTask)
   /** The PC's shared task board, whole (the newest snapshot replaces the last; see {@link fitBoard}). */
   | { type: "board"; rev: number; items: HubBoardItem[]; doneTotal: number; at: number }
+  /** The PC's time left (per category, with ranges) and what a typed deadline is planned from; see hub-time.ts. */
+  | ({ type: "time_left"; at: number } & import("./hub-time.js").HubTimeLeft)
   /** The newest ask, for the phone's notification with buttons (see {@link SealedEnvelope.note}); `waiting`: the whole count. */
   | { type: "ask_note"; ask: HubAskNote; waiting: number }
   /**
@@ -587,6 +590,7 @@ export const BODY_FOR_KIND: Record<SealedKind, SealedBody["type"]> = {
   command_result: "command_result",
   ask_note: "ask_note",
   board: "board",
+  time_left: "time_left",
   relays: "relays",
   providers: "providers",
   quotas: "quotas",
@@ -857,6 +861,10 @@ export function parseSealedBody(x: unknown, kind: SealedKind): SealedBody | null
       if (!Array.isArray(b.items)) return null;
       const items = b.items.slice(0, HUB_LIMITS.boardActive + HUB_LIMITS.boardDone).map(cleanBoardItem).filter((i): i is HubBoardItem => !!i);
       return { type: "board", rev: num(b.rev), items, doneTotal: Math.max(num(b.doneTotal), items.filter((i) => i.status === "done").length), at: num(b.at) };
+    }
+    case "time_left": {
+      const t = cleanTimeLeft(b.rollup, b.plan);
+      return t ? { type: "time_left", ...t, at: num(b.at) } : null;
     }
     case "relays":
       return { type: "relays", keys: cleanRelayKeys(b.keys), at: num(b.at) };

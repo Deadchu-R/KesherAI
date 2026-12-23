@@ -11,6 +11,7 @@ import { CompanionDesk } from "./companion.js";
 import { dropLocalPush } from "./push.js";
 import { get, put, type PcKeys } from "./kv.js";
 import type { TaskChatAnswer, TaskChatPartial } from "../../../packages/shared/src/hub-task-chat.js";
+import type { HubTimeLeft } from "../../../packages/shared/src/hub-time.js";
 import { DEFAULT_OPT_IN, HUB_LIMITS, syncPinger, type HubClaudeRunning, type HubProvider, type HubClaudeSession, type SealedBody, type HubApproval, type HubBoardCommand, type HubBoardItem, type HubCommandAction, type HubExecutor, type HubInboxTask, type HubFrame, type HubIfOffline, type HubPresence, type HubRefusal, type SealedEnvelope } from "../../../packages/shared/src/hub-protocol.js";
 import { chooseRoute, type RouteDecision } from "../../../packages/shared/src/hub-route.js";
 import { applyAgentBatch, RUN_STARTING_MS, runStarting, type AgentCard } from "../../../packages/shared/src/hub-agents.js";
@@ -205,6 +206,8 @@ export class HubDevice {
   boardActions = new Map<string, { commandId: string; result?: { ok: boolean; text: string; at: number } }>();
   /** Each PC's providers and what is left of them (its newest sealed `quotas` snapshot, in memory; quotas.ts shows it). */
   quotas = new Map<string, { items: ProviderQuota[]; at: number }>();
+  /** Each PC's last time-left snapshot (kept in memory only). */
+  timeLeft = new Map<string, HubTimeLeft & { at: number }>();
   /** Each PC's agents' work list (its newest sealed `claude_work` snapshot, in memory; claude-work.ts shows it). */
   claudeWork = new Map<string, { sessions: HubClaudeSession[]; running: HubClaudeRunning[]; at: number }>();
   /** Run / Cancel sent for a task (by task id): waiting for the PC's answer, then its answer (in memory only). */
@@ -967,6 +970,7 @@ export class HubDevice {
     if (body.type === "approvals") return this.onApprovals(env.from, body.items, body.at);
     if (body.type === "board") return this.onBoard(env.from, body.items, body.doneTotal, body.rev, body.at);
     if (body.type === "quotas") return this.onQuotas(env.from, body.items, body.at);
+    if (body.type === "time_left") return this.onTimeLeft(env.from, { rollup: body.rollup, ...(body.plan ? { plan: body.plan } : {}), at: body.at });
     if (body.type === "claude_work") return this.onClaudeWork(env.from, body.sessions, body.running ?? [], body.at);
     if (body.type === "taskchat_answer") return void (env.from && this.chatListener?.(env.from, body));
     if (body.type === "taskchat_partial") return void (env.from && this.chatPartialListener?.(env.from, body));
@@ -1014,6 +1018,13 @@ export class HubDevice {
     const last = this.quotas.get(from);
     if (last && last.at > at) return;
     this.quotas.set(from, { items, at });
+    this.changed();
+  }
+
+  private onTimeLeft(from: string, snap: HubTimeLeft & { at: number }): void {
+    const last = this.timeLeft.get(from);
+    if (last && last.at > snap.at) return;
+    this.timeLeft.set(from, snap);
     this.changed();
   }
 

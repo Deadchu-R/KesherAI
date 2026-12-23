@@ -111,6 +111,8 @@ export interface ClaudeState {
   plan?: string;
   /** The last quota reading with its time (absent: none yet). */
   quota?: ClaudeQuota;
+  /** The measured quota cost per agent-hour (quota-cost.ts), or how far the measurement got. */
+  cost?: import("./quota-cost.js").ClaudeCostMeasure;
   /** Why no Claude task starts now, and until when (absent: it can start). */
   blocked?: { why: string; until?: number };
   /** Tasks started today. */

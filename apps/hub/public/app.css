@@ -353,3 +353,10 @@ button.nowrow { cursor: pointer; } button.nowrow:hover { background: #1e1e22; }
 .claude-work .cw-pending { opacity: .8; }
 .claude-work .cw-run { flex-wrap: wrap; row-gap: 2px; }
 .claude-work .cw-stuck { border-color: #8a6a1a; color: #f0c05a; }
+/* Time left (time-left.ts). */
+.time-left { padding: 10px 12px; margin-bottom: 10px; min-width: 0; overflow-wrap: anywhere; }
+.time-left .btn { display: block; width: 100%; min-height: 44px; white-space: normal; text-align: start; padding: 8px 10px; }
+.time-left .inp { display: block; min-height: 44px; margin-top: 4px; }
+.time-left .tl-pick { display: flex; align-items: center; gap: 8px; min-height: 44px; }
+.time-left .tl-pick input { width: 20px; height: 20px; flex: none; }
+.time-left .tl-pick span { min-width: 0; }

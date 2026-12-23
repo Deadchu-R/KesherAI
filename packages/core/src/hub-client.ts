@@ -22,6 +22,8 @@ import {
   type ConnectorAnswer,
   type ConnectorQuery,
   estimateTaskSteps,
+  packTimeLeft,
+  type InboxEta,
   exportPrivateJwk,
   fitApprovals,
   HUB_LIMITS,
@@ -226,6 +228,8 @@ export interface HubClientDeps {
   researchModes?: ConnectorDeps["researchModes"];
   workItems?: ConnectorDeps["workItems"];
   planClaude?: ConnectorDeps["planClaude"];
+  /** The time left and the deadline planner's data, as the task list carries them (for the hub page). */
+  timeLeft?: () => Promise<InboxEta>;
   /** A task's review for `kesher_task` (read only; see {@link ConnectorDeps}). */
   review?: ConnectorDeps["review"];
   /** The "Model jobs" view (comfy-jobs.ts; see {@link ConnectorDeps}). */
@@ -1403,12 +1407,18 @@ export class HubClient {
         this.boardKey = "";
         this.boardTo.clear();
         this.boardOff = false;
+        this.timeOff = false;
+        this.timeKey = "";
+        this.timeTo.clear();
         this.quotasKey = "";
         this.quotasSentAt = 0;
         this.quotasTo.clear();
         this.quotasOff = false;
         clearInterval(this.quotasTimer);
-        this.quotasTimer = setInterval(() => void this.reportQuotas().catch(() => undefined), QUOTAS_MS);
+        this.quotasTimer = setInterval(() => {
+          void this.reportQuotas().catch(() => undefined);
+          void this.reportTimeLeft().catch(() => undefined);
+        }, QUOTAS_MS);
         this.quotasTimer.unref?.();
         this.workKey = "";
         this.workTo.clear();
@@ -1555,6 +1565,7 @@ export class HubClient {
         void this.reportInbox().catch(() => undefined);
         void this.reportBoard().catch(() => undefined);
         void this.reportQuotas().catch(() => undefined);
+        void this.reportTimeLeft().catch(() => undefined);
         void this.reportClaudeWork().catch(() => undefined);
         // The hub may have restarted or the outbox changed while away: publish it again.
         void this.pushResearchOutbox(true).catch(() => undefined);
@@ -1572,6 +1583,7 @@ export class HubClient {
         void this.sendApprovals().catch(() => undefined);
         void this.reportBoard().catch(() => undefined);
         void this.reportQuotas().catch(() => undefined);
+        void this.reportTimeLeft().catch(() => undefined);
         void this.reportClaudeWork().catch(() => undefined);
         void this.sendRelays().catch(() => undefined);
         void this.sendProviders().catch(() => undefined);
@@ -1592,6 +1604,7 @@ export class HubClient {
         // An older hub does not know the board snapshot (it cannot read the frame): the board is not sent again on this link.
         if (f.code === "bad-frame" && Date.now() - this.boardSentAt < 10_000) this.boardOff = true;
         if (f.code === "bad-frame" && Date.now() - this.quotasTriedAt < 10_000) this.quotasOff = true;
+        if (f.code === "bad-frame" && Date.now() - this.timeSentAt < 10_000) this.timeOff = true;
         return;
       default:
         return;
@@ -2073,6 +2086,41 @@ export class HubClient {
     this.boardSentAt = at;
     for (const p of to) await this.sendSealed(p.id, "board", { type: "board", rev: board.rev, ...snap, at }, HUB_LIMITS.approvalTtl);
   }
+
+  /**
+   * Sends the time left to the owner's online phones and hub pages: when it changed (at most every 5 minutes), and at
+   * once to a phone that just came on.
+   */
+  async reportTimeLeft(): Promise<void> {
+    if (!this.deps.timeLeft || !this.linked || !this.s.deviceId || this.timeOff || this.timeBusy) return;
+    const phones = this.devices.filter((d) => d.kind === "phone" && d.online && d.id !== this.s.deviceId);
+    for (const id of this.timeTo) if (!phones.some((p) => p.id === id)) this.timeTo.delete(id);
+    const fresh = phones.filter((p) => !this.timeTo.has(p.id));
+    if (!phones.length || (!fresh.length && Date.now() - this.timeSentAt < 5 * 60_000)) return;
+    this.timeBusy = true;
+    try {
+      const eta = await this.deps.timeLeft();
+      if (!eta.rollup) return;
+      const snap = packTimeLeft(eta.rollup, eta.plan);
+      const at = Date.now();
+      // Clock times and the reading's time move every minute and are not a change.
+      const key = createHash("sha256").update(JSON.stringify(snap, (k, v: unknown) => (k === "etaAt" || k === "at" ? 0 : v))).digest("base64url").slice(0, 16);
+      const to = key !== this.timeKey ? phones : fresh;
+      this.timeKey = key;
+      for (const p of phones) this.timeTo.add(p.id);
+      if (!to.length) return;
+      this.timeSentAt = at;
+      for (const p of to) await this.sendSealed(p.id, "time_left", { type: "time_left", ...snap, at }, HUB_LIMITS.approvalTtl);
+    } finally {
+      this.timeBusy = false;
+    }
+  }
+
+  private timeOff = false;
+  private timeBusy = false;
+  private timeKey = "";
+  private timeSentAt = 0;
+  private timeTo = new Set<string>();
 
   /**
    * Reports what is left of each provider (provider-quotas.ts) to the owner's online phones and hub pages: one sealed

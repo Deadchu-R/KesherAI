@@ -91,7 +91,7 @@ export function planDataOf(items: readonly OpenWorkItem[], tasks: readonly Inbox
 }
 
 /** The measured Claude quota and the percents KesherAI stops at. */
-export type PlanClaude = Pick<PlanData, "quota" | "ceilings">;
+export type PlanClaude = Pick<PlanData, "quota" | "ceilings" | "measuring">;
 
 /**
  * The work list's open items, read and parsed at most every 10 minutes (the read goes through git). `now` never waits:
