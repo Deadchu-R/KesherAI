@@ -1,4 +1,5 @@
 /** Golden cases for agent/prompt.rs (K121). Made-up data only. */
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";

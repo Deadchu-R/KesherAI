@@ -63,7 +63,7 @@ async function main(): Promise<void> {
     });
     session.send(s.text);
     await done;
-    const told = events.map((e) => {
+    const told = events.filter((e) => e.type !== "usage").map((e) => { // usage is not ported, and its times vary
       const { seq: _seq, at: _at, ...rest } = e;
       for (const key of ["requestId", "questionId"]) if (rest[key]) rest[key] = ids.get(rest[key]) ?? ids.set(rest[key], `id${ids.size + 1}`).get(rest[key])!;
       return rest;
