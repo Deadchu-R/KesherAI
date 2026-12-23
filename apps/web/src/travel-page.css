@@ -42,3 +42,10 @@
   .tfull[data-view="dates"] .tfull-body section:not([data-part="dates"]),
   .tfull[data-view="map"] .tfull-body section:not([data-part="map"]) { display: none; }
 }
+/* Saved places (PlacesTab.tsx). */
+.places textarea { width: 100%; box-sizing: border-box; min-width: 0; resize: vertical; }
+.places-found, .places-country { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.places-title { font-size: 16px; margin: var(--sp-2) 0 0; }
+.places-country h3, .places-country h4 { margin: 0; }
+.places-row { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; min-width: 0; min-height: 40px; overflow-wrap: anywhere; }
+.places-row input { flex: none; width: auto; }

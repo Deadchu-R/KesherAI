@@ -5,8 +5,8 @@
  */
 
 /** The tabs of the page (`map`: the personal place map, PlaceMap.tsx). */
-export type TravelTab = "flights" | "full" | "stays" | "tours" | "link" | "saved" | "map";
-export const TRAVEL_TABS: readonly TravelTab[] = ["flights", "stays", "tours", "link", "saved", "map", "full"];
+export type TravelTab = "places" | "flights" | "full" | "stays" | "tours" | "link" | "saved" | "map";
+export const TRAVEL_TABS: readonly TravelTab[] = ["flights", "stays", "tours", "link", "saved", "map", "full", "places"];
 
 /** What can be wrong with a form (shown by the page in Hebrew or English). */
 export type TravelFormError = "from-to" | "same-airport" | "date-needed" | "month-needed" | "date-order" | "date-past" | "city-needed" | "url-invalid" | "hubs-many" | "kids-ages";
@@ -208,8 +208,8 @@ export const CHAT_CONTEXT_MAX = 6000;
  */
 export function chatContext(tab: TravelTab, output: string, he: boolean): string {
   const what = he
-    ? { flights: "חיפוש טיסות", full: "השוואה מלאה", stays: "חיפוש לינה", tours: "חיפוש סיורים", link: "טיול מקישור", saved: "האפשרויות השמורות", map: "המפה האישית שלי" }[tab]
-    : { flights: "a flights search", full: "a full comparison", stays: "a stays search", tours: "a tours search", link: "a trip from a link", saved: "the saved options", map: "my personal map" }[tab];
+    ? { flights: "חיפוש טיסות", full: "השוואה מלאה", places: "מקומות ששמרתי", stays: "חיפוש לינה", tours: "חיפוש סיורים", link: "טיול מקישור", saved: "האפשרויות השמורות", map: "המפה האישית שלי" }[tab]
+    : { flights: "a flights search", full: "a full comparison", places: "saved places", stays: "a stays search", tours: "a tours search", link: "a trip from a link", saved: "the saved options", map: "my personal map" }[tab];
   const text = output.length > CHAT_CONTEXT_MAX ? `${output.slice(0, CHAT_CONTEXT_MAX)}…` : output;
   const ask = he ? "עזור לי לבחור ולתכנן מכאן. אתה רק מחפש: בלי הזמנה ובלי תשלום." : "Help me choose and plan from here. You only search: no booking and no payment.";
   return he ? `זו תוצאה של ${what} מדף הטיולים:\n\n${text}\n\n${ask}` : `This is the result of ${what} from the Travel page:\n\n${text}\n\n${ask}`;

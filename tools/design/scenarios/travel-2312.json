@@ -2055,6 +2055,352 @@
      "waitMs": 500
     }
    ]
+  },
+  {
+   "id": "TravelSavedPlacesHe",
+   "title": "טיולים: מקומות ששמרתי — הדבקת טקסט, סימון ושמירה",
+   "titleEn": "Travel: Saved places — paste, tick and save",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 2000
+   },
+   "mocks": [
+    {
+     "url": "**/api/travel",
+     "method": "GET",
+     "json": {
+      "keys": {
+       "amadeus": true,
+       "duffel": false,
+       "travelpayouts": true
+      },
+      "amadeusHost": "production",
+      "origin": "TLV",
+      "everyHours": 6,
+      "dropPercent": 8,
+      "dropShekel": 150,
+      "maxWatches": 10,
+      "maxPollsPerDay": 6,
+      "rate": {
+       "USD": 3.62,
+       "EUR": 3.95,
+       "date": "2026-11-27",
+       "source": "Bank of Israel"
+      },
+      "watches": [
+       {
+        "id": "w1",
+        "kind": "flight",
+        "label": "TLV→ROM 2027-03-10",
+        "maxIls": 1200,
+        "paused": false,
+        "expired": false,
+        "lastIls": 1184,
+        "firstIls": 1290,
+        "lowestIls": 1184,
+        "carrier": "Wizz Air",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 2,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795879500000,
+          "ils": 1290
+         },
+         {
+          "at": 1795965900000,
+          "ils": 1184
+         }
+        ]
+       },
+       {
+        "id": "w2",
+        "kind": "stay",
+        "label": "Rome 2027-03-10→13",
+        "maxIls": null,
+        "paused": true,
+        "expired": false,
+        "lastIls": 2280,
+        "firstIls": 2280,
+        "lowestIls": 2280,
+        "carrier": "",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 0,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795965900000,
+          "ils": 2280
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/travel/places",
+     "method": "GET",
+     "json": {
+      "places": [
+       {
+        "id": "p1",
+        "name": "Roscioli",
+        "kind": "food",
+        "city": "Rome",
+        "country": "Italy",
+        "note": "",
+        "source": ""
+       },
+       {
+        "id": "p2",
+        "name": "Pantheon",
+        "kind": "sight",
+        "city": "Rome",
+        "country": "Italy",
+        "note": "",
+        "source": ""
+       },
+       {
+        "id": "p3",
+        "name": "עגלת הקפה בשער הגיא",
+        "kind": "cafe",
+        "city": "ירושלים",
+        "country": "ישראל",
+        "note": "",
+        "source": ""
+       }
+      ],
+      "max": 500
+     }
+    },
+    {
+     "url": "**/api/travel/places/find",
+     "method": "POST",
+     "json": {
+      "status": "ok",
+      "source": "",
+      "places": [
+       {
+        "name": "Roscioli",
+        "kind": "food",
+        "city": "Rome",
+        "country": "Italy",
+        "sure": true
+       },
+       {
+        "name": "Trevi",
+        "kind": "sight",
+        "city": "Rome",
+        "country": "Italy",
+        "sure": false
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".travel-grid"
+    },
+    {
+     "click": ".tabs button:nth-child(8)"
+    },
+    {
+     "wait": ".places"
+    },
+    {
+     "fill": ".places textarea",
+     "value": "Best carbonara in Rome is at Roscioli"
+    },
+    {
+     "click": ".places .travel-go"
+    },
+    {
+     "wait": ".places-found"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "TravelSavedPlacesEn",
+   "title": "טיולים: מקומות ששמרתי — הדבקת טקסט, סימון ושמירה",
+   "titleEn": "Travel: Saved places — paste, tick and save",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1400,
+    "phone": 2000
+   },
+   "mocks": [
+    {
+     "url": "**/api/travel",
+     "method": "GET",
+     "json": {
+      "keys": {
+       "amadeus": true,
+       "duffel": false,
+       "travelpayouts": true
+      },
+      "amadeusHost": "production",
+      "origin": "TLV",
+      "everyHours": 6,
+      "dropPercent": 8,
+      "dropShekel": 150,
+      "maxWatches": 10,
+      "maxPollsPerDay": 6,
+      "rate": {
+       "USD": 3.62,
+       "EUR": 3.95,
+       "date": "2026-11-27",
+       "source": "Bank of Israel"
+      },
+      "watches": [
+       {
+        "id": "w1",
+        "kind": "flight",
+        "label": "TLV→ROM 2027-03-10",
+        "maxIls": 1200,
+        "paused": false,
+        "expired": false,
+        "lastIls": 1184,
+        "firstIls": 1290,
+        "lowestIls": 1184,
+        "carrier": "Wizz Air",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 2,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795879500000,
+          "ils": 1290
+         },
+         {
+          "at": 1795965900000,
+          "ils": 1184
+         }
+        ]
+       },
+       {
+        "id": "w2",
+        "kind": "stay",
+        "label": "Rome 2027-03-10→13",
+        "maxIls": null,
+        "paused": true,
+        "expired": false,
+        "lastIls": 2280,
+        "firstIls": 2280,
+        "lowestIls": 2280,
+        "carrier": "",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 0,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795965900000,
+          "ils": 2280
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/travel/places",
+     "method": "GET",
+     "json": {
+      "places": [
+       {
+        "id": "p1",
+        "name": "Roscioli",
+        "kind": "food",
+        "city": "Rome",
+        "country": "Italy",
+        "note": "",
+        "source": ""
+       },
+       {
+        "id": "p2",
+        "name": "Pantheon",
+        "kind": "sight",
+        "city": "Rome",
+        "country": "Italy",
+        "note": "",
+        "source": ""
+       },
+       {
+        "id": "p3",
+        "name": "עגלת הקפה בשער הגיא",
+        "kind": "cafe",
+        "city": "ירושלים",
+        "country": "ישראל",
+        "note": "",
+        "source": ""
+       }
+      ],
+      "max": 500
+     }
+    },
+    {
+     "url": "**/api/travel/places/find",
+     "method": "POST",
+     "json": {
+      "status": "ok",
+      "source": "",
+      "places": [
+       {
+        "name": "Roscioli",
+        "kind": "food",
+        "city": "Rome",
+        "country": "Italy",
+        "sure": true
+       },
+       {
+        "name": "Trevi",
+        "kind": "sight",
+        "city": "Rome",
+        "country": "Italy",
+        "sure": false
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".travel-grid"
+    },
+    {
+     "click": ".tabs button:nth-child(8)"
+    },
+    {
+     "wait": ".places"
+    },
+    {
+     "fill": ".places textarea",
+     "value": "Best carbonara in Rome is at Roscioli"
+    },
+    {
+     "click": ".places .travel-go"
+    },
+    {
+     "wait": ".places-found"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
   }
  ]
 }

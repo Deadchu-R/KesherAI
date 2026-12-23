@@ -26,6 +26,8 @@ import "../travel-page.css";
 const FlightsPanel = lazy(() => import("../FlightsSurface").then((m) => ({ default: m.FlightsPanel })));
 /** The full compare view, its own chunk. */
 const TravelFull = lazy(() => import("../TravelFull").then((m) => ({ default: m.TravelFull })));
+/** The saved places, their own chunk. */
+const PlacesTab = lazy(() => import("../PlacesTab").then((m) => ({ default: m.PlacesTab })));
 /** The personal place map, its own chunk (its tile reader and canvas drawing load only when the tab opens). */
 const PlaceMap = lazy(() => import("../PlaceMap").then((m) => ({ default: m.PlaceMap })));
 
@@ -425,6 +427,7 @@ function Watches({ st, reload }: { st: TravelState; reload: () => void }) {
 const TAB_LABEL: Record<TravelTab, () => string> = {
   flights: () => `✈ ${L("טיסות", "Flights")}`,
   full: () => `⇄ ${L("השוואה מלאה", "Compare view")}`,
+  places: () => `📌 ${L("מקומות ששמרתי", "Saved places")}`,
   stays: () => `🛏 ${L("לינה", "Stays")}`,
   tours: () => `🏛 ${L("סיורים", "Tours")}`,
   link: () => `🔗 ${L("מקישור", "From a link")}`,
@@ -472,6 +475,7 @@ export function TravelPage() {
         <>
           {tab === "flights" && <FlightsTab key={seed} st={st} reload={load} init={pre?.tab === "flights" ? pre.flights : undefined} />}
           {tab === "full" && <Suspense fallback={null}><TravelFull key={seed} origin={st.origin} init={pre?.tab === "full" ? pre.full : undefined} /></Suspense>}
+          {tab === "places" && <Suspense fallback={null}><PlacesTab key={seed} /></Suspense>}
           {tab === "stays" && <StaysTab key={seed} init={pre?.tab === "stays" ? pre.stays : undefined} />}
           {tab === "tours" && <ToursTab key={seed} init={pre?.tab === "tours" ? pre.tours : undefined} />}
           {tab === "link" && <LinkTab />}
