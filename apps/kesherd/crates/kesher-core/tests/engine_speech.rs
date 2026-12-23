@@ -39,6 +39,21 @@ fn answer(function: &str, i: &Value) -> Value {
             let listed = |folder: &str| if folder == "vae" { vec!["deep/v.pt".to_string()] } else { vec![] };
             Value::Obj(with_checkpoints(flow, &[("1", "m.safetensors"), ("7", "m.safetensors")], &names, &available, &listed))
         }
+        "editFlow" => {
+            let mut answers = i.get("answers").and_then(Vec::<String>::from_value).expect("answers").into_iter();
+            let mut sent = Vec::new();
+            let result = edit_flow::<()>(i.get("flow").expect("flow"), "bigger", i.get("nodes").expect("nodes"), &mut |m| {
+                sent.push(Value::Arr(m.iter().map(|(role, text)| Value::Arr(vec![Value::text(*role), Value::text(text)])).collect()));
+                answers.next().ok_or(())
+            });
+            Value::Arr(vec![Value::Arr(sent), result.map_or(Value::Null, |(flow, note)| Value::Arr(vec![flow, Value::Str(note)]))])
+        }
+        "flowState" => {
+            let id = i.get("id").expect("id");
+            let flow = ready_flows(&mut || 7).into_iter().find(|f| f.get("id") == Some(id)).expect("flow");
+            let (ready, downloading, gb) = flow_state(&flow, &|_| false, &|_| false);
+            Value::Arr(vec![Value::Bool(ready), Value::Bool(downloading), Value::number(gb)])
+        }
         other => panic!("unknown function {other}"),
     }
 }

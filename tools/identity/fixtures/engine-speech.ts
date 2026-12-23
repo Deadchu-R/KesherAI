@@ -1,7 +1,9 @@
 /** Golden fixtures of whisper.ts, comfy-edit.ts and comfy-flows.ts for tests/engine_speech.rs (K131, K133). Made up. */
-import { checkFlow, jsonFrom } from "../../../packages/core/src/comfy-edit.js";
-import { withCheckpoints } from "../../../packages/core/src/comfy-flows.js";
+import { checkFlow, editFlow, jsonFrom } from "../../../packages/core/src/comfy-edit.js";
+import { flowState, readyFlows, withCheckpoints } from "../../../packages/core/src/comfy-flows.js";
 import * as W from "../../../packages/core/src/whisper.js";
+import { writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { writeGolden } from "../golden.mjs";
 
 const cases: unknown[] = [];
@@ -38,5 +40,25 @@ for (const text of ['{"a":1}', 'sure <think>{"no":1}</think> here {"a":{"b":2}} 
 const flow = { flow: { "1": { class_type: "Load", inputs: { ckpt_name: "m.safetensors" } }, "2": { class_type: "Vae", inputs: {} } }, checkpoints: { "1": "m.safetensors", "7": "m.safetensors" }, names: [{ node: "2", input: "vae_name", folder: "vae", file: "v.pt" }, { node: "1", input: "x", folder: "none", file: "v.pt" }] };
 for (const available of [["sub\\m.safetensors"], ["other"], ["dir/m.safetensors", "m.safetensors"]]) {
   add("withCheckpoints", { ...flow, available }, withCheckpoints(flow as never, available, { vae: ["deep/v.pt"] }));
+}
+const info = { input: { required: { ckpt_name: [["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m"]], text: ["STRING", { multiline: true }], n: ["INT"], o: {}, e: [] }, optional: { x: "IMAGE" } }, output: ["MODEL", "CLIP"] };
+const known = { CheckpointLoaderSimple: info, Mine: { input: {} }, KSampler: { output: [] }, VAEDecode: {} };
+const good = JSON.stringify({ note: "done", flow: { "2": { class_type: "Mine", inputs: {} } } });
+const start = { "10": { class_type: "Mine", inputs: { b: 1, "2": ["3", 0] } }, "3": { class_type: "CheckpointLoaderSimple", inputs: {} }, z: { class_type: "Gone", inputs: {} } };
+for (const answers of [[good], ["nothing", good], ['{"flow":{"1":{"class_type":"No","inputs":{}}}}', '{"note":5,"flow":{}}'], ["x", "y"], ['{"a":1}', "null"]]) {
+  const sent: unknown[] = [];
+  let n = 0;
+  const result = await editFlow(start, "bigger", known as never, async (m) => {
+    sent.push(m.map((x) => [x.role, x.content]));
+    return answers[n++]!;
+  }).then((r) => [r.flow, r.note], () => null);
+  add("editFlow", { flow: start, nodes: known, answers }, [sent, result]);
+}
+const ready = readyFlows();
+for (const f of ready) for (const node of Object.values(f.flow)) if (typeof node.inputs.seed === "number") node.inputs.seed = 0;
+writeFileSync(fileURLToPath(new URL("../../../apps/kesherd/crates/kesher-core/src/engines/ready_flows.json", import.meta.url)), `${JSON.stringify(ready)}\n`);
+for (const f of ready) {
+  const state = flowState(f, "/nowhere-made-up", { list: () => [] } as never);
+  add("flowState", { id: f.id }, [state.ready, state.downloading, state.missingGb]);
 }
 writeGolden("engine-speech", cases);
