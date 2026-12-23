@@ -43,6 +43,26 @@ test("pace: measured with three finished tasks of a size, else from all, else th
   assert.deepEqual([p.S.minutes, p.S.basis, p.M.minutes, p.M.basis, p.L.minutes], [20, "measured", 20, "scaled", 50]);
 });
 
+test("ranges: the likely time and 90% from the actual times; a hung run is capped; a set adds up by spread", () => {
+  const p = sizePace([10, 10, 10, 10, 20, 20, 20, 20, 30, 1000].map((m) => run("M", m)));
+  assert.deepEqual([p.M.minutes, p.M.p90], [20, 30]);
+  assert.ok(p.M.mean < 30);
+  const one = workRollup(items.filter((i) => i.size === "M").slice(0, 1), [], p, 0).total;
+  assert.deepEqual([one.estMinutes, one.highMinutes], [20, 30]);
+  const all = workRollup(items, [], p, 0);
+  assert.ok(all.total.highMinutes > all.total.estMinutes);
+  assert.ok(all.total.highMinutes <= all.total.p90Sum);
+  // With no history the range is the stated assumption.
+  const none = workRollup(items.filter((i) => i.size === "M").slice(0, 1), [], pace, 0).total;
+  assert.deepEqual([none.estMinutes, none.highMinutes], [35, 70]);
+});
+
+test("a finished task changes the next answer (recalculated from actual times)", () => {
+  const before = workRollup(items, [], sizePace([]), 0).total.estMinutes;
+  const after = workRollup(items, [], sizePace([run("S", 5), run("M", 5), run("L", 5)]), 0).total.estMinutes;
+  assert.ok(after < before);
+});
+
 test("rollup: tasks by their own estimate, items by size, nothing twice, waiting never timed", () => {
   const covered = { id: "r-20261223-1", status: "waiting", goal: `x\nWORK_LIST item: ${items[0]!.id}`, category: "0a", runMinutes: 7 };
   const x = workRollup(items, [covered], pace, 1000);
@@ -62,7 +82,7 @@ test("a set of categories: one summed total with the waiting count, asked throug
   assert.deepEqual(set, ["0a", "redesign", "models"]);
   const sum = sumRows(x.categories.filter((c) => (set as string[]).includes(c.category)), 0);
   assert.deepEqual([sum.estMinutes, sum.waiting], [x.total.estMinutes, x.total.waiting]);
-  assert.match(rollupText(x, parseCategorySet("0a,16")), /Selected set \(0a autonomy \+ 16 redesign\): ~1 h 25 min/);
+  assert.match(rollupText(x, parseCategorySet("0a,16")), /Selected set \(0a autonomy \+ 16 redesign\): likely ~1 h 25 min/);
   const q = parseConnectorQuery({ queryId: "q-12345678", op: "tasks", categories: "0a,16" });
   assert.deepEqual(q?.categories, ["0a", "redesign"]);
   assert.deepEqual(parseConnectorQuery(q)?.categories, ["0a", "redesign"]);

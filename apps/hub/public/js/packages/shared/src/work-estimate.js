@@ -16,21 +16,45 @@ export const MIN_SIZE_SAMPLES = 3;
 export const DEFAULT_SIZE_MINUTES = { S: 15, M: 35, L: 90 };
 /** When a size has too few samples but others were measured: this many times the average of every measured task. */
 const SCALE = { S: 0.5, M: 1, L: 2.5 };
+/** Finished runs a provider needs for a size before its own spread is used. */
+export const MIN_PROVIDER_SAMPLES = 5;
+/** A run longer than this many times the median counts as that long (a hung run must not stretch every range). */
+const CAP = 5;
+/** With no measured spread, "90% by" is taken as this many times the likely time (an assumption, said on screen). */
+export const DEFAULT_HIGH_FACTOR = 2;
+/** The 90th percentile of a normal distribution, for a sum of many runs. */
+const Z90 = 1.2816;
+/** The pace of one size from its samples (minutes); `scale` turns all runs into a guess for a size. */
+function paceFrom(samples, scale, basis, count) {
+    const mid = Math.max(1, median(samples) * scale);
+    const capped = samples.map((x) => Math.min(x * scale, mid * CAP));
+    const mean = capped.reduce((a, x) => a + x, 0) / capped.length;
+    const variance = capped.reduce((a, x) => a + (x - mean) ** 2, 0) / capped.length;
+    const sorted = [...capped].sort((a, b) => a - b);
+    const p90 = Math.max(mid, sorted[Math.ceil(sorted.length * 0.9) - 1]);
+    return { minutes: mid, mean: Math.max(1, mean), variance, p90, basis, samples: count };
+}
+/** The pace when nothing was measured: the default, with an assumed spread. */
+function defaultPace(size, count) {
+    const m = DEFAULT_SIZE_MINUTES[size];
+    const high = m * DEFAULT_HIGH_FACTOR;
+    return { minutes: m, mean: m, variance: ((high - m) / Z90) ** 2, p90: high, basis: "default", samples: count };
+}
 /**
- * The average run time (median, so one hung run does not decide) of finished tasks of each size.
+ * The run time of finished tasks of each size: median, mean, spread and 90th percentile of the actual times.
  *
  * @param runs - Finished runs with their task's size.
  */
 export function sizePace(runs) {
     const real = runs.filter(isRealRun);
-    const all = median(real.map((r) => r.ms)) / 60_000;
+    const all = real.map((r) => r.ms / 60_000);
     const one = (size) => {
-        const own = real.filter((r) => r.size === size).map((r) => r.ms);
+        const own = real.filter((r) => r.size === size).map((r) => r.ms / 60_000);
         if (own.length >= MIN_SIZE_SAMPLES)
-            return { minutes: Math.max(1, median(own) / 60_000), basis: "measured", samples: own.length };
-        if (real.length >= MIN_SIZE_SAMPLES)
-            return { minutes: Math.max(1, all * SCALE[size]), basis: "scaled", samples: own.length };
-        return { minutes: DEFAULT_SIZE_MINUTES[size], basis: "default", samples: own.length };
+            return paceFrom(own, 1, "measured", own.length);
+        if (all.length >= MIN_SIZE_SAMPLES)
+            return paceFrom(all, SCALE[size], "scaled", own.length);
+        return defaultPace(size, own.length);
     };
     return { S: one("S"), M: one("M"), L: one("L") };
 }
@@ -148,7 +172,9 @@ export function heldDrafts(items, tasks) {
     }))
         .sort((a, b) => categoryRank(a.category) - categoryRank(b.category));
 }
-const empty = (category) => ({ category, tasks: 0, taskMinutes: 0, items: { S: 0, M: 0, L: 0 }, itemMinutes: 0, open: 0, estMinutes: 0, etaAt: 0, waiting: 0 });
+const empty = (category) => ({ category, tasks: 0, taskMinutes: 0, items: { S: 0, M: 0, L: 0 }, itemMinutes: 0, open: 0, estMinutes: 0, highMinutes: 0, variance: 0, p90Sum: 0, etaAt: 0, waiting: 0 });
+/** "90% by" for a sum: the normal approximation, never above every unit at its own 90th percentile, never below likely. */
+const highOf = (r) => Math.round(Math.max(r.estMinutes, Math.min(r.p90Sum, r.estMinutes + Z90 * Math.sqrt(r.variance))));
 /**
  * Rows added up: the total, or the total of categories chosen together (0a + 0b + 16). One agent at a time.
  *
@@ -158,37 +184,51 @@ const empty = (category) => ({ category, tasks: 0, taskMinutes: 0, items: { S: 0
 export function sumRows(rows, now) {
     const sum = empty("total");
     for (const r of rows) {
-        for (const k of ["tasks", "taskMinutes", "itemMinutes", "open", "estMinutes", "waiting"])
+        for (const k of ["tasks", "taskMinutes", "itemMinutes", "open", "estMinutes", "variance", "p90Sum", "waiting"])
             sum[k] += r[k];
         for (const s of WORK_SIZES)
             sum.items[s] += r.items[s];
         if (r.guess)
             sum.guess = true;
     }
+    sum.highMinutes = rows.length === 1 ? rows[0].highMinutes : highOf(sum);
     sum.etaAt = now + sum.estMinutes * 60_000;
     return sum;
 }
 /** Work the hand-written rough figure stands for (the Rust move): an open list item about it replaces the figure. */
 const ROUGH_COVER = { redesign: /\brust\b|kesherd/i };
+/** A board task's own likely time, spread by how runs of its size (its provider's, when enough) really spread. */
+function taskUnit(t, pace, providers) {
+    const size = t.size ?? DEFAULT_ITEM_SIZE;
+    const p = providers[t.provider ?? ""]?.[size] ?? pace[size];
+    const median = t.runMinutes ?? p.minutes;
+    const k = median / p.minutes;
+    return { task: true, median, mean: p.mean * k, variance: p.variance * k * k, p90: p.p90 * k };
+}
 /**
- * The rollup: per category and overall.
+ * The rollup: per category and overall. One unit alone shows its median and 90th percentile; several add up by their
+ * means and variances.
  *
  * @param items - {@link openWorkItems} of the work list (empty when it could not be read).
  * @param tasks - The board's tasks, open ones with their measured run minutes.
  * @param pace - {@link sizePace}.
  * @param now - ms.
+ * @param providers - Per-provider pace for the sizes it has enough runs of.
  */
-export function workRollup(items, tasks, pace, now) {
+export function workRollup(items, tasks, pace, now, providers = {}) {
     const by = new Map();
+    const units = new Map();
     const row = (c) => by.get(c) ?? by.set(c, empty(c)).get(c);
+    const add = (c, u) => {
+        units.set(c, [...(units.get(c) ?? []), u]);
+    };
     for (const t of tasks) {
         const c = t.category ?? "other";
         if (t.status === "needs-approval" || (t.waitsForOwner && (t.status === "failed" || t.status === "partial")))
             row(c).waiting++;
         else if (ROLLUP_OPEN.has(t.status)) {
-            const r = row(c);
-            r.tasks++;
-            r.taskMinutes += t.runMinutes ?? 0;
+            row(c).tasks++;
+            add(c, taskUnit(t, pace, providers));
         }
     }
     let unmarked = 0;
@@ -201,9 +241,10 @@ export function workRollup(items, tasks, pace, now) {
                 r.waiting++;
             continue;
         }
+        const p = pace[i.size];
         r.items[i.size]++;
-        r.itemMinutes += pace[i.size].minutes;
-        if (pace[i.size].basis !== "measured")
+        add(i.category, { task: false, median: p.minutes, mean: p.mean, variance: p.variance, p90: p.p90 });
+        if (p.basis !== "measured")
             r.guess = true;
         if (ROUGH_COVER[i.category]?.test(i.text))
             r.coversRough = true;
@@ -212,14 +253,19 @@ export function workRollup(items, tasks, pace, now) {
     }
     const categories = [...by.values()].sort((a, b) => categoryRank(a.category) - categoryRank(b.category));
     for (const r of categories) {
-        r.taskMinutes = Math.round(r.taskMinutes);
-        r.itemMinutes = Math.round(r.itemMinutes);
+        const own = units.get(r.category) ?? [];
+        const likely = (u) => (own.length === 1 ? u.median : u.mean);
+        r.taskMinutes = Math.round(own.reduce((a, u) => a + (u.task ? likely(u) : 0), 0));
+        r.itemMinutes = Math.round(own.reduce((a, u) => a + (u.task ? 0 : likely(u)), 0));
         r.open = r.tasks + r.items.S + r.items.M + r.items.L;
         r.estMinutes = r.taskMinutes + r.itemMinutes;
+        r.variance = Math.round(own.reduce((a, u) => a + u.variance, 0));
+        r.p90Sum = Math.round(own.reduce((a, u) => a + u.p90, 0));
+        r.highMinutes = own.length === 1 ? Math.max(r.estMinutes, r.p90Sum) : highOf(r);
         r.etaAt = now + r.estMinutes * 60_000;
     }
     const total = sumRows(categories, now);
-    return { categories, total, pace, unmarked, listRead: items.length > 0 };
+    return { categories, total, pace, unmarked, listRead: items.length > 0, providers };
 }
 const PACE_WORD = { measured: "measured", scaled: "from all finished tasks", default: "default, no history" };
 /** "S ~12 min (measured, 8 tasks), M …", for the connector's text. */
@@ -235,11 +281,15 @@ export function rowParts(r) {
         r.waiting ? `waiting for you: ${r.waiting} (not in the time)` : "",
     ].filter(Boolean).join(" + ");
 }
+/** "likely ~1 h, 90% within ~2 h". */
+function rangeText(r) {
+    return r.estMinutes ? `likely ${minutesText(r.estMinutes)}, 90% within ${minutesText(r.highMinutes)}` : "~0 min";
+}
 /** The rollup as the `kesher_tasks` answer says it. */
 export function rollupText(x, set = []) {
     const name = (c) => (Object.hasOwn(TASK_CATEGORY_NAMES, c) ? `${TITLE_NUMBERS[c] ?? c} ${TASK_CATEGORY_NAMES[c].en}`.replace(/^([a-z]+) \1$/, "$1") : c);
     const picked = sumRows(x.categories.filter((r) => set.includes(r.category)), 0);
-    const chosen = set.length ? ` Selected set (${set.map(name).join(" + ")}): ${minutesText(picked.estMinutes)} = ${rowParts(picked) || "nothing to time"}.` : "";
-    const rows = x.categories.map((r) => `${name(r.category)}: ${minutesText(r.estMinutes)} = ${rowParts(r) || "nothing to time"}`).join("; ");
-    return `${chosen} Time left by category (agent time, one at a time): ${rows}. Total ${minutesText(x.total.estMinutes)} = ${rowParts(x.total)}. Per size: ${paceText(x.pace)}; ${x.unmarked} item(s) with no size mark count as ${DEFAULT_ITEM_SIZE}.`;
+    const chosen = set.length ? ` Selected set (${set.map(name).join(" + ")}): ${rangeText(picked)} = ${rowParts(picked) || "nothing to time"}.` : "";
+    const rows = x.categories.map((r) => `${name(r.category)}: ${rangeText(r)} = ${rowParts(r) || "nothing to time"}`).join("; ");
+    return `${chosen} Time left by category (agent time, one at a time): ${rows}. Total ${rangeText(x.total)} = ${rowParts(x.total)}. Per size: ${paceText(x.pace)}; ${x.unmarked} item(s) with no size mark count as ${DEFAULT_ITEM_SIZE}. Ranges come from the actual times of finished tasks (a run counts at most ${CAP} times the median; with no history "90% within" is assumed to be ${DEFAULT_HIGH_FACTOR} times the likely time) and are recalculated on every ask.${x.accuracy ? ` Board tasks are corrected by past estimate against actual: x${x.accuracy.factor.toFixed(2)} over ${x.accuracy.runs} runs.` : ""}`;
 }

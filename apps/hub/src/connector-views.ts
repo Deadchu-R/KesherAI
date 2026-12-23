@@ -109,12 +109,13 @@ function render(sc){var tasks=(sc.tasks||[]).slice().reverse();var wrap=h("main"
  wrap.appendChild(h("h1",{},T("משימות","Tasks"),sc.pc?h("small",{text:"· "+sc.pc+" · "+tasks.length}):null));
  if(!tasks.length)wrap.appendChild(h("div",{"class":"empty",text:sc.error||T("אין משימות כאן.","No tasks here.")}));
  if((sc.categoryEta||[]).length){var sets=h("div",{"class":"card"},h("div",{"class":"title",text:T("זמן שנותר לפי קטגוריה (הערכה)","Time left by category (estimate)")}));
-  var sum={category:"",open:0,estMinutes:0,taskMinutes:0,tasks:0,itemMinutes:0,items:{S:0,M:0,L:0},waiting:0},parts=false,covered=false;
-  sc.categoryEta.forEach(function(c){if(c.coversRough)covered=true;if(c.items){parts=true;["estMinutes","tasks","taskMinutes","itemMinutes","waiting"].forEach(function(k){sum[k]+=c[k]||0});["S","M","L"].forEach(function(k){sum.items[k]+=c.items[k]||0})}});
+  var sum={category:"",open:0,estMinutes:0,variance:0,p90Sum:0,taskMinutes:0,tasks:0,itemMinutes:0,items:{S:0,M:0,L:0},waiting:0},parts=false,covered=false;
+  sc.categoryEta.forEach(function(c){if(c.coversRough)covered=true;if(c.items){parts=true;["estMinutes","variance","p90Sum","tasks","taskMinutes","itemMinutes","waiting"].forEach(function(k){sum[k]+=c[k]||0});["S","M","L"].forEach(function(k){sum.items[k]+=c.items[k]||0})}});
+  sum.highMinutes=Math.round(Math.max(sum.estMinutes,Math.min(sum.p90Sum,sum.estMinutes+1.2816*Math.sqrt(sum.variance))));
   (parts?[sum]:[]).concat(sc.categoryEta).forEach(function(c){var name=c===sum?T("סך הכול","Total"):catName(c.category);
    if(!c.items){sets.appendChild(h("div",{"class":"mut",text:[iso(name),T("פתוחות: "+c.open,c.open+" open"),minText(c)].filter(Boolean).join(" · ")}));return}
    var n=c.items.S+c.items.M+c.items.L;
-   sets.appendChild(h("div",{text:[iso(name),minText(c)||T("אין מה לתזמן","nothing to time")].join(" · ")}));
+   sets.appendChild(h("div",{text:[iso(name),minText(c)||T("אין מה לתזמן","nothing to time"),c.highMinutes?T("90% תוך ","90% within ")+minText({estMinutes:c.highMinutes}):""].filter(Boolean).join(" · ")}));
    if(c.tasks)sets.appendChild(h("div",{"class":"mut",text:T("נמדד: "+c.tasks+" משימות בלוח","Measured: "+c.tasks+" board tasks")+" · "+minText({estMinutes:c.taskMinutes})}));
    if(n)sets.appendChild(h("div",{"class":"mut",text:T("לפי גודל: "+n+" פריטים בלי משימה","By size: "+n+" items with no task")+" · "+minText({estMinutes:c.itemMinutes})+" "+iso("("+["S","M","L"].filter(function(k){return c.items[k]}).map(function(k){return k+" "+c.items[k]}).join(", ")+")")}));
    if(c.waiting)sets.appendChild(h("div",{"class":"mut",text:T("מחכים לך: "+c.waiting+" פריטים (לא בזמן)","Waiting for you: "+c.waiting+" items (not in the time)")}))});

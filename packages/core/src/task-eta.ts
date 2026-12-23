@@ -42,7 +42,7 @@ export const defaultLanes = (provider: string): number => (provider === "ghostcl
  * The time estimates for every open task and every category, from the finished tasks' measured run times, and the
  * accuracy of earlier estimates. Records estimate vs actual for tasks that ended since the last call.
  */
-export function etaOf(inputs: readonly EtaInput[], now: number, lanes: (provider: string) => number = defaultLanes): { tasks: Map<string, TaskEstimate>; categories: CategoryEstimate[]; runMinutes: Map<string, number> } {
+export function etaOf(inputs: readonly EtaInput[], now: number, lanes: (provider: string) => number = defaultLanes): { tasks: Map<string, TaskEstimate>; categories: CategoryEstimate[]; runMinutes: Map<string, number>; accuracy?: { factor: number; runs: number } } {
   const history: RunSample[] = [];
   for (const i of inputs) {
     const t = i.t;
@@ -76,5 +76,5 @@ export function etaOf(inputs: readonly EtaInput[], now: number, lanes: (provider
   const categories = estimateCategories(open.map((o) => ({ category: catOf.get(o.id)!, runMinutes: runMs(o, history, factor).ms / 60_000 })), now);
   // Every task still to do (held and put-off ones too) by its own run time, for the whole-category rollup.
   const runMinutes = new Map(inputs.filter((i) => ROLLUP_OPEN.has(i.t.status)).map((i) => [i.id, runMs({ provider: i.t.runBy, ...(i.t.modelUsed || i.t.model ? { model: i.t.modelUsed ?? i.t.model } : {}), kind: i.kind, ...(i.estSteps ? { estSteps: i.estSteps } : {}) }, history, factor).ms / 60_000]));
-  return { tasks, categories, runMinutes };
+  return { tasks, categories, runMinutes, ...(records.length >= 3 ? { accuracy: { factor, runs: Math.min(30, records.length) } } : {}) };
 }

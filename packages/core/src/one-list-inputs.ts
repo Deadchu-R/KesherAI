@@ -1,4 +1,4 @@
-import { isRealRun, namesWorkItem, openWorkItems, sizePace, type OpenWorkItem, type RollupTask, type SizePace, type WorkSize, workItemLineOf, workListLines, type InboxTaskView, type OneListItem, type OneListTask, type WorkListItem } from "@kesher/shared";
+import { isRealRun, MIN_PROVIDER_SAMPLES, WORK_SIZES, workRollup, type WorkRollup, namesWorkItem, openWorkItems, sizePace, type OpenWorkItem, type RollupTask, type SizePace, type WorkSize, workItemLineOf, workListLines, type InboxTaskView, type OneListItem, type OneListTask, type WorkListItem } from "@kesher/shared";
 import { OWNER_HELD, taskSize } from "./task-inbox.js";
 
 /** The board's tasks as the report reads them (the saved category, the text where a WORK_LIST anchor may be named). */
@@ -46,16 +46,40 @@ export function workLineReader(read: () => Promise<string | undefined>, ttlMs = 
 
 /** The board's tasks as the whole-category rollup reads them. */
 export function rollupTasksOf(tasks: readonly InboxTaskView[], runMinutes: ReadonlyMap<string, number>): RollupTask[] {
-  return tasks.map((t) => ({ id: t.id, status: t.status, title: t.title, goal: t.goal, ...(t.note ? { note: t.note, waitsForOwner: t.note.startsWith(OWNER_HELD) } : {}), ...(t.category ? { category: t.category } : {}), ...(runMinutes.has(t.id) ? { runMinutes: runMinutes.get(t.id)! } : {}) }));
+  return tasks.map((t) => ({ id: t.id, status: t.status, title: t.title, goal: t.goal, size: taskSize(t), provider: t.runBy, ...(t.note ? { note: t.note, waitsForOwner: t.note.startsWith(OWNER_HELD) } : {}), ...(t.category ? { category: t.category } : {}), ...(runMinutes.has(t.id) ? { runMinutes: runMinutes.get(t.id)! } : {}) }));
 }
 
-/** The measured time per task size, from the finished tasks' real runs. */
-export function paceOf(tasks: readonly InboxTaskView[]): Record<WorkSize, SizePace> {
-  return sizePace(tasks.flatMap((t) => {
+/** The finished tasks' real runs, each with its size and provider. */
+function runsOf(tasks: readonly InboxTaskView[]): Array<{ provider: string; size: WorkSize; ms: number; steps?: number }> {
+  return tasks.flatMap((t) => {
     if ((t.status !== "done" && t.status !== "partial") || !t.startedAt || !t.endedAt) return [];
-    const run = { size: taskSize(t), ms: t.endedAt - t.startedAt, ...(t.steps ? { steps: t.steps } : {}) };
+    const run = { provider: t.runBy as string, size: taskSize(t), ms: t.endedAt - t.startedAt, ...(t.steps ? { steps: t.steps } : {}) };
     return isRealRun(run) ? [run] : [];
-  }));
+  });
+}
+
+/**
+ * The measured pace per task size, over every provider and per provider (only the sizes it has enough runs of), from
+ * the finished tasks' actual times. Read again on every call, so a finished task changes the next answer.
+ */
+export function paceOf(tasks: readonly InboxTaskView[]): { pace: Record<WorkSize, SizePace>; providers: Record<string, Partial<Record<WorkSize, SizePace>>> } {
+  const runs = runsOf(tasks);
+  const providers: Record<string, Partial<Record<WorkSize, SizePace>>> = {};
+  for (const name of new Set(runs.map((r) => r.provider))) {
+    const own = runs.filter((r) => r.provider === name);
+    const sizes = WORK_SIZES.filter((s) => own.filter((r) => r.size === s).length >= MIN_PROVIDER_SAMPLES);
+    if (sizes.length) {
+      const all = sizePace(own);
+      providers[name] = Object.fromEntries(sizes.map((s) => [s, all[s]]));
+    }
+  }
+  return { pace: sizePace(runs), providers };
+}
+
+/** The whole-category rollup of the board and the work list, with the pace measured from the same tasks. */
+export function rollupOf(items: readonly OpenWorkItem[], tasks: readonly InboxTaskView[], eta: { runMinutes: ReadonlyMap<string, number>; accuracy?: { factor: number; runs: number } }, at: number): WorkRollup {
+  const { pace, providers } = paceOf(tasks);
+  return { ...workRollup(items, rollupTasksOf(tasks, eta.runMinutes), pace, at, providers), ...(eta.accuracy ? { accuracy: eta.accuracy } : {}) };
 }
 
 /**

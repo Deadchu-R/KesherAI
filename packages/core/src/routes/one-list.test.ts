@@ -52,3 +52,26 @@ describe("one-list route", () => {
     await app.close();
   });
 });
+
+describe("held tasks", () => {
+  test("made only on a confirmed call, held, never twice", async () => {
+    const md = "## Backlog 3 – Things\n\n- ⬜ Build the unique widget thing for the phone.\n- 👤 Choose an account for the thing.\n";
+    const board: InboxTaskView[] = [];
+    const add = async (t: { title: string; goal: string; held?: boolean }) => {
+      const made = task({ id: `r-${board.length + 1}`, title: t.title, goal: t.goal, status: t.held ? "held" : "waiting" });
+      board.push(made);
+      return made;
+    };
+    const app = Fastify();
+    await oneListRoutes(app, { workList: async () => md, list: async () => board, add } as unknown as TaskInbox);
+    const post = (payload: object, remoteAddress = "127.0.0.1") => app.inject({ method: "POST", url: "/api/task-inbox/one-list/held", payload, remoteAddress });
+    assert.equal((await post({})).statusCode, 400);
+    assert.equal((await post({ confirm: true }, "10.0.0.9")).statusCode, 403);
+    assert.equal(board.length, 0);
+    const [a, b] = await Promise.all([post({ confirm: true }), post({ confirm: true })]);
+    assert.equal((a.json() as { added: string[] }).added.length, 1);
+    assert.equal((b.json() as { added: string[] }).added.length, 0);
+    assert.deepEqual(board.map((t) => t.status), ["held"]);
+    await app.close();
+  });
+});

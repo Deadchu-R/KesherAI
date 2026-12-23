@@ -269,7 +269,7 @@ function categoryParts(r) {
     const n = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
     const items = r.items && typeof r.items === "object" ? r.items : undefined;
     return {
-        ...Object.fromEntries(["tasks", "taskMinutes", "itemMinutes", "waiting"].flatMap((k) => (n(r[k]) !== undefined ? [[k, n(r[k])]] : []))),
+        ...Object.fromEntries(["tasks", "taskMinutes", "itemMinutes", "highMinutes", "variance", "p90Sum", "waiting"].flatMap((k) => (n(r[k]) !== undefined ? [[k, n(r[k])]] : []))),
         ...(items ? { items: { S: n(items.S) ?? 0, M: n(items.M) ?? 0, L: n(items.L) ?? 0 } } : {}),
         ...(r.coversRough === true ? { coversRough: true } : {}),
     };

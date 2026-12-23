@@ -6210,6 +6210,6 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 details.tinbox-timeleft > summary { cursor: pointer; display: block; }
 .tinbox-eta-row { padding-block: 2px; border-bottom: 1px solid var(--border-strong); }
 .tinbox-eta-row .warn { color: var(--warn); }
-.tinbox-eta-pick { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
-.tinbox-eta-pick input { flex: none; }
+.tinbox-eta-pick { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
+.tinbox-eta-pick input { flex: none; width: auto; margin: 0; }
 .tinbox-eta-set { border: 1px solid var(--border-strong); border-radius: 12px; padding: 6px 10px; }

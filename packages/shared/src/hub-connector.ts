@@ -561,6 +561,10 @@ export interface ConnectorCategoryEta {
   /** Work-list items with no task, by size, and their minutes. */
   items?: { S: number; M: number; L: number };
   itemMinutes?: number;
+  /** 90% of the time it is done within this; `variance` and `p90Sum` let a set be added up. */
+  highMinutes?: number;
+  variance?: number;
+  p90Sum?: number;
   /** Waiting for the owner or a device: not in the time. */
   waiting?: number;
   /** The list's items replace the hand-written rough figure. */
@@ -572,7 +576,7 @@ function categoryParts(r: Record<string, unknown>): Partial<ConnectorCategoryEta
   const n = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
   const items = r.items && typeof r.items === "object" ? (r.items as Record<string, unknown>) : undefined;
   return {
-    ...Object.fromEntries((["tasks", "taskMinutes", "itemMinutes", "waiting"] as const).flatMap((k) => (n(r[k]) !== undefined ? [[k, n(r[k])]] : []))),
+    ...Object.fromEntries((["tasks", "taskMinutes", "itemMinutes", "highMinutes", "variance", "p90Sum", "waiting"] as const).flatMap((k) => (n(r[k]) !== undefined ? [[k, n(r[k])]] : []))),
     ...(items ? { items: { S: n(items.S) ?? 0, M: n(items.M) ?? 0, L: n(items.L) ?? 0 } } : {}),
     ...(r.coversRough === true ? { coversRough: true } : {}),
   };

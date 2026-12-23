@@ -30,13 +30,18 @@ function Row({ r, label, pick }: { r: WorkRow; label: string; pick?: { on: boole
     <div className="tinbox-eta-row">
       <label className={pick ? "tinbox-eta-pick" : undefined}>
         {pick && <input type="checkbox" checked={pick.on} onChange={pick.flip} />}
-        <span><b><bdi>{label}</bdi></b> · {r.estMinutes ? minutes(r.estMinutes) : L("אין מה לתזמן", "nothing to time")}</span>
+        <span><b><bdi>{label}</bdi></b> · {r.estMinutes ? L(`סביר ${minutes(r.estMinutes)} · 90% תוך ${minutes(r.highMinutes)}`, `likely ${minutes(r.estMinutes)} · 90% within ${minutes(r.highMinutes)}`) : L("אין מה לתזמן", "nothing to time")}</span>
       </label>
       {r.tasks > 0 && <div className="muted">{L(`נמדד: ${r.tasks} משימות בלוח · ${minutes(r.taskMinutes)}`, `Measured: ${r.tasks} board tasks · ${minutes(r.taskMinutes)}`)}</div>}
       {n > 0 && <div className="muted">{L(`לפי גודל: ${n} פריטים בלי משימה · ${minutes(r.itemMinutes)}`, `By size: ${n} items with no task · ${minutes(r.itemMinutes)}`)} <bdi>({WORK_SIZES.filter((s) => r.items[s]).map((s) => `${s} ${r.items[s]}`).join(", ")})</bdi></div>}
       {r.waiting > 0 && <div className="warn">{L(`מחכים לך: ${r.waiting} פריטים (לא בזמן)`, `Waiting for you: ${r.waiting} items (not in the time)`)}</div>}
     </div>
   );
+}
+
+/** A size's likely time and 90th percentile. */
+function paceText(p: SizePace): string {
+  return L(`${minutes(Math.round(p.minutes))} (90% תוך ${minutes(Math.round(p.p90))})`, `${minutes(Math.round(p.minutes))} (90% within ${minutes(Math.round(p.p90))})`);
 }
 
 /** Where a size's minutes come from. */
@@ -75,7 +80,8 @@ export function TimeLeftCard({ eta, ids }: { eta: InboxEta; ids: readonly string
             : <div className="muted">{L("סמן קטגוריות כדי לראות סכום של כמה יחד.", "Tick categories to see several summed together.")}</div>}
           {roll.categories.map((c) => <Row key={c.category} r={c} label={name(c.category)} pick={{ on: picked.includes(c.category), flip: () => flip(c.category) }} />)}
           <div className="muted">{L("זמן עבודה של סוכן, משימה אחת בכל פעם. ", "Agent time, one task at a time. ")}{!roll.listRead && L("רשימת העבודה עוד לא נקראה: רק משימות בלוח.", "The work list is not read yet: board tasks only.")}</div>
-          {roll.listRead && <div className="muted">{L("זמן לפריט לפי גודל: ", "Time per item by size: ")}{WORK_SIZES.map((s) => <div key={s}>{s} · {minutes(Math.round(roll.pace[s].minutes))} · {paceBasis(roll.pace[s])}</div>)}{L(`פריטים בלי סימון גודל נספרים כ-M (${roll.unmarked}); מה שנשאר מפריט שנבנה (🟨) כ-S.`, `Items with no size mark count as M (${roll.unmarked}); what is left of a built (🟨) item as S.`)}</div>}
+          <div className="muted">{L("הטווח לפי הזמנים בפועל של משימות שהסתיימו, ומחושב מחדש בכל רענון.", "The range comes from the actual times of finished tasks and is recalculated on every refresh.")}{roll.accuracy && L(` תיקון לפי הערכה מול בפועל: ×${roll.accuracy.factor.toFixed(2)} (${roll.accuracy.runs} ריצות).`, ` Corrected by estimate against actual: ×${roll.accuracy.factor.toFixed(2)} (${roll.accuracy.runs} runs).`)}</div>
+          {roll.listRead && <div className="muted">{L("זמן לפריט לפי גודל: ", "Time per item by size: ")}{WORK_SIZES.map((s) => <div key={s}><bdi>{s}</bdi>: <bdi>{paceText(roll.pace[s])}</bdi> · <bdi>{paceBasis(roll.pace[s])}</bdi></div>)}{Object.entries(roll.providers ?? {}).map(([p, sizes]) => <div key={p}><bdi dir="ltr">{p}</bdi>: {WORK_SIZES.filter((s) => sizes[s]).map((s) => `${s} ${paceText(sizes[s]!)}`).join(" · ")}</div>)}{L(`פריטים בלי סימון גודל נספרים כ-M (${roll.unmarked}); מה שנשאר מפריט שנבנה (🟨) כ-S.`, `Items with no size mark count as M (${roll.unmarked}); what is left of a built (🟨) item as S.`)}</div>}
         </>
       ) : eta.categories.map((c) => (
         <div key={c.category}><bdi>{name(c.category)}</bdi> · {L(`פתוחות: ${c.open}`, `${c.open} open`)} · {etaText(c.estMinutes, c.etaAt)}</div>

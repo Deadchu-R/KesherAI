@@ -12,7 +12,7 @@
  */
 import { numberedTitle, promptOnlyRows, researchNumbers, type PromptInfo } from "./research-prompt-rows.js";
 import { homedir, userInfo } from "node:os";
-import { ROUGH_WORK, ROUGH_MARK, rollupText, workRollup, type OpenWorkItem, type InboxEta,
+import { ROUGH_WORK, ROUGH_MARK, rollupText, type OpenWorkItem, type InboxEta,
   CONNECTOR_FILTER_STATES,
   CONNECTOR_LANE_OPS,
   CONNECTOR_LIMITS,
@@ -46,7 +46,7 @@ import { ROUGH_WORK, ROUGH_MARK, rollupText, workRollup, type OpenWorkItem, type
   type ProviderQuota,
 } from "@kesher/shared";
 import { etaOf, type EtaInput } from "./task-eta.js";
-import { paceOf, rollupTasksOf } from "./one-list-inputs.js";
+import { rollupOf } from "./one-list-inputs.js";
 import { minutesText, agentAttentionOf, findOverlaps, EXPOSURE_LIMITS, exposureJobData, type ExposureJobView, type ConnectorReview } from "@kesher/shared";
 import { HELPER_ASKS, INBOX_APPROVALS } from "./agent-activity.js";
 import { hubInboxTask, type PendingApproval } from "./hub-client.js";
@@ -345,7 +345,7 @@ export class ConnectorDesk {
         const modes = (await this.deps.researchModes?.().catch(() => undefined)) ?? [];
         const overlaps = findOverlaps(reports.map(({ t }) => t));
         const eta = etaOf(etaInputs(reports, modes), at);
-        const rollup = workRollup(await this.deps.workItems?.().catch(() => []) ?? [], rollupTasksOf(reports.map(({ t }) => t), eta.runMinutes), paceOf(reports.map(({ t }) => t)), at);
+        const rollup = rollupOf(await this.deps.workItems?.().catch(() => []) ?? [], reports.map(({ t }) => t), eta, at);
         const taskRows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => ({ ...rowOf(r, kindOf(t, modes), attentionOf(t, overlaps), eta.tasks.get(r.taskId)), updatedAt: updatedOf(t) })).filter((row) => !q.taskKind || row.kind === q.taskKind);
         const research = (await this.researchRows(reports)).filter((row) => (!states || states.includes(row.state as HubInboxState)) && (!q.executor || q.executor === row.executor) && (!q.taskKind || row.kind === q.taskKind));
         // Done researches first and open ones last, so the open ones are on page 1 (the newest).
@@ -653,7 +653,7 @@ function etaInputs(reports: ReadonlyArray<{ r: HubInboxTask; t: InboxTaskView }>
  */
 export function inboxEta(tasks: readonly InboxTaskView[], at: number, modes: ReadonlyArray<{ ref?: string; deep: boolean }> = [], items: readonly OpenWorkItem[] = []): InboxEta {
   const eta = etaOf(etaInputs(reportedOf(tasks, at), modes), at);
-  const rollup = workRollup(items, rollupTasksOf(tasks, eta.runMinutes), paceOf(tasks), at);
+  const rollup = rollupOf(items, tasks, eta, at);
   return { tasks: Object.fromEntries([...eta.tasks].map(([id, e]) => [id, { estMinutes: e.estMinutes, etaAt: e.etaAt }])), categories: eta.categories, ...(rollup.categories.length ? { rollup } : {}) };
 }
 
