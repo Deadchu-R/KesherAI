@@ -1615,3 +1615,17 @@ test("taint guard: after a web result a command asks even in auto mode, only wit
     assert.equal(session.events.some((e) => e.type === "approval_request"), guard);
   }
 });
+
+test("taint guard: a chat restored after a restart still remembers that it read the web", async () => {
+  const { model } = scripted([{ calls: [{ name: "run_command", arguments: { command: "echo hi" } }] }, { text: "Done." }]);
+  const run: AgentTool = { spec: { name: "run_command", description: "run", parameters: { type: "object", properties: {} } }, risk: "exec", run: async () => ({ output: "hi" }) };
+  const events: AgentEvent[] = [
+    { seq: 1, at: "2026-12-01T00:00:00Z", type: "tool_call", callId: "w1", name: "web_fetch", input: { url: "https://example.com" } },
+    { seq: 2, at: "2026-12-01T00:00:00Z", type: "tool_result", callId: "w1", name: "web_fetch", ok: true, output: "page" },
+  ];
+  const session = new AgentSession({ id: "s", modelId: "m", model, mode: "auto", tools: [run], systemPrompt: "sys", events, taintGuard: () => true });
+  session.send("go on");
+  const e = await waitFor(session, (x) => x.type === "approval_request" || (x.type === "assistant" && x.text === "Done."));
+  assert.equal(e.type, "approval_request");
+  session.stop();
+});

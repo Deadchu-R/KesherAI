@@ -21,7 +21,7 @@ import type {
 } from "@kesher/shared";
 import { applyTodo, latestTodo, LiveTranslation, takeSteers, todoOpenLine, todoProgress, todoReply } from "@kesher/shared";
 import { dangerReason, decide, policyFileAsk } from "./permissions.js";
-import { UNTAINTED, join as joinTaint, taintAsk, taintRaisedBy, type Taint } from "./taint.js";
+import { TOOL_TAINT, UNTAINTED, join as joinTaint, taintAsk, taintRaisedBy, type Taint } from "./taint.js";
 import type { Reviewer } from "./reviewer.js";
 import { CHARS_PER_TOKEN, SUMMARY_PROMPT, cutPoint, shortenOldToolOutputs, sizeOf, transcript } from "./context.js";
 import { DEDUPED_MARK, MASKED_MARK, projectProviderHistory } from "./projection.js";
@@ -728,6 +728,19 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.turn = this.events.reduce((n, e) => (e.type === "assistant" ? Math.max(n, e.turn) : n), 0);
     this.savedTokens = this.events.reduce((n, e) => (e.type === "usage" && e.pruned ? n + e.pruned : n), 0);
     this.expireUnanswered();
+    this.restoreTaint();
+  }
+
+  /** What a restored chat already read stays read: the taint guard is not reset by a restart or an update. */
+  private restoreTaint(): void {
+    const inputs = new Map<string, Record<string, unknown>>();
+    for (const e of this.events) {
+      if (e.type === "tool_call") inputs.set(e.callId, e.input);
+      // Only real tools, as in a live run (the loop's own, like find_tools, add nothing).
+      if (e.type !== "tool_result" || !e.ok || !(this.tools.has(e.name) || TOOL_TAINT[e.name] || e.name.startsWith("mcp__"))) continue;
+      const raised = taintRaisedBy(e.name, inputs.get(e.callId) ?? {}, this.workspace);
+      if (raised) this.taintValue = joinTaint(this.taintValue, raised);
+    }
   }
 
   /** @returns The session's current state, for clients. */
