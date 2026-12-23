@@ -4,12 +4,33 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { getLocale, he$ } from "./i18n";
 import { openMic } from "./mic-access";
-import type { MicCapture, MicPhase, OpenCapture } from "./plugin-mic";
+import { micChoices, micConstraints, type MicCapture, type MicChoice, type MicPhase, type OpenCapture } from "./plugin-mic";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /** How long Start waits before it can be pressed, so a press meant for the plugin's page cannot land on it. */
 const ARM_MS = 800;
+
+/** The chosen input, kept on this device by the app; a plugin never sees it. */
+const MIC_KEY = "kesher.pluginMic.deviceId";
+const savedMic = () => {
+  try {
+    return localStorage.getItem(MIC_KEY) ?? "";
+  } catch {
+    return "";
+  }
+};
+
+/** The chosen microphone; when it is gone (unplugged), the system's one. */
+async function openChosen(): Promise<MediaStream> {
+  const id = savedMic();
+  try {
+    return await openMic(micConstraints(id));
+  } catch (e) {
+    if (!id) throw e;
+    return openMic(micConstraints(""));
+  }
+}
 
 /** Opens the microphone for a take: raw mono blocks, nothing played back. Must be called from a press. */
 export const openPluginCapture: OpenCapture = async (onBlock, onEnd): Promise<MicCapture> => {
@@ -17,7 +38,7 @@ export const openPluginCapture: OpenCapture = async (onBlock, onEnd): Promise<Mi
   const ctx = new AudioContext();
   let stream: MediaStream | undefined;
   try {
-    stream = await openMic({ echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+    stream = await openChosen();
     await ctx.resume();
   } catch (e) {
     stream?.getTracks().forEach((t) => t.stop());
@@ -58,6 +79,25 @@ export function PluginMicBar({ plugin, phase, onStart, onStop, onDiscard }: { pl
   const ref = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  const [mics, setMics] = useState<MicChoice[]>([]);
+  const [micId, setMicId] = useState(savedMic);
+  // Listing opens nothing: names appear once the microphone was allowed before.
+  useEffect(() => {
+    const media = navigator.mediaDevices;
+    if (!media?.enumerateDevices) return;
+    const list = () => void media.enumerateDevices().then((d) => setMics(micChoices(d, { system: L("המיקרופון של המערכת", "The system's microphone"), numbered: (n) => L(`מיקרופון ${n}`, `Microphone ${n}`) })), () => {});
+    list();
+    media.addEventListener?.("devicechange", list);
+    return () => media.removeEventListener?.("devicechange", list);
+  }, []);
+  const pick = (id: string) => {
+    setMicId(id);
+    try {
+      localStorage.setItem(MIC_KEY, id);
+    } catch {
+      // Private mode: the system's choice records.
+    }
+  };
   useEffect(() => {
     const el = ref.current;
     // Older browsers have no popover: the fixed position and z-index still keep it over the frame.
@@ -85,6 +125,11 @@ export function PluginMicBar({ plugin, phase, onStart, onStop, onDiscard }: { pl
         {phase === "recording" && L(`מקליט בשביל ${who}`, `Recording for ${who}`)}
       </span>
       {phase === "recording" && <span className="plugin-mic-time" dir="ltr">{time}</span>}
+      {phase === "asking" && mics.length > 1 && (
+        <select className="plugin-mic-pick" aria-label={L("איזה מיקרופון", "Which microphone")} value={mics.some((m) => m.id === micId) ? micId : ""} onChange={(e) => pick(e.target.value)}>
+          {mics.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+        </select>
+      )}
       <span className="plugin-mic-buttons">
         {phase === "asking" && <button type="button" className="primary plugin-mic-start" disabled={!ready} onClick={onStart}>{L("להתחיל להקליט", "Start recording")}</button>}
         {phase === "recording" && <button type="button" className="primary plugin-mic-stop" onClick={onStop}>⏹ {L("לעצור ולהשתמש", "Stop and use")}</button>}

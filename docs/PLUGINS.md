@@ -207,7 +207,7 @@ A plugin's page has no origin, so the browser refuses it the microphone. With `"
 | `mic.record` | Starts keeping the sound (after your count-in; close within 30 s of `mic.open`). The partial `"recording"` marks the start. Resolves `{ samples, sampleRate }` (mono Float32 in an `ArrayBuffer`) when the take ends: `mic.stop`, the bar's **Stop and use**, or 10 minutes. Fails when the user presses **Discard**. |
 | `mic.stop` | Ends the take and keeps it; before `mic.record` it cancels. |
 
-The user is asked for every take. The bar stays in KesherAI's page while the microphone is open; the plugin cannot press, cover or hide it, and it gets no sound before the take ends. A take is dropped when the plugin's page closes or loads again. Guests of a shared project cannot record. A plugin that got a take holds that sound: install only plugins you trust.
+The user is asked for every take, and may pick the microphone in that bar (listed once the browser has named the inputs, after the first allowed take; the app keeps the choice and the plugin does not see it). The bar stays in KesherAI's page while the microphone is open; the plugin cannot press, cover or hide it, and it gets no sound before the take ends. A take is dropped when the plugin's page closes or loads again. Guests of a shared project cannot record. A plugin that got a take holds that sound: install only plugins you trust.
 
 ### 5. Programs the models can start
 

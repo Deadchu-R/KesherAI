@@ -4,7 +4,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 // @ts-expect-error plain browser module, no types
-import { alignTake, latencySamples, MAX_SHIFT_MS, MAX_TAKE_SECONDS, moveSound, overdubStart, takeFits } from "../../../plugins/sound-editor/ui/overdub.js";
+import { alignTake, latencySamples, MAX_SHIFT_MS, MAX_TAKE_SECONDS, moveSound, overdubStart, takeFits, takeTrack, findClick, measuredExtraMs } from "../../../plugins/sound-editor/ui/overdub.js";
 import { readWav, writeWav } from "./sound-automate-tool.js";
 import { soundAlignTools } from "./sound-align-tool.js";
 import { groupOfTool } from "./chat-tool-groups.js";
@@ -83,4 +83,20 @@ test("sound_align writes a new file moved later or earlier and says what is wron
 test("sound_align is offered only with the Sound editor, and sits in the audio group", () => {
   assert.deepEqual(soundAlignTools({ fileOf: () => undefined }), []);
   assert.equal(groupOfTool("sound_align"), "audio");
+});
+
+test("a take on its own track: numbered after the takes there, lined up where the recording started", () => {
+  const aligned = [Float32Array.of(0.1, 0.2)];
+  const first = takeTrack([{ name: "Music" }], 4, "Take", aligned, 100);
+  assert.deepEqual(first, { id: 4, name: "Take 1", samples: aligned, src: aligned, fx: [], at: 100, muted: false });
+  assert.equal(takeTrack([first, { name: "Take 3" }, { name: "Takeover" }], 5, "Take", aligned, 0).name, "Take 4");
+});
+
+test("the delay from test clicks: the middle one less what the browser reports; unheard clicks give nothing", () => {
+  const rate = 1000, take = new Float32Array(2000), sent = [400, 900, 1400];
+  for (const [at, late] of [[400, 120], [900, 130], [1400, 300]] as const) take.fill(0.5, at + late, at + late + 5);
+  assert.equal(findClick(take, 400, 450), 520);
+  assert.equal(measuredExtraMs(take, sent, rate, 0.02), 110);
+  assert.equal(measuredExtraMs(new Float32Array(2000), sent, rate), null);
+  assert.equal(findClick(new Float32Array(100).fill(0.3), 0, 100), null, "a steady noise is no click");
 });

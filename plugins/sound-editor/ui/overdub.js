@@ -80,3 +80,55 @@ export function overdubStart(head, length) {
 export function takeFits(samplesSoFar, block, rate) {
   return samplesSoFar + block <= MAX_TAKE_SECONDS * rate;
 }
+
+/**
+ * A take kept as a track of its own (Reaper's record onto an armed track) instead of mixed into the sound: the mixer's
+ * layer, starting where the recording started, numbered after the takes already there.
+ *
+ * @param layers - The tracks now (not changed).
+ * @param id - The new track's id.
+ * @param word - The word for a take, as shown ("Take").
+ * @param aligned - The take's channels, already lined up ({@link alignTake}).
+ * @param at - Where it starts, in samples.
+ * @returns The new track.
+ */
+export function takeTrack(layers, id, word, aligned, at) {
+  const taken = layers.map((l) => (l.name?.startsWith(`${word} `) ? Number(l.name.slice(word.length + 1)) || 0 : 0));
+  return { id, name: `${word} ${Math.max(0, ...taken) + 1}`, samples: aligned, src: aligned, fx: [], at, muted: false };
+}
+
+/**
+ * Where a test click lands in a microphone take: the first sample that reaches half of the take's loudest point after
+ * `from`. Null when nothing there stands out (the microphone did not hear the speakers).
+ *
+ * @param take - The take, mono.
+ * @param from - Where the listening starts, in samples (the moment the click was sent).
+ * @param span - How many samples to listen for.
+ * @returns The click's start in samples, or null.
+ */
+export function findClick(take, from, span) {
+  const a = Math.max(0, Math.round(from)), b = Math.min(take.length, a + Math.round(span));
+  let peak = 0, sum = 0;
+  for (let i = a; i < b; i++) { const v = Math.abs(take[i]); peak = Math.max(peak, v); sum += v; }
+  // A click is a short burst: much louder than the average of the stretch, and not just hiss.
+  if (peak < 0.02 || peak < (6 * sum) / Math.max(1, b - a)) return null;
+  for (let i = a; i < b; i++) if (Math.abs(take[i]) >= peak / 2) return i;
+  return null;
+}
+
+/**
+ * The hand-set delay that lines takes up, from test clicks: the middle of the measured round trips less what the browser
+ * reports itself ({@link latencySamples} adds that back). Needs more than half of the clicks heard.
+ *
+ * @param take - The take, mono.
+ * @param sent - When each click was sent, in samples of the take.
+ * @param rate - The take's sample rate.
+ * @param reported - `baseLatency + outputLatency` in seconds.
+ * @returns Whole milliseconds from -200 to 500, or null when too few clicks were heard.
+ */
+export function measuredExtraMs(take, sent, rate, reported = 0) {
+  const late = sent.map((at) => { const hit = findClick(take, at, 0.45 * rate); return hit === null ? null : (hit - at) / rate; }).filter((v) => v !== null).sort((x, y) => x - y);
+  if (late.length * 2 <= sent.length) return null;
+  const mid = late[Math.floor((late.length - 1) / 2)];
+  return Math.max(-200, Math.min(500, Math.round((mid - (Number.isFinite(reported) ? reported : 0)) * 1000)));
+}

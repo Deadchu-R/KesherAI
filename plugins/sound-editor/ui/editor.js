@@ -9,7 +9,7 @@
 
   const HE = {
     musicWords: "מוזיקה ממילים", projSave: "שמירת הפרויקט", projSaveHint: "ערוצים, עקומות, ראשי", projOpen: "פתיחת פרויקט", projEmpty: "אין עדיין מה לשמור", projSaved: "הפרויקט נשמר", projOpened: "הפרויקט נפתח", musicWordsHint: "דרך הצ׳אט", musicAsk: "איזו מוזיקה? (למשל: פופ שמח עם גיטרה, 40 שניות)", musicSent: "ביקשתי מהצ׳אט. כשהשיר מוכן (כמה דקות), הוסף אותו מ״מבנק היצירות״.", trackHere: "לערוץ משלו", trackVol: "עוצמה", trackPan: "מיקום", solo: "סולו", unsolo: "בטל סולו", trackHint: "אפשר להזיז ולהשתיק", trackN: (n) => `ערוץ ${n}`, mute: "השתק", unmute: "בטל השתקה", mergeT: "מזג לצליל", removeT: "הסר את הערוץ", dragT: "גרירה: מתי הוא מתחיל", autoT: "אוטומציה: צייר עוצמה או מיקום לאורך הזמן", stepsBtn: "🥁 צעדים", stepsBack: "🎹 פסנתר",
-    addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס במקום הסמן", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", recHere: "הקלטה כאן", recOverL: "הקלטה מעל הצליל", odCountL1: "ספירה לפני הקלטה מעל הצליל: פועלת", odCountL0: "ספירה לפני הקלטה מעל הצליל: כבויה", odCountHint: "ארבע נקישות בקצב", odCountOn: "הקלטה מעל הצליל: קודם ארבע נקישות", odCountOff: "הקלטה מעל הצליל: מתחילה מיד", recOverHint: "הצליל מתנגן בזמן ההקלטה · אוזניות", odDelayL: "השהיית הקלטה…", odDelayHint: "ליישור ההקלטה", odNeed: "קודם פותחים צליל: ההקלטה נעשית מעליו", recOver: "מקליט מעל הצליל… עם אוזניות (R או עצור)", odShort: "ההקלטה קצרה מדי לשימוש", odDone: "הוקלט מעל הצליל (Ctrl+Z מבטל)", odAsk: "השהיה נוספת למיקרופון באלפיות שנייה (0 = בלי; אם ההקלטה נוחתת מאוחר מדי, מעלים; -200 עד 500)", odBad: "זה לא מספר", odSaved: "נשמר", micToo: "מהמיקרופון", voiceWords: "קול ממילים", howH: "איך להכניס?", insertHere: "להכניס במקום הסמן", insertHint: "השאר זז קדימה", mixHere: "לערבב מעל, מהסמן", mixHint: "האורך לא משתנה", addedSound: (n) => `נוסף: ${n}`,
+    addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס במקום הסמן", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", recHere: "הקלטה כאן", recOverL: "הקלטה מעל הצליל", odCountL1: "ספירה לפני הקלטה מעל הצליל: פועלת", odCountL0: "ספירה לפני הקלטה מעל הצליל: כבויה", odCountHint: "ארבע נקישות בקצב", odOwnL1: "הקלטה מעל הולכת לרצועה משלה: פועל", odOwnL0: "הקלטה מעל הולכת לרצועה משלה: כבוי", odOwnHint: "אפשר להשתיק ולהזיז את הטייק", odOwnOn: "הקלטה מעל: הטייק יקבל רצועה משלו", odOwnOff: "הקלטה מעל: הטייק יתמזג לתוך הצליל", odOwnDone: "הוקלט לרצועה משלו (✕ ברצועה מסיר אותה)", odTake: "טייק", odMeasureL: "מדידת ההשהיה", odMeasureHint: "שלוש נקישות, בלי אוזניות", odListen: "מקשיב… הגבירו את הרמקולים והישארו בשקט", odUnheard: "הנקישות לא נשמעו. נתקו אוזניות, הגבירו ונסו שוב", odMeasured: (ms) => `השהיית ההקלטה נקבעה ל־\u2066${ms} ms\u2069`, odCountOn: "הקלטה מעל הצליל: קודם ארבע נקישות", odCountOff: "הקלטה מעל הצליל: מתחילה מיד", recOverHint: "הצליל מתנגן בזמן ההקלטה · אוזניות", odDelayL: "השהיית הקלטה…", odDelayHint: "ליישור ההקלטה", odNeed: "קודם פותחים צליל: ההקלטה נעשית מעליו", recOver: "מקליט מעל הצליל… עם אוזניות (R או עצור)", odShort: "ההקלטה קצרה מדי לשימוש", odDone: "הוקלט מעל הצליל (Ctrl+Z מבטל)", odAsk: "השהיה נוספת למיקרופון באלפיות שנייה (0 = בלי; אם ההקלטה נוחתת מאוחר מדי, מעלים; -200 עד 500)", odBad: "זה לא מספר", odSaved: "נשמר", micToo: "מהמיקרופון", voiceWords: "קול ממילים", howH: "איך להכניס?", insertHere: "להכניס במקום הסמן", insertHint: "השאר זז קדימה", mixHere: "לערבב מעל, מהסמן", mixHint: "האורך לא משתנה", addedSound: (n) => `נוסף: ${n}`,
     kHomeEnd: "התחלה / סוף",
     needSound: "פתח צליל קודם", spectrumBtn: "📊 ספקטרום", spectrumH: "ספקטרום", spectrumHint: "כמה חזק כל גובה צליל בקטע שנבחר (או בכל הצליל)", spectrumSel: "הקטע שנבחר", spectrumLive: "חי, בזמן הנגינה", spectrumPlay: "▶ נגן", spectrumAll: "כל הצליל", spectrumDb: "‎0 dB = חזק ביותר; ציר תדרים לוגריתמי",
     fxL: "אפקטים", gateTh: "שער", deessTh: "ריכוך ס", limCeil: "תקרה", choMix: "מקהלה", choRate: "קצב", choDepth: "עומק", choRateAria: "מהירות התנודה של המקהלה", choDepthAria: "עומק התנודה של המקהלה", widAmt: "רוחב", limCeilAria: "תקרת המגביל", choMixAria: "כמות המקהלה", widAmtAria: "רוחב הסטריאו", gateAria: "סף שער הרעשים", deessAria: "סף ריכוך צלילי ס", trackFx: "אפקטים לערוץ", trackFxHint: "רק לערוץ הזה, אפשר לבטל", fxHint: "אקולייזר, מדחס וחלל על הקטע שנבחר", fxPick: "בחר…", fxLowCut: "חיתוך נמוכים (רעש רחוק)", fxHighCut: "חיתוך גבוהים (סיס)", fxBass: "יותר בס", fxTreble: "יותר גבוהים", fxVoice: "קול ברור יותר", fxCompress: "איזון עוצמה", fxReverb: "חלל (הד טבעי)", fxGate: "שער רעשים (השתקת רחש)", fxDeess: "ריכוך צלילי ס חדים", fxLimiter: "מגביל (אף שיא מעל ‎-1 dB)", fxChorus: "מקהלה (צליל עבה יותר)", fxWiden: "סטריאו רחב יותר",
@@ -528,6 +528,14 @@
   /** Whether "record over" counts four clicks first (kept on this device; off unless turned on). */
   let odCount = false;
   try { odCount = window.localStorage.getItem("kesher.sound.odCountIn") === "1"; } catch { /* private mode: off */ }
+  let odOwn = false; // the take over the sound becomes a track of its own instead of being mixed in
+  try { odOwn = window.localStorage.getItem("kesher.sound.odOwnTrack") === "1"; } catch { /* private mode: off */ }
+  /** Turns "the take gets its own track" on or off. */
+  function odToggleOwn() {
+    odOwn = !odOwn;
+    try { window.localStorage.setItem("kesher.sound.odOwnTrack", odOwn ? "1" : "0"); } catch { /* private mode: it stays for this visit only */ }
+    msg(odOwn ? T("odOwnOn", "Record over: the take gets its own track") : T("odOwnOff", "Record over: the take is mixed into the sound"));
+  }
   /** Turns the count-in before "record over" on or off. */
   function odToggleCount() {
     odCount = !odCount;
@@ -542,6 +550,44 @@
     if (!Number.isFinite(v)) return msg(T("odBad", "That is not a number"), true);
     try { window.localStorage.setItem("kesher.sound.odExtraMs", String(Math.max(-200, Math.min(500, Math.round(v))))); } catch { /* private mode: it stays for this visit only */ }
     msg(T("odSaved", "Saved"));
+  }
+  /**
+   * Plays three clicks through the speakers while the app records (the same mic.* path as a real take) and keeps the delay
+   * found (no headphones for this).
+   */
+  async function odMeasure() {
+    if (recording || asking) return;
+    asking = true;
+    ctx ??= new AudioContext();
+    await ctx.resume();
+    msg(T("micAsk", "Press Start recording in the bar above"));
+    try { await kesher.call("mic.open"); } catch (e) { asking = false; return msg(micError(e), true); }
+    const OD = await import("./overdub.js");
+    if (src) stop();
+    const sent = [0.4, 0.9, 1.4];
+    const clicks = [];
+    let end = 0;
+    const started = () => {
+      msg(T("odListen", "Listening… turn the speakers up and stay quiet"));
+      for (const s of sent) {
+        const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + s;
+        o.frequency.value = 1500; g.gain.setValueAtTime(0.8, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.03);
+        o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.04);
+        clicks.push(o);
+      }
+      end = setTimeout(() => void kesher.call("mic.stop").catch(() => {}), 2100);
+    };
+    let take;
+    try { take = await kesher.call("mic.record", {}, started); } catch (e) { return msg(micError(e), true); } finally {
+      clearTimeout(end);
+      clicks.forEach((o) => o.disconnect());
+      asking = false;
+    }
+    const at = sent.map((s) => Math.round(s * take.sampleRate));
+    const ms = OD.measuredExtraMs(new Float32Array(take.samples), at, take.sampleRate, (ctx.baseLatency || 0) + (ctx.outputLatency || 0));
+    if (ms === null) return msg(T("odUnheard", "The clicks were not heard. Unplug the headphones, turn the volume up and try again"), true);
+    try { window.localStorage.setItem("kesher.sound.odExtraMs", String(ms)); } catch { /* private mode: nothing is kept */ }
+    msg(he ? HE.odMeasured(ms) : `Recording delay set to ${ms} ms`);
   }
   let overdubbing = false; // the next take plays the sound while it records, and lands mixed over it (overdub.js)
   /** "Record over the sound" (the Add menu): the sound plays from the playhead while the microphone records, and the take is lined up and mixed in. */
@@ -598,6 +644,11 @@
           const late = OD.latencySamples(ctx.baseLatency, ctx.outputLatency, rate, odExtraMs());
           const aligned = OD.alignTake(v, late, rate);
           if (!aligned[0].length) return msg(T("odShort", "The take was too short to use"), true);
+          if (odOwn) {
+            const track = OD.takeTrack(layers, nextLayer++, T("odTake", "Take"), aligned, overAt);
+            layers.push(track); after();
+            return msg(T("odOwnDone", "Recorded onto its own track (✕ on the track removes it)"));
+          }
           putAt(aligned, overAt, true);
           msg(T("odDone", "Recorded over the sound (Ctrl+Z undoes it)"));
         });
@@ -1211,7 +1262,9 @@
       { icon: "⏺", label: TT("recHere", "Record here"), hint: TT("micToo", "from the microphone"), run: () => { recordInto = true; record(); } },
       { icon: "🎚", label: TT("recOverL", "Record over the sound"), hint: TT("recOverHint", "it plays while you record · headphones"), run: () => void overdub() },
       { icon: "🥁", label: odCount ? TT("odCountL1", "Count-in before recording over: on") : TT("odCountL0", "Count-in before recording over: off"), hint: TT("odCountHint", "four clicks at the tempo"), run: () => odToggleCount() },
+      { icon: "☰", label: odOwn ? TT("odOwnL1", "Recording over goes to its own track: on") : TT("odOwnL0", "Recording over goes to its own track: off"), hint: TT("odOwnHint", "mute or move the take freely"), run: () => odToggleOwn() },
       { icon: "⏱", label: TT("odDelayL", "Recording delay…"), hint: TT("odDelayHint", "line the take up"), run: () => odSetDelay() },
+      { icon: "📏", label: TT("odMeasureL", "Measure the delay"), hint: TT("odMeasureHint", "three clicks, no headphones"), run: () => void odMeasure() },
       { icon: "🗣", label: TT("voiceWords", "A voice from words"), run: () => $("toVoice").click() },
       { icon: "🎵", label: TT("musicWords", "Music from words"), hint: TT("musicWordsHint", "through the chat"), run: () => void musicFromWords() },
       "-",

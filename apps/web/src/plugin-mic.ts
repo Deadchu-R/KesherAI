@@ -41,6 +41,37 @@ export const ARMED_TIMEOUT_MS = 30_000;
 /** After the user says no, how long the same frame cannot ask again. */
 export const COOLDOWN_MS = 3000;
 
+/** One microphone to offer in the app's bar. */
+export interface MicChoice {
+  /** The device id, or "" for the system's own choice. */
+  id: string;
+  /** Its name. */
+  label: string;
+}
+
+/**
+ * The microphones to offer, from `enumerateDevices()`: the system's choice first, then each input once. The browser gives
+ * ids and names only after the microphone was allowed once; before that the list holds only the system's choice.
+ *
+ * @param devices - `MediaDeviceInfo`-like entries.
+ * @param words - The first row's name, and a name for an input the browser gives none.
+ */
+export function micChoices(devices: readonly { kind: string; deviceId: string; label: string }[], words: { system: string; numbered: (n: number) => string }): MicChoice[] {
+  const inputs = devices.filter((d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default");
+  return [{ id: "", label: words.system }, ...inputs.map((d, i) => ({ id: d.deviceId, label: d.label || words.numbered(i + 1) }))];
+}
+
+/**
+ * What a take asks for: the raw microphone (no echo cancel, noise suppression or gain riding), from the chosen input when
+ * there is one. The id is exact (Chromium ignores a mere wish for one): the caller asks again with "" when it fails, so
+ * an unplugged microphone falls back to the usual one.
+ *
+ * @param deviceId - The saved input's id, or "" for the system's own choice.
+ */
+export function micConstraints(deviceId: string) {
+  return { echoCancellation: false, noiseSuppression: false, autoGainControl: false, ...(deviceId ? { deviceId: { exact: deviceId } } : {}) };
+}
+
 /** One recording at a time in the whole app. */
 let busy: symbol | null = null;
 
@@ -61,6 +92,8 @@ export class PluginMic {
   private taking: { resolve: (t: MicTake) => void; reject: (e: Error) => void } | null = null;
   private blocks: Float32Array[] = [];
   private got = 0;
+  /** When `record` was called, until the first block after it was kept. */
+  private since: number | null = null;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private refusedAt = -Infinity;
   /** Grows with every end, so a microphone that opens late (after a cancel) is closed at once. */
@@ -128,6 +161,7 @@ export class PluginMic {
     clearTimeout(this.timer);
     return new Promise((resolve, reject) => {
       this.taking = { resolve, reject };
+      this.since = this.now();
       this.set("recording");
       onStarted();
     });
@@ -135,6 +169,13 @@ export class PluginMic {
 
   private block(block: Float32Array): void {
     if (this.phase !== "recording" || !this.capture) return;
+    // The first block was filling before `record`: only its end belongs to the take, so the take starts where the plugin
+    // was told it did (an overdub and a delay measurement line up on that).
+    if (this.since !== null) {
+      const late = Math.round(((this.now() - this.since) / 1000) * this.capture.sampleRate);
+      block = block.subarray(Math.max(0, block.length - late));
+      this.since = null;
+    }
     const room = MAX_TAKE_SECONDS * this.capture.sampleRate - this.got;
     this.blocks.push(block.slice(0, room));
     this.got += Math.min(block.length, room);

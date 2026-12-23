@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { COOLDOWN_MS, MAX_TAKE_SECONDS, PluginMic, type MicPhase } from "./plugin-mic.js";
+import { COOLDOWN_MS, MAX_TAKE_SECONDS, micChoices, micConstraints, PluginMic, type MicPhase } from "./plugin-mic.js";
 
 /** A microphone by hand: `push` gives it a block; `closed` says whether it was let go. */
 function fake(rate = 10) {
@@ -8,7 +8,11 @@ function fake(rate = 10) {
   const session = new PluginMic(
     async (onBlock) => {
       mic.opened++;
-      mic.push = (n) => onBlock(Float32Array.from(n));
+      // A block is delivered when it is full, so its own length of time has passed.
+      mic.push = (n) => {
+        mic.time += (n.length / rate) * 1000;
+        onBlock(Float32Array.from(n));
+      };
       return { sampleRate: rate, close: () => void mic.closed++ };
     },
     (p) => mic.phases.push(p),
@@ -101,4 +105,28 @@ test("a take stops at the longest length", async () => {
   const take = session.record(() => {});
   mic.push(new Array(MAX_TAKE_SECONDS + 5).fill(1));
   assert.equal(new Float32Array((await take).samples).length, MAX_TAKE_SECONDS);
+});
+
+test("the first block is cut to what came after record", async () => {
+  const blocks: ((b: Float32Array) => void)[] = [];
+  let time = 0;
+  const session = new PluginMic(async (onBlock) => (blocks.push(onBlock), { sampleRate: 1000, close: () => {} }), () => {}, () => time);
+  const opened = session.open(true, true);
+  await session.allow();
+  await opened;
+  const take = session.record(() => {});
+  time += 2;
+  blocks[0]!(Float32Array.of(9, 9, 1, 2));
+  blocks[0]!(Float32Array.of(3));
+  session.stop();
+  assert.deepEqual([...new Float32Array((await take).samples)], [1, 2, 3]);
+});
+
+test("the microphones offered: the system's choice first, ids only when the browser gives them", () => {
+  const words = { system: "System", numbered: (n: number) => `Mic ${n}` };
+  const devices = [{ kind: "audioinput", deviceId: "default", label: "Default" }, { kind: "audioinput", deviceId: "a", label: "USB" }, { kind: "videoinput", deviceId: "c", label: "Cam" }, { kind: "audioinput", deviceId: "b", label: "" }];
+  assert.deepEqual(micChoices(devices, words), [{ id: "", label: "System" }, { id: "a", label: "USB" }, { id: "b", label: "Mic 2" }]);
+  assert.equal(micChoices([{ kind: "audioinput", deviceId: "", label: "" }], words).length, 1);
+  assert.equal("deviceId" in micConstraints(""), false);
+  assert.deepEqual(micConstraints("a").deviceId, { exact: "a" });
 });
