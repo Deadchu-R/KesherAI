@@ -17,7 +17,7 @@ export interface PcSnapshot {
 }
 
 /** A provider the chat can use; `fromPc` marks the ones the PC lent (not removable on the phone). */
-export type PhoneProvider = HubProvider & { fromPc?: true };
+export type PhoneProvider = HubProvider & { fromPc?: true; typed?: true };
 
 /** What the native plugin offers the hub page (KesherNotify, hub origin only). */
 export interface ProvidersBridge {
@@ -166,4 +166,101 @@ export async function handToApp(bridge: ProvidersBridge | undefined, snapshot: P
   } catch {
     return false;
   }
+}
+
+/**
+ * Adds the PC's providers to the phone's own list and refreshes the ones copied from it earlier: the PC holds the
+ * current key, so a copy made before the key was replaced there must not stay. A key typed on the phone (`typed`) is
+ * the user's choice and is kept.
+ *
+ * @param own - The phone's own list.
+ * @param remote - What the PC answered on `GET /api/providers/sync`.
+ * @returns The list to store, and how many were added and refreshed.
+ */
+export function adoptPcProviders(own: readonly PhoneProvider[], remote: readonly HubProvider[]): { list: PhoneProvider[]; added: number; updated: number } {
+  const list = [...own];
+  let added = 0;
+  let updated = 0;
+  for (const r of remote) {
+    if (!r?.id || !r.apiKey) continue;
+    const i = list.findIndex((p) => p.id === r.id);
+    const old = list[i];
+    if (!old) {
+      list.push(r);
+      added++;
+    } else if (!old.typed && (old.apiKey !== r.apiKey || old.baseUrl !== r.baseUrl)) {
+      list[i] = r;
+      updated++;
+    }
+  }
+  return { list, added, updated };
+}
+
+/**
+ * Sends a request and follows a 307/308 itself, only while it stays with the service first asked (https, the same host
+ * or a subdomain of it: ghostcli.cloud → us-server-1.ghostcli.cloud), so the key goes along and never to a stranger.
+ * Android's native HTTP does not repeat a POST after a 307, and drops the key on a redirected GET.
+ *
+ * @param url - The connection's address.
+ * @param send - Sends to one address without following redirects.
+ * @returns The last answer.
+ */
+export async function followKeyRedirect<T extends { status: number; headers?: Record<string, string> }>(url: string, send: (url: string) => Promise<T>): Promise<T> {
+  let at = url;
+  for (let hop = 0; ; hop++) {
+    const res = await send(at);
+    const location = Object.entries(res.headers ?? {}).find(([k]) => k.toLowerCase() === "location")?.[1];
+    if ((res.status !== 307 && res.status !== 308) || !location || hop >= 5) return res;
+    const next = new URL(location, at).href;
+    if (!sameKeyService(url, next)) return res;
+    at = next;
+  }
+}
+
+/** Whether the key may go to `to` when the connection's address is `from`. */
+export function sameKeyService(from: string, to: string): boolean {
+  const a = parseUrl(from);
+  const b = parseUrl(to);
+  if (!a || !b) return false;
+  if (a.host === b.host) return b.https || !a.https;
+  return b.https && b.host.endsWith(`.${a.host.replace(/^api\./, "")}`);
+}
+
+/**
+ * Asks with the phone's key; when the service refuses it (401), asks the PC for its current key and tries once more.
+ *
+ * @param provider - The connection as the phone keeps it.
+ * @param ask - One request; throws an error with `status` when refused.
+ * @param refresh - The PC's newer copy of this connection, or undefined (unreachable, or the same key).
+ * @param hebrew - The language of the error.
+ */
+export async function askWithCurrentKey<T>(provider: PhoneProvider, ask: (p: PhoneProvider) => Promise<T>, refresh: (p: PhoneProvider) => Promise<PhoneProvider | undefined>, hebrew: boolean): Promise<T> {
+  const refused = (err: unknown): boolean => (err as { status?: unknown } | null)?.status === 401;
+  try {
+    return await ask(provider);
+  } catch (err) {
+    if (!refused(err)) throw err;
+    const fresh = await refresh(provider).catch(() => undefined);
+    if (fresh) {
+      try {
+        return await ask(fresh);
+      } catch (again) {
+        if (!refused(again)) throw again;
+      }
+    }
+    throw new Error(keyRefusedText(provider, hebrew));
+  }
+}
+
+/** What to tell the user when a connection's key is refused: which service, and what to do. Never holds the key. */
+export function keyRefusedText(provider: Pick<PhoneProvider, "id" | "name" | "typed">, hebrew: boolean): string {
+  const name = provider.name || provider.id;
+  if (provider.typed) {
+    return hebrew
+      ? `${name} דחה את המפתח (401). הסירו את החיבור ב"מודלים דרך האינטרנט" והוסיפו אותו עם מפתח חדש.`
+      : `${name} rejected the key (401). Remove the connection under the internet models and add it with a new key.`;
+  }
+  return hebrew
+    ? `${name} דחה את המפתח (401). המפתח בטלפון ישן או בוטל. כשהמחשב דלוק וזמין לטלפון לחצו "סנכרן עם המחשב" ושלחו שוב; אם עדיין נכשל, החליפו את המפתח במחשב.`
+    : `${name} rejected the key (401). The key on this phone is old or revoked. With your computer on and reachable, tap "Sync with my computer" and send again; if it still fails, replace the key on the computer.`;
 }
