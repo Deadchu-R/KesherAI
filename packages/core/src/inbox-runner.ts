@@ -4872,7 +4872,7 @@ export class TaskInbox {
     if (!c?.ask) return { error: "Codex is not available in this KesherAI." };
     if (!this.cx.enabled) return { error: "Codex is off (Settings › Task inbox › Codex)." };
     if (used >= this.cx.askCap) return { error: `Today's limit of ${this.cx.askCap} Codex quick answers is reached (Settings › Task inbox › Codex).` };
-    if (!this.codexCache.check) await this.refreshCodex();
+    await this.refreshCodex();
     const signIn = codexCheckBlock(this.codexCache.check);
     if (signIn) return { error: signIn };
     const now = this.now();
@@ -5127,7 +5127,8 @@ export class TaskInbox {
     else if (out.auth) why = `Codex's sign-in failed (${said.slice(0, 160)}); sign in again: run codex login and sign in with ChatGPT.`;
     else if (server) why = `Codex's server did not complete the request (${said.slice(0, 160)}); the work so far is kept.`;
     else if (!out.ok) why = `Codex failed: ${said}`;
-    if (out.auth && !run.why) this.codexCache.check = { ...(this.codexCache.check ?? { installed: true }), loggedIn: false, account: "none" };
+    // Marked out until the next `codex login status` check (10 minutes from now, or "Check again"), which clears it.
+    if (out.auth && !run.why) this.codexCache = { check: { ...(this.codexCache.check ?? { installed: true }), loggedIn: false, account: "none" }, checkedAt: this.now() };
     if (run.why === "privacy") this.noHandoff.add(t.id);
     await this.finish(t, wt.path, baseSha, repo, out.ok && !run.why && !limited && !held, why, limited || held || server ? "deferred-quota" : undefined, limited);
     // Put off by the limit and still Codex's (the failover may have moved it): it goes again by itself at the reset.

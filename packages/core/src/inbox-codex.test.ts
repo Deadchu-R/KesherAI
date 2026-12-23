@@ -436,3 +436,29 @@ test("codex: a run KesherAI stopped itself does not mark Codex signed out, whate
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("codex: the signed-out mark holds from the failure (after a long run too) and a later successful check clears it", async () => {
+  const id = "c-20261223-02";
+  const { root, repo } = await setup({ [id]: TASK(id) });
+  let clock = Date.UTC(2026, 11, 23, 10, 0);
+  const { codex } = fakeCodex({
+    end: () => {
+      clock += 30 * 60_000; // the run took longer than a check stays fresh
+      return { error: "unexpected status 401 Unauthorized", auth: true };
+    },
+  });
+  codex.ask = async () => ({ code: 0, ok: true, text: "4", stderr: "" });
+  const { inbox } = inboxFor(repo, root, codex, { codex: { enabled: true } }, () => clock);
+  try {
+    await inbox.sync();
+    await inbox.pumpCodex();
+    await inbox.idle();
+    assert.equal((await inbox.state(true)).codex?.loggedIn, false, "not rechecked at once");
+    assert.ok("error" in (await inbox.codexQuick(0)));
+    clock += 11 * 60_000;
+    assert.ok("ask" in (await inbox.codexQuick(0)), "a quick answer checks again too");
+    assert.equal((await inbox.state(true)).codex?.loggedIn, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
