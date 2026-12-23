@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RemoteWakeNote — הערת התעוררות של המחשב</title>
+<style>
+:root {
+  --bg: #121213; --panel: #18181a; --panel-2: #1f1f22;
+  --border: rgb(255 255 255 / 0.07); --border-strong: rgb(255 255 255 / 0.12);
+  --text: #ededee; --text-2: #c6c6cb; --muted: #94949c;
+  --accent: #98a3ff; --accent-ink: #121213; --accent-soft: rgb(152 163 255 / 0.13);
+  --good: #6fd3a5; --warn: #f2b66d; --bad: #f08a8a;
+  --radius: 16px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 15px/1.5 system-ui, "Segoe UI", Arial, sans-serif; overflow-x: hidden; }
+main { max-width: 1280px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 18px; font-weight: 600; margin: 0 0 12px; }
+p { margin: 0 0 12px; color: var(--text-2); }
+.muted { color: var(--muted); }
+section { margin-top: 28px; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); }
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cap { font-size: 13px; color: var(--muted); }
+.timer { font-size: 32px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn { min-height: 44px; min-width: 44px; padding: 0 16px; border-radius: 22px; border: 1px solid var(--border-strong);
+  background: var(--panel-2); color: var(--text); font: inherit; font-size: 14px; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.btn[disabled] { opacity: 0.6; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 13px; border: 1px solid var(--border-strong); }
+.chip.good { color: var(--good); } .chip.warn { color: var(--warn); } .chip.bad { color: var(--bad); } .chip.idle { color: var(--text-2); }
+.bar { height: 6px; border-radius: 3px; background: var(--accent-soft); overflow: hidden; }
+.bar > i { display: block; height: 100%; width: 60%; background: var(--accent); }
+.check { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.check li { display: flex; gap: 10px; align-items: center; min-height: 44px; border-top: 1px solid var(--border); }
+.check li:first-child { border-top: 0; }
+.check .mk { width: 22px; flex: none; text-align: center; }
+bdi { unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+.chat { max-width: 560px; display: flex; flex-direction: column; gap: 10px; }
+.msg { background: var(--panel-2); border-radius: 12px; padding: 10px 14px; max-width: 85%; }
+.msg.me { align-self: flex-start; background: var(--accent-soft); }
+.live { border-color: var(--accent); }
+@media (min-width: 900px) { main { padding: 32px 32px 64px; } .grid { grid-template-columns: repeat(2, 1fr); } }
+@media (prefers-reduced-motion: no-preference) { .btn { transition: background 160ms ease-out; } .btn:hover { background: var(--accent-soft); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>RemoteWakeNote — הערת התעוררות של המחשב</h1>
+  <p>ארבעה מצבים: ישן, מתעורר, מוכן, ותקלה עם רשימת בדיקה. כל מצב מסומן במילים ובסמל, לא בצבע בלבד. כתובות MAC ו-IP מבודדות ב-<bdi dir="ltr">bdi</bdi> כדי שלא יתהפכו ב-RTL.</p>
+
+  <section id="states">
+    <h2>ארבעת המצבים</h2>
+    <div class="grid">
+      <div class="card" id="sleeping">
+        <div class="head"><strong>המחשב ישן</strong><span class="chip idle"><span aria-hidden="true">☾</span> ישן</span></div>
+        <p class="muted">שלחנו את המחשב למצב שינה. אפשר להעיר אותו מכאן.</p>
+        <div class="cap">MAC: <bdi dir="ltr">A4:5E:60:C1:9B:2F</bdi> · IP: <bdi dir="ltr">192.168.1.24</bdi></div>
+        <div class="acts"><button class="btn primary">☀ העיר את המחשב</button></div>
+      </div>
+
+      <div class="card live" id="waking" role="status" aria-busy="true">
+        <div class="head"><strong>מעיר את המחשב…</strong><span class="chip warn"><span aria-hidden="true">⏳</span> מתעורר</span></div>
+        <div class="timer" aria-label="זמן המתנה">00:07</div>
+        <div class="bar" aria-hidden="true"><i></i></div>
+        <div class="cap">נשלחה חבילת התעוררות אל <bdi dir="ltr">A4:5E:60:C1:9B:2F</bdi></div>
+        <div class="acts"><button class="btn" disabled>מעיר…</button><button class="btn">ביטול</button></div>
+      </div>
+
+      <div class="card" id="ready">
+        <div class="head"><strong>המחשב מוכן</strong><span class="chip good"><span aria-hidden="true">✓</span> מוכן</span></div>
+        <p class="muted">המחשב ענה אחרי <bdi dir="ltr">00:11</bdi> שניות. אפשר להמשיך.</p>
+        <div class="cap">IP: <bdi dir="ltr">192.168.1.24</bdi></div>
+        <div class="acts"><button class="btn primary">פתח את הצפייה</button></div>
+      </div>
+
+      <div class="card" id="timeout">
+        <div class="head"><strong>המחשב לא ענה</strong><span class="chip bad"><span aria-hidden="true">✕</span> תקלה</span></div>
+        <p class="muted">עברו <bdi dir="ltr">00:30</bdi> שניות בלי תשובה. בדוק:</p>
+        <ul class="check">
+          <li><span class="mk" aria-hidden="true">☐</span><span>המחשב מחובר לחשמל ולרשת</span></li>
+          <li><span class="mk" aria-hidden="true">☐</span><span>Wake-on-LAN פעיל ב-BIOS</span></li>
+          <li><span class="mk" aria-hidden="true">☐</span><span>הכתובת <bdi dir="ltr">A4:5E:60:C1:9B:2F</bdi> נכונה</span></li>
+        </ul>
+        <div class="acts"><button class="btn primary">נסה שוב</button><button class="btn">☁ המשך במודל בענן בינתיים</button></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="in-chat">
+    <h2>בתוך הצ'אט</h2>
+    <div class="chat">
+      <div class="msg me">למה אין לי גישה למחשב?</div>
+      <div class="card live" role="status">
+        <div class="head"><strong>מעיר את המחשב…</strong><span class="chip warn"><span aria-hidden="true">⏳</span> מתעורר</span></div>
+        <div class="timer">00:07</div>
+        <div class="cap">MAC: <bdi dir="ltr">A4:5E:60:C1:9B:2F</bdi></div>
+        <div class="acts"><button class="btn">☁ המשך במודל בענן בינתיים</button></div>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>
