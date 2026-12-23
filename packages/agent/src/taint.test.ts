@@ -129,3 +129,10 @@ test("taint wiring: only a tainted session asks, only for shell, writes outside 
   // A user-level session (the owner's own files) is not tainted by the lattice's shell rule.
   assert.equal(taintAsk({ integrity: "tool-output", confidentiality: "private" }, "run_command", "exec", {}, "/proj"), undefined);
 });
+
+test("taint: an absolute path that leaves the project with .. is outside it", () => {
+  assert.equal(taintRaisedBy("read_file", { path: "/proj/../etc/passwd" }, "/proj")?.integrity, "web");
+  assert.equal(taintRaisedBy("read_file", { path: "C:\\proj\\..\\other\\a.txt" }, "C:\\proj")?.integrity, "web");
+  assert.equal(taintRaisedBy("read_file", { path: "/proj/src/../a.ts" }, "/proj"), undefined);
+  assert.match(taintAsk({ integrity: "web", confidentiality: "public" }, "write_file", "write", { path: "/proj/../etc/a" }, "/proj") ?? "", /outside the project/);
+});

@@ -1,3 +1,5 @@
+import { posix } from "node:path";
+
 /**
  * The two-axis taint lattice and the tool classification registry (r-20261205-142). A model only: nothing in the
  * agent loop reads it yet, and no current behavior changes. Later work tracks the taint of what is in a turn's context
@@ -271,7 +273,9 @@ function insideFolder(root: string, path: string): boolean {
   const r = norm(root);
   const p = norm(path);
   if (!/^([a-zA-Z]:)?\//.test(p)) return !p.split("/").includes("..");
-  return p === r || p.startsWith(`${r}/`);
+  // `..` is resolved first: `/proj/../etc` starts with the project's path but is not in it.
+  const real = posix.normalize(p);
+  return real === r || real.startsWith(`${r}/`);
 }
 
 /**
