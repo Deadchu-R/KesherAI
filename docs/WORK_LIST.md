@@ -186,6 +186,8 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 ## Order of work by whole categories (Roee 28.11 11:42)
 **The one category list (Roee 14.12: one numbering, here only; HANDOFF and every report use these numbers). Same order
 as the task inbox's dispatcher (packages/shared/src/task-category.ts `TASK_CATEGORIES`; its id in brackets).**
+**Top priority (Roee 23.12):** the Rust work (cat 16, kesherd and the other Rust crates) goes first, split across many agents at once, both Claude and GhostCLI. Then the category order below.
+
 0a – אוטונומיה Autonomy (incl. 0a2, the architecture audit) · 0b – שליטה מרחוק Remote control · 16 – עיצוב מחדש Redesign / design alignment / Rust kesherd [redesign] (Roee 20.12: moved up, worked together with 0b) · 0c – אישורים מהשעון Watch approvals ·
 1 – בדיקת מה שיצא Check what shipped · 2 – כמו Claude Like Claude (also "Backlog: Chat and UI") · 3 – כלים בצ'אט Tools in the chat ·
 4 – תצוגת סצנה חיה Live scene view · 5 – מתזמן על המעבד Task dispatcher on the CPU · 6 – מודל בטלפון The phone's own model ·
