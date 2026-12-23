@@ -4,7 +4,8 @@
 //! [`llama_args`] llama-server's arguments (K124), [`llama_status`] its log (K125),
 //! [`comfy_flows`] ComfyUI flows (K133), [`speech`] whisper and [`hebrew_tts`] the voices (K131),
 //! [`router`] which model answers (K136),
-//! [`comfy_jobs`] ComfyUI's jobs and start commands (K134); [`js`] the JavaScript behaviours they copy.
+//! [`comfy_jobs`] ComfyUI's jobs and start commands (K134); [`js`] the JavaScript behaviours they copy,
+//! [`vision`] the local vision model and grounding (K135).
 
 pub mod comfy_flows;
 pub mod comfy_jobs;
@@ -25,3 +26,4 @@ pub mod sdcpp;
 pub mod side;
 pub mod speech;
 pub mod supervise;
+pub mod vision;

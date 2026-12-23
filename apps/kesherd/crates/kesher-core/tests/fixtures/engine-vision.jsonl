@@ -1,0 +1,79 @@
+{"fn":"resize","in":{"width":1920,"height":1080},"out":{"width":1932,"height":1092}}
+{"fn":"resize","in":{"width":10,"height":10},"out":{"width":56,"height":56}}
+{"fn":"resize","in":{"width":1,"height":4000},"out":{"width":28,"height":4004}}
+{"fn":"resize","in":{"width":5000,"height":4000},"out":{"width":4004,"height":3192}}
+{"fn":"resize","in":{"width":42,"height":70},"out":{"width":56,"height":84}}
+{"fn":"prompt","in":{"coords":"rel1000","query":"  the\n blue \t Save button xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},"out":{"system":"You locate user-interface elements on screenshots. Answer with JSON only, no other words.","user":"Find this on the screenshot: \"the blue Save button xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\". Answer {\"point_2d\": [x, y], \"bbox_2d\": [x1, y1, x2, y2]} with every number from 0 to 1000 of the picture's width and height, or {\"none\": true} when it is not on the screenshot."}}
+{"fn":"prompt","in":{"coords":"abs28","query":"  the\n blue \t Save button xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},"out":{"user":"Output only the coordinate of one point in your response. What element matches the following task: the blue Save button xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}
+{"fn":"ground","in":{"text":"{\"point_2d\": [500, 250]}","coords":"rel1000","width":1280,"height":720},"out":{"x":640,"y":180}}
+{"fn":"ground","in":{"text":"{\"point_2d\": [500, 250]}","coords":"abs28","width":1280,"height":720},"out":{"x":497,"y":247}}
+{"fn":"ground","in":{"text":"```json\n{\"bbox_2d\": [100, 200, 300, 400]}\n```","coords":"rel1000","width":1280,"height":720},"out":{"x":256,"y":216,"box":[128,144,256,144]}}
+{"fn":"ground","in":{"text":"```json\n{\"bbox_2d\": [100, 200, 300, 400]}\n```","coords":"abs28","width":1280,"height":720},"out":{"x":199,"y":297,"box":[99,198,199,198]}}
+{"fn":"ground","in":{"text":"[{\"point_2d\":[10,20],\"bbox_2d\":[0,0,20,40]}]","coords":"rel1000","width":1280,"height":720},"out":{"x":13,"y":14,"box":[0,0,26,29]}}
+{"fn":"ground","in":{"text":"[{\"point_2d\":[10,20],\"bbox_2d\":[0,0,20,40]}]","coords":"abs28","width":1280,"height":720},"out":{"x":10,"y":20,"box":[0,0,20,40]}}
+{"fn":"ground","in":{"text":"<think>(1,1)</think> click(start_box='(100,200)')","coords":"rel1000","width":1280,"height":720},"out":{"x":128,"y":144}}
+{"fn":"ground","in":{"text":"<think>(1,1)</think> click(start_box='(100,200)')","coords":"abs28","width":1280,"height":720},"out":{"x":99,"y":198}}
+{"fn":"ground","in":{"text":"<|box_start|>( 640 , 360 )<|box_end|>","coords":"rel1000","width":1280,"height":720},"out":{"x":819,"y":259}}
+{"fn":"ground","in":{"text":"<|box_start|>( 640 , 360 )<|box_end|>","coords":"abs28","width":1280,"height":720},"out":{"x":636,"y":356}}
+{"fn":"ground","in":{"text":"[1, 2, 3, 4]","coords":"rel1000","width":1280,"height":720},"out":{"x":3,"y":2,"box":[1,1,3,1]}}
+{"fn":"ground","in":{"text":"[1, 2, 3, 4]","coords":"abs28","width":1280,"height":720},"out":{"x":2,"y":3,"box":[1,2,2,2]}}
+{"fn":"ground","in":{"text":"(1,2,3) then (4,5)","coords":"rel1000","width":1280,"height":720},"out":{"x":5,"y":4}}
+{"fn":"ground","in":{"text":"(1,2,3) then (4,5)","coords":"abs28","width":1280,"height":720},"out":{"x":4,"y":5}}
+{"fn":"ground","in":{"text":"(a) [7,8]","coords":"rel1000","width":1280,"height":720},"out":{"x":9,"y":6}}
+{"fn":"ground","in":{"text":"(a) [7,8]","coords":"abs28","width":1280,"height":720},"out":{"x":7,"y":8}}
+{"fn":"ground","in":{"text":"(-5, 10)","coords":"rel1000","width":1280,"height":720},"out":{"none":"The model pointed outside the picture (-6,7)."}}
+{"fn":"ground","in":{"text":"(-5, 10)","coords":"abs28","width":1280,"height":720},"out":{"none":"The model pointed outside the picture (-5,10)."}}
+{"fn":"ground","in":{"text":"(1500, 10)","coords":"rel1000","width":1280,"height":720},"out":{"none":"The model pointed outside the picture (1920,7)."}}
+{"fn":"ground","in":{"text":"(1500, 10)","coords":"abs28","width":1280,"height":720},"out":{"none":"The model pointed outside the picture (1491,10)."}}
+{"fn":"ground","in":{"text":"{\"none\": true}","coords":"rel1000","width":1280,"height":720},"out":{"none":"The model says it is not on the screen."}}
+{"fn":"ground","in":{"text":"{\"none\": true}","coords":"abs28","width":1280,"height":720},"out":{"none":"The model says it is not on the screen."}}
+{"fn":"ground","in":{"text":"It is NOT visible.","coords":"rel1000","width":1280,"height":720},"out":{"none":"The model says it is not on the screen."}}
+{"fn":"ground","in":{"text":"It is NOT visible.","coords":"abs28","width":1280,"height":720},"out":{"none":"The model says it is not on the screen."}}
+{"fn":"ground","in":{"text":"nothing","coords":"rel1000","width":1280,"height":720},"out":{"none":"The model's answer had no point."}}
+{"fn":"ground","in":{"text":"nothing","coords":"abs28","width":1280,"height":720},"out":{"none":"The model's answer had no point."}}
+{"fn":"ground","in":{"text":"","coords":"rel1000","width":1280,"height":720},"out":{"none":"The model's answer had no point."}}
+{"fn":"ground","in":{"text":"","coords":"abs28","width":1280,"height":720},"out":{"none":"The model's answer had no point."}}
+{"fn":"ground","in":{"text":"(1.2.3, 4)","coords":"rel1000","width":1280,"height":720},"out":{"x":null,"y":3}}
+{"fn":"ground","in":{"text":"(1.2.3, 4)","coords":"abs28","width":1280,"height":720},"out":{"x":null,"y":4}}
+{"fn":"ground","in":{"text":"\"point_2d\": [1] \"bbox_2d\": [1,2]","coords":"rel1000","width":1280,"height":720},"out":{"x":1,"y":1}}
+{"fn":"ground","in":{"text":"\"point_2d\": [1] \"bbox_2d\": [1,2]","coords":"abs28","width":1280,"height":720},"out":{"x":1,"y":2}}
+{"fn":"ground","in":{"text":"\"POINT_2D\" : [ 2.5 , 1e2 ]","coords":"rel1000","width":1280,"height":720},"out":{"x":3,"y":72}}
+{"fn":"ground","in":{"text":"\"POINT_2D\" : [ 2.5 , 1e2 ]","coords":"abs28","width":1280,"height":720},"out":{"x":2,"y":99}}
+{"fn":"ground","in":{"text":"<THINK>a</THINK><think>b (9,9)","coords":"rel1000","width":1280,"height":720},"out":{"x":12,"y":6}}
+{"fn":"ground","in":{"text":"<THINK>a</THINK><think>b (9,9)","coords":"abs28","width":1280,"height":720},"out":{"x":9,"y":9}}
+{"fn":"ground","in":{"text":"cannot: not on the screenshot","coords":"rel1000","width":1280,"height":720},"out":{"none":"The model says it is not on the screen."}}
+{"fn":"ground","in":{"text":"cannot: not on the screenshot","coords":"abs28","width":1280,"height":720},"out":{"none":"The model says it is not on the screen."}}
+{"fn":"confidence","in":{"tokens":[]},"out":null}
+{"fn":"confidence","in":{"tokens":[{"token":"a","logprob":-1}]},"out":null}
+{"fn":"confidence","in":{"tokens":[{"token":"12","logprob":-0.1},{"token":"3","logprob":-0.3},{"token":",","logprob":-9}]},"out":0.82}
+{"fn":"confidence","in":{"tokens":[{"token":"1","logprob":0.5}]},"out":1}
+{"fn":"match","in":{"query":"the blue Save button","names":["Save as…","Save","Cancel"]},"out":"Save"}
+{"fn":"match","in":{"query":"save","names":["Saved items","Autosave"]},"out":"Saved items"}
+{"fn":"match","in":{"query":"ok","names":["okay","OK!"]},"out":"OK!"}
+{"fn":"match","in":{"query":"the button","names":["x"]},"out":null}
+{"fn":"match","in":{"query":"כפתור שמור","names":["שמור בשם","שמור"]},"out":"שמור"}
+{"fn":"match","in":{"query":"open file","names":["File","Open the file now"]},"out":"Open the file now"}
+{"fn":"found","in":{"confidence":null},"out":"Found at x=3, y=4 in the screenshot's pixels (confidence unknown, m, 1.2 s). To click it: computer_click with x=3, y=4."}
+{"fn":"found","in":{"confidence":0.2},"out":"Found at x=3, y=4 in the screenshot's pixels (confidence 20%, m, 1.2 s). To click it: computer_click with x=3, y=4. The model was unsure: look at the attached crop before clicking, or describe it differently."}
+{"fn":"found","in":{"confidence":0.875},"out":"Found at x=3, y=4 in the screenshot's pixels (confidence 88%, m, 1.2 s). To click it: computer_click with x=3, y=4."}
+{"fn":"coords","in":{"file":"Qwen3VL-8B.gguf"},"out":"rel1000"}
+{"fn":"coords","in":{"file":"qwen-3.5-vl.gguf"},"out":"rel1000"}
+{"fn":"coords","in":{"file":"Qwen2.5-VL-7B.gguf"},"out":"abs28"}
+{"fn":"coords","in":{"file":"Qwen2VL.gguf"},"out":"abs28"}
+{"fn":"coords","in":{"file":"UI-TARS-1.5.gguf"},"out":"abs28"}
+{"fn":"coords","in":{"file":"gemma-4-12b.gguf"},"out":null}
+{"fn":"coords","in":{"file":"a/qwen3-vl/x.gguf"},"out":null}
+{"fn":"coords","in":{"file":"llava.gguf"},"out":null}
+{"fn":"local","in":{"files":[]},"out":{"usable":[],"noProjector":[]}}
+{"fn":"local","in":{"files":["a/Qwen2-VL-x.gguf","a/mmproj-short.gguf","a/mmproj-F16-long-name.gguf","b/gemma-4-12b.GGUF","b\\mmproj.gguf","c/Qwen3-VL-no.gguf","c/plain.gguf","d/zeta.gguf","d/alpha.gguf","d/mmproj-a.gguf"]},"out":{"usable":[{"name":"gemma-4-12b","files":{"model":"b/gemma-4-12b.GGUF","mmproj":"b\\mmproj.gguf"},"coords":"rel1000"},{"name":"Qwen2-VL-x","files":{"model":"a/Qwen2-VL-x.gguf","mmproj":"a/mmproj-F16-long-name.gguf"},"coords":"abs28"},{"name":"alpha","files":{"model":"d/alpha.gguf","mmproj":"d/mmproj-a.gguf"},"coords":"rel1000"},{"name":"zeta","files":{"model":"d/zeta.gguf","mmproj":"d/mmproj-a.gguf"},"coords":"rel1000"}],"noProjector":["c/Qwen3-VL-no.gguf"]}}
+{"fn":"hub","in":{"paths":["x/mmproj-F32.gguf","mmproj-f16.gguf","deep/mmproj-F16.gguf","Qwen3VL-8B-Instruct-Q4_K_M.gguf"],"pattern":"mmproj"},"out":"mmproj-f16.gguf"}
+{"fn":"hub","in":{"paths":["x/mmproj-F32.gguf","mmproj-f16.gguf","deep/mmproj-F16.gguf","Qwen3VL-8B-Instruct-Q4_K_M.gguf"],"pattern":"^mmproj-.*F16\\.gguf$"},"out":"mmproj-f16.gguf"}
+{"fn":"hub","in":{"paths":["x/mmproj-F32.gguf","mmproj-f16.gguf","deep/mmproj-F16.gguf","Qwen3VL-8B-Instruct-Q4_K_M.gguf"],"pattern":"Qwen3VL-8B-Instruct-Q4_K_M\\.gguf$"},"out":"Qwen3VL-8B-Instruct-Q4_K_M.gguf"}
+{"fn":"hub","in":{"paths":["x/mmproj-F32.gguf","mmproj-f16.gguf","deep/mmproj-F16.gguf","Qwen3VL-8B-Instruct-Q4_K_M.gguf"],"pattern":"none"},"out":null}
+{"fn":"saved","in":{"path":"a/b/model.gguf","mmproj":false},"out":"model.gguf"}
+{"fn":"saved","in":{"path":"..\\..\\x y.gguf","mmproj":false},"out":"x_y.gguf"}
+{"fn":"saved","in":{"path":"...","mmproj":false},"out":"model.gguf"}
+{"fn":"saved","in":{"path":"p.mmproj","mmproj":true},"out":"mmproj-p.gguf"}
+{"fn":"saved","in":{"path":"MMPROJ-a.GGUF","mmproj":true},"out":"MMPROJ-a.gguf"}
+{"fn":"saved","in":{"path":"weird😀.gguf","mmproj":true},"out":"mmproj-weird__.gguf"}
+{"fn":"saved","in":{"path":".gguf","mmproj":false},"out":"gguf"}
