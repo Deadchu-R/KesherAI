@@ -19,6 +19,7 @@ import { ChatsAtOnce } from "../ChatsAtOnce";
 import { TaskPicksCard } from "../TaskPicksCard";
 import { DebateCard } from "../DebateCard";
 import { EffortCard } from "../EffortCard";
+import { ReasoningPresetCard } from "../ReasoningPresetCard";
 import { MoeCatalogCard } from "../MoeCatalog";
 import { CalibrateButton, FitButton } from "../FitPreview";
 import { LoadSettingsButton } from "../ModelLoadSettings";
@@ -448,7 +449,7 @@ export function ModelsPage() {
       {error && <p className="error">{error}</p>}
 
       {(tab === "chat" || tab === "code") && <StartHere onChange={refreshLocal} code={tab === "code"} />}
-      {tab === "chat" && <><TaskPicksCard /><MoeCatalogCard /><DebateCard /><EffortCard /></>}
+      {tab === "chat" && <><TaskPicksCard /><MoeCatalogCard /><DebateCard /><EffortCard /><ReasoningPresetCard /></>}
       {tab === "image" && <ImageStartHere />}
       {tab === "image" && <ComfySection />}
       {(tab === "video" || tab === "speech-to-text" || tab === "text-to-speech" || tab === "embedding") && <ModelKindCard kind={tab} />}

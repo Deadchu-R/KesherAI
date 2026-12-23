@@ -13,6 +13,7 @@ export * from "./model-args.js";
 export * from "./media-plan.js";
 export * from "./gguf-moe.js";
 export * from "./moe-offload.js";
+export * from "./reasoning-presets.js";
 export * from "./moe-catalog.js";
 export * from "./kv-draft-presets.js";
 export * from "./kv-profile.js";
