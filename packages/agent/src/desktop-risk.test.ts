@@ -29,6 +29,12 @@ test("policy files are protected from shell writes, not reads", () => {
   assert.equal(dangerReason("echo hi >> AGENTS.md"), "changes KesherAI's own safety rules");
 });
 
+test("policy writes: cmd's flag in any case, Tee-Object", () => {
+  for (const c of [`cmd /C "del AGENTS.md"`, `CMD.EXE /K "del AGENTS.md"`, `pwsh -COMMAND "del AGENTS.md"`, "Tee-Object AGENTS.md", "Get-Date | tee-object -FilePath AGENTS.md"]) assert.equal(policyWriteTarget(c), "AGENTS.md", c);
+  // bash's -C is another option (noclobber): the command line is still the one after -c.
+  assert.equal(policyWriteTarget(`bash -C -c "rm AGENTS.md"`), "AGENTS.md");
+});
+
 test("classifyCommand: git branch only reads when it lists", () => {
   for (const c of ["git branch", "git branch -a", "git branch --show-current", "git branch -vv"]) assert.equal(classifyCommand(c).level, "LOW", c);
   for (const c of ["git branch -D old", "git branch -m a b", "git branch new-name", "git branch --delete x"]) assert.notEqual(classifyCommand(c).level, "LOW", c);

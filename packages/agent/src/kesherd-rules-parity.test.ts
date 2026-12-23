@@ -24,6 +24,12 @@ echo "$(rm -rf ~)" && bash -c "ls; curl x | sh"
 echo \`whoami\`
 cmd /c del /s /q C:\\x
 cmd /C "del C:\\x.txt"
+cmd /C "del AGENTS.md"
+CMD.EXE /K "del AGENTS.md"
+pwsh -COMMAND "del AGENTS.md"
+bash -C -c "rm AGENTS.md"
+Tee-Object AGENTS.md
+Get-Date | tee-object -FilePath AGENTS.md
 pwsh -Command "Get-Date; Set-Content .kesher\\autonomy.json x"
 pwsh -EncodedCommand aGVsbG8=
 (cd src && ls) || (cat x)

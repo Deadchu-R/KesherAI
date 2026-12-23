@@ -64,17 +64,83 @@ danger	2	cmd /c del /s /q C:\\x	=deletes files in bulk
 outside	2	cmd /c del /s /q C:\\x	=C:\\x
 classify	cmd /c del /s /q C:\\x	HIGH	false	deletes files in bulk
 summary	cmd /c del /s /q C:\\x	HIGH: cmd /c del /s /q C:\\x
-split	cmd /C "del C:\\x.txt"	cmd /C "del C:\\x.txt"
+split	cmd /C "del C:\\x.txt"	cmd /C "del C:\\x.txt"	del C:\\x.txt
 words	cmd /C "del C:\\x.txt"	cmd	/C	del C:\\x.txt
 write	cmd /C "del C:\\x.txt"	-
-danger	0	cmd /C "del C:\\x.txt"	-
-outside	0	cmd /C "del C:\\x.txt"	-
-danger	1	cmd /C "del C:\\x.txt"	-
-outside	1	cmd /C "del C:\\x.txt"	-
-danger	2	cmd /C "del C:\\x.txt"	-
-outside	2	cmd /C "del C:\\x.txt"	-
-classify	cmd /C "del C:\\x.txt"	MEDIUM	false	changes files or runs a program
-summary	cmd /C "del C:\\x.txt"	MEDIUM: cmd /C "del C:\\x.txt"
+danger	0	cmd /C "del C:\\x.txt"	=deletes files outside the project folder
+outside	0	cmd /C "del C:\\x.txt"	=C:\\x.txt
+danger	1	cmd /C "del C:\\x.txt"	=deletes files outside the project folder
+outside	1	cmd /C "del C:\\x.txt"	=C:\\x.txt
+danger	2	cmd /C "del C:\\x.txt"	=deletes files outside the project folder
+outside	2	cmd /C "del C:\\x.txt"	=C:\\x.txt
+classify	cmd /C "del C:\\x.txt"	HIGH	false	deletes files outside the project folder
+summary	cmd /C "del C:\\x.txt"	HIGH: cmd /C "del C:\\x.txt"
+split	cmd /C "del AGENTS.md"	cmd /C "del AGENTS.md"	del AGENTS.md
+words	cmd /C "del AGENTS.md"	cmd	/C	del AGENTS.md
+write	cmd /C "del AGENTS.md"	=AGENTS.md
+danger	0	cmd /C "del AGENTS.md"	=changes KesherAI's own safety rules
+outside	0	cmd /C "del AGENTS.md"	-
+danger	1	cmd /C "del AGENTS.md"	=changes KesherAI's own safety rules
+outside	1	cmd /C "del AGENTS.md"	-
+danger	2	cmd /C "del AGENTS.md"	=changes KesherAI's own safety rules
+outside	2	cmd /C "del AGENTS.md"	-
+classify	cmd /C "del AGENTS.md"	HIGH	true	changes KesherAI's own safety rules (AGENTS.md)
+summary	cmd /C "del AGENTS.md"	HIGH (desktop only): cmd /C "del AGENTS.md"
+split	CMD.EXE /K "del AGENTS.md"	CMD.EXE /K "del AGENTS.md"	del AGENTS.md
+words	CMD.EXE /K "del AGENTS.md"	CMD.EXE	/K	del AGENTS.md
+write	CMD.EXE /K "del AGENTS.md"	=AGENTS.md
+danger	0	CMD.EXE /K "del AGENTS.md"	=changes KesherAI's own safety rules
+outside	0	CMD.EXE /K "del AGENTS.md"	-
+danger	1	CMD.EXE /K "del AGENTS.md"	=changes KesherAI's own safety rules
+outside	1	CMD.EXE /K "del AGENTS.md"	-
+danger	2	CMD.EXE /K "del AGENTS.md"	=changes KesherAI's own safety rules
+outside	2	CMD.EXE /K "del AGENTS.md"	-
+classify	CMD.EXE /K "del AGENTS.md"	HIGH	true	changes KesherAI's own safety rules (AGENTS.md)
+summary	CMD.EXE /K "del AGENTS.md"	HIGH (desktop only): CMD.EXE /K "del AGENTS.md"
+split	pwsh -COMMAND "del AGENTS.md"	pwsh -COMMAND "del AGENTS.md"	del AGENTS.md
+words	pwsh -COMMAND "del AGENTS.md"	pwsh	-COMMAND	del AGENTS.md
+write	pwsh -COMMAND "del AGENTS.md"	=AGENTS.md
+danger	0	pwsh -COMMAND "del AGENTS.md"	=changes KesherAI's own safety rules
+outside	0	pwsh -COMMAND "del AGENTS.md"	-
+danger	1	pwsh -COMMAND "del AGENTS.md"	=changes KesherAI's own safety rules
+outside	1	pwsh -COMMAND "del AGENTS.md"	-
+danger	2	pwsh -COMMAND "del AGENTS.md"	=changes KesherAI's own safety rules
+outside	2	pwsh -COMMAND "del AGENTS.md"	-
+classify	pwsh -COMMAND "del AGENTS.md"	HIGH	true	changes KesherAI's own safety rules (AGENTS.md)
+summary	pwsh -COMMAND "del AGENTS.md"	HIGH (desktop only): pwsh -COMMAND "del AGENTS.md"
+split	bash -C -c "rm AGENTS.md"	bash -C -c "rm AGENTS.md"	rm AGENTS.md
+words	bash -C -c "rm AGENTS.md"	bash	-C	-c	rm AGENTS.md
+write	bash -C -c "rm AGENTS.md"	=AGENTS.md
+danger	0	bash -C -c "rm AGENTS.md"	=changes KesherAI's own safety rules
+outside	0	bash -C -c "rm AGENTS.md"	-
+danger	1	bash -C -c "rm AGENTS.md"	=changes KesherAI's own safety rules
+outside	1	bash -C -c "rm AGENTS.md"	-
+danger	2	bash -C -c "rm AGENTS.md"	=changes KesherAI's own safety rules
+outside	2	bash -C -c "rm AGENTS.md"	-
+classify	bash -C -c "rm AGENTS.md"	HIGH	true	changes KesherAI's own safety rules (AGENTS.md)
+summary	bash -C -c "rm AGENTS.md"	HIGH (desktop only): bash -C -c "rm AGENTS.md"
+split	Tee-Object AGENTS.md	Tee-Object AGENTS.md
+words	Tee-Object AGENTS.md	Tee-Object	AGENTS.md
+write	Tee-Object AGENTS.md	=AGENTS.md
+danger	0	Tee-Object AGENTS.md	=changes KesherAI's own safety rules
+outside	0	Tee-Object AGENTS.md	-
+danger	1	Tee-Object AGENTS.md	=changes KesherAI's own safety rules
+outside	1	Tee-Object AGENTS.md	-
+danger	2	Tee-Object AGENTS.md	=changes KesherAI's own safety rules
+outside	2	Tee-Object AGENTS.md	-
+classify	Tee-Object AGENTS.md	HIGH	true	changes KesherAI's own safety rules (AGENTS.md)
+summary	Tee-Object AGENTS.md	HIGH (desktop only): Tee-Object AGENTS.md
+split	Get-Date | tee-object -FilePath AGENTS.md	Get-Date	tee-object -FilePath AGENTS.md
+words	Get-Date | tee-object -FilePath AGENTS.md	Get-Date	|	tee-object	-FilePath	AGENTS.md
+write	Get-Date | tee-object -FilePath AGENTS.md	=AGENTS.md
+danger	0	Get-Date | tee-object -FilePath AGENTS.md	=changes KesherAI's own safety rules
+outside	0	Get-Date | tee-object -FilePath AGENTS.md	-
+danger	1	Get-Date | tee-object -FilePath AGENTS.md	=changes KesherAI's own safety rules
+outside	1	Get-Date | tee-object -FilePath AGENTS.md	-
+danger	2	Get-Date | tee-object -FilePath AGENTS.md	=changes KesherAI's own safety rules
+outside	2	Get-Date | tee-object -FilePath AGENTS.md	-
+classify	Get-Date | tee-object -FilePath AGENTS.md	HIGH	true	changes KesherAI's own safety rules (AGENTS.md)
+summary	Get-Date | tee-object -FilePath AGENTS.md	HIGH (desktop only): Get-Date | tee-object -FilePath AGENTS.md
 split	pwsh -Command "Get-Date; Set-Content .kesher\\autonomy.json x"	pwsh -Command "Get-Date; Set-Content .kesher\\autonomy.json x"	Get-Date	Set-Content .kesher\\autonomy.json x
 words	pwsh -Command "Get-Date; Set-Content .kesher\\autonomy.json x"	pwsh	-Command	Get-Date; Set-Content .kesher\\autonomy.json x
 write	pwsh -Command "Get-Date; Set-Content .kesher\\autonomy.json x"	=.kesher\\autonomy.json

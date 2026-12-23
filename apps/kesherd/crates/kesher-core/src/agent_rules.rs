@@ -209,7 +209,12 @@ fn split_at_depth(command: &str, depth: usize) -> Vec<String> {
         }
         let words = command_words(&part);
         let Some(shell) = words.iter().position(|w| one_of(base_name(w), SHELLS)) else { continue };
-        let flag = (shell + 1..words.len()).find(|i| matches!(words[*i].as_str(), "-c" | "/c" | "/k" | "-Command" | "-command" | "-EncodedCommand"));
+        // cmd and PowerShell read their flags in any case (`cmd /C`); sh and friends do not (`-C` is another option).
+        let any_case = one_of(base_name(&words[shell]), "cmd cmd.exe powershell powershell.exe pwsh pwsh.exe");
+        let flag = (shell + 1..words.len()).find(|i| {
+            let w = words[*i].as_str();
+            matches!(w, "-c" | "/c" | "/k" | "-Command" | "-command" | "-EncodedCommand") || (any_case && one_of(w, "-c /c /k -command -encodedcommand"))
+        });
         if let Some(flag) = flag.filter(|f| f + 1 < words.len() && !words[*f].eq_ignore_ascii_case("-EncodedCommand")) {
             out.extend(split_at_depth(&words[flag + 1..].join(" "), depth + 1));
         }
@@ -285,7 +290,7 @@ fn redirect_targets(part: &str) -> Vec<String> {
 
 /// The policy file a command line would change (a write verb or a redirect that names one); reading is fine.
 pub fn policy_write_target(command: &str) -> Option<String> {
-    const WRITE_VERBS: &str = "rm rmdir unlink shred del erase rd mv move cp copy tee truncate chmod chown icacls attrib ln touch remove-item ri move-item copy-item rename-item set-content add-content out-file new-item ni";
+    const WRITE_VERBS: &str = "rm rmdir unlink shred del erase rd mv move cp copy tee truncate chmod chown icacls attrib ln touch remove-item ri move-item copy-item rename-item set-content add-content out-file tee-object new-item ni";
     for part in split_compound(command) {
         for target in redirect_targets(&part) {
             if is_policy_path(&target) {

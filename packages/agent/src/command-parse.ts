@@ -13,6 +13,9 @@ const NESTED_SHELL = /^(bash|sh|zsh|dash|cmd(\.exe)?|powershell(\.exe)?|pwsh(\.e
 /** The flag after which a nested shell takes its command line. */
 const NESTED_FLAG = /^(-c|\/c|\/k|-Command|-command|-EncodedCommand)$/;
 
+/** cmd and PowerShell read their flags in any case (`cmd /C`); sh and friends do not (`-C` is another option). */
+const ANY_CASE_SHELL = /^(cmd|powershell|pwsh)(\.exe)?$/i;
+
 /**
  * Splits one command line on `;`, `&&`, `||`, `|`, `&`, `(`, `)` and new lines, outside quotes. Text inside `$(…)` and
  * backticks is returned too, as extra commands of its own.
@@ -92,7 +95,8 @@ export function splitCompound(command: string, depth = 0): string[] {
     const words = commandWords(part);
     const shellAt = words.findIndex((w) => NESTED_SHELL.test(w.replace(/^.*[\\/]/, "")));
     if (shellAt >= 0) {
-      const flagAt = words.findIndex((w, i) => i > shellAt && NESTED_FLAG.test(w));
+      const anyCase = ANY_CASE_SHELL.test(words[shellAt]!.replace(/^.*[\\/]/, ""));
+      const flagAt = words.findIndex((w, i) => i > shellAt && (NESTED_FLAG.test(w) || (anyCase && new RegExp(NESTED_FLAG, "i").test(w))));
       if (flagAt > 0 && flagAt + 1 < words.length && !/^-EncodedCommand$/i.test(words[flagAt]!)) {
         out.push(...splitCompound(words.slice(flagAt + 1).join(" "), depth + 1));
       }
@@ -127,7 +131,7 @@ export function isPolicyPath(path: string): boolean {
 }
 
 /** Commands that change, move or delete a file named in their arguments. */
-const WRITE_VERBS = /^(rm|rmdir|unlink|shred|del|erase|rd|mv|move|cp|copy|tee|truncate|chmod|chown|icacls|attrib|ln|touch|remove-item|ri|move-item|copy-item|rename-item|set-content|add-content|out-file|new-item|ni)$/i;
+const WRITE_VERBS = /^(rm|rmdir|unlink|shred|del|erase|rd|mv|move|cp|copy|tee|truncate|chmod|chown|icacls|attrib|ln|touch|remove-item|ri|move-item|copy-item|rename-item|set-content|add-content|out-file|tee-object|new-item|ni)$/i;
 
 /**
  * Whether a command line changes one of KesherAI's policy files: a write verb (`rm`, `mv`, `Set-Content`, `sed -i`,
