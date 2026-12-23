@@ -43,6 +43,8 @@ export interface HookCommand {
   /** `prompt`: a question for the local model (see the file's note); absent: a shell command. */
   type?: "prompt";
   timeoutMs: number;
+  /** `block`: when the hook itself fails (a timeout, it cannot start, or an exit code other than 0 and 2), a PreToolUse call is refused instead of going on. */
+  onFailure?: "block";
   /** Extra environment (the plugin's saved settings as `CLAUDE_PLUGIN_OPTION_*`). */
   env?: Record<string, string>;
 }
@@ -314,6 +316,10 @@ export class HookRunner {
         (): HookResult => ({ code: null, stdout: "", stderr: "", timedOut: false }),
       );
       const v = readVerdict(r, event);
+      if (!v.block && h.onFailure === "block" && event === "PreToolUse" && (r.timedOut || r.code === null || (r.code !== 0 && r.code !== 2))) {
+        const why = r.stderr.trim().slice(0, 500) || (r.timedOut ? "it timed out" : "it failed to run");
+        return { block: `[${h.plugin}] The hook failed and is set to block: ${why}` };
+      }
       if (v.block && event !== "SessionStart" && event !== "Notification" && event !== "PreCompact") return { block: `[${h.plugin}] ${v.block}` };
       if (v.context) out.context = [out.context, v.context].filter(Boolean).join("\n");
       if (v.input && event === "PreToolUse") {
