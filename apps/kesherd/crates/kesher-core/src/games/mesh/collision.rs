@@ -520,9 +520,7 @@ pub fn shape_mesh(shape: &Shape) -> Result<Hull, &'static str> {
 
 /// The name of a collision part, as each engine reads it.
 pub fn collision_name(engine: &str, kind: &str, base: &str, i: usize) -> String {
-    let lower = base.to_ascii_lowercase();
-    let stem = lower.trim_end_matches(|c: char| c.is_ascii_digit());
-    let mut name = if stem.len() < lower.len() && stem.ends_with("_lod") { &base[..stem.len() - 4] } else { base };
+    let mut name = super::lod::without_lod(base);
     if name.is_empty() {
         name = "Mesh";
     }

@@ -244,6 +244,7 @@ pub struct Writer {
     /// The glTF JSON (accessors and buffer views are appended).
     pub json: Value,
     bin: Vec<u8>,
+    original: usize,
 }
 
 impl Writer {
@@ -255,13 +256,14 @@ impl Writer {
         if !matches!(json.get("buffers"), Some(Value::Arr(_))) {
             set(&mut json, "buffers", Value::Arr(vec![obj([("byteLength", int(0))])]));
         }
-        bin.resize(pad4(bin.len()), 0);
-        Writer { json, bin }
+        let original = bin.len();
+        bin.resize(pad4(original), 0);
+        Writer { json, bin, original }
     }
 
-    /// The file's data as it was (and what was added so far).
+    /// The file's own data.
     pub fn bin(&self) -> &[u8] {
-        &self.bin
+        &self.bin[..self.original]
     }
 
     /// Adds data as a new buffer view and accessor; returns the accessor's number.

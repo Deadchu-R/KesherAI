@@ -1,11 +1,15 @@
 //! What the two halves of the mesh tools share: the GLB file, the editor's maths and the "read a .glb of the chat's
 //! folder, write a new one beside it" steps with their guards.
 
+pub mod clean;
 pub mod collision;
 pub mod glb;
+pub mod lod;
 pub mod maths;
 pub mod origin;
 pub mod skin;
+pub mod unwrap;
+pub mod uv;
 
 use std::fs;
 use std::path::{Path, PathBuf};
