@@ -291,6 +291,20 @@ export function applyColourGradient(rgba, w, h, g, cover = null) {
 }
 
 /**
+ * What a gradient drag paints on: a colour gradient goes on the picked layer's pixels, a mask gradient on the picked
+ * folder's mask when a folder is picked, else on the layer's.
+ *
+ * @param {boolean} colour - "Paint on: colour".
+ * @param {object|undefined} group - The picked folder, if any.
+ * @param {object|undefined} layer - The active layer.
+ * @returns {{host: object|undefined} | {error: "group"}} `error` when colour is asked of a folder, which has no pixels.
+ */
+export function gradientHost(colour, group, layer) {
+  if (colour) return group ? { error: "group" } : { host: layer };
+  return { host: group ?? layer };
+}
+
+/**
  * Paints a gradient onto a mask's alpha plane (what shows, 0 to 255): fully shown at the start of the drag, fully hidden
  * at its end (`reverse` swaps them). One call is one undo step in the editor.
  * @param {Uint8ClampedArray} alpha the mask's alpha, `w * h` long; changed in place

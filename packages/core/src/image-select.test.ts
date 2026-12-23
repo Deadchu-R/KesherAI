@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { addStop, applyColourGradient, applyGradient, setStopColour, stopColour, cleanStops, moveStop, removeStop, reverseStops, stopsCss, stopValue, combineMasks, featherMask, gradientPosition, growMask, maskCount, maskToRgba, selectMode, smoothMask, placeLayer, wandMask } from "../../../plugins/image-editor/ui/select.js";
+import { addStop, applyColourGradient, applyGradient, setStopColour, stopColour, cleanStops, moveStop, removeStop, reverseStops, stopsCss, stopValue, combineMasks, featherMask, gradientPosition, growMask, maskCount, maskToRgba, selectMode, smoothMask, placeLayer, wandMask, gradientHost } from "../../../plugins/image-editor/ui/select.js";
 
 /** A w*h picture from a string rows ("." = black, "#" = white, "g" = near-black grey). */
 function pic(rows: string[]) {
@@ -213,4 +213,12 @@ test("the wand on a placed layer ignores what other layers show", () => {
   const data = placeLayer(src, 2, 1, 1, 0, 4, 1);
   const hit = wandMask(data, 4, 1, 1, 0, { tolerance: 10, contiguous: true });
   assert.deepEqual([...hit], [0, 1, 1, 0]);
+});
+
+test("a gradient drag goes on the picked folder's mask; a folder takes no colour gradient", () => {
+  const layer = { name: "l" }, group = { id: 1 };
+  assert.deepEqual(gradientHost(false, group, layer), { host: group });
+  assert.deepEqual(gradientHost(false, undefined, layer), { host: layer });
+  assert.deepEqual(gradientHost(true, undefined, layer), { host: layer });
+  assert.deepEqual(gradientHost(true, group, layer), { error: "group" });
 });
