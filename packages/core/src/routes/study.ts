@@ -2,6 +2,7 @@
  * Study (students): courses, lectures, summaries, flashcards with spaced repetition, quizzes graded by code, and
  * recall per study format. The phone reaches it through remote like every other page.
  */
+import { sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
 import type { FastifyInstance } from "fastify";
 import { createReadStream, createWriteStream, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -21,8 +22,9 @@ import WebSocket from "ws";
  *
  * @param app - Fastify instance.
  * @param s - Services.
+ * @param kesherd - With it, kesherd reads the prefs, grades and timetable files when it is on and answers (kesherd-port.ts).
  */
-export async function studyRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
+export async function studyRoutes(app: FastifyInstance, s: KesherServices, kesherd?: KesherdRead): Promise<void> {
   const st = s.study;
   type C = { Params: { id: string } };
   type L = { Params: { id: string; lid: string } };
@@ -48,10 +50,10 @@ export async function studyRoutes(app: FastifyInstance, s: KesherServices): Prom
     return st.progress();
   });
   /** Simple mode and the first visit (design StudyWelcome / StudySimple). */
-  app.get("/api/study/prefs", async () => st.prefs());
-  app.get("/api/study/grades", async () => st.grades());
+  app.get("/api/study/prefs", async (req, reply) => (await sendFromKesherd(kesherd, req.url, reply)) ?? st.prefs());
+  app.get("/api/study/grades", async (req, reply) => (await sendFromKesherd(kesherd, req.url, reply)) ?? st.grades());
   app.put("/api/study/grades", { bodyLimit: 512 * 1024 }, async (req) => st.setGrades(req.body));
-  app.get("/api/study/timetable", async () => st.timetable());
+  app.get("/api/study/timetable", async (req, reply) => (await sendFromKesherd(kesherd, req.url, reply)) ?? st.timetable());
   app.put("/api/study/timetable", { bodyLimit: 256 * 1024 }, async (req) => st.setTimetable(req.body));
   // Study's settings and the first setup's place (design StudySetupWizard); each value is checked by cleanStudyPrefs.
   app.put<{ Body: Record<string, unknown> }>("/api/study/prefs", async (req) => {

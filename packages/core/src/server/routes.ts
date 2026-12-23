@@ -231,9 +231,11 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await textHelperRoutes(app, services);
   await timerRoutes(app, chatTimers, (id) => library.summary(id)?.title);
   await backgroundRoutes(app, background);
+  // kesherd answers the read routes of the file-backed stores when it is on (docs/KESHERD.md, "A moved route").
+  const kesherdRead: KesherdRead = (url) => askKesherdRoute(url, paths.root, { enabled: services.config.kesherd.enabled === true, target: kesherdTarget(services.config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) });
   // Chat checks (Settings › For developers): "behaves like Claude" scenarios run here, in temporary chats.
   await chatCheckRoutes(app, new ChatChecks(conversationHost(services.conversations, chatTimers, () => services.config.activeModels.chat), join(paths.root, "chat-checks.json")));
-  await studyRoutes(app, services);
+  await studyRoutes(app, services, kesherdRead);
   await liveQuizRoutes(app, services.study);
   await focusRoomRoutes(app);
   await appLinkRoutes(app);
@@ -245,8 +247,6 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await designRoutes(app, services);
   if (services.designProposals) await designProposalRoutes(app, services.designProposals);
   if (services.geminiBatches) await geminiBatchRoutes(app, services.geminiBatches);
-  // kesherd answers the read routes of the file-backed stores when it is on (docs/KESHERD.md, "A moved route").
-  const kesherdRead: KesherdRead = (url) => askKesherdRoute(url, paths.root, { enabled: services.config.kesherd.enabled === true, target: kesherdTarget(services.config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) });
   await canvasRoutes(app, canvases, (convId) => library.summary(convId)?.title, kesherdRead);
   await deckRoutes(app, deckStoreFor(join(paths.root, "decks")), kesherdRead);
   {

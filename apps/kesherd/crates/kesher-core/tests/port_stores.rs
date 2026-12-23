@@ -1,4 +1,4 @@
-//! The moved document (K49), canvas (K50) and share (K44) read routes over loopback: the answers, and what is left to the app. The
+//! The moved document (K49), canvas (K50) share (K44) and study settings (K57) read routes over loopback: the answers, and what is left to the app. The
 //! comparison with the TypeScript itself is packages/core/src/kesherd-port-stores.test.ts.
 
 use std::io::{Read, Write};
@@ -54,6 +54,20 @@ fn the_store_routes_answer_as_the_app_does() {
     assert_eq!(get(at, "/api/conversations/c/share", &with), (200, format!(r#"{{"share":{share}}}"#)));
     assert_eq!(get(at, "/api/conversations/none/share", &with), (200, r#"{"share":null}"#.to_string()));
     assert_eq!(get(at, "/api/shares", "").0, 401);
+
+    std::fs::create_dir_all(dir.join("study")).unwrap();
+    assert_eq!(get(at, "/api/study/grades", &with), (200, r#"{"rows":[]}"#.to_string()));
+    let table = r#"{"slots":[{"id":"s1","courseId":"c","day":2,"start":"09:00","end":"10:30","room":"A 1","kind":"lab"}],"remind":true,"t":5,"attendance":{"s1@2026-03-10":"here","s1@2026-03-03":"absent"},"limits":{"c":{"percent":80}}}"#;
+    put("study/_timetable.json", table);
+    assert_eq!(get(at, "/api/study/timetable", &with), (200, table.to_string()));
+    for unclean in [r#"{"slots":[],"remind":false}"#, r#"{"slots":[{"id":"s1","courseId":"c","day":2,"start":"11:00","end":"10:30"}]}"#, r#"{"slots":[],"extra":1}"#] {
+        put("study/_timetable.json", unclean);
+        assert_eq!(get(at, "/api/study/timetable", &with).0, 503, "{unclean}");
+    }
+    for (name, unclean) in [("prefs", r#"{"simple":true}"#), ("grades", r#"{"rows":[{"id":"g","name":" x","credits":1,"parts":[]}]}"#), ("grades", r#"{"rows":[],"target":80.55}"#)] {
+        put(&format!("study/_{name}.json"), unclean);
+        assert_eq!(get(at, &format!("/api/study/{name}"), &with).0, 503, "{unclean}");
+    }
 
     put("docs/spaced.json", "{ \"id\": \"spaced\" }");
     put("docs/keys.json", r#"{"b":1,"2":3}"#);
