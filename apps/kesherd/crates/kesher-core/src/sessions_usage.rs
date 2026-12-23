@@ -245,7 +245,7 @@ fn parse_time(text: &str) -> Result<Option<f64>, UsageError> {
     iso_ms(text.as_bytes()).map(Some).ok_or(UsageError::Unsupported)
 }
 
-fn iso_ms(t: &[u8]) -> Option<f64> {
+pub(crate) fn iso_ms(t: &[u8]) -> Option<f64> {
     let number = |from: usize, len: usize| -> Option<i64> {
         t.get(from..from + len)?.iter().try_fold(0, |n, &b| b.is_ascii_digit().then(|| n * 10 + i64::from(b - b'0')))
     };
