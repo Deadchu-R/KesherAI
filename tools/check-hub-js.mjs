@@ -62,7 +62,7 @@ export function checkHubJs(root) {
   const hub = join(root, "apps/hub");
   const committedDir = join(hub, "public/js");
   const tsc = createRequire(join(root, "package.json")).resolve("typescript/bin/tsc");
-  const out = mkdtempSync(join(tmpdir(), "kesher-hubjs-"));
+  const out = mkdtempSync(join(tmpdir(), "kesher-test-hubjs-"));
   try {
     execFileSync(process.execPath, [tsc, "-p", join(hub, "tsconfig.page.json"), "--outDir", out], { stdio: "pipe" });
     const read = (/** @type {string} */ dir) => new Map(listFiles(dir).map((p) => [p, readFileSync(join(dir, p))]));

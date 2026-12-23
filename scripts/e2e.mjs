@@ -110,7 +110,7 @@ const raw = (host, port, path, headers = {}) => new Promise((res) => {
 
 const pw = await load();
 await mkdir(out, { recursive: true });
-const home = await mkdtemp(join(tmpdir(), "kesher-e2e-home-"));
+const home = await mkdtemp(join(tmpdir(), "kesher-test-e2e-home-"));
 const data = await mkdtemp(join(tmpdir(), "kesher e2e data "));
 const fixtures = await makeFixtures(home);
 const fake = await startFakeModel();
