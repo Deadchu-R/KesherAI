@@ -252,6 +252,44 @@ test("removeFolder and dropDeps remove nested folders and leave the rest", async
   await removeFolder(d);
 });
 
+test("worktree add: a fake git failing once with EBUSY succeeds on retry, after undoing the half-made branch and folder", async () => {
+  const { gitAddRetry, addWorktreeOnBranch } = await import("./session-worktrees.js");
+  const log: string[] = [];
+  let adds = 0;
+  let branchMade = false;
+  const fake: Git = async (_cwd, args) => {
+    const a = args.filter((x) => x !== "-c" && x !== "core.longpaths=true");
+    log.push(a.join(" "));
+    if (a[0] === "rev-parse") throw new Error("no such branch");
+    if (a[0] === "worktree" && a[1] === "add") {
+      adds++;
+      if (branchMade) throw new Error("fatal: a branch named 'b' already exists");
+      branchMade = true;
+      if (adds === 1) throw new Error("error: EBUSY: resource busy or locked");
+    }
+    if (a[0] === "branch" && a[1] === "-D") branchMade = false;
+    return "";
+  };
+  const waits: number[] = [];
+  await gitAddRetry(fake, "r", ["worktree", "add", "-b", "b", "p", "main"], "p", "b", async (ms) => void waits.push(ms));
+  assert.equal(adds, 2);
+  assert.equal(waits.length, 1);
+  assert.ok(log.includes("branch -D b"));
+  // Through addWorktreeOnBranch.
+  adds = 0;
+  branchMade = false;
+  assert.equal(await addWorktreeOnBranch(fake, "r", join(tmpdir(), "kesher-no-such-wt"), "b", "main"), "b");
+  assert.equal(adds, 2);
+  // Another error is not retried.
+  let n = 0;
+  const bad: Git = async () => {
+    n++;
+    throw new Error("fatal: invalid reference");
+  };
+  await assert.rejects(gitAddRetry(bad, "r", ["worktree", "add", "p"], "p"), /invalid reference/);
+  assert.equal(n, 1);
+});
+
 test("gitRetry: retries a busy-file failure with 200/600/1800 ms waits and core.longpaths, not other errors", async () => {
   const { gitRetry, assertCwdOutside } = await import("./session-worktrees.js");
   const waits: number[] = [];

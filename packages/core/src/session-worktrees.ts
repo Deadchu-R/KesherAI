@@ -82,6 +82,34 @@ export async function gitRetry(git: Git, repo: string, args: string[], sleep: (m
   }
 }
 
+/**
+ * Runs a `git worktree add`, again after a busy-file failure (same waits as {@link gitRetry}). An add that half
+ * succeeded (folder and branch made) is undone first, so the retry does not fail on "already exists". Other errors are
+ * thrown at once.
+ *
+ * @param git - Runs git.
+ * @param repo - The repo root.
+ * @param args - The full git arguments (`worktree add ...`).
+ * @param path - The new worktree's folder (cleaned before a retry).
+ * @param newBranch - The branch `-b` creates (deleted before a retry); omit when the add does not create one.
+ * @param sleep - Waits (ms); tests pass a fake.
+ */
+export async function gitAddRetry(git: Git, repo: string, args: string[], path: string, newBranch?: string, sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): Promise<string> {
+  for (let i = 0; ; i++) {
+    try {
+      return await git(repo, ["-c", "core.longpaths=true", ...args]);
+    } catch (e) {
+      const delay = WORKTREE_RETRY_DELAYS_MS[i];
+      if (delay === undefined || !BUSY_ERROR.test(e instanceof Error ? e.message : String(e))) throw e;
+      await sleep(delay + Math.floor(Math.random() * delay * 0.25));
+      await git(repo, ["-c", "core.longpaths=true", "worktree", "remove", "--force", path]).catch(() => "");
+      await rm(path, { recursive: true, force: true, maxRetries: 3 }).catch(() => undefined);
+      await git(repo, ["worktree", "prune"]).catch(() => "");
+      if (newBranch) await git(repo, ["branch", "-D", newBranch]).catch(() => "");
+    }
+  }
+}
+
 /** Throws when this process runs inside `path`: Windows cannot remove a folder that is some process's working directory. */
 export function assertCwdOutside(path: string, cwd = process.cwd()): void {
   const norm = (p: string) => resolve(p).toLowerCase();
@@ -178,7 +206,7 @@ export async function excludeWorktrees(repo: string, git: Git): Promise<void> {
 export async function addWorktreeOnBranch(git: Git, repo: string, path: string, branch: string, base: string): Promise<string> {
   const exists = async (b: string) => /^[0-9a-f]{40}/.test((await git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${b}^{commit}`]).catch(() => "")).trim());
   if (!(await exists(branch))) {
-    await git(repo, ["worktree", "add", "-b", branch, path, base]);
+    await gitAddRetry(git, repo, ["worktree", "add", "-b", branch, path, base], path, branch);
     return branch;
   }
   await git(repo, ["worktree", "prune"]).catch(() => "");
@@ -194,7 +222,7 @@ export async function addWorktreeOnBranch(git: Git, repo: string, path: string, 
       for (let i = 2; i <= 20; i++) {
         const other = `${branch}-${i}`;
         if (await exists(other)) continue;
-        await git(repo, ["worktree", "add", "-b", other, path, base]);
+        await gitAddRetry(git, repo, ["worktree", "add", "-b", other, path, base], path, other);
         return other;
       }
       throw new Error(`The branch ${branch} is in use by another work folder with changes, and every other name for it is taken.`);
@@ -202,7 +230,7 @@ export async function addWorktreeOnBranch(git: Git, repo: string, path: string, 
   }
   const own = Number((await git(repo, ["rev-list", "--count", `${base}..refs/heads/${branch}`]).catch(() => "1")).trim()) || 0;
   // Commits of its own: the earlier work continues there. None: start it again from the base (-B moves it).
-  await git(repo, own > 0 ? ["worktree", "add", path, branch] : ["worktree", "add", "-B", branch, path, base]);
+  await gitAddRetry(git, repo, own > 0 ? ["worktree", "add", path, branch] : ["worktree", "add", "-B", branch, path, base], path);
   return branch;
 }
 
