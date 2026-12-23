@@ -1,5 +1,5 @@
 //! Unity's tools that ask the open Editor (K139), as unity-tools.ts runs them: recompile, console, finding and running
-//! commands, script eval and performance, over [`super::unity_cli`]. Not here yet: status, screenshot and
+//! commands, script eval and performance, over [`super::unity_cli`]. Status and the screenshot too ([`capture`]); not here yet:
 //! unity-fast.ts. Library only, no endpoint.
 
 use super::mesh::maths::round;
@@ -8,10 +8,14 @@ use super::unity_cli::{failure, read_result, CliRun, UnityCli};
 use super::unity_edit::{js, length, text};
 use crate::chat_search::is_letter;
 use crate::engines::js::{entries, head, normal};
+use std::fs;
+use std::path::Path;
+
 use crate::json::Value;
 
 const MAX_ERRORS: usize = 10;
 const PERFORMANCE: &str = include_str!("unity_cs/performance.cs");
+const NO_PIPELINE: &str = "\nThe project does NOT have Unity's Pipeline package, so no Editor commands work yet: tell the user to press 🕹 → Install now in the message box (or Create → Unity → Add to a project).";
 const NO_PROJECT: &str = "No Unity project is chosen yet. Tell the user to press + → Project in the message box and pick the Unity project folder (or Create → Unity → Add a project), or make a new one there (New project).";
 
 fn cut(s: &str) -> String {
@@ -177,12 +181,56 @@ fn command_word(s: &str, extra: &str, first_letter: bool) -> bool {
         && (!first_letter || s.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_'))
 }
 
+/// Whether the project's manifest names Unity's Pipeline package.
+fn has_pipeline(project: &Path) -> bool {
+    let manifest = fs::read_to_string(project.join("Packages").join("manifest.json")).ok().and_then(|t| Value::parse(&t));
+    manifest.is_some_and(|m| m.get("dependencies").is_some_and(|d| d.get("com.unity.pipeline").is_some()))
+}
+
+/// A picture of the open Editor's Game or Scene view, written to `file` (its folder must exist) and returned. `now`
+/// (milliseconds) names the Scene view's passing file under the project's `Temp`.
+pub fn capture(unity: &mut UnityCli<'_>, project: &str, view: &str, file: &Path, now: u64) -> Result<Vec<u8>, String> {
+    let name = file.to_string_lossy().into_owned();
+    let mut args = words(&["command", "capture", "screenshot", "--project-path", project, "--result-only", "--", "--view", view, "--output-path", &name]);
+    let run = unity.raw_ready(&args, 60_000)?;
+    if run.code != 0 || !file.exists() {
+        let rel = format!("Temp/kesher-scene-{now}.png");
+        if view == "game" {
+            args = words(&["command", "capture", "screenshot", "--project-path", project, "--result-only", "--", "--output", &name]);
+        } else {
+            args = words(&["command", "capture", "scene_view", "--project-path", project, "--result-only", "--", "--save_path", &rel]);
+        }
+        let again = unity.raw(&args, 60_000)?;
+        if again.code != 0 {
+            return Err(failure(&again));
+        }
+        if view != "game" {
+            let data = fs::read(Path::new(project).join(&rel)).map_err(|e| e.to_string())?;
+            fs::write(file, data).map_err(|e| e.to_string())?;
+        }
+    }
+    fs::read(file).map_err(|e| e.to_string())
+}
+
 /// Runs one of the live tools on the project of `unity`.
 pub fn live_tool(unity: &mut UnityCli<'_>, tool: &str, input: &Value) -> Result<String, String> {
     let project = unity.project.clone().filter(|p| !p.is_empty());
     let need = || project.clone().ok_or_else(|| NO_PROJECT.to_string());
     let at: Vec<String> = project.as_ref().map_or_else(Vec::new, |p| words(&["--project-path", p]));
     match tool {
+        "unity_status" => {
+            let missing = project.as_ref().filter(|p| !has_pipeline(Path::new(p))).map_or("", |_| NO_PIPELINE);
+            let mut args = words(&["status"]);
+            args.extend(at);
+            args.push("--json".to_string());
+            let run = unity.raw(&args, 20_000);
+            let said = match run {
+                Ok(run) if run.code == 0 => run.stdout,
+                Ok(run) => failure(&run),
+                Err(e) => e,
+            };
+            Ok(cut(&format!("Project: {}{missing}\n{said}", unity.project.as_deref().unwrap_or("(none chosen)"))))
+        }
         "unity_recompile" => {
             let p = need()?;
             let run = unity.raw(&words(&["recompile", "--project-path", &p, "--format", "json"]), 240_000)?;

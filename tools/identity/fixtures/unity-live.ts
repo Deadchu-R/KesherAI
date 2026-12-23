@@ -1,6 +1,9 @@
 /** Golden fixtures of Unity's tools that ask the open Editor, with a fake CLI, for tests/games_unity_live.rs (K139). */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { UnityCli, type CliRun } from "../../../packages/core/src/unity-cli.js";
-import { unityTools } from "../../../packages/core/src/unity-tools.js";
+import { unityCapture, unityTools } from "../../../packages/core/src/unity-tools.js";
 import { writeGolden } from "../golden.mjs";
 
 const ok = (stdout: string): CliRun => ({ code: 0, stdout, stderr: "" });
@@ -16,7 +19,7 @@ async function run(tool: string, input: Record<string, unknown>, replies: CliRun
     if (r.code !== 0) throw new Error(explain(r));
     return r.stdout;
   };
-  const unity = { activeProject: project, cliRaw: raw, cliRawReady: raw, cli: must, cliReady: must, explain };
+  const unity = { activeProject: project, packagesOf: UnityCli.prototype.packagesOf, cliRaw: raw, cliRawReady: raw, cli: must, cliReady: must, explain };
   const found = unityTools(unity as never, "/tmp/none", async () => "").find((t) => t.spec.name === tool)!;
   let said: string;
   try {
@@ -53,5 +56,44 @@ await run("unity_performance", {}, [ok('{"success":false,"diagnostics":["bad"]}'
 await run("unity_performance", {}, [ok('{"result":{"a":1}}')]);
 await run("unity_performance", {}, [ok('"plain"')]);
 await run("unity_performance", {}, [bad(1, "", "no editor")]);
+await run("unity_status", {}, [ok('{"success":true}')]);
+await run("unity_status", {}, [bad(1, "", "nope")]);
+await run("unity_status", {}, [ok("open")], "");
+for (const manifest of ['{"dependencies":{"com.unity.pipeline":"1.0"}}', '{"dependencies":{}}', "broken"]) {
+  const dir = mkdtempSync(join(tmpdir(), "unity-status-"));
+  mkdirSync(join(dir, "Packages"));
+  writeFileSync(join(dir, "Packages/manifest.json"), manifest);
+  await run("unity_status", {}, [ok("open")], dir);
+  const last = JSON.parse(JSON.stringify(cases.pop()).replaceAll(dir, "PROJECT"));
+  cases.push({ ...last, manifest });
+  rmSync(dir, { recursive: true, force: true });
+}
+// The screenshot: `writes` names the call that leaves the picture ("" for none).
+for (const [view, replies, writes] of [["game", [ok("")], 1], ["game", [bad(1, ""), ok("")], 2], ["game", [ok(""), ok("")], 2], ["game", [bad(1, ""), bad(1, "", "no editor")], 0], ["scene", [ok("")], 1], ["scene", [bad(1, ""), ok("")], 2]] as Array<["game" | "scene", CliRun[], number]>) {
+  const dir = mkdtempSync(join(tmpdir(), "unity-shot-"));
+  mkdirSync(join(dir, "Temp"));
+  const file = join(dir, "shot.png");
+  const calls: Array<[string[], number]> = [];
+  const left = [...replies];
+  const raw = async (args: string[], ms: number) => {
+    calls.push([args, ms]);
+    if (calls.length === writes) writeFileSync(args.includes("--save_path") ? join(dir, args.at(-1)!) : file, "PNG");
+    return left.shift() ?? ok("");
+  };
+  const unity = { cliRawReady: raw, cli: async (args: string[], ms: number) => {
+    const r = await raw(args, ms);
+    if (r.code !== 0) throw new Error(explain(r));
+    return r.stdout;
+  } };
+  let said: string;
+  try {
+    said = (await unityCapture(unity as never, dir, view, file)).toString();
+  } catch (e) {
+    said = (e as Error).message;
+  }
+  const stamp = /Temp\/kesher-scene-\d+\.png/g;
+  cases.push(JSON.parse(JSON.stringify({ tool: "capture", input: { view, writes }, project: "PROJECT", replies, calls, said }).replaceAll(dir, "PROJECT").replace(stamp, "Temp/kesher-scene-1.png")));
+  rmSync(dir, { recursive: true, force: true });
+}
 writeGolden("games-unity-live", cases);
 console.log(cases.length);
