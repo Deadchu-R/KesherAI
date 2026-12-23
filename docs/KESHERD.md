@@ -305,6 +305,17 @@ You add two files and regenerate two. No list, `match` or `mod` line is edited b
 - **Answer keys** are `string`, `number`, `boolean`, or a list of one example object. Anything else needs a change in
   `tools/gen-kesherd-types.mjs` first.
 
+## A moved route (`src/port/`, K30)
+A route of the app that kesherd answers too keeps the app's own path (`/api/…`); it is not in `rpc-v1.json`.
+- **Add one:** a file in `crates/kesher-core/src/port/` with `pub(super) static ROUTES: &[Route]`
+  (`Route { method, pattern, handle }`, `:name` segments in the pattern). `build.rs` finds it; no other line changes.
+- **What it is written against** (`crate::api`): `Request` (head, path values, body), `Response`, `Json` (writes what
+  `JSON.stringify` writes) and `Host` (the app's data folder; config, roots, model turn, events and processes answer
+  "not available" until a route needs them). The checks are the endpoints' (no `Origin`, the token); a body is at most 1 MB.
+- **The app's side:** `askKesherdRoute` (`packages/core/src/kesherd-port.ts`). It names its data folder in
+  `x-kesher-data`, takes only a 200, and otherwise does the request itself, so a route answers `Response::declined()`
+  for anything it would read otherwise. The app's own checks of the caller run before it asks.
+
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
 1 s up to 60 s), given up on after a crash loop, left alone after a clean exit. `/v1/status` then shows its real
