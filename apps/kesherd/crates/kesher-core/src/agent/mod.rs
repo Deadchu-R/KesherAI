@@ -2,3 +2,4 @@
 
 pub mod api;
 pub mod command_api;
+pub mod shell_host;

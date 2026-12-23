@@ -222,6 +222,22 @@ pub fn kill_sessions_on_stop() {
     unix::on_stop(|| leaders().iter().for_each(|&pid| kill_tree(pid)));
 }
 
+/// Lists a process that is not in a pseudo-terminal ([`crate::agent::shell_host`]) with the sessions' programs, so
+/// kesherd kills it too when it is told to stop.
+pub(crate) fn track(pid: u32) {
+    leaders().push(pid);
+}
+
+/// Takes it off the list.
+pub(crate) fn untrack(pid: u32) {
+    leaders().retain(|&p| p != pid);
+}
+
+/// Kills a tracked process and what it started.
+pub(crate) fn kill_tracked(pid: u32) {
+    kill_tree(pid);
+}
+
 /// A running program. Dropping it kills what is left of it.
 pub struct PtySession {
     child: Box<dyn Child + Send + Sync>,
