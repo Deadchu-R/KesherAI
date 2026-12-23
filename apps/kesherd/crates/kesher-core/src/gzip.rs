@@ -1,6 +1,6 @@
-//! Reading a gzip file (RFC 1952 over DEFLATE, RFC 1951) with std only: the app keeps a big chat gzipped
+//! Reading and writing a gzip file (RFC 1952 over DEFLATE, RFC 1951) with std only: the app keeps a big chat gzipped
 //! (`encodeJson` in packages/core/src/library.ts). One member, its length checked (not its CRC-32); anything odd is
-//! `None`, and the caller leaves the file to the TypeScript.
+//! `None`, and the caller leaves the file to the TypeScript. Writing ([`gzip`]) is simpler than zlib: one fixed-code block.
 
 use std::sync::OnceLock;
 
@@ -242,6 +242,114 @@ pub fn gunzip(data: &[u8], max: usize) -> Option<Vec<u8>> {
     (trailer.len() == 8 && trailer[4..] == (out.len() as u32).to_le_bytes()).then_some(out)
 }
 
+/// The bits of a deflate stream, lowest first.
+struct Out {
+    bytes: Vec<u8>,
+    held: u32,
+    count: u32,
+}
+
+impl Out {
+    fn bits(&mut self, value: u32, count: u32) {
+        self.held |= value << self.count;
+        self.count += count;
+        while self.count >= 8 {
+            self.bytes.push(self.held as u8);
+            self.held >>= 8;
+            self.count -= 8;
+        }
+    }
+
+    /// A Huffman code goes highest bit first.
+    fn code(&mut self, code: u32, count: u32) {
+        self.bits(code.reverse_bits() >> (32 - count), count);
+    }
+
+    /// A literal or length symbol in the fixed code (RFC 1951, 3.2.6).
+    fn symbol(&mut self, symbol: u32) {
+        match symbol {
+            0..=143 => self.code(0x30 + symbol, 8),
+            144..=255 => self.code(0x190 + symbol - 144, 9),
+            256..=279 => self.code(symbol - 256, 7),
+            _ => self.code(0xc0 + symbol - 280, 8),
+        }
+    }
+}
+
+/// The base values and extra bits of the length and distance codes.
+fn step(code: u32, group: u32, first: u32, base: u32) -> (u32, u32) {
+    let extra = if code < 2 * group { 0 } else { code / group - 1 };
+    let from = if code < 2 * group { code } else { (group + code % group) << extra };
+    (first + from * base, extra)
+}
+
+fn crc32(data: &[u8]) -> u32 {
+    let table: [u32; 256] = std::array::from_fn(|n| (0..8).fold(n as u32, |c, _| if c & 1 == 1 { 0xedb8_8320 ^ (c >> 1) } else { c >> 1 }));
+    !data.iter().fold(!0u32, |c, &b| table[usize::from((c as u8) ^ b)] ^ (c >> 8))
+}
+
+/// One gzip member holding `data`: a single block in the fixed code, with back references found through a short hash
+/// chain. Any gzip reader takes it; it is larger than zlib's level 6, which the app writes, and not the same bytes.
+pub fn gzip(data: &[u8]) -> Vec<u8> {
+    const WINDOW: usize = 32 * 1024;
+    const HASHES: usize = 1 << 15;
+    const TRIES: usize = 64;
+    let hash = |at: usize| (usize::from(data[at]) << 10 ^ usize::from(data[at + 1]) << 5 ^ usize::from(data[at + 2])) % HASHES;
+    let mut out = Out { bytes: vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 3], held: 0, count: 0 };
+    out.bits(1, 1); // the last block
+    out.bits(1, 2); // the fixed code
+    let (mut head, mut prev) = (vec![usize::MAX; HASHES], vec![usize::MAX; WINDOW]);
+    let mut at = 0;
+    while at < data.len() {
+        let (mut best, mut back) = (0, 0);
+        if at + 3 <= data.len() {
+            let longest = 258.min(data.len() - at);
+            let mut from = head[hash(at)];
+            for _ in 0..TRIES {
+                if from == usize::MAX || at - from > WINDOW {
+                    break;
+                }
+                let length = (0..longest).take_while(|&i| data[from + i] == data[at + i]).count();
+                if length > best {
+                    (best, back) = (length, at - from);
+                }
+                let next = prev[from % WINDOW];
+                if next >= from {
+                    break;
+                }
+                from = next;
+            }
+        }
+        let used = if best >= 3 {
+            let code = (0..29).rev().find(|&c| c == 28 && best == 258 || c < 28 && step(c, 4, 3, 1).0 <= best as u32).unwrap_or(0);
+            let (base, extra) = if code == 28 { (258, 0) } else { step(code, 4, 3, 1) };
+            out.symbol(257 + code);
+            out.bits(best as u32 - base, extra);
+            let code = (0..30).rev().find(|&c| step(c, 2, 1, 1).0 <= back as u32).unwrap_or(0);
+            let (base, extra) = step(code, 2, 1, 1);
+            out.code(code, 5);
+            out.bits(back as u32 - base, extra);
+            best
+        } else {
+            out.symbol(u32::from(data[at]));
+            1
+        };
+        for i in at..at + used {
+            if i + 3 <= data.len() {
+                let h = hash(i);
+                prev[i % WINDOW] = head[h];
+                head[h] = i;
+            }
+        }
+        at += used;
+    }
+    out.symbol(256);
+    out.bits(0, 7); // the rest of the last byte
+    out.bytes.extend(crc32(data).to_le_bytes());
+    out.bytes.extend((data.len() as u32).to_le_bytes());
+    out.bytes
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -272,6 +380,20 @@ mod tests {
         let mut reserved = HELLO;
         reserved[3] = 0x20;
         assert_eq!(gunzip(&reserved, 100), None);
+    }
+
+    #[test]
+    fn what_it_writes_it_reads() {
+        assert_eq!(crc32(b"123456789"), 0xcbf4_3926);
+        let mut noise = 1u32;
+        let mut data: Vec<u8> = (0..100_000).map(|_| { noise = noise.wrapping_mul(1_103_515_245).wrapping_add(12_345); (noise >> 24) as u8 }).collect();
+        data.extend(b"abc".repeat(30_000));
+        data.extend(data[..40_000].to_vec());
+        for end in [0, 1, 2, 3, 4, 258, 259, 260, 600, data.len()] {
+            let packed = gzip(&data[..end]);
+            assert_eq!(gunzip(&packed, data.len()).as_deref(), Some(&data[..end]), "{end}");
+        }
+        assert!(gzip(&b"a".repeat(100_000)).len() < 1000);
     }
 
     #[test]

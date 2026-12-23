@@ -1,0 +1,48 @@
+//! The chat files are written as the app writes them: replays `fixtures/chats.jsonl`, which
+//! tools/identity/fixtures/chats.ts writes. Where `node` is on the PATH, it unpacks what Rust gzipped.
+
+mod golden;
+
+use std::fs;
+use std::process::Command;
+
+use kesher_core::gzip::gunzip;
+use kesher_core::json::Value;
+use kesher_core::store::api::{ChatRecord, ChatStore};
+use kesher_core::store::chats::FileChatStore;
+
+#[test]
+fn writes_the_text_the_app_writes() {
+    let data = std::env::temp_dir().join(format!("kesher-chats-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&data);
+    let mut store = FileChatStore::new(&data);
+    assert_eq!(store.list().unwrap().len(), 0);
+    let cases = golden::cases("chats");
+    for (_, case) in &cases {
+        let text = |key| case.get(key).and_then(Value::as_str).unwrap();
+        let count = case.get("count").and_then(Value::as_f64).unwrap() as usize;
+        let expected = text("text").replace("<fill>", &text("fill").repeat(count).replace('\n', "\\n"));
+        let chat = ChatRecord(Value::parse(&expected).unwrap());
+        store.save(chat.clone()).unwrap();
+        let file = data.join("conversations").join(format!("{}.json", text("id")));
+        let mut bytes = fs::read(&file).unwrap();
+        let packed = bytes.starts_with(&[0x1f, 0x8b]);
+        assert_eq!(Some(&Value::Bool(packed)), case.get("gzip"), "{}", text("id"));
+        if packed {
+            let script = "process.stdout.write(require('node:zlib').gunzipSync(require('node:fs').readFileSync(process.argv[1])))";
+            if let Ok(node) = Command::new("node").arg("-e").arg(script).arg(&file).output() {
+                assert!(node.status.success() && node.stdout == expected.as_bytes(), "Node reads it: {}", text("id"));
+            }
+            bytes = gunzip(&bytes, usize::MAX >> 1).unwrap();
+        }
+        assert!(bytes == expected.as_bytes(), "{}", text("id"));
+        assert_eq!(store.get(text("id")).unwrap(), Some(chat));
+    }
+    assert_eq!(store.list().unwrap().len(), cases.len());
+    let names: Vec<_> = fs::read_dir(data.join("conversations")).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert!(names.iter().all(|n| n.to_string_lossy().ends_with(".json")), "no temporary files: {names:?}");
+    assert!(store.delete("small").unwrap() && !store.delete("small").unwrap());
+    assert_eq!(store.get("small").unwrap(), None);
+    assert!(store.save(ChatRecord(Value::parse(r#"{"id":"../out"}"#).unwrap())).is_err());
+    let _ = fs::remove_dir_all(&data);
+}
