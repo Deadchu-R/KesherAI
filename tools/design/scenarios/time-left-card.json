@@ -1,0 +1,679 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-23T10:00:00.000Z",
+ "mocks": [
+  {
+   "url": "**/api/task-inbox?*",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "enabled": true
+    },
+    "tasks": [
+     {
+      "id": "t-101",
+      "title": "Improve the chat task list",
+      "category": "0a",
+      "status": "waiting",
+      "createdAt": {
+       "$agoMs": "20m"
+      },
+      "updatedAt": {
+       "$agoMs": "5m"
+      }
+     },
+     {
+      "id": "t-102",
+      "title": "Update the workspace layout",
+      "category": "redesign",
+      "status": "waiting",
+      "createdAt": {
+       "$agoMs": "20m"
+      },
+      "updatedAt": {
+       "$agoMs": "5m"
+      }
+     }
+    ],
+    "eta": {
+     "tasks": {
+      "t-101": {
+       "estMinutes": 25,
+       "etaAt": {
+        "$inMs": "25m"
+       }
+      },
+      "t-102": {
+       "estMinutes": 40,
+       "etaAt": {
+        "$inMs": "65m"
+       }
+      }
+     },
+     "categories": [
+      {
+       "category": "0a",
+       "open": 1,
+       "estMinutes": 25,
+       "etaAt": {
+        "$inMs": "25m"
+       }
+      },
+      {
+       "category": "redesign",
+       "open": 1,
+       "estMinutes": 40,
+       "etaAt": {
+        "$inMs": "65m"
+       }
+      }
+     ],
+     "rollup": {
+      "categories": [
+       {
+        "category": "0a",
+        "tasks": 1,
+        "taskMinutes": 25,
+        "items": {
+         "S": 2,
+         "M": 0,
+         "L": 0
+        },
+        "itemMinutes": 20,
+        "open": 3,
+        "estMinutes": 45,
+        "highMinutes": 58,
+        "variance": 100,
+        "p90Sum": 63,
+        "etaAt": {
+         "$inMs": "45m"
+        },
+        "waiting": 0
+       },
+       {
+        "category": "redesign",
+        "tasks": 1,
+        "taskMinutes": 40,
+        "items": {
+         "S": 0,
+         "M": 1,
+         "L": 0
+        },
+        "itemMinutes": 30,
+        "open": 2,
+        "estMinutes": 70,
+        "highMinutes": 92,
+        "variance": 289,
+        "p90Sum": 97,
+        "etaAt": {
+         "$inMs": "70m"
+        },
+        "waiting": 0,
+        "coversRough": true
+       },
+       {
+        "category": "other",
+        "tasks": 0,
+        "taskMinutes": 0,
+        "items": {
+         "S": 1,
+         "M": 0,
+         "L": 0
+        },
+        "itemMinutes": 10,
+        "open": 1,
+        "estMinutes": 10,
+        "highMinutes": 14,
+        "variance": 9,
+        "p90Sum": 14,
+        "etaAt": {
+         "$inMs": "10m"
+        },
+        "waiting": 2
+       }
+      ],
+      "total": {
+       "category": "total",
+       "tasks": 2,
+       "taskMinutes": 65,
+       "items": {
+        "S": 3,
+        "M": 1,
+        "L": 0
+       },
+       "itemMinutes": 60,
+       "open": 6,
+       "estMinutes": 125,
+       "highMinutes": 151,
+       "variance": 398,
+       "p90Sum": 174,
+       "etaAt": {
+        "$inMs": "125m"
+       },
+       "waiting": 2
+      },
+      "pace": {
+       "S": {
+        "minutes": 10,
+        "mean": 10,
+        "variance": 9,
+        "p90": 14,
+        "basis": "measured",
+        "samples": 12
+       },
+       "M": {
+        "minutes": 30,
+        "mean": 30,
+        "variance": 64,
+        "p90": 41,
+        "basis": "measured",
+        "samples": 8
+       },
+       "L": {
+        "minutes": 80,
+        "mean": 80,
+        "variance": 400,
+        "p90": 106,
+        "basis": "scaled",
+        "samples": 20
+       }
+      },
+      "unmarked": 1,
+      "listRead": true,
+      "providers": {}
+     }
+    }
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "TimeLeftCardBefore",
+   "title": "זמן שנותר — הלוח הקודם: משימות פתוחות לפי קטגוריה",
+   "titleEn": "Time left — previous board: open tasks by category",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "shot": ".tinbox-timeleft",
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true
+      },
+      "tasks": [
+       {
+        "id": "t-101",
+        "title": "Improve the chat task list",
+        "category": "0a",
+        "status": "waiting",
+        "createdAt": {
+         "$agoMs": "20m"
+        },
+        "updatedAt": {
+         "$agoMs": "5m"
+        }
+       },
+       {
+        "id": "t-102",
+        "title": "Update the workspace layout",
+        "category": "redesign",
+        "status": "waiting",
+        "createdAt": {
+         "$agoMs": "20m"
+        },
+        "updatedAt": {
+         "$agoMs": "5m"
+        }
+       }
+      ],
+      "eta": {
+       "tasks": {
+        "t-101": {
+         "estMinutes": 25,
+         "etaAt": {
+          "$inMs": "25m"
+         }
+        },
+        "t-102": {
+         "estMinutes": 40,
+         "etaAt": {
+          "$inMs": "65m"
+         }
+        }
+       },
+       "categories": [
+        {
+         "category": "0a",
+         "open": 1,
+         "estMinutes": 25,
+         "etaAt": {
+          "$inMs": "25m"
+         }
+        },
+        {
+         "category": "redesign",
+         "open": 1,
+         "estMinutes": 40,
+         "etaAt": {
+          "$inMs": "65m"
+         }
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".tinbox-timeleft > div"
+    }
+   ]
+  },
+  {
+   "id": "TimeLeftCard",
+   "title": "זמן שנותר — סך הכול וקטגוריות שלמות",
+   "titleEn": "Time left — total and whole-category estimates",
+   "replaces": "TimeLeftCardBefore",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "shot": ".tinbox-timeleft",
+   "steps": [
+    {
+     "wait": ".tinbox-timeleft .tinbox-eta-pick input"
+    }
+   ]
+  },
+  {
+   "id": "TimeLeftCardSelected",
+   "title": "זמן שנותר — סכום לשתי קטגוריות נבחרות",
+   "titleEn": "Time left — combined estimate for two selected categories",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "shot": ".tinbox-timeleft",
+   "steps": [
+    {
+     "wait": ".tinbox-timeleft .tinbox-eta-pick input"
+    },
+    {
+     "click": ".tinbox-timeleft .tinbox-eta-row:has(.tinbox-eta-pick) >> nth=0 >> input"
+    },
+    {
+     "click": ".tinbox-timeleft .tinbox-eta-row:has(.tinbox-eta-pick) >> nth=1 >> input"
+    },
+    {
+     "wait": ".tinbox-timeleft .tinbox-eta-set"
+    }
+   ]
+  },
+  {
+   "id": "TimeLeftCardChat",
+   "title": "זמן שנותר בצ׳אט — סכום לקטגוריות נבחרות בחלונית המשימות",
+   "titleEn": "Time left in chat — combined estimate in the task inbox panel",
+   "route": "#/c/time-left-he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1050,
+    "phone": 1150
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/time-left-he",
+     "method": "GET",
+     "json": {
+      "id": "time-left-he",
+      "projectId": null,
+      "title": "זמן שנותר",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "time-left-he",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "user",
+        "text": "פתח את תיבת המשימות כדי לראות כמה זמן נשאר."
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_call",
+        "callId": "open-inbox",
+        "name": "open_in_chat",
+        "input": {
+         "item": "#/task-inbox"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "open-inbox",
+        "name": "open_in_chat",
+        "ok": true,
+        "output": "Opened in the chat: #/task-inbox\nThe user sees it in the side panel."
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "תיבת המשימות פתוחה בחלונית."
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".page-panel-body .tinbox-timeleft .tinbox-eta-pick input"
+    },
+    {
+     "click": ".page-panel-body .tinbox-timeleft .tinbox-eta-row:has(.tinbox-eta-pick) >> nth=0 >> input"
+    },
+    {
+     "click": ".page-panel-body .tinbox-timeleft .tinbox-eta-row:has(.tinbox-eta-pick) >> nth=1 >> input"
+    },
+    {
+     "wait": ".page-panel-body .tinbox-timeleft .tinbox-eta-set"
+    },
+    {
+     "top": ".page-panel-body .tinbox-timeleft"
+    }
+   ]
+  },
+  {
+   "id": "TimeLeftCardBeforeEn",
+   "title": "זמן שנותר — הלוח הקודם: משימות פתוחות לפי קטגוריה",
+   "titleEn": "Time left — previous board: open tasks by category",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "shot": ".tinbox-timeleft",
+   "mocks": [
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true
+      },
+      "tasks": [
+       {
+        "id": "t-101",
+        "title": "Improve the chat task list",
+        "category": "0a",
+        "status": "waiting",
+        "createdAt": {
+         "$agoMs": "20m"
+        },
+        "updatedAt": {
+         "$agoMs": "5m"
+        }
+       },
+       {
+        "id": "t-102",
+        "title": "Update the workspace layout",
+        "category": "redesign",
+        "status": "waiting",
+        "createdAt": {
+         "$agoMs": "20m"
+        },
+        "updatedAt": {
+         "$agoMs": "5m"
+        }
+       }
+      ],
+      "eta": {
+       "tasks": {
+        "t-101": {
+         "estMinutes": 25,
+         "etaAt": {
+          "$inMs": "25m"
+         }
+        },
+        "t-102": {
+         "estMinutes": 40,
+         "etaAt": {
+          "$inMs": "65m"
+         }
+        }
+       },
+       "categories": [
+        {
+         "category": "0a",
+         "open": 1,
+         "estMinutes": 25,
+         "etaAt": {
+          "$inMs": "25m"
+         }
+        },
+        {
+         "category": "redesign",
+         "open": 1,
+         "estMinutes": 40,
+         "etaAt": {
+          "$inMs": "65m"
+         }
+        }
+       ]
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".tinbox-timeleft > div"
+    }
+   ]
+  },
+  {
+   "id": "TimeLeftCardEn",
+   "title": "זמן שנותר — סך הכול וקטגוריות שלמות",
+   "titleEn": "Time left — total and whole-category estimates",
+   "replaces": "TimeLeftCardBeforeEn",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "shot": ".tinbox-timeleft",
+   "steps": [
+    {
+     "wait": ".tinbox-timeleft .tinbox-eta-pick input"
+    }
+   ]
+  },
+  {
+   "id": "TimeLeftCardSelectedEn",
+   "title": "זמן שנותר — סכום לשתי קטגוריות נבחרות",
+   "titleEn": "Time left — combined estimate for two selected categories",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "shot": ".tinbox-timeleft",
+   "steps": [
+    {
+     "wait": ".tinbox-timeleft .tinbox-eta-pick input"
+    },
+    {
+     "click": ".tinbox-timeleft .tinbox-eta-row:has(.tinbox-eta-pick) >> nth=0 >> input"
+    },
+    {
+     "click": ".tinbox-timeleft .tinbox-eta-row:has(.tinbox-eta-pick) >> nth=1 >> input"
+    },
+    {
+     "wait": ".tinbox-timeleft .tinbox-eta-set"
+    }
+   ]
+  },
+  {
+   "id": "TimeLeftCardChatEn",
+   "title": "זמן שנותר בצ׳אט — סכום לקטגוריות נבחרות בחלונית המשימות",
+   "titleEn": "Time left in chat — combined estimate in the task inbox panel",
+   "route": "#/c/time-left-en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1050,
+    "phone": 1150
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/time-left-en",
+     "method": "GET",
+     "json": {
+      "id": "time-left-en",
+      "projectId": null,
+      "title": "Time left",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "time-left-en",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "user",
+        "text": "Open the task inbox to see how much time is left."
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_call",
+        "callId": "open-inbox",
+        "name": "open_in_chat",
+        "input": {
+         "item": "#/task-inbox"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "open-inbox",
+        "name": "open_in_chat",
+        "ok": true,
+        "output": "Opened in the chat: #/task-inbox\nThe user sees it in the side panel."
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "The task inbox is open in the panel."
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".page-panel-body .tinbox-timeleft .tinbox-eta-pick input"
+    },
+    {
+     "click": ".page-panel-body .tinbox-timeleft .tinbox-eta-row:has(.tinbox-eta-pick) >> nth=0 >> input"
+    },
+    {
+     "click": ".page-panel-body .tinbox-timeleft .tinbox-eta-row:has(.tinbox-eta-pick) >> nth=1 >> input"
+    },
+    {
+     "wait": ".page-panel-body .tinbox-timeleft .tinbox-eta-set"
+    },
+    {
+     "top": ".page-panel-body .tinbox-timeleft"
+    }
+   ]
+  }
+ ]
+}
