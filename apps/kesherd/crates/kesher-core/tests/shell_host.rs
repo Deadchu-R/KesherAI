@@ -3,12 +3,19 @@
 
 mod golden;
 
+#[cfg(unix)]
 use std::sync::atomic::{AtomicBool, Ordering};
+#[cfg(unix)]
 use std::time::Duration;
 
+#[cfg(unix)]
 use kesher_core::agent::command_api::{CommandHost, CommandSpec};
-use kesher_core::agent::shell_host::{waits_for_input, ShellHost};
-use kesher_core::json::{Value, Wire};
+#[cfg(unix)]
+use kesher_core::agent::shell_host::ShellHost;
+use kesher_core::agent::shell_host::waits_for_input;
+use kesher_core::json::Value;
+#[cfg(unix)]
+use kesher_core::json::Wire;
 
 #[test]
 fn reads_the_same_questions() {

@@ -1,5 +1,7 @@
 //! K139: the tools that ask the open Editor make the same CLI calls and answers as the TypeScript with a fake CLI
 //! (tools/identity/fixtures/unity-live.ts writes the fixture).
+// The fixture holds paths of the Unix layout.
+#![cfg(unix)]
 
 mod golden;
 

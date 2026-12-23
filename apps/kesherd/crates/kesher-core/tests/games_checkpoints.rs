@@ -1,5 +1,7 @@
 //! K146: the checkpoint store writes the same index and gives the same answers as the TypeScript
 //! (tools/identity/fixtures/game-checkpoints.ts writes the fixture).
+// The fixture holds paths of the Unix layout.
+#![cfg(unix)]
 
 mod golden;
 

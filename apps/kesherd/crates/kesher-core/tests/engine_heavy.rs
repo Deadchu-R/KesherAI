@@ -7,7 +7,9 @@ use std::collections::HashMap;
 
 use kesher_core::engines::heavy_app::*;
 use kesher_core::engines::heavy_route::*;
-use kesher_core::engines::{heavy_folder, heavy_jobs};
+#[cfg(unix)]
+use kesher_core::engines::heavy_folder;
+use kesher_core::engines::heavy_jobs;
 use kesher_core::json::{Value, Wire};
 
 fn list(v: Option<&Value>) -> &[Value] {

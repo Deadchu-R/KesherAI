@@ -200,7 +200,7 @@ impl<'a> Cursor<'a> {
         }
         let n = -len;
         let b = self.take(n * 2)?;
-        let units: Vec<u16> = b.chunks_exact(2).take(n as usize - 1).map(|p| u16::from_le_bytes([p[0], p[1]])).collect();
+        let units: Vec<u16> = b.as_chunks::<2>().0.iter().take(n as usize - 1).map(|p| u16::from_le_bytes([p[0], p[1]])).collect();
         Ok(String::from_utf16_lossy(&units))
     }
 }

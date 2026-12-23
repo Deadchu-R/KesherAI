@@ -173,7 +173,7 @@ pub fn clean_mesh(m: &Mesh, distance: f64) -> Result<Cleaned, &'static str> {
     let eps = 1e-12 * if size == 0.0 || size.is_nan() { 1.0 } else { size };
     let mut tris = Vec::new();
     let mut degenerate = 0;
-    for t in m.index.chunks_exact(3) {
+    for t in m.index.as_chunks::<3>().0.iter() {
         let [a, b, c] = [0, 1, 2].map(|k| map[t[k] as usize]);
         if a == b || b == c || a == c || hypot(&face(&m.positions, a, b, c)) < eps {
             degenerate += 1;
@@ -195,7 +195,7 @@ pub fn clean_mesh(m: &Mesh, distance: f64) -> Result<Cleaned, &'static str> {
 /// Every front side the other way round.
 pub fn flip_winding(index: &[u32]) -> Vec<u32> {
     let mut out = index.to_vec();
-    for t in out.chunks_exact_mut(3) {
+    for t in out.as_chunks_mut::<3>().0.iter_mut() {
         t.swap(1, 2);
     }
     out
@@ -209,7 +209,7 @@ pub fn recalc_normals(m: &Mesh) -> Result<(Vec<u32>, usize), &'static str> {
     let w = weld(pos, n);
     let mut edges: HashMap<(usize, usize), Vec<(usize, bool)>> = HashMap::new();
     let mut dirs = Vec::with_capacity(tc);
-    for (t, tri) in idx.chunks_exact(3).enumerate() {
+    for (t, tri) in idx.as_chunks::<3>().0.iter().enumerate() {
         dirs.push([0, 1, 2].map(|k| {
             let (a, b) = (w[tri[k] as usize], w[tri[(k + 1) % 3] as usize]);
             let (key, forward) = ((a.min(b), a.max(b)), a < b);
@@ -262,7 +262,7 @@ pub fn recalc_normals(m: &Mesh) -> Result<(Vec<u32>, usize), &'static str> {
     }
     let mut out = idx.clone();
     let mut flipped = 0;
-    for (t, tri) in out.chunks_exact_mut(3).enumerate() {
+    for (t, tri) in out.as_chunks_mut::<3>().0.iter_mut().enumerate() {
         if flip[t] == Some(true) {
             flipped += 1;
             tri.swap(1, 2);
@@ -274,7 +274,7 @@ pub fn recalc_normals(m: &Mesh) -> Result<(Vec<u32>, usize), &'static str> {
 /// Turns the normals that point against their faces.
 pub fn orient_normals(normals: &[f32], positions: &[f32], index: &[u32]) -> Vec<f32> {
     let mut sum = vec![0.0f32; positions.len()];
-    for t in index.chunks_exact(3) {
+    for t in index.as_chunks::<3>().0.iter() {
         let [a, b, c] = [0, 1, 2].map(|k| t[k] as usize);
         let f = face(positions, a, b, c);
         for i in [a, b, c] {
@@ -286,7 +286,7 @@ pub fn orient_normals(normals: &[f32], positions: &[f32], index: &[u32]) -> Vec<
         }
     }
     let mut out = normals.to_vec();
-    for (n, s) in out.chunks_exact_mut(3).zip(sum.chunks_exact(3)) {
+    for (n, s) in out.as_chunks_mut::<3>().0.iter_mut().zip(sum.as_chunks::<3>().0.iter()) {
         if (0..3).fold(0.0, |d, k| d + f64::from(n[k]) * f64::from(s[k])) < 0.0 {
             n.iter_mut().for_each(|v| *v = -*v);
         }
@@ -315,7 +315,7 @@ pub fn fill_holes(m: &Mesh, max_edges: f64) -> Result<Filled, &'static str> {
     let asked = round(max_edges);
     let max = (if asked == 0.0 || asked.is_nan() { 64.0 } else { asked }).clamp(3.0, 1000.0) as usize;
     let key = |a: usize, b: usize| (a.min(b), a.max(b));
-    let sides = || idx.chunks_exact(3).flat_map(|t| (0..3).map(move |j| (t[j] as usize, t[(j + 1) % 3] as usize)));
+    let sides = || idx.as_chunks::<3>().0.iter().flat_map(|t| (0..3).map(move |j| (t[j] as usize, t[(j + 1) % 3] as usize)));
     let mut count: HashMap<(usize, usize), u32> = HashMap::new();
     for (ca, cb) in sides() {
         if w[ca] != w[cb] {
@@ -465,7 +465,7 @@ pub fn remove_loose(m: &Mesh, min_share: Option<f64>) -> Result<(Mesh, usize), &
     let n = m.positions.len() / 3;
     let w = weld(&m.positions, n);
     let mut parent: Vec<usize> = (0..n).collect();
-    for t in m.index.chunks_exact(3) {
+    for t in m.index.as_chunks::<3>().0.iter() {
         for (a, b) in [(t[0], t[1]), (t[1], t[2])] {
             let (a, b) = (find(&mut parent, w[a as usize]), find(&mut parent, w[b as usize]));
             if a != b {
@@ -473,7 +473,7 @@ pub fn remove_loose(m: &Mesh, min_share: Option<f64>) -> Result<(Mesh, usize), &
             }
         }
     }
-    let roots: Vec<usize> = m.index.chunks_exact(3).map(|t| find(&mut parent, w[t[0] as usize])).collect();
+    let roots: Vec<usize> = m.index.as_chunks::<3>().0.iter().map(|t| find(&mut parent, w[t[0] as usize])).collect();
     let mut size: HashMap<usize, usize> = HashMap::new();
     for &r in &roots {
         *size.entry(r).or_insert(0) += 1;
@@ -485,7 +485,7 @@ pub fn remove_loose(m: &Mesh, min_share: Option<f64>) -> Result<(Mesh, usize), &
     if drop.is_empty() {
         return Ok((m.clone(), 0));
     }
-    let tris: Vec<usize> = m.index.chunks_exact(3).zip(&roots).filter(|(_, r)| !drop.contains(r)).flat_map(|(t, _)| t.iter().map(|&i| i as usize)).collect();
+    let tris: Vec<usize> = m.index.as_chunks::<3>().0.iter().zip(&roots).filter(|(_, r)| !drop.contains(r)).flat_map(|(t, _)| t.iter().map(|&i| i as usize)).collect();
     let mut keep = vec![usize::MAX; n];
     let mut count = 0;
     for &i in &tris {

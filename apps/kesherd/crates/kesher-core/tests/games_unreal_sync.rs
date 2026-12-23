@@ -1,5 +1,7 @@
 //! K141: a sync with Unreal closed asks the headless editor for the same commands and leaves the same queue, graphs
 //! and compile records as the TypeScript (tools/identity/fixtures/unreal-sync.ts writes the fixture).
+// The fixture holds paths of the Unix layout.
+#![cfg(unix)]
 
 mod golden;
 

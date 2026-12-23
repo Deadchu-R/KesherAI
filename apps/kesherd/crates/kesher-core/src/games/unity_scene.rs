@@ -1634,7 +1634,7 @@ pub fn scene_view(objects: &[UnityObject]) -> UnityView {
             corners(&m, u.size[0], u.size[1], u.pivot[0], u.pivot[1]).into_iter().for_each(&mut add);
         } else if let Some(t) = o.tilemap.as_ref().filter(|t| !t.tiles.is_empty()) {
             let (mut x0, mut x1, mut y0, mut y1) = (f64::INFINITY, f64::NEG_INFINITY, f64::INFINITY, f64::NEG_INFINITY);
-            for c in t.tiles.chunks_exact(4) {
+            for c in t.tiles.as_chunks::<4>().0.iter() {
                 x0 = js_min(x0, c[0]);
                 x1 = js_max(x1, c[0]);
                 y0 = js_min(y0, c[1]);

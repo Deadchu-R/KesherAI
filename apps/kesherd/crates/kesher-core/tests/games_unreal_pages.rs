@@ -1,5 +1,7 @@
 //! K141: the Blueprint page's side of the bridge answers as the TypeScript with a fake editor
 //! (tools/identity/fixtures/unreal-pages.ts writes the fixture).
+// The fixture holds paths of the Unix layout.
+#![cfg(unix)]
 
 mod golden;
 

@@ -46,7 +46,7 @@ pub fn unpack_seams(raw: Option<&Value>, n: usize, idx: usize) -> Vec<Seam> {
         return Vec::new();
     }
     let corner = |v: &Value| v.as_f64().filter(|x| x.fract() == 0.0 && *x >= 0.0 && *x < n as f64).map(|x| x as usize);
-    e.chunks_exact(2).filter_map(|p| Some((corner(&p[0])?, corner(&p[1])?))).filter(|(a, b)| a != b).map(|(a, b)| seam(a, b)).collect()
+    e.as_chunks::<2>().0.iter().filter_map(|p| Some((corner(&p[0])?, corner(&p[1])?))).filter(|(a, b)| a != b).map(|(a, b)| seam(a, b)).collect()
 }
 
 struct Edge {
@@ -85,7 +85,7 @@ fn topology(pos: &[f32], index: Option<&[u32]>) -> Result<Topology, &'static str
         return Err("A triangle names a corner that is not there");
     }
     let w = weld(pos, n);
-    let tri: Vec<[usize; 3]> = idx.chunks_exact(3).map(|t| [w[t[0]], w[t[1]], w[t[2]]]).collect();
+    let tri: Vec<[usize; 3]> = idx.as_chunks::<3>().0.iter().map(|t| [w[t[0]], w[t[1]], w[t[2]]]).collect();
     let mut t = Topology { n, ok: vec![false; tri.len()], idx, tri, w, edges: Vec::new(), at: HashMap::new() };
     for (f, &[a, b, c]) in t.tri.iter().enumerate() {
         if a == b || b == c || c == a {

@@ -80,7 +80,7 @@ pub fn unity_version(dir: &Path) -> Option<String> {
     let raw = fs::read(dir.join("ProjectSettings/ProjectVersion.txt")).ok()?;
     let utf16 = raw.starts_with(&[0xff, 0xfe]) || (raw.len() > 1 && raw[1] == 0 && raw[0] != 0);
     let text = if utf16 {
-        String::from_utf16_lossy(&raw.chunks_exact(2).map(|p| u16::from_le_bytes([p[0], p[1]])).collect::<Vec<_>>())
+        String::from_utf16_lossy(&raw.as_chunks::<2>().0.iter().map(|p| u16::from_le_bytes([p[0], p[1]])).collect::<Vec<_>>())
     } else {
         String::from_utf8_lossy(&raw).into_owned()
     };

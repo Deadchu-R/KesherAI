@@ -210,7 +210,7 @@ fn volume(s: &Shape) -> f64 {
         Shape::Hull(h) => {
             let p = widen(&h.positions);
             let mut v = 0.0;
-            for t in h.index.chunks_exact(3) {
+            for t in h.index.as_chunks::<3>().0.iter() {
                 let [a, b, c] = [0, 1, 2].map(|k| point(&p, t[k] as usize));
                 v += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6.0;
             }
@@ -439,7 +439,7 @@ fn hull_shape(positions: &[f32], max_corners: f64) -> Result<Hull, &'static str>
                 continue;
             }
             let mut worst = f64::NEG_INFINITY;
-            for t in hull.index.chunks_exact(3) {
+            for t in hull.index.as_chunks::<3>().0.iter() {
                 let [a, b, c] = [0, 1, 2].map(|k| point(&rp, t[k] as usize));
                 let normal = cross(sub(b, a), sub(c, a));
                 let l = hypot(&normal);

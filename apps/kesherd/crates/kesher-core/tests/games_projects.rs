@@ -1,5 +1,7 @@
 //! K146: project finding and web builds answer as the TypeScript does on a made-up home folder
 //! (tools/identity/fixtures/game-projects.ts writes the fixture).
+// The fixture holds paths of the Unix layout.
+#![cfg(unix)]
 
 mod golden;
 

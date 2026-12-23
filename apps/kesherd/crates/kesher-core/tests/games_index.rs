@@ -1,5 +1,7 @@
 //! K146: the project search, the Unity project menu and the web build server answer as the TypeScript
 //! (tools/identity/fixtures/game-index.ts writes the fixture).
+// The fixture holds paths of the Unix layout.
+#![cfg(unix)]
 
 mod golden;
 
