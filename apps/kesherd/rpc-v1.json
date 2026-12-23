@@ -99,6 +99,20 @@
       "response": { "chats": "number", "hits": [{ "id": "string", "seq": "number", "role": "string", "score": "number", "text": "string", "guest": "string" }] }
     },
     {
+      "id": "line-order",
+      "method": "GET",
+      "path": "/v1/line-order",
+      "doc": "The task inbox's saved line, next first (the order of lineOrder in dispatch-order.ts). Empty without a data directory or before a line was sent. 503 when the saved state cannot be read.",
+      "response": { "order": [{ "id": "string" }] }
+    },
+    {
+      "id": "line-order-save",
+      "method": "POST",
+      "path": "/v1/line-order",
+      "doc": "Orders a line and keeps it in the saved state. The body is JSON, {\"tasks\": [...]}: each task its id and, when it has them, category, guessed, tapped, urgent, rank and addedAt (ordering keys only, no task text). Content-Length up to 1 MiB, at most 5000 tasks. The answer is the ids, next first.",
+      "response": { "order": [{ "id": "string" }] }
+    },
+    {
       "id": "pty",
       "method": "GET",
       "path": "/v1/pty",

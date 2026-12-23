@@ -197,6 +197,11 @@ impl LauncherStatus {
         Ok(LauncherStatus { restarts: AtomicU64::new(restarts), state: AtomicU8::default(), store: Some(Mutex::new(store)) })
     }
 
+    /// The saved state, when there is one: the other things kesherd keeps share its one connection.
+    pub(crate) fn store(&self) -> Option<std::sync::MutexGuard<'_, StateStore>> {
+        self.store.as_ref().map(|s| s.lock().unwrap_or_else(|e| e.into_inner()))
+    }
+
     /// Restarts so far (with a store: over all of kesherd's runs with it).
     pub fn restarts(&self) -> u64 {
         self.restarts.load(Ordering::SeqCst)

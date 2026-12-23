@@ -10,6 +10,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use crate::code_search::code_search_reply;
 use crate::git_state::git_state_reply;
 use crate::launcher::LauncherStatus;
+use crate::line_order::{line_reply, line_unreadable, parse_line};
 use crate::protocol::{error_body, heartbeat_json, hello_json, json_response, parse_request, sse_event, status_json, MAX_CONNECTIONS, MAX_HEAD};
 use crate::pty::{PtyRequest, PtySession, MAX_SESSIONS};
 use crate::routing::{error_json, route, Reply};
@@ -71,8 +72,8 @@ fn now_ms() -> u128 {
 /// The longest a caller may take to send its request head, however it splits the bytes.
 const HEAD_TIME: Duration = Duration::from_secs(10);
 
-/// Reads the request head, up to `MAX_HEAD` bytes, within `HEAD_TIME`.
-fn read_head(stream: &mut TcpStream) -> Result<Vec<u8>, String> {
+/// Reads the request head, up to `MAX_HEAD` bytes, within `HEAD_TIME`; with it, the bytes of the body that came along.
+fn read_head(stream: &mut TcpStream) -> Result<(Vec<u8>, Vec<u8>), String> {
     let mut buf = Vec::with_capacity(1024);
     let mut chunk = [0u8; 1024];
     let deadline = Instant::now() + HEAD_TIME;
@@ -89,12 +90,54 @@ fn read_head(stream: &mut TcpStream) -> Result<Vec<u8>, String> {
         }
         buf.extend_from_slice(&chunk[..n]);
         if let Some(end) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+            let rest = buf.split_off(end + 4);
             buf.truncate(end);
-            return Ok(buf);
+            return Ok((buf, rest));
         }
         if buf.len() > MAX_HEAD {
             return Err("request head too long".into());
         }
+    }
+}
+
+/// Reads the rest of a body of `length` bytes within `HEAD_TIME`; `body` holds what came with the head.
+fn read_body(stream: &mut TcpStream, mut body: Vec<u8>, length: usize) -> Option<Vec<u8>> {
+    let deadline = Instant::now() + HEAD_TIME;
+    let mut chunk = [0u8; 8192];
+    while body.len() < length {
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return None;
+        }
+        stream.set_read_timeout(Some(left.clamp(Duration::from_millis(1), Duration::from_secs(5)))).ok()?;
+        match stream.read(&mut chunk).ok()? {
+            0 => return None,
+            n => body.extend_from_slice(&chunk[..n]),
+        }
+    }
+    body.truncate(length);
+    Some(body)
+}
+
+/// `POST /v1/line-order`: keeps the line (when there is a saved state) and orders it.
+fn save_line(body: &[u8], status: &ServiceStatus) -> (u16, String) {
+    let tasks = match parse_line(body) {
+        Ok(tasks) => tasks,
+        Err(message) => return (400, error_body(message)),
+    };
+    // A failed save must not cost the caller the order.
+    if let Some(Err(e)) = status.launcher.store().map(|store| store.save_line(&tasks)) {
+        eprintln!("kesherd: the task line was not saved: {e}");
+    }
+    line_reply(&tasks)
+}
+
+/// `GET /v1/line-order`: the saved line in order; empty without a saved state.
+fn saved_line(status: &ServiceStatus) -> (u16, String) {
+    match status.launcher.store().map(|store| store.line()) {
+        Some(Ok(tasks)) => line_reply(&tasks),
+        Some(Err(_)) => line_unreadable(),
+        None => line_reply(&[]),
     }
 }
 
@@ -199,7 +242,11 @@ fn serve_pty(stream: &mut TcpStream, accept: &str, request: &PtyRequest, status:
 pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &ServiceStatus) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
-    let reply = match read_head(&mut stream).and_then(|h| parse_request(&h)) {
+    let mut early = Vec::new();
+    let reply = match read_head(&mut stream).and_then(|(head, rest)| {
+        early = rest;
+        parse_request(&head)
+    }) {
         Ok(req) => route(&req, token),
         Err(_) => error_json(400, "bad request"),
     };
@@ -236,6 +283,17 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &
         }
         Reply::ChatSearch(search) => {
             let (code, body) = chat_search_reply(&search);
+            let _ = stream.write_all(json_response(code, &body).as_bytes());
+        }
+        Reply::LineOrder => {
+            let (code, body) = saved_line(status);
+            let _ = stream.write_all(json_response(code, &body).as_bytes());
+        }
+        Reply::LineOrderSave(length) => {
+            let (code, body) = match read_body(&mut stream, early, length) {
+                Some(body) => save_line(&body, status),
+                None => (400, error_body("the body did not arrive")),
+            };
             let _ = stream.write_all(json_response(code, &body).as_bytes());
         }
         Reply::Pty(accept, request) => serve_pty(&mut stream, &accept, &request, status),
@@ -332,6 +390,13 @@ mod tests {
         assert!(!no.contains(TOKEN));
         let fs = exchange(addr, &format!("GET /v1/folder-search?root=relative&text=foo&limit=5 HTTP/1.1\r\nAuthorization: Bearer {TOKEN}\r\n\r\n"), usize::MAX);
         assert!(fs.starts_with("HTTP/1.1 400"), "{fs}");
+        // A body longer than one read, and one that comes after its head.
+        let body = format!("{{\"tasks\":[{{\"id\":\"b\"}},{{\"id\":\"a\",\"category\":\"0a\"}}],\"pad\":\"{}\"}}", "x".repeat(20_000));
+        let post = format!("POST /v1/line-order HTTP/1.1\r\nAuthorization: Bearer {TOKEN}\r\nContent-Length: {}\r\n\r\n{body}", body.len());
+        let line = exchange(addr, &post, usize::MAX);
+        assert!(line.starts_with("HTTP/1.1 200 OK") && line.ends_with(r#"{"order":[{"id":"a"},{"id":"b"}]}"#), "{line}");
+        let saved = exchange(addr, &format!("GET /v1/line-order HTTP/1.1\r\nAuthorization: Bearer {TOKEN}\r\n\r\n"), usize::MAX);
+        assert!(saved.ends_with(r#"{"order":[]}"#), "no data directory, nothing kept: {saved}");
         let ev = exchange(addr, &format!("GET /v1/events HTTP/1.1\r\nAuthorization: Bearer {TOKEN}\r\n\r\n"), 4096);
         assert!(ev.contains("text/event-stream"), "{ev}");
         assert!(ev.contains("event: hello"));

@@ -1,6 +1,6 @@
 //! kesherd's saved state: one SQLite file (`kesherd.sqlite`) in the data directory the app gives (`--data-dir` or
 //! `KESHERD_DATA_DIR`). It holds what must outlive a restart of kesherd; now that is the launcher's restart count and
-//! last state.
+//! last state, and the task inbox's line.
 //!
 //! The schema's version is SQLite's `user_version`. [`StateStore::open`] runs the missing [`MIGRATIONS`] in one
 //! transaction, and refuses a file from a newer kesherd instead of guessing. An open store holds the file's exclusive
@@ -11,6 +11,7 @@ use std::io;
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use crate::line_order::LineTask;
 use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
 
 /// The database's file name inside the data directory.
@@ -25,6 +26,17 @@ const MIGRATIONS: &[&str] = &[
         restarts INTEGER NOT NULL CHECK (restarts >= 0),
         state TEXT NOT NULL,
         updated_at INTEGER NOT NULL
+    ) STRICT;",
+    // 2: the task inbox's line as the app last sent it (`place`: the order given, which breaks the last tie).
+    "CREATE TABLE task_line (
+        place INTEGER PRIMARY KEY,
+        id TEXT NOT NULL,
+        category TEXT,
+        guessed INTEGER NOT NULL,
+        tapped INTEGER NOT NULL,
+        urgent INTEGER NOT NULL,
+        rank REAL,
+        added_at REAL
     ) STRICT;",
 ];
 
@@ -107,6 +119,32 @@ impl StateStore {
         )?;
         Ok(())
     }
+
+    /// The task inbox's line as last saved, in the order it was given.
+    pub fn line(&self) -> Result<Vec<LineTask>, StateError> {
+        let mut query = self.db.prepare("SELECT id, category, guessed, tapped, urgent, rank, added_at FROM task_line ORDER BY place")?;
+        let rows = query.query_map([], |r| {
+            Ok(LineTask { id: r.get(0)?, category: r.get(1)?, guessed: r.get(2)?, tapped: r.get(3)?, urgent: r.get(4)?, rank: r.get(5)?, added_at: r.get(6)? })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Replaces the saved line, all or nothing; a line that did not change is not written again.
+    pub fn save_line(&self, tasks: &[LineTask]) -> Result<(), StateError> {
+        if self.line()? == tasks {
+            return Ok(());
+        }
+        let tx = self.db.unchecked_transaction()?;
+        tx.execute("DELETE FROM task_line", [])?;
+        {
+            let mut insert = tx.prepare("INSERT INTO task_line (place, id, category, guessed, tapped, urgent, rank, added_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)")?;
+            for (place, t) in tasks.iter().enumerate() {
+                insert.execute(params![place as i64, t.id, t.category, t.guessed, t.tapped, t.urgent, t.rank, t.added_at])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
 }
 
 /// Makes the data directory when it is missing (on Unix only its owner may enter it).
@@ -171,6 +209,36 @@ pub(crate) mod tests {
         drop(store);
         let store = StateStore::open(&nested).unwrap();
         assert_eq!(store.launcher().unwrap(), Some(LauncherRecord { restarts: 2, state: "backing-off".into() }));
+    }
+
+    #[test]
+    fn keeps_the_task_line_over_a_reopen() {
+        let dir = TestDir::new("line");
+        let full = LineTask { id: "t-1".into(), category: Some("0a".into()), guessed: true, tapped: true, urgent: true, rank: Some(2.0), added_at: Some(5.0) };
+        let line = vec![full, LineTask { id: "t-2".into(), ..LineTask::default() }];
+        let store = StateStore::open(&dir.0).unwrap();
+        assert!(store.line().unwrap().is_empty());
+        store.save_line(&line).unwrap();
+        store.save_line(&line).unwrap();
+        drop(store);
+        let store = StateStore::open(&dir.0).unwrap();
+        assert_eq!(store.line().unwrap(), line);
+        store.save_line(&line[1..]).unwrap();
+        assert_eq!(store.line().unwrap(), line[1..]);
+    }
+
+    /// A file of the first schema (a kesherd that shipped) gets the line table and keeps the launcher's count.
+    #[test]
+    fn upgrades_a_first_schema_file() {
+        let dir = TestDir::new("upgrade");
+        std::fs::create_dir_all(&dir.0).unwrap();
+        let mut db = Connection::open(dir.0.join(STATE_FILE)).unwrap();
+        migrate(&mut db, &MIGRATIONS[..1]).unwrap();
+        db.execute("INSERT INTO launcher VALUES (1, 4, 'stopped', 0)", []).unwrap();
+        drop(db);
+        let store = StateStore::open(&dir.0).unwrap();
+        assert_eq!(store.launcher().unwrap().unwrap().restarts, 4);
+        assert!(store.line().unwrap().is_empty());
     }
 
     #[test]

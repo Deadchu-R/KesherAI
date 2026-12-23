@@ -4,6 +4,7 @@ use crate::auth::token_ok;
 use crate::chat_search::ChatSearchRequest;
 use crate::code_search::CodeSearchRequest;
 use crate::git_state::GitStateRequest;
+use crate::line_order::MAX_BODY;
 use crate::protocol::{error_body, health_json, version_json, Request};
 use crate::pty::PtyRequest;
 use crate::search::SearchRequest;
@@ -37,6 +38,10 @@ pub enum Reply {
     ClaudeSessions(ClaudeSessionsRequest),
     /// The `/v1/chat-search` answer (the server reads the chat files).
     ChatSearch(ChatSearchRequest),
+    /// `GET /v1/line-order`: the saved line in order (the server reads it from the saved state).
+    LineOrder,
+    /// `POST /v1/line-order`, with the length of its body (the server reads it, keeps the line and orders it).
+    LineOrderSave(usize),
     /// The `/v1/pty` WebSocket (the server refuses it without `--allow-pty`), with its `Sec-WebSocket-Accept` value.
     Pty(String, PtyRequest),
 }
@@ -53,12 +58,19 @@ pub fn route(req: &Request, token: &str) -> Reply {
     if !token_ok(req.header("authorization"), token) {
         return error_json(401, "a valid bearer token is required");
     }
-    let known = matches!(req.path.as_str(), "/v1/health" | "/v1/version" | "/v1/events" | "/v1/status" | "/v1/socket" | "/v1/folder-search" | "/v1/worktrees" | "/v1/git-state" | "/v1/code-search" | "/v1/sessions-usage" | "/v1/claude-sessions" | "/v1/chat-search" | "/v1/pty");
+    let known = matches!(req.path.as_str(), "/v1/health" | "/v1/version" | "/v1/events" | "/v1/status" | "/v1/socket" | "/v1/folder-search" | "/v1/worktrees" | "/v1/git-state" | "/v1/code-search" | "/v1/sessions-usage" | "/v1/claude-sessions" | "/v1/chat-search" | "/v1/line-order" | "/v1/pty");
     if !known {
         return error_json(404, "no such endpoint");
     }
+    // The one endpoint that takes a body; the token was checked above, so an unknown caller's body is never read.
+    if req.path == "/v1/line-order" && req.method == "POST" {
+        return match req.header("content-length").and_then(|l| l.parse::<usize>().ok()) {
+            Some(length) if length <= MAX_BODY => Reply::LineOrderSave(length),
+            _ => error_json(400, "a Content-Length of at most 1 MiB is required"),
+        };
+    }
     if req.method != "GET" {
-        return error_json(405, "only GET");
+        return error_json(405, "only GET (and POST for /v1/line-order)");
     }
     match req.path.as_str() {
         "/v1/health" => Reply::Json(200, health_json()),
@@ -96,6 +108,7 @@ pub fn route(req: &Request, token: &str) -> Reply {
             Ok(search) => Reply::ChatSearch(search),
             Err(message) => error_json(400, message),
         },
+        "/v1/line-order" => Reply::LineOrder,
         "/v1/pty" => match upgrade(req) {
             Ok(accept) => match PtyRequest::from_request(req) {
                 Ok(pty) => Reply::Pty(accept, pty),
@@ -147,6 +160,13 @@ mod tests {
         assert!(matches!(route(&req("GET", "/v1/chat-search", &[]), TOKEN), Reply::Json(401, _)));
         assert!(matches!(route(&req("GET", "/v1/chat-search", &a), TOKEN), Reply::Json(400, _)), "no dir");
         assert!(matches!(route(&req("POST", "/v1/chat-search", &a), TOKEN), Reply::Json(405, _)));
+        assert_eq!(route(&req("GET", "/v1/line-order", &a), TOKEN), Reply::LineOrder);
+        let sized = |length, auth: &str| route(&req("POST", "/v1/line-order", &[("authorization", auth), ("content-length", length)]), TOKEN);
+        assert_eq!(sized("12", &auth), Reply::LineOrderSave(12));
+        assert!(matches!(sized("1048577", &auth), Reply::Json(400, _)));
+        assert!(matches!(sized("12", "Bearer no"), Reply::Json(401, _)));
+        assert!(matches!(route(&req("POST", "/v1/line-order", &a), TOKEN), Reply::Json(400, _)), "no length");
+        assert!(matches!(route(&req("PUT", "/v1/line-order", &a), TOKEN), Reply::Json(405, _)));
         let ws = [("upgrade", "websocket"), ("connection", "Upgrade"), ("sec-websocket-version", "13"), ("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")];
         let with = |more: &[(&str, &str)]| route(&req("GET", "/v1/socket", &[&ws[..], more].concat()), TOKEN);
         assert_eq!(with(&a), Reply::Socket("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=".into()));

@@ -11,6 +11,7 @@
 //! - [`code_search`]: the agent's code search, with ripgrep's libraries (`/v1/code-search`).
 //! - [`config`]: the command line.
 //! - [`git_state`]: what the Changes panel reads from git (`/v1/git-state`), read-only.
+//! - [`line_order`]: the task inbox's line order (`/v1/line-order`), kept in the saved state.
 //! - [`pty`]: programs in pseudo-terminals (`/v1/pty`, only with `--allow-pty`).
 //! - [`routing`]: which answer a request gets.
 //! - [`search`]: the text search in a folder (`/v1/folder-search`), the first work moved from the app's server.
@@ -29,6 +30,7 @@ pub mod code_search;
 pub mod config;
 pub mod git_state;
 pub mod launcher;
+pub mod line_order;
 pub mod protocol;
 pub mod pty;
 pub mod routing;

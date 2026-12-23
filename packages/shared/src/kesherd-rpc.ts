@@ -184,6 +184,23 @@ export interface KesherdChatSearch {
   hits: Array<{ id: string; seq: number; role: string; score: number; text: string; guest: string }>;
 }
 
+/**
+ * `GET /v1/line-order`. The task inbox's saved line, next first (the order of lineOrder in dispatch-order.ts). Empty
+ * without a data directory or before a line was sent. 503 when the saved state cannot be read.
+ */
+export interface KesherdLineOrder {
+  order: Array<{ id: string }>;
+}
+
+/**
+ * `POST /v1/line-order`. Orders a line and keeps it in the saved state. The body is JSON, {"tasks": [...]}: each task
+ * its id and, when it has them, category, guessed, tapped, urgent, rank and addedAt (ordering keys only, no task
+ * text). Content-Length up to 1 MiB, at most 5000 tasks. The answer is the ids, next first.
+ */
+export interface KesherdLineOrderSave {
+  order: Array<{ id: string }>;
+}
+
 /** The query string of `GET /v1/pty`. */
 export interface KesherdPtyQuery {
   program: string;
@@ -272,7 +289,7 @@ export type KesherdJsonType = "string" | "number" | "boolean";
 /** One endpoint as the contract lists it: the response keys (or, for a stream, the event names). */
 export interface KesherdEndpoint {
   id: string;
-  method: "GET";
+  method: "GET" | "POST";
   path: string;
   /** Query-string keys and their types. */
   query?: Record<string, KesherdJsonType>;
@@ -297,6 +314,8 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "sessions-usage", method: "GET", path: "/v1/sessions-usage", query: { dir: "string", since: "number" }, response: { capped: "boolean", sessions: [{ project: "string", tokens: "number", cacheRead: "number", entrypoint: "string", cwd: "string" }] } },
   { id: "claude-sessions", method: "GET", path: "/v1/claude-sessions", query: { dir: "string", limit: "number" }, response: { sessions: [{ project: "string", name: "string", title: "string", cwd: "string", size: "number", mtime: "number" }] } },
   { id: "chat-search", method: "GET", path: "/v1/chat-search", query: { dir: "string", q: "string", skip: "string", limit: "number" }, response: { chats: "number", hits: [{ id: "string", seq: "number", role: "string", score: "number", text: "string", guest: "string" }] } },
+  { id: "line-order", method: "GET", path: "/v1/line-order", response: { order: [{ id: "string" }] } },
+  { id: "line-order-save", method: "POST", path: "/v1/line-order", response: { order: [{ id: "string" }] } },
   { id: "pty", method: "GET", path: "/v1/pty", query: { program: "string", arg: "string", cwd: "string", cols: "number", rows: "number" }, events: { started: { pid: "number" }, output: { text: "string" }, exit: { code: "number" } } },
   { id: "socket", method: "GET", path: "/v1/socket", calls: { ping: "pong", status: "status-reply" }, events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" }, pong: { id: "number" }, "status-reply": { id: "number", uptimeSecs: "number", restarts: "number", launcher: "string" }, refused: { id: "number", error: "string" } } },
 ];
@@ -408,4 +427,24 @@ export function isKesherdClaudeSessions(v: unknown): v is KesherdClaudeSessions 
  */
 export function isKesherdChatSearch(v: unknown): v is KesherdChatSearch {
   return hasShape(v, { chats: "number", hits: [{ id: "string", seq: "number", role: "string", score: "number", text: "string", guest: "string" }] });
+}
+
+/**
+ * Whether a parsed `GET /v1/line-order` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdLineOrder(v: unknown): v is KesherdLineOrder {
+  return hasShape(v, { order: [{ id: "string" }] });
+}
+
+/**
+ * Whether a parsed `POST /v1/line-order` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdLineOrderSave(v: unknown): v is KesherdLineOrderSave {
+  return hasShape(v, { order: [{ id: "string" }] });
 }
