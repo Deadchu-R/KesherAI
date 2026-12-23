@@ -104,6 +104,7 @@ export * from "./boomerang.js";
 export * from "./stuck-stop.js";
 export * from "./ask-answers.js";
 export * from "./phone-route-label.js";
+export * from "./connection-path.js";
 export * from "./schedule.js";
 export * from "./schedule-uses.js";
 export * from "./watch-status.js";

@@ -493,6 +493,7 @@ html, body { overflow-x: hidden; }
 .bar-status .dot { position: absolute; top: 5px; inset-inline-end: 3px; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); border: 2px solid var(--bg); }
 .bar-status.ok .dot { background: var(--good); }
 .bar-status.off .dot { background: var(--bad); }
+.bar-status .bar-path { position: absolute; bottom: 1px; inset-inline-end: 0; font-size: 10px; line-height: 1; }
 .small-brand { margin-top: var(--sp-1); padding: 6px var(--sp-1) 0; font-size: var(--fs-4); font-weight: 500; border-top: 1px solid var(--border); }
 .small-brand svg { width: 22px; height: 22px; }
 .small-brand > span { display: flex; flex-direction: column; }

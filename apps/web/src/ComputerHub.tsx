@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CONNECTION_PATH_TEXT, connectionPath } from "@kesher/shared";
 import { loadReasonText, type LoadReason } from "./load-reason";
 import { api, isRemote } from "./api";
 import { getLocale, t, he$ } from "./i18n";
@@ -195,6 +196,9 @@ export function ComputerHub({ online, status, icon }: { online: boolean | null; 
   }, [open]);
 
   const hw = info.hw;
+  // Over remote: how this device reaches the computer (home network, Tailscale or an internet link).
+  const path = isRemote() ? CONNECTION_PATH_TEXT[connectionPath(location.hostname)] : undefined;
+  const pathText = path ? (getLocale() === "he" ? path.he : path.en) : "";
   return (
     <div
       className="hub"
@@ -203,9 +207,10 @@ export function ComputerHub({ online, status, icon }: { online: boolean | null; 
       onPointerEnter={(e) => { if (e.pointerType !== "mouse") return; clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(true), 180); }}
       onPointerLeave={(e) => { if (e.pointerType !== "mouse") return; clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(false), 260); }}
     >
-      <button type="button" className={`bar-status ${online ? "ok" : online === false ? "off" : ""}`} aria-label={status} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className={`bar-status ${online ? "ok" : online === false ? "off" : ""}`} aria-label={path ? `${status} · ${pathText}` : status} {...(path ? { title: pathText } : {})} aria-expanded={open} onClick={() => setOpen(!open)}>
         {icon}
         <span className="dot" aria-hidden="true" />
+        {path && <span className="bar-path" aria-hidden="true">{path.icon}</span>}
       </button>
       {open && (
         <div className="hub-pop" role="dialog" aria-label={t("pcHubTitle")}>
@@ -235,6 +240,7 @@ export function ComputerHub({ online, status, icon }: { online: boolean | null; 
             {info.loadedWhy && <p className="muted">{info.loadedWhy}</p>}
             {info.gpuPlan && <p className="muted" dir="ltr">{info.gpuPlan}</p>}
             <p><span className="muted">{t("hubRemote")}</span> {info.remote ? t("hubOn") : t("hubOff")}</p>
+            {path && <p><span className="muted">{getLocale() === "he" ? "דרך" : "Path"}</span> <span aria-hidden="true">{path.icon}</span> {pathText}</p>}
           </div>
           {others.length > 0 && (
             <div className="hub-others">
