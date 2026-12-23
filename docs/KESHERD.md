@@ -274,3 +274,19 @@ settings file) in the environment KesherAI starts in, then turn the setting on.
 - **The data directory** comes only from the command line or the environment, never from a request, and no endpoint
   returns it. On Unix a folder kesherd makes is open to its owner only. The token is never saved in it.
 - Request heads are capped at 8 KiB with a 5 s read timeout.
+
+## Parsers: measured
+
+Measured 2026-12-23 on win32 x64, Node v26.13.0, by `tools/design/scenarios/bench-parsers.mjs`
+(median of 5 runs; stall = longest event-loop delay, `perf_hooks` `monitorEventLoopDelay`):
+
+| Parser | Small | Medium | Large |
+| --- | --- | --- | --- |
+| Unity `readUnityScene` + `sceneView` | 20 objs: 0.29 ms, stall 15.85 ms | 200 objs: 1.80 ms, stall 15.05 ms | 2000 objs: 11.16 ms, stall 16.42 ms |
+| UAsset `parseUassetHeader` | x200: 3.35 ms, stall 15.13 ms | x1000: 14.55 ms, stall 15.18 ms | x2000: 23.49 ms, stall 20.69 ms |
+| Log `groupPatterns` | 200 entries: 0.89 ms, stall 15.26 ms | 2000 entries: 4.41 ms, stall 15.65 ms | 20000 entries: 40.81 ms, stall 19.74 ms |
+
+No parser stalls over 50 ms at these sizes (the ~15 ms floor is the monitor's
+sampling resolution, not the parser). Nothing is worth moving to Rust yet:
+the log grouping is the only one growing linearly with input size, so it is
+the first candidate if log sizes grow past 20k entries.
