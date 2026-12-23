@@ -212,11 +212,11 @@ pub fn server_args(extra: &[String], with_jinja: bool, parallel: u64, fits: bool
     if !has(&args, &["-c", "--ctx-size"]) {
         if fits {
             args.extend(owned(&["--fit-ctx", "32768"]));
-        }
-        if fits && !has(&args, &["-fitt", "--fit-target"]) {
-            args.extend(owned(&["--fit-target", &fit_target_mib.to_string()]));
+            // A target the config already sets is kept, still without -c.
+            if !has(&args, &["-fitt", "--fit-target"]) {
+                args.extend(owned(&["--fit-target", &fit_target_mib.to_string()]));
+            }
         } else {
-            // As the TypeScript has it: also when the build fits and the user set the target.
             let context = 32768 + 16384 * if own { 0 } else { parallel as i64 - 1 };
             args.extend(owned(&["-c", &context.to_string()]));
         }
