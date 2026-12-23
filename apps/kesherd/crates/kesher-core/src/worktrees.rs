@@ -163,7 +163,8 @@ fn inside_roots(porcelain: &str, roots: &[PathBuf]) -> Vec<Worktree> {
         let field = |name: &str| block.lines().find_map(|l| l.strip_prefix(name)).map(str::trim);
         let (Some(path), Some(head)) = (field("worktree "), field("HEAD ")) else { continue };
         let at = comparable(Path::new(path));
-        if !roots.iter().any(|r| at != *r && at.starts_with(r)) {
+        // `/a/..` or a link to the top resolves to a whole drive, which the check on the request's text lets through.
+        if !roots.iter().any(|r| r.parent().is_some() && at != *r && at.starts_with(r)) {
             continue;
         }
         list.push(Worktree {
@@ -318,6 +319,20 @@ mod tests {
         assert_eq!(read_capped(&b"1234"[..], 4).unwrap(), b"1234");
         assert!(read_capped(&b"12345"[..], 4).is_err());
         assert!(read_capped(std::io::repeat(b'x'), 1024).is_err(), "endless output stops at the cap");
+    }
+
+    #[test]
+    fn a_folder_that_resolves_to_the_top_lists_nothing() {
+        let r = Repo::new("top");
+        r.add(&r.root().join("t1"), "kesher/t1");
+        let porcelain = String::from_utf8(git(&r.path(), &["worktree", "list", "--porcelain"], Instant::now() + MAX_TIME).unwrap()).unwrap();
+        let mut top = r.root().canonicalize().unwrap();
+        for _ in 1..top.components().count() {
+            top.push("..");
+        }
+        assert!(top.parent().is_some(), "passes the check on the text");
+        assert_eq!(inside_roots(&porcelain, &[top]), []);
+        assert_eq!(inside_roots(&porcelain, &[r.root()]).len(), 1);
     }
 
     #[test]
