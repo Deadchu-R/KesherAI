@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
+import { basename, isAbsolute, join } from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { startSSE } from "../sse.js";
 import { streamTaskChat } from "../task-chat-stream.js";
@@ -448,6 +448,23 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
 
   // "Stop what is stuck": the last stops for no progress (stuck-stops.ts), for the settings row, the chat card and the phone.
   app.get("/api/task-inbox/stuck-stops", async () => ({ stops: (await s.stuckStops?.recent()) ?? [] }));
+  // The worktree cleanup by button (Settings > Task inbox; worktree-cleanup.ts): a preview, or `{ "remove": true }`.
+  // Only folder names go back, no paths. One run at a time.
+  let cleaning = false;
+  app.post<{ Body: { remove?: unknown } | undefined }>("/api/task-inbox/worktree-cleanup", async (req, reply) => {
+    if (!verifiedBy(req)) return reply.code(403).send({ error: "Only your paired phone or this computer can clean worktrees." });
+    if (cleaning) return reply.code(409).send({ error: "A cleanup is already running." });
+    cleaning = true;
+    try {
+      const r = await inbox.cleanupForChat(req.body?.remove !== true);
+      return { dryRun: r.dryRun, kept: r.kept, removed: r.removed.map((i) => ({ name: basename(i.path), reason: i.reason, ...(i.branch ? { branch: i.branch } : {}) })) };
+    } catch (e) {
+      return failed(reply, e);
+    } finally {
+      cleaning = false;
+    }
+  });
+
   app.put<{ Body: Record<string, unknown> }>("/api/task-inbox/settings", async (req, reply) => {
     const b = req.body ?? {};
     const cur = s.config.taskInbox;

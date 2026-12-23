@@ -16,6 +16,7 @@ import { inboxSummaryPath } from "../inbox-delta";
 import { keepIfSame } from "../poll";
 import { WeeklyScheduleEditor } from "../WeeklyScheduleEditor";
 import { StuckStopRow } from "./StuckStopRow";
+import { WorktreeCleanupButtons } from "./WorktreeCleanupButtons";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -536,6 +537,7 @@ export function TaskInboxSection() {
           {s.cleanup ? <span className="muted"> {L(`ניקוי אחרון: ${s.cleanup.removed} הוסרו (מוזגו ${s.cleanup.merged}, ריקות ${s.cleanup.empty}, כפילויות ${s.cleanup.duplicate}), ${s.cleanup.kept} נשארו, ${new Date(s.cleanup.at).toLocaleString()}.`, `Last cleanup: ${s.cleanup.removed} removed (merged ${s.cleanup.merged}, empty ${s.cleanup.empty}, duplicate ${s.cleanup.duplicate}), ${s.cleanup.kept} kept, ${new Date(s.cleanup.at).toLocaleString()}.`)}</span> : null}
         </span>
       </label>
+      <WorktreeCleanupButtons />
       <label className="row small">
         <input type="checkbox" checked={c.batchApi === true} onChange={(e) => put({ batchApi: e.target.checked })} />
         <span>
