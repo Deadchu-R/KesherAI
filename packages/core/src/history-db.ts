@@ -151,6 +151,8 @@ export interface HistoryStore {
 /** The biggest text kept for one item (a very long chat keeps its first 2 MB of text). */
 export const MAX_HISTORY_TEXT = 2 * 1024 * 1024;
 const SNIPPET = 160;
+/** A search of the SQLite history runs this long, then lets the server answer other requests. */
+const SEARCH_SLICE_MS = 10;
 
 /**
  * Whether a string is a valid history kind.
@@ -379,6 +381,29 @@ export class SqliteHistoryStore implements HistoryStore {
     return r ? { kind: r.kind, id: r.id, title: r.title, updatedAt: r.updated_at, text: r.text, meta: parseMeta(r.meta) } : undefined;
   }
 
+  /**
+   * The newest rows that have the words. `node:sqlite` is synchronous and a row's text may be 2 MB, so the rows are
+   * looked at one by one, newest first, and the server gets a turn every {@link SEARCH_SLICE_MS}.
+   */
+  private async search(q: string, filter: string, args: string[], limit: number): Promise<Row[]> {
+    const keys = this.db.prepare(`SELECT kind, id FROM history ${filter} ORDER BY updated_at DESC`).all(...args) as Array<{ kind: string; id: string }>;
+    const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const match = this.db.prepare(
+      "SELECT kind, id, title, updated_at, text, meta FROM history WHERE kind = ? AND id = ? AND (title LIKE ? ESCAPE '\\' OR text LIKE ? ESCAPE '\\')",
+    );
+    const found: Row[] = [];
+    let since = performance.now();
+    for (const key of keys) {
+      const row = match.get(key.kind, key.id, like, like) as Row | undefined;
+      if (row && found.push(row) >= limit) break;
+      if (performance.now() - since >= SEARCH_SLICE_MS) {
+        await new Promise<void>((done) => setImmediate(done));
+        since = performance.now();
+      }
+    }
+    return found;
+  }
+
   /** {@inheritDoc HistoryStore.list} */
   async list(query: HistoryQuery = {}): Promise<HistorySummary[]> {
     const where: string[] = [];
@@ -392,15 +417,14 @@ export class SqliteHistoryStore implements HistoryStore {
       args.push(query.before);
     }
     const q = query.q?.trim();
-    if (q) {
-      const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-      where.push("(title LIKE ? ESCAPE '\\' OR text LIKE ? ESCAPE '\\')");
-      args.push(like, like);
+    const filter = where.length ? `WHERE ${where.join(" AND ")}` : "";
+    let rows: Row[];
+    if (q) rows = await this.search(q, filter, args, clampLimit(query.limit));
+    else {
+      // Only the start of the text is read.
+      const sql = `SELECT kind, id, title, updated_at, substr(text, 1, ${SNIPPET * 2}) AS text, meta FROM history ${filter} ORDER BY updated_at DESC LIMIT ${clampLimit(query.limit)}`;
+      rows = this.db.prepare(sql).all(...args) as Row[];
     }
-    // The text is read only when searching (for the passage around the words); else only its start.
-    const textCol = q ? "text" : `substr(text, 1, ${SNIPPET * 2}) AS text`;
-    const sql = `SELECT kind, id, title, updated_at, ${textCol}, meta FROM history ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY updated_at DESC LIMIT ${clampLimit(query.limit)}`;
-    const rows = this.db.prepare(sql).all(...args) as Row[];
     return rows.map((r) => ({ kind: r.kind, id: r.id, title: r.title, updatedAt: r.updated_at, snippet: snippetOf(r.text, q), meta: parseMeta(r.meta) }));
   }
 

@@ -122,6 +122,20 @@ test("the SQLite store keeps, lists, searches and removes", async () => {
   store.close();
 });
 
+test("a long SQLite search lets other work run and still answers newest first", async () => {
+  const store = new SqliteHistoryStore(new DatabaseSync(":memory:"));
+  const filler = "a".repeat(1024 * 1024);
+  for (let i = 0; i < 40; i++) {
+    await store.put({ kind: "chat", id: `c${i}`, title: "t", updatedAt: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(), text: `${filler}${i % 20 === 0 ? " needle" : ""}` });
+  }
+  let turned = false;
+  setImmediate(() => (turned = true));
+  const hits = await store.list({ q: "needle" });
+  assert.deepEqual(hits.map((h) => h.id), ["c20", "c0"]);
+  assert.equal(turned, true);
+  store.close();
+});
+
 test("the file store does the same and its items survive a restart", async () => {
   const dir = await mkdtemp(join(tmpdir(), "history-"));
   try {
