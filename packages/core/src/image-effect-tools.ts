@@ -95,7 +95,7 @@ export function effectImageTool(deps: ConversationDeps, d: EffectImageDeps): Age
     risk: "safe",
     spec: {
       name: "effect_image",
-      description: "Apply live-style effects to a whole picture and save the result as a NEW picture (the original is kept): unsharp (sharpen), vignette (darken or lighten the edges), grain (film grain), lensblur (even soft blur) and tiltshift (a sharp band, the rest blurred: a miniature look). Several effects run in the order given.",
+      description: "Apply live-style effects to a whole picture and save the result as a NEW picture (the original is kept): unsharp (sharpen), vignette (darken or lighten the edges), grain (film grain), lensblur (even soft blur), tiltshift (a sharp band, the rest blurred: a miniature look) and blur (Gaussian blur). Several effects run in the order given.",
       inputSchema: {
         type: "object",
         properties: {
@@ -105,9 +105,9 @@ export function effectImageTool(deps: ConversationDeps, d: EffectImageDeps): Age
             items: {
               type: "object",
               properties: {
-                kind: { type: "string", enum: ["unsharp", "vignette", "grain", "lensblur", "tiltshift"] },
+                kind: { type: "string", enum: ["unsharp", "vignette", "grain", "lensblur", "tiltshift", "blur"] },
                 amount: num("unsharp 0-500 %, vignette -100..100 (negative lightens), grain 0-100"),
-                radius: num("px: unsharp 0.1-20, lensblur and tiltshift 0-60"),
+                radius: num("px: unsharp 0.1-20, lensblur, tiltshift and blur 0-60"),
                 threshold: num("unsharp: 0-100 levels left alone"),
                 size: num("vignette: how much stays clear 0-100; grain: grain size 1-10 px"),
                 feather: num("vignette and tiltshift: softness 0-100"),

@@ -1,5 +1,5 @@
-// Live picture effects for the picture editor (Photoshop's Unsharp Mask, Post-Crop Vignetting, Add Noise, Lens Blur and
-// Tilt-Shift blur): pure pixel code, no page access, tested on its own (packages/core/src/image-effects.test.ts). The
+// Live picture effects for the picture editor (Photoshop's Unsharp Mask, Post-Crop Vignetting, Add Noise, Lens Blur,
+// Tilt-Shift and Gaussian blur): pure pixel code, no page access, tested on its own (packages/core/src/image-effects.test.ts). The
 // editor keeps an effect as an effect layer (an adjustment layer of kind "fx"), so it stays editable, can be masked,
 // hidden or clipped, and never touches pixels; the `effect_image` chat tool runs the very same functions.
 //
@@ -9,7 +9,7 @@
 import { blurMap } from "./layer-styles.js";
 
 /** The effects, in the order of the list. */
-export const FX_KINDS = ["unsharp", "vignette", "grain", "lensblur", "tiltshift"];
+export const FX_KINDS = ["unsharp", "vignette", "grain", "lensblur", "tiltshift", "blur"];
 
 /**
  * The sliders of each effect: [key, min, max, step, default]. Pixel sizes are for the picture's full size.
@@ -21,13 +21,14 @@ export const FX_PARAMS = {
   grain: [["amount", 0, 100, 1, 25], ["size", 1, 10, 0.5, 1.5], ["colour", 0, 100, 1, 0], ["seed", 1, 999, 1, 1]],
   lensblur: [["radius", 0, 60, 1, 12]],
   tiltshift: [["radius", 0, 60, 1, 14], ["center", 0, 100, 1, 50], ["band", 0, 100, 1, 25], ["feather", 0, 100, 1, 50], ["angle", -90, 90, 1, 0]],
+  blur: [["radius", 0, 60, 0.5, 4]],
 };
 
 /** The effects whose blur strength comes from the layer's mask (so the mask must not cut the result a second time). */
 export const MASK_AS_MAP = ["lensblur"];
 
 /** Params that are lengths in pixels: they scale when the effect runs on a smaller copy of the picture. */
-const PIXEL_PARAMS = { unsharp: ["radius"], grain: ["size"], lensblur: ["radius"], tiltshift: ["radius"], vignette: [] };
+const PIXEL_PARAMS = { unsharp: ["radius"], grain: ["size"], lensblur: ["radius"], tiltshift: ["radius"], vignette: [], blur: ["radius"] };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const snapTo = (v, min, step) => Math.round((v - min) / step) * step + min;
@@ -244,6 +245,31 @@ export function variableBlur(data, w, h, map, radius) {
 }
 
 /**
+ * An even Gaussian blur of the whole picture (Photoshop's Filter > Blur > Gaussian Blur, live): unlike the lens blur its
+ * layer mask cuts the result like any other layer's, instead of setting the strength.
+ * @param {Uint8ClampedArray} data RGBA bytes, changed in place
+ * @param {number} w width
+ * @param {number} h height
+ * @param {number} radius the blur's radius in px
+ */
+export function gaussian(data, w, h, radius) {
+  if (radius < 0.5) return;
+  const n = w * h;
+  // Premultiplied, as in the variable blur, so a transparent neighbour does not darken an edge.
+  const planes = [new Float32Array(n), new Float32Array(n), new Float32Array(n), new Float32Array(n)];
+  for (let i = 0; i < n; i++) {
+    const a = data[i * 4 + 3] / 255;
+    planes[0][i] = data[i * 4] * a; planes[1][i] = data[i * 4 + 1] * a; planes[2][i] = data[i * 4 + 2] * a; planes[3][i] = a;
+  }
+  const [r, g, b, al] = planes.map((p) => blurEdge(p, w, h, radius));
+  for (let i = 0; i < n; i++) {
+    const a = al[i], o = i * 4;
+    if (a <= 1e-4) { data[o + 3] = 0; continue; }
+    data[o] = r[i] / a; data[o + 1] = g[i] / a; data[o + 2] = b[i] / a; data[o + 3] = a * 255;
+  }
+}
+
+/**
  * The blur map of a tilt-shift: 0 inside a sharp band, rising to 1 outside it.
  * @param {number} w width
  * @param {number} h height
@@ -289,6 +315,7 @@ export function applyFx(data, w, h, fx, opts = {}) {
       break;
     }
     case "tiltshift": variableBlur(data, w, h, tiltMap(w, h, fx), s.radius); break;
+    case "blur": gaussian(data, w, h, s.radius); break;
     default: break;
   }
 }

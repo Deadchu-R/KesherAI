@@ -146,3 +146,14 @@ test("effect_image tool: applies effects in order, saves a new version, checks i
   assert.match((await effectImage({ image: "a1", effects: [{ kind: "vignette" }] }, io, api, { decode: async () => undefined, encode: async () => undefined })).output, /sharp/);
   assert.equal(typeof effectImageTool, "function");
 });
+
+test("Gaussian blur softens an edge evenly and keeps flat areas; radius 0 changes nothing", () => {
+  const w = 20, h = 6, d = grey(w, h, (x) => (x < 10 ? 0 : 200)), same = Uint8ClampedArray.from(d);
+  applyFx(same, w, h, cleanFx({ kind: "blur", radius: 0 })!);
+  assert.deepEqual(same, d);
+  applyFx(d, w, h, cleanFx({ kind: "blur", radius: 3 })!);
+  const at = (x: number) => d[(2 * w + x) * 4]!;
+  assert.ok(at(9) > 20 && at(10) < 180, "the edge is mixed");
+  assert.equal(at(0), 0);
+  assert.equal(at(19), 200);
+});
