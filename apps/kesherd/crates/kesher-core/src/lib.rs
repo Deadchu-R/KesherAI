@@ -54,6 +54,7 @@ pub mod line_order;
 pub mod log_patterns;
 pub mod model_scan;
 pub mod net;
+pub mod owned;
 mod port;
 pub mod protocol;
 pub mod providers;

@@ -61,7 +61,7 @@ fn encode(text: String) -> Vec<u8> {
 }
 
 /// Windows: a reader or a virus scanner holding the file makes a call fail for a moment; try again.
-fn patiently<T>(mut call: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+pub(crate) fn patiently<T>(mut call: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
     let mut tries = 0;
     loop {
         match call() {
