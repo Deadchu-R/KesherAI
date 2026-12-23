@@ -91,3 +91,12 @@ test("Linux process names (cut at 15 characters) are tiered", () => {
   for (const s of ["gnome-control-c", "systemsettings5", "xfce4-settings-"]) assert.ok(isSystemSettings(s, ""), s);
   for (const s of ["polkit-kde-auth", "pinentry-gtk-2", "lxpolkit"]) assert.ok(isSecureWindow(s, ""), s);
 });
+
+test("shortcuts that lock, log out, switch consoles or open the run box are never pressed", async () => {
+  const f = fake();
+  for (const combo of ["ctrl+alt+Delete", "Control_L+Alt_L+del", "super+l", "win+L", "Super_L+l", "ctrl+alt+l", "ctrl+alt+F3", "ctrl+alt+backspace", "alt+F2"])
+    await assert.rejects(f.be.key(combo), /never pressed|run_command/, combo);
+  assert.deepEqual(f.inputs(), []);
+  for (const combo of ["ctrl+l", "alt+F4", "F2", "shift+Delete", "ctrl+alt+t"]) await f.be.key(combo);
+  assert.equal(f.inputs().length, 5);
+});

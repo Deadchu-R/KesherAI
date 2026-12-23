@@ -42,6 +42,28 @@ export function xdotoolCombo(combo: string): string {
 }
 
 /**
+ * Why a shortcut is never pressed (undefined: it may be): the log-out dialog, the screen lock, a console switch or an X
+ * restart, and Alt+F2, the desktop's "Run a command" box, which the window in front does not show (typing there would
+ * run a command without run_command's approval).
+ *
+ * @param combo - In xdotool's key names (see {@link xdotoolCombo}).
+ */
+export function refusedCombo(combo: string): string | undefined {
+  const keys = new Set(
+    combo
+      .toLowerCase()
+      .split("+")
+      .map((k) => k.replace(/^(super|meta|hyper)(_[lr])?$/, "super").replace(/^(ctrl|control)(_[lr])?$/, "ctrl").replace(/^alt(_[lr])?$/, "alt")),
+  );
+  const has = (k: string) => keys.has(k);
+  if (has("ctrl") && has("alt") && (has("delete") || has("kp_delete"))) return "Ctrl+Alt+Delete is never pressed by KesherAI.";
+  if (has("l") && (has("super") || (has("ctrl") && has("alt")))) return "Locking the computer is never pressed by KesherAI.";
+  if (has("ctrl") && has("alt") && (has("backspace") || [...keys].some((k) => /^f\d{1,2}$/.test(k)))) return "Switching consoles or restarting the display is never pressed by KesherAI.";
+  if (has("alt") && has("f2")) return "Alt+F2 opens the desktop's run-a-command box; use run_command instead.";
+  return undefined;
+}
+
+/**
  * The X11 backend.
  *
  * @param deps - The commands, files and probe it uses.
@@ -114,7 +136,10 @@ export function linuxBackend(deps: LinuxDeps): Backend {
       await xdo("type", "--delay", "20", "--", text);
     },
     async key(combo) {
-      await xdo("key", "--", xdotoolCombo(combo));
+      const keys = xdotoolCombo(combo);
+      const refused = refusedCombo(keys);
+      if (refused) throw new Error(refused);
+      await xdo("key", "--", keys);
     },
     async activate(app) {
       await ready();
