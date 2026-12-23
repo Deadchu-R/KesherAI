@@ -1,0 +1,20 @@
+{"type":"AgentMessage","v":{"role":"system","content":"Be short.\u0001"}}
+{"type":"AgentMessage","v":{"role":"user","content":"שלום \"x\" </a> ","images":[{"mimeType":"image/png","data":"AA=="}]}}
+{"type":"AgentMessage","v":{"role":"assistant","content":"","toolCalls":[{"id":"c1","name":"echo","arguments":{"text":"a","n":0.5}}]}}
+{"type":"AgentMessage","v":{"role":"tool","content":"a","toolCallId":"c1","toolName":"echo","original":"a long one"}}
+{"type":"ToolSpec","v":{"name":"echo","description":"Says it back.","inputSchema":{"type":"object","properties":{"text":{"type":"string"}}}}}
+{"type":"ToolSpec","v":{"name":"echo","description":"Says it back.","inputSchema":{"type":"object","properties":{"text":{"type":"string"}}},"defer_loading":true}}
+{"type":"ModelRequest","v":{"messages":[{"role":"system","content":"Be short.\u0001"},{"role":"user","content":"שלום \"x\" </a> ","images":[{"mimeType":"image/png","data":"AA=="}]},{"role":"assistant","content":"","toolCalls":[{"id":"c1","name":"echo","arguments":{"text":"a","n":0.5}}]},{"role":"tool","content":"a","toolCallId":"c1","toolName":"echo","original":"a long one"}],"tools":[{"name":"echo","description":"Says it back.","inputSchema":{"type":"object","properties":{"text":{"type":"string"}}}}],"maxTokens":100,"jsonSchema":{"name":"echo","schema":{"type":"object"}},"thinkingBudget":50,"temperature":0.2}}
+{"type":"ModelReply","v":{"text":"ok","toolCalls":[],"usage":{"inputTokens":5,"outputTokens":1,"cachedTokens":0,"cacheWriteTokens":2,"cacheTtlMs":300000},"truncated":true}}
+{"type":"ModelReply","v":{"text":"","toolCalls":[{"id":"c1","name":"echo","arguments":{"text":"a","n":0.5}}]}}
+{"type":"ToolOutput","v":{"output":"done","diff":"-a\n+b","files":["a.txt"],"images":[{"mimeType":"image/png","data":"AA=="}]}}
+{"type":"RunFiles","v":{"files":[{"path":"a.txt","before":null,"after":"none"},{"path":"b.txt","before":"x\n","after":"abc"}]}}
+{"type":"AgentEvent","v":{"type":"user","text":"say hi","seq":1,"at":"2026-12-23T13:42:15.216Z"}}
+{"type":"AgentEvent","v":{"type":"status","status":"running","seq":0,"at":"2026-12-23T13:42:15.217Z"}}
+{"type":"AgentEvent","v":{"type":"usage","modelId":"m/x","role":"main","input":10,"output":2,"estimated":false,"tools":["echo"],"prefix":529,"window":12000,"seq":2,"at":"2026-12-23T13:42:15.225Z"}}
+{"type":"AgentEvent","v":{"type":"tool_call","callId":"c1","name":"echo","input":{"text":"hi"},"seq":3,"at":"2026-12-23T13:42:15.226Z"}}
+{"type":"AgentEvent","v":{"type":"tool_result","callId":"c1","name":"echo","ok":true,"output":"hi","seq":4,"at":"2026-12-23T13:42:15.232Z"}}
+{"type":"AgentEvent","v":{"type":"assistant_delta","turn":2,"text":"Done.","seq":0,"at":"2026-12-23T13:42:15.233Z"}}
+{"type":"AgentEvent","v":{"type":"usage","modelId":"m/x","role":"main","input":47,"output":2,"estimated":true,"tools":[],"waitMs":0,"writeMs":0,"prefix":529,"window":12000,"seq":5,"at":"2026-12-23T13:42:15.233Z"}}
+{"type":"AgentEvent","v":{"type":"assistant","turn":2,"text":"Done.","seq":6,"at":"2026-12-23T13:42:15.234Z"}}
+{"type":"AgentEvent","v":{"type":"status","status":"idle","seq":0,"at":"2026-12-23T13:42:15.243Z"}}
