@@ -2,12 +2,13 @@
 //! over an Unreal project with the editor closed (K144),
 //! [`unreal_install`] finds engines and plugins and puts plugins into projects (K142), [`godot`]
 //! runs, checks and edits Godot projects (K145), [`mesh_a`] and [`mesh_b`]
-//! change 3D models (K147, K148; [`mesh`] is what they share).
+//! change 3D models (K147, K148; [`mesh`] is what they share), [`unity_edit`] writes into Unity projects (K138).
 
 pub mod godot;
 pub mod mesh;
 pub mod mesh_a;
 pub mod mesh_b;
 pub mod unity_checks;
+pub mod unity_edit;
 pub mod unreal_checks;
 pub mod unreal_install;

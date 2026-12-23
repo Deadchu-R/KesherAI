@@ -1,0 +1,2 @@
+{ var parts = @@var@@.Split('/'); var at = parts[0];
+  for (var fi = 1; fi < parts.Length - (@@var@@.Contains(".") ? 1 : 0); fi++) { at += "/" + parts[fi]; if (!UnityEditor.AssetDatabase.IsValidFolder(at)) { System.IO.Directory.CreateDirectory(at); UnityEditor.AssetDatabase.ImportAsset(at); } } }
