@@ -266,7 +266,7 @@ pub fn set_ini_key(text: &str, section: &str, key: &str, value: &str) -> String 
 }
 
 /// `JSON.stringify(value, null, "\t")`.
-fn pretty(value: &Value, depth: usize, out: &mut String) {
+pub(super) fn pretty(value: &Value, depth: usize, out: &mut String) {
     let (open, close, items): (char, char, Vec<(Option<&str>, &Value)>) = match value {
         Value::Arr(a) => ('[', ']', a.iter().map(|v| (None, v)).collect()),
         Value::Obj(m) => ('{', '}', m.iter().map(|(k, v)| (Some(k.as_str()), v)).collect()),
