@@ -1802,3 +1802,7 @@ The 29.11 scan already covered 9c04349..6b276393; this one read 6b276393..origin
 ### Cloudflare hub: avoid the 100k row-write limit (X-24, part of X-23)
 - ✅ 20.12 Already done, nothing changed in code: `WRITE_PACE` in `apps/hub/src/hub.ts` (presence/busy/agents in memory, last-seen written at most every 15 min, snapshots one row per phone per minute), `cached-store.ts` (devices, settings, audit lines, queue size cached), `storage-guard.ts` (503 `hub-storage-limit` and live relay from memory when the quota is used up), `connect` audit at most once per `HUB_TIMES.connectAudit` per device, Gemini trace ring at most once per 10 s, cleanup hourly and skipped when nothing expiring was written. Tests: `storage-budget.test.ts`, `hub.test.ts`.
 - ⬜ Left (rest of X-23): other audit lines are still written one by one (all are rare events, not per frame); `/ws/signal` for WebRTC signalling and the status-bar icon for the active path (local / hub / Tailscale).
+
+### CD-13: Next-edit phone action sheet
+- Done: `apps/web/src/ide/NextEdit.tsx` (390px max-width, Accept / Skip / Why buttons, Hebrew and English labels via `nextEditLabels` / `getLocale`) and `apps/web/src/ide/NextEdit.test.ts` (5 node:test cases: width, action order, he/en labels, fallback).
+- Left: wire the sheet into the code page (NextEditSheet already renders the same actions in the IDE); no CSS class yet for the sheet container.
