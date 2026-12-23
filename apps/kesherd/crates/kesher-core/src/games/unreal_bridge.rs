@@ -1,7 +1,7 @@
 //! The link to the Unreal Editor (K141), the part of unreal-bridge.ts that speaks: the messages to and from the
 //! KesherAI Bridge plugin, the headless editor when Unreal is closed, the stand-in's kept reads and the queue of
-//! waiting changes, in the same files. Not here yet: the sync of the queue (merge, clash check, compile records),
-//! Blueprint lists and graphs, new Blueprints, closing and playing. The socket is the caller's: it gives a transport
+//! waiting changes, in the same files; the queue's sync is in [`super::unreal_sync`]. Not here yet: Blueprint lists
+//! and graphs for the page, new Blueprints, closing and playing. The socket is the caller's: it gives a transport
 //! that sends one message and returns the reply. Library only, no endpoint.
 
 use std::fs;
@@ -75,6 +75,23 @@ fn items(v: Option<&Value>) -> &[Value] {
         Some(Value::Arr(v)) => v,
         _ => &[],
     }
+}
+
+/// `new Date(ms).toISOString()` for years 1970 to 9999.
+fn iso(ms: f64) -> String {
+    let ms = ms.max(0.0) as u64;
+    let (days, rest) = (ms / 86_400_000, ms % 86_400_000);
+    // Civil date from days since 1970 (Howard Hinnant's algorithm).
+    let z = days + 719_468;
+    let era = z / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + u64::from(month <= 2);
+    format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{:03}Z", rest / 3_600_000, rest / 60_000 % 60, rest / 1000 % 60, rest % 1000)
 }
 
 /// A project's folder name in the store.
@@ -183,6 +200,31 @@ impl UnrealBridge {
     /// `dir` keeps saved reads and the queue; `editor` is its name in messages.
     pub fn new(dir: PathBuf, editor: &'static str, id: Box<dyn Fn() -> String>, now: Box<dyn Fn() -> (String, f64)>) -> Self {
         Self { dir, editor, socket: None, headless: None, id, now, info: None, playing: false, last_project: None, last_file: None, changed_at: 0.0 }
+    }
+
+    /// The store folder.
+    pub(crate) fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// The folder of the project's `.uproject`, when known.
+    pub(crate) fn project_folder(&self) -> Option<PathBuf> {
+        self.last_file.as_deref().and_then(Path::parent).map(Path::to_path_buf)
+    }
+
+    /// Reads a kept file.
+    pub(crate) fn read(&self, file: &Path) -> Option<Value> {
+        read_json(file)
+    }
+
+    /// Writes a kept file.
+    pub(crate) fn write(&self, file: &Path, value: &Value) -> Result<(), String> {
+        write_json(file, value)
+    }
+
+    /// Milliseconds since 1970 as `toISOString` writes them.
+    pub(crate) fn iso(&self, ms: f64) -> String {
+        iso(ms)
     }
 
     /// Whether an editor said hello on the open connection.
@@ -401,7 +443,7 @@ impl UnrealBridge {
         }
     }
 
-    fn save_queue(&self, queue: Vec<Value>) -> Result<(), String> {
+    pub(crate) fn save_queue(&self, queue: Vec<Value>) -> Result<(), String> {
         write_json(&self.dir.join("queue.json"), &Value::Arr(queue))
     }
 

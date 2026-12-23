@@ -427,9 +427,9 @@ starting programs, downloads and sending with keys often stays in TypeScript. Pa
 - K105: the choice of the next executor, the handoff notes (leak guard), Codex gates.
 - K129, K130, K131, K133: the parts that run programs, download or ask the running engine.
 - K136: the download job list (waits for K126).
-- K137: saved graph copies, the offline change queue and its sync, status, installs, the live window.
+- K137: Unity's saved graph copies, offline change queue and sync, status, installs, the live window.
 - K139: unity_status, the screenshot and unity-fast.
-- K141: the queue's sync (merge, clash check, compile records), Blueprint lists and graphs, new Blueprints, closing, play.
+- K141: Blueprint lists and graphs for the page (with pending changes shown), new Blueprints, closing, play.
 - K143: status, compile, Python, open, package, plugins and porting, the Niagara tools, the approval cards' previews.
 - K146: the project index, the Unity project menu, the listening server of web builds.
 
