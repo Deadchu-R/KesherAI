@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, isRemote } from "../api";
 import { getLocale } from "../i18n";
-import { historyCache, historyKey, onHistorySync, syncHistoryNow, type HistoryKind } from "../history-cache";
+import { historyCache, historyKey, onHistorySync, searchCached, syncHistoryNow, type HistoryKind } from "../history-cache";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -40,6 +40,7 @@ export function HistoryCacheCard() {
   const [open, setOpen] = useState<{ key: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  const [query, setQuery] = useState("");
 
   const readKept = async () => {
     const c = historyCache();
@@ -47,16 +48,20 @@ export function HistoryCacheCard() {
     setKept({ rows: heads.length, syncedAt: meta?.syncedAt });
     return heads;
   };
-  const load = async () => {
+  const load = async (q = query) => {
     try {
-      const r = await api<{ items: Line[] }>("/api/history?limit=20");
+      const r = await api<{ items: Line[] }>(`/api/history?limit=20${q.trim() ? `&q=${encodeURIComponent(q.trim())}` : ""}`);
       setLines(r.items);
       setOffline(false);
     } catch {
-      // The PC is out of reach: the newest rows of the phone's own copy.
+      // The PC is out of reach: the newest rows of the phone's own copy, or a search in it.
       const heads = await readKept().catch(() => []);
       heads.sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : a.updatedAt > b.updatedAt ? -1 : 0));
-      setLines(heads.slice(0, 20).map((h) => ({ kind: h.kind, id: h.id, title: h.title, updatedAt: h.updatedAt })));
+      setLines(
+        q.trim()
+          ? await searchCached(historyCache(), q).catch(() => [])
+          : heads.slice(0, 20).map((h) => ({ kind: h.kind, id: h.id, title: h.title, updatedAt: h.updatedAt })),
+      );
       setOffline(true);
     }
   };
@@ -110,7 +115,30 @@ export function HistoryCacheCard() {
             : L("עותק לא מקוון (עוד לא סונכרן)", "Offline copy (not synced yet)")}
         </p>
       )}
-      {lines && lines.length === 0 && <p className="muted small">{L("אין עדיין היסטוריה.", "No history yet.")}</p>}
+      <form
+        className="row"
+        style={{ gap: 6 }}
+        role="search"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void load(query);
+        }}
+      >
+        <input
+          type="search"
+          value={query}
+          dir="auto"
+          style={{ flex: 1, minWidth: 0 }}
+          aria-label={L("חיפוש בהיסטוריה", "Search the history")}
+          placeholder={L("חיפוש בהיסטוריה", "Search the history")}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            if (!e.target.value) void load("");
+          }}
+        />
+        <button type="submit">{L("חיפוש", "Search")}</button>
+      </form>
+      {lines && lines.length === 0 && <p className="muted small">{query.trim() ? L("לא נמצאו תוצאות.", "Nothing found.") : L("אין עדיין היסטוריה.", "No history yet.")}</p>}
       {lines && lines.length > 0 && (
         <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0, gap: 4 }}>
           {lines.map((l) => {

@@ -90,6 +90,8 @@ export interface HistoryCacheBackend {
   get(key: string): Promise<CachedHistoryRow | undefined>;
   /** Removes every row and the cursor. */
   clear(): Promise<void>;
+  /** Calls `fn` for every kept row, one at a time (a search reads the texts without holding them all). */
+  each(fn: (row: CachedHistoryRow) => void): Promise<void>;
 }
 
 /** The most rows kept on the phone. */
@@ -197,6 +199,39 @@ export async function syncHistory(store: HistoryCacheBackend, fetchPage: (since:
   return result;
 }
 
+/** One hit of a search in the kept copy: the item without its text, and the words around the first match. */
+export interface HistoryHit {
+  kind: HistoryKind;
+  id: string;
+  title: string;
+  updatedAt: string;
+  snippet?: string;
+}
+
+/**
+ * Searches the kept copy (the PC is out of reach): every word of the query must be in the title or the text, in any
+ * letter case. Newest first.
+ *
+ * @param store - Where the copy is kept.
+ * @param query - The words to find; an empty query finds nothing.
+ * @param limit - The most hits to give.
+ * @returns The hits, each with a short piece of text around the first word found in the text.
+ */
+export async function searchCached(store: HistoryCacheBackend, query: string, limit = 20): Promise<HistoryHit[]> {
+  const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const hits: HistoryHit[] = [];
+  await store.each((r) => {
+    const text = r.text.toLocaleLowerCase();
+    const both = `${r.title.toLocaleLowerCase()}\n${text}`;
+    if (!words.every((w) => both.includes(w))) return;
+    const at = words.map((w) => text.indexOf(w)).find((i) => i >= 0);
+    const snippet = at === undefined ? undefined : r.text.slice(Math.max(0, at - 30), at + 90).replace(/\s+/g, " ").trim();
+    hits.push({ kind: r.kind, id: r.id, title: r.title, updatedAt: r.updatedAt, ...(snippet ? { snippet } : {}) });
+  });
+  return hits.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, limit);
+}
+
 /** A copy kept in memory (tests, and browsers without IndexedDB). */
 export function memoryHistoryCache(): HistoryCacheBackend & { rows: Map<string, CachedHistoryRow> } {
   const rows = new Map<string, CachedHistoryRow>();
@@ -211,6 +246,7 @@ export function memoryHistoryCache(): HistoryCacheBackend & { rows: Map<string, 
     },
     heads: async () => [...rows.values()].map(({ text: _text, ...h }) => h),
     get: async (key) => rows.get(key),
+    each: async (fn) => rows.forEach((r) => fn(r)),
     clear: async () => {
       rows.clear();
       meta = undefined;
@@ -265,6 +301,16 @@ export function idbHistoryCache(): HistoryCacheBackend {
       return out;
     },
     get: (key) => run<CachedHistoryRow | undefined>(["rows"], "readonly", (t) => t.objectStore("rows").get(key) as IDBRequest<CachedHistoryRow | undefined>),
+    each: (fn) =>
+      run(["rows"], "readonly", (t) => {
+        const req = t.objectStore("rows").openCursor();
+        req.onsuccess = () => {
+          const c = req.result;
+          if (!c) return;
+          fn(c.value as CachedHistoryRow);
+          c.continue();
+        };
+      }),
     clear: () =>
       run(["rows", "meta"], "readwrite", (t) => {
         t.objectStore("rows").clear();

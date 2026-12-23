@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { memoryHistoryCache, overCap, planChanges, syncHistory, type HistoryChange, type HistoryChangesPage } from "./history-cache";
+import { memoryHistoryCache, overCap, planChanges, searchCached, syncHistory, type HistoryChange, type HistoryChangesPage } from "./history-cache";
 
 const at = (d: number) => `2026-12-${String(d).padStart(2, "0")}T00:00:00.000Z`;
 const write = (seq: number, id: string, text = id, day = 1): HistoryChange => ({ seq, kind: "chat", id, item: { kind: "chat", id, title: id.toUpperCase(), updatedAt: at(day), text } });
@@ -95,4 +95,16 @@ test("syncHistory keeps the cap: the oldest rows go", async () => {
   await syncHistory(store, fakePc(many, 500).fetchPage);
   assert.equal(store.rows.size, 5000);
   assert.equal([...store.rows.values()].some((r) => r.updatedAt === at(1)), false);
+});
+
+test("searchCached finds every word in the title or the text, newest first, with the words around the match", async () => {
+  const store = memoryHistoryCache();
+  await syncHistory(store, fakePc([write(1, "old", "Booking a flight to Rome", 1), write(2, "new", "rome  hotel", 3), write(3, "other", "nothing", 2)]).fetchPage);
+  const hits = await searchCached(store, "ROME");
+  assert.deepEqual(hits.map((h) => h.id), ["new", "old"]);
+  assert.equal(hits[0]!.snippet, "rome hotel");
+  assert.deepEqual((await searchCached(store, "rome flight")).map((h) => h.id), ["old"]);
+  assert.deepEqual((await searchCached(store, "other")).map((h) => h.id), ["other"]);
+  assert.deepEqual(await searchCached(store, "   "), []);
+  assert.equal((await searchCached(store, "rome", 1)).length, 1);
 });
