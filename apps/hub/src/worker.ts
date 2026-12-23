@@ -10,10 +10,22 @@ import type { ExecutionContext, HubEnvBindings } from "./cf.js";
 import { CLIENT_METADATA_PATH, clientMetadataDocument } from "../../../packages/shared/src/oauth-client-metadata.js";
 import { isConnectorPath } from "./connector.js";
 import { scrub } from "./diag.js";
+import type { HubSetup } from "../../../packages/shared/src/hub-setup.js";
 import { json } from "./http.js";
 import { vapidFromEnv } from "./web-push.js";
 
 export { HubObject } from "./hub-do.js";
+
+/**
+ * Which required settings the owner has set in the Cloudflare dashboard: yes or no only, never a value.
+ *
+ * @param env - Bindings and secrets.
+ * @returns One flag per required setting (an empty or blank value counts as missing).
+ */
+export function hubSetupStatus(env: HubEnvBindings): HubSetup {
+  const set = (v: string | undefined) => !!v?.trim();
+  return { allowedEmail: set(env.ALLOWED_EMAIL), googleClientId: set(env.GOOGLE_CLIENT_ID) };
+}
 
 /** The one object, named after its single owner. */
 function hubStub(env: HubEnvBindings) {
@@ -34,7 +46,9 @@ export default {
     if (url.pathname.startsWith("/internal/")) return json({ error: "Not found." }, 404);
     // The page's settings: the Google client id and the Web Push public key (both public by design; they open nothing).
     // The push key is offered only when the whole VAPID setup is there, so the page never subscribes to a hub that cannot send.
-    if (url.pathname === "/api/config" && req.method === "GET") return json({ googleClientId: env.GOOGLE_CLIENT_ID ?? "", vapidPublicKey: vapidFromEnv(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT)?.publicKey ?? "" });
+    // `setup` says which required settings are there, yes or no only (never a value): the page and KesherAI's
+    // "Build your own hub" wizard read it.
+    if (url.pathname === "/api/config" && req.method === "GET") return json({ googleClientId: env.GOOGLE_CLIENT_ID ?? "", vapidPublicKey: vapidFromEnv(env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT)?.publicKey ?? "", setup: hubSetupStatus(env) });
     // KesherAI's OAuth client identity (CIMD): sign-in servers fetch it when the PC uses its address as a client id.
     // Public, the same for everyone, built from this hub's own origin so client_id equals the address it is served from.
     if (url.pathname === CLIENT_METADATA_PATH && req.method === "GET") return json(clientMetadataDocument(url.origin), 200, { "cache-control": "public, max-age=3600" });

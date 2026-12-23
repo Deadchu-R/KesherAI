@@ -1599,7 +1599,7 @@ Every screen: Hebrew and English, 390 px and remote, with its design board scena
 - ⬜ [S] cat 14 – לימוד MA-3 Run MA-1 on Qwen3.5-9B and write the numbers in RESEARCH_LOG. Waits for Roee (a run on the PC).
 
 ### Your own hub
-- ⬜ [S] cat 9 – טלפון ורכז HB-1 Hub setup status: `GET /api/config` also says which required settings are present (yes/no only, never a value). Done when: hub tests cover none, some and all set.
+- ✅ 23.12 [S] cat 9 – טלפון ורכז HB-1 Hub setup status (not released, not on a real hub): `GET /api/config` also says `setup: {allowedEmail, googleClientId}`, yes/no only (`hubSetupStatus` in apps/hub/src/worker.ts, packages/shared/src/hub-setup.ts; test hub-setup.test.ts covers none, some, all).
 - ⬜ [S] cat 9 – טלפון ורכז HB-2 Hub page: with a required setting missing, show which one and where to add it (he/en) instead of a failing sign-in. Done when: page test passes and `build:page` output is committed.
 - ⬜ [M] cat 9 – טלפון ורכז HB-3 Settings › Cloud hub "Build your own hub": the README's steps as a wizard (fork, import with root `apps/hub`, Google client ID, secrets typed by the user in Cloudflare, pair), each with its link and a Check button that reads HB-1; KesherAI never asks for a key. Done when: component tests pass, 390 px.
 - ⬜ [S] cat 9 – טלפון ורכז HB-4 Decide: sign-in without a Google client (setup code, then a passkey). Waits for Roee.

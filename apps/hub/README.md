@@ -143,7 +143,8 @@ days before you approve again, at most 10 connections. **Settings › Connected 
   `POST /oauth/token` (code + PKCE S256, or refresh), `POST /mcp` (Bearer access token; tools `list_devices`,
   `get_agent_status`, `waiting_for_approval`, `list_tasks`, `send_task`). Signed in: `POST /api/oauth/check`,
   `POST /api/oauth/decide`, `POST /api/connections/:id/revoke`.
-- Page: `GET /api/config` → `{googleClientId, vapidPublicKey}` (public; the key is empty until all three VAPID values are set).
+- Page: `GET /api/config` → `{googleClientId, vapidPublicKey, setup: {allowedEmail, googleClientId}}` (public; the key is
+  empty until all three VAPID values are set; `setup` is yes or no per required setting, never a value).
 - Signed in (cookie, same origin): `GET /api/state`, `POST /api/signout`, `POST /api/pair/check` `{code}` (the
   fingerprint, before approving), `POST /api/pair/approve` `{code, name}`,
   `POST /api/devices/:id/revoke`, `POST /api/kill` `{what: pause|resume|cloud-off|cloud-on|drop-queue|everything}`.
