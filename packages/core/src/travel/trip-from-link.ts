@@ -168,12 +168,13 @@ export async function youtubeTranscript(id: string, http: HttpFetch, signal: Abo
   return lines.join(" ");
 }
 
-/** Strips HTML tags and collapses whitespace to single spaces. */
+/** Strips HTML tags and collapses whitespace to single spaces. Linear on any page: these run on the server's own thread. */
 export function stripHtml(html: string): string {
   return html
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
+    // An unclosed script or style runs to the end (as a browser reads it); without "|$" each opening is searched again.
+    .replace(/<script[\s\S]*?(?:<\/script>|$)/gi, " ")
+    .replace(/<style[\s\S]*?(?:<\/style>|$)/gi, " ")
+    .replace(/<[^<>]+>/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
