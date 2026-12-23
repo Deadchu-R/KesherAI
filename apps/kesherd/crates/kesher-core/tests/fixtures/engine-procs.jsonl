@@ -1,0 +1,30 @@
+{"fn":"parseWinProcs","in":{"out":""},"out":[]}
+{"fn":"parseWinProcs","in":{"out":"junk"},"out":[]}
+{"fn":"parseWinProcs","in":{"out":"{\"ProcessId\":10,\"ParentProcessId\":4,\"WorkingSetSize\":1572864000,\"PrivatePageCount\":0,\"CommandLine\":\"C:\\\\x\\\\llama-server.exe -m a.gguf\"}"},"out":[{"pid":10,"ppid":4,"rssMb":1500,"cmd":"C:\\x\\llama-server.exe -m a.gguf"}]}
+{"fn":"parseWinProcs","in":{"out":"[{\"ProcessId\":11,\"ParentProcessId\":null,\"WorkingSetSize\":\"3145728\",\"PrivatePageCount\":2621440,\"CommandLine\":null},{\"ProcessId\":0},{\"ProcessId\":\"7\"}]"},"out":[{"pid":11,"ppid":0,"rssMb":3,"privateMb":3}]}
+{"fn":"parsePsProcs","in":{"out":"  12   1  2048 /opt/k/llama-server -m /m/a.gguf\n13 12 1535 llama-server --port 1   \r\n 14 1 9 /usr/bin/llama-server-x\n15 1 LLAMA-SERVER\n16 1 8 D:\\e\\LLAMA-SERVER.EXE -a chat\nx 1 2 llama-server\n171 2 llama-server"},"out":[{"pid":12,"ppid":1,"rssMb":2,"cmd":"/opt/k/llama-server -m /m/a.gguf"},{"pid":13,"ppid":12,"rssMb":1,"cmd":"llama-server --port 1"},{"pid":16,"ppid":1,"rssMb":0,"cmd":"D:\\e\\LLAMA-SERVER.EXE -a chat"}]}
+{"fn":"argOf","in":{"cmd":"s -m \"a b.gguf\" --alias=chat","flags":["--model","-m"]},"out":"a b.gguf"}
+{"fn":"argOf","in":{"cmd":"s -m \"a b.gguf\" --alias=chat","flags":["--alias","-a"]},"out":"chat"}
+{"fn":"argOf","in":{"cmd":"s --model=\"a b\" -a","flags":["--model","-m"]},"out":"\"a"}
+{"fn":"argOf","in":{"cmd":"s --model=\"a b\" -a","flags":["--alias","-a"]},"out":null}
+{"fn":"argOf","in":{"cmd":"s \"--model\" x","flags":["--model","-m"]},"out":"x"}
+{"fn":"argOf","in":{"cmd":"s \"--model\" x","flags":["--alias","-a"]},"out":null}
+{"fn":"argOf","in":{"cmd":"s -mm x -m","flags":["--model","-m"]},"out":null}
+{"fn":"argOf","in":{"cmd":"s -mm x -m","flags":["--alias","-a"]},"out":null}
+{"fn":"argOf","in":{"cmd":"s \"unclosed -m y","flags":["--model","-m"]},"out":"y"}
+{"fn":"argOf","in":{"cmd":"s \"unclosed -m y","flags":["--alias","-a"]},"out":null}
+{"fn":"argOf","in":{"cmd":"s --model= -a b","flags":["--model","-m"]},"out":""}
+{"fn":"argOf","in":{"cmd":"s --model= -a b","flags":["--alias","-a"]},"out":"b"}
+{"fn":"ownProgram","in":{"dirs":["/opt/Kesher/engines/"," ","/","C:\\Kesher\\bin"],"linux":true,"cmd":"/opt/Kesher/engines/llama/llama-server -m x"},"out":true}
+{"fn":"ownProgram","in":{"dirs":["/opt/Kesher/engines/"," ","/","C:\\Kesher\\bin"],"linux":true,"cmd":"\"/opt/kesher/engines/llama-server\""},"out":false}
+{"fn":"ownProgram","in":{"dirs":["/opt/Kesher/engines/"," ","/","C:\\Kesher\\bin"],"linux":true,"cmd":"/opt/Kesher/engines-old/llama-server"},"out":false}
+{"fn":"ownProgram","in":{"dirs":["/opt/Kesher/engines/"," ","/","C:\\Kesher\\bin"],"linux":true,"cmd":"c:/kesher/BIN/llama-server.exe"},"out":false}
+{"fn":"ownProgram","in":{"dirs":["/opt/Kesher/engines/"," ","/","C:\\Kesher\\bin"],"linux":true,"cmd":""},"out":false}
+{"fn":"ownProgram","in":{"dirs":["/opt/Kesher/engines/"," ","/","C:\\Kesher\\bin"],"linux":true},"out":false}
+{"fn":"ownProgram","in":{"dirs":["/opt/Kesher/engines/"," ","/","C:\\Kesher\\bin"],"linux":false,"cmd":"/opt/Kesher/engines/llama/llama-server -m x"},"out":true}
+{"fn":"ownProgram","in":{"dirs":["/opt/Kesher/engines/"," ","/","C:\\Kesher\\bin"],"linux":false,"cmd":"\"/opt/kesher/engines/llama-server\""},"out":true}
+{"fn":"ownProgram","in":{"dirs":["/opt/Kesher/engines/"," ","/","C:\\Kesher\\bin"],"linux":false,"cmd":"/opt/Kesher/engines-old/llama-server"},"out":false}
+{"fn":"ownProgram","in":{"dirs":["/opt/Kesher/engines/"," ","/","C:\\Kesher\\bin"],"linux":false,"cmd":"c:/kesher/BIN/llama-server.exe"},"out":true}
+{"fn":"ownProgram","in":{"dirs":["/opt/Kesher/engines/"," ","/","C:\\Kesher\\bin"],"linux":false,"cmd":""},"out":false}
+{"fn":"ownProgram","in":{"dirs":["/opt/Kesher/engines/"," ","/","C:\\Kesher\\bin"],"linux":false},"out":false}
+{"fn":"classifyProcs","in":{"procs":[{"pid":100,"ppid":1,"rssMb":5,"cmd":"/opt/k/llama-server --models-dir /m"},{"pid":101,"ppid":100,"rssMb":900,"cmd":"/opt/k/llama-server -m /m/chat.gguf --alias chat"},{"pid":102,"ppid":100,"rssMb":800,"privateMb":850,"cmd":"/opt/k/llama-server -m /m/code.gguf"},{"pid":200,"ppid":50,"rssMb":700,"cmd":"/opt/k/llama-server -m /m/main.gguf"},{"pid":300,"ppid":9999,"rssMb":600,"cmd":"/opt/k/llama-server -m /m/lost.gguf"},{"pid":301,"ppid":300,"rssMb":600,"cmd":"/opt/k/llama-server -m /m/lost-child.gguf"},{"pid":400,"ppid":9999,"rssMb":500,"cmd":"/home/x/llama-server -m /m/user.gguf"},{"pid":500,"ppid":60,"rssMb":400,"cmd":"/opt/k/llama-server"},{"pid":600,"ppid":0,"rssMb":400}],"selfPid":50,"pool":[{"pid":100,"role":"router"}],"alive":[60,1],"ours":["/opt/k"]},"out":[{"pid":101,"rssMb":900,"owner":"pool","role":"chat","model":"chat.gguf"},{"pid":102,"rssMb":800,"privateMb":850,"owner":"pool","role":"code","model":"code.gguf"},{"pid":200,"rssMb":700,"owner":"kesher","model":"main.gguf"},{"pid":300,"rssMb":600,"owner":"orphan","model":"lost.gguf"},{"pid":301,"rssMb":600,"owner":"orphan","model":"lost-child.gguf"},{"pid":400,"rssMb":500,"owner":"other","model":"user.gguf"},{"pid":500,"rssMb":400,"owner":"other"},{"pid":600,"rssMb":400,"owner":"other"},{"pid":100,"rssMb":5,"owner":"pool","role":"router"}]}

@@ -33,6 +33,7 @@ pub mod auth;
 pub mod claude_sessions;
 pub mod code_search;
 pub mod config;
+pub mod engines;
 pub mod git_state;
 pub mod launcher;
 pub mod line_order;
