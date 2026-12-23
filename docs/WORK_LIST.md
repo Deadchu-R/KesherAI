@@ -1761,7 +1761,7 @@ Every screen: Hebrew and English, 390 px and remote, with its design board scena
 - ⬜ [S] cat 7 – נסיעות TR-8 Nearby airports by distance from an OurAirports subset (public domain, about 200 KB). Waits for Roee (OK for a download into the repo).
 
 ### Share a place from social media
-- ⬜ [S] cat 17 – עתיד SP-1 Saved places store on the PC (`travel-places.json`: name, kind, city, country, note, source link, optional coordinates; max 500, fields checked on the server) with list / add / edit / delete routes. Done when: route tests pass.
+- ✅ [S] cat 17 – עתיד SP-1 Saved places store on the PC (`travel-places.json`: name, kind, city, country, note, source link, optional coordinates; max 500, fields checked on the server) with list / add / edit / delete routes. Done when: route tests pass. (23.12 done: travel/places.ts, routes/travel-places.ts, test travel-places.test.ts)
 - ⬜ [M] cat 17 – עתיד SP-2 Places from a link or caption: extend `trip-from-link.ts` with TikTok oEmbed (caption, author) and plain shared text; the local model returns places (name, kind, city, country, sure or unsure) as constrained JSON; an Instagram link with no readable text answers "share a screenshot instead". Done when: fixtures in Hebrew and English pass; nothing is saved by itself.
 - ⬜ [M] cat 17 – עתיד SP-3 "Saved places / מקומות ששמרתי" tab on the Travel page: paste a link or text, tick the found places, save; grouped by country, city and kind; delete; "open in Maps". Done when: works at 390 px and over remote.
 - ⬜ [S] cat 17 – עתיד SP-4 Phone: a shared link or caption offers "Save place / שמור מקום" (the Android share target already receives it) and opens SP-3 with the text filled. Done when: the share handler's test covers it.

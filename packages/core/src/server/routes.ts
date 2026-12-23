@@ -74,6 +74,7 @@ import { agentOverlayRoutes } from "../routes/agent-overlay.js";
 import { logRoutes } from "../routes/logs.js";
 import { travelRoutes } from "../routes/travel.js";
 import { travelPageRoutes } from "../routes/travel-page.js";
+import { travelPlacesRoutes } from "../routes/travel-places.js";
 import { travelSavedRoutes } from "../routes/travel-saved.js";
 import { engineAsk } from "../tool-router.js";
 import { travelTools } from "../travel/index.js";
@@ -193,6 +194,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await travelRoutes(app, services, travel.watches, travel.service.rates);
   // The Travel page's saved options, their comparison and scheduled price trackings (also rows of the Scheduled list).
   travelSavedRoutes(app, travel.saved, travel.watches, () => services.config.travel.everyHours);
+  travelPlacesRoutes(app, travel.places);
   // The Travel page's searches run the chat's own travel tools (same rules, same providers).
   travelPageRoutes(app, () => travelTools({ ...travel, ask: () => (services.worker ? undefined : engineAsk({ baseUrl: () => services.engine.baseUrl, apiKey: services.engine.apiKey, ready: () => services.engine.status().running && !!services.engine.status().modelPath, slots: () => services.engine.slots(), parallelChats: () => services.engine.parallelChats(), maxTokens: 1500 })) }), () => travel.flights, () => travel.weather, () => travel.geocoder);
   if (services.geminiReader) await geminiReaderRoutes(app, services.geminiReader, () => services.hub, ((ti) => (ti ? () => ti.list() : undefined))(services.taskInbox));
