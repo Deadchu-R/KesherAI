@@ -3,6 +3,11 @@
   "now": "2026-12-12T02:30:00Z",
   "mocks": [
     {
+      "url": "**/api/remote",
+      "method": "GET",
+      "json": { "enabled": true }
+    },
+    {
       "url": "**/api/remote-desktop",
       "method": "GET",
       "json": {
@@ -40,11 +45,11 @@
       "id": "RemotePageSetupDesktop",
       "title": "שליטה במחשב מהטלפון: קוד, אישורים, עזרה כשהמסכים כבויים וקליטה מהירה עם מדידה",
       "titleEn": "Control this PC from the phone: PIN, approvals, monitors-off help and faster capture with a measure",
-      "route": "#/settings/remote",
+      "route": "#/remote",
       "viewports": ["desktop"],
       "locale": "he",
       "height": { "desktop": 1200 },
-      "notes": "Commit 26905a1 added MonitorsOffHelp under the setup card; commit 753ce90 added NativeCaptureSection (switch + Measure) at the bottom. Board shows both on desktop."
+      "notes": "Shows the remote setup and the launch card with TCP 7443 and UDP hints when the HTTPS address is unavailable."
     },
     {
       "id": "RemotePageSetupPhone",
@@ -103,14 +108,14 @@
                 "text": "פתחתי את ההגדרות. המתג ״קליטה מהירה (ניסיוני)״ והמדידה נמצאים בתחתית המסך.",
                 "surface": {
                   "kind": "page",
-                  "data": { "route": "#/settings/remote" }
+                  "data": { "route": "#/remote" }
                 }
               }
             ]
           }
         }
       ],
-      "notes": "The chat opens the same #/settings/remote surface; the board shows it side-by-side with the chat so reviewers see the in-chat entry point and the full page together."
+      "notes": "Open the remote page card in this chat to see the same launch card and preflight hints inside the panel."
     }
   ]
 }
