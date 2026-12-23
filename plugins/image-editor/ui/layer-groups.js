@@ -315,6 +315,34 @@ export function removeGroup(layers, groups, gid) {
 }
 
 /**
+ * Where a dragged folder row is dropped: on a group's row = into that group; above or below a layer row = the whole
+ * folder (with what is in it) goes there, into that layer's group. Dropped on itself or something inside it, too deep, or
+ * nowhere new: nothing changes.
+ * @template {{gid?: number}} L
+ * @param {L[]} layers the stack, bottom first
+ * @param {{id: number, parent?: number}[]} groups the groups
+ * @param {number} gid the dragged group
+ * @param {{kind: "layer", index: number, above: boolean} | {kind: "group", gid: number}} target the row it was dropped on
+ * @returns {{layers: L[], groups: any[], moved: boolean}} the new state
+ */
+export function dropGroup(layers, groups, gid, target) {
+  const no = { layers, groups, moved: false };
+  if (target.kind === "group") return target.gid === gid ? no : moveIntoGroup(layers, groups, gid, target.gid);
+  const at = layers[target.index], g = groups.find((x) => x.id === gid);
+  if (!g || !at) return no;
+  const mine = membersOf(layers, gid, groups);
+  if (mine.includes(target.index)) return no;
+  const parent = at.gid ?? null;
+  if (parent !== (g.parent ?? null) && parent !== null && !canNest(groups, gid, parent)) return no;
+  const block = mine.map((i) => layers[i]), rest = layers.filter((_, i) => !mine.includes(i));
+  rest.splice(rest.indexOf(at) + (target.above ? 1 : 0), 0, ...block);
+  if (parent === (g.parent ?? null) && rest.every((l, i) => l === layers[i])) return no;
+  if (parent === null) delete g.parent; else g.parent = parent;
+  const t = tidy(rest, groups);
+  return { layers: t.layers, groups: t.groups, moved: true };
+}
+
+/**
  * The rows the Layers panel draws, top first: a group's row, then what is in it unless it is collapsed. `depth` is how
  * many groups are round the row.
  * @param {{gid?: number}[]} layers the stack

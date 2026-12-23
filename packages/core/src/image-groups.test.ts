@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { cleanGroups, clipBaseIn, dropPlace, groupLayers, makeGroup, membersOf, moveLayer, plan, rowsOf, tidy, ungroup } from "../../../plugins/image-editor/ui/layer-groups.js";
+import { cleanGroups, clipBaseIn, dropGroup, dropPlace, groupLayers, makeGroup, membersOf, moveLayer, plan, rowsOf, tidy, ungroup } from "../../../plugins/image-editor/ui/layer-groups.js";
 
 /** A plain layer record for the stack tests. */
 const L = (name: string, extra: Record<string, unknown> = {}) => ({ name, visible: true, opacity: 1, blend: "source-over", ...extra });
@@ -176,4 +176,22 @@ test("nested groups from a file cannot loop or go too deep", () => {
   const chain = cleanGroups(Array.from({ length: 12 }, (_, i) => ({ id: i + 1, ...(i ? { parent: i } : {}) })));
   const depth = (id: number): number => { const g = chain.find((x: { id: number }) => x.id === id); return g.parent ? 1 + depth(g.parent) : 1; };
   assert.ok(chain.every((g: { id: number }) => depth(g.id) <= 8));
+});
+
+test("dragging a folder's row: above a layer, into a folder, and never into itself", () => {
+  const layers = [{ n: "a" }, { n: "b", gid: 1 }, { n: "c", gid: 1 }, { n: "d" }, { n: "e", gid: 2 }];
+  const groups = [{ id: 1 }, { id: 2 }] as { id: number; parent?: number }[];
+  const names = (r: { layers: { n: string }[] }) => r.layers.map((l) => l.n).join("");
+  const fresh = () => ({ layers: layers.map((l) => ({ ...l })), groups: groups.map((g) => ({ ...g })) });
+  let s = fresh();
+  assert.equal(names(dropGroup(s.layers, s.groups, 1, { kind: "layer", index: 3, above: true })), "adbce");
+  s = fresh();
+  assert.equal(names(dropGroup(s.layers, s.groups, 1, { kind: "layer", index: 0, above: false })), "bcade");
+  s = fresh();
+  const into = dropGroup(s.layers, s.groups, 1, { kind: "group", gid: 2 });
+  assert.equal(into.groups.find((g) => g.id === 1)!.parent, 2);
+  s = fresh();
+  assert.equal(dropGroup(s.layers, s.groups, 1, { kind: "group", gid: 1 }).moved, false);
+  assert.equal(dropGroup(s.layers, s.groups, 1, { kind: "layer", index: 2, above: true }).moved, false);
+  assert.equal(dropGroup(s.layers, s.groups, 1, { kind: "layer", index: 0, above: true }).moved, false, "where it already is");
 });

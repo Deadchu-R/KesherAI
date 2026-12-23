@@ -24,7 +24,7 @@
     reT: "ליטוש קצה", reHint: "מצמיד את קצה החיתוך לקצה האמיתי בתמונה ומנקה צבעי רקע מהשוליים", reRadius: "טווח", reDetail: "דיוק", reShift: "הזזת קצה", reContrast: "חדות", reDecon: "נקה צבע בשוליים", reBefore: "לפני (מקור)", rePrevH: "תצוגה חיה על עותק קטן", reApply: "החל", reBig: "השכבה גדולה מדי לליטוש (מעל 12 מגה־פיקסל)", rfDone: "הקצה עבר ליטוש", reNothing: "אין קצה רך לליטוש בשכבה הזו", reName: "ליטוש קצה…",
     rtMode: "מצב", rtSpot: "ריפוי נקודתי (אוטומטי)", rtHeal: "מכחול ריפוי (ממקור)", rtClone: "שיבוט", rtSetSource: "קבע מקור", rtAll: "דגימה גם מהשכבות שמתחת", rtAligned: "מיושר", rtNeedSource: "קודם קבע מקור: Alt והקשה, או הלחצן \"קבע מקור\" ואז הקשה.", rtSourceSet: "המקור נקבע. צייר על הפגם.", rtHint: "ריפוי נקודתי: הקש על פגם · ריפוי ושיבוט: קבע מקור ואז צייר", rtNoSource: "לא נמצא מקום מתאים בקרבת הפגם", rtPick: "מקור", hRetouch: "ריפוי ושיבוט", rtNoMask: "אי אפשר לשבט או לרפא על מסכה.",
     fxUnsharp: "חידוד (Unsharp mask)", fxVignette: "וינייטה", fxGrain: "גרעין פילם", fxLens: "טשטוש עדשה (לפי מסכה)", fxTilt: "טילט-שיפט", fxBlur: "טשטוש גאוסיאני", fxKindL: "אפקט", fAmount: "כמות", fRadius: "רדיוס", fThreshold: "סף", fSize: "גודל", fFeather: "ריכוך", fRound: "עגלגלות", fColour: "צבע", fCenter: "מיקום", fBand: "רצועה חדה", fAngle: "זווית", fxLensNote: "מסכת השכבה קובעת איפה מטשטשים: לבן = הכי הרבה טשטוש, שחור = חד. הוסף מסכה עם ◐ וצייר עליה. בלי מסכה הכול מטשטש באופן שווה.", fxTiltNote: "רצועה חדה לרוחב התמונה; ככל שמתרחקים ממנה הטשטוש גדל.", fxGrainNote: "אותו גרעין בכל פעם עבור דגם אחד; \"דגם חדש\" משנה אותו.", fxNewGrain: "דגם חדש", fxReset: "אפס", hFx: "שכבת אפקט", fxHint: "המחוונים משנים את השכבה הזו בזמן אמת. אפשר להסתיר, למסך או להגביל אותה בכל רגע.", fxAddT: "הוסף שכבת אפקט", fxAddB: "＋ אפקט",
-    gGroup: "קבוצה", gGroupT: "קבוצה: הכנס את השכבה לתיקייה חדשה", gUngroupT: "פרק את הקבוצה", gMoveTo: "העבר לקבוצה", gNone: "ללא קבוצה", gPass: "מעבר דרך", gOpen: "פתח את הקבוצה", gClose: "סגור את הקבוצה", gEye: "הצג או הסתר את הקבוצה", gGrip: "גרור לתוך קבוצה או החוצה ממנה", gMove: "הזזה בין קבוצות", gDelete: "מחיקת קבוצה", hGroup: "קבוצה חדשה", gDeep: "אי אפשר לקנן קבוצות עמוק יותר.", hUngroup: "פירוק קבוצה", gMerge: "שתי השכבות לא באותה קבוצה. העבר אחת לקבוצה של השנייה קודם.", gLast: "בתמונה צריכה להישאר לפחות שכבה אחת מחוץ לקבוצה הזו.", gMade: "הקבוצה נוצרה. גרור שכבה בידית ⋮⋮ או השתמש ב\"העבר לקבוצה\" כדי להוסיף עוד.",
+    gGroup: "קבוצה", gGroupT: "קבוצה: הכנס את השכבה לתיקייה חדשה", gUngroupT: "פרק את הקבוצה", gMoveTo: "העבר לקבוצה", gNone: "ללא קבוצה", gPass: "מעבר דרך", gOpen: "פתח את הקבוצה", gClose: "סגור את הקבוצה", gEye: "הצג או הסתר את הקבוצה", gGrip: "גרור לתוך קבוצה או החוצה ממנה", gGripF: "גרור את התיקייה", gMove: "הזזה בין קבוצות", gDelete: "מחיקת קבוצה", hGroup: "קבוצה חדשה", gDeep: "אי אפשר לקנן קבוצות עמוק יותר.", hUngroup: "פירוק קבוצה", gMerge: "שתי השכבות לא באותה קבוצה. העבר אחת לקבוצה של השנייה קודם.", gLast: "בתמונה צריכה להישאר לפחות שכבה אחת מחוץ לקבוצה הזו.", gMade: "הקבוצה נוצרה. גרור שכבה בידית ⋮⋮ או השתמש ב\"העבר לקבוצה\" כדי להוסיף עוד.",
     layerClip: "הגבל לשכבה שמתחת", hLayerClip: "הגבלה לשכבה שמתחת (מסכת חיתוך)",
     tColor: "צבע", tAdjust: "התאמות", rangeAll: "הכול", curveHint: "הקש להוספת נקודה וגרור אותה; גרור החוצה כדי להסיר.", curveReset: "קו ישר", curveChan: "ערוץ", curveAria: "עקומה: הקש להוספת נקודה, גרור להזזה, גרור החוצה או הקש פעמיים להסרה", rangeGroup: "טווח צבע", tAi: "AI", tLayers: "שכבות", tHistory: "היסטוריה", adjustHint: "לשכבה הפעילה, בתוך הבחירה.",
     affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", addAdj: "כשכבת התאמה", adjClip: "הגבל לשכבה שמתחת", hAdjClip: "הגבלת התאמה לשכבה שמתחת", adjNo: "את זה אפשר רק להחיל, לא לשמור כשכבה.", hAdj: "שכבת התאמה", hCurve: "נקודת עקומה", curveFull: "עקומה שומרת עד 16 נקודות.", adjHint: "המחוון משנה את השכבה הזאת. אפשר להסתיר או למסך בכל רגע.", adjMerge: "שכבת התאמה נשארת שכבה. שטח את התמונה כדי לאפות אותה.", adjOnAdj: "זו שכבת התאמה; השתמש במחוון.", reWork: "מעבד…", dnBefore: "לפני", dnAfter: "אחרי", dnCancel: "ביטול", dnNote: "תצוגה של חלק בגודל מלא; 'החל' עובד על כל התמונה.", dnProgress: "מעבד… {pct}%", dnTexture: "מצב טקסטורה", dnOn: "פעיל", dnOff: "כבוי (ברירת מחדל)", dnMap: "סוג מפה", dnMapAlbedo: "אלבדו (צבע)", dnMapNormal: "נורמל", dnMapRough: "חספוס", dnMapHeight: "גובה", dnMapAo: "הצללה סביבתית (AO)", dnMapPacked: "ארוז (ORM, כל ערוץ לחוד)", dnTile: "בטוח לתפרים (טקסטורה חוזרת)", dnTexNote: "שומר שהקצוות ימשיכו זה את זה כשהטקסטורה חוזרת, ושומר על הפרטים.", dnStopped: "בוטל; התמונה לא שונתה.", dnFail: "ניקוי הרעש נכשל; התמונה לא שונתה.", dnGone: "השכבה השתנתה בזמן העיבוד; התוצאה נזרקה.", reDone: "ניקוי הרעש הוחל.", stDone: "התמונה יושרה ב-{deg}°.", stNone: "לא נמצאו קווים ברורים ליישור; התמונה לא שונתה.", verKeep: "השאר", verAgain: "שוב", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
@@ -1317,7 +1317,13 @@
     const chip = document.createElement("span");
     chip.className = "muted small gcount";
     chip.textContent = String(count);
-    const parts = [fold, icon, name, chip];
+    const grip = document.createElement("span");
+    grip.className = "grip";
+    grip.textContent = "⋮⋮";
+    grip.title = T("gGripF", "Drag the folder");
+    grip.onpointerdown = (e) => startRowDrag(e, { gid: g.id });
+    grip.onclick = (e) => e.stopPropagation();
+    const parts = [grip, fold, icon, name, chip];
     if (g.mask) {
       const mt = document.createElement("canvas");
       mt.width = 80;
@@ -1364,7 +1370,22 @@
     renderLayers();
     draw();
   }
-  /** Dragging a row by its grip: over a layer row = above or below it (and into its group), over a group row = into that group. Touch, pen and mouse. */
+  /** A folder's row dropped on another row: the folder moves with all that is in it (layer-groups.js dropGroup). */
+  function dropGroupRow(gid, target) {
+    const cur = active(), r = LG.dropGroup(doc.layers, doc.groups.map((g) => ({ ...g })), gid, target);
+    if (!r.moved) return;
+    remember(T("gMove", "Move group"));
+    const parents = new Map(r.groups.map((g) => [g.id, g.parent]));
+    // The group records stay the same objects (their masks and offsets); only who is inside whom changes.
+    doc.groups = doc.groups.filter((g) => parents.has(g.id));
+    for (const g of doc.groups) { const p = parents.get(g.id); if (p === undefined) delete g.parent; else g.parent = p; }
+    doc.layers = r.layers;
+    doc.active = Math.max(0, doc.layers.indexOf(cur));
+    for (const id of LG.pathOf(doc.groups, gid).slice(0, -1)) groupById(id).collapsed = false;
+    renderLayers();
+    draw();
+  }
+  /** Dragging a row by its grip (`from`: a layer's place, or `{gid}` for a folder): over a layer row = above or below it (and into its group), over a group row = into that group. Touch, pen and mouse. */
   function startRowDrag(e, from) {
     if (!LG) return;
     e.preventDefault();
@@ -1378,9 +1399,11 @@
       target = null;
       const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest?.(".layer");
       if (!el || !box.contains(el)) return;
-      if (el.dataset.g) { target = { kind: "group", gid: Number(el.dataset.g) }; el.classList.add("dropin"); return; }
+      // A folder never drops on itself or on anything inside it.
+      const own = typeof from === "object" ? from.gid : null;
+      if (el.dataset.g) { const gid = Number(el.dataset.g); if (own !== null && LG.pathOf(doc.groups, gid).includes(own)) return; target = { kind: "group", gid }; el.classList.add("dropin"); return; }
       const idx = Number(el.dataset.i);
-      if (idx === from) return;
+      if (idx === from || (own !== null && LG.pathOf(doc.groups, doc.layers[idx]?.gid).includes(own))) return;
       const r = el.getBoundingClientRect(), above = ev.clientY < r.top + r.height / 2;
       target = { kind: "layer", index: idx, above };
       el.classList.add(above ? "dropabove" : "dropbelow");
@@ -1391,7 +1414,8 @@
       if (ev.type === "pointerup") track(ev);
       const t = target;
       clear();
-      if (t) dropRow(from, t);
+      if (!t) return;
+      if (typeof from === "object") dropGroupRow(from.gid, t); else dropRow(from, t);
     };
   }
   /** The "Move to group" list and the Group / Ungroup buttons follow what is picked (a layer, or a whole group). */
