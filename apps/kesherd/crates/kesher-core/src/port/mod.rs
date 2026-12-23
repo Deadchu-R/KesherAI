@@ -72,6 +72,10 @@ pub(crate) fn reply(head: &protocol::Request) -> Option<Reply> {
         Err(false) => return None,
         Err(true) => return Some(crate::routing::error_json(405, "not this method")),
     };
+    // A chunked body is not read here: the route must not take it for an empty one (the app's server reads it).
+    if head.header("transfer-encoding").is_some() {
+        return Some(crate::routing::error_json(400, "a Content-Length is required"));
+    }
     let length = match head.header("content-length").map(str::parse::<usize>) {
         None => 0,
         Some(Ok(length)) if length <= MAX_BODY => length,
@@ -93,6 +97,12 @@ mod tests {
 
     fn none(_: &Request<'_>, _: &dyn Host) -> Response {
         Response::declined()
+    }
+
+    #[test]
+    fn a_chunked_body_is_never_taken_for_an_empty_one() {
+        let head = protocol::parse_request(b"GET /api/history HTTP/1.1\r\nTransfer-Encoding: chunked").unwrap();
+        assert!(matches!(reply(&head), Some(Reply::Json(400, _))));
     }
 
     #[test]
