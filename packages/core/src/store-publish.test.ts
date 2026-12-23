@@ -90,7 +90,7 @@ test("the add-on id is the one in the packed Firefox manifest", async () => {
 test("the workflow skips each store without its secrets", () => {
   const yml = readFileSync(join(root, ".github/workflows/extension-store.yml"), "utf8");
   for (const [job, secret] of [["edge", "EDGE_API_KEY"], ["firefox", "AMO_JWT_SECRET"]] as const) {
-    const block = yml.slice(yml.indexOf(`\n  ${job}:\n`)).split(/\n  \w+:\n/)[1]!;
+    const block = yml.slice(yml.indexOf(`\n  ${job}:\n`)).split(/\n {2}\w+:\n/)[1]!;
     assert.ok(block.includes(`secrets.${secret} != ''`), `${job}: HAS_KEY looks at ${secret}`);
     for (const step of block.split("\n      - ").slice(1)) {
       if (/uses: (pnpm|actions\/setup-node)|store-publish|pack-extension/.test(step)) assert.ok(step.includes("env.HAS_KEY == 'true'"), `${job}: a step runs without the secrets: ${step.slice(0, 40)}`);
