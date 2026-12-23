@@ -1231,6 +1231,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
 
   app.put<{ Body: { activeModels?: Record<string, string>; syncFolder?: string | null; remote?: { enabled?: boolean; keepAwake?: boolean }; numberMatch?: boolean; blockHighRiskPhone?: boolean; quickAsk?: { localModel?: string | null; largeUntil?: number | null; device?: "gpu" | "cpu"; daytime?: boolean; idleMinutes?: number; parallel?: number; providerCap?: number } } }>("/api/settings", async (req, reply) => {
     const b = req.body ?? {};
+    // Everything is checked before anything is changed: a rejected request leaves no half of it behind.
     // The quick-answer model (quick-ask.ts): a GGUF file, whether a small one may run in the daytime, its idle minutes.
     if (b.quickAsk !== undefined) {
       // Also from the phone (Roee 14.12): only a model file KesherAI itself lists can be chosen.
@@ -1243,31 +1244,44 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
         if (!listed) return reply.code(400).send({ error: "quickAsk.localModel must be one of the local models KesherAI lists" });
       }
       if (q.device !== undefined && q.device !== "gpu" && q.device !== "cpu") return reply.code(400).send({ error: "quickAsk.device must be gpu or cpu" });
-      if (q.device) s.config.quickAsk.device = q.device;
       // The one-off "large models in the daytime" (Roee 14.12): a time up to 12 hours ahead, or null to end it now.
       if (q.largeUntil !== undefined && q.largeUntil !== null && (!Number.isInteger(q.largeUntil) || q.largeUntil <= Date.now() || q.largeUntil > Date.now() + QUICK_LARGE_MAX_MS + 60_000)) return reply.code(400).send({ error: "quickAsk.largeUntil must be a time up to 12 hours ahead (or null)" });
-      if (q.largeUntil === null) delete s.config.quickAsk.largeUntil;
-      else if (typeof q.largeUntil === "number") s.config.quickAsk.largeUntil = q.largeUntil;
       if (q.daytime !== undefined && typeof q.daytime !== "boolean") return reply.code(400).send({ error: "quickAsk.daytime must be true or false" });
       if (q.idleMinutes !== undefined && (!Number.isInteger(q.idleMinutes) || q.idleMinutes < 1 || q.idleMinutes > 1440)) return reply.code(400).send({ error: "quickAsk.idleMinutes must be 1–1440" });
       if (q.parallel !== undefined && (!Number.isInteger(q.parallel) || q.parallel < 1 || q.parallel > 4)) return reply.code(400).send({ error: "quickAsk.parallel must be 1–4" });
-      if (typeof q.parallel === "number") s.config.quickAsk.parallel = q.parallel;
       // Quick answers a day from each provider asked by name (quick-named.ts reads it at every call; 0 = none).
       if (q.providerCap !== undefined && (!Number.isInteger(q.providerCap) || q.providerCap < 0 || q.providerCap > 5000)) return reply.code(400).send({ error: "quickAsk.providerCap must be 0–5000" });
+    }
+    // Like the number match: a security choice, changed only on this computer, and only to true or false.
+    if (b.blockHighRiskPhone !== undefined && !isLocalRequest(req)) return reply.code(403).send({ error: "This setting can only be changed on this computer." });
+    if (b.blockHighRiskPhone !== undefined && typeof b.blockHighRiskPhone !== "boolean") return reply.code(400).send({ error: "blockHighRiskPhone must be true or false" });
+    // Turning the check off is a security choice: only on this computer (a stolen phone must not be able to).
+    if (b.numberMatch !== undefined && !isLocalRequest(req)) return reply.code(403).send({ error: "The number match can only be changed on this computer." });
+    if (b.remote && !isLocalRequest(req)) return reply.code(403).send({ error: "Remote access can only be changed on this computer." });
+    if (b.syncFolder) {
+      try {
+        // A cloud folder's KesherAI sub-folder is made the first time.
+        const cloud = cloudFolders().some((c) => c.folder === b.syncFolder);
+        if (cloud) await mkdir(b.syncFolder, { recursive: true });
+        await assertWritableFolder(b.syncFolder);
+      } catch (err) {
+        return reply.code(400).send({ error: (err as Error).message });
+      }
+    }
+    if (b.quickAsk !== undefined) {
+      const q = b.quickAsk;
+      if (q.device) s.config.quickAsk.device = q.device;
+      if (q.largeUntil === null) delete s.config.quickAsk.largeUntil;
+      else if (typeof q.largeUntil === "number") s.config.quickAsk.largeUntil = q.largeUntil;
+      if (typeof q.parallel === "number") s.config.quickAsk.parallel = q.parallel;
       if (typeof q.providerCap === "number") s.config.quickAsk.providerCap = q.providerCap;
       if (q.localModel === null) delete s.config.quickAsk.localModel;
       else if (typeof q.localModel === "string") s.config.quickAsk.localModel = q.localModel;
       if (typeof q.daytime === "boolean") s.config.quickAsk.daytime = q.daytime;
       if (typeof q.idleMinutes === "number") s.config.quickAsk.idleMinutes = q.idleMinutes;
     }
-    // Like the number match: a security choice, changed only on this computer, and only to true or false.
-    if (b.blockHighRiskPhone !== undefined && !isLocalRequest(req)) return reply.code(403).send({ error: "This setting can only be changed on this computer." });
-    if (b.blockHighRiskPhone !== undefined && typeof b.blockHighRiskPhone !== "boolean") return reply.code(400).send({ error: "blockHighRiskPhone must be true or false" });
     if (typeof b.blockHighRiskPhone === "boolean") s.config.blockHighRiskPhone = b.blockHighRiskPhone;
-    // Turning the check off is a security choice: only on this computer (a stolen phone must not be able to).
-    if (b.numberMatch !== undefined && !isLocalRequest(req)) return reply.code(403).send({ error: "The number match can only be changed on this computer." });
     if (typeof b.numberMatch === "boolean") s.config.numberMatchAsk = b.numberMatch;
-    if (b.remote && !isLocalRequest(req)) return reply.code(403).send({ error: "Remote access can only be changed on this computer." });
     let firewall: FirewallResult | undefined;
     if (typeof b.remote?.enabled === "boolean") {
       s.config.remote.enabled = b.remote.enabled;
@@ -1283,14 +1297,6 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     let synced: number | undefined;
     if (b.syncFolder !== undefined) {
       if (b.syncFolder) {
-        try {
-          // A cloud folder's KesherAI sub-folder is made the first time.
-          const cloud = cloudFolders().some((c) => c.folder === b.syncFolder);
-          if (cloud) await mkdir(b.syncFolder, { recursive: true });
-          await assertWritableFolder(b.syncFolder);
-        } catch (err) {
-          return reply.code(400).send({ error: (err as Error).message });
-        }
         s.config.syncFolder = b.syncFolder;
         await s.library.importFromSync();
         await s.library.load();

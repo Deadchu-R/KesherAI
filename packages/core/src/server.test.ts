@@ -362,3 +362,19 @@ test("an email invite: only that Google account joins; the wrong account and a b
     await server.close();
   }
 });
+
+test("PUT /api/settings: a rejected request changes nothing, not even the fields before the bad one", async () => {
+  const server = await makeServer();
+  try {
+    const before = JSON.stringify(server.services.config.quickAsk);
+    const put = (payload: object, extra: object = {}) => server.app.inject({ method: "PUT", url: "/api/settings", payload, ...extra });
+    assert.equal((await put({ quickAsk: { device: "cpu", parallel: 3, idleMinutes: 0 } })).statusCode, 400);
+    assert.equal((await put({ quickAsk: { parallel: 3 }, blockHighRiskPhone: "yes" })).statusCode, 400);
+    assert.equal((await put({ quickAsk: { parallel: 3 }, syncFolder: join(server.services.paths.root, "missing", "folder") })).statusCode, 400);
+    assert.equal(JSON.stringify(server.services.config.quickAsk), before);
+    assert.equal((await put({ quickAsk: { device: "cpu", parallel: 3 } })).statusCode, 200);
+    assert.equal(server.services.config.quickAsk.parallel, 3);
+  } finally {
+    await server.close();
+  }
+});
