@@ -1,10 +1,11 @@
-name: Extension to the Chrome Web Store
+name: Extension to the stores
 
 # Uploads and publishes the browser extension when its version in apps/browser-extension/manifest.json changes on
 # main (or when run by hand), through the Chrome Web Store API (V2) with a service account, so Chrome updates it for
 # everyone by itself. Chrome still reviews each version; nothing is published from outside the store.
 # Set once (docs/CHROME_WEB_STORE.md, "Automatic updates"): the secrets CWS_SERVICE_ACCOUNT (the service account's
 # JSON key), CWS_PUBLISHER_ID and CWS_ITEM_ID. Without them this workflow only says so and stops.
+# The same version also goes to Edge Add-ons (its own job below), only when its secrets are set.
 on:
   push:
     branches: [main]
@@ -85,3 +86,39 @@ jobs:
           done
           curl -sS --fail-with-body -X POST -H "Authorization: Bearer $TOKEN" "$api/v2/$ITEM:publish" | tee publish.json
           echo "::notice::Extension ${{ steps.v.outputs.version }} sent to the Chrome Web Store; it goes live after Chrome's review."
+
+  # Edge Add-ons. Skipped (the job stays green) until its secrets are set (docs/store/README.md).
+  edge:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.EDGE_PRODUCT_ID != '' && secrets.EDGE_CLIENT_ID != '' && secrets.EDGE_API_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Version changed?
+        id: v
+        run: |
+          now=$(jq -r .version apps/browser-extension/manifest.json)
+          before=$(git show HEAD~1:apps/browser-extension/manifest.json 2>/dev/null | jq -r .version || echo "")
+          if [ "${{ inputs.check_only }}" = "true" ]; then echo "go=false" >> "$GITHUB_OUTPUT"; elif [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "$now" != "$before" ]; then echo "go=true" >> "$GITHUB_OUTPUT"; else echo "go=false" >> "$GITHUB_OUTPUT"; fi
+          if [ "$HAS_KEY" != "true" ]; then echo "::notice::The Edge Add-ons secrets are not set yet (docs/store/README.md): not publishing."; fi
+      - uses: pnpm/action-setup@v4
+        if: steps.v.outputs.go == 'true' && env.HAS_KEY == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.v.outputs.go == 'true' && env.HAS_KEY == 'true'
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Pack
+        if: steps.v.outputs.go == 'true' && env.HAS_KEY == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          node --conditions=source --import tsx scripts/pack-extension.ts chrome extension.zip
+      - name: Upload and publish
+        if: steps.v.outputs.go == 'true' && env.HAS_KEY == 'true'
+        env:
+          EDGE_PRODUCT_ID: ${{ secrets.EDGE_PRODUCT_ID }}
+          EDGE_CLIENT_ID: ${{ secrets.EDGE_CLIENT_ID }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+        run: node scripts/store-publish.mjs edge extension.zip

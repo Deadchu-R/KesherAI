@@ -80,4 +80,4 @@ anywhere else (Manifest V3 forbids code from outside the package), so this is th
    - `CWS_ITEM_ID`: the extension's id (32 letters, on its page in the dashboard).
 5. Then delete the JSON file from the computer.
 
-To publish now without a version change: Actions → "Extension to the Chrome Web Store" → Run workflow.
+To publish now without a version change: Actions → "Extension to the stores" → Run workflow.

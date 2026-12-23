@@ -1605,7 +1605,7 @@ Every screen: Hebrew and English, 390 px and remote, with its design board scena
 - ⬜ [S] cat 9 – טלפון ורכז HB-4 Decide: sign-in without a Google client (setup code, then a passkey). Waits for Roee.
 
 ### Edge, Firefox and other platforms
-- ⬜ [S] cat 15 – פלטפורמה PF-1 `extension-store.yml`: publish the same version to Edge Add-ons, skipped while its secrets are absent; no new dependency. Done when: the workflow runs green without secrets.
+- 🟨 23.12 [S] cat 15 – פלטפורמה PF-1 Edge Add-ons job in `extension-store.yml` (not released): skipped step by step without EDGE_PRODUCT_ID / EDGE_CLIENT_ID / EDGE_API_KEY; scripts/store-publish.mjs, test packages/core/src/store-publish.test.ts (fake store). ⬜ Not run on GitHub and never against the real store; the first submission is by hand (Roee: Partner Center account).
 - ⬜ [S] cat 15 – פלטפורמה PF-2 `extension-store.yml`: send the Firefox zip to addons.mozilla.org (listed) through its API, skipped without secrets; no new dependency. Done when: the request building is tested and the workflow runs green without secrets.
 - ⬜ [S] cat 15 – פלטפורמה PF-3 `docs/store/`: listing text (he/en), permission reasons and privacy statement ready to paste into Edge and Firefox forms. Done when: every permission in the manifest has a line.
 - ⬜ [S] cat 15 – פלטפורמה PF-4 Computer control on macOS/Linux, step 1: a read-only probe (session type, portal versions, AT-SPI, xdotool; macOS permissions) and Settings says why control is unavailable. Done when: probe tests with fake outputs pass.
