@@ -185,30 +185,30 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 
 ## 16 – Rust port work items (split 23.12; the table and order are in docs/KESHERD.md)
 
-- ⬜ 23.12 cat 16 [S] K1: shared JSON reader moved out of sessions_usage.rs. ~2 h, GhostCLI. After: K25. Std only, no behaviour change.
-- ⬜ 23.12 cat 16 [M] K2: one module per endpoint, so routing.rs and server.rs stop being shared files. ~4 h, Claude. After: K10, K25. Auth surface; unlocks parallel endpoint work.
-- ⬜ 23.12 cat 16 [M] K3: POST with a JSON body: size caps, time limits, one reader. ~4 h, Claude. After: K1, K2. Everything that writes needs it.
+- ⬜ 23.12 cat 16 [S] K1: shared JSON reader moved out of sessions_usage.rs. ~2 h, GhostCLI. After: K25, K30. Std only, no behaviour change.
+- ⬜ 23.12 cat 16 [M] K2: one module per endpoint, so routing.rs and server.rs stop being shared files. ~4 h, Claude. After: K10, K25, K30. Auth surface; unlocks parallel endpoint work.
+- ⬜ 23.12 cat 16 [M] K3: POST with a JSON body: size caps, time limits, one reader. ~4 h, Claude. After: K30. Everything that writes needs it.
 - ⬜ 23.12 cat 16 [S] K4: measure the event-loop stall of the app's routes and list the next ten to move. ~3 h, GhostCLI. Numbers go in docs/KESHERD.md; no code moved.
-- ⬜ 23.12 cat 16 [M] K5: kesherd serves the built web files on loopback behind the token. ~4 h, Claude. After: K2. What is exposed is decided here.
-- ⬜ 23.12 cat 16 [M] K6: history.db read and search endpoint (rusqlite) with the TypeScript as fallback. ~5 h, GhostCLI. After: K2, K3. Synthetic data in tests only.
-- ⬜ 23.12 cat 16 [M] K7: history writes and deletions (change numbers, tombstones). ~5 h, Claude. After: K6. Data loss risk.
-- ⬜ 23.12 cat 16 [M] K8: the chat list read from the chat files. ~5 h, GhostCLI. After: K2, K25. Read-only.
-- ⬜ 23.12 cat 16 [M] K9: chat file writes (atomic, gzipped, same format). ~5 h, Claude. After: K3, K8. One writer at a time.
+- ⬜ 23.12 cat 16 [M] K5: kesherd serves the built web files on loopback behind the token. ~4 h, Claude. After: K30. What is exposed is decided here.
+- ⬜ 23.12 cat 16 [M] K6: history.db read and search endpoint (rusqlite) with the TypeScript as fallback. ~5 h, GhostCLI. After: K31. Synthetic data in tests only.
+- ⬜ 23.12 cat 16 [M] K7: history writes and deletions (change numbers, tombstones). ~5 h, Claude. After: K31. Data loss risk.
+- ⬜ 23.12 cat 16 [M] K8: the chat list read from the chat files. ~5 h, GhostCLI. After: K25, K31. Read-only.
+- ⬜ 23.12 cat 16 [M] K9: chat file writes (atomic, gzipped, same format). ~5 h, Claude. After: K31. One writer at a time.
 - 🔨 23.12 cat 16 [M] K10: task queue and saved state in kesherd. ~6 h, Claude. A cloud agent is building it (23.12).
 - ⬜ 23.12 cat 16 [S] K11: task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module. ~3 h, GhostCLI. Library and tests only.
-- ⬜ 23.12 cat 16 [M] K12: queue and policy decisions (inbox-queue.ts, inbox-policy.ts). ~6 h, Claude. After: K10. Decides what runs.
-- ⬜ 23.12 cat 16 [M] K13: the process runner for task executors. ~6 h, Claude. After: K3, K12. Runs programs.
-- ⬜ 23.12 cat 16 [M] K14: the agent's file read and list tools with the same path roots. ~4 h, Claude. After: K3, K25. Path checks.
+- ⬜ 23.12 cat 16 [M] K12: queue and policy decisions (inbox-queue.ts, inbox-policy.ts). ~6 h, Claude. After: K29. Decides what runs.
+- ⬜ 23.12 cat 16 [M] K13: the process runner for task executors. ~6 h, Claude. After: K29. Runs programs.
+- ⬜ 23.12 cat 16 [M] K14: the agent's file read and list tools with the same path roots. ~4 h, Claude. After: K25, K30. Path checks.
 - ⬜ 23.12 cat 16 [M] K15: the command output filter (output-filter.ts) as a kesher-core module. ~4 h, GhostCLI. Library and golden tests.
 - ⬜ 23.12 cat 16 [M] K16: context budget and projection (budget.ts, projection.ts) as a kesher-core module. ~6 h, GhostCLI. Must keep sent bytes identical.
 - ⬜ 23.12 cat 16 [M] K17: command parsing and permission rules (command-parse.ts, permissions.ts, desktop-risk.ts). ~6 h, Claude. Security rules.
-- ⬜ 23.12 cat 16 [M] K18: run_command through kesherd's terminal host. ~6 h, Claude. After: K3, K17. Turning it on for the app is a separate decision.
+- ⬜ 23.12 cat 16 [M] K18: run_command through kesherd's terminal host. ~6 h, Claude. After: K31. Turning it on for the app is a separate decision.
 - ⬜ 23.12 cat 16 [M] K19: log pattern grouping (log-reader.ts) as a kesher-core module. ~4 h, GhostCLI. After: K-G7. Only if the measurement says so.
-- ⬜ 23.12 cat 16 [S] K20: endpoints and TypeScript fallback for the Rust parsers. ~3 h, GhostCLI. After: K2, K-G5, K-G6, K-G7. One endpoint at a time.
-- ⬜ 23.12 cat 16 [M] K21: supervision of the local model servers with the launcher. ~6 h, Claude. After: K13. Starts and stops programs.
-- ⬜ 23.12 cat 16 [S] K22: list the crates hub links and cloud providers need (TLS, crypto, WebSocket client). ~2 h, Claude. The list goes to Roee; no code.
+- ⬜ 23.12 cat 16 [S] K20: endpoints and TypeScript fallback for the Rust parsers. ~3 h, GhostCLI. After: K30, K-G5, K-G6, K-G7. One endpoint at a time.
+- ⬜ 23.12 cat 16 [M] K21: supervision of the local model servers with the launcher. ~6 h, Claude. After: K29. Starts and stops programs.
+- ⬜ 23.12 cat 16 [S] K22: list the new crates the port needs (TLS, crypto, randomness, zip, images, WebSocket client). ~2 h, Claude. The list goes to Roee; no code.
 - 👤 23.12 cat 16 [M] K23: hub client framing and end-to-end encryption. ~6 h, Claude. After: K22, K3. Blocked until Roee approves crates.
-- 👤 23.12 cat 16 [M] K24: provider streaming over HTTPS (keys stay protected). ~6 h, Claude. After: K22, K3. Blocked until Roee approves crates.
+- 👤 23.12 cat 16 [M] K24: provider streaming over HTTPS (keys stay protected). ~6 h, Claude. After: K22, K33. Blocked until Roee approves crates.
 - 🔨 23.12 cat 16 [M] K25: the next measured hot spot (read-only search and scan) into kesherd. ~5 h, Claude. A cloud agent is building it (23.12).
 - 🔨 23.12 cat 16 [M] K26: tests and clippy hardening of disk-scan, the Companion tray and remote capture. ~4 h, Claude. A cloud agent is building it (23.12).
 - ⬜ 23.12 cat 16 [S] K27: review the disk scanner's unsafe Windows calls and MFT parsing of bad input. ~3 h, Claude. After: K26. Tools/kesher-disk-scan.
@@ -221,6 +221,135 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 23.12 cat 16 [M] K-G6: the Unity scene reader as a kesher-core module. ~4 h, GhostCLI. On the board as r-20261223-71.
 - ⬜ 23.12 cat 16 [S] K-G7: measure the stall of the engine and log parsers. ~2 h, GhostCLI. On the board as r-20261223-72.
 - ⬜ 23.12 cat 16 [S] K-G8: a smoke script for a built kesherd. ~2 h, GhostCLI. On the board as r-20261223-73.
+- ⬜ 23.12 cat 16 [S] K29: task chain interfaces: traits and types for store, scheduling, process runner and engine supervision, each with a fake. ~2 h, Claude. Files and identity test: docs/KESHERD.md, row K29.
+- ⬜ 23.12 cat 16 [S] K30: endpoint interfaces: Request, Response, Json value and writer, Host trait (data folder, config, roots, model turn, events, processes), folders whose modules register themselves (build.rs, std only). ~3 h, Claude. Files and identity test: docs/KESHERD.md, row K30.
+- ⬜ 23.12 cat 16 [S] K31: storage and command interfaces: HistoryStore, ChatStore, CommandPolicy, CommandHost traits with fakes. ~2 h, Claude. Files and identity test: docs/KESHERD.md, row K31.
+- ⬜ 23.12 cat 16 [S] K32: agent loop interfaces: ModelTurn, ToolRunner, EventSink, UndoStore, message and event types. ~2 h, Claude. Files and identity test: docs/KESHERD.md, row K32.
+- ⬜ 23.12 cat 16 [S] K33: provider interfaces: Provider trait, chat request, stream event and tool call types, transport trait. ~2 h, Claude. Files and identity test: docs/KESHERD.md, row K33.
+- ⬜ 23.12 cat 16 [M] K34: identity harness: one synthetic data folder, the same requests to the TypeScript app and to kesherd, normalized comparison of status, body and files; golden fixture writer and reader. ~4 h, GhostCLI/Codex. Files and identity test: docs/KESHERD.md, row K34.
+- ⬜ 23.12 cat 16 [S] K35: plain HTTP and WebSocket client for loopback only (engines, Unity, Unreal, ComfyUI), std. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K35.
+- ⬜ 23.12 cat 16 [M] K36: projects and code environments routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K36.
+- ⬜ 23.12 cat 16 [M] K37: chat create, read, update, delete and cleanup routes. ~6 h, Claude. After: K30, K31. Files and identity test: docs/KESHERD.md, row K37.
+- ⬜ 23.12 cat 16 [M] K38: chat queue, messages, side chat and approvals routes. ~6 h, Claude. After: K30, K31, K32. Files and identity test: docs/KESHERD.md, row K38.
+- ⬜ 23.12 cat 16 [M] K39: chat undo, checkpoints, branch, context, goal and access routes. ~5 h, Claude. After: K30, K31. Files and identity test: docs/KESHERD.md, row K39.
+- ⬜ 23.12 cat 16 [M] K40: chat search and chat import routes. ~5 h, Claude. After: K30, K31. Files and identity test: docs/KESHERD.md, row K40.
+- ⬜ 23.12 cat 16 [M] K41: permissions, web filter, model team, router and effort settings routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K41.
+- ⬜ 23.12 cat 16 [M] K42: update and version routes. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K42.
+- ⬜ 23.12 cat 16 [M] K43: files of a chat: list, read and write routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K43.
+- ⬜ 23.12 cat 16 [M] K44: shared chats, shares, rooms and collaboration lock routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K44.
+- ⬜ 23.12 cat 16 [M] K45: project invites and guest routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K45.
+- ⬜ 23.12 cat 16 [M] K46: chat side reports: coach, chat checks, chat reports, background commands, helpers. ~4 h, GhostCLI/Codex. After: K30. Files and identity test: docs/KESHERD.md, row K46.
+- ⬜ 23.12 cat 16 [S] K47: model streaming routes: chat generate, span edit, code complete. ~3 h, GhostCLI/Codex. After: K30, K33. Files and identity test: docs/KESHERD.md, row K47.
+- ⬜ 23.12 cat 16 [M] K48: OpenAI and Anthropic compatible API routes. ~4 h, Claude. After: K30, K33. Files and identity test: docs/KESHERD.md, row K48.
+- ⬜ 23.12 cat 16 [M] K49: docs, pages, sheets and decks routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K49.
+- ⬜ 23.12 cat 16 [S] K50: canvas, design and design proposal routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K50.
+- 👤 23.12 cat 16 [S] K51: Word import and document import routes (zip). ~2 h, GhostCLI/Codex. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K51.
+- ⬜ 23.12 cat 16 [M] K52: journal and ideas routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K52.
+- ⬜ 23.12 cat 16 [S] K53: memory, knowledge, bank, skills and prompts routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K53.
+- ⬜ 23.12 cat 16 [M] K54: personas, libraries and library catalog routes (local parts). ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K54.
+- ⬜ 23.12 cat 16 [M] K55: study courses, cards, decks and review routes. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K55.
+- ⬜ 23.12 cat 16 [M] K56: study lectures, sources, notes, summary and quiz routes. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K56.
+- ⬜ 23.12 cat 16 [M] K57: study plan routes: week, goal, grades, timetable, energy, prefs, search, sync. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K57.
+- ⬜ 23.12 cat 16 [M] K58: study avatar routes: clips, lipsync, camera. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K58.
+- ⬜ 23.12 cat 16 [M] K59: live quiz, study plans, Moodle view and timers routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K59.
+- 👤 23.12 cat 16 [S] K60: Moodle connector routes (HTTPS). ~2 h, Claude. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K60.
+- ⬜ 23.12 cat 16 [M] K61: local engine start, stop, load and update routes. ~6 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K61.
+- ⬜ 23.12 cat 16 [M] K62: model suggestion, fit, calibration, benchmark and setup routes. ~5 h, GhostCLI/Codex. After: K30, K29. Files and identity test: docs/KESHERD.md, row K62.
+- ⬜ 23.12 cat 16 [M] K63: cluster and router setup routes. ~5 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K63.
+- ⬜ 23.12 cat 16 [M] K64: Unreal blueprint and graph routes. ~6 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K64.
+- ⬜ 23.12 cat 16 [M] K65: Unreal play tests, translate and Verse routes. ~4 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K65.
+- ⬜ 23.12 cat 16 [M] K66: Unreal projects, scripts, CLI and install routes. ~6 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K66.
+- ⬜ 23.12 cat 16 [M] K67: games, game helper and game inspector routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K67.
+- ⬜ 23.12 cat 16 [M] K68: game source, web build and night build routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K68.
+- ⬜ 23.12 cat 16 [M] K69: Unity scene routes. ~5 h, Claude. After: K30, K-G6. Files and identity test: docs/KESHERD.md, row K69.
+- ⬜ 23.12 cat 16 [M] K70: Godot scene, Unreal level, log and source routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K70.
+- ⬜ 23.12 cat 16 [S] K71: engine plugin conversion and C# language server routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K71.
+- ⬜ 23.12 cat 16 [M] K72: model list, move and delete routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K72.
+- ⬜ 23.12 cat 16 [S] K73: speculative decoding, CPU pool and light profile routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K73.
+- ⬜ 23.12 cat 16 [M] K74: download list, queue and file routes (the HTTPS transfer stays in TypeScript). ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K74.
+- ⬜ 23.12 cat 16 [M] K75: installables and parts routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K75.
+- ⬜ 23.12 cat 16 [S] K76: ComfyUI routes. ~3 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K76.
+- ⬜ 23.12 cat 16 [S] K77: speech, voice, voice clone and translate routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K77.
+- ⬜ 23.12 cat 16 [M] K78: media preparation and vision routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K78.
+- 👤 23.12 cat 16 [S] K79: image edit, background removal and web image routes (image library). ~2 h, GhostCLI/Codex. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K79.
+- ⬜ 23.12 cat 16 [M] K80: disk manager routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K80.
+- ⬜ 23.12 cat 16 [M] K81: storage, data drive and PC health routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K81.
+- ⬜ 23.12 cat 16 [M] K82: system settings routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K82.
+- ⬜ 23.12 cat 16 [M] K83: remote desktop routes (video and input stay in place). ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K83.
+- ⬜ 23.12 cat 16 [M] K84: browser, browser debug and remote browser routes. ~5 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K84.
+- ⬜ 23.12 cat 16 [S] K85: terminal agents, SSH, IDE and external agent routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K85.
+- ⬜ 23.12 cat 16 [S] K86: computer use, control task and guard routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K86.
+- ⬜ 23.12 cat 16 [S] K87: API key routes (no new keys made). ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K87.
+- 👤 23.12 cat 16 [M] K88: pairing, device and watch pairing routes (make tokens: OS randomness). ~4 h, Claude. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K88.
+- ⬜ 23.12 cat 16 [S] K89: notification, approval inbox, watch chat and privacy routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K89.
+- ⬜ 23.12 cat 16 [S] K90: companion, MCP client, connector tool and schedule routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K90.
+- ⬜ 23.12 cat 16 [M] K91: MCP server routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K91.
+- ⬜ 23.12 cat 16 [M] K92: extension and plugin routes (zip and HTTPS stay in TypeScript). ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K92.
+- ⬜ 23.12 cat 16 [M] K93: git panel and code review routes (rest of what /v1/git-state does not cover). ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K93.
+- 👤 23.12 cat 16 [M] K94: GitHub, Google and OneDrive routes (HTTPS). ~4 h, Claude. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K94.
+- 👤 23.12 cat 16 [S] K95: Telegram, hub, free cloud, Gemini and Claude usage routes (HTTPS). ~3 h, Claude. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K95.
+- 👤 23.12 cat 16 [S] K96: travel, Stremio, Civitai and web search check routes (HTTPS). ~3 h, GhostCLI/Codex. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K96.
+- ⬜ 23.12 cat 16 [M] K97: task inbox routes: list, create, update, delete. ~6 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K97.
+- ⬜ 23.12 cat 16 [M] K98: task inbox routes: run, stop, dispatcher settings, events. ~5 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K98.
+- ⬜ 23.12 cat 16 [M] K99: one list, task sync, ask router, self work and project asset routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K99.
+- ⬜ 23.12 cat 16 [S] K100: logs, diagnostics and copilot routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K100.
+- ⬜ 23.12 cat 16 [S] K101: training routes. ~2 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K101.
+- ⬜ 23.12 cat 16 [M] K102: token, session and device checks of the app (auth.ts, device keys). ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K102.
+- ⬜ 23.12 cat 16 [M] K103: server guards: origin, guest limits, rate and size limits. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K103.
+- ⬜ 23.12 cat 16 [M] K104: join store, scheduling, runner and supervision and replay one task end to end. ~6 h, Claude. After: K10, K12, K13, K21. Files and identity test: docs/KESHERD.md, row K104.
+- ⬜ 23.12 cat 16 [M] K105: the rest of inbox-runner decisions: retries, failures, handoff, review. ~6 h, GhostCLI/Codex. After: K29. Files and identity test: docs/KESHERD.md, row K105.
+- ⬜ 23.12 cat 16 [M] K106: message text helpers of the loop. ~4 h, GhostCLI/Codex. After: K32. Files and identity test: docs/KESHERD.md, row K106.
+- ⬜ 23.12 cat 16 [M] K107: approvals, questions and grants. ~5 h, Claude. After: K32. Files and identity test: docs/KESHERD.md, row K107.
+- ⬜ 23.12 cat 16 [M] K108: run diff, undo and change journal. ~5 h, Claude. After: K32. Files and identity test: docs/KESHERD.md, row K108.
+- ⬜ 23.12 cat 16 [M] K109: usage, prefix watch, masking, pruning and pins. ~4 h, GhostCLI/Codex. After: K32. Files and identity test: docs/KESHERD.md, row K109.
+- ⬜ 23.12 cat 16 [M] K110: verification, unfinished-run nudges and review brief. ~3 h, GhostCLI/Codex. After: K32. Files and identity test: docs/KESHERD.md, row K110.
+- ⬜ 23.12 cat 16 [M] K111: context fitting and compaction. ~5 h, GhostCLI/Codex. After: K32, K16. Files and identity test: docs/KESHERD.md, row K111.
+- ⬜ 23.12 cat 16 [M] K112: message routing, tool loading and tool list. ~4 h, GhostCLI/Codex. After: K32. Files and identity test: docs/KESHERD.md, row K112.
+- ⬜ 23.12 cat 16 [M] K113: the run loop: model turn, retries, broken formats, steering, stop. ~6 h, Claude. After: K32. Files and identity test: docs/KESHERD.md, row K113.
+- ⬜ 23.12 cat 16 [M] K114: tool call execution, permissions per call, parallel calls. ~6 h, Claude. After: K32. Files and identity test: docs/KESHERD.md, row K114.
+- ⬜ 23.12 cat 16 [M] K115: external agents and team turns. ~4 h, Claude. After: K32. Files and identity test: docs/KESHERD.md, row K115.
+- ⬜ 23.12 cat 16 [M] K116: write and edit tools. ~5 h, Claude. After: K32. Files and identity test: docs/KESHERD.md, row K116.
+- ⬜ 23.12 cat 16 [M] K117: taint tracking, public address checks and desktop system tools. ~6 h, Claude. After: K32. Files and identity test: docs/KESHERD.md, row K117.
+- ⬜ 23.12 cat 16 [M] K118: code intelligence tool. ~5 h, GhostCLI/Codex. After: K32. Files and identity test: docs/KESHERD.md, row K118.
+- ⬜ 23.12 cat 16 [M] K119: turn shape, effort, distill, read memo, context. ~5 h, GhostCLI/Codex. After: K32. Files and identity test: docs/KESHERD.md, row K119.
+- ⬜ 23.12 cat 16 [M] K120: team: debate, fan-out and role reports. ~4 h, GhostCLI/Codex. After: K32. Files and identity test: docs/KESHERD.md, row K120.
+- ⬜ 23.12 cat 16 [M] K121: prompt, path rules, answer links and send file. ~4 h, GhostCLI/Codex. After: K32. Files and identity test: docs/KESHERD.md, row K121.
+- ⬜ 23.12 cat 16 [M] K122: web search result parsing and ranking (HTTPS fetch excluded). ~4 h, GhostCLI/Codex. After: K32. Files and identity test: docs/KESHERD.md, row K122.
+- 👤 23.12 cat 16 [M] K123: office and document readers (zip). ~5 h, GhostCLI/Codex. After: K32. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K123.
+- ⬜ 23.12 cat 16 [M] K124: llama.cpp arguments, presets and load settings. ~5 h, GhostCLI/Codex. After: K29. Files and identity test: docs/KESHERD.md, row K124.
+- ⬜ 23.12 cat 16 [M] K125: llama.cpp health, status, logs and errors. ~4 h, GhostCLI/Codex. After: K29. Files and identity test: docs/KESHERD.md, row K125.
+- ⬜ 23.12 cat 16 [M] K126: GGUF header and model folder scan. ~4 h, GhostCLI/Codex. Files and identity test: docs/KESHERD.md, row K126.
+- ⬜ 23.12 cat 16 [M] K127: graphics card list and watch. ~4 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K127.
+- ⬜ 23.12 cat 16 [M] K128: graphics card guard (stops programs). ~6 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K128.
+- ⬜ 23.12 cat 16 [M] K129: heavy job gate, routing and queues. ~6 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K129.
+- ⬜ 23.12 cat 16 [M] K130: image engine (sd.cpp) arguments, run and progress. ~5 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K130.
+- ⬜ 23.12 cat 16 [M] K131: speech engines: whisper, Kokoro and Hebrew voice. ~5 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K131.
+- ⬜ 23.12 cat 16 [M] K132: side engine, quick engines and runtimes. ~4 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K132.
+- ⬜ 23.12 cat 16 [M] K133: ComfyUI flows and edit graphs. ~5 h, GhostCLI/Codex. After: K29. Files and identity test: docs/KESHERD.md, row K133.
+- ⬜ 23.12 cat 16 [M] K134: ComfyUI jobs and manager. ~5 h, Claude. After: K29, K35. Files and identity test: docs/KESHERD.md, row K134.
+- ⬜ 23.12 cat 16 [M] K135: local vision service and grounding. ~4 h, GhostCLI/Codex. After: K29, K35. Files and identity test: docs/KESHERD.md, row K135.
+- ⬜ 23.12 cat 16 [M] K136: model download jobs and model router. ~4 h, GhostCLI/Codex. After: K29. Files and identity test: docs/KESHERD.md, row K136.
+- ⬜ 23.12 cat 16 [M] K137: Unity command line: build, run and test. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K137.
+- ⬜ 23.12 cat 16 [M] K138: Unity edit tools (write project files). ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K138.
+- ⬜ 23.12 cat 16 [M] K139: Unity read tools. ~5 h, GhostCLI/Codex. After: K30, K-G6. Files and identity test: docs/KESHERD.md, row K139.
+- ⬜ 23.12 cat 16 [M] K140: Unity project, meta and build scene checks. ~4 h, GhostCLI/Codex. After: K30. Files and identity test: docs/KESHERD.md, row K140.
+- ⬜ 23.12 cat 16 [M] K141: Unreal editor bridge. ~6 h, Claude. After: K35. Files and identity test: docs/KESHERD.md, row K141.
+- ⬜ 23.12 cat 16 [M] K142: Unreal install and plugin finding. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K142.
+- ⬜ 23.12 cat 16 [M] K143: Unreal tools and level tools. ~6 h, Claude. After: K35. Files and identity test: docs/KESHERD.md, row K143.
+- ⬜ 23.12 cat 16 [M] K144: Unreal project, build error, Niagara and lint checks. ~4 h, GhostCLI/Codex. After: K30. Files and identity test: docs/KESHERD.md, row K144.
+- ⬜ 23.12 cat 16 [M] K145: Godot command line, bridge and tools. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K145.
+- ⬜ 23.12 cat 16 [M] K146: game projects, index, checkpoints and web builds. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K146.
+- ⬜ 23.12 cat 16 [M] K147: 3D model mesh tools, first half. ~5 h, GhostCLI/Codex. After: K30. Files and identity test: docs/KESHERD.md, row K147.
+- ⬜ 23.12 cat 16 [M] K148: 3D model mesh tools, second half. ~5 h, GhostCLI/Codex. After: K30. Files and identity test: docs/KESHERD.md, row K148.
+- ⬜ 23.12 cat 16 [M] K149: OpenAI-compatible request building. ~4 h, GhostCLI/Codex. After: K33. Files and identity test: docs/KESHERD.md, row K149.
+- ⬜ 23.12 cat 16 [M] K150: OpenAI-compatible stream and answer parsing. ~4 h, GhostCLI/Codex. After: K33. Files and identity test: docs/KESHERD.md, row K150.
+- ⬜ 23.12 cat 16 [M] K151: Anthropic request building and cache marks. ~4 h, GhostCLI/Codex. After: K33. Files and identity test: docs/KESHERD.md, row K151.
+- ⬜ 23.12 cat 16 [M] K152: Anthropic stream and answer parsing. ~4 h, GhostCLI/Codex. After: K33. Files and identity test: docs/KESHERD.md, row K152.
+- ⬜ 23.12 cat 16 [M] K153: stream splitting: SSE, thinking, text tool calls, stable tools. ~4 h, GhostCLI/Codex. After: K33. Files and identity test: docs/KESHERD.md, row K153.
+- ⬜ 23.12 cat 16 [M] K154: provider registry, presets and model switch (no keys in code). ~4 h, Claude. After: K33. Files and identity test: docs/KESHERD.md, row K154.
+- ⬜ 23.12 cat 16 [S] K155: cache timing and rate limits. ~3 h, GhostCLI/Codex. After: K33. Files and identity test: docs/KESHERD.md, row K155.
+- ⬜ 23.12 cat 16 [M] K156: local engine and ComfyUI providers. ~4 h, GhostCLI/Codex. After: K33, K35. Files and identity test: docs/KESHERD.md, row K156.
+- ⬜ 23.12 cat 16 [M] K157: batch APIs and Gemini grounding (payloads only). ~4 h, GhostCLI/Codex. After: K33. Files and identity test: docs/KESHERD.md, row K157.
 
 ## Order of work by whole categories (Roee 28.11 11:42)
 **The one category list (Roee 14.12: one numbering, here only; HANDOFF and every report use these numbers). Same order
