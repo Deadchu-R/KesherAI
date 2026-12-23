@@ -111,3 +111,10 @@ test("the attempts log: cleaned, capped at 50, lines without addresses", () => {
   const [line] = attemptLines([{ at: Date.UTC(2026, 10, 27, 15, 50), via: "tailscale", ok: false, reason: "tailscale-off" }]);
   assert.equal(line, "2026-11-27T15:50:00Z tailscale fail tailscale-off");
 });
+
+test("connectTailscale: only a VPN that was off before is marked as turned on here", async () => {
+  const run = (answer: unknown) => connectTailscale({ plugin: { connect: async () => answer, open: async () => undefined }, probe: async () => true, wait: noWait });
+  assert.equal((await run({ wasOn: false })).turnedOn, true);
+  assert.equal((await run({ wasOn: true })).turnedOn, undefined, "her own VPN is left alone");
+  assert.equal((await run(undefined)).turnedOn, undefined, "not known: left alone");
+});

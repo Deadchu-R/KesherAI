@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- To see whether a VPN is already up before asking Tailscale to connect. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Android 11+ hides other apps unless they are named: the Tailscale app, to send it a broadcast and open it. -->
     <queries>
         <package android:name="com.tailscale.ipn" />

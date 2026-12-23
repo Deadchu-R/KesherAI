@@ -135,9 +135,11 @@ export async function connectTailscale(d) {
     const wait = d.wait ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
     let how = "none";
     let error;
+    let turnedOn = false;
     if (d.plugin) {
         try {
-            await d.plugin.connect();
+            const sent = await d.plugin.connect();
+            turnedOn = sent?.wasOn === false;
             how = "broadcast";
         }
         catch (e) {
@@ -157,9 +159,9 @@ export async function connectTailscale(d) {
         if (how !== "none" || i > 0)
             await wait(d.gapMs ?? 2500);
         if (await d.probe().catch(() => false))
-            return { how, reachable: true, ...(error && how === "opened" ? { error } : {}) };
+            return { how, reachable: true, ...(turnedOn ? { turnedOn } : {}), ...(error && how === "opened" ? { error } : {}) };
     }
-    return { how, reachable: false, ...(error ? { error } : {}) };
+    return { how, reachable: false, ...(turnedOn ? { turnedOn } : {}), ...(error ? { error } : {}) };
 }
 /** The most attempts kept. */
 export const ATTEMPTS_MAX = 50;

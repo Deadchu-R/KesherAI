@@ -170,8 +170,9 @@
     const out = sheet.querySelector("#cwResult");
     if (out) out.textContent = F("מבקש מ-Tailscale להתחבר ובודק שהמחשב עונה…", "Asking Tailscale to connect and checking that the PC answers…");
     const r = await W.connectTailscale({ plugin: Ts(), probe: async () => (await Promise.all(g.tsLinks.map((l) => probe(l, c.token, 3000)))).some((a) => a.ok) });
-    // KesherAI turned this VPN on, so it also turns it off (drawer.js). Opened in Tailscale's own app: hers, left alone.
-    if (r.how === "broadcast") localStorage.setItem("kesherai-ts-on", "1");
+    // Only a VPN that was off before and that KesherAI turned on is also turned off (drawer.js). One that was already
+    // up, or opened in Tailscale's own app, is hers and left alone.
+    if (r.turnedOn) localStorage.setItem("kesherai-ts-on", "1");
     record({ via: "tailscale", ok: r.reachable, reason: r.reachable ? "connected" : "tailscale-off" });
     if (r.reachable) { if (out) out.textContent = F("✓ Tailscale מחובר והמחשב עונה. פותח…", "✓ Tailscale is on and the PC answers. Opening…"); setTimeout(() => { close(); o.onRetry?.(); }, 800); return; }
     if (!out) return;

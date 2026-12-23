@@ -1,8 +1,12 @@
 package dev.kesherai.tailscale;
 
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -35,19 +39,24 @@ public class TailscalePlugin extends Plugin {
         call.resolve(out);
     }
 
-    /** Sends Tailscale's CONNECT_VPN broadcast to its receiver (explicit: only Tailscale gets it). */
+    /**
+     * Sends Tailscale's CONNECT_VPN broadcast to its receiver (explicit: only Tailscale gets it). Resolves with
+     * { wasOn: boolean }: whether a VPN was already up before (then it is the person's, and KesherAI leaves it on).
+     */
     @PluginMethod
     public void connect(PluginCall call) {
-        send(call, CONNECT);
+        JSObject out = new JSObject();
+        out.put("wasOn", vpnUp());
+        send(call, CONNECT, out);
     }
 
     /** Sends Tailscale's DISCONNECT_VPN broadcast: the phone's page calls it only for a VPN that KesherAI turned on. */
     @PluginMethod
     public void disconnect(PluginCall call) {
-        send(call, DISCONNECT);
+        send(call, DISCONNECT, new JSObject());
     }
 
-    private void send(PluginCall call, String action) {
+    private void send(PluginCall call, String action, JSObject out) {
         if (!isInstalled()) {
             call.reject("Tailscale is not installed", "NOT_INSTALLED");
             return;
@@ -56,7 +65,7 @@ public class TailscalePlugin extends Plugin {
             Intent intent = new Intent(action);
             intent.setComponent(new ComponentName(PACKAGE, RECEIVER));
             getContext().sendBroadcast(intent);
-            call.resolve();
+            call.resolve(out);
         } catch (Exception e) {
             call.reject("Could not ask Tailscale: " + e.getMessage(), "SEND_FAILED");
         }
@@ -73,6 +82,20 @@ public class TailscalePlugin extends Plugin {
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         getContext().startActivity(launch);
         call.resolve();
+    }
+
+    /** Whether any VPN is up now; true when it cannot be told (so a VPN is never turned off by mistake). */
+    private boolean vpnUp() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+            for (Network n : cm.getAllNetworks()) {
+                NetworkCapabilities caps = cm.getNetworkCapabilities(n);
+                if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return true;
+            }
+            return false;
+        } catch (Exception e) {
+            return true;
+        }
     }
 
     private boolean isInstalled() {

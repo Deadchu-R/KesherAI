@@ -184,6 +184,7 @@ export function shouldAutoTailscale(f: ConnectFacts, o: { atHome?: boolean; last
 
 /** The Android plugin's two calls (apps/android/plugins/tailscale): Tailscale's own broadcast, and opening its app. */
 export interface TailscalePlugin {
+  /** Resolves with `{ wasOn }`: whether a VPN was already up. */
   connect(): Promise<unknown>;
   open(): Promise<unknown>;
 }
@@ -192,6 +193,8 @@ export interface TailscalePlugin {
 export interface TailscaleResult {
   how: "broadcast" | "opened" | "none";
   reachable: boolean;
+  /** True only when no VPN was up before the broadcast: only then may KesherAI turn it off again. */
+  turnedOn?: boolean;
   error?: string;
 }
 
@@ -206,9 +209,11 @@ export async function connectTailscale(d: { plugin?: TailscalePlugin; probe: () 
   const wait = d.wait ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
   let how: TailscaleResult["how"] = "none";
   let error: string | undefined;
+  let turnedOn = false;
   if (d.plugin) {
     try {
-      await d.plugin.connect();
+      const sent = await d.plugin.connect();
+      turnedOn = (sent as { wasOn?: unknown } | undefined)?.wasOn === false;
       how = "broadcast";
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
@@ -224,9 +229,9 @@ export async function connectTailscale(d: { plugin?: TailscalePlugin; probe: () 
   for (let i = 0; i < tries; i++) {
     // Tailscale needs a few seconds to bring the tunnel up (longer when she has to tap Connect in its app).
     if (how !== "none" || i > 0) await wait(d.gapMs ?? 2500);
-    if (await d.probe().catch(() => false)) return { how, reachable: true, ...(error && how === "opened" ? { error } : {}) };
+    if (await d.probe().catch(() => false)) return { how, reachable: true, ...(turnedOn ? { turnedOn } : {}), ...(error && how === "opened" ? { error } : {}) };
   }
-  return { how, reachable: false, ...(error ? { error } : {}) };
+  return { how, reachable: false, ...(turnedOn ? { turnedOn } : {}), ...(error ? { error } : {}) };
 }
 
 /** One connection attempt in the phone's diagnostics log. */
