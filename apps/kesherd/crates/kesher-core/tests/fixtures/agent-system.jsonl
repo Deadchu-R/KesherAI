@@ -1,0 +1,32 @@
+{"fn":"specs","in":null,"out":[{"name":"check_tools","description":"Check which developer tools are installed on this computer and their versions: python, java, node, git, dotnet, cmake, go, rust, github (gh), ffmpeg, vscode. Use it before building or running code that needs one.","inputSchema":{"type":"object","properties":{"names":{"type":"array","items":{"type":"string"},"description":"Which to check. Default: all."}}}},{"name":"install_tool","description":"Install a developer tool on this computer with the system's package manager (winget on Windows, Homebrew on macOS, apt on Linux): python, java, node, git, dotnet, cmake, go, rust, github, ffmpeg, vscode. The user approves first. After installing, a new terminal may be needed before the command is found; check with check_tools.","inputSchema":{"type":"object","properties":{"name":{"type":"string","enum":["python","java","node","git","dotnet","cmake","go","rust","github","ffmpeg","vscode"],"description":"Which tool."}},"required":["name"]}},{"name":"web_fetch","description":"Open a public web page and read its text (documentation, articles, README files, API references). Returns the page's main text without menus and scripts, cut at about 2,500 tokens. Read a page only when the search snippets do not hold the answer.","inputSchema":{"type":"object","properties":{"url":{"type":"string","description":"The https:// address."}},"required":["url"]}},{"name":"download_file","description":"Download a file from the web into the project folder (an image, a dataset, a library file, an installer the user asked for). Do not run what you download without asking.","inputSchema":{"type":"object","properties":{"url":{"type":"string"},"path":{"type":"string","description":"Where to save it, relative to the project folder."}},"required":["url","path"]}}]}
+{"fn":"url","in":"https://Example.com","out":{"href":"https://example.com/","private":false}}
+{"fn":"url","in":"http://example.com:80/a b?q=1#frag","out":{"href":"http://example.com/a%20b?q=1","private":false}}
+{"fn":"url","in":"https://example.com:443/x","out":{"href":"https://example.com/x","private":false}}
+{"fn":"url","in":"https://example.com:8443/שלום","out":{"href":"https://example.com:8443/%D7%A9%D7%9C%D7%95%D7%9D","private":false}}
+{"fn":"url","in":"http://127.1/","out":{"href":"http://127.0.0.1/","private":true}}
+{"fn":"url","in":"http://2130706433/","out":{"href":"http://127.0.0.1/","private":true}}
+{"fn":"url","in":"http://0x7f.0.0.1/","out":{"href":"http://127.0.0.1/","private":true}}
+{"fn":"url","in":"http://0177.0.0.1/","out":{"href":"http://127.0.0.1/","private":true}}
+{"fn":"url","in":"http://8.8.8.8/","out":{"href":"http://8.8.8.8/","private":false}}
+{"fn":"url","in":"http://[::1]:5/","out":{"href":"http://[::1]:5/","private":true}}
+{"fn":"url","in":"http://[::FFFF:127.0.0.1]/","out":{"href":"http://[::ffff:7f00:1]/","private":true}}
+{"fn":"url","in":"http://[2001:DB8:0:0::1]/","out":{"href":"http://[2001:db8::1]/","private":false}}
+{"fn":"url","in":"http://localhost./","out":{"href":"http://localhost./","private":true}}
+{"fn":"url","in":"http://router/","out":{"href":"http://router/","private":true}}
+{"fn":"url","in":"http://a.internal/x","out":{"href":"http://a.internal/x","private":true}}
+{"fn":"url","in":"http://192.168.1.1/","out":{"href":"http://192.168.1.1/","private":true}}
+{"fn":"url","in":"https://example.com./p","out":{"href":"https://example.com./p","private":false}}
+{"fn":"join","in":"e","out":"https://example.com/a/b/e"}
+{"fn":"join","in":"/e","out":"https://example.com/e"}
+{"fn":"join","in":"../e","out":"https://example.com/a/e"}
+{"fn":"join","in":"./","out":"https://example.com/a/b/"}
+{"fn":"join","in":"..","out":"https://example.com/a/"}
+{"fn":"join","in":"../../../../e","out":"https://example.com/e"}
+{"fn":"join","in":"?x=2","out":"https://example.com/a/b/c?x=2"}
+{"fn":"join","in":"//other.org/p","out":"https://other.org/p"}
+{"fn":"join","in":"http://127.0.0.1/","out":"http://127.0.0.1/"}
+{"fn":"join","in":"g;h","out":"https://example.com/a/b/g;h"}
+{"fn":"join","in":"#top","out":"https://example.com/a/b/c?d=1"}
+{"fn":"site","in":"https://www.X.com/a","out":"x.com"}
+{"fn":"site","in":" docs.y.io ","out":"docs.y.io"}
+{"fn":"site","in":"http://z.org","out":"z.org"}

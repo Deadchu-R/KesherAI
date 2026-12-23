@@ -1,5 +1,5 @@
 //! agent/run.rs and agent/execute.rs against what the TypeScript's session does with a scripted model
-//! (tools/identity/fixtures/agent-run.ts). Usage events are not ported; approval and question ids are renamed.
+//! (tools/identity/fixtures/agent-run.ts). Usage events are compared where a case says so; approval and question ids are renamed.
 
 mod golden;
 
@@ -8,7 +8,9 @@ use std::sync::atomic::AtomicBool;
 
 use kesher_core::agent::api::*;
 use kesher_core::agent::execute::{Asker, CallInfo, Chat, Mode};
-use kesher_core::agent::run::{run, Limits};
+use kesher_core::agent::fit::Settings;
+use kesher_core::agent::run::{run_with, Gate, Limits, Options};
+use kesher_core::agent::usage::Meter;
 use kesher_core::json::{Value, Wire};
 
 struct Scripted {
@@ -86,7 +88,7 @@ impl EventSink for Sink {
 fn plain(event: &Value) -> Value {
     let Value::Obj(members) = event else { panic!("not an object") };
     let keep = |(k, v): &(String, Value)| match k.as_str() {
-        "seq" | "at" => None,
+        "seq" | "at" | "waitMs" | "writeMs" | "prefix" | "window" | "pruned" => None,
         "requestId" | "questionId" => Some((k.clone(), Value::text("id"))),
         _ => Some((k.clone(), v.clone())),
     };
@@ -117,24 +119,40 @@ fn same_as_typescript() {
         let mut person = User { decisions: strings(input.get("decisions")), answers: strings(input.get("answers")) };
         let mut sink = Sink::default();
         let now = || "2026-01-01T00:00:00.000Z".to_string();
+        let flag = |key: &str| input.get(key) == Some(&Value::Bool(true));
+        let mut gate_model = Scripted { replies: list(input.get("gate").and_then(|g| g.get("replies"))).into(), asked: vec![] };
+        let mut meter = Meter::default();
+        let untrusted = |_: &str| None;
         let messages = {
             let mut chat = Chat::new(mode, &mut tools, &mut person, &mut sink, &now);
             chat.messages.push(AgentMessage { role: Role::User, content: text.to_string(), tool_calls: None, tool_call_id: None, tool_name: None, images: None, original: None });
             chat.push("user", vec![("text", Value::text(text))], true);
-            let limits = Limits { max_steps: input.get("maxSteps").and_then(Value::as_f64).map_or(60, |n| n as usize), ..Limits::default() };
-            run(&mut chat, &mut model, &TOOLS, limits, &mut Vec::new, &AtomicBool::new(false));
+            let limits = Limits { max_steps: input.get("maxSteps").and_then(Value::as_f64).map_or(60, |n| n as usize), short_answers: flag("short").then_some(10), ..Limits::default() };
+            let settings = Settings { system_prompt: "sys", plan: false, shape: false, context_tokens: 16000.0, chars_per_token: 4.0, rewrite_step: false, masking: false, model_id: "m", stable_prefix: false, live_translate: false, untrusted: &untrusted };
+            let gate_tools: VecDeque<String> = strings(input.get("gate").and_then(|g| g.get("tools")));
+            let options = Options {
+                meter: flag("usage").then_some(&mut meter),
+                model_id: "m",
+                context: flag("context").then_some(settings),
+                gate: input.get("gate").map(|_| Gate { model: &mut gate_model, model_id: "g", tools: gate_tools.iter().cloned().collect() }),
+                send_files: false,
+            };
+            run_with(&mut chat, &mut model, &TOOLS, limits, options, &mut Vec::new, &AtomicBool::new(false));
             chat.messages
         };
         let told: Vec<Value> = sink.0.iter().map(|e| plain(&e.to_value())).collect();
-        let wanted: Vec<Value> = list(out.get("events")).iter().filter(|e| e.get("type").and_then(Value::as_str) != Some("usage")).map(plain).collect();
+        let wanted: Vec<Value> = list(out.get("events")).iter().map(plain).collect();
         for (i, (a, b)) in told.iter().zip(&wanted).enumerate() {
             assert_eq!(a.write(), b.write(), "{name}: event {i}");
         }
         assert_eq!(told.len(), wanted.len(), "{name}: events");
+        // What is sent carries the date; what is kept does not.
         let got: Vec<String> = messages.iter().map(|m| m.to_value().write()).collect();
         let want: Vec<String> = list(out.get("messages")).iter().map(|m| AgentMessage::from_value(m).unwrap().to_value().write()).collect();
         assert_eq!(got, want, "{name}: messages of {line}");
-        let asked: Vec<Value> = model.asked.iter().map(|n| Value::number((*n + 1) as f64)).collect(); // the TypeScript counts its system message
+        // The TypeScript counts its system message.
+        let system = usize::from(!flag("context"));
+        let asked: Vec<Value> = model.asked.iter().map(|n| Value::number((*n + system) as f64)).collect();
         assert_eq!(asked, list(out.get("asked")), "{name}: requests");
     }
 }

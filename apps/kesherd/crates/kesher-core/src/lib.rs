@@ -7,6 +7,8 @@
 //!
 //! - [`agent_files`]: the agent's read and list tools and their path roots (library only, no endpoint).
 //! - [`agent_rules`]: the agent's command parsing and permission rules (library only, no endpoint).
+//! - [`api`]: what a route moved from the app is written against; `port` holds those routes, collected by `build.rs`.
+//! - [`net::loopback`]: the HTTP and WebSocket client for programs on this computer only.
 //! - [`protocol`]: constants, request heads, JSON bodies, events, responses.
 //! - [`auth`]: loopback-only binding and the bearer token.
 //! - [`claude_sessions`]: Claude Code's session files with their titles (`/v1/claude-sessions`), read-only.
@@ -28,6 +30,7 @@
 //! - [`state`]: the SQLite file in the data directory (only with `--data-dir` or `KESHERD_DATA_DIR`).
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
 
+pub mod api;
 pub mod agent_files;
 pub mod agent_rules;
 pub mod agent;
@@ -42,6 +45,8 @@ pub mod git_state;
 pub mod launcher;
 pub mod line_order;
 pub mod log_patterns;
+pub mod net;
+mod port;
 pub mod protocol;
 pub mod providers;
 pub mod pty;

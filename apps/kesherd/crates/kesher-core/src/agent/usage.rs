@@ -1,6 +1,6 @@
 //! What a model call used (session.ts `recordUsage`, `learnRatio`, `watchPrefix`, `pinOutput`, and prefix-watch.ts):
 //! the usage event, the characters per token learned from the model, the stable prefix and the pinned results.
-//! Pruning and masking are budget.ts and projection.ts, not ported here.
+//! Pruning and masking are in [`super::budget`] and [`super::projection`].
 
 use std::collections::BTreeSet;
 

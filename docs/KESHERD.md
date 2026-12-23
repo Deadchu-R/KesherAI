@@ -305,6 +305,23 @@ You add two files and regenerate two. No list, `match` or `mod` line is edited b
 - **Answer keys** are `string`, `number`, `boolean`, or a list of one example object. Anything else needs a change in
   `tools/gen-kesherd-types.mjs` first.
 
+## A moved route (`src/port/`, K30)
+A route of the app that kesherd answers too keeps the app's own path (`/api/…`); it is not in `rpc-v1.json`.
+- **Add one:** a file in `crates/kesher-core/src/port/` with `pub(super) static ROUTES: &[Route]`
+  (`Route { method, pattern, handle }`, `:name` segments in the pattern). `build.rs` finds it; no other line changes.
+- **What it is written against** (`crate::api`): `Request` (head, path values, body), `Response`, `Json` (writes what
+  `JSON.stringify` writes) and `Host` (the app's data folder; config, roots, model turn, events and processes answer
+  "not available" until a route needs them). The checks are the endpoints' (no `Origin`, the token); a body is at most 1 MB.
+- **The app's side:** `askKesherdRoute` (`packages/core/src/kesherd-port.ts`). It names its data folder in
+  `x-kesher-data`, takes only a 200, and otherwise does the request itself, so a route answers `Response::declined()`
+  for anything it would read otherwise. The app's own checks of the caller run before it asks.
+
+## Work moved into kesherd: the history's read routes (`/api/history…`)
+The list and search, the phone's change feed and one item, from `history.db` (`port/history.rs`, on
+`store::history::SqliteHistory`). The app asks after its own checks of the caller, only while `kesherd.enabled` is on and
+its history is SQLite; writes stay in the app. A search that reads every item's text runs off the app's event loop (not
+measured). Not the same: a snippet never ends in half an emoji.
+
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
 1 s up to 60 s), given up on after a crash loop, left alone after a clean exit. `/v1/status` then shows its real
@@ -364,30 +381,30 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | Item | Area | What | Size | Hours | Owner | After |
 |---|---|---|---|---|---|---|
 | K1 | Server | shared JSON reader moved out of sessions_usage.rs | S | 2 | GhostCLI | K25, K30 |
-| K2 | Server | one module per endpoint, so routing.rs and server.rs stop being shared files | M | 4 | Claude | K10, K25, K30 |
+| K2 | Server | one module per endpoint, so routing.rs and server.rs stop being shared files (built) | M | 4 | Claude | K10, K25, K30 |
 | K3 | Server | POST with a JSON body: size caps, time limits, one reader | M | 4 | Claude | K30 |
 | K4 | Server | measure the event-loop stall of the app's routes and list the next ten to move | S | 3 | GhostCLI | - |
 | K5 | Server | kesherd serves the built web files on loopback behind the token | M | 4 | Claude | K30 |
-| K6 | Storage | history.db read and search endpoint (rusqlite) with the TypeScript as fallback | M | 5 | GhostCLI | K31 |
-| K7 | Storage | history writes and deletions (change numbers, tombstones) | M | 5 | Claude | K31 |
-| K8 | Storage | the chat list read from the chat files | M | 5 | GhostCLI | K25, K31 |
-| K9 | Storage | chat file writes (atomic, gzipped, same format) | M | 5 | Claude | K31 |
+| K6 | Storage | history.db read and search endpoint (rusqlite) with the TypeScript as fallback (built) | M | 5 | GhostCLI | K31 |
+| K7 | Storage | history writes and deletions (change numbers, tombstones) (built) | M | 5 | Claude | K31 |
+| K8 | Storage | the chat list read from the chat files (built) | M | 5 | GhostCLI | K25, K31 |
+| K9 | Storage | chat file writes (atomic, gzipped, same format) (built) | M | 5 | Claude | K31 |
 | K10 | Tasks | task queue and saved state in kesherd (being built) | M | 6 | Claude | - |
 | K11 | Tasks | task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module | S | 3 | GhostCLI | - |
-| K12 | Tasks | queue and policy decisions (inbox-queue.ts, inbox-policy.ts) | M | 6 | Claude | K29 |
-| K13 | Tasks | the process runner for task executors | M | 6 | Claude | K29 |
-| K14 | Agent | the agent's file read and list tools with the same path roots | M | 4 | Claude | K25, K30 |
+| K12 | Tasks | queue and policy decisions (inbox-queue.ts, inbox-policy.ts) (built) | M | 6 | Claude | K29 |
+| K13 | Tasks | the process runner for task executors (built) | M | 6 | Claude | K29 |
+| K14 | Agent | the agent's file read and list tools with the same path roots (built) | M | 4 | Claude | K25, K30 |
 | K15 | Agent | the command output filter (output-filter.ts) as a kesher-core module | M | 4 | GhostCLI | - |
-| K16 | Agent | context budget and projection (budget.ts, projection.ts) as a kesher-core module | M | 6 | GhostCLI | - |
-| K17 | Agent | command parsing and permission rules (command-parse.ts, permissions.ts, desktop-risk.ts) | M | 6 | Claude | - |
-| K18 | Agent | run_command through kesherd's terminal host | M | 6 | Claude | K31 |
-| K19 | Engines | log pattern grouping (log-reader.ts) as a kesher-core module | M | 4 | GhostCLI | K-G7 |
+| K16 | Agent | context budget and projection (budget.ts, projection.ts) as a kesher-core module (built) | M | 6 | GhostCLI | - |
+| K17 | Agent | command parsing and permission rules (command-parse.ts, permissions.ts, desktop-risk.ts) (built) | M | 6 | Claude | - |
+| K18 | Agent | run_command through kesherd's terminal host (built) | M | 6 | Claude | K31 |
+| K19 | Engines | log pattern grouping (log-reader.ts) as a kesher-core module (built) | M | 4 | GhostCLI | K-G7 |
 | K20 | Engines | endpoints and TypeScript fallback for the Rust parsers | S | 3 | GhostCLI | K30, K-G5, K-G6, K-G7 |
-| K21 | Engines | supervision of the local model servers with the launcher | M | 6 | Claude | K29 |
+| K21 | Engines | supervision of the local model servers with the launcher (built) | M | 6 | Claude | K29 |
 | K22 | Hub links | list the new crates the port needs (TLS, crypto, randomness, zip, images, WebSocket client) | S | 2 | Claude | - |
 | K23 | Hub links | hub client framing and end-to-end encryption (waits for crates) | M | 6 | Claude | K22, K3 |
 | K24 | Hub links | provider streaming over HTTPS (keys stay protected) (waits for crates) | M | 6 | Claude | K22, K33 |
-| K25 | Server | the next measured hot spot (read-only search and scan) into kesherd (being built) | M | 5 | Claude | - |
+| K25 | Server | the next measured hot spot (read-only search and scan) into kesherd (built) | M | 5 | Claude | - |
 | K26 | Other crates | tests and clippy hardening of disk-scan, the Companion tray and remote capture (being built) | M | 4 | Claude | - |
 | K27 | Other crates | review the disk scanner's unsafe Windows calls and MFT parsing of bad input | S | 3 | Claude | K26 |
 | K28 | Other crates | review the capture binding's unsafe code and the tray's protocol input | S | 3 | Claude | K26 |
@@ -402,6 +419,19 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 
 #### The second split: routes, agent loop, engines, providers
 129 more items (K29 to K157), about 562 agent-hours (Claude 406, GhostCLI and Codex 156).
+
+**Built so far (23.12).** A row's What column ends in "(built)" or "(part built)"; a row without either is not
+built or was not checked. "Built" means the Rust library is in `kesher-core`; most of it is not yet connected, and
+starting programs, downloads and sending with keys often stays in TypeScript. Part built, and what is left:
+
+- K105: the choice of the next executor, the handoff notes (leak guard), Codex gates.
+- K129, K130, K131, K133: the parts that run programs, download or ask the running engine.
+- K136: the download job list (waits for K126).
+- K137: Unity's saved graph copies, offline change queue and sync, status, installs, the live window.
+- K139: unity_status, the screenshot and unity-fast.
+- K141: Blueprint lists and graphs for the page (with pending changes shown), new Blueprints, closing, play.
+- K143: status, compile, Python, open, package, plugins and porting, the Niagara tools, the approval cards' previews.
+- K146: the project index, the Unity project menu, the listening server of web builds.
 
 **Where the files go** (all under `apps/kesherd/crates/kesher-core/src/`): `port/` routes, `store/`, `tasks/`,
 `agent/`, `providers/`, `engines/`, `games/`, `appauth/`, `net/`. K30 creates these folders with a `build.rs` that lists
@@ -420,13 +450,13 @@ in its own place (a file and its fixtures) and no shared file.
 #### Interfaces first
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K29 | task chain interfaces: traits and types for store, scheduling, process runner and engine supervision, each with a fake | S | 2 | Claude | tasks/api.rs | inbox-queue.ts, inbox-policy.ts, inbox-runner.ts (types only), llama-procs.ts (types only) | cargo tests over the fakes; TypeScript fixtures round-trip through the types | - |
-| K30 | endpoint interfaces: Request, Response, Json value and writer, Host trait (data folder, config, roots, model turn, events, processes), folders whose modules register themselves (build.rs, std only) | S | 3 | Claude | api.rs, build.rs, port/ | routes/quick-body.ts, sse.ts, services.ts (shape only) | a sample module is picked up with no edit to lib.rs; Json writer output equals JSON.stringify on golden values | - |
-| K31 | storage and command interfaces: HistoryStore, ChatStore, CommandPolicy, CommandHost traits with fakes | S | 2 | Claude | store/api.rs, agent/command_api.rs | history-db.ts, conversations.ts, permissions.ts, shell.ts (types only) | cargo tests over the fakes; TypeScript fixtures round-trip | - |
-| K32 | agent loop interfaces: ModelTurn, ToolRunner, EventSink, UndoStore, message and event types | S | 2 | Claude | agent/api.rs | agent/src/session.ts (types only), context.ts | recorded event JSON parses and writes back byte for byte | - |
-| K33 | provider interfaces: Provider trait, chat request, stream event and tool call types, transport trait | S | 2 | Claude | providers/api.rs | providers/src/provider.ts, index.ts, tool-args.ts | fixtures of every type round-trip byte for byte | - |
-| K34 | identity harness: one synthetic data folder, the same requests to the TypeScript app and to kesherd, normalized comparison of status, body and files; golden fixture writer and reader | M | 4 | GhostCLI/Codex | tools/identity/ (run.mjs, golden.mjs), tests/golden.rs | server.ts (inject), existing kesherd fallbacks | the harness passes on /v1/chat-search and fails on a planted difference | - |
-| K35 | plain HTTP and WebSocket client for loopback only (engines, Unity, Unreal, ComfyUI), std | S | 3 | Claude | net/loopback.rs | providers/src/local-engine.ts, unreal-bridge.ts (connect part) | a recorded fake server sees the same request lines and bodies; a non-loopback address is refused | K30 |
+| K29 | task chain interfaces: traits and types for store, scheduling, process runner and engine supervision, each with a fake (built) | S | 2 | Claude | tasks/api.rs | inbox-queue.ts, inbox-policy.ts, inbox-runner.ts (types only), llama-procs.ts (types only) | cargo tests over the fakes; TypeScript fixtures round-trip through the types | - |
+| K30 | endpoint interfaces: Request, Response, Json value and writer, Host trait (data folder, config, roots, model turn, events, processes), folders whose modules register themselves (build.rs, std only) (built) | S | 3 | Claude | api.rs, build.rs, port/ | routes/quick-body.ts, sse.ts, services.ts (shape only) | a sample module is picked up with no edit to lib.rs; Json writer output equals JSON.stringify on golden values | - |
+| K31 | storage and command interfaces: HistoryStore, ChatStore, CommandPolicy, CommandHost traits with fakes (built) | S | 2 | Claude | store/api.rs, agent/command_api.rs | history-db.ts, conversations.ts, permissions.ts, shell.ts (types only) | cargo tests over the fakes; TypeScript fixtures round-trip | - |
+| K32 | agent loop interfaces: ModelTurn, ToolRunner, EventSink, UndoStore, message and event types (built) | S | 2 | Claude | agent/api.rs | agent/src/session.ts (types only), context.ts | recorded event JSON parses and writes back byte for byte | - |
+| K33 | provider interfaces: Provider trait, chat request, stream event and tool call types, transport trait (built) | S | 2 | Claude | providers/api.rs | providers/src/provider.ts, index.ts, tool-args.ts | fixtures of every type round-trip byte for byte | - |
+| K34 | identity harness: one synthetic data folder, the same requests to the TypeScript app and to kesherd, normalized comparison of status, body and files; golden fixture writer and reader (built) | M | 4 | GhostCLI/Codex | tools/identity/ (run.mjs, golden.mjs), tests/golden.rs | server.ts (inject), existing kesherd fallbacks | the harness passes on /v1/chat-search and fails on a planted difference | - |
+| K35 | plain HTTP and WebSocket client for loopback only (engines, Unity, Unreal, ComfyUI), std (built) | S | 3 | Claude | net/loopback.rs | providers/src/local-engine.ts, unreal-bridge.ts (connect part) | a recorded fake server sees the same request lines and bodies; a non-loopback address is refused | K30 |
 
 #### Routes: chats
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
@@ -536,79 +566,79 @@ in its own place (a file and its fixtures) and no shared file.
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
 | K104 | join store, scheduling, runner and supervision and replay one task end to end | M | 6 | Claude | tasks/run.rs | inbox-runner.ts | one fixture task: same states, events and files as TypeScript | K10, K12, K13, K21 |
-| K105 | the rest of inbox-runner decisions: retries, failures, handoff, review | M | 6 | GhostCLI/Codex | tasks/outcome.rs | inbox-runner.ts, task-failure.ts, task-handoff.ts, task-review.ts (shared) | golden per function | K29 |
+| K105 | the rest of inbox-runner decisions: retries, failures, handoff, review (part built) | M | 6 | GhostCLI/Codex | tasks/outcome.rs | inbox-runner.ts, task-failure.ts, task-handoff.ts, task-review.ts (shared) | golden per function | K29 |
 
 #### Agent
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K106 | message text helpers of the loop | M | 4 | GhostCLI/Codex | agent/text.rs | session.ts (top helpers, language notes, todayLine, failureKey, askItems, gateView, lineDelta) | golden per function | K32 |
-| K107 | approvals, questions and grants | M | 5 | Claude | agent/approvals.rs | session.ts (approve, relayApproval, answer, handOver) | same events for scripted decisions | K32 |
-| K108 | run diff, undo and change journal | M | 5 | Claude | agent/undo.rs | session.ts (receipt, runDiff, undoRun, undoRunHunk, rememberChange) | golden files before and after | K32 |
-| K109 | usage, prefix watch, masking, pruning and pins | M | 4 | GhostCLI/Codex | agent/usage.rs | session.ts (recordUsage, watchPrefix, pruned), prefix-watch.ts | golden: same numbers and same sent messages | K32 |
-| K110 | verification, unfinished-run nudges and review brief | M | 3 | GhostCLI/Codex | agent/finish.rs | session.ts (verificationOfRun, unfinished, reviewBrief), reviewer.ts | golden per function | K32 |
-| K111 | context fitting and compaction | M | 5 | GhostCLI/Codex | agent/fit.rs | session.ts (fitContext, fitView, stabilize, compactNow) | golden: byte-identical sent messages | K32, K16 |
-| K112 | message routing, tool loading and tool list | M | 4 | GhostCLI/Codex | agent/routing.rs | session.ts (routeMessage, specs, loadTool, askGate), search-query.ts | golden: same tool list and notes | K32 |
-| K113 | the run loop: model turn, retries, broken formats, steering, stop | M | 6 | Claude | agent/run.rs | session.ts (run, send, stop, injectSteers, recoverBrokenFormat) | scripted model: same event stream | K32 |
-| K114 | tool call execution, permissions per call, parallel calls | M | 6 | Claude | agent/execute.rs | session.ts (execute, executeTogether, repairBrokenArguments, runDirect) | scripted tools: same events and results | K32 |
-| K115 | external agents and team turns | M | 4 | Claude | agent/external.rs | session.ts (runExternal, askTeammate), acp-server.ts | fake agent: same protocol lines | K32 |
-| K116 | write and edit tools | M | 5 | Claude | agent/tools_write.rs | tools.ts (write, edit), workspace.ts, build.ts | golden files; refused paths compared | K32 |
-| K117 | taint tracking, public address checks and desktop system tools | M | 6 | Claude | agent/safety.rs | taint.ts, public-url.ts, system-tools.ts | golden per function | K32 |
-| K118 | code intelligence tool | M | 5 | GhostCLI/Codex | agent/code_intel.rs | code-intel.ts, unreal-cpp-check.ts | same answers on a made-up project | K32 |
-| K119 | turn shape, effort, distill, read memo, context | M | 5 | GhostCLI/Codex | agent/shape.rs | turn-shape.ts, effort.ts, distill.ts, read-memo.ts, context.ts | golden per function | K32 |
-| K120 | team: debate, fan-out and role reports | M | 4 | GhostCLI/Codex | agent/team.rs | debate.ts, fanout.ts, role-report.ts | scripted models: same outputs | K32 |
-| K121 | prompt, path rules, answer links and send file | M | 4 | GhostCLI/Codex | agent/prompt.rs | prompt.ts, path-rules.ts, answer-links.ts, send-file.ts | golden: byte-identical prompt | K32 |
-| K122 | web search result parsing and ranking (HTTPS fetch excluded) | M | 4 | GhostCLI/Codex | agent/web_parse.rs | web-search.ts (parsing) | golden from saved synthetic pages | K32 |
+| K106 | message text helpers of the loop (built) | M | 4 | GhostCLI/Codex | agent/text.rs | session.ts (top helpers, language notes, todayLine, failureKey, askItems, gateView, lineDelta) | golden per function | K32 |
+| K107 | approvals, questions and grants (built) | M | 5 | Claude | agent/approvals.rs | session.ts (approve, relayApproval, answer, handOver) | same events for scripted decisions | K32 |
+| K108 | run diff, undo and change journal (built) | M | 5 | Claude | agent/undo.rs | session.ts (receipt, runDiff, undoRun, undoRunHunk, rememberChange) | golden files before and after | K32 |
+| K109 | usage, prefix watch, masking, pruning and pins (built) | M | 4 | GhostCLI/Codex | agent/usage.rs | session.ts (recordUsage, watchPrefix, pruned), prefix-watch.ts | golden: same numbers and same sent messages | K32 |
+| K110 | verification, unfinished-run nudges and review brief (built) | M | 3 | GhostCLI/Codex | agent/finish.rs | session.ts (verificationOfRun, unfinished, reviewBrief), reviewer.ts | golden per function | K32 |
+| K111 | context fitting and compaction (built) | M | 5 | GhostCLI/Codex | agent/fit.rs | session.ts (fitContext, fitView, stabilize, compactNow) | golden: byte-identical sent messages | K32, K16 |
+| K112 | message routing, tool loading and tool list (built) | M | 4 | GhostCLI/Codex | agent/routing.rs | session.ts (routeMessage, specs, loadTool, askGate), search-query.ts | golden: same tool list and notes | K32 |
+| K113 | the run loop: model turn, retries, broken formats, steering, stop (built) | M | 6 | Claude | agent/run.rs | session.ts (run, send, stop, injectSteers, recoverBrokenFormat) | scripted model: same event stream | K32 |
+| K114 | tool call execution, permissions per call, parallel calls (built) | M | 6 | Claude | agent/execute.rs | session.ts (execute, executeTogether, repairBrokenArguments, runDirect) | scripted tools: same events and results | K32 |
+| K115 | external agents and team turns (built) | M | 4 | Claude | agent/external.rs | session.ts (runExternal, askTeammate), acp-server.ts | fake agent: same protocol lines | K32 |
+| K116 | write and edit tools (built) | M | 5 | Claude | agent/tools_write.rs | tools.ts (write, edit), workspace.ts, build.ts | golden files; refused paths compared | K32 |
+| K117 | taint tracking, public address checks and desktop system tools (built) | M | 6 | Claude | agent/safety.rs | taint.ts, public-url.ts, system-tools.ts | golden per function | K32 |
+| K118 | code intelligence tool (built) | M | 5 | GhostCLI/Codex | agent/code_intel.rs | code-intel.ts, unreal-cpp-check.ts | same answers on a made-up project | K32 |
+| K119 | turn shape, effort, distill, read memo, context (built) | M | 5 | GhostCLI/Codex | agent/shape.rs | turn-shape.ts, effort.ts, distill.ts, read-memo.ts, context.ts | golden per function | K32 |
+| K120 | team: debate, fan-out and role reports (built) | M | 4 | GhostCLI/Codex | agent/team.rs | debate.ts, fanout.ts, role-report.ts | scripted models: same outputs | K32 |
+| K121 | prompt, path rules, answer links and send file (built) | M | 4 | GhostCLI/Codex | agent/prompt.rs | prompt.ts, path-rules.ts, answer-links.ts, send-file.ts | golden: byte-identical prompt | K32 |
+| K122 | web search result parsing and ranking (HTTPS fetch excluded) (built) | M | 4 | GhostCLI/Codex | agent/web_parse.rs | web-search.ts (parsing) | golden from saved synthetic pages | K32 |
 | K123 | office and document readers (zip) (waits for a crate) | M | 5 | GhostCLI/Codex | agent/documents.rs | office.ts, documents.ts | golden on made-up files | K32 |
 
 #### Engines
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K124 | llama.cpp arguments, presets and load settings | M | 5 | GhostCLI/Codex | engines/llama_args.rs | llamacpp.ts (arguments, presets) | golden: same argv | K29 |
-| K125 | llama.cpp health, status, logs and errors | M | 4 | GhostCLI/Codex | engines/llama_status.rs | llamacpp.ts (status, log parsing) | golden on synthetic logs | K29 |
+| K124 | llama.cpp arguments, presets and load settings (built) | M | 5 | GhostCLI/Codex | engines/llama_args.rs | llamacpp.ts (arguments, presets) | golden: same argv | K29 |
+| K125 | llama.cpp health, status, logs and errors (built) | M | 4 | GhostCLI/Codex | engines/llama_status.rs | llamacpp.ts (status, log parsing) | golden on synthetic logs | K29 |
 | K126 | GGUF header and model folder scan | M | 4 | GhostCLI/Codex | engines/gguf.rs | gguf.ts, gguf-scan.ts, model-scan.ts | same result on made-up model files | - |
-| K127 | graphics card list and watch | M | 4 | Claude | engines/gpus.rs | gpus.ts, gpu-watch.ts | fake nvidia-smi: same list | K29 |
-| K128 | graphics card guard (stops programs) | M | 6 | Claude | engines/gpu_guard.rs | gpu-guard.ts | fake programs: same decisions | K29 |
-| K129 | heavy job gate, routing and queues | M | 6 | Claude | engines/heavy.rs | heavy-gate.ts, heavy-jobs.ts, heavy-route.ts, heavy-app.ts, heavy-folder.ts | golden: same order and decisions | K29 |
-| K130 | image engine (sd.cpp) arguments, run and progress | M | 5 | Claude | engines/sdcpp.rs | sdcpp.ts | fake program: same argv and progress | K29 |
-| K131 | speech engines: whisper, Kokoro and Hebrew voice | M | 5 | Claude | engines/speech.rs | whisper.ts, kokoro.ts, hebrew-tts.ts | fake programs: same argv and answers | K29 |
-| K132 | side engine, quick engines and runtimes | M | 4 | Claude | engines/side.rs | side-engine.ts, quick-engines.ts, runtimes.ts | fake programs: same starts and stops | K29 |
-| K133 | ComfyUI flows and edit graphs | M | 5 | GhostCLI/Codex | engines/comfy_flows.rs | comfy-flows.ts, comfy-edit.ts | golden: same graph JSON | K29 |
-| K134 | ComfyUI jobs and manager | M | 5 | Claude | engines/comfy_jobs.rs | comfy-jobs.ts, comfy-manager.ts | fake ComfyUI: same calls | K29, K35 |
-| K135 | local vision service and grounding | M | 4 | GhostCLI/Codex | engines/vision.rs | vision-service.ts, vision-local.ts, vision-ground.ts | fake server: same requests and answers | K29, K35 |
-| K136 | model download jobs and model router | M | 4 | GhostCLI/Codex | engines/jobs.rs | model-jobs.ts, model-router.ts, model-gone.ts | golden: same states and choice | K29 |
+| K127 | graphics card list and watch (built) | M | 4 | Claude | engines/gpus.rs | gpus.ts, gpu-watch.ts | fake nvidia-smi: same list | K29 |
+| K128 | graphics card guard (stops programs) (built) | M | 6 | Claude | engines/gpu_guard.rs | gpu-guard.ts | fake programs: same decisions | K29 |
+| K129 | heavy job gate, routing and queues (part built) | M | 6 | Claude | engines/heavy.rs | heavy-gate.ts, heavy-jobs.ts, heavy-route.ts, heavy-app.ts, heavy-folder.ts | golden: same order and decisions | K29 |
+| K130 | image engine (sd.cpp) arguments, run and progress (part built) | M | 5 | Claude | engines/sdcpp.rs | sdcpp.ts | fake program: same argv and progress | K29 |
+| K131 | speech engines: whisper, Kokoro and Hebrew voice (part built) | M | 5 | Claude | engines/speech.rs | whisper.ts, kokoro.ts, hebrew-tts.ts | fake programs: same argv and answers | K29 |
+| K132 | side engine, quick engines and runtimes (built) | M | 4 | Claude | engines/side.rs | side-engine.ts, quick-engines.ts, runtimes.ts | fake programs: same starts and stops | K29 |
+| K133 | ComfyUI flows and edit graphs (part built) | M | 5 | GhostCLI/Codex | engines/comfy_flows.rs | comfy-flows.ts, comfy-edit.ts | golden: same graph JSON | K29 |
+| K134 | ComfyUI jobs and manager (built) | M | 5 | Claude | engines/comfy_jobs.rs | comfy-jobs.ts, comfy-manager.ts | fake ComfyUI: same calls | K29, K35 |
+| K135 | local vision service and grounding (built) | M | 4 | GhostCLI/Codex | engines/vision.rs | vision-service.ts, vision-local.ts, vision-ground.ts | fake server: same requests and answers | K29, K35 |
+| K136 | model download jobs and model router (part built) | M | 4 | GhostCLI/Codex | engines/jobs.rs | model-jobs.ts, model-router.ts, model-gone.ts | golden: same states and choice | K29 |
 
 #### Game engines
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K137 | Unity command line: build, run and test | M | 6 | Claude | games/unity_cli.rs | unity-cli.ts, unity-running.ts, unity-compile.ts | fake Unity: same argv and report | K30 |
-| K138 | Unity edit tools (write project files) | M | 6 | Claude | games/unity_edit.rs | unity-edit-tools.ts, unity-asset-write.ts, unity-probuilder-tool.ts | golden files before and after | K30 |
-| K139 | Unity read tools | M | 5 | GhostCLI/Codex | games/unity_read.rs | unity-tools.ts, unity-fast.ts, unity-fast-tools.ts, unity-vfx-read.ts | same answers on a made-up project | K30, K-G6 |
-| K140 | Unity project, meta and build scene checks | M | 4 | GhostCLI/Codex | games/unity_checks.rs | unity-project-check.ts, unity-meta-check.ts, unity-build-scenes-check.ts | golden on a made-up project | K30 |
-| K141 | Unreal editor bridge | M | 6 | Claude | games/unreal_bridge.rs | unreal-bridge.ts | fake editor: same messages | K35 |
-| K142 | Unreal install and plugin finding | M | 5 | Claude | games/unreal_install.rs | unreal-install.ts, unreal-plugins.ts | made-up install tree: same answer | K30 |
-| K143 | Unreal tools and level tools | M | 6 | Claude | games/unreal_tools.rs | unreal-tools.ts, unreal-level-tools.ts | fake editor: same calls | K35 |
-| K144 | Unreal project, build error, Niagara and lint checks | M | 4 | GhostCLI/Codex | games/unreal_checks.rs | unreal-project-check.ts, unreal-build-errors.ts, unreal-niagara-check.ts, unreal-lint.ts, unreal-profile.ts, unreal-assets.ts | golden on made-up files | K30 |
-| K145 | Godot command line, bridge and tools | M | 6 | Claude | games/godot.rs | godot-cli.ts, godot-bridge.ts, godot-tools.ts, godot-fast.ts, godot-project-check.ts, godot-classdb.ts | fake Godot: same argv and answers | K30 |
-| K146 | game projects, index, checkpoints and web builds | M | 6 | Claude | games/projects.rs | game-projects.ts, game-index.ts, game-checkpoints.ts, web-builds.ts, web-build-server.ts | same files and answers on a made-up project | K30 |
-| K147 | 3D model mesh tools, first half | M | 5 | GhostCLI/Codex | games/mesh_a.rs | model-uv-tool.ts, model-unwrap-tool.ts, model-lod-tool.ts, model-seams.ts, model-clean-tool.ts | byte-identical GLB on made-up models | K30 |
-| K148 | 3D model mesh tools, second half | M | 5 | GhostCLI/Codex | games/mesh_b.rs | model-bones-tool.ts, model-subdivide-tool.ts, model-collision-tool.ts, model-solidify-tool.ts, model-origin-tool.ts, model-glb-edit.ts | byte-identical GLB on made-up models | K30 |
+| K137 | Unity command line: build, run and test (part built) | M | 6 | Claude | games/unity_cli.rs | unity-cli.ts, unity-running.ts, unity-compile.ts | fake Unity: same argv and report | K30 |
+| K138 | Unity edit tools (write project files) (built) | M | 6 | Claude | games/unity_edit.rs | unity-edit-tools.ts, unity-asset-write.ts, unity-probuilder-tool.ts | golden files before and after | K30 |
+| K139 | Unity read tools (part built) | M | 5 | GhostCLI/Codex | games/unity_read.rs | unity-tools.ts, unity-fast.ts, unity-fast-tools.ts, unity-vfx-read.ts | same answers on a made-up project | K30, K-G6 |
+| K140 | Unity project, meta and build scene checks (built) | M | 4 | GhostCLI/Codex | games/unity_checks.rs | unity-project-check.ts, unity-meta-check.ts, unity-build-scenes-check.ts | golden on a made-up project | K30 |
+| K141 | Unreal editor bridge (part built) | M | 6 | Claude | games/unreal_bridge.rs | unreal-bridge.ts | fake editor: same messages | K35 |
+| K142 | Unreal install and plugin finding (built) | M | 5 | Claude | games/unreal_install.rs | unreal-install.ts, unreal-plugins.ts | made-up install tree: same answer | K30 |
+| K143 | Unreal tools and level tools (part built) | M | 6 | Claude | games/unreal_tools.rs | unreal-tools.ts, unreal-level-tools.ts | fake editor: same calls | K35 |
+| K144 | Unreal project, build error, Niagara and lint checks (built) | M | 4 | GhostCLI/Codex | games/unreal_checks.rs | unreal-project-check.ts, unreal-build-errors.ts, unreal-niagara-check.ts, unreal-lint.ts, unreal-profile.ts, unreal-assets.ts | golden on made-up files | K30 |
+| K145 | Godot command line, bridge and tools (built) | M | 6 | Claude | games/godot.rs | godot-cli.ts, godot-bridge.ts, godot-tools.ts, godot-fast.ts, godot-project-check.ts, godot-classdb.ts | fake Godot: same argv and answers | K30 |
+| K146 | game projects, index, checkpoints and web builds (part built) | M | 6 | Claude | games/projects.rs | game-projects.ts, game-index.ts, game-checkpoints.ts, web-builds.ts, web-build-server.ts | same files and answers on a made-up project | K30 |
+| K147 | 3D model mesh tools, first half (built) | M | 5 | GhostCLI/Codex | games/mesh_a.rs | model-uv-tool.ts, model-unwrap-tool.ts, model-lod-tool.ts, model-seams.ts, model-clean-tool.ts | byte-identical GLB on made-up models | K30 |
+| K148 | 3D model mesh tools, second half (built) | M | 5 | GhostCLI/Codex | games/mesh_b.rs | model-bones-tool.ts, model-subdivide-tool.ts, model-collision-tool.ts, model-solidify-tool.ts, model-origin-tool.ts, model-glb-edit.ts | byte-identical GLB on made-up models | K30 |
 
 #### Providers
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K149 | OpenAI-compatible request building | M | 4 | GhostCLI/Codex | providers/openai_request.rs | openai-compatible.ts (request) | golden: byte-identical request JSON | K33 |
-| K150 | OpenAI-compatible stream and answer parsing | M | 4 | GhostCLI/Codex | providers/openai_stream.rs | openai-compatible.ts (parsing) | recorded streams: same events | K33 |
-| K151 | Anthropic request building and cache marks | M | 4 | GhostCLI/Codex | providers/anthropic_request.rs | anthropic.ts (request) | golden: byte-identical request JSON | K33 |
-| K152 | Anthropic stream and answer parsing | M | 4 | GhostCLI/Codex | providers/anthropic_stream.rs | anthropic.ts (parsing) | recorded streams: same events | K33 |
-| K153 | stream splitting: SSE, thinking, text tool calls, stable tools | M | 4 | GhostCLI/Codex | providers/stream.rs | sse.ts, think-split.ts, text-tool-calls.ts, stable-tools.ts, tool-args.ts | recorded streams cut at random places: same events | K33 |
-| K154 | provider registry, presets and model switch (no keys in code) | M | 4 | Claude | providers/registry.rs | registry.ts, presets.ts, model-switch.ts | golden: same provider and headers with fake keys | K33 |
-| K155 | cache timing and rate limits | S | 3 | GhostCLI/Codex | providers/cache.rs | cache-ttl.ts, cache-keeper.ts, rate-limit.ts | golden with a fake clock | K33 |
-| K156 | local engine and ComfyUI providers | M | 4 | GhostCLI/Codex | providers/local.rs | local-engine.ts, comfyui.ts, comfy-progress.ts | fake server: same requests and events | K33, K35 |
-| K157 | batch APIs and Gemini grounding (payloads only) | M | 4 | GhostCLI/Codex | providers/batch.rs | batch.ts, batch-anthropic.ts, batch-gemini.ts, gemini-grounding.ts | golden: same payloads and parsed results | K33 |
+| K149 | OpenAI-compatible request building (built) | M | 4 | GhostCLI/Codex | providers/openai_request.rs | openai-compatible.ts (request) | golden: byte-identical request JSON | K33 |
+| K150 | OpenAI-compatible stream and answer parsing (built) | M | 4 | GhostCLI/Codex | providers/openai_stream.rs | openai-compatible.ts (parsing) | recorded streams: same events | K33 |
+| K151 | Anthropic request building and cache marks (built) | M | 4 | GhostCLI/Codex | providers/anthropic_request.rs | anthropic.ts (request) | golden: byte-identical request JSON | K33 |
+| K152 | Anthropic stream and answer parsing (built) | M | 4 | GhostCLI/Codex | providers/anthropic_stream.rs | anthropic.ts (parsing) | recorded streams: same events | K33 |
+| K153 | stream splitting: SSE, thinking, text tool calls, stable tools (built) | M | 4 | GhostCLI/Codex | providers/stream.rs | sse.ts, think-split.ts, text-tool-calls.ts, stable-tools.ts, tool-args.ts | recorded streams cut at random places: same events | K33 |
+| K154 | provider registry, presets and model switch (no keys in code) (built) | M | 4 | Claude | providers/registry.rs | registry.ts, presets.ts, model-switch.ts | golden: same provider and headers with fake keys | K33 |
+| K155 | cache timing and rate limits (built) | S | 3 | GhostCLI/Codex | providers/cache.rs | cache-ttl.ts, cache-keeper.ts, rate-limit.ts | golden with a fake clock | K33 |
+| K156 | local engine and ComfyUI providers (built) | M | 4 | GhostCLI/Codex | providers/local.rs | local-engine.ts, comfyui.ts, comfy-progress.ts | fake server: same requests and events | K33, K35 |
+| K157 | batch APIs and Gemini grounding (payloads only) (built) | M | 4 | GhostCLI/Codex | providers/batch.rs | batch.ts, batch-anthropic.ts, batch-gemini.ts, gemini-grounding.ts | golden: same payloads and parsed results | K33 |
 
 **What can start now** (no dependency): K4, K10, K11, K15, K16, K17, K22, K25, K26, K-G1, K-G2, K-G3, K-G4, K-G5, K-G6, K-G7, K-G8, K29, K30, K31, K32, K33, K34, K126. After K30 (3 h) most route and game engine items
 are open, after K32 the agent items, after K33 the provider items, after K29 the task and engine items.
-K10, K25 and K26 are being built.
+K10 and K26 are being built.
 
 **What cannot run in parallel:**
 - K2 is done: endpoints can be added at once ("Adding an endpoint"). Only the generated `rpc-v1.json` and `kesherd-rpc.ts` are still shared; after a merge they are regenerated, not merged by hand. K-G4 is covered by `every_endpoint_is_in_the_contract_and_guarded` (`routing.rs`). A branch that added an endpoint the old way moves it to the two files when it merges. K30's folders register through the same `build.rs`.

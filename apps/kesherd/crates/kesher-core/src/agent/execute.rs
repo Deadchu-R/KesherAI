@@ -3,6 +3,7 @@
 //! The registry's tools run through [`ToolRunner`]; what needs the user or the registry's knowledge is [`Asker`].
 
 use std::collections::{HashMap, HashSet};
+use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
 
@@ -11,7 +12,14 @@ use grep_regex::RegexMatcher;
 use super::api::{AgentMessage, Event, EventSink, ModelReply, ModelRequest, ModelTurn, Role, ToolCall, ToolOutput, ToolRunner};
 use super::js::{found, head, len, pattern, tail, trim};
 use super::routing::{Loaded, FIND_TOOLS_TOOL};
-use super::shape::open_original;
+use super::budget::{open_tool_output, TOOL_OUTPUT_TOOL};
+use super::code_intel::symbols_with_lines;
+use super::prompt::PathRules;
+use super::safety::{taint_ask, taint_raised_by, Taint, UNTAINTED};
+use super::shape::{open_original, whole_long_doc_note, ReadMemo};
+use super::todo::{apply_todo, latest_todo, todo_reply};
+use crate::agent_files::{policy_file_ask_resolved, Roots};
+use crate::agent_rules::{danger_reason, policy_file_ask, Risk};
 use crate::json::{Value, Wire};
 
 const MAX_OUTPUT: usize = 30_000;
@@ -44,6 +52,23 @@ pub struct CallInfo {
     pub taint: Option<String>,
     /// The card's preview; the arguments as JSON when absent. An error refuses the call.
     pub preview: Option<Result<String, String>>,
+    /// What a scoped tool is "always allowed" per (a browser's site), instead of the tool's name.
+    pub scope: Option<String>,
+    /// The tool's own safety gate, which decides instead of the mode. A gate that fails is an `Ask` with `no_always`.
+    pub gate: Option<Gated>,
+}
+
+/// What a tool's own gate said.
+#[derive(Debug, Clone)]
+pub struct Gated {
+    /// Its verdict.
+    pub verdict: Permission,
+    /// A line for the chat.
+    pub note: Option<String>,
+    /// The card offers no "always".
+    pub no_always: bool,
+    /// What the card shows of the gate's controls.
+    pub control: Option<Value>,
 }
 
 /// The user and the registry.
@@ -54,6 +79,84 @@ pub trait Asker {
     fn approve(&mut self, request: &Event) -> (String, String);
     /// Waits for the answer to a `question`.
     fn answer(&mut self, question: &Event) -> String;
+    /// Whether the app's own settings already allow this call for good.
+    fn stored_always(&self, _call: &ToolCall, _scope: Option<&str>) -> bool {
+        false
+    }
+    /// "Always" for a site: `true` when the app keeps it (so it can be taken back there) and the chat must not.
+    fn keep_scope(&mut self, _scope: &str) -> bool {
+        false
+    }
+    /// How a gated call's card was answered.
+    fn decided(&mut self, _call: &ToolCall, _decision: &str) {}
+}
+
+/// Why a write to this path (in the project with `/`, or "" outside it) is outside what the run may change.
+pub type WriteGuard<'a> = &'a dyn Fn(&str) -> Option<String>;
+/// Why a call (name, risk, path) may not run in this chat.
+pub type CallGate<'a> = &'a dyn Fn(&str, &str, Option<&str>) -> Option<String>;
+
+/// What limits and remembers a chat's calls, besides the permission mode. Everything is empty by default.
+pub struct Guards<'a> {
+    /// The project and the folders given.
+    pub roots: Roots,
+    /// The run's write guard.
+    pub write: Option<WriteGuard<'a>>,
+    /// The session's call gate.
+    pub call: Option<CallGate<'a>>,
+    /// Tools held back for this message and refused (only with a stable prefix).
+    pub hidden: HashSet<String>,
+    /// The taint guard is on.
+    pub taint_guard: bool,
+    /// What the chat has read so far.
+    pub taint: Taint,
+    /// What was read, so an unchanged part is not read again.
+    pub memo: ReadMemo,
+    /// The call ids whose results the model got in full.
+    pub sent_in_full: HashSet<String>,
+    /// The project's path rules.
+    pub rules: Option<PathRules>,
+}
+
+impl Default for Guards<'_> {
+    fn default() -> Self {
+        Guards { roots: Roots::default(), write: None, call: None, hidden: HashSet::new(), taint_guard: false, taint: UNTAINTED, memo: ReadMemo::default(), sent_in_full: HashSet::new(), rules: None }
+    }
+}
+
+/// `path.resolve`, by the text.
+fn resolved(base: &Path, path: &str) -> PathBuf {
+    let mut out = std::env::current_dir().unwrap_or_default();
+    for part in base.join(path).components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            other => out.push(other),
+        }
+    }
+    out
+}
+
+/// The path the write guard judges: inside the project with `/`, else "".
+fn guarded_path(workspace: Option<&Path>, path: &str) -> String {
+    let Some(workspace) = workspace else { return String::new() };
+    let root = resolved(Path::new("."), &workspace.to_string_lossy());
+    let target = resolved(&root, path);
+    let Ok(rel) = target.strip_prefix(&root) else { return String::new() };
+    let rel: Vec<String> = rel.components().map(|c| c.as_os_str().to_string_lossy().into_owned()).collect();
+    if rel.first().is_some_and(|f| f.starts_with("..")) {
+        return String::new();
+    }
+    rel.join("/")
+}
+
+/// A read about to run: its key and the file as it is now.
+struct Reading {
+    key: String,
+    size: u64,
+    mtime_ms: u64,
 }
 
 /// Whether a call runs, is asked about, or is refused.
@@ -209,12 +312,14 @@ pub struct Chat<'a> {
     pub repeats: HashMap<String, u32>,
     /// Pictures of the last tool result.
     pub images: Option<Vec<super::api::Image>>,
+    /// The gates and memory of the calls.
+    pub guards: Guards<'a>,
 }
 
 impl<'a> Chat<'a> {
     /// An empty chat.
     pub fn new(mode: Mode, tools: &'a mut dyn ToolRunner, asker: &'a mut dyn Asker, sink: &'a mut dyn EventSink, now: &'a dyn Fn() -> String) -> Chat<'a> {
-        Chat { mode, tools, asker, sink, now, events: vec![], messages: vec![], always_allowed: HashSet::new(), loaded: Loaded::default(), unattended: false, last_said: String::new(), repeats: HashMap::new(), images: None }
+        Chat { mode, tools, asker, sink, now, events: vec![], messages: vec![], always_allowed: HashSet::new(), loaded: Loaded::default(), unattended: false, last_said: String::new(), repeats: HashMap::new(), images: None, guards: Guards::default() }
     }
 
     /// Sends an event; a saved one gets the next number.
@@ -300,6 +405,26 @@ impl<'a> Chat<'a> {
                     Err(e) => self.fail(call, &e),
                 };
             }
+            TOOL_OUTPUT_TOOL => {
+                let from = call.arguments.get("from").and_then(Value::as_f64).unwrap_or(0.0);
+                return match open_tool_output(&self.messages, trim(text("id")), from) {
+                    Ok(output) => {
+                        self.result(call, true, &truncate(&output), vec![]);
+                        output
+                    }
+                    Err(e) => self.fail(call, &e),
+                };
+            }
+            "todo" => {
+                return match apply_todo(&latest_todo(&self.events).unwrap_or_default(), &call.arguments) {
+                    Ok(items) => {
+                        self.push("todo", vec![("callId", Value::text(&call.id)), ("items", Value::Arr(items.clone()))], true);
+                        let output = todo_reply(&items);
+                        self.done(call, true, &output)
+                    }
+                    Err(e) => self.fail(call, &e),
+                };
+            }
             FIND_TOOLS_TOOL | "find_tools" => {
                 let asked = match call.arguments.get("names") {
                     Some(Value::Arr(a)) => a.clone(),
@@ -344,6 +469,64 @@ impl<'a> Chat<'a> {
             let why = format!("There is no tool called \"{}\". Do not call it again: use one of your tools, or answer in words.", call.name);
             return self.fail(call, &why);
         };
+        self.guarded(call, info, stop)
+    }
+
+    /// Outline of a long file, for the note that stands for a repeated read.
+    fn outline(path: &Path, size: u64, rel: &str) -> String {
+        let text = if size < 5 << 20 { std::fs::read_to_string(path).unwrap_or_default() } else { String::new() };
+        let total = text.split('\n').count();
+        if total < 400 {
+            return String::new();
+        }
+        let ext = Path::new(rel).extension().map_or_else(String::new, |e| format!(".{}", e.to_string_lossy()));
+        let symbols = symbols_with_lines(&text, &ext, 40);
+        if symbols.is_empty() {
+            return String::new();
+        }
+        let mut lines = vec![format!("Outline of {rel} ({total} lines; read a part with offset/limit):")];
+        lines.extend(symbols.iter().map(|(name, line)| format!("  L{line} {name}")));
+        if symbols.len() >= 40 {
+            lines.push("  … (more below)".to_string());
+        }
+        lines.join("\n")
+    }
+
+    /// A call of a registry tool: the gates, the memory of reads, the permission, the run.
+    fn guarded(&mut self, call: &ToolCall, info: CallInfo, stop: &AtomicBool) -> String {
+        if self.guards.hidden.contains(&call.name) {
+            let why = format!("{} is not needed for this request: answer or make it directly, without looking things up.", call.name);
+            return self.fail(call, &why);
+        }
+        let path = call.arguments.get("path").and_then(Value::as_str);
+        if let Some(why) = self.guards.call.and_then(|gate| gate(&call.name, &info.risk, path)).filter(|w| !w.is_empty()) {
+            return self.done(call, false, &why);
+        }
+        let step = self.guards.memo.tick();
+        if let (Some(guard), Some(path)) = (self.guards.write, path.filter(|_| info.risk == "write")) {
+            if let Some(why) = guard(&guarded_path(self.guards.roots.workspace.as_deref(), path)).filter(|w| !w.is_empty()) {
+                return self.fail(call, &why);
+            }
+        }
+        let mut reading = None;
+        if let Some(rel) = path.filter(|_| call.name == "read_file") {
+            let (offset, limit) = (call.arguments.get("offset"), call.arguments.get("limit"));
+            if let Some(note) = whole_long_doc_note(rel, offset.is_some() || limit.is_some()) {
+                return self.done(call, true, &note);
+            }
+            // The tool itself reports a missing or unreadable file.
+            let file = self.guards.roots.resolve(rel).ok().and_then(|abs| Some((std::fs::metadata(&abs).ok().filter(std::fs::Metadata::is_file)?, abs)));
+            if let Some((meta, abs)) = file {
+                let mtime = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64);
+                let key = ReadMemo::key(&abs.to_string_lossy(), offset.and_then(Value::as_f64), limit.and_then(Value::as_f64));
+                let shown = &self.guards.sent_in_full;
+                let outline = Self::outline(&abs, meta.len(), rel);
+                if let Some(note) = self.guards.memo.repeat(&key, meta.len(), mtime, &|id| shown.contains(id), rel, &outline) {
+                    return self.done(call, true, &note);
+                }
+                reading = Some(Reading { key, size: meta.len(), mtime_ms: mtime });
+            }
+        }
         if info.risk == "exec" || info.risk == "write" {
             let count = self.repeats.entry(format!("{} {}", call.name, call.arguments.write())).or_insert(0);
             *count += 1;
@@ -352,12 +535,32 @@ impl<'a> Chat<'a> {
                 return self.fail(call, &why);
             }
         }
-        let always = self.always_allowed.contains(&call.name);
-        let mut verdict = decide(self.mode, &info.risk, always, info.danger.as_deref());
-        if let Some(why) = info.ask_first.as_ref().filter(|_| !matches!(verdict, Permission::Deny(_))) {
+        let text = |key: &str| call.arguments.get(key).and_then(Value::as_str).unwrap_or_default();
+        let workspace = self.guards.roots.workspace.as_ref().map(|w| w.to_string_lossy().into_owned());
+        // A dangerous command is caught even when the registry did not say so.
+        let danger = info.danger.clone().or_else(|| info.command.as_deref().and_then(|c| danger_reason(c, workspace.as_deref())).map(str::to_string));
+        let scope = info.scope.clone();
+        let always_key = scope.clone().unwrap_or_else(|| call.name.clone());
+        let always = self.always_allowed.contains(&always_key) || self.asker.stored_always(call, scope.as_deref());
+        let mut verdict = decide(self.mode, &info.risk, always, danger.as_deref());
+        if let Some(gate) = &info.gate {
+            verdict = gate.verdict.clone();
+            if let Some(note) = &gate.note {
+                self.note(note);
+            }
+        }
+        // Asked every time: what the tool insists on, and a change to KesherAI's own policy files.
+        let policy = || {
+            let path = path.filter(|_| info.risk == "write")?;
+            self.guards.roots.resolve(path).ok().map_or_else(|| policy_file_ask(Risk::Write, Some(path)), |to| policy_file_ask_resolved(Risk::Write, path, &to))
+        };
+        let must_ask = if info.gate.is_some() { None } else { info.ask_first.clone().or_else(policy) };
+        if let Some(why) = must_ask.as_ref().filter(|_| !matches!(verdict, Permission::Deny(_))) {
             verdict = Permission::Ask(why.clone());
         }
-        let taint = info.taint.clone().filter(|_| verdict == Permission::Allow);
+        let taint = (verdict == Permission::Allow)
+            .then(|| info.taint.clone().or_else(|| self.guards.taint_guard.then(|| taint_ask(self.guards.taint, &call.name, &info.risk, &call.arguments, workspace.as_deref())).flatten()))
+            .flatten();
         if let Some(why) = &taint {
             verdict = Permission::Ask(why.clone());
         }
@@ -368,7 +571,7 @@ impl<'a> Chat<'a> {
                     Ok(p) => p,
                     Err(e) => return self.fail(call, &e),
                 };
-                let no_always = info.ask_first.is_some() || taint.is_some() || info.danger.is_some();
+                let no_always = info.gate.as_ref().is_some_and(|g| g.no_always) || must_ask.is_some() || taint.is_some() || danger.is_some();
                 let given = trim(text("purpose"));
                 let purpose = head(if given.is_empty() { &self.last_said } else { given }, 400).to_string();
                 let id = format!("a-{}", call.id);
@@ -376,13 +579,30 @@ impl<'a> Chat<'a> {
                 if !purpose.is_empty() {
                     members.push(("purpose", Value::text(purpose)));
                 }
+                if let Some(folder) = workspace.as_ref().filter(|_| info.risk == "exec") {
+                    members.push(("folder", Value::text(folder)));
+                }
+                if let Some(scope) = &scope {
+                    members.push(("scope", Value::text(scope)));
+                }
                 if no_always {
                     members.push(("noAlways", Value::Bool(true)));
+                }
+                if let Some(control) = info.gate.as_ref().and_then(|g| g.control.clone()) {
+                    members.push(("control", control));
                 }
                 let request = self.push("approval_request", members, true);
                 self.status("waiting", None);
                 let (answered, feedback) = self.asker.approve(&request);
-                let decision = if answered == "always" && no_always { "allow" } else { answered.as_str() };
+                // Only a clear yes runs the call.
+                let decision = match answered.as_str() {
+                    "always" if no_always => "allow",
+                    "allow" | "always" | "expired" => answered.as_str(),
+                    _ => "deny",
+                };
+                if info.gate.is_some() {
+                    self.asker.decided(call, decision);
+                }
                 let mut members = vec![("requestId", Value::text(&id)), ("decision", Value::text(decision))];
                 if !feedback.is_empty() {
                     members.push(("feedback", Value::text(&feedback)));
@@ -396,8 +616,8 @@ impl<'a> Chat<'a> {
                     }
                     return format!("The user denied this action.{note} Do not retry it unchanged; ask or try another way.");
                 }
-                if decision == "always" {
-                    self.always_allowed.insert(call.name.clone());
+                if decision == "always" && !scope.as_deref().is_some_and(|s| self.asker.keep_scope(s)) {
+                    self.always_allowed.insert(always_key);
                 }
                 self.status("running", None);
             }
@@ -405,11 +625,26 @@ impl<'a> Chat<'a> {
         }
         match self.tools.run(call, stop) {
             Ok(out) => {
-                let output = truncate(&out.output);
+                if let Some(raised) = taint_raised_by(&call.name, &call.arguments, workspace.as_deref()) {
+                    self.guards.taint = super::safety::join(self.guards.taint, raised);
+                }
+                let reread = reading.and_then(|r| self.guards.memo.record(&r.key, r.size, r.mtime_ms, &call.id, step));
+                let mut output = truncate(&out.output);
+                if let Some(nudge) = reread {
+                    output = format!("{output}\n\n{nudge}");
+                }
                 let more = extras(&out);
                 self.images = out.images.clone().filter(|i| !i.is_empty());
                 self.result(call, true, &output, more);
-                output
+                let rules = match (self.guards.rules.as_mut(), path) {
+                    (Some(rules), Some(path)) => rules.note_for(path),
+                    _ => String::new(),
+                };
+                if rules.is_empty() {
+                    output
+                } else {
+                    format!("{output}\n\n{rules}")
+                }
             }
             Err(e) => self.fail(call, &e),
         }

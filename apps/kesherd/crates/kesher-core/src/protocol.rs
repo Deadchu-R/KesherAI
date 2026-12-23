@@ -27,7 +27,7 @@ pub const MAX_CONNECTIONS: usize = 32;
 pub const DEFAULT_HEARTBEAT_SECS: u64 = 15;
 
 /// One parsed request head.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Request {
     /// `GET`, `POST`…
     pub method: String,
@@ -60,7 +60,7 @@ impl Request {
 
 /// Decodes one `application/x-www-form-urlencoded` value (`+` is a space, `%XX` a byte); `None` when a `%` is not
 /// followed by two hex digits or the bytes are not UTF-8.
-fn form_decode(value: &str) -> Option<String> {
+pub(crate) fn form_decode(value: &str) -> Option<String> {
     let mut out = Vec::with_capacity(value.len());
     let mut bytes = value.bytes();
     while let Some(b) = bytes.next() {

@@ -100,7 +100,8 @@ pub fn route(req: &Request, token: &str) -> Reply {
         return error_json(401, "a valid bearer token is required");
     }
     if !ENDPOINTS.iter().any(|e| e.path == req.path) {
-        return error_json(404, "no such endpoint");
+        // The app's own routes that kesherd can answer too (`src/port/`).
+        return crate::port::reply(req).unwrap_or_else(|| error_json(404, "no such endpoint"));
     }
     // The token was checked above, so an unknown caller's body is never read.
     match ENDPOINTS.iter().find(|e| e.path == req.path && e.method == req.method) {

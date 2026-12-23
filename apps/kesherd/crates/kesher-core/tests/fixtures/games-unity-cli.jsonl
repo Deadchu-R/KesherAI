@@ -1,0 +1,54 @@
+{"fn":"read","stdout":"{\"a\":1}","out":{"a":1}}
+{"fn":"read","stdout":"\"{\\\"b\\\":2}\"","out":{"b":2}}
+{"fn":"read","stdout":"\"text\"","out":"text"}
+{"fn":"read","stdout":"[1]","out":[1]}
+{"fn":"read","stdout":"{\"type\":\"result\",\"success\":true,\"data\":{\"result\":\"{\\\"x\\\":1}\"}}","out":{"x":1}}
+{"fn":"read","stdout":"{\"type\":\"result\",\"success\":false,\"errors\":[{\"message\":\"no\"}]}","error":"no"}
+{"fn":"read","stdout":"log line\n{\"type\":\"progress\"}\n{\"type\":\"result\",\"result\":{\"value\":5}}\nbye","out":5}
+{"fn":"read","stdout":"{\"type\":\"result\",\"data\":\"plain\"}","out":"plain"}
+{"fn":"read","stdout":"{\"type\":\"result\",\"data\":null,\"result\":[1,2]}","out":[1,2]}
+{"fn":"read","stdout":"x\n{\"data\":{\"value\":null,\"k\":1}}","out":{"value":null,"k":1}}
+{"fn":"read","stdout":"nothing here","error":"Unity's CLI answered nothing readable."}
+{"fn":"read","stdout":"{\"type\":\"result\",\"success\":false}","error":"Unity's CLI reported a failure."}
+{"fn":"read","stdout":"","error":"Unity's CLI answered nothing readable."}
+{"fn":"failure","run":{"code":1,"stdout":"","stderr":"ENOENT"},"out":"Unity's CLI is not installed. Install it once (Windows PowerShell: irm https://unity.com/install.ps1 | iex), then try again.","reloading":false}
+{"fn":"failure","run":{"code":1,"stdout":"{\"errors\":[{\"code\":\"REMOTE_COMMAND_FAILED\",\"message\":\"x\"}]}","stderr":""},"out":"This project does not have the KesherAI Bridge package yet: press “Add to a project…”.","reloading":false}
+{"fn":"failure","run":{"code":1,"stdout":"{\"errors\":[{\"message\":\"kesher_list unknown\"}]}","stderr":""},"out":"This project does not have the KesherAI Bridge package yet: press “Add to a project…”.","reloading":false}
+{"fn":"failure","run":{"code":1,"stdout":"{\"errors\":[{\"message\":\"Plain\"}]}","stderr":""},"out":"Plain","reloading":false}
+{"fn":"failure","run":{"code":1,"stdout":"a\nb\nc\nd\n","stderr":""},"out":"b c d","reloading":false}
+{"fn":"failure","run":{"code":3,"stdout":"out","stderr":"err1\r\nerr2"},"out":"err1 err2","reloading":false}
+{"fn":"failure","run":{"code":9,"stdout":"","stderr":""},"out":"Unity's CLI stopped (code 9).","reloading":false}
+{"fn":"failure","run":{"code":17,"stdout":"","stderr":""},"out":"Unity's CLI stopped (code 17).","reloading":true}
+{"fn":"failure","run":{"code":102,"stdout":"","stderr":""},"out":"Unity's CLI stopped (code 102).","reloading":true}
+{"fn":"failure","run":{"code":1,"stdout":"EDITOR_NOT_READY","stderr":""},"out":"EDITOR_NOT_READY","reloading":true}
+{"fn":"failure","run":{"code":1,"stdout":"the Editor is Compiling; it is reloading its assemblies","stderr":""},"out":"the Editor is Compiling; it is reloading its assemblies","reloading":true}
+{"fn":"failure","run":{"code":1,"stdout":"Domain Reload","stderr":""},"out":"Domain Reload","reloading":true}
+{"fn":"failure","run":{"code":1,"stdout":"is loading","stderr":""},"out":"is loading","reloading":true}
+{"fn":"failure","run":{"code":0,"stdout":"is compiling","stderr":""},"out":"is compiling","reloading":false}
+{"fn":"versions","stdout":"{\"data\":[{\"version\":\"2022.3.10f1\"},{\"version\":\"6000.0.2b1\",\"errors\":[\"2019.1.1f1\"]},\"2022.3.9f1\",\"6000.0.2f1\"]}","out":["6000.0.2f1","6000.0.2b1","2022.3.10f1","2022.3.9f1"]}
+{"fn":"versions","stdout":"Editors: 2021.3.1f1, 6000.1.0a12 and 2021.3.1f1.","out":["6000.1.0a12","2021.3.1f1"]}
+{"fn":"versions","stdout":"{}","out":[]}
+{"fn":"template","stdout":"{\"data\":{\"offered\":[\"com.unity.template.3d\",\"com.unity.template.urp-blank\",{\"id\":\"com.unity.template.universal-2d\"},\"bad\"]}}","two":true,"out":"com.unity.template.universal-2d"}
+{"fn":"template","stdout":"{\"data\":{\"offered\":[\"com.unity.template.3d\",\"com.unity.template.urp-blank\",{\"id\":\"com.unity.template.universal-2d\"},\"bad\"]}}","two":false,"out":"com.unity.template.urp-blank"}
+{"fn":"template","stdout":"{\"errors\":[{\"data\":{\"offered\":[\"com.unity.template.2d\",\"com.unity.template.3d-cross\"]}}]}","two":true,"out":"com.unity.template.2d"}
+{"fn":"template","stdout":"{\"errors\":[{\"data\":{\"offered\":[\"com.unity.template.2d\",\"com.unity.template.3d-cross\"]}}]}","two":false,"out":"com.unity.template.3d-cross"}
+{"fn":"template","stdout":"not found; try com.unity.template.universal, com.unity.template.urp.2d.","two":true,"out":"com.unity.template.urp.2d."}
+{"fn":"template","stdout":"not found; try com.unity.template.universal, com.unity.template.urp.2d.","two":false,"out":"com.unity.template.universal"}
+{"fn":"template","stdout":"{}","two":true,"out":null}
+{"fn":"template","stdout":"{}","two":false,"out":null}
+{"fn":"processes","lines":["\"C:/U/Unity.exe\" -projectPath \"C:/My Game\" -x","Unity -projectpath=/home/a/g","Unity -batchmode"],"out":{"projects":["C:/My Game","/home/a/g"],"unnamed":true},"open":[true,true,true]}
+{"fn":"processes","lines":["Unity -projectPath /p"],"out":{"projects":["/p"],"unnamed":false},"open":[false,true,false]}
+{"fn":"processes","lines":[],"out":{"projects":[],"unnamed":false},"open":[false,false,false]}
+{"fn":"errors","log":"Packages/com.kesherai.bridge/Editor/A.cs(41,17): error CS0246: The type x  \r\nC:\\me\\Library\\PackageCache\\com.kesherai.bridge@0.2.13\\Editor\\B.cs(1,2): error CS1: y\nPackages/com.kesherai.bridge/Editor/A.cs(41,17): error CS0246: The type x\nAssets/C.cs(1,1): error CS2: z\nPackages/com.kesherai.bridge/Editor/D.cs(1,1): warning CS2: z","out":["Editor/A.cs(41,17): error CS0246: The type x","Editor/B.cs(1,2): error CS1: y"]}
+{"fn":"logFor","head":"-projectPath C:\\Games\\A\\","project":"c:/games/a","out":true}
+{"fn":"logFor","head":"nothing","project":"/p","out":false}
+{"fn":"session","name":"warm","answers":[{"code":0,"stdout":"{\"success\":true}","stderr":""},{"code":0,"stdout":"{\"ok\":1}","stderr":""}],"argv":[[["status","--project-path","/games/A","--format","json"],15000],[["command","kesher_graph","--path","a b","--n","3","--project-path","/games/A","--result-only","--timeout","31"],35500]],"out":{"ok":1}}
+{"fn":"session","name":"cold","answers":[{"code":1,"stdout":"","stderr":""},{"code":0,"stdout":"{\"type\":\"result\",\"success\":true,\"data\":{\"result\":\"[1]\"}}","stderr":""}],"argv":[[["status","--project-path","/games/A","--format","json"],15000],[["run","/games/A","--command","kesher_check","--format","ndjson","--","--ops","[{\"a\":1}]"],600000]],"out":[1]}
+{"fn":"session","name":"said","answers":[{"code":0,"stdout":"{\"success\":true}","stderr":""},{"code":0,"stdout":"{\"error\":\"bad path\"}","stderr":""}],"argv":[[["status","--project-path","/games/A","--format","json"],15000],[["command","kesher_list","--project-path","/games/A","--result-only","--timeout","60"],65000]],"error":"bad path"}
+{"fn":"session","name":"fails","answers":[{"code":0,"stdout":"{\"success\":true}","stderr":""},{"code":2,"stdout":"","stderr":"boom"}],"argv":[[["status","--project-path","/games/A","--format","json"],15000],[["command","kesher_list","--project-path","/games/A","--result-only","--timeout","60"],65000]],"error":"boom"}
+{"fn":"session","name":"reload","answers":[{"code":17,"stdout":"","stderr":""},{"code":0,"stdout":"{\"success\": false}","stderr":""},{"code":0,"stdout":"{\"success\":true}","stderr":""},{"code":0,"stdout":"done","stderr":""}],"argv":[[["recompile"],5000],[["status","--project-path","/games/A","--format","json"],15000],[["status","--project-path","/games/A","--format","json"],15000],[["recompile"],5000]],"out":"done"}
+{"fn":"session","name":"busy","answers":[{"code":102,"stdout":"","stderr":""},{"code":1,"stdout":"","stderr":""},{"code":1,"stdout":"","stderr":""},{"code":1,"stdout":"","stderr":""},{"code":1,"stdout":"","stderr":""},{"code":1,"stdout":"","stderr":""},{"code":1,"stdout":"","stderr":""},{"code":1,"stdout":"","stderr":""},{"code":102,"stdout":"still","stderr":""}],"argv":[[["x"],5000],[["status","--project-path","/games/A","--format","json"],15000],[["status","--project-path","/games/A","--format","json"],15000],[["status","--project-path","/games/A","--format","json"],15000],[["status","--project-path","/games/A","--format","json"],15000],[["status","--project-path","/games/A","--format","json"],15000],[["status","--project-path","/games/A","--format","json"],15000],[["status","--project-path","/games/A","--format","json"],15000],[["x"],5000]],"error":"still"}
+{"fn":"session","name":"missing","answers":[{"code":-1,"stdout":"","stderr":"ENOENT"}],"argv":[[["x"],5000]],"error":"Unity's CLI is not installed. Install it once (Windows PowerShell: irm https://unity.com/install.ps1 | iex), then try again."}
+{"fn":"session","name":"changed","answers":[{"code":0,"stdout":"{\"changedAt\":1234}","stderr":""}],"argv":[[["command","kesher_changed","--project-path","/games/A","--result-only","--timeout","8"],12000]],"out":1234}
+{"fn":"session","name":"open","answers":[{"code":0,"stdout":"","stderr":""}],"argv":[[["open","/games/A","--format","json"],120000]],"out":null}
+{"fn":"session","name":"update","answers":[{"code":0,"stdout":"","stderr":""}],"argv":[[["self-update","--format","json"],300000]],"out":"Unity's CLI is up to date."}

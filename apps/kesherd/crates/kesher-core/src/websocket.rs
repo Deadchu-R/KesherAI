@@ -63,7 +63,7 @@ pub(crate) fn sha1(data: &[u8]) -> [u8; 20] {
 }
 
 /// Base64 with padding.
-fn base64(data: &[u8]) -> String {
+pub(crate) fn base64(data: &[u8]) -> String {
     const ABC: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for c in data.chunks(3) {
@@ -77,7 +77,7 @@ fn base64(data: &[u8]) -> String {
 }
 
 /// The `Sec-WebSocket-Accept` value for a client's key.
-fn accept_key(key: &str) -> String {
+pub(crate) fn accept_key(key: &str) -> String {
     base64(&sha1(format!("{key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11").as_bytes()))
 }
 

@@ -24,8 +24,8 @@ pub struct Written {
     pub before: Option<String>,
 }
 
-/// SHA-256 (FIPS 180-4), for the eight characters the answer shows.
-fn sha256_start(data: &[u8]) -> String {
+/// SHA-256 (FIPS 180-4) as 64 hex characters.
+pub(crate) fn sha256(data: &[u8]) -> String {
     let primes: Vec<u64> = (2..312u64).filter(|n| (2..*n).all(|d| n % d != 0)).collect();
     // The first 32 bits of the fractional parts of the square and cube roots of the primes.
     let fraction = |x: f64| ((x - x.floor()) * 4_294_967_296.0) as u32;
@@ -59,7 +59,7 @@ fn sha256_start(data: &[u8]) -> String {
             h[i] = h[i].wrapping_add(v[i]);
         }
     }
-    format!("{:08x}", h[0])
+    h.iter().map(|x| format!("{x:08x}")).collect()
 }
 
 /// The size and hash of the new content, and the lines changed.
@@ -67,7 +67,7 @@ pub fn change_summary(before: Option<&str>, after: &str) -> String {
     let bytes = after.len();
     // `toFixed(1)` rounds half up; format! rounds half to even, which differs only on exact halves.
     let size = if bytes < 1024 { format!("{bytes} B") } else { format!("{:.1} KB", (bytes as f64 * 10.0 / 1024.0).round() / 10.0) };
-    let start = format!("{size}, sha256 {}", sha256_start(after.as_bytes()));
+    let start = format!("{size}, sha256 {}", &sha256(after.as_bytes())[..8]);
     match before {
         None => start,
         Some(before) => {
