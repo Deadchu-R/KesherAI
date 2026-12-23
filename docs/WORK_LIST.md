@@ -181,6 +181,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ✅ 22.12 3-RS "Continue what was running" from the chat: list the card's items, Continue / Drop one (chat tool `running_work`, packages/core/src/chat-tools-resume.ts; continue and drop ask first, continuing follows the phone's rules). No live check yet.
 
 - ✅ 23.12 3-DP The task dispatcher's settings from the chat: `change_setting` keys `taskInbox.dispatch.on`, `taskInbox.dispatch.exploration` and `taskInbox.notWhileGame` (chat-tools-settings.ts). Before, only the card's on/off switch was reachable from the chat. No live check yet.
+- ✅ 23.12 3-TR Trip watch settings from the chat: `change_setting` keys `travel.origin`, `travel.everyHours`, `travel.dropPercent`, `travel.dropShekel` (the keys and tokens stay in Settings). No live check yet.
 
 ## Order of work by whole categories (Roee 28.11 11:42)
 **The one category list (Roee 14.12: one numbering, here only; HANDOFF and every report use these numbers). Same order

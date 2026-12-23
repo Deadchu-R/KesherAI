@@ -100,6 +100,13 @@ export const SETTABLE: Record<string, Settable> = {
   "taskInbox.codex.askEffort": codexEffort(`Codex quick-answer reasoning (low, medium, high; default ${CODEX_DEFAULTS.askEffort}). רמת חשיבה לתשובות מהירות של Codex.`),
   "taskInbox.codex.askCap": dailyCap("Codex quick answers per day (0 disables them). מכסה יומית לתשובות מהירות של Codex.", 2000),
   "quickAsk.providerCap": dailyCap("Default daily cap per named quick-answer provider (0 disables it). מכסה יומית לתשובות מהירות לכל ספק.", 5000),
+  "travel.origin": {
+    about: "The home airport trip searches start from, a 3-letter code (default TLV). שדה התעופה הביתי.",
+    check: (v) => (typeof v === "string" && /^[A-Za-z]{3}$/.test(v.trim()) ? { value: v.trim().toUpperCase() } : { error: "Give a 3-letter airport code (TLV). תנו קוד שדה תעופה בן 3 אותיות." }),
+  },
+  "travel.everyHours": int("Price watches: how often a watched trip is checked, in hours (default 6). כל כמה שעות לבדוק מעקבי מחיר.", 1, 24),
+  "travel.dropPercent": int("Price watches: tell the phone on a drop of at least this percent (default 8). ירידת מחיר באחוזים להתראה.", 1, 90),
+  "travel.dropShekel": int("Price watches: tell the phone on a drop of at least this many shekels (default 150). ירידת מחיר בשקלים להתראה.", 10, 5000),
   "speech.language": { about: 'The spoken language for dictation, e.g. "he", "en" or "auto".', check: (v) => (typeof v === "string" && /^(auto|[a-z]{2,3}(-[A-Za-z]{2})?)$/.test(v) ? { value: v } : { error: 'Give a language code like "he" or "auto".' }) },
   ...Object.fromEntries(
     MODEL_KINDS.map((k): [string, Settable] => [

@@ -84,3 +84,15 @@ test("change_setting: the dispatcher's switch and exploration, also when its gro
   for (const bad of [-0.1, 1.5, "", "a lot"]) assert.match(await applySetting(c, "taskInbox.dispatch.exploration", bad, save), /^Not changed/);
   assert.deepEqual(KesherConfigSchema.shape.taskInbox.parse(c.taskInbox).dispatch, { on: false, exploration: 0.5, threads: 4 });
 });
+
+test("change_setting: the trip watches' settings and the home airport; travel keys stay out", async () => {
+  const c = KesherConfigSchema.parse({});
+  const save = () => undefined;
+  assert.match(await applySetting(c, "travel.origin", " hfa ", save), /TLV → HFA/);
+  assert.match(await applySetting(c, "travel.origin", "Haifa", save), /^Not changed/);
+  assert.match(await applySetting(c, "travel.everyHours", 12, save), /6 → 12/);
+  assert.match(await applySetting(c, "travel.dropPercent", "15", save), /8 → 15/);
+  assert.match(await applySetting(c, "travel.dropShekel", 5, save), /^Not changed/);
+  assert.match(await applySetting(c, "travel.travelpayoutsToken", "x", save), /only be changed in Settings/);
+  assert.equal(KesherConfigSchema.shape.travel.parse(c.travel).origin, "HFA");
+});
