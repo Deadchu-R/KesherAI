@@ -1,7 +1,7 @@
 //! The link to the Unreal Editor (K141), the part of unreal-bridge.ts that speaks: the messages to and from the
 //! KesherAI Bridge plugin, the headless editor when Unreal is closed, the stand-in's kept reads and the queue of
-//! waiting changes, in the same files; the queue's sync is in [`super::unreal_sync`]. Not here yet: Blueprint lists
-//! and graphs for the page, new Blueprints, closing and playing. The socket is the caller's: it gives a transport
+//! waiting changes, in the same files; the queue's sync is in [`super::unreal_sync`]. Blueprint lists and graphs
+//! for the page, new Blueprints and closing are in [`super::unreal_pages`]; not here yet: playing. The socket is the caller's: it gives a transport
 //! that sends one message and returns the reply. Library only, no endpoint.
 
 use std::fs;
@@ -200,6 +200,16 @@ impl UnrealBridge {
     /// `dir` keeps saved reads and the queue; `editor` is its name in messages.
     pub fn new(dir: PathBuf, editor: &'static str, id: Box<dyn Fn() -> String>, now: Box<dyn Fn() -> (String, f64)>) -> Self {
         Self { dir, editor, socket: None, headless: None, id, now, info: None, playing: false, last_project: None, last_file: None, changed_at: 0.0 }
+    }
+
+    /// The editor's name in messages.
+    pub(crate) fn editor_name(&self) -> &'static str {
+        self.editor
+    }
+
+    /// The open editor's process id, when it said it.
+    pub(crate) fn pid(&self) -> Option<u32> {
+        self.info.as_ref().and_then(|i| i.get("pid")).and_then(Value::as_f64).map(|p| p as u32)
     }
 
     /// The store folder.
