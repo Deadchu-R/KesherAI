@@ -414,3 +414,25 @@ test("codex: a task's own model and reasoning (gpt-6.3-astra@high) win over the 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("codex: a run KesherAI stopped itself does not mark Codex signed out, whatever its output said", async () => {
+  const id = "c-20261223-01";
+  const { root, repo } = await setup({ [id]: TASK(id) });
+  const { codex } = fakeCodex();
+  const box: { inbox?: TaskInbox } = {};
+  codex.run = async ({ signal }) => {
+    void box.inbox!.stop(id); // not awaited: stop waits for this run to end
+    while (!signal.aborted) await new Promise((r) => setTimeout(r, 10));
+    return { code: null, ok: false, text: "", stderr: "Not logged in", auth: true };
+  };
+  const { inbox } = inboxFor(repo, root, codex, { codex: { enabled: true } });
+  box.inbox = inbox;
+  try {
+    await inbox.sync();
+    await inbox.pumpCodex();
+    await inbox.idle();
+    assert.equal((await inbox.state(true)).codex?.loggedIn, true);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
