@@ -10,7 +10,7 @@ import { EcbRates, FlightPriceStore, FlightPricesService, parseEcb, RateLimitedE
 import { IlsRates } from "./ils.js";
 import { TravelService } from "./service.js";
 import { dayDiff, monthCalendar, SELF_TRANSFER_WARNINGS, splitSearch } from "./split-search.js";
-import { FLIGHT_PRICES_NO_KEY, cleanFlightPricesQuery, travelTools } from "./tools.js";
+import { FLIGHT_ANYWHERE_EMPTY, FLIGHT_PRICES_NO_KEY, cleanFlightPricesQuery, travelTools } from "./tools.js";
 import type { HttpFetch, HttpInit } from "./types.js";
 import { TravelWatches } from "./watches.js";
 
@@ -251,6 +251,41 @@ test("flight_prices: returns the surface data and a short summary", async () => 
   assert.match(out.output, /USD only/);
   assert.match(out.output, /never book/);
   assert.match((await t.run({ to: "FCO", month: "2020-01" }, { signal: new AbortController().signal } as never)).output, /in the past/);
+});
+
+test("flight_prices without a destination: one row per city from a fake answer, cheapest first, with the price age", async () => {
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 3600_000).toISOString();
+  const { http, calls } = fakeHttp([
+    [
+      "prices_for_dates",
+      () => ({
+        body: {
+          success: true,
+          data: [
+            { origin: "TLV", destination: "ROM", price: 120, airline: "LY", departure_at: "2027-03-12T06:10:00+02:00", transfers: 0, found_at: hoursAgo(5) },
+            { origin: "TLV", destination: "ATH", price: 60, airline: "A3", departure_at: "2027-02-01T06:10:00+02:00", transfers: 0 },
+            { origin: "TLV", destination: "ROM", price: 95, airline: "W6", departure_at: "2027-03-20T06:10:00+02:00", transfers: 1 },
+            { origin: "TLV", destination: "BUD", price: 80, airline: "W6", departure_at: "2027-04-02T06:10:00+02:00", transfers: 0 },
+          ],
+        },
+      }),
+    ],
+  ]);
+  const flights = new FlightPricesService(() => travelpayouts({ token: "tp_secret_token_1", http }), new FlightPriceStore(undefined, () => NOW), new EcbRates(async () => Promise.reject(new Error("offline"))));
+  const service = new TravelService(() => ({ amadeusHost: "test", origin: "TLV", everyHours: 6, dropPercent: 8, dropShekel: 150 }), async () => Promise.reject(new Error("offline")), new IlsRates(async () => Promise.reject(new Error("offline"))));
+  const watches = new TravelWatches(join(tmpdir(), `kesher-w-${process.pid}-${Math.random()}.json`), { notify: async () => undefined, rule: () => ({ percent: 8, shekel: 150, everyHours: 6 }), price: async () => ({ error: "x" }) });
+  const t = travelTools({ service, watches, flights }).find((x) => x.spec.name === "flight_prices")!;
+  const out = await t.run({}, { signal: new AbortController().signal } as never);
+  assert.match(calls[0]!.url, /origin=TLV&one_way=true&unique=true&sorting=price/);
+  assert.ok(!calls[0]!.url.includes("destination="));
+  const rows = out.output.split("\n").slice(1);
+  assert.deepEqual(rows.map((r) => r.split(":")[0]), ["ATH", "BUD", "ROM"], "one row per city, cheapest first");
+  assert.match(rows[2]!, /\$95, 2027-03-20, 1 stop \(age unknown\)/);
+  assert.match(out.output, /never book/);
+  // An empty answer says so clearly.
+  const empty = new FlightPricesService(() => travelpayouts({ token: "tp_secret_token_1", http: fakeHttp([["prices_for_dates", () => ({ body: { success: true, data: [] } })]]).http }), new FlightPriceStore(undefined, () => NOW), new EcbRates(async () => Promise.reject(new Error("offline"))));
+  const e = await travelTools({ service, watches, flights: empty }).find((x) => x.spec.name === "flight_prices")!.run({ from: "tlv" }, { signal: new AbortController().signal } as never);
+  assert.equal(e.output, FLIGHT_ANYWHERE_EMPTY);
 });
 
 test("cleanFlightPricesQuery: shekels are the default second currency, USD alone only when asked", () => {

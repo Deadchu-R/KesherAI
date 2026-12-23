@@ -71,6 +71,8 @@ export interface FlightPrices {
    * what the date grid is made of. Absent when the source cannot give them.
    */
   pairs?(q: MonthQuery, signal?: AbortSignal): Promise<Fare[]>;
+  /** The cheapest one-way fare from `from` to each city (no destination asked; `unique`, cheapest first). Absent when the source cannot. */
+  anywhere?(q: { from: string; month?: string; currency: string }, signal?: AbortSignal): Promise<AnywhereFare[]>;
 }
 
 /** A 429: when to ask again. */
@@ -191,7 +193,44 @@ export function travelpayouts(o: { token: string; http: HttpFetch; now?: () => n
       return bestPerDay(await fares(q, signal));
     },
     pairs: fares,
+    async anywhere(q, signal) {
+      const p = new URLSearchParams({ origin: q.from, ...(q.month ? { departure_at: q.month } : {}), one_way: "true", unique: "true", sorting: "price", limit: "100", page: "1", currency: q.currency.toLowerCase() });
+      const res = await o.http(`${TRAVELPAYOUTS_URL}?${p.toString()}`, { headers: { "X-Access-Token": o.token, Accept: "application/json" }, signal: timeoutSignal(signal) });
+      if (res.status === 429) throw new RateLimitedError(retryAfterMs(res.headers?.get("retry-after"), now()));
+      if (res.status === 401 || res.status === 403) throw new TravelError("http", "Travelpayouts refused the token (check it in Settings › Travel).");
+      if (!res.ok) throw new TravelError("http", `Travelpayouts: HTTP ${res.status}.`);
+      const body = obj(await res.json().catch(() => ({})));
+      if (body.success === false) throw new TravelError("http", `Travelpayouts: ${str(body.error).slice(0, 160) || "the search failed"}.`);
+      return arr(body.data).flatMap((raw) => {
+        const f = parseTravelpayoutsFare(raw);
+        if (!f || !f.destination) return [];
+        const found = Date.parse(str(obj(raw).found_at));
+        return [{ ...f, ...(Number.isFinite(found) ? { foundAt: found } : {}) } as AnywhereFare];
+      });
+    },
   };
+}
+
+/** One "anywhere" row: the cheapest fare to a destination, with when the price was found (when the source says). */
+export interface AnywhereFare extends Fare {
+  /** When someone found this price, ms. */
+  foundAt?: number;
+}
+
+/**
+ * Cleans an "anywhere" answer: one row per city (the cheapest), cheapest first.
+ *
+ * @param fares - The source's rows.
+ * @returns The rows, at most 30.
+ */
+export function anywhereRows(fares: readonly AnywhereFare[]): AnywhereFare[] {
+  const best = new Map<string, AnywhereFare>();
+  for (const f of fares) {
+    if (!(f.price > 0) || !f.destination) continue;
+    const cur = best.get(f.destination);
+    if (!cur || f.price < cur.price) best.set(f.destination, f);
+  }
+  return [...best.values()].sort((a, b) => a.price - b.price || a.destination.localeCompare(b.destination)).slice(0, 30);
 }
 
 /** How long cached month prices are used without asking again. */
@@ -478,6 +517,21 @@ export class FlightPricesService {
     if (this.pairCache.size >= 40) this.pairCache.delete(this.pairCache.keys().next().value as string);
     this.pairCache.set(key, { at: Date.now(), fares });
     return fares;
+  }
+
+  /**
+   * The cheapest fares from an origin to anywhere: one row per city, cheapest first.
+   *
+   * @param q - The origin and, optionally, a departure month.
+   * @param signal - Stops the request.
+   * @returns The rows (empty when nobody searched lately).
+   * @throws TravelError "no-key" without a token, "http" when the source cannot do it; the source's errors.
+   */
+  async anywhere(q: { from: string; month?: string }, signal?: AbortSignal): Promise<AnywhereFare[]> {
+    const src = this.source();
+    if (!src) throw new TravelError("no-key", "No Travelpayouts token is set.");
+    if (!src.anywhere) throw new TravelError("http", "This price source cannot search without a destination.");
+    return anywhereRows(await src.anywhere({ from: q.from, ...(q.month ? { month: q.month } : {}), currency: "USD" }, signal));
   }
 
   /**

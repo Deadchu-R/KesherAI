@@ -1,7 +1,7 @@
 import type { SavedItem, SavedTravel } from "./saved.js";
 import type { AgentTool } from "@kesher/agent";
 import type { AskJson } from "../tool-router.js";
-import type { Fare, FlightPricesQuery, FlightPricesResult, FlightPricesService } from "./flights.js";
+import type { AnywhereFare, Fare, FlightPricesQuery, FlightPricesResult, FlightPricesService } from "./flights.js";
 import { buildGrid, gridAxes, type FlightGrid, type GridEntry } from "./flight-grid.js";
 import { FLIGHT_SITES, flightRowsText, flightSiteLinks, mergeFlightRows, rowFromOffer, type FlightRow, type FlightRowsResult, type FlightSiteSearch, type FlightSource } from "./flight-sites.js";
 import { flightsText, staysText } from "./format.js";
@@ -48,6 +48,28 @@ export interface TravelToolDeps {
   weather?: TripWeather;
   /** The CPU pool's gate model's JSON call: `trip_from_link` uses it when the gate itself calls the tool (gate-turn.ts). */
   gateAsk?: () => AskJson | undefined;
+}
+
+/** What `flight_prices` says when the "anywhere" answer has no rows. */
+export const FLIGHT_ANYWHERE_EMPTY = "No cheap fares found from this airport lately (nobody searched from it in the last days). Try a nearby airport, or give a destination. · לא נמצאו מחירים לאחרונה משדה התעופה הזה; אפשר לנסות שדה סמוך או לציין יעד.";
+
+/**
+ * The "anywhere" answer as text: one row per city, cheapest first, with the date and how old the price is.
+ *
+ * @param from - The departure code.
+ * @param rows - The cleaned rows (flights.ts `anywhereRows`).
+ * @param now - The time, ms.
+ * @returns The text (the empty message for no rows).
+ */
+export function flightAnywhereText(from: string, rows: readonly AnywhereFare[], now: number = Date.now()): string {
+  if (!rows.length) return FLIGHT_ANYWHERE_EMPTY;
+  const age = (t?: number) => {
+    if (t === undefined) return "age unknown";
+    const h = Math.max(0, Math.round((now - t) / 3600_000));
+    return h < 48 ? `found ${h} h ago` : `found ${Math.round(h / 24)} days ago`;
+  };
+  const lines = rows.map((r) => `${r.destination}: $${Math.round(r.price)}, ${r.date}${r.transfers ? `, ${r.transfers} stop${r.transfers > 1 ? "s" : ""}` : ", direct"} (${age(r.foundAt)})`);
+  return `Cheapest one-way fares from ${from} to anywhere, one per city, cheapest first (USD; prices people found lately, a guide only, the airline's site has the real price; never book from here):\n${lines.join("\n")}`;
 }
 
 /** What `flight_prices` says without a Travelpayouts token (Hebrew and English; never asks for the key in the chat). */
@@ -332,13 +354,13 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
           risk: "read",
           spec: {
             name: "flight_prices",
-            description: "USE THIS for \"when is it cheapest\", flexible dates, a whole month or a date grid (search only, no booking). Gives the month price calendar (cheapest price per departure day), and for a return trip the DATE GRID (rows = departure days, columns = return days, the cheapest round trip in each cell, from Travelpayouts), plus the cheapest ways to make the trip ranked: direct, one ticket with a connection, return ticket, two separate one-ways, and self-made connections through hub cities split by 0-3 days (separate tickets: always tell the user the risks). Give `month` (+ `return_month`) for a whole month, or `depart` + `return` (YYYY-MM-DD) for a grid of ± `spread_days` around those days. Prices in USD, plus shekels (ILS, the default) or currency2 beside them. Needs the free Travelpayouts key. The user sees the calendar and the grid, and moves between months in them by themselves. For flights on exact dates use travel_search_flights instead.",
+            description: "USE THIS for \"when is it cheapest\", flexible dates, a whole month or a date grid (search only, no booking). Gives the month price calendar (cheapest price per departure day), and for a return trip the DATE GRID (rows = departure days, columns = return days, the cheapest round trip in each cell, from Travelpayouts), plus the cheapest ways to make the trip ranked: direct, one ticket with a connection, return ticket, two separate one-ways, and self-made connections through hub cities split by 0-3 days (separate tickets: always tell the user the risks). Give `month` (+ `return_month`) for a whole month, or `depart` + `return` (YYYY-MM-DD) for a grid of ± `spread_days` around those days. Prices in USD, plus shekels (ILS, the default) or currency2 beside them. Needs the free Travelpayouts key. The user sees the calendar and the grid, and moves between months in them by themselves. For flights on exact dates use travel_search_flights instead. WITHOUT `to` (\"anywhere\", \"where is it cheap to fly\"): one row per city, cheapest first, with date and price age (one way, USD; `month` is optional).",
             inputSchema: {
               type: "object",
               properties: {
                 from: { type: "string", description: "Departure IATA city or airport code. Default: the user's home airport (TLV)." },
-                to: { type: "string", description: "Arrival IATA city or airport code (ROM, FCO)." },
-                month: { type: "string", description: "Departure month, YYYY-MM (not needed when `depart` is given)." },
+                to: { type: "string", description: "Arrival IATA city or airport code (ROM, FCO). Leave out to see the cheapest cities from the origin." },
+                month: { type: "string", description: "Departure month, YYYY-MM (not needed when `depart` is given; optional without `to`)." },
                 return_month: { type: "string", description: "Return month, YYYY-MM; leave out for one way." },
                 depart: { type: "string", description: "Departure day, YYYY-MM-DD: with `return`, a date grid around these days." },
                 return: { type: "string", description: "Return day, YYYY-MM-DD (with `depart`)." },
@@ -346,12 +368,19 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
                 currency2: { type: "string", description: "A second currency shown beside USD (ILS, EUR)." },
                 hubs: { type: "array", items: { type: "string" }, description: "Up to 3 hub city codes for self-transfer (e.g. ATH, IST, BUD)." },
               },
-              required: ["to"],
             },
           },
           async run(input, ctx) {
             if (!flights.hasKey()) return { output: FLIGHT_PRICES_NO_KEY };
             try {
+              if (!String(input.to ?? "").trim()) {
+                // No destination: the cheapest city for each, from the origin only.
+                const from = String(input.from || origin()).trim().toUpperCase();
+                if (!CODE.test(from)) throw new TravelError("bad-input", "from must be a 2-3 letter IATA city or airport code (e.g. TLV).");
+                const mo = String(input.month ?? "").trim().slice(0, 7);
+                if (mo && !/^\d{4}-(0[1-9]|1[0-2])$/.test(mo)) throw new TravelError("bad-input", "month must be a month, YYYY-MM.");
+                return { output: flightAnywhereText(from, await flights.anywhere({ from, ...(mo ? { month: mo } : {}) }, ctx.signal)) };
+              }
               const r = await flights.search(cleanFlightPricesQuery(input, origin()), ctx.signal);
               return { output: flightPricesText(r), surface: { kind: "flight-prices", data: r } };
             } catch (e) {
