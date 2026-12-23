@@ -1527,6 +1527,25 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   }
 
   /**
+   * The verification state of the current run, from the exit code of the last run_command since the user's message.
+   * Only a run that changed files is marked; without a command that reported an exit code it stays `unverified`.
+   *
+   * @returns The mark and the trimmed log tail, or `undefined` when the run changed no files.
+   */
+  private verificationOfRun(): { verification: "verified" | "failed" | "unverified"; verificationTail?: string } | undefined {
+    const lastUser = this.events.filter((e) => e.type === "user").at(-1);
+    const since = this.events.filter((e) => e.seq > (lastUser?.seq ?? -1));
+    const changed = since.some((e) => e.type === "tool_result" && e.ok && (e.name === "write_file" || e.name === "edit_file"));
+    if (!changed) return undefined;
+    const runs = since.filter((e): e is Extract<AgentEvent, { type: "tool_result" }> => e.type === "tool_result" && e.name === "run_command");
+    const last = runs.at(-1);
+    const m = last ? /Exit code (\d+)\.\s*$/.exec(last.output) : null;
+    if (!last || !m) return { verification: "unverified" };
+    const tail = last.output.trim().split("\n").slice(-5).join("\n").slice(-400);
+    return { verification: m[1] === "0" && last.ok ? "verified" : "failed", verificationTail: tail };
+  }
+
+  /**
    * Whether the agent stopped before finishing what the user asked for:
    * it was asked for a program to run (.exe) and did not build one, or it
    * tells the user to save, install or run things itself although it has
@@ -2140,7 +2159,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
           const better = await settleWithin(this.polishAnswer(shown, userText, abort.signal), ANSWER_STEP_MS, abort.signal);
           if (better) shown = better;
         }
-        if (shown) this.push({ type: "assistant", turn, text: shown, ...(shown !== result.text ? { original: result.text } : {}), ...(gated ? { by: "gate" as const } : {}) });
+        const check = result.toolCalls.length === 0 && !gated ? this.verificationOfRun() : undefined;
+        if (shown) this.push({ type: "assistant", turn, text: shown, ...(shown !== result.text ? { original: result.text } : {}), ...(gated ? { by: "gate" as const } : {}), ...(check ?? {}) });
         this.lastSaid = result.text.trim();
         this.messages.push({ role: "assistant", content: result.text, ...(result.toolCalls.length ? { toolCalls: result.toolCalls } : {}) });
         // The gate's final answer stands as it is: no nudges, rewrites or review (they are for the main model's work).
