@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { exportPrivateJwk, fromB64url, generateHubKeys, importPrivateJwk, keyFingerprint, openEnvelope, openOwn, packPlain, ReplayGuard, sameText, SEAL_PLAIN_MAX_BYTES, sealMessage, sealToSelf, sha256Hex, toB64url, unpackPlain } from "./hub-crypto.js";
+import { exportPrivateJwk, fromB64url, generateHubKeys, importPrivateJwk, keyFingerprint, openEnvelope, openOwn, packPlain, ReplayGuard, sameText, COMPRESSED_KINDS, SEAL_PLAIN_MAX_BYTES, sealMessage, sealToSelf, sha256Hex, toB64url, unpackPlain } from "./hub-crypto.js";
 import { parseEnvelope, type SealedBody, type SealedEnvelope } from "./hub-protocol.js";
 
 const task: SealedBody = { type: "task", taskId: "t-1", title: "Check the failing test", spec: "Run pnpm test", executor: "auto", ifOffline: "wait", createdAt: "2026-11-19T10:00:00.000Z" };
@@ -72,6 +72,19 @@ test("compress then seal: smaller, opens the same, plain stays plain, the Compan
   const padded = { type: "companion_cmd", pad: "x".repeat(2000) } as unknown as SealedBody;
   const cmd = await sealMessage({ from: "phone1", to: "pc1", kind: "companion_cmd", compress: true }, padded, phone.privateKey, pc.publicKey);
   assert.ok(cmd.ct.length > 2000, "companion kinds stay plain");
+});
+
+test("the big kinds are packed without being asked; an explicit no and the other kinds stay plain", async () => {
+  const phone = await generateHubKeys(false);
+  const pc = await generateHubKeys(true);
+  const body = { type: "result", taskId: "t1", status: "done", text: "the same line again\n".repeat(150) } as SealedBody;
+  const head = { from: "pc1", to: "phone1", kind: "result" as const };
+  const auto = await sealMessage(head, body, pc.privateKey, phone.publicKey);
+  const off = await sealMessage({ ...head, compress: false }, body, pc.privateKey, phone.publicKey);
+  assert.ok(auto.ct.length * 3 < off.ct.length);
+  assert.deepEqual(await openEnvelope(auto, phone.privateKey, pc.publicKey), body);
+  for (const k of ["board", "inbox_task", "research_outbox", "research_lease"] as const) assert.ok(COMPRESSED_KINDS.has(k), k);
+  assert.ok(!COMPRESSED_KINDS.has("task") && !COMPRESSED_KINDS.has("research_part"));
 });
 
 test("a gzip bomb inside a sealed body is refused while it is unpacked", async () => {

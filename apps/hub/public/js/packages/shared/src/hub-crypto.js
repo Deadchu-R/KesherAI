@@ -154,6 +154,11 @@ export const SEAL_COMPRESS_MIN_BYTES = 512;
 export const SEAL_PLAIN_MAX_BYTES = 256 * 1024;
 /** Kinds the Companion opens with its own import-free copy (companion-remote.ts), which reads plain bodies only. */
 const PLAIN_ONLY_KINDS = new Set(["companion_cmd", "companion_result"]);
+/**
+ * Kinds gzipped without being asked: the big repetitive ones (task board, task report, result, research), turned on
+ * once every reader had been released for a while. `research_part` is not here: its data is already packed.
+ */
+export const COMPRESSED_KINDS = new Set(["board", "inbox_task", "result", "research_outbox", "research_lease"]);
 /** Gzip's first two bytes. A plain body is JSON and always starts with `{`, so the two can never be confused. */
 const GZIP_MAGIC = [0x1f, 0x8b];
 /** Runs bytes through a (de)compression stream, stopping with an error once more than `max` bytes come out. */
@@ -241,7 +246,7 @@ export async function sealMessage(head, body, senderPrivate, recipientPublic) {
     const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
     const key = await messageKey(senderPrivate, recipientPublic, id, "encrypt");
     // Compress, then seal: encrypted bytes look random and cannot be compressed afterwards.
-    const plain = await packPlain(body, head.compress === true && !PLAIN_ONLY_KINDS.has(head.kind));
+    const plain = await packPlain(body, (head.compress ?? COMPRESSED_KINDS.has(head.kind)) && !PLAIN_ONLY_KINDS.has(head.kind));
     const ct = await subtle().encrypt({ name: "AES-GCM", iv, additionalData: aad(meta) }, key, plain);
     return { v: HUB_PROTOCOL, ...meta, ttl: ttlFor(head.kind, head.ttl), iv: toB64url(iv), ct: toB64url(ct) };
 }

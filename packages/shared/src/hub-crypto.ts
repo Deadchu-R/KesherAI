@@ -178,9 +178,9 @@ export interface SealTo {
   kind: SealedKind;
   ttl?: number;
   /**
-   * Gzip the body before sealing when that makes it smaller ({@link packPlain}). Off by default: only a recipient
-   * whose code already opens compressed bodies (this file since 2026-12-06) can read it, so a sender turns it on only
-   * once every reader of that kind has updated. Never applied to the Companion's kinds (its own copy reads plain only).
+   * Gzip the body before sealing when that makes it smaller ({@link packPlain}). Off by default except for
+   * {@link COMPRESSED_KINDS}: only a recipient whose code already opens compressed bodies (this file since 2026-12-06)
+   * can read it. Never applied to the Companion's kinds (its own copy reads plain only).
    */
   compress?: boolean;
 }
@@ -200,6 +200,12 @@ export const SEAL_PLAIN_MAX_BYTES = 256 * 1024;
 
 /** Kinds the Companion opens with its own import-free copy (companion-remote.ts), which reads plain bodies only. */
 const PLAIN_ONLY_KINDS: ReadonlySet<SealedKind> = new Set<SealedKind>(["companion_cmd", "companion_result"]);
+
+/**
+ * Kinds gzipped without being asked: the big repetitive ones (task board, task report, result, research), turned on
+ * once every reader had been released for a while. `research_part` is not here: its data is already packed.
+ */
+export const COMPRESSED_KINDS: ReadonlySet<SealedKind> = new Set<SealedKind>(["board", "inbox_task", "result", "research_outbox", "research_lease"]);
 
 /** Gzip's first two bytes. A plain body is JSON and always starts with `{`, so the two can never be confused. */
 const GZIP_MAGIC = [0x1f, 0x8b] as const;
@@ -288,7 +294,7 @@ export async function sealMessage(head: SealTo, body: SealedBody, senderPrivate:
   const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
   const key = await messageKey(senderPrivate, recipientPublic, id, "encrypt");
   // Compress, then seal: encrypted bytes look random and cannot be compressed afterwards.
-  const plain = await packPlain(body, head.compress === true && !PLAIN_ONLY_KINDS.has(head.kind));
+  const plain = await packPlain(body, (head.compress ?? COMPRESSED_KINDS.has(head.kind)) && !PLAIN_ONLY_KINDS.has(head.kind));
   const ct = await subtle().encrypt({ name: "AES-GCM", iv, additionalData: aad(meta) }, key, plain);
   return { v: HUB_PROTOCOL, ...meta, ttl: ttlFor(head.kind, head.ttl), iv: toB64url(iv), ct: toB64url(ct) };
 }
