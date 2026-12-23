@@ -93,6 +93,10 @@ export const SETTABLE: Record<string, Settable> = {
     check: (v) => (v === "" || (CLAUDE_EFFORTS as readonly unknown[]).includes(v) ? { value: v } : { error: "Choose low, medium, high or an empty string. בחרו low, medium, high או ריק." }),
   },
   "taskInbox.claude.cheapSmall": bool("Run small Claude Code tasks (docs only, style, one file) on the small Claude model at low effort (default on). משימות קטנות על מודל Claude קטן."),
+  "taskInbox.localThinking": {
+    about: "Local model reasoning in self-work task runs (low, high, or empty for the model's own; default low). רמת חשיבה למודל המקומי בהרצות עצמיות.",
+    check: (v) => (v === "" || v === "low" || v === "high" ? { value: v } : { error: "Choose low, high or an empty string. בחרו low, high או ריק." }),
+  },
   "taskInbox.ghostcli.thinking": {
     about: "GhostCLI task reasoning (low, high, or empty for the model's own; default low). רמת חשיבה למשימות GhostCLI.",
     check: (v) => (v === "" || v === "low" || v === "high" ? { value: v } : { error: "Choose low, high or an empty string. בחרו low, high או ריק." }),

@@ -477,6 +477,14 @@ function FailoverSettingsCard({ s, put }: { s: InboxState; put: (body: Record<st
       </p>
       <p className="small muted">{L("אחרי הזמן הזה משימה של Antigravity עוברת לצעד הראשון בשרשרת שיכול לקחת אותה (בלי התראה); אם אף סוכן לא יכול, היא נשלחת פעם אחת ל-Claude בערוץ המנהל. משימות עם מידע פרטי או אבטחה הולכות רק ל-Claude; Antigravity לא מתחיל בלי הלחיצה שלך.", "After this time an Antigravity task moves to the first step in the chain that can take it (no notification); if no agent can, it is sent once to Claude in the lead channel. Private and security tasks go only to Claude; Antigravity never starts without your tap.")}</p>
       <label className="row wrap small tinbox-handoff-set">
+        <span className="grow">{L("חשיבה של המודל המקומי בעבודה עצמית", "Local model reasoning in self-work runs")}</span>
+        <select value={s.settings.localThinking ?? "low"} onChange={(e) => put({ localThinking: e.target.value })} aria-label={L("חשיבה של המודל המקומי בעבודה עצמית", "Local model reasoning in self-work runs")}>
+          <option value="low">{L("נמוכה (ברירת מחדל)", "Low (default)")}</option>
+          <option value="high">{L("גבוהה", "High")}</option>
+          <option value="">{L("של המודל", "The model's own")}</option>
+        </select>
+      </label>
+      <label className="row wrap small tinbox-handoff-set">
         <input type="checkbox" role="switch" checked={s.settings.handoff !== false} onChange={(e) => put({ handoff: e.target.checked })} />
         <span className="grow">{L("להעביר עבודה חלקית לסוכן הבא", "Hand partial work to the next agent")}</span>
       </label>

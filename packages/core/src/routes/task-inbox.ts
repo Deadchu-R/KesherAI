@@ -633,6 +633,11 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
       }
       // Settings › Task inbox › "Hand partial work to the next agent" (task-handoff.ts; default on).
       if (typeof b.handoff === "boolean") cur.handoff = b.handoff;
+      // Settings › Task inbox › the local model's reasoning in self-work runs.
+      if (b.localThinking !== undefined) {
+        if (b.localThinking !== "low" && b.localThinking !== "high" && b.localThinking !== "") throw new Error("The local model's thinking must be low, high or empty.");
+        cur.localThinking = b.localThinking;
+      }
       // Settings › Task inbox › "A screen change opens a design task" (design-auto.ts; default on).
       if (typeof b.autoDesign === "boolean") cur.autoDesign = b.autoDesign;
       // Settings › Task inbox › "Move tasks that wait for Run too long": hours (0 = off, at most one week).

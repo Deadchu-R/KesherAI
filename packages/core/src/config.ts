@@ -468,6 +468,8 @@ export const KesherConfigSchema = z.object({
       leadMorning: z.object({ on: z.boolean().optional(), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional() }).optional(),
       // Hand partial work to the next agent (task-handoff.ts): on unless turned off.
       handoff: z.boolean().optional(),
+      // How much the local model thinks in a self-work run (selfWorkThinking); absent: low.
+      localThinking: z.enum(["low", "high", ""]).optional(),
       // A screen change opens a design task by itself (design-auto.ts): on unless turned off.
       autoDesign: z.boolean().optional(),
       // Hours an Antigravity task waits for the Run tap before it moves to an automatic executor (0 = off; absent: 12).

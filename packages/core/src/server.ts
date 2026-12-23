@@ -937,6 +937,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     guardLimits: () => config.taskInbox,
     rescue: (o) => selfWorkHelp.ask({ ...o, canTrain: false }),
     exploreSteps: () => config.selfWork?.exploreSteps,
+    localThinking: () => config.taskInbox.localThinking,
     // Where self-work goes on when its model keeps failing: the model loaded here, the other local ones, then the free ones.
     fallbackModels: async () => {
       const st = engine.status();

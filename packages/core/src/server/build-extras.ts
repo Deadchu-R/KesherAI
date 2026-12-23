@@ -1,3 +1,4 @@
+import { selfWorkThinking } from "@kesher/shared";
 /**
  * The parts that work on their own (docs/ARCHITECTURE_REVIEW.md B6, first part): routines (at a time, every few
  * minutes, at start, or when a page, a folder or a download changes) that run a prompt, a pipeline or self-work.
@@ -254,12 +255,15 @@ export function buildJournal(paths: DataPaths, config: KesherConfig, registry: P
  *   shared folder (board and handoff) and the models to fall back to when a model keeps failing.
  * @returns Self-work (loading) and, in the worker, how to move it to a newer version.
  */
-export function buildSelfWork(p: { paths: DataPaths; chats: () => ConversationManager; notifier: Notifier; worker: KesherServerOptions["worker"]; sharedDir: string; fallbackModels?: () => Promise<string[]>; board?: TaskBoard; guardLimits?: SelfWorkDeps["guardLimits"]; rescue?: SelfWorkDeps["rescue"]; exploreSteps?: SelfWorkDeps["exploreSteps"] }): { selfWork: SelfWork; upgrade?: () => void } {
-  const { paths, chats, notifier, worker, sharedDir, fallbackModels, board, guardLimits, rescue, exploreSteps } = p;
+export function buildSelfWork(p: { paths: DataPaths; chats: () => ConversationManager; notifier: Notifier; worker: KesherServerOptions["worker"]; sharedDir: string; fallbackModels?: () => Promise<string[]>; board?: TaskBoard; guardLimits?: SelfWorkDeps["guardLimits"]; rescue?: SelfWorkDeps["rescue"]; exploreSteps?: SelfWorkDeps["exploreSteps"]; localThinking?: () => "low" | "high" | "" | undefined }): { selfWork: SelfWork; upgrade?: () => void } {
+  const { paths, chats, notifier, worker, sharedDir, fallbackModels, board, guardLimits, rescue, exploreSteps, localThinking } = p;
   let workerUpgrade = false;
   const selfWork = new SelfWork(join(paths.root, "self-work.json"), {
     createChat: async (folder, title, modelId, extra = []) => {
       const c = await chats().create({ kind: "code", workspace: folder, mode: "auto", title, ...(modelId ? { modelId } : {}) });
+      // A local model's reasoning for this run (Settings > Task inbox), read at every turn of the chat.
+      const thinking = selfWorkThinking(c.modelId, localThinking?.());
+      if (thinking) await chats().update(c.id, { thinking });
       // No one watches self-work: its questions and access requests are answered at once (found on the PC: a run
       // waited hours on a request for a folder outside the project).
       (await chats().open(c.id))?.session.setUnattended(true);

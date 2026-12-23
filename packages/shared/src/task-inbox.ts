@@ -356,6 +356,18 @@ const relayRank = (id: string): number => (/fable|mythos/i.test(id) ? 0 : /opus/
  */
 export const relayCheapFirst = (listed: readonly string[]): string[] => [...listed].sort((a, b) => Number(!/sonnet/i.test(a)) - Number(!/sonnet/i.test(b)));
 
+/**
+ * The reasoning level for a self-work run's chat (12-MP: local model tasks have a cheap default, low).
+ *
+ * @param modelId - The run's model (`llamacpp/…`, a `quick-…` engine or a paired `main/…` one).
+ * @param setting - `taskInbox.localThinking`.
+ * @returns The level to set on the chat, or undefined for another model or when the setting is the model's own.
+ */
+export function selfWorkThinking(modelId: string | undefined, setting: "low" | "high" | "" | undefined): "low" | "high" | undefined {
+  if (!modelId || !/^(main\/)?(llamacpp|quick-[\w-]+|ollama|lmstudio|engine-[\w-]+)\//.test(modelId)) return undefined;
+  return (setting ?? "low") || undefined;
+}
+
 /** The relays the task inbox can use. */
 export const RELAY_PROVIDERS: readonly RelayProvider[] = [
   {
@@ -1021,6 +1033,8 @@ export interface InboxSettings {
   claude?: ClaudeSettings;
   /** OpenAI Codex CLI on this PC (absent: the defaults, CODEX_DEFAULTS: off). */
   codex?: CodexSettings;
+  /** How much the local model thinks in a self-work run (local tasks run there); empty: the model's own default. Absent counts as low. */
+  localThinking?: "low" | "high" | "";
   /** When a quota runs out: move waiting tasks to an executor with quota left (absent: FAILOVER_DEFAULTS). */
   failover?: Partial<import("./quota-failover.js").FailoverSettings>;
   /** Alerts to Claude through the lead channel when failures repeat (lead-alerts.ts; absent: off, 3 failures in 60 minutes). */
