@@ -1,6 +1,6 @@
 /** Golden fixtures of Unreal's source and level tools, for tests/games_unreal_tools.rs (K143): a fake bridge and a made-up project. */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { newProjectFiles, unrealTools } from "../../../packages/core/src/unreal-tools.js";
 import { actorLine, levelFromHeader, quatToRotator, unrealLevelTools } from "../../../packages/core/src/unreal-level-tools.js";
@@ -106,5 +106,31 @@ await level("unreal_phone_budget", { level: "/Game/Maps/Arena" });
 const ask = { level: "/Game/Maps/Arena", actor: " Floor ", material: "/Game/Materials/M" };
 for (const o of [{ connected: true }, {}, { bridge: false }, { available: false }, { knows: "" }]) await level("unreal_apply_material", ask, o);
 for (const bad of [{ level: "Maps" }, { actor: "" }, { material: "/Other/M" }, { slot: "a/b" }, { component: "a:b" }]) await level("unreal_apply_material", { ...ask, ...bad });
+// The approval cards' previews.
+for (const chosen of [true, false]) {
+  const dir = project();
+  const tools = unrealTools({ project: chosen ? dir : undefined }, join(dir, "logs"));
+  const asks: Array<[string, Record<string, unknown>]> = [
+    ["unreal_create_project", { name: "Shooter" }],
+    ["unreal_create_project", { name: "Shooter", folder: "D:/Games" }],
+    ["unreal_write_source", { path: "Source/Game/Game.Build.cs", content: "PublicDependencyModuleNames.AddRange(new string[] { \"Engine\" });\n" }],
+    ["unreal_write_source", { path: "Source/Game/New.h", content: "#pragma once\n" }],
+    ["unreal_write_source", { path: "../x.h", content: "abc" }],
+    ["unreal_compile", {}],
+    ["unreal_python", { code: "print(1)" }],
+    ["unreal_python", { code: "x = 1\n  from unreal import Actor\n" }],
+    ["unreal_python", { code: "import unrealistic\n" + "y".repeat(2100) }],
+    ["unreal_open_editor", {}],
+    ["unreal_package", {}],
+    ["unreal_package", { target: "android" }],
+    ["unreal_port_plugin", { plugin: "Water", engine: "5.8" }],
+    ["unreal_port_plugin", { plugin: "Water", engine: "5.8", install_to: "engine" }],
+  ];
+  for (const [tool, input] of asks) {
+    const said = await tools.find((t) => t.spec.name === tool)!.preview!(input, {} as never);
+    cases.push({ fn: "preview", chosen, tool, input, said: String(said).replaceAll(dir, "PROJECT").replaceAll(homedir(), "HOME") });
+  }
+  rmSync(dir, { recursive: true, force: true });
+}
 writeGolden("games-unreal-tools", cases);
 console.log(cases.length);

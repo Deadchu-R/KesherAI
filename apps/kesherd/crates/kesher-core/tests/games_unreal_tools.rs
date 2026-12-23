@@ -4,7 +4,7 @@
 mod golden;
 
 use std::cell::RefCell;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use kesher_core::games::unreal_tools::*;
 use kesher_core::json::Value;
@@ -114,6 +114,13 @@ fn the_calls_answers_and_files_are_those_of_the_typescript() {
             "source" => {
                 let dir = (case.get("chosen") == Some(&Value::Bool(true))).then_some(dirs[0].as_path());
                 let said = source_tool(dir, text(&case, "tool"), case.get("input").unwrap()).unwrap_or_else(|e| e);
+                (Value::Str(said), case.get("said").unwrap().clone())
+            }
+            "preview" => {
+                let dir = (case.get("chosen") == Some(&Value::Bool(true))).then_some(dirs[0].as_path());
+                let home = Path::new("HOME");
+                let said = preview(text(&case, "tool"), case.get("input").unwrap(), dir, home).unwrap_or_default();
+                let said = dir.map_or(said.clone(), |d| said.replace(&*d.to_string_lossy(), "PROJECT"));
                 (Value::Str(said), case.get("said").unwrap().clone())
             }
             "level" => {
