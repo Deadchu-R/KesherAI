@@ -1,6 +1,6 @@
 //! The speech engine, whisper.cpp (K131), as the pure functions of packages/core/src/whisper.ts have it: change them
-//! together. `tests/engine_speech.rs` replays what the TypeScript writes. Running the programs, the whisper server,
-//! the Kokoro and Hebrew voices and the JSON word list of a cloud service are not ported.
+//! together. `tests/engine_speech.rs` replays what the TypeScript writes. Running the programs, the whisper server
+//! and the JSON word list of a cloud service are not ported; the voices are in `hebrew_tts.rs`.
 
 use std::sync::OnceLock;
 
