@@ -2,7 +2,7 @@
 //! read into the scene's objects ([`read_unity_scene`]), the first view of them ([`scene_view`]) and where each really
 //! is ([`world_places`]). Library only, plain std: a scene is line-based, so no YAML or JSON crate.
 //!
-//! The input is untrusted: nothing here panics, and a parent loop is cut at 256 hops (UI layout is iterative).
+//! The reader rejects cyclic transform parents. UI layout is iterative, and view calculations cap parent walks.
 //! A placed prefab is expanded into its own objects when its file's text is given ([`read_unity_scene_with`], with
 //! [`super::unity_prefabs`]); without it, it stays one object whose place is in the instance's overrides.
 
@@ -262,46 +262,39 @@ pub(super) fn indent_of(l: &str) -> usize {
 
 /// Splits a Unity YAML file into its documents (`--- !u!<class> &<id>[ stripped]` and the text after).
 pub(super) fn parse_docs(text: &str) -> Vec<Doc<'_>> {
+    scene_docs(text).filter_map(Result::ok).collect()
+}
+
+fn scene_docs(text: &str) -> impl Iterator<Item = Result<Doc<'_>, SceneError>> {
     const MARK: &str = "--- !u!";
-    let mut starts = Vec::new();
-    let mut pos = 0;
-    for line in text.split_inclusive('\n') {
-        if line.starts_with(MARK) {
-            starts.push(pos);
-        }
-        pos += line.len();
+    let mut starts = text.match_indices(MARK)
+        .filter_map(|(i, _)| (i == 0 || text.as_bytes()[i - 1] == b'\n').then_some(i))
+        .peekable();
+    std::iter::from_fn(move || {
+        let start = starts.next()? + MARK.len();
+        let end = starts.peek().copied().unwrap_or(text.len());
+        Some(parse_doc(&text[start..end]))
+    })
+}
+
+fn parse_doc(doc: &str) -> Result<Doc<'_>, SceneError> {
+    let (header, body) = doc.split_once('\n').ok_or(SceneError)?;
+    let (cls, anchor) = header.trim_end().split_once(" &").ok_or(SceneError)?;
+    let (id, stripped) = anchor.strip_suffix(" stripped").map_or((anchor, false), |id| (id, true));
+    let digits = id.strip_prefix('-').unwrap_or(id);
+    let root = body.lines().find(|line| {
+        let line = line.trim_start();
+        !line.is_empty() && !line.starts_with('#')
+    });
+    if cls.is_empty() || !cls.bytes().all(|b| b.is_ascii_digit())
+        || digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit())
+        || !root.and_then(|line| line.split_once(':')).is_some_and(|(key, _)| {
+            !key.is_empty() && !key.starts_with(char::is_whitespace)
+        })
+    {
+        return Err(SceneError);
     }
-    let mut out = Vec::new();
-    for (n, s) in starts.iter().enumerate() {
-        let end = starts.get(n + 1).copied().unwrap_or(text.len());
-        let d = &text[s + MARK.len()..end];
-        let b = d.as_bytes();
-        let mut i = 0;
-        while i < b.len() && b[i].is_ascii_digit() {
-            i += 1;
-        }
-        if i == 0 || !d[i..].starts_with(" &") {
-            continue;
-        }
-        let cls = &d[..i];
-        let id_from = i + 2;
-        let mut j = id_from;
-        if j < b.len() && b[j] == b'-' {
-            j += 1;
-        }
-        let digits = j;
-        while j < b.len() && b[j].is_ascii_digit() {
-            j += 1;
-        }
-        if j == digits {
-            continue;
-        }
-        let id = &d[id_from..j];
-        let stripped = d[j..].starts_with(" stripped");
-        let body_from = d[j..].find('\n').map_or(d.len(), |k| j + k + 1);
-        out.push(Doc { cls: cls.into(), id: id.into(), stripped, body: d[body_from..].into(), keys: Vec::new(), instance_root: None, root_source: None });
-    }
-    out
+    Ok(Doc { cls: cls.into(), id: id.into(), stripped, body: body.into(), keys: Vec::new(), instance_root: None, root_source: None })
 }
 
 /// A field's text on its own line (`  m_Name: Crate` → "Crate"), the first one found at any depth.
@@ -1230,7 +1223,7 @@ fn shape_points(body: &str) -> Vec<[f64; 2]> {
 /// prefabs and models too; uGUI objects laid out).
 ///
 /// # Errors
-/// [`SceneError`] when the text is not a Unity scene saved as text.
+/// [`SceneError`] for non-text scenes, damaged documents, or cyclic transform parents.
 pub fn read_unity_scene(text: &str) -> Result<Vec<UnityObject>, SceneError> {
     read_unity_scene_with(text, &HashMap::new())
 }
@@ -1238,10 +1231,17 @@ pub fn read_unity_scene(text: &str) -> Result<Vec<UnityObject>, SceneError> {
 /// [`read_unity_scene`] with the prefabs' files (GUID → text), so that each placed prefab is expanded into its own
 /// objects, overrides applied and nested prefabs too.
 pub fn read_unity_scene_with(text: &str, prefabs: &HashMap<String, String>) -> Result<Vec<UnityObject>, SceneError> {
-    if !text.starts_with("%YAML") || !text.contains("--- !u!") {
+    if !text.starts_with("%YAML") {
         return Err(SceneError);
     }
-    let mut docs = parse_docs(text);
+    let mut docs = scene_docs(text).collect::<Result<Vec<_>, _>>()?;
+    if docs.is_empty() {
+        return Err(SceneError);
+    }
+    let mut ids = HashSet::new();
+    if docs.iter().any(|d| !ids.insert(d.id.as_ref())) {
+        return Err(SceneError);
+    }
     if !prefabs.is_empty() {
         docs = expand_prefabs(docs, prefabs, PREFAB_DEPTH, MAX_EXPANDED_DOCS);
     }
@@ -1517,7 +1517,26 @@ pub fn read_unity_scene_with(text: &str, prefabs: &HashMap<String, String>) -> R
         let parent = parent_of(&o.parent);
         out.push(UnityObject { parent, ..o });
     }
+    check_parents(&out)?;
     Ok(out)
+}
+
+fn check_parents(objects: &[UnityObject]) -> Result<(), SceneError> {
+    let mut remaining: HashMap<&str, &str> = objects.iter().map(|o| (o.id.as_str(), o.parent.as_str())).collect();
+    let mut path = HashSet::new();
+    for object in objects {
+        let mut id = object.id.as_str();
+        // Each link is visited once. Only a return to the current path is a cycle.
+        while let Some(parent) = remaining.remove(id) {
+            path.insert(id);
+            id = parent;
+        }
+        if path.contains(id) {
+            return Err(SceneError);
+        }
+        path.clear();
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------------------------------------------

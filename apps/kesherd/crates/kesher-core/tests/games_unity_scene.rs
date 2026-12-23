@@ -200,19 +200,32 @@ impl PosText for kesher_core::games::unity_scene::UnityUi {
 }
 
 #[test]
-fn hostile_input_does_not_panic_or_recurse() {
-    // Parents that loop, one that is its own parent, and a long chain.
-    let mut s = String::from("%YAML 1.1\n--- !u!4 &1\nTransform:\n  m_Father: {fileID: 2}\n--- !u!4 &2\nTransform:\n  m_Father: {fileID: 1}\n--- !u!4 &3\nTransform:\n  m_Father: {fileID: 3}\n");
+fn a_deep_hierarchy_does_not_panic_or_recurse() {
+    let mut s = String::from("%YAML 1.1\n");
     for i in 10..5010 {
         s.push_str(&format!("--- !u!224 &{i}\nRectTransform:\n  m_Father: {{fileID: {}}}\n  m_Children:\n  - {{fileID: {}}}\n", i - 1, i + 1));
     }
     let o = read_unity_scene(&s).unwrap();
-    assert_eq!(o.len(), 3 + 5000);
+    assert_eq!(o.len(), 5000);
     let _ = scene_view(&o);
     assert_eq!(world_places(&o).len(), o.len());
-    // Odd and truncated text.
-    for t in ["%YAML\n--- !u!", "%YAML\n--- !u!4 &\n", "%YAML\n--- !u!4 &-\nTransform:\n  m_LocalPosition: {x: -, y: 1e}\n", "%YAML\n--- !u!1001 &5\nPrefabInstance:\n    m_Modifications:\n    - target: {fileID: 1}\n      propertyPath: m_LocalPosition.w\n      value: \"\\u12\\\n"] {
-        let _ = read_unity_scene(t);
+}
+
+#[test]
+fn damaged_documents_and_cyclic_parents_return_errors() {
+    for t in [
+        "%YAML\n# --- !u!4 &1\n",
+        "%YAML\n--- !u!",
+        "%YAML\n--- !u!4 &\n",
+        "%YAML\n--- !u!4 &-\nTransform:\n",
+        "%YAML\n--- !u!4 &1garbage\nTransform:\n",
+        "%YAML\n--- !u!4 &1\nmissing root mapping\n",
+        "%YAML\n--- !u!4 &1\nTransform:\n--- !u!4 &2\n",
+        "%YAML\n--- !u!4 &1\nTransform:\n--- !u!4 &1\nTransform:\n",
+        "%YAML\n--- !u!4 &1\nTransform:\n  m_Father: {fileID: 1}\n",
+        "%YAML\n--- !u!4 &1\nTransform:\n  m_Father: {fileID: 2}\n--- !u!4 &2\nTransform:\n  m_Father: {fileID: 1}\n",
+    ] {
+        assert!(read_unity_scene(t).is_err(), "{t:?}");
     }
 }
 
