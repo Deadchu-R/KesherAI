@@ -37,7 +37,7 @@ export interface EffectResult {
  *
  * @param api - The editor's effects.
  * @param pcm - The sound.
- * @param input - The tool input: `effects` (names), `start` and `end` (seconds), `gate_threshold` and `deess_threshold` (dB).
+ * @param input - The tool input: `effects` (names), `start` and `end` (seconds), `gate_threshold` and `deess_threshold` (dB), and the slider values `limiter_ceiling`, `chorus_mix`, `chorus_rate`, `chorus_depth`, `width`.
  * @returns The new sound with what ran and notes, or `{ error }` in plain words.
  */
 export function effectPcm(api: EffectsApi, pcm: Pcm, input: Record<string, unknown>): EffectResult | { error: string } {
@@ -51,8 +51,12 @@ export function effectPcm(api: EffectsApi, pcm: Pcm, input: Record<string, unkno
   const sec = (v: unknown, def: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, v) : def);
   const a = Math.min(len, Math.round(sec(input.start, 0) * pcm.rate)), b = Math.min(len, Math.round(sec(input.end, len / pcm.rate) * pcm.rate));
   if (b <= a) return { error: "the stretch is empty (check `start` and `end`, in seconds)" };
-  const th = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? { threshold: v } : undefined);
-  const opts = { ...(th(input.gate_threshold) ? { gate: th(input.gate_threshold) } : {}), ...(th(input.deess_threshold) ? { deess: th(input.deess_threshold) } : {}) };
+  // A value that was not given (or is not a number) stays undefined, so the editor's default is used.
+  const n2 = (v: unknown, per = 1) => (typeof v === "number" && Number.isFinite(v) ? v * per : undefined);
+  const opts = {
+    gate: { threshold: n2(input.gate_threshold) }, deess: { threshold: n2(input.deess_threshold) }, limiter: { ceiling: n2(input.limiter_ceiling) },
+    chorus: { mix: n2(input.chorus_mix), rate: n2(input.chorus_rate, 10), depth: n2(input.chorus_depth) }, widen: { amount: n2(input.width) },
+  };
   const channels = pcm.channels.map((c) => Float32Array.from(c));
   const notes: string[] = [];
   for (const n of names) {
@@ -83,6 +87,11 @@ export function soundEffectTool(d: SoundEffectDeps): AgentTool {
           end: { type: "number", description: "Where it ends (default the end of the sound)." },
           gate_threshold: { type: "number", description: "The noise gate's level in dB, -70 to -20 (default -45)." },
           deess_threshold: { type: "number", description: "The de-esser's level in dB, -50 to -10 (default -30)." },
+          limiter_ceiling: { type: "number", description: "The limiter's ceiling in dB, -12 to 0 (default -1)." },
+          chorus_mix: { type: "number", description: "How much chorus, 0 to 100 % (default 50)." },
+          chorus_rate: { type: "number", description: "How fast the chorus sways, 0.1 to 5 Hz (default 0.8)." },
+          chorus_depth: { type: "number", description: "How far the chorus sways, 1 to 10 ms (default 4)." },
+          width: { type: "number", description: "Stereo width for widen, 0 (mono) to 300 %, 100 leaves it (default 160)." },
           out: { type: "string", description: "Name of the new .wav (default: the name with .fx.wav)." },
         },
         required: ["file", "effects"],

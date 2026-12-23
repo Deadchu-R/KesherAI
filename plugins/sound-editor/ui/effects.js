@@ -231,13 +231,14 @@ export function widen(chans, a, b, amount = 1.6) {
 /**
  * The effect sliders: for each effect that has one, `key` (the setting it sets), `min`, `max`, `def` and `unit` ("dB" or "%").
  * Gate and de-esser set a threshold, the limiter its ceiling, the chorus its mix and the wider-stereo effect the side's
- * gain (both in percent, 100 = as is for width). A whole number each; effects.js clamps whatever arrives.
+ * gain (both in percent, 100 = as is for width). An effect with more than one slider lists the others in `more`: the
+ * chorus sway's speed (in tenths of a Hz, 8 = 0.8 Hz) and depth (ms). A whole number each; effects.js clamps whatever arrives.
  */
 export const FX_RANGE = {
   gate: { key: "threshold", min: -70, max: -20, def: -45, unit: "dB" },
   deess: { key: "threshold", min: -50, max: -10, def: -30, unit: "dB" },
   limiter: { key: "ceiling", min: -12, max: 0, def: -1, unit: "dB" },
-  chorus: { key: "mix", min: 0, max: 100, def: 50, unit: "%" },
+  chorus: { key: "mix", min: 0, max: 100, def: 50, unit: "%", more: [{ key: "rate", min: 1, max: 50, def: 8, unit: "dHz" }, { key: "depth", min: 1, max: 10, def: 4, unit: "ms" }] },
   widen: { key: "amount", min: 0, max: 300, def: 160, unit: "%" },
 };
 
@@ -245,14 +246,17 @@ export const FX_RANGE = {
  * The effect settings from the sliders (or saved data), safe to hand to the effects: each value is a finite number
  * inside its slider range (rounded to a whole unit), anything else is the default. Never throws.
  *
- * @param o - `{ gate?: { threshold? }, deess?: { threshold? }, limiter?: { ceiling? }, chorus?: { mix? }, widen?: { amount? } }` or anything.
+ * @param o - `{ gate?: { threshold? }, deess?: { threshold? }, limiter?: { ceiling? }, chorus?: { mix?, rate?, depth? }, widen?: { amount? } }` or anything.
  * @returns The same shape with every value filled in.
  */
 export function cleanFxOpts(o) {
   const out = {};
   for (const [k, r] of Object.entries(FX_RANGE)) {
-    const v = o?.[k]?.[r.key];
-    out[k] = { [r.key]: typeof v === "number" && Number.isFinite(v) ? Math.min(r.max, Math.max(r.min, Math.round(v))) : r.def };
+    out[k] = {};
+    for (const s of [r, ...(r.more ?? [])]) {
+      const v = o?.[k]?.[s.key];
+      out[k][s.key] = typeof v === "number" && Number.isFinite(v) ? Math.min(s.max, Math.max(s.min, Math.round(v))) : s.def;
+    }
   }
   return out;
 }
@@ -322,7 +326,7 @@ export function deess(chans, a, b, rate, o = {}) {
  * @param a - First sample.
  * @param b - End sample (not included).
  * @param rate - Samples per second.
- * @param opts - Optional slider values (see {@link cleanFxOpts}): gate and de-esser thresholds, limiter ceiling, chorus mix, stereo width.
+ * @param opts - Optional slider values (see {@link cleanFxOpts}): gate and de-esser thresholds, limiter ceiling, chorus mix, speed and depth, stereo width.
  * @returns false when the name is unknown or the stretch is empty (nothing changed).
  */
 export function applyEffect(name, chans, a, b, rate, opts) {
@@ -333,7 +337,7 @@ export function applyEffect(name, chans, a, b, rate, opts) {
   else if (name === "gate") gate(chans, a, b, rate, cleanFxOpts(opts).gate);
   else if (name === "deess") deess(chans, a, b, rate, cleanFxOpts(opts).deess);
   else if (name === "limiter") limiter(chans, a, b, rate, { ceiling: cleanFxOpts(opts).limiter.ceiling });
-  else if (name === "chorus") chorus(chans, a, b, rate, { mix: cleanFxOpts(opts).chorus.mix / 100 });
+  else if (name === "chorus") { const c = cleanFxOpts(opts).chorus; chorus(chans, a, b, rate, { mix: c.mix / 100, rate: c.rate / 10, depth: c.depth / 1000 }); }
   else if (name === "widen") widen(chans, a, b, cleanFxOpts(opts).widen.amount / 100);
   else for (const [t, f, q, g] of EQ[name]) { const k = biquad(t, f, q, g, rate); for (const c of chans) runBiquad(c, a, b, k); }
   return true;

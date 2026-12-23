@@ -95,7 +95,7 @@ test("the new effects work in a track's chain too", () => {
 });
 
 test("the threshold sliders: values are clamped, and a higher gate threshold mutes louder sound", () => {
-  assert.deepEqual(cleanFxOpts(undefined), { gate: { threshold: -45 }, deess: { threshold: -30 }, limiter: { ceiling: -1 }, chorus: { mix: 50 }, widen: { amount: 160 } });
+  assert.deepEqual(cleanFxOpts(undefined), { gate: { threshold: -45 }, deess: { threshold: -30 }, limiter: { ceiling: -1 }, chorus: { mix: 50, rate: 8, depth: 4 }, widen: { amount: 160 } });
   assert.equal(cleanFxOpts({ gate: { threshold: -500 } }).gate.threshold, FX_RANGE.gate.min);
   assert.equal(cleanFxOpts({ deess: { threshold: 99 } }).deess.threshold, FX_RANGE.deess.max);
   assert.equal(cleanFxOpts({ gate: { threshold: NaN }, deess: { threshold: "x" } }).gate.threshold, -45);
@@ -181,4 +181,14 @@ test("the ceiling, chorus and width sliders reach their effects, and bad values 
   assert.equal(cleanFxOpts({ limiter: { ceiling: -90 }, chorus: { mix: 500 }, widen: { amount: "x" } }).limiter.ceiling, FX_RANGE.limiter.min);
   assert.equal(cleanFxOpts({ chorus: { mix: 500 } }).chorus.mix, 100);
   assert.equal(cleanFxOpts({ widen: { amount: "x" } }).widen.amount, 160);
+});
+
+test("the chorus speed and depth sliders change the sway, and stay inside their range", () => {
+  assert.deepEqual(cleanFxOpts({ chorus: { rate: 500, depth: -3 } }).chorus, { mix: 50, rate: 50, depth: 1 });
+  const dry = Float32Array.from({ length: 8000 }, (_, i) => 0.5 * Math.sin(i / 10));
+  const run = (chorusOpts: { rate?: number; depth?: number }) => { const c = [Float32Array.from(dry)]; applyEffect("chorus", c, 0, 8000, 44100, { chorus: chorusOpts }); return Array.from(c[0]!); };
+  const plain = run({});
+  assert.deepEqual(run({ rate: 8, depth: 4 }), plain, "the defaults are the chorus as it was");
+  assert.notDeepEqual(run({ rate: 30 }), plain);
+  assert.notDeepEqual(run({ depth: 10 }), plain);
 });
