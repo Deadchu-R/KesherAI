@@ -141,3 +141,20 @@ test("every ready-made style is complete and unchanged by cleaning; an unknown n
   }
   assert.equal(stylePreset("toString"), undefined);
 });
+
+test("bevel lightens the edges toward the light, darkens the others and leaves the middle flat", () => {
+  const W = 40;
+  const grey = new Uint8ClampedArray(W * W * 4);
+  for (let i = 0; i < W * W; i++) grey.set([128, 128, 128, 255], i * 4);
+  const styles = cleanStyles({ bevel: { size: 8, angle: 90, opacity: 100 } });
+  const r = renderStyles(grey, W, W, styles);
+  assert.equal(r.margin, 0);
+  const at = (x: number, y: number) => r.data[(y * W + x) * 4]!;
+  assert.ok(at(20, 2) > 150, "top edge faces the light");
+  assert.ok(at(20, 37) < 100, "bottom edge is in shadow");
+  assert.equal(at(20, 20), 128);
+  const down = renderStyles(grey, W, W, cleanStyles({ bevel: { size: 8, angle: 90, opacity: 100, direction: "down" } }));
+  assert.ok(down.data[(2 * W + 20) * 4]! < 100);
+  assert.equal(cleanStyles({ bevel: { direction: "sideways", altitude: 500, shade: "red" } })!.bevel.direction, "up");
+  assert.equal(cleanStyles({ bevel: { altitude: 500 } })!.bevel.altitude, 90);
+});

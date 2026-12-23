@@ -18,7 +18,7 @@
     background: "רקע", layer: "שכבה", aiWorking: "המודל מצייר… (זה יכול לקחת דקה)", upscaling: "מגדיל…", needSelection: "קודם בחר אזור (מלבן, אליפסה או לאסו).", needPrompt: "כתוב מה לצייר.",
     saved: "נשמר", done: "מוכן", noLayer: "אין שכבה פעילה",
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
-    styleH: "סגנונות שכבה", sShadow: "צל", sGlow: "זוהר", sStroke: "מסגרת", sPreset: "סגנון מוכן", sPreSoft: "צל רך", sPreSticker: "מדבקה", sPreNeon: "זוהר ניאון", sPrePressed: "שקוע", sInner: "צל פנימי", sOverlay: "כיסוי צבע", sOpacity: "אטימות", sAngle: "זווית", sDistance: "מרחק", sBlur: "טשטוש", sSpread: "פיזור", sSize: "גודל", sPos: "מיקום", sOutside: "בחוץ", sInside: "בפנים", sCenter: "באמצע", sColour: "צבע", sClear: "הסר הכול", sAdj: "לשכבת התאמה אין סגנונות.", sHint: "הסגנונות לא משנים את הפיקסלים של השכבה; כבה אותם והשכבה כמו שהייתה.",
+    styleH: "סגנונות שכבה", sShadow: "צל", sGlow: "זוהר", sStroke: "מסגרת", sPreset: "סגנון מוכן", sPreSoft: "צל רך", sPreSticker: "מדבקה", sPreNeon: "זוהר ניאון", sPrePressed: "שקוע", sInner: "צל פנימי", sBevel: "שיפוע ותבליט", sSoften: "ריכוך", sAltitude: "גובה האור", sDirection: "כיוון", sUp: "בולט", sDown: "שקוע", sHighlight: "צבע האור", sShade: "צבע הצל", sOverlay: "כיסוי צבע", sOpacity: "אטימות", sAngle: "זווית", sDistance: "מרחק", sBlur: "טשטוש", sSpread: "פיזור", sSize: "גודל", sPos: "מיקום", sOutside: "בחוץ", sInside: "בפנים", sCenter: "באמצע", sColour: "צבע", sClear: "הסר הכול", sAdj: "לשכבת התאמה אין סגנונות.", sHint: "הסגנונות לא משנים את הפיקסלים של השכבה; כבה אותם והשכבה כמו שהייתה.",
     lqMode: "סוג", lqPush: "דחיפה", lqBloat: "ניפוח", lqPucker: "כיווץ", lqTwirl: "סחרור", lqRestore: "שחזור", lqNothing: "אין מה לשחזר: קודם עצבו את השכבה.", lqStrength: "עוצמה", lqHint: "גרור כדי לדחוף את התמונה · ניפוח וכיווץ: הקש או גרור", hLiquify: "עיצוב נוזלי", lqNoMask: "אי אפשר לעצב על מסכה.", lqFreeze: "הקפאה", lqThaw: "הפשרה", lqThawAll: "הפשר הכול", rbT: "מברשת ליטוש קצה", rbRange: "טווח", rbShift: "הזזת קצה", rbHint: "צבע על הקצה הרך של החיתוך כדי להצמיד אותו לקצה האמיתי · אפשר לחזור על אותו מקום", rbNoMask: "אי אפשר ללטש מסכה.",
     exportSizes: "ייצוא לפי גדלים…", xpT: "ייצוא לפי גדלים", xpQ: "איכות", xpHint: "סמן גדלים, ויורד קובץ אחד (ZIP) עם כולם", xpFill: "רקע ל-JPEG", xpCustom: "גודל משלך", xpWPh: "רוחב", xpHPh: "גובה", xpCover: "למלא ולחתוך", xpContain: "כל התמונה, עם שוליים", xpMax: "הצלע הארוכה", xpCustomHint: "רוחב ריק = בלי גודל משלך. גובה ריק = ריבוע.", xpGo: "ייצא", xpNone: "סמן לפחות גודל אחד", xpDone: "יוצאו {n} קבצים", xpBusy: "מייצא…", xpFail: "לא הצלחתי לכתוב את הקובץ",
     reT: "ליטוש קצה", reHint: "מצמיד את קצה החיתוך לקצה האמיתי בתמונה ומנקה צבעי רקע מהשוליים", reRadius: "טווח", reDetail: "דיוק", reShift: "הזזת קצה", reContrast: "חדות", reDecon: "נקה צבע בשוליים", reBefore: "לפני (מקור)", rePrevH: "תצוגה חיה על עותק קטן", reApply: "החל", reBig: "השכבה גדולה מדי לליטוש (מעל 12 מגה־פיקסל)", rfDone: "הקצה עבר ליטוש", reNothing: "אין קצה רך לליטוש בשכבה הזו", reName: "ליטוש קצה…",
@@ -1538,8 +1538,9 @@
     stroke: [["opacity", "sOpacity", "Opacity", 0, 100, 1], ["size", "sSize", "Size", 1, 60, 1]],
     overlay: [["opacity", "sOpacity", "Opacity", 0, 100, 1]],
     inner: [["opacity", "sOpacity", "Opacity", 0, 100, 1], ["angle", "sAngle", "Angle", -180, 180, 1], ["distance", "sDistance", "Distance", 0, 100, 1], ["blur", "sBlur", "Blur", 0, 100, 1]],
+    bevel: [["opacity", "sOpacity", "Opacity", 0, 100, 1], ["size", "sSize", "Size", 1, 60, 1], ["soften", "sSoften", "Soften", 0, 16, 1], ["angle", "sAngle", "Angle", -180, 180, 1], ["altitude", "sAltitude", "Altitude", 0, 90, 1]],
   };
-  const STYLE_LABEL = { shadow: ["sShadow", "Drop shadow"], glow: ["sGlow", "Outer glow"], stroke: ["sStroke", "Stroke"], overlay: ["sOverlay", "Colour overlay"], inner: ["sInner", "Inner shadow"] };
+  const STYLE_LABEL = { shadow: ["sShadow", "Drop shadow"], glow: ["sGlow", "Outer glow"], stroke: ["sStroke", "Stroke"], overlay: ["sOverlay", "Colour overlay"], inner: ["sInner", "Inner shadow"], bevel: ["sBevel", "Bevel and emboss"] };
   let styleDirty = false; // one history step per drag, not one per tick
   function renderStyleBox() {
     const box = $("styleBox");
@@ -1594,6 +1595,21 @@
         colour.oninput = () => { touch(); st.color = colour.value; draw(); };
         colour.onchange = () => { styleDirty = false; };
         grid.append(colour);
+        if (kind === "bevel") {
+          colour.setAttribute("aria-label", T("sHighlight", "Highlight colour"));
+          const shade = document.createElement("input");
+          shade.type = "color";
+          shade.value = st.shade;
+          shade.setAttribute("aria-label", T("sShade", "Shadow colour"));
+          shade.oninput = () => { touch(); st.shade = shade.value; draw(); };
+          shade.onchange = () => { styleDirty = false; };
+          const dir = document.createElement("select");
+          for (const [v, tk, en] of [["up", "sUp", "Raised"], ["down", "sDown", "Sunken"]]) dir.append(new Option(T(tk, en), v));
+          dir.value = st.direction;
+          dir.setAttribute("aria-label", T("sDirection", "Direction"));
+          dir.onchange = () => { remember(T("styleH", "Layer styles")); st.direction = dir.value; draw(); };
+          grid.append(shade, dir);
+        }
         for (const [key, tk, en, min, max, step] of STYLE_FIELDS[kind]) {
           const f = document.createElement("label");
           f.className = "sfield";

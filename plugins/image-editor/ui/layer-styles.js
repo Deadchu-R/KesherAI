@@ -3,8 +3,8 @@
 // `style_image` chat tool uses the very same code. A style never touches the layer's own pixels: the editor keeps
 // `layer.styles` and draws the result of `renderStyles` instead of the layer; remove the style and the layer is as it was.
 
-/** The styles (shadow and glow are drawn under the layer; overlay, inner shadow and stroke over it). */
-export const STYLE_KINDS = ["shadow", "glow", "stroke", "overlay", "inner"];
+/** The styles (shadow and glow are drawn under the layer; overlay, inner shadow, bevel and stroke over it). */
+export const STYLE_KINDS = ["shadow", "glow", "stroke", "overlay", "inner", "bevel"];
 /** Where a stroke sits relative to the layer's edge. */
 export const STROKE_POSITIONS = ["outside", "inside", "center"];
 
@@ -20,6 +20,7 @@ const DEFAULTS = {
   stroke: { on: true, color: "#ffffff", opacity: 100, size: 4, position: "outside" },
   overlay: { on: true, color: "#ff0000", opacity: 50 },
   inner: { on: true, color: "#000000", opacity: 60, angle: 120, distance: 5, blur: 8 },
+  bevel: { on: true, color: "#ffffff", shade: "#000000", opacity: 75, size: 10, soften: 0, angle: 120, altitude: 30, direction: "up" },
 };
 
 /** Ready-made looks for the fx panel (Photoshop's Styles panel): each replaces the layer's styles. */
@@ -73,6 +74,7 @@ export function cleanStyles(raw) {
     const c = { on: true, color: hexColour(s.color, d.color), opacity: clamp(s.opacity, 0, 100, d.opacity) };
     if (k === "shadow") Object.assign(c, { angle: clamp(s.angle, -360, 360, d.angle), distance: clamp(s.distance, 0, STYLE_MAX_PX, d.distance), blur: clamp(s.blur, 0, STYLE_MAX_PX, d.blur), spread: clamp(s.spread, 0, 100, d.spread) });
     if (k === "inner") Object.assign(c, { angle: clamp(s.angle, -360, 360, d.angle), distance: clamp(s.distance, 0, STYLE_MAX_PX, d.distance), blur: clamp(s.blur, 0, STYLE_MAX_PX, d.blur) });
+    if (k === "bevel") Object.assign(c, { shade: hexColour(s.shade, d.shade), size: clamp(s.size, 0, STYLE_MAX_PX, d.size), soften: clamp(s.soften, 0, 30, d.soften), angle: clamp(s.angle, -360, 360, d.angle), altitude: clamp(s.altitude, 0, 90, d.altitude), direction: s.direction === "down" ? "down" : "up" });
     if (k === "glow") c.size = clamp(s.size, 0, STYLE_MAX_PX, d.size);
     if (k === "stroke") Object.assign(c, { size: clamp(s.size, 0, STYLE_MAX_PX, d.size), position: STROKE_POSITIONS.includes(s.position) ? s.position : d.position });
     out[k] = c;
@@ -247,9 +249,47 @@ const reachMap = (dist, reach) => {
 };
 
 /**
+ * Inner bevel (Photoshop's Bevel & Emboss, Inner Bevel, smooth): the shape rises from its edge over `size` pixels in a
+ * rounded profile, and the light from `angle` / `altitude` lightens the slopes turned to it and darkens the others.
+ * The flat middle stays as it was. The edge of the picture counts as an edge of the shape.
+ *
+ * @returns Two 0..1 maps, the highlight and the shadow.
+ */
+function bevelMaps(solid, cover, w, h, s) {
+  const bw = w + 2, open = new Uint8Array(bw * (h + 2)).fill(1);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (solid[y * w + x]) open[(y + 1) * bw + x + 1] = 0;
+  const dist = distanceTo(open, bw, h + 2);
+  const height = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const t = Math.max(0, Math.min(1, (dist[(y + 1) * bw + x + 1] - 0.5) / s.size));
+      height[y * w + x] = Math.sin((t * Math.PI) / 2) * s.size * 0.8;
+    }
+  }
+  blurMap(height, w, h, s.soften);
+  const a = (s.angle * Math.PI) / 180, alt = (s.altitude * Math.PI) / 180;
+  const lx = Math.cos(a) * Math.cos(alt), ly = -Math.sin(a) * Math.cos(alt), lz = Math.sin(alt);
+  const sign = s.direction === "down" ? -1 : 1;
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : height[y * w + x]);
+  const light = new Float32Array(w * h), dark = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      if (!cover[i]) continue;
+      const gx = (sign * (at(x + 1, y) - at(x - 1, y))) / 2, gy = (sign * (at(x, y + 1) - at(x, y - 1))) / 2;
+      if (!gx && !gy) continue;
+      const v = (-gx * lx - gy * ly + lz) / Math.hypot(gx, gy, 1) - lz;
+      if (v > 0) light[i] = Math.min(1, v / Math.max(0.2, 1 - lz)) * cover[i];
+      else dark[i] = Math.min(1, -v / Math.max(0.2, lz)) * cover[i];
+    }
+  }
+  return { light, dark };
+}
+
+/**
  * Draws the styles round and over a layer's pixels.
  *
- * Order, bottom up: drop shadow, outer glow, outside stroke, the layer, colour overlay, inner shadow, inside stroke. The result is
+ * Order, bottom up: drop shadow, outer glow, outside stroke, the layer, colour overlay, inner shadow, bevel, inside stroke. The result is
  * larger than the layer by {@link styleMargin} on every side; the layer's pixel (0,0) is at (margin, margin).
  *
  * @param data - The layer's RGBA bytes as they show (its mask already applied), w*h*4.
@@ -311,6 +351,12 @@ export function renderStyles(data, w, h, styles) {
     blurMap(m, W, H, is.blur / 2);
     for (let i = 0; i < n; i++) m[i] = (1 - m[i]) * cover[i];
     paint(acc, m, is.color, is.opacity);
+  }
+  const bv = styles.bevel;
+  if (bv?.on && bv.size > 0) {
+    const { light, dark } = bevelMaps(solid, cover, W, H, bv);
+    paint(acc, light, bv.color, bv.opacity);
+    paint(acc, dark, bv.shade, bv.opacity);
   }
   if (st?.on && st.size > 0) {
     const inn = st.position === "inside" ? st.size : st.position === "center" ? st.size / 2 : 0;
