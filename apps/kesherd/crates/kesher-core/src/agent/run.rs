@@ -173,6 +173,7 @@ pub fn run(chat: &mut Chat, model: &mut dyn ModelTurn, registry: &[&str], limits
 /// [`run`] with usage events, context fitting and the gate.
 pub fn run_with(chat: &mut Chat, model: &mut dyn ModelTurn, registry: &[&str], limits: Limits, mut options: Options, steers: &mut dyn FnMut() -> Vec<String>, stop: &AtomicBool) {
     chat.status("running", None);
+    chat.guards.memo.new_message();
     match steps(chat, model, registry, limits, &mut options, steers, stop) {
         Ok(()) => chat.status("idle", None),
         Err(_) if stop.load(Ordering::Relaxed) => {
@@ -190,7 +191,10 @@ fn last_asked(messages: &[AgentMessage]) -> String {
 
 /// The conversation for this step, and the characters the budget left out of it.
 fn fitted(chat: &mut Chat, model: &mut dyn ModelTurn, options: &Options, specs: &[ToolSpec], rewrite: bool, stop: &AtomicBool) -> (Vec<AgentMessage>, usize) {
-    let Some(mut settings) = options.context else { return (chat.messages.clone(), 0) };
+    let Some(mut settings) = options.context else {
+        chat.guards.sent_in_full = chat.messages.iter().filter_map(|m| m.tool_call_id.clone()).collect();
+        return (chat.messages.clone(), 0);
+    };
     settings.rewrite_step = rewrite;
     if let Some(meter) = &options.meter {
         settings.chars_per_token = meter.chars_per_token;
@@ -199,6 +203,7 @@ fn fitted(chat: &mut Chat, model: &mut dyn ModelTurn, options: &Options, specs: 
     if let Some((up_to, summary)) = fit.compacted {
         chat.push("compacted", vec![("upTo", Value::number(up_to as f64)), ("summary", Value::Str(summary))], true);
     }
+    chat.guards.sent_in_full = fit.sent_in_full;
     (fit.messages, fit.pruned_chars)
 }
 
