@@ -5,7 +5,7 @@ import { writeGolden } from "../golden.mjs";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const call = (id: string, name: string, args: Record<string, unknown> = {}) => ({ id, name, arguments: args });
 const turn = (text: string, toolCalls: unknown[] = [], more: object = {}) => ({ text, toolCalls, ...more });
-const scenarios: Array<{ name: string; mode: string; text: string; replies: any[]; decisions?: string[]; answers?: string[]; maxSteps?: number }> = [
+const scenarios: Array<{ name: string; mode: string; text: string; replies: any[]; decisions?: string[]; answers?: string[]; maxSteps?: number; context?: boolean; usage?: boolean; short?: boolean; gate?: { tools: string[]; replies: any[] } }> = [
   { name: "plain", mode: "ask", text: "hi", replies: [turn("hello")] },
   { name: "read", mode: "ask", text: "look", replies: [turn("reading", [call("1", "peek", { path: "a" }), call("2", "peek", { path: "b" })]), turn("done")] },
   { name: "allow", mode: "ask", text: "change it", replies: [turn("", [call("1", "poke", { path: "a" })]), turn("done")], decisions: ["allow"] },
@@ -26,6 +26,15 @@ const scenarios: Array<{ name: string; mode: string; text: string; replies: any[
   { name: "more tools", mode: "ask", text: "go", replies: [turn("", [call("1", "more_tools", { names: ["peek", "zz"] })]), turn("done")] },
   { name: "max steps", mode: "ask", text: "go", maxSteps: 2, replies: [turn("", [call("1", "peek", { path: "a" })]), turn("", [call("2", "peek", { path: "b" })])] },
   { name: "nudge", mode: "ask", text: "make me an exe", replies: [turn("I cannot."), turn("Still no."), turn("No."), turn("Sorry."), turn("Sorry.")] },
+  { name: "usage", mode: "ask", text: "look", usage: true, replies: [turn("reading", [call("1", "peek", { path: "a" })], { usage: { inputTokens: 900, outputTokens: 40, cachedTokens: 300 } }), turn("done", [], { usage: { inputTokens: 1000, outputTokens: 5 } })] },
+  { name: "too long", mode: "ask", text: "go", context: true, replies: ["!request (9000 tokens) exceeds the available context size (8000 tokens)", turn("fits now")] },
+  { name: "too long twice", mode: "ask", text: "go", context: true, replies: ["!Context size has been exceeded.", "!context length was exceeded", turn("at last")] },
+  { name: "still too long", mode: "ask", text: "go", context: true, replies: ["!Context size has been exceeded.", "!context length was exceeded", "!context window exceeded"] },
+  { name: "gate answers", mode: "ask", text: "hi", usage: true, gate: { tools: ["peek"], replies: [turn("quick look", [call("1", "peek", { path: "a" })], { usage: { inputTokens: 10, outputTokens: 2 } }), turn("that is it", [], { usage: { inputTokens: 20, outputTokens: 3 } })] }, replies: [] },
+  { name: "gate hands over", mode: "ask", text: "hi", gate: { tools: ["peek"], replies: [turn("I change it", [call("1", "poke", { path: "a" })])] }, replies: [turn("the main model")] },
+  { name: "open steps", mode: "ask", text: "do it", short: true, replies: [turn("Starting.", [call("1", "todo", { items: [{ title: "one" }, { title: " two  words ", state: "doing" }] })]), turn("Reading.", [call("2", "peek", { path: "a" })]), turn("All done."), turn("Marking.", [call("3", "todo", { set: [{ id: "1", state: "done" }, { id: "2", status: "completed" }] })]), turn("Done now.")] },
+  { name: "bad todo", mode: "ask", text: "do it", replies: [turn("", [call("1", "todo", { items: "x" })]), turn("", [call("2", "todo", { set: { id: "9", state: "done" } })]), turn("", [call("3", "todo", {})]), turn("", [call("4", "todo", { items: [{}] })]), turn("done")] },
+  { name: "asks permission", mode: "ask", text: "please change the file", short: true, replies: [turn("Should I change it now?"), turn("Changed.")] },
 ];
 
 async function main(): Promise<void> {
@@ -48,7 +57,14 @@ async function main(): Promise<void> {
       return structuredClone(next);
     };
     const tools = [tool("peek", "read"), tool("poke", "write"), tool("boom", "read"), tool("build_executable", "safe")];
-    const session = new AgentSession({ id: "s", modelId: "m", model, mode: s.mode as never, tools: tools as never, systemPrompt: "sys", ...(s.maxSteps ? { maxSteps: s.maxSteps } : {}) });
+    const gateReplies = [...(s.gate?.replies ?? [])];
+    const gateModel = async (_request: any, _signal: unknown, onText: (t: string) => void) => {
+      const next = gateReplies.shift() ?? turn("(end)");
+      if (next.text) onText(next.text);
+      return structuredClone(next);
+    };
+    const route = s.gate ? async () => ({ tools: [], gate: { modelId: "g", model: gateModel, tools: s.gate!.tools } }) : undefined;
+    const session = new AgentSession({ id: "s", modelId: "m", model, mode: s.mode as never, tools: tools as never, systemPrompt: "sys", ...(s.maxSteps ? { maxSteps: s.maxSteps } : {}), ...(s.context ? { contextTokens: 16000 } : {}), ...(s.short ? { shortAnswers: () => ({ maxLines: 10 }) } : {}), ...(route ? { route: route as never } : {}) });
     const events: any[] = [];
     const ids = new Map<string, string>();
     const decisions = [...(s.decisions ?? [])];
@@ -63,8 +79,9 @@ async function main(): Promise<void> {
     });
     session.send(s.text);
     await done;
-    const told = events.filter((e) => e.type !== "usage").map((e) => { // usage is not ported, and its times vary
-      const { seq: _seq, at: _at, ...rest } = e;
+    // Usage is compared where a case says so, without what depends on the clock and the system prompt.
+    const told = events.filter((e) => e.type !== "usage" || s.usage).map((e) => {
+      const { seq: _seq, at: _at, waitMs: _w, writeMs: _r, prefix: _p, window: _n, pruned: _d, ...rest } = e;
       for (const key of ["requestId", "questionId"]) if (rest[key]) rest[key] = ids.get(rest[key]) ?? ids.set(rest[key], `id${ids.size + 1}`).get(rest[key])!;
       return rest;
     });

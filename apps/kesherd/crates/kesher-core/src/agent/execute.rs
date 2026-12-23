@@ -11,7 +11,9 @@ use grep_regex::RegexMatcher;
 use super::api::{AgentMessage, Event, EventSink, ModelReply, ModelRequest, ModelTurn, Role, ToolCall, ToolOutput, ToolRunner};
 use super::js::{found, head, len, pattern, tail, trim};
 use super::routing::{Loaded, FIND_TOOLS_TOOL};
+use super::budget::{open_tool_output, TOOL_OUTPUT_TOOL};
 use super::shape::open_original;
+use super::todo::{apply_todo, latest_todo, todo_reply};
 use crate::json::{Value, Wire};
 
 const MAX_OUTPUT: usize = 30_000;
@@ -296,6 +298,26 @@ impl<'a> Chat<'a> {
                     Ok(output) => {
                         self.result(call, true, &truncate(&output), vec![]);
                         output
+                    }
+                    Err(e) => self.fail(call, &e),
+                };
+            }
+            TOOL_OUTPUT_TOOL => {
+                let from = call.arguments.get("from").and_then(Value::as_f64).unwrap_or(0.0);
+                return match open_tool_output(&self.messages, trim(text("id")), from) {
+                    Ok(output) => {
+                        self.result(call, true, &truncate(&output), vec![]);
+                        output
+                    }
+                    Err(e) => self.fail(call, &e),
+                };
+            }
+            "todo" => {
+                return match apply_todo(&latest_todo(&self.events).unwrap_or_default(), &call.arguments) {
+                    Ok(items) => {
+                        self.push("todo", vec![("callId", Value::text(&call.id)), ("items", Value::Arr(items.clone()))], true);
+                        let output = todo_reply(&items);
+                        self.done(call, true, &output)
                     }
                     Err(e) => self.fail(call, &e),
                 };
