@@ -1,0 +1,22 @@
+{"fn":"queueStep","in":{"queued":0,"slotFree":true,"ask":false,"afterEnd":false},"out":{"kind":"idle"}}
+{"fn":"queueStep","in":{"queued":2,"slotFree":false,"ask":false,"afterEnd":false},"out":{"kind":"idle"}}
+{"fn":"queueStep","in":{"queued":1,"slotFree":true,"heavy":"image","ask":true,"afterEnd":true},"out":{"kind":"wait","job":"image"}}
+{"fn":"queueStep","in":{"queued":1,"slotFree":true,"ask":true,"afterEnd":true},"out":{"kind":"ask"}}
+{"fn":"queueStep","in":{"queued":1,"slotFree":true,"ask":true,"afterEnd":false},"out":{"kind":"start"}}
+{"fn":"freedSlotNote","in":{"ended":{"title":"Tidy the docs","ok":true},"started":"Add a test"},"out":{"title":"🟢 אנטיגרוויטי: Tidy the docs הסתיימה ✓ · Add a test התחילה","body":"Antigravity: Tidy the docs done; Add a test started."}}
+{"fn":"freedSlotNote","in":{"ended":{"title":"משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד ","ok":false},"asked":"Add a test"},"out":{"title":"🟢 אנטיגרוויטי פנוי — משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד מ… הסתיימה ✕","body":"הבאה בתור: Add a test\nNext in line: Add a test","open":"asked"}}
+{"fn":"freedSlotNote","in":{"ended":{"title":"Tidy","ok":true},"waiting":"משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד "},"out":{"title":"🟢 אנטיגרוויטי פנוי — Tidy הסתיימה ✓","body":"הבאה בתור: משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד מ…\nNext in line: משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד משימה ארוכה מאוד מ…","open":"waiting"}}
+{"fn":"freedSlotNote","in":{"ended":{"title":"Tidy","ok":false}},"out":{"title":"🟢 אנטיגרוויטי פנוי — Tidy הסתיימה ✕","body":"Antigravity is free: Tidy failed."}}
+{"fn":"standingPlan","in":{"busy":true,"copies":[{"ended":false}],"hasTemplate":true,"now":100},"out":"withdraw"}
+{"fn":"standingPlan","in":{"busy":true,"copies":[],"hasTemplate":true,"now":100},"out":"none"}
+{"fn":"standingPlan","in":{"busy":false,"copies":[],"hasTemplate":false,"now":100},"out":"none"}
+{"fn":"standingPlan","in":{"busy":false,"copies":[{"ended":true,"endedAt":50}],"hasTemplate":true,"now":100},"out":"none"}
+{"fn":"standingPlan","in":{"busy":false,"copies":[{"ended":true,"endedAt":0}],"hasTemplate":true,"now":200000000},"out":"create"}
+{"type":"PolicyVerdict","v":{"verdict":"ask","rule":"Not in the allowed commands.","what":"make\tall"}}
+{"type":"PolicyContext","v":{"worktree":"/w/t1","allowedPaths":["src/**"],"forbiddenPaths":[],"commands":["pnpm test"],"research":true}}
+{"type":"PolicyContext","v":{"worktree":"/w/t1","allowedPaths":["src/**"],"forbiddenPaths":[],"commands":["pnpm test"]}}
+{"type":"ScanFinding","v":{"file":"a.env","kind":"API key"}}
+{"type":"LlamaProc","v":{"pid":10,"ppid":1,"rssMb":900,"privateMb":950,"cmd":"/e/llama-server --model \"/m/a b.gguf\""}}
+{"type":"LlamaProc","v":{"pid":11,"ppid":5,"rssMb":100}}
+{"type":"ProcView","v":{"pid":10,"rssMb":900,"privateMb":950,"owner":"kesher","model":"a b.gguf"}}
+{"type":"ProcView","v":{"pid":11,"rssMb":100,"owner":"orphan"}}
