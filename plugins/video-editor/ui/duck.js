@@ -86,5 +86,28 @@
   /** The level (dB) of an envelope at second `t` of its sound; silence outside it. */
   const levelAt = (env, t) => (t >= 0 && env[Math.floor(t / STEP)] !== undefined ? env[Math.floor(t / STEP)] : -120);
 
-  globalThis.KDuck = { RANGE, TIMING, cleanTiming, follow, clean, gain, cleanKeys, depthAt, gainAt, setKey, envelope, levelAt };
+  /**
+   * The waveform of one clip for its lane: `bars` heights 0..1 (from -48 dB up to 0 dB) of the envelope between the
+   * source seconds `from` and `to`, at the clip's volume `vol`.
+   */
+  function waveBars(env, from, to, bars, vol = 1) {
+    const out = [], n = Math.max(0, Math.floor(bars)), step = (to - from) / (n || 1), up = 20 * Math.log10(vol || 1e-6);
+    for (let i = 0; i < n; i++) {
+      let db = -120;
+      for (let t = from + i * step, end = t + step; ; t += STEP) {
+        db = Math.max(db, levelAt(env, t));
+        if (t + STEP >= end) break;
+      }
+      out.push(Math.min(1, Math.max(0, (db + up + 48) / 48)));
+    }
+    return out;
+  }
+
+  /** A clip's volume from where its gain line was dragged: `up` 0 (bottom of the lane) to 1 (top) is 0 to 200%, in steps of 5%, sticking to 100%. */
+  function gainFromLine(up) {
+    const v = Math.min(2, Math.max(0, Number(up) * 2 || 0));
+    return Math.abs(v - 1) < 0.08 ? 1 : Math.round(v * 20) / 20;
+  }
+
+  globalThis.KDuck = { waveBars, gainFromLine, RANGE, TIMING, cleanTiming, follow, clean, gain, cleanKeys, depthAt, gainAt, setKey, envelope, levelAt };
 })();

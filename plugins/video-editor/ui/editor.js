@@ -487,6 +487,81 @@
       return d;
     }));
   }
+  /** The sound under each clip: its waveform and its gain line (drag it up or down), as Premiere's clip volume band. */
+  function drawSounds() {
+    const sb = $("sounds");
+    sb.style.width = $("clips").style.width;
+    sb.replaceChildren(...clips.map((c, i) => {
+      const d = document.createElement("div");
+      d.className = "clip snd";
+      d.style.left = `${startOf(i) * zoom}px`;
+      d.style.width = `${Math.max(4, len(c) * zoom - 2)}px`;
+      d.textContent = mOf(c) ? (media[mOf(c)]?.kind === "image" ? "" : "〰") : soundPath ? `🔊 ${T("newSound", "New sound")}` : "〰〰〰";
+      d.title = T("dbl", "Double-click: edit in the sound editor (instruments, voices…)");
+      d.ondblclick = (e) => { e.stopPropagation(); openSound(); };
+      if (media[mOf(c)]?.kind !== "image") drawGain(d, c, i);
+      return d;
+    }));
+  }
+  /** Draws one clip's waveform (once its sound is read) and the gain line over it. */
+  function drawGain(d, c, i) {
+    const env = voiceOf(!mOf(c) && soundPath ? newAudio.src : media[mOf(c)]?.url);
+    const wave = document.createElement("canvas");
+    wave.className = "wave";
+    wave.width = Math.min(2000, Math.max(4, Math.round(len(c) * zoom - 2)));
+    wave.height = 34;
+    const paint = (vol) => {
+      const g = wave.getContext("2d");
+      g.clearRect(0, 0, wave.width, wave.height);
+      if (!env) return;
+      g.fillStyle = "rgba(0,0,0,0.5)";
+      window.KDuck.waveBars(env, c.from, c.to, wave.width / 3, vol).forEach((v, n) => g.fillRect(n * 3, wave.height - v * wave.height, 2, v * wave.height));
+    };
+    paint(c.vol ?? 1);
+    if (env) d.textContent = "";
+    const h = document.createElement("span");
+    h.className = "gain-h";
+    h.setAttribute("role", "slider");
+    h.setAttribute("aria-label", T("clipVol", "Volume"));
+    h.setAttribute("aria-valuemin", "0");
+    h.setAttribute("aria-valuemax", "200");
+    h.tabIndex = 0;
+    const place = (vol) => {
+      h.style.bottom = `${(vol / 2) * 100}%`;
+      h.dataset.v = `${Math.round(vol * 100)}%`;
+      h.title = `${T("clipVol", "Volume")} ${h.dataset.v}`;
+      h.setAttribute("aria-valuenow", String(Math.round(vol * 100)));
+    };
+    place(c.vol ?? 1);
+    const set = (vol) => { if (vol === 1) delete c.vol; else c.vol = vol; place(vol); paint(vol); };
+    const done = () => { void saveEdit(); render(); };
+    h.onpointerdown = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      chosen = i;
+      const r = d.getBoundingClientRect(), before = c.vol ?? 1, y0 = e.clientY;
+      let moved = false;
+      h.setPointerCapture?.(e.pointerId);
+      h.onpointermove = (m) => {
+        const vol = window.KDuck.gainFromLine(before / 2 + (y0 - m.clientY) / r.height);
+        if (vol === (c.vol ?? 1)) return;
+        if (!moved) { remember(); moved = true; }
+        set(vol);
+      };
+      h.onpointerup = h.onpointercancel = () => { h.onpointermove = h.onpointerup = h.onpointercancel = null; done(); };
+    };
+    h.onkeydown = (e) => {
+      const step = e.key === "ArrowUp" ? 0.05 : e.key === "ArrowDown" ? -0.05 : 0;
+      if (!step) return;
+      e.preventDefault();
+      e.stopPropagation();
+      remember();
+      set(Math.round(Math.min(2, Math.max(0, (c.vol ?? 1) + step)) * 100) / 100);
+      done();
+    };
+    h.ondblclick = (e) => { e.stopPropagation(); if ((c.vol ?? 1) !== 1) { remember(); set(1); done(); } };
+    d.append(wave, h);
+  }
   function render() {
     const box = $("clips");
     box.style.width = `${total() * zoom + 40}px`;
@@ -521,18 +596,7 @@
       return d;
     }));
     // The sound under each clip; double-click opens the video's sound in the sound editor (asked 2026-11-18).
-    const sb = $("sounds");
-    sb.style.width = box.style.width;
-    sb.replaceChildren(...clips.map((c, i) => {
-      const d = document.createElement("div");
-      d.className = "clip snd";
-      d.style.left = `${startOf(i) * zoom}px`;
-      d.style.width = `${Math.max(4, len(c) * zoom - 2)}px`;
-      d.textContent = mOf(c) ? (media[mOf(c)]?.kind === "image" ? "" : "〰") : soundPath ? `🔊 ${T("newSound", "New sound")}` : "〰〰〰";
-      d.title = T("dbl", "Double-click: edit in the sound editor (instruments, voices…)");
-      d.ondblclick = (e) => { e.stopPropagation(); openSound(); };
-      return d;
-    }));
+    drawSounds();
     drawLanes();
     // The inspector's text fields follow a drag on the lane.
     if (chosenText !== null) showTextTools();
@@ -890,7 +954,7 @@
       // 8 kHz is plenty for how loud a voice is, and keeps a long video small in memory.
       void voiceBlobs.get(url).arrayBuffer()
         .then((b) => new window.OfflineAudioContext(1, 1, 8000).decodeAudioData(b))
-        .then((a) => voiceLevels.set(url, window.KDuck.envelope(Array.from({ length: a.numberOfChannels }, (_, i) => a.getChannelData(i)), a.sampleRate)))
+        .then((a) => { voiceLevels.set(url, window.KDuck.envelope(Array.from({ length: a.numberOfChannels }, (_, i) => a.getChannelData(i)), a.sampleRate)); drawSounds(); })
         .catch(() => undefined); // no sound in the file, or a kind the browser cannot decode: the transcript stands in
     }
     return voiceLevels.get(url) ?? null;
