@@ -167,7 +167,7 @@
    *   the clip-path value for a picture whose element is elW by elH ("" when the whole picture shows); or undefined.
    */
   function view(crop, orient, pic, box) {
-    const c = clean(crop);
+    const c = crop?.windowed ? crop : clean(crop);
     if (!c || !(pic.w > 0) || !(pic.h > 0) || !(box.w > 0) || !(box.h > 0)) return undefined;
     const quarter = orient?.turn ?? 0;
     const side = quarter === 1 || quarter === 3;
@@ -193,5 +193,19 @@
     };
   }
 
-  globalThis.KCrop = { MIN_CROP, MAX_ANGLE, clean, insideRect, straighten, shape, sides, setSide, drag, frameDelta, view };
+  /**
+   * The crop at one moment of its keys: a window of size `z` (of the cropped picture) whose centre is `ox` / `oy` from
+   * the middle, held inside it (as the export's cropKeysFilter does). `c` itself when the window is everything.
+   */
+  function windowed(c, z, ox, oy) {
+    const s = clamp(Number(z) || 1, 0.25, 1);
+    if (s >= 1) return clean(c);
+    const k = clean(c) ?? { x: 0, y: 0, w: 1, h: 1 };
+    const room = (1 - s) / 2, x = clamp(Number(ox) || 0, -room, room), y = clamp(Number(oy) || 0, -room, room);
+    const w = k.w * s, h = k.h * s;
+    // Not through clean(): its 10% floor is for a crop the user drags, a window of a small crop may be smaller.
+    return { windowed: true, x: k.x + k.w * (room + x), y: k.y + k.h * (room + y), w, h, ...(k.angle ? { angle: k.angle } : {}) };
+  }
+
+  globalThis.KCrop = { MIN_CROP, MAX_ANGLE, clean, insideRect, straighten, shape, sides, setSide, drag, frameDelta, view, windowed };
 })();

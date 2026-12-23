@@ -160,7 +160,7 @@ export function rippleDelete<T extends TimelineClip & { id?: number }>(clips: re
       if (to - from < MIN_SOURCE - 1e-9) return undefined;
       const p = { ...c, from: round3(from), to: round3(to) } as T & Record<string, unknown>;
       if (cutStart) delete p.into;
-      for (const k of ["opacity", "scale", "x", "y", "cb", "cc", "cs"] as const) if (c[k]?.length) p[k] = sliceKeys(c[k], ta, tb, 1);
+      for (const k of ["opacity", "scale", "x", "y", "cb", "cc", "cs", "kz", "kx", "ky"] as const) if (c[k]?.length) p[k] = sliceKeys(c[k], ta, tb, 1);
       if (newId && c.id !== undefined && out.some((o) => o.id === c.id)) p.id = newId();
       return p;
     };
@@ -174,7 +174,7 @@ export function rippleDelete<T extends TimelineClip & { id?: number }>(clips: re
 }
 
 /** The fields of a clip that are curves in played seconds (cut and kept in step when an edge is trimmed). */
-const TRIM_CURVES = ["opacity", "scale", "x", "y", "cb", "cc", "cs"] as const;
+const TRIM_CURVES = ["opacity", "scale", "x", "y", "cb", "cc", "cs", "kz", "kx", "ky"] as const;
 
 /** A copy of a clip with its edges moved by `dFrom` and `dTo` source seconds, its curves cut or held to follow. */
 function trimmed<T extends TimelineClip>(c: T, dFrom: number, dTo: number): T {

@@ -144,7 +144,7 @@ export function sliceKeys(keys: readonly Keyframe[] | undefined, a: number, b: n
 }
 
 /** The fields of a stretch that are curves in played seconds. */
-const CURVES = ["opacity", "scale", "x", "y", "cb", "cc", "cs"] as const;
+const CURVES = ["opacity", "scale", "x", "y", "cb", "cc", "cs", "kz", "kx", "ky"] as const;
 
 /** The part of a stretch that a ramp needs (the export's `Segment` has more fields; they are carried along). */
 export interface RampSource {
@@ -159,6 +159,9 @@ export interface RampSource {
   cb?: Keyframe[];
   cc?: Keyframe[];
   cs?: Keyframe[];
+  kz?: Keyframe[];
+  kx?: Keyframe[];
+  ky?: Keyframe[];
 }
 
 /**

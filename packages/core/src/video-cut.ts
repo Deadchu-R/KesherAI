@@ -41,6 +41,10 @@ export interface Segment {
   scale?: Keyframe[];
   x?: Keyframe[];
   y?: Keyframe[];
+  /** Crop keys (see `cropKeysFilter`): the size of a window inside the cropped picture (0.25 to 1) and its centre from the middle (-0.375 to 0.375), over time. */
+  kz?: Keyframe[];
+  kx?: Keyframe[];
+  ky?: Keyframe[];
   /** Turned and flipped (quarter turns clockwise, flips first); see video-orient.ts. */
   orient?: Orient;
   /** Straightened by a free angle and cropped, after the turn; see video-crop.ts. */
@@ -119,7 +123,8 @@ export function checkSegments(given: unknown, extras = 0): Segment[] {
     const orient = cleanOrient((g as Segment)?.orient);
     const crop = cleanCrop((g as Segment)?.crop);
     const cb = cleanKeys((g as Segment)?.cb, -0.5, 0.5), cc = cleanKeys((g as Segment)?.cc, 0.5, 1.5), cs = cleanKeys((g as Segment)?.cs, 0, 2);
-    return { from: Math.round(from * 1000) / 1000, to: Math.round(to * 1000) / 1000, ...(src ? { src } : {}), ...(crop ? { crop } : {}), ...(color ? { color } : {}), ...(voice ? { voice } : {}), ...(grade ? { grade } : {}), ...(Number.isInteger(lut) && lut >= 0 && lut < MAX_LUTS ? { lut } : {}), ...(opacity.some((k) => k.v !== 1) ? { opacity } : {}), ...(scale.some((k) => k.v !== 1) ? { scale } : {}), ...(x.some((k) => k.v !== 0) ? { x } : {}), ...(y.some((k) => k.v !== 0) ? { y } : {}), ...(cb.some((k) => k.v !== 0) ? { cb } : {}), ...(cc.some((k) => k.v !== 1) ? { cc } : {}), ...(cs.some((k) => k.v !== 1) ? { cs } : {}), ...(speed !== 1 ? { speed: Math.round(speed * 100) / 100 } : {}), ...(volume !== 1 ? { volume: Math.round(volume * 100) / 100 } : {}), ...(into ? { into } : {}), ...(orient ? { orient } : {}) };
+    const kz = cleanKeys((g as Segment)?.kz, 0.25, 1), kx = cleanKeys((g as Segment)?.kx, -0.375, 0.375), ky = cleanKeys((g as Segment)?.ky, -0.375, 0.375);
+    return { from: Math.round(from * 1000) / 1000, to: Math.round(to * 1000) / 1000, ...(src ? { src } : {}), ...(crop ? { crop } : {}), ...(color ? { color } : {}), ...(voice ? { voice } : {}), ...(grade ? { grade } : {}), ...(Number.isInteger(lut) && lut >= 0 && lut < MAX_LUTS ? { lut } : {}), ...(opacity.some((k) => k.v !== 1) ? { opacity } : {}), ...(scale.some((k) => k.v !== 1) ? { scale } : {}), ...(x.some((k) => k.v !== 0) ? { x } : {}), ...(kz.some((k) => k.v !== 1) ? { kz } : {}), ...(kx.some((k) => k.v !== 0) ? { kx } : {}), ...(ky.some((k) => k.v !== 0) ? { ky } : {}), ...(y.some((k) => k.v !== 0) ? { y } : {}), ...(cb.some((k) => k.v !== 0) ? { cb } : {}), ...(cc.some((k) => k.v !== 1) ? { cc } : {}), ...(cs.some((k) => k.v !== 1) ? { cs } : {}), ...(speed !== 1 ? { speed: Math.round(speed * 100) / 100 } : {}), ...(volume !== 1 ? { volume: Math.round(volume * 100) / 100 } : {}), ...(into ? { into } : {}), ...(orient ? { orient } : {}) };
   });
 }
 
@@ -152,6 +157,28 @@ export function hasTransform(s: Pick<Segment, "scale" | "x" | "y">): boolean {
 export function transformFilter(s: Pick<Segment, "scale" | "x" | "y">, frame: Frame, i: number): string {
   const sc = keyExpr(s.scale ?? [], 1, "t"), xe = keyExpr(s.x ?? [], 0, "t"), ye = keyExpr(s.y ?? [], 0, "t");
   return `,scale=w='max(2,trunc(${frame.w}*(${sc})/2)*2)':h='max(2,trunc(${frame.h}*(${sc})/2)*2)':eval=frame[z${i}];color=c=black:s=${frame.w}x${frame.h}:r=${frame.fps},format=yuv420p[g${i}];[g${i}][z${i}]overlay=x='(main_w-overlay_w)/2+(${xe})*main_w':y='(main_h-overlay_h)/2+(${ye})*main_h':eval=frame:shortest=1,format=yuv420p`;
+}
+
+/** Whether a stretch's crop moves over time. */
+export function hasCropKeys(s: Pick<Segment, "kz" | "kx" | "ky">): boolean {
+  return !!(s.kz?.length || s.kx?.length || s.ky?.length);
+}
+
+/**
+ * Crop keys: the window of size `kz` whose centre is `kx` / `ky` from the middle, enlarged to the frame. FFmpeg's `crop`
+ * reads its size once, so the fitted picture is enlarged by 1/kz (`scale` with `eval=frame`) and laid over the frame so
+ * that the window fills it (as {@link transformFilter}). The centre is held where the window stays inside the picture,
+ * as the page's `KCrop.windowed` holds it. Empty when the stretch has no crop keys.
+ *
+ * @param s - The stretch.
+ * @param frame - The frame the picture was fitted into.
+ * @param i - The stretch's number (for the labels).
+ */
+export function cropKeysFilter(s: Pick<Segment, "kz" | "kx" | "ky">, frame: Frame, i: number): string {
+  if (!hasCropKeys(s)) return "";
+  const z = `(${keyExpr(s.kz ?? [], 1, "t")})`;
+  const held = (keys: readonly Keyframe[] | undefined) => `min(max(${keyExpr(keys ?? [], 0, "t")},-(1-${z})/2),(1-${z})/2)`;
+  return `,scale=w='max(2,trunc(${frame.w}/${z}/2)*2)':h='max(2,trunc(${frame.h}/${z}/2)*2)':eval=frame[kz${i}];color=c=black:s=${frame.w}x${frame.h}:r=${frame.fps},format=yuv420p[kg${i}];[kg${i}][kz${i}]overlay=x='(main_w-overlay_w)/2-(${held(s.kx)})/${z}*main_w':y='(main_h-overlay_h)/2-(${held(s.ky)})/${z}*main_h':eval=frame:shortest=1,format=yuv420p`;
 }
 
 /** The shapes the export can cut the picture to. */
@@ -278,7 +305,7 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
   const ways = segments.map((g, i) => (i === 0 ? undefined : g.into ? (g.into.kind === "cut" ? undefined : { kind: g.into.kind, d: g.into.seconds }) : all));
   const tr = segments.length > 1 && more && ways.some(Boolean) ? { frame: more.frame } : undefined;
   const first = 1 + (sound ? 1 : 0) + (music ? 1 : 0);
-  const frame = extra?.frame ?? tr?.frame ?? (segments.some((g) => hasTransform(g) || isSideways(g.orient) || g.crop) ? more?.frame : undefined);
+  const frame = extra?.frame ?? tr?.frame ?? (segments.some((g) => hasTransform(g) || hasCropKeys(g) || isSideways(g.orient) || g.crop) ? more?.frame : undefined);
   const fit = frame ? `,scale=${frame.w}:${frame.h}:force_original_aspect_ratio=decrease,pad=${frame.w}:${frame.h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=${frame.fps},format=yuv420p${tr ? ",settb=AVTB" : ""}` : "";
   const af = ",aformat=sample_rates=48000:channel_layouts=stereo";
   // A dip to black between clips (CapCut's simplest transition): each stretch fades in and out, its sound too; never
@@ -299,7 +326,7 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
     const dp = dip((s.to - s.from) / k, i);
     const vin = c ? `${first + s.src! - 1}:v` : "0:v";
     const move = frame && hasTransform(s) ? transformFilter(s, frame, i) : "";
-    const v = `[${vin}]trim=start=${s.from}:end=${s.to},setpts=PTS-STARTPTS${vs}${orientFilter(s.orient)}${cropFilter(s.crop)}${fit}${move}${opacityFilter(s.opacity)}${colourFilter(s.color, { b: s.cb, c: s.cc, s: s.cs })}${gradeFilter(s.grade)}${s.lut !== undefined && look.luts?.[s.lut] ? lutFilter(look.luts[s.lut]!) : ""}${dp.v}[v${i}]`;
+    const v = `[${vin}]trim=start=${s.from}:end=${s.to},setpts=PTS-STARTPTS${vs}${orientFilter(s.orient)}${cropFilter(s.crop)}${fit}${frame ? cropKeysFilter(s, frame, i) : ""}${move}${opacityFilter(s.opacity)}${colourFilter(s.color, { b: s.cb, c: s.cc, s: s.cs })}${gradeFilter(s.grade)}${s.lut !== undefined && look.luts?.[s.lut] ? lutFilter(look.luts[s.lut]!) : ""}${dp.v}[v${i}]`;
     if (!extra) return audio || sound ? `${v};[${a}]atrim=start=${s.from}:end=${s.to},asetpts=PTS-STARTPTS${tempo(k, s.volume)}${voiceFilter(s.voice)}${dp.a}[a${i}]` : v;
     const hasSound = c ? c.audio : audio || !!sound;
     const ain = c ? `${first + s.src! - 1}:a` : a;
@@ -390,7 +417,7 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
 export async function cutVideo(ffmpeg: string, input: string, output: string, segments: readonly Segment[], sound?: string, burn?: string, shape?: string, music?: MusicTrack, extras: ReadonlyArray<{ file: string; kind: "video" | "image" }> = [], fade = 0, texts: readonly TextOverlay[] = [], look: ExportLook = {}, transition?: Transition): Promise<void> {
   // With added clips: the opened video's frame, and which added videos have sound (FFmpeg reads their headers).
   let more: { clips: ExtraClip[]; frame: Frame } | undefined;
-  if (extras.length || transition || segments.some((g) => (g.into && g.into.kind !== "cut") || hasTransform(g) || isSideways(g.orient) || g.crop)) {
+  if (extras.length || transition || segments.some((g) => (g.into && g.into.kind !== "cut") || hasTransform(g) || hasCropKeys(g) || isSideways(g.orient) || g.crop)) {
     const main = await probeMedia(ffmpeg, input);
     const clips = await Promise.all(extras.map(async (c) => ({ ...c, audio: c.kind === "video" && (await probeMedia(ffmpeg, c.file)).audio })));
     more = { clips, frame: { ...(croppedFrame(main.w || 1920, main.h || 1080, segments, extras.length) ?? orientedFrame(main.w || 1920, main.h || 1080, segments, extras.length)), fps: main.fps || 30 } };

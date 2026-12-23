@@ -10,7 +10,7 @@
   const MIN_SOURCE = 0.1;
   const round3 = (x) => Math.round(x * 1000) / 1000;
   const played = (c) => (c.to - c.from) / (c.speed ?? 1);
-  const CURVES = ["opacity", "scale", "x", "y", "cb", "cc", "cs"];
+  const CURVES = ["opacity", "scale", "x", "y", "cb", "cc", "cs", "kz", "kx", "ky"];
 
   /** Safe markers { t, label } from anything saved: finite times, names cut, sorted, near twins merged, at most 200. */
   function cleanMarkers(given) {

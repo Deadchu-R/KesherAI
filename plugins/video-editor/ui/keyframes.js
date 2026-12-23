@@ -67,6 +67,11 @@
     cb: { min: -0.5, max: 0.5, def: 0 },
     cc: { min: 0.5, max: 1.5, def: 1 },
     cs: { min: 0, max: 2, def: 1 },
+    // Crop keys: a window inside the (cropped) picture over time. kz is its size (1 = all of it, 0.25 = 4x closer),
+    // kx / ky its centre from the middle, as fractions of the picture.
+    kz: { min: 0.25, max: 1, def: 1 },
+    kx: { min: -0.375, max: 0.375, def: 0 },
+    ky: { min: -0.375, max: 0.375, def: 0 },
   };
 
   /** The curve with a key at `t` (a key already there is replaced, but its ease is kept unless one is given). */
