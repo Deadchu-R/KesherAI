@@ -5745,6 +5745,13 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
   .research-move-wrap:not(.open) > .research-move-row { display: none; }
   .research-move-wrap .research-move-deep { width: 100%; }
 }
+/* In-chat compact reorder card: up to 560 px, full width on a phone, logical properties so RTL mirrors. */
+.research-reorder-card { max-width: min(100%, 560px); min-width: 0; margin-inline-end: auto; box-shadow: none; }
+.research-reorder-title { margin: 0 0 var(--sp-2); font-size: 1rem; }
+.research-reorder-list { list-style: none; margin: 0 0 var(--sp-2); padding: 0; display: grid; gap: var(--sp-1); }
+.research-reorder-item { align-items: center; gap: var(--sp-2); min-width: 0; }
+.research-reorder-name { min-width: 0; overflow-wrap: anywhere; }
+.research-reorder-item button, .research-reorder-card > button { min-height: 44px; min-width: 44px; }
 .research-sub { font-size: .95rem; margin: .5rem 0 0; }
 .research-design-row { gap: 6px; min-width: 0; }
 .research-q-paused, .research-q-held { opacity: .7; }

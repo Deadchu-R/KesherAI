@@ -37,6 +37,7 @@ import { ChipRow } from "../ui/ChipRow";
 import { CardHead } from "../ui/Rows";
 import { researchTone } from "../task-status-tone";
 import { ResearchMoveButton, ResearchMoveUndo } from "./ResearchMove";
+import { ResearchReorderCard } from "./ResearchReorderCard";
 import { keepIfSame, startPolling } from "../poll";
 import { safeReaderSettings, safeResearchChats, safeResearchPrompts, type ChatItem, type PromptItem, type PromptStatus, type ReaderSettingsLite } from "../research-safe";
 
@@ -330,6 +331,7 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
       <ChipRow label={L("סינון לפי מצב", "Filter by status")} selected={[filter]} onToggle={(f) => setFilter(f as typeof filter)}
         options={FILTERS.map(([f, he, en]) => ({ id: f, label: L(he, en), count: f !== "all" ? count(f) : list.length }))} />
       <ResearchMoveUndo onLoad={load} />
+      <ResearchReorderCard items={prompts ? waiting : undefined} failed={loadFailed && !prompts} onRetry={load} />
       {filter !== "all" && (
         <div className="stack">
           <PromptSections list={list.filter(inFilter)} {...(prompts?.next !== undefined ? { nextId: prompts.next } : {})} onLoad={load} />
