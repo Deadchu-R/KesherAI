@@ -95,3 +95,43 @@ test("input_required tokens persist and resolve across restarts", async () => {
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("without node:sqlite the same store keeps a JSON file, also after the runtime gets it", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-spec-"));
+  const none = () => Promise.reject(new Error("No such built-in module: node:sqlite"));
+  try {
+    const s1 = await openKesherSpecStore(dir, none);
+    assert.equal(s1.kind, "json");
+    await s1.upsert({ id: "a", kind: "spec", title: "A", state: "queued", meta: { v: 1 } });
+    await s1.upsert({ id: "b", kind: "change", title: "B", state: "queued" });
+    await s1.addEdge({ fromId: "a", toId: "b", kind: "blocks" });
+    await s1.addEdge({ fromId: "a", toId: "b", kind: "blocks" });
+    await assert.rejects(s1.addEdge({ fromId: "a", toId: "nope", kind: "blocks" }), /not found/);
+    await s1.setState("a", "done");
+    await assert.rejects(s1.setState("nope", "done"), /not found/);
+    await assert.rejects(s1.upsert({ id: "x", kind: "spec", title: "", state: "done" }), /preflight/);
+    await s1.addInputToken({ id: "t", taskId: "k", prompt: "p", requester: "r" });
+    await s1.resolveInputToken("t");
+    s1.close();
+
+    const s2 = await openKesherSpecStore(dir);
+    assert.equal(s2.kind, "json");
+    assert.equal((await s2.get("a"))?.state, "done");
+    assert.equal((await s2.get("a"))?.meta, JSON.stringify({ v: 1 }));
+    assert.equal((await s2.list("change")).length, 1);
+    assert.equal((await s2.edgesOf("b")).length, 1);
+    assert.ok((await s2.inputTokens("k"))[0]?.resolvedAt);
+    assert.equal((await s2.inputTokens()).length, 0);
+    await s2.removeEdge("a", "b", "blocks");
+    assert.equal((await s2.edgesOf("a")).length, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("SQLite refuses a state change for a record that is not there, also after other writes", async () => {
+  await withStore(async (store) => {
+    await store.upsert({ id: "a", kind: "spec", title: "A", state: "draft" });
+    await assert.rejects(store.setState("nope", "done"), /not found/);
+  });
+});
