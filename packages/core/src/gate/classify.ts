@@ -39,7 +39,7 @@ export const LIGHT_TOOLS: readonly string[] = ["web_search", "web_fetch", "get_w
  * link reader. Not `travel_watch` (creating a watch stays with the big model).
  */
 function travelLightTools(): string[] {
-  return ["flight_prices", "travel_search_flights", "travel_best_option", "travel_search_stays", "stay_search", "tour_search", "travel_watches", "trip_from_link"];
+  return ["flight_prices", "travel_search_flights", "travel_best_option", "travel_search_stays", "stay_search", "tour_search", "travel_watches", "trip_from_link", "saved_places"];
 }
 
 /**

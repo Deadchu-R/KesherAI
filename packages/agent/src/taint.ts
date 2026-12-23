@@ -201,6 +201,8 @@ export const TOOL_TAINT_LIST: ReadonlyArray<readonly [string, ToolTaint]> = [
     "travel_search_stays", "travel_compare", "travel_best_option", "trip_from_link", "deep_research",
   ]),
   ...group(WEB, [N, F], ["download_file", "fab_open", "travel_watch"]),
+  // Places saved from shared posts: kept here, but the words are third-party text.
+  ...group(WEB, [], ["saved_places"]),
   ...group(OWN, [], ["travel_watches"]),
   // The browser: signed-in pages are third-party text only the owner can see; acting sends to the site.
   ...group(WEB_PRIVATE, [], ["browser_tabs", "browser_read", "browser_screenshot", "browser_snapshot", "browser_console", "browser_network", "browser_inspect", "browser_find_visual", "browser_wait", "browser_record"]),
