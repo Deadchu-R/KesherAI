@@ -822,7 +822,7 @@ export function watchedBackend(be: Backend, w: HumanInputWatch): Backend {
 export class ComputerControl {
   /** The agent's own input, to tell the person's apart (human-yield.ts): yield to them, and the Esc stop key. */
   readonly human = new HumanInputWatch();
-  /** Per conversation: actions since the last pause of 60 s or more. */
+  /** Per conversation: actions since the user's last message or a pause of 60 s or more. */
   private readonly steps = new Map<string, { n: number; at: number; x?: number; y?: number }>();
   private readonly allowed = new Map<string, Set<string>>();
   /** Per conversation: how the last screenshot maps to the desktop (scale, and where it starts). */
@@ -833,6 +833,16 @@ export class ComputerControl {
   private readonly log: ComputerAction[] = [];
   private stoppedAt = 0;
   private lastActionAt = 0;
+
+  /**
+   * The user wrote in a conversation: its count of actions in a row starts again.
+   *
+   * @param conversationId - The conversation.
+   */
+  userSpoke(conversationId: string): void {
+    const st = this.steps.get(conversationId);
+    if (st) st.n = 0;
+  }
   private lastApp = "";
   /** Windows UI Automation (undefined elsewhere): started on the first UIA call. */
   private readonly uia: UiaClient | undefined;

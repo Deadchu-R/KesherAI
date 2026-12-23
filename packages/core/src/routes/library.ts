@@ -617,6 +617,8 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     const text = `${takeGameShot(req.params.id)}${typed}`;
     // The person is using this chat: "stop what is stuck" never counts it as stuck (chat-run-guard.ts).
     s.conversations.touch(req.params.id);
+    // A new message from the person: computer control's count of actions in a row starts again.
+    s.computer.userSpoke(req.params.id);
     try {
       const r = await s.conversations.send(req.params.id, text, { web: req.body?.web === true, ...(req.body?.steer === true ? { steer: true } : {}), ...(req.body?.voice === true ? { voice: true, ...(typeof req.body.voiceCut === "string" && req.body.voiceCut.trim() ? { voiceCut: req.body.voiceCut.slice(0, VOICE_CUT_MAX) } : {}) } : {}) });
       // Written on the phone: its answer notifies the phone even when it is short.

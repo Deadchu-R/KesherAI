@@ -273,6 +273,10 @@ test("computer click: glides through waypoints, then asks after 15 actions", asy
   assert.ok(moves.length >= 4 && moves.length <= 6);
   for (let i = 2; i < 15; i++) await tool("computer_click").run({ x: 10, y: 10 }, ctx);
   await assert.rejects(tool("computer_click").run({ x: 10, y: 10 }, ctx), /ask the user/);
+  for (let i = 0; i < 10; i++) await tool("computer_click").run({ x: 10, y: 10 }, ctx);
+  cc.userSpoke("c1");
+  for (let i = 0; i < 15; i++) await tool("computer_click").run({ x: 10, y: 10 }, ctx);
+  await assert.rejects(tool("computer_click").run({ x: 10, y: 10 }, ctx), /ask the user/);
 });
 
 test("computer control: the person's mouse after the agent's click is seen once; Esc stops unless it is the agent's own", async () => {
