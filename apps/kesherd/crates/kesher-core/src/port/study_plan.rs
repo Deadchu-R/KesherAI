@@ -1,4 +1,4 @@
-//! `GET /api/study/prefs`, `/grades` and `/timetable` (K57), as packages/core/src/routes/study.ts answers them from
+//! `GET /api/study/prefs`, `/grades`, `/timetable`, `/goal` and `/recordings` (K57), as packages/core/src/routes/study.ts answers them from
 //! `study/_prefs.json`, `_grades.json` and `_timetable.json`; read-only. The app cleans a file as it reads it
 //! (`cleanStudyPrefs`, `cleanGrades`, `cleanTimetable` in packages/shared): kesherd answers only a file that the
 //! cleaner would leave exactly as it is (the form the app writes), and declines the rest. Change both sides together.
@@ -14,6 +14,8 @@ pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/study/prefs", handle: |_, host| answer(host, "_prefs.json", PREFS, prefs) },
     Route { method: "GET", pattern: "/api/study/grades", handle: |_, host| answer(host, "_grades.json", r#"{"rows":[]}"#, grades) },
     Route { method: "GET", pattern: "/api/study/timetable", handle: |_, host| answer(host, "_timetable.json", r#"{"slots":[]}"#, timetable) },
+    Route { method: "GET", pattern: "/api/study/goal", handle: |_, host| goal(answer(host, "_goal.json", r#"{"on":false,"targets":{"minutes":30}}"#, goal_file)) },
+    Route { method: "GET", pattern: "/api/study/recordings", handle: |_, host| answer(host, "_recordings.json", r#"{"keep":true,"deleteAfter":"never"}"#, recordings) },
 ];
 
 const PREFS: &str = r#"{"simple":false,"welcomed":false,"easyRead":false,"path":true,"readFont":false,"setupStep":0,"setupSkipped":[],"checklistHidden":false}"#;
@@ -32,6 +34,38 @@ fn answer(host: &dyn Host, name: &str, empty: &str, clean: fn(&Json) -> bool) ->
         Some(value) if clean(&value) => Response::ok(&value),
         _ => Response::declined(),
     }
+}
+
+/// The goal without `lastReminded`, which the route does not send.
+fn goal(mut response: Response) -> Response {
+    if response.status == 200 {
+        if let Some(Json::Obj(mut members)) = Json::parse(&response.body) {
+            members.retain(|(k, _)| k != "lastReminded");
+            response = Response::ok(&Json::Obj(members));
+        }
+    }
+    response
+}
+
+/// `_goal.json` as `StudyStore.goal` leaves it: the kinds in `GOAL_KINDS`' order, each a whole number in its range.
+fn goal_file(v: &Json) -> bool {
+    let target = |hi: f64| move |v: &Json| whole(v, 1.0, hi);
+    let (cards, minutes, other) = (target(2000.0), target(600.0), target(50.0));
+    let targets = |v: &Json| {
+        let rules: &[Rule<'_>] = &[("minutes", false, &minutes), ("cards", false, &cards), ("lectures", false, &other), ("videos", false, &other), ("quizzes", false, &other), ("summaries", false, &other)];
+        object(v, rules)
+    };
+    let time = |v: &Json| {
+        v.as_str().and_then(|s| s.split_once(':')).is_some_and(|(h, m)| (1..=2).contains(&h.len()) && m.len() == 2 && h.bytes().chain(m.bytes()).all(|b| b.is_ascii_digit()))
+    };
+    let text = |v: &Json| v.as_str().is_some();
+    object(v, &[("on", true, &boolean), ("targets", true, &targets), ("remind", false, &time), ("phone", false, &yes), ("lastReminded", false, &text)])
+}
+
+/// `_recordings.json` as `recordingSettings` leaves it.
+fn recordings(v: &Json) -> bool {
+    let after = |v: &Json| matches!(v.as_str(), Some("never" | "30" | "90" | "semester"));
+    object(v, &[("keep", true, &boolean), ("deleteAfter", true, &after), ("asked", false, &yes)])
 }
 
 /// A member's check: its name, whether it must be there, and what its value may be.

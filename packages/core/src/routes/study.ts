@@ -33,7 +33,8 @@ export async function studyRoutes(app: FastifyInstance, s: KesherServices, keshe
   /** Her study streak and this week's focus minutes. */
   app.get("/api/study/progress", async () => st.progress());
   /** Her daily goal and reminder (design DailyGoal); off until she turns it on. */
-  app.get("/api/study/goal", async () => {
+  app.get("/api/study/goal", async (req, reply) => {
+    if (await sendFromKesherd(kesherd, req.url, reply)) return reply;
     const { lastReminded: _l, ...g } = await st.goal();
     return g;
   });
@@ -154,7 +155,7 @@ export async function studyRoutes(app: FastifyInstance, s: KesherServices, keshe
     await st.removeRecording(req.params.id, req.params.lid);
     return { ok: true };
   });
-  app.get("/api/study/recordings", async () => st.recordingSettings());
+  app.get("/api/study/recordings", async (req, reply) => (await sendFromKesherd(kesherd, req.url, reply)) ?? st.recordingSettings());
   app.put<{ Body: { keep?: boolean; deleteAfter?: "never" | "30" | "90" | "semester"; asked?: boolean } }>("/api/study/recordings", async (req) => st.setRecordingSettings(req.body ?? {}));
 
   // The course models: which Hebrew model is on the computer, the models to choose from, and a course waiting for its own.

@@ -357,6 +357,7 @@ but a 200. Identity test: `packages/core/src/kesherd-port-reads.test.ts` (with `
 - Pipelines (K90): `GET /api/pipelines` (the app adds the templates) and `/:id` (`port/pipelines.rs`). The list is declined when `localeCompare` order is not certain (names beyond ASCII letters, digits, spaces and Hebrew letters).
 - Scene lists (K69, K70): `GET /api/godot/scenes` and `/api/unity/scenes` (`port/scenes.rs`), only for a folder that is a project of that engine; links, caps and unusual paths are declined. Reading one scene or its files stays in the app (`tscn.ts` has no Rust twin; `unity_scene.rs` does not expand placed prefabs).
 - Unreal log and source (K70): `GET /api/unreal/log` and `/api/unreal/source/files`, `/file` (`port/unreal_files.rs`). The app first checks the project against the ones found on this computer; kesherd also wants a `.uproject` and reads nothing that leads out of the folder. Unreal levels ask the editor and stay.
+- Study goal and recording settings (K57): `GET /api/study/goal` and `/recordings` (`port/study_plan.rs`), with the same rule as the other study files. Week, next, progress and search depend on the clock and every course, and stay.
 
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
@@ -533,7 +534,7 @@ in its own place (a file and its fixtures) and no shared file.
 |---|---|---|---|---|---|---|---|---|
 | K55 | study courses, cards, decks and review routes | M | 6 | Claude | port/study_courses.rs | routes/study.ts (courses, cards, deck, review, leeches, mistakes, progress, export) | HTTP replay: status, body, files | K30 |
 | K56 | study lectures, sources, notes, summary and quiz routes | M | 6 | Claude | port/study_material.rs | routes/study.ts (lectures, sources, notes, summary, quiz, syllabus, past-exams, papers, writing) | HTTP replay: status, body, files | K30 |
-| K57 | study plan routes: week, goal, grades, timetable, energy, prefs, search, sync (part built: the prefs, grades and timetable GETs) | M | 5 | Claude | port/study_plan.rs | routes/study.ts (week, next, goal, grades, timetable, energy, prefs, search, sync, english) | HTTP replay: status, body, files | K30 |
+| K57 | study plan routes: week, goal, grades, timetable, energy, prefs, search, sync (part built: the prefs, grades and timetable GETs) | M (part built: the prefs, grades, timetable, goal and recording settings GETs) | 5 | Claude | port/study_plan.rs | routes/study.ts (week, next, goal, grades, timetable, energy, prefs, search, sync, english) | HTTP replay: status, body, files | K30 |
 | K58 | study avatar routes: clips, lipsync, camera | M | 4 | Claude | port/study_avatar.rs | routes/study.ts (avatar*, activity/video) | HTTP replay: status, body, files | K30 |
 | K59 | live quiz, study plans, Moodle view and timers routes | M | 4 | Claude | port/live_quiz.rs | routes/live-quiz.ts, routes/study-plans.ts, routes/timers.ts; live-quiz.ts, focus-room.ts, study-plans.ts | HTTP replay: status, body, files | K30 |
 | K60 | Moodle connector routes (HTTPS) (waits for a crate) | S | 2 | Claude | port/moodle.rs | routes/moodle.ts; moodle.ts | HTTP replay: status and body against a recorded server | K30 |

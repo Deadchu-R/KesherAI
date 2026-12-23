@@ -14,6 +14,7 @@ import { unitySceneRoutes } from "./routes/unity-scene.js";
 import { unrealLogRoute } from "./routes/unreal-log.js";
 import { unrealSourceRoutes } from "./routes/unreal-source.js";
 import { phoneLogRoutes } from "./routes/phone-log.js";
+import { Study } from "./study.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -142,4 +143,23 @@ test("Unreal log and source: kesherd's answers equal the app's", { skip }, async
   const source = `/api/unreal/source`;
   await same(`${source}/files?project=${q(project)}`, `${source}/file?project=${q(project)}&path=${q("Source/Game/A.cpp")}`, `${source}/file?project=${q(project)}&path=${q("Config/DefaultGame.ini")}`);
   await left(log, `${log}&lines=1.5&name=Shooter`, `${source}/files?project=${q(dir)}`, `${source}/file?project=${q(project)}&path=${q("Saved/Logs/other.log")}`, `${source}/file?project=${q(project)}&path=${q("Source/../Shooter.uproject")}`);
+});
+
+test("study goal and recording settings: kesherd's answers equal the app's", { skip }, async (t) => {
+  const { dir, app, same, left } = await setup(t);
+  const store = new Study(join(dir, "study"), {} as never);
+  app.get("/api/study/goal", async () => {
+    const { lastReminded: _l, ...g } = await store.goal();
+    return g;
+  });
+  app.get("/api/study/recordings", async () => store.recordingSettings());
+  const urls = ["/api/study/goal", "/api/study/recordings"];
+  await same(...urls);
+  await files(join(dir, "study"), {
+    "_goal.json": JSON.stringify({ on: true, targets: { minutes: 45, quizzes: 2 }, remind: "8:30", phone: true, lastReminded: "2026-12-01" }),
+    "_recordings.json": JSON.stringify({ keep: false, deleteAfter: "30", asked: true }),
+  });
+  await same(...urls);
+  await files(join(dir, "study"), { "_goal.json": JSON.stringify({ on: true, targets: { minutes: 9999 } }), "_recordings.json": "{}" });
+  await left(...urls);
 });
