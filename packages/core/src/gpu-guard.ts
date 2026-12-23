@@ -687,6 +687,11 @@ export class GpuGuard {
     return this.items.some((item) => item.loaded() && !item.busy?.());
   }
 
+  /** Whether anything of ours is loaded on a card or working now ({@link anyLoaded} leaves the busy ones out). */
+  anyHeld(): boolean {
+    return this.items.some((item) => item.loaded() || !!item.busy?.());
+  }
+
   /** Unloads every loaded engine now (while nothing runs), to free the cards' memory. */
   async freeNow(): Promise<void> {
     for (const item of this.items) {

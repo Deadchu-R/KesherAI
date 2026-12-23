@@ -70,6 +70,29 @@ test("reader: at most one look every 10 s", async () => {
   assert.equal(calls.length, 2);
 });
 
+test("reader: idle and calm, nvidia-smi is asked once a minute; a heavy last look keeps the 10 s", async () => {
+  const calls: string[][] = [];
+  let t = 0;
+  let calm = true;
+  const r = new GpuReader({ smi: smiFrom({ pmon: PMON }, calls), now: () => t });
+  const idle = { calm: () => calm };
+  await r.read(idle);
+  t = 50_000;
+  assert.ok((await r.read(idle)).length, "the last list is served");
+  assert.equal(calls.length, 1);
+  t = 60_000;
+  await r.read(idle);
+  assert.equal(calls.length, 2);
+  calm = false;
+  t = 70_000;
+  await r.read(idle);
+  assert.equal(calls.length, 3);
+  calm = true;
+  t = 80_000;
+  await r.read();
+  assert.equal(calls.length, 4, "with something loaded the 10 s holds");
+});
+
 test("detector fed by the reader: a busy 3D process makes it heavy after two looks", async () => {
   let t = 0;
   const r = new GpuReader({ smi: smiFrom({ pmon: PMON }), ownPids: () => [999], now: () => t });

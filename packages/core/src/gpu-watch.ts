@@ -112,6 +112,8 @@ const anyUse = (list: readonly GpuProcess[]): boolean => list.some((g) => g.vram
 
 /** Minimum time between two looks. */
 export const GPU_LOOK_MS = 10_000;
+/** Time between two looks while nothing of ours is on the card and the last look showed nothing heavy. */
+export const GPU_IDLE_LOOK_MS = 60_000;
 
 /** The real spawn: async, 2 s limit, no window. */
 const realSmi = (args: string[]): Promise<string> =>
@@ -132,13 +134,16 @@ export class GpuReader {
   /**
    * The processes using the card, at most every 10 s (a look in between returns the last one).
    *
+   * @param idle - Set when nothing of ours is on the card or running: the last look then serves for up to a minute,
+   *   unless `idle.calm` says it showed something worth watching (so one short spike is never counted as lasting).
    * @returns The processes (empty when none, when the machine has no NVIDIA card, or on a failure).
    */
-  read(): Promise<GpuProcess[]> {
+  read(idle?: { calm: (list: GpuProcess[]) => boolean }): Promise<GpuProcess[]> {
     const now = (this.d.now ?? Date.now)();
     if (this.absent && !this.counterReader()) return Promise.resolve([]);
     if (this.busy) return this.busy;
-    if (now - this.last.at < GPU_LOOK_MS) return Promise.resolve(this.last.list);
+    const gap = idle && idle.calm(this.last.list) ? GPU_IDLE_LOOK_MS : GPU_LOOK_MS;
+    if (now - this.last.at < gap) return Promise.resolve(this.last.list);
     this.busy = this.look()
       .catch(() => [] as GpuProcess[])
       .then((list) => ((this.last = { at: now, list }), list))

@@ -16,7 +16,7 @@ import { LlamaEngine } from "../llamacpp.js";
 import type { CpuRole } from "../cpu-pool.js";
 import type { GameWatch } from "../game-watch.js";
 import { GpuReader } from "../gpu-watch.js";
-import { LightProfile, readFullscreen, resolveThresholds } from "../heavy-app.js";
+import { heavyHits, LightProfile, readFullscreen, resolveThresholds, type HeavySnapshot } from "../heavy-app.js";
 import { sumByProgram, UsageTracker } from "../proc-usage.js";
 import { GameSignal } from "../game-signal.js";
 import { CPU_PROVIDER } from "./build-cpu-pool.js";
@@ -70,7 +70,10 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
       lowPriority: (on) => void (on ? priority.lower() : priority.restore()),
     },
     look: async () => {
-      const [g, fullscreen, gpu] = await Promise.all([games.running(), readFullscreen(config.lightProfile.fullscreenOff), config.lightProfile.enabled ? gpuReader.read() : []]);
+      // Nothing of ours to free and no heavy app seen: nvidia-smi is asked once a minute, not every look.
+      const idle: boolean = !guard.anyHeld() && !services.lightProfile?.status().on;
+      const calm = (gpu: NonNullable<HeavySnapshot["gpu"]>) => !heavyHits({ games: [], programs: [], gpu }, config.lightProfile.programs, resolveThresholds(config.lightProfile.thresholds)).length;
+      const [g, fullscreen, gpu] = await Promise.all([games.running(), readFullscreen(config.lightProfile.fullscreenOff), config.lightProfile.enabled ? gpuReader.read(idle ? { calm } : undefined) : []]);
       // The processor and memory rules read the process list the game watch just refreshed (no extra process).
       const t = resolveThresholds(config.lightProfile.thresholds);
       const sample = games.programSample();
