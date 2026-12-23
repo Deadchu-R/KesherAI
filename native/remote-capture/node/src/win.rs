@@ -408,12 +408,12 @@ impl Drop for Encoder {
     }
 }
 
-/// Everything one capture of one monitor holds on the GPU. Field order is drop order: encoder before the device.
 /// What a duplication's pictures look like.
 fn duplication_mode(d: &DXGI_OUTDUPL_DESC) -> (u32, u32, i32) {
     (d.ModeDesc.Width, d.ModeDesc.Height, d.Rotation.0)
 }
 
+/// Everything one capture of one monitor holds on the GPU. Field order is drop order: encoder before the device.
 struct Capture {
     encoder: Encoder,
     dup: Option<IDXGIOutputDuplication>,
