@@ -409,9 +409,16 @@ impl Drop for Encoder {
 }
 
 /// Everything one capture of one monitor holds on the GPU. Field order is drop order: encoder before the device.
+/// What a duplication's pictures look like.
+fn duplication_mode(d: &DXGI_OUTDUPL_DESC) -> (u32, u32, i32) {
+    (d.ModeDesc.Width, d.ModeDesc.Height, d.Rotation.0)
+}
+
 struct Capture {
     encoder: Encoder,
     dup: Option<IDXGIOutputDuplication>,
+    /// The duplication's width, height and rotation at `start`: the textures and the processor were made for them.
+    mode: (u32, u32, i32),
     output1: IDXGIOutput1,
     context: ID3D11DeviceContext,
     video_context: ID3D11VideoContext,
@@ -467,6 +474,7 @@ impl Capture {
             let output1: IDXGIOutput1 = found.dxgi_output.cast().map_err(|e| failed("output", e))?;
             let dup = output1.DuplicateOutput(&device).map_err(|e| failed("duplicate output", e))?;
             let dd = dup.GetDesc();
+            let mode = duplication_mode(&dd);
             let turn = Turn::from_dxgi(dd.Rotation.0);
             let (tex_w, tex_h) = (dd.ModeDesc.Width, dd.ModeDesc.Height);
             let (desk_w, desk_h) = if turn.swaps_sides() { (tex_h, tex_w) } else { (tex_w, tex_h) };
@@ -533,6 +541,7 @@ impl Capture {
             Ok(Capture {
                 encoder,
                 dup: Some(dup),
+                mode,
                 output1,
                 context,
                 video_context,
@@ -558,7 +567,12 @@ impl Capture {
         unsafe {
             if self.dup.is_none() {
                 // Lost earlier (desktop switch, UAC prompt, display mode change): try to duplicate again.
-                self.dup = Some(self.output1.DuplicateOutput(&self.device).map_err(|e| failed("duplicate output again", e))?);
+                let dup = self.output1.DuplicateOutput(&self.device).map_err(|e| failed("duplicate output again", e))?;
+                // CopyResource ignores two sizes, so another mode would freeze the picture: stop, the next start fits it.
+                if duplication_mode(&dup.GetDesc()) != self.mode {
+                    return Err(BackendError::Failed("the display mode changed".into()));
+                }
+                self.dup = Some(dup);
                 self.have_picture = false;
             }
             let Some(dup) = self.dup.as_ref() else { return Ok(false) };
