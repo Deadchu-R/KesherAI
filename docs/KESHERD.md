@@ -404,6 +404,40 @@ x64, into `apps/desktop/kesherd/`, and `extraResources` in `apps/desktop/package
   still run on the glibc build.
 - **macOS:** the release has no macOS build now. The step has no system condition, so it also runs if one comes back.
 
+## D2: one owner per store
+While `kesherd.enabled` is on and kesherd runs, it does a moved store's reads and writes; the app asks it and keeps no
+copy in memory. Otherwise TypeScript does both, on the same file and format, so the setting can be turned off any time.
+
+**What the app keeps:** the checks and the making of a record (names, ids, times). kesherd gets a finished record or an
+id, so there are no cleaning rules to keep identical.
+
+**Routes:** `/store/<name>` (in `src/port/`; not the app's `/api/…` paths), with the port's checks (loopback, token, no
+`Origin`, `x-kesher-data`, 1 MB). kesherd writes only its fixed file name inside that folder.
+
+**Crash and race safety (both writers):**
+- One writer at a time by `<file>.lock`, made with exclusive create (`kesher-core::owned`, `store-lock.ts`); read, change
+  and write all happen under it. No crate, and Node has no `flock`, so it is a file.
+- Write a temporary file beside it, sync it, rename over. A crash leaves the old file or the new one.
+- A lock left by a crash is removed after 30 s, **by the app only** (one remover, so two cannot remove each other's).
+  kesherd does not write when it got its lock more than 10 s ago.
+- A file that is there and cannot be read is never taken for empty: kesherd declines; the app copies it to
+  `<file>.damaged-<time>` before it writes. A linked file is left to the app, which writes through the link.
+
+**Fallback:** a read falls back on any failure. A write falls back only when it surely did not happen (setting off, no
+token, connection refused, or an answer that says nothing was written). After a timeout or a cut connection the outcome
+is unknown: the app does **not** write too, it shows an error and the user tries again. Otherwise a late kesherd could
+put an older text over a newer one.
+
+**Not covered:** two computers sharing one data folder; power loss on a disk that ignores sync.
+
+**Migration order** (one store a step, each with its identity and concurrency tests):
+1. Saved prompts, `prompts.json` (K53, first: one small file, one class writes it).
+2. Other one-file lists with one writer class: skills and memory (K53), ideas and journal (K52), personas (K54).
+3. Study plan files (K57), then courses (K55, K56): several writers inside the app (reminders), so each write becomes one
+   operation first.
+4. Docs, sheets, decks, pages, canvases (K49, K50): after D6, because open editors need the change events.
+5. The task queue (K10, K104): with D5, not before.
+
 ## What is left and what it needs
 Audit of 23.12 against the code: a row's mark now says it all. "(built)" and "(part built)" as below; **no mark: not
 built.** "Built" is mostly a library in `kesher-core` with its identity test, not yet used by the app. Open: 79
