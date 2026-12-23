@@ -28,6 +28,8 @@
     <!-- Context bar: the chosen tool's options (Photoshop's options bar / Affinity's context toolbar) -->
     <div class="context" id="context">
       <span class="ctx-tool" id="ctxTool">🖌</span>
+      <!-- A phone has no tool column: the other painting tools are chosen here. -->
+      <div class="ctx phonetool" data-for="brush eraser retouch liquify refinebrush"><select id="phoneTool" aria-label="Tool"><option value="brush" data-t="hBrush">Brush</option><option value="eraser" data-t="hEraser">Eraser</option><option value="retouch" data-t="hRetouch">Retouch</option><option value="liquify" data-t="hLiquify">Liquify</option><option value="refinebrush" data-t="rbT">Refine brush</option></select></div>
       <div class="ctx" data-for="brush eraser retouch liquify refinebrush">
         <label><span data-t="size">Size</span> <input type="range" id="size" min="1" max="400" value="24" /> <output id="sizeOut">24</output></label>
         <label><span data-t="hardness">Hardness</span> <input type="range" id="hardness" min="0" max="100" value="80" /></label>

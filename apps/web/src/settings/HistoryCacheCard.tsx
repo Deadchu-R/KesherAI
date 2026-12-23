@@ -145,12 +145,12 @@ export function HistoryCacheCard() {
             const key = historyKey(l.kind, l.id);
             return (
               <li key={key} style={{ minWidth: 0 }}>
-                <button type="button" className="ghost" style={{ width: "100%", textAlign: "start", overflowWrap: "anywhere" }} onClick={() => void show(l)} aria-expanded={open?.key === key}>
+                <button type="button" className="ghost" style={{ width: "100%", height: "auto", display: "block", paddingBlock: 6, textAlign: "start", whiteSpace: "normal", overflowWrap: "anywhere" }} onClick={() => void show(l)} aria-expanded={open?.key === key}>
                   {KIND_ICON[l.kind]} <strong>{l.title || l.id}</strong> <span className="muted small">{whenText(Date.parse(l.updatedAt))}</span>
-                  {l.snippet && <span className="muted small" style={{ display: "block" }}>{l.snippet}</span>}
+                  {l.snippet && <span dir="auto" className="muted small" style={{ display: "block" }}>{l.snippet}</span>}
                 </button>
                 {open?.key === key && (
-                  <div className="small" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 300, overflow: "auto" }}>
+                  <div className="small" dir="auto" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 300, overflow: "auto" }}>
                     {open.text}
                   </div>
                 )}

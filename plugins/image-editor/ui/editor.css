@@ -53,6 +53,8 @@ input[type="range"] { accent-color: var(--accent); }
 .context input[type="range"] { width: 110px; }
 .ctx { display: none; align-items: center; gap: 12px; }
 .ctx.show { display: inline-flex; }
+.ctx.phonetool { display: none; }
+@media (max-width: 760px) { .ctx.phonetool.show { display: inline-flex; } .ctx.phonetool select { min-height: 32px; } }
 .ctx-tool { font-size: 16px; width: 22px; text-align: center; }
 .tools { grid-row: 3; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; background: var(--panel); border-inline-end: 1px solid #111; }
 .tools hr { width: 26px; border: 0; border-top: 1px solid var(--line); margin: 4px 0; }

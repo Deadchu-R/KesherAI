@@ -362,7 +362,9 @@
     if (t === "refinebrush" && !RFB) void import("./refine.js").then((m) => { RFB = m; });
     document.querySelectorAll("[data-tool]").forEach((b) => b.classList.toggle("on", b.dataset.tool === t));
     // The phone bar shows it too, whether it was chosen there or by a key.
-    const phone = t === "rect" || t === "lasso" || t === "wand" ? "select" : t === "brush" || t === "crop" || t === "text" || t === "shape" ? t : "";
+    const paint = t === "eraser" || t === "retouch" || t === "liquify" || t === "refinebrush";
+    if (t === "brush" || paint) $("phoneTool").value = t;
+    const phone = t === "rect" || t === "lasso" || t === "wand" ? "select" : paint ? "brush" : t === "brush" || t === "crop" || t === "text" || t === "shape" ? t : "";
     document.querySelectorAll(".phonebar [data-phone]").forEach((x) => x.classList.toggle("on", !!phone && x.dataset.phone === phone));
     // The context bar shows this tool's options (Photoshop's options bar).
     document.querySelectorAll(".ctx").forEach((c) => c.classList.toggle("show", c.dataset.for.split(" ").includes(t)));
@@ -371,6 +373,7 @@
     stage.style.cursor = t === "hand" ? "grab" : t === "move" ? "move" : t === "text" ? "text" : "crosshair";
   }
   document.querySelectorAll("[data-tool]").forEach((b) => (b.onclick = () => setTool(b.dataset.tool)));
+  $("phoneTool").onchange = () => setTool($("phoneTool").value);
 
   function brushDab(ctx, x, y, size, color, hardness) {
     const r = size / 2;
@@ -403,9 +406,8 @@
     const g = l.ctx;
     g.save();
     clipToSelection(g, l);
-    g.beginPath();
-    g.arc(cx, cy, r + 1, 0, Math.PI * 2);
-    g.clip();
+    // The whole patch goes back (outside the dab it is unchanged). A round clip here would be anti-aliased, and
+    // clearing and drawing through its soft edge leaves a see-through ring after every dab.
     g.clearRect(x0, y0, pw, ph);
     g.drawImage(tmp, x0, y0);
     g.restore();
@@ -524,9 +526,8 @@
     const g = l.ctx;
     g.save();
     clipToSelection(g, l);
-    g.beginPath();
-    g.arc(cx, cy, r + 1, 0, Math.PI * 2);
-    g.clip();
+    // The whole patch goes back (outside the dab it is unchanged). A round clip here would be anti-aliased, and
+    // clearing and drawing through its soft edge leaves a see-through ring after every dab.
     g.clearRect(x0, y0, pw, ph);
     g.drawImage(tmp, x0, y0);
     g.restore();
