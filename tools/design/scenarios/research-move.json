@@ -826,6 +826,100 @@
     "desktop",
     "phone"
    ],
+   "locale": "en",
+   "id": "ResearchMoveUndoEnglish",
+   "title": "אחרי העברה באנגלית: \"✓ … · Moved to deep research\" עם \"↶ Undo\" מעל הרשימה, ל-8 שניות",
+   "titleEn": "After a move, in English: \"✓ … · Moved to deep research\" with \"↶ Undo\" above the list, for 8 seconds",
+   "route": "#/task-inbox?research",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [
+       {
+        "id": 41,
+        "kind": "research",
+        "title": "KesherAI#41 Voice cloning for local TTS",
+        "topic": "Voice cloning for local TTS",
+        "at": 1765342400000,
+        "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.",
+        "status": "not-sent"
+       },
+       {
+        "id": 40,
+        "kind": "research",
+        "title": "KesherAI#40 GitHub OAuth device flow",
+        "topic": "GitHub OAuth device flow",
+        "at": 1765346000000,
+        "prompt": "KesherAI#40 GitHub OAuth device flow\n\nResearch topic: GitHub OAuth device flow\n\nContext: KesherAI is an open-source, local-first AI app.",
+        "status": "scheduled"
+       }
+      ],
+      "next": 44
+     }
+    },
+    {
+     "url": "**/api/gemini-reader/prompts/*/deep",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".research-move-deep"
+    },
+    {
+     "waitMs": 400
+    },
+    {
+     "click": "#research-move-41 .research-move-deep"
+    },
+    {
+     "wait": ".research-move-undo"
+    },
+    {
+     "top": ".research-move-undo"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".research-move-more"
+    },
+    {
+     "click": "[aria-controls='research-move-41']"
+    },
+    {
+     "waitMs": 400
+    },
+    {
+     "click": "#research-move-41 .research-move-deep"
+    },
+    {
+     "wait": ".research-move-undo"
+    },
+    {
+     "top": ".research-move-undo"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
    "locale": "he",
    "id": "ResearchMoveLongHebrew",
    "title": "כותרת מחקר ארוכה בעברית: הכותרת והסיבה נשברות לשורות, הכפתור ברוחב מלא בטלפון בלי גלילה הצידה",
