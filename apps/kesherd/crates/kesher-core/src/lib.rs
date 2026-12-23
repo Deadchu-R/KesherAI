@@ -21,6 +21,7 @@
 //! - [`launcher`]: a watchdog that restarts a child process with backoff and stops on a crash loop (started only by
 //!   `kesherd --supervise`).
 //! - [`state`]: the SQLite file in the data directory (only with `--data-dir` or `KESHERD_DATA_DIR`).
+//! - [`uasset`]: the Unreal package header reader (a port of `packages/core/src/uasset.ts`), library only.
 //! - [`websocket`]: the handshake, frames and messages of `/v1/socket`.
 
 pub mod auth;
@@ -38,6 +39,7 @@ pub mod sessions_usage;
 pub mod chat_search;
 pub mod gzip;
 pub mod state;
+pub mod uasset;
 pub mod websocket;
 pub mod worktrees;
 
