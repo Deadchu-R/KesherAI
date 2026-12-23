@@ -5550,6 +5550,11 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .remote-card-wake button { min-height: 44px; }
 .remote-card-wake small { min-width: 0; overflow-wrap: anywhere; }
 .remote-wake-note .remote-wake-cloud { flex: 1 1 100%; text-align: start; }
+
+/* In-chat usage log card (UsageLogCard): fits a chat bubble, buttons 44 px. */
+.usage-log-card { max-width: 560px; width: 100%; box-sizing: border-box; }
+.usage-log-card button { min-height: 44px; }
+.usage-log-card .usage-entry { flex-wrap: wrap; overflow-wrap: anywhere; }
 /* ModelTeamCheck: model rows with a check mark, a role tag and a status; 44 px touch rows (logical properties). */
 .team-check { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; max-width: 100%; }
 .team-check-row { box-sizing: border-box; min-width: 0; max-width: 100%; display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; width: 100%; padding-block: var(--sp-1); padding-inline: var(--sp-2); text-align: start; flex-wrap: wrap; }

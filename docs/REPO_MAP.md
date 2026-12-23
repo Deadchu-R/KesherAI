@@ -277,7 +277,7 @@ The Provider interface and adapters for llama.cpp, LM Studio, Ollama, ComfyUI, O
 
 Types, zod schemas, branding and feature flags shared by every KesherAI package.
 
-- `src/`: 219 source files; folders: fixtures/ (0)
+- `src/`: 220 source files; folders: fixtures/ (0)
 - `index.ts`: `@kesher/shared` — types, schemas and configuration shared by every KesherAI package.
 - name groups: study* (11), hub* (10), task* (10), design* (7), gemini* (7), agent* (6), cluster* (5), inbox* (5), lead* (5), csharp* (4), phone* (4), claude* (3), media* (3), model* (3), provider* (3), relay* (3)
 
@@ -381,7 +381,7 @@ Kesher Cloud hub: a thin always-on relay (Cloudflare Worker + one Durable Object
 
 The KesherAI interface. The desktop app shows it in a window; phones open it from the core server.
 
-- `src/`: 760 source files; folders: chat/ (44), engine/ (26), ide/ (24), pages/ (109), settings/ (68), ui/ (17)
+- `src/`: 761 source files; folders: chat/ (44), engine/ (26), ide/ (24), pages/ (109), settings/ (68), ui/ (17)
 - name groups: study* (35), model* (14), media* (11), travel* (11), phone* (10), plugin* (8), research* (8), chat* (7), control* (7), scene* (7), agent* (6), blueprint* (6), disk* (6), remote* (6), app* (5), design* (5), mcp* (5), page* (5), task* (5), browser* (4), code* (4), connector* (4), api* (3), category* (3), computer* (3)
 
 ## Other

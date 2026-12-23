@@ -108,6 +108,7 @@ export * from "./schedule.js";
 export * from "./schedule-uses.js";
 export * from "./watch-status.js";
 export * from "./wear-tile.js";
+export * from "./wear-datasync.js";
 export * from "./task-inbox.js";
 export * from "./text-models.js";
 export * from "./built-note.js";
