@@ -7,6 +7,7 @@ import type { KesherServices } from "../services.js";
 import { PIPELINE_TEMPLATES, type Pipeline } from "../pipelines.js";
 import type { Routine } from "../routines.js";
 import { localCall } from "../local-call.js";
+import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
 
 /**
  * Pipelines: list (with templates), save, delete, run, follow a run, stop
@@ -16,8 +17,14 @@ import { localCall } from "../local-call.js";
  * @param s - Services.
  */
 export async function pipelineRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
-  app.get("/api/pipelines", async () => ({ pipelines: await s.pipelines.list(), templates: PIPELINE_TEMPLATES }));
-  app.get<{ Params: { id: string } }>("/api/pipelines/:id", async (req, reply) => (await s.pipelines.get(req.params.id)) ?? reply.code(404).send({ error: "No such pipeline." }));
+  // kesherd reads the same folder when it is on (kesherd-port.ts).
+  app.get("/api/pipelines", async (req) => {
+    const read = await askKesherdFor(req.url, s);
+    const pipelines = read === undefined ? await s.pipelines.list() : (JSON.parse(read) as { pipelines: Pipeline[] }).pipelines;
+    return { pipelines, templates: PIPELINE_TEMPLATES };
+  });
+  app.get<{ Params: { id: string } }>("/api/pipelines/:id", async (req, reply) =>
+    (await sendFromKesherd((url) => askKesherdFor(url, s), req.url, reply)) ?? (await s.pipelines.get(req.params.id)) ?? reply.code(404).send({ error: "No such pipeline." }));
   app.post<{ Body: Partial<Pipeline> }>("/api/pipelines", async (req, reply) => {
     try {
       return await s.pipelines.save({ ...(req.body ?? {}), name: req.body?.name ?? "", steps: req.body?.steps ?? [] });

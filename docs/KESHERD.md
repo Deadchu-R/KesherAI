@@ -354,6 +354,7 @@ cleaner would leave as it is; an older or hand-edited file is left to the app.
 Read-only, asked only while `kesherd.enabled` is on, after the app's own checks of the caller; the app answers on anything
 but a 200. Identity test: `packages/core/src/kesherd-port-reads.test.ts` (with `KESHERD_BIN`).
 - Phone logs (K88): `GET /api/phone/logs` and `/:name?as=json` (`port/phone_log.rs`); only this computer may ask, as before.
+- Pipelines (K90): `GET /api/pipelines` (the app adds the templates) and `/:id` (`port/pipelines.rs`). The list is declined when `localeCompare` order is not certain (names beyond ASCII letters, digits, spaces and Hebrew letters).
 
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
@@ -580,7 +581,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K87 | API key routes (no new keys made) | S | 3 | Claude | port/api_keys.rs | routes/api-keys.ts, routes/reset.ts | HTTP replay: status, body, files; keys never in an answer | K30 |
 | K88 | pairing, device and watch pairing routes (make tokens: OS randomness) (waits for a crate) | M (part built: the phone log reads) | 4 | Claude | port/pair.rs | routes/pair.ts, routes/devices.ts, routes/remote-devices.ts, routes/watch-pairing.ts, routes/phones.ts, routes/phone-log.ts | HTTP replay: status, body, files; refusals compared | K30 |
 | K89 | notification, approval inbox, watch chat and privacy routes | S | 3 | Claude | port/notifications.rs | routes/notifications.ts, routes/inbox.ts, routes/watch-chats.ts, routes/privacy.ts | HTTP replay: status, body, files; push sending stays in TypeScript | K30 |
-| K90 | companion, MCP client, connector tool and schedule routes | S | 3 | Claude | port/companion.rs | routes/companion.ts, routes/mcp.ts, routes/connector-tools.ts, routes/schedules.ts, routes/pipelines.ts, routes/runs.ts, routes/resume.ts | HTTP replay: status, body, files | K30 |
+| K90 | companion, MCP client, connector tool and schedule routes | S (part built: the pipeline reads) | 3 | Claude | port/companion.rs | routes/companion.ts, routes/mcp.ts, routes/connector-tools.ts, routes/schedules.ts, routes/pipelines.ts, routes/runs.ts, routes/resume.ts | HTTP replay: status, body, files | K30 |
 | K91 | MCP server routes | M | 4 | Claude | port/mcp_server.rs | routes/mcp-server.ts; claude-extension.ts (zip part stays), mcp-travel-tools.ts | same JSON-RPC lines and tool list | K30 |
 | K92 | extension and plugin routes (zip and HTTPS stay in TypeScript) (part built) | M | 4 | Claude | port/extensions.rs | routes/extensions.ts, routes/plugins.ts, routes/checkpoints.ts, routes/project-facts.ts; claude-import.ts, claude-settings-hooks.ts | HTTP replay: status, body, files | K30 |
 | K93 | git panel and code review routes (rest of what /v1/git-state does not cover) | M | 4 | Claude | port/git.rs | routes/git.ts; code-review.ts | HTTP replay with a fake program: argv, env, stdin, answer on a made-up repository | K30 |

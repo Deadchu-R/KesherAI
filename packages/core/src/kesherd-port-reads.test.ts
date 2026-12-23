@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import Fastify from "fastify";
 import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
+import { Pipelines } from "./pipelines.js";
 import { phoneLogRoutes } from "./routes/phone-log.js";
 
 const TOKEN = "test-token-0123456789";
@@ -63,4 +64,17 @@ test("phone logs: kesherd's answers equal the app's", { skip }, async (t) => {
   await writeFile(join(logs, "notes.txt"), "x");
   await same("/api/phone/logs", "/api/phone/logs/phone-2026-12-01T10-00-00-000.txt?as=json", "/api/phone/logs/phone-2026-12-02T10-00-00-000.txt?as=json");
   await left("/api/phone/logs/phone-2026-12-01T10-00-00-000.txt", "/api/phone/logs/notes.txt?as=json", "/api/phone/logs/phone-9.txt?as=json");
+});
+
+test("pipelines: kesherd reads them as the app does", { skip }, async (t) => {
+  const { dir, ask, left } = await setup(t);
+  const pipelines = new Pipelines(join(dir, "pipelines"), join(dir, "outputs"), {} as never);
+  const listed = async () => assert.equal(await ask("/api/pipelines"), JSON.stringify({ pipelines: await pipelines.list() }));
+  await listed();
+  const step = { id: "", type: "write_file", name: "out.txt", content: "שלום {{x}}" } as never;
+  for (const name of ["beta", "Alpha 2", "alpha 10", "ךב", "כא", "שלום"]) await pipelines.save({ name, steps: [step], inputs: [] });
+  await listed();
+  for (const p of await pipelines.list()) assert.equal(await ask(`/api/pipelines/${p.id}`), JSON.stringify(await pipelines.get(p.id)));
+  await pipelines.save({ name: "Image → video", steps: [step], inputs: [] });
+  await left("/api/pipelines", "/api/pipelines/none", "/api/pipelines/a_b");
 });
