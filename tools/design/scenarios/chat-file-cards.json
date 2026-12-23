@@ -205,7 +205,45 @@
         ]
        },
        {
-        "seq": 10,
+        "seq": 11,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "s5",
+        "name": "send_file",
+        "input": {
+         "path": "out/notes.txt",
+         "caption": "הערות מהשטח",
+         "display": "render"
+        }
+       },
+       {
+        "seq": 12,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "s5",
+        "name": "send_file",
+        "ok": true,
+        "output": "Sent out/notes.txt (512 bytes) to the chat as a card.",
+        "files": [
+         "out/notes.txt"
+        ],
+        "cards": [
+         {
+          "path": "out/notes.txt",
+          "name": "notes.txt",
+          "size": 512,
+          "kind": "text",
+          "display": "render",
+          "caption": "הערות מהשטח"
+         }
+        ]
+       },
+       {
+        "seq": 13,
         "at": {
          "$ago": "2m"
         },
@@ -246,6 +284,14 @@
       "kind": "text",
       "name": "NOTES.md",
       "text": "# Release notes 0.9\n\n- **Faster** startup\n- Files now arrive as cards\n\n## Known issues\n\n1. Large zips have no preview"
+     }
+    },
+    {
+     "url": "**/api/conversations/c9/files/preview?path=out%2Fnotes.txt*",
+     "json": {
+      "kind": "text",
+      "name": "notes.txt",
+      "text": "הערה ראשונה: בדקנו את התצוגה המקדימה בטלפון והיא עוטפת שורות ארוכות בעברית כראוי.\nהערה שנייה: כפתורי הפעולה גדולים מספיק למגע, וגם השם והגודל מוצגים בכיוון הנכון.\nהערה שלישית: קובץ קוד עדיין מוצג בצבעים, אבל טקסט רגיל מוצג כטקסט פשוט."
      }
     }
    ],
