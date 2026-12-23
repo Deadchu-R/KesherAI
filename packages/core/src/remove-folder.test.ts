@@ -6,7 +6,7 @@ import { lstat, mkdir, mkdtemp, readFile, stat, symlink, utimes, writeFile } fro
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { removeTree } from "./remove-folder.js";
+import { clearDriveStop, driveStopped, GENTLE, removeTree } from "./remove-folder.js";
 import { createSessionWorktree, dropDeps, removeTaskFolder, removeWorktree, setWorktreesRoot, sweepWorktrees, type Git, type SweptWorktree } from "./session-worktrees.js";
 import { cleanupWorktrees } from "./worktree-cleanup.js";
 import { driveName, otherWorkDrive } from "./work-drive.js";
@@ -213,4 +213,109 @@ test("the low-space warning looks at the task folders' drive too", async () => {
   assert.equal(await otherWorkDrive(join(tmpdir(), "not-made-yet"), tmpdir()), undefined);
   assert.equal(driveName("E:\\"), "E:");
   assert.equal(driveName("/"), "/");
+});
+
+/** Runs `job` with some of {@link GENTLE} changed, then puts it back and forgets the drive trouble. */
+async function gently(change: Partial<typeof GENTLE>, job: () => Promise<void>) {
+  const was = { ...GENTLE };
+  Object.assign(GENTLE, change);
+  try {
+    await job();
+  } finally {
+    Object.assign(GENTLE, was);
+    clearDriveStop();
+  }
+}
+
+/** A folder with `n` files. */
+async function files(dir: string, n: number) {
+  await mkdir(dir, { recursive: true });
+  for (let i = 0; i < n; i++) await writeFile(join(dir, `f${i}`), "x");
+}
+
+const ioError = () => Promise.reject(Object.assign(new Error("i/o error"), { code: "EIO" }));
+
+test("removals take turns, few files at once, with a rest after each batch and each folder", async () => {
+  const { root } = await project();
+  const [a, b] = [join(root, "a"), join(root, "b")];
+  await files(a, 6);
+  await files(b, 6);
+  const log: string[] = [];
+  let now = 0;
+  let most = 0;
+  const real = GENTLE.unlink;
+  await gently({
+    batch: 3,
+    batchPauseMs: 7,
+    folderPauseMs: 11,
+    sleep: async (ms) => void log.push(`rest ${ms}`),
+    unlink: async (p) => {
+      most = Math.max(most, ++now);
+      await new Promise((r) => setTimeout(r, 2));
+      await real(p);
+      now--;
+      log.push(p.includes(`${a.slice(root.length)}`) ? "a" : "b");
+    },
+  }, async () => {
+    assert.deepEqual(await Promise.all([removeTree(a), removeTree(b)]), [{ gone: true }, { gone: true }]);
+  });
+  assert.equal(most, 2);
+  const order = log.filter((l) => l === "a" || l === "b").join("");
+  assert.equal(order, "aaaaaabbbbbb", "one folder at a time");
+  assert.equal(log.filter((l) => l === "rest 7").length, 4, "7 removals each: a rest after the 3rd and the 6th");
+  assert.ok(log.indexOf("rest 11") > log.lastIndexOf("a") && log.indexOf("rest 11") < log.indexOf("b"), "a rest between the folders");
+});
+
+test("an I/O error stops the removals for a while", async () => {
+  const { root } = await project();
+  const dir = join(root, "a");
+  await files(dir, 20);
+  let tries = 0;
+  await gently({ folderPauseMs: 0, unlink: () => (tries++, ioError()) }, async () => {
+    const r = await removeTree(dir);
+    assert.equal(r.gone, false);
+    assert.match(r.error!, /drive trouble \(EIO/);
+    assert.ok(tries <= GENTLE.parallel, `stopped at once, not after ${tries} files`);
+    tries = 0;
+    assert.equal((await removeTree(dir)).gone, false);
+    assert.equal(tries, 0, "refused while stopped");
+  });
+  assert.equal(driveStopped(), undefined);
+  assert.deepEqual(await removeTree(dir), { gone: true });
+});
+
+test("a call the drive does not answer stops the removals until it returns", async () => {
+  const { root } = await project();
+  const dir = join(root, "a");
+  await files(dir, 1);
+  let answer = () => {};
+  await gently({ folderPauseMs: 0, opTimeoutMs: 200, cooldownMs: 0, unlink: () => new Promise<void>((r) => (answer = r)) }, async () => {
+    const r = await removeTree(dir);
+    assert.equal(r.gone, false);
+    assert.match(r.error!, /no answer/);
+    assert.ok(driveStopped(), "still stopped: the call has not returned");
+    answer();
+    await new Promise((res) => setImmediate(res));
+    assert.equal(driveStopped(), undefined);
+  });
+});
+
+test("the sweep stops at drive trouble and a later sweep finishes", async () => {
+  const { root, repo } = await project();
+  setWorktreesRoot(join(root, "worktrees"));
+  try {
+    const made = [await createSessionWorktree(repo, "gcli-r-20261223-1-1", git), await createSessionWorktree(repo, "gcli-r-20261223-2-1", git)];
+    const sweep = (onFail?: (path: string) => void) => sweepWorktrees(repo, git, { now: Date.now() + 2 * DAY, freeBytes: async () => 500 * GB, ...(onFail ? { onFail } : {}) });
+    const failed: string[] = [];
+    await gently({ folderPauseMs: 0, unlink: ioError }, async () => {
+      assert.deepEqual(await sweep((p) => failed.push(p)), []);
+      assert.equal(failed.length, 1, "the second folder was not tried");
+      assert.deepEqual(await sweep(), [], "skipped while stopped");
+      for (const w of made) assert.equal(existsSync(join(w.path, "a.txt")), true);
+    });
+    await sweep();
+    for (const w of made) assert.equal(existsSync(w.path), false);
+  } finally {
+    setWorktreesRoot(undefined);
+  }
 });

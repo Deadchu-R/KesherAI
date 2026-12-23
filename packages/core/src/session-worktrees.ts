@@ -18,7 +18,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { lstat, readdir, rm, rmdir, stat, statfs, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, resolve, sep, win32 } from "node:path";
 import ignore from "ignore";
-import { removeTree } from "./remove-folder.js";
+import { driveStopped, removeTree } from "./remove-folder.js";
 import { gitdirOf } from "./worktree-guard.js";
 import { isInsideAnyRoot } from "./worktree-safety.js";
 
@@ -393,7 +393,7 @@ function within(checkout: string, dir: string): boolean {
  */
 export async function dropOutputs(path: string, git: Git, onError?: (path: string, error: string) => void): Promise<boolean> {
   let any = false;
-  for (const d of await outputFolders(path, git)) if (within(path, d) && (await removeFolder(d, onError && ((e) => onError(d, e))))) any = true;
+  for (const d of await outputFolders(path, git)) if (!driveStopped() && within(path, d) && (await removeFolder(d, onError && ((e) => onError(d, e))))) any = true;
   return any;
 }
 
@@ -495,6 +495,7 @@ async function workSince(path: string, git: Git, at: number): Promise<boolean> {
 /** Finishes the removals under `root` that an earlier sweep or run left half done (the notes next to the folders). */
 async function resumeRemovals(root: string, git: Git, o: SweepOptions, gone: (w: SweptWorktree) => void): Promise<void> {
   for (const name of await readdir(root).catch(() => [])) {
+    if (driveStopped()) return;
     if (!name.endsWith(DELETING) || name.length === DELETING.length) continue;
     const note = join(root, name);
     const path = note.slice(0, -DELETING.length);
@@ -525,7 +526,7 @@ async function resumeRemovals(root: string, git: Git, o: SweepOptions, gone: (w:
  */
 export async function dropDeps(path: string, onError?: (path: string, error: string) => void): Promise<boolean> {
   let any = false;
-  for (const d of await depsFolders(path)) if (await removeFolder(d, onError && ((e) => onError(d, e)))) any = true;
+  for (const d of await depsFolders(path)) if (!driveStopped() && (await removeFolder(d, onError && ((e) => onError(d, e))))) any = true;
   return any;
 }
 
@@ -543,6 +544,9 @@ export async function dropDeps(path: string, onError?: (path: string, error: str
  * - The build output (Rust `target`, `dist`, …) of a finished task's folder goes at once ({@link dropOutputs}), also in
  *   a pool slot still on a closed task's branch.
  * Then `git worktree prune`.
+ *
+ * Folders go one at a time. On drive trouble ({@link driveStopped}) the sweep stops where it is (the failure is told to
+ * `onFail`) and a later sweep carries on.
  *
  * @param repo - The repo root.
  * @param git - Runs git.
@@ -576,7 +580,12 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
     const free = await freeOf(dirname(folder));
     return free !== undefined && free < (o.nearlyFullGB ?? 30) * 1024 ** 3 ? Math.min(minAge, NEARLY_FULL_AGE_MS) : minAge;
   };
+  if (driveStopped()) {
+    console.warn(`[worktrees] sweep skipped: ${driveStopped()}`);
+    return removed;
+  }
   for (const root of roots) await resumeRemovals(root, git, o, done);
+  if (driveStopped()) return removed;
   // What was just finished is forgotten before the list is read, so it is not counted twice.
   if (removed.length) await git(repo, ["worktree", "prune"]).catch(() => "");
   // No list, no sweep: without it every folder would look forgotten, unsaved work included.
@@ -585,6 +594,7 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
   const listed = list.split(/\r?\n\r?\n/);
   const known = new Set<string>();
   for (const block of listed) {
+    if (driveStopped()) return removed;
     const path = /^worktree (.+)$/m.exec(block)?.[1]?.trim();
     if (path) known.add(real(path));
     if (!path || !roots.some((r) => inside(path, r))) continue;
@@ -613,6 +623,7 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
   // Orphans: folders directly under a worktrees folder that git has forgotten (a pushed branch kept the work).
   for (const root of roots) {
     for (const d of await readdir(root).catch(() => [])) {
+      if (driveStopped()) return removed;
       const path = join(root, d);
       if (known.has(real(path)) || o.isBusy?.(path)) continue;
       // A link or junction that leads out of the worktrees folder is never followed into a delete.
@@ -638,6 +649,7 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
     const inUse = (p: string) => (low && o.isActive ? o.isActive(p) : o.isBusy?.(p)) === true;
     const withDeps: Array<{ path: string; touched: number }> = [];
     for (const d of await readdir(root).catch(() => [])) {
+      if (driveStopped()) return removed;
       const path = join(root, d);
       // Pool slots keep their packages (that is what makes the next start quick) unless the drive runs low.
       const pool = POOL_FOLDER.test(d);
@@ -658,6 +670,7 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
     }
     withDeps.sort((x, y) => y.touched - x.touched);
     for (const [i, w] of withDeps.entries()) {
+      if (driveStopped()) return removed;
       if (!low && i < keep && now - w.touched < depsAfter) continue;
       if (await dropDeps(w.path, o.onFail)) done({ path: w.path, deps: true });
     }

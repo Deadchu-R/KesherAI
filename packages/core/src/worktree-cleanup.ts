@@ -11,6 +11,7 @@
  */
 import { existsSync, realpathSync } from "node:fs";
 import { basename, resolve, sep } from "node:path";
+import { driveStopped } from "./remove-folder.js";
 import { gitRetry, removeTaskFolder, worktreesDirs, type Git } from "./session-worktrees.js";
 
 /** Why a worktree goes. */
@@ -135,6 +136,8 @@ export async function cleanupWorktrees(repo: string, git: Git, o: CleanupOptions
   const mark = async (w: (typeof found)[number], reason: CleanupReason) => {
     const item: CleanupItem = { path: w.path, ...(w.branch ? { branch: w.branch } : {}), reason };
     if (!o.dryRun) {
+      // Drive trouble: the rest waits for a later run.
+      if (driveStopped()) return;
       if (existsSync(w.path) && !(await removeTaskFolder(w.path, { onError: (e) => o.onFail?.(w.path, e) }))) return;
       await git(repo, ["worktree", "prune"]).catch(() => "");
       if (w.branch && w.branch !== main) await git(repo, ["branch", "-D", w.branch]).catch(() => "");
