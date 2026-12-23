@@ -28,6 +28,7 @@ pub mod claude_sessions;
 pub mod code_search;
 pub mod config;
 pub mod git_state;
+pub mod json;
 pub mod launcher;
 pub mod protocol;
 pub mod pty;
