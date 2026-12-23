@@ -778,7 +778,7 @@ function RunAsk({ t, state, act, busy }: { t: InboxTaskSummary; state: InboxSumm
           : t.runBy === "claude"
             ? <>✳ {L("להריץ את המשימה ב-Claude Code?", "Run this task in Claude Code?")} <span className="small muted">{L("(אותן מגבלות כמו אפליקציית Claude)", "(the same limits as your Claude app)")}</span></>
             : <>✦ {L("להריץ את המשימה ב-Antigravity?", "Run this task in Antigravity?")}</>}</b>
-        <span className="small muted">{L(`פג תוקף ${ago(Date.now() - ask.until)}`, `Expires ${ago(Date.now() - ask.until)}`)}</span>
+        <span className="small muted">{L(`ממתין ${ago(Date.now() - ask.at)} · פג תוקף ${ago(Date.now() - ask.until)}`, `Waiting since ${ago(Date.now() - ask.at)} · expires ${ago(Date.now() - ask.until)}`)}</span>
       </div>
       <p><b>{t.title}</b> <span className="small muted" dir="ltr">{t.id}</span></p>
       <p className="tinbox-goal">{t.goal.slice(0, 600)}</p>
