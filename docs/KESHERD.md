@@ -437,7 +437,7 @@ starting programs, downloads and sending with keys often stays in TypeScript. Pa
 - K129: running the heavy jobs (their worker is TypeScript), the processes and card readers, heavy-route's requests to the other computer.
 - K133: downloads.
 - K130: the downloads. K131: the whisper server, the cloud word list and the downloads (Kokoro stays in the app).
-- K136: the download job list (waits for K126).
+- K136: the download job list.
 - K137: Unity's saved graph copies, offline change queue and sync, status, installs, the live window.
 - K139: unity-fast.
 - K141: play; putting the waiting changes on a saved graph (the shared graph operations, passed in by the caller).
@@ -611,7 +611,7 @@ in its own place (a file and its fixtures) and no shared file.
 |---|---|---|---|---|---|---|---|---|
 | K124 | llama.cpp arguments, presets and load settings (built) | M | 5 | GhostCLI/Codex | engines/llama_args.rs | llamacpp.ts (arguments, presets) | golden: same argv | K29 |
 | K125 | llama.cpp health, status, logs and errors (built) | M | 4 | GhostCLI/Codex | engines/llama_status.rs | llamacpp.ts (status, log parsing) | golden on synthetic logs | K29 |
-| K126 | GGUF header and model folder scan | M | 4 | GhostCLI/Codex | engines/gguf.rs | gguf.ts, gguf-scan.ts, model-scan.ts | same result on made-up model files | - |
+| K126 | GGUF header and model folder scan (built) | M | 4 | GhostCLI/Codex | engines/gguf.rs | gguf.ts, gguf-scan.ts, model-scan.ts | same result on made-up model files | - |
 | K127 | graphics card list and watch (built) | M | 4 | Claude | engines/gpus.rs | gpus.ts, gpu-watch.ts | fake nvidia-smi: same list | K29 |
 | K128 | graphics card guard (stops programs) (built) | M | 6 | Claude | engines/gpu_guard.rs | gpu-guard.ts | fake programs: same decisions | K29 |
 | K129 | heavy job gate, routing and queues (part built) | M | 6 | Claude | engines/heavy.rs | heavy-gate.ts, heavy-jobs.ts, heavy-route.ts, heavy-app.ts, heavy-folder.ts | golden: same order and decisions | K29 |
