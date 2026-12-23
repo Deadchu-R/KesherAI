@@ -520,7 +520,6 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K100 | 3 | - | log sources in memory (D4) |
 | K104 | 6 | - | K10 store (D2) |
 | K123 | 5 | - (zip avoidable) | - |
-| K124 | 1.5 | - | - |
 | K125 | 1 | - (download errors stay TS) | - |
 | K129 | 2.5 | TLS (other computer) | process and card readers (D5) |
 | K130 | 1 | TLS (downloads) | - |
@@ -759,7 +758,7 @@ in its own place (a file and its fixtures) and no shared file.
 #### Engines
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K124 | llama.cpp arguments, presets and load settings (part built: the arguments, not the MoE offload plan) | M | 5 | GhostCLI/Codex | engines/llama_args.rs | llamacpp.ts (arguments, presets) | golden: same argv | K29 |
+| K124 | llama.cpp arguments, presets and load settings (built) | M | 5 | GhostCLI/Codex | engines/llama_args.rs | llamacpp.ts (arguments, presets) | golden: same argv | K29 |
 | K125 | llama.cpp health, status, logs and errors (part built: the log reading, not the status and errors) | M | 4 | GhostCLI/Codex | engines/llama_status.rs | llamacpp.ts (status, log parsing) | golden on synthetic logs | K29 |
 | K126 | GGUF header and model folder scan (built) | M | 4 | GhostCLI/Codex | engines/gguf.rs | gguf.ts, gguf-scan.ts, model-scan.ts | same result on made-up model files | - |
 | K127 | graphics card list and watch (built) | M | 4 | Claude | engines/gpus.rs | gpus.ts, gpu-watch.ts | fake nvidia-smi: same list | K29 |

@@ -1,7 +1,6 @@
 //! The arguments of llama-server (K124), as the static argument functions of packages/core/src/llamacpp.ts make them:
 //! change them together. `tests/engine_llama.rs` replays what the TypeScript writes. Also the load rules
-//! (load-rules.ts). The presets that read the model file (the MoE offload plan, multi-token drafts) wait for the
-//! GGUF header (K126).
+//! (load-rules.ts). The preset that reads the model file, the MoE offload plan, is in `moe_offload.rs`.
 
 use std::sync::OnceLock;
 
