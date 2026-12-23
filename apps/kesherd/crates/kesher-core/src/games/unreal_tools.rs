@@ -1,7 +1,7 @@
 //! Unreal's tools in the chat (K143), as unreal-tools.ts and unreal-level-tools.ts run them: a new phone project,
 //! `unreal_use_project`, the source files (list, read, write with its lint) and the level tools
-//! (`unreal_inspect_level`, `unreal_phone_budget`, `unreal_apply_material`). Not here yet: status, compile, Python,
-//! open, package, plugins and porting, the Niagara tools and the level tools' approval preview (the other previews are
+//! (`unreal_inspect_level`, `unreal_phone_budget`, `unreal_apply_material`). Status, compile, Python, open, package and
+//! the plugin tools are in `unreal_build`. Not here yet: the level tools' approval preview (the other previews are
 //! in [`preview`]). Library only, no endpoint.
 
 use crate::v8_math;
@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use super::mesh::maths::round;
 use super::mesh::skin::to_number;
 use super::unity_edit::{js, length, project_path, text};
-use super::unreal_checks::{lint_unreal_source, profile_level, profile_text, Phone};
+use super::unreal_checks::{check_niagara_params, check_niagara_scalability, lint_unreal_source, niagara_advice, profile_level, profile_text, weakest, Phone};
 use super::unreal_install::{enable_unreal_mcp, read_project, Engine};
 use crate::agent::diff::make_diff;
 use crate::agent_rules::js_space;
@@ -26,7 +26,7 @@ fn code_file(name: &str) -> bool {
 }
 
 /// The end of a long text.
-fn cut(s: &str) -> String {
+pub(super) fn cut(s: &str) -> String {
     let total = length(s);
     if total <= 8000 {
         return s.to_string();
@@ -196,6 +196,13 @@ pub fn source_tool(project: Option<&Path>, tool: &str, input: &Value) -> Result<
     }
 }
 
+/// Whether a script already imports `unreal`.
+pub(super) fn imports_unreal(code: &str) -> bool {
+    code.split(['\n', '\r']).map(|l| l.trim_start_matches(js_space)).any(|l| {
+        l.starts_with("from unreal import") || l.strip_prefix("import unreal").is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_'))
+    })
+}
+
 /// What an approval card shows before one of these tools runs; `None` for a tool without one here. `project` is the
 /// chosen `.uproject` (or its folder) and `home` the user's folder.
 pub fn preview(tool: &str, input: &Value, project: Option<&Path>, home: &Path) -> Option<String> {
@@ -217,10 +224,7 @@ pub fn preview(tool: &str, input: &Value, project: Option<&Path>, home: &Path) -
         "unreal_compile" => format!("Build.bat <project>Editor Win64 Development ({})", shown()),
         "unreal_python" => {
             let code = said("code");
-            let imports = code.split(['\n', '\r']).map(|l| l.trim_start_matches(js_space)).any(|l| {
-                l.starts_with("from unreal import") || l.strip_prefix("import unreal").is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_'))
-            });
-            format!("Unreal Python:\n{}{}", if imports { "" } else { "import unreal\n" }, crate::engines::js::head(&code, 2000))
+            format!("Unreal Python:\n{}{}", if imports_unreal(&code) { "" } else { "import unreal\n" }, crate::engines::js::head(&code, 2000))
         }
         "unreal_open_editor" => format!("Open {} in Unreal", project.map_or_else(|| "(no project)".to_string(), |p| p.display().to_string())),
         "unreal_package" => {
@@ -249,6 +253,8 @@ pub trait Bridge {
     fn project(&mut self) -> Option<String>;
     /// Applies a material in the open editor.
     fn apply_material(&mut self, level: &str, change: &Value) -> Result<Value, String>;
+    /// A write command of the open editor.
+    fn request(&mut self, command: &str, payload: &Value) -> Result<Value, String>;
     /// Keeps a change for the offline sync and schedules it.
     fn enqueue(&mut self, edit: Value) -> Result<(), String>;
 }
@@ -592,12 +598,78 @@ fn apply_material(d: &mut Levels<'_>, input: &Value) -> Result<String, String> {
     Ok(format!("Queued: {actor} slot {slot} → {material}. Unreal is closed, so a headless Unreal applies it in a few seconds and saves the level (a checkpoint of the level is kept first; the Game projects page shows the sync)."))
 }
 
+/// `unreal_niagara_set_params` and `unreal_niagara_set_scalability`: checked before anything reaches Unreal.
+fn niagara_set(d: &mut Levels<'_>, tool: &str, input: &Value) -> Result<String, String> {
+    let system = input.get("system").and_then(Value::as_str).map(|s| s.trim_matches(js_space).to_string()).filter(|s| {
+        let path = s.strip_prefix('/').and_then(|r| r.split_once('/'));
+        path.is_some_and(|(root, rest)| {
+            ["Game", "Niagara", "Engine"].contains(&root)
+                && (1..=300).contains(&rest.len())
+                && !rest.split('/').any(|part| part == "..")
+                && rest.chars().all(|c| c.is_ascii_alphanumeric() || "_/ .-".contains(c))
+        })
+    });
+    let Some(system) = system else { return Ok("system: a Niagara asset path like /Game/Folder/NS_Name (no '..').".to_string()) };
+    let set_params = tool == "unreal_niagara_set_params";
+    let checked = if set_params {
+        check_niagara_params(input.get("params").unwrap_or(&Value::Null)).map(Value::Arr).map_err(|e| format!("Parameters: {e}"))
+    } else {
+        check_niagara_scalability(input.get("scalability").unwrap_or(&Value::Null)).map_err(|e| format!("Scalability: {e}"))
+    };
+    let value = match checked {
+        Ok(v) => v,
+        Err(e) => return Ok(e),
+    };
+    let Some(b) = d.bridge.as_mut().filter(|b| b.available()) else {
+        return Ok("The KesherAI Bridge plugin is not set up for this project: open the project in Unreal once with it (the Unreal page installs it).".to_string());
+    };
+    let names: Vec<String> = items(Some(&value)).iter().map(|p| format!("User.{}", word(p, "name"))).collect();
+    let tier = (!set_params && !d.phones.is_empty()).then(|| weakest(d.phones));
+    let advice = tier.map(|t| (t, niagara_advice(&value, t))).filter(|(_, a)| !a.is_empty());
+    let tail = advice.map_or_else(String::new, |(t, a)| format!("\nBudget note ({} tier): {}.", t.name(), a.join("; ")));
+    let (command, op, kind, key) = if set_params {
+        ("niagara_set_params", "set_params", "niagara_params", "params")
+    } else {
+        ("niagara_set_scalability", "set_scalability", "niagara_scalability", "scalability")
+    };
+    let payload = [("system".to_string(), Value::Str(system.clone())), (key.to_string(), value)];
+    if b.connected() {
+        let r = b.request(command, &Value::Obj(payload.into()))?;
+        return Ok(if set_params {
+            let updated = r.get("updated").map_or_else(|| "undefined".to_string(), Value::write);
+            format!("{system}: set {updated} User Parameter(s) ({}). Not saved yet: save the asset in Unreal.", names.join(", "))
+        } else {
+            format!("{system}: scalability updated.{tail} Not saved yet: save the asset in Unreal.")
+        });
+    }
+    let Some(project) = b.project() else { return Ok("KesherAI does not know the project yet: open it once in Unreal with the KesherAI Bridge plugin.".to_string()) };
+    let name = system.rsplit('/').next().unwrap_or(&system);
+    let request = if set_params { format!("Niagara params: {} on {name}", names.len()) } else { format!("Niagara scalability: {name}") };
+    let mut change = vec![("op".to_string(), Value::Str(op.to_string()))];
+    change.extend(payload);
+    b.enqueue(Value::Obj(vec![
+        ("project".into(), Value::Str(project)),
+        ("path".into(), Value::Str(system.clone())),
+        ("graph".into(), Value::Str(String::new())),
+        ("kind".into(), Value::Str(kind.to_string())),
+        ("ops".into(), Value::Arr(vec![Value::Obj(change)])),
+        ("request".into(), Value::Str(request)),
+        ("baseAt".into(), Value::Str(d.now.to_string())),
+    ]))?;
+    Ok(if set_params {
+        format!("Queued {} User Parameter(s) for {system}: Unreal is closed, so a headless Unreal applies them in a few seconds and saves the asset.", names.len())
+    } else {
+        format!("Queued scalability update for {system}: Unreal is closed, so a headless Unreal applies it in a few seconds and saves the asset.{tail}")
+    })
+}
+
 /// Runs a level tool; the answer is what the model reads.
 pub fn level_tool(d: &mut Levels<'_>, tool: &str, input: &Value) -> Result<String, String> {
     match tool {
         "unreal_inspect_level" => inspect_level(d, input),
         "unreal_phone_budget" => phone_budget(d, input),
         "unreal_apply_material" => apply_material(d, input),
+        "unreal_niagara_set_params" | "unreal_niagara_set_scalability" => niagara_set(d, tool, input),
         other => Err(format!("unknown tool {other}")),
     }
 }

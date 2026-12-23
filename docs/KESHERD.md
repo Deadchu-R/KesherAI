@@ -526,7 +526,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K137 | 2.5 | - | visual graph copies and sync; live window |
 | K139 | 1.5 | - | unity-fast.ts |
 | K141 | 2 | - | play; shared graph operations |
-| K143 | 2.5 | - | status, compile, Python, package, plugins, Niagara |
+| K143 | 0.5 | - | the level tool's approval preview |
 
 **Found in the reviews (K28), not changed:**
 - `native/remote-capture/node/src/win.rs`, `grab` (fixed 23.12, not run: no Windows here): after `ACCESS_LOST` the
@@ -776,7 +776,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K140 | Unity project, meta and build scene checks (built) | M | 4 | GhostCLI/Codex | games/unity_checks.rs | unity-project-check.ts, unity-meta-check.ts, unity-build-scenes-check.ts | golden on a made-up project | K30 |
 | K141 | Unreal editor bridge (part built) | M | 6 | Claude | games/unreal_bridge.rs | unreal-bridge.ts | fake editor: same messages | K35 |
 | K142 | Unreal install and plugin finding (built) | M | 5 | Claude | games/unreal_install.rs | unreal-install.ts, unreal-plugins.ts | made-up install tree: same answer | K30 |
-| K143 | Unreal tools and level tools (part built) | M | 6 | Claude | games/unreal_tools.rs | unreal-tools.ts, unreal-level-tools.ts | fake editor: same calls | K35 |
+| K143 | Unreal tools and level tools (part built: all the tools answer as TypeScript does; the material approval preview is left) | M | 6 | Claude | games/unreal_tools.rs, games/unreal_build.rs | unreal-tools.ts, unreal-level-tools.ts | fake editor: same calls | K35 |
 | K144 | Unreal project, build error, Niagara and lint checks (built) | M | 4 | GhostCLI/Codex | games/unreal_checks.rs | unreal-project-check.ts, unreal-build-errors.ts, unreal-niagara-check.ts, unreal-lint.ts, unreal-profile.ts, unreal-assets.ts | golden on made-up files | K30 |
 | K145 | Godot command line, bridge and tools (built) | M | 6 | Claude | games/godot.rs | godot-cli.ts, godot-bridge.ts, godot-tools.ts, godot-fast.ts, godot-project-check.ts, godot-classdb.ts | fake Godot: same argv and answers | K30 |
 | K146 | game projects, index, checkpoints and web builds (built) | M | 6 | Claude | games/projects.rs | game-projects.ts, game-index.ts, game-checkpoints.ts, web-builds.ts, web-build-server.ts | same files and answers on a made-up project | K30 |

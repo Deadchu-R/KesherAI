@@ -4,6 +4,7 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { newProjectFiles, unrealTools } from "../../../packages/core/src/unreal-tools.js";
 import { actorLine, levelFromHeader, quatToRotator, unrealLevelTools } from "../../../packages/core/src/unreal-level-tools.js";
+import { unrealNiagaraWriteTools } from "../../../packages/core/src/unreal-niagara-check.js";
 import { writeGolden } from "../golden.mjs";
 
 const cases: unknown[] = [];
@@ -83,11 +84,13 @@ async function level(tool: string, input: Record<string, unknown>, o: { connecte
     standIn: async (cmd: string, arg?: string) => (log.push(["standIn", cmd, arg ?? null]), cmd === "levels" ? { levels: ["/Game/A", "/Game/B"] } : read),
     keptStandIn: async (cmd: string, arg: string) => (log.push(["kept", arg]), read),
     project: async () => (o.knows === undefined ? "C:/G/Game.uproject" : o.knows || undefined),
+    request: async (cmd: string, payload: unknown) => (log.push(["request", cmd, payload]), { updated: 2 }),
     applyMaterial: async (lv: string, change: unknown) => (log.push(["apply", lv, change]), { actor: "Floor", component: "Mesh", slot: "0", from: "", to: "/Game/M" }),
     enqueue: async (edit: Record<string, unknown>) => (log.push(["enqueue", { ...edit, baseAt: "NOW" }]), edit),
     scheduleSync: () => undefined,
   };
-  const tools = unrealLevelTools({ ...(o.bridge === false ? {} : { bridge: bridge as never }), projectDir: () => (o.chosen === false ? undefined : dir), phones: () => (o.phones ?? []) as never });
+  const deps = { ...(o.bridge === false ? {} : { bridge: bridge as never }), projectDir: () => (o.chosen === false ? undefined : dir), phones: () => (o.phones ?? []) as never };
+  const tools = [...unrealLevelTools(deps), ...unrealNiagaraWriteTools(deps)];
   const said = (await tools.find((t) => t.spec.name === tool)!.run(input, {} as never)).output;
   cases.push({ fn: "level", tool, input, setup: o, said, log });
   rmSync(dir, { recursive: true, force: true });
@@ -106,6 +109,16 @@ await level("unreal_phone_budget", { level: "/Game/Maps/Arena" });
 const ask = { level: "/Game/Maps/Arena", actor: " Floor ", material: "/Game/Materials/M" };
 for (const o of [{ connected: true }, {}, { bridge: false }, { available: false }, { knows: "" }]) await level("unreal_apply_material", ask, o);
 for (const bad of [{ level: "Maps" }, { actor: "" }, { material: "/Other/M" }, { slot: "a/b" }, { component: "a:b" }]) await level("unreal_apply_material", { ...ask, ...bad });
+const phones = [{ tier: "low", name: "p", android: 10, screen: { w: 1, h: 2, hz: 60 }, gpuFamily: "x" }];
+const params = [{ name: "User.Rate", type: "float", value: 2.5 }, { name: "Tint", type: "color", value: [1, 0, 0, 1] }];
+for (const o of [{ connected: true }, {}, { bridge: false }, { available: false }, { knows: "" }]) {
+  await level("unreal_niagara_set_params", { system: " /Game/VFX/NS_Fire ", params }, o);
+  await level("unreal_niagara_set_scalability", { system: "/Niagara/NS_Fire", scalability: { maxParticles: 5000, gpu: true } }, { ...o, phones });
+}
+await level("unreal_niagara_set_scalability", { system: "/Engine/NS", scalability: { maxParticles: 10 } }, { connected: true });
+for (const system of ["/Game/../x", "/Other/x", "/Game/", "x", "/Game/a..b"]) await level("unreal_niagara_set_params", { system, params });
+await level("unreal_niagara_set_params", { system: "/Game/NS", params: [] });
+await level("unreal_niagara_set_scalability", { system: "/Game/NS", scalability: { cull: 1 } });
 // The approval cards' previews.
 for (const chosen of [true, false]) {
   const dir = project();

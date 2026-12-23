@@ -842,7 +842,7 @@ pub struct Phone {
     pub hz: f64,
 }
 
-fn weakest(phones: &[Phone]) -> Tier {
+pub(super) fn weakest(phones: &[Phone]) -> Tier {
     phones.iter().map(|p| p.tier).fold(None, |a: Option<Tier>, t| Some(a.map_or(t, |a| if t < a { t } else { a }))).unwrap_or(Tier::Mid)
 }
 

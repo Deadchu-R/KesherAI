@@ -522,6 +522,14 @@ impl Bridge for UnrealBridge {
         self.material(level, change)
     }
 
+    fn request(&mut self, command: &str, payload: &Value) -> Result<Value, String> {
+        let args: Vec<(&str, Value)> = match payload {
+            Value::Obj(fields) => fields.iter().map(|(k, v)| (k.as_str(), v.clone())).collect(),
+            _ => Vec::new(),
+        };
+        UnrealBridge::request(self, command, &args)
+    }
+
     fn enqueue(&mut self, edit: Value) -> Result<(), String> {
         self.add(&edit).map(|_| ())
     }

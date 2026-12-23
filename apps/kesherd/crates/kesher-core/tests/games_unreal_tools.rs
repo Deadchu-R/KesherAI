@@ -6,6 +6,7 @@ mod golden;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
+use kesher_core::games::unreal_checks::{Phone, Tier};
 use kesher_core::games::unreal_tools::*;
 use kesher_core::json::Value;
 
@@ -83,6 +84,10 @@ impl Bridge for Fake {
         self.note(vec![word("apply"), word(level), change.clone()]);
         Ok(Value::parse(r#"{"actor":"Floor","component":"Mesh","slot":"0","from":"","to":"/Game/M"}"#).unwrap())
     }
+    fn request(&mut self, command: &str, payload: &Value) -> Result<Value, String> {
+        self.note(vec![word("request"), word(command), payload.clone()]);
+        Ok(Value::parse(r#"{"updated":2}"#).unwrap())
+    }
     fn enqueue(&mut self, edit: Value) -> Result<(), String> {
         self.note(vec![word("enqueue"), edit]);
         Ok(())
@@ -137,11 +142,15 @@ fn the_calls_answers_and_files_are_those_of_the_typescript() {
                     read: setup.get("read").cloned().unwrap_or(default),
                     knows: setup.get("knows").and_then(Value::as_str).unwrap_or("C:/G/Game.uproject").to_string(),
                 };
+                let phones: Vec<Phone> = match setup.get("phones") {
+                    Some(Value::Arr(a)) if !a.is_empty() => vec![Phone { name: "p".into(), tier: Tier::Low, hz: 60.0 }],
+                    _ => Vec::new(),
+                };
                 let said = level_tool(
                     &mut Levels {
                         bridge: if is("bridge", true) { Some(&mut fake) } else { None },
                         project: is("chosen", true).then_some(dir.as_path()),
-                        phones: &[],
+                        phones: &phones,
                         header: &|_| None,
                         now: "NOW",
                     },
