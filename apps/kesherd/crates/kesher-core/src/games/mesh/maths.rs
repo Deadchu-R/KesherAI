@@ -114,7 +114,7 @@ fn once(mesh: &Rounded) -> Rounded {
     let mut edges: HashMap<(usize, usize), (u32, usize, usize)> = HashMap::new();
     let mut rings: Vec<Vec<usize>> = vec![Vec::new(); n];
     let mut linked = HashSet::new();
-    for t in idx.chunks_exact(3) {
+    for t in idx.as_chunks::<3>().0.iter() {
         let (a, b, c) = (w[t[0]], w[t[1]], w[t[2]]);
         for (a, b, o) in [(a, b, c), (b, c, a), (c, a, b)] {
             let e = edges.entry(pair(a, b)).or_insert((0, o, usize::MAX));
@@ -205,7 +205,7 @@ fn once(mesh: &Rounded) -> Rounded {
         id
     };
     let mut out = Vec::new();
-    for t in idx.chunks_exact(3) {
+    for t in idx.as_chunks::<3>().0.iter() {
         let (a, b, c) = (t[0] as u32, t[1] as u32, t[2] as u32);
         let (ab, bc, ca) = (odd(t[0], t[1]), odd(t[1], t[2]), odd(t[2], t[0]));
         out.extend_from_slice(&[a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca]);
@@ -244,7 +244,7 @@ pub fn smooth_normals(positions: &[f32], index: &[u32]) -> Vec<f32> {
     let n = positions.len() / 3;
     let keys = weld(&positions[..n * 3], n);
     let mut sum = vec![[0.0f64; 3]; n];
-    for t in index.chunks_exact(3) {
+    for t in index.as_chunks::<3>().0.iter() {
         let [a, b, c] = [t[0] as usize, t[1] as usize, t[2] as usize];
         let f = cross(sub(wide(positions, b), wide(positions, a)), sub(wide(positions, c), wide(positions, a)));
         for i in [a, b, c] {
@@ -312,7 +312,7 @@ pub fn solidify(pos: &[f32], index: Option<&[u32]>, uv: Option<&[f32]>, normals:
     let w = weld(pos, n);
     let mut nrm = vec![[0.0f64; 3]; n];
     let mut face = Vec::with_capacity(tc);
-    for f in idx.chunks_exact(3) {
+    for f in idx.as_chunks::<3>().0.iter() {
         let x = cross(sub(wide(pos, f[1]), wide(pos, f[0])), sub(wide(pos, f[2]), wide(pos, f[0])));
         face.push(x);
         for &k in f {
@@ -328,7 +328,7 @@ pub fn solidify(pos: &[f32], index: Option<&[u32]>, uv: Option<&[f32]>, normals:
         }
     }
     let (mut agree, mut seen) = (vec![0.0f64; n], vec![0u32; n]);
-    for (f, x) in idx.chunks_exact(3).zip(&face) {
+    for (f, x) in idx.as_chunks::<3>().0.iter().zip(&face) {
         let l = hypot(x);
         if l < 1e-20 {
             continue;
@@ -350,7 +350,7 @@ pub fn solidify(pos: &[f32], index: Option<&[u32]>, uv: Option<&[f32]>, normals:
     }
     let mut at: HashMap<(usize, usize), usize> = HashMap::new();
     let mut edges: Vec<(u32, usize, usize, usize)> = Vec::new(); // count, ca, cb, face
-    for (f, tri) in idx.chunks_exact(3).enumerate() {
+    for (f, tri) in idx.as_chunks::<3>().0.iter().enumerate() {
         for j in 0..3 {
             let (ca, cb) = (tri[j], tri[(j + 1) % 3]);
             let (a, b) = (w[ca], w[cb]);
@@ -386,7 +386,7 @@ pub fn solidify(pos: &[f32], index: Option<&[u32]>, uv: Option<&[f32]>, normals:
         }
     }
     let (keep, flip) = if outward { (n, 0) } else { (0, n) };
-    for (f, tri) in idx.chunks_exact(3).enumerate() {
+    for (f, tri) in idx.as_chunks::<3>().0.iter().enumerate() {
         for j in 0..3 {
             i_out[f * 3 + j] = (tri[j] + keep) as u32;
         }

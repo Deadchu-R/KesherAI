@@ -4,8 +4,10 @@
 mod golden;
 
 use kesher_core::engines::hebrew_tts::*;
+#[cfg(unix)]
 use kesher_core::json::Value;
 
+#[cfg(unix)]
 fn strings(v: &Value) -> Vec<&str> {
     match v {
         Value::Arr(a) => a.iter().filter_map(Value::as_str).collect(),
@@ -13,10 +15,12 @@ fn strings(v: &Value) -> Vec<&str> {
     }
 }
 
+#[cfg(unix)]
 fn index(i: usize) -> Value {
     Value::number(i as f64)
 }
 
+#[cfg(unix)]
 fn answer(function: &str, i: &Value) -> Value {
     let text = |k: &str| i.get(k).and_then(Value::as_str);
     match function {
@@ -76,7 +80,8 @@ fn a_fake_worker_is_asked_and_its_answer_read() {
 fn the_set_up_installs_the_build_of_the_card() {
     let steps = install_steps("/e", "uv", false, false, true, false);
     assert_eq!(steps.len(), 3);
-    assert_eq!(steps[0].1, ["venv", "--python", "3.11", "--seed", "/e/venv"]);
+    let venv = std::path::Path::new("/e").join("venv").to_string_lossy().into_owned();
+    assert_eq!(steps[0].1, ["venv", "--python", "3.11", "--seed", venv.as_str()]);
     assert_eq!(steps[1].1[steps[1].1.len() - 2..], ["--index-url".to_string(), "https://download.pytorch.org/whl/cu128".to_string()]);
     assert_eq!(install_steps("/e", "uv", false, true, false, true)[0].1.len(), 6);
     assert_eq!((setup_gb(false, false, false), setup_gb(true, true, false), setup_gb(false, false, true)), (4.9, 0.0, 3.6));

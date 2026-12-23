@@ -166,7 +166,7 @@ pub fn project_uv(pos: &[f32], index: Option<&[u32]>, mode: &str, axis: &str, ti
 /// The corners of the triangles, whether or not there is an index.
 fn triangle_corners(corners: usize, index: Option<&[u32]>) -> Vec<[usize; 3]> {
     match index.filter(|i| !i.is_empty()) {
-        Some(i) => i.chunks_exact(3).map(|t| [t[0] as usize, t[1] as usize, t[2] as usize]).collect(),
+        Some(i) => i.as_chunks::<3>().0.iter().map(|t| [t[0] as usize, t[1] as usize, t[2] as usize]).collect(),
         None => (0..corners / 3).map(|t| [t * 3, t * 3 + 1, t * 3 + 2]).collect(),
     }
 }

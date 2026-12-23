@@ -221,6 +221,7 @@ dependencies = [
 name = "kesher-core"
 version = "0.1.0"
 dependencies = [
+ "grep-matcher",
  "grep-regex",
  "grep-searcher",
  "ignore",

@@ -14,7 +14,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::protocol::{error_body, json_string, Request};
-use crate::sessions_usage::{Bad, Json};
+use crate::json::{Bad, Json};
 use crate::websocket::sha1;
 
 /// At most this much is read from the end of the log (`READ_BYTES`).

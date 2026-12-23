@@ -1,5 +1,7 @@
 //! K138: the Unity tools that write send the C#, give the answers and leave the files the TypeScript does
 //! (tools/identity/fixtures/unity-edit.ts writes the fixture).
+// The fixture holds paths of the Unix layout.
+#![cfg(unix)]
 
 mod golden;
 

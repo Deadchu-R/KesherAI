@@ -6,7 +6,7 @@
 use std::cmp::Ordering;
 
 use crate::protocol::{error_body, json_string};
-use crate::sessions_usage::{Bad, Json};
+use crate::json::{Bad, Json};
 
 /// The longest request body read.
 pub const MAX_BODY: usize = 1024 * 1024;

@@ -17,7 +17,7 @@ use grep_searcher::{sinks::Bytes, SearcherBuilder};
 
 use crate::gzip::gunzip;
 use crate::protocol::{error_body, json_string, Request};
-use crate::sessions_usage::{Bad, Json};
+use crate::json::{Bad, Json};
 
 /// A passage's length and step, in UTF-16 units.
 const PART: usize = 1400;

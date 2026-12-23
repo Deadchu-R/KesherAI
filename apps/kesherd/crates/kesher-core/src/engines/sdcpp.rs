@@ -1,8 +1,15 @@
 //! The image engine, stable-diffusion.cpp (K130), as packages/core/src/sdcpp.ts has it: change both together. The model
 //! families, the download choice, the arguments of a run and its progress. `tests/engine_sdcpp.rs` replays what the
 //! TypeScript writes (the run's arguments are checked there by hand: the TypeScript builds them inside the engine).
-//! Running the program, the downloads and the second, gentler try are not ported.
+//! [`run_image`] runs the program and [`draw`] makes the second, gentler try; the downloads are
+//! not ported.
 
+use std::fs;
+use std::path::Path;
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+use super::run::run;
 use std::sync::OnceLock;
 
 use grep_regex::RegexMatcher;
@@ -270,4 +277,54 @@ pub fn progress_from(text: &str, previous: &Progress) -> Progress {
         next.phase = "decoding";
     }
     next
+}
+
+/// ggml's switches for a gentler Vulkan run.
+pub const GENTLE_VULKAN: [(&str, &str); 3] = [("GGML_VK_DISABLE_COOPMAT", "1"), ("GGML_VK_DISABLE_COOPMAT2", "1"), ("GGML_VK_DISABLE_INTEGER_DOT_PRODUCT", "1")];
+
+/// Whether the error says the graphics driver reset the card.
+pub fn device_lost(message: &str) -> bool {
+    is!(message, r"DeviceLost|DEVICE_LOST|vk::{D}*ErrorDevice")
+}
+
+/// The last `n` UTF-8 characters.
+fn tail_of(text: &str, n: usize) -> &str {
+    text.char_indices().rev().nth(n - 1).map_or(text, |(at, _)| &text[at..])
+}
+
+fn last_lines(text: &str, n: usize) -> String {
+    let lines: Vec<&str> = text.split('\n').collect();
+    lines[lines.len().saturating_sub(n)..].join("\n")
+}
+
+/// Runs the image program once: `command` has its arguments and folder, `out` is the result file it was told to write
+/// (removed after reading, and after a failed or stopped run). `on` sees the progress.
+pub fn run_image(command: &mut Command, out: &Path, video: bool, stop: &AtomicBool, on: &mut dyn FnMut(&Progress)) -> Result<Vec<u8>, String> {
+    let mut progress = Progress { phase: "loading", step: None, steps: None, seconds_per_step: None, device: None };
+    let mut text = String::new();
+    let ended = run(command, None, stop, &mut |chunk| {
+        text.push_str(chunk);
+        text = tail_of(&text, 8000).to_string();
+        progress = progress_from(&text, &progress);
+        on(&progress);
+    });
+    let data = ended.and_then(|e| match e.code {
+        Some(0) => fs::read(out).map_err(|_| format!("The image engine finished without {}:\n{}", if video { "a video" } else { "an image" }, last_lines(&text, 12))),
+        code => Err(format!("The image engine failed (exit code {}):\n{}", code.map_or_else(|| "null".to_string(), |c| c.to_string()), last_lines(&text, 12))),
+    });
+    let _ = fs::remove_file(out);
+    data
+}
+
+/// A picture, with the second, gentler try after a lost device. `gentle` is remembered for the next pictures; `once`
+/// runs the program, gently or not.
+pub fn draw<T>(gentle: &mut bool, stop: &AtomicBool, once: &mut dyn FnMut(bool) -> Result<T, String>) -> Result<T, String> {
+    let before = *gentle;
+    once(before).or_else(|e| {
+        if before || stop.load(Ordering::SeqCst) || !device_lost(&e) {
+            return Err(e);
+        }
+        *gentle = true;
+        once(true).map_err(|again| format!("{again}\n\nThe graphics driver reset the card while drawing (Vulkan \"device lost\"), also in the gentler mode. This is a driver problem, not the model: update the graphics driver (on Linux, Mesa 25.1 or newer for Radeon RX 9000 cards) and try again."))
+    })
 }

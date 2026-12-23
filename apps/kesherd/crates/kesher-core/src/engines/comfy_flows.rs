@@ -1,7 +1,10 @@
 //! ComfyUI flows (K133), as packages/core/src/comfy-edit.ts and comfy-flows.ts have them: change them together.
 //! `tests/engine_speech.rs` replays what the TypeScript writes. The ready-made graphs are `ready_flows.json`, written
-//! from `readyFlows()` by the same generator. Their downloads and `/object_info` requests are not ported.
+//! from `readyFlows()` by the same generator. [`object_info`] asks the running ComfyUI for its nodes; the downloads are not ported.
 
+use std::time::Duration;
+
+use crate::net::loopback::{Limits, Loopback};
 use crate::json::Value;
 
 fn member<'a>(v: Option<&'a Value>, key: &str) -> Option<&'a Value> {
@@ -264,4 +267,12 @@ pub fn flow_state(flow: &Value, have: &dyn Fn(&str) -> bool, loading: &dyn Fn(&s
     let downloading = missing.iter().any(|f| f.get("rel").and_then(Value::as_str).is_some_and(loading));
     let gb: f64 = missing.iter().filter_map(|f| f.get("gb").and_then(Value::as_f64)).sum();
     (missing.is_empty(), downloading, (gb * 10.0 + 0.5).floor() / 10.0)
+}
+
+/// What the running ComfyUI says about its nodes (`GET /object_info`), for [`check_flow`] and [`edit_flow`]. Only a
+/// loopback address is asked.
+pub fn object_info(base: &str) -> Result<Value, String> {
+    let limits = Limits { timeout: Duration::from_secs(15), max: 64 * 1024 * 1024 };
+    let answer = Loopback::parse(base)?.request("GET", "/object_info", &[], &[], limits)?;
+    Value::parse(&String::from_utf8_lossy(&answer.body)).ok_or_else(|| "ComfyUI's node list is not JSON.".to_string())
 }

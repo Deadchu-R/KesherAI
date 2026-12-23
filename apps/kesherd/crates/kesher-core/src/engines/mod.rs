@@ -3,12 +3,13 @@
 //! [`side`] the side and quick engines and the runtimes (K132), [`sdcpp`] the image engine (K130),
 //! [`llama_args`] llama-server's arguments (K124), [`llama_status`] its log (K125),
 //! [`comfy_flows`] ComfyUI flows (K133), [`speech`] whisper and [`hebrew_tts`] the voices (K131),
-//! [`router`] which model answers (K136),
+//! [`router`] which model answers (K136), [`gguf`] GGUF headers and the model folders (K126),
 //! [`comfy_jobs`] ComfyUI's jobs and start commands (K134); [`js`] the JavaScript behaviours they copy,
 //! [`vision`] the local vision model and grounding (K135).
 
 pub mod comfy_flows;
 pub mod comfy_jobs;
+pub mod gguf;
 pub mod gpu_guard;
 pub mod gpu_idle;
 pub mod gpus;
@@ -22,6 +23,7 @@ pub mod js;
 pub mod llama_args;
 pub mod llama_status;
 pub mod router;
+pub mod run;
 pub mod sdcpp;
 pub mod side;
 pub mod speech;

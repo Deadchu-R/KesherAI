@@ -1,5 +1,7 @@
 //! K141: the bridge sends a fake editor the same messages and keeps the same files as the TypeScript
 //! (tools/identity/fixtures/unreal-bridge.ts writes the fixture).
+// The fixture holds paths of the Unix layout.
+#![cfg(unix)]
 
 mod golden;
 

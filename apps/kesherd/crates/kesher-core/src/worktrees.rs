@@ -11,8 +11,10 @@ use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::protocol::{error_body, json_string, Request};
+use crate::protocol::{error_body, json_string, Request, TOKEN_ENV};
 
+/// The most one git run may print: the app's `maxBuffer` (git-panel.ts).
+pub(crate) const MAX_GIT_OUTPUT: usize = 16 * 1024 * 1024;
 /// The most folders a request may name.
 const MAX_ROOTS: usize = 8;
 /// `git status` runs at once: as many as the app's own background git (bg-git.ts `inboxGit`).
@@ -105,23 +107,22 @@ pub(crate) fn git(dir: &Path, args: &[&str], deadline: Instant) -> Result<Vec<u8
 }
 
 /// Runs git in a folder: whether it exited with success, and its standard output. `-C` picks the folder, so variables
-/// that would point git at another repository are dropped. The program is killed at the deadline.
+/// that would point git at another repository are dropped, and so is kesherd's token: a repository's own settings may
+/// name programs git runs. The program is killed at the deadline, and more than [`MAX_GIT_OUTPUT`] is `Unreadable`.
 pub(crate) fn run_git(dir: &Path, args: &[&str], deadline: Instant) -> Result<(bool, Vec<u8>), ListError> {
     let mut command = Command::new("git");
     command.arg("-C").arg(dir).args(["--no-optional-locks", "-c", "core.fsmonitor=false"]).args(args);
-    for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE"] {
+    for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", TOKEN_ENV] {
         command.env_remove(name);
     }
     // No console window, and below the normal priority like the app's own git.
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000 | 0x0000_4000);
     let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|_| ListError::Unreadable)?;
-    let mut out = child.stdout.take().ok_or(ListError::Unreadable)?;
+    let out = child.stdout.take().ok_or(ListError::Unreadable)?;
     let (send, receive) = mpsc::channel();
     thread::spawn(move || {
-        let mut bytes = Vec::new();
-        let read = out.read_to_end(&mut bytes).map(|_| bytes);
-        let _ = send.send(read);
+        let _ = send.send(read_capped(out, MAX_GIT_OUTPUT));
     });
     let read = receive.recv_timeout(deadline.saturating_duration_since(Instant::now()));
     if read.is_err() {
@@ -133,6 +134,17 @@ pub(crate) fn run_git(dir: &Path, args: &[&str], deadline: Instant) -> Result<(b
         Ok(Ok(bytes)) => Ok((status.success(), bytes)),
         Ok(Err(_)) => Err(ListError::Unreadable),
     }
+}
+
+/// Everything `from` gives, up to `max` bytes; an error past that. The pipe closes on return, so a program still
+/// writing ends instead of waiting.
+fn read_capped(from: impl Read, max: usize) -> std::io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    from.take(max as u64 + 1).read_to_end(&mut bytes)?;
+    if bytes.len() > max {
+        return Err(std::io::ErrorKind::InvalidData.into());
+    }
+    Ok(bytes)
 }
 
 /// A path in one comparable form: links and short names resolved when it exists, lower case (as the TypeScript's `real`).
@@ -151,7 +163,8 @@ fn inside_roots(porcelain: &str, roots: &[PathBuf]) -> Vec<Worktree> {
         let field = |name: &str| block.lines().find_map(|l| l.strip_prefix(name)).map(str::trim);
         let (Some(path), Some(head)) = (field("worktree "), field("HEAD ")) else { continue };
         let at = comparable(Path::new(path));
-        if !roots.iter().any(|r| at != *r && at.starts_with(r)) {
+        // `/a/..` or a link to the top resolves to a whole drive, which the check on the request's text lets through.
+        if !roots.iter().any(|r| r.parent().is_some() && at != *r && at.starts_with(r)) {
             continue;
         }
         list.push(Worktree {
@@ -288,6 +301,38 @@ mod tests {
         assert_eq!(worktrees_reply(&request(r.0.join("nope"))).0, 404);
         assert_eq!(list_worktrees(&request(r.path()), Instant::now()), Err(ListError::TooSlow));
         assert_eq!(worktrees_reply(&request(r.path())), (200, r#"{"worktrees":[]}"#.to_string()));
+    }
+
+    #[test]
+    fn git_and_what_it_runs_never_get_the_token() {
+        let r = Repo::new("token");
+        std::env::set_var(TOKEN_ENV, "secret-token-0123456789");
+        let env = run_git(&r.path(), &["-c", "alias.shown=!env", "shown"], Instant::now() + MAX_TIME);
+        std::env::remove_var(TOKEN_ENV);
+        let (ok, out) = env.unwrap();
+        let out = String::from_utf8_lossy(&out);
+        assert!(ok && out.contains("PATH=") && !out.contains("secret-token"), "{out}");
+    }
+
+    #[test]
+    fn git_output_past_the_cap_is_an_error() {
+        assert_eq!(read_capped(&b"1234"[..], 4).unwrap(), b"1234");
+        assert!(read_capped(&b"12345"[..], 4).is_err());
+        assert!(read_capped(std::io::repeat(b'x'), 1024).is_err(), "endless output stops at the cap");
+    }
+
+    #[test]
+    fn a_folder_that_resolves_to_the_top_lists_nothing() {
+        let r = Repo::new("top");
+        r.add(&r.root().join("t1"), "kesher/t1");
+        let porcelain = String::from_utf8(git(&r.path(), &["worktree", "list", "--porcelain"], Instant::now() + MAX_TIME).unwrap()).unwrap();
+        let mut top = r.root().canonicalize().unwrap();
+        for _ in 1..top.components().count() {
+            top.push("..");
+        }
+        assert!(top.parent().is_some(), "passes the check on the text");
+        assert_eq!(inside_roots(&porcelain, &[top]), []);
+        assert_eq!(inside_roots(&porcelain, &[r.root()]).len(), 1);
     }
 
     #[test]

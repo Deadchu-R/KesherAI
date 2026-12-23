@@ -13,8 +13,10 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
 - **TypeScript types**: `packages/shared/src/kesherd-rpc.ts`, generated from the JSON by `tools/gen-kesherd-types.mjs`
   (`pnpm kesherd-types`, which writes both; never edit either by hand). CI's lint job runs it with `--check`, and `kesherd-rpc.test.ts`
   compares the two as well. An endpoint's interface is `Kesherd<Id>` unless the endpoint names a `type`.
-- **The daemon**: `apps/kesherd`, a Rust workspace (std, and five crates.io dependencies: `rusqlite`, see Saved state, ripgrep's three for the code search, and `portable-pty` for the terminals):
-  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `endpoints` (one module per endpoint), `server`, `launcher`, `state`, `line_order`, `websocket`, `search`, `code_search`, `worktrees`, `git_state`, `sessions_usage`, `claude_sessions`, `chat_search`, `log_patterns`, `gzip`, `pty`) and `crates/kesherd` (the
+- **The daemon**: `apps/kesherd`, a Rust workspace (std, and five crates.io dependencies: `rusqlite`, see Saved state, ripgrep's three for the code search, and `portable-pty` for the terminals; and
+  `grep-matcher`, which was already under `grep-regex`, as a direct dependency of `kesher-core` for the leak guard's
+  match positions, approved by the owner, 23.12; no other new crate):
+  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `endpoints` (one module per endpoint), `server`, `launcher`, `state`, `line_order`, `websocket`, `search`, `code_search`, `worktrees`, `git_state`, `sessions_usage`, `claude_sessions`, `chat_search`, `log_patterns`, `gzip`, `pty`, `leak_guard`) and `crates/kesherd` (the
   binary, only `main`). Hand-written HTTP/1.1, one request per connection, at most 32 connections at once.
 - **The watchdog launcher**: `kesher-core::launcher`. `supervise` runs one child, restarts it after an
   error exit with a doubling pause (1 s up to 60 s, back to 1 s after a run of 60 s+), and stops after more than 5
@@ -322,6 +324,41 @@ The list and search, the phone's change feed and one item, from `history.db` (`p
 its history is SQLite; writes stay in the app. A search that reads every item's text runs off the app's event loop (not
 measured). Not the same: a snippet never ends in half an emoji.
 
+## Work moved into kesherd: project facts, mini-apps, training datasets
+Three reads of files in the app's data folder, asked only while `kesherd.enabled` is on; the app answers on anything but
+a 200. Identity test: `packages/core/src/kesherd-port-files.test.ts` (with `KESHERD_BIN`).
+- `GET /api/project-facts` (K92, `port/project_facts.rs`): declined for a folder `path.normalize` would respell.
+- `GET /api/mini-apps` and `/:id/versions` (K99, `port/mini_apps.rs`): from `mini-apps.db`, read-only; the JSON store is
+  declined.
+- `GET /api/training/datasets` (K101, `port/training.rs`): declined for file names beyond ASCII.
+## The built web files (`--web-dir`)
+With `--web-dir <full path>` (the built `apps/web`), `GET /web/<path>` answers a file of that folder; `/web/` is its
+`index.html`. Off without the flag; the app does not pass it yet. **What is exposed:** only files inside that folder, to
+a caller that passed the same checks as every endpoint (loopback, no `Origin`, the token), so a browser cannot open it
+directly. No folder lists, no names starting with a dot, no links that lead out, at most 32 MiB a file.
+## Work moved into kesherd: the file-backed stores' read routes
+`GET /api/docs`, `/api/sheets`, `/api/decks`, `/api/pages`, `/api/canvases` and each one's `/:id` (`port/docs.rs`, `port/canvas.rs`, on
+`store_files.rs`).
+The app asks while `kesherd.enabled` is on; writes, exports and the live streams stay in the app. kesherd answers only a
+file written exactly as `JSON.stringify` writes it, and declines what is missing or could be read otherwise (a bad id,
+two items with one `updatedAt`). Identity: `packages/core/src/kesherd-port-stores.test.ts` (with `KESHERD_BIN`).
+
+`GET /api/shares` and `/api/conversations/:id/share` come the same way from `shares.json` (`port/shared_chat.rs`).
+The public page `/s/:token` stays in the app, which counts its views and writes them after answering, so a list asked in
+the same moment may be one view behind.
+
+`GET /api/study/prefs`, `/grades` and `/timetable` (`port/study_plan.rs`) answer only a `study/_*.json` that the app's
+cleaner would leave as it is; an older or hand-edited file is left to the app.
+
+## Work moved into kesherd: more file reads
+Read-only, asked only while `kesherd.enabled` is on, after the app's own checks of the caller; the app answers on anything
+but a 200. Identity test: `packages/core/src/kesherd-port-reads.test.ts` (with `KESHERD_BIN`).
+- Phone logs (K88): `GET /api/phone/logs` and `/:name?as=json` (`port/phone_log.rs`); only this computer may ask, as before.
+- Pipelines (K90): `GET /api/pipelines` (the app adds the templates) and `/:id` (`port/pipelines.rs`). The list is declined when `localeCompare` order is not certain (names beyond ASCII letters, digits, spaces and Hebrew letters).
+- Scene lists (K69, K70): `GET /api/godot/scenes` and `/api/unity/scenes` (`port/scenes.rs`), only for a folder that is a project of that engine; links, caps and unusual paths are declined. Reading one scene or its files stays in the app (`tscn.ts` has no Rust twin; `unity_scene.rs` does not expand placed prefabs).
+- Unreal log and source (K70): `GET /api/unreal/log` and `/api/unreal/source/files`, `/file` (`port/unreal_files.rs`). The app first checks the project against the ones found on this computer; kesherd also wants a `.uproject` and reads nothing that leads out of the folder. Unreal levels ask the editor and stay.
+- Study goal and recording settings (K57): `GET /api/study/goal` and `/recordings` (`port/study_plan.rs`), with the same rule as the other study files. Week, next, progress and search depend on the clock and every course, and stay.
+
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
 1 s up to 60 s), given up on after a crash loop, left alone after a clean exit. `/v1/status` then shows its real
@@ -380,42 +417,42 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 
 | Item | Area | What | Size | Hours | Owner | After |
 |---|---|---|---|---|---|---|
-| K1 | Server | shared JSON reader moved out of sessions_usage.rs | S | 2 | GhostCLI | K25, K30 |
+| K1 | Server | shared JSON reader moved out of sessions_usage.rs (built) | S | 2 | GhostCLI | K25, K30 |
 | K2 | Server | one module per endpoint, so routing.rs and server.rs stop being shared files (built) | M | 4 | Claude | K10, K25, K30 |
-| K3 | Server | POST with a JSON body: size caps, time limits, one reader | M | 4 | Claude | K30 |
-| K4 | Server | measure the event-loop stall of the app's routes and list the next ten to move | S | 3 | GhostCLI | - |
-| K5 | Server | kesherd serves the built web files on loopback behind the token | M | 4 | Claude | K30 |
+| K3 | Server | POST with a JSON body: size caps, time limits, one reader (built) | M | 4 | Claude | K30 |
+| K4 | Server | measure the event-loop stall of the app's routes and list the next ten to move (built) | S | 3 | GhostCLI | - |
+| K5 | Server | kesherd serves the built web files on loopback behind the token (built) | M | 4 | Claude | K30 |
 | K6 | Storage | history.db read and search endpoint (rusqlite) with the TypeScript as fallback (built) | M | 5 | GhostCLI | K31 |
 | K7 | Storage | history writes and deletions (change numbers, tombstones) (built) | M | 5 | Claude | K31 |
 | K8 | Storage | the chat list read from the chat files (built) | M | 5 | GhostCLI | K25, K31 |
 | K9 | Storage | chat file writes (atomic, gzipped, same format) (built) | M | 5 | Claude | K31 |
 | K10 | Tasks | task queue and saved state in kesherd (being built) | M | 6 | Claude | - |
-| K11 | Tasks | task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module | S | 3 | GhostCLI | - |
+| K11 | Tasks | task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module (built) | S | 3 | GhostCLI | - |
 | K12 | Tasks | queue and policy decisions (inbox-queue.ts, inbox-policy.ts) (built) | M | 6 | Claude | K29 |
 | K13 | Tasks | the process runner for task executors (built) | M | 6 | Claude | K29 |
 | K14 | Agent | the agent's file read and list tools with the same path roots (built) | M | 4 | Claude | K25, K30 |
-| K15 | Agent | the command output filter (output-filter.ts) as a kesher-core module | M | 4 | GhostCLI | - |
+| K15 | Agent | the command output filter (output-filter.ts) as a kesher-core module (built) | M | 4 | GhostCLI | - |
 | K16 | Agent | context budget and projection (budget.ts, projection.ts) as a kesher-core module (built) | M | 6 | GhostCLI | - |
 | K17 | Agent | command parsing and permission rules (command-parse.ts, permissions.ts, desktop-risk.ts) (built) | M | 6 | Claude | - |
 | K18 | Agent | run_command through kesherd's terminal host (built) | M | 6 | Claude | K31 |
 | K19 | Engines | log pattern grouping (log-reader.ts) as a kesher-core module (built) | M | 4 | GhostCLI | K-G7 |
 | K20 | Engines | endpoints and TypeScript fallback for the Rust parsers | S | 3 | GhostCLI | K30, K-G5, K-G6, K-G7 |
 | K21 | Engines | supervision of the local model servers with the launcher (built) | M | 6 | Claude | K29 |
-| K22 | Hub links | list the new crates the port needs (TLS, crypto, randomness, zip, images, WebSocket client) | S | 2 | Claude | - |
+| K22 | Hub links | list the new crates the port needs (TLS, crypto, randomness, zip, images, WebSocket client) (built) | S | 2 | Claude | - |
 | K23 | Hub links | hub client framing and end-to-end encryption (waits for crates) | M | 6 | Claude | K22, K3 |
 | K24 | Hub links | provider streaming over HTTPS (keys stay protected) (waits for crates) | M | 6 | Claude | K22, K33 |
 | K25 | Server | the next measured hot spot (read-only search and scan) into kesherd (built) | M | 5 | Claude | - |
 | K26 | Other crates | tests and clippy hardening of disk-scan, the Companion tray and remote capture (being built) | M | 4 | Claude | - |
-| K27 | Other crates | review the disk scanner's unsafe Windows calls and MFT parsing of bad input | S | 3 | Claude | K26 |
+| K27 | Other crates | review the disk scanner's unsafe Windows calls and MFT parsing of bad input (reviewed 23.12: the calls in `win.rs` and the record, run, boot sector and journal parsing; no defect found) | S | 3 | Claude | K26 |
 | K28 | Other crates | review the capture binding's unsafe code and the tray's protocol input | S | 3 | Claude | K26 |
-| K-G1 | Checks | tests for the gzip reader (r-20261223-66) | S | 1.5 | GhostCLI | - |
-| K-G2 | Checks | tests for the WebSocket frames (r-20261223-67) | S | 1.5 | GhostCLI | - |
-| K-G3 | Checks | tests for the HTTP request head parser (r-20261223-68) | S | 1.5 | GhostCLI | - |
-| K-G4 | Checks | a test that rpc-v1.json and the router agree (r-20261223-69) | S | 1.5 | GhostCLI | - |
-| K-G5 | Engines | the uasset header parser as a kesher-core module (r-20261223-70) | M | 4 | GhostCLI | - |
-| K-G6 | Engines | the Unity scene reader as a kesher-core module (r-20261223-71) | M | 4 | GhostCLI | - |
-| K-G7 | Engines | measure the stall of the engine and log parsers (r-20261223-72) | S | 2 | GhostCLI | - |
-| K-G8 | Checks | a smoke script for a built kesherd (r-20261223-73) | S | 2 | GhostCLI | - |
+| K-G1 | Checks | tests for the gzip reader (r-20261223-66) (built) | S | 1.5 | GhostCLI | - |
+| K-G2 | Checks | tests for the WebSocket frames (r-20261223-67) (built) | S | 1.5 | GhostCLI | - |
+| K-G3 | Checks | tests for the HTTP request head parser (r-20261223-68) (built) | S | 1.5 | GhostCLI | - |
+| K-G4 | Checks | a test that rpc-v1.json and the router agree (r-20261223-69) (built) | S | 1.5 | GhostCLI | - |
+| K-G5 | Engines | the uasset header parser as a kesher-core module (r-20261223-70) (part built) | M | 4 | GhostCLI | - |
+| K-G6 | Engines | the Unity scene reader as a kesher-core module (r-20261223-71) (part built) | M | 4 | GhostCLI | - |
+| K-G7 | Engines | measure the stall of the engine and log parsers (r-20261223-72) (built) | S | 2 | GhostCLI | - |
+| K-G8 | Checks | a smoke script for a built kesherd (r-20261223-73) (built) | S | 2 | GhostCLI | - |
 
 #### The second split: routes, agent loop, engines, providers
 129 more items (K29 to K157), about 562 agent-hours (Claude 406, GhostCLI and Codex 156).
@@ -424,14 +461,23 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 built or was not checked. "Built" means the Rust library is in `kesher-core`; most of it is not yet connected, and
 starting programs, downloads and sending with keys often stays in TypeScript. Part built, and what is left:
 
-- K105: the choice of the next executor, the handoff notes (leak guard), Codex gates.
-- K129, K130, K131, K133: the parts that run programs, download or ask the running engine.
-- K136: the download job list (waits for K126).
+- K129: running the heavy jobs (their worker is TypeScript), the processes and card readers, heavy-route's requests to the other computer.
+- K133: downloads.
+- K130: the downloads. K131: the whisper server, the cloud word list and the downloads (Kokoro stays in the app).
+- K136: the download job list.
 - K137: Unity's saved graph copies, offline change queue and sync, status, installs, the live window.
-- K139: unity_status, the screenshot and unity-fast.
-- K141: Blueprint lists and graphs for the page (with pending changes shown), new Blueprints, closing, play.
-- K143: status, compile, Python, open, package, plugins and porting, the Niagara tools, the approval cards' previews.
-- K146: the project index, the Unity project menu, the listening server of web builds.
+- K139: unity-fast.
+- K141: play; putting the waiting changes on a saved graph (the shared graph operations, passed in by the caller).
+- K143: status, compile, Python, open, package, plugins and porting, the Niagara tools, the material approval preview.
+- K146: an Unreal asset's class and users in the index (package headers); nothing else.
+- K-G5 and K-G6: golden identity tests (the Rust tests repeat the TypeScript tests' cases); K-G6 also: placed prefabs expanded from their files.
+
+**K69 to K101, what is not moved (23.12).** K79, K88, K94, K95 and K96 wait for a crate. The other items without a
+"built" mark are still open, and not every route in them was read. Many of those read answer from state the app holds in
+memory (the settings, running chats, jobs and programs), which kesherd cannot see. Of what reads files, the scene
+lists, the Unreal log and source, the pipelines and the phone logs have moved; reading one Godot or Unity scene (and its
+files) has not: `tscn.ts` has no Rust twin, `unity_scene.rs` does not expand placed prefabs, and pictures and models are
+bytes, which the app's asking side (JSON text only) does not pass on.
 
 **Where the files go** (all under `apps/kesherd/crates/kesher-core/src/`): `port/` routes, `store/`, `tasks/`,
 `agent/`, `providers/`, `engines/`, `games/`, `appauth/`, `net/`. K30 creates these folders with a `build.rs` that lists
@@ -469,7 +515,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K41 | permissions, web filter, model team, router and effort settings routes | M | 5 | Claude | port/library_prefs.rs | routes/library.ts (/api/permissions*, web-filter, model-team, model-router, light-jobs, debate, effort, chat-bar, settings) | HTTP replay: status, body, files | K30 |
 | K42 | update and version routes | M | 6 | Claude | port/library_updates.rs | routes/library.ts (/api/version, /api/updates*, /api/jobs, quick-install) | HTTP replay: status, body, files | K30 |
 | K43 | files of a chat: list, read and write routes | M | 4 | Claude | port/files.rs | routes/files.ts, routes/editor-upload.ts; editor-upload.ts | HTTP replay: status, body, files; images and zip stay in TypeScript | K30 |
-| K44 | shared chats, shares, rooms and collaboration lock routes | M | 4 | Claude | port/shared_chat.rs | routes/shared-chat.ts, routes/shares.ts, routes/rooms.ts, routes/collab-locks.ts; collab-lock-store.ts | HTTP replay: status, body, files | K30 |
+| K44 | shared chats, shares, rooms and collaboration lock routes (part built: the owner's share list and a chat's share) | M | 4 | Claude | port/shared_chat.rs | routes/shared-chat.ts, routes/shares.ts, routes/rooms.ts, routes/collab-locks.ts; collab-lock-store.ts | HTTP replay: status, body, files | K30 |
 | K45 | project invites and guest routes | M | 5 | Claude | port/guests.rs | routes/guests.ts; guest-scenes.ts | HTTP replay: status, body, files; refused requests compared too | K30 |
 | K46 | chat side reports: coach, chat checks, chat reports, background commands, helpers | M | 4 | GhostCLI/Codex | port/chat_reports.rs | routes/chat-checks.ts, routes/coach.ts, routes/chat-reports.ts, routes/background.ts, routes/helpers.ts | HTTP replay: status, body, files | K30 |
 | K47 | model streaming routes: chat generate, span edit, code complete | S | 3 | GhostCLI/Codex | port/generate.rs | routes/generate.ts, routes/span-edit.ts, routes/code.ts; code-complete.ts, next-edit.ts | HTTP replay with a recorded model: same SSE events | K30, K33 |
@@ -478,8 +524,8 @@ in its own place (a file and its fixtures) and no shared file.
 #### Routes: documents
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K49 | docs, pages, sheets and decks routes | M | 4 | Claude | port/docs.rs | routes/docs.ts, routes/pages.ts, routes/sheets.ts, routes/decks.ts | HTTP replay: status, body, files | K30 |
-| K50 | canvas, design and design proposal routes | S | 3 | Claude | port/canvas.rs | routes/canvas.ts, routes/design.ts, routes/design-proposals.ts; design-proposals-light.ts | HTTP replay: status, body, files | K30 |
+| K49 | docs, pages, sheets and decks routes (part built: the list and one-item GETs) | M | 4 | Claude | port/docs.rs | routes/docs.ts, routes/pages.ts, routes/sheets.ts, routes/decks.ts | HTTP replay: status, body, files | K30 |
+| K50 | canvas, design and design proposal routes (part built: the canvas list and one canvas) | S | 3 | Claude | port/canvas.rs | routes/canvas.ts, routes/design.ts, routes/design-proposals.ts; design-proposals-light.ts | HTTP replay: status, body, files | K30 |
 | K51 | Word import and document import routes (zip) (waits for a crate) | S | 2 | GhostCLI/Codex | port/docx.rs | routes/docx.ts, routes/imports.ts | HTTP replay: status, body, files | K30 |
 | K52 | journal and ideas routes | M | 4 | Claude | port/journal.rs | routes/journal.ts, routes/ideas.ts; ideas.ts | HTTP replay: status, body, files; speech and ffmpeg through a fake program | K30 |
 | K53 | memory, knowledge, bank, skills and prompts routes | S | 3 | Claude | port/memory.rs | routes/memory.ts, routes/knowledge.ts, routes/bank.ts, routes/skills.ts, routes/prompts.ts; asset-bank.ts | HTTP replay: status, body, files | K30 |
@@ -490,7 +536,7 @@ in its own place (a file and its fixtures) and no shared file.
 |---|---|---|---|---|---|---|---|---|
 | K55 | study courses, cards, decks and review routes | M | 6 | Claude | port/study_courses.rs | routes/study.ts (courses, cards, deck, review, leeches, mistakes, progress, export) | HTTP replay: status, body, files | K30 |
 | K56 | study lectures, sources, notes, summary and quiz routes | M | 6 | Claude | port/study_material.rs | routes/study.ts (lectures, sources, notes, summary, quiz, syllabus, past-exams, papers, writing) | HTTP replay: status, body, files | K30 |
-| K57 | study plan routes: week, goal, grades, timetable, energy, prefs, search, sync | M | 5 | Claude | port/study_plan.rs | routes/study.ts (week, next, goal, grades, timetable, energy, prefs, search, sync, english) | HTTP replay: status, body, files | K30 |
+| K57 | study plan routes: week, goal, grades, timetable, energy, prefs, search, sync (part built: the prefs, grades, timetable, goal and recording settings GETs) | M | 5 | Claude | port/study_plan.rs | routes/study.ts (week, next, goal, grades, timetable, energy, prefs, search, sync, english) | HTTP replay: status, body, files | K30 |
 | K58 | study avatar routes: clips, lipsync, camera | M | 4 | Claude | port/study_avatar.rs | routes/study.ts (avatar*, activity/video) | HTTP replay: status, body, files | K30 |
 | K59 | live quiz, study plans, Moodle view and timers routes | M | 4 | Claude | port/live_quiz.rs | routes/live-quiz.ts, routes/study-plans.ts, routes/timers.ts; live-quiz.ts, focus-room.ts, study-plans.ts | HTTP replay: status, body, files | K30 |
 | K60 | Moodle connector routes (HTTPS) (waits for a crate) | S | 2 | Claude | port/moodle.rs | routes/moodle.ts; moodle.ts | HTTP replay: status and body against a recorded server | K30 |
@@ -506,8 +552,8 @@ in its own place (a file and its fixtures) and no shared file.
 | K66 | Unreal projects, scripts, CLI and install routes | M | 6 | Claude | port/unreal_projects.rs | routes/unreal.ts (projects, scripts, cli, create, open-editor, install, queue) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K35 |
 | K67 | games, game helper and game inspector routes | M | 5 | Claude | port/games.rs | routes/games.ts, routes/game.ts, routes/game-inspector.ts; capture-bench.ts, game-console.ts, phone-frame.ts | HTTP replay: status, body, files; capture stays in TypeScript | K30 |
 | K68 | game source, web build and night build routes | M | 4 | Claude | port/game_source.rs | routes/game-source.ts, routes/game-web.ts, routes/night-builds.ts; game-backups.ts, night-build-runners.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
-| K69 | Unity scene routes | M | 5 | Claude | port/unity_scene.rs | routes/unity-scene.ts; unity-prefabs.ts | HTTP replay: status, body, files | K30, K-G6 |
-| K70 | Godot scene, Unreal level, log and source routes | M | 4 | Claude | port/godot_scene.rs | routes/godot-scene.ts, routes/godot.ts, routes/unreal-level.ts, routes/unreal-log.ts, routes/unreal-source.ts; tscn.ts | HTTP replay: status, body, files | K30 |
+| K69 | Unity scene routes (part built: the scene list) | M | 5 | Claude | port/unity_scene.rs | routes/unity-scene.ts; unity-prefabs.ts | HTTP replay: status, body, files | K30, K-G6 |
+| K70 | Godot scene, Unreal level, log and source routes (part built: the Godot scene list, the Unreal log and source reads) | M | 4 | Claude | port/godot_scene.rs | routes/godot-scene.ts, routes/godot.ts, routes/unreal-level.ts, routes/unreal-log.ts, routes/unreal-source.ts; tscn.ts | HTTP replay: status, body, files | K30 |
 | K71 | engine plugin conversion and C# language server routes | S | 3 | Claude | port/engine_conversion.rs | routes/engine-conversion.ts, routes/lsp.ts; lsp.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 
 #### Routes: models
@@ -521,7 +567,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K77 | speech, voice, voice clone and translate routes | S | 3 | Claude | port/speech.rs | routes/speech.ts, routes/voice.ts, routes/voice-clone.ts, routes/translate.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K78 | media preparation and vision routes | M | 4 | Claude | port/media_prep.rs | routes/media-prep.ts, routes/vision.ts; encoder-bench.ts, media-export.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K79 | image edit, background removal and web image routes (image library) (waits for a crate) | S | 2 | GhostCLI/Codex | port/image_edit.rs | routes/image-edit.ts, routes/bg-remove.ts, routes/web-image.ts | HTTP replay: status and body, same pixels | K30 |
-| K101 | training routes | S | 2 | Claude | port/training.rs | routes/training.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30, K29 |
+| K101 | training routes (part built) | S | 2 | Claude | port/training.rs | routes/training.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30, K29 |
 
 #### Routes: PC
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
@@ -538,11 +584,11 @@ in its own place (a file and its fixtures) and no shared file.
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
 | K87 | API key routes (no new keys made) | S | 3 | Claude | port/api_keys.rs | routes/api-keys.ts, routes/reset.ts | HTTP replay: status, body, files; keys never in an answer | K30 |
-| K88 | pairing, device and watch pairing routes (make tokens: OS randomness) (waits for a crate) | M | 4 | Claude | port/pair.rs | routes/pair.ts, routes/devices.ts, routes/remote-devices.ts, routes/watch-pairing.ts, routes/phones.ts, routes/phone-log.ts | HTTP replay: status, body, files; refusals compared | K30 |
+| K88 | pairing, device and watch pairing routes (make tokens: OS randomness) (waits for a crate) (part built: the phone log reads) | M | 4 | Claude | port/pair.rs | routes/pair.ts, routes/devices.ts, routes/remote-devices.ts, routes/watch-pairing.ts, routes/phones.ts, routes/phone-log.ts | HTTP replay: status, body, files; refusals compared | K30 |
 | K89 | notification, approval inbox, watch chat and privacy routes | S | 3 | Claude | port/notifications.rs | routes/notifications.ts, routes/inbox.ts, routes/watch-chats.ts, routes/privacy.ts | HTTP replay: status, body, files; push sending stays in TypeScript | K30 |
-| K90 | companion, MCP client, connector tool and schedule routes | S | 3 | Claude | port/companion.rs | routes/companion.ts, routes/mcp.ts, routes/connector-tools.ts, routes/schedules.ts, routes/pipelines.ts, routes/runs.ts, routes/resume.ts | HTTP replay: status, body, files | K30 |
+| K90 | companion, MCP client, connector tool and schedule routes (part built: the pipeline reads) | S | 3 | Claude | port/companion.rs | routes/companion.ts, routes/mcp.ts, routes/connector-tools.ts, routes/schedules.ts, routes/pipelines.ts, routes/runs.ts, routes/resume.ts | HTTP replay: status, body, files | K30 |
 | K91 | MCP server routes | M | 4 | Claude | port/mcp_server.rs | routes/mcp-server.ts; claude-extension.ts (zip part stays), mcp-travel-tools.ts | same JSON-RPC lines and tool list | K30 |
-| K92 | extension and plugin routes (zip and HTTPS stay in TypeScript) | M | 4 | Claude | port/extensions.rs | routes/extensions.ts, routes/plugins.ts, routes/checkpoints.ts, routes/project-facts.ts; claude-import.ts, claude-settings-hooks.ts | HTTP replay: status, body, files | K30 |
+| K92 | extension and plugin routes (zip and HTTPS stay in TypeScript) (part built) | M | 4 | Claude | port/extensions.rs | routes/extensions.ts, routes/plugins.ts, routes/checkpoints.ts, routes/project-facts.ts; claude-import.ts, claude-settings-hooks.ts | HTTP replay: status, body, files | K30 |
 | K93 | git panel and code review routes (rest of what /v1/git-state does not cover) | M | 4 | Claude | port/git.rs | routes/git.ts; code-review.ts | HTTP replay with a fake program: argv, env, stdin, answer on a made-up repository | K30 |
 | K94 | GitHub, Google and OneDrive routes (HTTPS) (waits for a crate) | M | 4 | Claude | port/github.rs | routes/github.ts, routes/google.ts, routes/onedrive.ts | HTTP replay: status and body against a recorded server | K30 |
 | K95 | Telegram, hub, free cloud, Gemini and Claude usage routes (HTTPS) (waits for a crate) | S | 3 | Claude | port/telegram.rs | routes/telegram.ts, routes/hub.ts, routes/free-cloud.ts, routes/gemini-reader.ts, routes/gemini-batch.ts, routes/claude-usage.ts, routes/tor.ts; hub-check.ts | HTTP replay: status and body against a recorded server | K30 |
@@ -553,20 +599,20 @@ in its own place (a file and its fixtures) and no shared file.
 |---|---|---|---|---|---|---|---|---|
 | K97 | task inbox routes: list, create, update, delete | M | 6 | Claude | port/task_inbox.rs | routes/task-inbox.ts (tasks); task-chat-stream.ts, inbox-delta.ts, rate-window.ts | HTTP replay: status, body, files | K30, K29 |
 | K98 | task inbox routes: run, stop, dispatcher settings, events | M | 5 | Claude | port/task_inbox_run.rs | routes/task-inbox.ts (run control) | HTTP replay with a recorded model: same SSE events | K30, K29 |
-| K99 | one list, task sync, ask router, self work and project asset routes | M | 4 | Claude | port/one_list.rs | routes/one-list.ts, routes/tasks-sync.ts, routes/ask-router.ts, routes/self-work.ts, routes/project-assets.ts, routes/lens.ts, routes/mini-apps.ts, routes/text-helper.ts, routes/shortcuts.ts; question-router.ts, steps-tool.ts, project-assets.ts | HTTP replay: status, body, files | K30 |
+| K99 | one list, task sync, ask router, self work and project asset routes (part built) | M | 4 | Claude | port/one_list.rs | routes/one-list.ts, routes/tasks-sync.ts, routes/ask-router.ts, routes/self-work.ts, routes/project-assets.ts, routes/lens.ts, routes/mini-apps.ts, routes/text-helper.ts, routes/shortcuts.ts; question-router.ts, steps-tool.ts, project-assets.ts | HTTP replay: status, body, files | K30 |
 | K100 | logs, diagnostics and copilot routes | S | 3 | Claude | port/logs.rs | routes/logs.ts, routes/diagnostics.ts, routes/copilot.ts; log-open.ts, log-explain-runner.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 
 #### Server
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K102 | token, session and device checks of the app (auth.ts, device keys) | M | 5 | Claude | appauth/app_auth.rs | auth.ts, device-keys.ts | golden: same accept or refuse for every fixture request | K30 |
-| K103 | server guards: origin, guest limits, rate and size limits | M | 5 | Claude | appauth/guards.rs | server.ts (hooks), request-origin.ts | golden: same status for a table of requests | K30 |
+| K102 | token, session and device checks of the app (auth.ts, device keys) (built) | M | 5 | Claude | appauth/app_auth.rs | auth.ts, device-keys.ts | golden: same accept or refuse for every fixture request | K30 |
+| K103 | server guards: origin, guest limits, rate and size limits (built) | M | 5 | Claude | appauth/guards.rs | server.ts (hooks), request-origin.ts | golden: same status for a table of requests | K30 |
 
 #### Tasks
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
 | K104 | join store, scheduling, runner and supervision and replay one task end to end | M | 6 | Claude | tasks/run.rs | inbox-runner.ts | one fixture task: same states, events and files as TypeScript | K10, K12, K13, K21 |
-| K105 | the rest of inbox-runner decisions: retries, failures, handoff, review (part built) | M | 6 | GhostCLI/Codex | tasks/outcome.rs | inbox-runner.ts, task-failure.ts, task-handoff.ts, task-review.ts (shared) | golden per function | K29 |
+| K105 | the rest of inbox-runner decisions: retries, failures, handoff, review (built) | M | 6 | GhostCLI/Codex | tasks/outcome.rs | inbox-runner.ts, task-failure.ts, task-handoff.ts, task-review.ts (shared) | golden per function | K29 |
 
 #### Agent
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
@@ -595,7 +641,7 @@ in its own place (a file and its fixtures) and no shared file.
 |---|---|---|---|---|---|---|---|---|
 | K124 | llama.cpp arguments, presets and load settings (built) | M | 5 | GhostCLI/Codex | engines/llama_args.rs | llamacpp.ts (arguments, presets) | golden: same argv | K29 |
 | K125 | llama.cpp health, status, logs and errors (built) | M | 4 | GhostCLI/Codex | engines/llama_status.rs | llamacpp.ts (status, log parsing) | golden on synthetic logs | K29 |
-| K126 | GGUF header and model folder scan | M | 4 | GhostCLI/Codex | engines/gguf.rs | gguf.ts, gguf-scan.ts, model-scan.ts | same result on made-up model files | - |
+| K126 | GGUF header and model folder scan (built) | M | 4 | GhostCLI/Codex | engines/gguf.rs | gguf.ts, gguf-scan.ts, model-scan.ts | same result on made-up model files | - |
 | K127 | graphics card list and watch (built) | M | 4 | Claude | engines/gpus.rs | gpus.ts, gpu-watch.ts | fake nvidia-smi: same list | K29 |
 | K128 | graphics card guard (stops programs) (built) | M | 6 | Claude | engines/gpu_guard.rs | gpu-guard.ts | fake programs: same decisions | K29 |
 | K129 | heavy job gate, routing and queues (part built) | M | 6 | Claude | engines/heavy.rs | heavy-gate.ts, heavy-jobs.ts, heavy-route.ts, heavy-app.ts, heavy-folder.ts | golden: same order and decisions | K29 |
@@ -658,16 +704,61 @@ through the `Host` trait), `packages/agent` and `packages/shared` code not named
 interface. Training runners, the hub client's sync logic, chat storage internals and research and night-work runners
 are in that rest. `routes/history.ts` is K6 and K7.
 
+## Route event-loop stalls (K4)
+
+Measured on Windows with Node 26.13.0. Run from the repo root with
+`node --conditions=source --import tsx apps/kesherd/scripts/measure-route-stalls.mjs`.
+The production `[perf] loop-lag` monitor reports process-wide windows above 200 ms, and `[perf] server` reports
+supervisor and heartbeat timing. For route attribution, the script injects one request at a time into the
+existing Fastify route handlers and reports the median of 11 per-request maximum gaps between `setImmediate` callbacks
+after 3 warm-ups. The idle median maximum gap over 20 ms was 0.11 ms. Request time includes body handling and
+serialization. Loop gaps include runtime and scheduler noise and can end just after injection resolves.
+
+| Next route to move | Loop stall (ms) | Request (ms) | Sample workload |
+| --- | ---: | ---: | --- |
+| `GET /api/sheets` | 54.72 | 107.10 | List 24 sheets with 20,000 cells each |
+| `GET /api/pages` | 20.05 | 24.18 | List 24 pages with 192 kB of text each |
+| `GET /api/docs` | 19.14 | 23.67 | List 24 documents with 192 kB of text each |
+| `POST /api/sheets` | 13.12 | 20.02 | Create one sheet from 20,000 cells |
+| `GET /api/sheets/:id` | 5.86 | 7.04 | Read one sheet with 20,000 cells |
+| `GET /api/canvases` | 4.53 | 10.32 | List 24 canvases with 2,000 shapes each |
+| `GET /api/history/changes` | 4.35 | 4.33 | Fetch 50 changes from 1,000 SQLite rows |
+| `GET /api/history` | 4.27 | 4.25 | Search 1,000 SQLite rows with 15 kB of text each, return 100 matches |
+| `PUT /api/canvases/:id` | 0.65 | 3.12 | Save one canvas with 2,000 shapes |
+| `GET /api/canvases/:id` | 0.57 | 1.07 | Read one canvas with 2,000 shapes |
+
+The ranking covers 12 offline cases on generated temporary files and in-memory SQLite. Routes that require live
+services, credentials, host access or external side effects could not be measured safely here. For example,
+`POST /api/docs/:id/write` requires a model and `GET /api/github/repos` requires a connected account.
+Open-ended event streams were also outside this request benchmark.
+
+## Parsers: measured
+
+Measured 2026-12-23 on win32 x64, Node v26.13.0, by `tools/design/scenarios/bench-parsers.mjs`
+(median of 5 runs; stall = longest event-loop delay, `perf_hooks` `monitorEventLoopDelay`):
+
+| Parser | Small | Medium | Large |
+| --- | --- | --- | --- |
+| Unity `readUnityScene` + `sceneView` | 20 objs: 0.29 ms, stall 15.85 ms | 200 objs: 1.80 ms, stall 15.05 ms | 2000 objs: 11.16 ms, stall 16.42 ms |
+| UAsset `parseUassetHeader` | x200: 3.35 ms, stall 15.13 ms | x1000: 14.55 ms, stall 15.18 ms | x2000: 23.49 ms, stall 20.69 ms |
+| Log `groupPatterns` | 200 entries: 0.89 ms, stall 15.26 ms | 2000 entries: 4.41 ms, stall 15.65 ms | 20000 entries: 40.81 ms, stall 19.74 ms |
+
+No parser stalls over 50 ms at these sizes (the ~15 ms floor is the monitor's
+sampling resolution, not the parser). Nothing is worth moving to Rust yet:
+the log grouping is the only one growing linearly with input size, so it is
+the first candidate if log sizes grow past 20k entries.
+
 ## How to run
 ```sh
 cd apps/kesherd
 cargo test                     # the whole workspace
 KESHERD_TOKEN=<a random secret, 16+ characters> cargo run -- --port 7429
 cargo run -- --print-spec      # the contract
+cargo build --release && node scripts/smoke.mjs target/release/kesherd   # smoke test of the built program
 ```
 On Windows (PowerShell): `$env:KESHERD_TOKEN = "<secret>"; cargo run -- --port 7429`.
 Options: `--supervise <program> [args…]` (last), `--port N` (else `KESHERD_PORT`, else 7429), `--host` (loopback only), `--heartbeat-secs N` (1-300),
-`--data-dir <folder>` (else `KESHERD_DATA_DIR`), `--allow-pty` (the terminal host; off without it).
+`--data-dir <folder>` (else `KESHERD_DATA_DIR`), `--web-dir <folder>`, `--allow-pty` (the terminal host; off without it).
 To see it in the app: set the same `KESHERD_TOKEN` (and `KESHERD_URL` for another port, or `kesherd.url` in the
 settings file) in the environment KesherAI starts in, then turn the setting on.
 

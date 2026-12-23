@@ -1,7 +1,14 @@
 //! The speech engine, whisper.cpp (K131), as the pure functions of packages/core/src/whisper.ts have it: change them
-//! together. `tests/engine_speech.rs` replays what the TypeScript writes. Running the programs, the whisper server
+//! together. `tests/engine_speech.rs` replays what the TypeScript writes. [`Stt`] runs the program; the whisper server
 //! and the JSON word list of a cloud service are not ported; the voices are in `hebrew_tts.rs`.
 
+use std::fs;
+use std::path::PathBuf;
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::time::Duration;
+
+use super::run::{run, Ended};
 use std::sync::OnceLock;
 
 use grep_regex::RegexMatcher;
@@ -189,4 +196,93 @@ pub fn whisper_args(model: &str, file: &str, language: &str, timestamps: bool, e
     args.extend_from_slice(extra);
     args.extend(["-t".to_string(), parallelism.saturating_sub(2).clamp(2, 8).to_string()]);
     args
+}
+
+/// The speech program run on this computer (`raw`, `detect` and `autoLanguage` of whisper.ts).
+pub struct Stt {
+    /// `whisper-cli`.
+    pub exe: PathBuf,
+    /// The folder of the model files (`speech-to-text/ggml-org`).
+    pub models: PathBuf,
+    /// The processor's threads.
+    pub parallelism: usize,
+    /// Where the recording is written for the program.
+    pub temp: PathBuf,
+    recent: Vec<String>,
+    skip: u32,
+}
+
+/// The general models, best first; `he` is the Hebrew one.
+const GENERAL: [&str; 2] = ["ggml-large-v3-turbo-q5_0.bin", "ggml-small-q5_1.bin"];
+const HEBREW: &str = "ivrit-ai-large-v3-turbo.bin";
+
+fn audio_extension(ext: &str) -> String {
+    let lower = ext.to_ascii_lowercase();
+    if [".wav", ".mp3", ".flac", ".ogg"].contains(&lower.as_str()) { lower } else { ".wav".to_string() }
+}
+
+impl Stt {
+    /// A speech engine whose program, models and passing files are these.
+    pub fn new(exe: PathBuf, models: PathBuf, temp: PathBuf, parallelism: usize) -> Self {
+        Self { exe, models, parallelism, temp, recent: Vec::new(), skip: 0 }
+    }
+
+    fn model(&self, name: &str) -> Option<PathBuf> {
+        let file = self.models.join(name);
+        fs::metadata(&file).is_ok_and(|m| m.len() > 0).then_some(file)
+    }
+
+    /// Runs the program on a passing copy of the recording.
+    fn with_file(&self, audio: &[u8], ext: &str, kind: &str, limit: Duration, args: &dyn Fn(&str) -> Vec<String>) -> Result<Ended, String> {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let file = self.temp.join(format!("kesher-{kind}-{}-{}{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed), audio_extension(ext)));
+        fs::write(&file, audio).map_err(|e| e.to_string())?;
+        let ended = run(Command::new(&self.exe).args(args(&file.to_string_lossy())), Some(limit), &AtomicBool::new(false), &mut |_| {});
+        let _ = fs::remove_file(&file);
+        ended
+    }
+
+    fn detect(&self, model: &str, audio: &[u8], ext: &str) -> String {
+        let threads = self.parallelism.saturating_sub(2).clamp(2, 8).to_string();
+        let ran = self.with_file(audio, ext, "lang", Duration::from_secs(120), &|file| ["-m", model, "-f", file, "-dl", "-np", "-t", &threads].map(str::to_string).to_vec());
+        ran.ok().filter(|e| e.code == Some(0)).and_then(|e| detected_language(&format!("{}\n{}", e.stdout, e.stderr))).unwrap_or_else(|| "auto".to_string())
+    }
+
+    /// Detected each time until three in a row agree, then trusted for the next four.
+    fn auto_language(&mut self, model: &str, audio: &[u8], ext: &str) -> String {
+        if let Some(last) = self.recent.last().filter(|l| self.skip > 0 && *l != "auto") {
+            self.skip -= 1;
+            return last.clone();
+        }
+        let language = self.detect(model, audio, ext);
+        self.recent.push(language.clone());
+        self.recent.drain(..self.recent.len().saturating_sub(3));
+        if self.recent.len() == 3 && self.recent.iter().all(|l| *l == language) && language != "auto" {
+            self.skip = 4;
+        }
+        language
+    }
+
+    /// What the program prints for a recording: Hebrew goes to the Hebrew model when it is here.
+    pub fn transcribe(&mut self, audio: &[u8], language: &str, ext: &str, timestamps: bool, extra: &[String]) -> Result<String, String> {
+        let hebrew = self.model(HEBREW);
+        let general = GENERAL.iter().find_map(|m| self.model(m));
+        if hebrew.is_none() && general.is_none() {
+            return Err("The speech engine is not ready yet.".to_string());
+        }
+        let mut language = language.to_string();
+        if let (true, Some(_), Some(general)) = (language == "auto", &hebrew, &general) {
+            language = self.auto_language(&general.to_string_lossy(), audio, ext);
+        }
+        let model = hebrew.clone().filter(|_| language == "he").or(general).or(hebrew).expect("one model is here");
+        let model = model.to_string_lossy();
+        let limit = Duration::from_millis((audio.len() as u64 / 20).max(300_000));
+        let ended = self.with_file(audio, ext, "stt", limit, &|file| whisper_args(&model, file, &language, timestamps, extra, self.parallelism))?;
+        if ended.code != Some(0) {
+            let said = ended.stderr.trim();
+            let lines: Vec<&str> = said.split('\n').collect();
+            return Err(format!("The speech engine failed: {}", lines[lines.len().saturating_sub(3)..].join(" ")));
+        }
+        Ok(ended.stdout)
+    }
 }

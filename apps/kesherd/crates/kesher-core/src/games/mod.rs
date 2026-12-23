@@ -8,7 +8,8 @@
 //! editor's plugin (K141, in part),
 //! [`unity_read`] and [`unity_live`] Unity's read tools, on the files and through the open Editor (K139, in part),
 //! [`web_builds`] a game's web build on the phone, [`projects`] finds projects and scripts and [`checkpoints`]
-//! keeps the files before an engine write (K146, in part).
+//! keeps the files before an engine write, [`index`] searches a project and [`web_serve`] listens for web builds (K146),
+//! [`uasset`] reads Unreal package headers (K-G5) and [`unity_scene`] text scenes (K-G6).
 
 pub mod godot;
 pub mod mesh;
@@ -17,9 +18,13 @@ pub mod mesh_b;
 pub mod unity_checks;
 pub mod unity_cli;
 pub mod unity_edit;
+pub mod uasset;
 pub mod unity_read;
+pub mod unity_scene;
 pub mod unity_live;
 pub mod web_builds;
+pub mod web_serve;
+pub mod index;
 pub mod checkpoints;
 pub mod projects;
 pub mod unreal_checks;
@@ -27,3 +32,4 @@ pub mod unreal_install;
 pub mod unreal_tools;
 pub mod unreal_bridge;
 pub mod unreal_sync;
+pub mod unreal_pages;

@@ -7,6 +7,7 @@ publish = false
 description = "kesherd's library: the RPC v1 protocol, auth (loopback + bearer token), routing and the saved state."
 
 [dependencies]
+grep-matcher = "0.1.10"
 grep-regex = "0.1.15"
 grep-searcher = "0.1.18"
 ignore = "0.4.35"

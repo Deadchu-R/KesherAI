@@ -35,6 +35,8 @@ pub struct Config {
     pub data_dir: Option<PathBuf>,
     /// `--allow-pty`: `/v1/pty` may run programs. Off without it.
     pub allow_pty: bool,
+    /// `--web-dir <full path>`: the built web files served under `/web/` (none without it). Never from the network.
+    pub web_dir: Option<PathBuf>,
 }
 
 impl Config {
@@ -49,10 +51,11 @@ impl Config {
 }
 
 /// The usage text.
-pub const USAGE: &str = "kesherd [--port N] [--host 127.0.0.1] [--heartbeat-secs N] [--data-dir <folder>] [--allow-pty] [--supervise <program> [args…]] | --print-spec | --version | --help\n\
+pub const USAGE: &str = "kesherd [--port N] [--host 127.0.0.1] [--heartbeat-secs N] [--data-dir <folder>] [--allow-pty] [--web-dir <folder>] [--supervise <program> [args…]] | --print-spec | --version | --help\n\
 The token comes from KESHERD_TOKEN (required, at least 16 characters, never printed). The port: --port, else KESHERD_PORT, else 7429.\n\
 --data-dir (else KESHERD_DATA_DIR) is a full path; the launcher's restart count is kept there. Without it nothing is saved.\n\
 --allow-pty lets /v1/pty run any program a caller with the token names (off by default; docs/KESHERD.md).\n\
+--web-dir is a full path to the built web files, served under /web/ to a caller with the token (off without it).\n\
 --supervise takes everything after it as the program and its arguments (put it last); the launcher restarts it after an error exit and /v1/status shows the restarts.";
 
 fn parse_port(v: &str) -> Result<u16, String> {
@@ -79,6 +82,7 @@ pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, St
     let mut supervise: Option<Vec<String>> = None;
     let mut data_dir: Option<PathBuf> = None;
     let mut allow_pty = false;
+    let mut web_dir: Option<PathBuf> = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         let mut value = |name: &str| it.next().cloned().ok_or_else(|| format!("{name} needs a value"));
@@ -102,6 +106,13 @@ pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, St
             }
             "--data-dir" => data_dir = Some(absolute_dir(value("--data-dir")?.into())?),
             "--allow-pty" => allow_pty = true,
+            "--web-dir" => {
+                let dir = PathBuf::from(value("--web-dir")?);
+                if !dir.is_absolute() {
+                    return Err(format!("the web folder must be a full path: {}", dir.display()));
+                }
+                web_dir = Some(dir);
+            }
             "--supervise" => {
                 let rest: Vec<String> = it.by_ref().cloned().collect();
                 if rest.first().is_none_or(|p| p.trim().is_empty()) {
@@ -117,7 +128,7 @@ pub fn parse_args(args: &[String], env_port: Option<&str>) -> Result<Command, St
         (None, Some(p)) => parse_port(p).map_err(|e| format!("{PORT_ENV}: {e}"))?,
         (None, None) => DEFAULT_PORT,
     };
-    Ok(Command::Serve(Config { addr: SocketAddr::new(host, port), heartbeat_secs, supervise, data_dir, allow_pty }))
+    Ok(Command::Serve(Config { addr: SocketAddr::new(host, port), heartbeat_secs, supervise, data_dir, allow_pty, web_dir }))
 }
 
 #[cfg(test)]

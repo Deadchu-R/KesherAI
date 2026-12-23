@@ -258,14 +258,14 @@ pub fn symbols_with_lines(text: &str, ext: &str, max: usize) -> Vec<(String, usi
     out
 }
 
-fn bare(symbol: &str) -> &str {
+pub(crate) fn bare(symbol: &str) -> &str {
     let s = symbol.strip_suffix("()").unwrap_or(symbol);
     let last = s.split_whitespace().last().unwrap_or(s);
     last.rsplit("::").next().unwrap_or(last)
 }
 
 /// The order of names as `localeCompare` gives it for plain ones: letters before their case.
-fn compare(a: &str, b: &str) -> std::cmp::Ordering {
+pub(crate) fn compare(a: &str, b: &str) -> std::cmp::Ordering {
     let key = |s: &str| (s.chars().map(|c| (c.is_alphanumeric(), c.to_lowercase().next())).collect::<Vec<_>>(), s.chars().map(char::is_uppercase).collect::<Vec<_>>());
     key(a).cmp(&key(b))
 }

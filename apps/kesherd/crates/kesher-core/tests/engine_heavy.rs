@@ -7,7 +7,9 @@ use std::collections::HashMap;
 
 use kesher_core::engines::heavy_app::*;
 use kesher_core::engines::heavy_route::*;
-use kesher_core::engines::{heavy_folder, heavy_jobs};
+#[cfg(unix)]
+use kesher_core::engines::heavy_folder;
+use kesher_core::engines::heavy_jobs;
 use kesher_core::json::{Value, Wire};
 
 fn list(v: Option<&Value>) -> &[Value] {
@@ -57,6 +59,33 @@ fn answer(function: &str, i: &Value) -> Value {
             let rules: HashMap<String, String> = rules.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect();
             let t = resolve_thresholds(i.get("thresholds").unwrap());
             Value::Arr(heavy_reasons(&snapshot(i.get("snapshot").unwrap()), &rules, &t).iter().map(reason).collect())
+        }
+        "migrate" => {
+            let mut saved = i.get("saved").unwrap().clone();
+            let changed = migrate_game_mode(&mut saved);
+            Value::Obj(vec![("changed".into(), Value::Bool(changed)), ("saved".into(), saved)])
+        }
+        "merge" => merge_settings(i.get("current").unwrap(), i.get("body").unwrap()),
+        "counters" => {
+            let lines = |k: &str| list(i.get(k)).iter().filter_map(Value::as_str).collect::<Vec<_>>();
+            let names = HashMap::from([(12, "game.exe".to_string())]);
+            let found = parse_gpu_counters(&lines("mem"), &lines("util"), &names);
+            Value::Arr(found.into_iter().map(|g| Value::Obj(vec![("name".into(), Value::Str(g.name)), ("vramMb".into(), Value::number(g.vram_mb)), ("gpuPct".into(), Value::number(g.gpu_pct))])).collect())
+        }
+        "logLine" => {
+            let why: Vec<Reason> = list(i.get("why"))
+                .iter()
+                .map(|r| Reason {
+                    app: r.get("app").and_then(Value::as_str).unwrap().to_string(),
+                    kind: if r.get("kind").and_then(Value::as_str) == Some("gpu") { "gpu" } else { "game" },
+                    value: r.get("value").and_then(Value::as_f64),
+                    limit: None,
+                    vram_mb: r.get("vramMb").and_then(Value::as_f64),
+                    seconds: None,
+                })
+                .collect();
+            let unloaded: Vec<String> = list(i.get("unloaded")).iter().filter_map(Value::as_str).map(str::to_string).collect();
+            Value::Str(game_log_line(&why, &unloaded, i.get("unloadOn") == Some(&Value::Bool(true))))
         }
         "detector" => {
             let mut detector = Detector::default();
@@ -132,5 +161,26 @@ fn a_folder_moves_and_its_links_follow() {
     assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
     assert_eq!(heavy_folder::suggest_heavy_dir(&dir.join("other/models"), &root), Some(dir.join("other")));
     assert_eq!(heavy_folder::suggest_heavy_dir(&root.join("models"), &root), None);
+    fs::remove_dir_all(&dir).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_socket_is_left_behind_and_a_relative_folder_keeps_the_files() {
+    use std::fs;
+    let dir = std::env::temp_dir().join(format!("kesherd-hv2-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let (root, to) = (dir.join("data"), dir.join("moved"));
+    fs::create_dir_all(root.join("engines")).unwrap();
+    fs::write(root.join("engines/a"), "x").unwrap();
+    let _socket = std::os::unix::net::UnixListener::bind(root.join("engines/s")).unwrap();
+    // The same folder, written from the current one.
+    let mut relative: std::path::PathBuf = std::env::current_dir().unwrap().components().skip(1).map(|_| "..").collect();
+    relative.push(to.strip_prefix("/").unwrap());
+    let mut log = Vec::new();
+    let left = heavy_folder::finish_pending(&root, &[("engines".to_string(), relative)], &mut |l| log.push(l));
+    assert!(left.is_empty(), "{log:?}");
+    assert_eq!(fs::read_to_string(root.join("engines/a")).unwrap(), "x");
+    assert!(!root.join("engines/s").exists());
     fs::remove_dir_all(&dir).unwrap();
 }

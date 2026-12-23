@@ -1,6 +1,7 @@
 //! The loopback HTTP/1.1 server: one request per connection, one thread each, at most `MAX_CONNECTIONS` at once.
 
 use std::io::{Read, Write};
+use std::path::PathBuf;
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
@@ -8,6 +9,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::launcher::LauncherStatus;
+use crate::web_files;
 use crate::protocol::{error_body, json_response, parse_request, status_json, MAX_CONNECTIONS, MAX_HEAD};
 use crate::routing::{error_json, route, Reply};
 use crate::websocket::{close_frame, status_reply_json};
@@ -22,17 +24,25 @@ pub struct ServiceStatus {
     pub(crate) pty: bool,
     /// The terminal sessions open now.
     pub(crate) ptys: AtomicUsize,
+    /// The built web files served under `/web/` (`--web-dir`).
+    web: Option<PathBuf>,
 }
 
 impl ServiceStatus {
     /// Started now, with this launcher's status.
     pub fn new(launcher: Arc<LauncherStatus>) -> Self {
-        ServiceStatus { started: Instant::now(), launcher, pty: false, ptys: AtomicUsize::new(0) }
+        ServiceStatus { started: Instant::now(), launcher, pty: false, ptys: AtomicUsize::new(0), web: None }
     }
 
     /// Lets `/v1/pty` run programs: only for `--allow-pty`.
     pub fn allow_pty(mut self) -> Self {
         self.pty = true;
+        self
+    }
+
+    /// Serves the files of `dir` under `/web/`: only for `--web-dir`.
+    pub fn web_dir(mut self, dir: PathBuf) -> Self {
+        self.web = Some(dir);
         self
     }
 
@@ -61,7 +71,7 @@ pub(crate) fn now_ms() -> u128 {
 const HEAD_TIME: Duration = Duration::from_secs(10);
 
 /// Reads the request head, up to `MAX_HEAD` bytes, within `HEAD_TIME`; with it, the bytes of the body that came along.
-fn read_head(stream: &mut TcpStream) -> Result<(Vec<u8>, Vec<u8>), String> {
+pub(crate) fn read_head(stream: &mut TcpStream) -> Result<(Vec<u8>, Vec<u8>), String> {
     let mut buf = Vec::with_capacity(1024);
     let mut chunk = [0u8; 1024];
     let deadline = Instant::now() + HEAD_TIME;
@@ -132,7 +142,17 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &
         early = rest;
         parse_request(&head)
     }) {
-        Ok(req) => route(&req, token),
+        Ok(req) => match route(&req, token) {
+            // Only after the browser and token checks let it through to "no such endpoint".
+            Reply::Json(404, _) if req.method == "GET" && req.path.starts_with(web_files::PREFIX) && status.web.is_some() => {
+                Reply::stream(move |stream, _, status| {
+                    if let Some(root) = &status.web {
+                        web_files::send(stream, root, &req.path);
+                    }
+                })
+            }
+            reply => reply,
+        },
         Err(_) => error_json(400, "bad request"),
     };
     match reply {

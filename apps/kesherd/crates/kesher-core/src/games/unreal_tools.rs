@@ -1,7 +1,8 @@
 //! Unreal's tools in the chat (K143), as unreal-tools.ts and unreal-level-tools.ts run them: a new phone project,
 //! `unreal_use_project`, the source files (list, read, write with its lint) and the level tools
 //! (`unreal_inspect_level`, `unreal_phone_budget`, `unreal_apply_material`). Not here yet: status, compile, Python,
-//! open, package, plugins and porting, the Niagara tools and the approval cards' previews. Library only, no endpoint.
+//! open, package, plugins and porting, the Niagara tools and the level tools' approval preview (the other previews are
+//! in [`preview`]). Library only, no endpoint.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -11,6 +12,8 @@ use super::mesh::skin::to_number;
 use super::unity_edit::{js, length, project_path, text};
 use super::unreal_checks::{lint_unreal_source, profile_level, profile_text, Phone};
 use super::unreal_install::{enable_unreal_mcp, read_project, Engine};
+use crate::agent::diff::make_diff;
+use crate::agent_rules::js_space;
 use crate::json::Value;
 
 const ROOTS: [&str; 3] = ["Source", "Config", "Content/Python"];
@@ -190,6 +193,45 @@ pub fn source_tool(project: Option<&Path>, tool: &str, input: &Value) -> Result<
         }
         other => Err(format!("unknown tool {other}")),
     }
+}
+
+/// What an approval card shows before one of these tools runs; `None` for a tool without one here. `project` is the
+/// chosen `.uproject` (or its folder) and `home` the user's folder.
+pub fn preview(tool: &str, input: &Value, project: Option<&Path>, home: &Path) -> Option<String> {
+    let said = |key: &str| text(input.get(key));
+    let shown = || project.map_or_else(|| "no project".to_string(), |p| p.display().to_string());
+    Some(match tool {
+        "unreal_create_project" => {
+            let folder = if matches!(input.get("folder"), None | Some(Value::Null)) { home.join("Unreal Projects").display().to_string() } else { said("folder") };
+            format!("New Unreal project {} in {folder}", said("name"))
+        }
+        "unreal_write_source" => {
+            let content = said("content");
+            let diff = project.and_then(|p| read_project(p).ok()).and_then(|p| project_path(&p.dir, &said("path"), &ROOTS).ok()).map(|(abs, rel)| {
+                let before = fs::read(&abs).ok().map(|b| String::from_utf8_lossy(&b).into_owned());
+                make_diff(&rel, before.as_deref(), &content)
+            });
+            diff.unwrap_or_else(|| format!("Write {} ({} characters)", said("path"), length(&content)))
+        }
+        "unreal_compile" => format!("Build.bat <project>Editor Win64 Development ({})", shown()),
+        "unreal_python" => {
+            let code = said("code");
+            let imports = code.split(['\n', '\r']).map(|l| l.trim_start_matches(js_space)).any(|l| {
+                l.starts_with("from unreal import") || l.strip_prefix("import unreal").is_some_and(|rest| !rest.starts_with(|c: char| c.is_ascii_alphanumeric() || c == '_'))
+            });
+            format!("Unreal Python:\n{}{}", if imports { "" } else { "import unreal\n" }, crate::engines::js::head(&code, 2000))
+        }
+        "unreal_open_editor" => format!("Open {} in Unreal", project.map_or_else(|| "(no project)".to_string(), |p| p.display().to_string())),
+        "unreal_package" => {
+            let target = if matches!(input.get("target"), None | Some(Value::Null)) { "windows".to_string() } else { said("target") };
+            format!("RunUAT BuildCookRun {target} ({})", shown())
+        }
+        "unreal_port_plugin" => {
+            let into = if input.get("install_to").and_then(Value::as_str) == Some("engine") { "engine's Marketplace folder" } else { "project's Plugins folder" };
+            format!("Rebuild the Unreal plugin {} for Unreal {} (RunUAT BuildPlugin) and install it into the {into} (the old one kept as a backup)", said("plugin"), said("engine"))
+        }
+        _ => return None,
+    })
 }
 
 /// What the level tools ask of the KesherAI Bridge.
