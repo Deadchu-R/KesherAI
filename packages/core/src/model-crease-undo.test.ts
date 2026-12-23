@@ -30,3 +30,24 @@ test("3D editor: undo takes back a crease", () => {
   apply(creased);
   assert.deepEqual(userData.kesherCreases, { keys: ["0|1"], n: 8, idx: 36 });
 });
+
+test("3D editor: a part with a smoothing modifier is not creased (the names would not fit its first shape)", () => {
+  const handler = /^\$\("creaseBtn"\)\.onclick = .*?^};$/ms.exec(source);
+  assert.ok(handler);
+  const mesh = {};
+  const said: string[] = [];
+  let changed = 0;
+  const click = (levels: number) => {
+    const button: { onclick?: () => void } = {};
+    new Function("$", "edgePick", "subdState", "msg", "T", "remember", "creasesOf", "setCreases", "showEdges", handler[0])(
+      () => button, { mesh, keys: new Set(["0|1"]) }, new Map([[mesh, { levels }]]), (m: string) => said.push(m), (_k: string, en: string) => en,
+      () => undefined, () => new Set(), () => changed++, () => undefined,
+    );
+    button.onclick!();
+  };
+  click(1);
+  assert.equal(changed, 0);
+  assert.match(said.at(-1)!, /modifier/);
+  click(0);
+  assert.equal(changed, 1);
+});
