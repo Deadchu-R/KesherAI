@@ -326,7 +326,9 @@ mod tests {
         let r = Repo::new("top");
         r.add(&r.root().join("t1"), "kesher/t1");
         let porcelain = String::from_utf8(git(&r.path(), &["worktree", "list", "--porcelain"], Instant::now() + MAX_TIME).unwrap()).unwrap();
-        let mut top = r.root().canonicalize().unwrap();
+        // Without Windows' `\\?\` prefix, under which `push("..")` would resolve at once.
+        let full = r.root().canonicalize().unwrap().display().to_string();
+        let mut top = std::path::PathBuf::from(full.strip_prefix(r"\\?\").unwrap_or(&full));
         for _ in 1..top.components().count() {
             top.push("..");
         }
