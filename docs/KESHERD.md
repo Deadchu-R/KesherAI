@@ -424,7 +424,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 built or was not checked. "Built" means the Rust library is in `kesher-core`; most of it is not yet connected, and
 starting programs, downloads and sending with keys often stays in TypeScript. Part built, and what is left:
 
-- K105: the choice of the next executor, the handoff notes (leak guard), Codex gates.
+- K105: the leak guard itself (the handoff notes take it from the caller) and the Codex gates (sensitivity words).
 - K129, K130, K131, K133: the parts that run programs, download or ask the running engine.
 - K136: the download job list (waits for K126).
 - K137: Unity's saved graph copies, offline change queue and sync, status, installs, the live window.
