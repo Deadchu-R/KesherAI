@@ -87,7 +87,17 @@ import { gateNoteText } from "../chat/gate-text";
 import { namedDocuments, splitAttachments } from "../attach-lines";
 import { isShortcut } from "../keyboard";
 import { LineIcon } from "../ui/Glyph";
+import { StatusCard } from "../StatusSurfaceShell";
+import { loadState } from "../status-surfaces-view";
+import { LeadLive } from "./LeadLive";
+import { ChipRow } from "../ui/ChipRow";
 import "./conversation.page.css";
+
+/**
+ * Parts many chat surfaces share. Named here so they load with the chat page, not with each surface's first open
+ * (they were in the first paint until it was slimmed; surfaces-budget.test.ts).
+ */
+export const CHAT_SURFACE_PARTS = [StatusCard, loadState, LeadLive, ChipRow];
 
 /** The first line of a guest's message in a shared chat (core shared-chat.ts guestMessage). */
 const GUEST_LABEL = /^\[Guest: ([^\]\n]{1,40})\]\n/;
