@@ -55,9 +55,9 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 921 source files; folders: chat-checks/ (5), gate/ (9), routes/ (157), server/ (19), travel/ (23)
+- `src/`: 933 source files; folders: chat-checks/ (5), gate/ (9), routes/ (158), server/ (19), travel/ (27)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
-- name groups: unity* (21), chat* (20), model* (18), disk* (16), video* (16), design* (15), claude* (14), inbox* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), task* (9), plugin* (8), browser* (7), engine* (7), gemini* (7), godot* (7), hub* (7), kesherd* (7), log* (7), comfy* (6), control* (6), cpu* (6)
+- name groups: unity* (21), chat* (20), model* (18), disk* (16), video* (16), design* (15), claude* (14), inbox* (14), research* (14), game* (12), unreal* (12), image* (9), kesherd* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), comfy* (6), control* (6), cpu* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
 - `server/`: server start-up and wiring
 
@@ -206,6 +206,7 @@ The local KesherAI server: model registry, chat and image routes, downloads, plu
 - `training.ts`: Training models from KesherAI (moved out of server.ts, board t49): a picture LoRA through ComfyUI's…
 - `translate.ts`: The Translate page (Hebrew ⇄ English, any text), on the computer and from the phone: KesherAI's…
 - `travel-page.ts`: The searches of the Travel page (`#/travel`, computer and phone), one route for each tab.
+- `travel-places.ts`: The saved places (travel/places.ts): `GET /api/travel/places`, `POST` `{ places: [...] }`, `PATCH`…
 - `travel-saved.ts`: The Travel page's Saved tab and its price trackings, every action a direct call…
 - `travel.ts`: Settings › Travel (computer and phone): GET says which keys are set (never the keys), the defaults…
 - `unity-scene.ts`: A Unity scene without Unity (SceneStandIn board): its scenes listed, one read for the stand-in, and…
@@ -277,9 +278,9 @@ The Provider interface and adapters for llama.cpp, LM Studio, Ollama, ComfyUI, O
 
 Types, zod schemas, branding and feature flags shared by every KesherAI package.
 
-- `src/`: 225 source files; folders: fixtures/ (0)
+- `src/`: 227 source files; folders: fixtures/ (0)
 - `index.ts`: `@kesher/shared` — types, schemas and configuration shared by every KesherAI package.
-- name groups: hub* (11), study* (11), task* (10), design* (7), gemini* (7), agent* (6), cluster* (5), inbox* (5), lead* (5), csharp* (4), phone* (4), claude* (3), media* (3), model* (3), provider* (3), relay* (3)
+- name groups: hub* (12), study* (11), task* (10), design* (7), gemini* (7), agent* (6), cluster* (5), inbox* (5), lead* (5), csharp* (4), phone* (4), claude* (3), media* (3), model* (3), provider* (3), relay* (3)
 
 ## packages/skills
 
@@ -371,7 +372,7 @@ Kesher Cloud hub: a thin always-on relay (Cloudflare Worker + one Durable Object
 - `store.ts`: What the hub keeps, behind one small interface: the Durable Object's SQLite in production… [DeviceRow, SessionRow, PairingRow]
 - `usage.ts`: The hub's storage budget, counted in memory: rows read and written per kind of store call… [FREE_DAILY, UsageCount, UsageSnapshot]
 - `web-push.ts`: Web Push from the hub… [PushSub, StoredPushSub, VapidKeys]
-- `worker.ts`: Kesher Cloud hub: the Worker entry.
+- `worker.ts`: Kesher Cloud hub: the Worker entry. [hubSetupStatus]
 
 ## apps/kesherd
 
@@ -381,8 +382,8 @@ Kesher Cloud hub: a thin always-on relay (Cloudflare Worker + one Durable Object
 
 The KesherAI interface. The desktop app shows it in a window; phones open it from the core server.
 
-- `src/`: 765 source files; folders: chat/ (44), engine/ (26), ide/ (24), pages/ (109), settings/ (70), ui/ (17)
-- name groups: study* (35), model* (14), media* (11), travel* (11), phone* (10), plugin* (10), research* (8), chat* (7), control* (7), scene* (7), agent* (6), blueprint* (6), disk* (6), remote* (6), app* (5), design* (5), mcp* (5), page* (5), task* (5), browser* (4), code* (4), connector* (4), api* (3), category* (3), computer* (3)
+- `src/`: 777 source files; folders: chat/ (44), engine/ (26), ide/ (24), pages/ (109), settings/ (72), ui/ (17)
+- name groups: study* (35), model* (14), travel* (13), media* (11), phone* (10), plugin* (10), research* (8), chat* (7), control* (7), scene* (7), agent* (6), blueprint* (6), disk* (6), remote* (6), app* (5), design* (5), mcp* (5), page* (5), task* (5), browser* (4), code* (4), computer* (4), connector* (4), api* (3), category* (3)
 
 ## Other
 
