@@ -2316,3 +2316,29 @@ Not the full scan: that one is still due.
   unref'ed and cleared, log names are checked against the folder's list, one `existsSync` in a model route).
 - Read, no finding: `routes/phone-log.ts`, `routes/mini-apps.ts`, `wake-on-lan.ts`.
 - Left: the hand review of the rest of the lines added since 0.6.640.
+
+## Scan (2026-12-23): since release 0.6.640 (666204993..25b5fa682, to 0.6.680)
+
+Scope: about 600 files. `pnpm scan:diff --since 666204993` (18 pattern findings, none real, see above). Read by hand:
+the changed routes, the hub Worker (hub.ts, mcp.ts, oauth.ts, diag.ts), quick answers, Codex and Claude runs, the Batch
+API, kesherd search and launch, worktree cleanup, mini-apps, phone logs, wake-on-LAN and the connector's writes.
+Not read line by line: most of apps/web, inbox-runner.ts (only calls that touch files, git, processes or timers),
+packages/shared, taint.ts, takeover.ts, the Android and watch apps and the Rust code.
+
+- **Fixed (high): a Codex quick answer could read files.** `codex exec --sandbox read-only` blocks writes, not reads,
+  and `/v1/ask` takes questions from outside programs. A command or MCP call now stops the run and drops its text
+  (the command may have started; its output is not returned). Test in codex-exec.test.ts.
+- **Fixed (medium): a Claude quick answer loaded the user's MCP servers** (`--tools ""` covers built-in tools only;
+  reproduced with a local MCP server). Now `--strict-mcp-config`.
+- **Fixed (medium): another device could turn on `hub.sendProviders`**, which sends the API keys to the phones seen
+  then. Turning it on is local only now; off works from anywhere.
+- **Fixed (low, privacy): the chat's `quick_ask` sent a key or personal data to a provider with no card.** It asks first.
+- **Fixed (low): a held or synced work-list item that joined an open design task was counted as added.**
+- **Fixed (low, data): `phoneUseReport` could write over `askPhoneUse`** (one file, no lock).
+- Open (low): the hub counts no `connector_answer` frame from a PC while it waits on that PC, matching id or not;
+  `PUT /api/settings` applies some `quickAsk` fields in memory before a later one is refused.
+- Performance: the new server timers are unref'ed and cleared on close (health, batch, night self-check and watchdog);
+  one `existsSync` in a model-download path. No timing measurements were taken.
+- `pnpm release:check` also reports one commit address in the history that is not a no-reply address (not changed: the
+  history is not rewritten without the owner).
+
