@@ -202,11 +202,11 @@ mod unix {
 }
 
 #[cfg(unix)]
-use unix::kill_tree;
+pub(crate) use unix::kill_tree;
 
 /// Windows: `taskkill /T` ends the program and what it started; closing the pseudo console ends what is left on it.
 #[cfg(windows)]
-fn kill_tree(leader: u32) {
+pub(crate) fn kill_tree(leader: u32) {
     let system = std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into());
     let _ = std::process::Command::new(PathBuf::from(system).join("System32").join("taskkill.exe"))
         .args(["/T", "/F", "/PID", &leader.to_string()])
