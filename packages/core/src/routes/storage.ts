@@ -3,8 +3,9 @@ import { stat, unlink } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
+import { walkStorageInKesherd } from "../kesherd-runs.js";
 import { ensureFfmpeg } from "../ffmpeg.js";
-import { moveToTrash, parseDuration, playsToEnd, Storage, type CompressedOriginal, type StorageFile } from "../storage.js";
+import { moveToTrash, parseDuration, playsToEnd, Storage, type CompressedOriginal, type StorageFile, userFolders } from "../storage.js";
 import { findGamesAndStoreApps } from "../pc-games.js";
 import { cleanSpotsNow, measureSpots } from "../pc-clean.js";
 import { driveFor, listDrives } from "../drives.js";
@@ -67,7 +68,9 @@ export async function storageRoutes(app: FastifyInstance, s: KesherServices): Pr
       compress.done = compress.done.slice(0, 100);
     })().finally(() => (adopting = undefined)));
   const scan = async () => {
-    const r = await storage.scan();
+    // The walk in kesherd when it is on; the cards are built in the child process either way.
+    const inKesherd = s.config.kesherd?.enabled === true;
+    const r = await storage.scan(inKesherd ? async () => walkStorageInKesherd(s, await userFolders()) : undefined);
     void adopt();
     return r;
   };

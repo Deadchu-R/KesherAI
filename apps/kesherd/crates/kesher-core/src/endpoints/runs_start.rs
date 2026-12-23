@@ -8,6 +8,7 @@ use crate::model_scan::{parse_folders, scan};
 use crate::protocol::{error_body, Request};
 use crate::routing::{error_json, Endpoint, Reply};
 use crate::runs::RUNS;
+use crate::storage_walk;
 
 pub(super) static ENDPOINT: Endpoint = Endpoint::post("/v1/runs", accept);
 
@@ -43,6 +44,10 @@ fn start(body: &[u8]) -> (u16, String) {
             Ok(folders) => RUNS.start("dupes", move |control| dupes::scan(&folders, dupes::LIMITS, control)),
             Err(message) => return (400, error_body(message)),
         },
+        Some("storage-walk") => match storage_walk::parse(&body) {
+            Ok(folders) => RUNS.start("storage-walk", move |control| storage_walk::scan(&folders, storage_walk::LIMITS, control)),
+            Err(message) => return (400, error_body(message)),
+        },
         _ => return (400, error_body("no such kind of run")),
     };
     match run {
@@ -57,7 +62,7 @@ mod tests {
 
     #[test]
     fn what_is_refused() {
-        for bad in ["", "[]", "{}", r#"{"kind":"run","program":"sh"}"#, r#"{"kind":"disk-index"}"#, r#"{"kind":"disk-index","root":"."}"#, r#"{"kind":"model-scan","folders":["/"]}"#, r#"{"kind":"big-folders","roots":[]}"#, r#"{"kind":"dupes","folders":["x"]}"#] {
+        for bad in ["", "[]", "{}", r#"{"kind":"run","program":"sh"}"#, r#"{"kind":"disk-index"}"#, r#"{"kind":"disk-index","root":"."}"#, r#"{"kind":"model-scan","folders":["/"]}"#, r#"{"kind":"big-folders","roots":[]}"#, r#"{"kind":"dupes","folders":["x"]}"#, r#"{"kind":"storage-walk","folders":[]}"#] {
             assert_eq!(start(bad.as_bytes()).0, 400, "{bad}");
         }
     }

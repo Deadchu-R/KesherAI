@@ -22,8 +22,8 @@
 //! - [`pty`]: programs in pseudo-terminals (`/v1/pty`, only with `--allow-pty`).
 //! - [`log_patterns`]: the smart log reader's patterns of one file (`/v1/log-patterns`), read-only.
 //! - [`routing`]: which answer a request gets.
-//! - [`runs`]: long work that lives in kesherd, followed by number (`/v1/runs`); [`model_scan`], [`disk_index`], [`big_folders`] and
-//!   [`dupes`] are its kinds.
+//! - [`runs`]: long work that lives in kesherd, followed by number (`/v1/runs`); [`model_scan`], [`disk_index`], [`big_folders`],
+//!   [`dupes`] and [`storage_walk`] are its kinds.
 //! - [`search`]: the text search in a folder (`/v1/folder-search`), the first work moved from the app's server.
 //! - [`chat_search`]: the ranking of the search across chats (`/v1/chat-search`), read-only; [`gzip`] reads its big files.
 //! - [`sessions_usage`]: the token counts of Claude Code's session files (`/v1/sessions-usage`), read-only.
@@ -74,6 +74,7 @@ pub mod json;
 pub mod state;
 mod store_files;
 pub mod store;
+pub mod storage_walk;
 pub mod tasks;
 mod unity;
 pub mod web_files;

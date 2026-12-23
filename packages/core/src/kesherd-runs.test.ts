@@ -9,8 +9,9 @@ import { KesherConfigSchema } from "./config.js";
 import { scanBigFolders } from "./big-folders.js";
 import { findDuplicates } from "./disk-dupes.js";
 import { buildIndex } from "./disk-index.js";
-import { buildIndexInKesherd, findDuplicatesInKesherd, scanBigFoldersInKesherd, scanComputerInKesherd } from "./kesherd-runs.js";
+import { buildIndexInKesherd, findDuplicatesInKesherd, scanBigFoldersInKesherd, scanComputerInKesherd, walkStorageInKesherd } from "./kesherd-runs.js";
 import { scanComputer } from "./model-scan.js";
+import { Storage, userFolders } from "./storage.js";
 import type { KesherServices } from "./services.js";
 
 const TOKEN = "test-token-0123456789";
@@ -48,6 +49,7 @@ test("a run in kesherd: nothing while it is off, and any answer it cannot use le
   assert.equal(await scanComputerInKesherd(services({ enabled: false }), home, {}), undefined);
   assert.equal(await scanBigFoldersInKesherd(services({ enabled: false }), [{ label: "h", path: home }]), undefined);
   assert.equal(await findDuplicatesInKesherd(services({ enabled: false }), [home]), undefined);
+  assert.equal(await walkStorageInKesherd(services({ enabled: false }), [{ name: "Desktop", path: home }]), undefined);
   assert.equal(asked, 0);
   for (const bad of [[[429, "{}"]], [[200, "{}"]], [[200, '{"run":1}'], [200, '{"state":"failed","models":[]}']], [[200, '{"run":1}'], [404, "{}"]]] as Array<Array<[number, string]>>) {
     answers = bad;
@@ -144,4 +146,28 @@ test("the model scan: kesherd's run finds what the app's scan finds", { skip: !p
   assert.ok(dupes);
   assert.equal(dupes.groups.length, 1);
   assert.deepEqual({ ...dupes, at: "", ms: 0 }, { ...dupesHere, at: "", ms: 0 });
+
+  // Storage: the cards from kesherd's walk are the cards of the app's own walk.
+  const person = join(dir, "person");
+  const sized = async (path: string, bytes: number) => {
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, "x");
+    await truncate(path, bytes);
+  };
+  await sized(join(person, "Downloads", "setup.exe"), 10);
+  await sized(join(person, "Downloads", "a.pdf"), 20);
+  await sized(join(person, "Videos", "clip.mov"), 400 * 1024 * 1024);
+  await sized(join(person, "Videos", "clip.compressed.mp4"), 30);
+  await sized(join(person, "Pictures", "צילום מסך 1.png"), 40);
+  await sized(join(person, "Documents", "game", "project.godot"), 50);
+  await sized(join(person, "Documents", "game", "one.bin"), 3 * 1024 * 1024);
+  await sized(join(person, "Desktop", "one.bin"), 3 * 1024 * 1024);
+  await sized(join(person, "Desktop", "node_modules", "skipped.bin"), 60);
+  const listing = await walkStorageInKesherd(s, await userFolders(person));
+  assert.ok(listing);
+  const fromKesherd = await new Storage(person).scanHere(listing);
+  const fromApp = await new Storage(person).scanHere();
+  assert.deepEqual({ ...fromKesherd.result, at: "" }, { ...fromApp.result, at: "" });
+  assert.deepEqual(new Map(fromKesherd.files), new Map(fromApp.files));
+  assert.deepEqual(fromKesherd.found, fromApp.found);
 });

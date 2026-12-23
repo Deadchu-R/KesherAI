@@ -570,7 +570,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K78 | 4 | - | programs (D5) |
 | K79 | 2 | image codecs | - |
 | K101 | 1.5 | - | training jobs (D5) |
-| K80 | 4 | - | part built: the drive index is the `disk-index` run; the other scans and routes remain |
+| K80 | 4 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`); the other drives' walk, the routes and everything that deletes or writes remain |
 | K81 | 5 | - | programs, settings (D3) |
 | K82 | 5 | - | settings (D3), restart the app |
 | K83 | 6 | - | capture and input stay in the app (D4) |
@@ -947,7 +947,7 @@ estimates. Used by `POST /api/models/scan`. It reads file names and sizes (and O
 **Second kind, `disk-index`** (K80's file part): the disk manager's walk of a drive (`disk_index.rs`, 8 folders at
 once), with progress and cancel; the app saves the index as before. Windows' fast MFT scanner stays in the app (it is a
 program). The folder path is the only argument; the limits are fixed (15 minutes, 6 million entries). Not moved: the
-storage walk.
+storage walk (built since, below).
 
 **Third kind, `big-folders`** (K80): PC Health's "what's big" scan (`big_folders.rs`); the app names the places
 (`scanRoots` and `wholeDriveRoots`), kesherd counts them as `scanBigFolders` does and answers `scan`; the app adds
@@ -958,6 +958,13 @@ storage walk.
 also has `step`. Fixed limits: 10 folders, none a drive's root; files of 1 MB and more; 300,000 files; 10 minutes; 300
 groups. Its SHA-256 is our own code (no crate), slower than Node's on large files. Deleting and linking stay in the app,
 which checks every copy again.
+
+**Fifth kind, `storage-walk`** (K80): the walk of the person's own folders behind PC Health's Storage
+(`storage_walk.rs`). The app names the folders (finding them on Windows takes PowerShell, so that stays in the app);
+kesherd counts every file and answers `walk`: the totals, and only the files the cards can use (150 largest of each
+kind, 1 MB and more, videos, Downloads, screenshots). The child process builds the cards and compares the copies as
+before. Fixed limits: 45 seconds, 600,000 entries, 12 folders, 200,000 answered files. Not moved: the walk of the
+other drives (`drive-scan.ts`).
 
 ## Route event-loop stalls (K4)
 

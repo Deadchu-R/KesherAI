@@ -21,7 +21,7 @@ import type { IndexProgress, DiskIndex } from "./disk-index.js";
 import type { BigFoldersScan, ScanProgress, ScanRoot } from "./big-folders.js";
 import type { SweepResult } from "./temp-janitor.js";
 import type { DupeProgress, DupeResult } from "./disk-dupes.js";
-import type { DriveWalkResult, StorageWalk } from "./storage.js";
+import type { DriveWalkResult, StorageListing, StorageWalk } from "./storage.js";
 import type { LocalDrive } from "./drives.js";
 
 /** A job and its (JSON-able) inputs. */
@@ -31,7 +31,7 @@ export type HeavyJob =
   | { kind: "diskIndex"; root: string; maxMs?: number; maxEntries?: number; concurrency?: number; mft?: { binary: string; dir: string; watchMinutes?: number } }
   | { kind: "bigFolders"; roots: ScanRoot[]; maxMs?: number; maxDepth?: number }
   | { kind: "dupes"; folders: string[]; minBytes?: number; maxMs?: number }
-  | { kind: "storage"; home: string }
+  | { kind: "storage"; home: string; listing?: StorageListing }
   | { kind: "drives"; home: string; drives: LocalDrive[]; kesherDirs?: string[]; allRoots?: string[] };
 
 /** What each job answers. */

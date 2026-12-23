@@ -28,6 +28,7 @@ fn accept(req: &Request) -> Reply {
             "disk-index" => (None, result.map(|r| ("index", r))),
             "big-folders" => (None, result.map(|r| ("scan", r))),
             "dupes" => (None, result.map(|r| ("dupes", r))),
+            "storage-walk" => (None, result.map(|r| ("walk", r))),
             _ => (result, None),
         };
         let mut answer = vec![

@@ -10,6 +10,7 @@ import type { DiskIndex, IndexProgress } from "./disk-index.js";
 import type { DupeProgress, DupeResult } from "./disk-dupes.js";
 import { computerFolders, type FoundModel, type ModelFolder } from "./model-scan.js";
 import type { KesherServices } from "./services.js";
+import type { FileKind, StorageListing } from "./storage.js";
 
 type Services = Pick<KesherServices, "config" | "paths" | "kesherd">;
 
@@ -41,6 +42,7 @@ interface RunAnswer {
   scan?: unknown;
   dupes?: unknown;
   step?: unknown;
+  walk?: unknown;
 }
 
 /**
@@ -136,4 +138,31 @@ export async function findDuplicatesInKesherd(s: Services, folders: string[], on
   });
   const found = answer?.dupes as Omit<DupeResult, "at" | "folders"> | undefined;
   return Array.isArray(found?.groups) ? { at, folders: roots, ...found } : undefined;
+}
+
+/** What `storage-walk` answers: each file as `[path, bytes, mtime, folder's index, in a project]`. */
+interface WalkAnswer {
+  files: Array<[string, number, number, number, boolean]>;
+  kinds: Record<FileKind, number>;
+  folders: number[];
+  partial: boolean;
+}
+
+/**
+ * The walk of {@link import("./storage.js").Storage.scanHere}, run in kesherd.
+ *
+ * @param s - The services (settings, data folder, the desktop app's kesherd).
+ * @param folders - The person's own folders ({@link import("./storage.js").userFolders}).
+ * @returns The listing; undefined when the app must walk itself.
+ */
+export async function walkStorageInKesherd(s: Services, folders: Array<{ name: string; path: string }>): Promise<StorageListing | undefined> {
+  if (s.config?.kesherd?.enabled !== true || !folders.length || !folders.every((f) => tidy(f.path))) return undefined;
+  const walk = (await runInKesherd(s, { kind: "storage-walk", folders }))?.walk as WalkAnswer | undefined;
+  if (!Array.isArray(walk?.files)) return undefined;
+  return {
+    folders: folders.map((f, i) => ({ name: f.name, bytes: walk.folders[i] ?? 0 })),
+    kinds: walk.kinds,
+    files: walk.files.map(([path, bytes, mtime, i, inProject]) => ({ path, bytes, mtime, folder: folders[i]?.name ?? "", ...(inProject ? { inProject: true as const } : {}) })),
+    partial: walk.partial,
+  };
 }

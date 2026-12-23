@@ -47,7 +47,7 @@ async function run(job: HeavyJob): Promise<unknown> {
       return findDuplicates(folders, { ...o, onProgress });
     }
     case "storage":
-      return new Storage(job.home).scanHere();
+      return new Storage(job.home).scanHere(job.listing);
     case "drives":
       return new Storage(job.home).scanDrivesHere(job.drives, { ...(job.kesherDirs ? { kesherDirs: job.kesherDirs } : {}), ...(job.allRoots ? { allRoots: job.allRoots } : {}) }, cancelled.signal);
   }

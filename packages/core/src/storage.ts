@@ -272,6 +272,14 @@ export interface CompressedOriginal {
   bytes: number;
 }
 
+/** The person's folders as walked elsewhere (kesherd): every file counted, those the cards can use listed. */
+export interface StorageListing {
+  folders: Array<{ name: string; bytes: number }>;
+  kinds: Record<FileKind, number>;
+  files: Found[];
+  partial: boolean;
+}
+
 /** A scan of the person's folders with what it remembered, as the child process answers it (JSON-able). */
 export interface StorageWalk {
   result: StorageScan;
@@ -283,7 +291,7 @@ export interface StorageWalk {
 }
 
 /** A file found by the walk. */
-type Found = { path: string; bytes: number; mtime: number; folder: string; inProject?: true };
+export type Found = { path: string; bytes: number; mtime: number; folder: string; inProject?: true };
 
 /** A drives scan as the child process answers it (JSON-able). */
 export interface DriveWalkResult {
@@ -331,17 +339,18 @@ export class Storage {
    * walk and the duplicates' hashing stalled the server's event loop. It does not wait behind the queued background
    * jobs, and runs at the normal priority: the person is waiting for it.
    */
-  scan(): Promise<StorageScan> {
-    this.scanning ??= this.scanApart().finally(() => {
+  scan(walker?: () => Promise<StorageListing | undefined>): Promise<StorageScan> {
+    this.scanning ??= this.scanApart(walker).finally(() => {
       this.scanning = undefined;
       this.added = undefined;
     });
     return this.scanning;
   }
 
-  private async scanApart(): Promise<StorageScan> {
+  private async scanApart(walker?: () => Promise<StorageListing | undefined>): Promise<StorageScan> {
     this.added = new Map();
-    const walk = await runHeavy({ kind: "storage", home: this.home }, { now: true });
+    const listing = await walker?.();
+    const walk = await runHeavy({ kind: "storage", home: this.home, ...(listing ? { listing } : {}) }, { now: true });
     this.files = new Map([...walk.files, ...this.added]);
     this.found = walk.found;
     // A pair known from before keeps its "checked".
@@ -350,11 +359,15 @@ export class Storage {
     return walk.result;
   }
 
-  /** The scan itself, in this process: what the child of {@link Storage.scan} runs, on a new Storage. */
-  async scanHere(): Promise<StorageWalk> {
+  /**
+   * The scan itself, in this process: what the child of {@link Storage.scan} runs, on a new Storage.
+   *
+   * @param listing - The walk, when it was done already; then only the cards are built.
+   */
+  async scanHere(listing?: StorageListing): Promise<StorageWalk> {
     const started = Date.now();
-    const folders = await userFolders(this.home);
-    const all: Found[] = [];
+    const folders = listing ? [] : await userFolders(this.home);
+    const all: Found[] = listing?.files ?? [];
     let seen = 0;
     let partial = false;
     const totals = new Map<string, number>();
@@ -411,8 +424,8 @@ export class Storage {
         }
       }),
     );
-    const kinds: Record<FileKind, number> = { video: 0, image: 0, audio: 0, document: 0, archive: 0, other: 0 };
-    for (const f of all) kinds[fileKind(f.path)] += f.bytes;
+    const kinds: Record<FileKind, number> = listing?.kinds ?? { video: 0, image: 0, audio: 0, document: 0, archive: 0, other: 0 };
+    if (!listing) for (const f of all) kinds[fileKind(f.path)] += f.bytes;
     const bySize = [...all].sort((a, b) => b.bytes - a.bytes);
     const top = Object.fromEntries((Object.keys(kinds) as FileKind[]).map((k) => [k, bySize.filter((f) => fileKind(f.path) === k).slice(0, 150).map((f) => this.remember(f.path, f.bytes, f.mtime, f.inProject))])) as Record<FileKind, StorageFile[]>;
     const now = Date.now();
@@ -439,7 +452,7 @@ export class Storage {
       card("compress-videos", bySize.filter((f) => fileKind(f.path) === "video" && f.bytes >= 300 * MB && !/\.compressed[.-]/i.test(f.path) && !done.has(f.path))),
       card("duplicates", await this.duplicates(bySize, started)),
     ].filter((c) => c.files.length > 0);
-    const result: StorageScan = { at: new Date().toISOString(), kinds, folders: folders.map((f) => ({ name: f.name, bytes: totals.get(f.name) ?? 0 })), top, cards, partial };
+    const result: StorageScan = { at: new Date().toISOString(), kinds, folders: listing?.folders ?? folders.map((f) => ({ name: f.name, bytes: totals.get(f.name) ?? 0 })), top, cards, partial: listing?.partial ?? partial };
     return { result, files: [...this.files], found: this.found, pairs: [...this.compressed] };
   }
 
