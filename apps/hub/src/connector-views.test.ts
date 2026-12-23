@@ -7,7 +7,9 @@ import { MCP_APP_MIME, VIEWS, VIEW_URIS } from "./connector-views.js";
 class Node_ {
   attrs: Record<string, string> = {};
   children: Node_[] = [];
-  handlers: Array<(e: { currentTarget: Node_ }) => void> = [];
+  handlers: Array<(e: { currentTarget: Node_; key?: string }) => void> = [];
+  events: Record<string, (e: { key?: string }) => void> = {};
+  checked = false;
   className = "";
   disabled = false;
   value = "";
@@ -32,8 +34,9 @@ class Node_ {
   replaceChildren(...c: Node_[]) {
     this.children = c;
   }
-  addEventListener(_t: string, fn: (e: { currentTarget: Node_ }) => void) {
+  addEventListener(t: string, fn: (e: { currentTarget: Node_; key?: string }) => void) {
     this.handlers.push(fn);
+    this.events[t] = fn as (e: { key?: string }) => void;
   }
   /** Every node below, this one included. */
   all(): Node_[] {
@@ -74,6 +77,8 @@ function runView(uri: string, host: (method: string, params: Record<string, unkn
     root,
     /** The host sends the tool's result to the page. */
     result: (structuredContent: unknown) => listeners.forEach((l) => l({ source: parentWin, data: { jsonrpc: "2.0", method: "ui/notifications/tool-result", params: { structuredContent } } })),
+    /** The host says what the tool was called with. */
+    toolInput: (args: Record<string, unknown>) => listeners.forEach((l) => l({ source: parentWin, data: { jsonrpc: "2.0", method: "ui/notifications/tool-input", params: { arguments: args } } })),
     /** Presses the button whose label matches. */
     press: (label: RegExp) => {
       const b = app.all().find((n) => n.tag === "button" && label.test(n.textContent))!;
@@ -215,4 +220,93 @@ test("updates view: Install when free, and Update now only after a second tap, c
   assert.deepEqual(labels(), ["Install when free", "Check again"], "work that cannot be cut off: no Update now");
   page.result({ pc: "Desk", ok: false, error: "This PC does not let Claude read." });
   assert.match(page.app.textContent, /does not let Claude read/);
+});
+
+const timed = (category: string, estMinutes: number) => ({ category, open: 1, estMinutes, highMinutes: estMinutes * 2, tasks: 1, taskMinutes: estMinutes, itemMinutes: 0, items: { S: 0, M: 0, L: 0 }, variance: 100, p90Sum: estMinutes * 2, waiting: 0 });
+const plan = { at: Date.UTC(2026, 11, 24, 7), categories: ["1"], summary: [{ he: "אפשר לעמוד בזה", en: "It can be met" }], assumptions: [{ he: "הנחה", en: "An assumption" }] };
+
+/** A board with two timed categories; `answer` plays the PC for the deadline question. */
+async function board(locale: string, answer: () => unknown) {
+  const calls: Array<{ name: string; arguments: Record<string, unknown> }> = [];
+  const v = runView(VIEW_URIS.board, (m, p) => {
+    if (m === "ui/initialize") return { hostContext: { locale } };
+    if (m !== "tools/call") return {};
+    calls.push(JSON.parse(JSON.stringify(p)));
+    return answer();
+  });
+  await v.flush();
+  v.result({ pc: "Desk", tasks: [], categoryEta: [timed("1", 30), timed("other", 60)] });
+  const find = (tag: string, type?: string) => v.app.all().filter((n) => n.tag === tag && (!type || n.attrs.type === type));
+  return {
+    ...v,
+    calls,
+    boxes: () => find("input", "checkbox"),
+    tick: (n: number) => {
+      const box = find("input", "checkbox")[n]!;
+      box.checked = !box.checked;
+      box.events.change!({});
+    },
+    type: (words: string) => {
+      const field = find("input", "text")[0]!;
+      field.value = words;
+      field.events.input!({});
+      return field;
+    },
+  };
+}
+
+test("board view: ticking categories sums the set, and a deadline asks the PC for its plan", async () => {
+  const v = await board("en", () => ({ content: [], structuredContent: { deadlinePlan: plan } }));
+  assert.equal(v.boxes().length, 2);
+  assert.match(v.app.textContent, /Total.*~1 h 30 min/);
+  v.tick(1);
+  assert.match(v.app.textContent, /Selected 1: other.*~1 h/);
+  v.tick(0);
+  v.tick(1);
+  v.type("by tomorrow 9:00").events.keydown!({ key: "Enter" });
+  await v.flush();
+  assert.deepEqual(v.calls, [{ name: "kesher_tasks", arguments: { deadline: "by tomorrow 9:00", categories: "1", device: "Desk" } }]);
+  assert.match(v.app.textContent, /By .*It can be met.*Assumptions:.*An assumption/);
+  v.tick(1);
+  assert.doesNotMatch(v.app.textContent, /It can be met/, "a changed set drops the old plan");
+  v.press(/Check deadline/);
+  await v.flush();
+  assert.equal(v.calls.at(-1)!.arguments.categories, "1,other");
+});
+
+test("board view: Hebrew, words that are no deadline, an older PC and a refusal", async () => {
+  let reply: unknown = { content: [], structuredContent: { deadlinePlan: { categories: [], summary: [], assumptions: [] } } };
+  const v = await board("he", () => reply);
+  const ask = async (words: string) => {
+    v.type(words);
+    v.press(/בדוק מועד/);
+    await v.flush();
+    return v.app.textContent;
+  };
+  assert.match(await ask("מתישהו"), /לא זוהה מועד/);
+  reply = { content: [], structuredContent: { deadlinePlan: plan } };
+  assert.match(await ask("עד מחר בבוקר"), /אפשר לעמוד בזה.*הנחות:.*הנחה/);
+  reply = { content: [], structuredContent: {} };
+  assert.match(await ask("עד מחר"), /לעדכן את KesherAI/);
+  reply = { isError: true, content: [{ type: "text", text: "The PC is offline." }] };
+  assert.match(await ask("עד מחר בבוקר"), /The PC is offline\./);
+});
+
+test("board view: 44px targets and no fixed widths for the set and the deadline", () => {
+  const { html } = VIEWS.find((x) => x.uri === VIEW_URIS.board)!;
+  assert.match(html, /label\.pick\{[^}]*min-height:44px/);
+  assert.match(html, /input\.when\{[^}]*width:100%;min-width:0;min-height:44px/);
+  assert.match(html, /button\.check\{min-height:44px\}/);
+});
+
+test("board view: Claude's own set and deadline open the card with them", async () => {
+  const v = runView(VIEW_URIS.board, (m) => (m === "ui/initialize" ? { hostContext: { locale: "en" } } : {}));
+  await v.flush();
+  v.toolInput({ categories: "1, other", deadline: "in 3 hours" });
+  v.result({ pc: "Desk", tasks: [], categoryEta: [timed("1", 30), timed("other", 60)], deadlinePlan: { ...plan, categories: ["1", "other"] } });
+  assert.equal(v.app.all().find((n) => n.attrs.type === "text")!.attrs.value, "in 3 hours");
+  assert.equal(v.app.all().filter((n) => n.attrs.type === "checkbox" && "checked" in n.attrs).length, 2);
+  assert.match(v.app.textContent, /Selected 2.*It can be met/);
+  v.result({ pc: "Desk", tasks: [], categoryEta: [timed("1", 30), timed("other", 60)] });
+  assert.equal(v.app.all().filter((n) => n.attrs.type === "checkbox" && "checked" in n.attrs).length, 2, "from the call's own words");
 });

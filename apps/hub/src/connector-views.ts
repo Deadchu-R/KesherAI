@@ -47,6 +47,10 @@ ol.steps{margin:0;padding-inline-start:20px;display:flex;flex-direction:column;g
 pre.pre{margin:0;padding:8px 10px;background:var(--bg);border:1px solid var(--line);border-radius:9px;font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:200px;overflow:auto}
 .note{background:var(--c-wait-bg);color:var(--warn);border-radius:9px;padding:6px 10px;font-size:12.5px}
 button.danger{color:var(--bad)}
+label.pick{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}label.pick input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--acc)}
+label.pick span,.wrap{min-width:0;overflow-wrap:anywhere}
+input.when{font:inherit;font-size:16px;width:100%;min-width:0;min-height:44px;padding:5px 11px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+button.check{min-height:44px}
 @media (max-width:600px){button,select{min-height:44px}}
 `;
 
@@ -100,34 +104,82 @@ function boot(name,onResult){root=document.getElementById("app");
  rpc("ui/initialize",{protocolVersion:"2026-01-26",appInfo:{name:name,version:"1.0.0"},appCapabilities:{}}).then(function(r){ctx(r&&r.hostContext);notify("ui/notifications/initialized")},function(){notify("ui/notifications/initialized")})}
 `;
 
-/** The task board: rows with status chips and Run / Queue / Stop / Assign, which call kesher_task_action through the host. */
+/**
+ * The task board: rows with status chips and Run / Queue / Stop / Assign, which call kesher_task_action through the host.
+ * Above them the time left per category: tick a set for its sum, and type a deadline for the PC's plan (kesher_tasks).
+ */
 const BOARD_JS = `
 var ROUGH=${JSON.stringify(ROUGH_WORK)},MARK=${JSON.stringify(ROUGH_MARK)};
 var CATS=${JSON.stringify(Object.fromEntries(TASK_CATEGORIES.map((c) => [c, { he: categoryLabel(c, true), en: categoryLabel(c, false) }])))};
 function catName(c){return Object.prototype.hasOwnProperty.call(CATS,c)?T(CATS[c].he,CATS[c].en):c==="other"?T("אחר","other"):c}
 function refresh(){callTool("kesher_tasks",lastArgs).then(function(r){render(r.sc)},function(){})}
+/* The ticked categories, the typed deadline and the PC's plan for them: kept across redraws. */
+var picked=Object.create(null),when="",answer=null,asking=false,askNo=0,paintNow=null;
+var PARTS=["estMinutes","variance","p90Sum","tasks","taskMinutes","itemMinutes","waiting"];
+function addUp(rows){var sum={estMinutes:0,variance:0,p90Sum:0,taskMinutes:0,tasks:0,itemMinutes:0,items:{S:0,M:0,L:0},waiting:0};
+ rows.forEach(function(c){if(c.items){PARTS.forEach(function(k){sum[k]+=c[k]||0});["S","M","L"].forEach(function(k){sum.items[k]+=c.items[k]||0})}});
+ sum.highMinutes=Math.round(Math.max(sum.estMinutes,Math.min(sum.p90Sum,sum.estMinutes+1.2816*Math.sqrt(sum.variance))));return sum}
+function rangeText(name,c){return [iso(name),minText(c)||T("אין מה לתזמן","nothing to time"),c.highMinutes?T("90% תוך ","90% within ")+minText({estMinutes:c.highMinutes}):""].filter(Boolean).join(" · ")}
+function partLines(c){var n=c.items.S+c.items.M+c.items.L,out=[];
+ if(c.tasks)out.push(h("div",{"class":"mut wrap",text:T("נמדד: "+c.tasks+" משימות בלוח","Measured: "+c.tasks+" board tasks")+" · "+minText({estMinutes:c.taskMinutes})}));
+ if(n)out.push(h("div",{"class":"mut wrap",text:T("לפי גודל: "+n+" פריטים בלי משימה","By size: "+n+" items with no task")+" · "+minText({estMinutes:c.itemMinutes})+" "+iso("("+["S","M","L"].filter(function(k){return c.items[k]}).map(function(k){return k+" "+c.items[k]}).join(", ")+")")}));
+ if(c.waiting)out.push(h("div",{"class":"mut wrap",text:T("מחכים לך: "+c.waiting+" פריטים (לא בזמן)","Waiting for you: "+c.waiting+" items (not in the time)")}));
+ return out}
+function dateText(ms){try{return new Date(ms).toLocaleString(LANG==="he"?"he-IL":"en-GB",{day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit",hour12:false})}catch(e){return ""}}
+function timeCard(all){var sets=h("div",{"class":"card"},h("div",{"class":"title",text:T("זמן שנותר לפי קטגוריה (הערכה)","Time left by category (estimate)")}));
+ var rows=all.filter(function(c){return c.items}),covered=all.some(function(c){return c.coversRough});
+ function chosen(){return rows.filter(function(c){return picked[c.category]})}
+ var total=h("div",{role:"status","class":"wrap"}),forWhat=h("bdi",{}),out=h("div",{role:"status","class":"wrap"});
+ function label(){var set=chosen();return set.length?set.map(function(c){return catName(c.category)}).join(" + "):T("כל הקטגוריות","all categories")}
+ function paintTotal(){var set=chosen(),sum=addUp(set.length?set:rows);forWhat.textContent=label();
+  total.replaceChildren.apply(total,[h("div",{text:rangeText(set.length?T("נבחרו "+set.length+": ","Selected "+set.length+": ")+label():T("סך הכול","Total"),sum)})].concat(partLines(sum)))}
+ var go=null;
+ function paintPlan(){var p=answer;if(go)go.disabled=asking;out.replaceChildren();if(asking){out.appendChild(h("div",{"class":"mut",text:T("בודק במחשב…","Asking the PC…")}));return}if(!p)return;
+  if(p.error){out.appendChild(h("div",{"class":"bad",dir:"auto",text:p.error}));return}
+  if(!p.plan){out.appendChild(h("div",{"class":"note",text:T("כדי לבדוק מועד יעד כאן צריך לעדכן את KesherAI במחשב.","Update KesherAI on the PC to check a deadline here.")}));return}
+  if(!p.plan.at){out.appendChild(h("div",{text:T("לא זוהה מועד. למשל: עד מחר בבוקר, תוך 3 שעות, 24.12 בשעה 10:00.","No deadline recognised. For example: by tomorrow 9:00, in 3 hours, 24.12 at 10:00.")}));return}
+  out.appendChild(h("b",{},T("עד ","By "),h("bdi",{text:dateText(p.plan.at)})));
+  (p.plan.summary||[]).forEach(function(t){out.appendChild(h("div",{dir:"auto",text:T(t.he,t.en)}))});
+  out.appendChild(h("div",{"class":"mut",text:T("הנחות:","Assumptions:")}));
+  (p.plan.assumptions||[]).forEach(function(t){out.appendChild(h("div",{"class":"mut",dir:"auto",text:T(t.he,t.en)}))})}
+ /* A change of the ticks or the words makes the shown plan (and one still on its way) out of date. */
+ function stale(){askNo++;asking=false;answer=null;paintPlan()}
+ paintNow=paintPlan;
+ function ask(){var words=when.trim();if(!words||asking)return;var no=++askNo;asking=true;paintPlan();
+  var args={deadline:words},set=chosen();if(set.length)args.categories=set.map(function(c){return c.category}).join(",");if(PC)args.device=PC;
+  function done(a){if(no!==askNo)return;asking=false;answer=a;paintNow()}
+  callTool("kesher_tasks",args).then(function(r){done(r.ok?{plan:r.sc.deadlinePlan}:{error:r.text})},function(e){done({error:e.message})})}
+ if(rows.length){sets.appendChild(total);
+  var input=h("input",{"class":"when",type:"text",dir:"auto",maxlength:"100",value:when,"aria-label":T("מועד יעד","Deadline"),placeholder:T("עד מחר בבוקר","by tomorrow 9:00")});
+  input.addEventListener("input",function(){when=input.value;stale()});
+  input.addEventListener("keydown",function(e){if(e.key==="Enter")ask()});
+  go=h("button",{"class":"primary check",text:T("בדוק מועד","Check deadline"),disabled:asking,on:ask});
+  sets.appendChild(h("div",{"class":"wrap"},T("מועד יעד","Deadline")," · ",forWhat));
+  sets.appendChild(input);sets.appendChild(go);sets.appendChild(out)}
+ all.forEach(function(c){var name=catName(c.category);
+  if(!c.items){sets.appendChild(h("div",{"class":"mut wrap",text:[iso(name),T("פתוחות: "+c.open,c.open+" open"),minText(c)].filter(Boolean).join(" · ")}));return}
+  var box=h("input",{type:"checkbox",checked:!!picked[c.category]});
+  box.addEventListener("change",function(){picked[c.category]=!!box.checked;stale();paintTotal()});
+  sets.appendChild(h("label",{"class":"pick"},box,h("span",{text:rangeText(name,c)})));
+  partLines(c).forEach(function(l){sets.appendChild(l)})});
+ ROUGH.filter(function(w){return w.category!=="16"||!covered}).forEach(function(w){sets.appendChild(h("div",{"class":"wrap",dir:"auto",text:w.category+" · "+T(w.name.he,w.name.en)+" · ~"+w.hours+T(" שעות סוכן"," agent-hours")+" · "+T(MARK.he,MARK.en)}));
+  sets.appendChild(h("div",{"class":"mut wrap",dir:"auto",text:T("בסיס: ","Basis: ")+T(w.basis.he,w.basis.en)+" ("+w.date+")"}))});
+ if(rows.length){paintTotal();paintPlan()}
+ return sets}
+/* Claude's own call may name a set and a deadline: the card opens with them. */
+function first(sc){var plan=sc.deadlinePlan;picked=Object.create(null);when=String(lastArgs.deadline||"");askNo++;asking=false;
+ (plan?plan.categories||[]:String(lastArgs.categories||"").toLowerCase().split(/[\\s,+]+/)).forEach(function(c){if(c)picked[c]=true});
+ answer=plan?{plan:plan}:null;render(sc)}
 function render(sc){var tasks=(sc.tasks||[]).slice().reverse();var wrap=h("main",{});
  wrap.appendChild(h("h1",{},T("משימות","Tasks"),sc.pc?h("small",{text:"· "+sc.pc+" · "+tasks.length}):null));
  if(!tasks.length)wrap.appendChild(h("div",{"class":"empty",text:sc.error||T("אין משימות כאן.","No tasks here.")}));
- if((sc.categoryEta||[]).length){var sets=h("div",{"class":"card"},h("div",{"class":"title",text:T("זמן שנותר לפי קטגוריה (הערכה)","Time left by category (estimate)")}));
-  var sum={category:"",open:0,estMinutes:0,variance:0,p90Sum:0,taskMinutes:0,tasks:0,itemMinutes:0,items:{S:0,M:0,L:0},waiting:0},parts=false,covered=false;
-  sc.categoryEta.forEach(function(c){if(c.coversRough)covered=true;if(c.items){parts=true;["estMinutes","variance","p90Sum","tasks","taskMinutes","itemMinutes","waiting"].forEach(function(k){sum[k]+=c[k]||0});["S","M","L"].forEach(function(k){sum.items[k]+=c.items[k]||0})}});
-  sum.highMinutes=Math.round(Math.max(sum.estMinutes,Math.min(sum.p90Sum,sum.estMinutes+1.2816*Math.sqrt(sum.variance))));
-  (parts?[sum]:[]).concat(sc.categoryEta).forEach(function(c){var name=c===sum?T("סך הכול","Total"):catName(c.category);
-   if(!c.items){sets.appendChild(h("div",{"class":"mut",text:[iso(name),T("פתוחות: "+c.open,c.open+" open"),minText(c)].filter(Boolean).join(" · ")}));return}
-   var n=c.items.S+c.items.M+c.items.L;
-   sets.appendChild(h("div",{text:[iso(name),minText(c)||T("אין מה לתזמן","nothing to time"),c.highMinutes?T("90% תוך ","90% within ")+minText({estMinutes:c.highMinutes}):""].filter(Boolean).join(" · ")}));
-   if(c.tasks)sets.appendChild(h("div",{"class":"mut",text:T("נמדד: "+c.tasks+" משימות בלוח","Measured: "+c.tasks+" board tasks")+" · "+minText({estMinutes:c.taskMinutes})}));
-   if(n)sets.appendChild(h("div",{"class":"mut",text:T("לפי גודל: "+n+" פריטים בלי משימה","By size: "+n+" items with no task")+" · "+minText({estMinutes:c.itemMinutes})+" "+iso("("+["S","M","L"].filter(function(k){return c.items[k]}).map(function(k){return k+" "+c.items[k]}).join(", ")+")")}));
-   if(c.waiting)sets.appendChild(h("div",{"class":"mut",text:T("מחכים לך: "+c.waiting+" פריטים (לא בזמן)","Waiting for you: "+c.waiting+" items (not in the time)")}))});
-  ROUGH.filter(function(w){return w.category!=="16"||!covered}).forEach(function(w){sets.appendChild(h("div",{dir:"auto",text:w.category+" · "+T(w.name.he,w.name.en)+" · ~"+w.hours+T(" שעות סוכן"," agent-hours")+" · "+T(MARK.he,MARK.en)}));
-   sets.appendChild(h("div",{"class":"mut",dir:"auto",text:T("בסיס: ","Basis: ")+T(w.basis.he,w.basis.en)+" ("+w.date+")"}))});wrap.appendChild(sets)}
+ if((sc.categoryEta||[]).length)wrap.appendChild(timeCard(sc.categoryEta));
  tasks.forEach(function(t){var status=h("div",{"class":"status"});
   var meta=[execName(t.executor),t.model,stepsText(t),t.queuePos?T("מקום "+t.queuePos+" בתור","#"+t.queuePos+" in line"):"",t.taskId].filter(Boolean).map(iso).join(" · ");
   wrap.appendChild(h("div",{"class":"card"},h("div",{"class":"row"},chip(t.state),h("span",{"class":"title grow",dir:"auto",text:t.title})),
    h("div",{"class":"mut",text:meta}),actionButtons(t,refresh,status),status))});
  paint(wrap)}
-boot("kesher-board",render);
+boot("kesher-board",first);
 `;
 
 /** The quotas: one card per provider with a bar per window and when it fills again. */

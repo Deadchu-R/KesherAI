@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deadlineText, parseConnectorQuery, planForDeadline, type InboxTaskView } from "@kesher/shared";
+import { deadlineText, parseConnectorAnswer, parseConnectorQuery, planForDeadline, type InboxTaskView } from "@kesher/shared";
 import { inboxEta } from "./hub-connector.js";
 
 const now = new Date(2026, 11, 23, 20, 0).getTime();
@@ -24,4 +24,11 @@ test("the task list carries what a deadline is planned from, and the plan reads 
 test("the connector query keeps the deadline words", () => {
   const q = parseConnectorQuery({ queryId: "q1234567890", op: "tasks", deadline: " by tomorrow 9:00 " });
   assert.equal(q?.deadline, "by tomorrow 9:00");
+});
+
+test("the connector keeps a ticked set with \"other\", and the plan as data", () => {
+  const q = parseConnectorQuery({ queryId: "q1234567890", op: "tasks", categories: "1,other" });
+  assert.deepEqual(parseConnectorQuery(q)?.categories, ["1", "other"]);
+  const deadlinePlan = { at: now, categories: ["1"], summary: [{ he: "כן", en: "Yes" }], assumptions: [] };
+  assert.deepEqual(parseConnectorAnswer({ queryId: "q1", ok: true, deadlinePlan })?.deadlinePlan, deadlinePlan);
 });

@@ -492,7 +492,7 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
       const fault = sinceFault(args.since) ?? fieldsFault(args.fields, TASK_LIST_FIELDS);
       if (fault) return toolError(fault);
       return viaPc(hub, grantId, args, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind, page: args.page, categories: args.categories, deadline: args.deadline }, (a, pc) => ({
-        data: { pc, tasks: a.tasks ?? [], ...(a.categoryEta?.length ? { categoryEta: a.categoryEta } : {}), ...(a.text ? { text: a.text } : {}) },
+        data: { pc, tasks: a.tasks ?? [], ...(a.categoryEta?.length ? { categoryEta: a.categoryEta } : {}), ...(a.deadlinePlan ? { deadlinePlan: a.deadlinePlan } : {}), ...(a.text ? { text: a.text } : {}) },
         text: a.text ? `${tasksShapedText(a.tasks ?? [], { ...args, now: a.at })}\n${a.text}` : tasksShapedText(a.tasks ?? [], { ...args, now: a.at }),
       }));
     }

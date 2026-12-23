@@ -432,3 +432,12 @@ test("connector desk: two asks at once with different deadlines each get their o
   const [soon, later] = await Promise.all([ask("q1", { deadline: "in 1 hour" }), ask("q2", { deadline: "in 5 days" })]);
   assert.notEqual(soon.text, later.text);
 });
+
+test("connector desk: a deadline also comes back as data for the Claude app's card", async () => {
+  const { d } = desk();
+  const got = await d.answer({ queryId: "q1", op: "tasks", deadline: "in 3 hours" }, true);
+  assert.ok(got.deadlinePlan?.at && got.deadlinePlan.summary.length && got.deadlinePlan.assumptions.length);
+  const unread = await d.answer({ queryId: "q2", op: "tasks", deadline: "soon-ish" }, true);
+  assert.deepEqual(unread.deadlinePlan, { categories: [], summary: [], assumptions: [] });
+  assert.equal((await d.answer({ queryId: "q3", op: "tasks" }, true)).deadlinePlan, undefined);
+});

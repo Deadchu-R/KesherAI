@@ -264,6 +264,20 @@ export const CONNECTOR_UPDATE_LIMITS = { notes: 8, noteChars: 160, waits: 6, wai
 export const CONNECTOR_JOB_ACTIONS = ["cancel", "retry"];
 export const CONNECTOR_JOB_KINDS = ["image", "audio", "video", "model3d", "other"];
 export const CONNECTOR_JOB_STATES = ["waiting", "running", "done", "failed", "cancelled"];
+/** A received plan with bounded sentences, or undefined. */
+function cleanDeadlinePlan(x) {
+    if (!x || typeof x !== "object")
+        return undefined;
+    const p = x;
+    const lines = (v) => (Array.isArray(v) ? v.slice(0, 16) : []).flatMap((t) => {
+        const r = (t && typeof t === "object" ? t : {});
+        const he = str(r.he, 400);
+        const en = str(r.en, 400);
+        return he && en ? [{ he, en }] : [];
+    });
+    const categories = (Array.isArray(p.categories) ? p.categories.slice(0, 30) : []).map((c) => str(c, 40)).filter(Boolean);
+    return { ...optNum("at", p.at), categories, summary: lines(p.summary), assumptions: lines(p.assumptions) };
+}
 /** The numbers of a category's parts, nothing else. */
 function categoryParts(r) {
     const n = (v) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
@@ -308,7 +322,9 @@ export function parseConnectorQuery(x) {
             const executor = typeof q.executor === "string" && /^[a-z][a-z-]{0,23}$/.test(q.executor) ? q.executor : undefined;
             // The tool says `kind`; a query that was parsed once already (the hub's, sealed to the PC) says `taskKind`.
             const taskKind = CONNECTOR_KINDS.find((k) => k === (q.taskKind ?? q.kind));
-            const categories = parseCategorySet(q.categories);
+            // "other" is not a work-list category but is a row of the time left, so a ticked set may name it.
+            const other = /(^|[\s,+])other($|[\s,+])/i.test(String(q.categories ?? ""));
+            const categories = [...parseCategorySet(q.categories), ...(other ? ["other"] : [])];
             const deadline = str(q.deadline, 100).trim();
             const page = typeof q.page === "number" && Number.isInteger(q.page) && q.page > 1 && q.page <= 100 ? q.page : undefined;
             return { ...base, filter, ...(executor ? { executor } : {}), ...(taskKind ? { taskKind } : {}), ...(page ? { page } : {}), ...(categories.length ? { categories } : {}), ...(deadline ? { deadline } : {}) };
@@ -625,6 +641,9 @@ export function parseConnectorAnswer(x) {
             return category && open !== undefined && estMinutes !== undefined && etaAt !== undefined ? [{ category, open, estMinutes, etaAt, ...categoryParts(r) }] : [];
         });
     }
+    const deadlinePlan = cleanDeadlinePlan(a.deadlinePlan);
+    if (deadlinePlan)
+        out.deadlinePlan = deadlinePlan;
     const ask = cleanAskAnswer(a.ask);
     if (ask)
         out.ask = ask;
@@ -718,6 +737,7 @@ export function mapConnectorText(a, fn) {
         ...(a.quotas ? { quotas: a.quotas.map((q) => ({ ...q, name: fn(q.name), ...(q.model ? { model: fn(q.model) } : {}), ...(q.health ? { health: { ...q.health, model: fn(q.health.model) } } : {}), ...(q.movedTo ? { movedTo: q.movedTo.map((m) => ({ ...m, name: fn(m.name) })) } : {}) })) } : {}),
         ...(a.approvals ? { approvals: a.approvals.map((x) => ({ ...x, title: fn(x.title), tool: fn(x.tool), preview: fn(x.preview), reason: fn(x.reason), ...(x.who ? { who: fn(x.who) } : {}) })) } : {}),
         ...(a.jobs ? { jobs: a.jobs.map((j) => ({ ...j, title: fn(j.title), ...(j.firstFile ? { firstFile: fn(j.firstFile) } : {}), ...(j.error ? { error: fn(j.error) } : {}) })) } : {}),
+        ...(a.deadlinePlan ? { deadlinePlan: { ...a.deadlinePlan, summary: a.deadlinePlan.summary.map((t) => ({ he: fn(t.he), en: fn(t.en) })), assumptions: a.deadlinePlan.assumptions.map((t) => ({ he: fn(t.he), en: fn(t.en) })) } } : {}),
         ...(a.ask ? { ask: "text" in a.ask ? { ...a.ask, text: fn(a.ask.text), model: fn(a.ask.model) } : { ...a.ask, error: fn(a.ask.error) } } : {}),
         ...(a.update
             ? { update: { ...a.update, notes: a.update.notes.map(fn), waits: a.update.waits.map((w) => ({ what: fn(w.what), why: fn(w.why) })), ...(a.update.step ? { step: fn(a.update.step) } : {}), ...(a.update.error ? { error: fn(a.update.error) } : {}), ...(a.update.checkError ? { checkError: fn(a.update.checkError) } : {}) } }

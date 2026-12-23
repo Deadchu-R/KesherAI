@@ -430,9 +430,9 @@ function rangeText(r: Pick<WorkRow, "estMinutes" | "highMinutes">): string {
 }
 
 /** The rollup as the `kesher_tasks` answer says it. */
-export function rollupText(x: WorkRollup, set: readonly TaskCategory[] = []): string {
+export function rollupText(x: WorkRollup, set: readonly string[] = []): string {
   const name = (c: string): string => (Object.hasOwn(TASK_CATEGORY_NAMES, c) ? `${TITLE_NUMBERS[c as TaskCategory] ?? c} ${TASK_CATEGORY_NAMES[c as TaskCategory].en}`.replace(/^([a-z]+) \1$/, "$1") : c);
-  const picked = sumRows(x.categories.filter((r) => (set as readonly string[]).includes(r.category)), 0);
+  const picked = sumRows(x.categories.filter((r) => set.includes(r.category)), 0);
   const chosen = set.length ? ` Selected set (${set.map(name).join(" + ")}): ${rangeText(picked)} = ${rowParts(picked) || "nothing to time"}.` : "";
   const rows = x.categories.map((r) => `${name(r.category)}: ${rangeText(r)} = ${rowParts(r) || "nothing to time"}`).join("; ");
   return `${chosen} Time left by category (agent time, one at a time): ${rows}. Total ${rangeText(x.total)} = ${rowParts(x.total)}. Per size: ${paceText(x.pace)}; ${x.unmarked} item(s) with no size mark count as ${DEFAULT_ITEM_SIZE}. Ranges come from the actual times of finished tasks (a run counts at most ${CAP} times the median; with no history "90% within" is assumed to be ${DEFAULT_HIGH_FACTOR} times the likely time) and are recalculated on every ask.${x.accuracy ? ` Board tasks are corrected by past estimate against actual: x${x.accuracy.factor.toFixed(2)} over ${x.accuracy.runs} runs.` : ""}`;

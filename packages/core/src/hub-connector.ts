@@ -12,7 +12,7 @@
  */
 import { numberedTitle, promptOnlyRows, researchNumbers, type PromptInfo } from "./research-prompt-rows.js";
 import { homedir, userInfo } from "node:os";
-import { ROUGH_WORK, ROUGH_MARK, rollupText, deadlineText, type OpenWorkItem, type InboxEta,
+import { ROUGH_WORK, ROUGH_MARK, rollupText, deadlineText, planForDeadline, type OpenWorkItem, type InboxEta,
   CONNECTOR_FILTER_STATES,
   CONNECTOR_LANE_OPS,
   CONNECTOR_LIMITS,
@@ -349,7 +349,11 @@ export class ConnectorDesk {
         const eta = etaOf(etaInputs(reports, modes), at);
         const items = await this.deps.workItems?.().catch(() => []) ?? [];
         const rollup = rollupOf(items, reports.map(({ t }) => t), eta, at);
-        const by = q.deadline ? deadlineText(planDataOf(items, reports.map(({ t }) => t), eta, await this.deps.planClaude?.().catch(() => ({})) ?? {}), q.deadline, q.categories ?? [], at) : "";
+        const planData = q.deadline ? planDataOf(items, reports.map(({ t }) => t), eta, await this.deps.planClaude?.().catch(() => ({})) ?? {}) : undefined;
+        const asked = q.categories ?? [];
+        const by = planData ? deadlineText(planData, q.deadline!, asked, at) : "";
+        const planned = planData ? planForDeadline(planData, q.deadline!, asked, at) : undefined;
+        const deadlinePlan = planData ? { ...(planned ? { at: planned.deadline } : {}), categories: asked, summary: planned?.summary ?? [], assumptions: planned?.assumptions ?? [] } : undefined;
         const taskRows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => ({ ...rowOf(r, kindOf(t, modes), attentionOf(t, overlaps), eta.tasks.get(r.taskId)), updatedAt: updatedOf(t) })).filter((row) => !q.taskKind || row.kind === q.taskKind);
         const research = (await this.researchRows(reports)).filter((row) => (!states || states.includes(row.state as HubInboxState)) && (!q.executor || q.executor === row.executor) && (!q.taskKind || row.kind === q.taskKind));
         // Done researches first and open ones last, so the open ones are on page 1 (the newest).
@@ -367,7 +371,7 @@ export class ConnectorDesk {
         const covered = rollup.categories.some((c) => c.coversRough);
         const rough = ROUGH_WORK.filter((w) => !covered || w.category !== "16").map((w) => ` Not yet split into tasks, ${ROUGH_MARK.en} (${w.date}): category ${w.label}, ${w.name.en}: ~${w.hours} agent-hours; ${w.basis.en}.`).join("");
         const cats = rollup.categories.length ? rollupText(rollup, q.categories) : "";
-        return { ok: true, tasks: rows.slice(Math.max(0, end - per), end), categoryEta: rollup.categories, text: `${rows.length} task(s) match; page ${page} of ${pages}.${more}${by}${set}${cats}${rough}` };
+        return { ok: true, tasks: rows.slice(Math.max(0, end - per), end), categoryEta: rollup.categories, ...(deadlinePlan ? { deadlinePlan } : {}), text: `${rows.length} task(s) match; page ${page} of ${pages}.${more}${by}${set}${cats}${rough}` };
       }
       case "task": {
         const research = (await this.researchRows(await this.reports(at))).find((r) => r.taskId === q.taskId);
