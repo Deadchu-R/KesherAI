@@ -5,6 +5,11 @@ use grep_regex::{RegexMatcher, RegexMatcherBuilder};
 
 pub(crate) use crate::agent_rules::{found, js_space};
 
+/// `s.length`.
+pub(crate) fn len(s: &str) -> usize {
+    s.encode_utf16().count()
+}
+
 /// `s.slice(0, n)`. A character the cut would split in half is left out.
 pub(crate) fn head(s: &str, n: usize) -> &str {
     let mut units = 0;

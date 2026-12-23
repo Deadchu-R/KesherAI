@@ -3,6 +3,8 @@
 pub mod api;
 pub mod command_api;
 pub mod shell_host;
+pub mod diff;
 pub mod finish;
 mod js;
 pub mod text;
+pub mod undo;
