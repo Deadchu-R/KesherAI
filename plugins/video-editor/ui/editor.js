@@ -558,6 +558,7 @@
       remember();
       set(Math.round(Math.min(2, Math.max(0, (c.vol ?? 1) + step)) * 100) / 100);
       done();
+      $("sounds").children[i]?.querySelector(".gain-h")?.focus(); // drawn anew: the keyboard stays on it
     };
     h.ondblclick = (e) => { e.stopPropagation(); if ((c.vol ?? 1) !== 1) { remember(); set(1); done(); } };
     d.append(wave, h);
