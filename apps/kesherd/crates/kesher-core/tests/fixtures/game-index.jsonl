@@ -1,0 +1,69 @@
+{"fn":"files","in":{"Assets/Scripts/Player.cs":"public class PlayerController {\n  void Jump() {}\n  void Update() {}\n}\n","Assets/Scripts/player_input.cs":"public struct PlayerInput {\n  public void Read() {}\n}\n","Assets/Scripts/Enemy.cs":"public class Enemy {\n  void Jump() {}\n}\n","Assets/Scripts/tools.py":"def jump():\n  pass\n","Assets/Scenes/Main.unity":"x","Assets/Scenes/level_two.unity":"x","Assets/Prefabs/Player.prefab":"x","Assets/Prefabs/EnemyBig.prefab":"x","Assets/Art/player.mat":"x","Assets/Art/Player.png":"x","Assets/Art/jump.wav":"x","Assets/web/index.html":"<html>game</html>","Assets/web/data.pck":"0123456789","Assets/web/game.wasm.br":"packed"},"out":null}
+{"fn":"search","in":{"query":"player","kind":null,"limit":4},"out":{"text":"asset  player (material)  Assets/Art/player.mat\nprefab Player (prefab)  Assets/Prefabs/Player.prefab\nscript Player.cs (C#)  Assets/Scripts/Player.cs\ncode   PlayerInput (struct · C#)  Assets/Scripts/player_input.cs:1","counts":[3,2,0,1,1],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"player","kind":"code","limit":4},"out":{"text":"code   PlayerInput (struct · C#)  Assets/Scripts/player_input.cs:1\ncode   PlayerController (class · C#)  Assets/Scripts/Player.cs:1\ncode   Read (function · C#)  Assets/Scripts/player_input.cs:2","counts":[3,2,0,1,1],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"player","kind":"prefab","limit":4},"out":{"text":"prefab Player (prefab)  Assets/Prefabs/Player.prefab","counts":[3,2,0,1,1],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"Player jump","kind":null,"limit":60},"out":{"text":"","counts":[0,0,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"Player jump","kind":"code","limit":60},"out":{"text":"","counts":[0,0,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"Player jump","kind":"prefab","limit":60},"out":{"text":"","counts":[0,0,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"jump","kind":null,"limit":60},"out":{"text":"","counts":[0,0,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"jump","kind":"code","limit":60},"out":{"text":"","counts":[0,0,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"jump","kind":"prefab","limit":60},"out":{"text":"","counts":[0,0,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"enemy","kind":null,"limit":60},"out":{"text":"code   Enemy (class · C#)  Assets/Scripts/Enemy.cs:1\nscript Enemy.cs (C#)  Assets/Scripts/Enemy.cs\nprefab EnemyBig (prefab)  Assets/Prefabs/EnemyBig.prefab","counts":[1,1,0,1,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"enemy","kind":"code","limit":60},"out":{"text":"code   Enemy (class · C#)  Assets/Scripts/Enemy.cs:1","counts":[1,1,0,1,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"enemy","kind":"prefab","limit":60},"out":{"text":"prefab EnemyBig (prefab)  Assets/Prefabs/EnemyBig.prefab","counts":[1,1,0,1,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"script","kind":null,"limit":60},"out":{"text":"code   Read (function · C#)  Assets/Scripts/player_input.cs:2\ncode   Enemy (class · C#)  Assets/Scripts/Enemy.cs:1\ncode   PlayerInput (struct · C#)  Assets/Scripts/player_input.cs:1\ncode   PlayerController (class · C#)  Assets/Scripts/Player.cs:1\nscript Enemy.cs (C#)  Assets/Scripts/Enemy.cs\nscript Player.cs (C#)  Assets/Scripts/Player.cs\nscript player_input.cs (C#)  Assets/Scripts/player_input.cs","counts":[4,3,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"script","kind":"code","limit":60},"out":{"text":"code   Read (function · C#)  Assets/Scripts/player_input.cs:2\ncode   Enemy (class · C#)  Assets/Scripts/Enemy.cs:1\ncode   PlayerInput (struct · C#)  Assets/Scripts/player_input.cs:1\ncode   PlayerController (class · C#)  Assets/Scripts/Player.cs:1","counts":[4,3,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"script","kind":"prefab","limit":60},"out":{"text":"","counts":[4,3,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"class","kind":null,"limit":60},"out":{"text":"code   Enemy (class · C#)  Assets/Scripts/Enemy.cs:1\ncode   PlayerController (class · C#)  Assets/Scripts/Player.cs:1","counts":[2,0,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"class","kind":"code","limit":60},"out":{"text":"code   Enemy (class · C#)  Assets/Scripts/Enemy.cs:1\ncode   PlayerController (class · C#)  Assets/Scripts/Player.cs:1","counts":[2,0,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"class","kind":"prefab","limit":60},"out":{"text":"","counts":[2,0,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"scene","kind":null,"limit":60},"out":{"text":"scene  Main (scene)  Assets/Scenes/Main.unity\nscene  level_two (scene)  Assets/Scenes/level_two.unity","counts":[0,0,2,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"scene","kind":"code","limit":60},"out":{"text":"","counts":[0,0,2,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"scene","kind":"prefab","limit":60},"out":{"text":"","counts":[0,0,2,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"סצנה","kind":null,"limit":60},"out":{"text":"scene  Main (scene)  Assets/Scenes/Main.unity\nscene  level_two (scene)  Assets/Scenes/level_two.unity","counts":[0,0,2,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"סצנה","kind":"code","limit":60},"out":{"text":"","counts":[0,0,2,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"סצנה","kind":"prefab","limit":60},"out":{"text":"","counts":[0,0,2,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"פריפאב player","kind":null,"limit":60},"out":{"text":"prefab Player (prefab)  Assets/Prefabs/Player.prefab","counts":[0,0,0,1,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"פריפאב player","kind":"code","limit":60},"out":{"text":"","counts":[0,0,0,1,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"פריפאב player","kind":"prefab","limit":60},"out":{"text":"prefab Player (prefab)  Assets/Prefabs/Player.prefab","counts":[0,0,0,1,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"material","kind":null,"limit":60},"out":{"text":"asset  player (material)  Assets/Art/player.mat","counts":[0,0,0,0,1],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"material","kind":"code","limit":60},"out":{"text":"","counts":[0,0,0,0,1],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"material","kind":"prefab","limit":60},"out":{"text":"","counts":[0,0,0,0,1],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"main","kind":null,"limit":60},"out":{"text":"scene  Main (scene)  Assets/Scenes/Main.unity","counts":[0,0,1,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"main","kind":"code","limit":60},"out":{"text":"","counts":[0,0,1,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"main","kind":"prefab","limit":60},"out":{"text":"","counts":[0,0,1,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"p","kind":null,"limit":60},"out":{"text":"","counts":[4,3,2,2,1],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"p","kind":"code","limit":60},"out":{"text":"","counts":[4,3,2,2,1],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"p","kind":"prefab","limit":60},"out":{"text":"","counts":[4,3,2,2,1],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"","kind":null,"limit":60},"out":{"text":"","counts":[4,3,2,2,1],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"","kind":"code","limit":60},"out":{"text":"","counts":[4,3,2,2,1],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"","kind":"prefab","limit":60},"out":{"text":"","counts":[4,3,2,2,1],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"zzz","kind":null,"limit":60},"out":{"text":"","counts":[0,0,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"zzz","kind":"code","limit":60},"out":{"text":"","counts":[0,0,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"zzz","kind":"prefab","limit":60},"out":{"text":"","counts":[0,0,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"assets scripts","kind":null,"limit":60},"out":{"text":"code   Read (function · C#)  Assets/Scripts/player_input.cs:2\ncode   Enemy (class · C#)  Assets/Scripts/Enemy.cs:1\ncode   PlayerInput (struct · C#)  Assets/Scripts/player_input.cs:1\ncode   PlayerController (class · C#)  Assets/Scripts/Player.cs:1\nscript Enemy.cs (C#)  Assets/Scripts/Enemy.cs\nscript Player.cs (C#)  Assets/Scripts/Player.cs\nscript player_input.cs (C#)  Assets/Scripts/player_input.cs","counts":[4,3,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"assets scripts","kind":"code","limit":60},"out":{"text":"code   Read (function · C#)  Assets/Scripts/player_input.cs:2\ncode   Enemy (class · C#)  Assets/Scripts/Enemy.cs:1\ncode   PlayerInput (struct · C#)  Assets/Scripts/player_input.cs:1\ncode   PlayerController (class · C#)  Assets/Scripts/Player.cs:1","counts":[4,3,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"assets scripts","kind":"prefab","limit":60},"out":{"text":"","counts":[4,3,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"update function","kind":null,"limit":60},"out":{"text":"","counts":[0,0,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"update function","kind":"code","limit":60},"out":{"text":"","counts":[0,0,0,0,0],"files":3,"assets":5}}
+{"fn":"search","in":{"query":"update function","kind":"prefab","limit":60},"out":{"text":"","counts":[0,0,0,0,0],"files":3,"assets":5}}
+{"fn":"definitions","in":{"name":"Jump"},"out":[]}
+{"fn":"definitions","in":{"name":"Enemy::Jump()"},"out":[]}
+{"fn":"definitions","in":{"name":"PlayerInput"},"out":["Assets/Scripts/player_input.cs:1 struct PlayerInput"]}
+{"fn":"definitions","in":{"name":""},"out":[]}
+{"fn":"definitions","in":{"name":"nothing"},"out":[]}
+{"fn":"menu","in":{"found":[{"kind":"unity","name":"beta","path":"/w/a/beta","engine":"6000.1"},{"kind":"unity","name":"Alpha","path":"/w/a/Alpha"},{"kind":"unity","name":"Alpha","path":"/x/y/z/Alpha"},{"kind":"godot","name":"g","path":"/w/g"},{"kind":"unity","name":"beta","path":"/w/a/beta"}],"added":["/x/y/z/Alpha","/gone/Zed","/w/_tmp"],"active":"/w/a/beta"},"out":[{"name":"_tmp","path":"/w/_tmp","added":true,"active":false},{"name":"Alpha","path":"/x/y/z/Alpha","added":true,"active":false,"parent":"y › z"},{"name":"Zed","path":"/gone/Zed","added":true,"active":false},{"name":"Alpha","path":"/w/a/Alpha","added":false,"active":false,"parent":"w › a"},{"name":"beta","path":"/w/a/beta","engine":"6000.1","added":false,"active":true}]}
+{"fn":"menu","in":{"found":[],"added":[],"active":null},"out":[]}
+{"fn":"serve","in":{"method":"GET","path":"/ID/","range":null},"out":{"status":200,"headers":{"content-type":"text/html; charset=utf-8","accept-ranges":"bytes","x-content-type-options":"nosniff"},"body":"<html>game</html>"}}
+{"fn":"serve","in":{"method":"GET","path":"/ID/index.html","range":null},"out":{"status":200,"headers":{"content-type":"text/html; charset=utf-8","accept-ranges":"bytes","x-content-type-options":"nosniff"},"body":"<html>game</html>"}}
+{"fn":"serve","in":{"method":"GET","path":"/ID","range":null},"out":{"status":302,"headers":{"content-type":"text/plain; charset=utf-8","location":"/ID/","x-content-type-options":"nosniff"},"body":""}}
+{"fn":"serve","in":{"method":"GET","path":"/ID/data.pck","range":null},"out":{"status":200,"headers":{"content-type":"application/octet-stream","accept-ranges":"bytes","x-content-type-options":"nosniff"},"body":"0123456789"}}
+{"fn":"serve","in":{"method":"GET","path":"/ID/data.pck","range":"bytes=2-5"},"out":{"status":206,"headers":{"content-type":"application/octet-stream","content-range":"bytes 2-5/10","accept-ranges":"bytes","x-content-type-options":"nosniff"},"body":"2345"}}
+{"fn":"serve","in":{"method":"GET","path":"/ID/data.pck","range":"bytes=20-"},"out":{"status":416,"headers":{"content-type":"text/plain","content-range":"bytes */10","accept-ranges":"bytes","x-content-type-options":"nosniff"},"body":""}}
+{"fn":"serve","in":{"method":"HEAD","path":"/ID/data.pck","range":null},"out":{"status":200,"headers":{"content-type":"application/octet-stream","accept-ranges":"bytes","x-content-type-options":"nosniff"},"body":""}}
+{"fn":"serve","in":{"method":"GET","path":"/ID/game.wasm.br","range":"bytes=0-1"},"out":{"status":200,"headers":{"content-type":"application/wasm","content-encoding":"br","x-content-type-options":"nosniff"},"body":"packed"}}
+{"fn":"serve","in":{"method":"GET","path":"/ID/missing","range":null},"out":{"status":404,"headers":{"content-type":"text/plain; charset=utf-8","x-content-type-options":"nosniff"},"body":"Not found"}}
+{"fn":"serve","in":{"method":"GET","path":"/ID/%2e%2e/Scripts/Player.cs","range":null},"out":{"status":404,"headers":{"content-type":"text/plain; charset=utf-8","x-content-type-options":"nosniff"},"body":"Not found"}}
+{"fn":"serve","in":{"method":"POST","path":"/ID/","range":null},"out":{"status":405,"headers":{"content-type":"text/plain; charset=utf-8","allow":"GET, HEAD","x-content-type-options":"nosniff"},"body":"Method not allowed"}}
+{"fn":"serve","in":{"method":"GET","path":"/api/health","range":null},"out":{"status":404,"headers":{"content-type":"text/plain; charset=utf-8","x-content-type-options":"nosniff"},"body":"Not found"}}
+{"fn":"serve","in":{"method":"GET","path":"/","range":null},"out":{"status":404,"headers":{"content-type":"text/plain; charset=utf-8","x-content-type-options":"nosniff"},"body":"Not found"}}

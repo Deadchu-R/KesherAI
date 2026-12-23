@@ -1,6 +1,6 @@
 //! Finding game projects and their scripts (K146), as game-projects.ts does: Unity, Godot and Unreal projects from
-//! the known lists and the usual folders, a chat's scripts and a Unity project's C# files. Not here yet: the Unity
-//! page's project menu (it sorts by locale), the index, checkpoints. Library only, no endpoint.
+//! the known lists and the usual folders, a chat's scripts and a Unity project's C# files. The index is in
+//! `index.rs`, checkpoints in `checkpoints.rs`. Library only, no endpoint.
 
 use std::collections::{HashSet, VecDeque};
 use std::fs;
@@ -8,6 +8,7 @@ use std::path::{Component, Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::unreal_install::read_project;
+use crate::agent::code_intel::compare;
 use crate::json::Value;
 
 /// A project found on this computer.
@@ -342,4 +343,56 @@ pub fn list_unity_scripts(project: &Path) -> (Vec<String>, usize, bool) {
     }
     out.sort_by_key(|p| p.encode_utf16().collect::<Vec<_>>());
     (out, folders, !queue.is_empty())
+}
+
+/// One entry of the Unity page's project menu.
+#[derive(Debug, Clone)]
+pub struct MenuItem {
+    /// Its name.
+    pub name: String,
+    /// Its folder.
+    pub path: PathBuf,
+    /// The Unity version, when known.
+    pub engine: Option<String>,
+    /// Added to KesherAI.
+    pub added: bool,
+    /// The project the page works on now.
+    pub active: bool,
+    /// The two folders above it, only when another project has the same name.
+    pub parent: Option<String>,
+}
+
+/// Every Unity project once (found and added), added ones first, then by name.
+pub fn unity_project_menu(found: &[GameProject], added: &[PathBuf], active: Option<&Path>) -> Vec<MenuItem> {
+    let norm = |p: &Path| {
+        let full = resolved(p).to_string_lossy().into_owned();
+        if cfg!(windows) { full.to_lowercase() } else { full }
+    };
+    let added_set: HashSet<String> = added.iter().map(|p| norm(p)).collect();
+    let is_active = |key: &str| active.is_some_and(|a| norm(a) == key);
+    let mut seen = HashSet::new();
+    let mut list = Vec::new();
+    for p in found.iter().filter(|p| p.kind == "unity") {
+        let key = norm(&p.path);
+        if seen.insert(key.clone()) {
+            list.push(MenuItem { name: p.name.clone(), path: p.path.clone(), engine: p.engine.clone(), added: added_set.contains(&key), active: is_active(&key), parent: None });
+        }
+    }
+    for a in added {
+        let key = norm(a);
+        if seen.insert(key.clone()) {
+            list.push(MenuItem { name: base_name(a), path: a.clone(), engine: None, added: true, active: is_active(&key), parent: None });
+        }
+    }
+    let names: Vec<String> = list.iter().map(|i| i.name.to_lowercase()).collect();
+    for item in &mut list {
+        if names.iter().filter(|n| **n == item.name.to_lowercase()).count() < 2 {
+            continue;
+        }
+        let above = item.path.parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
+        let parts: Vec<&str> = above.split(['/', '\\']).filter(|p| !p.is_empty()).collect();
+        item.parent = Some(parts[parts.len().saturating_sub(2)..].join(" › "));
+    }
+    list.sort_by(|a, b| b.added.cmp(&a.added).then_with(|| compare(&a.name, &b.name)));
+    list
 }

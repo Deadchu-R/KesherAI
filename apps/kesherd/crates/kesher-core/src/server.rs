@@ -61,7 +61,7 @@ pub(crate) fn now_ms() -> u128 {
 const HEAD_TIME: Duration = Duration::from_secs(10);
 
 /// Reads the request head, up to `MAX_HEAD` bytes, within `HEAD_TIME`; with it, the bytes of the body that came along.
-fn read_head(stream: &mut TcpStream) -> Result<(Vec<u8>, Vec<u8>), String> {
+pub(crate) fn read_head(stream: &mut TcpStream) -> Result<(Vec<u8>, Vec<u8>), String> {
     let mut buf = Vec::with_capacity(1024);
     let mut chunk = [0u8; 1024];
     let deadline = Instant::now() + HEAD_TIME;
