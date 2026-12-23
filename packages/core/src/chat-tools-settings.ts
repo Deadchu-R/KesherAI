@@ -75,6 +75,15 @@ export const SETTABLE: Record<string, Settable> = {
       return Number.isInteger(n) && (n === 0 || (n >= 10 && n <= 240)) ? { value: n } : { error: "Give 0 (off) or a whole number from 10 to 240." };
     },
   },
+  "taskInbox.dispatch.on": bool("The task dispatcher: orders the waiting tasks and picks the agent for \"auto\" tasks (default on). מתזמן המשימות."),
+  "taskInbox.dispatch.exploration": {
+    about: "How much the dispatcher tries agents with few runs, 0 to 1 (default 0.3). כמה המתזמן מנסה סוכנים עם מעט ריצות.",
+    check: (v) => {
+      const n = typeof v === "string" && v.trim() === "" ? NaN : Number(v);
+      return n >= 0 && n <= 1 ? { value: n } : { error: "Give a number from 0 to 1. תנו מספר בין 0 ל־1." };
+    },
+  },
+  "taskInbox.notWhileGame": bool("Waiting tasks do not start while a game runs on this PC (default on). לא להתחיל משימות בזמן משחק."),
   "taskInbox.claude.maxTurns": int("Claude Code: the most turns one task run may take (default 80); a run past it is stopped.", 5, 500),
   "taskInbox.claude.maxTokens": int("Claude Code: the most tokens one task run may use, cache reads included (0 = no cap); a run past it is stopped.", 0, 2_000_000_000),
   "taskInbox.claude.sameFailureStop": int("Claude Code: stop a task run when the same check fails this many times with the same error (default 2; 0 = off) and ask for a narrower task.", 0, 10),

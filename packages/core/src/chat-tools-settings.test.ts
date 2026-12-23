@@ -38,6 +38,7 @@ for (const [key, before, value, invalid] of [
   ["taskInbox.claude.model", "sonnet", "opus", "bad name"],
   ["taskInbox.claude.effort", "medium", "high", "max"],
   ["quickAsk.providerCap", 300, 5000, false],
+  ["taskInbox.notWhileGame", true, false, "maybe"],
 ] as const) {
   test(`change_setting: ${key} checks values and saves after approval`, async () => {
     const c = KesherConfigSchema.parse({});
@@ -73,4 +74,13 @@ test("change_setting: remoteDesktop.defaultMonitor takes an id, primary or all; 
   assert.match(await applySetting(c, "remoteDesktop.defaultMonitor", "a b", () => undefined), /^Not changed/);
   assert.match(await applySetting(c, "remoteDesktop.enabled", true, () => undefined), /only be changed in Settings/);
   assert.equal(c.remoteDesktop.enabled, false);
+});
+
+test("change_setting: the dispatcher's switch and exploration, also when its group was never saved", async () => {
+  const c = KesherConfigSchema.parse({});
+  const save = () => undefined;
+  assert.match(await applySetting(c, "taskInbox.dispatch.on", false, save), /→ false/);
+  assert.match(await applySetting(c, "taskInbox.dispatch.exploration", "0.5", save), /→ 0\.5/);
+  for (const bad of [-0.1, 1.5, "", "a lot"]) assert.match(await applySetting(c, "taskInbox.dispatch.exploration", bad, save), /^Not changed/);
+  assert.deepEqual(KesherConfigSchema.shape.taskInbox.parse(c.taskInbox).dispatch, { on: false, exploration: 0.5, threads: 4 });
 });
