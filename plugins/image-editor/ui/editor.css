@@ -208,6 +208,11 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 .sfield { display: flex; flex-direction: column; flex: 1 1 110px; min-width: 0; }
 .sfield .small { overflow-wrap: anywhere; }
 .stylegrid input[type="range"] { width: 100%; min-width: 0; }
+/* While the layer styles are open on a computer, the AI panel folds to its tab so they and the layer list both fit. */
+@media (min-width: 701px) {
+  .dock:has([data-page="layers"]:not([hidden]) #styleBox:not([hidden])) .ai-panel .tabpage { display: none; }
+  .grow-panel [data-page="layers"]:has(#styleBox:not([hidden])) .layers { min-height: 96px; }
+}
 @media (max-width: 700px) { .stylegrid input[type="range"] { min-height: 36px; } .stylegrid input[type="color"] { min-width: 44px; min-height: 36px; } }
 #rtSource.on { background: var(--accent); color: #fff; }
 #rtModeOnly { display: inline-flex; gap: 8px; align-items: center; }
