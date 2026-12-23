@@ -356,6 +356,7 @@
   let spaceDown = false;
   function setTool(t) {
     tool = t;
+    $("brushRing").hidden = true;
     if (t === "retouch" && !RT) void import("./retouch.js").then((m) => { RT = m; });
     if (t === "liquify" && !LQ) void import("./liquify.js").then((m) => { LQ = m; });
     if (t === "refinebrush" && !RFB) void import("./refine.js").then((m) => { RFB = m; });
@@ -653,6 +654,21 @@
     draw();
   }
 
+  /** Draws a ring the size of the brush under the pointer, for the tools that paint with it. */
+  const RING_TOOLS = new Set(["brush", "eraser", "retouch", "liquify", "refinebrush"]);
+  function brushRing(e) {
+    const ring = $("brushRing");
+    ring.hidden = !e || spaceDown || !RING_TOOLS.has(tool);
+    if (ring.hidden) return;
+    const r = view.getBoundingClientRect(), d = Math.max(4, +$("size").value * cam.scale);
+    Object.assign(ring.style, { left: `${e.clientX - r.left}px`, top: `${e.clientY - r.top}px`, width: `${d}px`, height: `${d}px` });
+  }
+  view.addEventListener("pointermove", brushRing);
+  view.addEventListener("pointerdown", brushRing);
+  view.addEventListener("pointerleave", () => brushRing(null));
+  view.addEventListener("pointercancel", () => brushRing(null));
+  // A finger has no hover: its ring goes when the finger lifts.
+  view.addEventListener("pointerup", (e) => { if (e.pointerType === "touch") brushRing(null); });
   view.addEventListener("pointerdown", (e) => {
     view.setPointerCapture(e.pointerId);
     const p = toDoc(e);
