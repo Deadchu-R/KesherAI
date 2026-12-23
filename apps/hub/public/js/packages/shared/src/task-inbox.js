@@ -5,7 +5,7 @@ export const OPENCODE_PROVIDER = "opencode-go";
 /** GhostCLI's defaults: on, 30 tasks a day, the relay's own best-first order, only at its good hours. */
 export const GHOSTCLI_DEFAULTS = { enabled: true, dailyCap: 300, models: [], goodHoursOnly: true, parallel: 3 };
 /** Gemini code's defaults: on, a current Flash model, 30 tasks a day, training allowed for safe tasks. */
-export const GEMINI_CODE_DEFAULTS = { enabled: true, model: "gemini/gemini-2.5-flash", dailyCap: 30, freeTrainingOk: true };
+export const GEMINI_CODE_DEFAULTS = { enabled: true, model: "gemini/gemini-2.5-flash", dailyCap: 30, freeTrainingOk: true, thinking: "low" };
 /** Gemini chat's defaults: on (low-risk tasks only, always), 60 a day (Roee, 3.12: our own caps are generous; Gemini's own limits are its concern). */
 export const GEMINI_CHAT_DEFAULTS = { enabled: true, dailyCap: 60 };
 /** Task sizes Gemini code takes (the free key's small context and request limits). */
