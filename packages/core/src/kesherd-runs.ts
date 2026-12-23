@@ -7,6 +7,7 @@ import { isAbsolute, join } from "node:path";
 import { askKesherdFor } from "./kesherd-port.js";
 import type { BigFoldersScan, ScanProgress, ScanRoot } from "./big-folders.js";
 import type { DiskIndex, IndexProgress } from "./disk-index.js";
+import type { DupeProgress, DupeResult } from "./disk-dupes.js";
 import { computerFolders, type FoundModel, type ModelFolder } from "./model-scan.js";
 import type { KesherServices } from "./services.js";
 
@@ -38,13 +39,15 @@ interface RunAnswer {
   models?: unknown;
   index?: unknown;
   scan?: unknown;
+  dupes?: unknown;
+  step?: unknown;
 }
 
 /**
  * Starts a run and follows it to its end. A run given up on (too long, or an answer that cannot be read) is cancelled,
  * so kesherd does not go on with work the app is about to do itself.
  */
-async function runInKesherd(s: Services, body: { kind: string } & Record<string, unknown>, follows = MAX_FOLLOWS, progress?: (folders: number, bytes: number) => void): Promise<RunAnswer | undefined> {
+async function runInKesherd(s: Services, body: { kind: string } & Record<string, unknown>, follows = MAX_FOLLOWS, progress?: (folders: number, bytes: number, step?: unknown) => void): Promise<RunAnswer | undefined> {
   const run = (await ask<{ run?: unknown }>("/v1/runs", s, body))?.run;
   if (typeof run !== "number") return undefined;
   for (let i = 0; i < follows; i++) {
@@ -52,7 +55,7 @@ async function runInKesherd(s: Services, body: { kind: string } & Record<string,
     if (at?.state === "done") return at;
     if (at?.state === "failed" || at?.state === "cancelled") return undefined;
     if (at?.state !== "running") break;
-    if (typeof at.folders === "number" && typeof at.bytes === "number") progress?.(at.folders, at.bytes);
+    if (typeof at.folders === "number" && typeof at.bytes === "number") progress?.(at.folders, at.bytes, at.step);
   }
   await ask("/v1/runs/cancel", s, { run });
   return undefined;
@@ -114,4 +117,23 @@ export async function scanBigFoldersInKesherd(s: Services, roots: ScanRoot[], ma
   });
   const scan = answer?.scan as Omit<BigFoldersScan, "at"> | undefined;
   return Array.isArray(scan?.roots) ? { at, ...scan } : undefined;
+}
+
+/**
+ * {@link import("./disk-dupes.js").findDuplicates}, run in kesherd.
+ *
+ * @param s - The services (settings, data folder, the desktop app's kesherd).
+ * @param folders - At most 10 full paths the person chose.
+ * @param onProgress - Called as it goes.
+ * @returns The result; undefined when the app must search itself.
+ */
+export async function findDuplicatesInKesherd(s: Services, folders: string[], onProgress?: (p: DupeProgress) => void): Promise<DupeResult | undefined> {
+  const roots = [...new Set(folders)];
+  if (s.config?.kesherd?.enabled !== true || !roots.every(tidy)) return undefined;
+  const at = new Date().toISOString();
+  const answer = await runInKesherd(s, { kind: "dupes", folders: roots }, DISK_FOLLOWS, (done, total, step) => {
+    if (step === "list" || step === "edges" || step === "hash") onProgress?.({ step, done, total });
+  });
+  const found = answer?.dupes as Omit<DupeResult, "at" | "folders"> | undefined;
+  return Array.isArray(found?.groups) ? { at, folders: roots, ...found } : undefined;
 }

@@ -4,7 +4,7 @@ import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { runHeavy } from "../heavy-jobs.js";
 import { browse, loadIndex, saveIndex, type DiskIndex, type IndexProgress } from "../disk-index.js";
-import { buildIndexInKesherd } from "../kesherd-runs.js";
+import { buildIndexInKesherd, findDuplicatesInKesherd } from "../kesherd-runs.js";
 import { diskEnv, guardPath, GUARD_TEXT, MIN_REC_BYTES, recommend, riskOf, type DiskRec } from "../disk-rules.js";
 import { envForDrive, listDrives, pickDrive, type DriveInfo } from "../disk-drives.js";
 import { checkDevArtifacts, fsProbe, type Withheld } from "../disk-dev-projects.js";
@@ -380,7 +380,9 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
       folders.push(f);
     }
     if (!folders.length) return reply.code(400).send({ error: "Choose at least one folder." });
-    dupesRun = runHeavy({ kind: "dupes", folders }, { onProgress: (p) => (dupesProgress = p as DupeProgress) })
+    const onProgress = (p: unknown) => (dupesProgress = p as DupeProgress);
+    // In kesherd when it is on; else in the low-priority child process.
+    dupesRun = (async () => (await findDuplicatesInKesherd(s, folders, onProgress)) ?? runHeavy({ kind: "dupes", folders }, { onProgress }))()
       .then(async (r) => {
         dupes = r;
         await writeFile(dupesFile, JSON.stringify(r), "utf8");

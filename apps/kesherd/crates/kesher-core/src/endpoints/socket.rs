@@ -144,7 +144,7 @@ mod tests {
         let (go, waiting) = mpsc::channel::<()>();
         let run = RUNS.start("test", move |control| {
             waiting.recv().ok()?;
-            control.progress(crate::runs::Progress { folders: 3, bytes: 9 });
+            control.progress(crate::runs::Progress { folders: 3, bytes: 9, step: "" });
             waiting.recv().ok().map(|()| Value::Null)
         });
         let run = run.expect("a free place");

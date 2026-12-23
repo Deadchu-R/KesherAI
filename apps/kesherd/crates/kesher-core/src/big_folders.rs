@@ -98,7 +98,7 @@ fn count(root: &Root, time: Duration, entries: u64, control: &Control) -> Option
         // Node's order, which settles equal sizes and where a limit cuts.
         #[cfg(not(windows))]
         list.sort_by_key(fs::DirEntry::file_name);
-        for entry in list {
+        for entry in list.drain(..) {
             seen += 1;
             if is_link(&entry) {
                 continue;
@@ -139,7 +139,7 @@ pub fn scan(roots: &[Root], max_ms: u64, entries: u64, control: &Control) -> Opt
     let mut out = Vec::new();
     let mut bytes = 0;
     for (i, root) in roots.iter().enumerate() {
-        control.progress(Progress { folders: i as u64, bytes });
+        control.progress(Progress { folders: i as u64, bytes, step: "" });
         let left = max_ms.saturating_sub(started.elapsed().as_millis() as u64).max(1000);
         let counted = count(root, Duration::from_millis(left / (roots.len() - i) as u64), entries, control)?;
         bytes += counted.0;

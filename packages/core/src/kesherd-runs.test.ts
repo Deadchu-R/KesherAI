@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm, symlink, truncate, writeFile } from "node:fs/promises";
+import { link, mkdir, mkdtemp, rm, symlink, truncate, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { KesherConfigSchema } from "./config.js";
 import { scanBigFolders } from "./big-folders.js";
+import { findDuplicates } from "./disk-dupes.js";
 import { buildIndex } from "./disk-index.js";
-import { buildIndexInKesherd, scanBigFoldersInKesherd, scanComputerInKesherd } from "./kesherd-runs.js";
+import { buildIndexInKesherd, findDuplicatesInKesherd, scanBigFoldersInKesherd, scanComputerInKesherd } from "./kesherd-runs.js";
 import { scanComputer } from "./model-scan.js";
 import type { KesherServices } from "./services.js";
 
@@ -46,6 +47,7 @@ test("a run in kesherd: nothing while it is off, and any answer it cannot use le
   }) as typeof fetch;
   assert.equal(await scanComputerInKesherd(services({ enabled: false }), home, {}), undefined);
   assert.equal(await scanBigFoldersInKesherd(services({ enabled: false }), [{ label: "h", path: home }]), undefined);
+  assert.equal(await findDuplicatesInKesherd(services({ enabled: false }), [home]), undefined);
   assert.equal(asked, 0);
   for (const bad of [[[429, "{}"]], [[200, "{}"]], [[200, '{"run":1}'], [200, '{"state":"failed","models":[]}']], [[200, '{"run":1}'], [404, "{}"]]] as Array<Array<[number, string]>>) {
     answers = bad;
@@ -126,4 +128,20 @@ test("the model scan: kesherd's run finds what the app's scan finds", { skip: !p
   const bigHere = await scanBigFolders(roots);
   assert.ok(big);
   assert.deepEqual(big.roots, bigHere.roots);
+
+  // Duplicates: equal files of 1 MB and more, a near copy, a hard link and the quarantine.
+  const copies = join(dir, "copies");
+  const content = Buffer.alloc(1_100_000, 7);
+  await mkdir(join(copies, ".kesher_trash"), { recursive: true });
+  await mkdir(join(copies, "תת"), { recursive: true });
+  for (const name of ["one", join("תת", "two"), join(".kesher_trash", "gone")]) await writeFile(join(copies, name), content);
+  const near = Buffer.from(content);
+  near[500_000] = 1;
+  await writeFile(join(copies, "near"), near);
+  await link(join(copies, "one"), join(copies, "one-again"));
+  const dupes = await findDuplicatesInKesherd(s, [copies, copies]);
+  const dupesHere = await findDuplicates([copies, copies]);
+  assert.ok(dupes);
+  assert.equal(dupes.groups.length, 1);
+  assert.deepEqual({ ...dupes, at: "", ms: 0 }, { ...dupesHere, at: "", ms: 0 });
 });

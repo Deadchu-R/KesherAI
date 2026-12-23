@@ -947,11 +947,17 @@ estimates. Used by `POST /api/models/scan`. It reads file names and sizes (and O
 **Second kind, `disk-index`** (K80's file part): the disk manager's walk of a drive (`disk_index.rs`, 8 folders at
 once), with progress and cancel; the app saves the index as before. Windows' fast MFT scanner stays in the app (it is a
 program). The folder path is the only argument; the limits are fixed (15 minutes, 6 million entries). Not moved: the
-duplicate search (hashes) and the storage walk.
+storage walk.
 
 **Third kind, `big-folders`** (K80): PC Health's "what's big" scan (`big_folders.rs`); the app names the places
 (`scanRoots` and `wholeDriveRoots`), kesherd counts them as `scanBigFolders` does and answers `scan`; the app adds
 `at`, compares and saves. Fixed limits: 200 places, 10 minutes, 400,000 entries a place, two levels, 15 folders a level.
+
+**Fourth kind, `dupes`** (K80): the duplicate search in the folders the person chose (`dupes.rs`): size, first and last
+4 KB, SHA-256, as `findDuplicates`; kesherd answers `dupes` and the app adds `at` and `folders` and saves. The answer
+also has `step`. Fixed limits: 10 folders, none a drive's root; files of 1 MB and more; 300,000 files; 10 minutes; 300
+groups. Its SHA-256 is our own code (no crate), slower than Node's on large files. Deleting and linking stay in the app,
+which checks every copy again.
 
 ## Route event-loop stalls (K4)
 

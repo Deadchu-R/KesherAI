@@ -38,7 +38,7 @@ pub fn scan(folders: &[ModelFolder], control: &Control) -> Option<Value> {
         if control.cancelled() {
             return None;
         }
-        control.progress(Progress { folders: done as u64, bytes });
+        control.progress(Progress { folders: done as u64, bytes, step: "" });
         for model in scan_folder(folder, DEFAULT_MODEL_DEPTH) {
             if out.len() >= MAX_MODELS {
                 return None;

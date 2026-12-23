@@ -173,7 +173,7 @@ fn walk(root: &Path, limits: Limits, control: &Control) -> Option<Walk> {
                         }
                         let folder = &mut walk.folders[at];
                         (folder.own, folder.files, folder.big) = (listing.own, listing.files, listing.big);
-                        control.progress(Progress { folders: walk.read, bytes: walk.bytes });
+                        control.progress(Progress { folders: walk.read, bytes: walk.bytes, ..Progress::default() });
                     }
                     more.notify_all();
                 }

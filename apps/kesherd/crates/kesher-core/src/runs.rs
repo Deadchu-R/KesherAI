@@ -61,6 +61,9 @@ pub struct Progress {
     pub folders: u64,
     /// Bytes counted.
     pub bytes: u64,
+    /// The part of the work, for a kind with more than one (`dupes`: then `folders` is the files done in it and
+    /// `bytes` the files of the step); else empty.
+    pub step: &'static str,
 }
 
 /// What a run's work is given.
@@ -229,7 +232,7 @@ mod tests {
         static TABLE: Runs = Runs::new();
         let id = TABLE
             .start("test", |control| {
-                control.progress(Progress { folders: 2, bytes: 5 });
+                control.progress(Progress { folders: 2, bytes: 5, ..Progress::default() });
                 while !control.cancelled() {
                     thread::sleep(Duration::from_millis(1));
                 }
@@ -240,7 +243,7 @@ mod tests {
         while TABLE.follow(id, Duration::ZERO).unwrap().progress == Progress::default() {
             thread::sleep(Duration::from_millis(1));
         }
-        assert_eq!(TABLE.cancel(id).unwrap().progress, Progress { folders: 2, bytes: 5 });
+        assert_eq!(TABLE.cancel(id).unwrap().progress, Progress { folders: 2, bytes: 5, ..Progress::default() });
         assert_eq!(TABLE.follow(id, LONG).unwrap().state, State::Cancelled);
         assert_eq!(TABLE.cancel(id).unwrap().state, State::Cancelled);
         let done = TABLE.start("test", |_| Some(Value::Null)).unwrap();

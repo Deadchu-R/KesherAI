@@ -27,6 +27,7 @@ fn accept(req: &Request) -> Reply {
         let (models, other) = match run.kind {
             "disk-index" => (None, result.map(|r| ("index", r))),
             "big-folders" => (None, result.map(|r| ("scan", r))),
+            "dupes" => (None, result.map(|r| ("dupes", r))),
             _ => (result, None),
         };
         let mut answer = vec![
@@ -38,6 +39,9 @@ fn accept(req: &Request) -> Reply {
             ("models".into(), models.unwrap_or_else(|| Value::Arr(Vec::new()))),
         ];
         answer.extend(other.map(|(key, value)| (key.into(), value)));
+        if !run.progress.step.is_empty() {
+            answer.push(("step".into(), Value::text(run.progress.step)));
+        }
         (200, Value::Obj(answer).write())
     })
 }

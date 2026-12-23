@@ -2,6 +2,7 @@
 
 use crate::big_folders;
 use crate::disk_index;
+use crate::dupes;
 use crate::json::Value;
 use crate::model_scan::{parse_folders, scan};
 use crate::protocol::{error_body, Request};
@@ -38,6 +39,10 @@ fn start(body: &[u8]) -> (u16, String) {
             Ok((roots, max_ms)) => RUNS.start("big-folders", move |control| big_folders::scan(&roots, max_ms, big_folders::MAX_ENTRIES, control)),
             Err(message) => return (400, error_body(message)),
         },
+        Some("dupes") => match dupes::parse(&body) {
+            Ok(folders) => RUNS.start("dupes", move |control| dupes::scan(&folders, dupes::LIMITS, control)),
+            Err(message) => return (400, error_body(message)),
+        },
         _ => return (400, error_body("no such kind of run")),
     };
     match run {
@@ -52,7 +57,7 @@ mod tests {
 
     #[test]
     fn what_is_refused() {
-        for bad in ["", "[]", "{}", r#"{"kind":"run","program":"sh"}"#, r#"{"kind":"disk-index"}"#, r#"{"kind":"disk-index","root":"."}"#, r#"{"kind":"model-scan","folders":["/"]}"#, r#"{"kind":"big-folders","roots":[]}"#] {
+        for bad in ["", "[]", "{}", r#"{"kind":"run","program":"sh"}"#, r#"{"kind":"disk-index"}"#, r#"{"kind":"disk-index","root":"."}"#, r#"{"kind":"model-scan","folders":["/"]}"#, r#"{"kind":"big-folders","roots":[]}"#, r#"{"kind":"dupes","folders":["x"]}"#] {
             assert_eq!(start(bad.as_bytes()).0, 400, "{bad}");
         }
     }
