@@ -1,0 +1,28 @@
+{
+  "boards": [
+    {
+      "height": {
+        "desktop": 1100,
+        "phone": 1200
+      },
+      "hub": {},
+      "id": "DeviceAnswersList",
+      "mocks": [
+        {
+          "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><style>body{background:#0d0f14;color:#e8eaed;font-family:Roboto,system-ui,sans-serif;margin:0;padding:18px}.card{background:#1c2433;border:1px solid #2b2f38;border-radius:16px;padding:16px;max-width:960px;margin:auto}.t{font-weight:600;font-size:18px}.st{font-size:12px;color:#9aa3b5}.ex{font-size:12.5px;color:#9aa3b5;margin:6px 0 12px}.row{display:flex;gap:10px;padding:10px 0;border-top:1px solid #2b2f38}.n{font-size:14px;font-weight:600}.d{font-size:12.5px;color:#9aa3b5}.v{margin-inline-start:auto;font-size:12px;color:#9aa3b5}</style></head><body><div class=\"card\"><div class=\"t\">ענה מהמכשירים <span class=\"st\">3 תשובות היום</span></div><div class=\"ex\">כל אישור, שאלה ועצירה שנענו מהטלפון או מהשעון, עם המכשיר והשעה.</div><div class=\"row\"><div><div class=\"n\">אישור: הפעלת משימה t12</div><div class=\"d\">טלפון · 14:32</div></div><span class=\"v\">אושר</span></div><div class=\"row\"><div><div class=\"n\">שאלה: איזה מודל לבחור?</div><div class=\"d\">שעון · 13:58</div></div><span class=\"v\">נענה</span></div></div><div style=\"max-width:960px;margin:16px auto 0\"><div class=\"card\" style=\"margin-top:16px\"><div class=\"t\">Answered from your devices <span class=\"st\">3 answers today</span></div><div class=\"ex\">Every approval, question and stop answered from the phone or the watch, with the device and the time.</div><div class=\"row\"><div><div class=\"n\">Approval: run task t12</div><div class=\"d\">Phone · 14:32</div></div><span class=\"v\">Approved</span></div><div class=\"row\"><div><div class=\"n\">Question: which model to pick?</div><div class=\"d\">Watch · 13:58</div></div><span class=\"v\">Answered</span></div></div></div></body></html>",
+          "url": "**/design/device-answers"
+        }
+      ],
+      "route": "/design/device-answers",
+      "steps": [
+        {
+          "wait": ".da"
+        }
+      ],
+      "title": "ענה מהמכשירים: רשימת התשובות (אישורים, שאלות, עצירות) עם סינון"
+    }
+  ],
+  "group": "האב · Hub",
+  "now": "2026-12-23T14:58:00Z",
+  "target": "hub"
+}
