@@ -383,7 +383,7 @@ export class OpenAICompatibleProvider implements Provider {
     let truncated = false;
     // Thinking the model did (kept out of the answer); only used to tell "cut off while thinking" from "cut off".
     let thought = false;
-    // The thinking itself, kept (up to MAX_KEPT_REASONING) only to find a tool call a model wrote inside it.
+    // Keep a bounded trace for display and for recovering tool calls written inside the thinking.
     let reasoning = "";
     const keep = (part: string | null | undefined) => {
       if (part && reasoning.length < MAX_KEPT_REASONING) reasoning += part;
@@ -460,7 +460,8 @@ export class OpenAICompatibleProvider implements Provider {
         if (inThinking.calls.length) return { text: "", toolCalls: inThinking.calls, ...(truncated ? { truncated } : {}), ...(usage ? { usage } : {}) };
       }
     }
-    return { text, toolCalls, ...(truncated ? { truncated } : {}), ...(usage ? { usage } : {}) };
+    const trace = this.location !== "cloud" && text.trim() ? reasoning.slice(0, MAX_KEPT_REASONING).trim() : "";
+    return { text, toolCalls, ...(trace ? { reasoning: trace } : {}), ...(truncated ? { truncated } : {}), ...(usage ? { usage } : {}) };
   }
 }
 

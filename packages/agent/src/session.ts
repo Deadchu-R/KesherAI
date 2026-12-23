@@ -115,7 +115,7 @@ export type ModelTurn = (
   request: { messages: AgentMessage[]; tools: ToolSpec[]; /** The longest answer to ask for, thinking included (unset: the model's own limit). */ maxTokens?: number , /** A retry after broken JSON: a local llama.cpp server is held to this schema for the named tool's arguments and answers with that one call; others ignore it. */ jsonSchema?: { name: string; schema: Record<string, unknown> }; /** llama.cpp: the most tokens it may think before answering. */ thinkingBudget?: number; /** The caller's own sampling temperature (wins over presets). */ temperature?: number },
   signal: AbortSignal,
   onText: (delta: string) => void,
-) => Promise<{ text: string; toolCalls: ToolCall[]; usage?: { inputTokens?: number; outputTokens?: number; cachedTokens?: number; cacheWriteTokens?: number; cacheTtlMs?: number }; truncated?: boolean }>;
+) => Promise<{ text: string; reasoning?: string; toolCalls: ToolCall[]; usage?: { inputTokens?: number; outputTokens?: number; cachedTokens?: number; cacheWriteTokens?: number; cacheTtlMs?: number }; truncated?: boolean }>;
 
 /**
  * A local server (llama.cpp) refusing the model's whole answer because a tool call in it was not in the model's own
@@ -2160,7 +2160,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
           if (better) shown = better;
         }
         const check = result.toolCalls.length === 0 && !gated ? this.verificationOfRun() : undefined;
-        if (shown) this.push({ type: "assistant", turn, text: shown, ...(shown !== result.text ? { original: result.text } : {}), ...(gated ? { by: "gate" as const } : {}), ...(check ?? {}) });
+        if (shown) this.push({ type: "assistant", turn, text: shown, ...(result.reasoning ? { reasoning: result.reasoning } : {}), ...(shown !== result.text ? { original: result.text } : {}), ...(gated ? { by: "gate" as const } : {}), ...(check ?? {}) });
         this.lastSaid = result.text.trim();
         this.messages.push({ role: "assistant", content: result.text, ...(result.toolCalls.length ? { toolCalls: result.toolCalls } : {}) });
         // The gate's final answer stands as it is: no nudges, rewrites or review (they are for the main model's work).

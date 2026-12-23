@@ -440,6 +440,11 @@ button.on { border-color: var(--accent); }
 .msg-text p { margin: 0 0 var(--sp-2); white-space: pre-wrap; }
 .msg-text ul, .msg-text ol { margin: var(--sp-1) 0 10px; padding-inline-start: 22px; }
 .msg-text li { margin: 2px 0; }
+.reasoning-trace { min-width: 0; max-width: 100%; margin-block: 0 var(--sp-2); border: 1px solid var(--border); border-radius: var(--r-2); }
+.reasoning-trace > summary { padding: var(--sp-2) var(--sp-3); color: var(--muted); cursor: pointer; }
+.reasoning-trace-body { min-width: 0; padding: 0 var(--sp-3) var(--sp-2); overflow-wrap: anywhere; text-align: start; }
+.reasoning-trace-body :is(ol, ul) { padding-inline: 22px; }
+.reasoning-trace-body .inline-code { white-space: normal; overflow-wrap: anywhere; }
 .md-h { font-weight: 600; margin-top: 12px !important; }
 .md-h1, .md-h2 { font-size: 17px; }
 .inline-code { font-family: "IBM Plex Mono", monospace; font-size: 13px; background: var(--panel-2); border: 1px solid var(--border); border-radius: calc(5px * var(--r-scale, 1)); padding: 0 5px; direction: ltr; unicode-bidi: isolate; }

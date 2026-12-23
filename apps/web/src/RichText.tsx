@@ -5,6 +5,7 @@ import { getLocale, he$ } from "./i18n";
 import { withToken } from "./api";
 import { AssetEmbed } from "./MediaView";
 import { assetIdOf } from "./chat/chat-inline";
+import { reasoningParts } from "./chat/reasoning-trace";
 import { MathView, MermaidView } from "./MathMermaid";
 import { artifactKey, isArtifact, openArtifact, openSurface } from "./ArtifactPanel";
 import { pageLinkItem } from "./page-surface";
@@ -157,7 +158,7 @@ function table(lines: string[], k: string): React.ReactNode {
 }
 
 /** Renders a reply's Markdown: headings, lists, tables, bold, code blocks and inline code. */
-function RichTextView({ text }: { text: string }) {
+function MarkdownText({ text }: { text: string }) {
   const parts = text.split(/```(\w*)\n?([\s\S]*?)(?:```|$)/g);
   const out: React.ReactNode[] = [];
   for (let i = 0; i < parts.length; i += 3) {
@@ -263,6 +264,28 @@ function RichTextView({ text }: { text: string }) {
     }
   }
   return <div className="msg-text">{out}</div>;
+}
+
+function RichTextView({ text, parseReasoning, reasoning }: { text: string; parseReasoning?: boolean; reasoning?: string }) {
+  if (!parseReasoning && reasoning === undefined) return <MarkdownText text={text} />;
+  const parts = parseReasoning ? reasoningParts(text) : [{ kind: "answer", text }];
+  return (
+    <>
+      {reasoning?.trim() && <ReasoningTrace text={reasoning} />}
+      {parts.map((part, i) => part.text.trim() && (part.kind === "answer"
+        ? <MarkdownText key={i} text={part.text} />
+        : <ReasoningTrace key={i} text={part.text} />))}
+    </>
+  );
+}
+
+function ReasoningTrace({ text }: { text: string }) {
+  return (
+    <details className="reasoning-trace">
+      <summary>{L("שלבי חשיבה", "Reasoning steps")}</summary>
+      <div className="reasoning-trace-body"><MarkdownText text={text} /></div>
+    </details>
+  );
 }
 
 /**

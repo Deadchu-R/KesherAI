@@ -89,6 +89,7 @@ test("chatWithTools: cut off while thinking throws the clear message; thinking t
     const seen: string[] = [];
     const r = await t.llama.chatWithTools!({ ...req(), tools: [] }, undefined, (d) => seen.push(d));
     assert.equal(r.text, "hi");
+    assert.equal(r.reasoning, "x");
     assert.deepEqual(seen, ["hi"]);
   } finally { t.close(); }
 });

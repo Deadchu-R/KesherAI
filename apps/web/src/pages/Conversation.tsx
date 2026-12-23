@@ -1135,7 +1135,8 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                 return (
                   <div key={e.seq} className="msg">
                     <h2 className="sr-only">{L("תשובה", "Answer")}</h2>
-                    {e.original ? <TranslatedText text={e.text} original={e.original} render={(text) => <RichText text={text} />} /> : <RichText text={e.text} />}
+                    {e.reasoning && <RichText text="" reasoning={e.reasoning} />}
+                    {e.original ? <TranslatedText text={e.text} original={e.original} render={(text) => <RichText text={text} parseReasoning />} /> : <RichText text={e.text} parseReasoning />}
                     {e.by === "gate" && <QuickAnswerBar convId={id} seq={e.seq} asked={gate.asked.has(e.seq)} busy={busy} />}
                     {(() => {
                       const docs = namedDocuments(e.text);
@@ -1307,7 +1308,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           })}
           </ChatLiveContext.Provider>
           {Object.entries(streaming).map(([turn, text]) => (
-            <div key={`s${turn}`} className="msg streaming">{translated[Number(turn)] ? <TranslatedText streaming text={translated[Number(turn)]!} original={text} render={(x) => <RichText text={x} />} /> : <RichText text={text} />}</div>
+            <div key={`s${turn}`} className="msg streaming">{translated[Number(turn)] ? <TranslatedText streaming text={translated[Number(turn)]!} original={text} render={(x) => <RichText text={x} parseReasoning />} /> : <RichText text={text} parseReasoning />}</div>
           ))}
           {/* What the turn does now (a tool, an approval, thinking) and how long it has run (turn-status.ts). */}
           {todo?.current && <TodoCard view={todo} busy={busy} />}

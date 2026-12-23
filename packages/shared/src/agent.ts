@@ -373,6 +373,8 @@ export type AgentEvent = EventBase &
         type: "assistant";
         turn: number;
         text: string;
+        /** The local model's reasoning trace, separate from the displayed answer. */
+        reasoning?: string;
         /** The model's own words, when the model team's translator put them into the user's language. */
         original?: string;
         /** `gate`: the small model on the processor answered itself (the chat shows ⚡ and "answer with the big model"). */

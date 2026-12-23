@@ -104,6 +104,8 @@ export interface ProviderUsage {
 /** One finished model turn: its text and the tools it wants to call. */
 export interface ProviderToolChatResult {
   text: string;
+  /** Optional reasoning trace from a local model, separate from the answer. */
+  reasoning?: string;
   toolCalls: ToolCall[];
   usage?: ProviderUsage;
   /** The server stopped at the token limit (`finish_reason: "length"`): the text or a tool call in it is cut off. */
