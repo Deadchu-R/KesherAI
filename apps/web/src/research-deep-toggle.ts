@@ -65,6 +65,46 @@ export function movedText(toDeep: boolean, he: boolean): string {
   return toDeep ? (he ? "הועבר למחקר מעמיק" : "Moved to Deep Research") : he ? "הועבר למחקר רגיל" : "Moved to regular research";
 }
 
+/** A local move of one or more prompts to a mode, kept so one tap undoes it (no chat message is sent). */
+export interface MoveRecord {
+  ids: number[];
+  title: string;
+  toDeep: boolean;
+  at: number;
+}
+
+/**
+ * Builds the record of a move of one prompt or a group.
+ *
+ * @param items - The moved prompts (id and title).
+ * @param toDeep - true when they moved to Deep Research.
+ * @param at - The time of the move (ms).
+ */
+export function makeMoveRecord(items: { id: number; title: string }[], toDeep: boolean, at: number): MoveRecord | undefined {
+  if (items.length === 0) return undefined;
+  return { ids: items.map((i) => i.id), title: items[0]?.title ?? "", toDeep, at };
+}
+
+/**
+ * The requests that put a move back: one per prompt, to the opposite mode.
+ *
+ * @param m - The move to undo.
+ */
+export function undoMoveRequests(m: Pick<MoveRecord, "ids" | "toDeep">): { path: string; body: { deep: boolean } }[] {
+  return m.ids.map((id) => ({ path: `/api/gemini-reader/prompts/${id}/deep`, body: { deep: !m.toDeep } }));
+}
+
+/**
+ * The confirmation line of a move: the title for one prompt, a count for a group.
+ *
+ * @param m - The move.
+ * @param he - true for Hebrew.
+ */
+export function moveRecordText(m: Pick<MoveRecord, "ids" | "title" | "toDeep">, he: boolean): string {
+  const what = m.ids.length > 1 ? (he ? `${m.ids.length} פריטים` : `${m.ids.length} items`) : m.title;
+  return `${what} · ${movedText(m.toDeep, he)}`;
+}
+
 /**
  * The mode chip on a research card, so the mode is clear on either tab.
  *

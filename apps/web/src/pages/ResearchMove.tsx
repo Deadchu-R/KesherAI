@@ -8,14 +8,13 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
-import { canMoveDeep, MOVE_UNDO_MS, moveDeepBlocked, moveDeepLabel, moveDeepRequest, movedText } from "../research-deep-toggle";
+import { canMoveDeep, makeMoveRecord, MOVE_UNDO_MS, moveDeepBlocked, moveDeepLabel, moveDeepRequest, moveRecordText, undoMoveRequests, type MoveRecord } from "../research-deep-toggle";
 import { shownResearchTitle } from "../research-title";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /** The last move, shared by every open research tab so the Undo line shows on the tab the card left. */
-interface LastMove { id: number; title: string; toDeep: boolean; at: number }
-let lastMove: LastMove | undefined;
+let lastMove: MoveRecord | undefined;
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((l) => l());
 
@@ -39,7 +38,7 @@ export function ResearchMoveButton({ p, onLoad }: { p: MovePrompt; onLoad?: () =
     const r = moveDeepRequest(p.id, p);
     try {
       await api(r.path, { method: "POST", body: r.body });
-      lastMove = { id: p.id, title: p.title, toDeep: r.body.deep, at: Date.now() };
+      lastMove = makeMoveRecord([{ id: p.id, title: p.title }], r.body.deep, Date.now());
       tell();
       setState("idle");
       onLoad?.();
@@ -95,7 +94,7 @@ export function ResearchMoveUndo({ onLoad }: { onLoad?: () => void }) {
   const undo = async () => {
     setUndoing(true);
     try {
-      await api(`/api/gemini-reader/prompts/${m.id}/deep`, { method: "POST", body: { deep: !m.toDeep } });
+      for (const r of undoMoveRequests(m)) await api(r.path, { method: "POST", body: r.body });
       lastMove = undefined;
       tell();
       onLoad?.();
@@ -108,7 +107,7 @@ export function ResearchMoveUndo({ onLoad }: { onLoad?: () => void }) {
   const he = getLocale() === "he";
   return (
     <div className="row wrap card research-move-undo" role="status">
-      <span className="grow small" dir="auto">✓ <bdi>{shownResearchTitle(m.title)}</bdi> · {movedText(m.toDeep, he)}</span>
+      <span className="grow small" dir="auto">✓ <bdi>{moveRecordText({ ...m, title: shownResearchTitle(m.title) }, he)}</bdi></span>
       <button type="button" disabled={undoing} onClick={() => void undo()}>↶ {L("ביטול", "Undo")}</button>
     </div>
   );

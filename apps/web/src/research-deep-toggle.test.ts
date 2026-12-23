@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canMoveDeep, modeChip, moveDeepBlocked, moveDeepLabel, moveDeepRequest, movedText } from "./research-deep-toggle";
+import { canMoveDeep, makeMoveRecord, modeChip, moveDeepBlocked, moveDeepLabel, moveDeepRequest, movedText, moveRecordText, undoMoveRequests } from "./research-deep-toggle";
 
 test("deep toggle: only waiting research prompts can move", () => {
   assert.equal(canMoveDeep({ kind: "research", status: "not-sent" }), true);
@@ -34,4 +34,14 @@ test("deep toggle: confirmation and mode chip name the mode in words", () => {
   assert.equal(movedText(false, true), "הועבר למחקר רגיל");
   assert.equal(modeChip(true, false), "🔭 Deep");
   assert.equal(modeChip(undefined, false), "📄 Regular");
+});
+
+test("deep toggle: a group move is recorded locally and undone one prompt at a time", () => {
+  assert.equal(makeMoveRecord([], true, 1), undefined);
+  const m = makeMoveRecord([{ id: 3, title: "a" }, { id: 4, title: "b" }], true, 1);
+  assert.ok(m);
+  assert.deepEqual(m.ids, [3, 4]);
+  assert.deepEqual(undoMoveRequests(m).map((r) => [r.path, r.body.deep]), [["/api/gemini-reader/prompts/3/deep", false], ["/api/gemini-reader/prompts/4/deep", false]]);
+  assert.equal(moveRecordText(m, false), "2 items · Moved to Deep Research");
+  assert.equal(moveRecordText({ ids: [3], title: "a", toDeep: false }, false), "a · Moved to regular research");
 });
