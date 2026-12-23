@@ -400,7 +400,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K8 | Storage | the chat list read from the chat files (built) | M | 5 | GhostCLI | K25, K31 |
 | K9 | Storage | chat file writes (atomic, gzipped, same format) (built) | M | 5 | Claude | K31 |
 | K10 | Tasks | task queue and saved state in kesherd (being built) | M | 6 | Claude | - |
-| K11 | Tasks | task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module | S | 3 | GhostCLI | - |
+| K11 | Tasks | task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module (built) | S | 3 | GhostCLI | - |
 | K12 | Tasks | queue and policy decisions (inbox-queue.ts, inbox-policy.ts) (built) | M | 6 | Claude | K29 |
 | K13 | Tasks | the process runner for task executors (built) | M | 6 | Claude | K29 |
 | K14 | Agent | the agent's file read and list tools with the same path roots (built) | M | 4 | Claude | K25, K30 |

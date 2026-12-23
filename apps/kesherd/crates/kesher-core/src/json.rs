@@ -42,7 +42,12 @@ impl Value {
         } else if x.abs() < 1e-6 {
             format!("{x:e}")
         } else {
-            x.to_string()
+            // Two shortest forms can read back to the same number; JavaScript writes the one nearest to it (ties to the
+            // even digit), which fixed-precision formatting gives.
+            let shortest = x.to_string();
+            let digits = shortest.split_once('.').map_or(0, |(_, fraction)| fraction.len());
+            let nearest = format!("{x:.digits$}");
+            if nearest.parse() == Ok(x) { nearest } else { shortest }
         };
         Value::Num(text)
     }
