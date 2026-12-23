@@ -1,8 +1,8 @@
-//! Sections of the app's `config.json` (design D3, docs/KESHERD.md): `GET /api/chat-bar`, `/api/web-filter` and
-//! `/api/settings/keyboard` read one, and `PUT /api/chat-bar` answers its change as a patch the app applies and saves.
-//! kesherd writes nothing. The file holds keys and tokens, so only the sections named here ever leave it, each in the
-//! exact shape of the config's schema; anything else is declined. Change both sides together
-//! (packages/core/src/routes/library.ts and system.ts).
+//! Sections of the app's `config.json` (design D3, docs/KESHERD.md): the settings pages' reads, and the changes that
+//! answer a patch the app applies and saves (`{"patch": {key: value}}`). kesherd writes nothing. The file holds keys and
+//! tokens, so only the sections and fields named here ever leave it, each in the shape of the config's schema; anything
+//! else is declined. Change both sides together (packages/core/src/routes/library.ts, shortcuts.ts, text-helper.ts,
+//! self-work.ts and plugins.ts).
 
 use crate::api::{Host, Json, Request, Response};
 use crate::store_files::parse_json;
@@ -14,6 +14,21 @@ pub(super) static ROUTES: &[Route] = &[
     Route { method: "PUT", pattern: "/api/chat-bar", handle: |req, _| change_chat_bar(req).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/web-filter", handle: |_, host| web_filter(host).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/settings/keyboard", handle: |_, host| keyboard(host).unwrap_or_else(Response::declined) },
+    Route { method: "PUT", pattern: "/api/web-filter", handle: |req, _| change_web_filter(req).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/permissions", handle: |_, host| permissions(host).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/permissions/auto-review", handle: |_, host| auto_review(host).unwrap_or_else(Response::declined) },
+    Route { method: "PUT", pattern: "/api/permissions/auto-review", handle: |req, _| change_auto_review(req).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/chat/debate", handle: |_, host| debate(host).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/chat/effort", handle: |_, host| effort(host).unwrap_or_else(Response::declined) },
+    Route { method: "PUT", pattern: "/api/chat/effort", handle: |req, _| change_effort(req).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/model-team", handle: |_, host| model_team(host).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/settings", handle: |_, host| general(host).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/pins", handle: |_, host| pins(host).unwrap_or_else(Response::declined) },
+    Route { method: "PUT", pattern: "/api/pins", handle: |req, _| change_pins(req).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/shortcuts", handle: |_, host| shortcuts(host).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/text-helper/actions", handle: |_, host| text_actions(host).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/self-work/folder", handle: |_, host| self_work_folder(host).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/plugins/dev", handle: |_, host| plugin_dev(host).unwrap_or_else(Response::declined) },
 ];
 
 /// One named section of the settings file. Never the file: the caller names the key.
@@ -81,6 +96,264 @@ fn change_chat_bar(req: &Request<'_>) -> Option<Response> {
     Some(Response::ok(&Json::Obj(vec![("patch".into(), patch)])))
 }
 
+/// A field's kind in the config's schema.
+#[derive(Clone, Copy)]
+enum Kind {
+    Bool,
+    Int,
+    Text,
+    OneOf(&'static [&'static str]),
+    /// An object of numbers.
+    Numbers,
+}
+
+fn is_kind(value: &Json, kind: Kind) -> bool {
+    match kind {
+        Kind::Bool => is_bool(value),
+        Kind::Int => matches!(value, Json::Num(_)) && value.as_f64().is_some_and(|n| n.fract() == 0.0),
+        Kind::Text => value.as_str().is_some(),
+        Kind::OneOf(all) => value.as_str().is_some_and(|s| all.contains(&s)),
+        Kind::Numbers => matches!(value, Json::Obj(pairs) if pairs.iter().all(|(_, v)| is_kind(v, Kind::Int))),
+    }
+}
+
+/// An object with only these fields, each of its kind, and every required one (`true`) there. An unknown field could
+/// hold anything, so the whole object is declined.
+fn shaped(value: &Json, fields: &[(&str, Kind, bool)]) -> bool {
+    let Json::Obj(pairs) = value else { return false };
+    let known = pairs.iter().all(|(key, v)| fields.iter().any(|(name, kind, _)| name == key && is_kind(v, *kind)));
+    known && fields.iter().all(|(name, _, required)| !required || value.get(name).is_some())
+}
+
+/// An array whose items are all shaped so.
+fn list_of(value: Json, fields: &[(&str, Kind, bool)]) -> Option<Json> {
+    matches!(&value, Json::Arr(items) if items.iter().all(|item| shaped(item, fields))).then_some(value)
+}
+
+fn texts(value: Json) -> Option<Json> {
+    matches!(&value, Json::Arr(items) if items.iter().all(|item| item.as_str().is_some())).then_some(value)
+}
+
+/// The whole file, for an answer put together from several settings. It never leaves as it is.
+fn settings(host: &dyn Host) -> Option<Json> {
+    let all = parse_json(&host.data_dir()?.join("config.json"))?;
+    matches!(all, Json::Obj(_)).then_some(all)
+}
+
+fn object(pairs: Vec<(&str, Json)>) -> Json {
+    Json::Obj(pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
+fn patch(key: &str, value: Json) -> Response {
+    Response::ok(&object(vec![("patch", object(vec![(key, value)]))]))
+}
+
+fn permissions(host: &dyn Host) -> Option<Response> {
+    let fields = [
+        ("tool", Kind::Text, true),
+        ("scope", Kind::OneOf(&["conversation", "model", "everywhere"]), true),
+        ("conversationId", Kind::Text, false),
+        ("modelId", Kind::Text, false),
+        ("createdAt", Kind::Text, false),
+        ("until", Kind::Text, false),
+        ("command", Kind::Text, false),
+        ("target", Kind::Text, false),
+    ];
+    Some(Response::ok(&list_of(section(host, "permissions")?, &fields)?))
+}
+
+fn auto_review(host: &dyn Host) -> Option<Response> {
+    let on = section(host, "autoReview").filter(is_bool)?;
+    Some(Response::ok(&object(vec![("on", on)])))
+}
+
+fn debate(host: &dyn Host) -> Option<Response> {
+    let value = section(host, "debate")?;
+    let fields = [("on", Kind::Bool, true), ("model", Kind::Text, true), ("tokenBudget", Kind::Int, true), ("maxRevisions", Kind::Int, true)];
+    shaped(&value, &fields).then(|| Response::ok(&value))
+}
+
+fn effort(host: &dyn Host) -> Option<Response> {
+    let value = section(host, "effortCalibration")?;
+    shaped(&value, &[("on", Kind::Bool, true)]).then(|| Response::ok(&value))
+}
+
+/// The route's `team()`: each setting or its default (`DEFAULT_TOOL_CAP` is 24, packages/agent/src/budget.ts).
+fn model_team(host: &dyn Host) -> Option<Response> {
+    let all = settings(host)?;
+    // The value when it is there and of its kind, the default when it is not there.
+    let or = |from: Option<&Json>, key: &str, kind: Kind, default: Json| match from.and_then(|f| f.get(key)) {
+        None => Some(default),
+        Some(v) => is_kind(v, kind).then(|| v.clone()),
+    };
+    let top = Some(&all);
+    let group = |key: &str| match all.get(key) {
+        None => Some(None),
+        Some(v @ Json::Obj(_)) => Some(Some(v)),
+        Some(_) => None,
+    };
+    let (chat, distill) = (group("chat")?, group("distill")?);
+    let distill_on = or(distill, "on", Kind::Bool, Json::Bool(false))?;
+    Some(Response::ok(&object(vec![
+        ("translator", or(top, "translator", Kind::Text, Json::text("main"))?),
+        ("toolCap", or(top, "toolCap", Kind::Int, Json::number(24.0))?),
+        ("smallTurns", or(top, "smallTurns", Kind::Bool, Json::Bool(true))?),
+        ("shortAnswers", or(top, "shortAnswers", Kind::Bool, Json::Bool(true))?),
+        ("shortAnswerLines", or(top, "shortAnswerLines", Kind::Int, Json::number(25.0))?),
+        ("stopOnLowMemory", or(top, "stopOnLowMemory", Kind::Bool, Json::Bool(true))?),
+        ("runGuardAdvise", or(chat, "runGuardAdvise", Kind::Bool, Json::Bool(true))?),
+        ("outputFilter", or(chat, "outputFilter", Kind::OneOf(&["off", "light", "normal", "strict"]), Json::text("light"))?),
+        ("distill", distill_on),
+        ("distillModel", or(distill, "model", Kind::Text, Json::text(""))?),
+    ])))
+}
+
+/// `GET /api/settings`. Of `remote` only its two switches: the rest of it holds the access token.
+fn general(host: &dyn Host) -> Option<Response> {
+    let all = settings(host)?;
+    let models = object_of(all.get("activeModels")?.clone(), |v| v.as_str().is_some())?;
+    let sync = match all.get("syncFolder") {
+        None => Json::Null,
+        Some(v) => v.as_str().map(|_| v.clone())?,
+    };
+    let remote = all.get("remote")?;
+    let switch = |key: &str| remote.get(key).filter(|v| is_bool(v)).cloned();
+    let flag = |key: &str| all.get(key).filter(|v| is_bool(v)).cloned();
+    let quick = all.get("quickAsk")?;
+    let fields = [
+        ("localModel", Kind::Text, false),
+        ("device", Kind::OneOf(&["gpu", "cpu"]), true),
+        ("largeUntil", Kind::Int, false),
+        ("daytime", Kind::Bool, true),
+        ("idleMinutes", Kind::Int, true),
+        ("parallel", Kind::Int, true),
+        ("providerCap", Kind::Int, true),
+        ("providerCaps", Kind::Numbers, true),
+    ];
+    if !shaped(quick, &fields) {
+        return None;
+    }
+    Some(Response::ok(&object(vec![
+        ("activeModels", models),
+        ("syncFolder", sync),
+        ("remote", object(vec![("enabled", switch("enabled")?), ("keepAwake", switch("keepAwake")?)])),
+        ("numberMatch", flag("numberMatchAsk")?),
+        ("blockHighRiskPhone", flag("blockHighRiskPhone")?),
+        ("quickAsk", quick.clone()),
+    ])))
+}
+
+fn pins(host: &dyn Host) -> Option<Response> {
+    let value = match settings(host)?.get("pins") {
+        None => Json::Null,
+        Some(v) => texts(v.clone())?,
+    };
+    Some(Response::ok(&object(vec![("pins", value)])))
+}
+
+fn shortcuts(host: &dyn Host) -> Option<Response> {
+    let fields = [("id", Kind::Text, true), ("label", Kind::Text, true), ("icon", Kind::Text, false), ("image", Kind::Text, false), ("href", Kind::Text, true)];
+    let value = list_of(section(host, "shortcuts")?, &fields)?;
+    Some(Response::ok(&object(vec![("shortcuts", value)])))
+}
+
+fn text_actions(host: &dyn Host) -> Option<Response> {
+    let value = list_of(section(host, "textActions")?, &[("label", Kind::Text, true), ("prompt", Kind::Text, true)])?;
+    Some(Response::ok(&object(vec![("actions", value)])))
+}
+
+fn self_work_folder(host: &dyn Host) -> Option<Response> {
+    let value = match settings(host)?.get("selfWorkDir") {
+        None => Json::Null,
+        Some(v) => v.as_str().map(|_| v.clone())?,
+    };
+    Some(Response::ok(&object(vec![("folder", value)])))
+}
+
+fn plugin_dev(host: &dyn Host) -> Option<Response> {
+    let value = texts(section(host, "pluginDevFolders")?)?;
+    Some(Response::ok(&object(vec![("folders", value)])))
+}
+
+/// A body's fields, only when `JSON.parse` would read them as this reader does (no name twice).
+fn body_of(req: &Request<'_>) -> Option<Json> {
+    let value = req.json()?;
+    let Json::Obj(pairs) = &value else { return None };
+    let twice = pairs.iter().enumerate().any(|(i, (key, _))| pairs[..i].iter().any(|(k, _)| k == key));
+    (!twice).then_some(value)
+}
+
+/// `body.on === true`.
+fn asks_on(body: &Json) -> Json {
+    Json::Bool(body.get("on") == Some(&Json::Bool(true)))
+}
+
+/// The app has refused a phone turning it on before it asks here.
+fn change_auto_review(req: &Request<'_>) -> Option<Response> {
+    Some(patch("autoReview", asks_on(&body_of(req)?)))
+}
+
+fn change_effort(req: &Request<'_>) -> Option<Response> {
+    Some(patch("effortCalibration", object(vec![("on", asks_on(&body_of(req)?))])))
+}
+
+/// `cleanWebPrefs({ never }).never`: host names, without scheme, `www.` and path; the first 30 different ones. Text
+/// that JavaScript may trim or lower-case otherwise (beyond ASCII, control characters) is left to the app.
+fn sites(value: Option<&Json>) -> Option<Vec<String>> {
+    let given: Vec<&str> = match value {
+        Some(Json::Arr(items)) => items.iter().map(Json::as_str).collect::<Option<_>>()?,
+        Some(Json::Str(text)) => text.split(|c: char| c.is_ascii_whitespace() || c == ',').collect(),
+        _ => Vec::new(),
+    };
+    let mut out: Vec<String> = Vec::new();
+    for entry in given {
+        if !entry.is_ascii() {
+            return None;
+        }
+        let lower = entry.trim_matches([' ', '\t', '\r', '\n']).to_ascii_lowercase();
+        if lower.bytes().any(|b| b.is_ascii_control()) {
+            return None;
+        }
+        let rest = lower.strip_prefix("https://").or_else(|| lower.strip_prefix("http://")).unwrap_or(&lower);
+        let rest = rest.strip_prefix("www.").unwrap_or(rest);
+        let name = rest.split('/').next().unwrap_or("");
+        // `^[a-z0-9.-]+\.[a-z]{2,}$`
+        let fits = name.rsplit_once('.').is_some_and(|(head, end)| {
+            !head.is_empty() && head.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'.' || b == b'-') && end.len() >= 2 && end.bytes().all(|b| b.is_ascii_lowercase())
+        });
+        if fits && out.len() < 30 && !out.iter().any(|seen| seen == name) {
+            out.push(name.to_string());
+        }
+    }
+    Some(out)
+}
+
+/// The app has refused a caller from another device before it asks here.
+fn change_web_filter(req: &Request<'_>) -> Option<Response> {
+    let body = body_of(req)?;
+    let safe = body.get("safeSearch").and_then(Json::as_str).filter(|s| matches!(*s, "strict" | "off")).unwrap_or("moderate");
+    let blocked = sites(body.get("blocked"))?.into_iter().map(Json::text).collect();
+    let onion = Json::Bool(body.get("onion") == Some(&Json::Bool(true)));
+    Some(patch("webFilter", object(vec![("safeSearch", Json::text(safe)), ("onion", onion), ("blocked", Json::Arr(blocked))])))
+}
+
+/// `^#\/[\w\-/]{1,98}$`, up to 40; a list the app would refuse is its to answer.
+fn change_pins(req: &Request<'_>) -> Option<Response> {
+    let body = body_of(req)?;
+    let Some(Json::Arr(pins)) = body.get("pins") else { return None };
+    let page = |p: &str| p.strip_prefix("#/").is_some_and(|rest| (1..=98).contains(&rest.len()) && rest.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'/')));
+    if pins.len() > 40 || !pins.iter().all(|p| p.as_str().is_some_and(page)) {
+        return None;
+    }
+    let mut once: Vec<Json> = Vec::new();
+    for pin in pins {
+        if !once.contains(pin) {
+            once.push(pin.clone());
+        }
+    }
+    Some(patch("pins", Json::Arr(once)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,5 +412,32 @@ mod tests {
         for left in [r#"{"1":true}"#, r#"{"a":true,"a":false}"#, "[]", "nonsense"] {
             assert!(change(left).is_none(), "{left}");
         }
+    }
+
+    #[test]
+    fn the_settings_pages_never_get_a_secret() {
+        let host = host(
+            "pages",
+            r#"{"activeModels":{"chat":"a"},"remote":{"enabled":true,"keepAwake":false,"token":"SECRET-1"},"numberMatchAsk":false,"blockHighRiskPhone":true,"quickAsk":{"device":"gpu","daytime":true,"idleMinutes":30,"parallel":2,"providerCap":300,"providerCaps":{}},"chat":{"runGuardAdvise":false,"other":"SECRET-2"},"distill":{"on":true},"permissions":[{"tool":"run","scope":"model","key":"SECRET-3"}],"shortcuts":[]}"#,
+        );
+        assert_eq!(
+            general(&host).unwrap().body,
+            r#"{"activeModels":{"chat":"a"},"syncFolder":null,"remote":{"enabled":true,"keepAwake":false},"numberMatch":false,"blockHighRiskPhone":true,"quickAsk":{"device":"gpu","daytime":true,"idleMinutes":30,"parallel":2,"providerCap":300,"providerCaps":{}}}"#
+        );
+        let team = model_team(&host).unwrap().body;
+        assert_eq!(team, r#"{"translator":"main","toolCap":24,"smallTurns":true,"shortAnswers":true,"shortAnswerLines":25,"stopOnLowMemory":true,"runGuardAdvise":false,"outputFilter":"light","distill":true,"distillModel":""}"#);
+        assert!(permissions(&host).is_none(), "an unknown field declines the list");
+        assert_eq!(shortcuts(&host).unwrap().body, r#"{"shortcuts":[]}"#);
+        assert_eq!(pins(&host).unwrap().body, r#"{"pins":null}"#);
+        assert!(debate(&host).is_none() && effort(&host).is_none() && auto_review(&host).is_none(), "a missing section has the app's default");
+        std::fs::remove_dir_all(host.data.unwrap()).unwrap();
+    }
+
+    #[test]
+    fn blocked_sites_are_cleaned_as_the_app_cleans_them() {
+        let list = Json::parse(r#"[" HTTPS://www.A.example/x ","a.example","no dot","b.co.il","x.1",""]"#).unwrap();
+        assert_eq!(sites(Some(&list)).unwrap(), ["a.example", "b.co.il"]);
+        assert_eq!(sites(Some(&Json::text("a.org, b.org\nc.org"))).unwrap(), ["a.org", "b.org", "c.org"]);
+        assert!(sites(Some(&Json::parse(r#"["שלום.com"]"#).unwrap())).is_none());
     }
 }

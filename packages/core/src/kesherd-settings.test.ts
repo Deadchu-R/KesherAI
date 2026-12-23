@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { KesherConfigSchema } from "./config.js";
 import { askKesherdRoute } from "./kesherd-port.js";
 import { askKesherdPatch } from "./kesherd-settings.js";
-import { cleanBar } from "./routes/library.js";
+import { cleanBar, cleanWebFilter, settingsView, teamView } from "./routes/library.js";
 import type { KesherServices } from "./services.js";
 
 const TOKEN = "test-token-0123456789";
@@ -58,7 +58,7 @@ test("the settings sections and the chat bar patch: kesherd's answers equal the 
     child.kill();
     await rm(dir, { recursive: true, force: true });
   });
-  const config = KesherConfigSchema.parse({ browserKey: "planted-secret", chatBar: { goal: false }, keyboardShortcuts: { send: null }, webFilter: { safeSearch: "strict", blocked: ["a.example"] } });
+  const config = KesherConfigSchema.parse({ browserKey: "planted-secret", remote: { token: "planted-token" }, activeModels: { chat: "m" }, permissions: [{ tool: "run_command", scope: "everywhere", command: "pnpm test", until: "2027-01-01T00:00:00.000Z" }], pins: ["#/images"], shortcuts: [{ id: "a", label: "שלום", href: "#/docs" }], textActions: [{ label: "x", prompt: "y" }], selfWorkDir: "/w", pluginDevFolders: ["/p"], toolCap: 30, chat: { outputFilter: "strict" }, chatBar: { goal: false }, keyboardShortcuts: { send: null }, webFilter: { safeSearch: "strict", blocked: ["a.example"] } });
   await writeFile(join(dir, "config.json"), `${JSON.stringify(config, null, 2)}\n`);
   const options = { enabled: true, target: { url: `http://127.0.0.1:${port}`, token: TOKEN } };
   const read = async (path: string, send?: { method: "PUT"; body: unknown }) => {
@@ -71,6 +71,28 @@ test("the settings sections and the chat bar patch: kesherd's answers equal the 
   assert.equal(await read("/api/chat-bar"), JSON.stringify(config.chatBar));
   assert.equal(await read("/api/web-filter"), JSON.stringify(config.webFilter));
   assert.equal(await read("/api/settings/keyboard"), JSON.stringify({ shortcuts: config.keyboardShortcuts, off: config.keyboardOff }));
+  // The settings pages: what each route answers from the app's memory.
+  const pages: Array<[string, unknown]> = [
+    ["/api/permissions", config.permissions],
+    ["/api/permissions/auto-review", { on: config.autoReview }],
+    ["/api/chat/debate", config.debate],
+    ["/api/chat/effort", config.effortCalibration],
+    ["/api/model-team", teamView(config)],
+    ["/api/settings", settingsView(config)],
+    ["/api/pins", { pins: config.pins ?? null }],
+    ["/api/shortcuts", { shortcuts: config.shortcuts }],
+    ["/api/text-helper/actions", { actions: config.textActions }],
+    ["/api/self-work/folder", { folder: config.selfWorkDir ?? null }],
+    ["/api/plugins/dev", { folders: config.pluginDevFolders }],
+  ];
+  for (const [path, app] of pages) assert.equal(await read(path), JSON.stringify(app), path);
+  const put = async (path: string, sent: unknown, patch: unknown) => assert.equal(await read(path, { method: "PUT", body: sent }), JSON.stringify({ patch }), path);
+  const web = { safeSearch: "off", onion: true, blocked: [" HTTPS://www.Example.COM/a ", "example.com", "no dot", "b.co.il"] };
+  await put("/api/web-filter", web, { webFilter: cleanWebFilter(web) });
+  await put("/api/web-filter", { blocked: "a.org, b.org\nc.org" }, { webFilter: cleanWebFilter({ blocked: "a.org, b.org\nc.org" }) });
+  await put("/api/permissions/auto-review", { on: "yes" }, { autoReview: false });
+  await put("/api/chat/effort", { on: true }, { effortCalibration: { on: true } });
+  await put("/api/pins", { pins: ["#/images", "#/images", "#/a-b/c"] }, { pins: ["#/images", "#/a-b/c"] });
   const body = { goal: false, "a/b-c": true, "not a key": true, x: "yes" };
   assert.equal(await read("/api/chat-bar", { method: "PUT", body }), JSON.stringify({ patch: { chatBar: cleanBar(body) } }));
 });

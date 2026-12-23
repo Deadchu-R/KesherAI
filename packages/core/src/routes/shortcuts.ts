@@ -1,4 +1,6 @@
 import type { FastifyInstance } from "fastify";
+import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
+import { askKesherdPatch } from "../kesherd-settings.js";
 import type { KesherServices } from "../services.js";
 import { menuTool, runDesigner } from "../design-assistant.js";
 import { modelTurnFor } from "../model-turn.js";
@@ -20,7 +22,7 @@ export { cleanShortcut, type Shortcut } from "../menu-shortcuts.js";
  * @param s - The services.
  */
 export function shortcutRoutes(app: FastifyInstance, s: KesherServices): void {
-  app.get("/api/shortcuts", async () => ({ shortcuts: s.config.shortcuts }));
+  app.get("/api/shortcuts", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/shortcuts", reply)) ?? { shortcuts: s.config.shortcuts });
   // A web site's own icon for a shortcut (public sites only; a small image).
   app.post<{ Body: { url?: string } }>("/api/shortcuts/site-icon", async (req, reply) => {
     try {
@@ -30,11 +32,12 @@ export function shortcutRoutes(app: FastifyInstance, s: KesherServices): void {
     }
   });
   // The pinned tools: one list for every device (Roee: one menu on the computer and the phone). null = the defaults.
-  app.get("/api/pins", async () => ({ pins: s.config.pins ?? null }));
+  app.get("/api/pins", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/pins", reply)) ?? { pins: s.config.pins ?? null });
   app.put<{ Body: { pins?: unknown } }>("/api/pins", async (req, reply) => {
     const pins = req.body?.pins;
     if (!Array.isArray(pins) || pins.length > 40 || !pins.every((p) => typeof p === "string" && /^#\/[\w\-/]{1,98}$/.test(p))) return reply.code(400).send({ error: "Pins are app pages (#/…), up to 40." });
-    s.config.pins = [...new Set(pins as string[])];
+    const patch = await askKesherdPatch("/api/pins", req.body, ["pins"], s);
+    s.config.pins = patch ? patch.pins : [...new Set(pins as string[])];
     await s.saveConfig();
     return { pins: s.config.pins };
   });

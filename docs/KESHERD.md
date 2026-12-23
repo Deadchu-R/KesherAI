@@ -676,7 +676,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K38 | chat queue, messages, side chat and approvals routes | M | 6 | Claude | port/library_turns.rs | routes/library.ts (queue, messages, side, approvals, answers, regenerate, retry, stop) | HTTP replay with a recorded model: same SSE events | K30, K31, K32 |
 | K39 | chat undo, checkpoints, branch, context, goal and access routes | M | 5 | Claude | port/library_history_ops.rs | routes/library.ts (undo, runs/:run, checkpoints, branch, compact, context, goal, access, export) | HTTP replay: status, body, files | K30, K31 |
 | K40 | chat search and chat import routes (part built: the search across chats) | M | 5 | Claude | port/library_import.rs | routes/library.ts (/api/search, /api/import/*); import-session.ts | HTTP replay: status, body, files | K30, K31 |
-| K41 | permissions, web filter, model team, router and effort settings routes (part built: the web filter and chat bar GETs and the chat bar change, design D3) | M | 5 | Claude | port/library_prefs.rs | routes/library.ts (/api/permissions*, web-filter, model-team, model-router, light-jobs, debate, effort, chat-bar, settings) | HTTP replay: status, body, files | K30 |
+| K41 | permissions, web filter, model team, router and effort settings routes (part built: the settings' reads and the changes that replace a value, design D3; left: model router and light jobs (running models and memory), debate, model team, permission and general settings changes) | M | 5 | Claude | port/library_prefs.rs | routes/library.ts (/api/permissions*, web-filter, model-team, model-router, light-jobs, debate, effort, chat-bar, settings) | HTTP replay: status, body, files | K30 |
 | K42 | update and version routes | M | 6 | Claude | port/library_updates.rs | routes/library.ts (/api/version, /api/updates*, /api/jobs, quick-install) | HTTP replay: status, body, files | K30 |
 | K43 | files of a chat: list, read and write routes (part built: the list and downloads) | M | 4 | Claude | port/files.rs | routes/files.ts, routes/editor-upload.ts; editor-upload.ts | HTTP replay: status, body, files; images and zip stay in TypeScript | K30 |
 | K44 | shared chats, shares, rooms and collaboration lock routes (part built: the owner's share list and a chat's share) | M | 4 | Claude | port/shared_chat.rs | routes/shared-chat.ts, routes/shares.ts, routes/rooms.ts, routes/collab-locks.ts; collab-lock-store.ts | HTTP replay: status, body, files | K30 |
@@ -889,6 +889,14 @@ never by pattern, and never one that holds a secret.
 
 **Moved in step 1:** `GET /api/chat-bar`, `GET /api/web-filter`, `GET /api/settings/keyboard`, `PUT /api/chat-bar`
 (part of K41).
+
+**Moved after it (23.12):**
+- Reads: `/api/settings`, `/api/permissions`, `/api/permissions/auto-review`, `/api/chat/debate`, `/api/chat/effort`,
+  `/api/model-team`, `/api/pins`, `/api/shortcuts`, `/api/text-helper/actions`, `/api/self-work/folder`,
+  `/api/plugins/dev`. Of `remote` only its two switches are read; an object with an unknown field is declined.
+- Patches: `PUT /api/web-filter`, `/api/permissions/auto-review`, `/api/chat/effort`, `/api/pins`: each replaces a
+  value from the body alone. Changes that merge with what is there (permissions, model team, debate) stay in the app:
+  a patch computed from the file could bring back what the app has just taken away.
 
 ## D5: the runtime moves (design, 23.12)
 
