@@ -1996,7 +1996,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     const backfill = historyWire.backfill().catch((e) => app.log.warn(`history backfill: ${String(e)}`));
     app.addHook("onClose", async () => { await backfill; await historyWire?.stop(); history.close(); });
   }
-  await historyRoutes(app, history);
+  await historyRoutes(app, history, { dataDir: paths.root, options: () => ({ enabled: config.kesherd.enabled === true, target: kesherdTarget(config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) }) });
   // Background work started before the app existed: the reader's timer stops, and the gate's plan restore is awaited,
   // so nothing touches the data folder after close (tests remove it right after; Windows refused while it was open).
   app.addHook("onClose", async () => { services.geminiReader?.stop(); await gateRestore; });

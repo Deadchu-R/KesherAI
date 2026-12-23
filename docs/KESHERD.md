@@ -316,6 +316,12 @@ A route of the app that kesherd answers too keeps the app's own path (`/api/…`
   `x-kesher-data`, takes only a 200, and otherwise does the request itself, so a route answers `Response::declined()`
   for anything it would read otherwise. The app's own checks of the caller run before it asks.
 
+## Work moved into kesherd: the history's read routes (`/api/history…`)
+The list and search, the phone's change feed and one item, from `history.db` (`port/history.rs`, on
+`store::history::SqliteHistory`). The app asks after its own checks of the caller, only while `kesherd.enabled` is on and
+its history is SQLite; writes stay in the app. A search that reads every item's text runs off the app's event loop (not
+measured). Not the same: a snippet never ends in half an emoji.
+
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
 1 s up to 60 s), given up on after a crash loop, left alone after a clean exit. `/v1/status` then shows its real
