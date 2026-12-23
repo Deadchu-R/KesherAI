@@ -9,11 +9,12 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
   the launcher's `restarts` (the total kept in the data directory, when there is one) and state: `idle` until something runs one). Error bodies are `{ "error": … }`.
   `GET /v1/line-order` and `POST /v1/line-order` (below; the only request with a body), `GET /v1/folder-search`, `GET /v1/worktrees`, `GET /v1/git-state`, `GET /v1/code-search`, `GET /v1/sessions-usage`, `GET /v1/claude-sessions` and `GET /v1/chat-search` are real work moved from the app (below). A key of an answer may be a list of objects, written as one
   example (`[{ "path": "string" }]`), and `query` names the query-string keys.
+  `rpc-v1.json` is generated from `apps/kesherd/spec/` (below, "Adding an endpoint").
 - **TypeScript types**: `packages/shared/src/kesherd-rpc.ts`, generated from the JSON by `tools/gen-kesherd-types.mjs`
-  (`pnpm kesherd-types`; never edit it by hand). CI's lint job runs it with `--check`, and `kesherd-rpc.test.ts`
+  (`pnpm kesherd-types`, which writes both; never edit either by hand). CI's lint job runs it with `--check`, and `kesherd-rpc.test.ts`
   compares the two as well. An endpoint's interface is `Kesherd<Id>` unless the endpoint names a `type`.
 - **The daemon**: `apps/kesherd`, a Rust workspace (std, and five crates.io dependencies: `rusqlite`, see Saved state, ripgrep's three for the code search, and `portable-pty` for the terminals):
-  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `server`, `launcher`, `state`, `line_order`, `websocket`, `search`, `code_search`, `worktrees`, `git_state`, `sessions_usage`, `claude_sessions`, `chat_search`, `gzip`, `pty`) and `crates/kesherd` (the
+  `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `endpoints` (one module per endpoint), `server`, `launcher`, `state`, `line_order`, `websocket`, `search`, `code_search`, `worktrees`, `git_state`, `sessions_usage`, `claude_sessions`, `chat_search`, `gzip`, `pty`) and `crates/kesherd` (the
   binary, only `main`). Hand-written HTTP/1.1, one request per connection, at most 32 connections at once.
 - **The watchdog launcher**: `kesher-core::launcher`. `supervise` runs one child, restarts it after an
   error exit with a doubling pause (1 s up to 60 s, back to 1 s after a run of 60 s+), and stops after more than 5
@@ -213,8 +214,63 @@ For messages both ways; `/v1/events` stays as it is. Nothing in the app uses it 
   `ping` is answered by `pong`, `status` by `status-reply`, any other name by `refused`; the answer repeats the `id`.
 - **Closing:** a message that is not a call closes with 1008, a binary one with 1003, one over 4 KiB with 1009, broken
   frames with 1002. An open socket counts as one of the 32 connections.
-- **A new call:** add it to `calls` (and its answer to `events`) in `rpc-v1.json`, run `pnpm kesherd-types`, and answer
-  it in `answer` (`server.rs`).
+- **A new call:** add it to `calls` (and its answer to `events`) in `spec/endpoints/130-socket.json`, run
+  `pnpm kesherd-types`, and answer it in `answer` (`src/endpoints/socket.rs`).
+
+## Adding an endpoint
+You add two files and regenerate two. No list, `match` or `mod` line is edited by hand. Say the endpoint is
+`GET /v1/disk-free` (paths below are under `apps/kesherd`).
+
+1. **The contract:** `spec/endpoints/500-disk-free.json`, one JSON object at column 0:
+   ```json
+   {
+     "id": "disk-free",
+     "method": "GET",
+     "path": "/v1/disk-free",
+     "doc": "Free bytes on the disk that holds dir (a full path); read-only.",
+     "query": { "dir": "string" },
+     "response": { "free": "number" }
+   }
+   ```
+   The files are put into `rpc-v1.json` in file-name order. Use the prefix `500-` for a new one: the id keeps names
+   apart, so two agents never need to agree on a number.
+2. **The code:** `crates/kesher-core/src/endpoints/disk_free.rs` (letters, digits and `_`). `build.rs` finds it, so do
+   not add a `mod` line. It must hold `ENDPOINT`; the parser, the work and the tests can live in the same file:
+   ```rust
+   //! `GET /v1/disk-free`: what it does.
+
+   use crate::protocol::Request;
+   use crate::routing::{Endpoint, Reply};
+
+   pub(super) static ENDPOINT: Endpoint = Endpoint::get("/v1/disk-free", accept);
+
+   fn accept(req: &Request) -> Reply {
+       Reply::parsed(DiskFreeRequest::from_request(req), disk_free_reply)
+   }
+   ```
+   - `from_request(&Request) -> Result<Self, &'static str>`: the error text becomes a 400.
+   - `disk_free_reply(&DiskFreeRequest) -> (u16, String)`: the status and the JSON body (free text goes through
+     `protocol::json_string`, errors through `protocol::error_body`).
+   - Other answers: `Reply::Json`, `Reply::work(|status| …)` (needs the server's state) or `Reply::stream(…)` (takes
+     over the connection; see `endpoints/events.rs`).
+   - By the time `accept` runs, browsers, a bad token, an unknown path and a method the path has no module for are
+     already refused.
+   - **A `POST`:** `Endpoint::post(path, accept)` and `"method": "POST"` in the spec file. `accept` checks
+     `Content-Length` against its cap and answers `Reply::body(length, |body, status| …)`; the server reads the body
+     (10 s). A path with both `GET` and `POST` has two modules and two spec files, with different ids (see
+     `endpoints/line_order.rs` and `line_order_save.rs`).
+3. **Generate:** `pnpm kesherd-types` (writes `rpc-v1.json` and `packages/shared/src/kesherd-rpc.ts`).
+4. **Check:** `cargo test && cargo clippy --all-targets -- -D warnings` in `apps/kesherd`, then from the repository root
+   `node tools/gen-kesherd-types.mjs --check && pnpm -s typecheck && pnpm -s test`. The test
+   `every_endpoint_is_in_the_contract_and_guarded` covers the new one without being edited: it fails when a module and
+   the spec disagree, and checks the token and method refusals.
+
+- **Larger logic** may go in its own library module (`src/<name>.rs`); that costs one `pub mod` line in `lib.rs`.
+- **Do not** add the endpoint to `routing.rs`, `server.rs`, `protocol.rs`'s spec test or `lib.rs`'s docs.
+- **A merge conflict in `rpc-v1.json` or `kesherd-rpc.ts`:** do not solve it by hand; run `pnpm kesherd-types` after the
+  merge and commit what it writes.
+- **Answer keys** are `string`, `number`, `boolean`, or a list of one example object. Anything else needs a change in
+  `tools/gen-kesherd-types.mjs` first.
 
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
@@ -522,8 +578,7 @@ are open, after K32 the agent items, after K33 the provider items, after K29 the
 K10, K25 and K26 are being built.
 
 **What cannot run in parallel:**
-- `rpc-v1.json`, the generated `kesherd-rpc.ts`, `routing.rs`, `server.rs` and `lib.rs` are still shared. K30 touches
-  them once; an item adds its rpc entry only when its endpoint is turned on, one at a time.
+- K2 is done: endpoints can be added at once ("Adding an endpoint"). Only the generated `rpc-v1.json` and `kesherd-rpc.ts` are still shared; after a merge they are regenerated, not merged by hand. K-G4 is covered by `every_endpoint_is_in_the_contract_and_guarded` (`routing.rs`). A branch that added an endpoint the old way moves it to the two files when it merges. K30's folders register through the same `build.rs`.
 - The longest chain without a crate is K29, K12, K104 (14 hours).
 - K14 and K8 wait for K25, which works in the same search code.
 - Items that name one TypeScript file (the chat, study, engine and Unreal routes, `session.ts`, `openai-compatible.ts`)

@@ -1,0 +1,8 @@
+{
+  "id": "git-state",
+  "method": "GET",
+  "path": "/v1/git-state",
+  "doc": "What the Changes panel reads from git, in a work tree; read-only. repo is a full path. status (porcelain v1 with the branch line), numstat (against HEAD), remote (origin's URL) and head (sha, NUL, subject) are git's output, empty when that command failed; untracked has the line count of up to 200 new files. 404 when this is not a work tree or git could not say, 503 after 30 s.",
+  "query": { "repo": "string" },
+  "response": { "status": "string", "numstat": "string", "remote": "string", "head": "string", "untracked": [{ "path": "string", "added": "number" }] }
+}

@@ -1,28 +1,16 @@
 //! The loopback HTTP/1.1 server: one request per connection, one thread each, at most `MAX_CONNECTIONS` at once.
 
-use std::io::{ErrorKind, Read, Write};
+use std::io::{Read, Write};
 use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use crate::code_search::code_search_reply;
-use crate::git_state::git_state_reply;
 use crate::launcher::LauncherStatus;
-use crate::line_order::{line_reply, line_unreadable, parse_line};
-use crate::protocol::{error_body, heartbeat_json, hello_json, json_response, parse_request, sse_event, status_json, MAX_CONNECTIONS, MAX_HEAD};
-use crate::pty::{PtyRequest, PtySession, MAX_SESSIONS};
+use crate::protocol::{error_body, json_response, parse_request, status_json, MAX_CONNECTIONS, MAX_HEAD};
 use crate::routing::{error_json, route, Reply};
-use crate::search::search_reply;
-use crate::claude_sessions::claude_sessions_reply;
-use crate::sessions_usage::sessions_usage_reply;
-use crate::chat_search::chat_search_reply;
-use crate::websocket::{
-    close_frame, event_json, parse_call, pong_frame, pong_json, refused_json, status_reply_json, text_frame, upgrade_response, Decoder, Incoming,
-    CLOSE_POLICY,
-};
-use crate::worktrees::worktrees_reply;
+use crate::websocket::{close_frame, status_reply_json};
 
 /// What `/v1/status` reports: when kesherd started, and the launcher it may run (only `--supervise` starts one).
 #[derive(Debug)]
@@ -31,9 +19,9 @@ pub struct ServiceStatus {
     /// The launcher's state and restart count.
     pub launcher: Arc<LauncherStatus>,
     /// Whether `/v1/pty` runs programs (`--allow-pty`).
-    pty: bool,
+    pub(crate) pty: bool,
     /// The terminal sessions open now.
-    ptys: AtomicUsize,
+    pub(crate) ptys: AtomicUsize,
 }
 
 impl ServiceStatus {
@@ -54,7 +42,7 @@ impl ServiceStatus {
     }
 
     /// The `status-reply` data on `/v1/socket`.
-    fn reply_json(&self, id: u64) -> String {
+    pub(crate) fn reply_json(&self, id: u64) -> String {
         status_reply_json(id, self.started.elapsed().as_secs(), self.launcher.restarts(), self.launcher.state().as_str())
     }
 }
@@ -65,7 +53,7 @@ impl Default for ServiceStatus {
     }
 }
 
-fn now_ms() -> u128 {
+pub(crate) fn now_ms() -> u128 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0)
 }
 
@@ -119,81 +107,9 @@ fn read_body(stream: &mut TcpStream, mut body: Vec<u8>, length: usize) -> Option
     Some(body)
 }
 
-/// `POST /v1/line-order`: keeps the line (when there is a saved state) and orders it.
-fn save_line(body: &[u8], status: &ServiceStatus) -> (u16, String) {
-    let tasks = match parse_line(body) {
-        Ok(tasks) => tasks,
-        Err(message) => return (400, error_body(message)),
-    };
-    // A failed save must not cost the caller the order.
-    if let Some(Err(e)) = status.launcher.store().map(|store| store.save_line(&tasks)) {
-        eprintln!("kesherd: the task line was not saved: {e}");
-    }
-    line_reply(&tasks)
-}
-
-/// `GET /v1/line-order`: the saved line in order; empty without a saved state.
-fn saved_line(status: &ServiceStatus) -> (u16, String) {
-    match status.launcher.store().map(|store| store.line()) {
-        Some(Ok(tasks)) => line_reply(&tasks),
-        Some(Err(_)) => line_unreadable(),
-        None => line_reply(&[]),
-    }
-}
-
-/// The answer to one text message on `/v1/socket`, or the code to close with when it is not a call.
-fn answer(text: &str, status: &ServiceStatus) -> Result<String, u16> {
-    let call = parse_call(text).ok_or(CLOSE_POLICY)?;
-    Ok(match call.name.as_str() {
-        "ping" => event_json("pong", &pong_json(call.id)),
-        "status" => event_json("status-reply", &status.reply_json(call.id)),
-        _ => event_json("refused", &refused_json(call.id, "no such call")),
-    })
-}
-
-/// Runs `/v1/socket` after the upgrade: `hello`, then heartbeats and answers to calls, until either side closes. One
-/// thread does both directions: it waits for the client's bytes, at most until the next heartbeat.
-fn serve_socket(stream: &mut TcpStream, heartbeat: Duration, status: &ServiceStatus) -> std::io::Result<()> {
-    stream.write_all(&text_frame(&event_json("hello", &hello_json())))?;
-    let mut decoder = Decoder::default();
-    let mut chunk = [0u8; 1024];
-    let mut seq = 0u64;
-    let mut next_beat = Instant::now() + heartbeat;
-    loop {
-        let wait = next_beat.saturating_duration_since(Instant::now());
-        if wait.is_zero() {
-            seq += 1;
-            stream.write_all(&text_frame(&event_json("heartbeat", &heartbeat_json(seq, now_ms()))))?;
-            next_beat = Instant::now() + heartbeat;
-            continue;
-        }
-        // Under a millisecond some systems round the timeout down to "none".
-        stream.set_read_timeout(Some(wait.max(Duration::from_millis(1))))?;
-        match stream.read(&mut chunk) {
-            Ok(0) => return Ok(()),
-            Ok(n) => decoder.push(&chunk[..n]),
-            Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut | ErrorKind::Interrupted) => continue,
-            Err(e) => return Err(e),
-        }
-        loop {
-            let reply = match decoder.next_message() {
-                Ok(None) => break,
-                Ok(Some(Incoming::Ping(payload))) => pong_frame(&payload),
-                Ok(Some(Incoming::Close(code))) => return close_socket(stream, code),
-                Ok(Some(Incoming::Text(text))) => match answer(&text, status) {
-                    Ok(message) => text_frame(&message),
-                    Err(code) => return close_socket(stream, Some(code)),
-                },
-                Err(code) => return close_socket(stream, Some(code)),
-            };
-            stream.write_all(&reply)?;
-        }
-    }
-}
-
 /// Sends the close frame and waits a moment for the client to finish: closing with bytes unread would reset the
 /// connection, and the client could lose the close code.
-fn close_socket(stream: &mut TcpStream, code: Option<u16>) -> std::io::Result<()> {
+pub(crate) fn close_socket(stream: &mut TcpStream, code: Option<u16>) -> std::io::Result<()> {
     stream.write_all(&close_frame(code))?;
     stream.shutdown(Shutdown::Write)?;
     stream.set_read_timeout(Some(Duration::from_millis(500)))?;
@@ -204,37 +120,6 @@ fn close_socket(stream: &mut TcpStream, code: Option<u16>) -> std::io::Result<()
         }
     }
     Ok(())
-}
-
-/// Runs `/v1/pty`: refused unless allowed and below the session limit; the program starts before the upgrade, so a
-/// failure is a plain HTTP answer. The session ends with this function.
-fn serve_pty(stream: &mut TcpStream, accept: &str, request: &PtyRequest, status: &ServiceStatus) {
-    let refuse = |stream: &mut TcpStream, code, message| {
-        let _ = stream.write_all(json_response(code, &error_body(message)).as_bytes());
-    };
-    if !status.pty {
-        return refuse(stream, 403, "terminals are off (kesherd --allow-pty)");
-    }
-    if status.ptys.fetch_add(1, Ordering::SeqCst) >= MAX_SESSIONS {
-        refuse(stream, 503, "too many terminals");
-    } else {
-        match PtySession::spawn(request) {
-            Ok(session) => {
-                if stream.write_all(upgrade_response(accept).as_bytes()).is_ok() {
-                    match session.serve(stream) {
-                        Ok(code) => {
-                            let _ = close_socket(stream, Some(code.unwrap_or(1000)));
-                        }
-                        Err(_) => {
-                            let _ = stream.shutdown(Shutdown::Both);
-                        }
-                    }
-                }
-            }
-            Err(message) => refuse(stream, 400, message),
-        }
-    }
-    status.ptys.fetch_sub(1, Ordering::SeqCst);
 }
 
 /// Serves one connection: one request, then closes (the event stream and the WebSocket stay open until the client
@@ -254,70 +139,18 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &
         Reply::Json(code, body) => {
             let _ = stream.write_all(json_response(code, &body).as_bytes());
         }
-        Reply::Status => {
-            let _ = stream.write_all(json_response(200, &status.json()).as_bytes());
-        }
-        Reply::FolderSearch(search) => {
-            let (code, body) = search_reply(&search);
+        Reply::Work(work) => {
+            let (code, body) = work(status);
             let _ = stream.write_all(json_response(code, &body).as_bytes());
         }
-        Reply::Worktrees(list) => {
-            let (code, body) = worktrees_reply(&list);
-            let _ = stream.write_all(json_response(code, &body).as_bytes());
-        }
-        Reply::GitState(state) => {
-            let (code, body) = git_state_reply(&state);
-            let _ = stream.write_all(json_response(code, &body).as_bytes());
-        }
-        Reply::CodeSearch(search) => {
-            let (code, body) = code_search_reply(&search);
-            let _ = stream.write_all(json_response(code, &body).as_bytes());
-        }
-        Reply::SessionsUsage(usage) => {
-            let (code, body) = sessions_usage_reply(&usage);
-            let _ = stream.write_all(json_response(code, &body).as_bytes());
-        }
-        Reply::ClaudeSessions(list) => {
-            let (code, body) = claude_sessions_reply(&list);
-            let _ = stream.write_all(json_response(code, &body).as_bytes());
-        }
-        Reply::ChatSearch(search) => {
-            let (code, body) = chat_search_reply(&search);
-            let _ = stream.write_all(json_response(code, &body).as_bytes());
-        }
-        Reply::LineOrder => {
-            let (code, body) = saved_line(status);
-            let _ = stream.write_all(json_response(code, &body).as_bytes());
-        }
-        Reply::LineOrderSave(length) => {
+        Reply::Body(length, work) => {
             let (code, body) = match read_body(&mut stream, early, length) {
-                Some(body) => save_line(&body, status),
+                Some(body) => work(&body, status),
                 None => (400, error_body("the body did not arrive")),
             };
             let _ = stream.write_all(json_response(code, &body).as_bytes());
         }
-        Reply::Pty(accept, request) => serve_pty(&mut stream, &accept, &request, status),
-        Reply::Socket(accept) => {
-            if stream.write_all(upgrade_response(&accept).as_bytes()).is_ok() {
-                let _ = serve_socket(&mut stream, heartbeat, status);
-            }
-        }
-        Reply::Events => {
-            let head = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n";
-            let mut out = String::from(head);
-            out.push_str(&sse_event("hello", &hello_json()));
-            if stream.write_all(out.as_bytes()).is_err() {
-                return;
-            }
-            let mut seq = 0u64;
-            loop {
-                thread::sleep(heartbeat);
-                seq += 1;
-                if stream.write_all(sse_event("heartbeat", &heartbeat_json(seq, now_ms())).as_bytes()).is_err() {
-                    return;
-                }
-            }
-        }
+        Reply::Stream(take) => take(&mut stream, heartbeat, status),
     }
 }
 
@@ -347,7 +180,9 @@ pub fn serve_with(listener: TcpListener, token: Arc<str>, heartbeat: Duration, s
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::protocol::health_json;
+    use crate::protocol::{health_json, hello_json};
+    use crate::websocket::{event_json, CLOSE_POLICY};
+    use std::io::ErrorKind;
     use std::net::SocketAddr;
 
     const TOKEN: &str = "test-token-0123456789";

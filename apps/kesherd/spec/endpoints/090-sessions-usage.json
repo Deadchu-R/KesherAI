@@ -1,0 +1,8 @@
+{
+  "id": "sessions-usage",
+  "method": "GET",
+  "path": "/v1/sessions-usage",
+  "doc": "The token counts of Claude Code's session files under dir (its folder, a full path), for files and records since that time (ms since 1970); read-only, links are not followed, never a prompt or an answer. One entry per file with any tokens, newest first; entrypoint and cwd are empty when the file names none. capped is true when a limit cut the read. 503 after 10 s, or for a file it cannot read the way the app would.",
+  "query": { "dir": "string", "since": "number" },
+  "response": { "capped": "boolean", "sessions": [{ "project": "string", "tokens": "number", "cacheRead": "number", "entrypoint": "string", "cwd": "string" }] }
+}

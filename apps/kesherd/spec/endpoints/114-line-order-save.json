@@ -1,0 +1,7 @@
+{
+  "id": "line-order-save",
+  "method": "POST",
+  "path": "/v1/line-order",
+  "doc": "Orders a line and keeps it in the saved state. The body is JSON, {\"tasks\": [...]}: each task its id and, when it has them, category, guessed, tapped, urgent, rank and addedAt (ordering keys only, no task text). Content-Length up to 1 MiB, at most 5000 tasks. The answer is the ids, next first.",
+  "response": { "order": [{ "id": "string" }] }
+}

@@ -1,0 +1,17 @@
+{
+  "id": "socket",
+  "method": "GET",
+  "path": "/v1/socket",
+  "stream": "websocket",
+  "doc": "A WebSocket (RFC 6455, version 13), text messages only. kesherd sends {\"event\": name, \"data\": {...}}: hello first, then heartbeats and answers. The client sends {\"call\": name, \"id\": n}; the answer event repeats the id, and an unknown call gets refused. Anything else closes the connection.",
+  "calls": { "ping": "pong", "status": "status-reply" },
+  "events": {
+    "hello": { "service": "string", "version": "string", "rpc": "string" },
+    "heartbeat": { "seq": "number", "at": "number" },
+    "pong": { "id": "number" },
+    "status-reply": { "id": "number", "uptimeSecs": "number", "restarts": "number", "launcher": "string" },
+    "refused": { "id": "number", "error": "string" }
+  },
+  "heartbeatSeconds": 15,
+  "maxMessageBytes": 4096
+}

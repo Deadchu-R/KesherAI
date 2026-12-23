@@ -12,6 +12,7 @@
 //! - [`claude_sessions`]: Claude Code's session files with their titles (`/v1/claude-sessions`), read-only.
 //! - [`code_search`]: the agent's code search, with ripgrep's libraries (`/v1/code-search`).
 //! - [`config`]: the command line.
+//! - `endpoints`: one module per endpoint, collected by `build.rs`.
 //! - [`git_state`]: what the Changes panel reads from git (`/v1/git-state`), read-only.
 //! - [`line_order`]: the task inbox's line order (`/v1/line-order`), kept in the saved state.
 //! - [`pty`]: programs in pseudo-terminals (`/v1/pty`, only with `--allow-pty`).
@@ -34,6 +35,7 @@ pub mod claude_sessions;
 pub mod code_search;
 pub mod config;
 pub mod engines;
+mod endpoints;
 pub mod git_state;
 pub mod launcher;
 pub mod line_order;
@@ -59,6 +61,6 @@ pub use protocol::{
     error_body, health_json, heartbeat_json, hello_json, json_response, parse_request, sse_event, status_json, version_json, Request, DATA_DIR_ENV,
     DEFAULT_HEARTBEAT_SECS, DEFAULT_PORT, MAX_CONNECTIONS, MAX_HEAD, MIN_TOKEN_LEN, NAME, PORT_ENV, RPC, SPEC, TOKEN_ENV, VERSION,
 };
-pub use routing::{route, Reply};
+pub use routing::{route, Endpoint, Reply};
 pub use server::{handle, serve, serve_with, ServiceStatus};
 pub use state::{StateError, StateStore};

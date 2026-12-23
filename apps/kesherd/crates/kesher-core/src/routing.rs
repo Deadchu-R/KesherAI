@@ -1,49 +1,90 @@
 //! Which answer a request gets: browsers are refused, then the token is checked, then the path and method.
 
+use std::fmt;
+use std::net::TcpStream;
+use std::time::Duration;
+
 use crate::auth::token_ok;
-use crate::chat_search::ChatSearchRequest;
-use crate::code_search::CodeSearchRequest;
-use crate::git_state::GitStateRequest;
-use crate::line_order::MAX_BODY;
-use crate::protocol::{error_body, health_json, version_json, Request};
-use crate::pty::PtyRequest;
-use crate::search::SearchRequest;
-use crate::sessions_usage::SessionsUsageRequest;
-use crate::claude_sessions::ClaudeSessionsRequest;
-use crate::websocket::upgrade;
-use crate::worktrees::WorktreesRequest;
+use crate::endpoints::ENDPOINTS;
+use crate::protocol::{error_body, Request};
+use crate::server::ServiceStatus;
+
+/// One endpoint: its path, and what it answers once the browser, token, path and method checks have passed. Each lives
+/// in its own file under `src/endpoints/` (docs/KESHERD.md, "Adding an endpoint").
+pub struct Endpoint {
+    /// `GET` or `POST`; one path may have a module for each.
+    pub method: &'static str,
+    /// The path, as `rpc-v1.json` lists it.
+    pub path: &'static str,
+    /// Checks the rest of the request and says what to answer.
+    pub accept: fn(&Request) -> Reply,
+}
+
+impl Endpoint {
+    /// A `GET` endpoint.
+    pub const fn get(path: &'static str, accept: fn(&Request) -> Reply) -> Self {
+        Endpoint { method: "GET", path, accept }
+    }
+
+    /// A `POST` endpoint. `accept` checks the Content-Length and answers [`Reply::body`].
+    pub const fn post(path: &'static str, accept: fn(&Request) -> Reply) -> Self {
+        Endpoint { method: "POST", path, accept }
+    }
+}
+
+/// A JSON answer that takes work: its status and body.
+pub type Work = Box<dyn FnOnce(&ServiceStatus) -> (u16, String)>;
+/// A JSON answer to a request body.
+pub type BodyWork = Box<dyn FnOnce(&[u8], &ServiceStatus) -> (u16, String)>;
+/// Takes over the connection; gets the heartbeat interval.
+pub type Stream = Box<dyn FnOnce(&mut TcpStream, Duration, &ServiceStatus)>;
 
 /// What to answer.
-#[derive(Debug, PartialEq)]
 pub enum Reply {
     /// A JSON answer with this status.
     Json(u16, String),
-    /// The `/v1/events` stream.
-    Events,
-    /// The `/v1/socket` WebSocket, with its `Sec-WebSocket-Accept` value.
-    Socket(String),
-    /// The `/v1/status` answer (the server fills in its uptime and launcher).
-    Status,
-    /// The `/v1/folder-search` answer (the server runs the search).
-    FolderSearch(SearchRequest),
-    /// The `/v1/worktrees` answer (the server runs git).
-    Worktrees(WorktreesRequest),
-    /// The `/v1/git-state` answer (the server runs git).
-    GitState(GitStateRequest),
-    /// The `/v1/code-search` answer (the server runs the search).
-    CodeSearch(CodeSearchRequest),
-    /// The `/v1/sessions-usage` answer (the server reads the session files).
-    SessionsUsage(SessionsUsageRequest),
-    /// The `/v1/claude-sessions` answer (the server reads the session files).
-    ClaudeSessions(ClaudeSessionsRequest),
-    /// The `/v1/chat-search` answer (the server reads the chat files).
-    ChatSearch(ChatSearchRequest),
-    /// `GET /v1/line-order`: the saved line in order (the server reads it from the saved state).
-    LineOrder,
-    /// `POST /v1/line-order`, with the length of its body (the server reads it, keeps the line and orders it).
-    LineOrderSave(usize),
-    /// The `/v1/pty` WebSocket (the server refuses it without `--allow-pty`), with its `Sec-WebSocket-Accept` value.
-    Pty(String, PtyRequest),
+    /// A JSON answer the server works out on the connection's thread.
+    Work(Work),
+    /// The same, once a request body of this length has been read.
+    Body(usize, BodyWork),
+    /// A stream (events, a WebSocket) on the connection.
+    Stream(Stream),
+}
+
+impl Reply {
+    /// [`Reply::Work`] from a closure.
+    pub fn work(work: impl FnOnce(&ServiceStatus) -> (u16, String) + 'static) -> Self {
+        Reply::Work(Box::new(work))
+    }
+
+    /// [`Reply::Body`] from a closure.
+    pub fn body(length: usize, work: impl FnOnce(&[u8], &ServiceStatus) -> (u16, String) + 'static) -> Self {
+        Reply::Body(length, Box::new(work))
+    }
+
+    /// [`Reply::Stream`] from a closure.
+    pub fn stream(take: impl FnOnce(&mut TcpStream, Duration, &ServiceStatus) + 'static) -> Self {
+        Reply::Stream(Box::new(take))
+    }
+
+    /// The usual JSON endpoint: a 400 for a bad query, else `reply` runs on the parsed request.
+    pub fn parsed<R: 'static>(parsed: Result<R, &'static str>, reply: fn(&R) -> (u16, String)) -> Self {
+        match parsed {
+            Ok(request) => Reply::work(move |_| reply(&request)),
+            Err(message) => error_json(400, message),
+        }
+    }
+}
+
+impl fmt::Debug for Reply {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Reply::Json(code, body) => f.debug_tuple("Json").field(code).field(body).finish(),
+            Reply::Work(_) => f.write_str("Work"),
+            Reply::Body(length, _) => f.debug_tuple("Body").field(length).finish(),
+            Reply::Stream(_) => f.write_str("Stream"),
+        }
+    }
 }
 
 pub(crate) fn error_json(code: u16, message: &str) -> Reply {
@@ -58,71 +99,30 @@ pub fn route(req: &Request, token: &str) -> Reply {
     if !token_ok(req.header("authorization"), token) {
         return error_json(401, "a valid bearer token is required");
     }
-    let known = matches!(req.path.as_str(), "/v1/health" | "/v1/version" | "/v1/events" | "/v1/status" | "/v1/socket" | "/v1/folder-search" | "/v1/worktrees" | "/v1/git-state" | "/v1/code-search" | "/v1/sessions-usage" | "/v1/claude-sessions" | "/v1/chat-search" | "/v1/line-order" | "/v1/pty");
-    if !known {
+    if !ENDPOINTS.iter().any(|e| e.path == req.path) {
         return error_json(404, "no such endpoint");
     }
-    // The one endpoint that takes a body; the token was checked above, so an unknown caller's body is never read.
-    if req.path == "/v1/line-order" && req.method == "POST" {
-        return match req.header("content-length").and_then(|l| l.parse::<usize>().ok()) {
-            Some(length) if length <= MAX_BODY => Reply::LineOrderSave(length),
-            _ => error_json(400, "a Content-Length of at most 1 MiB is required"),
-        };
+    // The token was checked above, so an unknown caller's body is never read.
+    match ENDPOINTS.iter().find(|e| e.path == req.path && e.method == req.method) {
+        Some(endpoint) => (endpoint.accept)(req),
+        None => error_json(405, &only_these_methods()),
     }
-    if req.method != "GET" {
-        return error_json(405, "only GET (and POST for /v1/line-order)");
-    }
-    match req.path.as_str() {
-        "/v1/health" => Reply::Json(200, health_json()),
-        "/v1/version" => Reply::Json(200, version_json()),
-        "/v1/status" => Reply::Status,
-        "/v1/socket" => match upgrade(req) {
-            Ok(accept) => Reply::Socket(accept),
-            Err((code, message)) => error_json(code, message),
-        },
-        "/v1/folder-search" => match SearchRequest::from_request(req) {
-            Ok(search) => Reply::FolderSearch(search),
-            Err(message) => error_json(400, message),
-        },
-        "/v1/worktrees" => match WorktreesRequest::from_request(req) {
-            Ok(list) => Reply::Worktrees(list),
-            Err(message) => error_json(400, message),
-        },
-        "/v1/git-state" => match GitStateRequest::from_request(req) {
-            Ok(state) => Reply::GitState(state),
-            Err(message) => error_json(400, message),
-        },
-        "/v1/code-search" => match CodeSearchRequest::from_request(req) {
-            Ok(search) => Reply::CodeSearch(search),
-            Err(message) => error_json(400, message),
-        },
-        "/v1/sessions-usage" => match SessionsUsageRequest::from_request(req) {
-            Ok(usage) => Reply::SessionsUsage(usage),
-            Err(message) => error_json(400, message),
-        },
-        "/v1/claude-sessions" => match ClaudeSessionsRequest::from_request(req) {
-            Ok(list) => Reply::ClaudeSessions(list),
-            Err(message) => error_json(400, message),
-        },
-        "/v1/chat-search" => match ChatSearchRequest::from_request(req) {
-            Ok(search) => Reply::ChatSearch(search),
-            Err(message) => error_json(400, message),
-        },
-        "/v1/line-order" => Reply::LineOrder,
-        "/v1/pty" => match upgrade(req) {
-            Ok(accept) => match PtyRequest::from_request(req) {
-                Ok(pty) => Reply::Pty(accept, pty),
-                Err(message) => error_json(400, message),
-            },
-            Err((code, message)) => error_json(code, message),
-        },
-        _ => Reply::Events,
+}
+
+/// The 405's text, which names the paths that also take `POST`.
+fn only_these_methods() -> String {
+    let posts: Vec<&str> = ENDPOINTS.iter().filter(|e| e.method == "POST").map(|e| e.path).collect();
+    if posts.is_empty() {
+        "only GET".into()
+    } else {
+        format!("only GET (and POST for {})", posts.join(", "))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::protocol::{health_json, version_json, SPEC};
 
     const TOKEN: &str = "test-token-0123456789";
 
@@ -134,10 +134,10 @@ mod tests {
     fn routes() {
         let auth = format!("Bearer {TOKEN}");
         let a = [("authorization", auth.as_str())];
-        assert_eq!(route(&req("GET", "/v1/health", &a), TOKEN), Reply::Json(200, health_json()));
-        assert_eq!(route(&req("GET", "/v1/version", &a), TOKEN), Reply::Json(200, version_json()));
-        assert_eq!(route(&req("GET", "/v1/events", &a), TOKEN), Reply::Events);
-        assert_eq!(route(&req("GET", "/v1/status", &a), TOKEN), Reply::Status);
+        assert!(matches!(route(&req("GET", "/v1/health", &a), TOKEN), Reply::Json(200, b) if b == health_json()));
+        assert!(matches!(route(&req("GET", "/v1/version", &a), TOKEN), Reply::Json(200, b) if b == version_json()));
+        assert!(matches!(route(&req("GET", "/v1/events", &a), TOKEN), Reply::Stream(_)));
+        assert!(matches!(route(&req("GET", "/v1/status", &a), TOKEN), Reply::Work(_)));
         assert!(matches!(route(&req("GET", "/v1/status", &[]), TOKEN), Reply::Json(401, _)));
         assert!(matches!(route(&req("GET", "/v1/health", &[]), TOKEN), Reply::Json(401, _)));
         assert!(matches!(route(&req("GET", "/v1/nope", &[]), TOKEN), Reply::Json(401, _)));
@@ -160,21 +160,41 @@ mod tests {
         assert!(matches!(route(&req("GET", "/v1/chat-search", &[]), TOKEN), Reply::Json(401, _)));
         assert!(matches!(route(&req("GET", "/v1/chat-search", &a), TOKEN), Reply::Json(400, _)), "no dir");
         assert!(matches!(route(&req("POST", "/v1/chat-search", &a), TOKEN), Reply::Json(405, _)));
-        assert_eq!(route(&req("GET", "/v1/line-order", &a), TOKEN), Reply::LineOrder);
+        assert!(matches!(route(&req("GET", "/v1/line-order", &a), TOKEN), Reply::Work(_)));
         let sized = |length, auth: &str| route(&req("POST", "/v1/line-order", &[("authorization", auth), ("content-length", length)]), TOKEN);
-        assert_eq!(sized("12", &auth), Reply::LineOrderSave(12));
+        assert!(matches!(sized("12", &auth), Reply::Body(12, _)));
         assert!(matches!(sized("1048577", &auth), Reply::Json(400, _)));
         assert!(matches!(sized("12", "Bearer no"), Reply::Json(401, _)));
         assert!(matches!(route(&req("POST", "/v1/line-order", &a), TOKEN), Reply::Json(400, _)), "no length");
-        assert!(matches!(route(&req("PUT", "/v1/line-order", &a), TOKEN), Reply::Json(405, _)));
+        let other = error_body("only GET (and POST for /v1/line-order)");
+        assert!(matches!(route(&req("PUT", "/v1/line-order", &a), TOKEN), Reply::Json(405, b) if b == other));
         let ws = [("upgrade", "websocket"), ("connection", "Upgrade"), ("sec-websocket-version", "13"), ("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")];
         let with = |more: &[(&str, &str)]| route(&req("GET", "/v1/socket", &[&ws[..], more].concat()), TOKEN);
-        assert_eq!(with(&a), Reply::Socket("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=".into()));
+        assert!(matches!(with(&a), Reply::Stream(_)));
         assert!(matches!(with(&[]), Reply::Json(401, _)), "no token, no upgrade");
         assert!(matches!(with(&[a[0], ("origin", "http://127.0.0.1")]), Reply::Json(403, _)), "no web page, a local one neither");
         assert!(matches!(route(&req("GET", "/v1/socket", &a), TOKEN), Reply::Json(426, _)));
         assert!(matches!(route(&req("POST", "/v1/socket", &a), TOKEN), Reply::Json(405, _)));
         let browser = [("authorization", auth.as_str()), ("origin", "http://evil.example")];
         assert!(matches!(route(&req("GET", "/v1/health", &browser), TOKEN), Reply::Json(403, _)));
+    }
+
+    /// Covers every endpoint, new ones too: listed in the contract once, and behind the token and the method check.
+    #[test]
+    fn every_endpoint_is_in_the_contract_and_guarded() {
+        let auth = format!("Bearer {TOKEN}");
+        let a = [("authorization", auth.as_str())];
+        let spec: String = SPEC.split_whitespace().collect();
+        for e in ENDPOINTS {
+            let listed = format!("\"method\":\"{}\",\"path\":\"{}\"", e.method, e.path);
+            assert_eq!(spec.matches(&listed).count(), 1, "{} {} in rpc-v1.json: add spec/endpoints/*.json and run pnpm kesherd-types", e.method, e.path);
+            assert_eq!(ENDPOINTS.iter().filter(|o| (o.method, o.path) == (e.method, e.path)).count(), 1, "{} has two modules", e.path);
+            assert!(matches!(route(&req(e.method, e.path, &[]), TOKEN), Reply::Json(401, _)), "{}", e.path);
+            assert!(matches!(route(&req("PUT", e.path, &a), TOKEN), Reply::Json(405, _)), "{}", e.path);
+            if !ENDPOINTS.iter().any(|o| o.method == "POST" && o.path == e.path) {
+                assert!(matches!(route(&req("POST", e.path, &a), TOKEN), Reply::Json(405, _)), "{}", e.path);
+            }
+        }
+        assert_eq!(spec.matches("\"path\":\"/v1/").count(), ENDPOINTS.len(), "rpc-v1.json lists an endpoint that no module serves");
     }
 }
