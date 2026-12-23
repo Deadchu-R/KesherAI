@@ -2,7 +2,7 @@
 // stretches of one source video, split / trim / delete / move with the keys editors know, played back as the edit,
 // and exported by FFmpeg on the computer (video.cut). A plugin page with no build step: it talks to KesherAI only
 // through window.kesher (kesher.js).
-/* global fetch, File, window, performance, document, kesher, Blob, URL, requestAnimationFrame, addEventListener, setTimeout, clearTimeout, ResizeObserver, CanvasRenderingContext2D, FileReader, setInterval, clearInterval, removeEventListener */
+/* global fetch, File, window, performance, document, kesher, Blob, URL, requestAnimationFrame, addEventListener, setTimeout, clearTimeout, ResizeObserver, CanvasRenderingContext2D, FileReader, Option, getComputedStyle, setInterval, clearInterval, removeEventListener */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -14,7 +14,7 @@
     duckAtk: "יורדת תוך", duckRel: "חוזרת תוך",
     markH: "סמנים וטווח", markAdd: "◆ סמן", rangeIn: "⟦ התחלה", rangeOut: "סוף ⟧", rangeDel: "מחק טווח", snapL: "🧲 להידבק לקצוות ולסמנים",
     markNone: "אין סמן כאן", markNoMore: "אין עוד סמנים", rangeNone: "סמן התחלה וסוף של טווח (I, O)", rangeInfo: (a, b) => `טווח ${a} עד ${b} (${(b - a).toFixed(1)} שנ׳)`, rangeGone: (n) => `נמחקו ${n} שניות והרווח נסגר (Ctrl+Z מבטל)`, rangeMiss: "הטווח לא נוגע בעריכה",
-    rampL: "עקומת מהירות", rampNone: "בחירה…", rampDone: (n) => `עקומת מהירות הוחלה: ${n} חלקים (Ctrl+Z מבטל)`,
+    rampL: "עקומת מהירות", rampNone: "בחירה…", rampOwn: "ציור ביד…", rampHint: "הקשה מוסיפה נקודה, גרירה מזיזה, הקשה כפולה מסירה. למעלה = מהר יותר.", rampApply: "החל את העקומה", rampFlat: "קו ישר", rampClose: "סגור", rampFlatMsg: "העקומה ישרה: קודם הזיזו נקודה", rampDone: (n) => `עקומת מהירות הוחלה: ${n} חלקים (Ctrl+Z מבטל)`,
     addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס במקום הסמן", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", picClip: "תמונה כקליפ", speedL: "מהירות", clipVol: "עוצמה", picWords: "תמונה ממילים", picWordsHint: "מודל התמונות, 5 שנ׳", picWordsAsk: "מה לצייר? (למשל: שקיעה מעל הים, בסגנון קולנועי)", picMaking: "מצייר… (דקה-שתיים)", textOver: "טקסט על הסרטון", textHint: "מהסמן, 3 שנ׳", textAsk: "מה לכתוב?", textLane: "🔤 טקסט", textDrag: "גרירה: מתי הוא מופיע · לחיצה כפולה: עריכה", textStyle: "סגנון", sBox: "רקע כהה", sPlain: "קו מתאר", sBig: "גדול", pBottom: "למטה", pCenter: "באמצע", pTop: "למעלה", textDel: "מחיקת הטקסט", textPos: "מיקום", textFont: "גופן", fSans: "נקי", fSerif: "קלאסי", fMono: "מכונת כתיבה", textSize: "גודל", zAuto: "לפי הסגנון", zS: "קטן", zM: "בינוני", zL: "גדול", textStart: "מ- (שנ׳)", textEnd: "עד (שנ׳)", noMusicYet: "קודם בוחרים מוזיקה (מוזיקה בצד)", musicHere: "המוזיקה מתחילה כאן", kMusic: "מוזיקה מכאן", dip: "דהייה לשחור בין הקליפים", titleCard: "כרטיס כותרת", freeze: "הקפאת פריים", aiClip: "✦ עם AI…", aiH: "הקליפ הזה, עם AI", aiPicture: "תמונה ממילים במקומו (מודל התמונות, דקה-שתיים)", aiRestyle: "השוט הזה בסגנון אחר (הפריים שלו, מצויר מחדש)", aiContinue: "המשך את השוט הזה (הפריים האחרון שלו בתנועה, דרך הצ׳אט; נכנס אחריו)", aiVideo: "קליפ וידאו ממילים במקומו (דרך הצ׳אט, כמה דקות; נכנס לבד)", aiWhat: "מה זה צריך להיות?", aiGo: "צור", aiNoWords: "כתוב מה זה צריך להיות", aiWaiting: "ביקשתי מהצ׳אט; הקליפ ייכנס לבד כשיהיה מוכן (כמה דקות)", aiLate: "הקליפ לא הגיע תוך 20 דקות; הוסף אותו מקבצי הצ׳אט כשיגיע", saveFrame: "שמירת הפריים כתמונה", saveFrameHint: "לצ׳אט ולבנק", frameSaved: "הפריים נשמר בקבצי הצ׳אט (ובבנק)", freezeHint: "הפריים כאן, 2 שנ׳", freezeNone: "קודם שמים את הסמן על קליפ וידאו", titleHint: "טקסט על רקע, 3 שנ׳", titleAsk: "מה לכתוב בכרטיס?", picHint: "5 שנ׳, מקצרים בקיצוץ", addedClip: (n) => `נוסף: ${n}`, needChat: "כדי להוסיף קליפים, פתח את עורך הווידאו מצ׳אט", startVideo: "התחל מסרטון: תמונה נכנסת אחרי שיש וידאו", cantPlay: "את הסרטון הזה אי אפשר לנגן כאן",
     export: "ייצוא", toChat: "שלח לצ'אט", empty: "פתח וידאו מצ'אט: \"עריכה בעורך הווידאו\" בתצוגה שלו.", clipH: "הקליפ הנבחר",
     split: "✂ פיצול", delete: "⌫ מחיקה", trimStart: "⇤ קיצוץ התחלה", trimEnd: "קיצוץ סוף ⇥", moveLeft: "◀ הזזה", moveRight: "הזזה ▶",
@@ -526,6 +526,7 @@
     $("clipVol").disabled = !c || media[mOf(c)]?.kind === "image";
     $("speed").disabled = !c || media[mOf(c)]?.kind === "image";
     $("ramp").disabled = $("speed").disabled;
+    if ($("ramp").disabled) $("rampDraw").hidden = true;
     // Its own way in (CapCut lets each cut have its own transition): the first clip has none.
     $("intoRow").hidden = !c || chosen === 0;
     $("into").value = c?.into?.kind ?? "";
@@ -1646,12 +1647,77 @@
     o.textContent = he ? p.he : p.en;
     $("ramp").append(o);
   }
+  $("ramp").append(new Option(T("rampOwn", "Draw by hand…"), "draw"));
   $("ramp").onchange = () => {
-    const id = $("ramp").value, c = clips[chosen], preset = window.KRamp.PRESETS.find((p) => p.id === id);
+    const id = $("ramp").value, preset = window.KRamp.PRESETS.find((p) => p.id === id);
     $("ramp").value = "";
-    if (!c || !preset || media[mOf(c)]?.kind === "image") return;
-    const pieces = window.KRamp.pieces(c.from, c.to, preset.keys), base = spd(c);
-    if (pieces.length < 2) return msg(T("tooShort", "Too short to split here"), true);
+    if (id === "draw") { $("rampDraw").hidden = false; drawRamp(); }
+    else if (preset) applyRamp(preset.keys);
+  };
+  // Drawing the curve by hand (Premiere's and CapCut's curve graph): the point maths is in ramp.js.
+  let drawn = window.KRamp.FLAT(), dragKey = -1, lastTap = { i: -1, at: 0 };
+  function drawRamp() {
+    const cv = $("rampGraph"), w = cv.clientWidth, h = cv.clientHeight, d = window.devicePixelRatio || 1;
+    if (!w) return;
+    cv.width = Math.round(w * d);
+    cv.height = Math.round(h * d);
+    const g = cv.getContext("2d"), css = getComputedStyle(cv);
+    g.scale(d, d);
+    // 10 px of room round the curve, so a point at the edge is whole and easy to reach.
+    const X = (t) => 10 + t * (w - 20), Y = (v) => 10 + window.KRamp.graphY(v) * (h - 20);
+    g.font = "10px sans-serif";
+    g.fillStyle = css.color;
+    g.strokeStyle = css.color;
+    for (const v of [4, 2, 1, 0.5, 0.25]) {
+      g.globalAlpha = v === 1 ? 0.5 : 0.18;
+      g.beginPath(); g.moveTo(X(0), Y(v)); g.lineTo(X(1), Y(v)); g.stroke();
+      g.globalAlpha = 0.7;
+      g.fillText(`${v}×`, X(0) + 3, v === 0.25 ? Y(v) - 3 : Y(v) + 10);
+    }
+    g.globalAlpha = 1;
+    g.strokeStyle = g.fillStyle = "#4aa3ff";
+    g.lineWidth = 2;
+    g.beginPath();
+    for (let i = 0; i <= 100; i++) g[i ? "lineTo" : "moveTo"](X(i / 100), Y(window.KRamp.speedAt(drawn, i / 100)));
+    g.stroke();
+    for (const k of drawn) { g.beginPath(); g.arc(X(k.t), Y(k.v), 6, 0, Math.PI * 2); g.fill(); }
+  }
+  /** A pointer place as shares of the graph (inside its 10 px frame). */
+  const rampAt = (e) => {
+    const r = $("rampGraph").getBoundingClientRect();
+    return { x: (e.clientX - r.left - 10) / (r.width - 20), y: (e.clientY - r.top - 10) / (r.height - 20), rx: 20 / (r.width - 20), ry: 20 / (r.height - 20) };
+  };
+  $("rampGraph").onpointerdown = (e) => {
+    const p = rampAt(e);
+    let i = window.KRamp.hit(drawn, p.x, p.y, p.rx, p.ry);
+    const again = i >= 0 && lastTap.i === i && e.timeStamp - lastTap.at < 350;
+    lastTap = { i, at: e.timeStamp };
+    if (again) { drawn = window.KRamp.removeKey(drawn, i); lastTap.i = -1; return drawRamp(); }
+    if (i < 0) ({ keys: drawn, i } = window.KRamp.addKey(drawn, p.x, p.y));
+    dragKey = i;
+    $("rampGraph").setPointerCapture(e.pointerId);
+    drawRamp();
+  };
+  $("rampGraph").onpointermove = (e) => {
+    if (dragKey < 0) return;
+    const p = rampAt(e);
+    drawn = window.KRamp.moveKey(drawn, dragKey, p.x, p.y);
+    drawRamp();
+  };
+  $("rampGraph").onpointerup = $("rampGraph").onpointercancel = () => { dragKey = -1; };
+  $("rampFlat").onclick = () => { drawn = window.KRamp.FLAT(); drawRamp(); };
+  $("rampClose").onclick = () => { $("rampDraw").hidden = true; };
+  $("rampApply").onclick = () => {
+    if (!window.KRamp.clean(drawn).length) return msg(T("rampFlatMsg", "The curve is straight: move a point first"), true);
+    if (applyRamp(drawn)) $("rampDraw").hidden = true;
+  };
+  window.addEventListener("resize", () => { if (!$("rampDraw").hidden) drawRamp(); });
+  /** Replaces the chosen clip by the pieces of a ramp; true when it did. */
+  function applyRamp(keys) {
+    const c = clips[chosen];
+    if (!c || media[mOf(c)]?.kind === "image") return false;
+    const pieces = window.KRamp.pieces(c.from, c.to, keys), base = spd(c);
+    if (pieces.length < 2) { msg(T("tooShort", "Too short to split here"), true); return false; }
     remember();
     clips.splice(chosen, 1, ...pieces.map((p, i) => {
       // This piece's stretch as played before (at the clip's own speed) and after (at its new speed): its keys move and stretch to fit.
@@ -1665,7 +1731,8 @@
     after();
     msg(he ? HE.rampDone(pieces.length) : `Speed ramp applied: ${pieces.length} pieces (Ctrl+Z undoes it)`);
     void saveEdit();
-  };
+    return true;
+  }
   // ---------- turn and flip (orient.js) ----------
   /** Enables the turn and flip buttons for the chosen clip and marks the ones that are on. */
   function syncOrient(c) {

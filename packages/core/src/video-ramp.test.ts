@@ -79,3 +79,28 @@ test("the page's maths match the export's", () => {
   assert.deepEqual(G.KRamp.clean([{ t: 0, v: 9 }, { t: 1, v: 0 }]), cleanRamp([{ t: 0, v: 9 }, { t: 1, v: 0 }]));
   assert.deepEqual(G.KRamp.slice([{ t: 0, v: 0 }, { t: 10, v: 1 }], 2, 6, 2), sliceKeys([{ t: 0, v: 0 }, { t: 10, v: 1 }], 2, 6, 2));
 });
+
+test("a curve drawn by hand: points are added, dragged between their neighbours and removed", () => {
+  type Key = { t: number; v: number };
+  const R = (globalThis as unknown as { KRamp: {
+    FLAT(): Key[]; clean(k: Key[]): Key[]; speedOfY(y: number): number; addKey(k: Key[], x: number, y: number): { keys: Key[]; i: number };
+    hit(k: Key[], x: number, y: number, rx: number, ry: number): number; moveKey(k: Key[], i: number, x: number, y: number): Key[]; removeKey(k: Key[], i: number): Key[];
+  } }).KRamp;
+  let keys = R.FLAT();
+  assert.equal(R.clean(keys).length, 0, "a straight line is not a ramp");
+  assert.equal(R.speedOfY(0), 4);
+  assert.equal(R.speedOfY(1), 0.25);
+  assert.equal(R.speedOfY(0.51), 1, "snaps to normal speed");
+  const added = R.addKey(keys, 0.5, 0.75);
+  assert.equal(added.i, 1);
+  assert.equal(added.keys[1]!.v, 0.5);
+  keys = added.keys;
+  assert.equal(R.hit(keys, 0.51, 0.74, 0.05, 0.05), 1);
+  assert.equal(R.hit(keys, 0.3, 0.3, 0.05, 0.05), -1);
+  assert.equal(R.addKey(keys, 0.505, 0).i, -1);
+  assert.equal(R.moveKey(keys, 1, 2, 0)[1]!.t, 0.98, "stops before the next point");
+  assert.equal(R.moveKey(keys, 0, 0.4, 0)[0]!.t, 0, "an end only goes up and down");
+  assert.equal(R.removeKey(keys, 0).length, 3);
+  assert.equal(R.removeKey(keys, 1).length, 2);
+  assert.ok(rampPieces(0, 10, keys).length > 1, "the export side takes the drawn keys");
+});

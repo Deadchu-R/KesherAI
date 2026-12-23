@@ -77,5 +77,37 @@
     return globalThis.KKeyframes.slice(keys, a, b, -1e9, 1e9).map((k) => ({ ...k, t: round3(k.t * scale) }));
   }
 
-  globalThis.KRamp = { SPEED, PRESETS, clean, speedAt, pieces, slice };
+  // Drawing the curve by hand: the graph is left to right over the stretch, and up is faster on a doubling scale, so
+  // 1x is in the middle, 4x at the top and 0.25x at the bottom. Keys are eased, the first and last stay at the ends.
+  const FLAT = () => [{ t: 0, v: 1, ease: "ease" }, { t: 1, v: 1, ease: "ease" }];
+  const graphY = (v) => (2 - Math.log2(clampSpeed(v))) / 4;
+  const speedOfY = (y) => {
+    const v = round2(2 ** (2 - 4 * Math.min(1, Math.max(0, y))));
+    return Math.abs(v - 1) <= 0.07 ? 1 : clampSpeed(v); // near the middle snaps to normal speed
+  };
+  /** The key under a finger at (x, y), both 0 to 1 of the graph, or -1; `rx` and `ry` are the reach in the same units. */
+  function hit(keys, x, y, rx, ry) {
+    let best = -1, near = 1;
+    keys.forEach((k, i) => {
+      const d = Math.hypot((k.t - x) / rx, (graphY(k.v) - y) / ry);
+      if (d <= near) { near = d; best = i; }
+    });
+    return best;
+  }
+  /** A new point at (x, y): the new keys and its index; -1 when there is no room (16 keys, or one right there). */
+  function addKey(keys, x, y) {
+    const t = round3(x);
+    if (keys.length >= 16 || !(t > 0 && t < 1) || keys.some((k) => Math.abs(k.t - t) < 0.02)) return { keys, i: -1 };
+    const i = keys.findIndex((k) => k.t > t);
+    return { keys: [...keys.slice(0, i), { t, v: speedOfY(y), ease: "ease" }, ...keys.slice(i)], i };
+  }
+  /** Point `i` dragged to (x, y): it never passes its neighbours, and the two ends only go up and down. */
+  function moveKey(keys, i, x, y) {
+    const end = i === 0 || i === keys.length - 1;
+    const t = end ? keys[i].t : round3(Math.min(keys[i + 1].t - 0.02, Math.max(keys[i - 1].t + 0.02, x)));
+    return keys.map((k, n) => (n === i ? { ...k, t, v: speedOfY(y) } : k));
+  }
+  const removeKey = (keys, i) => (i > 0 && i < keys.length - 1 ? keys.filter((_, n) => n !== i) : keys);
+
+  globalThis.KRamp = { SPEED, PRESETS, clean, speedAt, pieces, slice, FLAT, graphY, speedOfY, hit, addKey, moveKey, removeKey };
 })();

@@ -157,3 +157,5 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 .crop-rect i[data-h="se"] { left: 100%; top: 100%; cursor: nwse-resize; } .crop-rect i[data-h="s"] { left: 50%; top: 100%; cursor: ns-resize; }
 .crop-rect i[data-h="sw"] { left: 0; top: 100%; cursor: nesw-resize; } .crop-rect i[data-h="w"] { left: 0; top: 50%; cursor: ew-resize; }
 #cropDrag[aria-pressed="true"] { outline: 2px solid var(--accent, #7aa2ff); }
+/* The hand-drawn speed curve: left to right is time in any language, and a finger drags points, not the page. */
+#rampGraph { width: 100%; height: 150px; direction: ltr; touch-action: none; border: 1px solid #8884; border-radius: 6px; }
