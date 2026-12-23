@@ -18,10 +18,11 @@ export const MAX_HELD_OPEN = 200;
  * - GET /api/task-inbox/one-list → `{ workList: boolean, report }`; `workList` is false when docs/WORK_LIST.md could not
  *   be read, and then `report.itemsWithoutTask` is empty (only the category findings are real).
  * - GET /api/task-inbox/one-list/drafts → `{ drafts }`: the tasks the work list still lacks, in category order.
- * - POST /api/task-inbox/one-list/sync `{ limit?: 1–5 }` → `{ added: [{ id, itemId, title }], failed: [{ itemId, error }] }`:
+ * - POST /api/task-inbox/one-list/sync `{ limit?: 1–5 }` → `{ added: [{ id, itemId, title }], joined: [id], failed: [{ itemId, error }] }`
+ *   (`joined`: an open task of the same design screen that took the item's change instead of a new task):
  *   adds the first drafts to the board (default 1). Only when asked: a new task may start to run at once.
  * - GET /api/task-inbox/one-list/held → `{ missing, room, batch, titles }`: the held tasks that could be made.
- * - POST /api/task-inbox/one-list/held `{ confirm: true }` (this computer only) → `{ added, failed, left }`: makes up to
+ * - POST /api/task-inbox/one-list/held `{ confirm: true }` (this computer only) → `{ added, joined, failed, left }`: makes up to
  *   {@link MAX_HELD_BATCH} of them HELD: they never start until released.
  *
  * @param app - Fastify instance.
@@ -46,16 +47,18 @@ export async function oneListRoutes(app: FastifyInstance, inbox: TaskInbox): Pro
     const limit = Math.min(MAX_SYNC_TASKS, Math.max(1, Math.round(Number(req.body?.limit) || 1)));
     const run = running.then(async () => {
       const added: Array<{ id: string; itemId: string; title: string }> = [];
+      const joined: string[] = [];
       const failed: Array<{ itemId: string; error: string }> = [];
       for (const d of (await drafts()).slice(0, limit)) {
         try {
           const t: InboxTaskView = await inbox.add({ title: d.title, goal: d.goal, category: d.category, source: "docs/WORK_LIST.md" });
-          added.push({ id: t.id, itemId: d.itemId, title: d.title });
+          if (t.existing) joined.push(t.id);
+          else added.push({ id: t.id, itemId: d.itemId, title: d.title });
         } catch (e) {
           failed.push({ itemId: d.itemId, error: (e as Error).message.slice(0, 200) });
         }
       }
-      return { added, failed };
+      return { added, joined, failed };
     });
     running = run.catch(() => undefined);
     return run;
@@ -78,15 +81,17 @@ export async function oneListRoutes(app: FastifyInstance, inbox: TaskInbox): Pro
     const run = running.then(async () => {
       const { all, room } = await held();
       const added: string[] = [];
+      const joined: string[] = [];
       const failed: Array<{ itemId: string; error: string }> = [];
       for (const d of all.slice(0, Math.min(room, MAX_HELD_BATCH))) {
         try {
-          added.push((await inbox.add({ title: d.title, goal: d.goal, category: d.category, size: d.size, kind: "code", source: "docs/WORK_LIST.md", held: true })).id);
+          const t = await inbox.add({ title: d.title, goal: d.goal, category: d.category, size: d.size, kind: "code", source: "docs/WORK_LIST.md", held: true });
+          (t.existing ? joined : added).push(t.id);
         } catch (e) {
           failed.push({ itemId: d.itemId, error: (e as Error).message.slice(0, 200) });
         }
       }
-      return { added, failed, left: all.length - added.length };
+      return { added, joined, failed, left: all.length - added.length - joined.length };
     });
     running = run.catch(() => undefined);
     return run;

@@ -75,3 +75,17 @@ describe("held tasks", () => {
     await app.close();
   });
 });
+
+describe("held tasks that join an existing one", () => {
+  test("a design item whose open task is returned is not counted as added", async () => {
+    const md = "## Backlog 3 – Things\n\n- ⬜ Design the unique widget screen for the phone.\n";
+    const add = async () => ({ ...task({ id: "r-9", title: "old design" }), existing: true });
+    const app = Fastify();
+    await oneListRoutes(app, { workList: async () => md, list: async () => [], add } as unknown as TaskInbox);
+    const res = await app.inject({ method: "POST", url: "/api/task-inbox/one-list/held", payload: { confirm: true } });
+    assert.deepEqual(res.json(), { added: [], joined: ["r-9"], failed: [], left: 0 });
+    const sync = (await app.inject({ method: "POST", url: "/api/task-inbox/one-list/sync", payload: {} })).json() as { added: unknown[]; joined: string[] };
+    assert.deepEqual([sync.added, sync.joined], [[], ["r-9"]]);
+    await app.close();
+  });
+});
