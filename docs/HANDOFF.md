@@ -26,6 +26,7 @@ so a new chat starts from a few small files.
 ## Keep agents running (Roee, 23.12: "לא אמרנו שהם אמורים לרוץ בלי הפסקה?")
 - The lead keeps cloud Claude agents running without a break, also while a release is built. When one ends, take its commits and start the next by WORK_LIST order at once.
 - Never end a turn without a running agent or a next timer (send_later) that checks they run.
+- One standing dispatcher agent works with KesherAI through the connector (Roee 23.12): it keeps each PC provider busy and fills the board from WORK_LIST when it empties; the lead starts a new one when it ends. Lead checks every 20 minutes; when code items run out, give review, test, research or design-board work.
 - Spread the Claude weekly quota so it lasts until its reset (Friday noon) and is used; check kesher_quotas at each check.
 
 ## One night version (Roee, repeated 22.12)
