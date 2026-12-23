@@ -23,8 +23,12 @@ fn accept(req: &Request) -> Reply {
             State::Done(result) => Some((**result).clone()),
             _ => None,
         };
-        // A disk-index's result is `index`; `models` is the model-scan's.
-        let (models, index) = if run.kind == "disk-index" { (None, result) } else { (result, None) };
+        // `models` is the model-scan's result; the other kinds name theirs.
+        let (models, other) = match run.kind {
+            "disk-index" => (None, result.map(|r| ("index", r))),
+            "big-folders" => (None, result.map(|r| ("scan", r))),
+            _ => (result, None),
+        };
         let mut answer = vec![
             ("run".into(), Value::number(run.id as f64)),
             ("kind".into(), Value::text(run.kind)),
@@ -33,7 +37,7 @@ fn accept(req: &Request) -> Reply {
             ("bytes".into(), Value::number(run.progress.bytes as f64)),
             ("models".into(), models.unwrap_or_else(|| Value::Arr(Vec::new()))),
         ];
-        answer.extend(index.map(|index| ("index".into(), index)));
+        answer.extend(other.map(|(key, value)| (key.into(), value)));
         (200, Value::Obj(answer).write())
     })
 }

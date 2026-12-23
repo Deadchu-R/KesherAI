@@ -40,9 +40,14 @@ pub fn parse_root(body: &Value) -> Result<PathBuf, &'static str> {
         _ => return Err("disk-index takes only root"),
     }
     let root = body.get("root").and_then(Value::as_str).ok_or(BAD)?;
-    let path = Path::new(root);
-    let plain = !root.contains('\0') && path.is_absolute() && !path.components().any(|c| c == Component::ParentDir);
-    (plain && path.is_dir()).then(|| path.to_path_buf()).ok_or(BAD)
+    full_path(root).filter(|path| path.is_dir()).ok_or(BAD)
+}
+
+/// A request's path: full, without `..` or a NUL.
+pub(crate) fn full_path(text: &str) -> Option<PathBuf> {
+    let path = Path::new(text);
+    let plain = !text.contains('\0') && path.is_absolute() && !path.components().any(|c| c == Component::ParentDir);
+    plain.then(|| path.to_path_buf())
 }
 
 /// A folder being counted. A folder's sub-folders come after it in the list.
@@ -78,7 +83,7 @@ struct Listing {
 }
 
 #[cfg(windows)]
-fn is_link(entry: &DirEntry) -> bool {
+pub(crate) fn is_link(entry: &DirEntry) -> bool {
     use std::os::windows::fs::MetadataExt;
     // Node takes every reparse point (junctions, cloud placeholders) for a link.
     const REPARSE_POINT: u32 = 0x400;
@@ -86,7 +91,7 @@ fn is_link(entry: &DirEntry) -> bool {
 }
 
 #[cfg(not(windows))]
-fn is_link(entry: &DirEntry) -> bool {
+pub(crate) fn is_link(entry: &DirEntry) -> bool {
     entry.file_type().map_or(true, |t| t.is_symlink())
 }
 

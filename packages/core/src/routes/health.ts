@@ -13,6 +13,7 @@ import { readShutdownInfo } from "../shutdown-info.js";
 import { installNoctaliaPlugin, noctaliaStatus } from "../noctalia.js";
 import { healthDigest, healthItems, healthPrompt, readHealth, type HealthReading } from "../pc-health.js";
 import { runHeavy } from "../heavy-jobs.js";
+import { scanBigFoldersInKesherd } from "../kesherd-runs.js";
 import { driveName, otherWorkDrive } from "../work-drive.js";
 import { getWorktreesRoot } from "../session-worktrees.js";
 import { DISK_ALERT_PATH, growingFast, scanRoots, shouldWarnLowDisk, wholeDriveRoots, type BigFoldersScan, type ScanProgress } from "../big-folders.js";
@@ -106,7 +107,10 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       const startedAt = new Date().toISOString();
       // The usual places in detail plus (Windows) every top-level folder of the system drive; up to 10 minutes.
       const roots = [...scanRoots(), ...(await wholeDriveRoots())];
-      const cur = await runHeavy({ kind: "bigFolders", roots, ...(process.platform === "win32" ? { maxMs: 600_000 } : {}) }, { onProgress: (p) => (progress = { ...(p as ScanProgress), startedAt }) }); // low-priority child process (heavy-jobs.ts)
+      const maxMs = process.platform === "win32" ? 600_000 : undefined;
+      const onProgress = (p: unknown) => (progress = { ...(p as ScanProgress), startedAt });
+      // In kesherd when it is on; else in a low-priority child process (heavy-jobs.ts).
+      const cur = (await scanBigFoldersInKesherd(s, roots, maxMs, onProgress)) ?? (await runHeavy({ kind: "bigFolders", roots, ...(maxMs ? { maxMs } : {}) }, { onProgress }));
       const system = await readSystemDisk().catch(() => undefined);
       scans = { last: cur, ...(had.last ? { prev: had.last } : {}), ...((system ?? had.system) ? { system: (system ?? had.system)! } : {}) };
       if (!closed) await writeJsonAtomic(scanFile, scans);

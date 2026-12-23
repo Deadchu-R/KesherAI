@@ -5,6 +5,7 @@
  */
 import { isAbsolute, join } from "node:path";
 import { askKesherdFor } from "./kesherd-port.js";
+import type { BigFoldersScan, ScanProgress, ScanRoot } from "./big-folders.js";
 import type { DiskIndex, IndexProgress } from "./disk-index.js";
 import { computerFolders, type FoundModel, type ModelFolder } from "./model-scan.js";
 import type { KesherServices } from "./services.js";
@@ -36,6 +37,7 @@ interface RunAnswer {
   bytes?: unknown;
   models?: unknown;
   index?: unknown;
+  scan?: unknown;
 }
 
 /**
@@ -89,4 +91,27 @@ export async function buildIndexInKesherd(s: Services, root: string, onProgress?
   const answer = await runInKesherd(s, { kind: "disk-index", root }, DISK_FOLLOWS, (folders, bytes) => onProgress?.({ folders, bytes, startedAt: at }));
   const index = answer?.index as Omit<DiskIndex, "at"> | undefined;
   return index?.tree && index.root === root ? { at, ...index } : undefined;
+}
+
+/** A request's path: Node's `join` tidies one and Rust keeps it as written, so only tidy full paths go to kesherd. */
+const tidy = (path: string) => isAbsolute(path) && join(path) === path;
+
+/**
+ * {@link import("./big-folders.js").scanBigFolders}, run in kesherd.
+ *
+ * @param s - The services (settings, data folder, the desktop app's kesherd).
+ * @param roots - The places.
+ * @param maxMs - The total time limit, at most 10 minutes.
+ * @param onProgress - Called as places are done.
+ * @returns The scan; undefined when the app must scan itself.
+ */
+export async function scanBigFoldersInKesherd(s: Services, roots: ScanRoot[], maxMs?: number, onProgress?: (p: ScanProgress) => void): Promise<BigFoldersScan | undefined> {
+  if (s.config?.kesherd?.enabled !== true || !roots.every((r) => tidy(r.path))) return undefined;
+  const at = new Date().toISOString();
+  const answer = await runInKesherd(s, { kind: "big-folders", roots, ...(maxMs ? { maxMs } : {}) }, DISK_FOLLOWS, (done) => {
+    const here = roots[done];
+    if (here) onProgress?.({ done, total: roots.length, label: here.label });
+  });
+  const scan = answer?.scan as Omit<BigFoldersScan, "at"> | undefined;
+  return Array.isArray(scan?.roots) ? { at, ...scan } : undefined;
 }

@@ -6,8 +6,9 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { KesherConfigSchema } from "./config.js";
+import { scanBigFolders } from "./big-folders.js";
 import { buildIndex } from "./disk-index.js";
-import { buildIndexInKesherd, scanComputerInKesherd } from "./kesherd-runs.js";
+import { buildIndexInKesherd, scanBigFoldersInKesherd, scanComputerInKesherd } from "./kesherd-runs.js";
 import { scanComputer } from "./model-scan.js";
 import type { KesherServices } from "./services.js";
 
@@ -44,6 +45,7 @@ test("a run in kesherd: nothing while it is off, and any answer it cannot use le
     return new Response(body, { status });
   }) as typeof fetch;
   assert.equal(await scanComputerInKesherd(services({ enabled: false }), home, {}), undefined);
+  assert.equal(await scanBigFoldersInKesherd(services({ enabled: false }), [{ label: "h", path: home }]), undefined);
   assert.equal(asked, 0);
   for (const bad of [[[429, "{}"]], [[200, "{}"]], [[200, '{"run":1}'], [200, '{"state":"failed","models":[]}']], [[200, '{"run":1}'], [404, "{}"]]] as Array<Array<[number, string]>>) {
     answers = bad;
@@ -116,4 +118,12 @@ test("the model scan: kesherd's run finds what the app's scan finds", { skip: !p
   const walked = await buildIndex(join(dir, "drive"));
   assert.ok(indexed);
   assert.deepEqual({ ...indexed, at: "", ms: 0 }, { ...walked, at: "", ms: 0 });
+
+  // The big folders of the same tree: a skipped folder, the two levels and a link.
+  await writeFile(join(dir, "drive", "Z", "extra.txt"), "12345");
+  const roots = [{ label: "Drive", path: join(dir, "drive"), skip: ["A"] }, { label: "Home", path: home }, { label: "Gone", path: join(dir, "gone") }];
+  const big = await scanBigFoldersInKesherd(s, roots);
+  const bigHere = await scanBigFolders(roots);
+  assert.ok(big);
+  assert.deepEqual(big.roots, bigHere.roots);
 });

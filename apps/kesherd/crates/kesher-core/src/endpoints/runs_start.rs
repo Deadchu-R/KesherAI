@@ -1,5 +1,6 @@
 //! `POST /v1/runs`: starts a run of one of the fixed kinds ([`crate::runs`]).
 
+use crate::big_folders;
 use crate::disk_index;
 use crate::json::Value;
 use crate::model_scan::{parse_folders, scan};
@@ -33,6 +34,10 @@ fn start(body: &[u8]) -> (u16, String) {
             Ok(root) => RUNS.start("disk-index", move |control| disk_index::scan(&root, disk_index::LIMITS, control)),
             Err(message) => return (400, error_body(message)),
         },
+        Some("big-folders") => match big_folders::parse(&body) {
+            Ok((roots, max_ms)) => RUNS.start("big-folders", move |control| big_folders::scan(&roots, max_ms, big_folders::MAX_ENTRIES, control)),
+            Err(message) => return (400, error_body(message)),
+        },
         _ => return (400, error_body("no such kind of run")),
     };
     match run {
@@ -47,7 +52,7 @@ mod tests {
 
     #[test]
     fn what_is_refused() {
-        for bad in ["", "[]", "{}", r#"{"kind":"run","program":"sh"}"#, r#"{"kind":"disk-index"}"#, r#"{"kind":"disk-index","root":"."}"#, r#"{"kind":"model-scan","folders":["/"]}"#] {
+        for bad in ["", "[]", "{}", r#"{"kind":"run","program":"sh"}"#, r#"{"kind":"disk-index"}"#, r#"{"kind":"disk-index","root":"."}"#, r#"{"kind":"model-scan","folders":["/"]}"#, r#"{"kind":"big-folders","roots":[]}"#] {
             assert_eq!(start(bad.as_bytes()).0, 400, "{bad}");
         }
     }
