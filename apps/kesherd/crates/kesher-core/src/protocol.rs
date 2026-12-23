@@ -122,7 +122,7 @@ pub fn parse_request(head: &[u8]) -> Result<Request, String> {
 
 /// An error body, `{"error":"…"}` (the messages are fixed text, never request data or the token).
 pub fn error_body(message: &str) -> String {
-    format!("{{\"error\":\"{message}\"}}")
+    format!("{{\"error\":{}}}", json_string(message))
 }
 
 /// The `/v1/health` body.

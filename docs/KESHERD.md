@@ -420,7 +420,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K28 | Other crates | review the capture binding's unsafe code and the tray's protocol input | S | 3 | Claude | K26 |
 | K-G1 | Checks | tests for the gzip reader (r-20261223-66) (built) | S | 1.5 | GhostCLI | - |
 | K-G2 | Checks | tests for the WebSocket frames (r-20261223-67) (built) | S | 1.5 | GhostCLI | - |
-| K-G3 | Checks | tests for the HTTP request head parser (r-20261223-68) | S | 1.5 | GhostCLI | - |
+| K-G3 | Checks | tests for the HTTP request head parser (r-20261223-68) (built) | S | 1.5 | GhostCLI | - |
 | K-G4 | Checks | a test that rpc-v1.json and the router agree (r-20261223-69) | S | 1.5 | GhostCLI | - |
 | K-G5 | Engines | the uasset header parser as a kesher-core module (r-20261223-70) | M | 4 | GhostCLI | - |
 | K-G6 | Engines | the Unity scene reader as a kesher-core module (r-20261223-71) | M | 4 | GhostCLI | - |
