@@ -1,5 +1,5 @@
 import type { AgentTool } from "@kesher/agent";
-import { ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery } from "@kesher/shared";
+import { ASK_TOOL, findLeaks, QUICK_LARGE_TOOL, quickLargeQuery } from "@kesher/shared";
 import { parseAsk, type AskInput, type AskResult } from "./quick-ask.js";
 
 type QuickLargeAction = "status" | "on" | "off";
@@ -52,6 +52,10 @@ export function quickChatTools(ops: QuickChatOps): AgentTool[] {
     },
     {
       risk: "read",
+      // The question leaves the computer: one that holds a key or personal data is shown to the user first.
+      askFirst: (input) => (findLeaks(`${String(input.system ?? "")}\n${String(input.prompt ?? "")}`).length
+        ? `Send a question that seems to hold a key or personal data to ${String(input.prefer)}. שליחת שאלה שנראה שיש בה מפתח או פרט אישי לספק ${String(input.prefer)}.`
+        : undefined),
       spec: {
         name: "quick_ask",
         description: "Ask one named provider (e.g. codex, claude, ghostcli, gemini) for a quick answer when the user asks. Uses /v1/ask and the provider's quota. Send only the question intended for that provider. שאלה מהירה לספק לפי שמו.",
