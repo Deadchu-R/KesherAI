@@ -121,3 +121,14 @@ test("style_image tool: saves a larger new version, checks input", async () => {
   assert.match((await styleImage({ image: "a1", glow: {} }, io, api, { decode: async () => undefined, encode: async () => undefined })).output, /sharp/);
   assert.equal(typeof styleImageTool, "function");
 });
+
+test("inner shadow darkens the edge toward the light, stays inside the shape and needs no margin", () => {
+  const W = 40, data = new Uint8ClampedArray(W * W * 4);
+  for (let i = 0; i < data.length; i += 4) data.set([200, 200, 200, 255], i);
+  const styles = cleanStyles({ inner: { distance: 6, blur: 0, opacity: 100, angle: 90 } });
+  const r = renderStyles(data, W, W, styles);
+  assert.equal(r.margin, 0);
+  assert.equal(r.data[(2 * W + 20) * 4], 0, "light from above: the top edge is shaded");
+  assert.equal(r.data[(30 * W + 20) * 4], 200, "the rest keeps its colour");
+  assert.equal(r.data[(2 * W + 20) * 4 + 3], 255);
+});

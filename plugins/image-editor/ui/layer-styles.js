@@ -3,8 +3,8 @@
 // `style_image` chat tool uses the very same code. A style never touches the layer's own pixels: the editor keeps
 // `layer.styles` and draws the result of `renderStyles` instead of the layer; remove the style and the layer is as it was.
 
-/** The styles, in the order they are drawn from the bottom up (shadow and glow under the layer, stroke over it). */
-export const STYLE_KINDS = ["shadow", "glow", "stroke", "overlay"];
+/** The styles (shadow and glow are drawn under the layer; overlay, inner shadow and stroke over it). */
+export const STYLE_KINDS = ["shadow", "glow", "stroke", "overlay", "inner"];
 /** Where a stroke sits relative to the layer's edge. */
 export const STROKE_POSITIONS = ["outside", "inside", "center"];
 
@@ -19,6 +19,7 @@ const DEFAULTS = {
   glow: { on: true, color: "#ffee88", opacity: 70, size: 16 },
   stroke: { on: true, color: "#ffffff", opacity: 100, size: 4, position: "outside" },
   overlay: { on: true, color: "#ff0000", opacity: 50 },
+  inner: { on: true, color: "#000000", opacity: 60, angle: 120, distance: 5, blur: 8 },
 };
 
 /**
@@ -53,6 +54,7 @@ export function cleanStyles(raw) {
     const d = DEFAULTS[k];
     const c = { on: true, color: hexColour(s.color, d.color), opacity: clamp(s.opacity, 0, 100, d.opacity) };
     if (k === "shadow") Object.assign(c, { angle: clamp(s.angle, -360, 360, d.angle), distance: clamp(s.distance, 0, STYLE_MAX_PX, d.distance), blur: clamp(s.blur, 0, STYLE_MAX_PX, d.blur), spread: clamp(s.spread, 0, 100, d.spread) });
+    if (k === "inner") Object.assign(c, { angle: clamp(s.angle, -360, 360, d.angle), distance: clamp(s.distance, 0, STYLE_MAX_PX, d.distance), blur: clamp(s.blur, 0, STYLE_MAX_PX, d.blur) });
     if (k === "glow") c.size = clamp(s.size, 0, STYLE_MAX_PX, d.size);
     if (k === "stroke") Object.assign(c, { size: clamp(s.size, 0, STYLE_MAX_PX, d.size), position: STROKE_POSITIONS.includes(s.position) ? s.position : d.position });
     out[k] = c;
@@ -229,7 +231,7 @@ const reachMap = (dist, reach) => {
 /**
  * Draws the styles round and over a layer's pixels.
  *
- * Order, bottom up: drop shadow, outer glow, outside stroke, the layer, colour overlay, inside stroke. The result is
+ * Order, bottom up: drop shadow, outer glow, outside stroke, the layer, colour overlay, inner shadow, inside stroke. The result is
  * larger than the layer by {@link styleMargin} on every side; the layer's pixel (0,0) is at (margin, margin).
  *
  * @param data - The layer's RGBA bytes as they show (its mask already applied), w*h*4.
@@ -283,6 +285,15 @@ export function renderStyles(data, w, h, styles) {
   paintPixels(acc, padded);
   const ov = styles.overlay;
   if (ov?.on) paint(acc, cover, ov.color, ov.opacity);
+  const is = styles.inner;
+  if (is?.on) {
+    // Inner shadow: what the layer, moved away from the light and blurred, no longer covers.
+    const rad = (is.angle * Math.PI) / 180;
+    const m = Float32Array.from(shiftMap(cover, W, H, Math.round(-Math.cos(rad) * is.distance), Math.round(Math.sin(rad) * is.distance)));
+    blurMap(m, W, H, is.blur / 2);
+    for (let i = 0; i < n; i++) m[i] = (1 - m[i]) * cover[i];
+    paint(acc, m, is.color, is.opacity);
+  }
   if (st?.on && st.size > 0) {
     const inn = st.position === "inside" ? st.size : st.position === "center" ? st.size / 2 : 0;
     if (inn > 0) {

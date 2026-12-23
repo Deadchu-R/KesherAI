@@ -1,5 +1,5 @@
 /**
- * The `style_image` chat tool: adds the picture editor's layer styles (drop shadow, outer glow, stroke, colour overlay)
+ * The `style_image` chat tool: adds the picture editor's layer styles (drop shadow, outer glow, stroke, colour overlay, inner shadow)
  * to a picture's own transparent shape, with the same maths as the editor's Layer styles panel
  * (plugins/image-editor/ui/layer-styles.js, loaded while that plugin is active). The result is a NEW picture version,
  * larger by the room the shadow or glow needs; the original is never changed. No model, no download; the PNG is decoded
@@ -18,15 +18,15 @@ export interface LayerStylesApi {
 }
 
 /** The one line the model gets when the tool is offered. */
-export const STYLE_IMAGE_NOTE = "style_image adds a drop shadow, outer glow, stroke or colour overlay to a picture's transparent shape (a cut-out, a logo, a sprite) and saves a new picture, a little larger for the shadow; the user can do the same, non-destructively, in the picture editor's Layer styles (fx) panel.";
+export const STYLE_IMAGE_NOTE = "style_image adds a drop shadow, inner shadow, outer glow, stroke or colour overlay to a picture's transparent shape (a cut-out, a logo, a sprite) and saves a new picture, a little larger for the shadow; the user can do the same, non-destructively, in the picture editor's Layer styles (fx) panel.";
 
 const ASSET_FILE_MAX = 40 * 1024 * 1024;
-const KINDS = ["shadow", "glow", "stroke", "overlay"] as const;
+const KINDS = ["shadow", "glow", "stroke", "overlay", "inner"] as const;
 
 /**
  * Runs one styling.
  *
- * @param input - The model's input (untrusted): `image` and any of `shadow`, `glow`, `stroke`, `overlay` (objects of settings).
+ * @param input - The model's input (untrusted): `image` and any of `shadow`, `glow`, `stroke`, `overlay`, `inner` (objects of settings).
  * @param io - Loading and saving ({@link imageToolIo}).
  * @param api - The editor's layer-styles module.
  * @param codec - Decoding and encoding.
@@ -82,7 +82,7 @@ export function styleImageTool(deps: ConversationDeps, d: StyleImageDeps): Agent
     risk: "safe",
     spec: {
       name: "style_image",
-      description: "Add layer styles to a picture's transparent shape and save the result as a NEW picture (the original is kept): drop shadow, outer glow, stroke (outside, inside or centred) and colour overlay. Works best on a cut-out with transparency (a logo, sprite, sticker).",
+      description: "Add layer styles to a picture's transparent shape and save the result as a NEW picture (the original is kept): drop shadow, outer glow, stroke (outside, inside or centred) colour overlay and inner shadow. Works best on a cut-out with transparency (a logo, sprite, sticker).",
       inputSchema: {
         type: "object",
         properties: {
@@ -91,6 +91,7 @@ export function styleImageTool(deps: ConversationDeps, d: StyleImageDeps): Agent
           glow: { type: "object", description: "Outer glow.", properties: { color: colour, opacity, size: { type: "integer", description: "0-200 px" } } },
           stroke: { type: "object", description: "An outline.", properties: { color: colour, opacity, size: { type: "integer", description: "px" }, position: { type: "string", enum: ["outside", "inside", "center"] } } },
           overlay: { type: "object", description: "Recolour the shape.", properties: { color: colour, opacity } },
+          inner: { type: "object", description: "Inner shadow (the shape looks cut in).", properties: { color: colour, opacity, angle: { type: "integer", description: "Light angle in degrees." }, distance: { type: "integer", description: "0-200 px" }, blur: { type: "integer", description: "0-200 px" } } },
         },
         required: ["image"],
       },
