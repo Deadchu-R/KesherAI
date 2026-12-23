@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, posix, win32 } from "node:path";
-import { checkClaude, ClaudeCapWatch, claudeArgs, CLAUDE_MAX_TURNS, claudeEnv, findClaude, mergeClaudeLimit, parseClaudeLine, readClaudeQuota, resultTokens, resultUse, runClaude, usageLimitOf, writeClaudeSettings, type ClaudeEvent } from "./claude-exec.js";
+import { checkClaude, ClaudeCapWatch, claudeArgs, CLAUDE_MAX_TURNS, claudeEnv, findClaude, mergeClaudeLimit, parseClaudeLine, readClaudeQuota, resultTokens, resultUse, runClaude, usageLimitOf, writeClaudeSettings, type ClaudeEvent, claudeAskArgs } from "./claude-exec.js";
 import { claudeQuotaBlock } from "@kesher/shared";
 
 /**
@@ -286,4 +286,10 @@ test("claudeArgs passes --effort only for a known level", () => {
   assert.ok(claudeArgs({ ...base, effort: "low" }).join(" ").includes("--effort low"));
   assert.ok(!claudeArgs({ ...base, effort: "bogus" }).includes("--effort"));
   assert.ok(!claudeArgs(base).includes("--effort"));
+});
+
+test("claudeAskArgs: a quick answer loads no tools, the user's MCP servers included", () => {
+  const a = claudeAskArgs("haiku");
+  assert.equal(a[a.indexOf("--tools") + 1], "");
+  assert.ok(a.includes("--strict-mcp-config"), "--tools only covers the built-in ones");
 });

@@ -639,13 +639,13 @@ export function claudeOnce(cli: ClaudeCli, env: NodeJS.ProcessEnv, timeoutMs = 2
 }
 
 /**
- * Claude Code's arguments for one quick answer (`/v1/ask` with prefer "claude"): print mode, one turn, no tools, JSON
+ * Claude Code's arguments for one quick answer (`/v1/ask` with prefer "claude"): print mode, one turn, no tools (nor the user's MCP servers), JSON
  * out (the question goes on stdin).
  *
  * @param model - The model (`haiku`, `sonnet`, a full id).
  */
 export function claudeAskArgs(model: string): string[] {
-  return ["-p", "--model", model, "--max-turns", "1", "--output-format", "json", "--tools", ""];
+  return ["-p", "--model", model, "--max-turns", "1", "--output-format", "json", "--tools", "", "--strict-mcp-config"];
 }
 
 /**
