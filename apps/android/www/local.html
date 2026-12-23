@@ -228,6 +228,9 @@
   .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); margin-bottom: 8px; }
   .switch-row small { display: block; color: var(--muted); font-size: 12px; }
   .switch-row input { width: 22px; height: 22px; flex: none; accent-color: var(--accent); }
+  /* A row with a list to choose from: the title on top, the list on its own line (it never fits beside it at 390px). */
+  .switch-row.select-row { flex-direction: column; align-items: stretch; gap: 6px; }
+  .switch-row.select-row select { width: 100%; min-width: 0; min-height: 44px; }
   /* The bottom bar, like the remote's. */
   .app-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: calc(64px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: 1px solid var(--border); background: var(--bg); }
   .app-tabs button { min-height: 0; border: 0; border-radius: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: var(--muted); padding: 0; }
@@ -339,7 +342,7 @@
       <button type="button" role="radio" data-a="p" data-raw data-he="רבים (כתבו)" data-en="Plural">רבים (כתבו)</button>
     </div>
     <div class="lbl"><span data-he="חיבור למחשב" data-en="Connecting to the computer">חיבור למחשב</span></div>
-    <label class="switch-row" id="nanoWhenRow" hidden><span><span data-he="Gemini Nano: מתי הוא עונה" data-en="Gemini Nano: when it answers">Gemini Nano: מתי הוא עונה</span><small data-he="המודל המובנה של הטלפון, בלי אינטרנט" data-en="The phone's built-in model, offline">המודל המובנה של הטלפון, בלי אינטרנט</small></span><select id="nanoWhen"><option value="offline" data-he="רק כשהמחשב לא זמין (מומלץ)" data-en="Only when the computer is offline (recommended)">רק כשהמחשב לא זמין (מומלץ)</option><option value="always" data-he="תמיד בצ'אט בטלפון" data-en="Always in the phone chat">תמיד בצ'אט בטלפון</option><option value="off" data-he="אף פעם" data-en="Never">אף פעם</option></select></label>
+    <label class="switch-row select-row" id="nanoWhenRow" hidden><span><span data-he="Gemini Nano: מתי הוא עונה" data-en="Gemini Nano: when it answers">Gemini Nano: מתי הוא עונה</span><small data-he="המודל המובנה של הטלפון, בלי אינטרנט" data-en="The phone's built-in model, offline">המודל המובנה של הטלפון, בלי אינטרנט</small></span><select id="nanoWhen"><option value="offline" data-he="רק כשהמחשב לא זמין (מומלץ)" data-en="Only when the computer is offline (recommended)">רק כשהמחשב לא זמין (מומלץ)</option><option value="always" data-he="תמיד בצ'אט בטלפון" data-en="Always in the phone chat">תמיד בצ'אט בטלפון</option><option value="off" data-he="אף פעם" data-en="Never">אף פעם</option></select></label>
     <label class="switch-row"><span><span data-he="להתחבר אוטומטית למחשב כשאפשר" data-en="Connect to the computer automatically when possible">להתחבר אוטומטית למחשב כשאפשר</span><small data-he="כשהמחשב השמור זמין, האפליקציה עוברת אליו לבד. כבוי: נשארת בטלפון עד שבוחרים." data-en="When the saved computer is reachable, the app moves to it. Off: it stays on the phone until you choose.">כשהמחשב השמור זמין, האפליקציה עוברת אליו לבד. כבוי: נשארת בטלפון עד שבוחרים.</small></span><input type="checkbox" id="autoConnect" /></label>
     <div class="lbl"><span data-he="מה מופיע באפליקציה" data-en="What the app shows">מה מופיע באפליקציה</span></div>
     <div id="partList"></div>
