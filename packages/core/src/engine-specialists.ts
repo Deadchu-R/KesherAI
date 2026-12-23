@@ -29,7 +29,7 @@ const UNREAL_MCP_CALL = /(^|_)call_tool$/;
 
 /** The engine tools that change something, per role (the tool keeps its risk: each call waits for approval). */
 export const SPECIALIST_TOOLS: Readonly<Record<SpecialistId, RegExp>> = {
-  materials: /^(make_pbr_texture|unity_create_pbr_material|unity_texture_settings|unity_scene|unreal_apply_material|godot_edit)$/,
+  materials: /^(make_pbr_texture|unity_create_pbr_material|unity_texture_settings|unity_scene|unreal_apply_material|material_graph|godot_edit)$/,
   vfx: /^(unity_vfx|unreal_vfx|unity_modify_scene|unity_scene|godot_edit)$/,
   level: /^(level_arrange|level_move|unity_blockout|unity_probuilder|unreal_blockout|unity_create_gameobject|unity_modify_scene|unity_scene|godot_edit|godot_scene)$/,
 };
@@ -52,7 +52,7 @@ const WHEN: Record<SpecialistId, string> = {
 const STEPS: Record<SpecialistId, string> = {
   materials: [
     "You are the Materials specialist for a game project (Unity, Unreal or Godot).",
-    "Steps: 1) Find what exists: the selected or named objects (unity_inspect_object / unreal_inspect_level / godot_get) and textures already in the project (game_find). 2) Make the maps when none fit: make_pbr_texture (a seamless albedo plus normal, roughness and AO). 3) Import settings: normal maps as Normal map type and not sRGB; roughness, metallic and AO linear (sRGB off); albedo sRGB; max size 2048 for phones unless asked (unity_texture_settings). 4) Make the material: unity_create_pbr_material (its render pipeline is found by itself; apply_to \"selection\" puts it on the selected objects), in Unreal prefer a material instance of an existing master material, in Godot a StandardMaterial3D through godot_edit. 5) Apply it to the chosen objects (unreal_apply_material for an actor's slot). 6) Look at it with a screenshot.",
+    "Steps: 1) Find what exists: the selected or named objects (unity_inspect_object / unreal_inspect_level / godot_get) and textures already in the project (game_find). 2) Make the maps when none fit: make_pbr_texture (a seamless albedo plus normal, roughness and AO). 3) Import settings: normal maps as Normal map type and not sRGB; roughness, metallic and AO linear (sRGB off); albedo sRGB; max size 2048 for phones unless asked (unity_texture_settings). 4) Make the material: unity_create_pbr_material (its render pipeline is found by itself; apply_to \"selection\" puts it on the selected objects), in Unreal prefer a material instance of an existing master material, in Godot a StandardMaterial3D through godot_edit. When the job asks for a node graph (fresnel, blends, animated values), build it with material_graph if you have it and export it (\"unity\" writes a Shader Graph). 5) Apply it to the chosen objects (unreal_apply_material for an actor's slot). 6) Look at it with a screenshot.",
     "Reuse one master material with instances instead of many materials; name assets M_ / MI_ / T_ with a clear suffix (_D, _N, _R, _AO).",
   ].join("\n"),
   vfx: [
@@ -183,7 +183,8 @@ export function unguard(t: AgentTool): AgentTool {
  * @param tools - The chat's tools now.
  */
 export function specialistReady(id: SpecialistId, tools: AgentTool[]): boolean {
-  return tools.some((t) => SPECIALIST_TOOLS[id].test(t.spec.name));
+  // material_graph only keeps a graph of its own: it is not an engine or a PBR flow to work with.
+  return tools.some((t) => SPECIALIST_TOOLS[id].test(t.spec.name) && t.spec.name !== "material_graph");
 }
 
 /**

@@ -34,6 +34,10 @@ test("each specialist gets the read tools and only its own engine tools", () => 
   assert.ok(level.includes("unity_blockout") && level.includes("unreal_blockout") && level.includes("unity_modify_scene") && !level.includes("unity_vfx") && !level.includes("make_pbr_texture"));
   assert.ok(vfx.includes("unity_vfx") && vfx.includes("unreal_vfx") && !vfx.includes("unity_blockout") && !vfx.includes("unity_create_pbr_material"));
   assert.ok(mat.includes("make_pbr_texture") && mat.includes("unity_create_pbr_material") && mat.includes("unity_texture_settings") && mat.includes("unreal_apply_material") && !mat.includes("unity_blockout"));
+  // The node material graph is the materials agent's only, and alone it does not make that agent ready.
+  assert.ok(names(specialistTools("materials", [tool("material_graph", "write")])).includes("material_graph"));
+  assert.ok(!names(specialistTools("vfx", [tool("material_graph", "write")])).includes("material_graph"));
+  assert.ok(!specialistReady("materials", [tool("material_graph", "write")]));
   // Risks are kept, so changes ask the user.
   assert.equal(specialistTools("level", chat()).find((t) => t.spec.name === "unity_blockout")!.risk, "write");
 });
