@@ -1,0 +1,21 @@
+{"fn":"step","name":"closed","said":"\"error: The Unreal Editor is closed and KesherAI does not know the project yet: open it once with the KesherAI Bridge plugin.\"","log":[]}
+{"fn":"step","name":"hello","said":"true","log":[]}
+{"fn":"step","name":"level","said":"{\"path\":\"/Game/L\",\"actors\":[]}","log":["send {\"id\":\"ID\",\"cmd\":\"level\",\"path\":\"/Game/L\"}"]}
+{"fn":"step","name":"levels empty","said":"{\"levels\":[]}","log":["send {\"id\":\"ID\",\"cmd\":\"levels\",\"path\":\"\"}"]}
+{"fn":"step","name":"kept","said":"{\"path\":\"/Game/L\",\"actors\":[]}","log":[]}
+{"fn":"step","name":"kept none","said":"null","log":[]}
+{"fn":"step","name":"live fails, kept answers","said":"{\"path\":\"/Game/L\",\"actors\":[],\"cached\":true}","log":["send {\"id\":\"ID\",\"cmd\":\"level\",\"path\":\"/Game/L\"}"]}
+{"fn":"step","name":"fails","said":"\"error: no such actor\"","log":["send {\"id\":\"ID\",\"cmd\":\"level\",\"path\":\"/Game/Other\"}"]}
+{"fn":"step","name":"material","said":"{\"actor\":\"A\",\"component\":\"M\",\"slot\":0,\"from\":\"\",\"to\":\"/Game/M\",\"saved\":false}","log":["send {\"id\":\"ID\",\"cmd\":\"level_material\",\"path\":\"/Game/L\",\"actor\":\"A\",\"component\":\"\",\"slot\":\"0\",\"material\":\"/Game/M\"}"]}
+{"fn":"step","name":"material forgot","said":"null","log":[]}
+{"fn":"step","name":"material refused","said":"\"error: no such actor\"","log":["send {\"id\":\"ID\",\"cmd\":\"level_material\",\"path\":\"/Game/L\",\"actor\":\"B\",\"component\":\"\",\"slot\":\"0\",\"material\":\"/Game/M\"}"]}
+{"fn":"step","name":"move","said":"{\"moved\":1}","log":["send {\"id\":\"ID\",\"cmd\":\"level_move\",\"path\":\"/Game/L\",\"moves\":[{\"id\":\"a\"}]}"]}
+{"fn":"step","name":"disconnect","said":"false","log":[]}
+{"fn":"step","name":"headless level","said":"{\"path\":\"/Game/L\",\"actors\":[]}","log":["headless ROOT/Game.uproject [{\"cmd\":\"level\",\"path\":\"/Game/L\"}]"]}
+{"fn":"step","name":"headless kept","said":"{\"path\":\"/Game/L\",\"actors\":[],\"cached\":true}","log":[]}
+{"fn":"step","name":"headless material","said":"{\"actor\":\"A\",\"component\":\"M\",\"slot\":0,\"from\":\"\",\"to\":\"/Game/M\",\"saved\":false}","log":["headless ROOT/Game.uproject [{\"cmd\":\"level_material\",\"path\":\"/Game/L\",\"actor\":\"A\",\"component\":\"M\",\"slot\":\"1\",\"material\":\"/Game/M\"}]"]}
+{"fn":"step","name":"headless refused","said":"\"error: The Unreal Editor could not do that.\"","log":["headless ROOT/Game.uproject [{\"cmd\":\"level_move\",\"path\":\"/Game/L\",\"moves\":[]}]"]}
+{"fn":"step","name":"enqueue graph","said":"{\"baseAt\":\"then\",\"baseSig\":{\"n1\":\"Begin xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"n2\":\"K2\",\"n3\":\"\"},\"project\":\"Game\",\"path\":\"/Game/BP\",\"graph\":\"EventGraph\",\"ops\":[{\"op\":\"add\"}],\"id\":\"ID\",\"at\":\"NOW\"}","log":[]}
+{"fn":"step","name":"enqueue material","said":"{\"project\":\"Game\",\"path\":\"/Game/L\",\"graph\":\"\",\"kind\":\"material\",\"ops\":[],\"baseAt\":\"x\",\"id\":\"ID\",\"at\":\"NOW\"}","log":[]}
+{"fn":"step","name":"files","said":"[[\"Game/graphs/547d8a8657aaae0d4989a129.json\",\"{\\\"graph\\\":{\\\"graphs\\\":[{\\\"nodes\\\":[{\\\"id\\\":\\\"n1\\\",\\\"title\\\":\\\"Begin xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\\"},{\\\"id\\\":\\\"n2\\\",\\\"class\\\":\\\"K2\\\"},{\\\"id\\\":\\\"n3\\\"}]}]},\\\"savedAt\\\":\\\"then\\\"}\"],[\"Game/list.json\",\"{\\\"blueprints\\\":[]}\"],[\"last.json\",\"{\\\"last\\\":\\\"Game\\\",\\\"projectFile\\\":\\\"ROOT/Game.uproject\\\"}\"],[\"queue.json\",\"[{\\\"baseAt\\\":\\\"then\\\",\\\"baseSig\\\":{\\\"n1\\\":\\\"Begin xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\\",\\\"n2\\\":\\\"K2\\\",\\\"n3\\\":\\\"\\\"},\\\"project\\\":\\\"Game\\\",\\\"path\\\":\\\"/Game/BP\\\",\\\"graph\\\":\\\"EventGraph\\\",\\\"ops\\\":[{\\\"op\\\":\\\"add\\\"}],\\\"id\\\":\\\"ID\\\",\\\"at\\\":\\\"NOW\\\"},{\\\"project\\\":\\\"Game\\\",\\\"path\\\":\\\"/Game/L\\\",\\\"graph\\\":\\\"\\\",\\\"kind\\\":\\\"material\\\",\\\"ops\\\":[],\\\"baseAt\\\":\\\"x\\\",\\\"id\\\":\\\"ID\\\",\\\"at\\\":\\\"NOW\\\"}]\"]]","log":[]}
+{"fn":"step","name":"unqueue","said":"[true,false,1]","log":[]}
