@@ -26,7 +26,7 @@
       <select id="keymap" title="Keys"><option value="maya">W E R (Maya, Max, Unreal)</option><option value="blender">G R S (Blender)</option></select>
       <select id="light" title="Light"><option value="studio" data-t="lStudio">Studio</option><option value="sun" data-t="lSun">Sun</option><option value="evening" data-t="lEvening">Evening</option></select>
       <button id="wire" title="Wireframe (W)">▦</button>
-      <button id="paint" title="Paint this model with AI (four sides, baked onto it)">🖌</button>
+      <button id="paintAi" title="Paint this model with AI (four sides, baked onto it)">🖌</button>
       <button id="shot" title="A picture of this view (F12)">📷</button>
       <button id="turn" title="A turntable video: once around the model (6 s)">🎞</button>
       <button id="keysBtn" title="Shortcuts (?)">?</button>
@@ -103,9 +103,10 @@
         <button id="texDerive" hidden data-t="texDerive">◐ Make it from the colour texture</button>
         <!-- Paint on the model (Blender's Texture Paint): into the chosen slot, through the UVs -->
         <button id="paint" data-t="paint">🖌 Paint on the model</button>
-        <div class="row" id="paintTools" hidden>
+        <div class="row" id="paintTools" hidden style="flex-wrap:wrap">
           <input type="color" id="paintColor" value="#c0392b" aria-label="Brush colour" data-ta="paintColorL" />
           <span class="muted small" data-t="paintSizeL">Size</span><input type="range" id="paintSize" min="2" max="100" value="25" style="flex:1;min-width:0" aria-label="Brush size" data-ta="paintSizeL" />
+          <label class="row small" style="flex:1 1 100%;min-width:0"><span data-t="paintSoftL">Softness</span> <input type="range" id="paintSoft" min="0" max="100" value="50" style="flex:1;min-width:0" title="Soft edge: the colour fades from the brush's middle to its rim" /></label>
         </div>
         <!-- UV projection (Blender's Project from Box / Cylinder, Max's UVW Map): new picture coordinates for the chosen part, a layout view and a checker to see them -->
         <div class="row" style="flex-wrap:wrap"><select id="uvMode" class="grow" style="min-width:0" aria-label="Projection" data-ta="uvModeL"><option value="box" data-t="uvBox">Box</option><option value="planar" data-t="uvPlanar">Planar</option><option value="cylindrical" data-t="uvCyl">Cylindrical</option></select><select id="uvAxis" style="min-width:0" aria-label="Axis" data-ta="uvAxisL"><option value="auto" data-t="uvAuto">Auto axis</option><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select></div>

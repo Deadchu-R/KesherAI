@@ -123,7 +123,7 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 
 /* A guest of a shared project (opened from KesherAI's guest page): look and follow only; nothing that changes or
    saves the scene, sends to a chat or opens apps on the owner's computer. */
-body.guest #undo, body.guest #addBtn, body.guest #modes, body.guest #snap, body.guest #keymap, body.guest #paint, body.guest #turn, body.guest #shot,
+body.guest #undo, body.guest #addBtn, body.guest #modes, body.guest #snap, body.guest #keymap, body.guest #paint, body.guest #paintAi, body.guest #turn, body.guest #shot,
 body.guest #fromBlender, body.guest #blender, body.guest #export, body.guest #toGodot, body.guest #toChat, body.guest .inspector, body.guest .versions,
 body.guest .taskbar, body.guest .phonebar [data-do="add"], body.guest .phonebar [data-do="inspector"], body.guest .phonebar [data-do="undo"], body.guest .phonebar [data-do="keep"] { display: none !important; }
 body.guest .app { grid-template-rows: 42px 1fr; }

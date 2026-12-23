@@ -33,6 +33,7 @@ import { CleanError, analyze as analyzeMesh, cleanMesh, fillHoles, flipWinding, 
 import { canParent, depthOf, dropParent, dropZone, parentOptions, reexpressKeys } from "./rig.js";
 import { advance, animationChatMessages, autoKey, curveGraph, easePath, eulerToQuat, clipDuration, neighbourKey, parseAnimationReply, removeKey, restoreKeys, sampleKeys, setEase, setKey, timeLabel } from "./animation.js";
 import { SubdivideError, maxLevels, creasePairs, weld, subdivide } from "./subdivide.js";
+import { blend, stamp } from "./soft-brush.js";
 import { BevelError, CONTOURS, bevel, bevelFromWords, contourAt, edgeKey, cleanBevelPlan, edgeAt, edgeLines, sharpEdges, toggleEdge, widthFor } from "./bevel.js";
 import { AXES, LIMITS, addModifier, modifierChatMessages, moveModifier, parseModifierReply, planStack, removeModifier, restoreStack, subdivStep, toggleModifier, updateModifier } from "./modifier-stack.js";
 
@@ -50,7 +51,7 @@ const HE = {
   loading: "טוען את המודל…", sending: "שולח…", tris: "משולשים", parts: "חלקים", size: "גודל", version: "גרסה", unnamed: "חלק",
   sceneH: "מבנה הסצנה", cMove: "מיקום", cRotate: "סיבוב°", cScale: "גודל", dup: "שכפל", del: "מחק", vFront: "חזית", vRight: "ימין", vTop: "עליון", vPersp: "פרספקטיבה",
   kMove: "הזזה / סיבוב / שינוי גודל", kAxis: "נעילה לציר (אחרי מקש הכלי)", kDup: "שכפול", kDel: "מחיקה", kViews: "חזית / ימין / עליון", kShade: "תיל / מוצק / חומר", kSnap: "הצמדה", kEsc: "ביטול בחירה",
-  texH: "טקסטורה", toUnity: "שמור ל-Unity", standInUnity: "תחליף של סצנת Unity: מזיזים, ואז \"שמור ל-Unity\"; Unity מכניס את זה כשהסצנה פתוחה", unityQueued: "מחכה ל-Unity", unityHow: "Unity מכניס את זה כשהסצנה פתוחה (Ctrl+Z אחד)", toGodot: "שמור לסצנה", standIn: "תחליף של סצנת Godot: מזיזים, ואז \"שמור לסצנה\" (כש-Godot סגור)", noMoves: "עוד לא זז כלום", savingScene: "שומר לסצנה…", clash: "אלה זזו גם ב-Godot:", keepMine: "לשמור את ההזזות שלך?", sceneSaved: "נשמר לסצנה", notFound: "לא נמצאו", quadT: "ארבעה מבטים (Alt+W)", blender: "פתח ב-Blender", fromBlender: "⟲ להביא מ-Blender", toBlender: "פותח ב-Blender…", noBlender: "Blender לא מותקן במחשב (blender.org, חינם).", inBlender: "נפתח ב-Blender. שמור שם (Ctrl+S) והוא חוזר לכאן.", fromBlenderDone: "המודל חזר מ-Blender", taskPh: "מה לעשות עם החלק? (עץ אלון ישן, אדום מבריק, פצל אותו…)", taskThinking: "מבין מה לעשות…", tColour: "המראה", tTexture: "טקסטורה", tHide: "הוסתר", tDup: "עותק", tSplit: "פיצול", tDone: "בוצע", tNone: "לא ברור מה לעשות; נסה צבע, חומר או \"פצל אותו\"", stop: "עצור", paint: "🖌 ציור על המודל", paintColorL: "צבע המכחול", paintSizeL: "גודל", paintHint: "צייר על המודל; גרירה מחוץ לו מסובבת את המבט", madeUv: "לחלק הזה לא היו UV: נוצרו (הטלת קופסה)", texKindL: "סוג הטקסטורה", kMap: "צבע", kRough: "חספוס", kNormal: "נורמל (בליטות)", texDerive: "◐ ליצור מטקסטורת הצבע", noColorTex: "אין לחלק טקסטורת צבע ליצור ממנה", derived: "נוצר מטקסטורת הצבע", noTex: "אין טקסטורה", texEdit: "✎ עריכה בעורך התמונות", texNew: "＋ טקסטורה חדשה", texRemove: "✕", texSent: "פותח את הטקסטורה בעורך התמונות…", texBack: "הטקסטורה חזרה מעורך התמונות", needMesh: "בחר חלק עם צורה", noUv: "לחלק הזה אין UV, אז אין קווים מנחים",
+  texH: "טקסטורה", toUnity: "שמור ל-Unity", standInUnity: "תחליף של סצנת Unity: מזיזים, ואז \"שמור ל-Unity\"; Unity מכניס את זה כשהסצנה פתוחה", unityQueued: "מחכה ל-Unity", unityHow: "Unity מכניס את זה כשהסצנה פתוחה (Ctrl+Z אחד)", toGodot: "שמור לסצנה", standIn: "תחליף של סצנת Godot: מזיזים, ואז \"שמור לסצנה\" (כש-Godot סגור)", noMoves: "עוד לא זז כלום", savingScene: "שומר לסצנה…", clash: "אלה זזו גם ב-Godot:", keepMine: "לשמור את ההזזות שלך?", sceneSaved: "נשמר לסצנה", notFound: "לא נמצאו", quadT: "ארבעה מבטים (Alt+W)", blender: "פתח ב-Blender", fromBlender: "⟲ להביא מ-Blender", toBlender: "פותח ב-Blender…", noBlender: "Blender לא מותקן במחשב (blender.org, חינם).", inBlender: "נפתח ב-Blender. שמור שם (Ctrl+S) והוא חוזר לכאן.", fromBlenderDone: "המודל חזר מ-Blender", taskPh: "מה לעשות עם החלק? (עץ אלון ישן, אדום מבריק, פצל אותו…)", taskThinking: "מבין מה לעשות…", tColour: "המראה", tTexture: "טקסטורה", tHide: "הוסתר", tDup: "עותק", tSplit: "פיצול", tDone: "בוצע", tNone: "לא ברור מה לעשות; נסה צבע, חומר או \"פצל אותו\"", stop: "עצור", paint: "🖌 ציור על המודל", paintColorL: "צבע המכחול", paintSizeL: "גודל", paintSoftL: "רכות", paintHint: "צייר על המודל; גרירה מחוץ לו מסובבת את המבט", madeUv: "לחלק הזה לא היו UV: נוצרו (הטלת קופסה)", texKindL: "סוג הטקסטורה", kMap: "צבע", kRough: "חספוס", kNormal: "נורמל (בליטות)", texDerive: "◐ ליצור מטקסטורת הצבע", noColorTex: "אין לחלק טקסטורת צבע ליצור ממנה", derived: "נוצר מטקסטורת הצבע", noTex: "אין טקסטורה", texEdit: "✎ עריכה בעורך התמונות", texNew: "＋ טקסטורה חדשה", texRemove: "✕", texSent: "פותח את הטקסטורה בעורך התמונות…", texBack: "הטקסטורה חזרה מעורך התמונות", needMesh: "בחר חלק עם צורה", noUv: "לחלק הזה אין UV, אז אין קווים מנחים",
   originL: "📍 ציר החלק אל…", oCenter: "מרכז", oBottom: "תחתית (על הרצפה)", oTop: "חלק עליון", oMass: "ממוצע הפינות", oWorld: "אפס העולם", oVertex: "פינה שאקיש עליה…", oFace: "מרכז משטח שאקיש עליו…", originTap: "הקישו על החלק במקום שבו יהיה הציר", originTapMiss: "הקישו על החלק הנבחר (או בחרו שוב באפשרות)",
   originNeed: "בחרו חלק", originSkin: "בחלק יש עצמות, אי אפשר להזיז את הציר", originKeys: "לחלק יש מפתחות אנימציה; מחקו אותם לפני הזזת הציר", originBad: "אי אפשר להזיז את הציר של החלק הזה",
   originSame: "הציר כבר שם", originDone: "הציר הועבר; החלק נשאר במקומו", tOrigin: "ציר הועבר",
@@ -2134,7 +2135,11 @@ function startStroke(mesh) {
     m[k] = t;
     m.needsUpdate = true;
   });
-  return { mesh, t, g: c.getContext("2d"), w: c.width, h: c.height, last: null };
+  const g = c.getContext("2d");
+  const s = { mesh, t, g, w: c.width, h: c.height, last: null, soft: Number($("paintSoft").value) / 100 };
+  // A soft brush blends over the picture as it was when the stroke began, by the stroke's weights (soft-brush.js).
+  if (s.soft) { s.base = g.getImageData(0, 0, s.w, s.h).data; s.mask = new Float32Array(s.w * s.h); }
+  return s;
 }
 /** The brush's colour for the slot: the colour as is; for roughness its brightness (light = rough); for normal, flat. */
 function brushColour() {
@@ -2149,6 +2154,7 @@ function dab(hit) {
   const u = ((hit.uv.x % 1) + 1) % 1, v = ((hit.uv.y % 1) + 1) % 1;
   const x = u * stroke.w, y = v * stroke.h, size = (+$("paintSize").value / 100) * stroke.w * 0.08;
   const g = stroke.g;
+  if (stroke.soft) return softDab(x, y, size);
   g.fillStyle = g.strokeStyle = brushColour();
   g.lineCap = "round";
   g.lineWidth = size * 2;
@@ -2157,6 +2163,19 @@ function dab(hit) {
   g.beginPath(); g.arc(x, y, size, 0, Math.PI * 2); g.fill();
   stroke.last = [x, y];
   stroke.t.needsUpdate = true;
+}
+/** One dab of the soft brush, joined to the last like the hard one. */
+function softDab(x, y, size) {
+  const { g, w, h, base, mask, soft, last } = stroke;
+  const from = last && Math.hypot(x - last[0], y - last[1]) < w * 0.1 ? last : [x, y];
+  const box = stamp(mask, w, h, from[0], from[1], x, y, size, soft);
+  if (box) {
+    const col = brushColour();
+    const rgb = col.startsWith("#") ? [1, 3, 5].map((i) => parseInt(col.slice(i, i + 2), 16)) : col.match(/\d+/g).map(Number);
+    g.putImageData(new ImageData(blend(base, mask, w, box, rgb), box.w, box.h), box.x, box.y);
+    stroke.t.needsUpdate = true;
+  }
+  stroke.last = [x, y];
 }
 // Before the view's own handlers (capture), so a stroke on the model does not also turn the view.
 renderer.domElement.addEventListener("pointerdown", (e) => {
@@ -3729,7 +3748,7 @@ async function paintThisModel() {
     msg(T("painted", "The painted copy is beside the original (hide either with 👁)"));
   } catch (e) { msg(e.message || String(e), true); } finally { say(""); }
 }
-$("paint").onclick = () => void paintThisModel();
+$("paintAi").onclick = () => void paintThisModel();
 /**
  * A turntable video (as Sketchfab and ArtStation show a model): the camera goes once around the model at its height and
  * distance, recorded from the view (WebM, 30 fps, without the grid and helpers), into the chat.
