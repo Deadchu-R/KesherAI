@@ -12,7 +12,7 @@ import { modelTurnFor } from "./model-turn.js";
 const TOKEN = "test-token-0123456789";
 const KEY = "engine-key";
 
-type Answer = { text?: string; calls?: Array<{ name: string; args: unknown; id?: string }> };
+type Answer = { text?: string; calls?: Array<{ name: string; args: unknown; id?: string }>; fail?: string };
 
 /** A stand-in for llama-server: the scripted answers in order, each request's body kept. */
 async function engine(answers: Answer[]): Promise<{ port: number; bodies: unknown[]; close(): void }> {
@@ -24,6 +24,7 @@ async function engine(answers: Answer[]): Promise<{ port: number; bodies: unknow
       assert.equal(req.headers.authorization, `Bearer ${KEY}`);
       bodies.push(JSON.parse(body));
       const a = answers[bodies.length - 1] ?? { text: "Nothing more." };
+      if (a.fail) return void res.writeHead(500, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: a.fail } }));
       res.writeHead(200, { "content-type": "text/event-stream" });
       const send = (delta: unknown, finish: string | null = null) => res.write(`data: ${JSON.stringify({ choices: [{ delta, finish_reason: finish }] })}\n\n`);
       if (a.text) for (const piece of a.text.match(/.{1,7}/gs)!) send({ content: piece });
@@ -56,16 +57,20 @@ interface Ran {
   events: unknown[];
   messages: unknown[];
   bodies: unknown[];
+  gate: string[];
   ran: string[];
   asked: string[];
 }
 
 /** One message to a session with a read tool and a write tool; the first write is allowed, the second refused. */
-async function converse(kesherd: string | undefined, decisions: Array<"allow" | "deny" | "stop">, more: { script?: Answer[]; short?: boolean } = {}): Promise<Ran> {
+async function converse(kesherd: string | undefined, decisions: Array<"allow" | "deny" | "stop">, more: { script?: Answer[]; short?: boolean; model?: string } = {}): Promise<Ran> {
   const model = await engine(more.script ?? SCRIPT);
   const registry = new ProviderRegistry();
   registry.registerFactory(openAICompatibleFactory);
   registry.add({ id: "llamacpp", type: "openai-compatible", location: "local", baseUrl: `http://127.0.0.1:${model.port}/v1`, apiKey: KEY, options: { llamaCpp: { slots: () => 1 } } });
+  const gate: string[] = [];
+  registry.setGate({ before: async () => void gate.push("before"), after: () => void gate.push("after") });
+  const modelId = `llamacpp/${more.model ?? "m"}`;
   const ran: string[] = [];
   const asked: string[] = [];
   const tool = (name: string, risk: "read" | "write"): AgentTool => ({
@@ -78,7 +83,7 @@ async function converse(kesherd: string | undefined, decisions: Array<"allow" | 
   });
   let delegated = 0;
   const delegate = () => {
-    const turns = kesherdTurns({ enabled: true, target: { url: kesherd!, token: TOKEN }, registry, modelId: "llamacpp/m" });
+    const turns = kesherdTurns({ enabled: true, target: { url: kesherd!, token: TOKEN }, registry, modelId });
     assert.ok(turns);
     return { ...turns, start: async (spec: Parameters<typeof turns.start>[0]) => {
       const link = await turns.start(spec);
@@ -86,7 +91,7 @@ async function converse(kesherd: string | undefined, decisions: Array<"allow" | 
       return link;
     } };
   };
-  const session = new AgentSession({ id: "s", modelId: "llamacpp/m", model: modelTurnFor(registry, "llamacpp/m", undefined, "main", { thinking: () => undefined }), mode: "ask", systemPrompt: "sys", tools: [tool("peek", "read"), tool("poke", "write")], now: () => new Date("2026-01-02T10:00:00Z"), timeZone: "UTC", ...(more.short ? { shortAnswers: () => ({ maxLines: 25 }) } : {}), ...(kesherd ? { delegate } : {}) });
+  const session = new AgentSession({ id: "s", modelId, model: modelTurnFor(registry, modelId, undefined, "main", { thinking: () => undefined }), mode: "ask", systemPrompt: "sys", tools: [tool("peek", "read"), tool("poke", "write")], now: () => new Date("2026-01-02T10:00:00Z"), timeZone: "UTC", ...(more.short ? { shortAnswers: () => ({ maxLines: 25 }) } : {}), ...(kesherd ? { delegate } : {}) });
   const done = new Promise<void>((resolve) => {
     session.on("event", (e: AgentEvent) => {
       if (e.type === "approval_request") {
@@ -112,7 +117,7 @@ async function converse(kesherd: string | undefined, decisions: Array<"allow" | 
       }
       return x;
     });
-  return { events: plain(session.events) as unknown[], messages: plain(session.messages) as unknown[], bodies: plain(model.bodies) as unknown[], ran, asked };
+  return { events: plain(session.events) as unknown[], messages: plain(session.messages) as unknown[], bodies: plain(model.bodies) as unknown[], gate, ran, asked };
 }
 
 test("a turn in kesherd is only for a llama.cpp engine on this computer", () => {
@@ -190,4 +195,24 @@ test("a lost kesherd turn is finished by the app", { skip: !process.env.KESHERD_
   const lost = await converse(url, ["allow", "deny"]);
   assert.deepEqual(lost.ran, ["peek a.txt", "poke b.txt"]);
   assert.deepEqual(lost.asked, ["poke", "poke"]);
+});
+
+// A model that takes no `tools` field: the retry without them gets the sampling preset of a turn without tools.
+test("the retry without tools in kesherd sends what the app sends", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const { url } = await kesherd(t);
+  const script: Answer[] = [{ fail: "tools are not supported by this model" }, { text: "Here is my answer." }];
+  const own = await converse(undefined, [], { script, model: "qwen3-8b" });
+  const there = await converse(url, [], { script, model: "qwen3-8b" });
+  assert.notDeepEqual(own.bodies[0], own.bodies[1]);
+  assert.deepEqual(there.bodies, own.bodies);
+  assert.deepEqual(there.events, own.events);
+});
+
+test("the sentence before the first tool waits for the engine as its own call", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const { url } = await kesherd(t);
+  const script: Answer[] = [{ calls: [{ name: "peek", args: { path: "a.txt" } }] }, { text: "I will read a.txt." }, { text: "It is read." }];
+  const own = await converse(undefined, [], { script, short: true });
+  const there = await converse(url, [], { script, short: true });
+  assert.equal(own.gate.length, 6);
+  assert.deepEqual(there.gate, own.gate);
 });

@@ -65,6 +65,9 @@ pub trait Host {
     /// One model call ended: its answer and how long the first word and the writing took. `extra`: the asked-for
     /// sentence, not a step's own answer.
     fn replied(&mut self, reply: &ModelReply, timing: Option<(u64, u64)>, extra: bool);
+    /// Before a second model call for the same step (the asked-for sentence): the app waits for the engine as it does
+    /// before any call. `false`: the call is left out.
+    fn again(&mut self) -> Result<bool, String>;
     /// Runs these calls in the app, which keeps their results.
     fn tools(&mut self, chat: &mut Chat, calls: &[ToolCall]) -> Result<(), String>;
     /// The loop loaded a tool by name.
@@ -399,10 +402,12 @@ fn steps(chat: &mut Chat, model: &mut dyn ModelTurn, registry: &[&str], limits: 
                 let mut again = conversation.clone();
                 again.push(user(SAY_ONLY_NUDGE.to_string()));
                 let said_at = Instant::now();
-                if let Ok(said) = turns.ask(chat, again, specs.clone(), stop) {
-                    host.replied(&said, Some((said_at.elapsed().as_millis() as u64, 0)), true);
-                    if let Some(sentence) = clean_said(&said.text) {
-                        reply.text = sentence;
+                if host.again()? {
+                    if let Ok(said) = turns.ask(chat, again, specs.clone(), stop) {
+                        host.replied(&said, Some((said_at.elapsed().as_millis() as u64, 0)), true);
+                        if let Some(sentence) = clean_said(&said.text) {
+                            reply.text = sentence;
+                        }
                     }
                 }
             }

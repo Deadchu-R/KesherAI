@@ -2350,8 +2350,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         signal.throwIfAborted();
         if (!items) break;
         for (const item of items) {
-          // The step's model calls are over: the engine is free again.
-          if (item.message || item.event?.type === "assistant" || item.ask?.kind === "tools") delegate.release();
+          // A model call is over: the engine is free again.
+          if (item.reply || item.message || item.ask?.kind === "tools") delegate.release();
           if (item.delta !== undefined) this.push({ type: "assistant_delta", turn, text: item.delta }, false);
           else if (item.message) {
             this.messages.push(item.message);
@@ -2395,6 +2395,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
             answer = { messages: this.messages, events: this.events.slice(from), ...prepared };
             open = [];
             finished = false;
+          } else if (item.ask?.kind === "again") {
+            // The asked-for sentence is a call of its own, as in run(): its turn at the engine too.
+            answer = { ok: await delegate.again(signal).catch(() => false) };
           } else if (item.ask?.kind === "tools") {
             open = [];
             await this.runCalls(item.ask.calls, signal, stats);
