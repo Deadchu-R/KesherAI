@@ -11,6 +11,9 @@ const html = [
   "<script>var a='<p>';</script><Style>x{}</STYLE><header>h</header>body<nav><a>n</a></nav>\n\n \n\n\ttext\t \t here\n  \n",
   "<div>שלום <b>עולם</b></div><h2>T</h2><tr><td>a</td></tr> <> < a",
   "<svg><path/></svg><footer>unclosed <section>s</section>",
+  // Openings that are never closed, between closed ones, and tags with no last ">".
+  "<SCRIPT>a<style>b</style>c<nav>d<nav>e</NAV>f<script>g</script>h<li x <p>i</p> < j <li",
+  "a <br/ <b>k</b> <<<< l <li <<< m",
 ];
 for (const h of html) add("text", h, htmlToText(h));
 const long = "<p>" + "word ".repeat(120) + "</p>";
@@ -19,6 +22,7 @@ for (const [body, type, cap] of [
   [`<article>short</article><p>rest of it</p><button>b</button>`, "text/html; charset=utf-8", 9000],
   [long, "text/html", 50],
   ["<p>plain</p>", "text/plain", 5],
+  [`<main>never closed<article><form>kept<select>s</select>${long}</article><main`, "text/html", 9000],
 ] as const) add("page", [body, type, cap], pageText(body, type, cap));
 
 const redirect = "//duckduckgo.com/l/?uddg=" + encodeURIComponent("https://example.org/a page?x=1&y=ש") + "&amp;rut=1";

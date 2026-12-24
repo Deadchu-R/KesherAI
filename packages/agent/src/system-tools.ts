@@ -107,14 +107,43 @@ export const installToolTool: AgentTool = {
   },
 };
 
+/**
+ * Takes whole elements of these names out, with what is in them: `<(names)[\s\S]*?</\1>` replaced by a space. That
+ * expression searches the rest of the page again from every opening tag that is never closed (13 s for a 320 KB page,
+ * 24.12); here a name that found no closing tag is not searched for again.
+ */
+function withoutElements(html: string, names: string): string {
+  const open = new RegExp(`<(${names})`, "gi");
+  const unclosed = new Set<string>();
+  let out = "";
+  let kept = 0;
+  for (let m = open.exec(html); m; m = open.exec(html)) {
+    const name = m[1]!.toLowerCase();
+    if (unclosed.has(name)) continue;
+    const close = new RegExp(`</${name}>`, "gi");
+    close.lastIndex = open.lastIndex;
+    if (!close.exec(html)) {
+      unclosed.add(name);
+      continue;
+    }
+    out += `${html.slice(kept, m.index)} `;
+    kept = open.lastIndex = close.lastIndex;
+  }
+  return out + html.slice(kept);
+}
+
+/** Runs a tag replacement only up to the last `>`: after it nothing can match, and searching there costs the square. */
+const upToLastClose = (html: string, replace: (part: string) => string): string => {
+  const end = html.lastIndexOf(">") + 1;
+  return replace(html.slice(0, end)) + html.slice(end);
+};
+
 /** Turns an HTML page into readable text: no scripts, styles, menus or tags. */
 export function htmlToText(html: string): string {
-  return html
-    .replace(/<(script|style|noscript|svg|nav|footer|header)[\s\S]*?<\/\1>/gi, " ")
+  const lines = withoutElements(html, "script|style|noscript|svg|nav|footer|header")
     .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<\/(p|div|h[1-6]|li|tr|section|article)>/gi, "\n")
-    .replace(/<li[^>]*>/gi, "• ")
-    .replace(/<[^>]+>/g, " ")
+    .replace(/<\/(p|div|h[1-6]|li|tr|section|article)>/gi, "\n");
+  return upToLastClose(lines, (part) => part.replace(/<li[^>]*>/gi, "• ").replace(/<[^>]+>/g, " "))
     .replace(/&nbsp;/g, " ")
     // Numbered entities (&#x27; in DuckDuckGo's titles, &#8217;…); "&amp;" last, so "&amp;lt;" stays "&lt;".
     .replace(/&#(x[0-9a-f]{1,6}|\d{1,7});/gi, (e, n: string) => {
@@ -133,6 +162,24 @@ export function htmlToText(html: string): string {
 /** The most characters of one page web_fetch returns (about 2,500 tokens): the answer is rarely further down. */
 export const PAGE_CHARS = 9000;
 
+/** What is inside the first `<main>` or `<article>` that is closed. */
+function mainPart(html: string): string | undefined {
+  const open = /<(main|article)\b/gi;
+  const unclosed = new Set<string>();
+  for (let m = open.exec(html); m; m = open.exec(html)) {
+    const name = m[1]!.toLowerCase();
+    if (unclosed.has(name)) continue;
+    const start = html.indexOf(">", open.lastIndex) + 1;
+    if (!start) return undefined;
+    const close = new RegExp(`</${name}>`, "gi");
+    close.lastIndex = start;
+    const end = close.exec(html);
+    if (end) return html.slice(start, end.index);
+    unclosed.add(name);
+  }
+  return undefined;
+}
+
 /**
  * The text of a fetched page: for HTML only its main part (`<main>` or `<article>` when there is one with enough text,
  * without side bars and forms), then capped at {@link PAGE_CHARS} with a note when cut.
@@ -145,9 +192,10 @@ export const PAGE_CHARS = 9000;
 export function pageText(body: string, type: string, cap = PAGE_CHARS): string {
   let text: string;
   if (/html/i.test(type)) {
-    const core = /<(main|article)\b[^>]*>([\s\S]*?)<\/\1>/i.exec(body)?.[2];
-    const main = core ? htmlToText(core.replace(/<(aside|form|button|select)[\s\S]*?<\/\1>/gi, " ")) : "";
-    text = main.length >= 400 ? main : htmlToText(body.replace(/<(aside|form|button|select)[\s\S]*?<\/\1>/gi, " "));
+    const core = mainPart(body);
+    const cleaned = (html: string) => htmlToText(withoutElements(html, "aside|form|button|select"));
+    const main = core ? cleaned(core) : "";
+    text = main.length >= 400 ? main : cleaned(body);
   } else text = body;
   return text.length > cap ? `${text.slice(0, cap)}\n(Cut here: the page goes on. Open another page or search again if this is not enough.)` : text;
 }

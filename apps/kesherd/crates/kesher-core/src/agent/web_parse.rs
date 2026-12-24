@@ -41,11 +41,12 @@ fn element(low: &str, from: usize, name: &str, accept: &dyn Fn(usize, usize) -> 
         if !edge(low, start + start_mark.len()) {
             continue;
         }
-        let Some(open) = low[start..].find('>').map(|i| start + i + 1) else { continue };
+        // A later opening cannot find a `>` or a closing tag this one did not.
+        let open = start + low[start..].find('>')? + 1;
         if !accept(start, open) {
             continue;
         }
-        let Some(close) = low[open..].find(&end_mark).map(|i| open + i) else { continue };
+        let close = open + low[open..].find(&end_mark)?;
         return Some(Element { start, open, close, end: close + end_mark.len() });
     }
     None
@@ -110,11 +111,22 @@ fn starts(text: &str, prefix: &str) -> bool {
     text.len() >= prefix.len() && text.as_bytes()[..prefix.len()].eq_ignore_ascii_case(prefix.as_bytes())
 }
 
+/// Runs a tag replacement only up to the last `>` (`upToLastClose`, system-tools.ts).
+fn up_to_last_close(text: &str, replaced: impl Fn(&str) -> String) -> String {
+    let end = text.rfind('>').map_or(0, |i| i + 1);
+    replaced(&text[..end]) + &text[end..]
+}
+
 /// Removes whole elements of these names, with what is in them.
 fn without_elements(html: &str, names: &[&str]) -> String {
     let low = html.to_ascii_lowercase();
+    // Where each name is closed for the last time, so that an unclosed one is not searched for from every opening.
+    let last: Vec<Option<usize>> = names.iter().map(|n| low.rfind(&format!("</{n}>"))).collect();
     replace_at(html, |i| {
-        let name = names.iter().find(|n| low[i..].starts_with('<') && low[i + 1..].starts_with(**n) && low[i + 1 + n.len()..].contains(&format!("</{n}>")))?;
+        if !low[i..].starts_with('<') {
+            return None;
+        }
+        let (name, _) = names.iter().zip(&last).find(|(n, at)| low[i + 1..].starts_with(**n) && at.is_some_and(|at| at >= i + 1 + n.len()))?;
         let end = format!("</{name}>");
         let close = low[i + 1 + name.len()..].find(&end)?;
         Some(1 + name.len() + close + end.len())
@@ -171,8 +183,11 @@ pub fn html_to_text(html: &str) -> String {
             starts(rest, &end).then(|| (end.len(), "\n".to_string()))
         })
     });
-    let text = replace(&text, |rest| if starts(rest, "<li") { rest.find('>').map(|n| (n + 1, "• ".to_string())) } else { None });
-    let text = replace(&text, |rest| if rest.starts_with('<') { rest.find('>').filter(|n| *n > 1).map(|n| (n + 1, " ".to_string())) } else { None });
+    // No tag ends after the last `>`: searching there from every `<` would cost the square of the page.
+    let text = up_to_last_close(&text, |part| {
+        let part = replace(part, |rest| if starts(rest, "<li") { rest.find('>').map(|n| (n + 1, "• ".to_string())) } else { None });
+        replace(&part, |rest| if rest.starts_with('<') { rest.find('>').filter(|n| *n > 1).map(|n| (n + 1, " ".to_string())) } else { None })
+    });
     let text = text.replace("&nbsp;", " ");
     let text = replace(&text, numbered);
     let text = text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&amp;", "&");
