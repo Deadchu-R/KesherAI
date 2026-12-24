@@ -1229,7 +1229,7 @@ The owner approved all of D5 on 24.12 (conditions: docs/D5_DECISION.md). Behind 
 | `whisper` | `whisper-cli` | detect 120 s / 1 MiB; else max(300 s, bytes/20 ms) / 4 MiB |
 | `voice-say` | Chatterbox's Python, the script the app uses | (10 + parts) min |
 | `system-voice` | PowerShell (SAPI), `say` or `espeak-ng`, at fixed paths | 10 min / 8 MiB |
-| `voice-install` | `uv`: the app's four setup steps | 1 hour a step |
+| `voice-install` | `uv`: the app's setup steps of Chatterbox, or the Hebrew voice's packages | 1 hour a step |
 
 - Recordings and results are plain names in `<data>/voice`, checked by `jobs::allowed_path`. The result is in `voice`.
 - A cancel, a limit, or (not on Windows) stopping kesherd ends the program's tree. `KESHERD_TOKEN` is not passed on.

@@ -1923,6 +1923,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // Training models from KesherAI: a picture LoRA through ComfyUI's training nodes (training.ts).
   const voiceCloner = new VoiceCloner(join(paths.engines, "chatterbox"), async () => uvPath());
   voiceCloner.kesherd = whisper.kesherd;
+  if (services.f5Hebrew) services.f5Hebrew.kesherd = whisper.kesherd;
   const training = new Training({
     voice: async () => {
       const v = await voiceCloner.status();

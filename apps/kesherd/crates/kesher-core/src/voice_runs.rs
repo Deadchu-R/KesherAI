@@ -5,7 +5,8 @@
 //! - `whisper`: `{"audio", "model": "he"|"turbo"|"small", "mode": "text"|"timed"|"words"|"detect", "language"}`.
 //! - `voice-say` (Chatterbox): `{"voice", "text", "lang", "parts", "pauses", "out"}`.
 //! - `system-voice` (the computer's own voice): `{"text", "out"}`.
-//! - `voice-install` (Chatterbox, about 4 GB from the internet through uv): nothing else.
+//! - `voice-install` (about 4 GB from the internet through uv): `{}` for Chatterbox, or `{"engine": "f5", "nvidia"}`
+//!   for the Hebrew voice's packages (the app then fetches its models itself).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -15,6 +16,7 @@ use std::thread;
 use std::time::Duration;
 
 use crate::download;
+use crate::engines::hebrew_tts;
 use crate::engines::speech::whisper_args;
 use crate::jobs::{self, allowed_path, plain_name, Ended, Limits};
 use crate::json::Value;
@@ -26,22 +28,23 @@ const SAY_SCRIPT: &str = include_str!("engines/chatterbox_say.py");
 const SAPI: &str = "Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer; $s.SetOutputToWaveFile($env:KESHER_TTS_OUT); $s.Speak([IO.File]::ReadAllText($env:KESHER_TTS_IN, [Text.Encoding]::UTF8)); $s.Dispose()";
 const LANGS: &[&str] = &["he", "en", "ar", "ru", "fr", "de", "es", "it", "pt", "nl", "pl", "sv", "da", "no", "fi", "el", "tr", "zh", "ja", "ko", "hi", "ms", "sw"];
 const MIB: usize = 1024 * 1024;
-const INSTALL_STEPS: u64 = 4;
 
 /// Chatterbox speaks or is being set up, not both.
 static CHATTERBOX: AtomicBool = AtomicBool::new(false);
+/// The Hebrew voice is being set up once at a time.
+static F5: AtomicBool = AtomicBool::new(false);
 
-struct Claim;
+struct Claim(&'static AtomicBool);
 
 impl Claim {
-    fn take() -> Option<Claim> {
-        CHATTERBOX.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).ok().map(|_| Claim)
+    fn take(engine: &'static AtomicBool) -> Option<Claim> {
+        engine.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).ok().map(|_| Claim(engine))
     }
 }
 
 impl Drop for Claim {
     fn drop(&mut self) {
-        CHATTERBOX.store(false, Ordering::SeqCst);
+        self.0.store(false, Ordering::SeqCst);
     }
 }
 
@@ -85,7 +88,7 @@ pub fn parse(kind: &str, body: &Value, app: Option<&Path>) -> Result<Job, Refuse
         "whisper" => &["kind", "audio", "model", "mode", "language"],
         "voice-say" => &["kind", "voice", "text", "lang", "parts", "pauses", "out"],
         "system-voice" => &["kind", "text", "out"],
-        "voice-install" => &["kind"],
+        "voice-install" => &["kind", "engine", "nvidia"],
         _ => return Err((400, "no such kind of run")),
     };
     let Value::Obj(members) = body else { return Err((400, "the body is an object")) };
@@ -98,7 +101,7 @@ pub fn parse(kind: &str, body: &Value, app: Option<&Path>) -> Result<Job, Refuse
         "whisper" => whisper(body, &places),
         "voice-say" => say(body, &places),
         "system-voice" => system_voice(body, &places),
-        _ => install(&places),
+        _ => install(body, &places),
     }
 }
 
@@ -196,7 +199,7 @@ fn say(body: &Value, places: &Places) -> Result<Job, Refused> {
     if !python.is_file() || !dir.join("watermark-ok").is_file() {
         return Err((503, "the voice engine is not set up"));
     }
-    let claim = Claim::take().ok_or((409, "the voice engine is busy"))?;
+    let claim = Claim::take(&CHATTERBOX).ok_or((409, "the voice engine is busy"))?;
     let asked = out.with_extension("json");
     let request = Value::Obj(vec![
         ("text".into(), Value::text(text)),
@@ -269,12 +272,12 @@ fn system_voice_command(text: &Path, out: &Path) -> Option<Command> {
     }
 }
 
-/// The setup's commands, as the app's `VoiceCloner.install`.
-fn install_steps(dir: &Path) -> [Vec<String>; INSTALL_STEPS as usize] {
+/// Chatterbox's setup, as the app's `VoiceCloner.install`.
+fn chatterbox_steps(dir: &Path) -> Vec<Vec<String>> {
     let venv = dir.join("venv").to_string_lossy().into_owned();
     let python = venv_python(dir).to_string_lossy().into_owned();
     let pip = |rest: &[&str]| ["pip", "install", "--python", &python].iter().chain(rest).map(|s| s.to_string()).collect();
-    [
+    vec![
         ["venv", "--python", "3.11", "--seed", &venv].map(str::to_string).to_vec(),
         pip(&["torch==2.6.0", "torchaudio==2.6.0", "--index-url", "https://download.pytorch.org/whl/cu124"]),
         pip(&["chatterbox-tts"]),
@@ -282,10 +285,20 @@ fn install_steps(dir: &Path) -> [Vec<String>; INSTALL_STEPS as usize] {
     ]
 }
 
-fn install(places: &Places) -> Result<Job, Refused> {
+fn install(body: &Value, places: &Places) -> Result<Job, Refused> {
+    let nvidia = match body.get("nvidia") {
+        None => false,
+        Some(Value::Bool(b)) => *b,
+        Some(_) => return Err((400, "nvidia is true or false")),
+    };
+    let f5 = match body.get("engine") {
+        None => false,
+        Some(v) if v.as_str() == Some("f5") => true,
+        Some(_) => return Err((400, "no such voice engine")),
+    };
     let uv = jobs::find_file(&places.app.join("engines").join("runtimes").join("uv"), if cfg!(windows) { "uv.exe" } else { "uv" }, 0).ok_or((503, "uv is not installed"))?;
-    let dir = places.app.join("engines").join("chatterbox");
-    let claim = Claim::take().ok_or((409, "the voice engine is busy"))?;
+    let dir = places.app.join("engines").join(if f5 { "f5-hebrew" } else { "chatterbox" });
+    let claim = Claim::take(if f5 { &F5 } else { &CHATTERBOX }).ok_or((409, "the voice engine is busy"))?;
     Ok(Job(Box::new(move |control| {
         let _claim = claim;
         // Once started, every end is an answer: the app shows what went wrong and does not run it again by itself.
@@ -293,11 +306,20 @@ fn install(places: &Places) -> Result<Job, Refused> {
         if fs::create_dir_all(&dir).is_err() {
             return failed("the engine's folder cannot be made");
         }
+        let (steps, env): (Vec<Vec<String>>, Vec<(&str, String)>) = if f5 {
+            let at = dir.to_string_lossy();
+            let has_python = venv_python(&dir).is_file();
+            let steps = hebrew_tts::install_steps(&at, "uv", cfg!(windows), cfg!(target_os = "macos"), nvidia, has_python);
+            (steps.into_iter().map(|(_, args)| args).collect(), hebrew_tts::worker_env(&at))
+        } else {
+            let own = |name: &str| dir.join(name).to_string_lossy().into_owned();
+            (chatterbox_steps(&dir), vec![("UV_PYTHON_INSTALL_DIR", own("python")), ("UV_CACHE_DIR", own("uv-cache"))])
+        };
         let mut last = Ended::default();
-        for (step, args) in install_steps(&dir).iter().enumerate() {
-            control.progress(Progress { folders: step as u64 + 1, bytes: INSTALL_STEPS, step: "installing" });
+        for (step, args) in steps.iter().enumerate() {
+            control.progress(Progress { folders: step as u64 + 1, bytes: steps.len() as u64, step: "installing" });
             let mut command = Command::new(&uv);
-            command.args(args).env("UV_PYTHON_INSTALL_DIR", dir.join("python")).env("UV_CACHE_DIR", dir.join("uv-cache"));
+            command.args(args).envs(env.iter().map(|(k, v)| (k, v)));
             let limits = Limits { time: Duration::from_secs(3600), output: 64 * 1024, stop_over: false };
             let Some(ended) = jobs::run(command, limits, control, &mut |_| {}) else { return failed("uv could not be started") };
             last = ended;
@@ -305,7 +327,7 @@ fn install(places: &Places) -> Result<Job, Refused> {
                 break;
             }
         }
-        if last.code == Some(0) && fs::write(dir.join("watermark-ok"), "setuptools<81\n").is_err() {
+        if !f5 && last.code == Some(0) && fs::write(dir.join("watermark-ok"), "setuptools<81\n").is_err() {
             return failed("the setup could not be marked");
         }
         Some(answer(&last, &[("tail", tail(&format!("{}\n{}", last.stdout, last.stderr), 4096))]))

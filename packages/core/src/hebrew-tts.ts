@@ -4,6 +4,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
+import type { KesherdVoice } from "./kesherd-voice.js";
 
 /**
  * A natural Hebrew voice on this computer (Roee, 2026-11-23: every model he installed must work in KesherAI). Kokoro
@@ -185,6 +186,8 @@ export class F5Hebrew {
   private idle?: ReturnType<typeof setTimeout>;
   private waiting = new Map<string, { ok: () => void; fail: (e: Error) => void }>();
   private queue: Promise<unknown> = Promise.resolve();
+  /** kesherd's voice runs, when the app has them (kesherd-voice.ts): they install the packages. */
+  kesherd?: KesherdVoice;
 
   /**
    * @param dir - engines/f5-hebrew.
@@ -262,13 +265,16 @@ export class F5Hebrew {
       try {
         const uv = await this.opts.uv();
         await mkdir(this.dir, { recursive: true });
-        if (!existsSync(this.python)) await this.run(uv, ["venv", "--python", "3.11", "--seed", join(this.dir, "venv")]);
         const nvidia = process.platform !== "darwin" && (await this.opts.nvidia().catch(() => false));
-        // torchaudio 2.9 reads audio through torchcodec, which needs FFmpeg's DLLs on Windows: 2.7 reads it itself.
-        const index = process.platform === "darwin" ? [] : ["--index-url", `https://download.pytorch.org/whl/${nvidia ? "cu128" : "cpu"}`];
-        await this.run(uv, ["pip", "install", "--python", this.python, "torch==2.7.1", "torchaudio==2.7.1", ...index]);
-        // The same pins keep the build above (2.7.1 matches 2.7.1+cu128), so f5-tts does not pull another PyTorch.
-        await this.run(uv, ["pip", "install", "--python", this.python, "f5-tts", "phonikud-onnx", "torch==2.7.1", "torchaudio==2.7.1"]);
+        const step = (n: number, of: number) => void (this.state.message = `Setting up the Hebrew voice, step ${n} of ${of}…`);
+        if (!(await this.kesherd?.install(step, { nvidia }))) {
+          if (!existsSync(this.python)) await this.run(uv, ["venv", "--python", "3.11", "--seed", join(this.dir, "venv")]);
+          // torchaudio 2.9 reads audio through torchcodec, which needs FFmpeg's DLLs on Windows: 2.7 reads it itself.
+          const index = process.platform === "darwin" ? [] : ["--index-url", `https://download.pytorch.org/whl/${nvidia ? "cu128" : "cpu"}`];
+          await this.run(uv, ["pip", "install", "--python", this.python, "torch==2.7.1", "torchaudio==2.7.1", ...index]);
+          // The same pins keep the build above (2.7.1 matches 2.7.1+cu128), so f5-tts does not pull another PyTorch.
+          await this.run(uv, ["pip", "install", "--python", this.python, "f5-tts", "phonikud-onnx", "torch==2.7.1", "torchaudio==2.7.1"]);
+        }
         await writeFile(join(this.dir, "worker.py"), WORKER);
         Object.assign(this.state, { message: "Downloading the voice's models (the first time only)…" });
         await this.run(this.python, [join(this.dir, "worker.py"), JSON.stringify({ ...(await this.workerConfig()), prepare: true })]);

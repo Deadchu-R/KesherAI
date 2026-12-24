@@ -141,14 +141,14 @@ export class KesherdVoice {
   }
 
   /**
-   * Sets Chatterbox up (uv must be installed already).
+   * Sets Chatterbox up, or with `hebrew` installs the Hebrew voice's packages (uv must be installed already).
    *
    * @returns False when the app must do it itself (nothing started).
    * @throws Error when it started and did not end well: it is not run again by itself.
    */
-  async install(progress?: (step: number, steps: number) => void): Promise<boolean> {
+  async install(progress?: (step: number, steps: number) => void, hebrew?: { nvidia: boolean }): Promise<boolean> {
     if (!this.on) return false;
-    const end = await this.run({ kind: "voice-install" }, progress);
+    const end = await this.run({ kind: "voice-install", ...(hebrew ? { engine: "f5", ...hebrew } : {}) }, progress);
     if (end === "not-started") return false;
     if (end === "lost") throw new Error("The connection to the setup was lost. Look at the voice engine's state and tap Set it up again if it is not ready.");
     if (end.code !== 0) throw new Error(`The setup stopped. ${(end.tail ?? "").trim().split("\n").slice(-3).join(" ")}`.trim());
