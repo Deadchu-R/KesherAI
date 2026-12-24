@@ -1,10 +1,10 @@
-/* global document, Option, setTimeout */
+/* global document, Option, setTimeout, requestAnimationFrame */
 // The drum step sequencer's picture and fingers (design SoundDrumSteps), shared by the editor's roll panel (editor.js) and
 // the chat surface (roll.html). Rows of big square cells, one per sixteenth, a level slider per row; it edits the same
 // notes as the piano roll through the maths in stepseq.js. Built from plain buttons and sliders (not a canvas) so a
 // finger or a screen reader gets a real control for every step, the grid scrolls sideways inside its own box instead of
 // pushing the page wider, and nothing can leave its box at 390 px.
-import { STEP_COUNTS, VEL, cycleStep, gridOf, nudgeOf, nudgeStep, NUDGE_MAX, paintMode, paintSteps, offGrid, rowVelocity, rowsFor, setRowVelocity, clearRow, stepsFor } from "./stepseq.js";
+import { STEP_COUNTS, VEL, cycleStep, gridOf, nudgeOf, nudgeStep, NUDGE_MAX, paintMode, paintSteps, offGrid, rowVelocity, rowsFor, setRowVelocity, clearRow, stepsFor, stepAtTime } from "./stepseq.js";
 import { drumLabel } from "./drums.js";
 
 /**
@@ -14,7 +14,9 @@ import { drumLabel } from "./drums.js";
  * @param {{notes: () => object[], set: (notes: object[], final?: boolean) => void, changed?: () => void}} h
  *   `notes` the pattern now; `set` receives each edit (clean and sorted; `final` is true: save it); `changed` after any edit.
  * @param {(he: string, en: string) => string} L  Picks the Hebrew or English text.
- * @returns {{refresh: () => void}} `refresh` redraws from `h.notes()` (call it when the notes changed from outside or the view opens).
+ * @returns {{refresh: () => void, follow: (ctx: AudioContext, bpm: number, alive: () => boolean) => void}} `refresh`
+ *   redraws from `h.notes()` (call it when the notes changed from outside or the view opens); `follow`, called as a
+ *   preview starts, lights the step being heard until `alive` answers false.
  */
 export function mountSteps(host, h, L) {
   host.className = "stepBox";
@@ -177,5 +179,16 @@ export function mountSteps(host, h, L) {
     info.textContent = off ? L(`${off} תווים מחוץ לרשת נשמרים כמו שהם`, `${off} off-grid notes are kept as they are`) : notes.length ? L(`${notes.length} תווים`, `${notes.length} hits`) : L("הקש על ריבוע כדי להוסיף צליל; הקשה שנייה מחזקת, שלישית מוחקת", "Tap a square to add a hit; a second tap makes it an accent, a third removes it");
   }
   refresh();
-  return { refresh };
+  /** Marks the column of step `at` (-1: none). Run every frame, so a redraw during play is marked again. */
+  const playAt = (at) => grid.querySelectorAll(".stepCell").forEach((c) => c.classList.toggle("now", c.dataset.step === String(at)));
+  const follow = (ctx, bpm, alive) => {
+    const from = ctx.currentTime;
+    const tick = () => {
+      if (!alive()) return playAt(-1);
+      playAt(stepAtTime(ctx.currentTime - from, bpm, steps));
+      requestAnimationFrame(tick);
+    };
+    tick();
+  };
+  return { refresh, follow };
 }
