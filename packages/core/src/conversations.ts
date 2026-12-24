@@ -192,6 +192,7 @@ export class ConversationManager {
   /** "Auto" as a chat model (auto-model.ts): per message, which of the user's models answers. */
   private readonly auto = new AutoModel({
     registry: () => this.deps.registry,
+    listFile: () => this.deps.modelListFile,
     settings: () => this.deps.config.autoRoute,
     engine: () => this.deps.helperEngine,
     besideAsk: () => this.deps.besideAsk?.(),
@@ -2649,7 +2650,7 @@ export class ConversationManager {
 
   /** The models "Auto" may pick, with their strengths (Settings › Models › Auto). */
   autoModels(): ReturnType<AutoModel["models"]> {
-    return this.auto.models();
+    return this.auto.models(true);
   }
 
   /** @returns Which conversations are working or waiting. */

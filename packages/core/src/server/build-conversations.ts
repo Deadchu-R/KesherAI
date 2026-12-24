@@ -240,6 +240,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     plugins,
     config,
     outputsDir: join(paths.root, "outputs"),
+    modelListFile: join(paths.root, "last-model-list.json"),
     checkpoints,
     undoDir: join(paths.root, "undo"),
     personas,

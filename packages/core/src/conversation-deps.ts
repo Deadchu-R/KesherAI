@@ -31,6 +31,8 @@ export interface ConversationDeps {
   config: KesherConfig;
   /** Folder for the files chats make (one sub-folder per conversation). */
   outputsDir: string;
+  /** Where the providers' last model listing is kept for Settings › Models › Auto. */
+  modelListFile?: string;
   /** Saves the project folder before each message in coding sessions. */
   checkpoints?: Checkpoints;
   /** Checkpoints of the game-project files a chat's engine tools write (one per turn). */
