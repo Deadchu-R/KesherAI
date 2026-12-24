@@ -15,8 +15,8 @@ test("status file: bad JSON or the wrong shape is unusable, a good file is read"
   assert.equal(f.updatedAt, T0);
 });
 
-test("status file: more than 10 entries are cut, unknown states, bad ids and bad times are dropped", () => {
-  const many = Array.from({ length: 14 }, (_, i) => agent(`a${i}`));
+test("status file: more than the most entries are cut, unknown states, bad ids and bad times are dropped", () => {
+  const many = Array.from({ length: CLAUDE_STATUS_MAX + 4 }, (_, i) => agent(`a${i}`));
   assert.equal(parseClaudeStatus(JSON.stringify({ agents: many }))!.agents.length, CLAUDE_STATUS_MAX);
   const f = parseClaudeStatus(JSON.stringify({ agents: [agent("ok"), agent("x", { state: "paused" }), agent("bad id!"), agent("../up"), agent("nostart", { startedAt: "now" }), null, 5] }))!;
   assert.deepEqual(f.agents.map((a) => a.id), ["ok"]);
