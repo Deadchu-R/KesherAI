@@ -5,6 +5,7 @@ import { stat, writeFile, mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { resolveInWorkspace } from "@kesher/agent";
 import { agyPath } from "../agy-path.js";
+import { askKesherdFor } from "../kesherd-port.js";
 import { lazyRequire } from "../lazy-deps.js";
 import type { KesherServices } from "../services.js";
 
@@ -89,6 +90,24 @@ export function agentEnv(run: string, port: number, env: NodeJS.ProcessEnv = pro
   };
 }
 
+/** The tools `/api/agent-clis` looks for (`port/agent_clis.rs` has the same names). */
+const CLI_NAMES = ["agy", "claude", "freebuff", "npm"] as const;
+type AgentCliName = (typeof CLI_NAMES)[number];
+
+/**
+ * Which of the tools are on the `PATH`, as kesherd says; undefined when the app must look itself.
+ *
+ * @param ask - How to ask kesherd.
+ */
+export async function agentClisFromKesherd(ask: (path: string) => Promise<string | undefined>): Promise<Record<AgentCliName, boolean> | undefined> {
+  try {
+    const v = JSON.parse((await ask("/api/pc/agent-clis")) ?? "") as Record<string, unknown> | null;
+    return v && CLI_NAMES.every((n) => typeof v[n] === "boolean") ? (v as Record<AgentCliName, boolean>) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The user's shell. */
 function shell(): { file: string; args: string[] } {
   if (process.platform === "win32") return { file: process.env.ComSpec?.toLowerCase().includes("powershell") ? process.env.ComSpec : "powershell.exe", args: ["-NoLogo"] };
@@ -133,8 +152,11 @@ export async function terminalRoutes(app: FastifyInstance, s: KesherServices): P
         p.on("close", (code) => resolve(code === 0 ? out.split(/\r?\n/)[0]?.trim() || undefined : undefined));
       });
     const local = agyPath();
-    const [agy, claude, agyLocal, freebuff, npm] = await Promise.all([find("agy"), find("claude"), local ? stat(local).then(() => true, () => false) : false, find("freebuff"), find("npm")]);
-    return { agy: { installed: !!agy || agyLocal, canInstall: process.platform === "win32" }, claude: { installed: !!claude }, freebuff: { installed: !!freebuff, canInstall: !!npm } };
+    // From kesherd when it is on (no `where` started for each name); else looked up here.
+    const known = await agentClisFromKesherd((u) => askKesherdFor(u, s));
+    const has = async (name: AgentCliName) => known?.[name] ?? !!(await find(name));
+    const [agy, claude, agyLocal, freebuff, npm] = await Promise.all([has("agy"), has("claude"), local ? stat(local).then(() => true, () => false) : false, has("freebuff"), has("npm")]);
+    return { agy: { installed: agy || agyLocal, canInstall: process.platform === "win32" }, claude: { installed: claude }, freebuff: { installed: freebuff, canInstall: npm } };
   });
 
   /**

@@ -68,7 +68,7 @@ fn servers(list: &[Server]) -> Json {
             ("ParentProcessId".into(), Json::number(f64::from(s.parent))),
             ("WorkingSetSize".into(), Json::number(s.ram as f64)),
             ("PrivatePageCount".into(), Json::number(s.private as f64)),
-            ("CommandLine".into(), Json::text(&without_key(&s.line))),
+            ("CommandLine".into(), Json::text(without_key(&s.line))),
         ])
     });
     Json::Obj(vec![("servers".into(), Json::Arr(list.collect()))])

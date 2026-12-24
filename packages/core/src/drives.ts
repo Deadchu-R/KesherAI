@@ -173,6 +173,16 @@ async function space(root: string): Promise<{ totalBytes: number; freeBytes: num
   return s ? { totalBytes: s.blocks * s.bsize, freeBytes: s.bavail * s.bsize } : undefined;
 }
 
+/** Another way to get Windows' drives as `ConvertTo-Json` writes `Win32_LogicalDisk`; undefined means "read them yourself". */
+export type WinDrivesSource = () => Promise<string | undefined>;
+
+let winSource: WinDrivesSource | undefined;
+
+/** Sets (or removes) the source asked first on Windows (kesherd-sensors.ts). */
+export function setWindowsDrivesSource(next: WinDrivesSource | undefined): void {
+  winSource = next;
+}
+
 /**
  * Every drive of this computer, the system drive first. Windows: PowerShell's Win32_LogicalDisk, then wmic, then the
  * letters that answer (all taken as fixed). macOS: `mount`. Linux: /proc/mounts. A volume that does not answer is
@@ -183,7 +193,7 @@ async function space(root: string): Promise<{ totalBytes: number; freeBytes: num
 export async function listDrives(platform = process.platform): Promise<LocalDrive[]> {
   if (platform === "win32") {
     const sys = (process.env.SystemDrive ?? "C:").toUpperCase();
-    const ps = await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_LogicalDisk | Select-Object DeviceID,DriveType,Size,FreeSpace,VolumeName | ConvertTo-Json -Compress"]);
+    const ps = (await winSource?.().catch(() => undefined)) ?? await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_LogicalDisk | Select-Object DeviceID,DriveType,Size,FreeSpace,VolumeName | ConvertTo-Json -Compress"]);
     let list = parseWinDrivesJson(ps, sys);
     if (!list.length) list = parseWmicCsv(await run("wmic", ["logicaldisk", "get", "DeviceID,DriveType,FreeSpace,Size,VolumeName", "/format:csv"]), sys);
     if (list.length) return list;

@@ -7,7 +7,9 @@ import { setWindowsGpuSource } from "@kesher/downloads";
 import { setWindowsPowerSource, type PowerReading } from "./device-profile.js";
 import { setWindowsFullscreenSource } from "./heavy-app.js";
 import type { RunningProgram } from "./inbox-busy.js";
+import { setWindowsDrivesSource } from "./drives.js";
 import { setWindowsLlamaSource } from "./llama-procs.js";
+import { setSmiSource, type SmiSource } from "./smi-source.js";
 import { askKesherdFor } from "./kesherd-port.js";
 import { setProgramSource } from "./program-source.js";
 import { setUnitySource, type UnityProcesses } from "./unity-running.js";
@@ -62,6 +64,13 @@ export function sensorSources(ask: SensorAsk) {
       const list = (await json(ask, "/api/pc/llama-servers"))?.servers;
       return Array.isArray(list) && list.every((p) => p && Number.isInteger(p.ProcessId) && typeof p.CommandLine === "string") ? JSON.stringify(list) : undefined;
     },
+    /** What `nvidia-smi` printed for one of its four readings. */
+    smi: (query: Parameters<SmiSource>[0]): Promise<string | undefined> => text(`/api/pc/smi?query=${query}`, "out"),
+    /** The drives, as `parseWinDrivesJson` reads them. */
+    drives: async (): Promise<string | undefined> => {
+      const list = (await json(ask, "/api/pc/drives"))?.drives;
+      return Array.isArray(list) && list.length && list.every((d) => d && typeof d.DeviceID === "string" && typeof d.DriveType === "number") ? JSON.stringify(list) : undefined;
+    },
     /** The open Unity editors' projects. */
     unityEditors: async (): Promise<UnityProcesses | undefined> => {
       const v = await json(ask, "/api/pc/unity-editors");
@@ -78,11 +87,14 @@ export function sensorSources(ask: SensorAsk) {
  * @returns The same readings (the GPU watch takes the counters from here).
  */
 export function useKesherdSensors(s: Pick<KesherServices, "config" | "paths" | "kesherd">): ReturnType<typeof sensorSources> {
-  const sources = sensorSources((path) => askKesherdFor(path, s));
+  // An `nvidia-smi` reading may take its whole 5 seconds in kesherd.
+  const sources = sensorSources((path) => askKesherdFor(path, s, undefined, undefined, path.startsWith("/api/pc/smi") ? 6000 : undefined));
   setWindowsPowerSource(sources.power);
   setWindowsGpuSource(sources.gpuList);
   setProgramSource(sources.programs);
   setWindowsLlamaSource(sources.llamaServers);
+  setSmiSource(sources.smi);
+  setWindowsDrivesSource(sources.drives);
   setUnitySource(sources.unityEditors);
   setWindowsFullscreenSource(sources.fullscreen);
   return sources;

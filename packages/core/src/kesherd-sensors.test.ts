@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseTypeperfGpu } from "./gpu-watch.js";
+import { parseWinDrivesJson } from "./drives.js";
 import { parseWinProcs } from "./llama-procs.js";
+import { agentClisFromKesherd } from "./routes/terminal.js";
+import { setSmiSource, SMI_QUERIES, smiFromSource } from "./smi-source.js";
 import { sensorSources, useKesherdSensors } from "./kesherd-sensors.js";
 
 test("kesherd's sensor answers are read, and anything else is left to the app", async () => {
@@ -46,6 +49,30 @@ test("the llama-server list reaches the app's own parser, and an odd answer is l
   assert.deepEqual(parseWinProcs(text!), [{ pid: 10, ppid: 4, rssMb: 3, privateMb: 2, cmd: "llama-server.exe -m x" }]);
   assert.equal(await sensorSources(async () => '{"servers":[]}').llamaServers(), "[]", "none running: PowerShell is not asked");
   for (const bad of [undefined, "{}", '{"servers":[{"ProcessId":10}]}', '{"servers":[null]}']) assert.equal(await sensorSources(async () => bad).llamaServers(), undefined, String(bad));
+});
+
+test("nvidia-smi's readings and the drives are read, and an odd answer is left to the app", async () => {
+  const asked: string[] = [];
+  const s = sensorSources(async (p) => (asked.push(p), p === "/api/pc/drives" ? '{"drives":[{"DeviceID":"C:","DriveType":3,"Size":100,"FreeSpace":40,"VolumeName":null}]}' : '{"out":"7\\n"}'));
+  setSmiSource(s.smi);
+  try {
+    assert.equal(await smiFromSource(SMI_QUERIES.util), "7\n");
+    assert.equal(await smiFromSource(["--help"]), undefined, "an argument list kesherd does not know is run here");
+    assert.deepEqual(asked, ["/api/pc/smi?query=util"]);
+  } finally {
+    setSmiSource(undefined);
+  }
+  assert.deepEqual(parseWinDrivesJson((await s.drives())!).map((d) => [d.id, d.totalBytes, d.freeBytes]), [["C:", 100, 40]]);
+  for (const bad of [undefined, "{}", '{"drives":[]}', '{"drives":[null]}', '{"out":1}']) {
+    const none = sensorSources(async () => bad);
+    assert.deepEqual([await none.drives(), await none.smi("cards")], [undefined, undefined], String(bad));
+  }
+});
+
+test("the terminal page's tools are taken from kesherd only when all four are told", async () => {
+  const all = { agy: false, claude: true, freebuff: false, npm: true };
+  assert.deepEqual(await agentClisFromKesherd(async () => JSON.stringify(all)), all);
+  for (const bad of [undefined, "", "null", "{}", '{"agy":true,"claude":true,"freebuff":true,"npm":1}']) assert.equal(await agentClisFromKesherd(async () => bad), undefined, String(bad));
 });
 
 test("with kesherd.enabled off nothing is asked", async () => {
