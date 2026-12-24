@@ -221,7 +221,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 23.12 cat 16 [M] K7: history writes and deletions (change numbers, tombstones). ~5 h, Claude. After: K31. Data loss risk.
 - ⬜ 23.12 cat 16 [M] K8: the chat list read from the chat files. ~5 h, GhostCLI. After: K25, K31. Read-only.
 - ⬜ 23.12 cat 16 [M] K9: chat file writes (atomic, gzipped, same format). ~5 h, Claude. After: K31. One writer at a time.
-- 🔨 23.12 cat 16 [M] K10: task queue and saved state in kesherd. ~6 h, Claude. A cloud agent is building it (23.12).
+- 🔨 23.12 cat 16 [M] K10: task queue and saved state in kesherd. ~6 h, Claude. Part built (24.12): while kesherd is on, the queue file is locked, starts are claimed and the runner shows and edits what is in the file; off, it saves as in 0.6.687. Left: the runner still keeps the queue in memory for running tasks, asks and lines (with K104). Windows CI has not run the locked save since the 0.6.687 hang.
 - ⬜ 23.12 cat 16 [S] K11: task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module. ~3 h, GhostCLI. Library and tests only.
 - ⬜ 23.12 cat 16 [M] K12: queue and policy decisions (inbox-queue.ts, inbox-policy.ts). ~6 h, Claude. After: K29. Decides what runs.
 - ⬜ 23.12 cat 16 [M] K13: the process runner for task executors. ~6 h, Claude. After: K29. Runs programs.
@@ -316,14 +316,14 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - 👤 23.12 cat 16 [M] K94: GitHub, Google and OneDrive routes (HTTPS). ~4 h, Claude. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K94.
 - 👤 23.12 cat 16 [S] K95: Telegram, hub, free cloud, Gemini and Claude usage routes (HTTPS). ~3 h, Claude. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K95.
 - 🔨 23.12 cat 16 [S] K96: travel, Stremio, Civitai and web search check routes (HTTPS). ~3 h, GhostCLI/Codex. After: K30. Files and identity test: docs/KESHERD.md, row K96. 24.12 part built: CivitAI search and pictures, Stremio posters (port/civitai.rs, port/posters.rs). Left: travel, the CivitAI download, the search check and the rest (running state, D5/D2/D3).
-- ⬜ 23.12 cat 16 [M] K97: task inbox routes: list, create, update, delete. ~6 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K97.
+- ⬜ 23.12 cat 16 [M] K97: task inbox routes: list, create, update, delete. ~6 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K97. 24.12: reads of the file and a store that writes it (tasks/queue_file.rs, unused) built.
 - ⬜ 23.12 cat 16 [M] K98: task inbox routes: run, stop, dispatcher settings, events. ~5 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K98.
-- ⬜ 23.12 cat 16 [M] K99: one list, task sync, ask router, self work and project asset routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K99.
+- ⬜ 23.12 cat 16 [M] K99: one list, task sync, ask router, self work and project asset routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K99. Left: the parts that need the task inbox wait for K10 and K104.
 - ⬜ 23.12 cat 16 [S] K100: logs, diagnostics and copilot routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K100.
 - ⬜ 23.12 cat 16 [S] K101: training routes. ~2 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K101.
 - ⬜ 23.12 cat 16 [M] K102: token, session and device checks of the app (auth.ts, device keys). ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K102.
 - ⬜ 23.12 cat 16 [M] K103: server guards: origin, guest limits, rate and size limits. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K103.
-- ⬜ 23.12 cat 16 [M] K104: join store, scheduling, runner and supervision and replay one task end to end. ~6 h, Claude. After: K10, K12, K13, K21. Files and identity test: docs/KESHERD.md, row K104.
+- ⬜ 23.12 cat 16 [M] K104: join store, scheduling, runner and supervision and replay one task end to end. ~6 h, Claude. After: K10, K12, K13, K21. Files and identity test: docs/KESHERD.md, row K104. 24.12: the store part has a file implementation (tasks/queue_file.rs); not started otherwise.
 - ⬜ 23.12 cat 16 [M] K105: the rest of inbox-runner decisions: retries, failures, handoff, review. ~6 h, GhostCLI/Codex. After: K29. Files and identity test: docs/KESHERD.md, row K105.
 - ⬜ 23.12 cat 16 [M] K106: message text helpers of the loop. ~4 h, GhostCLI/Codex. After: K32. Files and identity test: docs/KESHERD.md, row K106.
 - ⬜ 23.12 cat 16 [M] K107: approvals, questions and grants. ~5 h, Claude. After: K32. Files and identity test: docs/KESHERD.md, row K107.

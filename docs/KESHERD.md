@@ -714,6 +714,9 @@ declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHER
   diff. Test: `chat-code.test.ts`.
 - **A task given to a chat's sub-agent (K10, 24.12):** written as moving under the lock before the chat is opened, so
   two presses or two writers open one chat; a chat that did not open, or a restart meanwhile, puts it back.
+- **A store that can write (K97, built, unused):** `tasks/queue_file.rs` is the `TaskStore` over the file: list, get,
+  put, remove, each change under `<file>.lock`, written as `JSON.stringify` would; a damaged file is never written over.
+  No route uses it.
 - **Why kesherd still has no writes:** the starts and hand-offs above are claims now, so another writer under the same
   lock is safe. But no route has a write kesherd could take: every change of a task also touches what is in the runner's
   memory (the line order, asks, the board, pumps), so such a route stays in TypeScript until the runner does not hold
@@ -915,7 +918,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K7 | Storage | history writes and deletions (change numbers, tombstones) (built) | M | 5 | Claude | K31 |
 | K8 | Storage | the chat list read from the chat files (built) | M | 5 | GhostCLI | K25, K31 |
 | K9 | Storage | chat file writes (atomic, gzipped, same format) (built) | M | 5 | Claude | K31 |
-| K10 | Tasks | task queue and saved state in kesherd (part built: the launcher's totals, the line order, the queue decisions, the store's interface and reads of the queue file; the app's saves keep another writer's change; the runner re-reads and claims each start under the file's lock; kesherd writes not built) | M | 6 | Claude | - |
+| K10 | Tasks | task queue and saved state in kesherd (part built: the launcher's totals, the line order, the queue decisions, the store's interface and reads of the queue file; the app's saves keep another writer's change; the runner re-reads and claims each start under the file's lock, and shows and edits what is in the file, all of it only while kesherd is on; kesherd's file store is built, no route writes) | M | 6 | Claude | - |
 | K11 | Tasks | task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module (built) | S | 3 | GhostCLI | - |
 | K12 | Tasks | queue and policy decisions (inbox-queue.ts, inbox-policy.ts) (built) | M | 6 | Claude | K29 |
 | K13 | Tasks | the process runner for task executors (built) | M | 6 | Claude | K29 |
@@ -1066,7 +1069,7 @@ in its own place (a file and its fixtures) and no shared file.
 #### Routes: tasks
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K97 | task inbox routes: list, create, update, delete (part built: reads of the queue file, "The task inbox: reads only"; left: every write and the app's own routes, which answer from the runner's memory) | M | 6 | Claude | port/task_inbox.rs | routes/task-inbox.ts (tasks); task-chat-stream.ts, inbox-delta.ts, rate-window.ts | HTTP replay: status, body, files | K30, K29 |
+| K97 | task inbox routes: list, create, update, delete (part built: reads of the queue file, "The task inbox: reads only"; left: a file store that writes, unused (`tasks/queue_file.rs`); left: the app's own routes, which answer from the runner's memory) | M | 6 | Claude | port/task_inbox.rs | routes/task-inbox.ts (tasks); task-chat-stream.ts, inbox-delta.ts, rate-window.ts | HTTP replay: status, body, files | K30, K29 |
 | K98 | task inbox routes: run, stop, dispatcher settings, events | M | 5 | Claude | port/task_inbox_run.rs | routes/task-inbox.ts (run control) | HTTP replay with a recorded model: same SSE events | K30, K29 |
 | K99 | one list, task sync, ask router, self work and project asset routes (part built: mini-apps, shortcuts, pins, text actions and the self-work folder; left: routes that need the task inbox, project discovery or running state) | M | 4 | Claude | port/one_list.rs | routes/one-list.ts, routes/tasks-sync.ts, routes/ask-router.ts, routes/self-work.ts, routes/project-assets.ts, routes/lens.ts, routes/mini-apps.ts, routes/text-helper.ts, routes/shortcuts.ts; question-router.ts, steps-tool.ts, project-assets.ts | HTTP replay: status, body, files | K30 |
 | K100 | logs, diagnostics and copilot routes | S | 3 | Claude | port/logs.rs | routes/logs.ts, routes/diagnostics.ts, routes/copilot.ts; log-open.ts, log-explain-runner.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
