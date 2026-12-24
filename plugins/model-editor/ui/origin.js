@@ -158,3 +158,26 @@ export const cleanMode = (m) => (MODES.includes(m) ? m : null);
 
 /** A pick mode from anything: "vertex", "face" or "point" when it is one, else null. */
 export const cleanPickMode = (m) => (PICK_MODES.includes(m) ? m : null);
+
+/** The most dots drawn while a tap is awaited (more would only be a solid cloud, and slow on a phone). */
+export const MAX_MARKS = 20000;
+
+/**
+ * Where a tap may put the origin, as dots to draw while the tap is awaited: every corner (`vertex`) or the middle of
+ * every triangle (`face`); a heavier mesh shows an even sample.
+ * @param {ArrayLike<number>} positions  xyz per vertex.  @param {"vertex" | "face"} mode  @param {ArrayLike<number> | null} [index]
+ * @returns {Float32Array} xyz per dot.
+ */
+export function tapMarks(positions, mode, index) {
+  const face = mode === "face", corners = index ? index.length : Math.floor(positions.length / 3);
+  const n = face ? Math.floor(corners / 3) : Math.floor(positions.length / 3), step = Math.max(1, Math.ceil(n / MAX_MARKS));
+  const out = new Float32Array(Math.ceil(n / step) * 3);
+  for (let i = 0, o = 0; i < n; i += step, o += 3) {
+    for (let k = 0; k < 3; k++) {
+      out[o + k] = face
+        ? [0, 1, 2].reduce((sum, c) => sum + positions[(index ? index[i * 3 + c] : i * 3 + c) * 3 + k], 0) / 3
+        : positions[i * 3 + k];
+    }
+  }
+  return out;
+}

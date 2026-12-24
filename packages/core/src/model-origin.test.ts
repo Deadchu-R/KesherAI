@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser module (no types)
-import { MODES, bounds, cleanMode, isAtOrigin, originFromWords, originPoint, recentre } from "../../../plugins/model-editor/ui/origin.js";
+import { MODES, bounds, cleanMode, isAtOrigin, originFromWords, originPoint, recentre, tapMarks } from "../../../plugins/model-editor/ui/origin.js";
 
 // A box from (2, 1, 3) to (4, 5, 9): its middle is (3, 3, 6).
 const box = new Float32Array([2, 1, 3, 4, 1, 3, 4, 5, 3, 2, 5, 3, 2, 1, 9, 4, 1, 9, 4, 5, 9, 2, 5, 9]);
@@ -74,4 +74,11 @@ test("origin to a vertex, a face or a point, and the nearest ones to a tap", asy
   // recentre on a picked point leaves the shape where it was
   const p = originPoint(pos, "vertex", { vertex: 3 })!;
   assert.deepEqual(Array.from(recentre(pos, p).subarray(9)), [0, 0, 0]);
+});
+
+test("tapMarks: the corners, or each triangle's middle, of an indexed and a plain mesh", () => {
+  const pos = [0, 0, 0, 3, 0, 0, 0, 3, 0, 3, 3, 0];
+  assert.equal(tapMarks(pos, "vertex").length, 12);
+  assert.deepEqual([...tapMarks(pos, "face", [0, 1, 2, 1, 3, 2])], [1, 1, 0, 2, 2, 0]);
+  assert.deepEqual([...tapMarks(pos.slice(0, 9), "face")], [1, 1, 0]);
 });

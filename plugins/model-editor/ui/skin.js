@@ -104,7 +104,8 @@ export function mirrorName(id) {
  * Blender's Symmetrize for bones: a mirrored copy of the bones across the plane `axis` = `center` (axis 0 = x, 1 = y, 2 = z),
  * named by {@link mirrorName}. A bone lying on the plane (both ends within 1e-4 of it), one whose mirrored name already
  * exists, and a bone that is itself a mirrored copy of another are left out. A copy's parent is the parent's own copy when
- * that was made, else the same parent (a bone on the plane, such as the spine). Keys on the timeline are not copied.
+ * that was made, else the same parent (a bone on the plane, such as the spine). A bone's keys on the timeline are
+ * copied mirrored too: the move along `axis` and the turns about the other two axes change sign.
  * Never throws; the result goes through {@link cleanBones} so the limit of MAX_BONES holds.
  * @param {ReturnType<typeof cleanBones>} bones  @param {0 | 1 | 2} [axis]  @param {number} [center]
  * @returns {{ bones: ReturnType<typeof cleanBones>, added: number }}
@@ -113,13 +114,14 @@ export function mirrorBones(bones, axis = 0, center = 0) {
   const list = cleanBones(bones), k = axis === 1 ? 1 : axis === 2 ? 2 : 0, c = num(center, 0), names = new Set(list.map((b) => b.id));
   const flip = (p) => p.map((v, i) => (i === k ? 2 * c - v : v));
   const copies = [], made = new Map();
+  const mirrorKey = (key) => ({ ...key, p: key.p.map((v, i) => (i === k ? -v : v) || 0), r: key.r.map((v, i) => (i === k ? v : -v) || 0) });
   for (const b of list) {
     if (Math.abs(b.head[k] - c) < 1e-4 && Math.abs(b.tail[k] - c) < 1e-4) continue;
     const id = mirrorName(b.id);
     // Already mirrored: its twin exists, or it is itself the ".mirror" copy of a bone that is there.
     if (names.has(id) || (b.id.endsWith(".mirror") && names.has(b.id.slice(0, -7)))) continue;
     made.set(b.id, id);
-    copies.push({ id, head: flip(b.head), tail: flip(b.tail), radius: b.radius, falloff: b.falloff, ...(b.parent ? { parent: b.parent } : {}) });
+    copies.push({ id, head: flip(b.head), tail: flip(b.tail), radius: b.radius, falloff: b.falloff, ...(b.parent ? { parent: b.parent } : {}), ...(b.anim ? { anim: b.anim.map(mirrorKey) } : {}) });
   }
   copies.forEach((n) => { if (n.parent && made.has(n.parent)) n.parent = made.get(n.parent); });
   const out = cleanBones([...list, ...copies]);

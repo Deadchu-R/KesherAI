@@ -302,3 +302,18 @@ test("mirrorBones copies the bones across the plane, links the copies, and skips
   assert.equal(mirrorBones(z.bones, 2, 5).added, 0);
   assert.equal(mirrorBones("nope" as never).added, 0);
 });
+
+test("mirrorBones copies a bone's keys mirrored: the copy's pose is the reflection of the original's", () => {
+  const rig = cleanBones([{ id: "arm.L", head: [1, 0, 0], tail: [2, 0, 0], anim: [{ t: 0, p: [0.5, 1, 2], r: [10, 20, 30] }] }]);
+  const [a, b] = mirrorBones(rig, 0, 0).bones;
+  assert.deepEqual(b.anim[0].p, [-0.5, 1, 2]);
+  assert.deepEqual(b.anim[0].r, [10, -20, -30]);
+  // A point and its twin, posed by the two bones, stay mirror images.
+  const flip = (v: number[]) => [-v[0]!, v[1]!, v[2]!];
+  const bones = [a, b];
+  const poses = bonePoses(bones, 0);
+  const whole = worldPoses(bones, poses);
+  const one = poseVertex([1.5, 0.3, 0.2], [0, 0, 0, 0], [1, 0, 0, 0], bones, poses, whole);
+  const two = poseVertex([-1.5, 0.3, 0.2], [1, 0, 0, 0], [1, 0, 0, 0], bones, poses, whole);
+  flip(one).forEach((v, i) => assert.ok(Math.abs(v - two[i]) < 1e-6, `${v} ${two[i]}`));
+});
