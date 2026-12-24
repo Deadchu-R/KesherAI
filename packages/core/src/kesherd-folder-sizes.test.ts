@@ -7,8 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { treeBytes } from "./data-drive.js";
-import { folderSizesFromKesherd, treeSizes } from "./kesherd-folder-sizes.js";
+import { folderSizesFromKesherd, gameSizes, treeSizes } from "./kesherd-folder-sizes.js";
 import { measureSpots, type CleanSpot } from "./pc-clean.js";
+import { folderBytes } from "./pc-games.js";
 import { folderSize } from "./pc-health.js";
 
 const TOKEN = "test-token-0123456789";
@@ -79,4 +80,10 @@ test("the data drive's sizes: kesherd counts as the app does", { skip }, async (
   const paths = [join(dir, "tree"), join(dir, "outside"), join(dir, "missing")];
   assert.deepEqual(await folderSizesFromKesherd("/api/pc-health/sizes", paths.map((path) => ({ path, maxEntries: 100_000, maxMs: 4500 })), s, 6000), [3210, 5000, 0]);
   assert.deepEqual(await treeSizes(paths, s), await Promise.all(paths.map((p) => treeBytes(p))));
+});
+
+test("the Xbox games' sizes: kesherd counts as the app does", { skip }, async (t) => {
+  const { dir, s } = await setup(t);
+  const paths = [join(dir, "tree"), join(dir, "outside")];
+  assert.deepEqual(await gameSizes(paths, s), await Promise.all(paths.map((p) => folderBytes(p))));
 });

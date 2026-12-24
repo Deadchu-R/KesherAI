@@ -4,7 +4,7 @@ import { basename, dirname, extname, join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { walkDrivesInKesherd, walkStorageInKesherd } from "../kesherd-runs.js";
-import { folderSizesFromKesherd } from "../kesherd-folder-sizes.js";
+import { folderSizesFromKesherd, gameSizes } from "../kesherd-folder-sizes.js";
 import { ensureFfmpeg } from "../ffmpeg.js";
 import { moveToTrash, parseDuration, playsToEnd, Storage, type CompressedOriginal, type StorageFile, userFolders } from "../storage.js";
 import { findGamesAndStoreApps } from "../pc-games.js";
@@ -110,7 +110,7 @@ export async function storageRoutes(app: FastifyInstance, s: KesherServices): Pr
   app.post("/api/storage/compress/originals/trash", async () => storage.removeOriginals(moveToTrash));
   app.get("/api/storage/apps", async () => storage.listApps());
   /** Games (Steam, Epic) and Microsoft Store / Xbox apps, which Windows' program list leaves out. */
-  app.get("/api/storage/games", async () => findGamesAndStoreApps());
+  app.get("/api/storage/games", async () => findGamesAndStoreApps((dirs) => gameSizes(dirs, s)));
   /** Opens a store's own page for removing a game (it asks the person itself). Only these fixed links. */
   app.post<{ Body: { url?: string } }>("/api/storage/games/open", async (req, reply) => {
     const url = String(req.body?.url ?? "");

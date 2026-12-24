@@ -108,7 +108,7 @@ export function epicGame(json: string): FoundApp | undefined {
 }
 
 /** The size of a folder (files counted once; stops after 200,000 files). */
-async function folderBytes(dir: string): Promise<number> {
+export async function folderBytes(dir: string): Promise<number> {
   let total = 0;
   let files = 0;
   const walk = async (d: string): Promise<void> => {
@@ -147,8 +147,19 @@ export function forgetGameScanCache(): void {
   storeAppsRaw.clear();
 }
 
-/** Games and Store apps on this Windows computer (an empty list elsewhere). */
-export async function findGamesAndStoreApps(): Promise<FoundApp[]> {
+/** The sizes of the Xbox games' folders, one after the other. */
+const measureHere = async (dirs: string[]): Promise<number[]> => {
+  const sizes: number[] = [];
+  for (const dir of dirs) sizes.push(await folderBytes(dir));
+  return sizes;
+};
+
+/**
+ * Games and Store apps on this Windows computer (an empty list elsewhere).
+ *
+ * @param measure - Sizes the Xbox games' folders (default: walks them here).
+ */
+export async function findGamesAndStoreApps(measure: (dirs: string[]) => Promise<number[]> = measureHere): Promise<FoundApp[]> {
   if (process.platform !== "win32") return [];
   const out: FoundApp[] = [];
   // Steam: where it is, then every library's manifests.
@@ -179,11 +190,14 @@ export async function findGamesAndStoreApps(): Promise<FoundApp[]> {
   } catch {
     rows = [];
   }
+  // Xbox PC games live in X:\XboxGames\<name>\Content, which can be measured; WindowsApps cannot be read.
+  const isXbox = (at?: string) => !!at && /\\XboxGames\\/i.test(at);
+  const measured = rows.filter((r) => r.Name && isXbox(r.InstallLocation) && existsSync(r.InstallLocation!)).map((r) => r.InstallLocation!);
+  const sizes = await measure(measured);
   for (const r of rows) {
     if (!r.Name) continue;
-    // Xbox PC games live in X:\XboxGames\<name>\Content, which can be measured; WindowsApps cannot be read.
-    const xbox = !!r.InstallLocation && /\\XboxGames\\/i.test(r.InstallLocation);
-    const bytes = xbox && existsSync(r.InstallLocation!) ? await folderBytes(r.InstallLocation!) : undefined;
+    const xbox = isXbox(r.InstallLocation);
+    const bytes = xbox ? sizes[measured.indexOf(r.InstallLocation!)] : undefined;
     out.push({ name: r.Name.replace(/^Microsoft\./, "").slice(0, 200), source: xbox ? "xbox" : "store", ...(bytes ? { bytes } : {}), ...(r.InstallLocation ? { folder: r.InstallLocation } : {}), ...(driveOf(r.InstallLocation) ? { drive: driveOf(r.InstallLocation)! } : {}), uninstallUrl: "ms-settings:appsfeatures" });
   }
   return out.sort((a, b) => (b.bytes ?? 0) - (a.bytes ?? 0));

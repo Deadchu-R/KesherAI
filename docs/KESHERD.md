@@ -468,6 +468,8 @@ Read-only, asked only while `kesherd.enabled` is on; the app walks whatever is n
 - **The data drive's sizes** (K81, `GET /api/storage/data-drive`): the walks of the temporary, checkpoints, downloads
   and logs folders and of the move plan go through `/api/pc-health/sizes` (`treeSizes`); a walk that meets `treeBytes`'
   100,000 entries, or takes too long, is walked by the app.
+- **The Xbox games' sizes** (K81, `GET /api/storage/games`, `gameSizes`): the same route; the app lists the games
+  (PowerShell) and walks a folder of 200,000 entries or more itself.
 - **The fastest growing folders** (K80, `POST /api/pc-health/disk/growth`, `port/disk_growth.rs`): the comparison of
   two kept scans, from `disk-snapshots.db` or `.json` (the app says which; read-only). Both were read and compared on the
   app's event loop. The app still finds the drive in its index and keeps the snapshots. Declined on Windows when a path
