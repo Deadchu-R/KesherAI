@@ -443,6 +443,47 @@ export interface KesherdTurnsNext {
 /** `POST /v1/turns/cancel`. {"turn", "key"}: stops the turn. */
 export type KesherdTurnsCancel = Record<string, never>;
 
+/** The query string of `GET /v1/engine`. */
+export interface KesherdEngineQuery {
+  id: string;
+  after: string;
+  wait: string;
+}
+
+/**
+ * `GET /v1/engine`. A program of the local engine that kesherd started: id is its number, after the chunk to read
+ * from, wait (0 to 10) the seconds to wait for something new. state is running or ended; code is the exit code (-1
+ * when it was stopped), 0 while running. chunks is what it wrote, err for stderr; next is the after of the following
+ * request. A program nobody asks about for two minutes is stopped. An unknown number is 404.
+ */
+export interface KesherdEngine {
+  state: string;
+  code: number;
+  chunks: Array<{ err: boolean; text: string }>;
+  next: number;
+}
+
+/**
+ * `POST /v1/engine`. Starts a program of the local engine. The body is JSON, {"tool": "server"|"bench"|"fit"|"rpc",
+ * "args", "env"?, "key"}: the program is the file of that tool beside the engine the app's config.json names, inside
+ * the app's engines folder; every argument is one of KesherAI's own flags with a checked value, or one of the user's
+ * own engine arguments as config.json holds them; env holds LLAMA_API_KEY, CUDA_DEVICE_ORDER and CUDA_VISIBLE_DEVICES
+ * only; key is the caller's own name for this start. Content-Length up to 64 KiB, at most 16 programs (429).
+ */
+export interface KesherdEngineStart {
+  id: number;
+  pid: number;
+}
+
+/**
+ * `POST /v1/engine/stop`. Stops a program of the local engine and what it started. The body is JSON, {"id": <number>},
+ * or {"key"} for a start whose answer never came: what it started is stopped and a later start with that key is
+ * refused (409).
+ */
+export interface KesherdEngineStop {
+  stopped: boolean;
+}
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -495,6 +536,9 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "turns-start", method: "POST", path: "/v1/turns", response: { turn: "number", key: "string" } },
   { id: "turns-next", method: "POST", path: "/v1/turns/next", response: { ended: "boolean" } },
   { id: "turns-cancel", method: "POST", path: "/v1/turns/cancel", response: {  } },
+  { id: "engine", method: "GET", path: "/v1/engine", query: { id: "string", after: "string", wait: "string" }, response: { state: "string", code: "number", chunks: [{ err: "boolean", text: "string" }], next: "number" } },
+  { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
+  { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -744,4 +788,34 @@ export function isKesherdTurnsNext(v: unknown): v is KesherdTurnsNext {
  */
 export function isKesherdTurnsCancel(v: unknown): v is KesherdTurnsCancel {
   return hasShape(v, {  });
+}
+
+/**
+ * Whether a parsed `GET /v1/engine` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdEngine(v: unknown): v is KesherdEngine {
+  return hasShape(v, { state: "string", code: "number", chunks: [{ err: "boolean", text: "string" }], next: "number" });
+}
+
+/**
+ * Whether a parsed `POST /v1/engine` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdEngineStart(v: unknown): v is KesherdEngineStart {
+  return hasShape(v, { id: "number", pid: "number" });
+}
+
+/**
+ * Whether a parsed `POST /v1/engine/stop` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdEngineStop(v: unknown): v is KesherdEngineStop {
+  return hasShape(v, { stopped: "boolean" });
 }

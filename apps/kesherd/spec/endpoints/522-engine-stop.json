@@ -1,0 +1,7 @@
+{
+  "id": "engine-stop",
+  "method": "POST",
+  "path": "/v1/engine/stop",
+  "doc": "Stops a program of the local engine and what it started. The body is JSON, {\"id\": <number>}, or {\"key\"} for a start whose answer never came: what it started is stopped and a later start with that key is refused (409).",
+  "response": { "stopped": "boolean" }
+}

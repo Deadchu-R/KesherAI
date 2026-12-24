@@ -232,6 +232,28 @@
       "path": "/v1/turns/cancel",
       "doc": "{\"turn\", \"key\"}: stops the turn.",
       "response": {}
+    },
+    {
+      "id": "engine",
+      "method": "GET",
+      "path": "/v1/engine",
+      "doc": "A program of the local engine that kesherd started: id is its number, after the chunk to read from, wait (0 to 10) the seconds to wait for something new. state is running or ended; code is the exit code (-1 when it was stopped), 0 while running. chunks is what it wrote, err for stderr; next is the after of the following request. A program nobody asks about for two minutes is stopped. An unknown number is 404.",
+      "query": { "id": "string", "after": "string", "wait": "string" },
+      "response": { "state": "string", "code": "number", "chunks": [{ "err": "boolean", "text": "string" }], "next": "number" }
+    },
+    {
+      "id": "engine-start",
+      "method": "POST",
+      "path": "/v1/engine",
+      "doc": "Starts a program of the local engine. The body is JSON, {\"tool\": \"server\"|\"bench\"|\"fit\"|\"rpc\", \"args\", \"env\"?, \"key\"}: the program is the file of that tool beside the engine the app's config.json names, inside the app's engines folder; every argument is one of KesherAI's own flags with a checked value, or one of the user's own engine arguments as config.json holds them; env holds LLAMA_API_KEY, CUDA_DEVICE_ORDER and CUDA_VISIBLE_DEVICES only; key is the caller's own name for this start. Content-Length up to 64 KiB, at most 16 programs (429).",
+      "response": { "id": "number", "pid": "number" }
+    },
+    {
+      "id": "engine-stop",
+      "method": "POST",
+      "path": "/v1/engine/stop",
+      "doc": "Stops a program of the local engine and what it started. The body is JSON, {\"id\": <number>}, or {\"key\"} for a start whose answer never came: what it started is stopped and a later start with that key is refused (409).",
+      "response": { "stopped": "boolean" }
     }
   ],
   "errors": {
