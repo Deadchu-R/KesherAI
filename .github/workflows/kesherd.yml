@@ -56,7 +56,7 @@ jobs:
             apps/kesherd/target
           key: kesherd-${{ runner.os }}-${{ hashFiles('apps/kesherd/Cargo.lock') }}
           restore-keys: kesherd-${{ runner.os }}-
-      - run: cargo test --locked
+      - run: cargo test --locked --no-fail-fast
       - run: cargo clippy --locked --all-targets -- -D warnings
       # The licence notices the installers carry list the locked crates.
       - if: runner.os == 'Linux'
