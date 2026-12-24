@@ -20,6 +20,8 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { FailureChip, WhyTasksFail } from "../FailureViews";
 import { mergeById } from "../stable-rows";
+import { useRowWindow } from "../list-window";
+import { ShowMoreRows } from "../ShowMoreRows";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -116,14 +118,22 @@ export function RunsPage({ id }: { id?: string }) {
   const run = runs?.find((r) => r.id === picked);
   const now = Date.now();
   // One row per task, its earlier attempts folded inside (open or closed per row).
-  const groups = useMemo(() => groupRunsByTask(runs ?? []), [runs]);
+  const sections = useMemo(() => {
+    const groups = groupRunsByTask(runs ?? []);
+    return RUN_STATES.map((state) => ({ state, groups: groups.filter((g) => g.head.state === state) }));
+  }, [runs]);
+  const groups = useMemo(() => sections.flatMap((section) => section.groups), [sections]);
+  const pickedGroup = groups.find((g) => g.head.id === picked || g.attempts.some((a) => a.id === picked));
+  const win = useRowWindow(groups, { step: 40, keep: (g) => g === pickedGroup });
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const toggle = (rid: string) => setExpanded((s) => { const n = new Set(s); if (!n.delete(rid)) n.add(rid); return n; });
   // An attempt that is picked (from a link) opens its row, so it can be seen.
   useEffect(() => {
-    const g = groups.find((x) => x.attempts.some((a) => a.id === picked));
-    if (g) setExpanded((s) => (s.has(g.head.id) ? s : new Set(s).add(g.head.id)));
-  }, [groups, picked]);
+    if (pickedGroup && pickedGroup.head.id !== picked) {
+      const head = pickedGroup.head.id;
+      setExpanded((s) => (s.has(head) ? s : new Set(s).add(head)));
+    }
+  }, [pickedGroup, picked]);
   return (
     <div className={`page stack runs${picked ? " runs-picked" : ""}`}>
       <div className="row wrap runs-head">
@@ -134,16 +144,16 @@ export function RunsPage({ id }: { id?: string }) {
       {!!runs?.some((r) => r.state === "failed") && <WhyTasksFail />}
       {failed && !runs && <p className="small warn" role="alert">{L("אין חיבור למחשב. מנסה שוב…", "Cannot reach the PC. Trying again…")}</p>}
       {!runs && !failed && <p className="muted small" role="status">…</p>}
-      {runs && (
+      {(runs || picked) && (
         <div className="runs-body">
-          <div className="runs-list">
+          {runs && <div className="runs-list">
             {!runs.length && <p className="muted small runs-empty" dir="auto">{L("עוד אין ריצות. משימה מתיבת המשימות שסוכן מריץ תופיע כאן.", "No runs yet. A task-inbox task an agent runs shows up here.")}</p>}
-            {RUN_STATES.map((st) => {
-              const rows = groups.filter((g) => g.head.state === st);
+            {sections.map(({ state: st, groups: sectionGroups }) => {
+              const rows = win.rows.filter((g) => g.head.state === st);
               if (!rows.length) return null;
               return (
                 <section key={st} className="runs-group" aria-label={L(STATE_TEXT[st].he, STATE_TEXT[st].en)}>
-                  <h2 className="small"><span className={`runs-dot ${STATE_TEXT[st].cls}`} aria-hidden />{L(STATE_TEXT[st].he, STATE_TEXT[st].en)} <span className="muted">· {rows.length}</span></h2>
+                  <h2 className="small"><span className={`runs-dot ${STATE_TEXT[st].cls}`} aria-hidden />{L(STATE_TEXT[st].he, STATE_TEXT[st].en)} <span className="muted">· {sectionGroups.length}</span></h2>
                   {rows.map((g) => {
                     const r = g.head;
                     const shown = expanded.has(r.id);
@@ -188,8 +198,9 @@ export function RunsPage({ id }: { id?: string }) {
                 </section>
               );
             })}
-          </div>
-          {picked && (run ? <RunTranscript key={run.id} run={run} onBack={() => open(undefined)} onContinued={reload} /> : <div className="card runs-side"><p className="muted small" role="status">{L("הריצה לא נמצאה (אולי כבר הועברה לצ'אט).", "Run not found (it may have moved to a chat already).")}</p><button type="button" onClick={() => open(undefined)}>‹ {L("לכל הריצות", "All runs")}</button></div>)}
+            <ShowMoreRows hidden={win.hidden} onMore={win.more} />
+          </div>}
+          {picked && <RunTranscript key={picked} id={picked} run={run} loaded={!!runs} onBack={() => open(undefined)} onContinued={reload} />}
         </div>
       )}
     </div>
@@ -208,17 +219,17 @@ function RunProgress({ run }: { run: RunView }) {
 /**
  * One run's live activity, approvals and transcript.
  *
- * @param props - The run, "back to the list", and what to do after it moved to the chat list.
+ * @param props - The selected ID, run metadata once loaded, and callbacks for closing or continuing the run.
  */
-function RunTranscript({ run, onBack, onContinued }: { run: RunView; onBack: () => void; onContinued: () => void }) {
+function RunTranscript({ id, run, loaded, onBack, onContinued }: { id: string; run: RunView | undefined; loaded: boolean; onBack: () => void; onContinued: () => void }) {
   const [lines, setLines] = useState<RunLine[] | null>(null);
   const [activity, setActivity] = useState<RunActivity>();
   const [stale, setStale] = useState(false);
   const [busy, setBusy] = useState(false);
-  const live = run.state === "working" || run.state === "approval";
+  const live = run?.state === "working" || run?.state === "approval";
   useEffect(() => {
     let on = true;
-    const get = () => api<{ lines?: unknown; activity?: RunActivity }>(`/api/runs/${encodeURIComponent(run.id)}/transcript`).then((r) => {
+    const get = () => api<{ lines?: unknown; activity?: RunActivity }>(`/api/runs/${encodeURIComponent(id)}/transcript`).then((r) => {
       if (!on) return;
       setLines(safeRunLines(r?.lines));
       setActivity(r?.activity);
@@ -232,7 +243,10 @@ function RunTranscript({ run, onBack, onContinued }: { run: RunView; onBack: () 
       on = false;
       stop?.();
     };
-  }, [run.id, live]);
+  }, [id, live]);
+  if (!run) {
+    return loaded ? <div className="card runs-side"><p className="muted small" role="status">{L("הריצה לא נמצאה (אולי כבר הועברה לצ'אט).", "Run not found (it may have moved to a chat already).")}</p><button type="button" onClick={onBack}>‹ {L("לכל הריצות", "All runs")}</button></div> : null;
+  }
   const promote = () => {
     setBusy(true);
     api<{ conversationId: string }>(`/api/runs/${encodeURIComponent(run.id)}/continue`, { method: "POST", body: {} }).then(

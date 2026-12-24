@@ -10,6 +10,8 @@ import { UsageLogView } from "./UsageLogView";
 import "./logs-page.css";
 import { Segmented } from "../ui/Segmented";
 import { EmptyState } from "../ui/StateViews";
+import { useRowWindow } from "../list-window";
+import { ShowMoreRows } from "../ShowMoreRows";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -213,6 +215,7 @@ export function LogsPage() {
     const q = f.q.trim().toLowerCase();
     return surgingFirst(list).filter((p) => (showIgnored || p.label !== "ignore" || p.surging) && (!f.cat || p.cat === f.cat) && (!q || p.template.toLowerCase().includes(q) || p.sample.toLowerCase().includes(q)));
   }, [patterns, showIgnored, f.q, f.cat]);
+  const patternWindow = useRowWindow(shown, { step: 40, resetKey: useMemo(() => ({ source, f, showIgnored, tab, merging }), [source, f, showIgnored, tab, merging]) });
   const ignored = (patterns?.patterns ?? []).filter((p) => p.label === "ignore" && !p.surging).length;
   const cats = useMemo(() => [...new Set([...(found?.cats ?? []), ...(patterns?.patterns ?? []).map((p) => p.cat).filter((c): c is string => !!c)])].sort(), [found, patterns]);
 
@@ -435,7 +438,7 @@ export function LogsPage() {
               </p>
               {!shown.length && <p className="muted">{L("אין שורות שמתאימות לסינון.", "No lines match the filters.")}</p>}
               <ul className="logs-patterns">
-                {shown.map((p) => {
+                {patternWindow.rows.map((p) => {
                   const lines = open[p.id];
                   const ex = explained[p.id];
                   return (
@@ -471,6 +474,7 @@ export function LogsPage() {
                   );
                 })}
               </ul>
+              <ShowMoreRows hidden={patternWindow.hidden} onMore={patternWindow.more} />
             </>
           )}
 
