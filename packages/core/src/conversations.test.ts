@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -734,4 +734,48 @@ test("the team check: a chat's own choice beats the global setting", () => {
   assert.equal(debateOn(undefined, false), false);
   assert.equal(debateOn("on", false), true);
   assert.equal(debateOn("off", true), false);
+});
+
+test("idle open chats are let go from memory; one that is watched, has a queue or an 'allow for this chat' stays", async () => {
+  const { server, dataDir } = await setup();
+  const app = server.app;
+  const { conversations, library } = server.services;
+  try {
+    await app.inject({ method: "PUT", url: "/api/settings", payload: { activeModels: { chat: "fake/m" } } });
+    const make = async (): Promise<string> => (await app.inject({ method: "POST", url: "/api/conversations", payload: { kind: "chat" } })).json().id as string;
+    const plain = await make();
+    const watched = await make();
+    const queued = await make();
+    const allowed = await make();
+    await app.inject({ method: "POST", url: `/api/conversations/${plain}/messages`, payload: { text: "hello there" } });
+    await until(async () => (conversations.liveSession(plain)?.events.some((e) => e.type === "assistant") && !conversations.liveSession(plain)?.busy ? true : undefined));
+    const before = (await app.inject({ method: "GET", url: `/api/conversations/${plain}` })).json();
+    const off = () => undefined;
+    (await conversations.open(watched))!.session.on("event", off);
+    const q = (await conversations.open(queued))!.session;
+    q.queued = [{ id: "q1", text: "later" }] as never;
+    // "Allow for this chat" is kept in the session only.
+    ((await conversations.open(allowed))!.session as unknown as { alwaysAllowed: Set<string> }).alwaysAllowed.add("run_command");
+    await conversations.saveNow(plain);
+    await until(async () => (conversations.releaseIdle().length === 0 ? true : undefined));
+    const later = Date.now() + 31 * 60_000;
+    const gone = await until(async () => {
+      const g = conversations.releaseIdle(later);
+      return g.includes(plain) ? g : undefined;
+    });
+    assert.ok(!gone.includes(watched), "someone is watching it");
+    assert.ok(!gone.includes(queued), "a message waits in it");
+    assert.ok(!gone.includes(allowed), "it holds an approval for this chat");
+    assert.equal(conversations.liveSession(plain), undefined);
+    // Opened again, it shows what it showed before.
+    const after = (await app.inject({ method: "GET", url: `/api/conversations/${plain}` })).json();
+    const { statusSince: _a, ...was } = before.session;
+    const { statusSince: _b, ...is } = after.session;
+    assert.deepEqual(is, was);
+    assert.deepEqual(after.events, before.events);
+    assert.equal(library.summary(plain)?.id, plain);
+  } finally {
+    await server.close();
+    await rm(dataDir, { recursive: true, force: true });
+  }
 });

@@ -154,6 +154,9 @@ function steerImagesToEngine(tool: AgentTool): AgentTool {
   };
 }
 
+/** How long a chat stays open in memory after it was last watched or used. */
+export const IDLE_SESSION_MS = 30 * 60_000;
+
 /**
  * Owns the live agent sessions behind conversations: creates them, loads
  * saved ones on first use, gives them the right tools (file and terminal
@@ -173,6 +176,9 @@ export class ConversationManager {
   /** Outside agents' session ids, saved with the chat. */
   private readonly agentSessions = new Map<string, string>();
   private readonly sessions = new Map<string, AgentSession>();
+  /** When each open session was last asked for or said something, and how many listeners the app itself put on it. */
+  private readonly inUse = new WeakMap<AgentSession, { at: number; listeners: number }>();
+  private releaseTimer?: ReturnType<typeof setInterval>;
   /** Chats whose running turn goes through the free cloud because the user tapped the offer. */
   private readonly reroutes = new RerouteMarks();
   /** Opens in progress, by conversation id (see `open`). */
@@ -1134,6 +1140,7 @@ export class ConversationManager {
    */
   async openSummary(id: string): Promise<{ session: AgentSession; summary: ConversationSummary } | undefined> {
     const live = this.sessions.get(id);
+    this.used(live);
     const known = this.deps.library.summary(id);
     if (live && known && !this.opening.has(id)) return { session: live, summary: known };
     const opened = await this.open(id);
@@ -1148,6 +1155,7 @@ export class ConversationManager {
    * @param id - Conversation id.
    */
   liveSession(id: string): AgentSession | undefined {
+    this.used(this.sessions.get(id));
     return this.sessions.get(id);
   }
 
@@ -1158,6 +1166,7 @@ export class ConversationManager {
    * @returns The session and the conversation record, or `undefined`.
    */
   async open(id: string): Promise<{ session: AgentSession; conversation: Conversation } | undefined> {
+    this.used(this.sessions.get(id));
     // Two callers at once (the page loading a new chat while its first message is sent) must get the SAME session: building
     // one takes several awaits, and a second session would replace the first, which then runs the turn unseen (found by the
     // e2e suite: a phone's first message sometimes never showed).
@@ -1392,7 +1401,45 @@ export class ConversationManager {
       if (e.status === "idle" && this.goals.has(id) && !session.queued.length) void this.checkGoal(id);
       else setTimeout(() => void this.drain(id), 50);
     });
+    session.on("event", () => this.used(session));
+    // Everyone who listens from here on is someone watching the chat.
+    this.inUse.set(session, { at: Date.now(), listeners: session.listenerCount("event") });
+    this.armRelease();
     return { session, conversation };
+  }
+
+  /** A method of its own: a timer's function made inside openNow would keep that first chat's variables for good. */
+  private armRelease(): void {
+    this.releaseTimer ??= setInterval(() => this.releaseIdle(), 5 * 60_000);
+    this.releaseTimer.unref?.();
+  }
+
+  private used(session: AgentSession | undefined): void {
+    const use = session && this.inUse.get(session);
+    if (use) use.at = Date.now();
+  }
+
+  /**
+   * Lets go of the sessions (each holds its chat's whole history) that nobody has watched or used for half an hour and
+   * that are the same when built again from the saved chat. The next open reads the chat, as after a start.
+   *
+   * @param now - The clock (tests).
+   * @returns The ids let go.
+   */
+  releaseIdle(now = Date.now()): string[] {
+    const gone: string[] = [];
+    for (const [id, session] of this.sessions) {
+      const use = this.inUse.get(session);
+      if (!use || now - use.at < IDLE_SESSION_MS || !session.releasable || session.listenerCount("event") > use.listeners) continue;
+      if (this.opening.has(id) || this.goals.has(id) || this.outside.has(id) || this.saveTimers.has(id) || this.saving.has(id)) continue;
+      if (this.helpers.runs.list(id).some((r) => r.state !== "done" && r.state !== "failed" && r.state !== "stopped")) continue;
+      if (this.deps.background?.list?.(id).some((c) => c.state === "running")) continue;
+      this.sessions.delete(id);
+      // Built again with the session's tools, which they hold.
+      this.delegateOptions.delete(id);
+      gone.push(id);
+    }
+    return gone;
   }
 
   /**
@@ -2835,6 +2882,7 @@ export class ConversationManager {
 
   /** Saves every session and stops running ones; call on shutdown. Chats that were working are remembered, so they can continue. */
   async closeAll(): Promise<void> {
+    clearInterval(this.releaseTimer);
     const working = [...this.sessions].filter(([, s]) => {
       const st = s.info().status;
       return st === "running" || st === "waiting";

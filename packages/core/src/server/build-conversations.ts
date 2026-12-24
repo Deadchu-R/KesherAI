@@ -445,7 +445,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
       }, true);
       return { id: saved.id, ver: versionNumber(saved) };
     },
-    background: { tools: (convId) => background.tools(convId), wrap: (convId, tool) => background.wrap(convId, tool), forget: (convId) => background.forget(convId) },
+    background: { tools: (convId) => background.tools(convId), wrap: (convId, tool) => background.wrap(convId, tool), forget: (convId) => background.forget(convId), list: (convId) => background.list(convId) },
     timerTools: (convId) => (library.summary(convId)?.incognito ? [] : [...timerTools(chatTimers, convId, (title, body) => notifier.send({ title, body, phone: true, category: "reminders", path: `#/c/${convId}`, tags: ["bell"] }).then(() => undefined)), ...scheduleTools(chatTimers, convId)]),
     memory,
   });

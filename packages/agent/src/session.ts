@@ -551,6 +551,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private taintValue: Taint = UNTAINTED;
   /** Tokens the model can read; see {@link AgentSessionOptions.contextTokens}. */
   contextTokens: number;
+  private readonly contextAtStart: number;
   private changes: Array<{ path: string; before: string | null }> = [];
   private readonly undoStore?: UndoStore;
   /** The runs' receipts this session made (kept in memory too, for a store that fails). */
@@ -721,6 +722,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.outputFilterOf = opts.outputFilter;
     this.taintGuardOf = opts.taintGuard;
     this.contextTokens = opts.contextTokens ?? 12_000;
+    this.contextAtStart = this.contextTokens;
     this.now = opts.now ?? (() => new Date());
     this.timeZone = opts.timeZone;
     this.team = opts.team;
@@ -747,6 +749,33 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       const raised = taintRaisedBy(e.name, inputs.get(e.callId) ?? {}, this.workspace);
       if (raised) this.taintValue = joinTaint(this.taintValue, raised);
     }
+  }
+
+  /**
+   * Whether building this session again from its saved events and messages gives the same session: it is at rest and
+   * holds nothing that lives only in memory (an open request, a queued or steering message, an "allow for this chat"
+   * answer, changes Undo can take back, an outside agent's process).
+   */
+  get releasable(): boolean {
+    return (
+      this.statusValue === "idle" &&
+      !this.abort &&
+      !this.external &&
+      !this.unattended &&
+      !this.approvals.size &&
+      !this.settledApprovals.size &&
+      !this.questions.size &&
+      !this.editChecks.size &&
+      !this.alwaysAllowed.size &&
+      !this.queued.length &&
+      !this.queuePaused &&
+      !this.inbox.length &&
+      !this.changes.length &&
+      (!this.runs.size || !!this.undoStore) &&
+      !this.pendingImages &&
+      !this.held &&
+      this.contextTokens === this.contextAtStart
+    );
   }
 
   /** @returns The session's current state, for clients. */
