@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use crate::engines::run::run;
+use crate::guard;
 use crate::json::Value;
 use crate::runs::Control;
 
@@ -30,13 +31,6 @@ impl Drop for Turn {
     fn drop(&mut self) {
         BUSY.store(false, Ordering::SeqCst);
     }
-}
-
-/// Whether a path a request names may be used: for now only inside kesherd's own data folder (`<app>/kesherd`), links
-/// followed. The general check of allowed folders replaces this.
-fn allowed_path(path: &str, app: &Path) -> bool {
-    let inside = || Some(fs::canonicalize(path).ok()?.starts_with(fs::canonicalize(app.join("kesherd")).ok()?));
-    Path::new(path).is_absolute() && inside() == Some(true)
 }
 
 /// The llama-bench beside the engine in use: `llama-server` as the app saved it, only inside the app's `engines`.
@@ -70,7 +64,7 @@ pub fn parse(body: &Value, app: Option<&Path>) -> Result<Job, &'static str> {
         return Err("a measurement takes model, kv and depths only");
     }
     let app = app.ok_or("a measurement needs the app's data folder")?;
-    let model = body.get("model").and_then(Value::as_str).filter(|m| allowed_path(m, app)).ok_or("model is not a file kesherd may use")?;
+    let model = body.get("model").and_then(Value::as_str).filter(|m| guard::readable(Some(app), Path::new(m))).ok_or("model is not a file kesherd may use")?;
     let kv = body.get("kv").and_then(Value::as_str).filter(|k| ["f16", "q8_0"].contains(k)).ok_or("kv is f16 or q8_0")?;
     let depths = match body.get("depths") {
         Some(Value::Arr(a)) if (1..=MAX_DEPTHS).contains(&a.len()) => a.iter().map(|d| d.as_f64().filter(|n| *n >= 0.0 && n.fract() == 0.0 && *n <= MAX_DEPTH).map(|n| n as u64)).collect::<Option<Vec<_>>>(),
@@ -118,10 +112,10 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
-    fn only_the_apps_engine_and_a_model_in_the_data_folder() {
+    fn only_the_apps_engine_and_an_allowed_model() {
         use std::os::unix::fs::PermissionsExt as _;
         let app = std::env::temp_dir().join(format!("kesherd-bench-{}", std::process::id()));
-        let (engines, data) = (app.join("engines/b1"), app.join("kesherd"));
+        let (engines, data) = (app.join("engines/b1"), app.join("models"));
         fs::create_dir_all(&engines).unwrap();
         fs::create_dir_all(&data).unwrap();
         for (file, text) in [("llama-server", ""), ("llama-bench", "#!/bin/sh\necho \"[$2]${KESHERD_TOKEN:-}\"\nexit 3\n")] {
@@ -130,6 +124,8 @@ mod tests {
         }
         let config = Value::Obj(vec![("engines".into(), Value::Obj(vec![("llamaServerPath".into(), Value::text(engines.join("llama-server").to_str().unwrap()))]))]);
         fs::write(app.join("config.json"), config.write()).unwrap();
+        let roots = Value::Obj(vec![("roots".into(), Value::Arr(vec![Value::text(data.to_str().unwrap())]))]);
+        fs::write(app.join(guard::ROOTS_FILE), roots.write()).unwrap();
         let (inside, outside) = (data.join("m.gguf"), app.join("m.gguf"));
         fs::write(&inside, "GGUF").unwrap();
         fs::write(&outside, "GGUF").unwrap();
@@ -146,7 +142,7 @@ mod tests {
         let Some(crate::runs::State::Done(result)) = TABLE.follow(id, Duration::from_secs(10)).map(|r| r.state) else { panic!("not done") };
         assert_eq!(result.write(), format!(r#"{{"code":3,"stdout":"[{}]\n"}}"#, inside.display()));
         // An engine outside `engines` is not run.
-        fs::write(app.join("config.json"), config.write().replace("engines/b1", "kesherd")).unwrap();
+        fs::write(app.join("config.json"), config.write().replace("engines/b1", "models")).unwrap();
         assert!(parse(&body(&inside, ""), Some(&app)).is_err());
         let _ = fs::remove_dir_all(&app);
     }

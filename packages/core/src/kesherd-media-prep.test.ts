@@ -53,7 +53,11 @@ test("the media prep in kesherd: the app's FFmpeg calls and files", { skip }, as
   const app = join(dir, "app");
   const data = join(app, "kesherd");
   const bin = join(dir, "bin");
+  // A chat's folder: the only one the roots file names.
+  const work = join(dir, "chat");
   await mkdir(data, { recursive: true });
+  await mkdir(work);
+  await writeFile(join(app, "kesherd-roots.json"), JSON.stringify({ roots: [work] }));
   await mkdir(bin);
   const fake = join(bin, "ffmpeg");
   await writeFile(fake, FAKE);
@@ -84,7 +88,7 @@ test("the media prep in kesherd: the app's FFmpeg calls and files", { skip }, as
   const log = async (path: string) => (await readFile(path, "utf8").catch(() => "")).replace(/\S*\/\.(tmp|kd-\d+)-/g, "TMP-").replace(/\S*\/(prep-here|media-prep\/[a-f0-9]{40})\//g, "DIR/");
 
   for (const [name, encoder] of [["a film.mp4", "libx264"], ["card.mp4", "h264_nvenc"], ["sound.m4a", "libx264"]] as Array<[string, VideoEncoder]>) {
-    const source = join(data, name);
+    const source = join(work, name);
     await writeFile(source, `the file ${name}`);
     const id = await mediaKey(source);
     await rm(ours, { force: true });
@@ -101,8 +105,8 @@ test("the media prep in kesherd: the app's FFmpeg calls and files", { skip }, as
     assert.deepEqual(broken, encoder === "h264_nvenc" ? [encoder] : [], name);
   }
 
-  // A file outside kesherd's data folder, and a playlist: the app preps those itself.
-  for (const source of [join(app, "outside.mp4"), join(data, "list.mp4")]) {
+  // Files outside the allowed folders, and a playlist: the app preps those itself.
+  for (const source of [join(app, "outside.mp4"), join(data, "inside.mp4"), join(dir, "elsewhere.mp4"), join(work, "list.mp4")]) {
     await writeFile(source, "x");
     assert.equal(await prepareInKesherd(s, source, await mediaKey(source), { encoder: "libx264" }, nothing), undefined, source);
   }

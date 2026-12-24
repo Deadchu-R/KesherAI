@@ -76,3 +76,35 @@ fn whisper_is_the_apps_own_with_fixed_arguments() {
     let said = result.get("stdout").and_then(Value::as_str).unwrap();
     assert!(said.starts_with("-m ") && said.contains("ggml-small-q5_1.bin") && said.contains("-l auto -np --max-len 1 --split-on-word -t "), "{said}");
 }
+
+/// The speaking script is written in kesherd's own folder: the run leaves the engine's folder as it was.
+#[cfg(unix)]
+#[test]
+fn speaking_writes_nothing_under_engines() {
+    use crate::runs::{Runs, State};
+    use std::os::unix::fs::PermissionsExt;
+    static TABLE: Runs = Runs::new();
+    let app = App::new("say");
+    let engine = app.dir().join("engines/chatterbox");
+    fs::create_dir_all(engine.join("voices")).unwrap();
+    fs::create_dir_all(engine.join("venv/bin")).unwrap();
+    fs::write(engine.join("voices/me.wav"), "RIFF").unwrap();
+    fs::write(engine.join("watermark-ok"), "").unwrap();
+    let python = engine.join("venv/bin/python");
+    fs::write(&python, "#!/bin/sh\necho \"$1\"\n").unwrap();
+    fs::set_permissions(&python, fs::Permissions::from_mode(0o755)).unwrap();
+    let names = || {
+        let mut names: Vec<_> = fs::read_dir(&engine).unwrap().map(|e| e.unwrap().file_name()).collect();
+        names.sort();
+        names
+    };
+    let before = names();
+    let body = Value::parse(r#"{"kind":"voice-say","voice":"me","text":"hi","lang":"he","parts":["hi"],"pauses":[0],"out":"x.wav"}"#).unwrap();
+    let job = parse("voice-say", &body, Some(&app.dir())).ok().unwrap();
+    let id = TABLE.start("voice-say", move |control| job.run(control)).unwrap();
+    let State::Done(result) = TABLE.follow(id, Duration::from_secs(10)).unwrap().state else { panic!("not done") };
+    let script = app.dir().join("kesherd/scripts/kesher_say.py");
+    assert!(result.get("tail").and_then(Value::as_str).unwrap().contains(script.to_str().unwrap()));
+    assert_eq!(fs::read_to_string(script).unwrap(), SAY_SCRIPT);
+    assert_eq!(names(), before);
+}

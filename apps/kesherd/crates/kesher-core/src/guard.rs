@@ -62,6 +62,10 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/v1/line-order", &[]),
     ("POST", "/v1/line-order", &[]),
     ("GET", "/v1/runs", &[]),
+    // A chat turn's loop: a port on this computer, limits and tool names. No path is taken or read.
+    ("POST", "/v1/turns", &[]),
+    ("POST", "/v1/turns/next", &[]),
+    ("POST", "/v1/turns/cancel", &[]),
     ("POST", "/v1/runs", &[Run]),
     ("POST", "/v1/runs/cancel", &[]),
     ("GET", "/v1/folder-search", &[Query("root")]),
@@ -147,9 +151,22 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/mini-apps/:id/versions", &[]),
     ("GET", "/api/phone/logs", &[]),
     ("GET", "/api/phone/logs/:name", &[]),
+    // Public addresses of fixed hosts.
+    ("GET", "/api/civitai/loras", &[]),
+    ("GET", "/api/civitai/image", &[]),
+    ("GET", "/api/stremio/poster/:id", &[]),
+    // A saved chat of the data folder, by id; the route asks `readable` for its file.
+    ("GET", "/api/watch/chats/:id", &[]),
+    ("GET", "/api/runs/:id/transcript", &[]),
+    // Days by name (`YYYY-MM-DD`) in the data folder's journal.
+    ("POST", "/api/journal/captures", &[]),
     ("GET", "/api/pipelines", &[]),
     ("GET", "/api/pipelines/:id", &[]),
     ("GET", "/api/plugins/:id/storage/:key", &[]),
+    // What runs on this computer: nothing is named, and only names and project folders are answered.
+    ("GET", "/api/pc/programs", &[]),
+    ("GET", "/api/pc/fullscreen", &[]),
+    ("GET", "/api/pc/unity-editors", &[]),
     ("GET", "/api/pc/power", &[]),
     ("GET", "/api/pc/gpu-list", &[]),
     ("GET", "/api/pc/gpu-counters", &[]),
@@ -208,8 +225,10 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("PUT", "/api/plugins/:id", &[]),
 ];
 
-/// The run kinds of `POST /v1/runs` and where their folders are. A drive walk's other drives and KesherAI folders are
-/// only left out or labelled, never walked.
+/// The run kinds of `POST /v1/runs` and where their paths are. A drive walk's other drives and KesherAI folders are
+/// only left out or labelled, never walked. The voice runs take names and data only, and kesherd derives their folders.
+/// A kind that is not listed is declined: `voice-install` is one, since it writes under the app's `engines`, so the app
+/// sets the voice engine up itself.
 const RUNS: &[(&str, &[&str])] = &[
     ("model-scan", &["folders.*.folder"]),
     ("disk-index", &["root"]),
@@ -219,6 +238,11 @@ const RUNS: &[(&str, &[&str])] = &[
     ("drive-walk", &["drives.*.root"]),
     // Writes into the models folders, see `may_download`.
     ("download", &[]),
+    ("calibrate-bench", &["model"]),
+    ("media-prep", &["source"]),
+    ("whisper", &[]),
+    ("voice-say", &[]),
+    ("system-voice", &[]),
 ];
 
 /// Folder names that hold keys, passwords or a browser's profile.
@@ -392,8 +416,8 @@ impl Guard {
     }
 
     /// A download, the one run that writes a file a request names. Never the roots file (by its name or a short one
-    /// Windows gives it), the app's `config.json` (it names the models folder) or anything under the app's `engines`
-    /// (programs and scripts run from there). The rest is `download`'s own check.
+    /// Windows gives it), the app's `config.json` (it names the models folder), anything under the app's `engines`
+    /// (programs and scripts run from there) or in kesherd's own folder. The rest is `download`'s own check.
     fn may_download(&self, body: &Json) -> bool {
         let text = |key: &str| body.get(key).and_then(Json::as_str).unwrap_or_default();
         let (root, path) = (text("root"), text("path"));
@@ -418,8 +442,8 @@ impl Guard {
         // In small letters, as Windows and macOS compare names. `engines` may be a link to another drive.
         let small = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
         let Some(file) = resolve(&folder.join(path)).map(|p| small(&p)) else { return false };
-        let engines = app.join("engines");
-        file != small(&app.join("config.json")) && !file.starts_with(small(&engines)) && resolve(&engines).is_some_and(|real| !file.starts_with(small(&real)))
+        let kept = |folder: PathBuf| !file.starts_with(small(&folder)) && resolve(&folder).is_some_and(|real| !file.starts_with(small(&real)));
+        file != small(&app.join("config.json")) && kept(app.join("engines")) && kept(app.join("kesherd"))
     }
 
     fn check(&self, src: Src, head: &Request, body: &[u8]) -> bool {
@@ -454,6 +478,18 @@ impl Guard {
             }
         }
     }
+}
+
+/// Whether a request may name `path`, for the code that opens it: under an allowed folder of the app, links followed,
+/// and no secret. `app` is the app's data folder.
+pub(crate) fn readable(app: Option<&Path>, path: &Path) -> bool {
+    Guard::load(app).allows(path)
+}
+
+/// Whether `path`, which kesherd derived itself from a folder of its own and a name, is there and is inside `folder`,
+/// links followed.
+pub(crate) fn derived(folder: &Path, path: &Path) -> bool {
+    path.exists() && resolve(folder).zip(resolve(path)).is_some_and(|(folder, real)| real.starts_with(folder) && !secret(&real))
 }
 
 /// A header's value, percent-decoded.

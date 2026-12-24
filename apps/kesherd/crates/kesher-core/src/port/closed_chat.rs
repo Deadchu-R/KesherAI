@@ -6,13 +6,12 @@
 //! is waiting. A multi-MB chat is then parsed here and not on the app's event loop. Anything JavaScript could answer
 //! otherwise is declined.
 //!
-//! The one path from the request is the app's data folder, taken only through [`allowed_path`].
+//! The one path from the request is the app's data folder, and the chat's file in it is asked of [`guard::readable`].
 
 use std::io::Read;
-use std::path::{Path, PathBuf};
 
 use crate::api::{Host, Json, Request, Response};
-use crate::protocol::DATA_DIR_ENV;
+use crate::guard;
 use crate::store_files::{as_javascript, is_id};
 
 use super::Route;
@@ -25,24 +24,14 @@ pub(super) static ROUTES: &[Route] = &[
 /// The most a chat file may be, packed and unpacked.
 const MAX_CHAT: usize = 256 * 1024 * 1024;
 
-/// The real path of `requested`, only when it is inside kesherd's own data folder (`KESHERD_DATA_DIR`). For now that
-/// is the only folder a path from a request may reach; without the variable nothing is allowed.
-fn allowed_path(requested: &Path) -> Option<PathBuf> {
-    let own = std::env::var_os(DATA_DIR_ENV).filter(|d| !d.is_empty())?;
-    allowed_in(Path::new(&own), requested)
-}
-
-/// Links are followed first, so none leads out of `root`.
-fn allowed_in(root: &Path, requested: &Path) -> Option<PathBuf> {
-    let root = std::fs::canonicalize(root).ok()?;
-    let real = std::fs::canonicalize(requested).ok()?;
-    real.starts_with(root).then_some(real)
-}
-
 /// The events of a saved chat (gzip or plain, as `readJson` of library.ts reads it).
 fn events(req: &Request<'_>, host: &dyn Host) -> Option<Vec<Json>> {
     let id = req.param("id").filter(|id| is_id(id, 100))?;
-    let file = allowed_path(&host.data_dir()?.join("library").join("conversations").join(format!("{id}.json")))?;
+    let data = host.data_dir()?;
+    let file = data.join("library").join("conversations").join(format!("{id}.json"));
+    if !guard::readable(Some(data), &file) {
+        return None;
+    }
     let mut bytes = Vec::new();
     std::fs::File::open(file).ok()?.take(MAX_CHAT as u64 + 1).read_to_end(&mut bytes).ok()?;
     if bytes.len() > MAX_CHAT {
@@ -236,15 +225,6 @@ fn transcript(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_path_is_allowed_only_inside_the_folder() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
-        assert!(allowed_in(&dir.join("src"), &dir.join("src/lib.rs")).is_some());
-        for out in ["Cargo.toml", "src/../Cargo.toml", "src/none.rs"] {
-            assert!(allowed_in(&dir.join("src"), &dir.join(out)).is_none(), "{out}");
-        }
-    }
 
     #[test]
     fn a_diff_names_its_file_as_the_apps_pattern_does() {

@@ -170,6 +170,42 @@ fn every_run_kind_refuses_what_is_not_allowed() {
     assert!(!s.permits("POST", "/v1/runs", &[], r#"{"kind":"a-new-one","root":"/"}"#));
 }
 
+/// The voice runs take no path; the one that sets an engine up writes under `engines`, so the app does it itself.
+#[test]
+fn the_voice_runs_are_listed_and_the_setup_is_declined() {
+    let s = Setup::new("voice");
+    for kind in ["whisper", "voice-say", "system-voice"] {
+        assert!(s.permits("POST", "/v1/runs", &[], &format!("{{\"kind\":\"{kind}\"}}")), "{kind}");
+    }
+    for body in [r#"{"kind":"voice-install"}"#, r#"{"kind":"voice-install","engine":"f5","nvidia":true}"#] {
+        assert!(!s.permits("POST", "/v1/runs", &[], body), "{body}");
+    }
+}
+
+#[test]
+fn a_derived_path_stays_in_its_folder() {
+    let s = Setup::new("derived");
+    let folder = s.app.join("kesherd");
+    write(&folder.join("in.wav"), "x");
+    write(&s.app.join("secret"), "x");
+    link(&s.outside, &folder.join("link"));
+    assert!(derived(&folder, &folder.join("in.wav")));
+    for bad in [s.app.join("secret"), folder.join("link/a.txt"), folder.join("../secret"), folder.join("none")] {
+        assert!(!derived(&folder, &bad), "{bad:?}");
+    }
+}
+
+/// What the media prep, the bench and the closed chat open is asked of the same check as a route's paths.
+#[test]
+fn a_runs_own_code_reads_only_what_a_request_may_name() {
+    let s = Setup::new("readable");
+    assert!(readable(Some(&s.app), &s.project.join("a.txt")));
+    for bad in [s.outside.join("a.txt"), s.project.join("out/a.txt"), s.project.join(".env"), s.app.join("config.json"), s.app.join("kesherd/x")] {
+        assert!(!readable(Some(&s.app), &bad), "{bad:?}");
+    }
+    assert!(!readable(None, &s.project.join("a.txt")));
+}
+
 #[test]
 fn the_projects_search_takes_only_the_real_home() {
     let s = Setup::new("found");
@@ -233,6 +269,11 @@ fn no_write_route_can_write_the_roots_file() {
     let download = |path: &str| format!("{{\"kind\":\"download\",\"url\":\"https://huggingface.co/a/b/resolve/main/f\",\"root\":\"models\",\"path\":\"{path}\"}}");
     assert!(s.permits("POST", "/v1/runs", &[], &download("m.gguf")));
     for path in [ROOTS_FILE, "a/kesherd-ROOTS.json", "KESHER~1.JSO"] {
+        assert!(!s.permits("POST", "/v1/runs", &[], &download(path)), "{path}");
+    }
+    // A models folder set to the app's own: kesherd's folder in it stays its own.
+    write(&s.app.join("config.json"), &format!("{{\"modelsDir\":{}}}", text(&s.app)));
+    for path in ["kesherd/voice/a.json", "Kesherd/scripts/json.json"] {
         assert!(!s.permits("POST", "/v1/runs", &[], &download(path)), "{path}");
     }
 }
@@ -302,7 +343,13 @@ fn a_new_route_or_endpoint_needs_a_rule() {
     }
     assert_eq!(RULES.len(), served.len(), "guard::RULES names a route that is gone");
     // Every run kind the endpoint starts has its folders named too.
-    for line in include_str!("endpoints/runs_start.rs").lines() {
+    let endpoint = include_str!("endpoints/runs_start.rs");
+    // The kinds named in one list (the voice runs).
+    let listed = endpoint.split("let Some(kind) = [").nth(1).and_then(|l| l.split(']').next()).expect("the voice kinds");
+    for kind in listed.split(',').map(|k| k.trim().trim_matches('"')) {
+        assert!(kind == "voice-install" || RUNS.iter().any(|(name, _)| *name == kind), "{kind}: add it to guard::RUNS");
+    }
+    for line in endpoint.lines() {
         if let Some(kind) = line.trim().strip_prefix("Some(\"").and_then(|l| l.split_once("\") =>")) {
             assert!(RUNS.iter().any(|(name, _)| *name == kind.0), "{}: add it to guard::RUNS", kind.0);
         }

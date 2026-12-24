@@ -14,17 +14,6 @@ use std::time::{Duration, Instant};
 use crate::pty;
 use crate::runs::Control;
 
-/// The only way a file of the request's choosing is read or written: it must be inside kesherd's own data folder
-/// `data`, links followed. `path` must exist. Everything else is refused. Answers `path` as given (Windows programs do
-/// not all read the long `\\?\` form that following links gives).
-///
-/// TODO(merge): the lead swaps this body for the app's real folder check.
-pub fn allowed_path(data: &Path, path: &Path) -> Option<PathBuf> {
-    let data = fs::canonicalize(data).ok()?;
-    let real = fs::canonicalize(path).ok()?;
-    real.starts_with(data).then(|| path.to_path_buf())
-}
-
 /// A name that is one plain file name of ours: ASCII letters, digits and `-`, then one of `extensions`.
 pub fn plain_name<'a>(name: &'a str, extensions: &[&str]) -> Option<&'a str> {
     let (stem, ext) = name.rsplit_once('.')?;
@@ -187,21 +176,6 @@ mod tests {
         let started = Instant::now();
         assert_eq!(TABLE.follow(id, Duration::from_secs(20)).unwrap().state.as_str(), "done");
         assert!(started.elapsed() < Duration::from_secs(10));
-    }
-
-    #[test]
-    fn only_a_file_in_the_data_folder_is_allowed() {
-        let top = std::env::temp_dir().join(format!("kesherd-jobs-{}", std::process::id()));
-        let data = top.join("data");
-        fs::create_dir_all(&data).unwrap();
-        fs::write(data.join("in.wav"), "x").unwrap();
-        fs::write(top.join("secret"), "x").unwrap();
-        std::os::unix::fs::symlink(top.join("secret"), data.join("link.wav")).unwrap();
-        assert!(allowed_path(&data, &data.join("in.wav")).is_some());
-        for bad in [top.join("secret"), data.join("link.wav"), data.join("../secret"), data.join("none")] {
-            assert_eq!(allowed_path(&data, &bad), None, "{bad:?}");
-        }
-        let _ = fs::remove_dir_all(&top);
     }
 
     #[test]

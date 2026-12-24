@@ -1,6 +1,7 @@
 //! The voice runs (design D5 stage A, and stage B's voice engine setup; docs/KESHERD.md, "The voice runs"): the local
 //! voice programs the app runs itself, with the same arguments and time limits. A request never names a program, a
-//! command or a path: recordings and results are plain names in `<data>/voice`, checked by [`jobs::allowed_path`].
+//! command or a path: recordings and results are plain names in `<data>/voice`, checked by [`guard::derived`].
+//! Nothing here writes under the app's `engines` but `voice-install`, which the guard declines.
 //!
 //! - `whisper`: `{"audio", "model": "he"|"turbo"|"small", "mode": "text"|"timed"|"words"|"detect", "language"}`.
 //! - `voice-say` (Chatterbox): `{"voice", "text", "lang", "parts", "pauses", "out"}`.
@@ -18,7 +19,8 @@ use std::time::Duration;
 use crate::download;
 use crate::engines::hebrew_tts;
 use crate::engines::speech::whisper_args;
-use crate::jobs::{self, allowed_path, plain_name, Ended, Limits};
+use crate::guard;
+use crate::jobs::{self, plain_name, Ended, Limits};
 use crate::json::Value;
 use crate::runs::{Control, Progress};
 
@@ -71,7 +73,8 @@ struct Places {
 impl Places {
     /// `<data>/voice`, which the app makes and fills.
     fn voice(&self) -> Result<PathBuf, Refused> {
-        allowed_path(&self.data, &self.data.join("voice")).ok_or((400, "there is no voice folder in kesherd's data folder"))
+        let voice = self.data.join("voice");
+        guard::derived(&self.data, &voice).then_some(voice).ok_or((400, "there is no voice folder in kesherd's data folder"))
     }
 
     /// A new file for a result; an existing one is never replaced.
@@ -139,7 +142,10 @@ fn whisper_cli(app: &Path) -> Option<PathBuf> {
 
 fn whisper(body: &Value, places: &Places) -> Result<Job, Refused> {
     let audio = text_of(body, "audio").and_then(|n| plain_name(n, &["wav", "mp3", "flac", "ogg"])).ok_or((400, "audio is a recording's plain name"))?;
-    let audio = allowed_path(&places.data, &places.voice()?.join(audio)).ok_or((400, "no such recording"))?;
+    let audio = places.voice()?.join(audio);
+    if !guard::derived(&places.data, &audio) {
+        return Err((400, "no such recording"));
+    }
     let model = match text_of(body, "model") {
         Some("he") => "ivrit-ai-large-v3-turbo.bin",
         Some("turbo") => "ggml-large-v3-turbo-q5_0.bin",
@@ -200,6 +206,9 @@ fn say(body: &Value, places: &Places) -> Result<Job, Refused> {
         return Err((503, "the voice engine is not set up"));
     }
     let claim = Claim::take(&CHATTERBOX).ok_or((409, "the voice engine is busy"))?;
+    // In kesherd's own folder, not the engine's: no run writes under `engines`. Python looks for imports beside the
+    // script, so nothing else is kept there.
+    let scripts = places.data.join("scripts");
     let asked = out.with_extension("json");
     let request = Value::Obj(vec![
         ("text".into(), Value::text(text)),
@@ -213,7 +222,8 @@ fn say(body: &Value, places: &Places) -> Result<Job, Refused> {
     let limits = Limits { time: Duration::from_secs((10 + parts.len() as u64) * 60), output: 64 * 1024, stop_over: false };
     Ok(Job(Box::new(move |control| {
         let _claim = claim;
-        let script = dir.join("kesher_say.py");
+        fs::create_dir_all(&scripts).ok()?;
+        let script = scripts.join("kesher_say.py");
         fs::write(&script, SAY_SCRIPT).ok()?;
         fs::write(&asked, request).ok()?;
         let mut command = Command::new(python);

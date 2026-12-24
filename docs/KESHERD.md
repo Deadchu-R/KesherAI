@@ -458,9 +458,8 @@ Built: **a chat that is not open** (K89, K90; `port/closed_chat.rs`, `kesherd-cl
 in memory. The app stays the one writer. Test: `kesherd-closed-chat.test.ts` (with `KESHERD_BIN`).
 - **Gain:** the app's loop is not held by the parse; the answer comes later. Measured (Linux, plain made-up chats): 10 MB
   225 ms through kesherd against a 75 ms stall in the app; 2.5 MB 87 ms against 12 ms, hence the size limit.
-- **Not reached yet in the installed app:** the data folder in the request passes only when it is inside kesherd's own
-  `KESHERD_DATA_DIR` (`allowed_path`, its one use), and the app's chats are not. It starts working when the folder check
-  of D5 allows the app's library.
+- **Paths:** the data folder in the request must be the app's (`guard.rs`), and the chat's file is read only when the
+  roots file names the app's `library` (`guard::readable`).
 
 Left in the app, and why:
 - K44 locks and rooms, K45 guests, K84 browser, K85 terminals, SSH and external agents, K86 control, K88 pairing: the
@@ -547,8 +546,8 @@ root too; a drive's root, the home folder or above, and the data folder itself a
 is declined. A new route or run kind needs its line in `guard::RULES` / `RUNS`; a test fails until it has one.
 Whole-drive and user-folder scans are outside the roots, so the app does those itself.
 
-What kesherd never writes: the app's `config.json`, anything under its `engines` (a `download` there is declined, so
-the app fetches engines itself) and `timers.json` / `scheduled-runs.json` (the app starts chat turns from them).
+What kesherd never writes: the app's `config.json`, anything under its `engines` (a `download` there and
+`voice-install` are declined, so the app fetches and sets up engines itself) and `timers.json` / `scheduled-runs.json` (the app starts chat turns from them).
 
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
@@ -1245,8 +1244,8 @@ number is unknown (404) and the app does the work itself. At most 4 run at once;
 **Seventh kind, `calibrate-bench`** (K62, part; `calibrate_bench.rs`, `kesherd-bench.ts`): one llama-bench
 measurement of a calibration. The request gives the model, `f16` or `q8_0` and the depths. kesherd builds the command
 line; the program is the llama-bench beside `engines.llamaServerPath` of the app's `config.json`, only inside the app's
-`engines` folder; 15 minutes, one at a time. The model must be a file kesherd may read, **for now only inside its data
-folder, so with today's folders the app still measures everything itself**. The app falls back only when no run
+`engines` folder; 15 minutes, one at a time. The model must be a file under an allowed root (`guard::RUNS`, and
+`guard::readable` where it is taken), as the app's model folders are. The app falls back only when no run
 started; a lost run is an error. Not covered: a kesherd ended by force leaves llama-bench running until it is done.
 
 **Order:** read-only scans (model folders, K80's file parts), then downloads and install jobs, then programs
@@ -1322,9 +1321,8 @@ the same FFmpeg arguments and files as `media-prep.ts` (`kesherd-media-prep.test
 - **The program:** `ffmpeg` on the `PATH`, else the app's copy in `engines/ffmpeg`. kesherd never downloads it and
   builds every argument; the encoder is one of six names. Limits as in the app (30 s for the report, 1 MiB of output);
   cancel kills it (on Windows with its process tree).
-- **Paths:** `source` goes through `media_prep::allowed_path`, which for now allows only a file inside kesherd's own
-  data folder. **So the app's real files are declined and the app preps them itself** until that check is widened.
-  Its only use is this `source`. The output folder `<app>/media-prep/<id>` comes from kesherd's own data folder.
+- **Paths:** `source` must be a file under an allowed root (`guard::RUNS` and `guard::readable`): a chat's folder or
+  the app's assets. The output folder `<app>/media-prep/<id>` is derived by kesherd, never taken from the request.
 - **Refused, so the app does it:** a playlist (`hls`, `concat`, `dash`, `imf`), one prep at a time (429), any failure.
 - **Not moved:** the status, part and export routes, the encoder test and benchmark, the vision routes (live state).
 - **Known gap:** an FFmpeg left running when kesherd is killed finishes by itself; its temporary names (`.kd-…`) do
@@ -1386,11 +1384,13 @@ The owner approved all of D5 on 24.12 (conditions: docs/D5_DECISION.md). Behind 
 | `system-voice` | PowerShell (SAPI), `say` or `espeak-ng`, at fixed paths | 10 min / 8 MiB |
 | `voice-install` | `uv`: the app's setup steps of Chatterbox, or the Hebrew voice's packages | 1 hour a step |
 
-- Recordings and results are plain names in `<data>/voice`, checked by `jobs::allowed_path`. The result is in `voice`.
+- Recordings and results are plain names in `<data>/voice`, checked by `guard::derived`. The result is in `voice`.
 - A cancel, a limit, or (not on Windows) stopping kesherd ends the program's tree. `KESHERD_TOKEN` is not passed on.
-- A download may put only archives under `<app>/engines`, where programs are run from.
+- Programs are run from `<app>/engines`, and no request writes there: kesherd's guard declines a download into it
+  (`download.rs` itself would take only archives), and declines `voice-install`, so the app sets a voice engine up
+  itself. The speaking script is written to `<app>/kesherd/scripts`, and a download never writes into `<app>/kesherd`.
 - The app runs the program itself when kesherd cannot. The setup is the exception: once started it is never run again
-  by itself; a failure is shown.
+  by itself; a failure is shown. While the guard declines the setup, no run starts and the app runs it.
 - Not moved: whisper-server and the Hebrew voice's worker (they stay running: stage C), cloud speech and translation.
 
 ## Route event-loop stalls (K4)

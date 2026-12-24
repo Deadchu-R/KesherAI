@@ -55,6 +55,8 @@ function docComment(text) {
 }
 
 function iface(name, doc, entries) {
+  // An answer of `{}`: lint refuses an empty interface.
+  if (!entries.length) return [...docComment(doc), `export type ${name} = Record<string, never>;`, ""];
   return [...docComment(doc), `export interface ${name} {`, ...entries.map(([k, t]) => `  ${key(k)}: ${t};`), "}", ""];
 }
 

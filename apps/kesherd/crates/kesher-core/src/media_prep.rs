@@ -1,19 +1,20 @@
 //! The `media-prep` run (K78): the phone editor's proxy, thumbnail sprite and sound peaks of one file, made with
 //! FFmpeg as `packages/core/src/media-prep.ts` makes them, into the app's `media-prep/<id>/`.
 //!
-//! The request names a file ([`allowed_path`] decides whether it may) and one of the app's encoders, by name. The
+//! The request names a file ([`guard::readable`] decides whether it may) and one of the app's encoders, by name. The
 //! program and every argument are built here. Anything that fails ends the run `failed`, and the app does the whole
 //! prep itself, so the person sees the app's own error.
 
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant, UNIX_EPOCH};
 
+use crate::guard;
 use crate::json::Value;
 use crate::runs::{Control, Progress};
 
@@ -32,22 +33,11 @@ const ENCODERS: [&str; 6] = ["libx264", "h264_nvenc", "h264_amf", "h264_qsv", "h
 /// One prep at a time: FFmpeg already uses the whole machine.
 static BUSY: AtomicBool = AtomicBool::new(false);
 
-/// The one check of a path a request names: for now only a file inside kesherd's own data folder, by a full path with
-/// no `..`, also after links are followed.
-pub fn allowed_path(data_dir: Option<&Path>, path: &str) -> Option<PathBuf> {
-    let asked = Path::new(path);
-    if !asked.is_absolute() || asked.components().any(|c| c == Component::ParentDir) {
-        return None;
-    }
-    let real = fs::canonicalize(asked).ok()?;
-    real.starts_with(fs::canonicalize(data_dir?).ok()?).then(|| asked.to_path_buf())
-}
-
 /// What one run does.
 #[derive(Debug)]
 pub struct Job {
     source: PathBuf,
-    /// The app's `media-prep` folder, from kesherd's own data folder, never from the request.
+    /// The app's `media-prep` folder, derived from the app's data folder, never from the request.
     root: PathBuf,
     engines: PathBuf,
     encoder: &'static str,
@@ -57,9 +47,8 @@ pub struct Job {
 /// ([`crate::download::app_folder`]).
 pub fn parse(body: &Value, app: Option<&Path>) -> Result<Job, &'static str> {
     let app = app.ok_or("kesherd has no data folder of the app")?;
-    let data_dir = app.join("kesherd");
-    let source = body.get("source").and_then(Value::as_str).ok_or("source is a file's full path")?;
-    let source = allowed_path(Some(&data_dir), source).filter(|p| p.is_file()).ok_or("source is not a file kesherd may read")?;
+    let source = body.get("source").and_then(Value::as_str).map(PathBuf::from).ok_or("source is a file's full path")?;
+    let source = Some(source).filter(|p| guard::readable(Some(app), p) && p.is_file()).ok_or("source is not a file kesherd may read")?;
     let asked = body.get("encoder").and_then(Value::as_str).unwrap_or("libx264");
     let encoder = ENCODERS.iter().find(|e| **e == asked).ok_or("no such encoder")?;
     Ok(Job { source, root: app.join("media-prep"), engines: app.join("engines"), encoder })
@@ -512,25 +501,5 @@ mod tests {
         p.push(&[0x80, 0xff]);
         p.push(&[0x7f, 0x07]);
         assert_eq!(p.finish(), [0, 255]);
-    }
-
-    #[test]
-    fn only_kesherds_data_folder() {
-        let base = std::env::temp_dir().join(format!("kesherd-prep-{}", std::process::id()));
-        let data = base.join("kesherd");
-        fs::create_dir_all(&data).unwrap();
-        fs::write(data.join("in"), "x").unwrap();
-        fs::write(base.join("out"), "x").unwrap();
-        let ok = |p: &Path| allowed_path(Some(&data), p.to_str().unwrap()).is_some();
-        assert!(ok(&data.join("in")));
-        assert!(!ok(&base.join("out")));
-        assert!(!ok(&data.join("..").join("out")));
-        assert!(allowed_path(None, data.join("in").to_str().unwrap()).is_none());
-        #[cfg(unix)]
-        {
-            std::os::unix::fs::symlink(base.join("out"), data.join("link")).unwrap();
-            assert!(!ok(&data.join("link")));
-        }
-        fs::remove_dir_all(&base).unwrap();
     }
 }

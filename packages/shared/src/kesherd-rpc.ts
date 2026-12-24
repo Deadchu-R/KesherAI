@@ -346,14 +346,14 @@ export interface KesherdRunsCancel {
  * "folders": [{"folder", "source"}]}: full paths whose model files are listed, read-only; or {"kind": "disk-index",
  * "root"}: the disk manager's index of a folder (full path, no ..), read-only, nothing else taken. Or {"kind":
  * "download", "url", "root", "path", "sha256"?, "size"?} (runs the system's curl): an https address of one of the
- * app's catalogs, saved under one of the app's folders (engines, models, comfy-models, heavy-models; only archives
- * under engines). Or a voice run (whisper, voice-say, system-voice, voice-install): names and data only, kesherd
- * builds the command line, recordings and results are plain names in <data>/voice; voice-install takes {engine: "f5",
- * nvidia} or nothing. Or {"kind": "calibrate-bench", "model", "kv", "depths"}: one llama-bench measurement with the
- * app's engine, one at a time; the model must be where kesherd may read it (now: its data folder). Or {"kind":
- * "media-prep", "source", "encoder"?} (runs FFmpeg with kesherd's own arguments): the phone editor's prep of a file
- * kesherd may read, encoder one of the app's by name; one at a time (429). Content-Length up to 256 KiB, at most 256
- * folders, 4 runs at once (429).
+ * app's catalogs, saved under one of the app's model folders (models, comfy-models, heavy-models; engines is
+ * declined). Or a voice run (whisper, voice-say, system-voice, voice-install): names and data only, kesherd builds the
+ * command line, recordings and results are plain names in <data>/voice; voice-install is declined, as it writes under
+ * engines. Or {"kind": "calibrate-bench", "model", "kv", "depths"}: one llama-bench measurement with the app's engine,
+ * one at a time; the model must be a file under an allowed folder (kesherd-roots.json). Or {"kind": "media-prep",
+ * "source", "encoder"?} (runs FFmpeg with kesherd's own arguments): the phone editor's prep of a file kesherd may
+ * read, encoder one of the app's by name; one at a time (429). Content-Length up to 256 KiB, at most 256 folders, 4
+ * runs at once (429).
  */
 export interface KesherdRunsStart {
   run: number;
@@ -404,8 +404,7 @@ export interface KesherdTurnsNext {
 }
 
 /** `POST /v1/turns/cancel`. {"turn", "key"}: stops the turn. */
-export interface KesherdTurnsCancel {
-}
+export type KesherdTurnsCancel = Record<string, never>;
 
 /** The body of every error answer. */
 export interface KesherdError {

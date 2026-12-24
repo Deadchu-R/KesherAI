@@ -11,16 +11,17 @@ import { askClosedChat, CLOSED_CHAT_MIN_BYTES } from "./kesherd-closed-chat.js";
 import { askKesherdRoute } from "./kesherd-port.js";
 import { watchChatMessages } from "./routes/watch-chats.js";
 import { runActivity, transcriptOf } from "./runs.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
-/** kesherd with `own` as its data folder; answers a path for the app's data folder `data`. */
-async function kesherd(t: TestContext, own: string, data: string) {
+/** kesherd of the app whose data folder is `app`, reading `roots`; answers a path for requests that name `data`. */
+async function kesherd(t: TestContext, app: string, roots: string[], data: string) {
   const server = createServer();
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
   server.close();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, KESHERD_DATA_DIR: own }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(app, roots)) }, stdio: "ignore" });
   t.after(() => void child.kill());
   for (let i = 0; i < 100; i++) {
     if (await fetch(`http://127.0.0.1:${port}/`).catch(() => undefined)) break;
@@ -62,7 +63,7 @@ const CHATS: Record<string, unknown[]> = {
   none: [],
 };
 
-test("kesherd reads a saved chat as the app does, and only inside its own data folder", { skip: !process.env.KESHERD_BIN }, async (t) => {
+test("kesherd reads a saved chat as the app does, and only where the roots allow", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const data = await mkdtemp(join(tmpdir(), "kesherd closed chat "));
   const other = await mkdtemp(join(tmpdir(), "kesherd closed chat "));
   t.after(() => Promise.all([rm(data, { recursive: true, force: true }), rm(other, { recursive: true, force: true })]));
@@ -72,7 +73,7 @@ test("kesherd reads a saved chat as the app does, and only inside its own data f
     const text = JSON.stringify({ id, title: "t", events });
     return writeFile(join(folder, `${id}.json`), packed ? gzipSync(text) : text);
   };
-  const ask = await kesherd(t, data, data);
+  const ask = await kesherd(t, data, [join(data, "library")], data);
   for (const [id, events] of Object.entries(CHATS)) {
     for (const packed of [false, true]) {
       await put(id, events, packed);
@@ -87,10 +88,12 @@ test("kesherd reads a saved chat as the app does, and only inside its own data f
   await put("noinput", [{ type: "tool_call", callId: "1", name: "x" }]);
   for (const id of ["split", "half", "noinput", "missing", "..%2Fedits"]) assert.equal(await ask(`/api/runs/${id}/transcript`), undefined, id);
 
-  // The app's data folder is named by the request: outside kesherd's own folder nothing is read.
-  const outside = await kesherd(t, other, data);
-  assert.equal(await outside("/api/runs/edits/transcript"), undefined);
-  assert.equal(await outside("/api/watch/chats/edits"), undefined);
+  // The request names the app's data folder: another than kesherd's own is declined, and so is its own when the roots
+  // file does not name the library.
+  for (const refused of [await kesherd(t, other, [join(data, "library")], data), await kesherd(t, data, [join(data, "outputs")], data)]) {
+    assert.equal(await refused("/api/runs/edits/transcript"), undefined);
+    assert.equal(await refused("/api/watch/chats/edits"), undefined);
+  }
 });
 
 test("kesherd is asked only about a big chat, and only while it is on", async (t) => {
