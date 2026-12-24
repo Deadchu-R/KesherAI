@@ -44,7 +44,13 @@ fn strip_ci<'a>(s: &'a str, prefix: &str) -> Option<&'a str> {
 
 /// Where each line of `s` starts.
 fn line_starts(s: &str) -> impl Iterator<Item = usize> + '_ {
-    std::iter::once(0).chain(s.match_indices(['\n', '\r']).map(|(i, _)| i + 1))
+    std::iter::once(0).chain(s.match_indices(LINE_BREAKS).map(|(i, sep)| i + sep.len()))
+}
+
+const LINE_BREAKS: [char; 4] = ['\n', '\r', '\u{2028}', '\u{2029}'];
+
+fn line_indent(s: &str) -> &str {
+    s.trim_start_matches(|c| js_space(c) && !LINE_BREAKS.contains(&c))
 }
 
 fn object(members: Vec<(&str, Value)>) -> Value {
@@ -82,7 +88,7 @@ pub fn ini_map_paths(text: &str) -> Vec<String> {
         let s = ws(&text[start..]);
         let (key, rest) = take_word(s.strip_prefix(['+', '-']).unwrap_or(s));
         let Some(rest) = ws(rest).strip_prefix('=').map(ws) else { continue };
-        let line = &rest[..rest.find(['\n', '\r']).unwrap_or(rest.len())];
+        let line = &rest[..rest.find(LINE_BREAKS).unwrap_or(rest.len())];
         let value = trim(line);
         if key.is_empty() || value.is_empty() {
             continue;
@@ -198,17 +204,21 @@ fn ini_has_remote_exec(text: &str) -> bool {
     let mut inside = false;
     for line in text.split('\n') {
         let line = trim(line);
-        if line.starts_with('[') && line.ends_with(']') {
+        if ini_section(line) {
             inside = line == REMOTE_SECTION;
         } else if inside {
             let Some((key, value)) = line.split_once('=') else { continue };
             let (key, value) = (key.trim_end_matches(js_space), ws(value));
-            if key == REMOTE_KEY && !value.is_empty() {
+            if key == REMOTE_KEY && !value.is_empty() && !value.contains(LINE_BREAKS) {
                 return value.eq_ignore_ascii_case("true") || value == "1";
             }
         }
     }
     false
+}
+
+fn ini_section(line: &str) -> bool {
+    line.starts_with('[') && line.ends_with(']') && !line.contains(LINE_BREAKS)
 }
 
 /// The UE4.27 preflight: `{ pythonPlugin, editorUtils, remoteExec, ok }`.
@@ -255,8 +265,7 @@ pub fn set_ini_key(text: &str, section: &str, key: &str, value: &str) -> String 
     let Some(start) = lines.iter().position(|l| trim(l) == section) else {
         return format!("{}\n\n{section}\n{key}={value}\n", text.trim_end_matches(js_space));
     };
-    let header = |l: &String| trim(l).starts_with('[') && trim(l).ends_with(']');
-    let end = lines.iter().skip(start + 1).position(header).map_or(lines.len(), |i| i + start + 1);
+    let end = lines.iter().skip(start + 1).position(|l| ini_section(trim(l))).map_or(lines.len(), |i| i + start + 1);
     let line = format!("{key}={value}");
     match (start + 1..end).find(|&i| trim(lines[i].split('=').next().unwrap_or("")) == key) {
         Some(at) => lines[at] = line,
@@ -295,7 +304,27 @@ pub fn patched_uproject(raw: &str) -> Result<Option<String>, String> {
     let bom = raw.starts_with('\u{feff}');
     let text = raw.strip_prefix('\u{feff}').unwrap_or(raw);
     let Some(parsed) = Value::parse(text) else { return Err("The .uproject is not valid JSON.".to_string()) };
-    let Value::Obj(mut members) = normal(&parsed) else { return Err("The .uproject is not a JSON object.".to_string()) };
+    let mut parsed = normal(&parsed);
+    match &mut parsed {
+        Value::Obj(members) => {
+            if !enable_project_plugins(members) {
+                return Ok(None);
+            }
+        }
+        // JSON.stringify drops the Plugins property assigned to a JavaScript array.
+        Value::Arr(_) => {}
+        _ => return Err("The .uproject is not a JSON object.".to_string()),
+    }
+    let mut out = String::new();
+    pretty(&parsed, 0, &mut out);
+    out.push('\n');
+    if text.contains("\r\n") {
+        out = out.replace('\n', "\r\n");
+    }
+    Ok(Some(format!("{}{out}", if bom { "\u{feff}" } else { "" })))
+}
+
+fn enable_project_plugins(members: &mut Vec<(String, Value)>) -> bool {
     let mut plugins = match members.iter().find(|(k, _)| k == "Plugins") {
         Some((_, Value::Arr(list))) => list.clone(),
         _ => Vec::new(),
@@ -314,19 +343,13 @@ pub fn patched_uproject(raw: &str) -> Result<Option<String>, String> {
         changed = true;
     }
     if !changed {
-        return Ok(None);
+        return false;
     }
     match members.iter_mut().find(|(k, _)| k == "Plugins") {
         Some(slot) => slot.1 = Value::Arr(plugins),
         None => members.push(("Plugins".to_string(), Value::Arr(plugins))),
     }
-    let mut out = String::new();
-    pretty(&Value::Obj(members), 0, &mut out);
-    out.push('\n');
-    if text.contains("\r\n") {
-        out = out.replace('\n', "\r\n");
-    }
-    Ok(Some(format!("{}{out}", if bom { "\u{feff}" } else { "" })))
+    true
 }
 
 /// Writes what the preflight misses, with a `.kesher-backup` of each file's first original. `""` when there is no
@@ -465,8 +488,8 @@ fn msvc(line: &str) -> Option<Diagnostic> {
 
 /// `message [-Wflag]` without the flag.
 fn without_flag(message: &str) -> &str {
-    let Some(open) = message.rfind("[-W") else { return message };
-    let flag = &message[open + 3..];
+    let Some(open) = message.rfind("[-") else { return message };
+    let Some(flag) = message[open + 2..].strip_prefix(['W', 'w']) else { return message };
     let ok = flag.strip_suffix(']').is_some_and(|f| !f.is_empty() && f.chars().all(|c| word(c) || c == '-'));
     let short = message[..open].trim_end_matches(js_space);
     if ok && !short.is_empty() {
@@ -478,25 +501,26 @@ fn without_flag(message: &str) -> &str {
 
 fn clang(line: &str) -> Option<Diagnostic> {
     let s = ws(line);
-    let drive = if s.starts_with(|c: char| c.is_ascii_alphabetic()) && s[1..].starts_with(':') { 2 } else { 0 };
-    let colon = s[drive..].find(':')? + drive;
-    if colon == drive {
-        return None;
-    }
+    let drive = s.as_bytes().first().is_some_and(u8::is_ascii_alphabetic) && s.as_bytes().get(1) == Some(&b':');
+    let separator = |start: usize| s[start..].find(':').filter(|&at| at > 0).and_then(|at| clang_at(s, start + at));
+    drive.then(|| separator(2)).flatten().or_else(|| separator(0))
+}
+
+fn clang_at(s: &str, colon: usize) -> Option<Diagnostic> {
     let (row, rest) = digits(&s[colon + 1..])?;
     let (column, rest) = match rest.strip_prefix(':').and_then(digits) {
         Some((c, r)) => (Some(c), r),
         None => (None, rest),
     };
     let (warning, rest) = severity(ws(rest.strip_prefix(':')?))?;
-    let message = ws(rest.strip_prefix(':')?);
+    let message = rest.strip_prefix(':')?;
     (!message.is_empty()).then(|| Diagnostic {
         warning,
         file: trim(&s[..colon]).to_string(),
         line: row.parse().unwrap_or(0.0),
         column: column.and_then(|c| c.parse().ok()).unwrap_or(0.0),
         code: String::new(),
-        message: trim(without_flag(message)).to_string(),
+        message: trim(without_flag(ws(message))).to_string(),
     })
 }
 
@@ -583,14 +607,9 @@ const ENGINE_GLOBALS: [&str; 7] = ["Error", "MakeError", "MakeValue", "Swap", "E
 
 /// What follows each `macro (` that starts a line.
 fn macro_uses<'a>(content: &'a str, name: &'a str) -> impl Iterator<Item = &'a str> + 'a {
-    content.split_inclusive(['\n', '\r']).scan(0, |at, line| {
-        let start = *at;
-        *at += line.len();
-        Some((start, line))
-    })
-    .filter_map(move |(start, line)| {
-        let skipped = line.len() - ws(line).len();
-        ws(line).strip_prefix(name).and_then(|_| ws(&content[start + skipped + name.len()..]).strip_prefix('('))
+    line_starts(content).filter_map(move |start| {
+        let rest = line_indent(&content[start..]).strip_prefix(name)?;
+        ws(rest).strip_prefix('(')
     })
 }
 
@@ -629,10 +648,9 @@ pub fn lint_unreal_source(rel: &str, content: &str, build_cs: Option<&str>) -> V
     let header = matches!(ext.as_str(), "h" | "hpp");
     let reflected = ["UCLASS", "USTRUCT", "UENUM", "UINTERFACE"].iter().any(|m| macro_uses(content, m).next().is_some());
     if header && reflected {
-        let includes: Vec<&str> = content
-            .split(['\n', '\r'])
-            .filter_map(|l| {
-                let rest = ws(l).strip_prefix("#include")?;
+        let includes: Vec<&str> = line_starts(content)
+            .filter_map(|start| {
+                let rest = line_indent(&content[start..]).strip_prefix("#include")?;
                 let rest = ws(rest).strip_prefix(['"', '<']).filter(|_| rest.starts_with(js_space))?;
                 let end = rest.find(['"', '>'])?;
                 (end > 0).then(|| &rest[..end])
@@ -1102,7 +1120,7 @@ impl AssetCache {
         let mut info = header.unwrap_or(AssetInfo { cloud_only: true, ..AssetInfo::default() });
         info.uses.retain(|p| p.starts_with("/Game/"));
         info.soft.retain(|p| p.starts_with("/Game/"));
-        if self.files.len() >= 200_000 {
+        if !info.cloud_only && self.files.len() >= 200_000 {
             self.files.clear();
         }
         self.files.insert(path.to_path_buf(), (stamp.mtime, stamp.size, now_ms, info.clone()));
@@ -1145,5 +1163,6 @@ pub fn package_name_of(rel: &str) -> Option<String> {
     let path = rel.replace('\\', "/");
     let inside = strip_ci(&path, "Content/")?;
     let (stem, ext) = inside.rsplit_once('.')?;
-    (!stem.is_empty() && (ext.eq_ignore_ascii_case("uasset") || ext.eq_ignore_ascii_case("umap"))).then(|| format!("/Game/{stem}"))
+    (!stem.is_empty() && !stem.contains(LINE_BREAKS) && (ext.eq_ignore_ascii_case("uasset") || ext.eq_ignore_ascii_case("umap")))
+        .then(|| format!("/Game/{stem}"))
 }
