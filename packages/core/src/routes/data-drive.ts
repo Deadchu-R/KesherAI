@@ -1,9 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
-import { dataLayout, DATA_FOLDER, MIN_FREE_FOR_AUTO, moveBulkyData, pickDataDrive, planMove, treeBytes } from "../data-drive.js";
+import { dataLayout, DATA_FOLDER, MIN_FREE_FOR_AUTO, movableFolders, moveBulkyData, pickDataDrive, planMove } from "../data-drive.js";
 import { listDrives } from "../drives.js";
 import { retentionStatus } from "../retention.js";
 import { changeFromKesherd } from "../kesherd-settings.js";
+import { treeSizes } from "../kesherd-folder-sizes.js";
+import { join } from "node:path";
 
 /** The one-time move's progress (one at a time). */
 interface MoveState {
@@ -27,8 +29,12 @@ export async function dataDriveRoutes(app: FastifyInstance, s: KesherServices): 
     const setting = s.config.dataDrive;
     const pick = pickDataDrive(drives, setting);
     const layout = dataLayout();
-    const sizes = layout ? { tmp: await treeBytes(layout.tmp), checkpoints: await treeBytes(layout.checkpoints), downloads: await treeBytes(layout.downloads), logs: await treeBytes(layout.logs) } : undefined;
-    const plan = layout && !layout.onSystemDrive ? await planMove(s.paths.root) : { folders: [], bytes: 0 };
+    // The walks behind the sizes and the move plan run in kesherd when it is on (docs/KESHERD.md).
+    const folders = layout && !layout.onSystemDrive ? movableFolders(s.paths.root) : [];
+    const walked = layout ? await treeSizes([layout.tmp, layout.checkpoints, layout.downloads, layout.logs, ...folders.map((f) => join(s.paths.root, f))], s) : [];
+    const [tmp = 0, checkpoints = 0, downloads = 0, logs = 0, ...moving] = walked;
+    const sizes = layout ? { tmp, checkpoints, downloads, logs } : undefined;
+    const plan = { folders, bytes: moving.reduce((n, b) => n + b, 0) };
     return {
       setting,
       /** The drive the next start uses (the setting's pick); `active` is the one running now. */

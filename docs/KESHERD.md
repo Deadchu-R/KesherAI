@@ -465,6 +465,9 @@ Read-only, asked only while `kesherd.enabled` is on; the app walks whatever is n
   `GET /api/storage/clean`, only files old enough. The app keeps the list of places, asks which programs run, and does
   the cleaning; kesherd deletes nothing.
 
+- **The data drive's sizes** (K81, `GET /api/storage/data-drive`): the walks of the temporary, checkpoints, downloads
+  and logs folders and of the move plan go through `/api/pc-health/sizes` (`treeSizes`); a walk that meets `treeBytes`'
+  100,000 entries, or takes too long, is walked by the app.
 - **The fastest growing folders** (K80, `POST /api/pc-health/disk/growth`, `port/disk_growth.rs`): the comparison of
   two kept scans, from `disk-snapshots.db` or `.json` (the app says which; read-only). Both were read and compared on the
   app's event loop. The app still finds the drive in its index and keeps the snapshots. Declined on Windows when a path

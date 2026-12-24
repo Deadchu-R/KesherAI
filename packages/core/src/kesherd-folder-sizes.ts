@@ -1,4 +1,5 @@
-/** Folder sizes counted by kesherd (docs/KESHERD.md), for PC Health's walks. */
+/** Folder sizes counted by kesherd (docs/KESHERD.md), for PC Health's and the data drive's walks. */
+import { treeBytes } from "./data-drive.js";
 import { askKesherdFor } from "./kesherd-port.js";
 import type { KesherServices } from "./services.js";
 
@@ -23,4 +24,20 @@ export async function folderSizesFromKesherd(path: string, dirs: object[], s: Pi
   } catch {
     return undefined;
   }
+}
+
+/**
+ * {@link treeBytes} of each folder: counted by kesherd when it can, else (and for a folder it leaves out) here, one
+ * after the other.
+ *
+ * @param paths - Full paths.
+ * @param s - The services.
+ * @returns The bytes, in the order asked.
+ */
+export async function treeSizes(paths: string[], s: Pick<KesherServices, "config" | "paths" | "kesherd">): Promise<number[]> {
+  // 100,000 entries is treeBytes' own cap: a walk that meets it comes back null and is walked here.
+  const there = paths.length ? await folderSizesFromKesherd("/api/pc-health/sizes", paths.map((path) => ({ path, maxEntries: 100_000, maxMs: 4500 })), s, 6000) : undefined;
+  const sizes: number[] = [];
+  for (const [i, path] of paths.entries()) sizes.push(there?.[i] ?? (await treeBytes(path)));
+  return sizes;
 }

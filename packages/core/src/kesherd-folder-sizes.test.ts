@@ -6,7 +6,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { folderSizesFromKesherd } from "./kesherd-folder-sizes.js";
+import { treeBytes } from "./data-drive.js";
+import { folderSizesFromKesherd, treeSizes } from "./kesherd-folder-sizes.js";
 import { measureSpots, type CleanSpot } from "./pc-clean.js";
 import { folderSize } from "./pc-health.js";
 
@@ -62,4 +63,20 @@ test("the cleaner's sizes: kesherd's count equals the app's", { skip }, async (t
   const there = await measureSpots(spots, async (dirs) => (asked = await folderSizesFromKesherd("/api/storage/clean/sizes", dirs, s, 10_000)));
   assert.deepEqual(asked, [3210, 5000, 200, 0]);
   assert.deepEqual(there, await measureSpots(spots));
+});
+
+test("the data drive's sizes without kesherd are the app's own walk", async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), "kesherd-tree "));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  await writeFile(join(dir, "a"), "x".repeat(12));
+  const off = { config: { kesherd: { enabled: false } }, paths: { root: dir } } as never;
+  assert.deepEqual(await treeSizes([dir, join(dir, "missing")], off), [12, 0]);
+  assert.deepEqual(await treeSizes([], off), []);
+});
+
+test("the data drive's sizes: kesherd counts as the app does", { skip }, async (t) => {
+  const { dir, s } = await setup(t);
+  const paths = [join(dir, "tree"), join(dir, "outside"), join(dir, "missing")];
+  assert.deepEqual(await folderSizesFromKesherd("/api/pc-health/sizes", paths.map((path) => ({ path, maxEntries: 100_000, maxMs: 4500 })), s, 6000), [3210, 5000, 0]);
+  assert.deepEqual(await treeSizes(paths, s), await Promise.all(paths.map((p) => treeBytes(p))));
 });

@@ -213,11 +213,20 @@ export interface MovePlan {
  * @param appRoot - The data folder.
  */
 export async function planMove(appRoot: string): Promise<MovePlan> {
-  const moved = movedList(appRoot);
-  const folders = MOVABLE.filter((f) => !moved.includes(f) && existsSync(join(appRoot, f)));
+  const folders = movableFolders(appRoot);
   let bytes = 0;
   for (const f of folders) bytes += await treeBytes(join(appRoot, f));
-  return { folders: [...folders], bytes };
+  return { folders, bytes };
+}
+
+/**
+ * The names of the old bulky folders still in the data folder (not yet moved).
+ *
+ * @param appRoot - The data folder.
+ */
+export function movableFolders(appRoot: string): string[] {
+  const moved = movedList(appRoot);
+  return MOVABLE.filter((f) => !moved.includes(f) && existsSync(join(appRoot, f)));
 }
 
 /** Copies a tree; a file that is already there with the same size is skipped, so an interrupted move continues. */
