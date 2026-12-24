@@ -330,6 +330,7 @@ fn raw_elements(json: &Value, bin: &[u8], name: &str, accessor: Option<usize>) -
         "SCALAR" => Some(1),
         "VEC2" => Some(2),
         "VEC3" => Some(3),
+        "VEC4" => Some(4),
         _ => None,
     };
     let component = glb::num(acc, "componentType").unwrap_or(0.0);
@@ -830,8 +831,7 @@ fn run_glb(tool: &str, workspace: Option<&Path>, input: &Value) -> Result<String
     };
     let shown = |k: &str| match input.get(k) {
         None | Some(Value::Null) => String::new(),
-        Some(Value::Str(s)) => s.clone(),
-        Some(v) => v.write(),
+        value => super::mesh_b::shown(value),
     };
     let parts = |n: usize| format!("{n} mesh part{}", plural(n));
     match tool {
@@ -908,7 +908,7 @@ fn run_glb(tool: &str, workspace: Option<&Path>, input: &Value) -> Result<String
             } else {
                 String::new()
             };
-            let did = if mode == "pack" { "Packed the UVs on".to_string() } else { format!("Projected {mode} UVs on") };
+            let did = if text("mode") == Some("pack") { "Packed the UVs on".to_string() } else { format!("Projected {mode} UVs on") };
             let copied = if r.copied_corners != 0 { format!(", {} corners copied at the seams", r.copied_corners) } else { String::new() };
             let notes = if notes.is_empty() { String::new() } else { format!(" {}.", notes.join(". ")) };
             Ok(format!("{did} {} ({} triangles{copied}). Saved as {rel}.{packed}{notes}", parts(r.primitives), r.triangles))

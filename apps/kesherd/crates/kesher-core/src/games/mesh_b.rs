@@ -542,10 +542,15 @@ fn point(v: Option<&Value>) -> Option<[f64; 3]> {
 }
 
 /// `String(value)` for a message.
-fn shown(v: Option<&Value>) -> String {
+pub(super) fn shown(v: Option<&Value>) -> String {
     match v {
         None => "undefined".to_string(),
         Some(Value::Str(s)) => s.clone(),
+        Some(Value::Arr(items)) => items
+            .iter()
+            .map(|item| if matches!(item, Value::Null) { String::new() } else { shown(Some(item)) })
+            .collect::<Vec<_>>()
+            .join(","),
         Some(Value::Obj(_)) => "[object Object]".to_string(),
         Some(v) => v.write(),
     }
