@@ -10,6 +10,8 @@ import { Segmented } from "../ui/Segmented";
 import { categoryStyle } from "../category-hue";
 import { DOWNLOAD_STATES, countDownloadStates, filterDownloadGroups, type DownloadFilter, type DownloadState } from "../download-filter";
 import { startPolling } from "../poll";
+import { ShowMoreRows } from "../ShowMoreRows";
+import { useRowWindow } from "../list-window";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -121,6 +123,13 @@ export function DownloadsPage() {
 
   const driveName = (id: Drive["id"]) => (id === "heavy" ? L("כונן הנתונים הכבדים", "Heavy-data drive") : L("תיקיית ההורדות", "Download folder"));
   const { running, queued, paused, finished, failed } = filterDownloadGroups(groups, state);
+  const downloadWindow = useRowWindow([...finished, ...failed, ...running], {
+    step: 20,
+    resetKey: state,
+    keep: (j) => j.status === "downloading" || j.status === "verifying",
+  });
+  const visible = new Set(downloadWindow.rows);
+  const visibleFailed = failed.filter((j) => visible.has(j));
   const hasPause = groups.running.length + groups.queued.length > 0;
 
   return (
@@ -190,7 +199,7 @@ export function DownloadsPage() {
       {running.length > 0 && (
         <section className="stack dl-group cat-coded" style={categoryStyle("running", light)} aria-label={L("רצות עכשיו", "Running")}>
           <h2>{L("רצות עכשיו", "Running")} <span className="muted small">{running.length}</span></h2>
-          {running.map((j) => (
+          {running.filter((j) => visible.has(j)).map((j) => (
             <article key={j.id} className="card dl-item">
               <StatusRow icon="download" name={<span className="mono" dir="ltr" title={j.label}>{j.label}</span>} state={t(`dl-${j.status}` as StringKey)} tone="good" />
               <PhaseTrack status={j.status} />
@@ -257,7 +266,7 @@ export function DownloadsPage() {
       {finished.length > 0 && (
         <section className="stack dl-group cat-coded" style={categoryStyle("finished", light)} aria-label={L("הסתיימו", "Finished")}>
           <h2>{L("הסתיימו", "Finished")} <span className="muted small">{finished.length}</span></h2>
-          {finished.map((j) => (
+          {finished.filter((j) => visible.has(j)).map((j) => (
             <article key={j.id} className="card dl-item">
               <Name j={j} />
               <VerifyActions j={j} onDone={() => void refreshDownloads()} />
@@ -272,10 +281,10 @@ export function DownloadsPage() {
         </section>
       )}
 
-      {failed.length > 0 && (
+      {visibleFailed.length > 0 && (
         <section className="stack dl-group cat-coded" style={categoryStyle("failed", light)} aria-label={L("נכשלו", "Failed")}>
           <h2>{L("נכשלו", "Failed")} <span className="muted small">{failed.length}</span></h2>
-          {failed.map((j) => (
+          {visibleFailed.map((j) => (
             <article key={j.id} className="card dl-item">
               {j.status === "failed" ? (
                 <>
@@ -291,6 +300,7 @@ export function DownloadsPage() {
           ))}
         </section>
       )}
+      <ShowMoreRows hidden={downloadWindow.hidden} onMore={downloadWindow.more} />
     </div>
   );
 }
