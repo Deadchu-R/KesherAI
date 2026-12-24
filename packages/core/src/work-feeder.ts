@@ -380,6 +380,7 @@ export class WorkFeeder {
   /** Since when agents stand idle with nothing ready (ms), and whether that was told. */
   private idle?: { since: number; told: boolean };
 
+  /** @param d - What it needs from the app. */
   constructor(private readonly d: WorkFeederDeps) {}
 
   private now(): number {
