@@ -235,3 +235,37 @@ test("a silent or out-of-memory model in kesherd: the free cloud is offered, and
   await converse(url, [], { script: [{ fail: "CUDA out of memory" }, { text: "Here." }], offers: oom });
   assert.deepEqual(oom, ["oom"]);
 });
+
+// kesherd dies after the answer was shown and before its message came: the app keeps that answer.
+test("a kesherd lost right after the answer is shown: not asked again, not shown twice", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const { url } = await kesherd(t);
+  const real = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = real;
+  });
+  for (const script of [[{ text: "Here is the answer." }], [{ text: "I will write b.", calls: [{ name: "poke", args: { path: "b.txt" } }] }, { text: "Written." }]] as Answer[][]) {
+    const own = await converse(undefined, ["allow"], { script });
+    let lost = false;
+    globalThis.fetch = (async (input: URL | string, init?: RequestInit) => {
+      if (!String(input).endsWith("/v1/turns/next")) return real(input, init);
+      if (lost) throw new TypeError("fetch failed");
+      const r = await real(input, init);
+      const got = (await r.json()) as { items: Array<{ event?: { type?: string } }>; ended: boolean };
+      const at = got.items.findIndex((i) => i.event?.type === "assistant");
+      if (at >= 0) {
+        lost = true;
+        got.items = got.items.slice(0, at + 1);
+        got.ended = false;
+      }
+      return new Response(JSON.stringify(got), { status: 200 });
+    }) as typeof fetch;
+    const there = await converse(url, ["allow"], { script });
+    globalThis.fetch = real;
+    assert.ok(lost);
+    assert.equal(there.bodies.length, own.bodies.length);
+    assert.deepEqual(there.events, own.events);
+    assert.deepEqual(there.messages, own.messages);
+    assert.deepEqual(there.ran, own.ran);
+    assert.deepEqual(there.asked, own.asked);
+  }
+});
