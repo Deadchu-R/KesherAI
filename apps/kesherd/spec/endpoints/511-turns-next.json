@@ -1,0 +1,7 @@
+{
+  "id": "turns-next",
+  "method": "POST",
+  "path": "/v1/turns/next",
+  "doc": "{\"turn\", \"key\", \"answer\"?, \"wait\"? (seconds, at most 10)}: takes the answer to the turn's open question and waits for its next items (delta, event, message, reply, load, then one ask or end). A wrong key is 404. Content-Length up to 64 MiB.",
+  "response": { "ended": "boolean" }
+}

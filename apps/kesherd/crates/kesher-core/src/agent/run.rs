@@ -15,13 +15,15 @@ use super::finish::{unfinished, verification_of_run};
 use super::fit::{fit_context, Settings};
 use super::js::{found, pattern, trim};
 use super::routing::ask_gate;
-use super::shape::{finish_follow_up, shape_follow_up, Finish};
+use super::shape::{clean_said, finish_follow_up, needs_say_first, shape_follow_up, Finish};
 use super::text::without_notes;
 use super::todo::{latest_todo, todo_open_line, todo_open_nudge};
 use super::usage::{size_of, Call, Meter};
 use crate::json::{Value, Wire};
 
 const EMPTY_ANSWER_NUDGE: &str = "[KesherAI] Your last reply was empty: nothing visible and no tool call (only thinking, or nothing). Answer the user now in visible text, or make the tool call you need.";
+const SAY_FIRST_STEPS_NUDGE: &str = "[KesherAI] Start again: write one short sentence saying what you are about to do (in the user's language), then make the tool call. For this job with several steps, the first call is todo with the whole list.";
+const SAY_ONLY_NUDGE: &str = "[KesherAI] Before you make the tool call, write ONE short sentence saying what you are about to do (in the user's language, e.g. \"I'll read notes.txt.\"). Only that sentence: no tool call, no list.";
 const STEER_PREFIX: &str = "[KesherAI] The user wrote this while you were working. Take it into account from now on (it may change what to do next):\n";
 
 /// The limits of one run.
@@ -54,6 +56,23 @@ pub struct Gate<'a> {
     pub tools: HashSet<String>,
 }
 
+/// An app that owns the chat while this loop drives the model (`crate::turns`): it keeps the conversation and events,
+/// fits the context, and runs every tool call itself, with its own permission rules, approvals and taint.
+pub trait Host {
+    /// Before a model call: hands over what the loop added, takes the app's conversation and events into `chat`, and
+    /// answers what to send.
+    fn step(&mut self, chat: &mut Chat, last: bool) -> Result<Vec<AgentMessage>, String>;
+    /// One model call ended: its answer and how long the first word and the writing took. `extra`: the asked-for
+    /// sentence, not a step's own answer.
+    fn replied(&mut self, reply: &ModelReply, timing: Option<(u64, u64)>, extra: bool);
+    /// Runs these calls in the app, which keeps their results.
+    fn tools(&mut self, chat: &mut Chat, calls: &[ToolCall]) -> Result<(), String>;
+    /// The loop loaded a tool by name.
+    fn load(&mut self, name: &str);
+    /// The request asks for several steps (turn-shape.ts `asksManySteps`, judged by the app).
+    fn many_steps(&self) -> bool;
+}
+
 /// What a run has beyond its limits; everything is off by default.
 #[derive(Default)]
 pub struct Options<'a> {
@@ -67,6 +86,8 @@ pub struct Options<'a> {
     pub gate: Option<Gate<'a>>,
     /// Made files are asked to be sent (`sendMadeFiles`).
     pub send_files: bool,
+    /// The app that owns the chat; unset: the loop runs the tools itself.
+    pub host: Option<&'a mut dyn Host>,
 }
 
 /// Whether a server says the request was too long; `again` leaves out the vaguest wording, as the second try does.
@@ -292,6 +313,7 @@ fn steps(chat: &mut Chat, model: &mut dyn ModelTurn, registry: &[&str], limits: 
     let mut finish_used: HashSet<&str> = HashSet::new();
     let mut rewrite = false;
     let mut failures: HashMap<String, u32> = HashMap::new();
+    let (mut first_output, mut say_nudged) = (false, false);
     for step in 0..limits.max_steps {
         if stopped() {
             return Err("Stopped.".to_string());
@@ -312,7 +334,11 @@ fn steps(chat: &mut Chat, model: &mut dyn ModelTurn, registry: &[&str], limits: 
         }
         let specs = if turns.tools_unsupported { vec![] } else { chat.tools.specs() };
         let rewriting = std::mem::take(&mut rewrite);
-        let (conversation, left_out) = fitted(chat, turns.model, options, &specs, rewriting, stop);
+        let (conversation, left_out) = match options.host.as_deref_mut() {
+            Some(host) => (host.step(chat, last_step)?, 0),
+            None => fitted(chat, turns.model, options, &specs, rewriting, stop),
+        };
+        let specs = if options.host.is_some() && !turns.tools_unsupported { chat.tools.specs() } else { specs };
         let asked_at = Instant::now();
         // The gate's turn: anything but a good answer hands the rest of the message to the main model.
         if step >= GATE_MAX_STEPS {
@@ -344,6 +370,11 @@ fn steps(chat: &mut Chat, model: &mut dyn ModelTurn, registry: &[&str], limits: 
         let timing = turns.first_at.map(|at| ((at - asked_at).as_millis() as u64, at.elapsed().as_millis() as u64));
         let prefix = (!by_gate && !last_step).then(|| options.meter.as_deref_mut().map(|m| m.watch_prefix(&conversation, &specs).1)).flatten();
         record(chat, options, Call { model_id: answered_by, timing, prefix, left_out_chars: left_out, ..Call::default() }, &conversation, &reply, &specs);
+        if let Some(host) = options.host.as_deref_mut() {
+            // With the ids the conversation will use, as session.ts counts it.
+            let tool_calls = unique_call_ids(&chat.messages, reply.tool_calls.clone());
+            host.replied(&ModelReply { tool_calls, ..reply.clone() }, timing, false);
+        }
         if reply.truncated == Some(true) && !cut_nudged && !stopped() {
             cut_nudged = true;
             chat.note("The model ran out of room while thinking; it was asked to answer briefly.");
@@ -355,6 +386,27 @@ fn steps(chat: &mut Chat, model: &mut dyn ModelTurn, registry: &[&str], limits: 
         }
         // One id per call over the whole conversation, whatever the server numbers them (call-ids.ts).
         let calls = unique_call_ids(&chat.messages, reply.tool_calls.clone());
+        // "One short sentence before the first tool" (session.ts), only for an app's chat.
+        let mut reply = reply;
+        if let Some(host) = options.host.as_deref_mut() {
+            let names: Vec<&str> = calls.iter().map(|c| c.name.as_str()).collect();
+            if !first_output && !say_nudged && step == 0 && !last_step && !stopped() && limits.short_answers.is_some() && needs_say_first(&reply.text, &names) {
+                say_nudged = true;
+                if host.many_steps() && !names.contains(&"todo") {
+                    chat.messages.push(user(SAY_FIRST_STEPS_NUDGE.to_string()));
+                    continue;
+                }
+                let mut again = conversation.clone();
+                again.push(user(SAY_ONLY_NUDGE.to_string()));
+                let said_at = Instant::now();
+                if let Ok(said) = turns.ask(chat, again, specs.clone(), stop) {
+                    host.replied(&said, Some((said_at.elapsed().as_millis() as u64, 0)), true);
+                    if let Some(sentence) = clean_said(&said.text) {
+                        reply.text = sentence;
+                    }
+                }
+            }
+        }
         if trim(&reply.text).is_empty() && calls.is_empty() && !stopped() {
             if !empty_asked {
                 empty_asked = true;
@@ -365,6 +417,7 @@ fn steps(chat: &mut Chat, model: &mut dyn ModelTurn, registry: &[&str], limits: 
             chat.note("The model returned an empty answer — try again.");
             return Ok(());
         }
+        first_output = true;
         if !reply.text.is_empty() {
             let mut members = vec![("turn", Value::number(f64::from(turn))), ("text", Value::text(&reply.text))];
             if by_gate {
@@ -418,6 +471,9 @@ fn steps(chat: &mut Chat, model: &mut dyn ModelTurn, registry: &[&str], limits: 
                     });
                     if kind == "send-file" {
                         chat.loaded.load("send_file");
+                        if let Some(host) = options.host.as_deref_mut() {
+                            host.load("send_file");
+                        }
                     }
                     chat.messages.push(user(message));
                     continue;
@@ -433,6 +489,10 @@ fn steps(chat: &mut Chat, model: &mut dyn ModelTurn, registry: &[&str], limits: 
                 }
             }
             return Ok(());
+        }
+        if let Some(host) = options.host.as_deref_mut() {
+            host.tools(chat, &calls)?;
+            continue;
         }
         for call in &calls {
             chat.images = None;

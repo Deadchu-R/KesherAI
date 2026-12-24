@@ -1,0 +1,7 @@
+{
+  "id": "turns-cancel",
+  "method": "POST",
+  "path": "/v1/turns/cancel",
+  "doc": "{\"turn\", \"key\"}: stops the turn.",
+  "response": {}
+}

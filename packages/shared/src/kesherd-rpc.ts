@@ -375,6 +375,30 @@ export interface KesherdRuns {
   models: Array<{ path: string; name: string; size: number; source: string; folder: string; format: string }>;
 }
 
+/**
+ * `POST /v1/turns`. Starts a chat's turn whose loop runs in kesherd with a local model (stage D): {"port" (the
+ * engine's, on 127.0.0.1 only), "apiKey"?, "maxSteps", "finalStepReport"?, "shortAnswers"?, "sendFiles"?,
+ * "manySteps"?, "tools" (names)}. It takes no path and no command: every tool call is handed back to the app, which
+ * runs it with its own rules and approvals. 8 turns at once (429).
+ */
+export interface KesherdTurnsStart {
+  turn: number;
+  key: string;
+}
+
+/**
+ * `POST /v1/turns/next`. {"turn", "key", "answer"?, "wait"? (seconds, at most 10)}: takes the answer to the turn's
+ * open question and waits for its next items (delta, event, message, reply, load, then one ask or end). A wrong key is
+ * 404. Content-Length up to 64 MiB.
+ */
+export interface KesherdTurnsNext {
+  ended: boolean;
+}
+
+/** `POST /v1/turns/cancel`. {"turn", "key"}: stops the turn. */
+export interface KesherdTurnsCancel {
+}
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -420,6 +444,9 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "runs-cancel", method: "POST", path: "/v1/runs/cancel", response: { run: "number", state: "string" } },
   { id: "runs-start", method: "POST", path: "/v1/runs", response: { run: "number" } },
   { id: "runs", method: "GET", path: "/v1/runs", query: { run: "string", wait: "string" }, response: { run: "number", kind: "string", state: "string", folders: "number", bytes: "number", models: [{ path: "string", name: "string", size: "number", source: "string", folder: "string", format: "string" }] } },
+  { id: "turns-start", method: "POST", path: "/v1/turns", response: { turn: "number", key: "string" } },
+  { id: "turns-next", method: "POST", path: "/v1/turns/next", response: { ended: "boolean" } },
+  { id: "turns-cancel", method: "POST", path: "/v1/turns/cancel", response: {  } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -599,4 +626,34 @@ export function isKesherdRunsStart(v: unknown): v is KesherdRunsStart {
  */
 export function isKesherdRuns(v: unknown): v is KesherdRuns {
   return hasShape(v, { run: "number", kind: "string", state: "string", folders: "number", bytes: "number", models: [{ path: "string", name: "string", size: "number", source: "string", folder: "string", format: "string" }] });
+}
+
+/**
+ * Whether a parsed `POST /v1/turns` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdTurnsStart(v: unknown): v is KesherdTurnsStart {
+  return hasShape(v, { turn: "number", key: "string" });
+}
+
+/**
+ * Whether a parsed `POST /v1/turns/next` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdTurnsNext(v: unknown): v is KesherdTurnsNext {
+  return hasShape(v, { ended: "boolean" });
+}
+
+/**
+ * Whether a parsed `POST /v1/turns/cancel` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdTurnsCancel(v: unknown): v is KesherdTurnsCancel {
+  return hasShape(v, {  });
 }
