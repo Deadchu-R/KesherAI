@@ -147,7 +147,7 @@ const options = (s: KesherdServices): KesherdPortOptions => ({ enabled: true, ta
 export const kesherdStoreSource = (s: KesherdServices): (() => KesherdPortOptions | undefined) => () => (s.config?.kesherd?.enabled === true ? options(s) : undefined);
 
 /** Sends a route's bytes from kesherd, when it gives them; undefined when the route must answer itself. */
-export type KesherdSend = (url: string, reply: FastifyReply, headers?: Record<string, string>) => Promise<FastifyReply | undefined>;
+export type KesherdSend = (url: string, reply: FastifyReply, headers?: Record<string, string>, timeoutMs?: number) => Promise<FastifyReply | undefined>;
 
 /**
  * {@link askKesherdBytes} with the app's own settings, sent as the request's answer. Call it only after the route's own
@@ -157,9 +157,9 @@ export type KesherdSend = (url: string, reply: FastifyReply, headers?: Record<st
  * @returns The sender.
  */
 export function kesherdSender(s: KesherdServices): KesherdSend {
-  return async (url, reply, headers) => {
+  return async (url, reply, headers, timeoutMs) => {
     if (s.config?.kesherd?.enabled !== true) return undefined;
-    const a = await askKesherdBytes(url, s.paths.root, options(s), headers);
+    const a = await askKesherdBytes(url, s.paths.root, { ...options(s), ...(timeoutMs ? { timeoutMs } : {}) }, headers);
     if (!a) return undefined;
     if (a.disposition) reply.header("content-disposition", a.disposition);
     return reply.header("content-type", a.type).header("content-length", a.length).send(a.body);

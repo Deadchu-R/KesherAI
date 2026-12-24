@@ -52,6 +52,8 @@ pub struct Response {
     pub body: String,
     /// A file whose bytes are the answer instead of `body`.
     pub file: Option<FileAnswer>,
+    /// Bytes held here that are the answer instead of `body`, with their `Content-Type`.
+    pub bytes: Option<Box<(&'static str, Vec<u8>)>>,
 }
 
 /// A file sent as it is (the answer of a route that the app passes on as bytes).
@@ -68,17 +70,22 @@ pub struct FileAnswer {
 impl Response {
     /// A 200 with this value, written as `JSON.stringify` writes it.
     pub fn ok(value: &Json) -> Self {
-        Response { status: 200, body: value.write(), file: None }
+        Response { status: 200, body: value.write(), file: None, bytes: None }
     }
 
     /// A 200 with a file's bytes.
     pub fn file(path: PathBuf, content_type: &'static str, disposition: Option<String>) -> Self {
-        Response { status: 200, body: String::new(), file: Some(FileAnswer { path, content_type, disposition }) }
+        Response { status: 200, body: String::new(), file: Some(FileAnswer { path, content_type, disposition }), bytes: None }
+    }
+
+    /// A 200 with these bytes.
+    pub fn bytes(content_type: &'static str, data: Vec<u8>) -> Self {
+        Response { status: 200, body: String::new(), file: None, bytes: Some(Box::new((content_type, data))) }
     }
 
     /// `{"error": …}` with this status.
     pub fn error(status: u16, message: &str) -> Self {
-        Response { status, body: Json::Obj(vec![("error".into(), Json::text(message))]).write(), file: None }
+        Response { status, body: Json::Obj(vec![("error".into(), Json::text(message))]).write(), file: None, bytes: None }
     }
 
     /// "Leave it to the TypeScript": the app does the request itself on any answer but 200.

@@ -4,6 +4,7 @@ import { modelTurnFor } from "../model-turn.js";
 import type { ApiKeys } from "../api-keys.js";
 import type { KesherServices } from "../services.js";
 import { STREMIO_MANIFEST, StremioTaste } from "../stremio.js";
+import { kesherdSender } from "../kesherd-port.js";
 
 /**
  * Stremio: her taste (a Letterboxd export, ratings in KesherAI), recommendations by the chat model, and the addon
@@ -12,6 +13,7 @@ import { STREMIO_MANIFEST, StremioTaste } from "../stremio.js";
  */
 export async function stremioRoutes(app: FastifyInstance, s: KesherServices, keys: ApiKeys): Promise<void> {
   const taste = new StremioTaste(join(s.paths.root, "stremio"));
+  const fromKesherd = kesherdSender(s);
   const ask = async (system: string, user: string) => {
     const id = s.config.activeModels.chat;
     if (!id) throw Object.assign(new Error("Choose a chat model first (Models page)."), { statusCode: 409 });
@@ -72,6 +74,11 @@ export async function stremioRoutes(app: FastifyInstance, s: KesherServices, key
     const t = await taste.load();
     const p = [...t.picks.movie, ...t.picks.series, ...(t.picks.anime ?? [])].find((x) => x.id === req.params.id);
     if (!p?.poster || !/^https:\/\/(images\.metahub\.space|m\.media-amazon\.com|image\.tmdb\.org)\//.test(p.poster)) return reply.code(404).send({ error: "No poster." });
+    // kesherd (when on) fetches it: the address goes with the request, kesherd reads no file.
+    reply.header("cache-control", "private, max-age=86400");
+    const moved = await fromKesherd(req.url, reply, { "x-kesher-poster": p.poster }, 20_000);
+    if (moved) return moved;
+    reply.removeHeader("cache-control");
     const r = await fetch(p.poster, { redirect: "error", signal: AbortSignal.timeout(15_000) }).catch(() => undefined);
     const type = r?.headers.get("content-type") ?? "";
     if (!r?.ok || !/^image\/(jpeg|png|webp)/.test(type)) return reply.code(404).send({ error: "No poster." });

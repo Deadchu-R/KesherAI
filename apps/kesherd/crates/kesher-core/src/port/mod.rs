@@ -90,6 +90,11 @@ pub(super) fn header_path(head: &protocol::Request, name: &str) -> Option<PathBu
     head.header(name).and_then(|v| protocol::form_decode(&v.replace('+', "%2B"))).map(PathBuf::from).filter(|p| p.is_absolute())
 }
 
+/// A header's value, percent-encoded as `encodeURIComponent` writes it.
+pub(super) fn header_text(head: &protocol::Request, name: &str) -> Option<String> {
+    head.header(name).and_then(|v| protocol::form_decode(&v.replace('+', "%2B")))
+}
+
 /// The header the app names a folder it has already found and checked in.
 const FOLDER_HEADER: &str = "x-kesher-folder";
 
@@ -137,6 +142,14 @@ fn events_header(events: &[(String, Json)]) -> String {
 fn send(stream: &mut TcpStream, response: &Response, events: &[(String, Json)]) {
     let extra = events_header(events);
     let json = |status: u16, body: &str| json_response(status, body).replacen("\r\n", &format!("\r\n{extra}"), 1);
+    if let Some((content_type, data)) = response.bytes.as_deref() {
+        let head = format!("HTTP/1.1 200 OK\r\n{extra}Content-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n", data.len());
+        let _ = stream.set_write_timeout(Some(FILE_WRITE));
+        if stream.write_all(head.as_bytes()).is_ok() {
+            let _ = stream.write_all(data);
+        }
+        return;
+    }
     let Some(answer) = &response.file else {
         let _ = stream.write_all(json(response.status, &response.body).as_bytes());
         return;

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { cleanTriggers, pickFile, safeLoraFile, toLoras } from "./civitai.js";
 
 test("CivitAI LoRAs become cards with their trigger words; unsafe names and pictures are cleaned", () => {
@@ -39,4 +40,10 @@ test("helpers", () => {
   assert.equal(safeLoraFile("..."), "lora.safetensors");
   assert.equal(pickFile({ files: [{ name: "a.safetensors" }, { name: "b.safetensors", primary: true }] })?.name, "b.safetensors");
   assert.equal(cleanTriggers(new Array(30).fill(0).map((_, i) => `w${i}`)).length, 12);
+});
+
+/** The same cases as kesherd's port/civitai.rs. */
+test("kesherd's cards are these", async () => {
+  const cases = JSON.parse(await readFile(new URL("../../../apps/kesherd/crates/kesher-core/src/civitai-cases.json", import.meta.url), "utf8")) as { items: unknown; loras: unknown };
+  assert.deepEqual(toLoras(cases.items), cases.loras);
 });
