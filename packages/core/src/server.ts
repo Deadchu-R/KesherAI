@@ -23,6 +23,7 @@ import { loadEtaMemory } from "./task-eta.js";
 import { inboxEta } from "./hub-connector.js";
 import type { SessionsUsage } from "./claude-sessions-usage.js";
 import { kesherdDownloader } from "./kesherd-download.js";
+import { KesherdVoice } from "./kesherd-voice.js";
 import { askKesherdFor } from "./kesherd-port.js";
 import { kesherdTarget } from "./kesherd-probe.js";
 import { readSessionsUsageFast } from "./kesherd-sessions.js";
@@ -1898,6 +1899,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   if (options.kesherd) services.kesherd = options.kesherd;
   // New downloads go through kesherd while `kesherd.enabled` is on (docs/KESHERD.md, "The download run").
   downloads.external = kesherdDownloader(() => ({ config, paths, kesherd: services.kesherd }));
+  // The voice programs too, while it is on (docs/KESHERD.md, "The voice runs").
+  whisper.kesherd = new KesherdVoice(() => ({ config, paths, kesherd: services.kesherd }));
   // A log of model-API requests (who, which model, how long), shown in Settings.
   // preHandler (not onResponse) so streamed answers, which take over the reply, are logged too.
   app.addHook("preHandler", async (request, reply) => {
@@ -1920,6 +1923,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   });
   // Training models from KesherAI: a picture LoRA through ComfyUI's training nodes (training.ts).
   const voiceCloner = new VoiceCloner(join(paths.engines, "chatterbox"), async () => uvPath());
+  voiceCloner.kesherd = whisper.kesherd;
   const training = new Training({
     voice: async () => {
       const v = await voiceCloner.status();

@@ -31,6 +31,7 @@ fn accept(req: &Request) -> Reply {
             "storage-walk" => (None, result.map(|r| ("walk", r))),
             "drive-walk" => (None, result.map(|r| ("drives", r))),
             "download" => (None, result.map(|r| ("file", r))),
+            "whisper" | "voice-say" | "system-voice" | "voice-install" => (None, result.map(|r| ("voice", r))),
             _ => (result, None),
         };
         let mut answer = vec![

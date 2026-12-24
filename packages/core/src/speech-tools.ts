@@ -8,6 +8,7 @@ import type { ProviderConfig } from "@kesher/providers";
 import { detectWav, myLanguages, summarizeParts, transcribeInParts, type DetectEngine } from "./lang-detect.js";
 import { cloudTranscribe, type WhisperEngine } from "./whisper.js";
 import { findScenes } from "./video-cut.js";
+import type { KesherdVoice } from "./kesherd-voice.js";
 
 /**
  * Speech as tools for chats and agents:
@@ -44,6 +45,8 @@ export interface SpeechDeps {
   providers: () => ProviderConfig[];
   /** FFmpeg's program, downloaded the first time it is needed (videos, and audio types whisper cannot read). */
   ffmpeg?: () => Promise<string>;
+  /** The computer's own voice through kesherd, when the app has it (kesherd-voice.ts). */
+  kesherdVoice?: KesherdVoice;
 }
 
 /** What was detected for a recording: shown as "Detected: Hebrew" with a "transcribe again as …" choice. */
@@ -323,7 +326,8 @@ export function speechTools(d: SpeechDeps): AgentTool[] {
           await writeFile(join(ctx.workspace, `${name}.mp3`), Buffer.from(await res.arrayBuffer()));
           return { output: `Saved ${name}.mp3 (OpenAI voice${text.length > 4000 ? "; only the first 4000 characters" : ""}).`, files: [`${name}.mp3`] };
         }
-        const file = await systemVoice(text.slice(0, 50_000), join(ctx.workspace, name));
+        const said = text.slice(0, 50_000);
+        const file = (await d.kesherdVoice?.systemVoice(said, join(ctx.workspace, name))) ?? (await systemVoice(said, join(ctx.workspace, name)));
         return { output: `Saved ${basename(file)} (this computer's voice).`, files: [basename(file)] };
       },
     },
