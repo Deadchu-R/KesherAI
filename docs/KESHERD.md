@@ -1295,6 +1295,21 @@ line; the program is the llama-bench beside `engines.llamaServerPath` of the app
 `guard::readable` where it is taken), as the app's model folders are. The app falls back only when no run
 started; a lost run is an error. Not covered: a kesherd ended by force leaves llama-bench running until it is done.
 
+### The engine's programs (K61 to K63, K73; 24.12)
+With `kesherd.enabled` on, kesherd starts, watches and stops the programs of the local engine: llama-server (every
+engine the app makes, and the CPU pool's router), llama-bench, llama-fit-params and rpc-server (`engine_proc.rs`,
+`POST /v1/engine`, `GET /v1/engine`, `POST /v1/engine/stop`; the app's side is `kesherd-engine.ts`, one hook,
+`LlamaEngine.program`). The app keeps what decides: which model, the arguments, the health check, retries, the pool.
+- A request names a tool, not a program: the file of that name beside `engines.llamaServerPath`, inside `engines`.
+- Every argument is a flag of KesherAI's own with a checked value, or the same words the user saved in `config.json`
+  (`llamaServerArgs`, the model's `extra`). A model or other file must pass `guard::readable`. The environment a request
+  may add is the server's key and the chosen graphics cards.
+- Declined (400, another program, an older kesherd): the app starts it itself, as before. A start whose answer never
+  came is given up by its key first, so two never run.
+- kesherd stops a program with what it started when asked, when kesherd is told to stop, and when nobody asked about it
+  for two minutes. A kesherd that died or forgot a program: the app ends it. A kesherd ended by force on Windows with
+  the app gone too leaves it, and the next start's orphan reaper stops it.
+
 **Order:** read-only scans (model folders, K80's file parts), then downloads and install jobs, then programs
 (K61 to K68, K75, K78), then the running chats (K36 to K40).
 
