@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseTypeperfGpu } from "./gpu-watch.js";
+import { parseWinProcs } from "./llama-procs.js";
 import { sensorSources, useKesherdSensors } from "./kesherd-sensors.js";
 
 test("kesherd's sensor answers are read, and anything else is left to the app", async () => {
@@ -36,6 +37,15 @@ test("the open Unity editors are read, and an odd answer is left to the app", as
   const s = sensorSources(async () => '{"projects":["C:\\\\g\\\\My Game"],"unnamed":true}');
   assert.deepEqual(await s.unityEditors(), { projects: ["C:\\g\\My Game"], unnamed: true });
   for (const bad of [undefined, "{}", '{"projects":[1],"unnamed":false}', '{"projects":[]}']) assert.equal(await sensorSources(async () => bad).unityEditors(), undefined, String(bad));
+});
+
+test("the llama-server list reaches the app's own parser, and an odd answer is left to the app", async () => {
+  // What port/pc_watch.rs writes (its test has the same shape).
+  const answer = '{"servers":[{"ProcessId":10,"ParentProcessId":4,"WorkingSetSize":3145728,"PrivatePageCount":2097152,"CommandLine":"llama-server.exe -m x"}]}';
+  const text = await sensorSources(async () => answer).llamaServers();
+  assert.deepEqual(parseWinProcs(text!), [{ pid: 10, ppid: 4, rssMb: 3, privateMb: 2, cmd: "llama-server.exe -m x" }]);
+  assert.equal(await sensorSources(async () => '{"servers":[]}').llamaServers(), "[]", "none running: PowerShell is not asked");
+  for (const bad of [undefined, "{}", '{"servers":[{"ProcessId":10}]}', '{"servers":[null]}']) assert.equal(await sensorSources(async () => bad).llamaServers(), undefined, String(bad));
 });
 
 test("with kesherd.enabled off nothing is asked", async () => {

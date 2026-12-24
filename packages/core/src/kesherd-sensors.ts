@@ -7,6 +7,7 @@ import { setWindowsGpuSource } from "@kesher/downloads";
 import { setWindowsPowerSource, type PowerReading } from "./device-profile.js";
 import { setWindowsFullscreenSource } from "./heavy-app.js";
 import type { RunningProgram } from "./inbox-busy.js";
+import { setWindowsLlamaSource } from "./llama-procs.js";
 import { askKesherdFor } from "./kesherd-port.js";
 import { setProgramSource } from "./program-source.js";
 import { setUnitySource, type UnityProcesses } from "./unity-running.js";
@@ -56,6 +57,11 @@ export function sensorSources(ask: SensorAsk) {
       const ok = list.every((p) => p && typeof p === "object" && typeof (p as RunningProgram).name === "string" && ["pid", "cpuSec", "ramMb"].every((k) => ["number", "undefined"].includes(typeof (p as Record<string, unknown>)[k])) && ["string", "undefined"].includes(typeof (p as RunningProgram).path));
       return ok ? (list as RunningProgram[]) : undefined;
     },
+    /** The llama-server processes, as `parseWinProcs` reads them. */
+    llamaServers: async (): Promise<string | undefined> => {
+      const list = (await json(ask, "/api/pc/llama-servers"))?.servers;
+      return Array.isArray(list) && list.every((p) => p && Number.isInteger(p.ProcessId) && typeof p.CommandLine === "string") ? JSON.stringify(list) : undefined;
+    },
     /** The open Unity editors' projects. */
     unityEditors: async (): Promise<UnityProcesses | undefined> => {
       const v = await json(ask, "/api/pc/unity-editors");
@@ -76,6 +82,7 @@ export function useKesherdSensors(s: Pick<KesherServices, "config" | "paths" | "
   setWindowsPowerSource(sources.power);
   setWindowsGpuSource(sources.gpuList);
   setProgramSource(sources.programs);
+  setWindowsLlamaSource(sources.llamaServers);
   setUnitySource(sources.unityEditors);
   setWindowsFullscreenSource(sources.fullscreen);
   return sources;

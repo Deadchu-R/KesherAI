@@ -400,6 +400,9 @@ process's path, processor time and memory) and `/fullscreen` (the foreground win
 game watch, the Tasks page and the light profile otherwise start PowerShell for every 10 to 30 s. No program is run and
 the request names nothing. A protected process comes without what Windows will not say. Not run on Windows yet;
 `cargo test` in CI checks the list there.
+`GET /api/pc/llama-servers` (K129) is the same for `llama-procs.ts`'s `Win32_Process` query, which PC Health's cards and
+the orphan cleanup poll: ids, parents, memory and command lines, an `--api-key`'s value left out. One server that cannot
+be read declines the whole list, since the app stops orphans by it.
 `GET /api/pc/unity-editors` (K137) is the same for `unity-running.ts`'s PowerShell CIM query: only the project folders
 and whether an editor named none are answered, never a command line (Unity Hub puts an access token on it). One command
 line that cannot be read declines the whole answer.

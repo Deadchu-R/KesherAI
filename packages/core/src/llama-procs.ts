@@ -99,6 +99,16 @@ export function parsePsProcs(out: string): LlamaProc[] {
   return procs;
 }
 
+/** Another way to get Windows' list as `ConvertTo-Json` writes it; undefined from it means "read it yourself". */
+export type WinProcsSource = () => Promise<string | undefined>;
+
+let winSource: WinProcsSource | undefined;
+
+/** Sets (or removes) the source asked first on Windows (kesherd-sensors.ts). */
+export function setWindowsLlamaSource(next: WinProcsSource | undefined): void {
+  winSource = next;
+}
+
 /**
  * Lists every llama-server running now (Windows through Win32_Process, elsewhere through ps).
  *
@@ -108,6 +118,8 @@ export async function listLlamaServers(): Promise<LlamaProc[]> {
   const run = (file: string, args: string[]) =>
     new Promise<string>((done) => execFile(file, args, { windowsHide: true, timeout: 15_000, maxBuffer: 4 * 1024 * 1024 }, (err, out) => done(err ? "" : String(out))));
   if (process.platform === "win32") {
+    const given = await winSource?.().catch(() => undefined);
+    if (given !== undefined) return parseWinProcs(given);
     const ps = "Get-CimInstance Win32_Process -Filter \"Name='llama-server.exe'\" | Select-Object ProcessId,ParentProcessId,WorkingSetSize,PrivatePageCount,CommandLine | ConvertTo-Json -Compress";
     return parseWinProcs(await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", ps]));
   }
