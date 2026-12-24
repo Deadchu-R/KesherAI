@@ -1,12 +1,14 @@
 /**
  * A chat's turn run by kesherd with a local model (design D5 stage D, docs/KESHERD.md "Chat turns"): kesherd asks the
  * engine and decides what happens next; the session keeps the chat and runs every tool itself (agent
- * delegated-turn.ts). Only behind `kesherd.enabled`, only for a model server on this computer (llama.cpp, LM Studio,
- * Ollama and the like). Anything it cannot use is undefined, and the session runs the turn itself.
+ * delegated-turn.ts). Only behind `kesherd.enabled`, for a model server on this computer (llama.cpp, LM Studio,
+ * Ollama and the like) or an OpenAI-compatible cloud connection. A cloud call leaves kesherd only after the app has
+ * seen its messages and passed them through the privacy guard. Anything it cannot use is undefined, and the session
+ * runs the turn itself.
  */
 import type { DelegatedItem, DelegatedLink, TurnDelegate } from "@kesher/agent";
 import { OpenAICompatibleProvider, type ProviderRegistry, type ProviderToolChatRequest } from "@kesher/providers";
-import type { RerouteReason, ThinkingLevel } from "@kesher/shared";
+import type { AgentMessage, RerouteReason, ThinkingLevel } from "@kesher/shared";
 import { isLoopbackUrl, pickKesherd, type KesherdLink, type KesherdTarget } from "./kesherd-probe.js";
 import { noteWritingSpeed, toolRequestFor } from "./model-turn.js";
 import type { PersonaParams } from "./personas.js";
@@ -27,6 +29,13 @@ export interface KesherdTurnOptions {
   /** How long "silent" is (tests). */
   slowMs?: number;
   fetch?: typeof fetch;
+  /** What the app checks before every cloud call. Unset: a cloud model's turn runs in the app. */
+  cloud?: {
+    /** The privacy guard: the messages to send; throws when nothing may be sent. */
+    guard(messages: AgentMessage[]): AgentMessage[];
+    /** The chat is private (incognito): it runs in the app, whose rules decide. */
+    incognito(): boolean;
+  };
 }
 
 /** Each wait for the turn's next items, inside the request's limit. */
@@ -59,7 +68,7 @@ async function post(o: KesherdTurnOptions, path: string, body: unknown, stop?: A
  * Where the chat's next turn may run.
  *
  * @param o - Whether and where kesherd runs, and the chat's model.
- * @returns The delegate; undefined when this turn runs in the app (kesherd off, not a model server here).
+ * @returns The delegate; undefined when this turn runs in the app (kesherd off, a connection kesherd cannot ask).
  */
 export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
   if (!o.enabled) return undefined;
@@ -73,7 +82,27 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
   }
   const { provider, providerModelId } = found;
   const engine = provider.localEndpoint();
-  if (!engine) return undefined;
+  const cloud = !engine && o.cloud && !o.cloud.incognito() && provider.cloudEndpoint() ? o.cloud : undefined;
+  if (!engine && !cloud) return undefined;
+  // Still the same connection, allowed by business mode, and the chat not made private since.
+  const stillCloud = () => {
+    try {
+      return !!cloud && !cloud.incognito() && o.registry.resolve(o.modelId).provider === provider;
+    } catch {
+      return false;
+    }
+  };
+  // The answer to kesherd's `send`: what this call may carry, or nothing at all.
+  const allow = (messages: AgentMessage[]): unknown => {
+    try {
+      const endpoint = stillCloud() ? provider.cloudEndpoint() : undefined;
+      if (!endpoint) return { no: true };
+      return { messages: cloud!.guard(messages), ...(endpoint.apiKey ? { key: endpoint.apiKey } : {}) };
+    } catch {
+      // The app's own loop runs the same guard and shows its error.
+      return { no: true };
+    }
+  };
   let held: (() => void) | undefined;
   let watch: SlowWatch | undefined;
   // Whether the call under way has written anything.
@@ -89,6 +118,7 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
     // The silence counts from here, the wait for the engine included, as around the app's own call.
     watch = o.offer ? watchFirstWord(o.offer, o.slowMs) : undefined;
     held = await o.registry.enter(provider.id, signal);
+    if (!engine) return stillCloud() ? { llama: undefined } : undefined;
     const now = provider.localEndpoint();
     // The engine moved (restarted on another port) since the turn started: the app's own loop takes it from here.
     return now?.port === engine.port ? now : undefined;
@@ -100,6 +130,7 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
       watch?.word();
     },
     answered(chars, writeMs) {
+      if (cloud) provider.answeredOk();
       if (writeMs !== undefined) noteWritingSpeed(o.modelId, chars, writeMs);
     },
     failed(message) {
@@ -109,21 +140,33 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
       return !!(await enter(signal));
     },
     async start(spec) {
-      const started = await post(o, "/v1/turns", { ...spec, port: engine.port, ...(engine.localhost ? { localhost: true } : {}), ...(engine.apiKey ? { apiKey: engine.apiKey } : {}) });
+      // For the cloud only the connection's id: kesherd reads its address from the settings.
+      const where = engine ? { port: engine.port, ...(engine.localhost ? { localhost: true } : {}), ...(engine.apiKey ? { apiKey: engine.apiKey } : {}) } : { cloud: provider.id };
+      const started = await post(o, "/v1/turns", { ...spec, ...where });
       if (typeof started?.turn !== "number" || typeof started.key !== "string") return undefined;
       const at = { turn: started.turn, key: started.key };
       let ended = false;
       // Stop must not wait for the poll that is in flight.
       const stopped = new AbortController();
+      // An answer to `send` that waits until the session has taken the items that came with the question.
+      let waiting: unknown;
       const link: DelegatedLink = {
         async next(answer) {
-          let send = answer;
+          let send = answer ?? waiting;
+          waiting = undefined;
           while (!ended) {
             const got = await post(o, "/v1/turns/next", { ...at, wait: WAIT_SECONDS, ...(send === undefined ? {} : { answer: send }) }, stopped.signal);
             send = undefined;
             if (!got || !Array.isArray(got.items)) return undefined;
             ended = got.ended === true;
-            if (got.items.length) return got.items as DelegatedItem[];
+            const items = got.items as Array<Omit<DelegatedItem, "ask"> & { ask?: DelegatedItem["ask"] | { kind: "send"; messages?: AgentMessage[] } }>;
+            const asked = items.at(-1)?.ask;
+            if (asked?.kind === "send") {
+              items.pop();
+              send = allow(asked.messages ?? []);
+              if (items.length) waiting = send;
+            }
+            if (items.length) return items as DelegatedItem[];
           }
           return undefined;
         },

@@ -54,6 +54,7 @@ import { analyzeChatTool } from "./chat-stats.js";
 import { taskBoardTool } from "./task-board-tool.js";
 import { manageTasksTool } from "./task-manage-tool.js";
 import { modelTurnFor } from "./model-turn.js";
+import { guardMessages } from "./privacy-guard.js";
 import { answerInUserLanguage } from "./answer-language.js";
 import { ruleAllows } from "./approval-rules.js";
 import { targetOf } from "./approval-grants.js";
@@ -327,6 +328,10 @@ export class ConversationManager {
       thinking: () => this.deps.library.summary(chatId)?.thinking ?? "off",
       // Never offered for an incognito chat or an unattended run (freeOpts).
       offer: this.freeOpts(chatId).offer,
+      cloud: {
+        guard: (messages) => guardMessages(current, messages, { unattended: this.sessions.get(chatId)?.isUnattended === true }).messages,
+        incognito: () => !!this.deps.library.summary(chatId)?.incognito,
+      },
     });
   }
 

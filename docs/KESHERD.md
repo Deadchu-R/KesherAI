@@ -1421,8 +1421,8 @@ editors (one server per project, the one `initialize`, the 10-minute idle stop):
 ## Chat turns (D5 stage D, 24.12): the loop in kesherd, everything else in the app
 
 **The owner approved all of D5 on 24.12.** The first slice of the running chats: a turn with a model server on this
-computer (llama.cpp, LM Studio, Ollama and the like) may have its loop run in kesherd (`turns/`, `agent/run.rs`),
-behind `kesherd.enabled` (off by default).
+computer (llama.cpp, LM Studio, Ollama and the like), or with an OpenAI-compatible cloud connection, may have its loop
+run in kesherd (`turns/`, `agent/run.rs`), behind `kesherd.enabled` (off by default).
 
 - **kesherd:** asks the server on `127.0.0.1:<port>` (or `localhost`) at `/v1/chat/completions`, and decides what
   comes next (retries, nudges, the short sentence before the first tool, the step limit).
@@ -1431,18 +1431,30 @@ behind `kesherd.enabled` (off by default).
   writing speed, and runs every tool call with its own code. So permission rules, approval cards (PC, phone, hub),
   taint labels, hooks and events are the TypeScript's, not a copy. kesherd runs no program, reads and writes no file,
   and a request to it carries no path and no command (so there is nothing for `allowed_path` to check).
-- **Which servers:** an OpenAI-compatible connection that is not `cloud`, at `http://127.0.0.1|localhost:<port>/v1`,
-  with no headers besides the key.
+- **Which local servers:** an OpenAI-compatible connection that is not `cloud`, at
+  `http://127.0.0.1|localhost:<port>/v1`, with no headers besides the key.
+- **Which cloud connections** (`turns/cloud.rs`): OpenAI-compatible, `cloud`, no headers of its own, at `https` (or
+  `http` on this computer, a gateway). The app sends the connection's id; kesherd reads its address from the app's
+  `config.json` (409 and the app's own loop otherwise), sends through `providers/transport.rs`, and does not look the
+  address up in a request.
+- **Before every cloud call** kesherd asks `send` with the messages as it would send them, retries and nudges included.
+  The app (`core/kesherd-turns.ts`) answers with what its privacy guard passes and the key it uses now, or with
+  nothing: then nothing is sent, and the app's loop runs the same guard and shows its error. An incognito chat's turn
+  is never run there. The key is held for that one call; kesherd logs and stores neither it nor the messages.
+- **Errors** (401, a limit, a lost connection, a refused `reasoning_effort`) end the kesherd turn; the app's loop then
+  asks again itself, so key marks, limits, retries, retired models and the free-cloud pool stay the app's. The price
+  is one more request after such an error.
 - **No answer:** the turn waits (24 h at most), and nothing runs. Stop ends it, also while the model reads the prompt.
   When kesherd dies or refuses, or the model fails in a way the loop does not handle (a too long conversation, a
   dropped connection, a refused picture or `reasoning_effort`), the app's own loop goes on from where the chat stands;
   calls already run are not run again, and an answer already shown is kept, not asked for again.
-- **Stays in the app's loop:** cloud models, a team, the gate and small-turn models, live translation, stop hooks,
+- **Stays in the app's loop:** Anthropic, incognito cloud chats, the free-cloud pool, a team, the gate and small-turn models, live translation, stop hooks,
   debate, effort calibration, a taken free-cloud offer.
 - **Left different:** when kesherd is lost right after an answer is shown, a follow-up it would have added (a nudge,
   a rewrite) is skipped.
 - **Identity:** `kesherd-turns.test.ts` (with `KESHERD_BIN`): the same session against a scripted engine, with and
-  without kesherd: events, messages, request bodies, tools run, gate waits and approval cards are equal.
+  without kesherd: events, messages, request bodies, tools run, gate waits and approval cards are equal. For a cloud
+  connection also with secrets in the chat: what kesherd sends is what the app would, and the secret never leaves.
 
 ## K74, K43, K69, K100: what is left was looked at, not moved (24.12)
 The category 16 rows that wait for neither TLS nor more of D5 than downloads. Nothing was built.
