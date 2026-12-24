@@ -2342,6 +2342,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     // What the other side asked for and was not done yet, when it is lost: the calls of the last answer.
     let open: ToolCall[] = [];
     let finished = false;
+    // An answer already shown whose message has not come yet: kept if the other side is lost now, so the model is not
+    // asked for it (and it is not shown) a second time.
+    let unsaved: string | undefined;
     try {
       lost: for (;;) {
         signal.throwIfAborted();
@@ -2358,6 +2361,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
           } else if (item.message) {
             this.messages.push(item.message);
             if (item.message.role === "assistant") {
+              unsaved = undefined;
               this.lastSaid = item.message.content.trim();
               open = item.message.toolCalls ?? [];
               finished = !open.length;
@@ -2368,7 +2372,10 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
             if (e.type === "note" && typeof e.text === "string") {
               if (e.text.startsWith("This model does not support tools")) this.toolsUnsupported = true;
               this.push({ type: "note", text: e.text });
-            } else if (e.type === "assistant" && typeof e.text === "string") await this.delegatedAnswer(turn, e.text, open.length === 0, signal);
+            } else if (e.type === "assistant" && typeof e.text === "string") {
+              unsaved = e.text;
+              await this.delegatedAnswer(turn, e.text, open.length === 0, signal);
+            }
           } else if (item.reply) {
             const { reply, extra, waitMs, writeMs } = item.reply;
             delegate.answered(reply.text.length, writeMs);
@@ -2420,6 +2427,13 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       signal.removeEventListener("abort", stop);
       link.cancel();
       delegate.release();
+      // Stopped between the two: the shown answer stays in the conversation (without calls that never ran).
+      if (unsaved !== undefined && signal.aborted) this.messages.push({ role: "assistant", content: unsaved });
+    }
+    if (unsaved !== undefined) {
+      this.lastSaid = unsaved.trim();
+      this.messages.push({ role: "assistant", content: unsaved, ...(open.length ? { toolCalls: open } : {}) });
+      finished = !open.length;
     }
     // Lost on the way: what was already answered is not asked again, and calls not run yet run here.
     if (finished) {
