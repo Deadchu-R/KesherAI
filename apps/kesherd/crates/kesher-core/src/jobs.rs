@@ -11,14 +11,16 @@ use std::sync::mpsc::{self, RecvTimeoutError};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::download::device_name;
 use crate::pty;
 use crate::runs::Control;
 
-/// A name that is one plain file name of ours: ASCII letters, digits and `-`, then one of `extensions`.
+/// A name that is one plain file name of ours: ASCII letters, digits and `-` (no Windows device name), then one of
+/// `extensions`.
 pub fn plain_name<'a>(name: &'a str, extensions: &[&str]) -> Option<&'a str> {
     let (stem, ext) = name.rsplit_once('.')?;
     let ok = !stem.is_empty() && stem.len() <= 80 && stem.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-');
-    (ok && extensions.contains(&ext)).then_some(name)
+    (ok && !device_name(stem) && extensions.contains(&ext)).then_some(name)
 }
 
 /// How a program ended.
@@ -181,7 +183,7 @@ mod tests {
     #[test]
     fn only_a_plain_name_is_a_name() {
         assert_eq!(plain_name("a-1.wav", &["wav"]), Some("a-1.wav"));
-        for bad in ["a.mp3", "../a.wav", "a/b.wav", "a.b.wav", ".wav", "a", "a b.wav", "C:a.wav"] {
+        for bad in ["a.mp3", "../a.wav", "a/b.wav", "a.b.wav", ".wav", "a", "a b.wav", "C:a.wav", "nul.wav", "COM1.wav"] {
             assert_eq!(plain_name(bad, &["wav"]), None, "{bad}");
         }
     }
