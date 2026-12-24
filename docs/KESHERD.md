@@ -1431,12 +1431,26 @@ may have its loop run in kesherd (`turns/`, `agent/run.rs`), behind `kesherd.ena
 - **Identity:** `kesherd-turns.test.ts` (with `KESHERD_BIN`): the same session against a scripted engine, with and
   without kesherd: events, messages, request bodies, tools run and approval cards are equal.
 
+## The download list (K74, D5; 24.12)
+With `kesherd.enabled` on, kesherd owns the app's download list (`kesher-core::queue`, `POST /v1/downloads`): the order,
+the states and `downloads.json`, pause, resume (`.part`), range parts (`.part.json`, the app's format), the shared speed
+limit, slowing or pausing while the PC is busy, the hash check and Repair. The app is its client
+(`kesherd-downloads.ts`, the same methods as before).
+- **Fetched by kesherd** (over `rustls`, `net::https`): a catalog address into one of the model folders, only where the
+  guard lets the `download` run write, and only when no file is there. The Hugging Face token is kept in memory and sent
+  to `huggingface.co` only.
+- **Fetched by the app, still in kesherd's list:** everything else (engines, other folders, other addresses such as
+  CivitAI). kesherd says which to fetch and at what speed; the app reports how it goes.
+- **One writer:** a system lock (`<app>/kesherd/downloads.lock`) is held with the list. An app that does not follow for
+  20 s loses it: kesherd stops every transfer, saves and lets go. The app takes the list back itself only after that
+  (25 s without an answer, or a refused `take` for that long).
+- **Fallback:** off, not running or refused: the app's own queue, as before. The file is the same both ways.
+- **Differences:** Repair of a file kesherd fetched downloads it whole (no ranges of holes). No system proxy.
+
 ## K74, K43, K69, K100: what is left was looked at, not moved (24.12)
 The category 16 rows that wait for neither TLS nor more of D5 than downloads. Nothing was built.
-- **K74, downloads:** the queue and its list live in `DownloadManager`. Requests with a Hugging Face token, resuming, a
-  speed limit and files in parts stay in TypeScript, so kesherd cannot be the one owner of the queue, and a second
-  copy could disagree with it. The transfer itself already has its run ("The download run"). The other routes ask the
-  hub (HTTPS), the engines or the hardware, or are one `statfs` or one setting.
+- **K74, downloads:** the queue moved ("The download list" above). The other routes of the row ask the hub (HTTPS), the
+  engines or the hardware, or are one `statfs` or one setting.
 - **K43, a chat's files:** the reads are moved. Uploads and writes go into a folder the app, its agent and its
   programs write too. Measured: a 256 MB upload in 16 MB pieces (`saveUploadPiece`), 970 ms, longest event-loop stall
   27 ms, so a move gains nothing and adds a second write path into the user's files.

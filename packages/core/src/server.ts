@@ -25,6 +25,7 @@ import { loadEtaMemory } from "./task-eta.js";
 import { inboxEta } from "./hub-connector.js";
 import type { SessionsUsage } from "./claude-sessions-usage.js";
 import { kesherdDownloader } from "./kesherd-download.js";
+import { KesherdDownloads } from "./kesherd-downloads.js";
 import { KesherdVoice } from "./kesherd-voice.js";
 import { askClosedChat } from "./kesherd-closed-chat.js";
 import { askKesherdFor } from "./kesherd-port.js";
@@ -41,7 +42,6 @@ import { clearCodeIntelCache } from "@kesher/agent";
 import { lastValue } from "./last-value.js";
 import { ensureMemoryWatchdog, registerCache } from "./memory-watchdog.js";
 import { BUILT_IN_FACTORIES, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
-import { DownloadManager } from "@kesher/downloads";
 import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, inAutonomousWindow, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL, taskSensitivity } from "@kesher/shared";
 import type { HelperRunInfo, WaitItem } from "@kesher/shared";
 import { privacyContext } from "./privacy-guard.js";
@@ -294,7 +294,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const injectRef: { app?: { inject: (o: { method: "POST"; url: string; payload: unknown; remoteAddress: string; headers: Record<string, string> }) => Promise<{ statusCode: number; json: () => unknown }> } } = {};
 
   const registry = new ProviderRegistry();
-  const downloads = new DownloadManager(config.maxConcurrentDownloads);
+  const downloads = new KesherdDownloads(config.maxConcurrentDownloads);
   for (const factory of BUILT_IN_FACTORIES) registry.registerFactory(factory);
   // Free cloud helpers (Groq, OpenRouter :free, Cloudflare, Mistral, Zhipu): keys the user enters, rate-limit aware, never paid.
   registry.registerFactory(freeCloudFactory);
@@ -2172,6 +2172,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // Unfinished downloads come back after the app was closed and opened (downloads.json; running ones start again from
   // their .part files, paused ones wait for Resume). A Hugging Face download gets the current token, never one from the file.
   downloads.headersFor = (req) => (req.hub && config.huggingFaceToken ? { authorization: `Bearer ${config.huggingFaceToken}` } : undefined);
+  // With `kesherd.enabled` on, kesherd holds this list and the app is its client (docs/KESHERD.md, "The download list").
+  downloads.useKesherd({ options: () => kesherdStore(), dataDir: paths.root, token: () => config.huggingFaceToken });
   void downloads.restore(join(paths.root, "downloads.json")).catch(() => 0);
   app.addHook("onClose", async () => downloads.flush());
 

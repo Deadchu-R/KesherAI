@@ -77,6 +77,9 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/v1/engine", &[]),
     ("POST", "/v1/engine", &[]),
     ("POST", "/v1/engine/stop", &[]),
+    // The download list. A destination in a request is only kept as text; the queue itself asks `may_queue` before it
+    // writes one, and leaves every other to the app.
+    ("POST", "/v1/downloads", &[]),
     ("GET", "/v1/folder-search", &[Query("root")]),
     ("GET", "/v1/code-search", &[Query("root")]),
     ("GET", "/v1/code-intel", &[Query("root"), Query("under")]),
@@ -496,6 +499,12 @@ impl Guard {
             }
         }
     }
+}
+
+/// Whether the download queue may write `path` under the folder `root` names: the rule of the `download` run.
+pub(crate) fn may_queue(app: &Path, root: &str, path: &str) -> bool {
+    let body = Json::Obj(vec![("root".into(), Json::text(root)), ("path".into(), Json::text(path))]);
+    Guard::load(Some(app)).may_download(&body)
 }
 
 /// Whether a request may name `path`, for the code that opens it: under an allowed folder of the app, links followed,

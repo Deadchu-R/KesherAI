@@ -484,6 +484,14 @@ export interface KesherdEngineStop {
   stopped: boolean;
 }
 
+/**
+ * `POST /v1/downloads`. The app's download list while kesherd owns it. {"op": "take"} loads <app>/downloads.json and
+ * holds it; follow (since, wait, settings, reports) answers {version, jobs, fetch} and keeps the lease; add ({id,
+ * req}), act ({id, act}) and release. kesherd writes only the files its guard lets a download write (the app's model
+ * folders, never one that is there); fetch names the downloads the app fetches itself. 409 when the list is not held.
+ */
+export type KesherdDownloads = Record<string, never>;
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -539,6 +547,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "engine", method: "GET", path: "/v1/engine", query: { id: "string", after: "string", wait: "string" }, response: { state: "string", code: "number", chunks: [{ err: "boolean", text: "string" }], next: "number" } },
   { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
+  { id: "downloads", method: "POST", path: "/v1/downloads", response: {  } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -818,4 +827,14 @@ export function isKesherdEngineStart(v: unknown): v is KesherdEngineStart {
  */
 export function isKesherdEngineStop(v: unknown): v is KesherdEngineStop {
   return hasShape(v, { stopped: "boolean" });
+}
+
+/**
+ * Whether a parsed `POST /v1/downloads` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdDownloads(v: unknown): v is KesherdDownloads {
+  return hasShape(v, {  });
 }
