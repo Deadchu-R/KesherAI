@@ -236,6 +236,17 @@ export function parseWinBattery(text: string): PowerReading {
 const run = (cmd: string, args: string[]) =>
   new Promise<string>((resolve, reject) => execFile(cmd, args, { timeout: 5000, windowsHide: true }, (e, out) => (e ? reject(e) : resolve(String(out)))));
 
+let windowsPower: (() => Promise<PowerReading | undefined>) | undefined;
+
+/**
+ * A cheaper reading of Windows' power state, tried before PowerShell (kesherd-sensors.ts).
+ *
+ * @param source - Resolves undefined when it has none; no argument: only PowerShell.
+ */
+export function setWindowsPowerSource(source?: () => Promise<PowerReading | undefined>): void {
+  windowsPower = source;
+}
+
 /** Reads the power state of this computer for its platform; undefined when it cannot. */
 async function readPowerNow(platform: NodeJS.Platform): Promise<PowerReading | undefined> {
   if (platform === "linux") {
@@ -246,7 +257,7 @@ async function readPowerNow(platform: NodeJS.Platform): Promise<PowerReading | u
     return parseLinuxPower(supplies);
   }
   if (platform === "darwin") return parsePmset(await run("pmset", ["-g", "batt"]));
-  if (platform === "win32") return parseWinBattery(await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "(Get-CimInstance Win32_Battery).BatteryStatus"]));
+  if (platform === "win32") return (await windowsPower?.().catch(() => undefined)) ?? parseWinBattery(await run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "(Get-CimInstance Win32_Battery).BatteryStatus"]));
   return undefined;
 }
 

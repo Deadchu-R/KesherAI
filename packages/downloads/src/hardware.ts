@@ -101,8 +101,22 @@ async function windowsGpus(): Promise<HardwareInfo["gpus"]> {
   return cards ?? [];
 }
 
+let windowsGpuSource: (() => Promise<string | undefined>) | undefined;
+
+/**
+ * A cheaper reading of Windows' display adapters, tried before PowerShell (core's kesherd-sensors.ts).
+ *
+ * @param source - Resolves the script's `name|memory|id` lines, or undefined when it has none; no argument: only
+ *   PowerShell.
+ */
+export function setWindowsGpuSource(source?: () => Promise<string | undefined>): void {
+  windowsGpuSource = source;
+}
+
 /** AMD and Intel cards on Windows, from the display driver's registry entries (their real memory size). */
 async function readWindowsGpus(): Promise<HardwareInfo["gpus"] | undefined> {
+  const lines = await windowsGpuSource?.().catch(() => undefined);
+  if (lines !== undefined) return parseWindowsGpus(lines);
   const script =
     "Get-ItemProperty 'HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\0*' -ErrorAction SilentlyContinue | " +
     "ForEach-Object { '{0}|{1}|{2}' -f $_.DriverDesc, $_.'HardwareInformation.qwMemorySize', $_.MatchingDeviceId }";

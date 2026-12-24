@@ -15,7 +15,8 @@ import type { GpuGuard } from "../gpu-guard.js";
 import { LlamaEngine } from "../llamacpp.js";
 import type { CpuRole } from "../cpu-pool.js";
 import type { GameWatch } from "../game-watch.js";
-import { GpuReader } from "../gpu-watch.js";
+import { GpuReader, realCounters } from "../gpu-watch.js";
+import { useKesherdSensors } from "../kesherd-sensors.js";
 import { heavyHits, LightProfile, readFullscreen, resolveThresholds, type HeavySnapshot } from "../heavy-app.js";
 import { sumByProgram, UsageTracker } from "../proc-usage.js";
 import { GameSignal } from "../game-signal.js";
@@ -41,7 +42,10 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
   // The graphics rule's reader: nvidia-smi (pmon), at most every 10 s, only while the light profile is on.
   const priority = new PriorityHold(() => guard.ownPids());
   const usageTracker = new UsageTracker(cpus().length);
-  const gpuReader = new GpuReader({ names: () => games.programPids(), ownPids: () => guard.ownPids() });
+  // Windows with kesherd on: the graphics counters, the card list and the battery come from it, without PowerShell.
+  const sensors = useKesherdSensors(services);
+  const counters = process.platform === "win32" ? { counters: async () => (await sensors.gpuCounters()) ?? realCounters() } : {};
+  const gpuReader = new GpuReader({ names: () => games.programPids(), ownPids: () => guard.ownPids(), ...counters });
   // "A game is running" (game-signal.ts): the light profile writes it, the guard, the watchdog, the CPU pool and the
   // inbox read it. Made in server.ts with the same game watch; one here only when it was not.
   const signal = (services.gameSignal ??= new GameSignal(Date.now, games));

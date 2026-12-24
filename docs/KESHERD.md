@@ -345,6 +345,12 @@ tells anything yet, and no `onEvent` is set.
 - A plugin page's saved value (K92): `GET /api/plugins/:id/storage/:key` (`port/plugin_storage.rs`).
 Identity tests: `packages/core/src/kesherd-port-bytes.test.ts` and `kesherd-settings.test.ts` (with `KESHERD_BIN`).
 
+## Windows' sensors (`/api/pc/…`, `port/sensors.rs`)
+Not routes of the app's server: `GET /api/pc/power` (`GetSystemPowerStatus`), `/gpu-list` (the display adapters from the
+registry) and `/gpu-counters` (PDH's `GPU Process Memory` and `GPU Engine` 3D, one second apart), by `extern`
+declarations. The app (`packages/core/src/kesherd-sensors.ts`) asks before starting PowerShell or `typeperf`, only with
+`kesherd.enabled`; elsewhere than Windows and on any failure they decline. Not run on Windows yet.
+
 ## Reading one Unity scene (K69)
 `GET /api/unity/scene` (`unity/`: `yaml.rs` is `unity-prefabs.ts`, `scene.rs` is `unity-scene.ts`, `project.rs` the
 reading half of `routes/unity-scene.ts`), with the app's limits and its two "not read in time" answers. kesherd keeps its
