@@ -8,6 +8,7 @@ use crate::disk_index;
 use crate::drive_walk;
 use crate::download::{self, Curl};
 use crate::dupes;
+use crate::games::engine_run;
 use crate::json::Value;
 use crate::media_prep;
 use crate::model_files;
@@ -93,6 +94,15 @@ fn start(body: &[u8], app: Option<&Path>) -> (u16, String) {
             Ok(job) => RUNS.start("models-move", move |control| model_files::run_move(&job, control)),
             Err(message) => return (400, error_body(message)),
         },
+        // An engine's editor with no window, found and called by kesherd itself (docs/KESHERD.md, "Game engines").
+        Some(kind @ ("godot-script" | "unreal-headless")) => {
+            let Some(app) = app.map(Path::to_path_buf) else { return (400, error_body("this kesherd has no app data folder")) };
+            let kind = if kind == "godot-script" { "godot-script" } else { "unreal-headless" };
+            match engine_run::parse(kind, &body) {
+                Ok(job) => RUNS.start(kind, move |control| Some(engine_run::run(&job, &app, &|| control.cancelled()))),
+                Err(message) => return (400, error_body(message)),
+            }
+        }
         // The voice programs and the voice engine's setup (docs/KESHERD.md, "The voice runs").
         Some(named) => {
             let Some(kind) = ["whisper", "voice-say", "system-voice", "voice-install"].into_iter().find(|k| *k == named) else {

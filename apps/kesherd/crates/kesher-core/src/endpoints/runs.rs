@@ -35,6 +35,7 @@ fn accept(req: &Request) -> Reply {
             "calibrate-bench" => (None, result.map(|r| ("bench", r))),
             "media-prep" => (None, result.map(|r| ("prep", r))),
             "models-delete" | "models-move" => (None, result.map(|r| ("files", r))),
+            "godot-script" | "unreal-headless" => (None, result.map(|r| ("engine", r))),
             _ => (result, None),
         };
         let mut answer = vec![

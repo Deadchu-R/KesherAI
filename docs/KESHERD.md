@@ -916,7 +916,7 @@ The TLS set was the only approval the port really needed.
 | K136 | 1 | TLS (downloads) | download jobs (D5) |
 | K137 | 1.5 | - | which editors run is read by kesherd on Windows; asking Unity and the queue's sync (running Unity, D5) and the live window. The graph operations, saved copies and the queue with Unity closed are built (`games/vs_ops.rs`, `games/unity_graphs.rs`), not yet used by the app |
 | K139 | 1 | - | unity-fast.ts's warm editor and link: a running program (D5). Its other parts and unity-hub.ts are built (`games/unity_fast.rs`, `games/unity_hub.rs`), not yet used by the app |
-| K141 | 0.5 | - | play: a headless test run is a program (D5). The page's changes with the editor closed (queue, undo, redo) are built in `games/unreal_pages.rs`, not yet used by the app |
+| K141 | 0.5 | - | play: the headless test run is in kesherd (24.12, "Game engines"). The page's changes with the editor closed (queue, undo, redo) are built in `games/unreal_pages.rs`, not yet used by the app |
 
 **K137, K139, K141 (24.12): what stays and why.** What is left of each starts or talks to a program that stays
 running: the Unity CLI and the queue's sync (K137), the warm batch editor and its loopback link (`unity-fast.ts`,
@@ -1415,6 +1415,14 @@ Behind `kesherd.enabled`; on anything but an answer the app does the work itself
   of kesherd; Unreal only on Windows and only while the user pointed to no folder of their own. Unity's list is served
   but the app still looks itself (`findUnityEditors` answers at once). Checked on made-up install trees
   (`tests/games_engine_find.rs`, `kesherd-engines.test.ts`).
+- **Headless runs** (`POST /v1/runs`, `games/engine_run.rs`, `games/headless.rs`): `godot-script` (godot_run_script)
+  and `unreal-headless` (graph commands and play tests with Unreal closed). The app asks only after its own approval or
+  the person's tap, and after its check that no editor has the project open. The request names a project under an
+  allowed folder; kesherd finds the editor and builds the command line, with no shell and without its token. The app
+  runs it itself only when kesherd says nothing was started; a run that was lost is a failed one, never run twice.
+  Unreal runs were not tried against a real engine (no Windows here): the commands are tested on made-up trees.
+- **Still in the app:** godot_new_project and godot_capture (they write files the request would have to name), Unity's
+  warm batch editor and Play Mode test (a program that stays running), Unreal Python, builds and packaging.
 
 ## Chat turns (D5 stage D, 24.12): the loop in kesherd, everything else in the app
 

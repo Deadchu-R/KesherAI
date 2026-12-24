@@ -266,6 +266,8 @@ const RUNS: &[(&str, &[&str])] = &[
     // `model_files` holds them to the app's models folder and the folders `config.json` lists.
     ("models-delete", &["path"]),
     ("models-move", &["from"]),
+    ("godot-script", &["project"]),
+    ("unreal-headless", &["project"]),
     ("whisper", &[]),
     ("voice-say", &[]),
     ("system-voice", &[]),
