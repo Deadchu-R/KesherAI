@@ -48,8 +48,8 @@ test("works item by item on its own branch, checks, commits, and ends when done"
   const r = await sw.start({ repo, goal: "add a parser", check: "pnpm test", hours: 1 });
   assert.match(r.branch, /^kesher-self\/\d{12}$/);
   await sw.settled();
-  const wt = git.find((a) => a[0] === "worktree")!;
-  assert.deepEqual(wt.slice(0, 4), ["worktree", "add", "-b", r.branch]);
+  const wt = git.find((a) => a.includes("worktree"))!;
+  assert.deepEqual(wt.slice(0, 6), ["-c", "core.longpaths=true", "worktree", "add", "-b", r.branch]);
   assert.match(r.worktree, /repo-self-work[\\/]\d{12}$/, "a separate folder next to the project");
   assert.equal(git.filter((a) => a[0] === "commit").length, 3);
   assert.ok(!git.some((a) => a[0] === "push" || a[0] === "merge"), "never pushes or merges");
