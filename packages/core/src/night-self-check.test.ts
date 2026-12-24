@@ -72,7 +72,17 @@ describe("NightSelfCheck", () => {
     assert.deepEqual(a.calls, ["ghostcli:q1"]);
     const b = setup([quota], { claudeIdle: async () => false, providerOpen: (_id, to) => open.has(to), sensitive: () => true });
     await b.check.tick();
-    assert.deepEqual(b.calls, ["local:q1"]);
+    assert.deepEqual(b.calls, []);
+  });
+
+  test("a security or private-data task stuck on quota goes only to Claude Code", async () => {
+    const quota = task({ id: "s1", status: "deferred-quota", retryAt: NIGHT_MS + 3_600_000, runBy: "ghostcli" });
+    const others = setup([quota], { providerOpen: (_id, to) => to !== "claude", claudeIdle: async () => false, sensitive: () => true });
+    await others.check.tick();
+    assert.deepEqual(others.calls, [], "never OpenCode Go, Codex or another service");
+    const busy = setup([quota], { providerOpen: () => true, claudeIdle: async () => false, sensitive: () => true });
+    await busy.check.tick();
+    assert.deepEqual(busy.calls, ["claude:s1"], "queued behind a busy Claude Code");
   });
 
   test("a task that waited hours for Run on Antigravity moves to an open provider", async () => {
