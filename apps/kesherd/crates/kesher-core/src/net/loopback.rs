@@ -6,6 +6,7 @@ use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
 use std::io::{ErrorKind, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use crate::websocket::{accept_key, base64};
@@ -126,15 +127,31 @@ impl Loopback {
     /// The same, with the body handed over as it arrives (an event stream); `on` returning false ends the call with an
     /// error. The answer's `body` is empty.
     pub fn stream(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8], limits: Limits, on: &mut dyn FnMut(&[u8]) -> bool) -> Result<HttpResponse, String> {
+        self.stream_with(method, path, headers, body, limits, None, on)
+    }
+
+    /// [`Self::stream`] that also ends soon after `stop` is set, while nothing is coming.
+    #[allow(clippy::too_many_arguments)]
+    pub fn stream_until(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8], limits: Limits, stop: &AtomicBool, on: &mut dyn FnMut(&[u8]) -> bool) -> Result<HttpResponse, String> {
+        self.stream_with(method, path, headers, body, limits, Some(stop), on)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn stream_with(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8], limits: Limits, stop: Option<&AtomicBool>, on: &mut dyn FnMut(&[u8]) -> bool) -> Result<HttpResponse, String> {
         let mut head = self.head(method, path, headers)?;
         if !body.is_empty() || method == "POST" || method == "PUT" {
             head.push_str(&format!("Content-Length: {}\r\n", body.len()));
         }
         head.push_str("Connection: close\r\n\r\n");
         let deadline = Instant::now() + limits.timeout;
-        let mut wire = Wire { stream: self.connect(deadline)?, buf: Vec::new(), deadline };
+        let mut wire = Wire { stream: self.connect(deadline)?, buf: Vec::new(), deadline, stop };
         wire.send(head.as_bytes())?;
         wire.send(body)?;
+        // Read without blocking, so a stop is seen while the other side is silent. Not a read timeout: after one,
+        // Windows leaves a socket in an unknown state.
+        if stop.is_some() {
+            wire.stream.set_nonblocking(true).map_err(|e| e.to_string())?;
+        }
         let response = wire.response_head()?;
         if method == "HEAD" || matches!(response.status, 100..=199 | 204 | 304) {
             return Ok(response);
@@ -170,7 +187,7 @@ impl Loopback {
         let mut head = self.head("GET", path, headers)?;
         head.push_str(&format!("Upgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {key}\r\n\r\n"));
         let deadline = Instant::now() + limits.timeout;
-        let mut wire = Wire { stream: self.connect(deadline)?, buf: Vec::new(), deadline };
+        let mut wire = Wire { stream: self.connect(deadline)?, buf: Vec::new(), deadline, stop: None };
         wire.send(head.as_bytes())?;
         let response = wire.response_head()?;
         if response.status != 101 || response.header("sec-websocket-accept") != Some(accept_key(&key).as_str()) {
@@ -195,13 +212,15 @@ fn left(deadline: Instant) -> Result<Duration, String> {
 
 /// A connection, what was read and not used yet, and when the call gives up.
 #[derive(Debug)]
-struct Wire {
+struct Wire<'a> {
     stream: TcpStream,
     buf: Vec<u8>,
     deadline: Instant,
+    /// Set for a stoppable read; the socket is then non-blocking.
+    stop: Option<&'a AtomicBool>,
 }
 
-impl Wire {
+impl Wire<'_> {
     fn send(&mut self, bytes: &[u8]) -> Result<(), String> {
         self.stream.set_write_timeout(Some(left(self.deadline)?)).map_err(|e| e.to_string())?;
         self.stream.write_all(bytes).map_err(|e| format!("could not send: {e}"))
@@ -211,6 +230,9 @@ impl Wire {
     fn fill(&mut self) -> Result<bool, String> {
         let mut chunk = [0u8; 8192];
         loop {
+            if self.stop.is_some_and(|stop| stop.load(Ordering::Relaxed)) {
+                return Err("Stopped.".into());
+            }
             self.stream.set_read_timeout(Some(left(self.deadline)?)).map_err(|e| e.to_string())?;
             match self.stream.read(&mut chunk) {
                 Ok(n) => {
@@ -218,6 +240,7 @@ impl Wire {
                     return Ok(n > 0);
                 }
                 Err(e) if e.kind() == ErrorKind::Interrupted => {}
+                Err(e) if e.kind() == ErrorKind::WouldBlock && self.stop.is_some() => std::thread::sleep(Duration::from_millis(10)),
                 Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => return Err("too slow".into()),
                 Err(e) => return Err(format!("could not read: {e}")),
             }
@@ -300,7 +323,7 @@ pub enum Message {
 /// An open WebSocket.
 #[derive(Debug)]
 pub struct Socket {
-    wire: Wire,
+    wire: Wire<'static>,
     limits: Limits,
 }
 
@@ -438,6 +461,29 @@ mod tests {
             assert!(at.request("GET", "/", &[], b"", limits).is_err(), "{answer}");
             server.join().unwrap();
         }
+    }
+
+    #[test]
+    fn a_stop_ends_a_silent_answer_at_once() {
+        let (at, server) = fake(|s| {
+            read_until(s, b"\r\n\r\n");
+            s.write_all(b"HTTP/1.1 200 OK\r\n\r\n").unwrap();
+            // Silent until the other side closes.
+            let mut rest = [0u8; 8];
+            while s.read(&mut rest).is_ok_and(|n| n > 0) {}
+            Vec::new()
+        });
+        let stop = std::sync::Arc::new(AtomicBool::new(false));
+        let set = stop.clone();
+        thread::spawn(move || {
+            thread::sleep(Duration::from_millis(100));
+            set.store(true, Ordering::Relaxed);
+        });
+        let began = Instant::now();
+        let limits = Limits { timeout: Duration::from_secs(60), max: 64 };
+        assert!(at.stream_until("GET", "/", &[], b"", limits, &stop, &mut |_| true).is_err());
+        assert!(began.elapsed() < Duration::from_secs(5));
+        server.join().unwrap();
     }
 
     #[test]
