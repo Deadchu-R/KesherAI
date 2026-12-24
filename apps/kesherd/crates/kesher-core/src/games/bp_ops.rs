@@ -14,27 +14,27 @@ fn data() -> &'static Value {
     DATA.get_or_init(|| Value::parse(include_str!("bp_common.json")).expect("bp_common.json is JSON"))
 }
 
-fn items(v: Option<&Value>) -> &[Value] {
+pub(super) fn items(v: Option<&Value>) -> &[Value] {
     match v {
         Some(Value::Arr(items)) => items,
         _ => &[],
     }
 }
 
-fn str_of<'a>(v: &'a Value, key: &str) -> &'a str {
+pub(super) fn str_of<'a>(v: &'a Value, key: &str) -> &'a str {
     v.get(key).and_then(Value::as_str).unwrap_or_default()
 }
 
-fn text(s: impl Into<String>) -> Value {
+pub(super) fn text(s: impl Into<String>) -> Value {
     Value::text(s)
 }
 
-fn object(members: Vec<(&str, Value)>) -> Value {
+pub(super) fn object(members: Vec<(&str, Value)>) -> Value {
     Value::Obj(members.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 
 /// `o[key] = value`.
-fn set(o: &mut Value, key: &str, value: Value) {
+pub(super) fn set(o: &mut Value, key: &str, value: Value) {
     if let Value::Obj(members) = o {
         match members.iter_mut().find(|(k, _)| k == key) {
             Some(member) => member.1 = value,
@@ -44,7 +44,7 @@ fn set(o: &mut Value, key: &str, value: Value) {
 }
 
 /// `delete o[key]`.
-fn remove(o: &mut Value, key: &str) {
+pub(super) fn remove(o: &mut Value, key: &str) {
     if let Value::Obj(members) = o {
         members.retain(|(k, _): &(String, Value)| k != key);
     }
@@ -57,7 +57,7 @@ fn member<'a>(o: &'a mut Value, key: &str) -> Option<&'a mut Value> {
     }
 }
 
-fn list<'a>(o: &'a mut Value, key: &str) -> Option<&'a mut Vec<Value>> {
+pub(super) fn list<'a>(o: &'a mut Value, key: &str) -> Option<&'a mut Vec<Value>> {
     match member(o, key) {
         Some(Value::Arr(items)) => Some(items),
         _ => None,
@@ -65,7 +65,7 @@ fn list<'a>(o: &'a mut Value, key: &str) -> Option<&'a mut Vec<Value>> {
 }
 
 /// `String(v)`.
-fn js_string(v: &Value) -> String {
+pub(super) fn js_string(v: &Value) -> String {
     match v {
         Value::Null => "null".into(),
         Value::Bool(b) => b.to_string(),
@@ -77,16 +77,16 @@ fn js_string(v: &Value) -> String {
 }
 
 /// `v ?? …`: absent and `null` are the same.
-fn given<'a>(o: &'a Value, key: &str) -> Option<&'a Value> {
+pub(super) fn given<'a>(o: &'a Value, key: &str) -> Option<&'a Value> {
     o.get(key).filter(|v| **v != Value::Null)
 }
 
 /// `String(o[key] ?? fallback)`.
-fn string_or(o: &Value, key: &str, fallback: &str) -> String {
+pub(super) fn string_or(o: &Value, key: &str, fallback: &str) -> String {
     given(o, key).map_or_else(|| fallback.to_string(), js_string)
 }
 
-fn truthy(v: Option<&Value>) -> bool {
+pub(super) fn truthy(v: Option<&Value>) -> bool {
     match v {
         None | Some(Value::Null) => false,
         Some(Value::Bool(b)) => *b,
@@ -117,7 +117,7 @@ fn number_of_text(s: &str) -> f64 {
 }
 
 /// `Number(v ?? …) || fallback`.
-fn number_or(v: Option<&Value>, fallback: f64) -> f64 {
+pub(super) fn number_or(v: Option<&Value>, fallback: f64) -> f64 {
     let n = match v {
         None | Some(Value::Null) => 0.0,
         Some(Value::Bool(b)) => f64::from(u8::from(*b)),
@@ -257,7 +257,7 @@ fn exec_out() -> Value {
 }
 
 /// "PrintString" → "Print String".
-fn spaced(s: &str) -> String {
+pub(super) fn spaced(s: &str) -> String {
     let mut out = String::new();
     let mut last = ' ';
     for c in s.replace('_', " ").chars() {
@@ -380,7 +380,7 @@ fn word(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
-fn key(node: &str, pin: &str) -> String {
+pub(super) fn key(node: &str, pin: &str) -> String {
     format!("{node}:{pin}")
 }
 
@@ -388,12 +388,12 @@ fn split(link: &str) -> (&str, &str) {
     link.split_once(':').unwrap_or(("", link))
 }
 
-fn links(pin: &Value) -> Vec<String> {
+pub(super) fn links(pin: &Value) -> Vec<String> {
     items(pin.get("links")).iter().map(js_string).collect()
 }
 
 /// Sets a pin's wires, leaving none as no member.
-fn set_links(pin: &mut Value, mut wires: Vec<String>) {
+pub(super) fn set_links(pin: &mut Value, mut wires: Vec<String>) {
     let mut seen = HashSet::new();
     wires.retain(|w| seen.insert(w.clone()));
     if wires.is_empty() {
@@ -404,13 +404,13 @@ fn set_links(pin: &mut Value, mut wires: Vec<String>) {
 }
 
 /// A place of a pin: its node's and its own.
-type At = (usize, usize);
+pub(super) type At = (usize, usize);
 
-fn pin_at(nodes: &[Value], (n, p): At) -> &Value {
+pub(super) fn pin_at(nodes: &[Value], (n, p): At) -> &Value {
     &items(nodes[n].get("pins"))[p]
 }
 
-fn pin_mut(nodes: &mut [Value], (n, p): At) -> &mut Value {
+pub(super) fn pin_mut(nodes: &mut [Value], (n, p): At) -> &mut Value {
     &mut list(&mut nodes[n], "pins").expect("a pin found before")[p]
 }
 
@@ -422,7 +422,7 @@ fn other_end(nodes: &[Value], node: &str, name: &str, dir: &str) -> Option<At> {
 }
 
 /// Takes a pin's wires off (or one of them), at both ends.
-fn unlink(nodes: &mut [Value], at: At, only: Option<&str>) {
+pub(super) fn unlink(nodes: &mut [Value], at: At, only: Option<&str>) {
     let here = key(str_of(&nodes[at.0], "id"), str_of(pin_at(nodes, at), "name"));
     let dir = str_of(pin_at(nodes, at), "dir").to_string();
     let wires = links(pin_at(nodes, at));

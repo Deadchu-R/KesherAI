@@ -53,7 +53,7 @@ fn set(v: &mut Value, key: &str, value: Value) {
 }
 
 /// The page's operations with an id on every node they add, later references to it rewritten (`withTempIds`).
-fn with_temp_ids(ops: &[Value], id: &dyn Fn() -> String) -> Vec<Value> {
+pub(super) fn with_temp_ids(ops: &[Value], id: &dyn Fn() -> String) -> Vec<Value> {
     let mut map: Vec<(String, String)> = Vec::new();
     let swap = |map: &[(String, String)], v: &Value| v.as_str().and_then(|s| map.iter().rev().find(|m| m.0 == s)).map_or_else(|| v.clone(), |m| text(&m.1));
     ops.iter()

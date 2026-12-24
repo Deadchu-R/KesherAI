@@ -10,7 +10,8 @@
 //! [`unity_read`] and [`unity_live`] Unity's read tools, on the files and through the open Editor (K139, in part),
 //! [`web_builds`] a game's web build on the phone, [`projects`] finds projects and scripts and [`checkpoints`]
 //! keeps the files before an engine write, [`index`] searches a project (an Unreal asset's kind and parent: [`unreal_assets`]) and [`web_serve`] listens for web builds (K146),
-//! [`bp_ops`] changes a saved Blueprint graph (K141, in part),
+//! [`bp_ops`] changes a saved Blueprint graph (K141, in part), [`vs_ops`] a saved Visual Scripting graph and
+//! [`unity_graphs`] keeps those copies and their waiting changes with Unity closed (K137, in part),
 //! [`uasset`] reads Unreal package headers (K-G5) and [`unity_scene`] text scenes (K-G6; placed prefabs are expanded by
 //! [`unity_prefabs`]).
 
@@ -23,6 +24,7 @@ pub mod unity_checks;
 pub mod unity_cli;
 pub mod unity_edit;
 pub mod unity_fast;
+pub mod unity_graphs;
 pub mod unity_hub;
 pub mod uasset;
 pub mod unity_read;
@@ -42,3 +44,4 @@ pub mod unreal_bridge;
 pub mod unreal_sync;
 pub mod unreal_build;
 pub mod unreal_pages;
+pub mod vs_ops;

@@ -668,9 +668,15 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K131 | 1 | TLS (downloads, cloud words) | Kokoro stays in the app |
 | K133 | 1 | TLS (downloads) | - |
 | K136 | 1 | TLS (downloads) | download jobs (D5) |
-| K137 | 2.5 | - | visual graph copies and sync; live window |
+| K137 | 1.5 | - | asking Unity and the queue's sync (running Unity, D5) and the live window. The graph operations, saved copies and the queue with Unity closed are built (`games/vs_ops.rs`, `games/unity_graphs.rs`), not yet used by the app |
 | K139 | 1 | - | unity-fast.ts's warm editor and link: a running program (D5). Its other parts and unity-hub.ts are built (`games/unity_fast.rs`, `games/unity_hub.rs`), not yet used by the app |
 | K141 | 0.5 | - | play: a headless test run is a program (D5). The page's changes with the editor closed (queue, undo, redo) are built in `games/unreal_pages.rs`, not yet used by the app |
+
+**K137, K139, K141 (24.12): what stays and why.** What is left of each starts or talks to a program that stays
+running: the Unity CLI and the queue's sync (K137), the warm batch editor and its loopback link (`unity-fast.ts`,
+K139), the headless play test (K141). That is D5 for programs; no new owner question beyond it. Before the app uses
+the built parts, one thing must be decided per part: the queue files have one writer only while the whole Blueprint or
+Visual Scripting page moves (as D2), so `enqueueEdit` cannot move without undo, redo and sync.
 
 **Found in the reviews (K28), not changed:**
 - `native/remote-capture/node/src/win.rs`, `grab` (fixed 23.12, not run: no Windows here): after `ACCESS_LOST` the
