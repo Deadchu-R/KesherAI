@@ -1361,7 +1361,7 @@ the same FFmpeg arguments and files as `media-prep.ts` (`kesherd-media-prep.test
 ## Chat turns (D5 stage D, 24.12): the loop in kesherd, everything else in the app
 
 **The owner approved all of D5 on 24.12.** The first slice of the running chats: a turn with a model server on this
-computer (llama.cpp, LM Studio, Ollama and the like), or with an OpenAI-compatible cloud connection, may have its loop
+computer (llama.cpp, LM Studio, Ollama and the like), or with an OpenAI-compatible or Anthropic connection, may have its loop
 run in kesherd (`turns/`, `agent/run.rs`), behind `kesherd.enabled` (off by default).
 
 - **kesherd:** asks the server on `127.0.0.1:<port>` (or `localhost`) at `/v1/chat/completions`, and decides what
@@ -1373,10 +1373,13 @@ run in kesherd (`turns/`, `agent/run.rs`), behind `kesherd.enabled` (off by defa
   and a request to it carries no path and no command (so there is nothing for `allowed_path` to check).
 - **Which local servers:** an OpenAI-compatible connection that is not `cloud`, at
   `http://127.0.0.1|localhost:<port>/v1`, with no headers besides the key.
-- **Which cloud connections** (`turns/cloud.rs`): OpenAI-compatible, `cloud`, no headers of its own, at `https` (or
+- **Which cloud connections** (`turns/cloud.rs`): OpenAI-compatible (`cloud`, no headers of its own) or Anthropic, at `https` (or
   `http` on this computer, a gateway). The app sends the connection's id; kesherd reads its address from the app's
   `config.json` (409 and the app's own loop otherwise), sends through `providers/transport.rs`, and does not look the
   address up in a request.
+- **Anthropic** (`AnthropicProvider.outside`): the app picks the model (its controlled switch), the cache time and
+  the token pre-check before the call, and keeps the prompt cache warm and records the usage after it, with its own
+  code; a limit ends the kesherd turn and the app's loop switches model.
 - **Before every cloud call** kesherd asks `send` with the messages as it would send them, retries and nudges included.
   The app (`core/kesherd-turns.ts`) answers with what its privacy guard passes and the key it uses now, or with
   nothing: then nothing is sent, and the app's loop runs the same guard and shows its error. An incognito chat's turn
@@ -1388,7 +1391,7 @@ run in kesherd (`turns/`, `agent/run.rs`), behind `kesherd.enabled` (off by defa
   When kesherd dies or refuses, or the model fails in a way the loop does not handle (a too long conversation, a
   dropped connection, a refused picture or `reasoning_effort`), the app's own loop goes on from where the chat stands;
   calls already run are not run again, and an answer already shown is kept, not asked for again.
-- **Stays in the app's loop:** Anthropic, incognito cloud chats, the free-cloud pool, a team, the gate and small-turn models, live translation, stop hooks,
+- **Stays in the app's loop:** incognito cloud chats, the free-cloud pool, a team, the gate and small-turn models, live translation, stop hooks,
   debate, effort calibration, a taken free-cloud offer.
 - **Left different:** when kesherd is lost right after an answer is shown, a follow-up it would have added (a nudge,
   a rewrite) is skipped.

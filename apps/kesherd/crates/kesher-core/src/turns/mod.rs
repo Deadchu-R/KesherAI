@@ -25,7 +25,7 @@ use crate::agent::run::{run_with, Host, Limits, Options};
 use crate::json::{Value, Wire};
 use crate::providers::api::ToolChatRequest;
 use crate::providers::openai_request::LlamaCpp;
-use cloud::CloudModel;
+use cloud::{CloudModel, Upstream};
 use model::{LocalModel, Template};
 
 /// The most turns held at once.
@@ -40,8 +40,8 @@ pub struct Start {
     pub port: u16,
     /// A cloud turn: the app's connection.
     pub cloud: Option<String>,
-    /// That connection's address, which kesherd reads from the settings; never from the request.
-    pub base: String,
+    /// That connection's address and kind, which kesherd reads from the settings; never from the request.
+    pub upstream: Option<Upstream>,
     /// The app reaches it as `localhost` (127.0.0.1, then ::1), not as 127.0.0.1.
     pub localhost: bool,
     /// Its key.
@@ -73,7 +73,7 @@ pub fn parse_start(body: &Value) -> Result<Start, &'static str> {
     Ok(Start {
         port,
         cloud,
-        base: String::new(),
+        upstream: None,
         localhost: flag("localhost"),
         key,
         max_steps: whole("maxSteps", 1000.0).ok_or("maxSteps is required")? as usize,
@@ -342,8 +342,8 @@ fn work(turn: &Turn, start: Start) -> Result<(), String> {
     let template = Arc::new(Mutex::new(None));
     let specs = Arc::new(Mutex::new(Vec::new()));
     let delta = |text: &str| turn.put(item("delta", Value::text(text)));
-    let mut model: Box<dyn ModelTurn + '_> = match start.cloud {
-        Some(_) => Box::new(CloudModel { turn, base: start.base.clone(), template: template.clone() }),
+    let mut model: Box<dyn ModelTurn + '_> = match &start.upstream {
+        Some(upstream) => Box::new(CloudModel { turn, upstream: upstream.clone(), template: template.clone() }),
         None => Box::new(LocalModel { port: start.port, localhost: start.localhost, key: start.key.clone(), template: template.clone(), delta: &delta }),
     };
     let mut app = App { turn, template, specs: specs.clone(), sent: 0, many_steps: start.many_steps };

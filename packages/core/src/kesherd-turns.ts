@@ -2,12 +2,12 @@
  * A chat's turn run by kesherd with a local model (design D5 stage D, docs/KESHERD.md "Chat turns"): kesherd asks the
  * engine and decides what happens next; the session keeps the chat and runs every tool itself (agent
  * delegated-turn.ts). Only behind `kesherd.enabled`, for a model server on this computer (llama.cpp, LM Studio,
- * Ollama and the like) or an OpenAI-compatible cloud connection. A cloud call leaves kesherd only after the app has
+ * Ollama and the like), or an OpenAI-compatible or Anthropic cloud connection. A cloud call leaves kesherd only after the app has
  * seen its messages and passed them through the privacy guard. Anything it cannot use is undefined, and the session
  * runs the turn itself.
  */
 import type { DelegatedItem, DelegatedLink, TurnDelegate } from "@kesher/agent";
-import { OpenAICompatibleProvider, type ProviderRegistry, type ProviderToolChatRequest } from "@kesher/providers";
+import { AnthropicProvider, OpenAICompatibleProvider, type ProviderRegistry, type ProviderToolChatRequest, type ProviderToolChatResult } from "@kesher/providers";
 import type { AgentMessage, RerouteReason, ThinkingLevel } from "@kesher/shared";
 import { isLoopbackUrl, pickKesherd, type KesherdLink, type KesherdTarget } from "./kesherd-probe.js";
 import { noteWritingSpeed, toolRequestFor } from "./model-turn.js";
@@ -72,17 +72,18 @@ async function post(o: KesherdTurnOptions, path: string, body: unknown, stop?: A
  */
 export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
   if (!o.enabled) return undefined;
-  let found: { provider: OpenAICompatibleProvider; providerModelId: string };
+  let found: { provider: OpenAICompatibleProvider | AnthropicProvider; providerModelId: string };
   try {
     const { provider, providerModelId } = o.registry.resolve(o.modelId);
-    if (!(provider instanceof OpenAICompatibleProvider)) return undefined;
+    if (!(provider instanceof OpenAICompatibleProvider) && !(provider instanceof AnthropicProvider)) return undefined;
     found = { provider, providerModelId };
   } catch {
     return undefined;
   }
   const { provider, providerModelId } = found;
-  const engine = provider.localEndpoint();
-  const cloud = !engine && o.cloud && !o.cloud.incognito() && provider.cloudEndpoint() ? o.cloud : undefined;
+  const local = () => (provider instanceof OpenAICompatibleProvider ? provider.localEndpoint() : undefined);
+  const engine = local();
+  const cloud = !engine && o.cloud && !o.cloud.incognito() && (provider instanceof AnthropicProvider || provider.cloudEndpoint()) ? o.cloud : undefined;
   if (!engine && !cloud) return undefined;
   // Still the same connection, allowed by business mode, and the chat not made private since.
   const stillCloud = () => {
@@ -92,14 +93,26 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
       return false;
     }
   };
+  // The request of the step under way, and what records an Anthropic answer.
+  let request: ProviderToolChatRequest | undefined;
+  let record: ((usage: NonNullable<ProviderToolChatResult["usage"]>) => void) | undefined;
   // The answer to kesherd's `send`: what this call may carry, or nothing at all.
-  const allow = (messages: AgentMessage[]): unknown => {
+  const allow = async (messages: AgentMessage[], tools: string[], signal: AbortSignal): Promise<unknown> => {
+    record = undefined;
     try {
-      const endpoint = stillCloud() ? provider.cloudEndpoint() : undefined;
+      if (!stillCloud()) return { no: true };
+      const guarded = cloud!.guard(messages);
+      if (provider instanceof AnthropicProvider) {
+        if (!request) return { no: true };
+        const { apiKey, answered, ...settings } = await provider.outside({ ...request, messages: guarded, tools: request.tools.filter((t) => tools.includes(t.name)) }, signal);
+        record = answered;
+        return { messages: guarded, key: apiKey, ...settings };
+      }
+      const endpoint = provider.cloudEndpoint();
       if (!endpoint) return { no: true };
-      return { messages: cloud!.guard(messages), ...(endpoint.apiKey ? { key: endpoint.apiKey } : {}) };
+      return { messages: guarded, ...(endpoint.apiKey ? { key: endpoint.apiKey } : {}) };
     } catch {
-      // The app's own loop runs the same guard and shows its error.
+      // The app's own loop runs the same checks and shows their error.
       return { no: true };
     }
   };
@@ -119,7 +132,7 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
     watch = o.offer ? watchFirstWord(o.offer, o.slowMs) : undefined;
     held = await o.registry.enter(provider.id, signal);
     if (!engine) return stillCloud() ? { llama: undefined } : undefined;
-    const now = provider.localEndpoint();
+    const now = local();
     // The engine moved (restarted on another port) since the turn started: the app's own loop takes it from here.
     return now?.port === engine.port ? now : undefined;
   };
@@ -130,7 +143,7 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
       watch?.word();
     },
     answered(chars, writeMs) {
-      if (cloud) provider.answeredOk();
+      if (cloud && provider instanceof OpenAICompatibleProvider) provider.answeredOk();
       if (writeMs !== undefined) noteWritingSpeed(o.modelId, chars, writeMs);
     },
     failed(message) {
@@ -159,11 +172,16 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
             send = undefined;
             if (!got || !Array.isArray(got.items)) return undefined;
             ended = got.ended === true;
-            const items = got.items as Array<Omit<DelegatedItem, "ask"> & { ask?: DelegatedItem["ask"] | { kind: "send"; messages?: AgentMessage[] } }>;
+            const items = got.items as Array<Omit<DelegatedItem, "ask"> & { ask?: DelegatedItem["ask"] | { kind: "send"; messages?: AgentMessage[]; tools?: string[] } }>;
+            // Before the question below: an answer's usage belongs to the call already let through.
+            for (const i of items) {
+              const usage = i.reply?.reply.usage;
+              if (usage) record?.(usage as NonNullable<ProviderToolChatResult["usage"]>);
+            }
             const asked = items.at(-1)?.ask;
             if (asked?.kind === "send") {
               items.pop();
-              send = allow(asked.messages ?? []);
+              send = await allow(asked.messages ?? [], asked.tools ?? [], stopped.signal);
               if (items.length) waiting = send;
             }
             if (items.length) return items as DelegatedItem[];
@@ -183,7 +201,8 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
       if (!now) return undefined;
       const level = o.thinking?.();
       const at = (list: typeof tools): ProviderToolChatRequest => toolRequestFor(provider.id, providerModelId, provider.location, { messages, tools: list }, o.params, "main", level);
-      return { request: at(tools), ...(tools.length ? { bare: { ...at([]), messages: [] } } : {}), ...(now.llama ? { llama: now.llama } : {}) };
+      request = at(tools);
+      return { request, ...(tools.length ? { bare: { ...at([]), messages: [] } } : {}), ...(now.llama ? { llama: now.llama } : {}) };
     },
   };
 }
