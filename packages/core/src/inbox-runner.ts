@@ -2084,20 +2084,17 @@ export class TaskInbox {
    * @param t - The task.
    * @param runBy - The executor that is about to run it.
    * @param startedAt - The task's `startedAt` when this start was decided on: another value means it ran meanwhile.
-   * @param take - Sets "running" (and what goes with it) on the task.
+   * @param take - Sets "running" (and what goes with it) on the task; false (with nothing changed) refuses the start.
    * @returns False when it must not start: changed meanwhile, or the file could not be written (the task is as before,
    *   and the answer comes after a pause so a pump does not spin on it).
    */
-  private async claim(t: InboxTaskView, runBy: InboxTaskView["runBy"], startedAt: number | undefined, take: () => void): Promise<boolean> {
+  private async claim(t: InboxTaskView, runBy: InboxTaskView["runBy"], startedAt: number | undefined, take: () => unknown): Promise<boolean> {
     let before: InboxTaskView | undefined;
     let failed = false;
-    const next = this.saving.then(async () => {
-      await this.store.write(this.saved, (merged) => {
-        if (merged) this.tookOver(merged.taken);
-        if (!this.saved.tasks.includes(t) || t.runBy !== runBy || !RUNNABLE.has(t.status) || t.startedAt !== startedAt) return;
-        before = structuredClone(t);
-        take();
-      });
+    await this.underLock(() => {
+      if (!this.saved.tasks.includes(t) || t.runBy !== runBy || !RUNNABLE.has(t.status) || t.startedAt !== startedAt) return;
+      before = structuredClone(t);
+      if (take() === false) before = undefined;
     }).catch((e: unknown) => {
       failed = true;
       if (before) {
@@ -2106,11 +2103,26 @@ export class TaskInbox {
       }
       console.warn(`[task-inbox] ${t.id} not started, the queue file could not be written: ${(e as Error).message.slice(0, 200)}`);
     });
-    this.saving = next;
-    await next;
     if (failed) await new Promise<void>((done) => setTimeout(done, this.d.claimRetryMs ?? 15_000));
     else if (!before) console.info(`[task-inbox] ${t.id} changed before its start; it was not started.`);
     return !failed && before !== undefined;
+  }
+
+  /**
+   * Takes another writer's changes and lets `decide` change the queue, both under the file's lock, then writes it.
+   *
+   * @param decide - Runs on the newest queue; no other writer can decide on the same one.
+   * @throws Error when the file could not be written (what `decide` changed is then still in memory: undo it).
+   */
+  private underLock(decide: () => void): Promise<void> {
+    const next = this.saving.then(async () => {
+      await this.store.write(this.saved, (merged) => {
+        if (merged) this.tookOver(merged.taken);
+        decide();
+      });
+    });
+    this.saving = next.catch(() => undefined);
+    return next;
   }
 
   /** Notes another writer's tasks as they came, so they are not stamped or counted as a change made here. */
@@ -5954,7 +5966,10 @@ export class TaskInbox {
       await this.save();
       return t;
     }
-    return t.runBy === "local" ? this.handToLocal(t) : this.run(t.id, { approvedBy: by });
+    if (t.runBy !== "local") return this.run(t.id, { approvedBy: by });
+    const handed = await this.handToLocal(t);
+    if (!handed) throw fail("This task changed just now and was not started; look at it and press Run again.", 409);
+    return handed;
   }
 
   /**
@@ -6826,12 +6841,14 @@ export class TaskInbox {
           break;
         }
         if (ex === "antigravity" && (await this.spaceHold(t))) break;
-        this.lines.remove(id);
+        // Self-work's hand-off leaves the line only when it is written; a refused one stays in its place.
+        if (ex !== "local") this.lines.remove(id);
         try {
-          if (ex === "local") await this.handToLocal(t);
-          else await this.run(id, { approvedBy: "queue" });
+          if (ex !== "local") await this.run(id, { approvedBy: "queue" });
+          else if (!(await this.handToLocal(t, { fromLine: true }))) break;
           out.started = t.title;
         } catch (e) {
+          this.lines.remove(id);
           t.note = `Not started from the queue: ${(e as Error).message}`.slice(0, 300);
           await this.save();
           continue;
@@ -7514,10 +7531,25 @@ export class TaskInbox {
     return this.d.heavy ? this.d.heavy() : heavyGate.runningLabel()?.en;
   }
 
-  /** Hands a task to the local model: its board item is opened for self-work, which takes it in its own order. */
-  private async handToLocal(t: InboxTaskView): Promise<InboxTaskView> {
-    await this.reassign(t.id, "local", { again: true });
-    t.boardState = "open";
+  /**
+   * Hands a task to the local model: its board item is opened for self-work, which takes it in its own order. A start
+   * like any other: decided under the queue file's lock, so two writers never hand one task over twice.
+   *
+   * @param t - The task.
+   * @param o.fromLine - The line moves on by itself: not while another task of self-work's is open (also another writer's).
+   * @returns The task, or undefined when it was not handed over (changed meanwhile, or the file could not be written);
+   *   it then keeps its place in the line.
+   */
+  private async handToLocal(t: InboxTaskView, o: { fromLine?: boolean } = {}): Promise<InboxTaskView | undefined> {
+    const handed = await this.claim(t, "local", t.startedAt, () => {
+      if (o.fromLine && !this.slotFree("local")) return false;
+      this.assignTo(t, "local");
+      t.boardState = "open";
+      return true;
+    });
+    if (!handed) return undefined;
+    this.lines.remove(t.id);
+    await this.openBoardFor(t, "local");
     await this.save();
     return t;
   }
@@ -8414,6 +8446,22 @@ export class TaskInbox {
       if (!may.ok) throw fail(`Not for Codex: ${may.why}`, 409);
     }
     this.lines.remove(id);
+    this.assignTo(t, to);
+    await this.openBoardFor(t, to);
+    await this.save();
+    // Antigravity asks "Run this?" on the PC and the phone, as for a new task.
+    if (to === "antigravity" || (to === "claude" && this.cs.askRun)) this.makeAsk(t);
+    if (to === "claude" && !this.cs.askRun) void this.pumpClaude().catch(() => undefined);
+    if (to === "gemini") void this.pumpGemini().catch(() => undefined);
+    if (to === "opencode") void this.pumpOpencode().catch(() => undefined);
+    if (to === "ghostcli") void this.pumpGhostcli().catch(() => undefined);
+    if (to === "gemini-code") void this.pumpGeminiCode().catch(() => undefined);
+    if (to === "codex") void this.pumpCodex().catch(() => undefined);
+    return t;
+  }
+
+  /** What "Who does it" changes on a task (its checks are {@link reassign}'s). */
+  private assignTo(t: InboxTaskView, to: InboxTaskView["runBy"] & Parameters<TaskInbox["reassign"]>[1]): void {
     delete t.boardState;
     t.runBy = to;
     t.executor = to;
@@ -8429,17 +8477,11 @@ export class TaskInbox {
     delete t.runAsk;
     t.resultWritten = false;
     t.note = to === "ghostcli" ? "Runs on GhostCLI (its models, no sensitive content)." : to === "gemini-code" ? GEMINI_CODE_NOTE : to === "codex" ? CODEX_NOTE : to === "claude" ? this.claudeNote() : to === "opencode" ? opencodeNote(t, this.oc, false) : to === "gemini" ? "Runs by itself with the free Gemini key." : to === "local" ? "Self-work takes it from the task board." : to === "opus" ? OPUS_WAIT_NOTE : "Antigravity runs it after your Run.";
+  }
+
+  /** Opens the task's board item again, for its new executor. */
+  private async openBoardFor(t: InboxTaskView, to: InboxTaskView["runBy"]): Promise<void> {
     if (t.boardId) await this.d.board?.change("roee", [{ op: "reopen", id: t.boardId }, { op: "edit", id: t.boardId, size: to === "local" ? "small" : "big", forKesher: to === "local" }]).catch(() => undefined);
-    await this.save();
-    // Antigravity asks "Run this?" on the PC and the phone, as for a new task.
-    if (to === "antigravity" || (to === "claude" && this.cs.askRun)) this.makeAsk(t);
-    if (to === "claude" && !this.cs.askRun) void this.pumpClaude().catch(() => undefined);
-    if (to === "gemini") void this.pumpGemini().catch(() => undefined);
-    if (to === "opencode") void this.pumpOpencode().catch(() => undefined);
-    if (to === "ghostcli") void this.pumpGhostcli().catch(() => undefined);
-    if (to === "gemini-code") void this.pumpGeminiCode().catch(() => undefined);
-    if (to === "codex") void this.pumpCodex().catch(() => undefined);
-    return t;
   }
 
   /**

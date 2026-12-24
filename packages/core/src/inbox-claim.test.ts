@@ -64,3 +64,29 @@ test("a start whose queue file cannot be written does not happen; the task is ke
   await inbox.idle();
   assert.equal(runs.length, 1);
 });
+
+/** Two runners holding one failed self-work task in their lines, with a board that records what each opens. */
+async function twoLocalLines(t: TestContext) {
+  const { root, repo, file } = await project(t);
+  const opened: string[] = [];
+  const board = { read: async () => ({ tasks: [] }), change: async (by: string, ops: Array<{ op: string }>) => void opened.push(...ops.filter((o) => o.op === "reopen").map(() => by)) };
+  const make = () => inboxFor(repo, root, undefined, {}, undefined, { board: board as never }).inbox;
+  const first = make();
+  await first.sync();
+  const saved = JSON.parse(await readFile(file, "utf8")) as { tasks: Array<Record<string, unknown>> };
+  Object.assign(saved.tasks[0]!, { runBy: "local", executor: "local", status: "failed", boardId: "T-1" });
+  await writeFile(file, JSON.stringify(saved));
+  const one = make();
+  const two = make();
+  await one.task(ID);
+  await two.task(ID);
+  opened.length = 0;
+  return { file, one, two, opened };
+}
+
+test("two runners handing one task to self-work: its board item is opened once", async (t) => {
+  const { file, one, two, opened } = await twoLocalLines(t);
+  await Promise.all([one.queueAdd(ID, "pc"), two.queueAdd(ID, "pc")]);
+  assert.deepEqual(opened, ["roee"]);
+  assert.deepEqual((await onDisk(file)).map((x) => [x.id, x.status]), [[ID, "queued"]]);
+});

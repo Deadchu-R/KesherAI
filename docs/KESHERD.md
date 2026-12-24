@@ -617,7 +617,10 @@ declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHER
   lock the other writer's changes are taken, and only a task that is still there, on the same executor, startable and not
   run since is written as `running`. So two writers never start one task. A claim that cannot be written starts nothing
   (tried again after 15 s). Tests: `inbox-claim.test.ts`, `inbox-queue-store.test.ts`.
-- **Why kesherd still has no writes:** not claims yet: handing a task to self-work (`handToLocal`), sending research to
+- **Hand-off to self-work (K10, 24.12):** `handToLocal` is a claim too: the task is marked `queued` with its board
+  item `open` under the lock before the board item is reopened. From the line it also needs self-work's slot free in the
+  newest queue; a refused one keeps its place in the line.
+- **Why kesherd still has no writes:** not claims yet: sending research to
   the Batch API, applying a Gemini chat's change. The line order is in the runner's memory only. A second *app* on one
   file is not supported: a load takes `running` for a run a restart cut off. kesherd also has to make the lock and the
   write as `store_file.rs` does, keeping every field of the file.
