@@ -223,6 +223,8 @@ function ConversationLink({ c, active }: { c: ConversationSummary; active: boole
 
 const TESTS_OPEN_KEY = "kesher.side.testsOpen";
 const RUNS_SHOWN_KEY = "kesher.side.showRuns";
+const RUNS_STEP = 100;
+const RUNS_MAX = 500;
 
 /**
  * The sidebar's closed "Tests" section (Roee, 29.11): test chats (core test-chats.ts) stay out of the lists above and
@@ -285,7 +287,7 @@ function TestChatsSection({ chats, activeId }: { chats: ConversationSummary[]; a
 
 /**
  * "Show task runs": the chats that task runs made (core runs.ts) are left out of the lists; this switch reads them
- * (`?runs=1`) and lists them below. On or off is kept per device. No model turn.
+ * in batches and lists them below. On or off is kept per device. No model turn.
  *
  * @param props.activeId - The open chat.
  * @param props.library - The sidebar's chat list; the runs are read again when it changes (rename, delete, new run).
@@ -299,18 +301,31 @@ function TaskRunsSection({ activeId, library }: { activeId: string; library: Con
       return false;
     }
   });
-  const [runs, setRuns] = useState<ConversationSummary[] | null>(null);
+  const [request, setRequest] = useState({ limit: RUNS_STEP });
+  const [loaded, setLoaded] = useState<{ runs: ConversationSummary[]; limit: number } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   useEffect(() => {
     if (!shown) return;
     let live = true;
-    api<ConversationSummary[]>("/api/conversations?runs=1").then(
-      (all) => live && setRuns(splitArchived(all.filter((c) => c.run)).active),
-      (e: Error) => live && toast(e.message),
-    );
+    const { limit } = request;
+    const load = async () => {
+      try {
+        let all = await api<ConversationSummary[]>(`/api/conversations?runs=only&limit=${limit}`);
+        // Older servers can treat runs=only as a plain conversation list.
+        if (live && !all.some((c) => c.run)) all = await api<ConversationSummary[]>("/api/conversations?runs=1");
+        if (live) setLoaded({ runs: all.filter((c) => c.run && !c.archived).slice(0, limit), limit });
+      } catch (e) {
+        if (live) toast((e as Error).message);
+      } finally {
+        if (live) setLoadingMore(false);
+      }
+    };
+    void load();
     return () => {
       live = false;
     };
-  }, [shown, library]);
+  }, [shown, library, request]);
+  const runs = loaded?.runs;
   const toggle = () => {
     setShown(!shown);
     try {
@@ -328,7 +343,15 @@ function TaskRunsSection({ activeId, library }: { activeId: string; library: Con
         </button>
       </div>
       {shown && runs?.length === 0 && <p className="muted" style={{ padding: "0 12px" }}>{he ? "אין ריצות משימות." : "No task runs."}</p>}
-      {shown && runs && <WindowedRows items={runs} keep={(c) => c.id === activeId} moreClassName="side-more" render={(c) => <ConversationLink key={c.id} c={c} active={c.id === activeId} />} />}
+      {shown && runs?.map((c) => <ConversationLink key={c.id} c={c} active={c.id === activeId} />)}
+      {shown && loaded && loaded.runs.length === loaded.limit && loaded.limit < RUNS_MAX && (
+        <button type="button" className="link-btn show-more-rows side-more" disabled={loadingMore} onClick={() => {
+          setLoadingMore(true);
+          setRequest({ limit: Math.min(loaded.limit + RUNS_STEP, RUNS_MAX) });
+        }}>
+          {he ? "הצג עוד" : "Show more"}
+        </button>
+      )}
     </div>
   );
 }
