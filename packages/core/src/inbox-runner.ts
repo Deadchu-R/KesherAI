@@ -115,6 +115,8 @@ export interface TaskInboxDeps {
   run: RunCmd;
   /** The cleanup preview's worktree listing from kesherd (kesherd-worktrees.ts); absent or undefined: git here. */
   worktreeList?: (repo: string, roots: string[]) => Promise<ListedWorktree[] | undefined>;
+  /** Whether kesherd may write the queue file too now (`kesherd.enabled`); absent: yes. Off: no lock, no reread. */
+  sharedQueue?: () => boolean;
   /** The waiting tasks' line order from kesherd (kesherd-line.ts); absent, or undefined at once while it is off: {@link lineOrder} here. */
   lineOrder?: (tasks: () => LineInput[]) => Promise<string[] | undefined> | undefined;
   /** Reads many files out of git with one process (git-blobs.ts); absent: one pair of git commands per file. */
@@ -900,7 +902,7 @@ export class TaskInbox {
 
   /** @param d - What the inbox needs from KesherAI. */
   constructor(private readonly d: TaskInboxDeps) {
-    this.store = new InboxQueueStore(d.file);
+    this.store = new InboxQueueStore(d.file, d.sharedQueue);
     this.commits = new CommitBatcher(
       (message) => this.commitNow(message),
       { quietMs: d.commitBatchMs ?? 0, ...(d.commitBatchMaxMs !== undefined ? { maxWaitMs: d.commitBatchMaxMs } : {}) },

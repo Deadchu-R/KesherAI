@@ -726,6 +726,9 @@ declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHER
 - **Used by the app:** only the log lines, for the Logs page's "Task inbox runs" (it already read the file, not the
   runner's memory). The two task reads are not used: the runner's memory is newer than the file, and the list it answers
   also has places in line, asks and each executor's state, which are not in the file.
+- **Only while kesherd may write too:** the lock and the reread are used while `kesherd.enabled` is on
+  (`TaskInboxDeps.sharedQueue`). Off (the default), the app is the one writer and saves as before: a temporary file
+  renamed over, no lock, no read. So the two points below that speak of another writer hold with the setting on.
 - **The app's writes (K10, 24.12):** every save of `TaskInbox` goes through `inbox-queue-store.ts`: under
   `<file>.lock` it reads the file again, and when another writer changed it, puts that into the queue in memory
   (`inbox-queue-merge.ts`, three-way against the text it last read or wrote) before it writes. Alone, the file is what

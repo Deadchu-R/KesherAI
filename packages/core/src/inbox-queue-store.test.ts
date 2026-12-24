@@ -134,3 +134,25 @@ test("refresh takes another writer's change and writes no queue", async (t) => {
   assert.deepEqual((await onDisk()).tasks, [{ ...task("a"), note: "not saved yet" }, task("b")]);
   assert.deepEqual(await readdir(dir), ["task-inbox.json"]);
 });
+
+test("while the file is not shared: written as the copy, no lock and no reread; turned on, it takes another writer's change", async (t) => {
+  const { dir, file, onDisk } = await folder(t);
+  let shared = false;
+  const store = new InboxQueueStore(file, () => shared);
+  const mine = empty();
+  mine.tasks.push(task("a"));
+  await store.write(mine);
+  await writeFile(`${file}.lock`, "");
+  await writeFile(file, JSON.stringify({ ...empty(), tasks: [task("a"), task("outside")] }));
+  assert.equal(await store.refresh(mine), undefined);
+  let decided = false;
+  await store.write(mine, () => (decided = true));
+  assert.ok(decided);
+  assert.deepEqual((await onDisk()).tasks, [task("a")]);
+  await rm(`${file}.lock`);
+  assert.deepEqual(await readdir(dir), ["task-inbox.json"]);
+  shared = true;
+  await writeFile(file, JSON.stringify({ ...empty(), tasks: [task("a"), task("b")] }));
+  assert.deepEqual((await store.write(mine))?.taken, ["a", "b"]);
+  assert.deepEqual((await onDisk()).tasks, [task("a"), task("b")]);
+});

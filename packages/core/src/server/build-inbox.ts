@@ -431,6 +431,7 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     ...(p.lowSpace ? { lowSpace: p.lowSpace } : {}),
     freeBytes: freeBytesOf,
     file: join(p.root, "task-inbox.json"),
+    sharedQueue: () => p.config.kesherd.enabled === true,
     geminiDir: join(p.root, "gemini-research"),
     // New-task pushes in one burst (a research report) go out as one digest after 90 s, at most one per 15 minutes.
     burstMs: 90_000,
