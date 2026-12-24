@@ -1,15 +1,17 @@
 //! Finding game projects and their scripts (K146), as game-projects.ts does: Unity, Godot and Unreal projects from
 //! the known lists and the usual folders, a chat's scripts and a Unity project's C# files. The index is in
-//! `index.rs`, checkpoints in `checkpoints.rs`. Library only, no endpoint.
+//! `index.rs`, checkpoints in `checkpoints.rs`. The C# list and the projects found are moved routes
+//! (`port/unity_projects.rs`).
 
 use std::collections::{HashSet, VecDeque};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use super::unreal_install::read_project;
 use crate::agent::code_intel::compare;
 use crate::json::Value;
+use crate::store_files::list_folder;
 
 /// A project found on this computer.
 #[derive(Debug, Clone, PartialEq)]
@@ -309,21 +311,25 @@ pub fn find_scripts(roots: &[PathBuf], query: &str, max: usize) -> Vec<Script> {
 }
 
 fn likely(name: &str) -> bool {
+    // `_?` belongs to scripts and project only.
     let n = name.to_ascii_lowercase();
-    let n = n.strip_prefix('_').unwrap_or(&n);
-    ["script", "scripts", "code", "source", "src", "project", "game", "gameplay", "runtime", "editor"].contains(&n)
+    ["script", "scripts", "_script", "_scripts", "code", "source", "src", "project", "_project", "game", "gameplay", "runtime", "editor"].contains(&n.as_str())
 }
 
-/// A Unity project's C# scripts under Assets: the paths, the folders looked at and whether it stopped early.
-pub fn list_unity_scripts(project: &Path) -> (Vec<String>, usize, bool) {
+/// A Unity project's C# scripts under Assets: the paths, the folders looked at and whether it stopped early. `None`
+/// when a folder cannot be listed, a name is not UTF-8 or `deadline` passed: the list would not be the app's.
+pub fn list_unity_scripts(project: &Path, deadline: Instant) -> Option<(Vec<String>, usize, bool)> {
     let mut out: Vec<String> = Vec::new();
     let mut queue = VecDeque::from([(project.join("Assets"), "Assets".to_string())]);
     let (mut folders, mut seen) = (0, 0);
     while out.len() < 3000 && seen < 400_000 {
         let Some((dir, rel)) = queue.pop_front() else { break };
+        if Instant::now() > deadline {
+            return None;
+        }
         folders += 1;
         let mut subs = Vec::new();
-        for (name, kind) in entries(&dir) {
+        for (name, kind) in list_folder(&dir)? {
             seen += 1;
             if kind.is_dir() {
                 let lower = name.to_ascii_lowercase();
@@ -342,7 +348,7 @@ pub fn list_unity_scripts(project: &Path) -> (Vec<String>, usize, bool) {
         queue.extend(subs.iter().filter(|n| !likely(n)).map(child));
     }
     out.sort_by_key(|p| p.encode_utf16().collect::<Vec<_>>());
-    (out, folders, !queue.is_empty())
+    Some((out, folders, !queue.is_empty()))
 }
 
 /// One entry of the Unity page's project menu.

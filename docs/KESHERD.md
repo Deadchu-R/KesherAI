@@ -359,6 +359,11 @@ a link that leads out of the project or a `.meta` that is a link, U+2028 or U+20
 pair, a line of 128 MB, layouts more than 400 deep. The guests' and the project-assets' reads stay in the app. Identity:
 `packages/core/src/kesherd-port-unity.test.ts` and `cargo test` check the same golden project (`unity/golden/`).
 
+## A Unity project's C# scripts (K66, part)
+`GET /api/unity/scripts` (`port/unity_projects.rs`, on `games/projects.rs`): the walk of `Assets/`, asked after the
+app's check that a project is chosen. Declined: no such folder, a folder that cannot be listed, a name that is not
+UTF-8, over 4 s. One script's read and write stay in the app. Identity: `packages/core/src/kesherd-port-projects.test.ts`.
+
 ## The built web files (`--web-dir`)
 With `--web-dir <full path>` (the built `apps/web`), `GET /web/<path>` answers a file of that folder; `/web/` is its
 `index.html`. Off without the flag; the app does not pass it yet. **What is exposed:** only files inside that folder, to

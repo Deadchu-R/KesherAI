@@ -82,7 +82,7 @@ fn the_answers_are_those_of_the_typescript() {
                 (Value::Arr(found.iter().map(|s| words([rel(&s.path), s.rel.clone(), rel(&s.root)])).collect()), out())
             }
             "unity" => {
-                let (scripts, folders, partial) = list_unity_scripts(&shooter);
+                let (scripts, folders, partial) = list_unity_scripts(&shooter, std::time::Instant::now() + Duration::from_secs(30)).unwrap();
                 let got = Value::Obj(vec![("scripts".into(), words(scripts)), ("folders".into(), Value::number(folders as f64)), ("partial".into(), Value::Bool(partial))]);
                 (got, out())
             }

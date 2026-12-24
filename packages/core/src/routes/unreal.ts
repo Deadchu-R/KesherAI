@@ -33,7 +33,7 @@ import { MCP_PRESETS } from "../mcp.js";
 import { findGameProjects, listUnityScripts, unityProjectMenu } from "../game-projects.js";
 import { readFile as readFileFs } from "node:fs/promises";
 import { unrealLogRoute } from "./unreal-log.js";
-import { askKesherdFor } from "../kesherd-port.js";
+import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
 
 /** The plugin and package versions that edit variables. */
 const VARS_UNREAL = "0.1.9";
@@ -653,6 +653,8 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
     app.get(`${base}/scripts`, async (_req, reply) => {
       const project = unity.activeProject;
       if (!project) return reply.code(400).send({ error: "Choose a Unity project first." });
+      // kesherd walks Assets when it is on: a big project has many folders.
+      if (await sendFromKesherd((url) => askKesherdFor(url, s, { "x-kesher-folder": project }), "/api/unity/scripts", reply)) return reply;
       return listUnityScripts(project);
     });
     app.get<{ Querystring: { path?: string } }>(`${base}/script`, async (req, reply) => {
