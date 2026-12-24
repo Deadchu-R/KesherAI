@@ -1,17 +1,32 @@
 name: kesherd
 
 # The Rust workspace in apps/kesherd (docs/KESHERD.md). A separate workflow on purpose: release.yml waits for all of
-# ci.yml, so a job here never slows or blocks a release. It runs only when kesherd or this file changes.
+# ci.yml, so a job here never slows or blocks a release. It runs only when kesherd, the app code it is compared with,
+# or this file changes.
 on:
   push:
     branches: [main]
     paths:
       - "apps/kesherd/**"
       - ".github/workflows/kesherd.yml"
+      # The app's side: the compare tests run kesherd against this code.
+      - "packages/core/src/**"
+      - "packages/agent/src/**"
+      - "packages/providers/src/**"
+      - "packages/shared/src/**"
+      - "tools/gen-kesherd-notices.mjs"
+      - "apps/desktop/kesherd/THIRD_PARTY_NOTICES.txt"
   pull_request:
     paths:
       - "apps/kesherd/**"
       - ".github/workflows/kesherd.yml"
+      # The app's side: the compare tests run kesherd against this code.
+      - "packages/core/src/**"
+      - "packages/agent/src/**"
+      - "packages/providers/src/**"
+      - "packages/shared/src/**"
+      - "tools/gen-kesherd-notices.mjs"
+      - "apps/desktop/kesherd/THIRD_PARTY_NOTICES.txt"
 
 permissions:
   contents: read
@@ -43,3 +58,36 @@ jobs:
           restore-keys: kesherd-${{ runner.os }}-
       - run: cargo test --locked
       - run: cargo clippy --locked --all-targets -- -D warnings
+      # The licence notices the installers carry list the locked crates.
+      - if: runner.os == 'Linux'
+        working-directory: .
+        run: node tools/gen-kesherd-notices.mjs --check
+
+  # The app's own tests against a real release build of kesherd (packages/core/src/kesherd*.test.ts): they are skipped
+  # without KESHERD_BIN, so ci.yml does not run them.
+  app:
+    name: app tests against kesherd (ubuntu-latest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            apps/kesherd/target
+          key: kesherd-release-${{ runner.os }}-${{ hashFiles('apps/kesherd/Cargo.lock') }}
+          restore-keys: kesherd-release-${{ runner.os }}-
+      - run: cargo build --locked --release --manifest-path apps/kesherd/Cargo.toml
+      - run: node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test --test-force-exit --test-timeout=600000 "packages/core/src/kesherd*.test.ts"
+        env:
+          KESHERD_BIN: ${{ github.workspace }}/apps/kesherd/target/release/kesherd
