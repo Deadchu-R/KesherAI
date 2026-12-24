@@ -33,3 +33,12 @@ test("past-chat search: a chat's tags from the small model find it even when its
   const [hit] = await new ConversationSearch(tagged as never).search("travel");
   assert.equal(hit?.id, "c2");
 });
+
+test("past-chat search: the passages are let go after a while without a search, and the next search reads them again", async () => {
+  const search = new ConversationSearch(library as never, undefined, 20);
+  const first = await search.search("travel");
+  assert.ok(search.held > 0);
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(search.held, 0);
+  assert.deepEqual(await search.search("travel"), first);
+});
