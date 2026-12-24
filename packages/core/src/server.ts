@@ -36,6 +36,7 @@ import fastifyStatic from "@fastify/static";
 import { appendFileSync, existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { clearCodeIntelCache } from "@kesher/agent";
+import { lastValue } from "./last-value.js";
 import { ensureMemoryWatchdog, registerCache } from "./memory-watchdog.js";
 import { BUILT_IN_FACTORIES, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
 import { DownloadManager } from "@kesher/downloads";
@@ -2044,7 +2045,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   app.addHook("onClose", async () => { offWatchNote(); services.watchStatus?.stop(); });
   await claudeUsageRoutes(app, claudeUsage);
   // The Provider usage page (ProviderUsage.tsx): the same quota snapshot the hub shows, read on the PC or through remote.
-  app.get("/api/provider-quotas", async () => ({ items: await providerQuotas() }));
+  // Reading the quotas takes a second (inbox state, session logs): the screen gets the last answer and a new one is read behind it.
+  const lastQuotas = lastValue(providerQuotas, { file: join(paths.root, "last-provider-quotas.json"), freshMs: 10_000 });
+  app.get("/api/provider-quotas", async () => ({ items: await lastQuotas() }));
   await companionRoutes(app, paths.root);
   await resetRoutes(app, { root: paths.root, justReset: resetBackup, restartApp: options.restartApp, canReinstall: !!options.updates, reinstall: () => updater.reinstall() });
   const { accessLog, deviceKeys, watchTokens } = setupRemoteAccess(app, { paths, config, persist, notifier, apiKeys });

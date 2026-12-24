@@ -3,6 +3,7 @@
  * classifier what a message needs, picks the model, shows the reason line, swaps the big local model when the pick
  * needs it, and keeps each chat's choice for the next turns of the same task.
  */
+import { lastValue } from "./last-value.js";
 import { isMarkedGone } from "./model-gone.js";
 import type { ModelInfo } from "@kesher/shared";
 import type { ProviderRegistry } from "@kesher/providers";
@@ -18,6 +19,8 @@ import { decideModel, defaultStrengths, NeedClassifier, nextSticky, NOT_CHAT, ty
 /** What Auto needs from the app (wired in conversations.ts). */
 export interface AutoModelDeps {
   registry(): ProviderRegistry;
+  /** Where the screen's model listing is kept between starts. */
+  listFile?(): string | undefined;
   /** Settings › Models › Auto (config.autoRoute). */
   settings(): { strengths: Record<string, Strength[]>; cloudKinds: Strength[] };
   /** The built-in engine: what is loaded, the model files, loading one as the main model. */
@@ -82,27 +85,40 @@ export class AutoModel {
   /** Load times measured on this computer, per file (seconds): better than the estimate next time. */
   private readonly measured = new Map<string, number>();
   private listing?: { at: number; models: ModelInfo[] };
+  private screenList?: () => Promise<ModelInfo[]>;
 
   /** @param deps - See {@link AutoModelDeps}. */
   constructor(private readonly deps: AutoModelDeps) {}
+
+  private async readListing(): Promise<ModelInfo[]> {
+    const l = await this.deps.registry().listAllModels(3000).catch(() => ({ models: [] as ModelInfo[] }));
+    this.listing = { at: Date.now(), models: l.models };
+    return l.models;
+  }
 
   /**
    * The user's chat models Auto may pick, with their strengths: models the app lists now (the loaded local model, a
    * server's, the cloud's) and the local model files that a swap can load.
    *
+   * @param screen - For the settings screen: the providers' last listing at once (kept in a file across starts), read
+   *   again in the background. A turn always uses a listing under a minute old.
    * @returns One row per model, local first.
    */
-  async models(): Promise<AutoModelRow[]> {
+  async models(screen = false): Promise<AutoModelRow[]> {
     const { strengths } = this.deps.settings();
-    if (!this.listing || Date.now() - this.listing.at > 60_000) {
-      const l = await this.deps.registry().listAllModels(3000).catch(() => ({ models: [] as ModelInfo[] }));
-      this.listing = { at: Date.now(), models: l.models };
-    }
+    let listed: ModelInfo[];
+    if (screen) {
+      const file = this.deps.listFile?.();
+      this.screenList ??= lastValue(() => this.readListing(), { ...(file ? { file } : {}), freshMs: 60_000 });
+      const known = new Set(this.deps.registry().list().map((p) => p.config.id));
+      // A saved list may name a provider that was removed since.
+      listed = (await this.screenList()).filter((m) => known.has(m.providerId));
+    } else listed = this.listing && Date.now() - this.listing.at <= 60_000 ? this.listing.models : await this.readListing();
     const row = (id: string, name: string, where: AutoModelRow["where"], extra: Partial<AutoModelRow> = {}): AutoModelRow => {
       const own = strengths[id];
       return { id, name, where, strengths: own ?? defaultStrengths(id, name), custom: !!own, loaded: true, ...extra };
     };
-    const rows: AutoModelRow[] = this.listing.models
+    const rows: AutoModelRow[] = listed
       .filter((m) => (m.category ?? "chat") === "chat" && !isMarkedGone(m.id) && !m.id.startsWith("agent/") && !m.providerId.startsWith("device-") && m.providerId !== SIDE_PROVIDER && !NOT_CHAT.test(m.id) && !/embed/i.test(m.name))
       .map((m) => row(m.id, shortModelName(m.name || m.id), m.location === "cloud" ? "cloud" : m.location === "server" ? "server" : "local"));
     const loaded = this.deps.engine()?.loaded();
