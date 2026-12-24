@@ -20,7 +20,7 @@ import { open, readdir, readFile, stat } from "node:fs/promises";
 import { homedir, platform } from "node:os";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
 import type { DriveKind, LocalDrive } from "./drives.js";
-import { walkDrive, type DriveFileTag } from "./drive-scan.js";
+import { walkDrive, type DriveFileTag, type DriveWalk } from "./drive-scan.js";
 import { runHeavy } from "./heavy-jobs.js";
 
 /** What a file is. */
@@ -467,12 +467,18 @@ export class Storage {
    *
    * It runs in a child process (heavy-jobs.ts), at once and at the normal priority, like {@link Storage.scan}: hundreds
    * of thousands of file callbacks kept the server's event loop busy for the whole walk.
+   *
+   * @param walker - Walks the drives elsewhere (kesherd); then only the cards are built, here. It answers undefined
+   *   when this computer must walk them itself.
    */
-  async scanDrives(drives: LocalDrive[], o: { kesherDirs?: string[]; allRoots?: string[] } = {}): Promise<DriveScan[]> {
+  async scanDrives(drives: LocalDrive[], o: { kesherDirs?: string[]; allRoots?: string[] } = {}, walker?: (signal: AbortSignal) => Promise<DriveWalk[] | undefined>): Promise<DriveScan[]> {
     this.drivesAbort?.abort();
     const ac = new AbortController();
     this.drivesAbort = ac;
-    const walk = await runHeavy({ kind: "drives", home: this.home, drives, ...o }, { now: true, signal: ac.signal }).catch((e: unknown) => {
+    const walked = await walker?.(ac.signal);
+    // The kept files are few, so the cards are built without a child process.
+    const build = walked ? this.scanDrivesHere(drives, o, ac.signal, walked) : runHeavy({ kind: "drives", home: this.home, drives, ...o }, { now: true, signal: ac.signal });
+    const walk = await build.catch((e: unknown) => {
       if (this.drivesAbort === ac) this.drivesAbort = undefined; // nothing runs any more
       throw e;
     });
@@ -488,13 +494,14 @@ export class Storage {
    * The drives scan itself, in this process (the child process of {@link Storage.scanDrives} runs it).
    *
    * @param signal - Cancels the walks (what was found so far is returned, `partial`).
+   * @param walks - The walks, one per drive, when they were done already; then only the cards are built.
    */
-  async scanDrivesHere(drives: LocalDrive[], o: { kesherDirs?: string[]; allRoots?: string[] } = {}, signal?: AbortSignal): Promise<DriveWalkResult> {
+  async scanDrivesHere(drives: LocalDrive[], o: { kesherDirs?: string[]; allRoots?: string[] } = {}, signal?: AbortSignal, walks?: DriveWalk[]): Promise<DriveWalkResult> {
     const files = new Map<string, string>();
     const now = Date.now();
     const result = await Promise.all(
-      drives.map(async (d): Promise<DriveScan> => {
-        const walk = await walkDrive(d.root, { ...(signal ? { signal } : {}), otherRoots: (o.allRoots ?? []).filter((r) => r !== d.root), kesherDirs: o.kesherDirs ?? [] });
+      drives.map(async (d, i): Promise<DriveScan> => {
+        const walk = walks?.[i] ?? await walkDrive(d.root, { ...(signal ? { signal } : {}), otherRoots: (o.allRoots ?? []).filter((r) => r !== d.root), kesherDirs: o.kesherDirs ?? [] });
         const bySize = walk.files.sort((a, b) => b.bytes - a.bytes);
         const pick = (list: typeof bySize) => list.slice(0, 200).map((f) => this.remember(f.path, f.bytes, f.mtime, f.protect, files));
         const card = (id: StorageCard["id"], list: typeof bySize): StorageCard => {

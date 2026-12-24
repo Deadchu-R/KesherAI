@@ -641,7 +641,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K78 | 4 | - | programs (D5) |
 | K79 | 2 | image codecs | - |
 | K101 | 1.5 | - | training jobs (D5) |
-| K80 | 4 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`); the other drives' walk, the routes and everything that deletes or writes remain |
+| K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`); the routes and everything that deletes or writes remain |
 | K81 | 5 | - | programs, settings (D3) |
 | K82 | 5 | - | settings (D3), restart the app |
 | K83 | 6 | - | capture and input stay in the app (D4) |
@@ -1040,8 +1040,16 @@ which checks every copy again.
 (`storage_walk.rs`). The app names the folders (finding them on Windows takes PowerShell, so that stays in the app);
 kesherd counts every file and answers `walk`: the totals, and only the files the cards can use (150 largest of each
 kind, 1 MB and more, videos, Downloads, screenshots). The child process builds the cards and compares the copies as
-before. Fixed limits: 45 seconds, 600,000 entries, 12 folders, 200,000 answered files. Not moved: the walk of the
-other drives (`drive-scan.ts`).
+before. Fixed limits: 45 seconds, 600,000 entries, 12 folders, 200,000 answered files. The walk of the
+other drives is the next kind.
+
+**Sixth kind, `drive-walk`** (K80): the walk of the drives other than the system's (`drive_walk.rs`, as `walkDrive`),
+the drives side by side. The app names each drive's root, the other roots and KesherAI's folders; kesherd answers each
+drive's top-folder totals and only the files the cards can use (200 largest of the drive and of each tag, unprotected
+screenshots and videos of 300 MB and more). The cards are built in the app. Fixed limits for each drive: 20 seconds,
+300,000 entries, 8 folders deep, 20,000 answered files. The person's "Cancel" keeps what was found:
+`POST /v1/runs/cancel` takes `"partial": true`, which ends such a run early with its result. The skip and tag rules are
+held to the TypeScript's by `drive-walk-cases.json`, read by both test suites.
 
 ## Route event-loop stalls (K4)
 

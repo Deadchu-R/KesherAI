@@ -3,7 +3,7 @@ import { stat, unlink } from "node:fs/promises";
 import { basename, dirname, extname, join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
-import { walkStorageInKesherd } from "../kesherd-runs.js";
+import { walkDrivesInKesherd, walkStorageInKesherd } from "../kesherd-runs.js";
 import { ensureFfmpeg } from "../ffmpeg.js";
 import { moveToTrash, parseDuration, playsToEnd, Storage, type CompressedOriginal, type StorageFile, userFolders } from "../storage.js";
 import { findGamesAndStoreApps } from "../pc-games.js";
@@ -93,7 +93,11 @@ export async function storageRoutes(app: FastifyInstance, s: KesherServices): Pr
     const chosen = drives.filter((d) => ids.has(d.id) && d.id !== home && !d.system);
     if (!chosen.length) return reply.code(400).send({ error: "No drive chosen." });
     const kesherDirs = [s.paths.models, ...(s.config.heavyDir ? [s.config.heavyDir] : [])];
-    return { drives: await storage.scanDrives(chosen, { kesherDirs, allRoots: drives.map((d) => d.root) }) };
+    const allRoots = drives.map((d) => d.root);
+    const roots = chosen.map((d) => ({ root: d.root, others: allRoots.filter((r) => r !== d.root) }));
+    // The walks in kesherd when it is on.
+    const walker = s.config.kesherd?.enabled === true ? (signal: AbortSignal) => walkDrivesInKesherd(s, roots, kesherDirs, signal) : undefined;
+    return { drives: await storage.scanDrives(chosen, { kesherDirs, allRoots }, walker) };
   });
   app.post("/api/storage/drives/cancel", async () => ({ cancelled: storage.cancelDrives() }));
   app.post<{ Body: { ids?: unknown } }>("/api/storage/trash", async (req, reply) => {

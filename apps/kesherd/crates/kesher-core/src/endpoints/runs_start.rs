@@ -2,6 +2,7 @@
 
 use crate::big_folders;
 use crate::disk_index;
+use crate::drive_walk;
 use crate::dupes;
 use crate::json::Value;
 use crate::model_scan::{parse_folders, scan};
@@ -48,6 +49,10 @@ fn start(body: &[u8]) -> (u16, String) {
             Ok(folders) => RUNS.start("storage-walk", move |control| storage_walk::scan(&folders, storage_walk::LIMITS, control)),
             Err(message) => return (400, error_body(message)),
         },
+        Some("drive-walk") => match drive_walk::parse(&body) {
+            Ok(request) => RUNS.start("drive-walk", move |control| drive_walk::scan(&request, drive_walk::LIMITS, control)),
+            Err(message) => return (400, error_body(message)),
+        },
         _ => return (400, error_body("no such kind of run")),
     };
     match run {
@@ -62,7 +67,7 @@ mod tests {
 
     #[test]
     fn what_is_refused() {
-        for bad in ["", "[]", "{}", r#"{"kind":"run","program":"sh"}"#, r#"{"kind":"disk-index"}"#, r#"{"kind":"disk-index","root":"."}"#, r#"{"kind":"model-scan","folders":["/"]}"#, r#"{"kind":"big-folders","roots":[]}"#, r#"{"kind":"dupes","folders":["x"]}"#, r#"{"kind":"storage-walk","folders":[]}"#] {
+        for bad in ["", "[]", "{}", r#"{"kind":"run","program":"sh"}"#, r#"{"kind":"disk-index"}"#, r#"{"kind":"disk-index","root":"."}"#, r#"{"kind":"model-scan","folders":["/"]}"#, r#"{"kind":"big-folders","roots":[]}"#, r#"{"kind":"dupes","folders":["x"]}"#, r#"{"kind":"storage-walk","folders":[]}"#, r#"{"kind":"drive-walk","drives":[],"kesherDirs":[]}"#] {
             assert_eq!(start(bad.as_bytes()).0, 400, "{bad}");
         }
     }
