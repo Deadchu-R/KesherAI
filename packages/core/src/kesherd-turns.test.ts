@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { AgentSession, type AgentTool } from "@kesher/agent";
-import { ProviderRegistry, openAICompatibleFactory } from "@kesher/providers";
+import { ProviderRegistry, anthropicFactory, onUsageTelemetry, openAICompatibleFactory } from "@kesher/providers";
 import type { AgentEvent } from "@kesher/shared";
 import { kesherdTurns } from "./kesherd-turns.js";
 import { modelTurnFor, onModelSpeed } from "./model-turn.js";
@@ -75,17 +75,19 @@ interface Ran {
 }
 
 /** One message to a session with a read tool and a write tool; the first write is allowed, the second refused. */
-async function converse(kesherd: string | undefined, decisions: Array<"allow" | "deny" | "stop">, more: { script?: Answer[]; short?: boolean; model?: string; offers?: string[]; slowMs?: number; server?: boolean; cloud?: { app: string; incognito?: boolean }; secret?: string; here?: boolean; refused?: boolean } = {}): Promise<Ran> {
-  const model = await engine(more.script ?? SCRIPT);
+async function converse(kesherd: string | undefined, decisions: Array<"allow" | "deny" | "stop">, more: { script?: Answer[]; short?: boolean; model?: string; offers?: string[]; slowMs?: number; server?: boolean; cloud?: { app: string; incognito?: boolean }; secret?: string; here?: boolean; refused?: boolean; anthropic?: boolean } = {}): Promise<Ran> {
+  const model = await (more.anthropic ? claude : engine)(more.script ?? SCRIPT);
   const registry = new ProviderRegistry();
   registry.registerFactory(openAICompatibleFactory);
+  registry.registerFactory(anthropicFactory);
   // Another local model server (as the LM Studio and Ollama presets are saved), or KesherAI's own llama.cpp.
   // Or a cloud service that may train (the privacy guard applies), played by a server here.
-  const provider = more.cloud ? "mistral" : more.server ? "lmstudio" : "llamacpp";
+  const provider = more.anthropic ? "anthropic" : more.cloud ? "mistral" : more.server ? "lmstudio" : "llamacpp";
   const baseUrl = `http://${more.server ? "localhost" : "127.0.0.1"}:${model.port}/v1`;
-  registry.add({ id: provider, type: "openai-compatible", apiKey: KEY, baseUrl, ...(more.cloud ? { location: "cloud" as const } : more.server ? { location: "server" as const } : { location: "local" as const, options: { llamaCpp: { slots: () => 1 } } }) });
+  const type = more.anthropic ? "anthropic" : "openai-compatible";
+  registry.add({ id: provider, type, apiKey: KEY, baseUrl, ...(more.cloud ? { location: "cloud" as const } : more.server ? { location: "server" as const } : { location: "local" as const, options: { llamaCpp: { slots: () => 1 } } }) });
   // Where kesherd reads the connection's address.
-  if (more.cloud) await writeFile(join(more.cloud.app, "config.json"), JSON.stringify({ providers: [{ id: provider, type: "openai-compatible", baseUrl }] }));
+  if (more.cloud) await writeFile(join(more.cloud.app, "config.json"), JSON.stringify({ providers: [{ id: provider, type, baseUrl }] }));
   const gate: string[] = [];
   registry.setGate({ before: async () => void gate.push("before"), after: () => void gate.push("after") });
   const modelId = `${provider}/${more.model ?? "m"}`;
@@ -215,6 +217,54 @@ test("a cloud model's turn run by kesherd equals the app's own, and guarded text
   const there = await converse(url, ["allow", "deny"], { cloud: { app, incognito: true }, here: true });
   assert.deepEqual(there.events, own.events);
   assert.deepEqual(there.bodies, own.bodies);
+});
+
+/** A stand-in for Anthropic's Messages API: the same script; each request's body and key kept. */
+async function claude(answers: Answer[]): Promise<{ port: number; bodies: unknown[]; byApp: boolean[]; close(): void }> {
+  const bodies: unknown[] = [];
+  const byApp: boolean[] = [];
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => (body += String(d)));
+    req.on("end", () => {
+      assert.equal(req.headers["x-api-key"], KEY);
+      const a = answers[bodies.length] ?? { text: "Nothing more." };
+      bodies.push(JSON.parse(body));
+      byApp.push(req.headers["user-agent"] === "node");
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      const send = (e: unknown) => res.write(`data: ${JSON.stringify(e)}\n\n`);
+      send({ type: "message_start", message: { usage: { input_tokens: 10, cache_read_input_tokens: 4 } } });
+      if (a.text) for (const piece of a.text.match(/.{1,7}/gs)!) send({ type: "content_block_delta", index: 0, delta: { type: "text_delta", text: piece } });
+      a.calls?.forEach((c, i) => {
+        send({ type: "content_block_start", index: i + 1, content_block: { type: "tool_use", id: c.id ?? `toolu_${bodies.length}`, name: c.name } });
+        send({ type: "content_block_delta", index: i + 1, delta: { type: "input_json_delta", partial_json: JSON.stringify(c.args) } });
+      });
+      send({ type: "message_delta", usage: { output_tokens: 7 } });
+      res.end();
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  return { port: (server.address() as { port: number }).port, bodies, byApp, close: () => void server.close() };
+}
+
+test("an Anthropic turn run by kesherd equals the app's own, guard, cache marks and records included", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const app = await mkdtemp(join(tmpdir(), "kesher-turns-"));
+  await mkdir(join(app, "kesherd"));
+  t.after(() => rm(app, { recursive: true, force: true }));
+  const records: unknown[] = [];
+  onUsageTelemetry((e) => void records.push(e));
+  t.after(() => onUsageTelemetry(undefined));
+  const { url } = await kesherd(t, ["--data-dir", join(app, "kesherd")]);
+  const own = await converse(undefined, ["allow", "deny"], { cloud: { app }, anthropic: true });
+  const ownRecords = records.splice(0);
+  const there = await converse(url, ["allow", "deny"], { cloud: { app }, anthropic: true });
+  assert.ok(there.byApp.every((byApp) => !byApp) && own.byApp.every(Boolean), "kesherd made the calls");
+  assert.deepEqual(there.bodies, own.bodies);
+  assert.deepEqual(there.events, own.events);
+  assert.deepEqual(there.messages, own.messages);
+  assert.deepEqual(there.ran, own.ran);
+  assert.equal(ownRecords.length, SCRIPT.length);
+  assert.deepEqual(records, ownRecords);
 });
 
 test("a cloud turn kesherd cannot ask (no such connection in the settings) is run by the app", { skip: !process.env.KESHERD_BIN }, async (t) => {
