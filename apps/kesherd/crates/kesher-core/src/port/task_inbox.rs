@@ -1,7 +1,6 @@
 //! The task inbox's queue file, `task-inbox.json`, read only (docs/KESHERD.md, "The task inbox: reads only", K97):
-//! `GET /store/task-inbox/tasks`, `/store/task-inbox/tasks/:id` and `/store/task-inbox/log-lines`. Nothing here writes it:
-//! the app's runner keeps the queue in memory and writes the whole file from that, so another writer's change would be
-//! lost, with or without a lock. A missing file is an empty queue; anything JavaScript could read otherwise is declined.
+//! `GET /store/task-inbox/tasks`, `/store/task-inbox/tasks/:id` and `/store/task-inbox/log-lines`. No route writes it:
+//! the app's runner is its one writer today (`tasks/queue_file.rs` can write it under the lock, unused). A missing file is an empty queue; anything JavaScript could read otherwise is declined.
 
 use std::io::ErrorKind;
 
