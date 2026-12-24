@@ -649,8 +649,7 @@ put an older text over a newer one.
 3. Study plan files (K57), then courses (K55, K56): several writers inside the app (reminders), so each write becomes one
    operation first. **Done (K57):** the goal, prefs, grades, timetable, energy, activity, recording settings, removed
    courses and assignment plans (`study/_*.json`, `study/plans.json`) are whole-file stores; grades and the timetable stay
-   readable by their user only. **Courses stay in TypeScript:** a course is held in memory and changed around long model
-   calls, and its file (lecture texts) is often over 1 MB, so they move with the model turn (D5).
+   readable by their user only. **Done (K55, K56):** courses, see "Study courses" below.
 4. Docs, sheets, decks, pages, canvases (K49, K50): after D6, because open editors need the change events.
    **Done: canvases (K50)** and Gemini design records, see "Canvases and design records" below. **Done (K49): documents,
    sheets, decks and pages**, see "Documents, sheets, decks and pages" below. The app still makes each change, so it
@@ -674,6 +673,19 @@ The same pattern: `GET`, `POST` and `DELETE /store/{doc,sheet,deck,page}/:id` (`
 (versions, revision, size caps) stay in the app; a damaged file is never written over, and a change over 1 MB is written
 by the app. Off the setting, the app writes under the same lock (a synced temporary file, renamed over). Staying in the
 app: bringing the old pages into documents at start. Test: `packages/core/src/kesherd-items.test.ts` (with `KESHERD_BIN`).
+
+### Study courses (K55, K56)
+`GET`, `POST` and `DELETE /store/course/:id` (`port/item_store.rs`, `study/<id>.json`; only ids the app makes, so no
+plan file of that folder is reachable). Every change of a course, a card, a review, a lecture or a quiz goes through
+`Study.change`: over the file as it is then, one at a time. The model calls stay in the app and only their result is put
+into the course afterwards, so a change made while a model was writing is kept and a removed course or lecture does not
+come back. The app keeps a read copy, checked against the file at every use. A course over 1 MB (lecture texts) is
+written by the app under the same lock; a damaged one is never written over. Recordings, videos and pictures stay the
+app's files. Test: `packages/core/src/kesherd-owned.test.ts` (the second half with `KESHERD_BIN`).
+
+Staying in TypeScript (K57, K59): week, next, progress and search work from the app's read copies of every course with
+its planning rules (FSRS), so a copy in kesherd would be the same rules twice for no gain; live quiz rooms and running
+timers live only in memory; the Moodle view uses the app's token.
 
 ### Idea sessions (K52)
 `GET`, `POST` and `DELETE /store/idea/:id` (`port/item_store.rs`): every save and delete of `Ideas`, in the order asked.
@@ -821,8 +833,8 @@ The TLS set was the only approval the port really needed.
 | K52 | 2 | - | idea session writes built (D2); live analyses, capture timers and journal state in memory (D5); speech is a program |
 | K53 | 0.5 | - | saved prompts and memory done; knowledge: indexing jobs (D5); routes answered by the app |
 | K54 | 2.5 | -; catalog stays TS | the personas file done; libraries (indexing jobs, D5); routes answered by the app |
-| K55 | 6 | - | courses held in memory around model turns, files over 1 MB (D5) |
-| K56 | 6 | - | one owner (D2), model turn (D5) |
+| K55 | 0 | - | courses are written through kesherd; model turns stay in the app |
+| K56 | 0 | - | the same store as K55; model turns, reading of files and pictures stay |
 | K57 | 2 | - | plan files done; week, next, progress, search need every course; settings (D3) |
 | K58 | 4 | - | one owner (D2), programs (D5) |
 | K59 | 3.5 | TLS (Moodle) | the timers' files are written by kesherd; live quiz and the timers themselves in memory (D5) |

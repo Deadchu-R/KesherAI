@@ -284,8 +284,8 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 23.12 cat 16 [M] K52: journal and ideas routes (part built: the idea list, the idea session writes, the journal searches, and the day and week captures 24.12; the rest needs memory state or programs, D5). ~2 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K52.
 - ⬜ 23.12 cat 16 [S] K53: memory, knowledge, bank, skills and prompts routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K53.
 - ⬜ 23.12 cat 16 [M] K54: personas, libraries and library catalog routes (local parts). ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K54.
-- ⬜ 23.12 cat 16 [M] K55: study courses, cards, decks and review routes. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K55.
-- ⬜ 23.12 cat 16 [M] K56: study lectures, sources, notes, summary and quiz routes. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K56.
+- ✅ 23.12 cat 16 [M] K55: study courses, cards, decks and review routes. Done 24.12: courses are written through kesherd (`/store/course/:id`), model turns stay in the app. After: K30. Files and identity test: docs/KESHERD.md, row K55.
+- ✅ 23.12 cat 16 [M] K56: study lectures, sources, notes, summary and quiz routes. Done 24.12: the same course store as K55; model turns, file and picture reading stay. After: K30. Files and identity test: docs/KESHERD.md, row K56.
 - ⬜ 23.12 cat 16 [M] K57: study plan routes: week, goal, grades, timetable, energy, prefs, search, sync. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K57.
 - ⬜ 23.12 cat 16 [M] K58: study avatar routes: clips, lipsync, camera. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K58.
 - ⬜ 23.12 cat 16 [M] K59: live quiz, study plans, Moodle view and timers routes (part built: the study plans' and timers' files). ~3.5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K59.

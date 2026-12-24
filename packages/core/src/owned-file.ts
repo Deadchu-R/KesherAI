@@ -15,10 +15,10 @@ const MAX_SENT = 1_000_000;
 /**
  * The names kesherd knows: one fixed file in the data folder (port/store_file.rs), or one item's file of canvases
  * (port/canvas.rs), documents, sheets, decks, pages and idea
- * sessions (port/item_store.rs) and design proposals
+ * sessions and study courses (port/item_store.rs) and design proposals
  * (port/design_proposals.rs).
  */
-export type OwnedName = `canvas/${string}` | `${"doc" | "sheet" | "deck" | "page" | "idea"}/${string}` | `design-proposal/${string}` | "memory" | "personas" | "timers" | "scheduled-runs" | "coach" | `study-${"goal" | "prefs" | "grades" | "timetable" | "energy" | "activity" | "recordings" | "removed" | "plans"}`;
+export type OwnedName = `course/${string}` | `canvas/${string}` | `${"doc" | "sheet" | "deck" | "page" | "idea"}/${string}` | `design-proposal/${string}` | "memory" | "personas" | "timers" | "scheduled-runs" | "coach" | `study-${"goal" | "prefs" | "grades" | "timetable" | "energy" | "activity" | "recordings" | "removed" | "plans"}`;
 
 /** A change: the file's new text (none: leave it) and what the caller gets. */
 export interface FileChange<T> {
