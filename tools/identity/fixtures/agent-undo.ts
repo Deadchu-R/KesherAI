@@ -28,6 +28,16 @@ for (const [before, after] of pairs) {
   add("diff", ["src/f.ts", before, after], makeDiff("src/f.ts", before, after));
   if (before !== null) for (let h = 0; h < 3; h++) add("hunk", [before, after, h], undoHunk(before, after, h));
 }
+// Past the diff's limit (line-patch.ts) the changed stretch is one hunk: with and without context around it and a last line break.
+const many = (word: string, n: number) => Array.from({ length: n }, (_, i) => `${word} ${i}\n`).join("");
+for (const [before, after] of [
+  [many("old", 1001), many("new", 1001)],
+  [`head\n${many("old", 1001)}tail\nlast`, `head\n${many("new", 1001)}tail\nlast`],
+  [`a\nb\nc\nd\n${many("old", 1001)}end`, `a\nb\nc\nd\n${many("new", 1001)}end\n`],
+] as Array<[string, string]>) {
+  add("diff", ["big.txt", before, after], makeDiff("big.txt", before, after));
+  add("hunk", [before, after, 0], undoHunk(before, after, 0));
+}
 add("diff", ['קובץ "a".txt', "1\n", "2\n"], makeDiff('קובץ "a".txt', "1\n", "2\n"));
 
 /* eslint-disable @typescript-eslint/no-explicit-any */

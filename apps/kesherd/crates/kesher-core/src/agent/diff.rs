@@ -57,8 +57,9 @@ impl Search<'_> {
         new_pos
     }
 
-    /// The last link of the shortest edit path.
-    fn run(&mut self) -> Option<usize> {
+    /// The last link of the shortest edit path (`None` inside: nothing to say, both texts are empty); `None` when
+    /// more than [`MAX_DIFF_EDITS`] lines would be added and removed.
+    fn run(&mut self) -> Option<Option<usize>> {
         let (old_len, new_len) = (self.old.len() as isize, self.new.len() as isize);
         let max = old_len + new_len;
         let mut best: Vec<Option<Path>> = vec![None; (2 * max + 3) as usize];
@@ -66,11 +67,11 @@ impl Search<'_> {
         let mut first = Path { old_pos: -1, last: None };
         let new_pos = self.common(&mut first, 0);
         if first.old_pos + 1 >= old_len && new_pos + 1 >= new_len {
-            return first.last;
+            return Some(first.last);
         }
         best[at(0)] = Some(first);
         let (mut low, mut high) = (isize::MIN, isize::MAX);
-        for edits in 1..=max {
+        for edits in 1..=max.min(MAX_DIFF_EDITS) {
             let mut d = low.max(-edits);
             while d <= high.min(edits) {
                 let remove = if d > -edits { best[at(d - 1)].take() } else { None };
@@ -88,7 +89,7 @@ impl Search<'_> {
                 };
                 let new_pos = self.common(&mut path, d);
                 if path.old_pos + 1 >= old_len && new_pos + 1 >= new_len {
-                    return path.last;
+                    return Some(path.last);
                 }
                 best[at(d)] = Some(path);
                 if path.old_pos + 1 >= old_len {
@@ -102,6 +103,16 @@ impl Search<'_> {
         }
         None
     }
+
+    /// Everything between the first and the last line that differ, removed and added (`linePatch`, line-patch.ts),
+    /// as runs in order.
+    fn middle(&self) -> Vec<(Op, usize)> {
+        let (a, b) = (&self.old, &self.new);
+        let head = a.iter().zip(b).take_while(|(x, y)| x == y).count();
+        let tail = a[head..].iter().rev().zip(b[head..].iter().rev()).take_while(|(x, y)| x == y).count();
+        let runs = [(Op::Same, head), (Op::Removed, a.len() - head - tail), (Op::Added, b.len() - head - tail), (Op::Same, tail)];
+        runs.into_iter().filter(|run| run.1 > 0).collect()
+    }
 }
 
 /// One hunk of a patch; each line starts with ` `, `+`, `-` or `\`.
@@ -114,16 +125,23 @@ struct Hunk {
 }
 
 const CONTEXT: usize = 3;
+/// The most added plus removed lines the search looks for (`MAX_DIFF_EDITS`, line-patch.ts: change both together).
+const MAX_DIFF_EDITS: isize = 2000;
 
 fn hunks(before: &str, after: &str) -> Vec<Hunk> {
     let mut search = Search { old: before.split_inclusive('\n').collect(), new: after.split_inclusive('\n').collect(), nodes: Vec::new() };
-    let mut last = search.run();
-    let mut parts = Vec::new();
-    while let Some(i) = last {
-        parts.push((search.nodes[i].op, search.nodes[i].count));
-        last = search.nodes[i].previous;
-    }
-    parts.reverse();
+    let parts = match search.run() {
+        Some(mut last) => {
+            let mut parts = Vec::new();
+            while let Some(i) = last {
+                parts.push((search.nodes[i].op, search.nodes[i].count));
+                last = search.nodes[i].previous;
+            }
+            parts.reverse();
+            parts
+        }
+        None => search.middle(),
+    };
     let (mut old_at, mut new_at) = (0, 0);
     let mut changes: Vec<(Op, &[&str])> = parts
         .iter()

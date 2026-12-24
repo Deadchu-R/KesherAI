@@ -1,10 +1,11 @@
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, sep } from "node:path";
 import { realpathSync } from "node:fs";
-import { applyPatch, createTwoFilesPatch, diffLines, reversePatch, structuredPatch } from "diff";
+import { applyPatch, formatPatch, reversePatch } from "diff";
 import { createHash } from "node:crypto";
 import type { McpAppRef, ToolRisk, ToolSpec } from "@kesher/shared";
 import { countPlaceholders } from "@kesher/shared";
+import { changedLines, linePatch } from "./line-patch.js";
 import { IGNORED_DIRS, displayPath, globToRegExp, resolveForTool } from "./workspace.js";
 import { buildExecutableTool } from "./build.js";
 import { SYSTEM_TOOLS } from "./system-tools.js";
@@ -232,7 +233,7 @@ async function readText(path: string): Promise<string | null> {
  * @returns The diff text.
  */
 export function makeDiff(path: string, before: string | null, after: string): string {
-  return createTwoFilesPatch(before === null ? "/dev/null" : `a/${path}`, `b/${path}`, before ?? "", after, "", "", { context: 3 })
+  return formatPatch(linePatch(before === null ? "/dev/null" : `a/${path}`, `b/${path}`, before ?? "", after))
     .split("\n")
     .slice(1) // drop the "====" separator line createTwoFilesPatch adds
     .join("\n");
@@ -243,7 +244,7 @@ export function makeDiff(path: string, before: string | null, after: string): st
  * from `before` to `now`, counted as in {@link makeDiff}. Undefined when there is no such hunk or it no longer fits.
  */
 export function undoHunk(before: string, now: string, index: number): string | undefined {
-  const patch = structuredPatch("a", "b", before, now, "", "", { context: 3 });
+  const patch = linePatch("a", "b", before, now);
   const hunk = patch.hunks[index];
   if (!hunk) return undefined;
   const out = applyPatch(now, reversePatch({ ...patch, hunks: [hunk] }));
@@ -527,9 +528,7 @@ export function changeSummary(before: string | null, after: string): string {
   const hash = createHash("sha256").update(after).digest("hex").slice(0, 8);
   const head = `${size}, sha256 ${hash}`;
   if (before === null) return head;
-  const parts = diffLines(before, after);
-  const added = parts.filter((p) => p.added).reduce((n, p) => n + (p.count ?? 0), 0);
-  const removed = parts.filter((p) => p.removed).reduce((n, p) => n + (p.count ?? 0), 0);
+  const { added, removed } = changedLines(before, after);
   return `${head}, +${added} −${removed} lines`;
 }
 
