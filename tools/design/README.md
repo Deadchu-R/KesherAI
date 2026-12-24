@@ -12,6 +12,23 @@ git commit touching its scenario lines; the newest board of each category is mar
 in its scenario and give the new one `"replaces": "<old board id>"`: the canvas shows the old one beside the new one.
 New boards appear by themselves the next time the workflow runs; nothing is edited by hand.
 
+## Waiting for approval
+
+The site's "מחכה לאישור · Waiting for approval" button shows only the boards the owner has not approved yet, newest
+first (one row across all categories), and says so plainly when there are none. The only source is
+`tools/design/waiting.json`:
+
+    { "boards": ["BoardId", "OtherBoardId"] }
+
+- **A new board that needs the owner's approval:** add its `id` (as in `scenarios/*.json`) in the same commit as the
+  board. For a redesign, list the new board (it is shown beside the old one).
+- **The owner approved it (or dropped it):** remove the id in the commit that records the answer
+  (`docs/NEEDS_ROEE.md`). An empty list is `{ "boards": [] }`.
+- A board not in the list counts as approved. An id that no scenario has fails `site-html.test.ts`.
+- A change to the list renders no board: the next publish only rebuilds the page.
+
+The boards that waited in `docs/NEEDS_ROEE.md` on 23.12 were all approved on 24.12, so the list started empty.
+
 ## Fast publish
 
 A push renders only what changed (`incremental.ts`, `changed-boards.ts`):
