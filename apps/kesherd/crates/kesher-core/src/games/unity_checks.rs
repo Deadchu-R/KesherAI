@@ -421,10 +421,10 @@ pub fn parse_build_scenes(text: &str) -> Vec<BuildScene> {
     out
 }
 
-/// `path` under `root` with `.` and `..` worked out, or `None` when it leaves the root.
-fn inside(root: &Path, path: &str) -> Option<PathBuf> {
+/// Resolves dot components lexically, including parents of folders that don't exist.
+fn normalize_path(path: &Path) -> PathBuf {
     let mut full = PathBuf::new();
-    for part in root.join(path).components() {
+    for part in path.components() {
         match part {
             Component::CurDir => {}
             Component::ParentDir => {
@@ -433,12 +433,53 @@ fn inside(root: &Path, path: &str) -> Option<PathBuf> {
             other => full.push(other),
         }
     }
+    full
+}
+
+#[cfg(windows)]
+fn join_build_path(root: &Path, path: &Path) -> PathBuf {
+    use std::path::Prefix;
+
+    // Node resolves a drive-relative path against the supplied root on the same drive.
+    let mut parts = path.components();
+    if !path.has_root() {
+        if let (Some(Component::Prefix(drive)), Some(Component::Prefix(base))) =
+            (parts.next(), root.components().next())
+        {
+            if matches!((drive.kind(), base.kind()), (Prefix::Disk(a), Prefix::Disk(b) | Prefix::VerbatimDisk(b)) if a == b) {
+                return root.join(parts.as_path());
+            }
+        }
+    }
+    root.join(path)
+}
+
+/// `path` under `root` with `.` and `..` worked out, or `None` when it leaves the root.
+fn inside(root: &Path, path: &str) -> Option<PathBuf> {
+    #[cfg(windows)]
+    let full = normalize_path(&join_build_path(root, Path::new(path)));
+    #[cfg(not(windows))]
+    let full = normalize_path(&root.join(path));
+
+    // Node's Windows relative-path comparison uses case-insensitive components.
+    #[cfg(windows)]
+    let inside = {
+        let lower_full = full.to_string_lossy().to_lowercase();
+        let lower_root = root.to_string_lossy().to_lowercase();
+        let back = Path::new(&lower_full).strip_prefix(Path::new(&lower_root)).ok()?;
+        !back.to_string_lossy().starts_with("..")
+    };
+    #[cfg(not(windows))]
     let back = full.strip_prefix(root).ok()?;
-    (!back.to_string_lossy().starts_with("..")).then_some(full)
+    #[cfg(not(windows))]
+    let inside = !back.to_string_lossy().starts_with("..");
+    inside.then_some(full)
 }
 
 /// The build's scene list against the files.
 pub fn check_build_scenes(root: &Path) -> Result<BuildScenesCheck, String> {
+    let root = normalize_path(&std::path::absolute(root).map_err(|e| e.to_string())?);
+    let root = root.as_path();
     if !root.join("ProjectSettings/ProjectVersion.txt").exists() {
         return Err("That folder is not a Unity project (no ProjectSettings/ProjectVersion.txt).".to_string());
     }
