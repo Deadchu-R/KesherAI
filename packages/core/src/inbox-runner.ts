@@ -245,6 +245,8 @@ export interface TaskInboxDeps {
   /** How often the guard looks at a run (default 30 s) and how often the watchdog asks (default 3 min); tests make them short. */
   watchEveryMs?: number;
   lookEveryMs?: number;
+  /** The pause after a start whose queue file write failed (default 15 s). */
+  claimRetryMs?: number;
   now?: () => number;
   /** The heavy job that runs now (default: the app's heavy-job gate); a queued task waits while there is one. */
   heavy?: () => string | undefined;
@@ -377,6 +379,8 @@ const RUNNABLE = new Set<InboxStatus>(["waiting", "failed", "partial", "deferred
 
 /** The run in progress. */
 interface Active {
+  /** The start is still being written to the queue file ({@link TaskInbox} `claim`). */
+  claiming?: boolean;
   id: string;
   agent?: AcpAgent;
   why?: "stop" | StopReason;
@@ -2062,6 +2066,53 @@ export class TaskInbox {
     return next;
   }
 
+  /** Takes another writer's changes of the queue file now, before a decision about what to start. */
+  private reread(): Promise<void> {
+    const next = this.saving.then(async () => {
+      const merged = await this.store.refresh(this.saved);
+      if (merged) this.tookOver(merged.taken);
+    }).catch(() => undefined);
+    this.saving = next;
+    return next;
+  }
+
+  /**
+   * The one way a start is decided: under the queue file's lock, another writer's changes are taken, and only a task
+   * that is still there, still this executor's, still startable and not run since is marked by `take`, and written
+   * before anyone else can read the queue. So two writers never start one task.
+   *
+   * @param t - The task.
+   * @param runBy - The executor that is about to run it.
+   * @param startedAt - The task's `startedAt` when this start was decided on: another value means it ran meanwhile.
+   * @param take - Sets "running" (and what goes with it) on the task.
+   * @returns False when it must not start: changed meanwhile, or the file could not be written (the task is as before,
+   *   and the answer comes after a pause so a pump does not spin on it).
+   */
+  private async claim(t: InboxTaskView, runBy: InboxTaskView["runBy"], startedAt: number | undefined, take: () => void): Promise<boolean> {
+    let before: InboxTaskView | undefined;
+    let failed = false;
+    const next = this.saving.then(async () => {
+      await this.store.write(this.saved, (merged) => {
+        if (merged) this.tookOver(merged.taken);
+        if (!this.saved.tasks.includes(t) || t.runBy !== runBy || !RUNNABLE.has(t.status) || t.startedAt !== startedAt) return;
+        before = structuredClone(t);
+        take();
+      });
+    }).catch((e: unknown) => {
+      failed = true;
+      if (before) {
+        for (const k of Object.keys(t)) delete (t as unknown as Record<string, unknown>)[k];
+        Object.assign(t, before);
+      }
+      console.warn(`[task-inbox] ${t.id} not started, the queue file could not be written: ${(e as Error).message.slice(0, 200)}`);
+    });
+    this.saving = next;
+    await next;
+    if (failed) await new Promise<void>((done) => setTimeout(done, this.d.claimRetryMs ?? 15_000));
+    else if (!before) console.info(`[task-inbox] ${t.id} changed before its start; it was not started.`);
+    return !failed && before !== undefined;
+  }
+
   /** Notes another writer's tasks as they came, so they are not stamped or counted as a change made here. */
   private tookOver(ids: readonly string[]): void {
     for (const t of this.saved.tasks) {
@@ -3346,6 +3397,7 @@ export class TaskInbox {
     for (;;) {
       const now = this.now();
       const due = (x: InboxTaskView) => x.runBy === "gemini" && (x.status === "waiting" || (x.status === "deferred-quota" && (!x.autoRetried || x.searchRetry === "waiting") && x.retryAt !== undefined && x.retryAt <= now));
+      await this.reread();
       if (this.dc.on) await this.refreshOrder().catch(() => undefined);
       const t = this.pickNext(due);
       if (!t) return;
@@ -3377,13 +3429,16 @@ export class TaskInbox {
    * @param gh - GhostCLI runs it (its own counters and cooldowns), not Gemini.
    */
   private async runGemini(t: InboxTaskView, ask: (question: string, signal: AbortSignal) => Promise<string>, gh = false): Promise<void> {
-    if (t.status === "deferred-quota") {
-      // The search retry is its own (a quota stop's one retry stays for a quota stop).
-      if (t.searchRetry === "waiting") t.searchRetry = "used";
-      else t.autoRetried = true;
-    }
-    Object.assign(t, { status: "running" as InboxStatus, startedAt: this.now(), resultWritten: false });
-    for (const k of ["endedAt", "note", "summary", "retryAt", "researchReport"] as const) delete t[k];
+    const claimed = await this.claim(t, gh ? "ghostcli" : "gemini", t.startedAt, () => {
+      if (t.status === "deferred-quota") {
+        // The search retry is its own (a quota stop's one retry stays for a quota stop).
+        if (t.searchRetry === "waiting") t.searchRetry = "used";
+        else t.autoRetried = true;
+      }
+      Object.assign(t, { status: "running" as InboxStatus, startedAt: this.now(), resultWritten: false });
+      for (const k of ["endedAt", "note", "summary", "retryAt", "researchReport"] as const) delete t[k];
+    });
+    if (!claimed) return;
     await this.save();
     this.d.notify(gh ? "👻 Research started (GhostCLI)" : "✦ Research started (free Gemini)", `${t.id}: ${t.title}`);
     const stop = new AbortController();
@@ -3510,6 +3565,7 @@ export class TaskInbox {
     const tried = new TryCounter(MAX_TRIES_PER_PASS);
     for (;;) {
       // A task its plan's limit cut off goes again by itself once the limit is over (opencodeBlocked holds it until then).
+      await this.reread();
       if (this.dc.on) await this.refreshOrder().catch(() => undefined);
       const t = this.pickNext((x) => x.runBy === "opencode" && (x.status === "waiting" || x.status === "deferred-quota") && !tried.spent(x.id));
       if (!t) return;
@@ -3620,6 +3676,7 @@ export class TaskInbox {
     if (!s.enabled || s.paused || !s.repo) return;
     const tried = new TryCounter(MAX_TRIES_PER_PASS);
     for (;;) {
+      await this.reread();
       if (this.dc.on) await this.refreshOrder().catch(() => undefined);
       const t = this.pickNext((x) => x.runBy === "gemini-code" && (x.status === "waiting" || x.status === "deferred-quota") && !(x.status === "deferred-quota" && (x.retryAt ?? 0) > this.now()) && !tried.spent(x.id));
       if (!t) return;
@@ -3685,6 +3742,7 @@ export class TaskInbox {
         await this.ghostcliWait(lanes);
         continue;
       }
+      await this.reread();
       if (this.dc.on) await this.refreshOrder().catch(() => undefined);
       const t = this.pickNext((x) => x.runBy === "ghostcli" && !this.ghostcliActive.has(x.id) && (x.status === "waiting" || x.status === "deferred-quota") && !(x.status === "deferred-quota" && (x.retryAt ?? 0) > this.now()) && !tried.spent(x.id));
       if (!t) {
@@ -3984,6 +4042,7 @@ export class TaskInbox {
   private async runOpencodeInner(t: InboxTaskView, c: NonNullable<TaskInboxDeps["coder"]>): Promise<void> {
     // A second start of a task that already works in a pooled folder: the first run goes on, nothing new is made.
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
+    const decided = { runBy: t.runBy, startedAt: t.startedAt };
     if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
     const gh = t.runBy === "ghostcli";
     const gem = t.runBy === "gemini-code";
@@ -4102,6 +4161,12 @@ export class TaskInbox {
     // ocgo/…-r2 already exists" failed 12 tasks in a row): createSessionWorktree reuses it (its own commits continue)
     // or moves it to the base when it has none; it never deletes a branch.
     const branch = named(attempt);
+    // Claimed before the work folder: a second writer must not make (or give back) the same one.
+    const claimed = await this.claim(t, decided.runBy, decided.startedAt, () => {
+      t.status = "running";
+      t.note = "Starting…";
+    });
+    if (!claimed) return;
     let wt: Awaited<ReturnType<typeof createSessionWorktree>>;
     try {
       if (!validBranchName(branch)) throw new Error("Bad branch name.");
@@ -4595,6 +4660,7 @@ export class TaskInbox {
    */
   async pumpClaude(): Promise<void> {
     await this.load();
+    await this.reread();
     const s = this.s;
     if (!this.d.claude || !s.enabled || s.paused || !s.repo || this.claudeRun) return;
     // The quota guard holds Claude Code: its unstarted tasks go to Claude's own agent instead of waiting (r-20261203-71).
@@ -4894,13 +4960,20 @@ export class TaskInbox {
   private async runClaudeTask(t: InboxTaskView): Promise<void> {
     const c = this.d.claude!;
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
+    const decided = t.startedAt;
     if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
     const repo = this.repo();
     // Stop works from here on (also while the worktree is made and the packages are installed).
     const run: { id: string; ctl: AbortController; why?: "stop" | StopReason; cap?: string } = { id: t.id, ctl: new AbortController() };
     this.claudeStop = run;
-    t.status = "running";
-    t.note = "Starting…";
+    const claimed = await this.claim(t, "claude", decided, () => {
+      t.status = "running";
+      t.note = "Starting…";
+    });
+    if (!claimed) {
+      this.claudeStop = undefined;
+      return;
+    }
     await this.save();
     await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog);
     const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
@@ -5163,6 +5236,7 @@ export class TaskInbox {
   private async fillCodexLanes(): Promise<void> {
     await this.load();
     for (;;) {
+      await this.reread();
       const s = this.s;
       if (this.codexHalted || !this.d.codex || !s.enabled || s.paused || !s.repo || this.codexRuns.size >= codexLanes(this.cx.parallel, this.codexSerialUntil, this.now())) return;
       let t = this.pickNext((x) => x.runBy === "codex" && !this.codexRuns.has(x.id) && (x.status === "waiting" || (x.status === "deferred-quota" && (x.retryAt ?? 0) <= this.now())));
@@ -5257,6 +5331,7 @@ export class TaskInbox {
   private async runCodexTask(t: InboxTaskView): Promise<void> {
     const c = this.d.codex!;
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
+    const decided = t.startedAt;
     if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
     const prompt = agentPrompt(t, t.branch, this.s.baseCheck);
     const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
@@ -5270,8 +5345,14 @@ export class TaskInbox {
     const repo = this.repo();
     const run: { id: string; ctl: AbortController; why?: "stop" | "privacy" | StopReason } = { id: t.id, ctl: new AbortController() };
     this.codexStops.set(t.id, run);
-    t.status = "running";
-    t.note = "Starting…";
+    const claimed = await this.claim(t, "codex", decided, () => {
+      t.status = "running";
+      t.note = "Starting…";
+    });
+    if (!claimed) {
+      this.codexStops.delete(t.id);
+      return;
+    }
     await this.save();
     await this.gitTurn(() => fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog));
     const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
@@ -5894,7 +5975,7 @@ export class TaskInbox {
     if (t.runBy === "antigravity" && t.status !== "running" && (await this.spaceHold(t))) throw fail(t.note ?? LOW_SPACE_NOTE, 507);
     if (t.runBy === "claude") return this.startClaude(t);
     // A second press on a task that is already starting or running (a hub card and the phone's ask both tapped): nothing more to start.
-    if (t.status === "running" && this.active?.id === id) {
+    if (this.active?.id === id && (t.status === "running" || this.active.claiming)) {
       delete t.runAsk;
       return t;
     }
@@ -5919,12 +6000,21 @@ export class TaskInbox {
     delete t.runAsk;
     // The slot is taken: an old "Next in line - Start?" ask of another task is void (it must not start a second run).
     for (const o of this.saved.tasks) if (o.id !== id && o.runAsk?.next && o.runBy === "antigravity") delete o.runAsk;
-    t.status = "running";
-    t.note = "Starting…";
     // The task holds the one run slot from now on (another press queues behind it, as for a running task).
     let end!: () => void;
-    const active: Active = { id, ...("approvedBy" in how && how.approvedBy === "queue" ? { quiet: true } : {}), done: new Promise<void>((r) => (end = r)), end: () => end() };
+    const active: Active = { id, ...("approvedBy" in how && how.approvedBy === "queue" ? { quiet: true } : {}), done: new Promise<void>((r) => (end = r)), end: () => end(), claiming: true };
     this.active = active;
+    const claimed = await this.claim(t, "antigravity", t.startedAt, () => {
+      t.status = "running";
+      t.note = "Starting…";
+    });
+    delete active.claiming;
+    if (!claimed) {
+      this.active = undefined;
+      end();
+      await this.save();
+      throw fail("This task changed just now and was not started; look at it and press Run again.", 409);
+    }
     await this.save();
     try {
       return await this.begin(t, active, end);
@@ -6686,6 +6776,7 @@ export class TaskInbox {
    */
   async pump(only?: QueueExecutor, quiet = false, tapped = false): Promise<{ started?: string; asked?: string }> {
     await this.load();
+    await this.reread();
     if (this.dc.on) await this.refreshOrder().catch(() => undefined);
     const out: { started?: string; asked?: string } = {};
     // An update waits for a free moment: nothing new starts from the lines (the user's own tap still does).

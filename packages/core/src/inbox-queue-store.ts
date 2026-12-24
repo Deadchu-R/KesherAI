@@ -1,7 +1,8 @@
 /**
  * The task inbox's queue file (`task-inbox.json`) as one store (docs/KESHERD.md, "The task inbox"). Every write takes
  * `<file>.lock`, reads the file again and, when another writer changed it, puts those changes into the caller's copy
- * before writing (inbox-queue-merge.ts). Alone, it writes exactly the caller's copy.
+ * before writing (inbox-queue-merge.ts). Alone, it writes exactly the caller's copy. A start of a task is decided there
+ * too: between the merge and the write, under the one lock.
  */
 import { copyFile, mkdir, readFile } from "node:fs/promises";
 import { dirname } from "node:path";
@@ -37,38 +38,65 @@ export class InboxQueueStore {
   }
 
   /**
+   * Takes another writer's changes into the copy, without writing the queue: for a decision about what to start.
+   *
+   * @param live - The queue in memory; another writer's changes are put into it.
+   * @returns What was taken, or undefined when there was nothing to take (also a missing or damaged file).
+   * @throws Error when the lock stays taken or the file cannot be read.
+   */
+  async refresh(live: object): Promise<QueueMerge | undefined> {
+    await mkdir(dirname(this.file), { recursive: true });
+    return withFileLock(this.file, async () => {
+      const now = await this.current();
+      return now !== undefined && now !== this.seen && queueOf(now) ? this.take(live, now) : undefined;
+    });
+  }
+
+  /**
    * Saves the copy. A file that is there and cannot be read is not written over. A damaged one is copied aside first.
    * When both writers changed the same thing, or one removed a task, both sides are kept in `<file>.conflict-<time>`.
    *
    * @param live - The queue in memory; another writer's changes are put into it.
+   * @param decide - Runs under the lock after those changes are in `live` and before it is written: what it changes is
+   *   decided on the newest queue, and no other writer can decide on the same one.
    * @returns What was taken from another writer, or undefined when the file was still this writer's.
    * @throws Error when the lock stays taken or the file cannot be read or written.
    */
-  async write(live: object): Promise<QueueMerge | undefined> {
+  async write(live: object, decide?: (merged: QueueMerge | undefined) => void): Promise<QueueMerge | undefined> {
     await mkdir(dirname(this.file), { recursive: true });
     return withFileLock(this.file, async () => {
-      const now = await readFile(this.file, "utf8").catch((e: NodeJS.ErrnoException) => {
-        if (e.code === "ENOENT") return undefined;
-        throw e;
-      });
+      const now = await this.current();
       let merged: QueueMerge | undefined;
       if (now !== undefined && now !== this.seen) {
         if (!queueOf(now)) await copyFile(this.file, `${this.file}.damaged-${Date.now()}`);
-        else {
-          const base = () => queueOf(this.seen) ?? { tasks: [] };
-          const mine = JSON.stringify(live);
-          // Tried on a copy first: the copy of both sides is on disk before memory changes.
-          if (mergeQueue(JSON.parse(mine) as object, base(), queueOf(now)!).lost) await writeDurable(`${this.file}.conflict-${Date.now()}`, `{"mine":${mine},"file":${now}}`);
-          merged = mergeQueue(live, base(), queueOf(now)!);
-          // Memory has their changes now: if the write below fails, they are not taken (and counted) twice.
-          this.seen = now;
-        }
+        else merged = await this.take(live, now);
       }
+      decide?.(merged);
       // No indent: the file is read by code only, and the indent made it ~15% bigger to build and write (06.12).
       const body = JSON.stringify(live);
       await writeDurable(this.file, body);
       this.seen = body;
       return merged;
     });
+  }
+
+  /** The file's text now, or undefined when it is not there. */
+  private current(): Promise<string | undefined> {
+    return readFile(this.file, "utf8").catch((e: NodeJS.ErrnoException) => {
+      if (e.code === "ENOENT") return undefined;
+      throw e;
+    });
+  }
+
+  /** Puts `now` (a queue another writer saved) into `live`; only under the lock. */
+  private async take(live: object, now: string): Promise<QueueMerge> {
+    const base = () => queueOf(this.seen) ?? { tasks: [] };
+    const mine = JSON.stringify(live);
+    // Tried on a copy first: the copy of both sides is on disk before memory changes.
+    if (mergeQueue(JSON.parse(mine) as object, base(), queueOf(now)!).lost) await writeDurable(`${this.file}.conflict-${Date.now()}`, `{"mine":${mine},"file":${now}}`);
+    const merged = mergeQueue(live, base(), queueOf(now)!);
+    // Memory has their changes now: if a write fails, they are not taken (and counted) twice.
+    this.seen = now;
+    return merged;
   }
 }

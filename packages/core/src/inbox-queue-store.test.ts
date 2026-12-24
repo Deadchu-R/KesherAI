@@ -91,3 +91,46 @@ test("a file this writer never read is merged, not written over; a damaged one i
   const aside = (await readdir(dir)).find((f) => f.startsWith("task-inbox.json.damaged-"))!;
   assert.equal(await readFile(join(dir, aside), "utf8"), '{"tasks":[');
 });
+
+test("two writers deciding one start at once: one starts it", async (t) => {
+  const { file, onDisk } = await folder(t);
+  const q = empty();
+  q.tasks.push(task("a"));
+  await new InboxQueueStore(file).write(q);
+  const starts: number[] = [];
+  const writers = await Promise.all(
+    [0, 1].map(async () => {
+      const store = new InboxQueueStore(file);
+      return { store, q: JSON.parse(await store.read()) as Queue };
+    }),
+  );
+  await Promise.all(
+    writers.map(({ store, q }, w) =>
+      store.write(q, () => {
+        if (q.tasks[0]!.status !== "waiting") return;
+        q.tasks[0]!.status = "running";
+        starts.push(w);
+      }),
+    ),
+  );
+  assert.equal(starts.length, 1);
+  assert.equal((await onDisk()).tasks[0]!.status, "running");
+});
+
+test("refresh takes another writer's change and writes no queue", async (t) => {
+  const { dir, file, onDisk } = await folder(t);
+  const store = new InboxQueueStore(file);
+  const mine = empty();
+  assert.equal(await store.refresh(mine), undefined);
+  mine.tasks.push(task("a"));
+  await store.write(mine);
+  const other = JSON.stringify({ ...empty(), tasks: [task("a"), task("b")] });
+  await writeFile(file, other);
+  mine.tasks[0]!.note = "not saved yet";
+  assert.deepEqual((await store.refresh(mine))?.taken, ["b"]);
+  assert.equal(await readFile(file, "utf8"), other);
+  assert.equal(await store.refresh(mine), undefined);
+  await store.write(mine);
+  assert.deepEqual((await onDisk()).tasks, [{ ...task("a"), note: "not saved yet" }, task("b")]);
+  assert.deepEqual(await readdir(dir), ["task-inbox.json"]);
+});

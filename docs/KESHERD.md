@@ -526,7 +526,7 @@ put an older text over a newer one.
    **Done: canvases (K50)** and Gemini design records, see "Canvases and design records" below. The app still makes each
    change, so it still tells its open pages itself; docs, sheets, decks and pages are left.
 5. The task queue (K10, K104): with D5, not before. **Reads done (23.12); the app's saves keep another writer's change
-   (24.12); kesherd does not write:** see "The task inbox: reads only" below.
+   (24.12); starts are claimed under the lock (24.12); kesherd does not write:** see "The task inbox: reads only" below.
 
 ### Canvases and design records (K50)
 The whole-file pattern, one file an item. Test: `packages/core/src/kesherd-k50.test.ts` (with `KESHERD_BIN`).
@@ -556,10 +556,15 @@ declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHER
   - A removal is done, except of a task running here. When something of one side cannot be kept (both changed one
     thing, or a task was removed), both sides are saved in `task-inbox.json.conflict-<time>`.
   - A damaged file is copied to `.damaged-<time>` first; one that cannot be read is not written over.
-- **Why kesherd still has no writes:** the file is safe from lost changes now, but the runner decides from its memory
-  and learns of another writer's change only at its next save: a task kesherd skipped could start before that, and the
-  line order held in memory would not follow. First the runner has to re-read before it decides (or be told of the
-  change), with a test for each decision; kesherd also has to make the lock and the write as `store_file.rs` does.
+- **Starts (K10, 24.12):** the pumps read the file again before they pick a task, and every
+  start of Antigravity, Claude Code, Codex, OpenCode Go, GhostCLI, Gemini code and Gemini research is a claim: under the
+  lock the other writer's changes are taken, and only a task that is still there, on the same executor, startable and not
+  run since is written as `running`. So two writers never start one task. A claim that cannot be written starts nothing
+  (tried again after 15 s). Tests: `inbox-claim.test.ts`, `inbox-queue-store.test.ts`.
+- **Why kesherd still has no writes:** not claims yet: handing a task to self-work (`handToLocal`), sending research to
+  the Batch API, applying a Gemini chat's change. The line order is in the runner's memory only. A second *app* on one
+  file is not supported: a load takes `running` for a run a restart cut off. kesherd also has to make the lock and the
+  write as `store_file.rs` does, keeping every field of the file.
 - **Seen on the way, not changed:** the runner loads only the keys it lists in `loadOnce`, so `limits`, `research`,
   `cleanup`, `geminiSent`, `chatAgents`, `familyUntil`, the Antigravity quota and model list and `lastError` are
   dropped at a restart.
@@ -758,7 +763,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K7 | Storage | history writes and deletions (change numbers, tombstones) (built) | M | 5 | Claude | K31 |
 | K8 | Storage | the chat list read from the chat files (built) | M | 5 | GhostCLI | K25, K31 |
 | K9 | Storage | chat file writes (atomic, gzipped, same format) (built) | M | 5 | Claude | K31 |
-| K10 | Tasks | task queue and saved state in kesherd (part built: the launcher's totals, the line order, the queue decisions, the store's interface and reads of the queue file; the app's saves keep another writer's change; kesherd writes wait for the runner to re-read before it decides) | M | 6 | Claude | - |
+| K10 | Tasks | task queue and saved state in kesherd (part built: the launcher's totals, the line order, the queue decisions, the store's interface and reads of the queue file; the app's saves keep another writer's change; the runner re-reads and claims each start under the file's lock; kesherd writes not built) | M | 6 | Claude | - |
 | K11 | Tasks | task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module (built) | S | 3 | GhostCLI | - |
 | K12 | Tasks | queue and policy decisions (inbox-queue.ts, inbox-policy.ts) (built) | M | 6 | Claude | K29 |
 | K13 | Tasks | the process runner for task executors (built) | M | 6 | Claude | K29 |
