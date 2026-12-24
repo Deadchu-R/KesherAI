@@ -9,7 +9,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use crate::protocol::{error_body, json_string, Request};
-use crate::worktrees::{git, run_git, ListError};
+use crate::worktrees::{git, plain_repository, run_git, ListError};
 
 /// New files whose lines are counted, as in the TypeScript.
 const MAX_UNTRACKED: usize = 200;
@@ -88,14 +88,14 @@ fn optional(result: Result<String, ListError>) -> Result<String, ListError> {
     }
 }
 
-/// Reads the state of a work tree; `Unreadable` when the folder is not in one.
+/// Reads the state of a work tree; `Unreadable` when the folder is not in one, or is not a [`plain_repository`].
 pub fn git_state(repo: &Path, deadline: Instant) -> Result<GitState, ListError> {
-    if read(repo, &["rev-parse", "--is-inside-work-tree"], deadline)? != "true" {
+    if read(repo, &["rev-parse", "--is-inside-work-tree"], deadline)? != "true" || !plain_repository(repo, deadline)? {
         return Err(ListError::Unreadable);
     }
     let status = read(repo, &["status", "--porcelain=v1", "--branch", "--untracked-files=all"], deadline)?;
     let (numstat, remote, head) = thread::scope(|scope| {
-        let numstat = scope.spawn(|| read(repo, &["diff", "HEAD", "--numstat", "-M"], deadline));
+        let numstat = scope.spawn(|| read(repo, &["diff", "--no-ext-diff", "--no-textconv", "HEAD", "--numstat", "-M"], deadline));
         let remote = scope.spawn(|| read(repo, &["remote", "get-url", "origin"], deadline));
         let head = read(repo, &["log", "-1", "--format=%h%x00%s"], deadline);
         let join = |t: thread::ScopedJoinHandle<'_, Result<String, ListError>>| t.join().unwrap_or(Err(ListError::Unreadable));
@@ -288,6 +288,19 @@ mod tests {
         assert!(s.head.ends_with("\0first"));
         assert!(s.untracked.is_empty());
         assert!(git_state_json(&s).contains("\"numstat\":\"1\\u00090\\u0009a.txt\""));
+    }
+
+    #[test]
+    fn a_repository_with_its_own_filter_is_left_to_the_app() {
+        let r = Repo::new("filter");
+        r.write("a.txt", b"a\n");
+        r.git(&["add", "."]);
+        r.git(&["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "first"]);
+        r.write(".gitattributes", b"*.txt filter=mine\n");
+        r.git(&["config", "filter.mine.clean", "echo ran > ran.marker"]);
+        r.write("a.txt", b"b\n");
+        assert_eq!(git_state_reply(&GitStateRequest { repo: r.0.clone() }).0, 404);
+        assert!(!r.0.join("ran.marker").exists(), "nothing of the repository's ran");
     }
 
     #[test]

@@ -3,10 +3,11 @@
 //! packages/core/src/worktree-cleanup.ts, which stays as the fallback). Read-only: it runs only `git worktree list` and
 //! `git status`, creates and removes nothing, and never looks into a worktree outside the folders the request names.
 
+use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -106,12 +107,53 @@ pub(crate) fn git(dir: &Path, args: &[&str], deadline: Instant) -> Result<Vec<u8
     }
 }
 
+/// Whether git may be asked about this folder's work tree: its own settings (the repository's and the work tree's)
+/// name no program git would run and pull in no other file, and it holds no checked-out submodule (git would run
+/// inside it, under that one's settings). Asked with commands that run nothing themselves. Everything else is declined
+/// and left to the app.
+pub(crate) fn plain_repository(dir: &Path, deadline: Instant) -> Result<bool, ListError> {
+    let settings = git(dir, &["config", "--list", "--name-only", "--show-scope", "-z"], deadline)?;
+    let settings = String::from_utf8_lossy(&settings);
+    let mut fields = settings.split('\0');
+    while let (Some(scope), Some(key)) = (fields.next(), fields.next()) {
+        if matches!(scope, "local" | "worktree") && declined_key(key) {
+            return Ok(false);
+        }
+    }
+    // `:/` is the whole work tree; the paths stay relative to `dir`.
+    let index = git(dir, &["ls-files", "--stage", "-z", "--", ":/"], deadline)?;
+    let submodule = index.split(|b| *b == 0).filter(|e| e.starts_with(b"160000 ")).any(|entry| {
+        let name = entry.splitn(2, |b| *b == b'\t').nth(1).and_then(|n| std::str::from_utf8(n).ok());
+        // A name that cannot be read counts as checked out.
+        name.is_none_or(|n| fs::symlink_metadata(dir.join(n).join(".git")).is_ok())
+    });
+    Ok(!submodule)
+}
+
+/// A setting that names a program, brings in other settings, or makes git fetch. git writes the section and the last
+/// part in lower case; the name between them is as typed.
+fn declined_key(key: &str) -> bool {
+    let key = key.to_ascii_lowercase();
+    let section = key.split('.').next().unwrap_or_default();
+    let last = key.rsplit('.').next().unwrap_or_default();
+    match section {
+        "include" | "includeif" | "filter" | "gpg" => true,
+        "diff" => matches!(last, "external" | "command" | "textconv"),
+        "core" => matches!(last, "sshcommand" | "gitproxy" | "alternaterefscommand" | "askpass"),
+        "extensions" => last == "partialclone",
+        "remote" => matches!(last, "promisor" | "partialclonefilter"),
+        _ => false,
+    }
+}
+
 /// Runs git in a folder: whether it exited with success, and its standard output. `-C` picks the folder, so variables
 /// that would point git at another repository are dropped, and so is kesherd's token: a repository's own settings may
 /// name programs git runs. The program is killed at the deadline, and more than [`MAX_GIT_OUTPUT`] is `Unreadable`.
 pub(crate) fn run_git(dir: &Path, args: &[&str], deadline: Instant) -> Result<(bool, Vec<u8>), ListError> {
     let mut command = Command::new("git");
-    command.arg("-C").arg(dir).args(["--no-optional-locks", "-c", "core.fsmonitor=false"]).args(args);
+    let no_hooks = if cfg!(windows) { "core.hooksPath=NUL" } else { "core.hooksPath=/dev/null" };
+    command.arg("-C").arg(dir).args(["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", no_hooks, "-c", "log.showSignature=false"]).args(args);
+    command.env("GIT_NO_LAZY_FETCH", "1");
     for name in ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", TOKEN_ENV] {
         command.env_remove(name);
     }
@@ -181,9 +223,13 @@ fn inside_roots(porcelain: &str, roots: &[PathBuf]) -> Vec<Worktree> {
 
 /// Lists the worktrees inside the folders and asks git for each one's status, `WORKERS` at a time.
 pub fn list_worktrees(request: &WorktreesRequest, deadline: Instant) -> Result<Vec<Worktree>, ListError> {
+    if !plain_repository(&request.repo, deadline)? {
+        return Err(ListError::Unreadable);
+    }
     let porcelain = String::from_utf8(git(&request.repo, &["worktree", "list", "--porcelain"], deadline)?).map_err(|_| ListError::Unreadable)?;
     let mut list = inside_roots(&porcelain, &request.roots);
     let next = AtomicUsize::new(0);
+    let declined = AtomicBool::new(false);
     let counts: Vec<(usize, Result<i64, ListError>)> = thread::scope(|scope| {
         let workers: Vec<_> = (0..WORKERS)
             .map(|_| {
@@ -193,7 +239,15 @@ pub fn list_worktrees(request: &WorktreesRequest, deadline: Instant) -> Result<V
                         let i = next.fetch_add(1, Ordering::SeqCst);
                         let Some(w) = list.get(i) else { return done };
                         if !w.gone {
-                            let status = git(Path::new(&w.path), &["status", "--porcelain"], deadline);
+                            let at = Path::new(&w.path);
+                            // A work tree has settings of its own, so each is asked before its status.
+                            let status = plain_repository(at, deadline).and_then(|plain| {
+                                if !plain {
+                                    declined.store(true, Ordering::SeqCst);
+                                    return Err(ListError::Unreadable);
+                                }
+                                git(at, &["status", "--porcelain"], deadline)
+                            });
                             done.push((i, status.map(|s| s.split(|b| *b == b'\n').filter(|l| !l.is_empty()).count() as i64)));
                         }
                     }
@@ -203,7 +257,7 @@ pub fn list_worktrees(request: &WorktreesRequest, deadline: Instant) -> Result<V
         workers.into_iter().flat_map(|w| w.join().unwrap_or_default()).collect()
     });
     let wanted = list.iter().filter(|w| !w.gone).count();
-    if counts.len() != wanted {
+    if counts.len() != wanted || declined.load(Ordering::SeqCst) {
         return Err(ListError::Unreadable);
     }
     for (i, count) in counts {
@@ -220,7 +274,6 @@ pub fn list_worktrees(request: &WorktreesRequest, deadline: Instant) -> Result<V
 mod tests {
     use super::*;
     use crate::protocol::parse_request;
-    use std::fs;
 
     /// A repository in a fresh folder, removed when dropped.
     struct Repo(PathBuf);
@@ -335,6 +388,42 @@ mod tests {
         assert!(top.parent().is_some(), "passes the check on the text");
         assert_eq!(inside_roots(&porcelain, &[top]), []);
         assert_eq!(inside_roots(&porcelain, &[r.root()]).len(), 1);
+    }
+
+    #[test]
+    fn a_repository_whose_settings_name_programs_is_left_to_the_app() {
+        let r = Repo::new("settings");
+        r.add(&r.root().join("t1"), "kesher/t1");
+        let plain = || plain_repository(&r.path(), Instant::now() + MAX_TIME).unwrap();
+        r.git(&["config", "diff.renames", "true"]);
+        r.git(&["config", "diff.mine.xfuncname", "^x"]);
+        fs::write(r.path().join(".gitattributes"), "*.txt filter=mine diff=mine\n").unwrap();
+        assert!(plain(), "attributes alone name no program");
+        for key in ["filter.mine.clean", "filter.mine.process", "diff.external", "diff.mine.textconv", "include.path", "includeIf.onbranch:x.path", "core.sshCommand", "gpg.program", "remote.o.promisor"] {
+            r.git(&["config", key, "true"]);
+            assert!(!plain(), "{key}");
+            assert_eq!(worktrees_reply(&WorktreesRequest { repo: r.path(), roots: vec![r.root()] }).0, 404, "{key}");
+            r.git(&["config", "--unset", key]);
+        }
+        assert!(plain());
+        // Only the work tree's own settings.
+        r.git(&["config", "extensions.worktreeConfig", "true"]);
+        let t1 = r.root().join("t1");
+        r.git(&["-C", t1.to_str().unwrap(), "config", "--worktree", "filter.mine.clean", "true"]);
+        assert!(plain());
+        assert_eq!(worktrees_reply(&WorktreesRequest { repo: r.path(), roots: vec![r.root()] }).0, 404);
+    }
+
+    #[test]
+    fn a_checked_out_submodule_is_left_to_the_app() {
+        let r = Repo::new("submodule");
+        let plain = || plain_repository(&r.path(), Instant::now() + MAX_TIME).unwrap();
+        r.git(&["update-index", "--add", "--cacheinfo", "160000,1111111111111111111111111111111111111111,sub dir"]);
+        assert!(plain(), "not checked out");
+        fs::create_dir_all(r.path().join("sub dir").join(".git")).unwrap();
+        assert!(!plain());
+        fs::create_dir_all(r.path().join("other")).unwrap();
+        assert!(!plain_repository(&r.path().join("other"), Instant::now() + MAX_TIME).unwrap(), "asked from below the top");
     }
 
     #[test]

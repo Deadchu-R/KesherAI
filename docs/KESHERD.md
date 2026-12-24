@@ -120,6 +120,9 @@ cleanup): which worktrees are in KesherAI's worktree folders, and what `git stat
   A removal never relies on kesherd: the run that removes asks git again in TypeScript.
 - **Security:** only worktrees strictly inside the folders the core names are answered or looked into (never the main
   checkout; a drive root is refused). A status that fails is `-1`, never clean.
+- **Plain repositories only** (`plain_repository`, also for git state): anything else is left to TypeScript. That is a
+  repository or work tree whose own settings name a program (filter, diff driver, gpg, ssh and the like), include
+  another file or make git fetch, or that has a checked-out submodule. Hooks and signature checks are off.
 
 ## Work moved into kesherd: the Changes panel's git state (`/v1/git-state`)
 What the code page's Changes panel and pull request section poll (`GET /api/conversations/:id/git`): branch,
@@ -1225,6 +1228,8 @@ anything but `done`.
 - **Destination:** `root` is `engines`, `models`, `comfy-models` or `heavy-models` (the app's data folder, taken from
   kesherd's own `<data>/kesherd`, and the folders `config.json` names); `path` is plain names inside it. A link that
   leads outside is refused, and an existing file is never replaced.
+  No part of `path` starts with a dot, and the file is a model file or the text file beside one (`engines` also takes
+  the archives the app unpacks). A bare program, such as cloudflared, is fetched by TypeScript.
 - **Checks:** the SHA-256 when the app would check it; at most the named size plus 10% and 64 MiB (8 GiB unnamed,
   200 GiB at most); a body needs a length or chunks. The bytes go to `<dest>.<pid>.kpart`, renamed when all passed.
 - **Stop:** cancel kills curl. A cut or cancelled download leaves what arrived as `<dest>.part`, which the app resumes.

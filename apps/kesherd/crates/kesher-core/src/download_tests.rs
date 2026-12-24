@@ -71,6 +71,24 @@ fn only_a_catalog_address_is_taken() {
 }
 
 #[test]
+fn only_the_files_the_app_downloads_are_taken() {
+    let app = App::new("types");
+    let taken = |root: &str, path: &str| parse(&body(URL, root, path, &[]), Some(&app.dir())).is_ok();
+    for path in ["chat/o/r/m-00001-of-00002.GGUF", "image/o/r/unet/m.safetensors", "other/o/r/tokenizer.json", "a.onnx_data"] {
+        assert!(taken("models", path), "{path}");
+    }
+    for path in ["downloads/a.tar.bz2", "sdcpp/sd.zip", "uv.tar.gz", "ffmpeg/f.tar.xz", "x/y.tgz", "sdcpp/support/esrgan/m.pth"] {
+        assert!(taken("engines", path), "{path}");
+    }
+    for root in ["models", "engines"] {
+        for path in [".git/config", "a/.git/x.json", ".hidden.gguf", "a/.cache/m.bin", "run.exe", "a.dll", "a.sh", "a.bat", "a.py", "cloudflared", "config", "hooks/post-checkout", "a.gguf.ps1"] {
+            assert!(!taken(root, path), "{root} {path}");
+        }
+    }
+    assert!(!taken("models", "a.zip"), "archives go to the engines folder only");
+}
+
+#[test]
 fn a_request_cannot_choose_a_program_or_leave_the_apps_folders() {
     let app = App::new("paths");
     let dir = app.dir();

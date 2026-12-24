@@ -130,6 +130,18 @@ fn root_folder(app: &Path, root: &str) -> Option<PathBuf> {
     }
 }
 
+/// What a download into a model folder may be: model files and the text files beside them.
+const MODEL_TYPES: &[&str] = &[".gguf", ".safetensors", ".sft", ".bin", ".onnx", ".onnx_data", ".pt", ".pth", ".ckpt", ".json", ".txt", ".model"];
+/// What the engines folder also takes: the archives the app unpacks. A bare program is left to the app.
+const ARCHIVE_TYPES: &[&str] = &[".zip", ".tgz", ".tar.gz", ".tar.xz", ".tar.bz2"];
+
+/// Whether a file name is one the root takes.
+fn taken_type(root: &str, name: &str) -> bool {
+    let name = name.to_ascii_lowercase();
+    let ends = |types: &[&str]| types.iter().any(|t| name.ends_with(t));
+    ends(MODEL_TYPES) || (root == "engines" && ends(ARCHIVE_TYPES))
+}
+
 /// The parts of a relative path with `/` between them, each a plain file name on Windows too.
 fn parts(path: &str) -> Option<Vec<String>> {
     let device = |part: &str| {
@@ -138,7 +150,9 @@ fn parts(path: &str) -> Option<Vec<String>> {
             || (stem.len() == 4 && (stem.starts_with("com") || stem.starts_with("lpt")) && stem.as_bytes()[3].is_ascii_digit())
     };
     let plain = |part: &str| {
-        !matches!(part, "" | "." | "..")
+        !part.is_empty()
+            // Also `.` and `..`, and folders such as `.git` that tools read settings from.
+            && !part.starts_with('.')
             && part.len() <= 200
             && !part.ends_with(['.', ' '])
             && !part.chars().any(|c| c.is_control() || "\\:*?\"<>|".contains(c))
@@ -171,8 +185,12 @@ pub fn parse(body: &Value, app: Option<&Path>) -> Result<Job, &'static str> {
     let text = |key: &str| body.get(key).and_then(Value::as_str);
     let url = text("url").ok_or("url is required")?;
     let family = source(url).ok_or("not an https address of one of the app's catalogs")?;
-    let root = text("root").and_then(|r| root_folder(app, r)).ok_or("root is not one of the app's folders")?;
+    let root_name = text("root").unwrap_or_default();
+    let root = root_folder(app, root_name).ok_or("root is not one of the app's folders")?;
     let path = text("path").and_then(parts).ok_or("path is a plain relative path inside the folder")?;
+    if !path.last().is_some_and(|name| taken_type(root_name, name)) {
+        return Err("not a file type kesherd downloads into this folder");
+    }
     let sha256 = match body.get("sha256") {
         None => None,
         Some(v) => Some(v.as_str().filter(|h| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit())).ok_or("sha256 is 64 hex characters")?.to_ascii_lowercase()),
