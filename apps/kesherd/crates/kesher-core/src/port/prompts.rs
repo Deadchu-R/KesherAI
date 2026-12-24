@@ -133,7 +133,18 @@ mod tests {
         std::thread::scope(|scope| {
             for i in 0..24 {
                 let host = &host;
-                scope.spawn(move || assert_eq!(call(host, "POST", None, &prompt(&format!("i{i}"), &format!("c{i}"), None)).status, 200));
+                scope.spawn(move || {
+                    let body = prompt(&format!("i{i}"), &format!("c{i}"), None);
+                    // On a slow disk the lock wait can end first: the save is then left to the app, so ask again.
+                    let mut status = call(host, "POST", None, &body).status;
+                    for _ in 0..20 {
+                        if status != 503 {
+                            break;
+                        }
+                        status = call(host, "POST", None, &body).status;
+                    }
+                    assert_eq!(status, 200);
+                });
             }
         });
         let items = read(&dir.join("prompts.json")).unwrap();

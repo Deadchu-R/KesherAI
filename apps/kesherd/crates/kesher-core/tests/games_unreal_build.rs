@@ -53,7 +53,9 @@ fn the_answers_are_those_of_the_typescript() {
         "JAVA_HOME" => Some(under("jdk").to_string_lossy().into_owned()),
         _ => None,
     };
-    let slashed = |s: &str| s.replace(&*root.to_string_lossy(), "ROOT").replace('\\', "/");
+    // Both sides with forward slashes first: on Windows a path may come with either.
+    let slashed_root = root.to_string_lossy().replace('\\', "/");
+    let slashed = |s: &str| s.replace('\\', "/").replace(&slashed_root, "ROOT");
     let (logs, home, project) = (under("logs"), under("home"), under("Game/Game.uproject"));
     let mut wrong = Vec::new();
     for (line, case) in &cases[1..] {

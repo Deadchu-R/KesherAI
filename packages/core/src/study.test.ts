@@ -4,6 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CALC_RULE, pieces, Study } from "./study.js";
+import { waitFor } from "./test-util.js";
 
 /** A model that answers by what the system prompt asks for. */
 const fake = () => ({
@@ -260,7 +261,8 @@ test("the minute reminder reads the courses only when a reminder can be due, and
     assert.equal(reads, 0);
     // Goal reached: one full read finds it, then none for the next 10 minutes, then one again.
     await st.addLecture(c.id, { title: "x", text: "y" });
-    await new Promise((r) => setTimeout(r, 50));
+    // The lecture notes itself in the activity log after addLecture returns.
+    await waitFor(async () => (await st.activity()).length === 1);
     const at = (min: number) => day(20, min);
     assert.equal(await st.remindIfDue(send, at(0)), false);
     assert.equal(reads, 1);
