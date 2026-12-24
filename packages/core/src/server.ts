@@ -22,6 +22,7 @@ import { basename, join } from "node:path";
 import { loadEtaMemory } from "./task-eta.js";
 import { inboxEta } from "./hub-connector.js";
 import type { SessionsUsage } from "./claude-sessions-usage.js";
+import { kesherdDownloader } from "./kesherd-download.js";
 import { askKesherdFor } from "./kesherd-port.js";
 import { kesherdTarget } from "./kesherd-probe.js";
 import { readSessionsUsageFast } from "./kesherd-sessions.js";
@@ -1890,6 +1891,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   if (options.appMetrics) services.appMetrics = options.appMetrics;
   if (options.restartApp) services.restartApp = options.restartApp;
   if (options.kesherd) services.kesherd = options.kesherd;
+  // New downloads go through kesherd while `kesherd.enabled` is on (docs/KESHERD.md, "The download run").
+  downloads.external = kesherdDownloader(() => ({ config, paths, kesherd: services.kesherd }));
   // A log of model-API requests (who, which model, how long), shown in Settings.
   // preHandler (not onResponse) so streamed answers, which take over the reply, are logged too.
   app.addHook("preHandler", async (request, reply) => {

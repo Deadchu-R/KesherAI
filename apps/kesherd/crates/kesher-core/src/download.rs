@@ -422,6 +422,17 @@ fn transfer(job: &Job, curl: &Curl, control: &Control, file: &mut File) -> Resul
     Err(Stop::Short)
 }
 
+/// Removes `<name>.<digits>.kpart` in `dir`. A writer still on one can then not rename it into place.
+fn remove_leftovers(dir: &Path, name: &str) {
+    for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let file = entry.file_name();
+        let id = file.to_str().and_then(|f| f.strip_prefix(name)?.strip_prefix('.')?.strip_suffix(".kpart"));
+        if id.is_some_and(|id| !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit())) {
+            let _ = fs::remove_file(entry.path());
+        }
+    }
+}
+
 /// The run's work: `{"size", "sha256"}` once the file is in place under its own name. An existing file is never
 /// replaced. When it fails or is cancelled, what arrived becomes the app's own `<dest>.part` (unless there is one, or
 /// the bytes are wrong), so the app's downloader goes on from there.
@@ -434,8 +445,8 @@ pub fn run(job: &Job, curl: &Curl, control: &Control) -> Option<Value> {
         return None;
     }
     let partial = dir.join(format!("{name}.{}.kpart", std::process::id()));
-    // A leftover of the same name is removed, never written through (it could be a link).
-    let _ = fs::remove_file(&partial);
+    // Leftovers of this destination (a kesherd that was ended mid-way) are removed, never written through.
+    remove_leftovers(&dir, name);
     let mut file = File::options().write(true).create_new(true).open(&partial).ok()?;
     let result = transfer(job, curl, control, &mut file);
     let written = file.sync_all().is_ok();

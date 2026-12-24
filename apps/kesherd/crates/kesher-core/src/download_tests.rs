@@ -178,6 +178,8 @@ mod answers {
             answer("302 Found", "Location: https://cdn-lfs.hf.co/x\\r\\n", ""),
             answer("200 OK", "Content-Length: 5\\r\\n", "hello"),
         );
+        fs::create_dir_all(app.dir().join("models/chat")).unwrap();
+        fs::write(app.dir().join("models/chat/m.gguf.999.kpart"), "left over").unwrap();
         let state = done(job(&app, &[("sha256", Value::text(HELLO)), ("size", Value::number(5.0))]), curl(&app, &script));
         assert_eq!(state.as_str(), "done");
         assert_eq!(fs::read_to_string(app.dir().join("models/chat/m.gguf")).unwrap(), "hello");
