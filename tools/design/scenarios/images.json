@@ -8,7 +8,7 @@
     {
       "id": "images-create",
       "title": "Images — create: prompt, model, size and generate",
-      "subtitle": "The create form at the top of the Images screen. The prompt field, model picker, size picker and the Generate button. Hebrew and English, 390 px phone and the in-chat view.",
+      "subtitle": "The create form at the top of the Images screen: prompt field, model picker, size picker and the Generate button. Hebrew and English, 390 px phone and the in-chat view.",
       "sections": [
         {
           "id": "create-form",
@@ -18,25 +18,44 @@
               "id": "prompt",
               "title": "Prompt field",
               "body": "A single text field for the picture prompt. Placeholder in Hebrew and English. The field keeps focus after a failed generate so the user can fix the prompt without retyping.",
-              "tokens": ["--surface", "--border", "--text", "--text-dim"]
+              "tokens": [
+                "--surface",
+                "--border",
+                "--text",
+                "--text-dim"
+              ]
             },
             {
               "id": "model-picker",
               "title": "Model picker",
               "body": "A select for the image model. The current model is shown as the selected value; changing it does not clear the prompt. On a 390 px phone the picker is full width, stacked under the prompt.",
-              "tokens": ["--surface", "--border", "--text", "--text-dim"]
+              "tokens": [
+                "--surface",
+                "--border",
+                "--text",
+                "--text-dim"
+              ]
             },
             {
               "id": "size-picker",
               "title": "Size picker",
               "body": "A select for the output size. The chosen size is shown next to the Generate button on desktop and under the model picker on the phone. No size is invented: only the sizes the model offers.",
-              "tokens": ["--surface", "--border", "--text", "--text-dim"]
+              "tokens": [
+                "--surface",
+                "--border",
+                "--text",
+                "--text-dim"
+              ]
             },
             {
               "id": "generate-button",
               "title": "Generate button",
               "body": "The primary action. Disabled while a picture is generating, with a busy label. On success the new picture appears in the gallery below and the form stays as it was.",
-              "tokens": ["--accent", "--accent-text", "--surface"]
+              "tokens": [
+                "--accent",
+                "--accent-text",
+                "--surface"
+              ]
             }
           ]
         },
@@ -48,19 +67,31 @@
               "id": "generating",
               "title": "Generating",
               "body": "While generating, the button is disabled and the gallery shows a loading placeholder in the first cell. The rest of the gallery stays visible and scrollable.",
-              "tokens": ["--surface", "--border", "--text-dim"]
+              "tokens": [
+                "--surface",
+                "--border",
+                "--text-dim"
+              ]
             },
             {
               "id": "error",
               "title": "Error",
               "body": "A failed generate shows the error text under the form, in the error colour, and the button is enabled again. The prompt and model stay as typed.",
-              "tokens": ["--danger", "--surface", "--text"]
+              "tokens": [
+                "--danger",
+                "--surface",
+                "--text"
+              ]
             },
             {
               "id": "empty-gallery",
               "title": "Empty gallery",
               "body": "With no pictures yet, the gallery area shows an empty state with a short hint to write a prompt and generate. No broken thumbnails or placeholder images.",
-              "tokens": ["--surface", "--text-dim", "--border"]
+              "tokens": [
+                "--surface",
+                "--text-dim",
+                "--border"
+              ]
             }
           ]
         }
@@ -79,19 +110,31 @@
               "id": "thumbnails",
               "title": "Thumbnails",
               "body": "Pictures are shown as thumbnails in a grid, newest first. Each thumbnail is a button that opens the picture full size. On a 390 px phone the grid uses two columns; on wider screens more.",
-              "tokens": ["--surface", "--border", "--text"]
+              "tokens": [
+                "--surface",
+                "--border",
+                "--text"
+              ]
             },
             {
               "id": "open-picture",
               "title": "Open full size",
               "body": "Opening a picture shows it large, with a close control. The close control returns to the gallery without losing scroll position. The picture is shown as-is, no crop or resize in the view.",
-              "tokens": ["--surface", "--border", "--text"]
+              "tokens": [
+                "--surface",
+                "--border",
+                "--text"
+              ]
             },
             {
               "id": "delete-picture",
               "title": "Delete",
               "body": "Each picture has a delete control. Deleting removes it from the gallery and from the list on the server. The delete control is reachable by touch on the phone and by keyboard on desktop.",
-              "tokens": ["--danger", "--surface", "--border"]
+              "tokens": [
+                "--danger",
+                "--surface",
+                "--border"
+              ]
             }
           ]
         },
@@ -103,13 +146,20 @@
               "id": "loading-gallery",
               "title": "Loading",
               "body": "While the picture list loads, the gallery shows a loading state instead of an empty grid, so a slow load is not mistaken for no pictures.",
-              "tokens": ["--surface", "--text-dim"]
+              "tokens": [
+                "--surface",
+                "--text-dim"
+              ]
             },
             {
               "id": "gallery-error",
               "title": "Load error",
               "body": "If the list fails to load, the gallery shows the error text and a retry control. The create form above stays usable.",
-              "tokens": ["--danger", "--surface", "--text"]
+              "tokens": [
+                "--danger",
+                "--surface",
+                "--text"
+              ]
             }
           ]
         }
@@ -128,13 +178,21 @@
               "id": "partial-picture",
               "title": "Partial picture",
               "body": "When the laptop guard stops a run early, the picture that was already produced is kept and shown in the gallery, marked as partial. It is not discarded and not shown as a finished picture.",
-              "tokens": ["--surface", "--border", "--text", "--text-dim"]
+              "tokens": [
+                "--surface",
+                "--border",
+                "--text",
+                "--text-dim"
+              ]
             },
             {
               "id": "partial-note",
               "title": "Partial note",
               "body": "A short note under a partial picture says the run stopped early and the picture is partial. The note is in Hebrew and English and uses the dim text colour, not the error colour.",
-              "tokens": ["--text-dim", "--surface"]
+              "tokens": [
+                "--text-dim",
+                "--surface"
+              ]
             }
           ]
         },
@@ -146,13 +204,21 @@
               "id": "progress-indicator",
               "title": "Progress indicator",
               "body": "While a run is in progress, a progress indicator shows how far it has got, next to the Generate button. It is a text or bar indicator using the accent colour, not a spinner alone.",
-              "tokens": ["--accent", "--surface", "--text-dim"]
+              "tokens": [
+                "--accent",
+                "--surface",
+                "--text-dim"
+              ]
             },
             {
               "id": "guard-stop",
               "title": "Guard stop",
               "body": "When the guard stops a run, the button is enabled again and the partial result, if any, is in the gallery. The user can start a new run without reloading the page.",
-              "tokens": ["--accent", "--surface", "--text"]
+              "tokens": [
+                "--accent",
+                "--surface",
+                "--text"
+              ]
             }
           ]
         }
