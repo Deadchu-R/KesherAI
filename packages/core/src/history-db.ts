@@ -177,6 +177,14 @@ export function snippetOf(text: string, q?: string): string {
   return `${start > 0 ? "…" : ""}${flat.slice(start, start + SNIPPET)}`;
 }
 
+/**
+ * A copy of a string that owns its characters. V8 keeps a `slice` as a view into the string it came from, so a short
+ * snippet kept in memory would keep the whole text of its item alive.
+ */
+function ownCopy(s: string): string {
+  return JSON.parse(JSON.stringify(s)) as string;
+}
+
 function clampLimit(n: number | undefined): number {
   return Math.min(200, Math.max(1, Math.floor(n ?? 50) || 50));
 }
@@ -526,9 +534,9 @@ export class FileHistoryStore implements HistoryStore {
       id: item.id,
       title: item.title,
       updatedAt: item.updatedAt,
-      snippet: snippetOf(item.text),
+      snippet: ownCopy(snippetOf(item.text)),
       meta: item.meta,
-      search: `${item.title}\n${item.text.slice(0, 4096)}`.toLowerCase(),
+      search: ownCopy(`${item.title}\n${item.text.slice(0, 4096)}`.toLowerCase()),
       seq,
       size: item.text.length + item.title.length + (item.meta ? JSON.stringify(item.meta).length : 0),
     });
