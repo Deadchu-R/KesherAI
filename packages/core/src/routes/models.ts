@@ -18,6 +18,7 @@ import { EDITOR, HEAVY_FOLDERS, HeavyFolder, enginesRunning, stopProcesses, sugg
 import { engineRoutes } from "./engine.js";
 import { moeTuneRoutes } from "./moe-tune.js";
 import { modelJobRoutes } from "./model-jobs.js";
+import { FREE_POOL_PROVIDER } from "../free-cloud.js";
 
 /** The one move of the models folder that may run at a time. */
 const mover = new ModelsMove();
@@ -129,7 +130,12 @@ export async function modelParts(path: string): Promise<string[]> {
  */
 export async function modelRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
   /** Every model from every provider, plus providers that failed to answer. */
-  app.get("/api/models", async () => s.registry.listAllModels());
+  app.get("/api/models", async () => s.registry.listAllModels(undefined, {
+    cachedFirst: true,
+    // These lists come from current sign-in and pool settings, without a provider request.
+    liveProviderIds: ["copilot", FREE_POOL_PROVIDER],
+    disabledProviderIds: s.config.freeCloud.disabled,
+  }));
 
   /** Send a model to the phone: the computer's chat models that fit one, and each file (with resume). */
   app.get("/api/models/phone", async () => (await phoneModels(s)).map(({ path: _p, ...m }) => m));

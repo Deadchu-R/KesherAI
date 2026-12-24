@@ -43,6 +43,16 @@ export interface ProviderGate {
 /** Methods that put a local model to work; the argument after the request is the abort signal. */
 const GATED = new Set(["chat", "chatWithTools", "generateImage", "generateVideo"]);
 
+type RegisteredProvider = { provider: Provider; config: ProviderConfig };
+
+interface ModelListingOptions {
+  cachedFirst?: boolean;
+  /** Providers whose lists depend on live connection or settings state. */
+  liveProviderIds?: readonly string[];
+  /** Providers disabled for this listing. */
+  disabledProviderIds?: readonly string[];
+}
+
 /**
  * Keeps the live providers and routes a global model id to the provider
  * that serves it.
@@ -52,7 +62,7 @@ const GATED = new Set(["chat", "chatWithTools", "generateImage", "generateVideo"
  */
 export class ProviderRegistry {
   private readonly factories = new Map<string, ProviderFactory>();
-  private readonly providers = new Map<string, { provider: Provider; config: ProviderConfig }>();
+  private readonly providers = new Map<string, RegisteredProvider>();
   private gate?: ProviderGate;
   private allowed?: (providerId: string) => boolean;
 
@@ -170,6 +180,7 @@ export class ProviderRegistry {
     if (!factory) throw new Error(`Unknown provider type "${config.type}"`);
     const created = factory.create(config);
     const provider = created.location === "local" ? this.gated(created) : created;
+    this.lastModels.delete(config.id);
     this.providers.set(config.id, { provider, config });
     return provider;
   }
@@ -182,6 +193,7 @@ export class ProviderRegistry {
    */
   remove(id: string): boolean {
     this.lastModels.delete(id);
+    this.away.delete(id);
     return this.providers.delete(id);
   }
 
@@ -194,7 +206,7 @@ export class ProviderRegistry {
   }
 
   /** @returns All providers with the config they were created from. */
-  list(): Array<{ provider: Provider; config: ProviderConfig }> {
+  list(): RegisteredProvider[] {
     return [...this.providers.values()];
   }
 
@@ -203,42 +215,49 @@ export class ProviderRegistry {
    * provider never hides the others' models.
    *
    * @param timeoutMs - Per-provider timeout.
+   * @param options - Use recent non-local lists with cachedFirst, and apply any listing-specific provider overrides.
    * @returns All models found, and the providers that failed.
    */
-  async listAllModels(timeoutMs = 5000): Promise<ModelListing> {
+  async listAllModels(timeoutMs = 5000, options: ModelListingOptions = {}): Promise<ModelListing> {
+    const { cachedFirst = false, liveProviderIds = [], disabledProviderIds = [] } = options;
     const listing: ModelListing = { models: [], errors: [] };
-    const ask: Provider[] = [];
-    for (const { provider } of this.list().filter(({ provider }) => this.permitted(provider.id))) {
+    const ask: RegisteredProvider[] = [];
+    for (const entry of this.list()) {
+      const { provider } = entry;
       const id = provider.id;
+      if (!this.permitted(id) || disabledProviderIds.includes(id)) continue;
       // A computer that said it is going to sleep: no waiting on it.
       const away = this.away.get(id);
       if (away) {
         listing.errors.push({ providerId: id, message: away });
         continue;
       }
-      // Another computer (a "server" provider) with a list from the last minutes: shown at once, refreshed behind the scenes,
-      // so opening a chat never waits on a computer that was already found.
       const cached = this.lastModels.get(id);
-      if (provider.location === "server" && cached && Date.now() - cached.at < 10 * 60_000) {
-        listing.models.push(...cached.models);
-        if (Date.now() - cached.at > 60_000) this.refreshInBackground(provider);
-        continue;
+      if (cached && !liveProviderIds.includes(id) && (provider.location === "server" || (cachedFirst && provider.location !== "local"))) {
+        const age = Date.now() - cached.at;
+        if (age < 10 * 60_000) {
+          listing.models.push(...cached.models);
+          if (age > (cachedFirst ? 30_000 : 60_000)) void this.refreshInBackground(entry);
+          continue;
+        }
       }
-      ask.push(provider);
+      ask.push(entry);
     }
     // Servers on another network (another computer through the internet) get longer: their own list asks their providers first.
     const wait = (p: Provider) => (p.location === "server" ? Math.max(timeoutMs, 15_000) : timeoutMs);
     // The deadline is kept here too: a provider that ignores its signal must not hold the whole list (and every page) hostage.
-    const results = await Promise.allSettled(ask.map((provider) => withDeadline(provider.listModels(AbortSignal.timeout(wait(provider))), wait(provider) + 1_000, provider.id)));
+    const results = await Promise.allSettled(ask.map(({ provider }) => withDeadline(provider.listModels(AbortSignal.timeout(wait(provider))), wait(provider) + 1_000, provider.id)));
     results.forEach((r, i) => {
-      const providerId = ask[i]!.id;
+      const entry = ask[i]!;
+      const { id: providerId, location } = entry.provider;
+      if (this.providers.get(providerId) !== entry) return;
       if (r.status === "fulfilled") {
         this.lastModels.set(providerId, { at: Date.now(), models: r.value });
         listing.models.push(...r.value);
       } else {
         // A slow or briefly unreachable server keeps showing the models it had a moment ago.
         const last = this.lastModels.get(providerId);
-        if (last) listing.models.push(...last.models);
+        if (last && !liveProviderIds.includes(providerId) && !(cachedFirst && location === "local")) listing.models.push(...last.models);
         listing.errors.push({ providerId, message: r.reason instanceof Error ? r.reason.message : String(r.reason) });
       }
     });
@@ -247,17 +266,25 @@ export class ProviderRegistry {
 
   /** The last model list each provider gave, and when (shown while it is slow to answer). */
   private readonly lastModels = new Map<string, { at: number; models: ModelInfo[] }>();
-  private readonly refreshing = new Set<string>();
+  private readonly refreshing = new Set<RegisteredProvider>();
   /** Providers whose computer said it is going away (sleep, shutdown), with the line to show. */
   private readonly away = new Map<string, string>();
 
-  private refreshInBackground(provider: Provider): void {
-    if (this.refreshing.has(provider.id)) return;
-    this.refreshing.add(provider.id);
-    void provider
-      .listModels(AbortSignal.timeout(20_000))
-      .then((models) => this.lastModels.set(provider.id, { at: Date.now(), models }), () => undefined)
-      .finally(() => this.refreshing.delete(provider.id));
+  private async refreshInBackground(entry: RegisteredProvider): Promise<void> {
+    if (this.refreshing.has(entry)) return;
+    this.refreshing.add(entry);
+    const { provider } = entry;
+    const previous = this.lastModels.get(provider.id);
+    try {
+      const models = await withDeadline(provider.listModels(AbortSignal.timeout(20_000)), 21_000, provider.id);
+      if (this.providers.get(provider.id) === entry && this.lastModels.get(provider.id) === previous) {
+        this.lastModels.set(provider.id, { at: Date.now(), models });
+      }
+    } catch {
+      // Keep the last list when a background refresh fails.
+    } finally {
+      this.refreshing.delete(entry);
+    }
   }
 
   /**
