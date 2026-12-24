@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { BatchPoll, BatchProvider, BatchRequest } from "@kesher/providers";
 import type { InboxTaskView } from "@kesher/shared";
-import { BATCH_GIVE_UP_MS, BATCH_POLL_MS, BatchRunner, batchProvidersFrom, cleanBatchSaved, type BatchSaved } from "./batch-runner.js";
+import { BATCH_GIVE_UP_MS, BATCH_POLL_MS, BATCH_SEND_GIVE_UP_MS, BatchRunner, batchProvidersFrom, cleanBatchSaved, type BatchSaved } from "./batch-runner.js";
 
 const task = (id: string, over: Partial<InboxTaskView> = {}): InboxTaskView =>
   ({ id, title: `Research ${id}`, goal: "Compare queue libraries", kind: "research", status: "waiting", runBy: "ghostcli", executor: "auto", risk: "low", from: "claude", base: "origin/main", allowedPaths: [], forbiddenPaths: [], check: "", maxMinutes: 30, maxFiles: 1, branch: "", ...over }) as InboxTaskView;
@@ -48,6 +48,7 @@ function setup(o: { tasks: InboxTaskView[]; providers: Record<string, BatchProvi
     save: async () => {
       saves++;
     },
+    hold: async (decide) => decide(),
     now: () => now,
   });
   return { r, saved, finished, saves: () => saves, tick: (ms = 0) => ((now += ms), r.tick()) };
@@ -136,6 +137,18 @@ test("batch runner: resumes from the saved state after a restart; a stuck batch 
   const s = setup({ tasks, providers: { anthropic: p }, enabled: false, saved });
   await s.tick(BATCH_GIVE_UP_MS + 1);
   assert.deepEqual(p.cancelled, ["b9"]);
+  assert.equal(tasks[0]!.status, "queued");
+  assert.equal(s.saved.open.length, 0);
+});
+
+test("batch runner: a send cut off before its id goes back to waiting, only after a while", async () => {
+  const saved = cleanBatchSaved({ open: [{ provider: "anthropic", id: "sending-x", sending: true, taskIds: ["r-1"], model: "m", at: 1_000_000, was: { "r-1": "queued" } }] });
+  const tasks = [task("r-1", { status: "waiting-batch", runBy: "opus" })];
+  const p = fakeProvider("anthropic", [{ state: "failed", error: "a made-up id must not be polled" }]);
+  const s = setup({ tasks, providers: { anthropic: p }, saved, enabled: false });
+  await s.tick(BATCH_POLL_MS);
+  assert.equal(tasks[0]!.status, "waiting-batch");
+  await s.tick(BATCH_SEND_GIVE_UP_MS);
   assert.equal(tasks[0]!.status, "queued");
   assert.equal(s.saved.open.length, 0);
 });

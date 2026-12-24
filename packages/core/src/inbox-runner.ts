@@ -2347,7 +2347,8 @@ export class TaskInbox {
       window: () => this.s.autonomousHours,
       provider: (n) => this.d.batchProvider?.(n),
       tasks: () => this.saved.tasks,
-      saved: () => (this.saved.batch = cleanBatchSaved(this.saved.batch)),
+      // The one object (cleaned at load): a copy made during a send would lose what is written into the old one.
+      saved: () => (this.saved.batch ??= cleanBatchSaved(undefined)),
       question: (t) => researchQuestion(t),
       leaks: (text) => scanDiff(text.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length > 0,
       finish: async (t, text, model) => {
@@ -2357,6 +2358,7 @@ export class TaskInbox {
         this.d.notify("✓ Batch research done", `${t.id}: ${t.title}`);
       },
       save: () => this.save(),
+      hold: (decide) => this.underLock(decide),
       notify: (title, body) => this.d.notify(title, body),
       now: () => this.now(),
     });

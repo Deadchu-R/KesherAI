@@ -55,3 +55,19 @@ test("inbox batch: with the setting on, a research task is sent, waits for the b
   assert.equal(after.batch?.batchTokens, 3000);
   assert.ok((after.batch?.batchSavedUsd ?? 0) > 0);
 });
+
+test("inbox batch: two writers on one queue send a research task once", async () => {
+  const { root, repo } = await setup({ "r-20261220-902": RESEARCH("r-20261220-902") });
+  const p = provider([]);
+  const make = () => inboxFor(repo, root, undefined, { batchApi: true }, undefined, { batchProvider: (n) => (n === "anthropic" ? p : undefined) }).inbox;
+  await make().sync();
+  const one = make();
+  const two = make();
+  await one.task("r-20261220-902");
+  await two.task("r-20261220-902");
+  await Promise.all([one.batchTick(), two.batchTick()]);
+  assert.equal(p.sent.length, 1);
+  const file = JSON.parse(readFileSync(join(root, "inbox.json"), "utf8")) as { tasks: Array<{ status: string }>; batch: { open: Array<{ id: string; sending?: boolean }> } };
+  assert.equal(file.tasks[0]!.status, "waiting-batch");
+  assert.deepEqual(file.batch.open.map((b) => [b.id, b.sending]), [["msgbatch_1", undefined]]);
+});

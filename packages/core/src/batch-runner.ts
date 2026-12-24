@@ -7,6 +7,9 @@
  * - Which tasks: shared `planBatch` decides (not urgent, no tools, not sensitive, a batchable kind, a provider with a
  *   key, inside the night window). Here a candidate is a waiting research task that is not "only this executor"; a task
  *   whose text is sensitive (its stored mark, a security subject, or the privacy scan) is never sent.
+ * - A task is written `waiting-batch`, under the queue file's lock, before it is sent, so two writers never send one
+ *   task and nothing else starts it meanwhile. A send whose answer never came (a restart) goes back to waiting after
+ *   {@link BATCH_SEND_GIVE_UP_MS}.
  * - A sent task is `waiting-batch`; the open batches (provider, batch id, task ids) live in the inbox's saved state, so
  *   collecting goes on after a restart.
  * - Collecting: each open batch is polled at most every {@link BATCH_POLL_MS}; an answer becomes the task's report, a
@@ -17,6 +20,7 @@
  *
  * No network here: the providers come from the caller (packages/providers batch adapters with the connection's key).
  */
+import { randomUUID } from "node:crypto";
 import { anthropicBatch, geminiBatch, type BatchFetch, type BatchItemResult, type BatchProvider } from "@kesher/providers";
 import { planBatch, touchesSecurity, type BatchCandidate, type InboxBatchView, type InboxTaskView } from "@kesher/shared";
 
@@ -24,6 +28,8 @@ import { planBatch, touchesSecurity, type BatchCandidate, type InboxBatchView, t
 export const BATCH_POLL_MS = 5 * 60_000;
 /** After a failed submit, the next try waits this long. */
 export const BATCH_RETRY_MS = 60 * 60_000;
+/** A send with no batch id after this long was cut off: its tasks go back to waiting. */
+export const BATCH_SEND_GIVE_UP_MS = 15 * 60_000;
 /** A batch still open after this long is cancelled (providers end them at 24 h). */
 export const BATCH_GIVE_UP_MS = 30 * 60 * 60_000;
 
@@ -41,8 +47,10 @@ export const BATCH_PRICE_FACTOR = 0.5;
 /** One batch sent and not collected yet. */
 export interface OpenBatch {
   provider: string;
-  /** The provider's batch id (Anthropic `msgbatch_…`, Gemini `batches/…`). */
+  /** The provider's batch id (Anthropic `msgbatch_…`, Gemini `batches/…`); a made-up one while `sending`. */
   id: string;
+  /** Written before the send: the provider has not answered with its id yet. */
+  sending?: boolean;
   /** The tasks in it, in the order they were sent (a Gemini answer without its key maps back by place). */
   taskIds: string[];
   model: string;
@@ -83,6 +91,10 @@ export interface BatchRunnerDeps {
   finish: (t: InboxTaskView, text: string, model: string) => Promise<void>;
   /** Saves the inbox. */
   save: () => Promise<void>;
+  /**
+   * Runs `decide` on the newest queue under the queue file's lock and writes it; rejects when it cannot be written.
+   */
+  hold: (decide: () => void) => Promise<void>;
   notify?: (title: string, body: string) => void;
   now?: () => number;
 }
@@ -152,20 +164,64 @@ export class BatchRunner {
       const p = this.d.provider(g.provider);
       const m = BATCH_MODELS[g.provider];
       if (!p || !m) continue;
-      const tasks = g.ids.map((id) => this.d.tasks().find((t) => t.id === id)).filter((t): t is InboxTaskView => !!t);
+      const key = `sending-${randomUUID()}`;
+      const was: NonNullable<OpenBatch["was"]> = {};
+      const notes = new Map<string, string | undefined>();
+      let tasks: InboxTaskView[] = [];
+      /** Nothing was sent: the tasks are as before, and no batch holds them. */
+      const undo = () => {
+        for (const [id, note] of notes) {
+          const t = this.d.tasks().find((k) => k.id === id);
+          if (t?.status !== "waiting-batch") continue;
+          t.status = was[id]!;
+          if (note === undefined) delete t.note;
+          else t.note = note;
+        }
+        const now = this.d.saved();
+        now.open = now.open.filter((o) => o.id !== key);
+      };
+      try {
+        await this.d.hold(() => {
+          // Asked again on the newest queue: another writer may have started, changed or sent some of them.
+          const still = new Set(this.candidates().items.filter((i) => !i.urgent && !i.sensitive && i.provider === g.provider).map((i) => i.id));
+          tasks = g.ids.filter((id) => still.has(id)).map((id) => this.d.tasks().find((t) => t.id === id)!);
+          if (!tasks.length) return;
+          for (const t of tasks) {
+            was[t.id] = t.status as "waiting" | "queued" | "deferred-quota";
+            notes.set(t.id, t.note);
+            Object.assign(t, { status: "waiting-batch" as const, note: `Waiting for the Batch API (${g.provider}, about half price); the answer comes within a day.` });
+          }
+          this.d.saved().open.push({ provider: g.provider, id: key, sending: true, taskIds: tasks.map((t) => t.id), model: m.model, at: this.now(), was });
+        });
+      } catch (e) {
+        undo();
+        this.d.saved().lastError = `Nothing sent, the queue could not be written: ${(e as Error).message}`.slice(0, 300);
+        continue;
+      }
+      if (!tasks.length) continue;
+      changed = true;
       try {
         const id = await p.submit(tasks.map((t) => ({ id: t.id, model: m.model, prompt: this.d.question(t), system: RESEARCH_SYSTEM })));
-        const was = Object.fromEntries(tasks.map((t) => [t.id, t.status as "waiting" | "queued" | "deferred-quota"]));
-        s.open.push({ provider: g.provider, id, taskIds: tasks.map((t) => t.id), model: m.model, at: this.now(), was });
-        for (const t of tasks) Object.assign(t, { status: "waiting-batch" as const, note: `Waiting for the Batch API (${g.provider}, about half price); the answer comes within a day.` });
-        delete s.lastError;
-        changed = true;
-        this.d.notify?.("⏳ Sent to the Batch API", `${tasks.length} research task${tasks.length === 1 ? "" : "s"} (${g.provider})`);
+        const now = this.d.saved();
+        const sent = now.open.find((o) => o.id === key);
+        if (sent) {
+          sent.id = id;
+          sent.at = this.now();
+          delete sent.sending;
+          delete now.lastError;
+          this.d.notify?.("⏳ Sent to the Batch API", `${tasks.length} research task${tasks.length === 1 ? "" : "s"} (${g.provider})`);
+        } else {
+          // Given up on meanwhile (a very slow send): the tasks are back in the queue, so nobody waits for this batch.
+          await p.cancel(id).catch(() => undefined);
+        }
       } catch (e) {
-        s.lastError = (e as Error).message.slice(0, 300);
-        s.retryAt = this.now() + BATCH_RETRY_MS;
-        changed = true;
+        undo();
+        const now = this.d.saved();
+        now.lastError = (e as Error).message.slice(0, 300);
+        now.retryAt = this.now() + BATCH_RETRY_MS;
       }
+      // Written at once: a restart must find the batch's id.
+      await this.d.save();
     }
     return changed;
   }
@@ -174,6 +230,13 @@ export class BatchRunner {
     const s = this.d.saved();
     let changed = false;
     for (const b of [...s.open]) {
+      if (b.sending) {
+        if (this.now() - b.at > BATCH_SEND_GIVE_UP_MS) {
+          this.close(b, () => ({ back: true, note: "Its send to the Batch API was cut off; back in the queue." }));
+          changed = true;
+        }
+        continue;
+      }
       if (b.polledAt && this.now() - b.polledAt < BATCH_POLL_MS) continue;
       const p = this.d.provider(b.provider);
       b.polledAt = this.now();
