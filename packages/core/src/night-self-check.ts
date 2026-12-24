@@ -2,7 +2,8 @@
  * Night self-check (task 0a, Roee 20.12; part of the night watchdog r-20261214-07): between 23:00 and 08:00, every 20
  * minutes, KesherAI looks after its own inbox without a model and without Claude tokens. It starts the top waiting task
  * on an idle Claude Code (WORK_LIST category 0a first), moves tasks stuck on Claude's own agent to Claude Code, moves
- * tasks that wait on a provider out of quota (or on Run) to an open provider, runs a task that failed on a test approval
+ * tasks that wait on a provider out of quota (or on Run) to an open provider (a security or private-data task only
+ * to Claude Code), runs a task that failed on a test approval
  * once more, restores tasks that vanished from the inbox and frees agents stuck as busy. Everything it does goes into a
  * short night summary that the connector returns (`kesher_night_report`), so the twice-nightly Duet check reads one
  * small answer. It can be turned off in Settings › Task inbox (`taskInbox.nightSelfCheck`, on by default).
@@ -55,7 +56,7 @@ export interface NightSelfCheckDeps {
   restore?: (task: InboxTaskView) => Promise<void>;
   /** Frees agents and runs stuck as busy; returns what it freed (a short line per item). */
   releaseBusy?: () => Promise<string[]>;
-  /** Whether the task is sensitive (never goes to GhostCLI or a free service that may train on it). */
+  /** Whether the task is about security or holds private data (moved to Claude Code only). */
   sensitive?: (t: InboxTaskView) => boolean;
   /** Whether the task is a research task (only those may go to the free Gemini). */
   research?: (t: InboxTaskView) => boolean;
@@ -135,14 +136,14 @@ export class NightSelfCheck {
     return a;
   }
 
-  /** The first open provider for this task, by the rules (sensitive never to GhostCLI or a free service; free Gemini for research only). */
+  /** The first open provider for this task, by the rules (security or private data only to Claude Code; free Gemini for research only). */
   private target(t: InboxTaskView, claudeFree: boolean): NightTarget | undefined {
     const sensitive = this.d.sensitive?.(t) === true;
     const research = this.d.research ? this.d.research(t) : (t as { kind?: string }).kind === "research";
     const open = ORDER.find((to) => {
       if (to === t.runBy) return false;
       if (to === "claude") return claudeFree;
-      if (sensitive && (to === "ghostcli" || to === "gemini" || to === "gemini-code")) return false;
+      if (sensitive) return false;
       if (to === "gemini" && !research) return false;
       // The local models run 23:00–08:00 only.
       if (to === "local" && !inNightWindow(new Date(this.now()))) return false;

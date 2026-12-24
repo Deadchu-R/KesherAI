@@ -1118,7 +1118,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
     restore: (t) => taskInbox.restoreTask(t),
     releaseBusy: () => taskInbox.releaseStuckBusy(),
-    sensitive: (t) => taskSensitivity(t).level === "sensitive",
+    // The stored label has the privacy scan of the task's words too (private data), which the shared rules do not.
+    sensitive: (t) => t.sensitivity?.level === "sensitive" || taskSensitivity(t).level === "sensitive",
   });
   if (!options.worker) services.nightSelfCheck.start();
   // The watch's status line for the Wear OS Tile and complication: sent to the phone app when it changes.
