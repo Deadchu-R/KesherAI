@@ -255,6 +255,36 @@ export function windowStarts(seconds: number, len = 25): number[] {
 /** Longest part detected and transcribed as one (seconds): a longer recording is cut so a language switch shows. */
 export const PART_SECONDS = 300;
 
+/** How far before the {@link PART_SECONDS} mark the cut between two parts may move to find a quiet spot (seconds). */
+const CUT_BACK_SECONDS = 20;
+
+/**
+ * Where to cut a long recording: the middle of the quietest 100 ms in the last seconds before the mark, so a word is
+ * not split between two parts. Equally quiet spots: the one nearest the mark.
+ *
+ * @param wav - A 16-bit PCM WAV.
+ * @param mark - The latest the cut may be, in seconds.
+ * @returns The cut, in seconds (the mark itself when it cannot be read).
+ */
+export function quietestCut(wav: Buffer, mark: number): number {
+  const i = wavInfo(wav);
+  if (!i) return mark;
+  const frame = i.channels * 2;
+  const win = Math.floor(i.rate / 10) * frame;
+  const end = Math.min(i.dataBytes, Math.floor(mark * i.rate) * frame);
+  let best = mark;
+  let quietest = Infinity;
+  for (let at = end - win; win > 0 && at >= Math.max(0, end - CUT_BACK_SECONDS * i.rate * frame); at -= win) {
+    let loud = 0;
+    for (let b = i.dataStart + at; b < i.dataStart + at + win; b += 2) loud += Math.abs(wav.readInt16LE(b));
+    if (loud < quietest) {
+      quietest = loud;
+      best = (at + win / 2) / (i.rate * frame);
+    }
+  }
+  return best;
+}
+
 /** What one detected piece came out as. */
 export interface DetectedPart {
   /** Where the part starts, in seconds. */
@@ -341,8 +371,8 @@ export function shiftStamps(text: string, by: number): string {
 }
 
 /**
- * Detects and transcribes a whole recording part by part (each part up to {@link PART_SECONDS}), so a recording that
- * changes language half way is handled.
+ * Detects and transcribes a whole recording part by part (each part about {@link PART_SECONDS}, cut at a quiet spot),
+ * so a recording that changes language half way is handled.
  *
  * @param e - The engine.
  * @param wav - A 16-bit PCM WAV.
@@ -353,12 +383,12 @@ export function shiftStamps(text: string, by: number): string {
 export async function transcribeInParts(e: DetectEngine, wav: Buffer, mine: string[], timed = false): Promise<{ text: string; parts: DetectedPart[] } | undefined> {
   const secs = wavSeconds(wav);
   if (secs <= 0) return undefined;
-  const count = Math.max(1, Math.ceil(secs / PART_SECONDS));
   const texts: string[] = [];
   const parts: DetectedPart[] = [];
-  for (let i = 0; i < count; i++) {
-    const from = i * PART_SECONDS;
-    const piece = count === 1 ? wav : sliceWav(wav, from, PART_SECONDS);
+  for (let from = 0, next = 0; from < secs; from = next) {
+    // A short tail stays with the part before it.
+    next = secs - from > PART_SECONDS + CUT_BACK_SECONDS ? quietestCut(wav, from + PART_SECONDS) : secs;
+    const piece = !from && next === secs ? wav : sliceWav(wav, from, next - from);
     if (!piece) return undefined;
     const r = await transcribeDetected(e, piece, mine, from);
     if (!r) return undefined;

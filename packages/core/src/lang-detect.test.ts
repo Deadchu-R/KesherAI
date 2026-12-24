@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { looksLikeGarbage, myLanguages, normalizeProbs, scriptMatches, shiftStamps, sliceWav, summarizeParts, transcribeDetected, transcribeInParts, voteLanguage, wavSeconds, windowStarts, type DetectEngine, type LangProbs } from "./lang-detect.js";
+import { looksLikeGarbage, myLanguages, normalizeProbs, quietestCut, scriptMatches, shiftStamps, sliceWav, summarizeParts, transcribeDetected, transcribeInParts, voteLanguage, wavSeconds, windowStarts, type DetectEngine, type LangProbs } from "./lang-detect.js";
 import { wavFrom } from "./whisper.js";
 
 /** A WAV of silence, `s` seconds at 16 kHz. */
@@ -93,6 +93,27 @@ test("a long recording is detected per part and the times are shifted", async ()
   assert.match(r.text, /\[0:01\] שלום[\s\S]*\[5:02\] welcome/);
   const s = summarizeParts(r.parts);
   assert.deepEqual(s.langs, ["he", "en"]);
+});
+
+test("a long recording is cut at the quietest spot before the mark, and a short tail is not cut off", async () => {
+  const wav = silence(400);
+  wav.fill(0x11, 44);
+  const rate = wav.readUInt32LE(24) * wav.readUInt16LE(22) * 2;
+  wav.fill(0, 44 + 290 * rate, 44 + 291 * rate);
+  assert.ok(Math.abs(quietestCut(wav, 300) - 291) <= 0.1);
+  const lengths: number[] = [];
+  const e: DetectEngine = {
+    detect: async () => ({ en: 0.95 }),
+    transcribe: async (w) => {
+      lengths.push(Math.round(wavSeconds(w)));
+      return "welcome everybody to the lecture";
+    },
+  };
+  await transcribeInParts(e, wav, ["en"]);
+  assert.deepEqual(lengths, [291, 109]);
+  lengths.length = 0;
+  await transcribeInParts(e, silence(310), ["en"]);
+  assert.deepEqual(lengths, [310]);
 });
 
 test("looksLikeGarbage: real speech with repeated words is not garbage; a looping phrase is", async () => {
