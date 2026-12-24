@@ -26,6 +26,7 @@ e2e-shots/
 /apps/desktop/llama-cpu/*
 !/apps/desktop/llama-cpu/README.txt
 
-# The kesherd program put here by the release workflow (only the README is tracked)
+# The kesherd program put here by the release workflow (only the README and the licence notices are tracked)
 /apps/desktop/kesherd/*
 !/apps/desktop/kesherd/README.txt
+!/apps/desktop/kesherd/THIRD_PARTY_NOTICES.txt
