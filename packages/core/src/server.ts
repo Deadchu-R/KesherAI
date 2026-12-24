@@ -931,6 +931,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   personas.useKesherd(kesherdStore);
   study.kesherd = kesherdStore;
   canvases.useKesherd(kesherdStore);
+  chatTimers.useKesherd(kesherdStore);
+  coach.useKesherd(kesherdStore);
   services.conversations.plugins = { agents: () => claudePlugins.agents(), hooks: pluginHooks };
   // "Stop what is stuck" in chats (chat-run-guard.ts): a running game pauses the clock; each stop is recorded once.
   services.conversations.gameActive = () => services.gameSignal?.active() === true;

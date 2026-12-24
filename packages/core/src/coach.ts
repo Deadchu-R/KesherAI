@@ -1,9 +1,10 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentEvent, Conversation } from "@kesher/shared";
 import type { ModelTurn } from "@kesher/agent";
 import { guestUntrusted } from "./shared-chat.js";
-import { replaceFile, uniqueTmp } from "./replace-file.js";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { OwnedFile } from "./owned-file.js";
 
 /**
  * The coach: looks at how a conversation went (what the user asked, what
@@ -201,10 +202,24 @@ Write "title", "why" and "learned" in the user's language.`;
 /** Reads, updates and runs the coach. */
 export class Coach {
   /** @param dir - KesherAI's data folder. */
-  constructor(private readonly dir: string) {}
+  constructor(private readonly dir: string) {
+    this.owned = new OwnedFile(this.file, "coach", () => this.kesherd?.());
+  }
+
+  private kesherd?: () => KesherdPortOptions | undefined;
+  private readonly owned: OwnedFile;
 
   private get file(): string {
     return join(this.dir, "coach.json");
+  }
+
+  /**
+   * With `kesherd.enabled` on and kesherd running, kesherd writes coach.json (docs/KESHERD.md, "D2").
+   *
+   * @param kesherd - Whether and where kesherd runs, asked at each write.
+   */
+  useKesherd(kesherd: () => KesherdPortOptions | undefined): void {
+    this.kesherd = kesherd;
   }
 
   /** @returns The saved profile (empty when there is none). */
@@ -223,9 +238,8 @@ export class Coach {
    * @param p - The profile.
    */
   async save(p: CoachProfile): Promise<void> {
-    const tmp = uniqueTmp(this.file);
-    await writeFile(tmp, JSON.stringify(p, null, 2));
-    await replaceFile(tmp, this.file);
+    const text = JSON.stringify(p, null, 2);
+    await this.owned.update(() => ({ text, result: undefined }));
   }
 
   /** Forgets everything learned. */

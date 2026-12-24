@@ -18,7 +18,7 @@ const MAX_SENT = 1_000_000;
  * sessions (port/item_store.rs) and design proposals
  * (port/design_proposals.rs).
  */
-export type OwnedName = `canvas/${string}` | `${"doc" | "sheet" | "deck" | "page" | "idea"}/${string}` | `design-proposal/${string}` | "memory" | "personas" | `study-${"goal" | "prefs" | "grades" | "timetable" | "energy" | "activity" | "recordings" | "removed" | "plans"}`;
+export type OwnedName = `canvas/${string}` | `${"doc" | "sheet" | "deck" | "page" | "idea"}/${string}` | `design-proposal/${string}` | "memory" | "personas" | "timers" | "scheduled-runs" | "coach" | `study-${"goal" | "prefs" | "grades" | "timetable" | "energy" | "activity" | "recordings" | "removed" | "plans"}`;
 
 /** A change: the file's new text (none: leave it) and what the caller gets. */
 export interface FileChange<T> {

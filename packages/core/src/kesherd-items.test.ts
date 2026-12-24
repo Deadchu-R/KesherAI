@@ -5,6 +5,8 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { ChatTimers } from "./chat-timers.js";
+import { Coach } from "./coach.js";
 import { DeckStore } from "./decks.js";
 import { DocStore } from "./docs.js";
 import { Ideas, type IdeasDeps } from "./ideas.js";
@@ -124,4 +126,35 @@ test("kesherd writes documents, sheets, decks, pages and idea sessions as the ap
     assert.ok(k.wrote.some((w) => w.startsWith(`POST /store/${kind}/`)), `${kind} writes`);
     assert.ok(k.wrote.some((w) => w.startsWith(`DELETE /store/${kind}/`)), `${kind} deletes`);
   }
+});
+
+/** Timers, a scheduled run and the coach's profile: what is left on disk. */
+async function wholeRun(data: string, options?: () => KesherdPortOptions) {
+  const sent: string[] = [];
+  const timers = new ChatTimers(join(data, "timers.json"), { send: async (_c, text) => void sent.push(text), exists: async () => true }, () => Date.parse("2026-12-24T10:00:00Z"));
+  const coach = new Coach(data);
+  if (options) for (const s of [timers, coach]) s.useKesherd(options);
+  const a = (await timers.add("c1", "בדיקה 😀", Date.parse("2026-12-24T11:00:00Z"))) as { id: string };
+  await timers.add("c1", "second", Date.parse("2026-12-24T12:00:00Z"));
+  await timers.cancel(a.id);
+  const task = (await timers.schedule("c1", { name: "n", prompt: "p", when: "daily 08:30" })) as { id: string };
+  await timers.runNow(task.id);
+  // The past runs are saved without being waited for; a later save is after them.
+  await timers.setPaused(task.id, true);
+  await coach.save({ notes: ["short"], analysed: 2 });
+  await coach.reset();
+  await coach.save({ notes: ["n"], analysed: 3, updatedAt: "T" });
+  timers.stop();
+  const files: Record<string, string> = {};
+  for (const name of (await readdir(data)).sort()) files[name] = (await readFile(join(data, name), "utf8")).replace(/"(id|taskId)":( ?)"[0-9a-f-]{8}"/g, '"$1":$2"ID"');
+  return { sent, files };
+}
+
+test("kesherd writes the timers, the past runs and the coach's profile as the app does", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const [theirs, ours] = [await folder(t), await folder(t)];
+  const k = await kesherd(t);
+  const [a, b] = [await wholeRun(theirs, k.options), await wholeRun(ours)];
+  assert.deepEqual(a, b);
+  assert.deepEqual(Object.keys(a.files), ["coach.json", "scheduled-runs.json", "timers.json"]);
+  for (const name of ["timers", "scheduled-runs", "coach"]) assert.ok(k.wrote.includes(`POST /store/file/${name}`), name);
 });

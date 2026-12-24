@@ -589,6 +589,11 @@ app: bringing the old pages into documents at start. Test: `packages/core/src/ke
 The session is still made in the app (live progress and the running analysis stay in memory); a session over 1 MB is
 written by the app. The journal has its own state in memory and stays in the app. Test: `kesherd-items.test.ts`.
 
+### Chat timers and the coach's profile
+Whole-file stores (`/store/file/:name`): `timers.json` and `scheduled-runs.json` (K59, `chat-timers.ts`) and `coach.json`
+(K46, `coach.ts`). The app is still the one that holds the timers and fires them, so it sends the file's new text and
+kesherd only writes it. Test: `kesherd-items.test.ts`.
+
 ### The task inbox: reads only
 `port/task_inbox.rs` reads `task-inbox.json` and never writes it: `GET /store/task-inbox/tasks` (as saved, without
 `diff` and `researchReport`), `/store/task-inbox/tasks/:id` (one, whole) and `/store/task-inbox/log-lines`
@@ -707,7 +712,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K43 | 2 | - (zip avoidable) | writes: one owner (D2); zip and pictures stay TS |
 | K44 | 3 | - | live rooms and locks (D5) |
 | K45 | 5 | randomness (avoidable) | guest sessions (D5) |
-| K46 | 3 | - | running helpers and commands (D5) |
+| K46 | 3 | - | the coach's profile is written by kesherd; running helpers and commands (D5) |
 | K47 | 3 | TLS for cloud models | model turn (D5) |
 | K48 | 4 | TLS for cloud models | model turn (D5) |
 | K49 | 0.5 | - | built: the reads and writes of docs, sheets, decks and pages (D2); export, the writing requests and imports stay |
@@ -720,7 +725,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K56 | 6 | - | one owner (D2), model turn (D5) |
 | K57 | 2 | - | plan files done; week, next, progress, search need every course; settings (D3) |
 | K58 | 4 | - | one owner (D2), programs (D5) |
-| K59 | 4 | TLS (Moodle) | live quiz and timers in memory (D5) |
+| K59 | 3.5 | TLS (Moodle) | the timers' files are written by kesherd; live quiz and the timers themselves in memory (D5) |
 | K60 | 2 | TLS | settings (D3) |
 | K61 | 6 | TLS for downloads | running engines (D5) |
 | K62 | 5 | TLS for downloads | running engines (D5) |
@@ -885,7 +890,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K43 | files of a chat: list, read and write routes (part built: the list, downloads and previews; left: uploads and writes (one owner, D2); ZIP, PDF, Word and folder previews and media work stay in TypeScript) | M | 4 | Claude | port/files.rs | routes/files.ts, routes/editor-upload.ts; editor-upload.ts | HTTP replay: status, body, files; images and zip stay in TypeScript | K30 |
 | K44 | shared chats, shares, rooms and collaboration lock routes (part built: the owner's share list and a chat's share) | M | 4 | Claude | port/shared_chat.rs | routes/shared-chat.ts, routes/shares.ts, routes/rooms.ts, routes/collab-locks.ts; collab-lock-store.ts | HTTP replay: status, body, files | K30 |
 | K45 | project invites and guest routes | M | 5 | Claude | port/guests.rs | routes/guests.ts; guest-scenes.ts | HTTP replay: status, body, files; refused requests compared too | K30 |
-| K46 | chat side reports: coach, chat checks, chat reports, background commands, helpers | M | 4 | GhostCLI/Codex | port/chat_reports.rs | routes/chat-checks.ts, routes/coach.ts, routes/chat-reports.ts, routes/background.ts, routes/helpers.ts | HTTP replay: status, body, files | K30 |
+| K46 | chat side reports: coach, chat checks, chat reports, background commands, helpers (part built: the coach's profile file) | M | 4 | GhostCLI/Codex | port/chat_reports.rs | routes/chat-checks.ts, routes/coach.ts, routes/chat-reports.ts, routes/background.ts, routes/helpers.ts | HTTP replay: status, body, files | K30 |
 | K47 | model streaming routes: chat generate, span edit, code complete | S | 3 | GhostCLI/Codex | port/generate.rs | routes/generate.ts, routes/span-edit.ts, routes/code.ts; code-complete.ts, next-edit.ts | HTTP replay with a recorded model: same SSE events | K30, K33 |
 | K48 | OpenAI and Anthropic compatible API routes | M | 4 | Claude | port/compat_api.rs | routes/openai.ts, routes/anthropic.ts | HTTP replay with a recorded model: same SSE events, key refusals | K30, K33 |
 
@@ -906,7 +911,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K56 | study lectures, sources, notes, summary and quiz routes | M | 6 | Claude | port/study_material.rs | routes/study.ts (lectures, sources, notes, summary, quiz, syllabus, past-exams, papers, writing) | HTTP replay: status, body, files | K30 |
 | K57 | study plan routes: week, goal, grades, timetable, energy, prefs, search, sync (part built: the prefs, grades, timetable, goal and recording settings GETs; the plan files' stores) | M | 5 | Claude | port/study_plan.rs | routes/study.ts (week, next, goal, grades, timetable, energy, prefs, search, sync, english) | HTTP replay: status, body, files | K30 |
 | K58 | study avatar routes: clips, lipsync, camera | M | 4 | Claude | port/study_avatar.rs | routes/study.ts (avatar*, activity/video) | HTTP replay: status, body, files | K30 |
-| K59 | live quiz, study plans, Moodle view and timers routes | M | 4 | Claude | port/live_quiz.rs | routes/live-quiz.ts, routes/study-plans.ts, routes/timers.ts; live-quiz.ts, focus-room.ts, study-plans.ts | HTTP replay: status, body, files | K30 |
+| K59 | live quiz, study plans, Moodle view and timers routes (part built: the study plans' and timers' files) | M | 4 | Claude | port/live_quiz.rs | routes/live-quiz.ts, routes/study-plans.ts, routes/timers.ts; live-quiz.ts, focus-room.ts, study-plans.ts | HTTP replay: status, body, files | K30 |
 | K60 | Moodle connector routes (HTTPS) (waits for a crate) | S | 2 | Claude | port/moodle.rs | routes/moodle.ts; moodle.ts | HTTP replay: status and body against a recorded server | K30 |
 
 #### Routes: games

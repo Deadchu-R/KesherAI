@@ -8,8 +8,10 @@
  */
 import type { AgentTool } from "@kesher/agent";
 import { randomUUID } from "node:crypto";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { OwnedFile } from "./owned-file.js";
 import { isScheduled, nextRun, parseSchedule, SCHEDULED_PER_CHAT, SCHEDULED_TOTAL, scheduleText, type ScheduledTask } from "./chat-schedule.js";
 
 /** One waiting timer. */
@@ -138,7 +140,25 @@ export class ChatTimers {
     private readonly file: string,
     private readonly deps: TimerDeps,
     private readonly now: () => number = Date.now,
-  ) {}
+  ) {
+    const kesherdNow = () => this.kesherd?.();
+    this.timersFile = new OwnedFile(file, "timers", kesherdNow);
+    this.runsFile = new OwnedFile(join(dirname(file), "scheduled-runs.json"), "scheduled-runs", kesherdNow);
+  }
+
+  private kesherd?: () => KesherdPortOptions | undefined;
+  private readonly timersFile: OwnedFile;
+  private readonly runsFile: OwnedFile;
+
+  /**
+   * With `kesherd.enabled` on and kesherd running, kesherd writes the two files (docs/KESHERD.md, "D2"); the timers
+   * stay in memory here. Only for the data folder's `timers.json`.
+   *
+   * @param kesherd - Whether and where kesherd runs, asked at each write.
+   */
+  useKesherd(kesherd: () => KesherdPortOptions | undefined): void {
+    this.kesherd = kesherd;
+  }
 
   /** Reads the timers and starts the clock (once). */
   start(): Promise<void> {
@@ -375,12 +395,12 @@ export class ChatTimers {
 
   private saveRuns(): void {
     const data = JSON.stringify(this.runs_);
-    this.saving = this.saving.then(() => writeFile(join(dirname(this.file), "scheduled-runs.json"), data, "utf8")).catch(() => undefined);
+    this.saving = this.saving.then(() => this.runsFile.update(() => ({ text: data, result: undefined }))).catch(() => undefined);
   }
 
   private save(): Promise<void> {
     const data = JSON.stringify(this.list_, null, 1);
-    this.saving = this.saving.then(() => writeFile(this.file, data, "utf8")).catch(() => undefined);
+    this.saving = this.saving.then(() => this.timersFile.update(() => ({ text: data, result: undefined }))).catch(() => undefined);
     return this.saving;
   }
 }
