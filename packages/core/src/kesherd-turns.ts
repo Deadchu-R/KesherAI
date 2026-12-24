@@ -6,10 +6,11 @@
  */
 import type { DelegatedItem, DelegatedLink, TurnDelegate } from "@kesher/agent";
 import { OpenAICompatibleProvider, type ProviderRegistry, type ProviderToolChatRequest } from "@kesher/providers";
-import type { ThinkingLevel } from "@kesher/shared";
+import type { RerouteReason, ThinkingLevel } from "@kesher/shared";
 import { isLoopbackUrl, pickKesherd, type KesherdLink, type KesherdTarget } from "./kesherd-probe.js";
-import { toolRequestFor } from "./model-turn.js";
+import { noteWritingSpeed, toolRequestFor } from "./model-turn.js";
 import type { PersonaParams } from "./personas.js";
+import { isOutOfMemory, watchFirstWord, type SlowWatch } from "./reroute-offer.js";
 
 /** What a turn in kesherd needs. */
 export interface KesherdTurnOptions {
@@ -21,6 +22,10 @@ export interface KesherdTurnOptions {
   params?: PersonaParams;
   /** The chat's thinking level. */
   thinking?: () => ThinkingLevel | undefined;
+  /** Offers the free cloud for a model that is silent or out of memory, as the app's own turn (reroute-offer.ts). */
+  offer?: (reason: RerouteReason) => void;
+  /** How long "silent" is (tests). */
+  slowMs?: number;
   fetch?: typeof fetch;
 }
 
@@ -70,12 +75,19 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
   const engine = provider.localEndpoint();
   if (!engine) return undefined;
   let held: (() => void) | undefined;
+  let watch: SlowWatch | undefined;
+  // Whether the call under way has written anything.
+  let written = false;
   const release = () => {
+    watch?.stop();
     held?.();
     held = undefined;
   };
   const enter = async (signal: AbortSignal) => {
     release();
+    written = false;
+    // The silence counts from here, the wait for the engine included, as around the app's own call.
+    watch = o.offer ? watchFirstWord(o.offer, o.slowMs) : undefined;
     held = await o.registry.enter(provider.id, signal);
     const now = provider.localEndpoint();
     // The engine moved (restarted on another port) since the turn started: the app's own loop takes it from here.
@@ -83,6 +95,16 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
   };
   return {
     release,
+    wrote() {
+      written = true;
+      watch?.word();
+    },
+    answered(chars, writeMs) {
+      if (writeMs !== undefined) noteWritingSpeed(o.modelId, chars, writeMs);
+    },
+    failed(message) {
+      if (!written && isOutOfMemory(message)) o.offer?.("oom");
+    },
     async again(signal) {
       return !!(await enter(signal));
     },

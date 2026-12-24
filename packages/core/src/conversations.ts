@@ -324,6 +324,8 @@ export class ConversationManager {
       modelId: current,
       ...(params ? { params } : {}),
       thinking: () => this.deps.library.summary(chatId)?.thinking ?? "off",
+      // Never offered for an incognito chat or an unattended run (freeOpts).
+      offer: this.freeOpts(chatId).offer,
     });
   }
 

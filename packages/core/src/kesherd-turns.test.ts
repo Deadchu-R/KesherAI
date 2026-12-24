@@ -7,12 +7,12 @@ import { AgentSession, type AgentTool } from "@kesher/agent";
 import { ProviderRegistry, openAICompatibleFactory } from "@kesher/providers";
 import type { AgentEvent } from "@kesher/shared";
 import { kesherdTurns } from "./kesherd-turns.js";
-import { modelTurnFor } from "./model-turn.js";
+import { modelTurnFor, onModelSpeed } from "./model-turn.js";
 
 const TOKEN = "test-token-0123456789";
 const KEY = "engine-key";
 
-type Answer = { text?: string; calls?: Array<{ name: string; args: unknown; id?: string }>; fail?: string };
+type Answer = { text?: string; calls?: Array<{ name: string; args: unknown; id?: string }>; fail?: string; delayMs?: number; slow?: number };
 
 /** A stand-in for llama-server: the scripted answers in order, each request's body kept. */
 async function engine(answers: Answer[]): Promise<{ port: number; bodies: unknown[]; close(): void }> {
@@ -20,14 +20,17 @@ async function engine(answers: Answer[]): Promise<{ port: number; bodies: unknow
   const server = createServer((req, res) => {
     let body = "";
     req.on("data", (d) => (body += String(d)));
-    req.on("end", () => {
+    req.on("end", async () => {
       assert.equal(req.headers.authorization, `Bearer ${KEY}`);
       bodies.push(JSON.parse(body));
       const a = answers[bodies.length - 1] ?? { text: "Nothing more." };
       if (a.fail) return void res.writeHead(500, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: a.fail } }));
       res.writeHead(200, { "content-type": "text/event-stream" });
+      res.flushHeaders();
+      if (a.delayMs) await new Promise((done) => setTimeout(done, a.delayMs));
       const send = (delta: unknown, finish: string | null = null) => res.write(`data: ${JSON.stringify({ choices: [{ delta, finish_reason: finish }] })}\n\n`);
       if (a.text) for (const piece of a.text.match(/.{1,7}/gs)!) send({ content: piece });
+      if (a.slow) await new Promise((done) => setTimeout(done, a.slow));
       a.calls?.forEach((c, index) => send({ tool_calls: [{ index, id: c.id ?? "call_0", function: { name: c.name, arguments: JSON.stringify(c.args) } }] }));
       send({}, a.calls ? "tool_calls" : "stop");
       res.end("data: [DONE]\n\n");
@@ -63,7 +66,7 @@ interface Ran {
 }
 
 /** One message to a session with a read tool and a write tool; the first write is allowed, the second refused. */
-async function converse(kesherd: string | undefined, decisions: Array<"allow" | "deny" | "stop">, more: { script?: Answer[]; short?: boolean; model?: string } = {}): Promise<Ran> {
+async function converse(kesherd: string | undefined, decisions: Array<"allow" | "deny" | "stop">, more: { script?: Answer[]; short?: boolean; model?: string; offers?: string[]; slowMs?: number } = {}): Promise<Ran> {
   const model = await engine(more.script ?? SCRIPT);
   const registry = new ProviderRegistry();
   registry.registerFactory(openAICompatibleFactory);
@@ -83,7 +86,7 @@ async function converse(kesherd: string | undefined, decisions: Array<"allow" | 
   });
   let delegated = 0;
   const delegate = () => {
-    const turns = kesherdTurns({ enabled: true, target: { url: kesherd!, token: TOKEN }, registry, modelId });
+    const turns = kesherdTurns({ enabled: true, target: { url: kesherd!, token: TOKEN }, registry, modelId, offer: (reason) => void more.offers?.push(reason), ...(more.slowMs ? { slowMs: more.slowMs } : {}) });
     assert.ok(turns);
     return { ...turns, start: async (spec: Parameters<typeof turns.start>[0]) => {
       const link = await turns.start(spec);
@@ -215,4 +218,20 @@ test("the sentence before the first tool waits for the engine as its own call", 
   const there = await converse(url, [], { script, short: true });
   assert.equal(own.gate.length, 6);
   assert.deepEqual(there.gate, own.gate);
+});
+
+test("a silent or out-of-memory model in kesherd: the free cloud is offered, and the speed is measured", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const { url } = await kesherd(t);
+  const speeds: Array<[string, number]> = [];
+  onModelSpeed((id, tokens) => speeds.push([id, tokens]));
+  t.after(() => onModelSpeed(undefined));
+  const long = "word ".repeat(60);
+  const script: Answer[] = [{ text: long, delayMs: 300, slow: 700 }];
+  const offers: string[] = [];
+  await converse(url, [], { script, offers, slowMs: 50 });
+  assert.deepEqual(offers, ["slow"]);
+  assert.deepEqual(speeds, [["llamacpp/m", Math.round(long.length / 4)]]);
+  const oom: string[] = [];
+  await converse(url, [], { script: [{ fail: "CUDA out of memory" }, { text: "Here." }], offers: oom });
+  assert.deepEqual(oom, ["oom"]);
 });
