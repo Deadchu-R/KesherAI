@@ -726,6 +726,9 @@ declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHER
 - **Used by the app:** only the log lines, for the Logs page's "Task inbox runs" (it already read the file, not the
   runner's memory). The two task reads are not used: the runner's memory is newer than the file, and the list it answers
   also has places in line, asks and each executor's state, which are not in the file.
+- **Only while kesherd may write too:** the lock and the reread are used while `kesherd.enabled` is on
+  (`TaskInboxDeps.sharedQueue`). Off (the default), the app is the one writer and saves as before: a temporary file
+  renamed over, no lock, no read. So the two points below that speak of another writer hold with the setting on.
 - **The app's writes (K10, 24.12):** every save of `TaskInbox` goes through `inbox-queue-store.ts`: under
   `<file>.lock` it reads the file again, and when another writer changed it, puts that into the queue in memory
   (`inbox-queue-merge.ts`, three-way against the text it last read or wrote) before it writes. Alone, the file is what
@@ -736,6 +739,9 @@ declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHER
   - A removal is done, except of a task running here. When something of one side cannot be kept (both changed one
     thing, or a task was removed), both sides are saved in `task-inbox.json.conflict-<time>`.
   - A damaged file is copied to `.damaged-<time>` first; one that cannot be read is not written over.
+- **Reads (K10):** the list, one task, the page's state and a task's field edits (priority, category, "only this",
+  model, undo of a skip) first take another writer's save: a `stat`, and a reread only when the file changed. So the
+  runner shows and edits what is in the file, not an older copy of it. Test: `kesherd-inbox.test.ts`.
 - **Starts (K10, 24.12):** the pumps read the file again before they pick a task, and every
   start of Antigravity, Claude Code, Codex, OpenCode Go, GhostCLI, Gemini code and Gemini research is a claim: under the
   lock the other writer's changes are taken, and only a task that is still there, on the same executor, startable and not
@@ -753,6 +759,9 @@ declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHER
   diff. Test: `chat-code.test.ts`.
 - **A task given to a chat's sub-agent (K10, 24.12):** written as moving under the lock before the chat is opened, so
   two presses or two writers open one chat; a chat that did not open, or a restart meanwhile, puts it back.
+- **A store that can write (K97, built, unused):** `tasks/queue_file.rs` is the `TaskStore` over the file: list, get,
+  put, remove, each change under `<file>.lock`, written as `JSON.stringify` would; a damaged file is never written over.
+  No route uses it.
 - **Why kesherd still has no writes:** the starts and hand-offs above are claims now, so another writer under the same
   lock is safe. But no route has a write kesherd could take: every change of a task also touches what is in the runner's
   memory (the line order, asks, the board, pumps), so such a route stays in TypeScript until the runner does not hold
@@ -956,7 +965,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K7 | Storage | history writes and deletions (change numbers, tombstones) (built) | M | 5 | Claude | K31 |
 | K8 | Storage | the chat list read from the chat files (built) | M | 5 | GhostCLI | K25, K31 |
 | K9 | Storage | chat file writes (atomic, gzipped, same format) (built) | M | 5 | Claude | K31 |
-| K10 | Tasks | task queue and saved state in kesherd (part built: the launcher's totals, the line order, the queue decisions, the store's interface and reads of the queue file; the app's saves keep another writer's change; the runner re-reads and claims each start under the file's lock; kesherd writes not built) | M | 6 | Claude | - |
+| K10 | Tasks | task queue and saved state in kesherd (part built: the launcher's totals, the line order, the queue decisions, the store's interface and reads of the queue file; the app's saves keep another writer's change; the runner re-reads and claims each start under the file's lock, and shows and edits what is in the file, all of it only while kesherd is on; kesherd's file store is built, no route writes) | M | 6 | Claude | - |
 | K11 | Tasks | task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module (built) | S | 3 | GhostCLI | - |
 | K12 | Tasks | queue and policy decisions (inbox-queue.ts, inbox-policy.ts) (built) | M | 6 | Claude | K29 |
 | K13 | Tasks | the process runner for task executors (built) | M | 6 | Claude | K29 |
@@ -1107,7 +1116,7 @@ in its own place (a file and its fixtures) and no shared file.
 #### Routes: tasks
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K97 | task inbox routes: list, create, update, delete (part built: reads of the queue file, "The task inbox: reads only"; left: every write and the app's own routes, which answer from the runner's memory) | M | 6 | Claude | port/task_inbox.rs | routes/task-inbox.ts (tasks); task-chat-stream.ts, inbox-delta.ts, rate-window.ts | HTTP replay: status, body, files | K30, K29 |
+| K97 | task inbox routes: list, create, update, delete (part built: reads of the queue file, "The task inbox: reads only"; left: a file store that writes, unused (`tasks/queue_file.rs`); left: the app's own routes, which answer from the runner's memory) | M | 6 | Claude | port/task_inbox.rs | routes/task-inbox.ts (tasks); task-chat-stream.ts, inbox-delta.ts, rate-window.ts | HTTP replay: status, body, files | K30, K29 |
 | K98 | task inbox routes: run, stop, dispatcher settings, events | M | 5 | Claude | port/task_inbox_run.rs | routes/task-inbox.ts (run control) | HTTP replay with a recorded model: same SSE events | K30, K29 |
 | K99 | one list, task sync, ask router, self work and project asset routes (part built: mini-apps, shortcuts, pins, text actions and the self-work folder; left: routes that need the task inbox, project discovery or running state) | M | 4 | Claude | port/one_list.rs | routes/one-list.ts, routes/tasks-sync.ts, routes/ask-router.ts, routes/self-work.ts, routes/project-assets.ts, routes/lens.ts, routes/mini-apps.ts, routes/text-helper.ts, routes/shortcuts.ts; question-router.ts, steps-tool.ts, project-assets.ts | HTTP replay: status, body, files | K30 |
 | K100 | logs, diagnostics and copilot routes | S | 3 | Claude | port/logs.rs | routes/logs.ts, routes/diagnostics.ts, routes/copilot.ts; log-open.ts, log-explain-runner.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
@@ -1426,25 +1435,44 @@ Behind `kesherd.enabled`; on anything but an answer the app does the work itself
 
 ## Chat turns (D5 stage D, 24.12): the loop in kesherd, everything else in the app
 
-**The owner approved all of D5 on 24.12.** The first slice of the running chats: a turn with a local llama.cpp model
-may have its loop run in kesherd (`turns/`, `agent/run.rs`), behind `kesherd.enabled` (off by default).
+**The owner approved all of D5 on 24.12.** The first slice of the running chats: a turn with a model server on this
+computer (llama.cpp, LM Studio, Ollama and the like), or with an OpenAI-compatible or Anthropic connection, may have its loop
+run in kesherd (`turns/`, `agent/run.rs`), behind `kesherd.enabled` (off by default).
 
-- **kesherd:** asks the engine on `127.0.0.1:<port>/v1/chat/completions`, and decides what comes next (retries,
-  nudges, the short sentence before the first tool, the step limit).
+- **kesherd:** asks the server on `127.0.0.1:<port>` (or `localhost`) at `/v1/chat/completions`, and decides what
+  comes next (retries, nudges, the short sentence before the first tool, the step limit).
 - **The app** (`agent/delegated-turn.ts`, `core/kesherd-turns.ts`): keeps the chat, fits the context, builds the
-  model request, runs every tool call with its own code. So permission rules, approval cards (PC, phone, hub), taint
-  labels, hooks and events are the TypeScript's, not a copy. kesherd runs no program, reads and writes no file, and a
-  request to it carries no path and no command (so there is nothing for `allowed_path` to check).
-- **No answer:** the turn waits (24 h at most), and nothing runs. Stop ends it. When kesherd dies or refuses, or the
-  model fails in a way the loop does not handle (a too long conversation, a dropped connection), the app's own loop
-  goes on from where the chat stands; calls already run are not run again.
-- **Stays in the app's loop:** cloud models (TLS), other local servers, a team, the gate and small-turn models, live
-  translation, stop hooks, debate, effort calibration, a taken free-cloud offer.
-- **Differences in a delegated turn:** no "answer through the free cloud" offer for a silent model and no measured
-  writing speed; a retry without tools keeps the sampling preset of a turn with tools; the engine stops at the next
-  piece it sends, not at once.
+  model request, waits at the engine gate, offers the free cloud for a silent or out-of-memory model, records the
+  writing speed, and runs every tool call with its own code. So permission rules, approval cards (PC, phone, hub),
+  taint labels, hooks and events are the TypeScript's, not a copy. kesherd runs no program, reads and writes no file,
+  and a request to it carries no path and no command (so there is nothing for `allowed_path` to check).
+- **Which local servers:** an OpenAI-compatible connection that is not `cloud`, at
+  `http://127.0.0.1|localhost:<port>/v1`, with no headers besides the key.
+- **Which cloud connections** (`turns/cloud.rs`): OpenAI-compatible (`cloud`, no headers of its own) or Anthropic, at `https` (or
+  `http` on this computer, a gateway). The app sends the connection's id; kesherd reads its address from the app's
+  `config.json` (409 and the app's own loop otherwise), sends through `providers/transport.rs`, and does not look the
+  address up in a request.
+- **Anthropic** (`AnthropicProvider.outside`): the app picks the model (its controlled switch), the cache time and
+  the token pre-check before the call, and keeps the prompt cache warm and records the usage after it, with its own
+  code; a limit ends the kesherd turn and the app's loop switches model.
+- **Before every cloud call** kesherd asks `send` with the messages as it would send them, retries and nudges included.
+  The app (`core/kesherd-turns.ts`) answers with what its privacy guard passes and the key it uses now, or with
+  nothing: then nothing is sent, and the app's loop runs the same guard and shows its error. An incognito chat's turn
+  is never run there. The key is held for that one call; kesherd logs and stores neither it nor the messages.
+- **Errors** (401, a limit, a lost connection, a refused `reasoning_effort`) end the kesherd turn; the app's loop then
+  asks again itself, so key marks, limits, retries, retired models and the free-cloud pool stay the app's. The price
+  is one more request after such an error.
+- **No answer:** the turn waits (24 h at most), and nothing runs. Stop ends it, also while the model reads the prompt.
+  When kesherd dies or refuses, or the model fails in a way the loop does not handle (a too long conversation, a
+  dropped connection, a refused picture or `reasoning_effort`), the app's own loop goes on from where the chat stands;
+  calls already run are not run again, and an answer already shown is kept, not asked for again.
+- **Stays in the app's loop:** incognito cloud chats, the free-cloud pool, a team, the gate and small-turn models, live translation, stop hooks,
+  debate, effort calibration, a taken free-cloud offer.
+- **Left different:** when kesherd is lost right after an answer is shown, a follow-up it would have added (a nudge,
+  a rewrite) is skipped.
 - **Identity:** `kesherd-turns.test.ts` (with `KESHERD_BIN`): the same session against a scripted engine, with and
-  without kesherd: events, messages, request bodies, tools run and approval cards are equal.
+  without kesherd: events, messages, request bodies, tools run, gate waits and approval cards are equal. For a cloud
+  connection also with secrets in the chat: what kesherd sends is what the app would, and the secret never leaves.
 
 ## The download list (K74, D5; 24.12)
 With `kesherd.enabled` on, kesherd owns the app's download list (`kesher-core::queue`, `POST /v1/downloads`): the order,

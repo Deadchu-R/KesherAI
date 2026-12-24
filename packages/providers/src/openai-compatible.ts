@@ -44,6 +44,8 @@ export class OpenAICompatibleProvider implements Provider {
   readonly capabilities = { chat: true, tools: true };
   private readonly baseUrl: string;
   private readonly headers: Record<string, string>;
+  /** The connection's settings add headers. */
+  private readonly ownHeaders: boolean;
   /** Whether chats carry `x-opencode-session` (OpenCode's own endpoints). */
   private readonly sessionHeader: boolean;
   /** Whether the connection has a key (it is never kept outside {@link headers}). */
@@ -58,15 +60,32 @@ export class OpenAICompatibleProvider implements Provider {
   readonly webSearch?: (query: string, signal?: AbortSignal) => Promise<GroundedHit[]>;
 
   /**
-   * The server's port, key and llama.cpp slots, for a llama.cpp server on this computer at `http://127.0.0.1:<port>/v1`
-   * with no headers of its own (design D5: kesherd may then ask it). Undefined for any other connection.
+   * The key of a cloud connection with no headers of its own (design D5: kesherd may then send its chat turns, with
+   * the address it reads from the settings). Undefined for any other connection.
    */
-  localEndpoint(): { port: number; apiKey?: string; llama: { slots: number; parallelChats: number } } | undefined {
-    const port = /^http:\/\/(?:127\.0\.0\.1|localhost):(\d{1,5})\/v1$/i.exec(this.baseUrl)?.[1];
+  cloudEndpoint(): { apiKey?: string } | undefined {
+    if (this.location !== "cloud" || this.llamaCpp || this.ownHeaders) return undefined;
+    const { authorization } = this.headers;
+    return authorization?.startsWith("Bearer ") ? { apiKey: authorization.slice("Bearer ".length) } : {};
+  }
+
+  /** A call made outside this provider was answered: the key is not refused. */
+  answeredOk(): void {
+    if (this.hasKey) keyRefusals.clear(this.id);
+  }
+
+  /**
+   * The server's port and key (llama.cpp: its slots too), for a model server on this computer at
+   * `http://127.0.0.1:<port>/v1` (or `localhost`) with no headers of its own (design D5: kesherd may then ask it).
+   * Undefined for any other connection.
+   */
+  localEndpoint(): { port: number; localhost: boolean; apiKey?: string; llama?: { slots: number; parallelChats: number } } | undefined {
+    const at = /^http:\/\/(127\.0\.0\.1|localhost):(\d{1,5})\/v1$/i.exec(this.baseUrl);
     const { authorization, "content-type": _type, ...others } = this.headers;
-    if (!this.llamaCpp || this.location !== "local" || !port || Object.keys(others).length) return undefined;
-    const apiKey = authorization?.replace(/^Bearer /, "");
-    return { port: Number(port), ...(apiKey ? { apiKey } : {}), llama: { slots: this.llamaCpp.slots?.() ?? 0, parallelChats: this.llamaCpp.parallelChats?.() ?? 1 } };
+    if (this.location === "cloud" || !at || Object.keys(others).length || (authorization && !authorization.startsWith("Bearer "))) return undefined;
+    const apiKey = authorization?.slice("Bearer ".length);
+    const llama = this.llamaCpp ? { slots: this.llamaCpp.slots?.() ?? 0, parallelChats: this.llamaCpp.parallelChats?.() ?? 1 } : undefined;
+    return { port: Number(at[2]), localhost: at[1]!.toLowerCase() === "localhost", ...(apiKey ? { apiKey } : {}), ...(llama ? { llama } : {}) };
   }
 
   /**
@@ -91,6 +110,7 @@ export class OpenAICompatibleProvider implements Provider {
       this.webSearch = (query, signal) => this.googleSearch(query, signal);
     }
     this.hasKey = !!config.apiKey;
+    this.ownHeaders = Object.keys((config.options?.headers as Record<string, string> | undefined) ?? {}).length > 0;
     // A connection saved again (maybe with a new key) starts without the old refusal.
     keyRefusals.clear(this.id);
     this.headers = {

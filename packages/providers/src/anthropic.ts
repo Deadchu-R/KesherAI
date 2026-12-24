@@ -216,8 +216,7 @@ export class AnthropicProvider implements Provider {
     signal?: AbortSignal,
     onText?: (delta: string) => void,
   ): Promise<ProviderToolChatResult> {
-    const converted = toAnthropicMessages(request.messages);
-    const plainTools = stableTools(request.tools).map((t): AnthropicTool => ({ name: t.name, description: t.description, input_schema: t.inputSchema }));
+    const bodyFor = this.bodies(request);
     // The model that answers: the asked one, or (controlled switch) a fallback while the asked one cools down.
     const asked = request.providerModelId;
     const tried: string[] = [];
@@ -231,24 +230,7 @@ export class AnthropicProvider implements Provider {
       // The cache key: one warm prefix per model and slot (the chat's main model, a helper, other).
       cacheKey = `${model}|${request.slotKind ?? "other"}`;
       const mode = this.promptCache ? this.keeper.begin(cacheKey) : "5m";
-      const useModel = model;
-      /** The request body; `prewarm` is the keep-alive's copy (same prefix, `max_tokens: 0`, not streamed). */
-      bodyOf = (ttl: CacheTtlMode, prewarm = false): string => {
-        const { system, messages, tools } = this.promptCache
-          ? addCacheBreakpoints(converted.systemParts, converted.messages, plainTools, ttl)
-          : { system: converted.system, messages: converted.messages, tools: plainTools };
-        return JSON.stringify({
-          model: useModel,
-          max_tokens: prewarm ? 0 : request.maxTokens ?? Math.max(this.defaultMaxTokens, 8192),
-          temperature: request.temperature,
-          // Claude takes temperature or top_p, not both; stop texts are its stop_sequences.
-          ...("stop" in request && request.stop?.length ? { stop_sequences: request.stop } : {}),
-          ...(system.length > 0 ? { system } : {}),
-          messages,
-          ...(tools.length > 0 ? { tools } : {}),
-          ...(prewarm ? {} : { stream: true }),
-        });
-      };
+      bodyOf = bodyFor(model);
       const bodyText = bodyOf(mode);
       const authError = await streamPreflightError(this.baseUrl, this.headers, bodyText, signal);
       if (authError) throw new Error(authError);
@@ -266,11 +248,7 @@ export class AnthropicProvider implements Provider {
         limited = true;
       }
     }
-    const sw = this.switchGuard.describe(asked, model, limited);
-    if (sw) {
-      // The new model writes the prefix again: the size is the measured cost of the switch.
-      telemetryHook?.({ surface: "model-switch", usage: { ...sw, cache_creation_estimate: roughTokens(bodyOf("5m")) }, tokens: 0 });
-    }
+    this.switched(asked, model, limited, bodyOf);
     if (!res.body) throw new Error("Empty response body");
 
     let text = "";
@@ -305,6 +283,42 @@ export class AnthropicProvider implements Provider {
       .sort(([a], [b]) => a - b)
       .map(([, b]) => ({ id: b.id, name: b.name, arguments: parseToolArguments(b.json) }));
     const result = usage.result();
+    this.answered(request, cacheKey, bodyOf, result);
+    return { text, toolCalls, usage: result };
+  }
+
+  /** For each model, the request's body: at a cache time, and as the keep-alive's copy. */
+  private bodies(request: ProviderToolChatRequest): (model: string) => (ttl: CacheTtlMode, prewarm?: boolean) => string {
+    const converted = toAnthropicMessages(request.messages);
+    const plainTools = stableTools(request.tools).map((t): AnthropicTool => ({ name: t.name, description: t.description, input_schema: t.inputSchema }));
+    /** `prewarm` is the keep-alive's copy (same prefix, `max_tokens: 0`, not streamed). */
+    return (model) => (ttl, prewarm = false) => {
+      const { system, messages, tools } = this.promptCache
+        ? addCacheBreakpoints(converted.systemParts, converted.messages, plainTools, ttl)
+        : { system: converted.system, messages: converted.messages, tools: plainTools };
+      return JSON.stringify({
+        model,
+        max_tokens: prewarm ? 0 : request.maxTokens ?? Math.max(this.defaultMaxTokens, 8192),
+        temperature: request.temperature,
+        // Claude takes temperature or top_p, not both; stop texts are its stop_sequences.
+        ...("stop" in request && request.stop?.length ? { stop_sequences: request.stop } : {}),
+        ...(system.length > 0 ? { system } : {}),
+        messages,
+        ...(tools.length > 0 ? { tools } : {}),
+        ...(prewarm ? {} : { stream: true }),
+      });
+    };
+  }
+
+  /** Records a controlled model switch. */
+  private switched(asked: string, model: string, limited: boolean, bodyOf: (ttl: CacheTtlMode) => string): void {
+    const sw = this.switchGuard.describe(asked, model, limited);
+    // The new model writes the prefix again: the size is the measured cost of the switch.
+    if (sw) telemetryHook?.({ surface: "model-switch", usage: { ...sw, cache_creation_estimate: roughTokens(bodyOf("5m")) }, tokens: 0 });
+  }
+
+  /** What an answered turn leaves: the prompt cache kept warm, and the usage recorded. */
+  private answered(request: ProviderToolChatRequest, cacheKey: string, bodyOf: (ttl: CacheTtlMode, prewarm?: boolean) => string, result: NonNullable<ProviderToolChatResult["usage"]>): void {
     if (this.promptCache) {
       const cached = (result.cachedTokens ?? 0) + (result.cacheWriteTokens ?? 0) > 0;
       this.keeper.end(cacheKey, cached, (ttl) => this.prewarm(bodyOf(ttl, true)));
@@ -319,7 +333,37 @@ export class AnthropicProvider implements Provider {
       },
       tokens: result.inputTokens ?? 0,
     });
-    return { text, toolCalls, usage: result };
+  }
+
+  /**
+   * A turn whose request is sent outside this provider (kesherd, design D5): what it needs for this call, with the
+   * same model switch, token pre-check, prompt-cache keeping and records as {@link chatWithTools}. A limit or an error
+   * there is not handled here: the app then asks again itself.
+   *
+   * @param request - The request, its messages as they will be sent.
+   * @param signal - Stops the pre-check.
+   * @returns The key, the model to ask, the cache time and settings; `answered` takes the answer's usage.
+   * @throws Error when the pre-check finds that the key cannot run the call.
+   */
+  async outside(request: ProviderToolChatRequest, signal?: AbortSignal): Promise<{ apiKey: string; model: string; ttl: CacheTtlMode; defaultMaxTokens: number; promptCache: boolean; answered(usage: NonNullable<ProviderToolChatResult["usage"]>): void }> {
+    const asked = request.providerModelId;
+    const model = this.switchGuard.pick(asked) ?? asked;
+    const cacheKey = `${model}|${request.slotKind ?? "other"}`;
+    const ttl = this.promptCache ? this.keeper.begin(cacheKey) : "5m";
+    const bodyOf = this.bodies(request)(model);
+    const authError = await streamPreflightError(this.baseUrl, this.headers, bodyOf(ttl), signal);
+    if (authError) throw new Error(authError);
+    return {
+      apiKey: this.apiKey,
+      model,
+      ttl,
+      defaultMaxTokens: this.defaultMaxTokens,
+      promptCache: this.promptCache,
+      answered: (usage) => {
+        this.switched(asked, model, false, bodyOf);
+        this.answered(request, cacheKey, bodyOf, usage);
+      },
+    };
   }
 
   /**

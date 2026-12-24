@@ -25,7 +25,7 @@ export interface DelegatedItem {
   message?: AgentMessage;
   load?: string;
   reply?: { reply: { text: string; toolCalls: ToolCall[]; usage?: { inputTokens?: number; outputTokens?: number; cachedTokens?: number; cacheWriteTokens?: number; cacheTtlMs?: number }; truncated?: boolean }; extra?: boolean; waitMs?: number; writeMs?: number };
-  ask?: { kind: "step"; last: boolean } | { kind: "tools"; calls: ToolCall[] };
+  ask?: { kind: "step"; last: boolean } | { kind: "again" } | { kind: "tools"; calls: ToolCall[] };
   end?: { ok: boolean; error?: string };
 }
 
@@ -49,9 +49,27 @@ export interface TurnDelegate {
   /**
    * The model request for this step, as this app's provider would send it, after the same wait for the engine.
    *
-   * @returns The answer's `request` (and llama.cpp's `llama`); undefined when this step cannot run there.
+   * @returns The answer's `request` (`bare`: the same with no tools, for a retry that offers none; `llama` for
+   *   llama.cpp); undefined when this step cannot run there.
    */
-  prepare(messages: AgentMessage[], tools: ToolSpec[], signal: AbortSignal): Promise<{ request: unknown; llama?: { slots: number; parallelChats: number } } | undefined>;
+  prepare(messages: AgentMessage[], tools: ToolSpec[], signal: AbortSignal): Promise<{ request: unknown; bare?: unknown; llama?: { slots: number; parallelChats: number } } | undefined>;
+  /**
+   * The same wait again, before a second model call of one step.
+   *
+   * @returns False when the call should be left out.
+   */
+  again(signal: AbortSignal): Promise<boolean>;
+  /** A word of the answer came (the other side's model is not silent). */
+  wrote(): void;
+  /**
+   * A model call ended.
+   *
+   * @param chars - The answer's length.
+   * @param writeMs - From its first word to its end; unset when no word came.
+   */
+  answered(chars: number, writeMs?: number): void;
+  /** The turn ended there in this error (this app's loop goes on from here). */
+  failed(message: string): void;
   /** The step's model call ended, or will not happen: the engine is free again. Safe to call twice. */
   release(): void;
 }

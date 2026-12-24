@@ -115,6 +115,8 @@ export interface TaskInboxDeps {
   run: RunCmd;
   /** The cleanup preview's worktree listing from kesherd (kesherd-worktrees.ts); absent or undefined: git here. */
   worktreeList?: (repo: string, roots: string[]) => Promise<ListedWorktree[] | undefined>;
+  /** Whether kesherd may write the queue file too now (`kesherd.enabled`); absent: yes. Off: no lock, no reread. */
+  sharedQueue?: () => boolean;
   /** The waiting tasks' line order from kesherd (kesherd-line.ts); absent, or undefined at once while it is off: {@link lineOrder} here. */
   lineOrder?: (tasks: () => LineInput[]) => Promise<string[] | undefined> | undefined;
   /** Reads many files out of git with one process (git-blobs.ts); absent: one pair of git commands per file. */
@@ -617,6 +619,25 @@ export class PullBackoff {
   }
 }
 
+/** What a task that changes kesherd is checked with. */
+export const RUST_CHECK = "cargo test --manifest-path apps/kesherd/Cargo.toml -p kesher-core --locked";
+
+/** The biggest docs/ file {@link TaskInbox.docFiles} reads (WORK_LIST.md is 740 KB on 24.12). */
+const DOC_MAX_BYTES = 4 * 1024 * 1024;
+
+/**
+ * Whether a GhostCLI error is about this one task (it changed no files, spent its answer on thinking, hit its step cap):
+ * the provider is fine, so the other lanes go on.
+ *
+ * @param msg - The error text.
+ */
+export function isTaskOwnError(msg: string): boolean {
+  return /changed no files|used all its tokens thinking|wrote no answer|step cap/i.test(msg);
+}
+
+/** A waiting task's note while the project's folder cannot be reached (its drive is not connected). */
+export const DRIVE_NOTE = "Waiting: the project's drive is not connected. / ממתין: הכונן של הפרויקט לא מחובר.";
+
 /** How long a provider runs one task at a time after a "too many requests" answer. */
 export const BUSY_SERIAL_MS = 60 * 60_000;
 
@@ -668,8 +689,10 @@ export function ghostcliBusyWait(refusals: number): number {
  * @param t - The task.
  * @param busy - Ids of tasks running now on another executor.
  */
-export function ghostcliMayPull(t: Pick<InboxTaskView, "id" | "runBy" | "executor" | "status" | "onlyThis" | "kind" | "risk" | "sensitivity" | "movedFrom">, busy: ReadonlySet<string>): boolean {
+export function ghostcliMayPull(t: Pick<InboxTaskView, "id" | "runBy" | "executor" | "status" | "onlyThis" | "kind" | "risk" | "sensitivity" | "movedFrom" | "model">, busy: ReadonlySet<string>): boolean {
   if (busy.has(t.id)) return false;
+  // A model the user picked is their choice of who runs it: a free lane would drop it.
+  if (t.model) return false;
   // A task that already left GhostCLI (its server cut it, or a limit) never comes back by a free lane: no bouncing
   // (14.12: tasks moved off after 3 server cuts were pulled back at once and cut again, 15 times each).
   if (t.movedFrom && (t.movedFrom.from === "ghostcli" || t.movedFrom.via?.includes("ghostcli"))) return false;
@@ -702,6 +725,8 @@ export const CODEX_PULL_FROM: readonly string[] = ["antigravity", "opus", "local
  */
 export function codexMayPull(t: InboxTaskView, busy: ReadonlySet<string>, takeHeavy: boolean, now: number): boolean {
   if (busy.has(t.id) || !CODEX_PULL_FROM.includes(t.runBy)) return false;
+  // A model the user picked is their choice of who runs it: Codex would drop it.
+  if (t.model) return false;
   const ready = t.status === "waiting" || (t.status === "queued" && t.runBy === "local") || (t.status === "deferred-quota" && (t.retryAt ?? 0) <= now);
   if (!ready) return false;
   if (t.kind === "research") return false;
@@ -900,7 +925,7 @@ export class TaskInbox {
 
   /** @param d - What the inbox needs from KesherAI. */
   constructor(private readonly d: TaskInboxDeps) {
-    this.store = new InboxQueueStore(d.file);
+    this.store = new InboxQueueStore(d.file, d.sharedQueue);
     this.commits = new CommitBatcher(
       (message) => this.commitNow(message),
       { quietMs: d.commitBatchMs ?? 0, ...(d.commitBatchMaxMs !== undefined ? { maxWaitMs: d.commitBatchMaxMs } : {}) },
@@ -2047,7 +2072,7 @@ export class TaskInbox {
 
   /** The tasks as they are now, oldest first, without their diffs; each waiting one with its place in its line. */
   async list(): Promise<InboxTaskView[]> {
-    await this.load();
+    await this.current();
     const places = this.linePlaces(undefined, await this.kesherdLine());
     return this.saved.tasks.map(({ diff: _d, ...t }) => this.withPlace(t, places));
   }
@@ -2079,6 +2104,12 @@ export class TaskInbox {
     this.nextSave = next;
     this.saving = next;
     return next;
+  }
+
+  /** The queue with another writer's saves in it, before it is shown or one task is edited; a stat when none came. */
+  private async current(): Promise<void> {
+    await this.load();
+    if (await this.store.changed()) await this.reread();
   }
 
   /** Takes another writer's changes of the queue file now, before a decision about what to start. */
@@ -2315,7 +2346,7 @@ export class TaskInbox {
    * @param tzOffsetMinutes - The viewer's timezone offset (minutes west of UTC), for the relay report's hour bands.
    */
   async state(here: boolean, tzOffsetMinutes?: number): Promise<InboxState> {
-    await this.load();
+    await this.current();
     const busy = await this.d.busy({ view: true }).catch(() => ({ free: true, reasons: [] }) as InboxBusy);
     const quota = this.saved.quota && this.saved.quota.until > this.now() ? this.saved.quota : undefined;
     this.expireAsks();
@@ -2358,7 +2389,7 @@ export class TaskInbox {
     if (!this.d.batchProvider) return undefined;
     this.batchRun ??= new BatchRunner({
       // Sending follows the inbox's kill switch and pause too; collecting what was already paid for always goes on.
-      enabled: () => this.s.batchApi === true && this.s.enabled && !this.s.paused,
+      enabled: () => this.s.batchApi === true && this.s.enabled && !this.s.paused && !this.projectGone(),
       window: () => this.s.autonomousHours,
       provider: (n) => this.d.batchProvider?.(n),
       tasks: () => this.saved.tasks,
@@ -2459,7 +2490,7 @@ export class TaskInbox {
 
   /** One task with its diff. */
   async task(id: string): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     const alternate = codingAlternate(t);
     if (alternate === "claude" && this.d.claude && this.cs.enabled) return { ...t, codingFallback: alternate };
@@ -2570,6 +2601,12 @@ export class TaskInbox {
     return this.s.repo || undefined;
   }
 
+  /** Whether a project is picked and its folder cannot be reached now (its drive is not connected). */
+  private projectGone(): boolean {
+    const r = this.s.repo;
+    return !!r && !existsSync(join(r, ".git"));
+  }
+
   /** The project folder, checked. */
   private repo(): string {
     const r = this.s.repo;
@@ -2628,7 +2665,7 @@ export class TaskInbox {
    * (work-list-sync.ts). Fetches only `main` into its remote-tracking ref and reads the file through git (nothing is
    * checked out).
    *
-   * @returns The file's text, or undefined when there is no project, the fetch failed or the file is missing or over 512 KB.
+   * @returns The file's text, or undefined when there is no project, the fetch failed or the file is missing or over {@link DOC_MAX_BYTES}.
    */
   async workList(): Promise<string | undefined> {
     return (await this.docFiles(["WORK_LIST.md"]))["WORK_LIST.md"];
@@ -2639,7 +2676,7 @@ export class TaskInbox {
    * `HANDOFF.md` and `WORK_LIST.md`. Only the names asked for under `docs/` are read, never a path from outside.
    *
    * @param names - File names under `docs/` (letters, digits, `_`, `-`, `.md`).
-   * @returns The text of each file that exists and is under 512 KB.
+   * @returns The text of each file that exists and is under {@link DOC_MAX_BYTES}.
    */
   async docFiles(names: readonly string[]): Promise<Record<string, string>> {
     await this.load();
@@ -2659,11 +2696,13 @@ export class TaskInbox {
     if (fetched.code !== 0 && (await this.d.git(repo, ["rev-parse", "--verify", "--quiet", ref])).code !== 0) return {};
     // A file in docs/ or one folder below it (research/INDEX.md); never a path that climbs out. One git process for all.
     const wanted = names.filter((name) => /^(?:[\w-]{1,40}\/)?[\w-]{1,40}\.md$/.test(name));
-    const read = await this.blobReader()(repo, wanted.map((n) => `${ref}:docs/${n}`), 512 * 1024);
+    const read = await this.blobReader()(repo, wanted.map((n) => `${ref}:docs/${n}`), DOC_MAX_BYTES);
     const out: Record<string, string> = {};
     for (const name of wanted) {
-      const text = read.get(`${ref}:docs/${name}`)?.text;
-      if (text !== undefined) out[name] = text;
+      const got = read.get(`${ref}:docs/${name}`);
+      if (got?.text !== undefined) out[name] = got.text;
+      // Never silent: WORK_LIST.md passed the old 512 KB limit on 10.12 and read as "no work list" for two weeks.
+      else if (got) console.warn(`[inbox] docs/${name} is ${Math.round(got.size / 1024)} KB, over the ${DOC_MAX_BYTES / 1024} KB limit: not read.`);
     }
     // Only a complete answer is kept: a file that is not there yet is looked for again at the next ask.
     if (Object.keys(out).length === wanted.length) this.docCache.set(key, { at: this.now(), v: out });
@@ -2893,7 +2932,7 @@ export class TaskInbox {
   }
 
   /** Adds a checked task to the queue and the board. */
-  private async enqueue(spec: InboxTaskSpec, boardId?: string, held = false): Promise<InboxTaskView> {
+  private async enqueue(spec: InboxTaskSpec, boardId?: string, held = false, quiet = false): Promise<InboxTaskView> {
     // The routing table; with the dispatcher on, an "auto" task goes to the scorer's top pick instead (D4).
     const routed = this.routeFor(spec);
     // The dispatcher's scorer may only move a clean task: a sensitive one stays where routeFor put it (Claude or local).
@@ -2924,7 +2963,7 @@ export class TaskInbox {
     else await this.addToBoard(t, spec, runBy);
     this.saved.tasks.push(t);
     this.trimTasks();
-    this.tellNew(t);
+    this.tellNew(t, quiet);
     return t;
   }
 
@@ -2943,12 +2982,12 @@ export class TaskInbox {
   }
 
   /** The ask or the notice of a task that just became runnable, and its executor's pump. */
-  private tellNew(t: InboxTaskView): void {
+  private tellNew(t: InboxTaskView, quiet = false): void {
     const spec = t;
     const runBy = t.runBy;
     // An Antigravity task: the PC asks right away (on the PC and the phone); it starts only on the user's tap.
     // (A task the work loop makes is offered later, one ask at a time: see offerWaiting.)
-    if (!this.feeding) {
+    if (!this.feeding && !quiet) {
       // Several tasks at once (a research report) are told as one digest push (inbox-burst.ts); the asks stay in the app.
       const asked = runBy === "antigravity" && this.makeAsk(t, undefined, false, true);
       if (!asked && !(runBy === "claude" && this.cs.askRun && this.makeAsk(t))) this.burst.add({ id: spec.id, title: spec.title, kind: "auto", single: () => this.d.notify("📥 A new task in the inbox", `${spec.id}: ${spec.title}`) });
@@ -3053,7 +3092,7 @@ export class TaskInbox {
    *   `paths`: the task's own allowed paths (the Claude connector's `kesher_add_code`), instead of Settings' list; each must be a plain relative path
    *   inside Settings' allowed paths, or the task is refused.
    */
-  async add(input: { title: string; goal: string; executor?: string; risk?: string; check?: string; acceptance?: string; extraPaths?: string[]; paths?: string[]; maxFiles?: number; size?: string; kind?: string; source?: string; priority?: string; category?: string; held?: boolean }): Promise<InboxTaskView> {
+  async add(input: { title: string; goal: string; executor?: string; risk?: string; check?: string; acceptance?: string; extraPaths?: string[]; paths?: string[]; maxFiles?: number; size?: string; kind?: string; source?: string; priority?: string; category?: string; held?: boolean; quiet?: boolean }): Promise<InboxTaskView> {
     await this.load();
     const s = this.s;
     const title = String(input.title ?? "").trim().slice(0, 200);
@@ -3081,7 +3120,8 @@ export class TaskInbox {
     // The same checks as a file from git (the text is data either way).
     const parsed = parseTaskFile(taskFileText(spec), spec.id, s);
     if ("error" in parsed) throw fail(parsed.error, 400);
-    const t = await this.enqueue(parsed.spec, undefined, input.held === true);
+    // `quiet`: made by the work feeder, not by a person: no "new task" note (the board shows it).
+    const t = await this.enqueue(parsed.spec, undefined, input.held === true, input.quiet === true);
     await this.save();
     // A held task is only saved here: no pump, no branch file, no board item until it is released.
     if (input.held) return t;
@@ -3624,7 +3664,7 @@ export class TaskInbox {
    * @returns True when it was handed over (the GhostCLI loop runs it).
    */
   private async toGhostcli(t: InboxTaskView): Promise<boolean> {
-    if (!this.gcTakesHeavy || taskSize(t) === "S" || !this.saved.relayHealth?.ok || this.ghostcliBlocked()) return false;
+    if (t.model || !this.gcTakesHeavy || taskSize(t) === "S" || !this.saved.relayHealth?.ok || this.ghostcliBlocked()) return false;
     if (!safeForRelay(t).ok || scanDiff(agentPrompt(t, t.branch, this.s.baseCheck).split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length) return false;
     t.runBy = "ghostcli";
     if (t.model && !this.offersModel("ghostcli", t.model)) delete t.model;
@@ -3911,13 +3951,32 @@ export class TaskInbox {
   }
 
   /**
+   * Keeps a task waiting while the project's drive is not connected; the space timer wakes the pumps again, so it
+   * starts by itself once the drive is back.
+   *
+   * @param t - The task about to start.
+   * @returns True when it must wait.
+   */
+  private async driveHold(t: InboxTaskView): Promise<boolean> {
+    if (!this.projectGone()) return false;
+    this.waitingForSpace = true;
+    if (t.note !== DRIVE_NOTE) {
+      t.note = DRIVE_NOTE;
+      await this.save();
+    }
+    return true;
+  }
+
+  /**
    * Checks the room before a task starts: low on the work folders' drive cleans first; still too low (or the system
-   * drive's guard is on) the task keeps waiting with a note, and starts by itself once there is room.
+   * drive's guard is on) the task keeps waiting with a note, and starts by itself once there is room. The same while the project's
+   * drive is not connected.
    *
    * @param t - The task about to start.
    * @returns True when it must wait.
    */
   private async spaceHold(t: InboxTaskView): Promise<boolean> {
+    if (await this.driveHold(t)) return true;
     let free = await this.workFree();
     const guard = this.d.lowSpace?.() === true;
     if (guard || (free !== undefined && free < TASK_CLEAN_BELOW)) {
@@ -4355,7 +4414,7 @@ export class TaskInbox {
           // (11.12: one task's error blocked Fable/Opus for an hour for all lanes and read as "too many requests").
           if (gh) {
             if (quota) this.blockGhostcliModel(model, wait);
-            else if (!isConcurrencyError(error) && !isProviderTransientError(error) && !run.why) {
+            else if (!isConcurrencyError(error) && !isProviderTransientError(error) && !run.why && !isTaskOwnError(error)) {
               // An unknown GhostCLI error (13.12: Portuguese "muitas solicitações simultâneas" was not matched): back off
               // softly — drop to 1 lane for 15 min instead of continuing at full parallelism, so the usage report counts it
               // and the next run does not draw the same answer again.
@@ -5984,6 +6043,7 @@ export class TaskInbox {
       return t;
     }
     if (t.runBy !== "local") return this.run(t.id, { approvedBy: by });
+    if (this.projectGone()) throw fail(DRIVE_NOTE, 507);
     const handed = await this.handToLocal(t);
     if (!handed) throw fail("This task changed just now and was not started; look at it and press Run again.", 409);
     return handed;
@@ -6003,6 +6063,7 @@ export class TaskInbox {
     // Google's terms for a personal plan: every message to Antigravity comes from the user's own press.
     if ("here" in how ? !how.here : !how.approvedBy) throw fail("On the phone, Run answers the PC's ask: tap Run on its card.", 403);
     if (t.status === "held") throw fail(HELD_FIRST, 409);
+    if (t.status !== "running" && this.projectGone()) throw fail(DRIVE_NOTE, 507);
     if (!("approvedBy" in how && how.approvedBy === "queue")) this.byHand.add(id);
     if (t.runBy === "antigravity" && t.status !== "running" && (await this.spaceHold(t))) throw fail(t.note ?? LOW_SPACE_NOTE, 507);
     if (t.runBy === "claude") return this.startClaude(t);
@@ -6292,7 +6353,7 @@ export class TaskInbox {
    * @param priority - `high`, `low` or `normal` (normal removes the weight).
    */
   async setPriority(id: string, priority: "high" | "normal" | "low"): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (priority === "normal") delete t.priority;
     else t.priority = priority;
@@ -6308,7 +6369,7 @@ export class TaskInbox {
    * @param id - The task.
    */
   async unskip(id: string): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (t.status !== "skipped") throw fail("It is not skipped.", 409);
     // Skipped while held: it comes back held (only Release lets it start).
@@ -6343,7 +6404,7 @@ export class TaskInbox {
    * @param category - A category id, or "" to go back to the guess from its words.
    */
   async setCategory(id: string, category: string): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (category === "") {
       delete t.categoryManual;
@@ -6393,7 +6454,7 @@ export class TaskInbox {
    * @param on - Whether the task stays with its executor.
    */
   async setOnlyThis(id: string, on: boolean): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (on) t.onlyThis = true;
     else delete t.onlyThis;
@@ -6411,7 +6472,7 @@ export class TaskInbox {
    * @returns The task.
    */
   async setModel(id: string, model: string): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (t.status === "running" || t.status === "needs-approval") throw fail("The task is running; its model cannot change now.", 409);
     const want = model.trim();
@@ -7585,6 +7646,7 @@ export class TaskInbox {
    *   it then keeps its place in the line.
    */
   private async handToLocal(t: InboxTaskView, o: { fromLine?: boolean } = {}): Promise<InboxTaskView | undefined> {
+    if (await this.driveHold(t)) return undefined;
     const handed = await this.claim(t, "local", t.startedAt, () => {
       if (o.fromLine && !this.slotFree("local")) return false;
       this.assignTo(t, "local");
@@ -7755,6 +7817,9 @@ export class TaskInbox {
         checks.push({ name: "lint (changed files)", ok: !fail, note: fail || "ok" });
       }
       const parts = checkParts(runCheckOf(t, this.s.baseCheck), this.s.commands);
+      // Rust: nothing here compiled a kesherd change, so agents without cargo asked the owner to. When `cargo test` is on the
+      // owner's list KesherAI runs it itself (the library only: the Windows terminal tests need a real console).
+      if (files.some((f) => f.path.startsWith("apps/kesherd/")) && !parts.run.some((a) => a[0] === "cargo")) parts.run.push(...checkParts(RUST_CHECK, this.s.commands).run);
       for (const r of parts.refused) checks.push({ name: "check", command: r, ok: false, note: "not on the allowed command list, so KesherAI did not run it" });
       // A sentence describing the check is not a command: not run and not a failure (18.12: every Claude Code task
       // ended "partial" on it and was handed on); the review reads the diff against it.
@@ -8252,7 +8317,7 @@ export class TaskInbox {
     };
     try {
       await this.underLock(() => {
-        if (!this.saved.tasks.includes(t) || (t.status !== "waiting" && t.status !== "queued") || t.startedAt !== startedAt || (t.chat?.tries ?? 0) !== tries || this.geminiChatBlocked()) return;
+        if (!this.saved.tasks.includes(t) || (t.status !== "waiting" && t.status !== "queued") || t.startedAt !== startedAt || (t.chat?.tries ?? 0) !== tries || this.geminiChatBlocked() || this.projectGone()) return;
         before = structuredClone(t);
         t.chat = { ...t.chat, tries, was: this.chatWas(t) };
         t.runBy = "gemini-chat";

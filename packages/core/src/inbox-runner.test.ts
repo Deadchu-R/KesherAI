@@ -611,6 +611,13 @@ test("inbox: Claude's work list is read from origin/main through git, and missin
     await sh(claude, "push", "-q", "origin", "main");
     assert.equal(await inbox.workList(), "## Now\n- ⬜ Next thing.\n");
     assert.equal(existsSync(join(repo, "docs", "WORK_LIST.md")), false);
+    // The real list is 740 KB: over the old 512 KB limit it read as "no list" (10.12 to 24.12).
+    const big = `## Now\n${"- ⬜ A line of the list.\n".repeat(30_000)}`;
+    writeFileSync(join(claude, "docs", "WORK_LIST.md"), big);
+    await sh(claude, "commit", "-q", "-am", "a long list");
+    await sh(claude, "push", "-q", "origin", "main");
+    const again = await inboxFor(repo, root, {}, { prompts: 0 });
+    assert.equal((await again.inbox.workList())?.length, big.length);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -1620,6 +1627,7 @@ test("a free GhostCLI lane may take only a clean waiting OpenCode Go / Gemini co
   assert.equal(ghostcliMayPull({ ...base, risk: "high" }, none), false);
   assert.equal(ghostcliMayPull({ ...base, sensitivity: { level: "sensitive", reasons: ["word: secrets"] } } as InboxTaskView, none), false);
   assert.equal(ghostcliMayPull(base, new Set(["t1"])), false);
+  assert.equal(ghostcliMayPull({ ...base, model: "nvidia-nim/some-model" }, none), false, "the user picked its model");
   // 14.12: a task moved off GhostCLI (server cuts, a limit) is never pulled back by a free lane: no bouncing.
   assert.equal(ghostcliMayPull({ ...base, movedFrom: { from: "ghostcli", at: 1 } }, none), false);
   assert.equal(ghostcliMayPull({ ...base, movedFrom: { from: "gemini-code", at: 1, via: ["ghostcli"] } }, none), false);
