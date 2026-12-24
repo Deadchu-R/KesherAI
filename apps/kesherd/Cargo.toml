@@ -2,8 +2,9 @@
 # (the binary). Few crates.io dependencies on purpose, all approved by Roee: `rusqlite` for the saved state (21.12), with
 # SQLite itself built in (`bundled`: needs a C compiler, no system SQLite), and ripgrep's `ignore`, `grep-searcher` and
 # `grep-regex` for the code search and `portable-pty` for the terminals (22.12), and `grep-matcher` (already under grep-regex)
-# as a direct dependency of kesher-core, for the leak guard's match positions (23.12). The HTTP and JSON are a few lines of std; add no other dependency without
-# asking.
+# as a direct dependency of kesher-core, for the leak guard's match positions (23.12), and for outbound HTTPS `rustls`,
+# `aws-lc-rs` and `rustls-platform-verifier` (24.12). The HTTP and JSON are a few lines of std; add no other dependency
+# without asking.
 [workspace]
 resolver = "2"
 members = ["crates/kesher-core", "crates/kesherd"]

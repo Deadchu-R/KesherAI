@@ -16,6 +16,8 @@ on:
 permissions:
   contents: read
 
+# aws-lc-rs (outbound HTTPS) compiles C code with the runner's compiler. It needs no CMake, and no NASM on Windows:
+# Cargo.toml turns on its `prebuilt-nasm` feature, so no step installs anything.
 jobs:
   rust:
     name: cargo test and clippy (${{ matrix.os }})
