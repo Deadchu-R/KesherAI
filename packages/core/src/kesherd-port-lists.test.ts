@@ -12,6 +12,7 @@ import { askKesherdFor } from "./kesherd-port.js";
 import { Library } from "./library.js";
 import { bankRoutes } from "./routes/bank.js";
 import { coachRoutes } from "./routes/coach.js";
+import { projectAssetRoutes } from "./routes/project-assets.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -139,4 +140,31 @@ test("the bank: kesherd's walk of the chats' folders gives the app's items", { s
   await bankRoutes(there, services(true));
   await same(here, there, "/api/bank", "/api/bank?kind=image", "/api/bank?kind=model");
   assert.ok(await askKesherdFor("/api/bank", services(true), undefined, { method: "POST", body: { folders: [join(dir, "one")] } }), "kesherd walks");
+});
+
+/** A made-up Unreal package header whose export table names no class is skipped by both. */
+test("a project's assets: kesherd's list equals the app's", { skip }, async (t) => {
+  const { dir, app, kesherd } = await setup(t);
+  const unity = join(dir, "My Game משחק");
+  await files(unity, { "Assets/b.PNG": "1", "Assets/a/Hero.prefab": "22", "Assets/a/song.mp3": "333", "Assets/a/model.FBX": "1", "Assets/a/code.cs": "1", "Assets/Samples~/x.png": "1", "Assets/.hidden/y.png": "1", "Assets/Developers/z.png": "1", "Assets/שלום 10.tga": "1", "Assets/שלום 2.tga": "1" });
+  const unreal = join(dir, "ue");
+  await files(unreal, { "Content/Movies/intro.mp4": "123", "Content/bad.uasset": "not a package", "Content/__ExternalActors__/a.mp4": "1" });
+  const found = [{ kind: "unity", name: "u", path: unity }, { kind: "unreal", name: "ue", path: unreal }];
+  let asked = 0;
+  const here = app();
+  const there = app();
+  const deps = { found: async () => found as never, dataDir: dir };
+  await projectAssetRoutes(here, deps);
+  const s = kesherd(true);
+  await projectAssetRoutes(there, {
+    ...deps,
+    fast: async (url, folder) => {
+      const text = await askKesherdFor(url, { ...s, paths: { root: dir } } as never, { "x-kesher-folder": folder });
+      if (text !== undefined) asked++;
+      return text;
+    },
+  });
+  const list = (engine: string, path: string, kind: string) => `/api/project-assets/list?engine=${engine}&project=${encodeURIComponent(path)}&kind=${kind}`;
+  await same(here, there, list("unity", unity, "model,image,audio,video"), list("unity", unity, "image"), list("unreal", unreal, "video,image"), list("unreal", unreal, "model"));
+  assert.equal(asked, 4);
 });

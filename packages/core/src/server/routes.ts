@@ -365,6 +365,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
         return found.list;
       },
       dataDir: services.paths.root,
+      fast: (url, folder) => askKesherdFor(url, services, { "x-kesher-folder": folder }, undefined, 10_000),
       unreal: (projectFile, cmd, args) => services.unreal.assetCommand(cmd, args, projectFile),
       checkpoints: services.gameCheckpoints,
       notify: (title, body) => void services.notifier.send({ title, body, path: "#/games?saves=1", tags: ["floppy_disk"], computerOnly: true }).catch(() => undefined),

@@ -390,6 +390,9 @@ answers on anything but a 200. What only the app knows goes in the request (D4).
   once) and adds them up. Declined: a chat it cannot read as the app would, and a prompt cut through an emoji.
 - **The bank** (K53, `POST /api/bank`, `port/bank.rs`): the walk of every chat's folder for pictures, videos, sounds and
   models. The app names the folders, adds its generated assets and orders the items. Duplicates and deletion stay.
+- **A project's assets** (K99, `GET /api/project-assets/list`, `port/project_assets.rs`): Unity's `Assets/`, Unreal's
+  `Content/` with each package's class from its header. The app finds the project and orders the items by name. A list
+  cut short by time or a cap is declined. Files, exports and saves stay.
 
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
