@@ -142,13 +142,15 @@ fn taken_type(root: &str, name: &str) -> bool {
     ends(MODEL_TYPES) || (root == "engines" && ends(ARCHIVE_TYPES))
 }
 
+/// Whether Windows reads this file name, whatever its extension, as a device (`nul.wav`, `COM1`).
+pub(crate) fn device_name(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or(name).to_ascii_lowercase();
+    matches!(stem.as_str(), "con" | "prn" | "aux" | "nul")
+        || (stem.len() == 4 && (stem.starts_with("com") || stem.starts_with("lpt")) && stem.as_bytes()[3].is_ascii_digit())
+}
+
 /// The parts of a relative path with `/` between them, each a plain file name on Windows too.
 fn parts(path: &str) -> Option<Vec<String>> {
-    let device = |part: &str| {
-        let stem = part.split('.').next().unwrap_or(part).to_ascii_lowercase();
-        matches!(stem.as_str(), "con" | "prn" | "aux" | "nul")
-            || (stem.len() == 4 && (stem.starts_with("com") || stem.starts_with("lpt")) && stem.as_bytes()[3].is_ascii_digit())
-    };
     let plain = |part: &str| {
         !part.is_empty()
             // Also `.` and `..`, and folders such as `.git` that tools read settings from.
@@ -156,7 +158,7 @@ fn parts(path: &str) -> Option<Vec<String>> {
             && part.len() <= 200
             && !part.ends_with(['.', ' '])
             && !part.chars().any(|c| c.is_control() || "\\:*?\"<>|".contains(c))
-            && !device(part)
+            && !device_name(part)
     };
     (path.len() <= 1024 && path.split('/').all(plain)).then(|| path.split('/').map(str::to_string).collect())
 }
