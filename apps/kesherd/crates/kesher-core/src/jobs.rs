@@ -15,13 +15,14 @@ use crate::pty;
 use crate::runs::Control;
 
 /// The only way a file of the request's choosing is read or written: it must be inside kesherd's own data folder
-/// `data`, links followed. `path` must exist. Everything else is refused.
+/// `data`, links followed. `path` must exist. Everything else is refused. Answers `path` as given (Windows programs do
+/// not all read the long `\\?\` form that following links gives).
 ///
 /// TODO(merge): the lead swaps this body for the app's real folder check.
 pub fn allowed_path(data: &Path, path: &Path) -> Option<PathBuf> {
     let data = fs::canonicalize(data).ok()?;
     let real = fs::canonicalize(path).ok()?;
-    real.starts_with(data).then_some(real)
+    real.starts_with(data).then(|| path.to_path_buf())
 }
 
 /// A name that is one plain file name of ours: ASCII letters, digits and `-`, then one of `extensions`.
