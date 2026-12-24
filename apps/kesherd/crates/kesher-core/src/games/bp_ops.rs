@@ -69,7 +69,12 @@ pub(super) fn js_string(v: &Value) -> String {
     match v {
         Value::Null => "null".into(),
         Value::Bool(b) => b.to_string(),
-        Value::Num(n) => n.clone(),
+        Value::Num(n) => match n.parse::<f64>() {
+            Ok(f64::INFINITY) => "Infinity".into(),
+            Ok(f64::NEG_INFINITY) => "-Infinity".into(),
+            Ok(number) => Value::number(number).write(),
+            Err(_) => n.clone(),
+        },
         Value::Str(s) => s.clone(),
         Value::Arr(a) => a.iter().map(|x| if *x == Value::Null { String::new() } else { js_string(x) }).collect::<Vec<_>>().join(","),
         Value::Obj(_) => "[object Object]".into(),
@@ -104,7 +109,7 @@ fn number_of_text(s: &str) -> f64 {
     }
     for (prefix, radix) in [("0x", 16), ("0o", 8), ("0b", 2)] {
         if s.len() > 2 && s.get(..2).is_some_and(|p| p.eq_ignore_ascii_case(prefix)) {
-            return u64::from_str_radix(&s[2..], radix).map_or(f64::NAN, |n| n as f64);
+            return number_of_radix(&s[2..], radix);
         }
     }
     match s {
@@ -116,11 +121,40 @@ fn number_of_text(s: &str) -> f64 {
     }
 }
 
+/// Reads the unsigned binary, octal and hex forms of `Number`.
+fn number_of_radix(digits: &str, radix: u32) -> f64 {
+    // Retain the 53 significant bits and track the rest for ties-to-even rounding.
+    let mut significand = 0_u64;
+    let mut bits = 0;
+    let mut guard = false;
+    let mut sticky = false;
+    for c in digits.chars() {
+        let Some(digit) = c.to_digit(radix) else { return f64::NAN };
+        for shift in (0..radix.trailing_zeros()).rev() {
+            let bit = u64::from(digit >> shift & 1);
+            if bits == 0 && bit == 0 {
+                continue;
+            }
+            bits += 1;
+            match bits {
+                1..=53 => significand = (significand << 1) | bit,
+                54 => guard = bit != 0,
+                _ => sticky |= bit != 0,
+            }
+        }
+    }
+    if guard && (sticky || significand & 1 != 0) {
+        significand += 1;
+    }
+    significand as f64 * 2.0_f64.powi((bits - 53).max(0))
+}
+
 /// `Number(v ?? …) || fallback`.
 pub(super) fn number_or(v: Option<&Value>, fallback: f64) -> f64 {
     let n = match v {
         None | Some(Value::Null) => 0.0,
         Some(Value::Bool(b)) => f64::from(u8::from(*b)),
+        Some(Value::Num(n)) => n.parse().unwrap_or(f64::NAN),
         Some(v) => number_of_text(&js_string(v)),
     };
     if n.is_nan() || n == 0.0 {
@@ -132,7 +166,8 @@ pub(super) fn number_or(v: Option<&Value>, fallback: f64) -> f64 {
 
 /// `Math.round`.
 fn round(n: f64) -> f64 {
-    (n + 0.5).floor()
+    let floor = n.floor();
+    if n - floor >= 0.5 { floor + 1.0 } else { floor }
 }
 
 fn class_name(c: &str) -> &str {
@@ -212,12 +247,11 @@ pub fn pins_fit(from: &str, to: &str, parents: &Value) -> (bool, String) {
     if !a_list && b == "string" && (to_string || struct_to_string) {
         return yes(format!("{} → string", if a_sub.is_empty() { a } else { a_sub }));
     }
-    let name_or_text = |c: &str| c == "name" || c == "text";
-    if !a_list && ((a == "string" && name_or_text(b)) || (a == "name" && b == "text") || (a == "text" && b == "name")) {
+    if !a_list && matches!((a, b), ("string", "name" | "text") | ("name", "text")) {
         return yes(format!("{a} → {b}"));
     }
     if a == "struct" && b == "struct" {
-        return if a_sub == b_sub { yes(String::new()) } else { no(subs()) };
+        return if a_sub.is_empty() || b_sub.is_empty() || a_sub == b_sub { yes(String::new()) } else { no(subs()) };
     }
     let family = |c: &str| match c {
         "object" | "softobject" | "interface" => "object",
@@ -226,16 +260,20 @@ pub fn pins_fit(from: &str, to: &str, parents: &Value) -> (bool, String) {
     };
     if !family(a).is_empty() && family(a) == family(b) {
         if b == "interface" || a == "interface" {
-            return yes("Unreal checks the interface at sync".into());
+            return yes(if a == b { String::new() } else { "checked by Unreal".into() });
         }
-        if a_sub.is_empty() || b_sub.is_empty() || a_sub == b_sub || class_name(a_sub) == class_name(b_sub) {
-            return yes(String::new());
+        let conversion = if a == b { String::new() } else { format!("{a} → {b}") };
+        if a_sub.is_empty() || b_sub.is_empty() {
+            return yes(conversion);
         }
         return match is_child_class(a_sub, b_sub, parents) {
-            Some(true) => yes(format!("{a_sub} → {b_sub}")),
-            Some(false) => no(format!("{a_sub} is not a {b_sub}")),
-            None => yes("Unreal checks the class at sync".into()),
+            Some(false) => no(format!("{} is not a {}", class_name(a_sub), class_name(b_sub))),
+            None if conversion.is_empty() => yes("checked by Unreal".into()),
+            _ => yes(conversion),
         };
+    }
+    if a == b && (a_sub.is_empty() || b_sub.is_empty() || a_sub == b_sub) {
+        return yes(String::new());
     }
     no(differ())
 }
@@ -380,12 +418,23 @@ fn word(s: &str) -> bool {
     !s.is_empty() && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
+fn comment_text(op: &Value, fallback: &str) -> String {
+    let raw = string_or(op, "text", fallback);
+    let units: Vec<u16> = raw.encode_utf16().take(300).collect();
+    // Match the JSON reader's treatment of a surrogate split at the boundary.
+    String::from_utf16_lossy(&units)
+}
+
 pub(super) fn key(node: &str, pin: &str) -> String {
     format!("{node}:{pin}")
 }
 
 fn split(link: &str) -> (&str, &str) {
-    link.split_once(':').unwrap_or(("", link))
+    link.split_once(':').unwrap_or_else(|| {
+        // Without a colon, TypeScript uses slice(0, -1) and slice(0).
+        let end = link.char_indices().next_back().map_or(0, |(i, _)| i);
+        (&link[..end], link)
+    })
 }
 
 pub(super) fn links(pin: &Value) -> Vec<String> {
@@ -396,6 +445,10 @@ pub(super) fn links(pin: &Value) -> Vec<String> {
 pub(super) fn set_links(pin: &mut Value, mut wires: Vec<String>) {
     let mut seen = HashSet::new();
     wires.retain(|w| seen.insert(w.clone()));
+    write_links(pin, wires);
+}
+
+fn write_links(pin: &mut Value, wires: Vec<String>) {
     if wires.is_empty() {
         remove(pin, "links");
     } else {
@@ -432,12 +485,12 @@ pub(super) fn unlink(nodes: &mut [Value], at: At, only: Option<&str>) {
             if pin_at(nodes, there).get("links").is_some() {
                 let mut left = links(pin_at(nodes, there));
                 left.retain(|x| *x != here);
-                set_links(pin_mut(nodes, there), left);
+                write_links(pin_mut(nodes, there), left);
             }
         }
     }
     let left = only.map_or_else(Vec::new, |o| wires.into_iter().filter(|w| w != o).collect());
-    set_links(pin_mut(nodes, at), left);
+    write_links(pin_mut(nodes, at), left);
 }
 
 /// The state of one `apply` over its operations.
@@ -538,8 +591,7 @@ impl Ops<'_> {
             "comment" => {
                 let n = self.node(nodes, op.get("node")).ok_or_else(gone)?;
                 let node = &mut tab_nodes(doc, tab)[n];
-                let comment = string_or(op, "text", "");
-                let comment = js::head(&comment, 300).to_string();
+                let comment = comment_text(op, "");
                 let is_box = str_of(node, "class") == "EdGraphNode_Comment";
                 set(node, "comment", text(comment.clone()));
                 if is_box {
@@ -589,8 +641,8 @@ impl Ops<'_> {
         let y = Value::number(round(number_or(op.get("y"), 0.0)));
         let made = if kind == "comment_box" {
             let id = self.id(doc, op.get("id"));
-            let comment = string_or(op, "text", "Comment");
-            let comment = match js::head(&comment, 300) {
+            let comment = comment_text(op, "Comment");
+            let comment = match comment.as_str() {
                 "" => "Comment",
                 short => short,
             };
@@ -868,7 +920,7 @@ fn cross_wires(all: &mut [Value], count: usize, inside: &HashSet<String>, at: At
 /// the changed copy and one result per operation; a failed one changes nothing. `parents` is an object of Blueprint
 /// classes' parents.
 pub fn apply_bp_ops(doc: &Value, graph: &str, ops: &[Value], parents: &Value) -> (Value, Vec<Value>) {
-    let mut copy = doc.clone();
+    let mut copy = crate::engines::js::normal(doc);
     let tab = graphs(&copy).iter().position(|g| str_of(g, "name") == graph).or_else(|| (!graphs(&copy).is_empty()).then_some(0));
     let answer = |kind: &str, outcome: Result<Option<String>, String>| {
         let mut members = vec![("op", text(kind)), ("ok", Value::Bool(outcome.is_ok()))];
