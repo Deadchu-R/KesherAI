@@ -36,9 +36,10 @@ export interface CodexCli {
  * @param o.home - The home folder.
  * @param o.exists - Whether a file exists (fake in tests).
  * @param o.node - The Node program for `codex.js` (default this process; Electron runs as Node through the env).
+ * @param o.arch - The processor (default process.arch), for the npm package's own codex.exe.
  * @returns How to start it, or undefined when it is not installed.
  */
-export function findCodex(o: { platform: NodeJS.Platform; env: NodeJS.ProcessEnv; home: string; exists: (p: string) => boolean; node?: string }): CodexCli | undefined {
+export function findCodex(o: { platform: NodeJS.Platform; env: NodeJS.ProcessEnv; home: string; exists: (p: string) => boolean; node?: string; arch?: string }): CodexCli | undefined {
   const win = o.platform === "win32";
   const path = win ? win32 : posix;
   const dirs = (o.env.PATH ?? o.env.Path ?? "").split(win ? ";" : delimiter).map((d) => d.trim().replace(/^"|"$/g, "")).filter(Boolean);
@@ -51,7 +52,16 @@ export function findCodex(o: { platform: NodeJS.Platform; env: NodeJS.ProcessEnv
     for (const d of all) {
       if (!o.exists(path.join(d, "codex.cmd"))) continue;
       const js = path.join(d, "node_modules", "@openai", "codex", "bin", "codex.js");
-      if (o.exists(js)) return { program: o.node ?? process.execPath, pre: [js] };
+      if (!o.exists(js)) continue;
+      // The package's own codex.exe, started here with the window hidden: codex.js starts it without that, and a
+      // terminal window then opens over everything. Where npm puts it, as codex.js looks for it.
+      const arm = (o.arch ?? process.arch) === "arm64";
+      const platformPackage = arm ? "codex-win32-arm64" : "codex-win32-x64";
+      const pkg = path.join(d, "node_modules", "@openai", "codex");
+      const native = [path.join(pkg, "node_modules", "@openai", platformPackage), path.join(d, "node_modules", "@openai", platformPackage), pkg]
+        .map((root) => path.join(root, "vendor", arm ? "aarch64-pc-windows-msvc" : "x86_64-pc-windows-msvc", "bin", "codex.exe"))
+        .find(o.exists);
+      return native ? { program: native, pre: [] } : { program: o.node ?? process.execPath, pre: [js] };
     }
     return undefined;
   }

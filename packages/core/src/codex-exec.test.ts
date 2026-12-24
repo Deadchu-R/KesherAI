@@ -98,6 +98,14 @@ test("findCodex: a native exe, an npm shim through its codex.js (also from the n
   assert.deepEqual(findCodex({ platform: "win32", env: { PATH: "C:\\Windows;C:\\tools", APPDATA: appdata }, home, exists: (p) => p === exe }), { program: exe, pre: [] });
   const js = win32.join(npm, "node_modules", "@openai", "codex", "bin", "codex.js");
   assert.deepEqual(findCodex({ platform: "win32", env: { PATH: "C:\\Windows", APPDATA: appdata }, home, node: "node.exe", exists: (p) => p === win32.join(npm, "codex.cmd") || p === js }), { program: "node.exe", pre: [js] }, "never cmd.exe");
+  for (const [arch, pack, triple] of [["x64", "codex-win32-x64", "x86_64-pc-windows-msvc"], ["arm64", "codex-win32-arm64", "aarch64-pc-windows-msvc"]] as const) {
+    const pkg = win32.join(npm, "node_modules", "@openai", "codex");
+    for (const root of [win32.join(pkg, "node_modules", "@openai", pack), win32.join(npm, "node_modules", "@openai", pack), pkg]) {
+      const native = win32.join(root, "vendor", triple, "bin", "codex.exe");
+      const has = (p: string) => p === win32.join(npm, "codex.cmd") || p === js || p === native;
+      assert.deepEqual(findCodex({ platform: "win32", env: { PATH: "C:\\Windows", APPDATA: appdata }, home, arch, node: "node.exe", exists: has }), { program: native, pre: [] }, "the package's own program, not codex.js");
+    }
+  }
   assert.equal(findCodex({ platform: "win32", env: { PATH: "C:\\Windows", APPDATA: appdata }, home, exists: () => false }), undefined);
   assert.deepEqual(findCodex({ platform: "linux", env: { PATH: "/usr/bin" }, home: "/home/u", exists: (p) => p === "/usr/local/bin/codex" }), { program: "/usr/local/bin/codex", pre: [] });
   assert.deepEqual(findCodex({ platform: "darwin", env: { PATH: "/bin" }, home: "/Users/u", exists: (p) => p === posix.join("/Users/u", ".local", "bin", "codex") }), { program: "/Users/u/.local/bin/codex", pre: [] });
