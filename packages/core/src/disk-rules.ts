@@ -259,6 +259,13 @@ export const PROJECT_RULES: DiskRule[] = [
   { id: "unreal-saved-junk", risk: "check", action: "quarantine", kind: "dir", pattern: /\/saved\/(logs|crashes|autosaves|webcache[^/]*)$/i, he: "יומנים, קריסות ושמירות אוטומטיות של פרויקט Unreal (Saved). שמירות המשחק וההגדרות לא נכללות. נשמר 7 ימים להחזרה", en: "An Unreal project's logs, crashes and autosaves (Saved). Save games and settings are not included. Kept 7 days to undo" },
 ];
 
+/**
+ * A Unity project's Library. "Library" is a common name, so the folder must also hold something only Unity puts there
+ * (macOS has ~/Library); the project next to it is checked afterwards, like the other dev artifacts.
+ */
+const UNITY_LIBRARY: DiskRule = { id: "unity-library", risk: "check", action: "quarantine", kind: "dir", he: "תיקיית Library של פרויקט Unity. נבנית מחדש מה-Assets בפתיחה הבאה (ארוך), ופריסת החלונות של העורך מתאפסת. לסגור את Unity לפני כן. נשמרת 7 ימים להחזרה", en: "A Unity project's Library. Rebuilt from Assets on the next open (slow), and the editor's window layout is reset. Close Unity first. Kept 7 days to undo" };
+const UNITY_LIBRARY_PARTS = new Set(["artifacts", "packagecache", "scriptassemblies"]);
+
 /** A path in "/" form, lower case, for the rules' patterns. */
 const slashed = (p: string) => p.replace(/\\/g, "/").toLowerCase();
 
@@ -285,7 +292,8 @@ export function matchRule(path: string, kind: "dir" | "file", e: DiskEnv, ageDay
 }
 
 /** The dev-artifact rule for a folder (needs the project check afterwards), if any. */
-function matchProjectRule(path: string, e: DiskEnv): DiskRule | undefined {
+function matchProjectRule(path: string, e: DiskEnv, node: IndexNode): DiskRule | undefined {
+  if (node.n.toLowerCase() === "library" && node.k?.some((c) => UNITY_LIBRARY_PARTS.has(c.n.toLowerCase()))) return UNITY_LIBRARY;
   const s = slashed(normPath(path, e));
   return PROJECT_RULES.find((r) => r.pattern?.test(s));
 }
@@ -354,7 +362,7 @@ export function recommend(idx: DiskIndex, e: DiskEnv, now = Date.now(), minBytes
     for (const k of n.k ?? []) {
       const kp = m.join(path, k.n);
       if (inQuarantine(k.n)) continue; // already removed; purged by itself after 7 days
-      const r = matchRule(kp, "dir", e, undefined, extra) ?? matchProjectRule(kp, e);
+      const r = matchRule(kp, "dir", e, undefined, extra) ?? matchProjectRule(kp, e, k);
       if (r) {
         if (k.b >= minBytes) out.push(toRec(r, kp, "dir", k.b, e));
         continue;
