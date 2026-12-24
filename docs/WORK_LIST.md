@@ -257,7 +257,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 23.12 cat 16 [S] K35: plain HTTP and WebSocket client for loopback only (engines, Unity, Unreal, ComfyUI), std. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K35.
 - ⬜ 23.12 cat 16 [M] K36: projects and code environments routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K36.
 - ⬜ 23.12 cat 16 [M] K37: chat create, read, update, delete and cleanup routes. ~6 h, Claude. After: K30, K31. Files and identity test: docs/KESHERD.md, row K37.
-- ⬜ 23.12 cat 16 [M] K38: chat queue, messages, side chat and approvals routes (part built 24.12: a local model's turn loop runs in kesherd, tools and approvals stay in the app; docs/KESHERD.md "Chat turns"; the routes are not moved). ~6 h, Claude. After: K30, K31, K32. Files and identity test: docs/KESHERD.md, row K38.
+- ⬜ 23.12 cat 16 [M] K38: chat queue, messages, side chat and approvals routes (part built 24.12: a local model server's turn loop runs in kesherd (llama.cpp, LM Studio, Ollama), tools and approvals stay in the app; docs/KESHERD.md "Chat turns"; the routes are not moved). ~6 h, Claude. After: K30, K31, K32. Files and identity test: docs/KESHERD.md, row K38.
 - ⬜ 23.12 cat 16 [M] K39: chat undo, checkpoints, branch, context, goal and access routes. ~5 h, Claude. After: K30, K31. Files and identity test: docs/KESHERD.md, row K39.
 - ⬜ 23.12 cat 16 [M] K40: chat search and chat import routes. ~5 h, Claude. After: K30, K31. Files and identity test: docs/KESHERD.md, row K40.
 - ⬜ 23.12 cat 16 [M] K41: permissions, web filter, model team, router and effort settings routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K41.

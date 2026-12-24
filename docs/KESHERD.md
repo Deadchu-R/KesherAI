@@ -1223,25 +1223,29 @@ anything but `done`.
 
 ## Chat turns (D5 stage D, 24.12): the loop in kesherd, everything else in the app
 
-**The owner approved all of D5 on 24.12.** The first slice of the running chats: a turn with a local llama.cpp model
-may have its loop run in kesherd (`turns/`, `agent/run.rs`), behind `kesherd.enabled` (off by default).
+**The owner approved all of D5 on 24.12.** The first slice of the running chats: a turn with a model server on this
+computer (llama.cpp, LM Studio, Ollama and the like) may have its loop run in kesherd (`turns/`, `agent/run.rs`),
+behind `kesherd.enabled` (off by default).
 
-- **kesherd:** asks the engine on `127.0.0.1:<port>/v1/chat/completions`, and decides what comes next (retries,
-  nudges, the short sentence before the first tool, the step limit).
+- **kesherd:** asks the server on `127.0.0.1:<port>` (or `localhost`) at `/v1/chat/completions`, and decides what
+  comes next (retries, nudges, the short sentence before the first tool, the step limit).
 - **The app** (`agent/delegated-turn.ts`, `core/kesherd-turns.ts`): keeps the chat, fits the context, builds the
-  model request, runs every tool call with its own code. So permission rules, approval cards (PC, phone, hub), taint
-  labels, hooks and events are the TypeScript's, not a copy. kesherd runs no program, reads and writes no file, and a
-  request to it carries no path and no command (so there is nothing for `allowed_path` to check).
-- **No answer:** the turn waits (24 h at most), and nothing runs. Stop ends it. When kesherd dies or refuses, or the
-  model fails in a way the loop does not handle (a too long conversation, a dropped connection), the app's own loop
-  goes on from where the chat stands; calls already run are not run again.
-- **Stays in the app's loop:** cloud models (TLS), other local servers, a team, the gate and small-turn models, live
-  translation, stop hooks, debate, effort calibration, a taken free-cloud offer.
-- **Differences in a delegated turn:** no "answer through the free cloud" offer for a silent model and no measured
-  writing speed; a retry without tools keeps the sampling preset of a turn with tools; the engine stops at the next
-  piece it sends, not at once.
+  model request, waits at the engine gate, offers the free cloud for a silent or out-of-memory model, records the
+  writing speed, and runs every tool call with its own code. So permission rules, approval cards (PC, phone, hub),
+  taint labels, hooks and events are the TypeScript's, not a copy. kesherd runs no program, reads and writes no file,
+  and a request to it carries no path and no command (so there is nothing for `allowed_path` to check).
+- **Which servers:** an OpenAI-compatible connection that is not `cloud`, at `http://127.0.0.1|localhost:<port>/v1`,
+  with no headers besides the key.
+- **No answer:** the turn waits (24 h at most), and nothing runs. Stop ends it, also while the model reads the prompt.
+  When kesherd dies or refuses, or the model fails in a way the loop does not handle (a too long conversation, a
+  dropped connection, a refused picture or `reasoning_effort`), the app's own loop goes on from where the chat stands;
+  calls already run are not run again, and an answer already shown is kept, not asked for again.
+- **Stays in the app's loop:** cloud models, a team, the gate and small-turn models, live translation, stop hooks,
+  debate, effort calibration, a taken free-cloud offer.
+- **Left different:** when kesherd is lost right after an answer is shown, a follow-up it would have added (a nudge,
+  a rewrite) is skipped.
 - **Identity:** `kesherd-turns.test.ts` (with `KESHERD_BIN`): the same session against a scripted engine, with and
-  without kesherd: events, messages, request bodies, tools run and approval cards are equal.
+  without kesherd: events, messages, request bodies, tools run, gate waits and approval cards are equal.
 
 ## K74, K43, K69, K100: what is left was looked at, not moved (24.12)
 The category 16 rows that wait for neither TLS nor more of D5 than downloads. Nothing was built.
