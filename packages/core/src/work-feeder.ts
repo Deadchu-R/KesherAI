@@ -15,11 +15,13 @@
  *
  * What touches security, or what the list gives to Claude, goes only to Claude Code. The feeder changes no permission: a
  * task it makes passes the same checks, limits and guards as one made by hand (`TaskInbox.add`), and nothing starts
- * while the inbox is off, paused, outside the autonomous hours or the work loop is off. When agents stand idle and
- * nothing is ready, it says so once, with the reasons, instead of staying silent.
+ * while the inbox is off, paused, outside the autonomous hours, the work loop or the feeder's own switch (Settings ›
+ * Task inbox) is off, or the project's drive is not connected. It makes no task for Antigravity or a local model, and
+ * nothing that asks for the owner, a key, a download, an install or a release. When agents stand idle and nothing is
+ * ready, it says so once, with the reasons, instead of staying silent.
  */
-import { readFile, writeFile } from "node:fs/promises";
-import { categoryFromTitle, CLAUDE_DEFAULTS, codexSettingsOf, GHOSTCLI_DEFAULTS, heldDrafts, type InboxState, type InboxTaskView, openWorkItems, type TaskCategory, taskSensitivity, workListLines, type WorkSize } from "@kesher/shared";
+import { readFile, rename, writeFile } from "node:fs/promises";
+import { categoryFromTitle, CLAUDE_DEFAULTS, codexSettingsOf, GHOSTCLI_DEFAULTS, heldDrafts, inAutonomousWindow, type InboxState, type InboxTaskView, openWorkItems, type TaskCategory, taskSensitivity, workListLines, type WorkSize } from "@kesher/shared";
 import { matchesAny } from "./inbox-policy.js";
 import { localDay } from "./work-loop.js";
 
@@ -91,7 +93,16 @@ export interface FeedInput {
   commands: readonly string[];
   /** At most this many picks. */
   limit: number;
+  /** Whether a text holds private data (the inbox's privacy scan): such a task goes only to Claude Code. */
+  holdsPrivate?: (text: string) => boolean;
 }
+
+/**
+ * Words that say an item cannot be done by an agent alone: it needs the owner's word, a key, a download, an install or a
+ * release. Wide on purpose: an item left out by mistake waits for a person, one handed out by mistake does harm.
+ */
+const NEEDS_OWNER =
+  /\b(?:api[ -]?keys?|(?:needs?|with|(?:owner|roee)'?s) (?:an? |the |his )?(?:[\w-]+ )?(?:key|token|password|credential)s?|downloads?|downloading|installs?|installing|(?:npm|pnpm|pip|apt|winget) (?:add|i)|new (?:dependenc(?:y|ies)|crates?)|releases?|publish(?:es|ing)?|approval|approves?|approved|(?:owner|roee) (?:decides?|chooses?|must|has to)|(?:owner|roee)'s (?:ok|yes|choice|decision))\b|להוריד|הורדה|מפתח API|באישור|אישור (?:של|מ)|שחרור גרסה|התקנ[הת]/i;
 
 /** An item's own key at the start of its name (`[M] K38: …` → `K38`, `K-G5: …` → `K-G5`). */
 export function itemKey(name: string): string | undefined {
@@ -205,7 +216,8 @@ function splitGoal(items: readonly string[], lastId: number): string {
     "Take them from these open items (search for each one in docs/WORK_LIST.md, and for a K row in docs/KESHERD.md):",
     ...items.map((x) => `- ${x}`),
     "Each task: one place in the code and its test, at most a few hours, no decision of the owner, no device, no install, and nothing that another task in the list must finish first. " +
-      "Name the exact files and how to check it. Search the code first and leave out what is already built. A part that touches sign-in, keys, permissions, deleting or running programs says Who CLAUDE.",
+      "Name the exact files and how to check it. Search the code first and leave out what is already built. A part that the head of that file gives to Claude says Who CLAUDE.",
+    "Leave out anything that needs an install or a download.",
     "If an item cannot be split without a decision, leave it out and name the decision in your report.",
   ].join("\n");
 }
@@ -244,12 +256,14 @@ export function planFeed(i: FeedInput): { picks: FeedPick[]; ready: number; skip
   }
   const busyKeys = new Set((i.busyTitles ?? []).flatMap((t) => [...t.matchAll(/\b[A-Z]{1,3}-?[A-Z]?\d{1,4}\b/g)].map((m) => m[0])));
   const boardText = `${i.tasks.map((t) => `${t.goal ?? ""}\n${t.note ?? ""}`).join("\n")}\n`;
+  const sensitive = (title: string, goal: string, paths: readonly string[] = []) => taskSensitivity({ title, goal, risk: "medium", allowedPaths: [...paths] }).level === "sensitive";
   const tried = (id: string) => i.made.has(id) || new RegExp(`(?<![\\w-])${id}(?![\\w-])`).test(boardText);
 
   const todo: Candidate[] = [];
   for (const t of readyTasks(i.ready ?? "")) {
     if (tried(t.id)) { skip("tried"); continue; }
     if (busyKeys.has(t.id)) { skip("building"); continue; }
+    if (NEEDS_OWNER.test(`${t.title}\n${t.text}`)) { skip("owner"); continue; }
     todo.push({ id: t.id, title: t.title, goal: `${t.text.slice(0, 4500)}\n\nReady task: ${t.id} (docs/READY_TASKS.md)\n\n${FEED_RULES}`, category: categoryFromTitle(t.title) ?? FEED.first, size: t.size, claude: t.claude, ...(t.paths ? { paths: t.paths } : {}), ...(t.check ? { check: t.check } : {}) });
   }
   const byId = new Map(items.map((x) => [x.id, x]));
@@ -262,9 +276,12 @@ export function planFeed(i: FeedInput): { picks: FeedPick[]; ready: number; skip
     if (status.get(d.itemId) !== "next" || /\banother agent\b/i.test(item.text) || (key && busyKeys.has(key))) { skip("building"); continue; }
     if (key && built.has(key)) { skip("built"); continue; }
     if (tried(d.itemId)) { skip("tried"); continue; }
+    if (NEEDS_OWNER.test(item.text)) { skip("owner"); continue; }
+    // An item is split once, and a sensitive or private one never: its split would be for whoever is free.
     const forSplit = (why: FeedSkip) => {
       skip(why);
-      if (split.length < 8) split.push(`${d.itemId}: ${d.title.slice(0, 160)}`);
+      const line = `${d.itemId}: ${d.title.slice(0, 160)}`;
+      if (split.length < 8 && !i.made.has(`${SPLIT_ID}:${d.itemId}`) && !sensitive(line, item.text) && !i.holdsPrivate?.(line)) split.push(line);
     };
     const about = key ? row.get(key) : undefined;
     if (!about) { forSplit("unclear"); continue; }
@@ -284,7 +301,7 @@ export function planFeed(i: FeedInput): { picks: FeedPick[]; ready: number; skip
   let ready = 0;
   for (const c of todo) {
     if (pathsOutside(`${c.title}\n${c.goal}`, i.allowedPaths).length || (c.paths ?? []).some((p) => !matchesAny(p.replace(/\*+/g, "x"), [...i.allowedPaths]))) { skip("paths"); continue; }
-    const forClaude = c.claude || taskSensitivity({ title: c.title, goal: c.goal, risk: "medium", allowedPaths: c.paths ?? [...i.allowedPaths] }).level === "sensitive";
+    const forClaude = c.claude || sensitive(c.title, c.goal, c.paths ?? i.allowedPaths) || i.holdsPrivate?.(`${c.title}\n${c.goal}`) === true;
     if (forClaude && !room.has("claude")) { skip("claude-only"); continue; }
     // Codex first (the best rate of finished tasks), then GhostCLI; Claude Code keeps its room for what only it may do.
     const to = (forClaude ? (["claude"] as const) : (["codex", "ghostcli", "claude"] as const)).find((e) => (room.get(e) ?? 0) > 0);
@@ -333,6 +350,10 @@ interface FeedSaved {
   made: Record<string, string>;
   /** When the last "split the list" task was made (ms). */
   splitAt?: number;
+  /** The last RT id a split task was given room for: two splits not merged yet never write the same ids. */
+  splitLast?: number;
+  /** It said that the project's drive is not connected. */
+  goneTold?: boolean;
   /** The day it stopped after failures in a row. */
   brakeDay?: string;
   /** The day it said that the work list cannot be read. */
@@ -344,8 +365,12 @@ export interface WorkFeederDeps {
   /** Its state file (absent: memory only, as in tests). */
   file?: string;
   now?: () => number;
-  /** The inbox is on, not paused, inside the autonomous hours, and the work loop is on. */
+  /** {@link feederOn}: the switches and the hours. */
   enabled: () => boolean;
+  /** Whether the project's folder can be reached (its drive is connected). */
+  projectThere?: () => boolean;
+  /** {@link FeedInput.holdsPrivate}. */
+  holdsPrivate?: (text: string) => boolean;
   state: () => Promise<Pick<InboxState, "settings" | "tasks" | "codex" | "ghostcli" | "claude">>;
   /** The lists, from `main`. */
   docs: () => Promise<{ workList?: string; kesherd?: string; ready?: string }>;
@@ -354,6 +379,22 @@ export interface WorkFeederDeps {
   busyTitles?: () => Promise<readonly string[]>;
   /** Tells the owner (and the lead). */
   notify: (n: { title: string; body: string }) => void;
+}
+
+/**
+ * Whether the feeder may look now: the inbox on and not paused, the work loop and the feeder's own switch on (both on
+ * unless turned off), a project picked, and inside the autonomous hours.
+ */
+export function feederOn(s: Pick<InboxState["settings"], "enabled" | "paused" | "loop" | "feeder" | "repo" | "autonomousHours">, now = new Date()): boolean {
+  return s.enabled && !s.paused && s.loop !== false && s.feeder !== false && !!s.repo && inAutonomousWindow(now, s.autonomousHours);
+}
+
+/**
+ * A pick as the inbox's "add task". Always risk "medium": a "low" small task may be moved by itself to the local model
+ * or to a free chat agent, and fed work goes to neither.
+ */
+export function feedAddInput(p: FeedPick) {
+  return { title: p.title, goal: p.goal, executor: p.executor, size: p.size, category: p.category, kind: "code", risk: "medium", source: p.itemId.startsWith("RT-") ? "docs/READY_TASKS.md" : "docs/WORK_LIST.md", ...(p.paths ? { paths: p.paths } : {}), ...(p.check ? { check: p.check } : {}) };
 }
 
 const SKIP_HE: Record<FeedSkip, string> = {
@@ -404,7 +445,11 @@ export class WorkFeeder {
     if (!this.d.file) return;
     // Old items fall off: 2,000 is more than the list ever held open.
     this.saved.made = Object.fromEntries(Object.entries(this.saved.made).slice(-2000));
-    await writeFile(this.d.file, JSON.stringify(this.saved)).catch(() => undefined);
+    // Whole or not at all: a crash in the middle must not lose what was already made.
+    const tmp = `${this.d.file}.tmp`;
+    await writeFile(tmp, JSON.stringify(this.saved))
+      .then(() => rename(tmp, this.d.file!))
+      .catch(() => undefined);
   }
 
   /** Starts the looks. The timer never keeps the process alive. */
@@ -436,6 +481,7 @@ export class WorkFeeder {
       return 0;
     }
     await this.load();
+    if (!(await this.projectConnected())) return 0;
     const busyTitles = (await this.d.busyTitles?.().catch(() => undefined)) ?? [];
     if (this.cloud && !busyTitles.length) this.d.notify({ title: "☁ כל סוכני הענן סיימו / All cloud agents ended", body: `${this.cloud} עבדו בבדיקה הקודמת, ועכשיו אף אחד.\nThe lead Claude session has no running agent.` });
     this.cloud = busyTitles.length;
@@ -475,32 +521,55 @@ export class WorkFeeder {
       allowedPaths: s.settings.allowedPaths,
       commands: s.settings.commands,
       limit: Math.min(FEED.perPass, FEED.dailyCap - this.saved.count),
+      ...(this.d.holdsPrivate ? { holdsPrivate: this.d.holdsPrivate } : {}),
     });
     // Nothing ready and an agent free: one task writes the next small tasks (step 3).
     const free = lanes.filter((l) => l.room > 0 && !s.tasks.some((t) => t.runBy === l.executor && HOLDS.has(t.status)));
     const splitOpen = s.tasks.some((t) => HOLDS.has(t.status) && t.goal.includes(SPLIT_MARK));
     if (!plan.picks.length && !plan.ready && plan.split.length && free.length && !splitOpen && now - (this.saved.splitAt ?? 0) >= FEED.splitMs) {
       this.saved.splitAt = now;
-      const lastId = Math.max(0, ...[...(docs.ready ?? "").matchAll(/^###\s+RT-(\d{1,5})\b/gm)].map((m) => Number(m[1])));
+      const lastId = Math.max(this.saved.splitLast ?? 0, ...[...(docs.ready ?? "").matchAll(/^###\s+RT-(\d{1,5})\b/gm)].map((m) => Number(m[1])));
+      this.saved.splitLast = lastId + 12;
       const to = (["claude", "codex", "ghostcli"] as const).find((e) => free.some((l) => l.executor === e))!;
       plan.picks.push({ itemId: SPLIT_ID, executor: to, title: "0a – אוטונומיה: לפצל את רשימת העבודה למשימות מוכנות", goal: splitGoal(plan.split, lastId), category: "0a", size: "S", paths: [READY_FILE] });
     }
     let n = 0;
     for (const p of plan.picks) {
+      if (!(await this.projectConnected())) break;
+      // Each split task is kept under its own key, so failed ones count for the stop; its items are not split again.
+      const isSplit = p.itemId === SPLIT_ID;
+      const key = isSplit ? `${SPLIT_ID}@${now}` : p.itemId;
       // Written down before the add: a crash or a refused add never makes the same item twice.
-      this.saved.made[p.itemId] = "";
+      const marks = [key, ...(isSplit ? plan.split.map((x) => `${SPLIT_ID}:${x.split(":")[0]}`) : [])];
+      for (const m of marks) this.saved.made[m] = "";
       this.saved.count++;
       await this.save();
       try {
-        this.saved.made[p.itemId] = (await this.d.add(p)).id;
+        this.saved.made[key] = (await this.d.add(p)).id;
         n++;
-      } catch {
-        // Refused (its text, its paths): it stays "tried" and the next item is used at the next look.
+      } catch (e) {
+        // Refused (its text, its paths: 400): it stays "tried" and the next item is used at the next look.
+        if ((e as { code?: unknown }).code === 400) continue;
+        // Anything else is not the item's fault: forget it and stop, or one fault would use up the whole list.
+        for (const m of marks) delete this.saved.made[m];
+        this.saved.count--;
+        break;
       }
     }
     await this.save();
     this.tellIdle(s.tasks, lanes, plan, n, now);
     return n;
+  }
+
+  /** Whether the project's drive is connected; when it is not, the owner is told once. */
+  private async projectConnected(): Promise<boolean> {
+    const there = this.d.projectThere?.() !== false;
+    if (there !== !this.saved.goneTold) {
+      this.saved.goneTold = !there;
+      await this.save();
+      if (!there) this.d.notify({ title: "⚠ הכונן של הפרויקט לא מחובר / The project's drive is not connected", body: "לא נוספות משימות עד שהוא חוזר.\nNo tasks are added until it is back." });
+    }
+    return there;
   }
 
   /** Whether the last {@link FEED.brake} tasks it made that ended all failed. */

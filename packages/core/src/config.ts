@@ -514,6 +514,8 @@ export const KesherConfigSchema = z.object({
       worktreeCleanup: z.boolean().optional(),
       // Research → tasks loop (research-tasks.ts): on unless turned off.
       loop: z.boolean().optional(),
+      // The work feeder (work-feeder.ts): next tasks for Codex, GhostCLI and Claude Code; on unless turned off.
+      feeder: z.boolean().optional(),
       // The autonomy loop's code half (autonomy.ts): PRs, CI gate, auto-merge of small tasks, self-release (dry run first).
       autonomy: z
         .object({

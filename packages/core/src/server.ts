@@ -7,7 +7,8 @@
  */
 import { MissingDependencyError } from "./lazy-deps.js";
 import { LeadMorning } from "./lead-morning.js";
-import { WorkFeeder } from "./work-feeder.js";
+import { feedAddInput, feederOn, WorkFeeder } from "./work-feeder.js";
+import { scanDiff } from "./inbox-policy.js";
 import { LeadInbox } from "./lead-inbox.js";
 import { ToolExposure, hideLocalDetails } from "./tool-exposure.js";
 import { exposureDirectory } from "./mcp-exposure-tools.js";
@@ -15,7 +16,7 @@ import { connectorToolsTools } from "./connector-tools-tool.js";
 import { ClaudeUsageWatch } from "./claude-usage.js";
 import { claudeUsageRoutes } from "./routes/claude-usage.js";
 import { companionRoutes, readCompanionStatus, runCompanionCommand } from "./routes/companion.js";
-import { availableParallelism, homedir, hostname, tmpdir } from "node:os";
+import { availableParallelism, homedir, hostname, tmpdir, userInfo } from "node:os";
 import { LinkWatch } from "./link-watch.js";
 import { beaconPost, LinkBeaconPoster } from "./link-beacon-post.js";
 import { LipSync } from "./lipsync.js";
@@ -1159,10 +1160,20 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       return st.running && st.modelPath && !st.job ? `llamacpp/${basename(st.modelPath).replace(/\.gguf$/i, "").replace(/[\s/]+/g, "-")}` : undefined;
     },
   });
+  const userName = (): string | undefined => {
+    try {
+      return userInfo().username;
+    } catch {
+      return undefined;
+    }
+  };
   // The work feeder (work-feeder.ts): the next tasks of READY_TASKS.md and WORK_LIST.md for Codex, GhostCLI and Claude Code.
   services.workFeeder = new WorkFeeder({
     file: join(paths.root, "work-feeder.json"),
-    enabled: () => config.taskInbox.enabled && !config.taskInbox.paused && config.taskInbox.loop !== false && !!config.taskInbox.repo && inAutonomousWindow(new Date(), config.taskInbox.autonomousHours),
+    // Not while an update waits or the system drive is full: nothing would start.
+    enabled: () => feederOn(config.taskInbox) && !updateDrain.pending && !driveGuard.paused,
+    projectThere: () => !!config.taskInbox.repo && existsSync(join(config.taskInbox.repo, ".git")),
+    holdsPrivate: (text) => scanDiff(text.split("\n").map((l) => `+${l}`).join("\n"), { username: userName(), home: homedir() }).length > 0,
     state: () => taskInbox.state(true),
     docs: async () => {
       const d = await taskInbox.docFiles(["READY_TASKS.md", "KESHERD.md", "WORK_LIST.md"]);
@@ -1170,7 +1181,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       const list = d["WORK_LIST.md"] ?? (config.taskInbox.repo ? await gitIn(config.taskInbox.repo)(["show", "refs/remotes/origin/main:docs/WORK_LIST.md"]).catch(() => undefined) : undefined);
       return { ...(list ? { workList: list } : {}), kesherd: d["KESHERD.md"] ?? "", ready: d["READY_TASKS.md"] ?? "" };
     },
-    add: (t) => taskInbox.add({ title: t.title, goal: t.goal, executor: t.executor, size: t.size, category: t.category, kind: "code", risk: t.size === "S" ? "low" : "medium", source: t.itemId.startsWith("RT-") ? "docs/READY_TASKS.md" : "docs/WORK_LIST.md", ...(t.paths ? { paths: t.paths } : {}), ...(t.check ? { check: t.check } : {}) }),
+    add: (t) => taskInbox.add(feedAddInput(t)),
     // An entry the lead did not touch for three hours is a session that stopped, not an agent that works.
     busyTitles: async () => ((await services.claudeStatus?.read())?.agents ?? []).filter((a) => a.state === "running" && Date.now() - (a.updatedAt ?? a.startedAt) < 3 * 3_600_000).map((a) => a.title),
     notify: (n) => {

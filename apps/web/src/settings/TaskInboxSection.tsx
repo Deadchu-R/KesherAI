@@ -562,6 +562,14 @@ export function TaskInboxSection() {
         </span>
       </label>
       <label className="row small">
+        <input type="checkbox" checked={c.feeder !== false && c.loop !== false} disabled={c.loop === false} onChange={(e) => put({ feeder: e.target.checked })} />
+        <span>
+          <b>{L("להזין את הסוכנים מרשימת העבודה", "Feed the agents from the work list")}</b>
+          <br />
+          <span className="muted">{L("כל 5 דק׳, כשל-Codex, ל-GhostCLI או ל-Claude Code יש מקום, נוספת להם משימה מ-docs/READY_TASKS.md או מ-docs/WORK_LIST.md, והם מתחילים אותה לבד (עד 200 ביום). בלי Antigravity ובלי מודלים מקומיים; נושאי אבטחה ומידע פרטי רק ל-Claude Code. פועל רק כשלולאת העבודה פועלת.", "Every 5 min, when Codex, GhostCLI or Claude Code has room, it gets a task from docs/READY_TASKS.md or docs/WORK_LIST.md and starts it by itself (up to 200 a day). No Antigravity and no local models; security and private data go only to Claude Code. Works only while the work loop is on.")}</span>
+        </span>
+      </label>
+      <label className="row small">
         <input type="checkbox" checked={c.worktreeCleanup !== false} onChange={(e) => put({ worktreeCleanup: e.target.checked })} />
         <span>
           <b>{L("ניקוי אוטומטי של worktrees וענפים", "Clean up worktrees and branches automatically")}</b>

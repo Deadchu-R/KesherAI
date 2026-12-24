@@ -65,8 +65,11 @@ GhostCLI and Claude Code and gives each empty place its next task: first `docs/R
 makes one task that splits the next items into small ones in `docs/READY_TASKS.md` (at most every 4 hours); they start
 after that branch is merged like any other.
 
-- It follows the switch **Keep the work loop running** (Settings › Task inbox) and stops with the inbox (off, paused, outside
-  the autonomous hours). At most 4 tasks a look and 200 a day; four failures in a row among its own tasks stop it for the day.
+- Its switch is **Feed the agents from the work list** (Settings › Task inbox), on unless turned off; it also needs
+  **Keep the work loop running** and stops with the inbox (off, paused, outside the autonomous hours) and while the
+  project's drive is not connected. Turning it off keeps the tasks already made.
+- Never Antigravity or a local model (its tasks are risk "medium"). Nothing that asks for the owner, a key, a download,
+  an install or a release. A work-list item is split into ready tasks once. At most 4 tasks a look and 200 a day; four failures in a row among its own tasks stop it for the day.
 - It never loosens a rule: security subjects and rows the list gives to Claude go only to Claude Code, an item that names a
   file outside the allowed paths is not started, and with "Run tap per task" on nothing is made for Claude Code.
 - An item is tried once. After that a person or the lead decides.
