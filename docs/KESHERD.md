@@ -444,6 +444,12 @@ Identity test: `packages/core/src/kesherd-port-records.test.ts` (with `KESHERD_B
 - **The asset records** (K53, `POST /api/bank/records`, `port/asset_records.rs`): the generated assets behind
   `GET /api/bank`, with their files' sizes and only the members the bank uses; the app orders them.
 
+## Work moved into kesherd: PC Health's folder walks (K81)
+Read-only, asked only while `kesherd.enabled` is on; the app walks whatever is not answered. Identity test:
+`packages/core/src/kesherd-folder-sizes.test.ts` (with `KESHERD_BIN`).
+- **The health reading** (`POST /api/pc-health/sizes`, `port/folder_sizes.rs`): KesherAI's data folders and the
+  temporary folder, 4 walks at once. The app names them with its own limits; a walk that meets one comes back `null`.
+
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
 1 s up to 60 s), given up on after a crash loop, left alone after a clean exit. `/v1/status` then shows its real

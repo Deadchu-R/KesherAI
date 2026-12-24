@@ -132,15 +132,25 @@ export async function readHealth(o: {
   extra?: Array<{ name: string; path: string }>;
   /** Whether the low-space guard has paused the agents. */
   agentsPaused?: boolean;
+  /** The folders counted elsewhere (kesherd); `null` for one to walk here, undefined to walk them all. */
+  sizes?: (dirs: Array<{ path: string; maxEntries: number; maxMs: number }>) => Promise<Array<number | null> | undefined>;
   guard?: { system: { ramUsed: number; ramTotal: number; cpu: number; cpuTemp?: number }; cards: Array<{ name: string; temp: number; memUsed: number; memTotal: number }> };
 }): Promise<HealthReading> {
   const win = platform() === "win32";
   const top = await readdir(o.dataRoot, { withFileTypes: true }).catch(() => []);
   const folders = [...top.filter((e) => e.isDirectory()).map((e) => ({ name: e.name, path: join(o.dataRoot, e.name) })), ...(o.extra ?? []).filter((f) => existsSync(f.path))];
+  // KesherAI's folders, then the temporary one.
+  const walks = [...folders.map((f) => ({ ...f, maxEntries: 60_000, maxMs: 4000 })), { name: "temp", path: tmpdir(), maxEntries: 40_000, maxMs: 3000 }];
+  const counted = Promise.resolve(o.sizes?.(walks.map(({ path, maxEntries, maxMs }) => ({ path, maxEntries, maxMs }))));
+  const sizeOf = async (i: number): Promise<FolderSize> => {
+    const { name, path, maxEntries, maxMs } = walks[i]!;
+    const bytes = (await counted)?.[i];
+    return typeof bytes === "number" ? { name, path, bytes } : folderSize(name, path, maxEntries, maxMs);
+  };
   const [d, kesher, temp, startup, restart] = await Promise.all([
     drives(),
-    Promise.all(folders.map((f) => folderSize(f.name, f.path))),
-    folderSize("temp", tmpdir(), 40_000, 3000),
+    Promise.all(folders.map((_, i) => sizeOf(i))),
+    sizeOf(folders.length),
     startupApps(),
     win ? run("reg", ["query", "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\WindowsUpdate\\Auto Update\\RebootRequired"]) : Promise.resolve({ code: 1, out: "" }),
   ]);

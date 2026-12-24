@@ -1,0 +1,52 @@
+/** The identity check of PC Health's folder walks in kesherd. */
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { folderSizesFromKesherd } from "./kesherd-folder-sizes.js";
+import { folderSize } from "./pc-health.js";
+
+const TOKEN = "test-token-0123456789";
+/** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
+const skip = !process.env.KESHERD_BIN;
+
+/** A folder with a tree in it, a running kesherd, and the settings of an app that asks it. */
+async function setup(t: TestContext) {
+  const dir = await mkdtemp(join(tmpdir(), "kesherd-sizes "));
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as { port: number };
+  server.close();
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  t.after(async () => {
+    child.kill();
+    await rm(dir, { recursive: true, force: true });
+  });
+  const url = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 100; i++) {
+    if (await fetch(`${url}/v1/health`, { headers: { authorization: `Bearer ${TOKEN}` } }).then((r) => r.ok, () => false)) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  await mkdir(join(dir, "tree", "תיקייה", "deeper"), { recursive: true });
+  await mkdir(join(dir, "outside"));
+  await writeFile(join(dir, "outside", "big"), "x".repeat(5000));
+  await writeFile(join(dir, "tree", "a.txt"), "x".repeat(10));
+  await writeFile(join(dir, "tree", "תיקייה", "b"), "x".repeat(200));
+  await writeFile(join(dir, "tree", "תיקייה", "deeper", "c"), "x".repeat(3000));
+  // A junction needs no rights on Windows.
+  await symlink(join(dir, "outside"), join(dir, "tree", "link"), "junction");
+  const s = { config: { kesherd: { enabled: true } }, paths: { root: dir }, kesherd: { target: () => ({ url, token: TOKEN }) } } as never;
+  return { dir, s };
+}
+
+test("PC Health's folder sizes: kesherd counts as the app does", { skip }, async (t) => {
+  const { dir, s } = await setup(t);
+  const paths = [join(dir, "tree"), join(dir, "outside"), join(dir, "missing")];
+  const sizes = await folderSizesFromKesherd("/api/pc-health/sizes", paths.map((path) => ({ path, maxEntries: 60_000, maxMs: 4000 })), s, 6000);
+  assert.deepEqual(sizes, await Promise.all(paths.map(async (p) => (await folderSize("x", p)).bytes)));
+  // A walk that meets its limit is left to the app.
+  assert.deepEqual(await folderSizesFromKesherd("/api/pc-health/sizes", [{ path: paths[0], maxEntries: 1, maxMs: 4000 }], s, 6000), [null]);
+});

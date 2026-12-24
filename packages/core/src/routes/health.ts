@@ -22,6 +22,7 @@ import { isRecord, readJsonOr, writeJsonAtomic } from "../safe-json.js";
 import { fixActions, liveUse, parseGpuApps, processParent, runFixes, type FixContext } from "../pc-fix.js";
 import { waitForNoGame } from "../game-signal.js";
 import { kesherdTarget, probeKesherd } from "../kesherd-probe.js";
+import { folderSizesFromKesherd } from "../kesherd-folder-sizes.js";
 
 /** What runs on the PC now, for the health screen (the phone shows it): counts, and the running tasks' titles. */
 export interface RunningNow {
@@ -54,7 +55,8 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   const read = async (fresh: boolean): Promise<HealthReading> => {
     if (!fresh && last && Date.now() - last.at < 60_000) return last.reading;
     // One reading at a time (walking folders takes a few seconds).
-    reading ??= readHealth({ dataRoot: s.paths.root, guard: s.guard.status(), agentsPaused: s.driveGuard?.paused === true })
+    // The folder walks in kesherd when it is on.
+    reading ??= readHealth({ dataRoot: s.paths.root, guard: s.guard.status(), agentsPaused: s.driveGuard?.paused === true, sizes: (dirs) => folderSizesFromKesherd("/api/pc-health/sizes", dirs, s, 6000) })
       .then((r) => {
         last = { at: Date.now(), reading: r };
         return r;
