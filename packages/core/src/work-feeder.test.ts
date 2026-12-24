@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type InboxState, type InboxTaskView, workListLines } from "@kesher/shared";
+import { type ExecutorRoom, FAILOVER_DEFAULTS, type FailoverTask, type InboxState, type InboxTaskView, pickFailover, pickHandoff, workListLines } from "@kesher/shared";
 import { INBOX_DEFAULTS } from "./task-inbox.js";
-import { FEED, type FeedLane, type FeedPick, itemAfter, itemKey, kesherdRows, lanesOf, pathsOutside, planFeed, READY_FILE, readyTasks, SPLIT_ID, WorkFeeder } from "./work-feeder.js";
+import { FEED, feedAddInput, feederOn, type FeedLane, type FeedPick, itemAfter, itemKey, kesherdRows, lanesOf, pathsOutside, planFeed, READY_FILE, readyTasks, SPLIT_ID, WorkFeeder, type WorkFeederDeps } from "./work-feeder.js";
 
 const LIST = [
   "## 16 – Rust port work items",
@@ -125,7 +125,7 @@ async function rig(o: { tasks?: Array<Partial<InboxTaskView>>; workList?: string
   const added: FeedPick[] = [];
   const notes: string[] = [];
   const s = state(o.tasks);
-  const make = (file = o.file) =>
+  const make = (file = o.file, over: Partial<WorkFeederDeps> = {}) =>
     new WorkFeeder({
       ...(file ? { file } : {}), now: () => clock.now, enabled: () => o.enabled !== false, state: async () => s,
       docs: async () => ({ ...(o.workList === undefined ? { workList: LIST } : o.workList ? { workList: o.workList } : {}), kesherd: o.kesherd ?? KESHERD }),
@@ -137,6 +137,7 @@ async function rig(o: { tasks?: Array<Partial<InboxTaskView>>; workList?: string
       },
       busyTitles: async () => o.cloud ?? [],
       notify: (n) => void notes.push(n.title),
+      ...over,
     });
   return { clock, added, notes, s, make };
 }
@@ -162,7 +163,7 @@ test("feeder: nothing ready and an agent free: one split task, only into the rea
   r.s.tasks.length = 0;
   assert.equal(await f.tick(), 0);
   r.clock.now += FEED.splitMs;
-  assert.equal(await f.tick(), 1);
+  assert.equal(await f.tick(), 0, "the same items are never split twice");
 });
 
 test("feeder: agents idle with nothing ready: the owner is told once, after ten minutes, with the reasons", async () => {
@@ -209,4 +210,75 @@ test("feeder: when the lead's last cloud agent ends, the owner is told once", as
   await f.tick();
   await f.tick();
   assert.deepEqual(r.notes, ["☁ כל סוכני הענן סיימו / All cloud agents ended"]);
+});
+
+test("feeder: what needs the owner, a key, a download or a release is never handed out", () => {
+  const lanes = [lane("codex", 9), lane("claude", 9)];
+  for (const need of ["with an API key", "after you download the model", "with npm install of a package", "then release it", "once approved", "and the owner decides the colours", "with a new dependency", "להוריד את הקובץ"]) {
+    const r = planFeed({ ...base, lanes, workList: LIST.replace("one module for each page", `one module for each page ${need}`), ready: `## Tasks\n\n### RT-7: A small job here\nSize S\nDo it ${need}.\n` });
+    assert.ok(!r.picks.some((p) => p.itemId === "RT-7" || /K2:/.test(p.title)), need);
+    assert.ok(!r.split.some((x) => /K2:/.test(x)), need);
+  }
+});
+
+test("feeder: private data goes only to Claude Code", () => {
+  const holdsPrivate = (t: string) => t.includes("each page");
+  assert.deepEqual(names(planFeed({ ...base, holdsPrivate, lanes: [lane("codex", 5), lane("claude", 1)] }).picks).slice(0, 2), ["K2>claude", "K4>codex"]);
+  assert.equal(planFeed({ ...base, holdsPrivate, lanes: [lane("codex", 5)] }).picks.some((p) => /K2:/.test(p.title)), false);
+});
+
+test("feeder: a fed task can never be moved by itself to Antigravity or a local model", () => {
+  const input = feedAddInput({ itemId: "w-1", executor: "codex", title: "t", goal: "g", category: "redesign", size: "S" });
+  assert.deepEqual([input.risk, input.executor], ["medium", "codex"]);
+  const out: ExecutorRoom = { open: false, reason: "out" };
+  const rooms = { codex: out, ghostcli: out, opencode: out, "gemini-code": { open: true }, local: { open: true }, antigravity: { open: true, needsTap: true } };
+  const task: FailoverTask = { size: "S", risk: "medium", status: "waiting", executor: "codex", runBy: "codex", relayOk: true, trainOk: true, sensitive: false };
+  assert.equal(pickFailover(task, rooms, FAILOVER_DEFAULTS).action, "stay");
+  assert.equal(pickHandoff(task, rooms, FAILOVER_DEFAULTS, []), undefined);
+});
+
+test("feeder: its own switch, the work loop's, pause, the inbox and the hours each stop it", () => {
+  const on = { enabled: true, paused: false, repo: "E:/x" };
+  const noon = new Date(2026, 11, 24, 12);
+  assert.equal(feederOn(on, noon), true);
+  for (const off of [{ enabled: false }, { paused: true }, { loop: false }, { feeder: false }, { repo: "" }, { autonomousHours: { enabled: true, from: "23:00", to: "08:00" } }]) assert.equal(feederOn({ ...on, ...off }, noon), false, JSON.stringify(off));
+});
+
+test("feeder: with the project's drive gone nothing is read or made, and the owner is told once", async () => {
+  const r = await rig();
+  let there = false;
+  const f = r.make(undefined, { projectThere: () => there });
+  await f.tick();
+  await f.tick();
+  assert.deepEqual([r.added.length, r.notes.length], [0, 1]);
+  there = true;
+  assert.equal(await f.tick(), 3);
+});
+
+test("feeder: an add that fails for another reason than the task keeps the item for later; a refused one does not", async () => {
+  const fail = (code?: number) => async () => {
+    throw Object.assign(new Error("no"), code ? { code } : {});
+  };
+  const file = join(await mkdtemp(join(tmpdir(), "kesher-feeder-")), "f.json");
+  const r = await rig({ file });
+  assert.equal(await r.make(file, { add: fail() }).tick(), 0);
+  assert.equal(await r.make(file).tick(), 3, "nothing was used up");
+  const s = await rig();
+  const g = s.make(undefined, { add: fail(400) });
+  await g.tick();
+  await g.tick();
+  assert.equal(s.added.length, 0);
+});
+
+test("feeder: failed split tasks count for the stop too", async () => {
+  const rows = Array.from({ length: 48 }, (_, n) => `- ⬜ cat 16 A loose note number ${n} about the pictures.`).join("\n");
+  const r = await rig({ workList: `## 16 – Rust\n${rows}` });
+  const f = r.make();
+  for (let n = 0; n < FEED.brake; n++) {
+    assert.equal(await f.tick(), 1);
+    Object.assign(r.s.tasks.at(-1)!, { status: "failed", endedAt: r.clock.now });
+    r.clock.now += FEED.splitMs;
+  }
+  assert.equal(await f.tick(), 0);
+  assert.match(r.notes.at(-1)!, /Feeding stopped/);
 });
