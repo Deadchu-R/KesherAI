@@ -162,6 +162,18 @@
       "maxMessageBytes": 4096
     },
     {
+      "id": "game-engines",
+      "method": "GET",
+      "path": "/v1/game-engines",
+      "doc": "The editors of one engine (godot, unity or unreal) installed on this computer, newest first; read-only, it starts nothing but Windows' reg query. The other two lists are empty. No path is taken: kesherd looks where the app looks. Unreal is looked for on Windows only, without folders the user pointed to.",
+      "query": { "engine": "string" },
+      "response": {
+        "godot": [{ "path": "string", "csharp": "boolean", "version": "string" }],
+        "unity": [{ "version": "string", "exePath": "string" }],
+        "unreal": [{ "version": "string", "path": "string", "kind": "string" }]
+      }
+    },
+    {
       "id": "lsp-close",
       "method": "POST",
       "path": "/v1/lsp/close",

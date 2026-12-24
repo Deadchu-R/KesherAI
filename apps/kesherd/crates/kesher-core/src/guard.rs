@@ -80,6 +80,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     // The download list. A destination in a request is only kept as text; the queue itself asks `may_queue` before it
     // writes one, and leaves every other to the app.
     ("POST", "/v1/downloads", &[]),
+    // Engines installed here: kesherd looks in its own places.
+    ("GET", "/v1/game-engines", &[]),
     ("GET", "/v1/folder-search", &[Query("root")]),
     ("GET", "/v1/code-search", &[Query("root")]),
     ("GET", "/v1/code-intel", &[Query("root"), Query("under")]),

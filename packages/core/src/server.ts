@@ -26,6 +26,8 @@ import { inboxEta } from "./hub-connector.js";
 import type { SessionsUsage } from "./claude-sessions-usage.js";
 import { kesherdDownloader } from "./kesherd-download.js";
 import { KesherdDownloads } from "./kesherd-downloads.js";
+import { godotEditorsInKesherd, unrealEnginesInKesherd } from "./kesherd-engines.js";
+import { setEngineFinder } from "./unreal-install.js";
 import { KesherdVoice } from "./kesherd-voice.js";
 import { askClosedChat } from "./kesherd-closed-chat.js";
 import { askKesherdFor } from "./kesherd-port.js";
@@ -2073,6 +2075,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   });
   app.addHook("onClose", async () => pcAlive.stop());
   const stopKesherdRoots = keepKesherdRoots(services);
+  godot.finder = () => godotEditorsInKesherd(services);
+  setEngineFinder(() => unrealEnginesInKesherd(services));
+  app.addHook("onClose", async () => setEngineFinder(undefined));
   app.addHook("onClose", async () => stopKesherdRoots());
   app.addHook("onClose", async () => services.cpuModels?.stop());
   app.addHook("onClose", async () => dispatchEngine.stop());

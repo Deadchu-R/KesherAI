@@ -139,7 +139,8 @@ export async function askKesherdBytes(path: string, dataDir: string, o: KesherdP
 }
 
 /** The services a route asks kesherd with. */
-type KesherdServices = Pick<KesherServices, "config" | "paths" | "kesherd">;
+/** What a request to kesherd needs of the services. */
+export type KesherdServices = Pick<KesherServices, "config" | "paths" | "kesherd">;
 
 const options = (s: KesherdServices): KesherdPortOptions => ({ enabled: true, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) });
 
