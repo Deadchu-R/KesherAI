@@ -19,8 +19,9 @@ import { basename, dirname, isAbsolute, join, parse as parsePath, resolve as res
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { LightJobs, worthRewriting } from "./light-model.js";
-import { AgentSession, STOP_LEFT_BEHIND_NOTE, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
+import { AgentSession, STOP_LEFT_BEHIND_NOTE, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember, type TurnDelegate } from "@kesher/agent";
 import { kesherdTarget } from "./kesherd-probe.js";
+import { kesherdTurns } from "./kesherd-turns.js";
 import { kesherdCodeIntel, kesherdCodeSearch, withFastSearch } from "./kesherd-search.js";
 import { detectHardwareCached } from "@kesher/downloads";
 import { stuckMinutes, stuckResumePrompt, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type RerouteReason, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
@@ -307,6 +308,23 @@ export class ConversationManager {
       // Under the answer: a grey note that the critic checked it (and changed it, or found it fine).
       onChecked: ({ revised }) => this.sessions.get(chatId)?.note(revised ? "Checked by a critic: the answer was corrected." : "Checked by a critic: no problems found."),
     }, () => debateOn(this.deps.library.summary(chatId)?.debate, cfg().on));
+  }
+
+  /** Where this chat's turn may run besides here: kesherd, when nothing wraps the plain model call. */
+  private kesherdDelegate(chatId: string, modelId: string, params?: PersonaParams): TurnDelegate | undefined {
+    if (this.deps.config.kesherd?.enabled !== true || this.reroutes.has(chatId)) return undefined;
+    // Effort calibration and debate wrap the model call in the app (withEffort, withDebate).
+    if (this.deps.config.effortCalibration.on || debateOn(this.deps.library.summary(chatId)?.debate, this.deps.config.debate.on)) return undefined;
+    const current = this.sessions.get(chatId)?.info().modelId ?? modelId;
+    return kesherdTurns({
+      enabled: true,
+      target: kesherdTarget(this.deps.config.kesherd, process.env),
+      ...(this.deps.kesherd ? { link: this.deps.kesherd } : {}),
+      registry: this.deps.registry,
+      modelId: current,
+      ...(params ? { params } : {}),
+      thinking: () => this.deps.library.summary(chatId)?.thinking ?? "off",
+    });
   }
 
   private freeOpts(id: string): { noCloud: () => boolean; fallback: () => ModelTurn | undefined; unattended: () => boolean; gone: (failed: string) => Promise<ModelTurn | undefined>; redirect: () => ModelTurn | undefined; offer: (reason: RerouteReason) => void } {
@@ -1205,6 +1223,8 @@ export class ConversationManager {
       messages: conversation.messages,
       events: conversation.events,
       onChange: () => this.scheduleSave(id),
+      // Behind kesherd.enabled: a local model's turn may run its loop in kesherd (kesherd-turns.ts).
+      delegate: () => this.kesherdDelegate(id, conversation.modelId, this.deps.personas?.get(conversation.personaId)?.params),
       // Each run's earlier files, for "Undo all" on its receipt (after a restart too).
       ...(this.deps.undoDir ? { undoStore: fileUndoStore(this.deps.undoDir, id) } : {}),
       // Cloud models read far more than a 16k-context local model.

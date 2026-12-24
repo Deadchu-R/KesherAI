@@ -1,0 +1,116 @@
+/**
+ * A chat's turn run by kesherd with a local model (design D5 stage D, docs/KESHERD.md "Chat turns"): kesherd asks the
+ * engine and decides what happens next; the session keeps the chat and runs every tool itself (agent
+ * delegated-turn.ts). Only behind `kesherd.enabled`, only for a llama.cpp engine on this computer. Anything it cannot
+ * use is undefined, and the session runs the turn itself.
+ */
+import type { DelegatedItem, DelegatedLink, TurnDelegate } from "@kesher/agent";
+import { OpenAICompatibleProvider, type ProviderRegistry, type ProviderToolChatRequest } from "@kesher/providers";
+import type { ThinkingLevel } from "@kesher/shared";
+import { isLoopbackUrl, pickKesherd, type KesherdLink, type KesherdTarget } from "./kesherd-probe.js";
+import { toolRequestFor } from "./model-turn.js";
+import type { PersonaParams } from "./personas.js";
+
+/** What a turn in kesherd needs. */
+export interface KesherdTurnOptions {
+  enabled: boolean;
+  target: KesherdTarget;
+  link?: KesherdLink;
+  registry: ProviderRegistry;
+  modelId: string;
+  params?: PersonaParams;
+  /** The chat's thinking level. */
+  thinking?: () => ThinkingLevel | undefined;
+  fetch?: typeof fetch;
+}
+
+/** Each wait for the turn's next items, inside the request's limit. */
+const WAIT_SECONDS = 4;
+const TIMEOUT_MS = 15_000;
+
+/** One POST to kesherd; its JSON, or undefined. */
+async function post(o: KesherdTurnOptions, path: string, body: unknown, stop?: AbortSignal): Promise<Record<string, unknown> | undefined> {
+  try {
+    const { target } = await pickKesherd(o.target, o.link);
+    if (!target.token || !isLoopbackUrl(target.url)) return undefined;
+    const r = await (o.fetch ?? fetch)(new URL(`${target.url.replace(/\/+$/, "")}${path}`), {
+      method: "POST",
+      headers: { authorization: `Bearer ${target.token}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+      redirect: "error",
+      signal: stop ? AbortSignal.any([stop, AbortSignal.timeout(TIMEOUT_MS)]) : AbortSignal.timeout(TIMEOUT_MS),
+    });
+    if (r.status !== 200) {
+      await r.body?.cancel();
+      return undefined;
+    }
+    return (await r.json()) as Record<string, unknown>;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Where the chat's next turn may run.
+ *
+ * @param o - Whether and where kesherd runs, and the chat's model.
+ * @returns The delegate; undefined when this turn runs in the app (kesherd off, not a llama.cpp engine here).
+ */
+export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
+  if (!o.enabled) return undefined;
+  let found: { provider: OpenAICompatibleProvider; providerModelId: string };
+  try {
+    const { provider, providerModelId } = o.registry.resolve(o.modelId);
+    if (!(provider instanceof OpenAICompatibleProvider)) return undefined;
+    found = { provider, providerModelId };
+  } catch {
+    return undefined;
+  }
+  const { provider, providerModelId } = found;
+  const engine = provider.localEndpoint();
+  if (!engine) return undefined;
+  let held: (() => void) | undefined;
+  const release = () => {
+    held?.();
+    held = undefined;
+  };
+  return {
+    release,
+    async start(spec) {
+      const started = await post(o, "/v1/turns", { ...spec, port: engine.port, ...(engine.apiKey ? { apiKey: engine.apiKey } : {}) });
+      if (typeof started?.turn !== "number" || typeof started.key !== "string") return undefined;
+      const at = { turn: started.turn, key: started.key };
+      let ended = false;
+      // Stop must not wait for the poll that is in flight.
+      const stopped = new AbortController();
+      const link: DelegatedLink = {
+        async next(answer) {
+          let send = answer;
+          while (!ended) {
+            const got = await post(o, "/v1/turns/next", { ...at, wait: WAIT_SECONDS, ...(send === undefined ? {} : { answer: send }) }, stopped.signal);
+            send = undefined;
+            if (!got || !Array.isArray(got.items)) return undefined;
+            ended = got.ended === true;
+            if (got.items.length) return got.items as DelegatedItem[];
+          }
+          return undefined;
+        },
+        cancel() {
+          if (!ended) void post(o, "/v1/turns/cancel", at);
+          ended = true;
+          stopped.abort();
+        },
+      };
+      return link;
+    },
+    async prepare(messages, tools, signal) {
+      release();
+      held = await o.registry.enter(provider.id, signal);
+      const now = provider.localEndpoint();
+      // The engine moved (restarted on another port) since the turn started: the app's own loop takes it from here.
+      if (!now || now.port !== engine.port) return undefined;
+      const request: ProviderToolChatRequest = toolRequestFor(provider.id, providerModelId, provider.location, { messages, tools }, o.params, "main", o.thinking?.());
+      return { request, llama: now.llama };
+    },
+  };
+}

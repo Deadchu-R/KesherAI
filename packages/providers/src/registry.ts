@@ -84,6 +84,21 @@ export class ProviderRegistry {
   }
 
   /** Wraps a local provider so its work passes the gate (read at call time). */
+  /**
+   * The same wait a call through a local provider makes (the engine loading the model, its turn on the card), for a
+   * call made outside the app (kesherd running a chat turn).
+   *
+   * @param id - Provider id.
+   * @param signal - Gives the wait up.
+   * @returns Call when the model call ended.
+   */
+  async enter(id: string, signal?: AbortSignal): Promise<() => void> {
+    const gate = this.providers.get(id)?.provider.location === "local" ? this.gate : undefined;
+    if (!gate) return () => undefined;
+    await gate.before(id, signal);
+    return () => gate.after(id);
+  }
+
   private gated(provider: Provider): Provider {
     return new Proxy(provider, {
       get: (target, prop, receiver) => {

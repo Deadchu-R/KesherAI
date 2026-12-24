@@ -6,8 +6,8 @@
 import { isModelGone, markModelGone } from "./model-gone.js";
 import type { PersonaParams } from "./personas.js";
 import { type ModelTurn } from "@kesher/agent";
-import { OTHER_SCRIPTS_BIAS, type RerouteReason, isReasoningModel, samplingFor, thinkingLevels, type ModelLoadSettings, type ThinkingLevel } from "@kesher/shared";
-import type { ProviderRegistry, SlotKind } from "@kesher/providers";
+import { OTHER_SCRIPTS_BIAS, type RerouteReason, isReasoningModel, samplingFor, thinkingLevels, type ModelLoadSettings, type ModelLocation, type ThinkingLevel } from "@kesher/shared";
+import type { ProviderRegistry, ProviderToolChatRequest, SlotKind } from "@kesher/providers";
 import { isFreeCloudModel } from "./free-cloud.js";
 import { isOutOfMemory, watchFirstWord } from "./reroute-offer.js";
 import { guardMessages } from "./privacy-guard.js";
@@ -141,24 +141,40 @@ export function modelTurnFor(registry: ProviderRegistry, modelId: string, params
   };
 }
 
+/**
+ * The request a provider with tool calling gets for one turn: the model's sampling preset, a persona's own settings,
+ * thinking, and the other-alphabets bias for a Hebrew answer. Also what kesherd sends when it runs the turn.
+ *
+ * @param providerId - The provider's id.
+ * @param providerModelId - The model's name there.
+ * @param location - Where it runs.
+ * @param req - The turn's messages, tools and limits.
+ * @param params - A persona's sampling settings, if any.
+ * @param slotKind - Who asks.
+ * @param level - The chat's thinking level.
+ * @returns The request.
+ */
+export function toolRequestFor(providerId: string, providerModelId: string, location: ModelLocation, req: Parameters<ModelTurn>[0], params?: PersonaParams, slotKind?: SlotKind, level?: ThinkingLevel): ProviderToolChatRequest {
+  // A persona's own settings (temperature, top_p, stop), when it has them.
+  const sampling = { ...(params?.temperature !== undefined ? { temperature: params.temperature } : {}), ...(params?.topP !== undefined ? { topP: params.topP } : {}), ...(params?.stop?.length ? { stop: params.stop } : {}) };
+  // A Hebrew answer from a local llama.cpp model: other alphabets made unlikely (language confusion).
+  // KesherAI's own note lines (the date, the language reminder) are English and do not count (agent session.ts).
+  const said = ([...req.messages].reverse().find((m) => m.role === "user")?.content ?? "").replace(/\[KesherAI\][^\n]*/g, "");
+  const he = (said.match(/[\u0590-\u05FF]/g) ?? []).length;
+  const hebrew = providerId === "llamacpp" && he >= 2 && he >= (said.match(/[A-Za-z]/g) ?? []).length;
+  // Only for a local model the menu offers levels for (a cloud model or an unknown family is left as it is).
+  const thinking = level && thinkingLevels(providerId, providerModelId, location).includes(level) ? level : undefined;
+  // The vendor's sampling for this family (local llama.cpp only; a persona's or the user's own settings win).
+  const preset = providerId === "llamacpp" ? samplingFor(providerModelId, { agent: req.tools.length > 0, thinking: thinking ? thinking !== "off" : isReasoningModel(providerModelId) }, settingsOf?.(`${providerModelId.replace(/\.gguf$/i, "")}.gguf`), params) : {};
+  return { providerModelId, messages: req.messages, tools: req.tools, ...preset, ...sampling, ...(providerId === "llamacpp" ? { maxTokens: req.maxTokens ?? LOCAL_TURN_MAX_TOKENS } : req.maxTokens ? { maxTokens: req.maxTokens } : {}), ...(hebrew ? { logitBias: OTHER_SCRIPTS_BIAS } : {}), ...(slotKind ? { slotKind } : {}), ...(thinking ? { thinking } : {}), ...(req.jsonSchema ? { jsonSchema: req.jsonSchema } : {}), ...(req.thinkingBudget ? { thinkingBudget: req.thinkingBudget } : {}), ...(req.temperature !== undefined ? { temperature: req.temperature } : {}) };
+}
+
 function rawTurnFor(registry: ProviderRegistry, modelId: string, params?: PersonaParams, slotKind?: SlotKind, thinkingOf?: () => ThinkingLevel | undefined): ModelTurn {
   return async (req, signal, onText) => {
     const { provider, providerModelId } = registry.resolve(modelId);
     // A persona's own settings (temperature, top_p, stop), when it has them.
     const sampling = { ...(params?.temperature !== undefined ? { temperature: params.temperature } : {}), ...(params?.topP !== undefined ? { topP: params.topP } : {}), ...(params?.stop?.length ? { stop: params.stop } : {}) };
-    if (provider.chatWithTools) {
-      // A Hebrew answer from a local llama.cpp model: other alphabets made unlikely (language confusion).
-      // KesherAI's own note lines (the date, the language reminder) are English and do not count (agent session.ts).
-      const said = ([...req.messages].reverse().find((m) => m.role === "user")?.content ?? "").replace(/\[KesherAI\][^\n]*/g, "");
-      const he = (said.match(/[\u0590-\u05FF]/g) ?? []).length;
-      const hebrew = provider.id === "llamacpp" && he >= 2 && he >= (said.match(/[A-Za-z]/g) ?? []).length;
-      // Only for a local model the menu offers levels for (a cloud model or an unknown family is left as it is).
-      const level = thinkingOf?.();
-      const thinking = level && thinkingLevels(provider.id, providerModelId, provider.location).includes(level) ? level : undefined;
-      // The vendor's sampling for this family (local llama.cpp only; a persona's or the user's own settings win).
-      const preset = provider.id === "llamacpp" ? samplingFor(providerModelId, { agent: req.tools.length > 0, thinking: thinking ? thinking !== "off" : isReasoningModel(providerModelId) }, settingsOf?.(`${providerModelId.replace(/\.gguf$/i, "")}.gguf`), params) : {};
-      return provider.chatWithTools({ providerModelId, messages: req.messages, tools: req.tools, ...preset, ...sampling, ...(provider.id === "llamacpp" ? { maxTokens: req.maxTokens ?? LOCAL_TURN_MAX_TOKENS } : req.maxTokens ? { maxTokens: req.maxTokens } : {}), ...(hebrew ? { logitBias: OTHER_SCRIPTS_BIAS } : {}), ...(slotKind ? { slotKind } : {}), ...(thinking ? { thinking } : {}), ...(req.jsonSchema ? { jsonSchema: req.jsonSchema } : {}), ...(req.thinkingBudget ? { thinkingBudget: req.thinkingBudget } : {}), ...(req.temperature !== undefined ? { temperature: req.temperature } : {}) }, signal, onText);
-    }
+    if (provider.chatWithTools) return provider.chatWithTools(toolRequestFor(provider.id, providerModelId, provider.location, req, params, slotKind, thinkingOf?.()), signal, onText);
     if (!provider.chat) throw new Error(`${modelId} is not a chat model.`);
     let text = "";
     const messages = req.messages
