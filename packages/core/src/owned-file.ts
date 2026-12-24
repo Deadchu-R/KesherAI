@@ -13,7 +13,7 @@ import { withFileLock, writeDurable } from "./store-lock.js";
 const MAX_SENT = 1_000_000;
 
 /** The names kesherd knows (port/store_file.rs); each is one fixed file in the data folder. */
-export type OwnedName = "memory" | "personas" | `study-${"goal" | "prefs" | "grades" | "timetable" | "energy" | "activity" | "recordings" | "removed" | "plans"}`;
+export type OwnedName = "memory" | "personas" | "journal-settings" | "journal-entities" | `study-${"goal" | "prefs" | "grades" | "timetable" | "energy" | "activity" | "recordings" | "removed" | "plans"}`;
 
 /** A change: the file's new text (none: leave it) and what the caller gets. */
 export interface FileChange<T> {

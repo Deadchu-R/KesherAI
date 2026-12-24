@@ -5,6 +5,7 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import { Journal } from "./journal.js";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 import { MemoryStore } from "./memory-store.js";
 import { OwnedFile, type OwnedName } from "./owned-file.js";
@@ -144,6 +145,16 @@ test("owned files: kesherd and the app write one file at once and lose nothing",
   assert.deepEqual([(await alone.goal()).remind, (await alone.recordingSettings()).keep, (await alone.energy()) !== undefined], ["18:00", false, true]);
   assert.equal((await new StudyPlans(join(dir, "study", "plans.json")).list()).length, 1);
   if (process.platform !== "win32") assert.equal((await stat(join(dir, "study", "_grades.json"))).mode & 0o777, 0o600);
+
+  // The journal's settings file: kesherd writes it; the app alone reads the same.
+  await mkdir(join(dir, "journal"));
+  const journal = new Journal(join(dir, "journal"), () => undefined);
+  journal.useKesherd(options(port, { fetch: counted }));
+  wrote = 0;
+  await journal.update({ phone: true });
+  assert.equal(wrote, 1);
+  assert.equal(JSON.parse(await readFile(join(dir, "journal", "settings.json"), "utf8")).phone, true);
+  journal.close();
 
   // kesherd stops: the app carries on.
   child.kill();
