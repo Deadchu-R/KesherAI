@@ -547,7 +547,8 @@ in both, so the sums overlap). In order:
 
 1. **D5, "kesherd may run it": 202 h in 52 rows.** The one decision that matters. It can be given one kind at a time
    (as `/v1/pty` was; each kind that runs a program or writes files needs its own yes):
-   - *Programs and jobs* (engines, ComfyUI, downloads, installs, builds, LSP, voice, training):
+   - **Downloads: yes (the owner, 24.12)**, and only downloads ("The download run").
+   - *Programs and jobs* (engines, ComfyUI, installs, builds, LSP, voice, training):
      **69.5 h** (K42, K61, K62, K63, K64, K65, K66, K67, K68, K71, K74, K75, K76, K77, K78, K101). Question: may kesherd start, stop and watch these programs, with the
      command lines the app builds today?
    - *Chats and model turns* (running turns, approvals, live chats, courses): **46 h** (K36, K37, K38, K39, K40, K46, K47, K48, K55, K91, K93).
@@ -1053,6 +1054,8 @@ number is unknown (404) and the app does the work itself. At most 4 run at once;
 - **Cancel:** `POST /v1/runs/cancel` with `{"run": <n>}`. The work sees the flag between its steps and the run ends
   `cancelled`, without a result. The app cancels a run it gives up on.
 
+**Sixth kind, `download`**: see "The download run" below.
+
 **Order:** read-only scans (model folders, K80's file parts), then downloads and install jobs, then programs
 (K61 to K68, K75, K78), then the running chats (K36 to K40).
 
@@ -1089,6 +1092,33 @@ screenshots and videos of 300 MB and more). The cards are built in the app. Fixe
 300,000 entries, 8 folders deep, 20,000 answered files. The person's "Cancel" keeps what was found:
 `POST /v1/runs/cancel` takes `"partial": true`, which ends such a run early with its result. The skip and tag rules are
 held to the TypeScript's by `drive-walk-cases.json`, read by both test suites.
+
+### The download run (the one kind that runs a program)
+**The owner approved on 24.12 one program kind for kesherd's runs: downloads.** No other program execution is
+approved (no engines, installs, builds or training): those stay in TypeScript until each gets its own yes.
+
+`{"kind": "download", "url", "root", "path", "sha256"?, "size"?}` (`kesher-core::download`). Behind `kesherd.enabled`
+(off by default); `packages/core/src/kesherd-download.ts` asks, and `DownloadManager` fetches the file itself on
+anything but `done`.
+- **The program:** the system's `curl` (`/usr/bin/curl`, `%SystemRoot%\System32\curl.exe`), never looked up on `PATH`,
+  with a fixed argument list, no shell and an emptied environment (on Windows only `SystemRoot`). `-q` (no `.curlrc`),
+  `--proto =https`, no `--location`, no `--insecure`. It is only the TLS pipe: kesherd reads its output and writes the
+  file, so no TLS or other crate was added. Without curl: 503.
+- **Addresses:** `https`, written plainly (no user, port, dot segments), of the app's catalogs: `huggingface.co/…/resolve/…`,
+  the GitHub releases the app uses (llama.cpp, whisper.cpp, stable-diffusion.cpp, uv, Real-ESRGAN, sherpa-onnx,
+  cloudflared, FFmpeg-Builds) and ComfyUI's tag zips, `registry.npmjs.org`, `nodejs.org/dist`. At most 5 redirects, each
+  checked by kesherd and only to the same service's hosts.
+- **Destination:** `root` is `engines`, `models`, `comfy-models` or `heavy-models` (the app's data folder, taken from
+  kesherd's own `<data>/kesherd`, and the folders `config.json` names); `path` is plain names inside it. A link that
+  leads outside is refused, and an existing file is never replaced.
+- **Checks:** the SHA-256 when the app would check it; at most the named size plus 10% and 64 MiB (8 GiB unnamed,
+  200 GiB at most); a body needs a length or chunks. The bytes go to `<dest>.<pid>.kpart`, renamed when all passed.
+- **Stop:** cancel kills curl. A cut or cancelled download leaves what arrived as `<dest>.part`, which the app resumes.
+- **Stays in TypeScript:** a request with a token (Hugging Face; it would show in the process list), a speed limit or
+  a busy PC, big files in parts, resuming, CivitAI (its file hosts cannot be listed), and the app's update downloads.
+- **The risk:** whoever has the token can put a new file from those public hosts (where anyone can publish a model or a
+  package) into those folders. kesherd does not run it and marks nothing executable.
+- **Differences from the app's download:** no proxy, and curl's own trust store (Windows: the system's).
 
 ## Route event-loop stalls (K4)
 
