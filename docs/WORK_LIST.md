@@ -141,6 +141,7 @@ Built 24.12 (not released; typecheck, lint and budgets pass; no live or screen c
 - 🟨 Who waits and @mention: W3, W6, W7 (WhoWaits.tsx, SlashMenu.tsx, MentionFollow.tsx). Missing from W7: the agent's report as a chat reply, approvals on the follow card. W6 inserts `@name` as text, not a chip.
 - ⬜ Agent team start card: not built. The team runner is only on branch agy/r-20261220-37 (PR 478, CI failing, docs/PR_TRIAGE.md), so a Start button would have nothing to start. Fix and merge it first.
 - ⬜ Phone app redesign: another agent.
+- ⬜ cat 16 – עיצוב מחדש Trial: a small KesherAI without Electron (Tauri / WebView2, the same interface), measuring memory at rest and opening time against the current app (Roee 24.12). Starts after the next release; installing any library needs his approval. [M]
 
 ## After Rust (Roee 23.12; every Rust item in category 16 comes first)
 - ⬜ GhostCLI code tasks with the PC off: sent from the hub or the connector; the hub only sends, the agent loop runs in GitHub Actions of this repo and the result comes back as a branch. Manual or hub trigger only (never a pull request); no key or private content in logs; commands the model runs see neither the key nor a write token; Roee adds the key as a GitHub secret himself; at most 3 GhostCLI tasks in total with the PC; no sensitive tasks. About 4–6 agent-hours.
