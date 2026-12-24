@@ -9,6 +9,7 @@ import { test, type TestContext } from "node:test";
 import { gzipSync } from "node:zlib";
 import Fastify, { type FastifyInstance } from "fastify";
 import { askKesherdFor } from "./kesherd-port.js";
+import { searchGameProject, type GameSearch } from "./game-index.js";
 import { Library } from "./library.js";
 import { bankRoutes } from "./routes/bank.js";
 import { coachRoutes } from "./routes/coach.js";
@@ -257,4 +258,27 @@ test("a prefab from a project: kesherd's answer equals the app's", { skip }, asy
   await same(here, there, url("Assets/Prefabs/Lamp.prefab"), url("Assets/Bulb.prefab"));
   assert.equal(asked, 2);
   await same(here, there, url("Assets/none.prefab"), url("Assets/../x.prefab"));
+});
+
+test("a game project's search: kesherd's hits and counts equal the app's", { skip }, async (t) => {
+  const { dir, kesherd } = await setup(t);
+  const root = join(dir, "game משחק");
+  await files(root, {
+    "Assets/Scripts/HeroJump.cs": "public class HeroJump : MonoBehaviour {\n  public void Jump() {}\n  void jumpAgain() {}\n}\n",
+    "Assets/Scripts/enemy.cs": "public class Enemy {}\n",
+    "Assets/Scenes/JumpLevel.unity": "",
+    "Assets/Prefabs/jump pad.prefab": "",
+    "Assets/Art/jump 10.png": "",
+    "Assets/Art/jump 2.png": "",
+    "Assets/Art/קפיצה.png": "",
+  });
+  const s = { ...kesherd(true), paths: { root: dir } } as never;
+  for (const [q, kind, limit] of [["jump", "", 80], ["", "", 80], ["jump", "code", 80], ["סצנה jump", "", 80], ["jump", "", 3], ["קפיצה", "", 20]] as const) {
+    const url = `/api/games/search?q=${encodeURIComponent(q)}&limit=${limit}${kind ? `&kind=${kind}` : ""}`;
+    const text = await askKesherdFor(url, s, { "x-kesher-folder": root });
+    assert.ok(text, url);
+    const found = JSON.parse(text) as GameSearch;
+    found.hits.sort((a, b) => b.score - a.score || a.name.length - b.name.length || a.path.localeCompare(b.path));
+    assert.equal(JSON.stringify(found), JSON.stringify(await searchGameProject(root, q, { ...(kind ? { kind } : {}), limit })), url);
+  }
 });

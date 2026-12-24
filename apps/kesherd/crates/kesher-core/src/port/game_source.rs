@@ -1,4 +1,4 @@
-//! `GET /api/games/source/files` and `/definition` (K68): a game project's code files, and where a name is defined in
+//! `GET /api/games/source/files`, `/definition` (K68) and `/api/games/search` (K67): a game project's code files, and where a name is defined in
 //! them, as packages/core/src/routes/game-source.ts (`listSource`) and `definitionsOf` of game-index.ts answer them;
 //! read-only. Change both sides together. The app has found the project before it asks and names its folder in
 //! `x-kesher-folder`; it orders the file list by name itself. A list cut at its cap is declined.
@@ -7,14 +7,17 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use crate::agent::code_intel::list_assets;
 use crate::api::{Host, Json, Request, Response};
-use crate::games::index::{definitions_of, game_files};
+use crate::games::index::{definitions_of, game_files, search, Asset, HIT_KINDS};
+use crate::games::unreal_assets::with_unreal_kinds;
 use crate::store_files::list_folder;
 
 use super::Route;
 
 pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/games/source/files", handle: |req, host| files(req, host).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/games/search", handle: |req, host| search_project(req, host).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/games/source/definition", handle: |req, host| definition(req, host).unwrap_or_else(Response::declined) },
 ];
 
@@ -107,6 +110,31 @@ fn files(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
         }
     }
     Some(Response::ok(&Json::Obj(vec![("files".into(), Json::Arr(walk.out))])))
+}
+
+/// One project of `GET /api/games/search` (`searchGameProject`); the app asks once for each project it searches.
+/// Declined when not every package header was read in time.
+fn search_project(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
+    let root = super::folder(req)?;
+    let query = req.query("q").ok()??;
+    let kind = req.query("kind").ok()?;
+    let limit: usize = req.query("limit").ok()??.parse().ok()?;
+    let files = game_files(&root);
+    let mut assets: Vec<Asset> = list_assets(&root).into_iter().map(|(path, kind)| Asset { path, kind, parent: None }).collect();
+    if !with_unreal_kinds(&root, &mut assets, MAX_TIME / 2).0 {
+        return None;
+    }
+    let found = search(&files, &assets, &query, kind.as_deref(), limit.min(200));
+    let n = |x: usize| Json::number(x as f64);
+    let hits = found.hits.into_iter().map(|h| {
+        let mut out = vec![("kind".into(), Json::text(h.kind)), ("name".into(), Json::text(h.name)), ("path".into(), Json::text(h.path))];
+        out.extend(h.line.map(|line| ("line".into(), n(line))));
+        out.push(("detail".into(), Json::text(h.detail)));
+        out.push(("score".into(), n(h.score as usize)));
+        Json::Obj(out)
+    });
+    let counts = HIT_KINDS.iter().zip(found.counts).map(|(kind, count)| (kind.to_string(), n(count))).collect();
+    Some(Response::ok(&Json::Obj(vec![("hits".into(), Json::Arr(hits.collect())), ("counts".into(), Json::Obj(counts)), ("files".into(), n(found.files)), ("assets".into(), n(found.assets))])))
 }
 
 fn definition(req: &Request<'_>, _: &dyn Host) -> Option<Response> {

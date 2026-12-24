@@ -395,6 +395,9 @@ answers on anything but a 200. What only the app knows goes in the request (D4).
   cut short by time or a cap is declined. Files, exports and saves stay.
 - **Game source** (K68, `GET /api/games/source/files` and `/definition`, `port/game_source.rs`): the code files of a
   project, and where a name is defined (every source file read and parsed). Opening, saving and compiling stay.
+- **A game project's search** (K67, `GET /api/games/search`, in `port/game_source.rs`): classes, functions, scripts,
+  scenes and assets of one project; the app asks once for each project and orders the hits. Declined when not every
+  package header was read in time.
 - **The journal's search of the chats** (K52, `POST /api/journal/search`, `port/journal_chats.rs`): the half of
   `GET /api/journal/search` that reads every chat until 30 hold all the words. The journal half stays in the app (its
   entities are in memory); the app puts its own titles and times on the hits.
