@@ -179,6 +179,15 @@ test("per-track meters: solo silences the others, fill runs -60 dB to 0 dB, sile
   assert.ok(Math.abs(quiet.fill - 40 / 60) < 1e-6, "-20 dB sits two thirds up");
 });
 
+test("per-track meters follow the master volume lane at the time each track plays", () => {
+  // The lane goes from silent to full between the two tracks' places.
+  const limit = { rate: 1, auto: { master: [{ t: 0, v: 0 }, { t: 1, v: 0 }, { t: 2, v: 1 }] } };
+  const tracks: Track[] = [{ samples: [f(0.8, 0.8)], at: 0 }, { samples: [f(0.8, 0.8)], at: 4 }];
+  const r = M.meterTracks([f(0)], tracks, 1, limit) as { peak: number }[];
+  assert.equal(r[0].peak, 0);
+  assert.ok(Math.abs(r[1].peak - 0.8) < 1e-6);
+});
+
 // ---- master limiter and live meter ----
 type Chs = Float32Array[];
 const K = (globalThis as unknown as { KMixer: Record<string, (...a: any[]) => any> }).KMixer; // eslint-disable-line @typescript-eslint/no-explicit-any
