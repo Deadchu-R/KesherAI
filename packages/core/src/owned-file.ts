@@ -4,7 +4,7 @@
  * text the change was made from.
  */
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, readFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, rm } from "node:fs/promises";
 import { dirname } from "node:path";
 import { askKesherdStore, type KesherdPortOptions } from "./kesherd-port.js";
 import { withFileLock, writeDurable } from "./store-lock.js";
@@ -12,8 +12,11 @@ import { withFileLock, writeDurable } from "./store-lock.js";
 /** kesherd's largest request body is 1 MB: a bigger change is written by the app. */
 const MAX_SENT = 1_000_000;
 
-/** The names kesherd knows (port/store_file.rs); each is one fixed file in the data folder. */
-export type OwnedName = "memory" | "personas" | `study-${"goal" | "prefs" | "grades" | "timetable" | "energy" | "activity" | "recordings" | "removed" | "plans"}`;
+/**
+ * The names kesherd knows: one fixed file in the data folder (port/store_file.rs), or one item's file of canvases
+ * (port/canvas.rs) and design proposals (port/design_proposals.rs).
+ */
+export type OwnedName = `canvas/${string}` | `design-proposal/${string}` | "memory" | "personas" | `study-${"goal" | "prefs" | "grades" | "timetable" | "energy" | "activity" | "recordings" | "removed" | "plans"}`;
 
 /** A change: the file's new text (none: leave it) and what the caller gets. */
 export interface FileChange<T> {
@@ -31,6 +34,7 @@ export class OwnedFile {
    * @param kesherd - Whether and where kesherd runs, asked at each call (none: never).
    * @param data - KesherAI's data folder, when the file is not directly in it.
    * @param mode - The mode of a file the app writes.
+   * @param asIs - A damaged file is not copied aside: the change gets its text and decides (it may throw).
    */
   constructor(
     private readonly file: string,
@@ -38,11 +42,13 @@ export class OwnedFile {
     private readonly kesherd?: () => KesherdPortOptions | undefined,
     private readonly data: string = dirname(file),
     private readonly mode?: number,
+    private readonly asIs = false,
   ) {}
 
-  private async ask(method: "GET" | "POST", body?: unknown) {
+  private async ask(method: "GET" | "POST" | "DELETE", body?: unknown) {
     const o = this.kesherd?.();
-    return o ? askKesherdStore(method, `/store/file/${this.name}`, body, this.data, o) : undefined;
+    const path = this.name.includes("/") ? `/store/${this.name}` : `/store/file/${this.name}`;
+    return o ? askKesherdStore(method, path, body, this.data, o) : undefined;
   }
 
   /** What kesherd read: `null` for no file; undefined when the app must read it itself. */
@@ -98,6 +104,23 @@ export class OwnedFile {
     return next;
   }
 
+  /**
+   * Deletes the file, one at a time here and against kesherd; no file is fine. Only for the stores kesherd can delete
+   * from (canvases).
+   *
+   * @throws Error when it cannot be deleted, or it is unknown whether it was.
+   */
+  remove(): Promise<void> {
+    const run = async () => {
+      if ((await this.ask("DELETE"))?.status === 200) return;
+      await mkdir(dirname(this.file), { recursive: true });
+      await withFileLock(this.file, () => rm(this.file, { force: true }));
+    };
+    const next = this.turn.then(run, run);
+    this.turn = next;
+    return next;
+  }
+
   /** The text as it is. A damaged file is copied aside first, so writing over it loses nothing. */
   private async readForWrite(): Promise<string | undefined> {
     let text: string;
@@ -108,6 +131,7 @@ export class OwnedFile {
       if ((e as NodeJS.ErrnoException).code === "ENOENT") return undefined;
       throw e;
     }
+    if (this.asIs) return text;
     try {
       JSON.parse(text);
       return text;

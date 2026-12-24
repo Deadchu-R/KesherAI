@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use crate::agent::tools_write::sha256;
 use crate::api::{Host, Json, Request, Response};
 use crate::owned::FileLock;
+use crate::store::chats::patiently;
 
 use super::{Route, MAX_BODY};
 
@@ -38,6 +39,16 @@ fn store(request: &Request<'_>, host: &dyn Host) -> Option<(PathBuf, bool)> {
     Some((host.data_dir().filter(|d| d.is_dir())?.join(path), *private))
 }
 
+/// Deletes a store file under its lock; no file is a success. A link or anything but a file is left to the app.
+pub(super) fn remove_at(file: &Path) -> Response {
+    let Some(_lock) = FileLock::take(file) else { return Response::declined() };
+    let gone = match std::fs::symlink_metadata(file) {
+        Err(e) => e.kind() == ErrorKind::NotFound,
+        Ok(meta) => meta.is_file() && patiently(|| std::fs::remove_file(file)).is_ok(),
+    };
+    if gone { Response::ok(&Json::Obj(vec![("ok".into(), Json::Bool(true))])) } else { Response::declined() }
+}
+
 /// The file's text: `Some(None)` when it is not there, `None` when it must be left to the app.
 fn current(file: &Path) -> Option<Option<String>> {
     match std::fs::symlink_metadata(file) {
@@ -53,16 +64,25 @@ fn current(file: &Path) -> Option<Option<String>> {
 
 fn read(request: &Request<'_>, host: &dyn Host) -> Response {
     let Some((file, _)) = store(request, host) else { return Response::declined() };
-    match current(&file) {
+    read_at(&file)
+}
+
+/// `{"text": the file's text, or null for no file}`.
+pub(super) fn read_at(file: &Path) -> Response {
+    match current(file) {
         Some(text) => Response::ok(&Json::Obj(vec![("text".into(), text.map_or(Json::Null, |t| Json::text(&t)))])),
         None => Response::declined(),
     }
 }
 
-/// `{"was": the SHA-256 of the text the change was made from, or null for no file, "text": the new content}`.
-/// 409 when the file is something else by now.
 fn write(request: &Request<'_>, host: &dyn Host) -> Response {
     let Some((file, private)) = store(request, host) else { return Response::declined() };
+    write_at(request, &file, private)
+}
+
+/// `{"was": the SHA-256 of the text the change was made from, or null for no file, "text": the new content}`.
+/// 409 when the file is something else by now. The caller has checked that `file` is one of the app's store files.
+pub(super) fn write_at(request: &Request<'_>, file: &Path, private: bool) -> Response {
     let body = request.json();
     let Some(body) = body.as_ref() else { return Response::declined() };
     let was = match body.get("was") {
@@ -72,8 +92,8 @@ fn write(request: &Request<'_>, host: &dyn Host) -> Response {
     };
     // U+FFFD may stand for half a surrogate pair: the app writes that one itself.
     let Some(text) = body.get("text").and_then(Json::as_str).filter(|t| !t.contains('\u{fffd}') && Json::parse(t).is_some()) else { return Response::declined() };
-    let Some(lock) = FileLock::take(&file) else { return Response::declined() };
-    let Some(now) = current(&file) else { return Response::declined() };
+    let Some(lock) = FileLock::take(file) else { return Response::declined() };
+    let Some(now) = current(file) else { return Response::declined() };
     if now.map(|t| sha256(t.as_bytes())).as_deref() != was {
         return Response::error(409, "changed");
     }

@@ -261,7 +261,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 23.12 cat 16 [S] K47: model streaming routes: chat generate, span edit, code complete. ~3 h, GhostCLI/Codex. After: K30, K33. Files and identity test: docs/KESHERD.md, row K47.
 - ⬜ 23.12 cat 16 [M] K48: OpenAI and Anthropic compatible API routes. ~4 h, Claude. After: K30, K33. Files and identity test: docs/KESHERD.md, row K48.
 - ⬜ 23.12 cat 16 [M] K49: docs, pages, sheets and decks routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K49.
-- ⬜ 23.12 cat 16 [S] K50: canvas, design and design proposal routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K50.
+- ✅ 24.12 cat 16 [S] K50: canvas, design and design proposal routes (canvas reads and writes, design records; the Design page, renders and publishing stay in TypeScript). ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K50.
 - 👤 23.12 cat 16 [S] K51: Word import and document import routes (zip). ~2 h, GhostCLI/Codex. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K51.
 - ⬜ 23.12 cat 16 [M] K52: journal and ideas routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K52.
 - ⬜ 23.12 cat 16 [S] K53: memory, knowledge, bank, skills and prompts routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K53.

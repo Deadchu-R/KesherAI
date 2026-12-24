@@ -18,13 +18,15 @@
 import { randomBytes, createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { lockedPage, designIdOf, designKey, designKeyCounts, dupKeys, isApprovedState, resolveDuplicates, type DesignFolderRecord, type DesignProposalState, type DesignPublished, type DesignSubmission } from "@kesher/shared";
 import { cleanLedger, ledgerView, newLedger, pendingPaths, pruneLedgers, type DriveLedger, type DriveView } from "./design-drive-ledger.js";
 import { batchFolderName, uploadBatchToDrive, type DriveTarget, type DriveUpload, checkPublishDir, cleanPublishDir, defaultPublishDir, listIncoming, newBatchId, readIncoming, writeBatchIndex, writeBoardFolder, type BatchIndexItem, type IncomingBoard, type PublishDirCheck, type PublishResult } from "./design-publish.js";
 import { BOARD_WIDTH, boardHtml } from "./design-canvas.js";
 import { REVISION_PREFIX } from "./design-queue.js";
 import { replaceFile } from "./replace-file.js";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { OwnedFile } from "./owned-file.js";
 import { cachedDesignThumb, type SharpThumbLoader } from "./design-thumbs.js";
 import { findSystemBrowser, systemBrowserShooter } from "./system-browser.js";
 
@@ -165,6 +167,8 @@ export interface DesignProposalDeps {
    * publish). When its text changes, every accepted proposal is marked published (`syncPublished`). Undefined: no check.
    */
   baseVersionFile?: () => string | undefined;
+  /** Whether and where kesherd runs, asked at each save of a `proposal.json` (docs/KESHERD.md, "D2"). */
+  kesherd?: () => KesherdPortOptions | undefined;
 }
 
 /** A PNG's width and height (its IHDR). */
@@ -457,7 +461,12 @@ export class DesignProposals {
   private async writeMeta(meta: DesignProposal): Promise<void> {
     const text = JSON.stringify(meta, null, 1);
     this.metaText.delete(meta.id);
-    await writeAtomic(join(this.folder(meta.id), "proposal.json"), text);
+    const file = join(this.folder(meta.id), "proposal.json");
+    const kesherd = this.deps.kesherd?.();
+    if (kesherd?.enabled) {
+      const owned = new OwnedFile(file, `design-proposal/${meta.id}`, () => kesherd, dirname(this.deps.dir), undefined, true);
+      await owned.update(() => ({ text, result: undefined }));
+    } else await writeAtomic(file, text);
     this.metaText.set(meta.id, text);
   }
 

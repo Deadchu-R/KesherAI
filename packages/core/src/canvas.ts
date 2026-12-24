@@ -7,11 +7,12 @@
  * when the page merges them with what the user is drawing.
  */
 import { EventEmitter } from "node:events";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { readdir, readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { AgentTool } from "@kesher/agent";
-import { replaceFile, uniqueTmp } from "./replace-file.js";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { OwnedFile } from "./owned-file.js";
 
 /** One Excalidraw element as saved (only the fields KesherAI reads are typed). */
 export interface CanvasElement {
@@ -87,14 +88,43 @@ export const CANVAS_COLORS: Record<string, [string, string]> = {
   gray: ["#495057", "#e9ecef"],
 };
 
-/** The canvases in one folder, with a change event per canvas (the open page follows it). */
+/** A canvas file's text, with the members an older one may lack. */
+function parseCanvas(text: string): CanvasDoc {
+  const d = JSON.parse(text) as CanvasDoc;
+  return { ...d, elements: d.elements ?? [], pending: d.pending ?? [], rev: d.rev ?? 0 };
+}
+
+/**
+ * The canvases in one folder, with a change event per canvas (the open page follows it). With `kesherd.enabled` on and
+ * kesherd running, kesherd writes the files (docs/KESHERD.md, "D2"); the rules stay here.
+ */
 export class CanvasStore extends EventEmitter {
-  private writes = Promise.resolve();
+  private writes: Promise<unknown> = Promise.resolve();
+  private kesherd?: () => KesherdPortOptions | undefined;
 
   /** @param dir - Where the canvas files are. */
   constructor(private readonly dir: string) {
     super();
     this.setMaxListeners(100);
+  }
+
+  /**
+   * @param kesherd - Whether and where kesherd runs, asked at each write. Only for the data folder's `canvases`.
+   */
+  useKesherd(kesherd: () => KesherdPortOptions | undefined): void {
+    this.kesherd = kesherd;
+  }
+
+  /** One canvas's file as a store kesherd can own. A damaged one is never written over. */
+  private owned(id: string): OwnedFile {
+    return new OwnedFile(this.file(id), `canvas/${id}`, this.kesherd, dirname(this.dir), 0o600, true);
+  }
+
+  /** One write after the other. */
+  private inTurn<T>(run: () => Promise<T>): Promise<T> {
+    const next = this.writes.then(run);
+    this.writes = next.catch(() => undefined);
+    return next;
   }
 
   private file(id: string): string {
@@ -118,9 +148,7 @@ export class CanvasStore extends EventEmitter {
    */
   async get(id: string): Promise<CanvasDoc | undefined> {
     const text = await readFile(this.file(id), "utf8").catch(() => undefined);
-    if (!text) return undefined;
-    const d = JSON.parse(text) as CanvasDoc;
-    return { ...d, elements: d.elements ?? [], pending: d.pending ?? [], rev: d.rev ?? 0 };
+    return text ? parseCanvas(text) : undefined;
   }
 
   /**
@@ -132,11 +160,13 @@ export class CanvasStore extends EventEmitter {
    */
   async create(title: string, convId?: string): Promise<CanvasDoc> {
     const id = convId ? `chat-${convId}` : randomUUID();
-    const had = await this.get(id);
-    if (had) return had;
-    const doc: CanvasDoc = { id, title: title.slice(0, 120) || "Canvas", ...(convId ? { convId } : {}), elements: [], pending: [], rev: 0, updatedAt: new Date().toISOString() };
-    await this.write(doc);
-    return doc;
+    return this.inTurn(() =>
+      this.owned(id).update<CanvasDoc>((text) => {
+        if (text) return { result: parseCanvas(text) };
+        const doc: CanvasDoc = { id, title: title.slice(0, 120) || "Canvas", ...(convId ? { convId } : {}), elements: [], pending: [], rev: 0, updatedAt: new Date().toISOString() };
+        return { text: JSON.stringify(doc), result: doc };
+      }),
+    );
   }
 
   /**
@@ -147,19 +177,17 @@ export class CanvasStore extends EventEmitter {
    * @returns The saved canvas.
    */
   async update(id: string, fn: (doc: CanvasDoc) => void): Promise<CanvasDoc> {
-    let out!: CanvasDoc;
-    const run = this.writes.then(async () => {
-      const doc = await this.get(id);
-      if (!doc) throw Object.assign(new Error("No such canvas."), { code: 404 });
-      fn(doc);
-      doc.rev++;
-      doc.updatedAt = new Date().toISOString();
-      if (doc.elements.length > MAX_ELEMENTS) throw Object.assign(new Error(`A canvas holds at most ${MAX_ELEMENTS} elements.`), { code: 413 });
-      await this.write(doc);
-      out = doc;
-    });
-    this.writes = run.catch(() => undefined);
-    await run;
+    const out = await this.inTurn(() =>
+      this.owned(id).update<CanvasDoc>((text) => {
+        if (!text) throw Object.assign(new Error("No such canvas."), { code: 404 });
+        const doc = parseCanvas(text);
+        fn(doc);
+        doc.rev++;
+        doc.updatedAt = new Date().toISOString();
+        if (doc.elements.length > MAX_ELEMENTS) throw Object.assign(new Error(`A canvas holds at most ${MAX_ELEMENTS} elements.`), { code: 413 });
+        return { text: JSON.stringify(doc), result: doc };
+      }),
+    );
     this.emit(`change:${id}`, out.rev);
     return out;
   }
@@ -196,16 +224,8 @@ export class CanvasStore extends EventEmitter {
 
   /** @param id - The canvas to delete. */
   async remove(id: string): Promise<void> {
-    await rm(this.file(id), { force: true });
+    await this.inTurn(() => this.owned(id).remove());
     this.emit(`change:${id}`, -1);
-  }
-
-  private async write(doc: CanvasDoc): Promise<void> {
-    await mkdir(this.dir, { recursive: true });
-    const file = this.file(doc.id);
-    const tmp = uniqueTmp(file);
-    await writeFile(tmp, JSON.stringify(doc), { mode: 0o600 });
-    await replaceFile(tmp, file);
   }
 }
 

@@ -930,6 +930,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   memory.useKesherd(kesherdStore);
   personas.useKesherd(kesherdStore);
   study.kesherd = kesherdStore;
+  canvases.useKesherd(kesherdStore);
   services.conversations.plugins = { agents: () => claudePlugins.agents(), hooks: pluginHooks };
   // "Stop what is stuck" in chats (chat-run-guard.ts): a running game pauses the clock; each stop is recorded once.
   services.conversations.gameActive = () => services.gameSignal?.active() === true;
@@ -1229,6 +1230,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const designShots = designShooter([findDesignRepo([config.taskInbox?.repo])]);
   services.designProposals = new DesignProposals({
     dir: join(paths.root, "design-proposals"),
+    kesherd: kesherdStore,
     shoot: designShots.shoot,
     canShoot: designShots.available,
     // Where the Gemini design intake saves boards (gemini-reader.ts saveDesign).
