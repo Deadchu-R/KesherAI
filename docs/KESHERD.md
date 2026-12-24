@@ -477,6 +477,11 @@ Left in the app, and why:
 - K89 notifications and approvals, K90 schedules, MCP and connectors, K98 dispatcher: memory is newer than any file, and
   approvals are answered only through the app's own path. Privacy and static lists are too small to gain.
 
+Looked at again with D5 approved (24.12, K85, K86, K91): the terminal (behind its own switch, `/v1/pty` still off and
+not used by the app), outside helpers, computer control, control tasks, autonomy and the MCP server each answer from a
+live session or from state the app writes. Moving a route would need the state too, which is a whole-owner move (D2),
+not a route.
+
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
 answers on anything but a 200. What only the app knows goes in the request (D4). Identity test:
@@ -849,14 +854,14 @@ The TLS set was the only approval the port really needed.
 | K82 | 4.5 | - | the internet link's settings moved (D3); restart the app |
 | K83 | 6 | - | capture and input stay in the app (D4) |
 | K84 | 5 | - | browser session (D5) |
-| K85 | 3 | - | terminal sessions (D5) |
-| K86 | 3 | - | control session (D5) |
+| K85 | 3 | - | part built: the look-up of the terminal page's tools; the rest is live sessions and stays (below) |
+| K86 | 3 | - | stays in the app: a control session, the guard's holds and the gate are in its memory |
 | K87 | 3 | - | reset restarts the app (D4) |
 | K88 | 3 | randomness (avoidable) | pairing codes in memory (D5) |
 | K89 | 3 | -; push stays TS | notifier in memory (D5) |
 | K90 | 2 | - | schedules and runs (D5) |
-| K91 | 4 | - | model and tool runtime (D5) |
-| K92 | 1.5 | - (zip and HTTPS stay TS) | plugin registry; the plugin and checkpoint settings moved (D3) |
+| K91 | 4 | - | stays with the model and tool runtime: the MCP server's tools call the app's live state |
+| K92 | 1.5 | - (zip and HTTPS stay TS) | plugin registry; the plugin and checkpoint settings moved (D3); the store lists are one async fetch each, nothing gained by moving them |
 | K93 | 1.5 | -; GitHub calls stay TS | model turn and the chat list in memory (D5) |
 | K94 | 4 | TLS | OAuth state (D5) |
 | K95 | 3 | TLS | bots and hub links (D5) |
