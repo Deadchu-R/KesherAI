@@ -20,6 +20,8 @@ use crate::providers::stream::SseReader;
 pub struct Template {
     /// The request as the app's provider would send it.
     pub request: ToolChatRequest,
+    /// The same without tools (another sampling preset), for a retry that offers none.
+    pub bare: Option<ToolChatRequest>,
     /// Set for llama.cpp's server.
     pub llama: Option<LlamaCpp>,
 }
@@ -54,7 +56,10 @@ const LIMITS: Limits = Limits { timeout: Duration::from_secs(3600), max: 64 * 10
 impl ModelTurn for LocalModel<'_> {
     fn turn(&mut self, request: &ModelRequest, stop: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<ModelReply, String> {
         let template = self.template.lock().unwrap_or_else(PoisonError::into_inner).clone().ok_or("no request was given")?;
-        let mut asked = template.request;
+        let mut asked = match template.bare {
+            Some(bare) if request.tools.is_empty() => bare,
+            _ => template.request,
+        };
         asked.messages = request.messages.clone();
         asked.tools = request.tools.clone();
         asked.json_schema = request.json_schema.clone();
