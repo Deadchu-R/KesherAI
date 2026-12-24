@@ -6,11 +6,12 @@ Made by `node tools/gen-repo-map.mjs` (`pnpm repo-map`). Folder, purpose, key fi
 
 The KesherAI agent: a tool-calling loop with file and terminal tools, permission modes, approvals, questions and undo.
 
-- `src/`: 37 source files
+- `src/`: 38 source files
 - `acp-server.ts`: ACP server interface: exposes the agent loader's project context… [AcpSkillSummary, AcpProjectContext, AcpServerOptions]
 - `answer-links.ts`: Made-up links in a model's answer… [AssetExists, neutralizeLinks]
 - `budget.ts`: The token budget of a chat on a local model (docs/WORK_LIST.md, "Models and agents"): what is left… [TOOL_OUTPUT_TOOL, KEEP_TURNS, PRUNED_MARK]
 - `build.ts`: `build_executable`: turns a Python program into one file the user can run without Python: a `.exe`… [buildExecutableTool]
+- `call-ids.ts` [uniqueCallIds]
 - `code-intel.ts`: Two tools that help agents work in real projects, especially with small local models: - `code_map`… [symbolsOf, Indexed, CODE_INDEX_LIMITS]
 - `command-parse.ts`: A small, quote-aware parser for compound shell commands, so a risk check sees every command in a… [commandWords, splitCompound, isPolicyPath]
 - `context.ts`: Keeping long conversations within what a model can read, without losing what matters. [CHARS_PER_TOKEN, sizeOf, shortenOldToolOutputs]
