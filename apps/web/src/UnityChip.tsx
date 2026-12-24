@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Menu, MenuItem, MenuLabel, MenuNote, MenuSeparator } from "./ui/Menu";
 import { api, isRemote } from "./api";
+import { startVisiblePoll } from "./visible-poll";
 import { getLocale, he$ } from "./i18n";
 import { desktop, toast } from "./library";
 
@@ -42,8 +43,7 @@ export function UnityChip({ onUse, onlyWhenInUse }: { onUse?: (text: string) => 
         return r.reloading;
       }), () => undefined);
     };
-    const t = setInterval(check, 3000);
-    return () => clearInterval(t);
+    return startVisiblePoll(check, 3000);
   }, [shown]);
   if (!st || !shown) return null;
   const choose = (project: string) =>

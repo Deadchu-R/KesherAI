@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { CONNECTION_PATH_TEXT, connectionPath } from "@kesher/shared";
 import { loadReasonText, type LoadReason } from "./load-reason";
 import { api, isRemote } from "./api";
+import { startVisiblePoll } from "./visible-poll";
 import { getLocale, t, he$ } from "./i18n";
 import { desktop, toast } from "./library";
 import { ComputersPanel } from "./ComputersMenu";
@@ -90,10 +91,10 @@ function PcLoad() {
     // A hidden tab (phone in a pocket) does not keep the computer measuring.
     const tick = () => { if (!document.hidden) void api<PcStatus>("/api/pc-status").then((r) => alive && setSt(r), () => undefined); };
     tick();
-    const id = setInterval(tick, 2500);
+    const stopPoll = startVisiblePoll(tick, 2500);
     return () => {
       alive = false;
-      clearInterval(id);
+      stopPoll();
     };
   }, []);
   if (!st) return null;
