@@ -35,3 +35,26 @@ test("the monthly recap is opt-in, hides while paused and after this month's dis
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("a first read that ends after a change does not put the older content back", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-memory-"));
+  try {
+    const m = new MemoryStore(join(dir, "memory.json"));
+    const owned = (m as unknown as { owned: { read(): Promise<string | undefined> } }).owned;
+    const read = owned.read.bind(owned);
+    let release!: () => void;
+    const held = new Promise<void>((ok) => (release = ok));
+    owned.read = async () => {
+      const text = await read(); // the file before the change
+      await held;
+      return text;
+    };
+    const first = m.data();
+    await m.add({ topic: "Work", text: "Makes games", source: "you" });
+    release();
+    await first;
+    assert.equal((await m.data()).topics.length, 1);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

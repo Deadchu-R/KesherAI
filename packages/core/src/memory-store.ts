@@ -89,7 +89,10 @@ export class MemoryStore {
 
   /** Everything (read once, then kept up to date by the changes). */
   async data(): Promise<MemoryData> {
-    return (this.cache ??= readData(await this.owned.read()));
+    if (this.cache) return this.cache;
+    const read = readData(await this.owned.read());
+    // A change that finished while the file was read is newer than what was read.
+    return (this.cache ??= read);
   }
 
   /** One change to the file as it is now. */
