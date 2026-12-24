@@ -437,6 +437,7 @@ export function App() {
   else if (hash === "#/travel") page = <TravelPage />;
   else if (hash === "#/watch") page = <InboxPage tab="screen" />;
   else if (hash === "#/inbox") page = <InboxPage />;
+  else if (hash.startsWith("#/inbox?item=")) page = <InboxPage item={hash.slice("#/inbox?item=".length)} />;
   else if (hash === "#/pipelines") page = <PipelinesPage />;
   else if (hash === "#/compare") page = <ComparePage />;
   else if (hash === "#/community") page = <CommunityPage />;
@@ -502,7 +503,7 @@ export function App() {
       <CopySheet />
       <InstallWindowHost />
       <ComputerBanner hidden={hash === "#/watch"} />
-      <ApprovalsPill hidden={hash === "#/watch" || hash === "#/inbox" || hash.startsWith("#/c/")} />
+      <ApprovalsPill hidden={hash === "#/watch" || hash.startsWith("#/inbox") || hash.startsWith("#/c/")} />
       <ModelPickerHost />
       <PrivacyHitHost />
       <PluginStyles />
