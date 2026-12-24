@@ -619,6 +619,22 @@ export class PullBackoff {
   }
 }
 
+/** What a task that changes kesherd is checked with. */
+export const RUST_CHECK = "cargo test --manifest-path apps/kesherd/Cargo.toml -p kesher-core --locked";
+
+/** The biggest docs/ file {@link TaskInbox.docFiles} reads (WORK_LIST.md is 740 KB on 24.12). */
+const DOC_MAX_BYTES = 4 * 1024 * 1024;
+
+/**
+ * Whether a GhostCLI error is about this one task (it changed no files, spent its answer on thinking, hit its step cap):
+ * the provider is fine, so the other lanes go on.
+ *
+ * @param msg - The error text.
+ */
+export function isTaskOwnError(msg: string): boolean {
+  return /changed no files|used all its tokens thinking|wrote no answer|step cap/i.test(msg);
+}
+
 /** How long a provider runs one task at a time after a "too many requests" answer. */
 export const BUSY_SERIAL_MS = 60 * 60_000;
 
@@ -2636,7 +2652,7 @@ export class TaskInbox {
    * (work-list-sync.ts). Fetches only `main` into its remote-tracking ref and reads the file through git (nothing is
    * checked out).
    *
-   * @returns The file's text, or undefined when there is no project, the fetch failed or the file is missing or over 512 KB.
+   * @returns The file's text, or undefined when there is no project, the fetch failed or the file is missing or over {@link DOC_MAX_BYTES}.
    */
   async workList(): Promise<string | undefined> {
     return (await this.docFiles(["WORK_LIST.md"]))["WORK_LIST.md"];
@@ -2647,7 +2663,7 @@ export class TaskInbox {
    * `HANDOFF.md` and `WORK_LIST.md`. Only the names asked for under `docs/` are read, never a path from outside.
    *
    * @param names - File names under `docs/` (letters, digits, `_`, `-`, `.md`).
-   * @returns The text of each file that exists and is under 512 KB.
+   * @returns The text of each file that exists and is under {@link DOC_MAX_BYTES}.
    */
   async docFiles(names: readonly string[]): Promise<Record<string, string>> {
     await this.load();
@@ -2667,11 +2683,13 @@ export class TaskInbox {
     if (fetched.code !== 0 && (await this.d.git(repo, ["rev-parse", "--verify", "--quiet", ref])).code !== 0) return {};
     // A file in docs/ or one folder below it (research/INDEX.md); never a path that climbs out. One git process for all.
     const wanted = names.filter((name) => /^(?:[\w-]{1,40}\/)?[\w-]{1,40}\.md$/.test(name));
-    const read = await this.blobReader()(repo, wanted.map((n) => `${ref}:docs/${n}`), 512 * 1024);
+    const read = await this.blobReader()(repo, wanted.map((n) => `${ref}:docs/${n}`), DOC_MAX_BYTES);
     const out: Record<string, string> = {};
     for (const name of wanted) {
-      const text = read.get(`${ref}:docs/${name}`)?.text;
-      if (text !== undefined) out[name] = text;
+      const got = read.get(`${ref}:docs/${name}`);
+      if (got?.text !== undefined) out[name] = got.text;
+      // Never silent: WORK_LIST.md passed the old 512 KB limit on 10.12 and read as "no work list" for two weeks.
+      else if (got) console.warn(`[inbox] docs/${name} is ${Math.round(got.size / 1024)} KB, over the ${DOC_MAX_BYTES / 1024} KB limit: not read.`);
     }
     // Only a complete answer is kept: a file that is not there yet is looked for again at the next ask.
     if (Object.keys(out).length === wanted.length) this.docCache.set(key, { at: this.now(), v: out });
