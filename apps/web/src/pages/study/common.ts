@@ -10,6 +10,13 @@ export type LectureRow = Omit<StudyLecture, "text" | "summary"> & { chars: numbe
 export interface CourseInfo { course: StudyCourse; lectures: LectureRow[]; cards: number; due: number; drugs: StudyDrug[]; quizzes: Array<{ id: string; t: number; score?: number; of: number }>; plan: ExamPlan | null; pastExams?: Array<{ id: string; title: string; t: number; chars: number }>; syllabus?: StudySyllabus | null; courseSummary?: StudyCourseSummary | null; mocks?: Array<{ t: number; grade: number }> }
 export interface Progress { formats: Array<{ format: StudyFormat; n: number; recall: number; enough: boolean }>; byKind: Array<{ kind: string; formats: Progress["formats"] }>; weak: Array<{ lectureId: string; title: string; correct: number; n: number }>; mastery?: Array<{ lectureId: string; title: string; mastery: number; n: number; change: number }>; reviews: number; quizzed?: string[]; retention?: RetentionSuggestion }
 
+export const RATINGS: Array<[number, [string, string], string]> = [
+  [1, ["שוב", "Again"], "bad"],
+  [2, ["קשה", "Hard"], "warn"],
+  [3, ["טוב", "Good"], "accent"],
+  [4, ["קל", "Easy"], "good"],
+];
+
 export const FORMAT_NAME: Record<StudyFormat, [string, string]> = {
   text: ["טקסט", "Text"],
   diagram: ["תרשים", "Diagram"],

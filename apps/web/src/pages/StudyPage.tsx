@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StudyWriting } from "../StudyWriting";
 import { OpenGradeView } from "./study/OpenGradeView";
 import { Mic } from "../Mic";
@@ -26,15 +26,20 @@ import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { RichText } from "../RichText";
 import { StudyRecorder } from "../StudyRecorder";
-import { AvatarCamera } from "./AvatarCamera";
-import { CourseInfo, L, LectureRow, Progress, call, fmtName, go } from "./study/common";
+import { CourseInfo, L, LectureRow, Progress, RATINGS, call, fmtName, go } from "./study/common";
 import { BackLink, Benefits, CLINICAL_TABS, CourseModel, ModelWait, SIMPLE_TABS, SemesterEnd, StudyHome, TABS, fieldName, useStudyPrefs } from "./study/StudyHomeCards";
-import { Glossary, LectureView, RATINGS } from "./study/StudyLectureView";
-import { CalcPractice, Drugs, LabValues } from "./study/StudyClinical";
+import { Glossary } from "./study/StudyTerms";
 import { clipboardWrite } from "../clipboard";
 import { Segmented } from "../ui/Segmented";
 import "./study-page-2.page.css";
 import "./study-page.page.css";
+
+const AvatarCamera = lazy(() => import("./AvatarCamera").then((m) => ({ default: m.AvatarCamera })));
+const LectureView = lazy(() => import("./study/StudyLectureView").then((m) => ({ default: m.LectureView })));
+const CalcPractice = lazy(() => import("./study/StudyClinical").then((m) => ({ default: m.CalcPractice })));
+const Drugs = lazy(() => import("./study/StudyClinical").then((m) => ({ default: m.Drugs })));
+const LabValues = lazy(() => import("./study/StudyClinical").then((m) => ({ default: m.LabValues })));
+const studyLoading = <p className="muted">…</p>;
 
 /**
  * Study (students): courses and their lectures, summaries, flashcards on a spaced-repetition schedule, quizzes,
@@ -43,10 +48,10 @@ import "./study-page.page.css";
  */
 export function StudyPage({ hash }: { hash: string }) {
   const parts = hash.split("/").slice(2);
-  if (parts[0] === "avatar") return <div className="page study-page"><BackLink to="#/study" /><h1>{L("מצלמת אווטאר", "Avatar camera")}</h1><AvatarCamera /></div>;
+  if (parts[0] === "avatar") return <div className="page study-page"><BackLink to="#/study" /><h1>{L("מצלמת אווטאר", "Avatar camera")}</h1><Suspense fallback={studyLoading}><AvatarCamera /></Suspense></div>;
   if (parts[0] === "benefits") return <div className="page study-page"><BackLink to="#/study" /><h1>{L("הטבות לסטודנטים", "Student benefits")}</h1><Benefits /></div>;
-  if (parts[0] === "labs") return <div className="page study-page"><BackLink to="#/study" /><h1>{L("ערכי מעבדה", "Lab values")}</h1><LabValues /></div>;
-  if (parts[0] === "calc") return <div className="page study-page"><BackLink to="#/study" /><h1>{L("חישובי תרופות", "Medication calculations")}</h1><CalcPractice /></div>;
+  if (parts[0] === "labs") return <div className="page study-page"><BackLink to="#/study" /><h1>{L("ערכי מעבדה", "Lab values")}</h1><Suspense fallback={studyLoading}><LabValues /></Suspense></div>;
+  if (parts[0] === "calc") return <div className="page study-page"><BackLink to="#/study" /><h1>{L("חישובי תרופות", "Medication calculations")}</h1><Suspense fallback={studyLoading}><CalcPractice /></Suspense></div>;
   if (!parts[0]) return <StudyHome />;
   return <CoursePage key={parts[0]} id={parts[0]} tab={parts[1] ?? "lectures"} lectureId={parts[1] === "l" ? parts[2] : undefined} {...(parts[1] === "l" && /^\d+$/.test(parts[3] ?? "") ? { startAt: Number(parts[3]) } : {})} />;
 }
@@ -127,7 +132,7 @@ function CoursePage({ id, tab, lectureId, startAt }: { id: string; tab: string; 
   const [deckPics, setDeckPics] = useState(false);
   const load = useCallback(() => void api<CourseInfo>(`/api/study/courses/${id}`).then(setInfo, (e: Error) => toast(e.message)), [id]);
   useEffect(load, [load]);
-  if (!info) return <div className="page study-page"><BackLink to="#/study" /><p className="muted">…</p></div>;
+  if (!info) return <div className="page study-page"><BackLink to="#/study" />{studyLoading}</div>;
   const on = lectureId ? "lectures" : tab;
   return (
     <div className={`page study-page${prefs?.easyRead ? " study-easy-read" : ""}${prefs?.readFont ? " study-read-font" : ""}`}>
@@ -189,7 +194,7 @@ function CoursePage({ id, tab, lectureId, startAt }: { id: string; tab: string; 
       <Segmented aria-label={L("חלקי הקורס", "Course sections")} value={on as string} onChange={(t) => go(`#/study/${id}/${t}`)}
         options={TABS.filter(([t]) => clinicalField(info.course.field) || !CLINICAL_TABS.has(t)).filter(([t]) => !prefs?.simple || allTabs || SIMPLE_TABS.has(t) || t === on).map(([t, n]) => ({ id: t as string, label: `${L(...n)}${t === "review" && info.due ? ` (${info.due})` : ""}` }))} />
       {prefs?.simple && <button type="button" className="study-more-tabs" aria-expanded={allTabs} onClick={() => setAllTabs(!allTabs)}>{allTabs ? L("פחות", "Fewer") : `⋯ ${L("עוד כלים", "More tools")}`}</button>}
-      {lectureId ? <LectureView key={`${lectureId}-${startAt ?? ""}`} courseId={id} lectureId={lectureId} courseField={info.course.field} {...(startAt !== undefined ? { startAt } : {})} onChange={load} />
+      {lectureId ? <Suspense fallback={studyLoading}><LectureView key={`${lectureId}-${startAt ?? ""}`} courseId={id} lectureId={lectureId} courseField={info.course.field} {...(startAt !== undefined ? { startAt } : {})} onChange={load} /></Suspense>
         : on === "notes" ? <StudyNotesTab courseId={id} />
         : on === "papers" ? <StudyPapers courseId={id} courseName={info.course.name} />
         : on === "rehearse" ? <StudyRehearse courseId={id} />
@@ -197,7 +202,7 @@ function CoursePage({ id, tab, lectureId, startAt }: { id: string; tab: string; 
         : on === "review" ? <Review courseId={id} courseName={info.course.name} onChange={load} />
         : on === "quick" ? <StudyMistakes quick courseId={id} courseName={info.course.name} onClose={() => { load(); go(`#/study/${id}`); }} />
         : on === "quiz" ? <Quiz courseId={id} lectures={info.lectures} pastExams={info.pastExams ?? []} clinical={clinicalField(info.course.field)} mocks={info.mocks ?? []} onChange={load} />
-        : on === "calc" ? <CalcPractice />
+        : on === "calc" ? <Suspense fallback={studyLoading}><CalcPractice /></Suspense>
         : on === "web" ? <StudyWeb courseId={id} />
         : on === "feed" ? <StudyFeed courseId={id} />
         : on === "terms" ? <Glossary courseId={id} lectures={info.lectures} />
@@ -205,8 +210,8 @@ function CoursePage({ id, tab, lectureId, startAt }: { id: string; tab: string; 
         : on === "game" ? <StudyGames courseId={id} courseName={info.course.name} terms={info.lectures.flatMap((l) => l.terms ?? [])} />
         : on === "summary" ? <CourseSummary id={id} info={info} onChange={load} />
         : on === "tools" ? <FieldTools id={id} info={info} onChange={load} />
-        : on === "drugs" ? <Drugs courseId={id} info={info} onChange={load} />
-        : on === "labs" ? <LabValues />
+        : on === "drugs" ? <Suspense fallback={studyLoading}><Drugs courseId={id} info={info} onChange={load} /></Suspense>
+        : on === "labs" ? <Suspense fallback={studyLoading}><LabValues /></Suspense>
         : on === "progress" ? <ProgressView courseId={id} />
         : on === "ask" ? <AskCourse courseId={id} hasLectures={info.lectures.length > 0} />
         : <Lectures courseId={id} info={info} onChange={load} />}

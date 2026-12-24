@@ -7,12 +7,12 @@ import { SpeedSelect, useSpeed } from "../../MediaSpeed";
 import { ReadAlong } from "../../ReadAlong";
 import { StudyTopicVideos } from "../../StudyTopicVideos";
 import { StudyPortions } from "../../StudyPortions";
-import { StudyTimeNotes, clockOf } from "../../StudyTimeNotes";
+import { StudyTimeNotes } from "../../StudyTimeNotes";
 import { StudyHighlights } from "../../StudyHighlights";
 import { StudySheet } from "../../StudySheet";
 import { StudySlides } from "../../StudySlides";
 import { OcclusionEditor } from "../../StudyOcclusion";
-import { noteCards, parsePodcast, type TermPlace, type StudyPicture, type StudyMediaKind, clinicalField, STUDY_FORMATS, type StudyDrug, type StudyCard, type StudyFormat, type StudyLecture, type StudyTerm } from "@kesher/shared";
+import { noteCards, parsePodcast, type StudyPicture, type StudyMediaKind, clinicalField, STUDY_FORMATS, type StudyDrug, type StudyCard, type StudyFormat, type StudyLecture } from "@kesher/shared";
 import { api, withToken } from "../../api";
 import { speak, speakDialog, stopSpeaking } from "../../Speak";
 import { toast } from "../../library";
@@ -21,8 +21,9 @@ import { parseFlow } from "../../study-diagram";
 import { StudyVideo } from "../../StudyVideo";
 import { StudyTeachBack } from "../../StudyTeachBack";
 import { StudyVideoLecture } from "../../StudyVideoLecture";
-import { L, LectureRow, askChat, call, fmtName, go } from "./common";
+import { L, askChat, call, fmtName, go } from "./common";
 import { Segmented } from "../../ui/Segmented";
+import { TermList } from "./StudyTerms";
 import { StudyAids } from "./StudyAids";
 import { StudyAudioOverview } from "./StudyAudioOverview";
 
@@ -374,65 +375,6 @@ function LectureNotes({ base, notes }: { base: string; notes: string }) {
     </details>
   );
 }
-
-function TermList({ terms, courseId }: { terms: StudyTerm[]; courseId?: string }) {
-  const [open, setOpen] = useState<number | null>(null);
-  if (!terms.length) return <p className="muted">{L("אין מונחים.", "No terms.")}</p>;
-  return (
-    <dl className="study-terms">
-      {terms.map((t, i) => (
-        <div key={i}>
-          <dt dir="auto">{t.term}{t.en && t.en !== t.term ? <span className="muted" dir="ltr"> · {t.en}</span> : null}</dt>
-          <dd dir="auto">{t.explain}</dd>
-          {courseId && <dd><button type="button" className="ghost small" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>🔎 {L("איפה עוד המונח מופיע", "Where else it appears")}</button></dd>}
-          {courseId && open === i && <dd><WhereTerm courseId={courseId} term={t.term} {...(t.en ? { en: t.en } : {})} /></dd>}
-        </div>
-      ))}
-    </dl>
-  );
-}
-
-/** Where else a term appears in the course (design WhereTerm): each lecture with the places, opening at the minute. */
-function WhereTerm({ courseId, term, en }: { courseId: string; term: string; en?: string }) {
-  const [places, setPlaces] = useState<TermPlace[] | null>(null);
-  useEffect(() => void api<{ places: TermPlace[] }>(`/api/study/courses/${courseId}/where?term=${encodeURIComponent(term)}${en ? `&en=${encodeURIComponent(en)}` : ""}`).then((r) => setPlaces(r.places), (e: Error) => toast(e.message)), [courseId, term, en]);
-  if (!places) return <p className="muted small">…</p>;
-  if (!places.length) return <p className="muted small">{L("המונח לא מופיע בטקסט של ההרצאות.", "The term does not appear in the lectures' text.")}</p>;
-  return (
-    <ul className="study-where">
-      {places.map((p) => (
-        <li key={p.lectureId}>
-          <a href={`#/study/${courseId}/l/${p.lectureId}`}><b dir="auto">{p.title}</b></a> <span className="muted small">{L(`· ${p.count} פעמים`, `· ${p.count} times`)}</span>
-          {p.spots.map((s, j) => (
-            <a key={j} className="study-where-spot small" href={`#/study/${courseId}/l/${p.lectureId}${s.at !== undefined ? `/${s.at}` : ""}`}>
-              {s.at !== undefined && <span className="study-stamp" dir="ltr">▶ {clockOf(s.at)}</span>}{s.page ? <span className="muted">{L(`עמ׳ ${s.page} `, `p. ${s.page} `)}</span> : null}<span dir="auto">{s.text}</span>
-            </a>
-          ))}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** Every term of the course's lectures in one list, with where each one appears. */
-export function Glossary({ courseId, lectures }: { courseId: string; lectures: LectureRow[] }) {
-  const [q, setQ] = useState("");
-  const all = lectures.flatMap((l) => (l.terms ?? []).map((t) => ({ ...t, from: l.title })));
-  const shown = all.filter((t) => !q || `${t.term} ${t.en ?? ""} ${t.explain}`.toLowerCase().includes(q.toLowerCase())).sort((a, b) => a.term.localeCompare(b.term, "he"));
-  return (
-    <section className="study-glossary">
-      <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("חיפוש מונח, בעברית או באנגלית", "Search a term, Hebrew or English")} aria-label={L("חיפוש", "Search")} dir="auto" />
-      {!all.length ? <p className="muted">{L("המילון מתמלא מהמונחים של כל הרצאה שסוכמה.", "The glossary fills from the terms of every summarized lecture.")}</p> : <TermList terms={shown} courseId={courseId} />}
-    </section>
-  );
-}
-
-export const RATINGS: Array<[number, [string, string], string]> = [
-  [1, ["שוב", "Again"], "bad"],
-  [2, ["קשה", "Hard"], "warn"],
-  [3, ["טוב", "Good"], "accent"],
-  [4, ["קל", "Easy"], "good"],
-];
 
 /** Says the summary was made with no model, by plain rules from her own text (study-offline.ts); a model summary replaces it. */
 function OfflineNote() {
