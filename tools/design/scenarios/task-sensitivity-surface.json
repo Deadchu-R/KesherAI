@@ -1,0 +1,251 @@
+{
+  "id": "TaskSensitivitySurface",
+  "title": "TaskSensitivitySurface: sensitive tasks, disk wait and work folders",
+  "surface": "TaskSensitivitySurface",
+  "source": "apps/web/src/pages/TaskSensitivitySurface.tsx",
+  "commit": "3f9d26b",
+  "version": "0.6.683",
+  "notes": [
+    "Work folders are cleaned while tasks run, and a full disk makes tasks wait instead of fail.",
+    "Hebrew first (dir=rtl), English as the LTR twin, at 390 px phone and the in-chat card.",
+    "Tokens only: --bg, --panel, --panel-2, --raised, --text, --text-2, --muted, --border, --border-strong, --accent, --accent-soft, --good, --warn, --bad; spacing 4/8/12/16/24/32; type 11/12.5/14/15/18/22; radii 6/10/16/999; flat cards, 1 px border, no shadow.",
+    "One idea per card: title line (icon + 18 px title + one-line state), muted one-line explanation, content, actions at the end. Rows 44 px on phone, 36 px on computer. Line icons only, 1.5 stroke, 16 px in rows, 20 px in titles, never meaning alone.",
+    "States drawn: sensitive list, disk full (wait, not fail), work folders cleaned while tasks run, empty, loading skeleton, error with Retry, busy with words."
+  ],
+  "frames": [
+    {
+      "id": "phone-he",
+      "label": "Phone 390 px, Hebrew",
+      "width": 390,
+      "dir": "rtl",
+      "lang": "he",
+      "layout": "one-column",
+      "pagePadding": 14,
+      "frames": [
+        {
+          "id": "sensitive-list",
+          "title": "Sensitive tasks",
+          "state": "on",
+          "icon": "shield",
+          "body": "Tasks that touch security words, high risk, a security path or private data are marked sensitive and wait for the owner.",
+          "rows": [
+            {
+              "name": "Fix login bug",
+              "detail": "Security word: login",
+              "state": "waiting",
+              "action": "Run"
+            },
+            {
+              "name": "Update settings",
+              "detail": "High risk",
+              "state": "waiting",
+              "action": "Run"
+            },
+            {
+              "name": "Read docs",
+              "detail": "Private data",
+              "state": "waiting",
+              "action": "Run"
+            }
+          ]
+        },
+        {
+          "id": "disk-full-wait",
+          "title": "Disk full",
+          "state": "waiting",
+          "icon": "disk",
+          "body": "The disk is full, so tasks wait instead of failing. They start again when space frees up.",
+          "rows": [
+            {
+              "name": "Build app",
+              "detail": "Waiting for free space",
+              "state": "waiting",
+              "action": "Check space"
+            }
+          ]
+        },
+        {
+          "id": "work-folders-cleaned",
+          "title": "Work folders",
+          "state": "cleaned",
+          "icon": "folder",
+          "body": "Work folders are cleaned while tasks run, so old files do not pile up.",
+          "rows": [
+            {
+              "name": "Task work folders",
+              "detail": "Cleaned while tasks run",
+              "state": "cleaned",
+              "action": "Clean now"
+            }
+          ]
+        },
+        {
+          "id": "empty",
+          "title": "No sensitive tasks",
+          "state": "empty",
+          "icon": "shield",
+          "body": "Nothing is waiting. New sensitive tasks will appear here.",
+          "rows": []
+        },
+        {
+          "id": "loading",
+          "title": "Loading tasks",
+          "state": "loading",
+          "icon": "clock",
+          "body": "Loading the task list.",
+          "rows": []
+        },
+        {
+          "id": "error",
+          "title": "Could not load tasks",
+          "state": "error",
+          "icon": "alert",
+          "body": "The task list did not load. Check the connection and try again.",
+          "rows": [
+            {
+              "name": "Retry",
+              "detail": "Load the task list again",
+              "state": "error",
+              "action": "Retry"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "phone-en",
+      "label": "Phone 390 px, English",
+      "width": 390,
+      "dir": "ltr",
+      "lang": "en",
+      "layout": "one-column",
+      "pagePadding": 14,
+      "frames": [
+        {
+          "id": "sensitive-list",
+          "title": "Sensitive tasks",
+          "state": "on",
+          "icon": "shield",
+          "body": "Tasks that touch security words, high risk, a security path or private data are marked sensitive and wait for the owner.",
+          "rows": [
+            {
+              "name": "Fix login bug",
+              "detail": "Security word: login",
+              "state": "waiting",
+              "action": "Run"
+            },
+            {
+              "name": "Update settings",
+              "detail": "High risk",
+              "state": "waiting",
+              "action": "Run"
+            },
+            {
+              "name": "Read docs",
+              "detail": "Private data",
+              "state": "waiting",
+              "action": "Run"
+            }
+          ]
+        },
+        {
+          "id": "disk-full-wait",
+          "title": "Disk full",
+          "state": "waiting",
+          "icon": "disk",
+          "body": "The disk is full, so tasks wait instead of failing. They start again when space frees up.",
+          "rows": [
+            {
+              "name": "Build app",
+              "detail": "Waiting for free space",
+              "state": "waiting",
+              "action": "Check space"
+            }
+          ]
+        },
+        {
+          "id": "work-folders-cleaned",
+          "title": "Work folders",
+          "state": "cleaned",
+          "icon": "folder",
+          "body": "Work folders are cleaned while tasks run, so old files do not pile up.",
+          "rows": [
+            {
+              "name": "Task work folders",
+              "detail": "Cleaned while tasks run",
+              "state": "cleaned",
+              "action": "Clean now"
+            }
+          ]
+        },
+        {
+          "id": "empty",
+          "title": "No sensitive tasks",
+          "state": "empty",
+          "icon": "shield",
+          "body": "Nothing is waiting. New sensitive tasks will appear here.",
+          "rows": []
+        },
+        {
+          "id": "loading",
+          "title": "Loading tasks",
+          "state": "loading",
+          "icon": "clock",
+          "body": "Loading the task list.",
+          "rows": []
+        },
+        {
+          "id": "error",
+          "title": "Could not load tasks",
+          "state": "error",
+          "icon": "alert",
+          "body": "The task list did not load. Check the connection and try again.",
+          "rows": [
+            {
+              "name": "Retry",
+              "detail": "Load the task list again",
+              "state": "error",
+              "action": "Retry"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chat-card",
+      "label": "In-chat card",
+      "width": 440,
+      "dir": "rtl",
+      "lang": "he",
+      "layout": "card",
+      "pagePadding": 16,
+      "frames": [
+        {
+          "id": "chat-sensitive",
+          "title": "Sensitive tasks",
+          "state": "waiting",
+          "icon": "shield",
+          "body": "3 tasks wait for the owner. Disk full: tasks wait instead of failing.",
+          "rows": [
+            {
+              "name": "Fix login bug",
+              "detail": "Security word: login",
+              "state": "waiting",
+              "action": "Run"
+            },
+            {
+              "name": "Update settings",
+              "detail": "High risk",
+              "state": "waiting",
+              "action": "Run"
+            }
+          ],
+          "actions": [
+            "Run all",
+            "Open"
+          ]
+        }
+      ]
+    }
+  ]
+}
