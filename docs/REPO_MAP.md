@@ -40,7 +40,7 @@ The KesherAI agent: a tool-calling loop with file and terminal tools, permission
 - `shell.ts`: Character budget for tool output the model sees. [MAX_OUTPUT, ShellResult, ShellDetach]
 - `system-tools.ts`: Tools that reach beyond the project folder: what is installed on this computer, installing… [INSTALLABLE, installCommand, checkToolsTool]
 - `taint.ts`: The two-axis taint lattice and the tool classification registry (r-20261205-142). [INTEGRITY, Integrity, CONFIDENTIALITY]
-- `tools.ts`: What a tool returns. [ToolOutput, FastSearch, ToolContext]
+- `tools.ts`: What a tool returns. [ToolOutput, FastSearch, FastCodeIntel]
 - `turn-shape.ts`: The shape of a chat turn, like Claude's (Roee 27.11, "usability just like Claude"): one short… [TURN_SHAPE_PROMPT, DEFAULT_SHORT_LINES, stripCode]
 - `unreal-cpp-check.ts`: Checks Unreal C++ for the mistakes models make most, without building… [unrealCppProblems, checkUnrealFolder]
 - `web-search.ts`: Web search with fallbacks. [SearchHit, SearchAsk, SearchBackend]
