@@ -302,7 +302,7 @@ Android app: connects to KesherAI running on your computer. Built into an APK by
 
 Electron shell: starts the core server in-process and shows the web UI in a window.
 
-- `src/`: 43 source files
+- `src/`: 44 source files
 - `agent-overlay.ts`: The "agents are acting on this PC" window (0a autonomy): a small always-on-top pill in the corner… [agentOverlay]
 - `app-permissions.ts`: Which web permissions KesherAI's own window session grants (architecture audit Q5). [APP_ONLY_PERMISSIONS, ANY_FRAME_PERMISSIONS, originOf]
 - `auto-update.ts`: The automatic update check of an installed copy: now and then ask GitHub for a newer version and… [AutoUpdater, AutoUpdateState, autoUpdateOnce]
@@ -339,6 +339,7 @@ Electron shell: starts the core server in-process and shows the web UI in a wind
 - `server-supervisor.ts`: Keeps KesherAI's local server running in its own process (server-host.ts), so the windows never… [ServerChild, SupervisorDeps, SupervisorOptions]
 - `single-instance.ts`: One KesherAI per profile. [isRelaunchStart, isBackgroundStart, relaunchArgs]
 - `text-keys.ts`: The Text Helper's two keystrokes in another app: Copy (to read what is selected there) and Paste… [readSelection, pasteText]
+- `tray-poll.ts`: Tray background checks: how long to wait before the next pass… [TRAY_POLL_FAST_MS, TRAY_POLL_SLOW_MS, TRAY_POLL_IDLE_GRACE]
 - `update-confirm.ts`: The tray's "Restart and update" asks first while work runs: it reads `GET /api/updates/waiting`… [UpdateConfirmBox, updateConfirmBox]
 - `update-keys.ts`: Public keys that verify the signed manifest of "update in parts" (core-<ver>.zip, ui-<ver>.zip). [PARTS_PUBLIC_KEYS]
 - `user-agent.ts`: The browser pane's user agent. [chromeUserAgent, googleSignInUserAgent, cleanClientHints]
