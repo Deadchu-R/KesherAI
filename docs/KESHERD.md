@@ -472,7 +472,24 @@ put an older text over a newer one.
    readable by their user only. **Courses stay in TypeScript:** a course is held in memory and changed around long model
    calls, and its file (lecture texts) is often over 1 MB, so they move with the model turn (D5).
 4. Docs, sheets, decks, pages, canvases (K49, K50): after D6, because open editors need the change events.
-5. The task queue (K10, K104): with D5, not before.
+5. The task queue (K10, K104): with D5, not before. **Reads done (23.12), writes not moved:** see "The task inbox:
+   reads only" below.
+
+### The task inbox: reads only
+`port/task_inbox.rs` reads `task-inbox.json` and never writes it: `GET /store/task-inbox/tasks` (as saved, without
+`diff` and `researchReport`), `/store/task-inbox/tasks/:id` (one, whole) and `/store/task-inbox/log-lines`
+(`inboxRunLines`). A missing file is an empty queue; a damaged one, or what JavaScript would write otherwise, is
+declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHERD_BIN`).
+- **Used by the app:** only the log lines, for the Logs page's "Task inbox runs" (it already read the file, not the
+  runner's memory). The two task reads are not used: the runner's memory is newer than the file, and the list it answers
+  also has places in line, asks and each executor's state, which are not in the file.
+- **Why no writes:** `TaskInbox` (`inbox-runner.ts`) reads the file once, keeps the queue in memory and writes the whole
+  file from that (`save`, over 140 calls). Another writer's change is lost at its next save even when both take
+  `<file>.lock`, because the runner never reads again (the first test there shows it). So one owner has to hold the
+  queue: first every change in the runner becomes one operation on a store (D3 step 2's shape), then the store moves and
+  the runner keeps no copy. A lock alone is not enough, and no lock was added.
+- **Seen on the way, not changed:** the runner takes a queue file it cannot read or parse for an empty queue, and its
+  next save writes over it (D2's stores copy such a file aside first).
 
 ## What is left and what it needs
 Audit of 23.12 against the code: a row's mark now says it all. "(built)" and "(part built)" as below; **no mark: not
@@ -521,7 +538,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 
 | Item | Hours left | Crate | Needs |
 |---|---|---|---|
-| K10 | 3 | - | owner of task-inbox.json (D2) |
+| K10 | 3 | - | the runner stops holding its own copy ("The task inbox: reads only") |
 | K20 | 2 | - | - |
 | K23 | 6 | TLS+crypto | hub state (D5) |
 | K24 | 6 | TLS | runtime (D5) |
@@ -587,7 +604,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K94 | 4 | TLS | OAuth state (D5) |
 | K95 | 3 | TLS | bots and hub links (D5) |
 | K96 | 3 | TLS | settings (D3) |
-| K97 | 6 | - | task inbox owner (D2) |
+| K97 | 5 | - | writes and the app's routes: the task inbox owner (D2) |
 | K98 | 5 | - | dispatcher (D5) |
 | K99 | 3 | - | self work, one list (D2, D5) |
 | K100 | 3 | - | log sources in memory (D4) |
@@ -633,7 +650,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K7 | Storage | history writes and deletions (change numbers, tombstones) (built) | M | 5 | Claude | K31 |
 | K8 | Storage | the chat list read from the chat files (built) | M | 5 | GhostCLI | K25, K31 |
 | K9 | Storage | chat file writes (atomic, gzipped, same format) (built) | M | 5 | Claude | K31 |
-| K10 | Tasks | task queue and saved state in kesherd (part built: the launcher's totals, the line order, the queue decisions and the store's interface) | M | 6 | Claude | - |
+| K10 | Tasks | task queue and saved state in kesherd (part built: the launcher's totals, the line order, the queue decisions, the store's interface and reads of the queue file; writes wait for one owner) | M | 6 | Claude | - |
 | K11 | Tasks | task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module (built) | S | 3 | GhostCLI | - |
 | K12 | Tasks | queue and policy decisions (inbox-queue.ts, inbox-policy.ts) (built) | M | 6 | Claude | K29 |
 | K13 | Tasks | the process runner for task executors (built) | M | 6 | Claude | K29 |
@@ -784,7 +801,7 @@ in its own place (a file and its fixtures) and no shared file.
 #### Routes: tasks
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K97 | task inbox routes: list, create, update, delete | M | 6 | Claude | port/task_inbox.rs | routes/task-inbox.ts (tasks); task-chat-stream.ts, inbox-delta.ts, rate-window.ts | HTTP replay: status, body, files | K30, K29 |
+| K97 | task inbox routes: list, create, update, delete (part built: reads of the queue file, "The task inbox: reads only"; left: every write and the app's own routes, which answer from the runner's memory) | M | 6 | Claude | port/task_inbox.rs | routes/task-inbox.ts (tasks); task-chat-stream.ts, inbox-delta.ts, rate-window.ts | HTTP replay: status, body, files | K30, K29 |
 | K98 | task inbox routes: run, stop, dispatcher settings, events | M | 5 | Claude | port/task_inbox_run.rs | routes/task-inbox.ts (run control) | HTTP replay with a recorded model: same SSE events | K30, K29 |
 | K99 | one list, task sync, ask router, self work and project asset routes (part built: mini-apps, shortcuts, pins, text actions and the self-work folder; left: routes that need the task inbox, project discovery or running state) | M | 4 | Claude | port/one_list.rs | routes/one-list.ts, routes/tasks-sync.ts, routes/ask-router.ts, routes/self-work.ts, routes/project-assets.ts, routes/lens.ts, routes/mini-apps.ts, routes/text-helper.ts, routes/shortcuts.ts; question-router.ts, steps-tool.ts, project-assets.ts | HTTP replay: status, body, files | K30 |
 | K100 | logs, diagnostics and copilot routes | S | 3 | Claude | port/logs.rs | routes/logs.ts, routes/diagnostics.ts, routes/copilot.ts; log-open.ts, log-explain-runner.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
