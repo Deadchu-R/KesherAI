@@ -186,7 +186,10 @@ fn say(body: &Value, places: &Places) -> Result<Job, Refused> {
         return Err((400, "parts are texts and pauses their seconds"));
     }
     let voices = fs::canonicalize(dir.join("voices")).map_err(|_| (400, "no such voice"))?;
-    let clip = fs::canonicalize(voices.join(format!("{voice}.wav"))).ok().filter(|c| c.starts_with(&voices)).ok_or((400, "no such voice"))?;
+    let clip = dir.join("voices").join(format!("{voice}.wav"));
+    if !fs::canonicalize(&clip).is_ok_and(|c| c.starts_with(&voices)) {
+        return Err((400, "no such voice"));
+    }
     let out = places.out(text_of(body, "out"), &["wav"])?;
     let python = venv_python(&dir);
     // An engine set up before the watermark fix is fixed by the app.
