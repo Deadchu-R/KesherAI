@@ -32,7 +32,7 @@ export const FEED = {
   /** At most this many new tasks per look. */
   perPass: 4,
   /** At most this many new tasks a (local) day. */
-  dailyCap: 60,
+  dailyCap: 200,
   /** After this many failures in a row among its own tasks it stops until the next day and says so. */
   brake: 4,
   /** At least this long between two "split the list" tasks. */

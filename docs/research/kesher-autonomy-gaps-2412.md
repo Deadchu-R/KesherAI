@@ -37,7 +37,7 @@ runs whose result was not written are missing, so the real numbers are a little 
 
 **3. Finished work is marked as unfinished.** (49 tasks, about 9 hours of runs; some count in both lines)
 - Found: 27 tasks (319 minutes) wait for the owner because the agent wrote `NEEDS-OWNER: run pnpm …`: its shell has no pnpm.
-  KesherAI had already run typecheck and lint itself, green in almost all. r-20261224-32 is one.
+  KesherAI had already run typecheck and lint itself, and 22 of the 27 passed everything. r-20261224-32 is one.
 - Found: 22 tasks (230 minutes) failed a "check" that is a sentence ("cargo test -p kesher-core passes with tests …").
 - r-20261224-30 is another case: its work was thrown out because `packages/companion/native/` is outside the allowed paths
   (`packages/*/src/**`), not because of the command list. 6 tasks (120 minutes) ended so. r-20261224-31 needed a temp folder.
@@ -71,7 +71,7 @@ was added. It cannot fix cause 2: security rows still go only to Claude Code.
 
 ## For the owner of the `inbox-*` files
 
-`git apply docs/research/kesher-autonomy-gaps-2412.patch` (made on this branch, 5 changes in `inbox-runner.ts` and tests; the new
+`git apply docs/research/kesher-autonomy-gaps-2412.patch` (made on this branch, 4 changes in `inbox-runner.ts` and their tests; the new
 tests pass on it). About 10 minutes with the tests; if the file moved, each change is a few lines:
 
 1. `docFiles`: limit 4 MB instead of 512 KB, and a line in the log when a file is over it. **First and most urgent**: it
