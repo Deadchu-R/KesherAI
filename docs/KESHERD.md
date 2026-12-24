@@ -398,6 +398,8 @@ answers on anything but a 200. What only the app knows goes in the request (D4).
 - **A game project's search** (K67, `GET /api/games/search`, in `port/game_source.rs`): classes, functions, scripts,
   scenes and assets of one project; the app asks once for each project and orders the hits. Declined when not every
   package header was read in time.
+- **The chat reports' lists** (K46, `GET /api/chat-reports`, `port/chat_reports.rs`): one row for each `report.json`;
+  the app makes the list of reports and of uploaded chats from the rows. Reports, their writing and resuming stay.
 - **The checkpoints' size** (K92, `POST /api/checkpoints`, `port/folder_size.rs`): every file of every checkpoint store
   is measured for Settings. The app counts the stores and checkpoints; cleaning stays.
 - **The journal's search of the chats** (K52, `POST /api/journal/search`, `port/journal_chats.rs`): the half of

@@ -13,6 +13,7 @@ import { askKesherdFor } from "./kesherd-port.js";
 import { searchGameProject, type GameSearch } from "./game-index.js";
 import { Library } from "./library.js";
 import { bankRoutes } from "./routes/bank.js";
+import { chatReportRoutes } from "./routes/chat-reports.js";
 import { checkpointRoutes } from "./routes/checkpoints.js";
 import { coachRoutes } from "./routes/coach.js";
 import { gameSourceRoutes } from "./routes/game-source.js";
@@ -297,4 +298,25 @@ test("the checkpoints' size: kesherd counts what the app counts", { skip }, asyn
   await files(store, { "shared/a.git/objects/x": "12345", "shared/a.git/HEAD": "ref", "old.git/y": "1", "שלום/קובץ": "אבג" });
   await same(here, there, "/api/checkpoints");
   assert.ok(await askKesherdFor("/api/checkpoints", s(true), undefined, { method: "POST", body: { dir: store } }));
+});
+
+test("the chat reports' lists: kesherd's rows give the app's lists", { skip }, async (t) => {
+  const { dir, app, kesherd } = await setup(t);
+  const numbers = (messages: number, extra = {}) => ({ messages, people: [{ name: "א" }, { name: "b" }], ...extra });
+  const report = (id: string, at: string, more: object) => JSON.stringify({ id, title: `דוח ${id}`, kind: "friends", status: "done", createdAt: at, source: "whatsapp", numbers: numbers(5), followUps: [], ...more });
+  await files(join(dir, "chat-reports"), {
+    "report-00001/report.json": report("report-00001", "2026-01-02T00:00:00.000Z", { numbers: numbers(7, { from: "2025-01-01", to: "2025-02-01" }) }),
+    "report-00002/report.json": report("report-00002", "2026-01-03T00:00:00.000Z", { numbers: numbers(7, { from: "2025-01-01", to: "2025-02-01" }) }),
+    "report-00003/report.json": report("report-00003", "2026-01-01T00:00:00.000Z", { hasChat: false }),
+    "report-00004/report.json": report("report-00004", "2026-01-01T00:00:00.000Z", { numbers: numbers(0) }),
+    "report-00005/other.txt": "x",
+    "short/report.json": report("short", "2026-01-05T00:00:00.000Z", {}),
+  });
+  const s = (on: boolean) => ({ ...kesherd(on), paths: { root: dir }, config: { ...kesherd(on).config, activeModels: {}, parts: {} } }) as never;
+  const here = app();
+  const there = app();
+  await chatReportRoutes(here, s(false));
+  await chatReportRoutes(there, s(true));
+  await same(here, there, "/api/chat-reports", "/api/chat-reports/chats");
+  assert.ok(await askKesherdFor("/api/chat-reports", s(true)));
 });

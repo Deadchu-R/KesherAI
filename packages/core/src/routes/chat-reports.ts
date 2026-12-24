@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { join } from "node:path";
-import { ChatReports, chatNumbers, type ChatKind, type ReportVoice } from "../chat-report.js";
+import { ChatReports, chatNumbers, type ChatKind, type ReportRow, type ReportVoice } from "../chat-report.js";
+import { askKesherdFor } from "../kesherd-port.js";
 import { modelTurnFor } from "../model-turn.js";
 import { parseInstagram, parseWhatsApp, type PeopleChat } from "../people-chats.js";
 import type { KesherServices } from "../services.js";
@@ -11,7 +12,11 @@ import { documentText } from "@kesher/agent";
  * computer, and follow-up questions about it. An optional part (Settings → Parts → "Relationship analysis").
  */
 export async function chatReportRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
-  const reports = new ChatReports(join(s.paths.root, "chat-reports"));
+  // The lists read every report: kesherd does that when it is on (docs/KESHERD.md, "The lists and totals").
+  const reports = new ChatReports(join(s.paths.root, "chat-reports"), async () => {
+    const text = await askKesherdFor("/api/chat-reports", s, undefined, undefined, 10_000);
+    return text === undefined ? undefined : (JSON.parse(text) as { reports: ReportRow[] }).reports;
+  });
   const ask = (model?: string) => async (system: string, user: string, signal?: AbortSignal) => {
     const id = model || s.config.activeModels.chat;
     if (!id) throw Object.assign(new Error("Choose a chat model first (Models page)."), { statusCode: 409 });
