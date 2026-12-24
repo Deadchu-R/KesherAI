@@ -105,25 +105,54 @@ fn godot_version(dir: &Path) -> Option<String> {
     })
 }
 
+/// The Godot project manager's lists, on Windows, macOS and Linux.
+fn godot_files(home: &Path, app_data: Option<&Path>) -> [PathBuf; 3] {
+    let roaming = app_data.map_or_else(|| home.join("AppData/Roaming"), Path::to_path_buf);
+    [roaming.join("Godot/projects.cfg"), home.join("Library/Application Support/Godot/projects.cfg"), home.join(".local/share/godot/projects.cfg")]
+}
+
+/// The paths a `projects.cfg` names, as written.
+fn godot_sections(text: &str) -> impl Iterator<Item = &str> {
+    text.split(['\n', '\r']).filter_map(|line| line.trim_end().strip_prefix('[').and_then(|r| r.strip_suffix(']')).filter(|p| !p.is_empty()))
+}
+
+/// Unity Hub's lists, on Windows, macOS and Linux.
+fn hub_files(home: &Path, app_data: Option<&Path>) -> [PathBuf; 3] {
+    let roaming = app_data.map_or_else(|| home.join("AppData/Roaming"), Path::to_path_buf);
+    [roaming.join("UnityHub/projects-v1.json"), home.join("Library/Application Support/UnityHub/projects-v1.json"), home.join(".config/UnityHub/projects-v1.json")]
+}
+
+/// Whether Unity Hub's or Godot's list holds something this module may read otherwise than the app: a path that is not
+/// a full one, a name or version that is not text, a shape the Hub does not write.
+pub fn unusual_lists(home: &Path, app_data: Option<&Path>) -> bool {
+    let full = |p: &str| Path::new(p).is_absolute();
+    if godot_files(home, app_data).iter().any(|f| godot_sections(&read(f)).any(|p| !full(p))) {
+        return true;
+    }
+    let Some(raw) = hub_files(home, app_data).iter().map(|f| read(f)).find(|raw| !raw.is_empty()) else { return false };
+    if raw.starts_with('\u{feff}') {
+        return true;
+    }
+    let Some(j) = Value::parse(&raw) else { return false };
+    let text = |p: &Value, k: &str| matches!(p.get(k), None | Some(Value::Null | Value::Str(_)));
+    match j.get("data") {
+        None | Some(Value::Null) => false,
+        Some(Value::Obj(data)) => data.iter().any(|(_, p)| matches!(p, Value::Null) || p.get("path").and_then(Value::as_str).is_some_and(|path| !full(path) || !text(p, "title") || !text(p, "version"))),
+        Some(_) => true,
+    }
+}
+
 /// The Godot project manager's list.
 pub fn godot_manager_projects(home: &Path, app_data: Option<&Path>) -> Vec<PathBuf> {
-    let roaming = app_data.map_or_else(|| home.join("AppData/Roaming"), Path::to_path_buf);
-    let files = [roaming.join("Godot/projects.cfg"), home.join("Library/Application Support/Godot/projects.cfg"), home.join(".local/share/godot/projects.cfg")];
     let mut out = Vec::new();
-    for file in files {
-        for line in read(&file).split(['\n', '\r']) {
-            if let Some(path) = line.trim_end().strip_prefix('[').and_then(|r| r.strip_suffix(']')).filter(|p| !p.is_empty()) {
-                out.push(resolved(Path::new(path)));
-            }
-        }
+    for file in godot_files(home, app_data) {
+        out.extend(godot_sections(&read(&file)).map(|p| resolved(Path::new(p))));
     }
     out
 }
 
 fn unity_hub_projects(home: &Path, app_data: Option<&Path>) -> Vec<GameProject> {
-    let roaming = app_data.map_or_else(|| home.join("AppData/Roaming"), Path::to_path_buf);
-    let files = [roaming.join("UnityHub/projects-v1.json"), home.join("Library/Application Support/UnityHub/projects-v1.json"), home.join(".config/UnityHub/projects-v1.json")];
-    for file in files {
+    for file in hub_files(home, app_data) {
         let raw = read(&file);
         if raw.is_empty() {
             continue;

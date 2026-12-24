@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import type { KesherServices } from "../services.js";
 import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
 import { findGameProjects } from "../game-projects.js";
+import { findGameProjectsFor } from "../kesherd-projects.js";
 import { projectPath } from "../unity-tools.js";
 import { findEngines, readProject } from "../unreal-install.js";
 import { lintUnrealSource, shortErrors } from "../unreal-lint.js";
@@ -32,8 +33,8 @@ interface Build { project: string; state: "running" | "ok" | "failed"; how: "liv
 export function unrealSourceRoutes(app: FastifyInstance, s: KesherServices): void {
   const unreal = s.unreal;
   const builds = new Map<string, Build>();
-  const projects = async () => {
-    const found = (await findGameProjects({ ...(unreal.projectFile ? { unrealFile: unreal.projectFile } : {}) })).filter((p) => p.kind === "unreal");
+  const projects = async (find: typeof findGameProjects = findGameProjects) => {
+    const found = (await find({ ...(unreal.projectFile ? { unrealFile: unreal.projectFile } : {}) })).filter((p) => p.kind === "unreal");
     return found.map((p) => ({ name: p.name, path: p.path, open: unreal.connected && projectFileInFolder(unreal.projectFile, p.path) }));
   };
   const known = async (project: unknown) => {
@@ -44,7 +45,8 @@ export function unrealSourceRoutes(app: FastifyInstance, s: KesherServices): voi
   };
   const fail = (reply: { code: (n: number) => { send: (b: unknown) => unknown } }, err: unknown) => reply.code((err as { code?: number }).code === 409 ? 409 : 400).send({ error: (err as Error).message });
 
-  app.get("/api/unreal/source/projects", async () => ({ projects: await projects() }));
+  // Only this list may be found by kesherd; `known` (what may be read and written) keeps the app's own search.
+  app.get("/api/unreal/source/projects", async () => ({ projects: await projects((extra) => findGameProjectsFor(s, extra ?? {})) }));
 
   app.get<{ Querystring: { project?: string } }>("/api/unreal/source/files", async (req, reply) => {
     try {

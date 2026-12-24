@@ -34,6 +34,7 @@ import { findGameProjects, listUnityScripts, unityProjectMenu } from "../game-pr
 import { readFile as readFileFs } from "node:fs/promises";
 import { unrealLogRoute } from "./unreal-log.js";
 import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
+import { findGameProjectsFor } from "../kesherd-projects.js";
 
 /** The plugin and package versions that edit variables. */
 const VARS_UNREAL = "0.1.9";
@@ -752,7 +753,7 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
     });
 
     // Unity projects found on this computer (Unity Hub's list and the usual folders) that are not added yet.
-    const foundUnity = async () => (await findGameProjects({ unity: s.config.unity.projects })).filter((p) => p.kind === "unity");
+    const foundUnity = async () => (await findGameProjectsFor(s, { unity: s.config.unity.projects })).filter((p) => p.kind === "unity");
     app.get(`${base}/found`, async () => ({ projects: (await foundUnity()).filter((p) => !s.config.unity.projects.includes(p.path)) }));
 
     // The page's project menu: every Unity project on this computer, the added ones marked (a phone may only pick these; see PUT project).
@@ -849,8 +850,8 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
    */
   // The Unreal projects found on this computer, each with the KesherAI Bridge version in it (if any): one click installs or updates it.
   const unrealProjects = async () => (await findGameProjects({ ...(s.unreal.projectFile ? { unrealFile: s.unreal.projectFile } : {}) })).filter((p) => p.kind === "unreal");
-  const projectsWithPlugin = async () => {
-    const list = await unrealProjects();
+  const projectsWithPlugin = async (find = unrealProjects) => {
+    const list = await find();
     return await Promise.all(
         list.map(async (p) => {
           const raw = await readFileFs(join(p.path, "Plugins", "KesherAIBridge", "KesherAIBridge.uplugin"), "utf8").catch(() => "");
@@ -864,7 +865,9 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
         }),
       );
   };
-  app.get("/api/unreal/projects", async () => ({ latest: BRIDGE_VERSION, projects: await projectsWithPlugin() }));
+  // The page's list may be found by kesherd; what writes to a project (below) keeps the app's own search.
+  const listed = async () => (await findGameProjectsFor(s, { ...(s.unreal.projectFile ? { unrealFile: s.unreal.projectFile } : {}) })).filter((p) => p.kind === "unreal");
+  app.get("/api/unreal/projects", async () => ({ latest: BRIDGE_VERSION, projects: await projectsWithPlugin(listed) }));
   // Updates by component (autonomy loop 4/5): the plugin in each project that has it updates at a free moment, never
   // while an Unreal editor runs (unsaved changes cannot be told from outside). Windows only, like "Install in all".
   if (process.platform === "win32")
