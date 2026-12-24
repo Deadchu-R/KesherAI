@@ -331,6 +331,43 @@ export interface KesherdSocketCall {
   run?: number;
 }
 
+/** `POST /v1/lsp/close`. Ends a language server. The body is JSON, {"session": n}. */
+export interface KesherdLspClose {
+  closed: boolean;
+}
+
+/** The query string of `GET /v1/lsp/messages`. */
+export interface KesherdLspMessagesQuery {
+  session: string;
+  wait: string;
+}
+
+/**
+ * `GET /v1/lsp/messages`. What the language server of session said, each message as its JSON text, after at most wait
+ * seconds (10) for the first. open is false when the server ended and nothing is left. 404 for an unknown session.
+ */
+export interface KesherdLspMessages {
+  messages: Array<{ json: string }>;
+  open: boolean;
+}
+
+/**
+ * `POST /v1/lsp/open`. Starts the C# language server (the user's csharp-ls) on a project. The body is JSON,
+ * {"project": folder}; the folder must be one the app allows. 503 when it is not installed, does not start, or four
+ * run already. A session not asked about for two minutes ends.
+ */
+export interface KesherdLspOpen {
+  session: number;
+}
+
+/**
+ * `POST /v1/lsp/send`. Writes one JSON-RPC message to a language server, framed. The body is JSON, {"session": n,
+ * "message": text}. 404 when the server is gone.
+ */
+export interface KesherdLspSend {
+  ok: boolean;
+}
+
 /**
  * `POST /v1/runs/cancel`. Asks a run to stop. The body is JSON, {"run": <number>} and nothing else (up to 64 bytes).
  * state is the run's state now: still running until its work has stopped, then cancelled; an ended run is left as it
@@ -448,6 +485,10 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "line-order-save", method: "POST", path: "/v1/line-order", response: { order: [{ id: "string" }] } },
   { id: "pty", method: "GET", path: "/v1/pty", query: { program: "string", arg: "string", cwd: "string", cols: "number", rows: "number" }, events: { started: { pid: "number" }, output: { text: "string" }, exit: { code: "number" } } },
   { id: "socket", method: "GET", path: "/v1/socket", calls: { ping: "pong", status: "status-reply", watch: "run" }, events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" }, pong: { id: "number" }, "status-reply": { id: "number", uptimeSecs: "number", restarts: "number", launcher: "string" }, refused: { id: "number", error: "string" }, run: { id: "number", run: "number", state: "string", folders: "number", bytes: "number" } } },
+  { id: "lsp-close", method: "POST", path: "/v1/lsp/close", response: { closed: "boolean" } },
+  { id: "lsp-messages", method: "GET", path: "/v1/lsp/messages", query: { session: "string", wait: "string" }, response: { messages: [{ json: "string" }], open: "boolean" } },
+  { id: "lsp-open", method: "POST", path: "/v1/lsp/open", response: { session: "number" } },
+  { id: "lsp-send", method: "POST", path: "/v1/lsp/send", response: { ok: "boolean" } },
   { id: "runs-cancel", method: "POST", path: "/v1/runs/cancel", response: { run: "number", state: "string" } },
   { id: "runs-start", method: "POST", path: "/v1/runs", response: { run: "number" } },
   { id: "runs", method: "GET", path: "/v1/runs", query: { run: "string", wait: "string" }, response: { run: "number", kind: "string", state: "string", folders: "number", bytes: "number", models: [{ path: "string", name: "string", size: "number", source: "string", folder: "string", format: "string" }] } },
@@ -603,6 +644,46 @@ export function isKesherdLineOrder(v: unknown): v is KesherdLineOrder {
  */
 export function isKesherdLineOrderSave(v: unknown): v is KesherdLineOrderSave {
   return hasShape(v, { order: [{ id: "string" }] });
+}
+
+/**
+ * Whether a parsed `POST /v1/lsp/close` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdLspClose(v: unknown): v is KesherdLspClose {
+  return hasShape(v, { closed: "boolean" });
+}
+
+/**
+ * Whether a parsed `GET /v1/lsp/messages` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdLspMessages(v: unknown): v is KesherdLspMessages {
+  return hasShape(v, { messages: [{ json: "string" }], open: "boolean" });
+}
+
+/**
+ * Whether a parsed `POST /v1/lsp/open` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdLspOpen(v: unknown): v is KesherdLspOpen {
+  return hasShape(v, { session: "number" });
+}
+
+/**
+ * Whether a parsed `POST /v1/lsp/send` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdLspSend(v: unknown): v is KesherdLspSend {
+  return hasShape(v, { ok: "boolean" });
 }
 
 /**

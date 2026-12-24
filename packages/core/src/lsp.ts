@@ -63,14 +63,38 @@ export class LspFramer {
 /** One message framed for the server. */
 export const frame = (json: string) => `Content-Length: ${Buffer.byteLength(json, "utf8")}\r\n\r\n${json}`;
 
-interface Running { proc: ChildProcessWithoutNullStreams; clients: Set<(json: string) => void>; idle?: NodeJS.Timeout; initialized?: string }
+/** A running server: takes one JSON message at a time, and is stopped. */
+export interface LspPipe { send: (json: string) => void; kill: () => void }
+
+/**
+ * Starts a project's server somewhere else than this process (kesherd); undefined when it cannot, and it starts here.
+ * `onExit` is called once when that server is gone.
+ */
+export type LspElsewhere = (project: string, onMessage: (json: string) => void, onExit: () => void) => Promise<LspPipe | undefined>;
+
+interface Running { proc: LspPipe; clients: Set<(json: string) => void>; idle?: NodeJS.Timeout; initialized?: string }
+
+/** csharp-ls as a process of the app. */
+async function spawnHere(exe: string, project: string, onMessage: (json: string) => void, onExit: () => void): Promise<LspPipe> {
+  const sln = await solutionOf(project);
+  const proc: ChildProcessWithoutNullStreams = spawn(exe, sln ? ["--solution", sln] : [], { cwd: project, windowsHide: true, env: { ...process.env, DOTNET_CLI_TELEMETRY_OPTOUT: "1" } });
+  const framer = new LspFramer(onMessage);
+  proc.stdout.on("data", (d: Buffer) => framer.push(d));
+  proc.stderr.on("data", () => undefined);
+  proc.on("exit", onExit);
+  return { send: (json) => void proc.stdin.write(frame(json)), kill: () => void proc.kill() };
+}
 
 /** The language servers that are running, by project (one per project, shared by its editors). */
 export class LanguageServers {
   private running = new Map<string, Running>();
+  private starting = new Map<string, Promise<Running>>();
 
-  /** @param find - Where the server is (tests pass their own). */
-  constructor(private readonly find = csharpLsPath) {}
+  /**
+   * @param find - Where the server is (tests pass their own).
+   * @param elsewhere - Tried first (kesherd, when it is on).
+   */
+  constructor(private readonly find = csharpLsPath, private readonly elsewhere?: LspElsewhere) {}
 
   /** Whether csharp-ls is installed here. */
   get installed(): boolean {
@@ -83,27 +107,16 @@ export class LanguageServers {
    * @returns Sends a message to the server, and closes this editor's link.
    */
   async connect(project: string, onMessage: (json: string) => void): Promise<{ send: (json: string) => void; close: () => void; initialized?: string }> {
-    let r = this.running.get(project);
-    if (!r) {
-      const exe = this.find();
-      if (!exe) throw new Error("csharp-ls is not installed.");
-      const sln = await solutionOf(project);
-      const proc = spawn(exe, sln ? ["--solution", sln] : [], { cwd: project, windowsHide: true, env: { ...process.env, DOTNET_CLI_TELEMETRY_OPTOUT: "1" } });
-      const run: Running = { proc, clients: new Set() };
-      r = run;
-      const framer = new LspFramer((json) => {
-        // A second editor gets the first one's initialize answer from here; everything else goes to every editor.
-        for (const c of run.clients) c(json);
-      });
-      proc.stdout.on("data", (d: Buffer) => framer.push(d));
-      proc.stderr.on("data", () => undefined);
-      proc.on("exit", () => {
-        if (this.running.get(project) === run) this.running.delete(project);
-        for (const c of run.clients) c(JSON.stringify({ jsonrpc: "2.0", method: "kesher/exit" }));
-      });
-      this.running.set(project, run);
+    let run = this.running.get(project);
+    if (!run) {
+      // Two editors that open at once share one start.
+      let start = this.starting.get(project);
+      if (!start) {
+        start = this.start(project).finally(() => this.starting.delete(project));
+        this.starting.set(project, start);
+      }
+      run = await start;
     }
-    const run = r;
     clearTimeout(run.idle);
     run.clients.add(onMessage);
     return {
@@ -120,13 +133,35 @@ export class LanguageServers {
         } catch {
           return;
         }
-        run.proc.stdin.write(frame(json));
+        run.proc.send(json);
       },
       close: () => {
         run.clients.delete(onMessage);
         if (!run.clients.size) run.idle = setTimeout(() => this.stop(project), 10 * 60_000);
       },
     };
+  }
+
+  private async start(project: string): Promise<Running> {
+    const exe = this.find();
+    if (!exe) throw new Error("csharp-ls is not installed.");
+    const clients = new Set<(json: string) => void>();
+    // Set once the server is there; it may end before that.
+    const state: { run?: Running; ended?: boolean } = {};
+    const onMessage = (json: string) => {
+      // A second editor gets the first one's initialize answer from here; everything else goes to every editor.
+      for (const c of clients) c(json);
+    };
+    const onExit = () => {
+      state.ended = true;
+      if (state.run && this.running.get(project) === state.run) this.running.delete(project);
+      for (const c of clients) c(JSON.stringify({ jsonrpc: "2.0", method: "kesher/exit" }));
+    };
+    const proc = (await this.elsewhere?.(project, onMessage, onExit)) ?? (await spawnHere(exe, project, onMessage, onExit));
+    const run: Running = { proc, clients };
+    state.run = run;
+    if (!state.ended) this.running.set(project, run);
+    return run;
   }
 
   /** Remembers the server's answer to initialize (its capabilities), for the next editors. */

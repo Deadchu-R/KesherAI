@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
 import { LanguageServers, hasProjectFiles } from "../lsp.js";
+import { lspInKesherd } from "../kesherd-lsp.js";
 
 /** Runs dotnet with arguments (no shell) and returns its exit code and output. */
 function dotnet(args: string[], timeoutMs: number): Promise<{ code: number; out: string }> {
@@ -30,7 +31,7 @@ function dotnet(args: string[], timeoutMs: number): Promise<{ code: number; out:
  * WebSocket the editor talks LSP over (for the active Unity project).
  */
 export function lspRoutes(app: FastifyInstance, s: KesherServices): LanguageServers {
-  const servers = new LanguageServers();
+  const servers = new LanguageServers(undefined, lspInKesherd(s));
   app.addHook("onClose", async () => servers.stopAll());
 
   app.get("/api/lsp/csharp", async () => {

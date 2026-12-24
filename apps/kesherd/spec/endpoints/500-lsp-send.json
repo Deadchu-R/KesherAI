@@ -1,0 +1,7 @@
+{
+  "id": "lsp-send",
+  "method": "POST",
+  "path": "/v1/lsp/send",
+  "doc": "Writes one JSON-RPC message to a language server, framed. The body is JSON, {\"session\": n, \"message\": text}. 404 when the server is gone.",
+  "response": { "ok": "boolean" }
+}

@@ -1,0 +1,7 @@
+{
+  "id": "lsp-close",
+  "method": "POST",
+  "path": "/v1/lsp/close",
+  "doc": "Ends a language server. The body is JSON, {\"session\": n}.",
+  "response": { "closed": "boolean" }
+}
