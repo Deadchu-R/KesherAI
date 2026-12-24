@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import type { KesherdVoice } from "./kesherd-voice.js";
 
 /**
  * A voice of her own (Roee, 2026-11-16): Chatterbox Multilingual (Resemble AI, MIT licence) speaks 23 languages,
@@ -92,6 +93,8 @@ print("DONE", device)
 export class VoiceCloner {
   private state: CloneState = { installed: false, log: [] };
   private busy?: Promise<unknown>;
+  /** kesherd's voice runs, when the app has them (kesherd-voice.ts). */
+  kesherd?: KesherdVoice;
 
   /**
    * @param dir - engines/chatterbox.
@@ -148,6 +151,11 @@ export class VoiceCloner {
         const uv = await this.uv();
         const env = { ...process.env, UV_PYTHON_INSTALL_DIR: join(this.dir, "python"), UV_CACHE_DIR: join(this.dir, "uv-cache") };
         await mkdir(this.dir, { recursive: true });
+        const step = (n: number, of: number) => void (this.state.message = `Setting up the voice engine, step ${n} of ${of}…`);
+        if (await this.kesherd?.install(step)) {
+          Object.assign(this.state, { phase: undefined, message: "Ready." });
+          return;
+        }
         await this.run(uv, ["venv", "--python", "3.11", "--seed", join(this.dir, "venv")], env);
         // PyTorch with CUDA first (the version chatterbox-tts asks for), so pip does not take the processor-only build.
         await this.run(uv, ["pip", "install", "--python", this.python, "torch==2.6.0", "torchaudio==2.6.0", "--index-url", "https://download.pytorch.org/whl/cu124"], env);
@@ -215,6 +223,16 @@ export class VoiceCloner {
     if (!existsSync(join(this.dir, "watermark-ok"))) {
       Object.assign(this.state, { phase: "installing", message: "Fixing the voice engine (one small download)…" });
       await this.fixWatermark(await this.uv(), { ...process.env, UV_PYTHON_INSTALL_DIR: join(this.dir, "python"), UV_CACHE_DIR: join(this.dir, "uv-cache") });
+    }
+    const speaking = this.kesherd?.say({ voice, text: t, parts, pauses, lang }, (n, of) => void (this.state.message = `Speaking part ${n} of ${of}…`));
+    if (speaking) {
+      this.busy = speaking;
+      Object.assign(this.state, { phase: "speaking", message: "Speaking…" });
+      const spoken = await speaking.finally(() => (this.busy = undefined));
+      if (spoken) {
+        Object.assign(this.state, { phase: undefined, message: "Ready." });
+        return spoken;
+      }
     }
     const script = join(this.dir, "kesher_say.py");
     await writeFile(script, SCRIPT);

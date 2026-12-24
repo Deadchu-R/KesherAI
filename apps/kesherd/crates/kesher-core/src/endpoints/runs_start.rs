@@ -13,6 +13,7 @@ use crate::protocol::{error_body, Request};
 use crate::routing::{error_json, Endpoint, Reply};
 use crate::runs::RUNS;
 use crate::storage_walk;
+use crate::voice_runs;
 
 pub(super) static ENDPOINT: Endpoint = Endpoint::post("/v1/runs", accept);
 
@@ -62,7 +63,17 @@ fn start(body: &[u8], app: Option<&Path>) -> (u16, String) {
             (Err(message), _) => return (400, error_body(message)),
             (_, None) => return (503, error_body("this system has no curl")),
         },
-        _ => return (400, error_body("no such kind of run")),
+        // The voice programs and the voice engine's setup (docs/KESHERD.md, "The voice runs").
+        Some(named) => {
+            let Some(kind) = ["whisper", "voice-say", "system-voice", "voice-install"].into_iter().find(|k| *k == named) else {
+                return (400, error_body("no such kind of run"));
+            };
+            match voice_runs::parse(kind, &body, app) {
+                Ok(job) => RUNS.start(kind, move |control| job.run(control)),
+                Err((status, message)) => return (status, error_body(message)),
+            }
+        }
+        None => return (400, error_body("no such kind of run")),
     };
     match run {
         Some(id) => (200, Value::Obj(vec![("run".into(), Value::number(id as f64))]).write()),

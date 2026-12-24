@@ -302,7 +302,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
       ...(config.parts.browser === false || !browser.status().pane ? [] : fabTools(browser)),
       ...videoEditTools({ ffmpeg: () => ensureFfmpeg({ dir: paths.engines, downloads }) }),
       ...mediaRangeTools({ runner: async () => ffmpegRunner(await ensureFfmpeg({ dir: paths.engines, downloads })), assets }),
-      ...(config.parts.voice === false ? [] : speechTools({ whisper, speech: () => config.speech, providers: () => config.providers, ffmpeg: () => ensureFfmpeg({ dir: paths.engines, downloads }) })),
+      ...(config.parts.voice === false ? [] : speechTools({ whisper, get kesherdVoice() { return whisper.kesherd; }, speech: () => config.speech, providers: () => config.providers, ffmpeg: () => ensureFfmpeg({ dir: paths.engines, downloads }) })),
       ...(() => {
                 const mcpAll = mcp.tools();
                 const byServer = new Map<string, number>();

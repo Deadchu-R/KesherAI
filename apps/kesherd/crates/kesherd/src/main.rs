@@ -86,10 +86,11 @@ fn main() -> ExitCode {
             eprintln!("{NAME}: the supervised program stopped: {reason:?}");
         });
     }
+    // Told to stop (not on Windows), kesherd ends the programs it started first: terminals and runs.
+    kill_sessions_on_stop();
     let mut status = ServiceStatus::new(launcher);
     if config.allow_pty {
         println!("{NAME}: terminals are on (--allow-pty): a caller with the token can run any program");
-        kill_sessions_on_stop();
         status = status.allow_pty();
     }
     if let Some(dir) = app_folder(data_dir.as_deref()) {

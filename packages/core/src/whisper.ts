@@ -8,6 +8,7 @@ import type { DownloadManager } from "@kesher/downloads";
 import { extractArchive, waitForDownload } from "./llamacpp.js";
 import { findFile } from "./sdcpp.js";
 import { normalizeProbs, type LangProbs } from "./lang-detect.js";
+import type { KesherdVoice, WhisperAsk } from "./kesherd-voice.js";
 
 /**
  * Speech to text on this computer with whisper.cpp: the microphone button
@@ -258,6 +259,14 @@ export class WhisperEngine {
 
   private modelPath(key: ModelKey): string {
     return join(this.modelsDir(), "speech-to-text", "ggml-org", MODELS[key].file);
+  }
+
+  /** kesherd's voice runs, when the app has them (kesherd-voice.ts). */
+  kesherd?: KesherdVoice;
+
+  /** The model key of a model file, for kesherd (which finds the file itself). */
+  private askKey(file: string): WhisperAsk["model"] | undefined {
+    return (Object.keys(MODELS) as ModelKey[]).find((k) => this.modelPath(k) === file);
   }
 
   /** @returns Whether a local engine is possible on this system. */
@@ -646,6 +655,9 @@ export class WhisperEngine {
 
   /** Which language a recording is in (whisper's -dl: the encoder only, no text). */
   private async detect(exe: string, model: string, wav: Buffer, ext: string): Promise<string> {
+    const key = this.askKey(model);
+    const ran = key && (await this.kesherd?.whisper(wav, ext, { model: key, mode: "detect" }));
+    if (ran) return detectedLanguage(`${ran.stdout}\n${ran.stderr}`) ?? "auto";
     const file = join(tmpdir(), `kesher-lang-${randomUUID()}${/^\.(wav|mp3|flac|ogg)$/i.test(ext) ? ext.toLowerCase() : ".wav"}`);
     await writeFile(file, wav);
     try {
@@ -717,6 +729,10 @@ export class WhisperEngine {
     // general model), then Hebrew goes to the Hebrew model and anything else stays on the general one.
     if (language === "auto" && hasHe && general) language = await this.autoLanguage(() => this.detect(exe, general, wav, ext).catch(() => "auto"));
     const modelFile = language === "he" && hasHe ? heModel : general ?? st.model;
+    const key = this.askKey(modelFile);
+    const mode = extra.length ? "words" : timestamps ? "timed" : "text";
+    const ran = key && (await this.kesherd?.whisper(wav, ext, { model: key, mode, language }));
+    if (ran) return ran.stdout;
     const file = join(tmpdir(), `kesher-stt-${randomUUID()}${/^\.(wav|mp3|flac|ogg)$/i.test(ext) ? ext.toLowerCase() : ".wav"}`);
     await writeFile(file, wav);
     try {
