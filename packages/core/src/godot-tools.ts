@@ -131,7 +131,11 @@ export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Prom
       run: async (input) => {
         const exe = (await bridge.findGodot()).find((g) => !g.csharp)?.path;
         if (!exe) return { output: "No Godot 4 editor was found here.", isError: true };
-        const r = await runGodotScript(exe, String(input.project ?? "").replace(/[\\/]project\.godot$/i, ""), String(input.script ?? ""), { checkOnly: input.check_only === true }).catch((e: Error) => e);
+        const dir = String(input.project ?? "").replace(/[\\/]project\.godot$/i, "");
+        const script = String(input.script ?? "");
+        const checkOnly = input.check_only === true;
+        const exec = bridge.runner?.(dir, script, checkOnly);
+        const r = await runGodotScript(exe, dir, script, { checkOnly, ...(exec ? { exec } : {}) }).catch((e: Error) => e);
         if (r instanceof Error) return { output: r.message, isError: true };
         return { output: cut(formatGodotRun(r)), ...(r.ok ? {} : { isError: true }) };
       },

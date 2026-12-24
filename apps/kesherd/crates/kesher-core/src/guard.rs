@@ -242,6 +242,8 @@ const RUNS: &[(&str, &[&str])] = &[
     ("download", &[]),
     ("calibrate-bench", &["model"]),
     ("media-prep", &["source"]),
+    ("godot-script", &["project"]),
+    ("unreal-headless", &["project"]),
     ("whisper", &[]),
     ("voice-say", &[]),
     ("system-voice", &[]),

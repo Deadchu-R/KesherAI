@@ -368,8 +368,10 @@ export interface KesherdRunsCancel {
  * engines. Or {"kind": "calibrate-bench", "model", "kv", "depths"}: one llama-bench measurement with the app's engine,
  * one at a time; the model must be a file under an allowed folder (kesherd-roots.json). Or {"kind": "media-prep",
  * "source", "encoder"?} (runs FFmpeg with kesherd's own arguments): the phone editor's prep of a file kesherd may
- * read, encoder one of the app's by name; one at a time (429). Content-Length up to 256 KiB, at most 256 folders, 4
- * runs at once (429).
+ * read, encoder one of the app's by name; one at a time (429). Or an engine with no window: {"kind": "godot-script",
+ * "project", "script": "res://….gd", "checkOnly"?} or {"kind": "unreal-headless", "project": a .uproject, "mode":
+ * "bridge"|"play"}: the project under an allowed folder; kesherd finds the editor and builds the command line.
+ * Content-Length up to 256 KiB, at most 256 folders, 4 runs at once (429).
  */
 export interface KesherdRunsStart {
   run: number;
@@ -388,7 +390,8 @@ export interface KesherdRunsQuery {
  * what arrived and folders the total (0 unknown); done adds file, {size, sha256}. A done voice run adds voice, {code
  * (null when stopped), and stdout and stderr for whisper, else tail}. A done calibrate-bench adds bench, {code,
  * stdout}. For a media-prep, step is proxy, sprite or peaks, folders the length in ms and bytes 1 for a video; done
- * adds prep, {status, cardFailed}. Runs are kept in memory only: an unknown number is 404.
+ * adds prep, {status, cardFailed}. A done godot-script or unreal-headless adds engine, {started, code, out, timedOut};
+ * started false means nothing was run. Runs are kept in memory only: an unknown number is 404.
  */
 export interface KesherdRuns {
   run: number;

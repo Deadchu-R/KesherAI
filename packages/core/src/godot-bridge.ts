@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { GodotExec } from "./godot-fast.js";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { GODOT_ADDON } from "./godot-addon.js";
@@ -52,6 +53,9 @@ export class GodotBridge {
 
   /** Asks kesherd for the list ({@link import("./kesherd-engines.js").godotEditorsInKesherd}); undefined: look here. */
   finder?: () => Promise<GodotInstall[] | undefined>;
+
+  /** Where godot_run_script runs when kesherd is on ({@link import("./kesherd-engines.js").godotExecInKesherd}). */
+  runner?: (project: string, script: string, checkOnly: boolean) => GodotExec;
 
   /** @returns Whether an editor is connected, and which. */
   status(): { connected: boolean; editor?: GodotEditor; latest: string } {
