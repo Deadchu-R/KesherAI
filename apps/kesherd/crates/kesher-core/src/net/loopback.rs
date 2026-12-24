@@ -129,6 +129,13 @@ impl Loopback {
     /// The same, with the body handed over as it arrives (an event stream); `on` returning false ends the call with an
     /// error. The answer's `body` is empty.
     pub fn stream(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8], limits: Limits, on: &mut dyn FnMut(&[u8]) -> bool) -> Result<HttpResponse, String> {
+        self.stream_watched(method, path, headers, body, limits, &mut |_| {}, &mut |_, piece| on(piece))
+    }
+
+    /// [`Loopback::stream`] for a caller that may have to cut the call off: `watch` gets the socket, and `on` the
+    /// answer's status with each piece.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn stream_watched(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8], limits: Limits, watch: &mut dyn FnMut(&TcpStream), on: &mut dyn FnMut(u16, &[u8]) -> bool) -> Result<HttpResponse, String> {
         let mut head = self.head(method, path, headers)?;
         if !body.is_empty() || method == "POST" || method == "PUT" {
             head.push_str(&format!("Content-Length: {}\r\n", body.len()));
@@ -136,13 +143,14 @@ impl Loopback {
         head.push_str("Connection: close\r\n\r\n");
         let deadline = Instant::now() + limits.timeout;
         let mut wire = Wire { stream: self.connect(deadline)?, buf: Vec::new(), deadline };
+        watch(&wire.stream);
         wire.send(head.as_bytes())?;
         wire.send(body)?;
         let response = wire.response_head()?;
         if method == "HEAD" || matches!(response.status, 100..=199 | 204 | 304) {
             return Ok(response);
         }
-        wire.body(&response, &mut |piece| if on(piece) { Ok(()) } else { Err(NOT_TAKEN.to_string()) })?;
+        wire.body(&response, &mut |piece| if on(response.status, piece) { Ok(()) } else { Err(NOT_TAKEN.to_string()) })?;
         Ok(response)
     }
 
@@ -176,7 +184,7 @@ pub(super) fn left(deadline: Instant) -> Result<Duration, String> {
 }
 
 /// What a [`Wire`] talks over: a socket, or the TLS stream on one (`https`).
-pub(super) trait Conn: Read + Write {
+pub(crate) trait Conn: Read + Write {
     /// Lets the next reads and writes take this long at most.
     fn limit(&mut self, left: Duration) -> std::io::Result<()>;
 }
@@ -190,7 +198,7 @@ impl Conn for TcpStream {
 
 /// A connection, what was read and not used yet, and when the call gives up.
 #[derive(Debug)]
-pub(super) struct Wire<S: Conn = TcpStream> {
+pub(crate) struct Wire<S: Conn = TcpStream> {
     pub(super) stream: S,
     pub(super) buf: Vec<u8>,
     pub(super) deadline: Instant,
@@ -263,7 +271,7 @@ impl<S: Conn> Wire<S> {
     }
 
     /// The body of `response`, handed over as it arrives.
-    pub(super) fn body(&mut self, response: &HttpResponse, give: &mut dyn FnMut(&[u8]) -> Result<(), String>) -> Result<(), String> {
+    pub(crate) fn body(&mut self, response: &HttpResponse, give: &mut dyn FnMut(&[u8]) -> Result<(), String>) -> Result<(), String> {
         if response.header("transfer-encoding").is_some_and(|v| v.to_ascii_lowercase().contains("chunked")) {
             loop {
                 let line = self.line()?;

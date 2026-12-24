@@ -4,7 +4,8 @@
 //! [`anthropic_request`] and [`anthropic_stream`] to Anthropic (K151, K152),
 //! [`batch`] has the batch and search payloads (K157),
 //! [`registry`] the connections, their presets and the model switch (K154),
-//! [`local`] the external local engine and ComfyUI (K156).
+//! [`local`] the external local engine and ComfyUI (K156),
+//! [`transport`] the calls to real servers, over verified TLS or to this computer (K24).
 
 pub mod anthropic_request;
 pub mod anthropic_stream;
@@ -16,3 +17,4 @@ pub mod openai_request;
 pub mod openai_stream;
 pub mod registry;
 pub mod stream;
+pub mod transport;

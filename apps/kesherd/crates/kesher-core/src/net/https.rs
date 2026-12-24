@@ -51,10 +51,15 @@ pub struct Https {
 }
 
 /// The socket under the TLS stream: every read and write gets only the time that is left of the call.
-struct Timed {
+pub(crate) struct Timed {
     socket: TcpStream,
     deadline: Instant,
+    /// Set for a stream: the most it may stay silent. Every piece that arrives moves the deadline on.
+    idle: Option<Duration>,
 }
+
+/// An answer whose head was read; the body is still on the wire.
+pub(crate) type Open = (Wire<StreamOwned<ClientConnection, Timed>>, HttpResponse);
 
 impl Timed {
     fn left(&self) -> io::Result<Duration> {
@@ -65,7 +70,11 @@ impl Timed {
 impl Read for Timed {
     fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
         self.socket.set_read_timeout(Some(self.left()?))?;
-        self.socket.read(out)
+        let n = self.socket.read(out)?;
+        if let Some(idle) = self.idle.filter(|_| n > 0) {
+            self.deadline = Instant::now() + idle;
+        }
+        Ok(n)
     }
 }
 
@@ -170,7 +179,13 @@ impl Https {
         Ok(found)
     }
 
-    fn once(&self, method: &str, url: &Url, headers: &[(&str, &str)], body: &[u8], deadline: Instant, max: usize) -> Result<HttpResponse, String> {
+    /// Checks the address, connects, sends and reads the answer's head. `idle` lets a streamed body outlast `deadline`
+    /// while it keeps arriving. `watch` gets the socket, so that another thread can cut the call off.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn open(&self, method: &str, url: &Url, headers: &[(&str, &str)], body: &[u8], deadline: Instant, idle: Option<Duration>, watch: &mut dyn FnMut(&TcpStream)) -> Result<Open, String> {
+        if url.protocol != "https:" {
+            return Err("not an https address".into());
+        }
         let port = url.port.unwrap_or(443);
         let authority = url.port.map_or_else(|| url.host.clone(), |p| format!("{}:{p}", url.host));
         // Checked before anything is looked up or connected.
@@ -201,13 +216,21 @@ impl Https {
             }
         }
         let socket = socket.ok_or(last)?;
+        watch(&socket);
         let name = url.host.trim_start_matches('[').trim_end_matches(']').to_string();
         let name = ServerName::try_from(name).map_err(|_| "bad host name")?;
         let tls = ClientConnection::new(self.tls.clone(), name).map_err(|e| format!("no TLS: {e}"))?;
-        let mut wire = Wire { stream: StreamOwned::new(tls, Timed { socket, deadline }), buf: Vec::new(), deadline };
+        // A stream's own end is far off: its silence limit is what stops it.
+        let end = idle.map_or(deadline, |idle| deadline + idle * 12);
+        let mut wire = Wire { stream: StreamOwned::new(tls, Timed { socket, deadline, idle }), buf: Vec::new(), deadline: end };
         wire.send(head.as_bytes())?;
         wire.send(body)?;
-        let mut response = wire.response_head()?;
+        let response = wire.response_head()?;
+        Ok((wire, response))
+    }
+
+    fn once(&self, method: &str, url: &Url, headers: &[(&str, &str)], body: &[u8], deadline: Instant, max: usize) -> Result<HttpResponse, String> {
+        let (mut wire, mut response) = self.open(method, url, headers, body, deadline, None, &mut |_| {})?;
         if matches!(response.status, 100..=199 | 204 | 304) || (300..400).contains(&response.status) {
             return Ok(response);
         }
