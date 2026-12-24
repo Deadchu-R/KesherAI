@@ -53,3 +53,17 @@ test("Home with the computer on offers voice and translate only while Voice is o
     assert.equal(/Voice/.test(root.text), voice);
   }
 });
+
+test("drawing Home again keeps what is on it until the computer answers, not a new 'Checking'", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const renderHome = await load();
+  const root = new Node();
+  renderHome(root, deps({ voice: true }));
+  assert.match(root.text, /Checking the computer/);
+  await settle();
+  renderHome(root, deps({ voice: true }));
+  assert.doesNotMatch(root.text, /Checking the computer/);
+  assert.match(root.text, /Open KesherAI on the computer/);
+  await settle();
+  assert.match(root.text, /Open KesherAI on the computer/);
+});
