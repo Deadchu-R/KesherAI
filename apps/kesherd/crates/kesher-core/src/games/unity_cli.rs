@@ -8,7 +8,11 @@ use std::fs;
 use std::io::{Read as _, Seek as _, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
+
+use grep_matcher::Matcher;
+use grep_regex::RegexMatcher;
 
 use crate::json::Value;
 
@@ -180,8 +184,15 @@ pub fn editor_versions(stdout: &str) -> Vec<String> {
     match Value::parse(stdout) {
         Some(v) => walk(&v, 0, &mut out),
         None => {
-            let words = stdout.split(|c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '_'));
-            out.extend(words.map(|w| w.trim_matches('.')).filter(|w| version_key(w).is_some()).map(str::to_string));
+            static VERSION: OnceLock<RegexMatcher> = OnceLock::new();
+            let pattern = VERSION.get_or_init(|| {
+                RegexMatcher::new(r"(?-u:\b[0-9]{4}\.[0-9]+\.[0-9]+[abfp][0-9]+\b)")
+                    .expect("valid editor version pattern")
+            });
+            let _ = pattern.find_iter(stdout.as_bytes(), |m| {
+                out.insert(stdout[m.start()..m.end()].to_string());
+                true
+            });
         }
     }
     let mut out: Vec<String> = out.into_iter().collect();
@@ -345,8 +356,10 @@ const HEAD_BYTES: u64 = 32 * 1024;
 fn is_compile_error(rest: &str) -> bool {
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|c| c.is_ascii_digit());
     let Some((place, after)) = rest.strip_prefix('(').and_then(|r| r.split_once("): error CS")) else { return false };
-    let number = after.split_once(": ").map(|x| x.0);
-    place.split_once(',').is_some_and(|(l, c)| digits(l) && digits(c)) && number.is_some_and(digits)
+    let Some((number, message)) = after.split_once(": ") else { return false };
+    place.split_once(',').is_some_and(|(l, c)| digits(l) && digits(c))
+        && digits(number)
+        && !message.contains(['\r', '\u{2028}', '\u{2029}'])
 }
 
 /// The path from inside the package, when the line is one of its compile errors.
@@ -372,8 +385,8 @@ fn package_error(line: &str) -> Option<&str> {
 /// The package's compile errors in an Editor log, each once.
 pub fn compile_errors(log: &str, max: usize) -> Vec<String> {
     let mut seen: Vec<String> = Vec::new();
-    for line in log.split('\n') {
-        if let Some(found) = package_error(line.strip_suffix('\r').unwrap_or(line)) {
+    for line in log.lines() {
+        if let Some(found) = package_error(line) {
             let found = crate::engines::js::head(found.replace('\\', "/").trim(), 300).to_string();
             if !seen.contains(&found) {
                 seen.push(found);
