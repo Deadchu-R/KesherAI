@@ -40,7 +40,17 @@ export function editorOpen(project: string, lockfile: boolean, procs: UnityProce
   return procs.unnamed || procs.projects.some((p) => sameFolder(p, project));
 }
 
+/** Another way to read the editors; undefined from it means "read them yourself". */
+export type UnitySource = () => Promise<UnityProcesses | undefined>;
+
+let source: UnitySource | undefined;
 let cache: { at: number; value: Promise<UnityProcesses | undefined> } | undefined;
+
+/** Sets (or removes) the source asked first (kesherd-sensors.ts, on Windows without PowerShell). */
+export function setUnitySource(next: UnitySource | undefined): void {
+  source = next;
+  cache = undefined;
+}
 
 /**
  * The running Unity editors (Windows: PowerShell's process list; elsewhere: `ps`), read at most every 4 seconds.
@@ -49,8 +59,15 @@ let cache: { at: number; value: Promise<UnityProcesses | undefined> } | undefine
  */
 export function runningUnity(): Promise<UnityProcesses | undefined> {
   if (cache && Date.now() - cache.at < 4_000) return cache.value;
+  const value = (async () => (await source?.().catch(() => undefined)) ?? readUnity())();
+  cache = { at: Date.now(), value };
+  return value;
+}
+
+/** Reads the list by the system's own programs. */
+function readUnity(): Promise<UnityProcesses | undefined> {
   const win = process.platform === "win32";
-  const value = new Promise<UnityProcesses | undefined>((done) => {
+  return new Promise<UnityProcesses | undefined>((done) => {
     const cb = (err: Error | null, out: string | Buffer) => {
       if (err) return done(undefined);
       const lines = String(out).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -59,6 +76,4 @@ export function runningUnity(): Promise<UnityProcesses | undefined> {
     if (win) execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Get-CimInstance Win32_Process -Filter \"Name='Unity.exe'\" | ForEach-Object { $_.CommandLine }"], { windowsHide: true, timeout: 10_000 }, cb);
     else execFile("ps", ["-eo", "args="], { timeout: 10_000 }, cb);
   });
-  cache = { at: Date.now(), value };
-  return value;
 }

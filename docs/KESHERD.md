@@ -368,6 +368,9 @@ process's path, processor time and memory) and `/fullscreen` (the foreground win
 game watch, the Tasks page and the light profile otherwise start PowerShell for every 10 to 30 s. No program is run and
 the request names nothing. A protected process comes without what Windows will not say. Not run on Windows yet;
 `cargo test` in CI checks the list there.
+`GET /api/pc/unity-editors` (K137) is the same for `unity-running.ts`'s PowerShell CIM query: only the project folders
+and whether an editor named none are answered, never a command line (Unity Hub puts an access token on it). One command
+line that cannot be read declines the whole answer.
 
 ## Reading one Unity scene (K69)
 `GET /api/unity/scene` (`unity/`: `yaml.rs` is `unity-prefabs.ts`, `scene.rs` is `unity-scene.ts`, `project.rs` the
@@ -794,7 +797,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K131 | 1 | TLS (downloads, cloud words) | Kokoro stays in the app |
 | K133 | 1 | TLS (downloads) | - |
 | K136 | 1 | TLS (downloads) | download jobs (D5) |
-| K137 | 1.5 | - | asking Unity and the queue's sync (running Unity, D5) and the live window. The graph operations, saved copies and the queue with Unity closed are built (`games/vs_ops.rs`, `games/unity_graphs.rs`), not yet used by the app |
+| K137 | 1.5 | - | which editors run is read by kesherd on Windows; asking Unity and the queue's sync (running Unity, D5) and the live window. The graph operations, saved copies and the queue with Unity closed are built (`games/vs_ops.rs`, `games/unity_graphs.rs`), not yet used by the app |
 | K139 | 1 | - | unity-fast.ts's warm editor and link: a running program (D5). Its other parts and unity-hub.ts are built (`games/unity_fast.rs`, `games/unity_hub.rs`), not yet used by the app |
 | K141 | 0.5 | - | play: a headless test run is a program (D5). The page's changes with the editor closed (queue, undo, redo) are built in `games/unreal_pages.rs`, not yet used by the app |
 
