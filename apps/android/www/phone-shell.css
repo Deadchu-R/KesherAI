@@ -28,3 +28,11 @@ body.top-page header #title, body.sub-page header #title { flex: 1; min-width: 0
 button.hm-link { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 56px; height: auto; text-align: start; background: var(--panel); border-radius: 14px; margin: 0 0 12px; padding: 8px 16px; }
 button.hm-plain { display: flex; align-items: center; gap: 8px; width: 100%; height: auto; text-align: start; background: transparent; border: 0; padding: 0; }
 .app-tabs button span { white-space: nowrap; }
+
+/* "On this phone": models by kind, one bar of four (Study and Health have their own screens, under More). */
+#modelsView .cats { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; background: var(--panel-2); border-radius: 12px; padding: 4px; overflow: visible; }
+#modelsView .cats button { justify-content: center; border: 0; border-radius: 9px; background: transparent; color: var(--muted); padding: 0 4px; font-size: 14px; }
+#modelsView .cats button.on { background: var(--raised); color: var(--text); }
+#modelsView .cats :is(.cat-ico, [data-tab="study"], [data-tab="health"], [hidden]) { display: none; }
+#modelsView:is([data-tab="study"], [data-tab="health"]) .cats,
+#modelsView:is([data-tab="study"], [data-tab="health"], [data-tab="api"]) > .run-here { display: none; }

@@ -364,14 +364,14 @@
   </main>
 
   <main id="modelsView">
-    <p class="intro" data-he="מודלים קטנים שרצים על הטלפון עצמו, בלי מחשב ובלי אינטרנט (אחרי ההורדה). הם מהירים פחות וחכמים פחות ממודלים במחשב, אבל עובדים בכל מקום." data-en="Small models that run on the phone itself, with no computer and no internet (after the download). They are slower and less capable than models on your computer, but work anywhere.">מודלים קטנים שרצים על הטלפון עצמו, בלי מחשב ובלי אינטרנט (אחרי ההורדה). הם מהירים פחות וחכמים פחות ממודלים במחשב, אבל עובדים בכל מקום.</p>
+    <p class="intro run-here" data-he="רצים על הטלפון, בלי מחשב ובלי אינטרנט אחרי ההורדה." data-en="Run on the phone, no computer and no internet after the download.">רצים על הטלפון, בלי מחשב ובלי אינטרנט אחרי ההורדה.</p>
     <p class="intro" id="memNote" data-cat="chat"></p>
     <!-- Models on this phone by kind, like the computer's Models page -->
     <nav class="cats" id="cats" role="tablist">
       <button type="button" data-tab="chat" class="on" data-ico="💬" data-he="צ'אט" data-en="Chat">צ'אט</button>
       <button type="button" data-tab="images" data-ico="🖼" data-he="תמונות" data-en="Pictures">תמונות</button>
-      <button type="button" data-tab="voice" data-ico="🎙" data-he="שיחה קולית" data-en="Voice">שיחה קולית</button>
-      <button type="button" data-tab="api" data-ico="🌐" data-he="דרך האינטרנט" data-en="Online">דרך האינטרנט</button>
+      <button type="button" data-tab="voice" data-ico="🎙" data-he="קול" data-en="Voice">קול</button>
+      <button type="button" data-tab="api" data-ico="🌐" data-he="ענן" data-en="Online">ענן</button>
       <button type="button" data-tab="study" data-ico="🎓" data-he="לימודים" data-en="Study">לימודים</button>
       <button type="button" data-tab="health" data-ico="🩺" data-he="בריאות" data-en="Health">בריאות</button>
     </nav>
@@ -695,7 +695,15 @@
     $("homeBtn").style.display = "";
     $("whereBar").hidden = name === "chatView";
     showPill(name);
+    if (name === "modelsView") void drawFree(top);
     document.querySelectorAll("#appTabs [data-go]").forEach((b) => (b.dataset.go === go ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+  }
+  /** "On this phone" says how much room is left for another download. */
+  async function drawFree(onPhoneTab) {
+    if (!onPhoneTab) return setPill("modelsView", "", "");
+    const free = (await window.Capacitor?.Plugins?.KesherLlm?.health?.().catch(() => undefined))?.storageFree;
+    // The person may have moved to Study or Health while the phone was answering.
+    if (free >= 0 && tabOf("modelsView").top) setPill("modelsView", T(`פנוי \u2066${Math.round(free / 1e9)} GB\u2069`, `${Math.round(free / 1e9)} GB free`), "");
   }
   /** One part (a category of the models page): its own screen. */
   function openPart(tab) {
@@ -711,6 +719,7 @@
       version: () => (newer ? `v${newer.currentName}` : "›"),
       checkUpdate: checkPhoneUpdate,
       open: (screen) => {
+        backHome = false;
         if (screen === "tools") { drawTools(); return showPage("toolsView", T("כל הכלים", "All tools")); }
         if (screen === "settings") return showSettings();
         if (screen === "log") { showSettings(); return $("logToPc").scrollIntoView({ block: "center" }); }
@@ -719,6 +728,8 @@
     });
     showPage("moreView", T("עוד", "More"));
   }
+  /** Where Back goes from a screen under a tab: the tab it was opened from. */
+  let backHome = false;
   /** The pill in the top bar belongs to the page that set it: shown only while that page is. */
   const pills = {};
   function setPill(page, text, kind) {
@@ -738,6 +749,7 @@
       nano: async () => (await nanoStatus()) === "ready",
       pill: (text, kind) => setPill("homeView", text, kind),
       open: (screen) => {
+        backHome = true;
         if (screen !== "translate") return openPart(screen);
         openPart("voice");
         setTimeout(() => $("translateBox")?.scrollIntoView({ block: "start" }), 100);
@@ -1064,6 +1076,7 @@
   }
   document.querySelectorAll("#appTabs [data-go]").forEach((b) => (b.onclick = () => {
     const go = b.dataset.go;
+    backHome = false;
     if (go === "chats") { drawChats(); return showPage("chatsView", T("צ׳אטים", "Chats")); }
     if (go === "home") { drawHome(); return showPage("homeView"); }
     if (go === "phone") {
@@ -3218,7 +3231,7 @@
   // Back: from a chat to its models, from a part to the home screen.
   $("back").onclick = () => {
     if (!$("chatView").hidden) { show("models"); renderList(); }
-    else if (document.body.classList.contains("sub-page")) showMore();
+    else if (document.body.classList.contains("sub-page") && !backHome) showMore();
     else { drawHome(); showPage("homeView"); }
   };
 
