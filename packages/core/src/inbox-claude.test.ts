@@ -320,6 +320,32 @@ test("claude: with Run tap per task off, its tasks run by themselves, one at a t
   }
 });
 
+test("claude: a task added for it starts at once, without waiting for the next look; with Run tap per task it only waits", async () => {
+  const { root, repo } = await setup([]);
+  const f = fakeClaude();
+  const free = inboxFor(repo, root, f.claude, { claude: { askRun: false } }).inbox;
+  try {
+    const t = await free.add({ title: "Add a clear button", goal: "Add a Clear all button.", executor: "claude", risk: "medium" });
+    for (let i = 0; i < 100 && f.runs.length < 1; i++) await new Promise((r) => setTimeout(r, 20));
+    await free.idle();
+    assert.equal(f.runs.length, 1, "started by the add itself: no sync, no pump call");
+    assert.equal((await free.task(t.id)).runBy, "claude");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  const gated = await setup([]);
+  const g = fakeClaude();
+  const held = inboxFor(gated.repo, gated.root, g.claude).inbox;
+  try {
+    const t = await held.add({ title: "Add a clear button", goal: "Add a Clear all button.", executor: "claude", risk: "medium" });
+    await held.idle();
+    assert.equal(g.runs.length, 0);
+    assert.equal((await held.task(t.id)).status, "waiting");
+  } finally {
+    rmSync(gated.root, { recursive: true, force: true });
+  }
+});
+
 test("claude: Claude Code keeps its own line: a task queued while another runs starts by itself when it ends", async () => {
   const ids = ["c-20261218-01", "c-20261218-02"];
   const { root, repo } = await setup(ids);

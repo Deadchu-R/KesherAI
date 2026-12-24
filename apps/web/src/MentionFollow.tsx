@@ -52,6 +52,8 @@ export function MentionFollow({ text }: { text: string }) {
     <a className="card stack mention-follow" href={`#/task-inbox/${found.task.id}`} data-testid="mention-follow">
       <strong dir="auto">{L(`${found.member.name.he} קיבל משימה`, `${found.member.name.en} got a task`)}</strong>
       <span className="muted small" dir="ltr">{found.task.id}</span>
+      {/* Not started yet: the task's own reason (a Run tap, a quota, the line before it). */}
+      {step === 0 && found.task.note ? <span className="small" dir="auto">{found.task.note}</span> : null}
       <span className="row wrap" role="list" aria-label={he ? "שלבים" : "Steps"}>
         {FOLLOW_STEPS.map((s, i) => <span key={s} role="listitem" aria-current={i === step ? "step" : undefined} className={i === step ? (failed ? "pill bad" : "pill good") : "pill"}>{words[s]}</span>)}
       </span>
