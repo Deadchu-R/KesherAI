@@ -1346,7 +1346,7 @@ test("dispatcher: the hard rules hold (a sensitive task goes only to Claude, nev
     assert.deepEqual(await off.log.newest(), []);
     assert.deepEqual(st.settings.dispatch, { on: false, exploration: 0.3, threads: 4 });
   } finally {
-    rmSync(off.root, { recursive: true, force: true });
+    rmSync(off.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
