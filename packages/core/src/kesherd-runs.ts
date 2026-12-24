@@ -93,6 +93,20 @@ export async function scanComputerInKesherd(s: Services, home?: string, env?: No
 }
 
 /**
+ * {@link import("./model-scan.js").scanFolder} of each given folder, run in kesherd: the models list's walk of the
+ * person's own model folders.
+ *
+ * @param s - The services (settings, data folder, the desktop app's kesherd).
+ * @param folders - The folders.
+ * @returns Every folder's models, in the folders' order; undefined when the app must scan itself.
+ */
+export async function scanFoldersInKesherd(s: Services, folders: ModelFolder[]): Promise<FoundModel[] | undefined> {
+  if (s.config?.kesherd?.enabled !== true || !folders.length || folders.some((f) => !tidy(f.folder))) return undefined;
+  const at = await runInKesherd(s, { kind: "model-scan", folders: folders.map(({ folder, source }) => ({ folder, source })) });
+  return Array.isArray(at?.models) ? (at.models as FoundModel[]) : undefined;
+}
+
+/**
  * {@link import("./disk-index.js").buildIndex}, run in kesherd.
  *
  * @param s - The services (settings, data folder, the desktop app's kesherd).

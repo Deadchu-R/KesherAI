@@ -10,8 +10,8 @@ import { scanBigFolders } from "./big-folders.js";
 import { findDuplicates } from "./disk-dupes.js";
 import { driveFileTag, skipInDriveWalk } from "./drive-scan.js";
 import { buildIndex } from "./disk-index.js";
-import { buildIndexInKesherd, findDuplicatesInKesherd, walkDrivesInKesherd, scanBigFoldersInKesherd, scanComputerInKesherd, walkStorageInKesherd } from "./kesherd-runs.js";
-import { scanComputer } from "./model-scan.js";
+import { buildIndexInKesherd, findDuplicatesInKesherd, walkDrivesInKesherd, scanBigFoldersInKesherd, scanComputerInKesherd, walkStorageInKesherd, scanFoldersInKesherd } from "./kesherd-runs.js";
+import { scanComputer, scanFolder } from "./model-scan.js";
 import { Storage, userFolders } from "./storage.js";
 import type { KesherServices } from "./services.js";
 
@@ -148,6 +148,13 @@ test("the model scan: kesherd's run finds what the app's scan finds", { skip: !p
   const expected = await scanComputer([{ folder: own, source: "Folder" }], home, {});
   assert.equal(expected.length, 4);
   assert.deepEqual(found, expected);
+
+  // The models list's walk of the person's own folders, several models in one folder.
+  for (const name of ["Z", "a", "ב", "_"]) await model(join(own, `${name}.gguf`));
+  const mine = [{ folder: own, source: "Folder" }, { folder: join(dir, "gone"), source: "Folder" }];
+  assert.deepEqual(await scanFoldersInKesherd(s, mine), (await Promise.all(mine.map((f) => scanFolder(f)))).flat());
+  assert.equal(await scanFoldersInKesherd(s, []), undefined);
+  for (const name of ["Z", "a", "ב", "_"]) await rm(join(own, `${name}.gguf`));
 
   // The disk index of the same tree, with names whose order and a link that matter.
   for (const name of ["Z", "a", "ב", "_"]) await model(join(dir, "drive", name, "same.bin"));

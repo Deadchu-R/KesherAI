@@ -7,8 +7,8 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "nod
 import { PROVIDER_PRESETS, type ProviderConfig, withDeadline, LOCAL_ENGINE_TYPE, engineId, parseEngineUrl, probeEngine } from "@kesher/providers";
 import { detectHardwareCached, estimatePerformance, listHubFiles } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
-import { scanComputer, scanFolder } from "../model-scan.js";
-import { scanComputerInKesherd } from "../kesherd-runs.js";
+import { scanComputer, scanFolder, type FoundModel } from "../model-scan.js";
+import { scanComputerInKesherd, scanFoldersInKesherd } from "../kesherd-runs.js";
 import { forgetFoundModels } from "./engine.js";
 import { findMmproj } from "../llamacpp.js";
 import { isLocalRequest } from "../auth.js";
@@ -38,6 +38,11 @@ async function listFilesRecursive(dir: string): Promise<string[]> {
   return out;
 }
 
+/** The models in the person's own model folders, scanned in kesherd when it is on. A folder that fails has none. */
+async function folderModels(s: Pick<KesherServices, "paths" | "config" | "kesherd">): Promise<FoundModel[]> {
+  return (await scanFoldersInKesherd(s, s.config.modelFolders)) ?? (await Promise.all(s.config.modelFolders.map((f) => scanFolder(f).catch(() => [])))).flat();
+}
+
 /** The largest single model file the phone app can load (llama.cpp in WebAssembly). */
 export const PHONE_MAX_BYTES = 1.95 * 1024 ** 3;
 
@@ -49,9 +54,9 @@ export const PHONE_MAX_BYTES = 1.95 * 1024 ** 3;
  * @param s - Services (paths and model folders).
  * @returns The models, smallest first.
  */
-export async function phoneModels(s: Pick<KesherServices, "paths" | "config">): Promise<Array<{ id: string; name: string; size: number; path: string }>> {
+export async function phoneModels(s: Pick<KesherServices, "paths" | "config" | "kesherd">): Promise<Array<{ id: string; name: string; size: number; path: string }>> {
   const own = (await listFilesRecursive(s.paths.models)).map((path) => ({ path, name: basename(path) }));
-  const extra = (await Promise.all(s.config.modelFolders.map((f) => scanFolder(f).catch(() => [])))).flat().map((m) => ({ path: m.path, name: basename(m.path) }));
+  const extra = (await folderModels(s)).map((m) => ({ path: m.path, name: basename(m.path) }));
   const out: Array<{ id: string; name: string; size: number; path: string }> = [];
   const seen = new Set<string>();
   for (const m of [...own, ...extra]) {
@@ -154,7 +159,7 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
     const [files, hw, extra] = await Promise.all([
       listFilesRecursive(s.paths.models),
       detectHardwareCached(),
-      Promise.all(s.config.modelFolders.map((f) => scanFolder(f))),
+      folderModels(s),
     ]);
     const own = await Promise.all(
       files.map(async (path) => {
@@ -166,7 +171,7 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
         return { path, name: relative(s.paths.models, path), size, source: "KesherAI", gguf: path.toLowerCase().endsWith(".gguf"), estimate: estimatePerformance(size, hw, activeFraction ? { activeFraction } : {}), ...(measured ? { measured } : {}) };
       }),
     );
-    const others = await Promise.all(extra.flat().map(async (m) => {
+    const others = await Promise.all(extra.map(async (m) => {
       const measured = await s.speeds.get(basename(m.path));
       const st = m.format === "gguf" ? await stat(m.path).catch(() => undefined) : undefined;
       const activeFraction = st ? await activeFractionOf(m.path, m.size, st.mtimeMs) : undefined;

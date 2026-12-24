@@ -1164,7 +1164,8 @@ number is unknown (404) and the app does the work itself. At most 4 run at once;
 
 **First kind, `model-scan`** (this step): the app sends the folders to look in (the known apps' folders and the user's
 own, as `scanComputer` would), kesherd walks them (`engines/gguf.rs`) and returns the model files; the app adds its
-estimates. Used by `POST /api/models/scan`. It reads file names and sizes (and Ollama's manifests), writes nothing.
+estimates. Used by `POST /api/models/scan`, and for the person's own model folders by `GET /api/models/local` and the
+phone's model list (`scanFoldersInKesherd`). It reads file names and sizes (and Ollama's manifests), writes nothing.
 
 **Second kind, `disk-index`** (K80's file part): the disk manager's walk of a drive (`disk_index.rs`, 8 folders at
 once), with progress and cancel; the app saves the index as before. Windows' fast MFT scanner stays in the app (it is a
