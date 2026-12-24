@@ -180,7 +180,7 @@ export const TOOL_TAINT_LIST: ReadonlyArray<readonly [string, ToolTaint]> = [
     "step_permissions_status", "stuck_stop_status", "remote_capture_status", "remote_control_status", "phone_model_status",
     "plugin_sandbox_status", "plugin_update_status", "provider_usage", "light_jobs_status", "lead_status", "who_waits", "calculate",
     "gemini_batch_status", "gemini_code_status", "research_reader_status", "design_canvas_status",
-    "design_publish_status", "sites_status", "connector_tools_status", "connector_compat", "notify_categories_status",
+    "design_publish_status", "figma_comments", "sites_status", "connector_tools_status", "connector_compat", "notify_categories_status",
     "notifications_digest", "device_answers_status", "kesher_doctor", "check_tools", "task_board", "helper_wait",
   ]),
   // KesherAI's own confirmations and cards, no sink.

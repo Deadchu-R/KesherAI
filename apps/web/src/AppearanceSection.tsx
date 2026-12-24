@@ -461,6 +461,7 @@ function FigmaLink({ onTokens, onBackground }: { onTokens: (json: string) => voi
           <div className="row">
             <button type="button" className="primary" disabled={!link.trim() || !!busy} onClick={() => run("tokens")}>{busy === "tokens" ? "…" : L("ייבא צבעים וגופנים", "Import colours and fonts")}</button>
             <button type="button" disabled={!/node-id=/.test(link) || !!busy} onClick={() => run("frame")} title={L("קישור למסגרת: קליק ימני עליה ← Copy link to selection", "A frame's link: right-click it → Copy link to selection")}>{busy === "frame" ? "…" : L("המסגרת כרקע", "Frame as background")}</button>
+            <a className="small" href="#/figma-comments">{L("תגובות בקובץ", "File comments")}</a>
             <span className="grow" />
             <button type="button" className="link-btn small" onClick={() => void api("/api/figma", { method: "PUT", body: { token: "" } }).then(() => setConnected(false))}>{L("נתק", "Disconnect")}</button>
           </div>

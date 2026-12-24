@@ -4,7 +4,7 @@ import type { FastifyInstance } from "fastify";
 import { PARTS, partOn, cleanAppearance, type Appearance } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { ensureVideoModel } from "../sdcpp.js";
-import { isLocalRequest } from "../auth.js";
+import { isLocalRequest, pairedDeviceOf } from "../auth.js";
 
 /**
  * Settings → Parts: turning parts of KesherAI on and off. Off: its pages
@@ -163,9 +163,9 @@ export async function partsRoutes(app: FastifyInstance, s: KesherServices): Prom
       return reply.code(502).send({ error: (err as Error).message });
     }
   });
-  /** Writes a comment or a reply on a Figma file, only on this computer. Body: `{ link, message, replyTo? }`. */
+  /** Writes a comment or a reply on a Figma file: on this computer or from a paired device (never a guest). Body: `{ link, message, replyTo? }`. */
   app.post<{ Body: { link?: unknown; message?: unknown; replyTo?: unknown } }>("/api/figma/comment", async (req, reply) => {
-    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Comment on Figma from the computer that runs KesherAI." });
+    if (!isLocalRequest(req) && !pairedDeviceOf(req)) return reply.code(403).send({ error: "Comment on Figma from this computer or a paired phone." });
     const token = s.config.figma.token;
     if (!token) return reply.code(400).send({ error: "Connect Figma first (paste a personal access token)." });
     const f = parseFigmaLink(String(req.body?.link ?? ""));
