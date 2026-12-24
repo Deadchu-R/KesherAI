@@ -75,6 +75,8 @@ export interface BankDeps {
   chats: () => BankChat[];
   /** A chat's folder. */
   folderOf: (chat: BankChat) => string | undefined;
+  /** The media files of each folder, walked elsewhere (kesherd); undefined: walk them here. */
+  walkAll?: (folders: string[]) => Promise<Array<Array<{ path: string; size: number; ms: number }>> | undefined>;
 }
 
 const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64url");
@@ -107,11 +109,15 @@ export class AssetBank {
       const ext = a.mimeType.split("/")[1]?.replace("jpeg", "jpg").replace("gltf-binary", "glb").replace("mpeg", "mp3") ?? "bin";
       out.push({ id: `a.${a.id}`, kind: k, name: `${(prompt ?? (typeof meta.use === "string" ? meta.use : k)).slice(0, 60)}.${ext}`, size: a.size, createdAt: a.createdAt, ...(prompt ? { prompt } : {}), ...(a.sourceModelId ? { model: a.sourceModelId } : {}) });
     }
-    for (const c of this.deps.chats()) {
-      if (c.kind === "code" || out.length >= MAX_ITEMS) continue;
-      const root = this.deps.folderOf(c);
-      if (!root) continue;
-      for (const f of await walk(root, PER_CHAT)) {
+    const chats = out.length >= MAX_ITEMS ? [] : this.deps.chats().flatMap((c) => {
+      const root = c.kind === "code" ? undefined : this.deps.folderOf(c);
+      return root ? [{ c, root }] : [];
+    });
+    const walked = chats.length ? await this.deps.walkAll?.(chats.map((x) => x.root)) : undefined;
+    for (const [i, { c, root }] of chats.entries()) {
+      if (out.length >= MAX_ITEMS) break;
+      // `+ 0.5` rounds as Node does for a file's `mtime`.
+      for (const f of walked?.[i]?.map((w) => ({ path: w.path, size: w.size, at: new Date(w.ms + 0.5).toISOString() })) ?? (await walk(root, PER_CHAT))) {
         const k = bankKindOf(f.path);
         if (!k || (kind && k !== kind)) continue;
         out.push({ id: `f.${c.id}.${b64(f.path)}`, kind: k, name: basename(f.path), size: f.size, createdAt: f.at, chat: { id: c.id, title: c.title } });

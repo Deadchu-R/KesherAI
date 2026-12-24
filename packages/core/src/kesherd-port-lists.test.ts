@@ -8,7 +8,9 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { gzipSync } from "node:zlib";
 import Fastify, { type FastifyInstance } from "fastify";
+import { askKesherdFor } from "./kesherd-port.js";
 import { Library } from "./library.js";
+import { bankRoutes } from "./routes/bank.js";
 import { coachRoutes } from "./routes/coach.js";
 
 const TOKEN = "test-token-0123456789";
@@ -104,4 +106,37 @@ test("the usage totals: kesherd's answer equals the app's", { skip }, async (t) 
   await library.load();
   await same(here, there, "/api/usage");
   assert.ok(reads > 0, "the app answered");
+});
+
+/** Writes made-up files under a folder. */
+async function files(root: string, entries: Record<string, string>): Promise<void> {
+  for (const [name, text] of Object.entries(entries)) {
+    await mkdir(join(root, name, ".."), { recursive: true });
+    await writeFile(join(root, name), text);
+  }
+}
+
+test("the bank: kesherd's walk of the chats' folders gives the app's items", { skip }, async (t) => {
+  const { dir, app, kesherd } = await setup(t);
+  await files(join(dir, "one"), { "a.PNG": "1", "sub/שיר.mp3": "22", "sub/deep/m.glb": "333", "node_modules/x.png": "1", "note.txt": "1" });
+  for (let i = 0; i < 405; i++) await files(join(dir, "many"), { [`p/${i}.jpg`]: "x" });
+  const chats = [
+    { id: "1", title: "one" },
+    { id: "2", title: "many" },
+    { id: "3", title: "gone" },
+    { id: "4", title: "one", kind: "code" },
+  ];
+  const services = (on: boolean) => ({
+    ...kesherd(on),
+    paths: { root: dir },
+    assets: { list: async () => [{ id: "x", mimeType: "image/png", size: 3, createdAt: "2026-01-01T00:00:00.000Z", meta: { prompt: "cat" } }] },
+    library: { listConversations: () => chats },
+    conversations: { workspaceOf: (c: { title: string }) => join(dir, c.title) },
+  }) as never;
+  const here = app();
+  const there = app();
+  await bankRoutes(here, services(false));
+  await bankRoutes(there, services(true));
+  await same(here, there, "/api/bank", "/api/bank?kind=image", "/api/bank?kind=model");
+  assert.ok(await askKesherdFor("/api/bank", services(true), undefined, { method: "POST", body: { folders: [join(dir, "one")] } }), "kesherd walks");
 });

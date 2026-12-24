@@ -388,6 +388,8 @@ answers on anything but a 200. What only the app knows goes in the request (D4).
 - **The usage totals** (K46, `POST /api/usage`, `port/usage.rs`): `GET /api/usage` read and parsed every chat file on
   the app's event loop. The app now sends the ids of its chats and the time a day ago; kesherd reads the files (4 at
   once) and adds them up. Declined: a chat it cannot read as the app would, and a prompt cut through an emoji.
+- **The bank** (K53, `POST /api/bank`, `port/bank.rs`): the walk of every chat's folder for pictures, videos, sounds and
+  models. The app names the folders, adds its generated assets and orders the items. Duplicates and deletion stay.
 
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
