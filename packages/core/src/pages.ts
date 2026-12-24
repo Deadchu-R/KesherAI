@@ -1,6 +1,8 @@
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { mkdir, readdir, readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { OwnedFile } from "./owned-file.js";
 
 /**
  * Pages: documents written together with the agent (LobeHub's Pages). Each
@@ -20,6 +22,22 @@ export interface Page {
 export class Pages {
   /** @param dir - The pages folder. */
   constructor(private readonly dir: string) {}
+
+  private kesherd?: () => KesherdPortOptions | undefined;
+
+  /**
+   * With `kesherd.enabled` on and kesherd running, kesherd writes the files (docs/KESHERD.md, "D2"); the rules stay here.
+   *
+   * @param kesherd - Whether and where kesherd runs, asked at each write. Only for the data folder's `pages`.
+   */
+  useKesherd(kesherd: () => KesherdPortOptions | undefined): void {
+    this.kesherd = kesherd;
+  }
+
+  /** One page's file as a store kesherd can own. A damaged one is never written over. */
+  private owned(id: string): OwnedFile {
+    return new OwnedFile(this.file(id), `page/${id}`, this.kesherd, dirname(this.dir), undefined, true);
+  }
 
   private file(id: string): string {
     if (!/^[\w-]{1,64}$/.test(id)) throw new Error("Bad page id");
@@ -50,22 +68,24 @@ export class Pages {
    */
   async save(p: { id?: string; title?: string; content?: string }): Promise<Page> {
     await mkdir(this.dir, { recursive: true });
-    const old = p.id ? await this.get(p.id) : undefined;
-    const now = new Date().toISOString();
-    const page: Page = {
-      id: old?.id ?? p.id ?? randomUUID(),
-      title: (p.title ?? old?.title ?? "Untitled").slice(0, 200),
-      content: p.content ?? old?.content ?? "",
-      createdAt: old?.createdAt ?? now,
-      updatedAt: now,
-    };
-    await writeFile(this.file(page.id), JSON.stringify(page));
-    return page;
+    const id = p.id || randomUUID();
+    return this.owned(id).update<Page>((text) => {
+      const old = text ? (JSON.parse(text) as Page) : undefined;
+      const now = new Date().toISOString();
+      const page: Page = {
+        id: old?.id ?? id,
+        title: (p.title ?? old?.title ?? "Untitled").slice(0, 200),
+        content: p.content ?? old?.content ?? "",
+        createdAt: old?.createdAt ?? now,
+        updatedAt: now,
+      };
+      return { text: JSON.stringify(page), result: page };
+    });
   }
 
   /** Deletes a page. */
   async remove(id: string): Promise<void> {
-    await rm(this.file(id), { force: true });
+    await this.owned(id).remove();
   }
 }
 

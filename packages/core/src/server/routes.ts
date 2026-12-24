@@ -233,7 +233,8 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await timerRoutes(app, chatTimers, (id) => library.summary(id)?.title);
   await backgroundRoutes(app, background);
   // kesherd answers the read routes of the file-backed stores when it is on (docs/KESHERD.md, "A moved route").
-  const kesherdRead: KesherdRead = (url) => askKesherdRoute(url, paths.root, { enabled: services.config.kesherd.enabled === true, target: kesherdTarget(services.config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) });
+  const kesherdStore = () => ({ enabled: services.config.kesherd.enabled === true, target: kesherdTarget(services.config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) });
+  const kesherdRead: KesherdRead = (url) => askKesherdRoute(url, paths.root, kesherdStore());
   // Chat checks (Settings › For developers): "behaves like Claude" scenarios run here, in temporary chats.
   await chatCheckRoutes(app, new ChatChecks(conversationHost(services.conversations, chatTimers, () => services.config.activeModels.chat), join(paths.root, "chat-checks.json")));
   await studyRoutes(app, services, kesherdRead);
@@ -249,6 +250,8 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   if (services.designProposals) await designProposalRoutes(app, services.designProposals, (dir) => askKesherdFor("/api/design-proposals", services, undefined, { method: "POST", body: { dir } }));
   if (services.geminiBatches) await geminiBatchRoutes(app, services.geminiBatches);
   await canvasRoutes(app, canvases, (convId) => library.summary(convId)?.title, kesherdRead);
+  // Their files can be written by kesherd (docs/KESHERD.md, "D2"); the chat's tools use the same stores.
+  for (const store of [deckStoreFor(join(paths.root, "decks")), docStoreFor(join(paths.root, "docs")), sheetStoreFor(join(paths.root, "sheets"))]) store.useKesherd(kesherdStore);
   await deckRoutes(app, deckStoreFor(join(paths.root, "decks")), kesherdRead);
   {
     // The older "Pages" join the documents (one place for documents); their files stay.
@@ -397,6 +400,8 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
     await hubRoutes(app, services.hub);
     services.hub.start();
   }
-  await pagesRoutes(app, services, new Pages(join(paths.root, "pages")), kesherdRead);
+  const pages = new Pages(join(paths.root, "pages"));
+  pages.useKesherd(kesherdStore);
+  await pagesRoutes(app, services, pages, kesherdRead);
   await pairRoutes(app, services);
 }

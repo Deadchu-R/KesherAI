@@ -3,11 +3,13 @@
  * model through the "document" tool; every change tells the open pages; the last 20 versions are kept.
  */
 import { EventEmitter } from "node:events";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { keepVersion, versionNumber } from "./versions.js";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { OwnedFile } from "./owned-file.js";
 import type { AgentTool } from "@kesher/agent";
 import type { AssetStore } from "./assets.js";
 import { exportDoc, parseDocFormat, type PdfRenderer } from "./doc-export.js";
@@ -47,11 +49,26 @@ export function docAtVersion(d: Doc, ver: number): Doc | undefined {
 /** The documents. */
 export class DocStore extends EventEmitter {
   private writes = Promise.resolve();
+  private kesherd?: () => KesherdPortOptions | undefined;
 
   /** @param dir - Where the files are. */
   constructor(private readonly dir: string) {
     super();
     this.setMaxListeners(100);
+  }
+
+  /**
+   * With `kesherd.enabled` on and kesherd running, kesherd writes the files (docs/KESHERD.md, "D2"); the rules stay here.
+   *
+   * @param kesherd - Whether and where kesherd runs, asked at each write. Only for the data folder's `docs`.
+   */
+  useKesherd(kesherd: () => KesherdPortOptions | undefined): void {
+    this.kesherd = kesherd;
+  }
+
+  /** One document's file as a store kesherd can own. A damaged one is never written over. */
+  private owned(id: string): OwnedFile {
+    return new OwnedFile(this.file(id), `doc/${id}`, this.kesherd, dirname(this.dir), 0o600, true);
   }
 
   private file(id: string): string {
@@ -81,8 +98,7 @@ export class DocStore extends EventEmitter {
     const had = p.convId ? await this.get(id) : undefined;
     if (had) return had;
     const d: Doc = { id, title: p.title.trim().slice(0, 160) || "Document", body: String(p.body ?? "").slice(0, MAX), ...(p.convId ? { convId: p.convId } : {}), ...(p.source ? { source: p.source } : {}), rev: 0, updatedAt: new Date().toISOString() };
-    await this.write(d);
-    return d;
+    return this.owned(id).update<Doc>((text) => (text ? { result: JSON.parse(text) as Doc } : { text: JSON.stringify(d), result: d }));
   }
 
   /**
@@ -95,16 +111,17 @@ export class DocStore extends EventEmitter {
   async update(id: string, fn: (d: Doc) => void, force = false): Promise<Doc> {
     let out!: Doc;
     const run = this.writes.then(async () => {
-      const d = await this.get(id);
-      if (!d) throw Object.assign(new Error("No such document."), { statusCode: 404 });
-      const before = { rev: d.rev, at: d.updatedAt, title: d.title, body: d.body };
-      fn(d);
-      if (d.body.length > MAX) throw Object.assign(new Error("This document is too long (2 MB)."), { statusCode: 413 });
-      keepVersion(d, before, force);
-      d.rev++;
-      d.updatedAt = new Date().toISOString();
-      await this.write(d);
-      out = d;
+      out = await this.owned(id).update<Doc>((text) => {
+        if (!text) throw Object.assign(new Error("No such document."), { statusCode: 404 });
+        const d = JSON.parse(text) as Doc;
+        const before = { rev: d.rev, at: d.updatedAt, title: d.title, body: d.body };
+        fn(d);
+        if (d.body.length > MAX) throw Object.assign(new Error("This document is too long (2 MB)."), { statusCode: 413 });
+        keepVersion(d, before, force);
+        d.rev++;
+        d.updatedAt = new Date().toISOString();
+        return { text: JSON.stringify(d), result: d };
+      });
     });
     this.writes = run.catch(() => undefined);
     await run;
@@ -161,7 +178,7 @@ export class DocStore extends EventEmitter {
 
   /** Deletes a document. */
   async remove(id: string): Promise<void> {
-    await rm(this.file(id), { force: true });
+    await this.owned(id).remove();
     this.emit(`change:${id}`, -1);
   }
 

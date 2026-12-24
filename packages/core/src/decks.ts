@@ -4,10 +4,11 @@
  * versions are kept.
  */
 import { EventEmitter } from "node:events";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { replaceFile, uniqueTmp } from "./replace-file.js";
-import { join } from "node:path";
+import { readdir, readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { OwnedFile } from "./owned-file.js";
 import type { AgentTool } from "@kesher/agent";
 import { keepVersion, versionNumber } from "./versions.js";
 import { DECK_THEMES, cleanSlide, describeDeck, type Deck, type DeckTheme } from "@kesher/shared";
@@ -22,11 +23,26 @@ export interface DeckSummary { id: string; title: string; slides: number; convId
 /** The decks. */
 export class DeckStore extends EventEmitter {
   private writes = Promise.resolve();
+  private kesherd?: () => KesherdPortOptions | undefined;
 
   /** @param dir - Where the deck files are. */
   constructor(private readonly dir: string) {
     super();
     this.setMaxListeners(100);
+  }
+
+  /**
+   * With `kesherd.enabled` on and kesherd running, kesherd writes the files (docs/KESHERD.md, "D2"); the rules stay here.
+   *
+   * @param kesherd - Whether and where kesherd runs, asked at each write. Only for the data folder's `decks`.
+   */
+  useKesherd(kesherd: () => KesherdPortOptions | undefined): void {
+    this.kesherd = kesherd;
+  }
+
+  /** One deck's file as a store kesherd can own. A damaged one is never written over. */
+  private owned(id: string): OwnedFile {
+    return new OwnedFile(this.file(id), `deck/${id}`, this.kesherd, dirname(this.dir), 0o600, true);
   }
 
   private file(id: string): string {
@@ -68,8 +84,7 @@ export class DeckStore extends EventEmitter {
       rev: 0,
       updatedAt: new Date().toISOString(),
     };
-    await this.write(deck);
-    return deck;
+    return this.owned(id).update<Deck>((text) => (text ? { result: JSON.parse(text) as Deck } : { text: JSON.stringify(deck), result: deck }));
   }
 
   /**
@@ -81,18 +96,19 @@ export class DeckStore extends EventEmitter {
   async update(id: string, fn: (d: Deck) => void): Promise<Deck> {
     let out!: Deck;
     const run = this.writes.then(async () => {
-      const d = await this.get(id);
-      if (!d) throw Object.assign(new Error("No such deck."), { statusCode: 404 });
-      const before = { rev: d.rev, at: d.updatedAt, slides: d.slides, theme: d.theme, title: d.title };
-      fn(d);
-      if (d.slides.length > MAX_SLIDES) throw Object.assign(new Error(`A deck holds at most ${MAX_SLIDES} slides.`), { statusCode: 413 });
-      // Every save of a deck is its own version (the open page saves a whole slide at a time).
-      keepVersion(d, before, true);
-      d.rev++;
-      d.updatedAt = new Date().toISOString();
-      if (Buffer.byteLength(JSON.stringify(d)) > MAX_BYTES) throw Object.assign(new Error("This deck is too big (20 MB): use smaller pictures."), { statusCode: 413 });
-      await this.write(d);
-      out = d;
+      out = await this.owned(id).update<Deck>((text) => {
+        if (!text) throw Object.assign(new Error("No such deck."), { statusCode: 404 });
+        const d = JSON.parse(text) as Deck;
+        const before = { rev: d.rev, at: d.updatedAt, slides: d.slides, theme: d.theme, title: d.title };
+        fn(d);
+        if (d.slides.length > MAX_SLIDES) throw Object.assign(new Error(`A deck holds at most ${MAX_SLIDES} slides.`), { statusCode: 413 });
+        // Every save of a deck is its own version (the open page saves a whole slide at a time).
+        keepVersion(d, before, true);
+        d.rev++;
+        d.updatedAt = new Date().toISOString();
+        if (Buffer.byteLength(JSON.stringify(d)) > MAX_BYTES) throw Object.assign(new Error("This deck is too big (20 MB): use smaller pictures."), { statusCode: 413 });
+        return { text: JSON.stringify(d), result: d };
+      });
     });
     this.writes = run.catch(() => undefined);
     await run;
@@ -128,17 +144,10 @@ export class DeckStore extends EventEmitter {
 
   /** Deletes a deck. */
   async remove(id: string): Promise<void> {
-    await rm(this.file(id), { force: true });
+    await this.owned(id).remove();
     this.emit(`change:${id}`, -1);
   }
 
-  private async write(d: Deck): Promise<void> {
-    await mkdir(this.dir, { recursive: true });
-    const file = this.file(d.id);
-    const tmp = uniqueTmp(file);
-    await writeFile(tmp, JSON.stringify(d), { mode: 0o600 });
-    await replaceFile(tmp, file);
-  }
 }
 
 /**

@@ -4,10 +4,11 @@
  * the open pages; the last 20 versions are kept.
  */
 import { EventEmitter } from "node:events";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { replaceFile, uniqueTmp } from "./replace-file.js";
-import { join } from "node:path";
+import { readdir, readFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { OwnedFile } from "./owned-file.js";
 import type { AgentTool } from "@kesher/agent";
 import { keepVersion, versionNumber } from "./versions.js";
 import { MAX_COLS, MAX_ROWS, addr, cleanCells, describeSheet, parseRef, type Sheet } from "@kesher/shared";
@@ -28,11 +29,26 @@ function grow(s: Sheet): void {
 /** The sheets. */
 export class SheetStore extends EventEmitter {
   private writes = Promise.resolve();
+  private kesherd?: () => KesherdPortOptions | undefined;
 
   /** @param dir - Where the files are. */
   constructor(private readonly dir: string) {
     super();
     this.setMaxListeners(100);
+  }
+
+  /**
+   * With `kesherd.enabled` on and kesherd running, kesherd writes the files (docs/KESHERD.md, "D2"); the rules stay here.
+   *
+   * @param kesherd - Whether and where kesherd runs, asked at each write. Only for the data folder's `sheets`.
+   */
+  useKesherd(kesherd: () => KesherdPortOptions | undefined): void {
+    this.kesherd = kesherd;
+  }
+
+  /** One sheet's file as a store kesherd can own. A damaged one is never written over. */
+  private owned(id: string): OwnedFile {
+    return new OwnedFile(this.file(id), `sheet/${id}`, this.kesherd, dirname(this.dir), 0o600, true);
   }
 
   private file(id: string): string {
@@ -63,8 +79,7 @@ export class SheetStore extends EventEmitter {
     if (had) return had;
     const s: Sheet = { id, title: p.title.trim().slice(0, 160) || "Sheet", cells: cleanCells(p.cells, MAX_CELLS), cols: 8, rows: 30, ...(p.convId ? { convId: p.convId } : {}), rev: 0, updatedAt: new Date().toISOString() };
     grow(s);
-    await this.write(s);
-    return s;
+    return this.owned(id).update<Sheet>((text) => (text ? { result: JSON.parse(text) as Sheet } : { text: JSON.stringify(s), result: s }));
   }
 
   /**
@@ -77,19 +92,20 @@ export class SheetStore extends EventEmitter {
   async update(id: string, fn: (s: Sheet) => void, force = false): Promise<Sheet> {
     let out!: Sheet;
     const run = this.writes.then(async () => {
-      const s = await this.get(id);
-      if (!s) throw Object.assign(new Error("No such sheet."), { statusCode: 404 });
-      const before = { rev: s.rev, at: s.updatedAt, title: s.title, cells: { ...s.cells }, cols: s.cols, rows: s.rows };
-      fn(s);
-      if (Object.keys(s.cells).length > MAX_CELLS) throw Object.assign(new Error(`A sheet holds at most ${MAX_CELLS} cells.`), { statusCode: 413 });
-      grow(s);
-      s.cols = Math.min(MAX_COLS, s.cols);
-      s.rows = Math.min(MAX_ROWS, s.rows);
-      keepVersion(s, before, force);
-      s.rev++;
-      s.updatedAt = new Date().toISOString();
-      await this.write(s);
-      out = s;
+      out = await this.owned(id).update<Sheet>((text) => {
+        if (!text) throw Object.assign(new Error("No such sheet."), { statusCode: 404 });
+        const s = JSON.parse(text) as Sheet;
+        const before = { rev: s.rev, at: s.updatedAt, title: s.title, cells: { ...s.cells }, cols: s.cols, rows: s.rows };
+        fn(s);
+        if (Object.keys(s.cells).length > MAX_CELLS) throw Object.assign(new Error(`A sheet holds at most ${MAX_CELLS} cells.`), { statusCode: 413 });
+        grow(s);
+        s.cols = Math.min(MAX_COLS, s.cols);
+        s.rows = Math.min(MAX_ROWS, s.rows);
+        keepVersion(s, before, force);
+        s.rev++;
+        s.updatedAt = new Date().toISOString();
+        return { text: JSON.stringify(s), result: s };
+      });
     });
     this.writes = run.catch(() => undefined);
     await run;
@@ -120,17 +136,10 @@ export class SheetStore extends EventEmitter {
 
   /** Deletes a sheet. */
   async remove(id: string): Promise<void> {
-    await rm(this.file(id), { force: true });
+    await this.owned(id).remove();
     this.emit(`change:${id}`, -1);
   }
 
-  private async write(s: Sheet): Promise<void> {
-    await mkdir(this.dir, { recursive: true });
-    const file = this.file(s.id);
-    const tmp = uniqueTmp(file);
-    await writeFile(tmp, JSON.stringify(s), { mode: 0o600 });
-    await replaceFile(tmp, file);
-  }
 }
 
 /** Sets cells (address → text; empty or null clears), ignoring addresses outside the grid. */

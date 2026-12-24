@@ -561,8 +561,9 @@ put an older text over a newer one.
    readable by their user only. **Courses stay in TypeScript:** a course is held in memory and changed around long model
    calls, and its file (lecture texts) is often over 1 MB, so they move with the model turn (D5).
 4. Docs, sheets, decks, pages, canvases (K49, K50): after D6, because open editors need the change events.
-   **Done: canvases (K50)** and Gemini design records, see "Canvases and design records" below. The app still makes each
-   change, so it still tells its open pages itself; docs, sheets, decks and pages are left.
+   **Done: canvases (K50)** and Gemini design records, see "Canvases and design records" below. **Done (K49): documents,
+   sheets, decks and pages**, see "Documents, sheets, decks and pages" below. The app still makes each change, so it
+   still tells its open pages itself.
 5. The task queue (K10, K104): with D5, not before. **Reads done (23.12); the app's saves keep another writer's change
    (24.12); starts are claimed under the lock (24.12); kesherd does not write:** see "The task inbox: reads only" below.
 
@@ -575,6 +576,13 @@ The whole-file pattern, one file an item. Test: `packages/core/src/kesherd-k50.t
 - **Staying in TypeScript:** the Design page's note and render (they write several files, often in a source checkout
   outside the data folder, and the render writes them too); a design's page, pictures, candidate boards, publish
   settings and Drive records; publishing to a folder.
+
+### Documents, sheets, decks and pages (K49)
+The same pattern: `GET`, `POST` and `DELETE /store/{doc,sheet,deck,page}/:id` (`port/item_store.rs`), from `DocStore`,
+`SheetStore`, `DeckStore` and `Pages`, so the routes, the chat's tools and the imports all go through it. The rules
+(versions, revision, size caps) stay in the app; a damaged file is never written over, and a change over 1 MB is written
+by the app. Off the setting, the app writes under the same lock (a synced temporary file, renamed over). Staying in the
+app: bringing the old pages into documents at start. Test: `packages/core/src/kesherd-items.test.ts` (with `KESHERD_BIN`).
 
 ### The task inbox: reads only
 `port/task_inbox.rs` reads `task-inbox.json` and never writes it: `GET /store/task-inbox/tasks` (as saved, without
@@ -697,7 +705,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K46 | 3 | - | running helpers and commands (D5) |
 | K47 | 3 | TLS for cloud models | model turn (D5) |
 | K48 | 4 | TLS for cloud models | model turn (D5) |
-| K49 | 2.5 | - | writes: one owner (D2), open-editor events (D6) |
+| K49 | 0.5 | - | built: the reads and writes of docs, sheets, decks and pages (D2); export, the writing requests and imports stay |
 | K50 | 0 | - | built: canvas writes and design records (D2); the Design page's writes and publishing stay |
 | K51 | 2 | - (zip avoidable) | - |
 | K52 | 3 | - | live idea sessions, capture timers and journal state in memory (D5); speech is a program |
@@ -879,7 +887,7 @@ in its own place (a file and its fixtures) and no shared file.
 #### Routes: documents
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K49 | docs, pages, sheets and decks routes (part built: the list and one-item GETs) | M | 4 | Claude | port/docs.rs | routes/docs.ts, routes/pages.ts, routes/sheets.ts, routes/decks.ts | HTTP replay: status, body, files | K30 |
+| K49 | docs, pages, sheets and decks routes (built: the list and one-item GETs, the stores' writes; export, the writing requests and imports stay in TypeScript) | M | 4 | Claude | port/docs.rs | routes/docs.ts, routes/pages.ts, routes/sheets.ts, routes/decks.ts | HTTP replay: status, body, files | K30 |
 | K50 | canvas, design and design proposal routes (built: canvas reads and writes, design records; the Design page, renders and publishing stay in TypeScript) | S | 3 | Claude | port/canvas.rs | routes/canvas.ts, routes/design.ts, routes/design-proposals.ts; design-proposals-light.ts | HTTP replay: status, body, files | K30 |
 | K51 | Word import and document import routes (zip) (waits for a crate) | S | 2 | GhostCLI/Codex | port/docx.rs | routes/docx.ts, routes/imports.ts | HTTP replay: status, body, files | K30 |
 | K52 | journal and ideas routes | M | 4 | Claude | port/journal.rs | routes/journal.ts, routes/ideas.ts; ideas.ts | HTTP replay: status, body, files; speech and ffmpeg through a fake program | K30 |
