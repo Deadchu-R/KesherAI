@@ -624,12 +624,13 @@ declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHER
   the lock before the provider is called, so two writers never send one task. The provider's id replaces the entry's;
   a failed send puts the tasks back; an entry still `sending` after 15 min (a restart) does too. Test:
   `inbox-batch.test.ts`, `batch-runner.test.ts`.
-- **Why kesherd still has no writes:** not claims yet: applying a Gemini chat's change. The line order is in the runner's memory only. A second *app* on one
-  file is not supported: a load takes `running` for a run a restart cut off. kesherd also has to make the lock and the
-  write as `store_file.rs` does, keeping every field of the file.
-- **Seen on the way, not changed:** the runner loads only the keys it lists in `loadOnce`, so `limits`, `research`,
-  `cleanup`, `geminiSent`, `chatAgents`, `familyUntil`, the Antigravity quota and model list and `lastError` are
-  dropped at a restart.
+- **A Gemini chat's diff (K10, 24.12):** the task is written `running` and counted for today under the lock before the
+  work folder is made; refused or thrown before the diff is applied, both are put back. So two writers never apply one
+  diff. Test: `chat-code.test.ts`.
+- **Why kesherd still has no writes:** the starts and hand-offs above are claims now, so another writer under the same
+  lock is safe. But no route has a write kesherd could take: every change of a task also touches what is in the runner's
+  memory (the line order, asks, the board, pumps), so such a route stays in TypeScript until the runner does not hold
+  its own copy. A second *app* on one file is not supported: a load takes `running` for a run a restart cut off.
 
 ## What is left and what it needs
 Audit of 23.12 against the code: a row's mark now says it all. "(built)" and "(part built)" as below; **no mark: not

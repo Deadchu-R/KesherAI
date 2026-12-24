@@ -193,10 +193,13 @@ async function chatInbox(tasks: Record<string, string>, settings: Record<string,
   await sh(claude, "push", "-q", "origin", "kesher-inbox");
   const changed: number[] = [];
   const cfg: Record<string, unknown> = { enabled: true, repo, branch: "kesher-inbox", dailyCap: 2, ...settings };
-  const inbox = new TaskInbox({
+  /** A git command (its first word) that throws, for a test of a run cut off. */
+  const broken: { git?: string } = {};
+  /** Another writer on the same queue file (when `make` is called again). */
+  const make = () => new TaskInbox({
     settings: () => cfg,
     file: join(root, "inbox.json"),
-    git,
+    git: (cwd, args) => (args[0] === broken.git ? Promise.reject(new Error("git went away")) : git(cwd, args)),
     run: async (cwd, args) => (args[0] === "git" ? git(cwd, args.slice(1)) : { code: 1, out: "not in tests" }),
     startAgent: () => Promise.reject(new Error("no agent in this test")),
     board: new TaskBoard(join(root, "board.json")),
@@ -206,8 +209,9 @@ async function chatInbox(tasks: Record<string, string>, settings: Record<string,
     me: { username: "someone", home: join(root, "home", "someone") },
     chatCodeChanged: () => void changed.push(Date.now()),
   });
+  const inbox = make();
   const leased = (id: string, agent = "E") => inbox.chatCodeLeases([{ event: "leased", queue: "code", agent, id, at: Date.now() }]);
-  return { root, origin, repo, inbox, cfg, changed, leased };
+  return { root, origin, repo, inbox, make, broken, cfg, changed, leased };
 }
 const queue = (inbox: TaskInbox) => inbox.chatCodeQueue({ done: [], leaks: () => false });
 
@@ -241,6 +245,31 @@ test("end to end: queue, lease, a clean diff lands on gem/<id>-<slug> with its c
   assert.equal((await queue(inbox)).codes.length, 0, "a done task is not offered again");
   const st = (await inbox.state()).geminiChat;
   assert.equal(st?.used, 1);
+});
+
+test("two writers given one diff: it is applied once, counted once and nothing fails", async () => {
+  const { origin, inbox, make, leased } = await chatInbox({ "c-20261202-07": TASK("c-20261202-07") });
+  await inbox.sync();
+  await leased("c-20261202-07");
+  const other = make();
+  await other.task("c-20261202-07");
+  const diff = { taskId: "c-20261202-07", agent: "E", diff: DIFF };
+  await Promise.all([inbox.chatCodeSubmit(diff), other.chatCodeSubmit(diff)]);
+  const t = await make().task("c-20261202-07");
+  assert.equal(t.status, "done", t.note);
+  assert.equal((await make().state()).geminiChat?.used, 1);
+  assert.equal((await git(origin, ["branch", "--list", "gem/*"])).out.trim(), "gem/c-20261202-07-fix-the-label");
+});
+
+test("a diff whose apply throws leaves the task as it was, not counted and not stuck running", async () => {
+  const { inbox, make, broken, leased } = await chatInbox({ "c-20261202-08": TASK("c-20261202-08") });
+  await inbox.sync();
+  await leased("c-20261202-08");
+  broken.git = "apply";
+  await assert.rejects(inbox.chatCodeSubmit({ taskId: "c-20261202-08", agent: "E", diff: DIFF }));
+  const t = await make().task("c-20261202-08");
+  assert.deepEqual([t.status, t.runBy, t.chat?.tries], ["waiting", "gemini-chat", 0]);
+  assert.equal((await make().state()).geminiChat?.used, 0);
 });
 
 test("end to end: a diff outside the allowed paths is refused with the exact reason, offered once more as <id>-r2, and a second refusal fails the task", async () => {

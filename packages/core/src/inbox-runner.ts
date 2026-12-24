@@ -377,6 +377,12 @@ const HELD_FIRST = "The task is held: release it first. / המשימה מוחז�
 /** Statuses a task can be Run from. */
 const RUNNABLE = new Set<InboxStatus>(["waiting", "failed", "partial", "deferred-quota"]);
 
+/** A Gemini chat diff's claim: `release` puts the task and today's count back (once; true when it did) until `keep`. */
+interface ChatClaim {
+  release: () => boolean;
+  keep: () => void;
+}
+
 /** The run in progress. */
 interface Active {
   /** The start is still being written to the queue file ({@link TaskInbox} `claim`). */
@@ -8158,6 +8164,7 @@ export class TaskInbox {
 
   private async doChatCode(c: CodeSubmission): Promise<void> {
     await this.load();
+    await this.reread();
     const t = this.saved.tasks.find((x) => x.id === codeTaskId(c.taskId));
     // A diff for a task that is gone or already taken by something else is dropped (the agent's lease is closed already).
     if (!t || (t.status !== "waiting" && t.status !== "queued")) return;
@@ -8177,6 +8184,55 @@ export class TaskInbox {
     const check = checkChatDiff(c.diff, t, this.d.me);
     if (!check.ok) return this.chatRefuse(t, check.reason);
     const repo = this.repo();
+    // A start like any other: claimed before the work folder is made, so two writers never apply one diff.
+    const claim = await this.claimChatCode(t);
+    if (!claim) return;
+    try {
+      await this.applyChatCode(c, t, repo, check.diff, wasRetry, claim);
+    } catch (e) {
+      // Not applied: the task is as before the claim. (Once applied, the run's own end decides.)
+      if (claim.release()) await this.save();
+      throw e;
+    }
+  }
+
+  /**
+   * Marks a diff's task as running under the queue file's lock and counts it for today.
+   *
+   * @returns Undefined when it must not be applied (changed meanwhile); else the claim.
+   * @throws Error when the queue file cannot be written (nothing is changed).
+   */
+  private async claimChatCode(t: InboxTaskView): Promise<ChatClaim | undefined> {
+    const { startedAt } = t;
+    const tries = t.chat?.tries ?? 0;
+    let before: InboxTaskView | undefined;
+    const undo = () => {
+      if (!before) return false;
+      for (const k of Object.keys(t)) delete (t as unknown as Record<string, unknown>)[k];
+      Object.assign(t, before);
+      this.geminiChatToday().used = Math.max(0, this.geminiChatToday().used - 1);
+      before = undefined;
+      return true;
+    };
+    try {
+      await this.underLock(() => {
+        if (!this.saved.tasks.includes(t) || (t.status !== "waiting" && t.status !== "queued") || t.startedAt !== startedAt || (t.chat?.tries ?? 0) !== tries || this.geminiChatBlocked()) return;
+        before = structuredClone(t);
+        t.chat = { ...t.chat, tries, was: this.chatWas(t) };
+        t.runBy = "gemini-chat";
+        t.status = "running";
+        t.note = "Applying the Gemini chat's diff…";
+        this.geminiChatToday().used++;
+      });
+    } catch (e) {
+      undo();
+      throw e;
+    }
+    return before ? { release: undo, keep: () => void (before = undefined) } : undefined;
+  }
+
+  /** {@link doChatCode} after its claim: the work folder, the diff, the checks. */
+  private async applyChatCode(c: CodeSubmission, t: InboxTaskView, repo: string, diff: string, wasRetry: boolean, claim: ChatClaim): Promise<void> {
     const base = "refs/remotes/origin/main";
     await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin", `+refs/heads/main:${base}`], repairLog);
     const attempt = (t.chat?.tries ?? 0) + 1;
@@ -8186,6 +8242,7 @@ export class TaskInbox {
       if (!validBranchName(branch)) throw new Error("Bad branch name.");
       wt = await this.taskWorktree(repo, t, `gem-${t.id}-${attempt}`.slice(0, 60), branch, base);
     } catch (e) {
+      claim.release();
       Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: `Could not make the work folder: ${(e as Error).message.slice(0, 200)}` });
       await this.save();
       await this.retryNoSpace(t);
@@ -8202,21 +8259,23 @@ export class TaskInbox {
     // The diff is kept in the worktree's own git folder (never staged, never in the commit).
     const gitDir = (await this.d.git(wt.path, ["rev-parse", "--absolute-git-dir"])).out.trim();
     const file = join(gitDir, "kesher-chat.diff");
-    await writeFile(file, check.diff, "utf8");
+    await writeFile(file, diff, "utf8");
     const dry = await this.d.git(wt.path, ["apply", "--check", "--whitespace=nowarn", "--", file]);
     if (dry.code !== 0) {
       await drop();
+      claim.release();
       return this.chatRefuse(t, `The diff does not apply to the current main (${wasRetry ? "last try; " : ""}${this.chatSafeReason(dry.out, wt.path)}). Keep every context line exactly as shown in the files.`);
     }
     const done = await this.d.git(wt.path, ["apply", "--whitespace=nowarn", "--", file]);
     if (done.code !== 0) {
       await drop();
+      claim.release();
       return this.chatRefuse(t, `The diff could not be applied (${this.chatSafeReason(done.out, wt.path)}).`);
     }
     await rm(file, { force: true }).catch(() => undefined);
     const baseSha = await runBaseCommit(this.gitStrict, repo, base, base).catch(() => wt.base);
-    this.geminiChatToday().used++;
-    t.runBy = "gemini-chat";
+    // Applied: from here the task is not put back.
+    claim.keep();
     t.baseSha = baseSha;
     Object.assign(t, { status: "running" as InboxStatus, branch: wt.branch, startedAt: this.now(), steps: 0, checks: [], files: [], pushed: false, resultWritten: false, modelUsed: `Gemini chat${c.agent ? ` ${c.agent}` : ""}` });
     for (const k of ["endedAt", "note", "summary", "headSha", "diff", "modelFallback", "mayTrain", "retryAt", "plan", "decisions", "watchLog", "review"] as const) delete t[k];
