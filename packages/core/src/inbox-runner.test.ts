@@ -1319,7 +1319,7 @@ test("dispatcher on: an auto task goes to the top pick, waiting rows get their r
     assert.equal(rows.filter((r) => r.what === "assign").length, 2);
     assert.ok(rows.every((r) => r.executor === "ghostcli" && r.excluded.some((e) => e.executor === "claude")));
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -1334,7 +1334,7 @@ test("dispatcher: the hard rules hold (a sensitive task goes only to Claude, nev
     assert.equal(t.sensitivity?.level, "sensitive");
     assert.deepEqual(await log.newest(), []);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
   const off = await dispatchInbox({ "r-20261128-94": DISPATCH_TASK("r-20261128-94"), "r-20261128-95": DISPATCH_TASK("r-20261128-95", "low", "high") }, { on: false });
   try {
