@@ -65,7 +65,7 @@ GhostCLI and Claude Code and gives each empty place its next task: first `docs/R
 makes one task that splits the next items into small ones in `docs/READY_TASKS.md` (at most every 4 hours); they start
 after that branch is merged like any other.
 
-- Its switch is **Feed the agents from the work list** (Settings › Task inbox), on unless turned off; it also needs
+- Its switch is **Feed the agents from the work list** (Settings › Task inbox), off until you turn it on; it also needs
   **Keep the work loop running** and stops with the inbox (off, paused, outside the autonomous hours) and while the
   project's drive is not connected. Turning it off keeps the tasks already made.
 - Never Antigravity or a local model (its tasks are risk "medium"). Nothing that asks for the owner, a key, a download,

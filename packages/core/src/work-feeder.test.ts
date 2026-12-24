@@ -238,9 +238,10 @@ test("feeder: a fed task can never be moved by itself to Antigravity or a local 
 });
 
 test("feeder: its own switch, the work loop's, pause, the inbox and the hours each stop it", () => {
-  const on = { enabled: true, paused: false, repo: "E:/x" };
+  const on = { enabled: true, paused: false, repo: "E:/x", feeder: true };
   const noon = new Date(2026, 11, 24, 12);
   assert.equal(feederOn(on, noon), true);
+  assert.equal(feederOn({ ...on, feeder: undefined }, noon), false, "off until the owner turns it on");
   for (const off of [{ enabled: false }, { paused: true }, { loop: false }, { feeder: false }, { repo: "" }, { autonomousHours: { enabled: true, from: "23:00", to: "08:00" } }]) assert.equal(feederOn({ ...on, ...off }, noon), false, JSON.stringify(off));
 });
 

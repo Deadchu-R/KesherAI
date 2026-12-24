@@ -1063,7 +1063,7 @@ export interface InboxSettings {
   dispatch?: Partial<import("./dispatch-order.js").DispatchConfig>;
   /** Research → tasks loop: tasks from research reports fill the Antigravity and local lines by themselves (default on). */
   loop?: boolean;
-  /** The work feeder gives free coding agents their next task from the work list (on unless false; needs {@link loop}). */
+  /** The work feeder gives free coding agents their next task from the work list (off unless true; needs {@link loop}). */
   feeder?: boolean;
   /** The autonomy loop's code half (autonomy.ts): PRs for agent work, auto-merge of small tasks, self-release. */
   autonomy?: Partial<import("./autonomy.js").AutonomySettings>;

@@ -562,7 +562,7 @@ export function TaskInboxSection() {
         </span>
       </label>
       <label className="row small">
-        <input type="checkbox" checked={c.feeder !== false && c.loop !== false} disabled={c.loop === false} onChange={(e) => put({ feeder: e.target.checked })} />
+        <input type="checkbox" checked={c.feeder === true && c.loop !== false} disabled={c.loop === false} onChange={(e) => put({ feeder: e.target.checked })} />
         <span>
           <b>{L("להזין את הסוכנים מרשימת העבודה", "Feed the agents from the work list")}</b>
           <br />

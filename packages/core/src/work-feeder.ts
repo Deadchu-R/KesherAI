@@ -386,7 +386,7 @@ export interface WorkFeederDeps {
  * unless turned off), a project picked, and inside the autonomous hours.
  */
 export function feederOn(s: Pick<InboxState["settings"], "enabled" | "paused" | "loop" | "feeder" | "repo" | "autonomousHours">, now = new Date()): boolean {
-  return s.enabled && !s.paused && s.loop !== false && s.feeder !== false && !!s.repo && inAutonomousWindow(now, s.autonomousHours);
+  return s.enabled && !s.paused && s.loop !== false && s.feeder === true && !!s.repo && inAutonomousWindow(now, s.autonomousHours);
 }
 
 /**
