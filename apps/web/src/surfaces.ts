@@ -543,6 +543,12 @@ export const BUILT_IN: readonly ChatSurface[] = [
     phone: "edit",
     versions: "none",
   },
+  // Models > Chat's big MoE models (moe_models_status): a Download button with the size per row (MoeCatalog.tsx).
+  viewSurface({
+    ...named("moe-models", "מודלי MoE גדולים", "Big MoE models", "moe_models_status"),
+    card: () => import("./MoeCatalog").then((m) => ({ default: m.MoeChatCard })),
+    panel: () => import("./MoeCatalog").then((m) => ({ default: m.MoeChatPanel })),
+  }),
   // Settings › Browser and computer › Sites (sites_status): allowed and blocked sites, add and remove (settings/SitesSurface.tsx).
   viewSurface({
     ...named("sites", "אתרים מותרים וחסומים", "Allowed and blocked sites", "sites_status"),

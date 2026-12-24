@@ -35,6 +35,7 @@ export interface MoeCatalogView {
   name: string;
   repo: string;
   quant: string;
+  filePattern: string;
   parts: number;
   sizeGb: number;
   totalB: number;
@@ -68,4 +69,28 @@ export function moeCatalogBadge(r: Pick<MoeCatalogView, "needsOffload" | "tooBig
 export function moeCatalogSize(r: Pick<MoeCatalogView, "sizeGb" | "quant" | "parts" | "totalB" | "activeB">, he: boolean): string {
   const files = r.parts > 1 ? ` · ${r.parts} ${he ? "קבצים" : "files"}` : "";
   return `${r.sizeGb} GB · ${r.quant}${files} · ${r.totalB}B ${he ? "סה״כ" : "total"}, ${r.activeB}B ${he ? "פעילים" : "active"}`;
+}
+
+/** One download job, as far as a catalog row needs it. */
+export interface MoeJob {
+  status: string;
+  received: number;
+  total?: number;
+  hub?: { repo: string; path: string };
+}
+
+/**
+ * Where a catalog model's download stands, over all its files.
+ *
+ * @param r - The row.
+ * @param jobs - `GET /api/downloads`.
+ * @returns "none" (nothing running or done), "busy" with the percent of the catalog's size, or "done" (every file).
+ */
+export function moeDownloadState(r: Pick<MoeCatalogView, "repo" | "filePattern" | "parts" | "sizeGb">, jobs: readonly MoeJob[]): { state: "none" | "done" } | { state: "busy"; percent: number } {
+  const re = new RegExp(r.filePattern);
+  const mine = jobs.filter((j) => j.hub?.repo === r.repo && re.test(j.hub.path) && j.status !== "failed" && j.status !== "cancelled");
+  if (!mine.length) return { state: "none" };
+  if (mine.filter((j) => j.status === "done").length >= r.parts) return { state: "done" };
+  const got = mine.reduce((n, j) => n + j.received, 0);
+  return { state: "busy", percent: Math.min(99, Math.floor((got / (r.sizeGb * 1024 ** 3)) * 100)) };
 }

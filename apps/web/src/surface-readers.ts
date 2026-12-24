@@ -130,6 +130,7 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
       return { kind: "figma-comments", id: `figma-comments-${Number(d.at) || 0}`, title: "Figma comments", data: typeof d.link === "string" ? d.link : "" };
     },
   },
+  "moe-models": { fromResult: (tool, ok, _output, extra) => (tool === "moe_models_status" && ok && extra?.surface?.kind === "moe-models" ? { kind: "moe-models", id: `moe-models-${Number((extra.surface.data as { at?: unknown }).at) || 0}`, title: "Big MoE models" } : undefined) },
   sites: { fromResult: (tool, ok, _output, extra) => statusFromResult("sites", tool, ok, extra) },
   "step-permissions": { fromResult: (tool, ok, _output, extra) => statusFromResult("step-permissions", tool, ok, extra) },
   "task-sensitivity": { fromResult: (tool, ok, _output, extra) => statusFromResult("task-sensitivity", tool, ok, extra) },
