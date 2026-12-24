@@ -75,6 +75,8 @@ export interface BankDeps {
   chats: () => BankChat[];
   /** A chat's folder. */
   folderOf: (chat: BankChat) => string | undefined;
+  /** The assets' records with their sizes, read by kesherd (in the folder's order), or undefined to read them here. */
+  records?: () => Promise<Awaited<ReturnType<BankDeps["assets"]["list"]>> | undefined>;
   /** The media files of each folder, walked elsewhere (kesherd); undefined: walk them here. */
   walkAll?: (folders: string[]) => Promise<Array<Array<{ path: string; size: number; ms: number }>> | undefined>;
 }
@@ -101,7 +103,8 @@ export class AssetBank {
    */
   async list(kind?: BankKind): Promise<BankItem[]> {
     const out: BankItem[] = [];
-    for (const a of await this.deps.assets.list()) {
+    const read = (await this.deps.records?.())?.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    for (const a of read ?? (await this.deps.assets.list())) {
       const k: BankKind | undefined = a.mimeType.startsWith("model/") ? "model" : (["image", "video", "audio"] as const).find((x) => a.mimeType.startsWith(x));
       if (!k || (kind && k !== kind)) continue;
       const meta = (a.meta ?? {}) as { prompt?: unknown; use?: unknown };

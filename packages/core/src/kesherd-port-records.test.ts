@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
+import { AssetStore } from "./assets.js";
+import { bankRoutes } from "./routes/bank.js";
 import { DesignProposals } from "./design-proposals.js";
 import { designProposalRoutes } from "./routes/design-proposals.js";
 import { GameCheckpoints } from "./game-checkpoints.js";
@@ -168,4 +170,28 @@ test("the design proposals: a list over kesherd's texts equals the app's", { ski
   await designProposalRoutes(there, store(), async (d) => (asked = await ask(d)));
   await same(here, there, "/api/design-proposals?fields=summary", "/api/design-proposals", "/api/design-proposals?fields=canvas");
   assert.deepEqual(Object.keys((JSON.parse(asked!) as { texts: object }).texts).length, 3);
+});
+
+test("the asset records: kesherd's records give the app's bank", { skip }, async (t) => {
+  const { dir, app, kesherd } = await setup(t);
+  const assets = join(dir, "assets");
+  await mkdir(assets);
+  const store = new AssetStore(assets);
+  await store.save(Buffer.from("1"), "image/png", { sourceModelId: "m", meta: { prompt: "חתול".repeat(30), seed: 7 } });
+  await store.save(Buffer.from("22"), "audio/mpeg", { meta: { use: "speech" } });
+  await store.save(Buffer.from("333"), "model/gltf-binary");
+  await store.save(Buffer.from("4"), "text/plain");
+  const gone = await store.save(Buffer.from("5"), "video/mp4");
+  await rm(store.fileOf(gone));
+  const services = (on: boolean) => ({ ...kesherd(on), paths: { root: dir, assets }, assets: store, library: { listConversations: () => [] }, conversations: {} }) as unknown as KesherServices;
+  const here = app();
+  const there = app();
+  await bankRoutes(here, services(false));
+  await bankRoutes(there, services(true));
+  await same(here, there, "/api/bank", "/api/bank?kind=audio");
+  const ask = () => askKesherdFor("/api/bank/records", services(true), undefined, { method: "POST", body: { dir: assets } });
+  assert.equal((JSON.parse((await ask())!) as { records: unknown[] }).records.length, 4);
+  await writeFile(join(assets, "0f8fad5b-d9cb-469f-a165-70867728950e.json"), "{");
+  assert.equal(await ask(), undefined);
+  await same(here, there, "/api/bank");
 });
