@@ -23,6 +23,7 @@ interface Report {
   examples: Array<{ modelGb: number; leader: number | null; parts: Array<{ index: number; share: number }> }>;
   current: string | null;
   comfyGpu?: number | null;
+  visionGpu?: number;
 }
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -120,6 +121,7 @@ export function GpuSection() {
         </>
       )}
       {r.gpus.length > 1 && <WorkSplit r={r} reload={load} />}
+      {r.gpus.length > 1 && <VisionCard r={r} reload={load} />}
       <div className="gpu-examples">
         <span className="muted small">{t("gpuWhatHappens")}</span>
         <ul>
@@ -177,5 +179,28 @@ function WorkSplit({ r, reload }: { r: Report; reload: () => Promise<unknown> })
       })}
       <p className="muted small">{L("כך הצ׳אט עונה בזמן שתמונה נוצרת, בלי לחכות. ComfyUI מופעל מחדש על הכרטיס שנבחר; מודל הצ׳אט עובר בטעינה הבאה.", "The chat then answers while a picture is made. ComfyUI restarts on its card; the chat model moves at its next load.")}</p>
     </div>
+  );
+}
+
+/** Two cards: the card the screen-reading (vision) model keeps to; "as usual" leaves the choice to KesherAI. */
+function VisionCard({ r, reload }: { r: Report; reload: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false);
+  const choose = async (vision: number) => {
+    setBusy(true);
+    try {
+      await api("/api/engines/gpus", { method: "PUT", body: { vision } });
+      await reload();
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <label className="stack">
+      <span>{L("כרטיס למודל הראייה (קריאת המסך)", "Card for the vision model (reading the screen)")}</span>
+      <select value={r.visionGpu ?? -1} disabled={busy} style={{ minHeight: 44, minWidth: 0, maxWidth: "100%" }} onChange={(e) => void choose(Number(e.target.value))}>
+        <option value={-1}>{L("כרגיל", "As usual")}</option>
+        {r.gpus.map((g) => <option key={g.index} value={g.index}>{`${g.index}: ${short(g.name)}`}</option>)}
+      </select>
+    </label>
   );
 }

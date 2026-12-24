@@ -105,6 +105,18 @@ export function planGpus(gpus: readonly Gpu[], prefs: GpuPrefs, modelBytes = 0, 
 }
 
 /**
+ * The plan that keeps an engine on one chosen card (the vision model beside the chat's).
+ *
+ * @param gpus - Detected NVIDIA cards.
+ * @param card - The chosen card's index, -1 or undefined for none.
+ * @returns The plan, or undefined (start as usual) with one card, no choice, or a card that is not there.
+ */
+export function pinnedGpuPlan(gpus: readonly Gpu[], card: number | undefined): GpuPlan | undefined {
+  const g = gpus.length > 1 ? gpus.find((x) => x.index === card) : undefined;
+  return g ? planGpus(gpus, { mode: "fastest", use: [g.index] }) : undefined;
+}
+
+/**
  * Whether the user's own llama-server arguments already choose the cards,
  * in which case KesherAI adds nothing.
  *

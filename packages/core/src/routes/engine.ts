@@ -275,16 +275,21 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
       const plan = planGpus(gpus, s.config.engines.gpus, size * 1024 ** 3);
       return { modelGb: size, leader: plan.cards[0] ?? null, parts: plan.parts };
     });
-    return { gpus: gpus.map((g) => ({ ...g, fastest: g.index === fastest })), prefs: s.config.engines.gpus, comfyGpu: s.config.comfyui.gpu ?? null, examples, current: s.engine.status().gpus ?? null };
+    return { gpus: gpus.map((g) => ({ ...g, fastest: g.index === fastest })), prefs: s.config.engines.gpus, comfyGpu: s.config.comfyui.gpu ?? null, visionGpu: s.config.computer.visionGpu, examples, current: s.engine.status().gpus ?? null };
   });
 
   /** Sets how models use the cards: `{ mode, use?, split?, main? }`. Applies the next time a model loads. */
-  app.put<{ Body: { mode?: "auto" | "fastest" | "all"; use?: number[] | null; split?: number[] | null; main?: number | null } }>("/api/engines/gpus", async (req, reply) => {
+  app.put<{ Body: { mode?: "auto" | "fastest" | "all"; use?: number[] | null; split?: number[] | null; main?: number | null; vision?: number } }>("/api/engines/gpus", async (req, reply) => {
     const b = req.body ?? {};
     const g = s.config.engines.gpus;
     if (b.mode) {
       if (!["auto", "fastest", "all"].includes(b.mode)) return reply.code(400).send({ error: "mode is auto, fastest or all" });
       g.mode = b.mode;
+    }
+    // The card the screen-reading model keeps to (-1: the usual choice).
+    if (b.vision !== undefined) {
+      if (!Number.isInteger(b.vision) || b.vision < -1 || b.vision > 15) return reply.code(400).send({ error: "vision is a card number, or -1" });
+      s.config.computer.visionGpu = b.vision;
     }
     for (const key of ["use", "split", "main"] as const) {
       if (b[key] === null) delete g[key];

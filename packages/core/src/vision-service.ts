@@ -10,6 +10,7 @@ import { readdir, readFile, writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { listHubFiles, type DownloadManager, type HubFile } from "@kesher/downloads";
 import { LOCAL_VISION_ID, VISION_MODELS, pickVisionModel, type VisionChoice, type VisionModel } from "@kesher/shared";
+import { pinnedGpuPlan, type Gpu, type GpuPlan } from "./gpus.js";
 import { suggestHeavyDir } from "./heavy-folder.js";
 import { LlamaEngine, freePort, waitForDownload, type LoadReason } from "./llamacpp.js";
 import { VisionGrounder, type GroundResult, type VisionAnswer, type VisionAsk } from "./vision-ground.js";
@@ -79,12 +80,14 @@ export function savedName(path: string, mmproj: boolean): string {
 /** What the service needs from the app. */
 export interface VisionDeps {
   paths: { models: string; root: string; engines: string };
-  config: { heavyDir?: string; huggingFaceToken?: string; computer: { visionModel?: VisionChoice }; engines: { llamaVersion?: string } };
+  config: { heavyDir?: string; huggingFaceToken?: string; computer: { visionModel?: VisionChoice; visionGpu?: number }; engines: { llamaVersion?: string } };
+  /** The NVIDIA cards, for `computer.visionGpu`; left out: never pinned. */
+  gpus?: () => Promise<Gpu[]>;
   downloads: DownloadManager;
   /** The installed llama-server, if any. */
   binary: () => string | undefined;
   /** Makes a llama.cpp server (tests pass a fake). */
-  makeEngine?: (port: number) => VisionEngine;
+  makeEngine?: (port: number, plan?: GpuPlan) => VisionEngine;
 }
 
 /** What the service needs of a llama.cpp server. */
@@ -99,6 +102,7 @@ export interface VisionEngine {
 export class VisionService implements Grounding {
   private engine: VisionEngine | undefined;
   private loaded: string | undefined;
+  private loadedCard: number | undefined;
   private loading: Promise<void> | undefined;
   private idle: ReturnType<typeof setTimeout> | undefined;
   private installing = new Set<string>();
@@ -227,9 +231,11 @@ export class VisionService implements Grounding {
    * @returns How long the load took, ms (0 when it was loaded).
    */
   async load(m: VisionModel): Promise<number> {
-    if (this.loaded === m.id && this.engine) return 0;
+    const card = this.d.config.computer.visionGpu ?? -1;
+    const ready = () => this.loaded === m.id && this.loadedCard === card && !!this.engine;
+    if (ready()) return 0;
     while (this.loading) await this.loading.catch(() => undefined);
-    if (this.loaded === m.id && this.engine) return 0;
+    if (ready()) return 0;
     const files = await this.files(m);
     if (!files) throw new Error(`${m.name} is not installed.`);
     const started = Date.now();
@@ -238,8 +244,9 @@ export class VisionService implements Grounding {
       const port = await freePort();
       const binary = this.d.binary();
       if (!this.d.makeEngine && !binary) throw new Error("Install the built-in chat engine first (Models → Chat).");
+      const plan = card < 0 ? undefined : pinnedGpuPlan((await this.d.gpus?.().catch(() => undefined)) ?? [], card);
       const engine =
-        this.d.makeEngine?.(port) ??
+        this.d.makeEngine?.(port, plan) ??
         new LlamaEngine({
           label: "vision",
           dir: this.d.paths.engines,
@@ -251,10 +258,12 @@ export class VisionService implements Grounding {
           args: ["-c", "8192", "--flash-attn", "on", "--ubatch-size", "512", "--mmproj", files.mmproj],
           parallel: 1,
           mtpDraft: 0,
+          ...(plan ? { gpuPlan: async () => plan } : {}),
         });
       await engine.load(files.model, { kind: "request", by: "reading a picture" });
       this.engine = engine;
       this.loaded = m.id;
+      this.loadedCard = card;
     })();
     try {
       await this.loading;
