@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { TaskInbox, PullBackoff, GHOSTCLI_PULL_MAX_WAIT_MS, cleanProviderError, isProviderTransientError, ghostcliBusyWait, ghostcliErrorClass, ghostcliLanes, isConcurrencyError, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
+import { TaskInbox, PullBackoff, GHOSTCLI_PULL_MAX_WAIT_MS, cleanProviderError, isProviderTransientError, ghostcliBusyWait, ghostcliErrorClass, ghostcliLanes, isConcurrencyError, isTaskOwnError, RUST_CHECK, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
 
 /** GhostCLI's parallel lanes: the lane count, the one-at-a-time fallback after a "too many at once" answer, and no double start. */
 
@@ -263,4 +263,56 @@ test("looking for another executor's task backs off while there is none, and sta
   b.empty(now);
   b.reset();
   assert.equal(b.ready(now), true);
+});
+
+test("ghostcli parallel: a task's own failure keeps the other lanes; an unknown provider error still drops to one", async () => {
+  assert.deepEqual(["ghostcli/claude-opus-5-6 changed no files.", "The model used all its tokens thinking and wrote no answer.", "weird upstream text", "429 too many requests"].map(isTaskOwnError), [true, true, false, false]);
+  for (const [text, lanes] of [["The model used all its tokens thinking and wrote no answer.", 3], ["weird upstream text", 1]] as const) {
+    const { root, repo } = await setup(tasks());
+    const { coder } = lanesCoder({ fail: (id, n) => (id === IDS[0] && n === 1 ? new Error(text) : undefined) });
+    const inbox = inboxFor(repo, root, coder, { parallel: 3 });
+    try {
+      await inbox.sync();
+      await inbox.pumpGhostcli();
+      await inbox.idle();
+      const rows = inbox.ghostcliRuns();
+      const hit = rows.find((r) => r.id === IDS[0])!;
+      const later = rows.filter((r) => r.startedAt > hit.endedAt);
+      assert.ok(later.length && later.every((r) => r.lanes === lanes), `${text}: ${JSON.stringify(later.map((r) => r.lanes))}`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+});
+
+test("a task that changes kesherd is checked with cargo test, only when the owner allowed it", async () => {
+  for (const allowed of [true, false]) {
+    const id = IDS[0]!;
+    const { root, repo } = await setup({ [id]: TASK(id, "ghostcli") });
+    const { coder } = lanesCoder();
+    const ran: string[] = [];
+    const inbox = new TaskInbox({
+      settings: () => ({ enabled: true, repo, branch: "kesher-inbox", opencode: { enabled: false }, failover: { enabled: false }, ghostcli: { goodHoursOnly: false }, commands: ["git status", ...(allowed ? ["cargo test"] : [])] }),
+      file: join(root, "inbox.json"), git, startAgent: () => Promise.reject(new Error("no")), notify: () => undefined, busy: async () => ({ free: true, reasons: [] }),
+      run: async (cwd, args) => {
+        if (args[0] === "git") return git(cwd, args.slice(1));
+        ran.push(args.join(" "));
+        return { code: 0, out: "ok" };
+      },
+      coder: { ...coder!, run: async (r) => {
+        mkdirSync(join(r.worktree, "apps", "kesherd"), { recursive: true });
+        writeFileSync(join(r.worktree, "apps", "kesherd", "a.rs"), "fn a() {}\n");
+        return { text: "Added a function." };
+      } },
+    });
+    try {
+      await inbox.sync();
+      await inbox.pumpGhostcli();
+      await inbox.idle();
+      assert.equal(ran.includes(RUST_CHECK), allowed);
+      assert.equal((await inbox.task(id)).status, "done");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
 });

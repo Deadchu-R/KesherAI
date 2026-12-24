@@ -4381,7 +4381,7 @@ export class TaskInbox {
           // (11.12: one task's error blocked Fable/Opus for an hour for all lanes and read as "too many requests").
           if (gh) {
             if (quota) this.blockGhostcliModel(model, wait);
-            else if (!isConcurrencyError(error) && !isProviderTransientError(error) && !run.why) {
+            else if (!isConcurrencyError(error) && !isProviderTransientError(error) && !run.why && !isTaskOwnError(error)) {
               // An unknown GhostCLI error (13.12: Portuguese "muitas solicitações simultâneas" was not matched): back off
               // softly — drop to 1 lane for 15 min instead of continuing at full parallelism, so the usage report counts it
               // and the next run does not draw the same answer again.
@@ -7754,6 +7754,9 @@ export class TaskInbox {
         checks.push({ name: "lint (changed files)", ok: !fail, note: fail || "ok" });
       }
       const parts = checkParts(runCheckOf(t, this.s.baseCheck), this.s.commands);
+      // Rust: nothing here compiled a kesherd change, so agents without cargo asked the owner to. When `cargo test` is on the
+      // owner's list KesherAI runs it itself (the library only: the Windows terminal tests need a real console).
+      if (files.some((f) => f.path.startsWith("apps/kesherd/")) && !parts.run.some((a) => a[0] === "cargo")) parts.run.push(...checkParts(RUST_CHECK, this.s.commands).run);
       for (const r of parts.refused) checks.push({ name: "check", command: r, ok: false, note: "not on the allowed command list, so KesherAI did not run it" });
       // A sentence describing the check is not a command: not run and not a failure (18.12: every Claude Code task
       // ended "partial" on it and was handed on); the review reads the diff against it.
