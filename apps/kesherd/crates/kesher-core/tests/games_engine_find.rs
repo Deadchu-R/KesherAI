@@ -5,6 +5,7 @@ use std::path::{Path, PathBuf};
 
 use kesher_core::games::engine_find::{godot_roots, unreal, UnrealPlaces};
 use kesher_core::games::godot::find_godot;
+#[cfg(unix)]
 use kesher_core::games::headless::{run, Spawn};
 
 fn temp(name: &str) -> PathBuf {
