@@ -1,9 +1,10 @@
-import { test } from "node:test";
+import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { Worker } from "node:worker_threads";
 import type { ClaudeQuota } from "@kesher/shared";
 import { inboxSnapshot } from "./agent-activity.js";
 import { TaskInbox, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
@@ -17,11 +18,42 @@ import type { ClaudeEvent, ClaudeRunEnd } from "./claude-exec.js";
  * Claude Code stand in for GitHub and the CLI.
  */
 
+/**
+ * For a hang that only Windows CI shows: a second thread keeps the last steps of this file and, after 90 s without a new
+ * one, writes them to stderr. It still can when this thread is blocked (no "alive" lines after the last step then).
+ */
+const watchdog = new Worker(
+  `const { parentPort } = require("node:worker_threads");
+  const { writeSync } = require("node:fs");
+  const steps = [];
+  let last = Date.now(), alive = "none", told = false;
+  parentPort.on("message", (m) => {
+    if (m.alive) return void (alive = new Date().toISOString() + " " + m.alive);
+    last = Date.now(); told = false;
+    steps.push(new Date().toISOString() + " " + m.step);
+    if (steps.length > 40) steps.shift();
+  });
+  setInterval(() => {
+    if (told || Date.now() - last < 90000) return;
+    told = true;
+    writeSync(2, "[inbox-claude hang] no step for 90 s. Last alive: " + alive + "\\n" + steps.join("\\n") + "\\n");
+  }, 5000);`,
+  { eval: true, execArgv: [] },
+);
+watchdog.unref();
+const step = (text: string) => watchdog.postMessage({ step: text });
+setInterval(() => watchdog.postMessage({ alive: process.getActiveResourcesInfo().join(",") }), 5000).unref();
+beforeEach((t) => step(`test: ${t.name}`));
+afterEach((t) => step(`ended: ${t.name}`));
+
 const gitConfig = join(mkdtempSync(join(tmpdir(), "kesher-gitcfg-")), "gitconfig");
 writeFileSync(gitConfig, "[user]\n\tname = Someone Real\n\temail = someone.real@example.com\n[init]\n\tdefaultBranch = main\n");
 const git: RunCmd = async (cwd, args) => {
-  const r = spawnSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1" } });
-  return { code: r.status ?? -1, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
+  step(`git ${args.join(" ")} (in ${cwd})`);
+  // The limit only ends a git that never returns, so that the test fails with its command instead of blocking.
+  const r = spawnSync("git", args, { cwd, encoding: "utf8", timeout: 120_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1" } });
+  step(`git ended ${r.status} ${r.error?.message ?? ""}`);
+  return { code: r.status ?? -1, out: `${r.stdout ?? ""}${r.stderr ?? ""}${r.error?.message ?? ""}` };
 };
 const sh = async (cwd: string, ...args: string[]) => {
   const r = await git(cwd, args);
@@ -451,6 +483,13 @@ async function runCapped(id: string, claude: TaskInboxDeps["claude"], claudeSett
     }
     return await inbox.task(id);
   } finally {
+    // The status is final before the run has cleaned up (its worktree, the next pump, the inbox branch): wait for that
+    // before the repository goes, or it works on in a deleted folder during the next test.
+    step(`${id}: waiting for the inbox`);
+    await inbox.idle();
+    await inbox.flushCommits();
+    await inbox.idle();
+    step(`${id}: removing the repository`);
     rmSync(root, { recursive: true, force: true });
   }
 }
