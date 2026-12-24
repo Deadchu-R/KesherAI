@@ -400,6 +400,8 @@ answers on anything but a 200. What only the app knows goes in the request (D4).
   package header was read in time.
 - **The chat reports' lists** (K46, `GET /api/chat-reports`, `port/chat_reports.rs`): one row for each `report.json`;
   the app makes the list of reports and of uploaded chats from the rows. Reports, their writing and resuming stay.
+- **The journal's search of the days** (K52, `POST /api/journal/search/days`, `port/journal_days.rs`): screen text,
+  observations, actions and meetings of every day, newest first. The app searches its entities and merges.
 - **The checkpoints' size** (K92, `POST /api/checkpoints`, `port/folder_size.rs`): every file of every checkpoint store
   is measured for Settings. The app counts the stores and checkpoints; cleaning stays.
 - **The journal's search of the chats** (K52, `POST /api/journal/search`, `port/journal_chats.rs`): the half of

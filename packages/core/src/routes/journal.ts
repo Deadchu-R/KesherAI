@@ -1,4 +1,5 @@
 import { askKesherdFor } from "../kesherd-port.js";
+import type { JournalHit } from "../journal.js";
 import { buildRecording, keepRecordingPiece, recordingDir, recordingResponse } from "../meeting-recording.js";
 import { join } from "node:path";
 import { rm } from "node:fs/promises";
@@ -195,6 +196,10 @@ export async function journalRoutes(app: FastifyInstance, s: KesherServices): Pr
       const i = Math.max(0, low.indexOf(words[0]!) - 60);
       conversations.push({ id: c.id, title: c.title, snippet: (i ? "…" : "") + body.slice(i, i + 200).replace(/\s+/g, " "), updatedAt: c.updatedAt });
     }
-    return { journal: await s.journal.search(q), conversations };
+    const journal = await s.journal.search(q, 60, async (ask) => {
+      const found = await askKesherdFor("/api/journal/search/days", s, undefined, { method: "POST", body: ask }, 11_000);
+      return found === undefined ? undefined : (JSON.parse(found) as { results: JournalHit[] }).results;
+    });
+    return { journal, conversations };
   });
 }

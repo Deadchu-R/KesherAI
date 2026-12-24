@@ -43,6 +43,9 @@ export interface JournalSettings {
   phone?: boolean;
 }
 
+/** One result of a journal search. */
+export interface JournalHit { kind: "screen" | "observation" | "entity" | "action" | "meeting"; day: string; t: number; title: string; snippet: string; frame?: string }
+
 /** One capture. */
 export interface Capture {
   /** Time (ms). */
@@ -597,9 +600,10 @@ export class Journal {
    *
    * @param q - Words to find (all must appear).
    * @param limit - Most results.
+   * @param days - Searches the days' files elsewhere (kesherd); undefined: search them here.
    * @returns Matches, newest first.
    */
-  async search(q: string, limit = 60): Promise<Array<{ kind: "screen" | "observation" | "entity" | "action" | "meeting"; day: string; t: number; title: string; snippet: string; frame?: string }>> {
+  async search(q: string, limit = 60, days?: (ask: { words: string[]; have: number; limit: number }) => Promise<JournalHit[] | undefined>): Promise<JournalHit[]> {
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     if (!words.length) return [];
     const hit = (s: string) => {
@@ -611,8 +615,10 @@ export class Journal {
       const i = Math.max(0, l.indexOf(words[0]!) - 60);
       return (i ? "…" : "") + s.slice(i, i + 200).replace(/\s+/g, " ");
     };
-    const out: Awaited<ReturnType<Journal["search"]>> = [];
+    const out: JournalHit[] = [];
     for (const e of this.entities) if (!e.hidden && hit(`${e.name} ${e.aliases.join(" ")} ${e.summary ?? ""}`)) out.push({ kind: "entity", day: e.days.at(-1) ?? "", t: e.lastSeen, title: e.name, snippet: e.summary ?? "" });
+    const found = await days?.({ words, have: out.length, limit });
+    if (found) return [...out, ...found].sort((a, b) => b.t - a.t).slice(0, limit);
     for (const day of await this.days()) {
       const ins = await this.insights(day);
       for (const o of ins.observations) if (hit(o.text)) out.push({ kind: "observation", day, t: o.t0, title: o.kind ?? "", snippet: snip(o.text) });

@@ -11,6 +11,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { Checkpoints } from "./checkpoints.js";
 import { askKesherdFor } from "./kesherd-port.js";
 import { searchGameProject, type GameSearch } from "./game-index.js";
+import { Journal } from "./journal.js";
 import { Library } from "./library.js";
 import { bankRoutes } from "./routes/bank.js";
 import { chatReportRoutes } from "./routes/chat-reports.js";
@@ -319,4 +320,32 @@ test("the chat reports' lists: kesherd's rows give the app's lists", { skip }, a
   await chatReportRoutes(there, s(true));
   await same(here, there, "/api/chat-reports", "/api/chat-reports/chats");
   assert.ok(await askKesherdFor("/api/chat-reports", s(true)));
+});
+
+test("the journal's search of the days: kesherd finds what the app finds", { skip }, async (t) => {
+  const { dir, app, kesherd } = await setup(t);
+  const root = join(dir, "journal");
+  const id = "0f0f0f0f-0000-4000-8000-000000000001";
+  const capture = (t: number, title: string, more = {}) => JSON.stringify({ t, app: "Code", title, ...more });
+  // Recent days: the journal deletes old ones by itself.
+  const day = (d: number) => new Date(Date.now() - (5 - d) * 86_400_000).toISOString().slice(0, 10);
+  for (let d = 1; d <= 4; d++) {
+    await files(join(root, day(d)), {
+      "captures.jsonl": [capture(d * 1000 + 1, "Needle window", { frame: "120000.jpg" }), capture(d * 1000 + 2, "Needle window"), "not json", capture(d * 1000 + 3, "other", { text: `${"מילים ".repeat(30)}the NEEDLE  \n here` }), capture(d * 1000 + 4, "", { skipped: "private" }), capture(d * 1000 + 5, "last", { text: "needle again", idle: true })].join("\n"),
+      "insights.json": JSON.stringify({ observations: [{ t0: d * 1000 + 9, t1: 1, text: "Saw a needle", kind: "work" }, { t0: d * 1000, text: "hay" }], actions: [{ t: d * 1000 + 1, text: "find the Needle", state: "open" }], summarizedTo: 0 }),
+      [`meetings/${id}.json`]: JSON.stringify({ id, t0: d * 1000 + 7, title: "Needle talk", summary: "nothing", segments: d % 2 ? [{ t: d * 1000 + 8, text: "a needle was said" }] : [] }),
+      "meetings/notes.txt": "x",
+    });
+  }
+  await files(root, { "entities.json": JSON.stringify([{ id: "e1", name: "Needle Inc", aliases: [], kind: "org", days: [day(2)], lastSeen: 2500, firstSeen: 1 }]) });
+  const journal = new Journal(root, () => undefined);
+  await journal.listEntities();
+  const s = (on: boolean) => ({ ...kesherd(on), paths: { root: dir }, library: { listConversations: () => [] }, journal }) as never;
+  const here = app();
+  const there = app();
+  await journalRoutes(here, s(false));
+  await journalRoutes(there, s(true));
+  await same(here, there, "/api/journal/search?q=needle", "/api/journal/search?q=NEEDLE%20talk", "/api/journal/search?q=%D7%9E%D7%99%D7%9C%D7%99%D7%9D%20needle", "/api/journal/search?q=nothing");
+  const body = { words: ["needle"], have: 0, limit: 3 };
+  assert.ok(await askKesherdFor("/api/journal/search/days", s(true), undefined, { method: "POST", body }), "kesherd searches the days");
 });

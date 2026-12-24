@@ -31,6 +31,11 @@ fn snippet(body: &str, words: &[&str]) -> Result<Option<String>, ()> {
     if !words.iter().all(|w| low.contains(w)) {
         return Ok(None);
     }
+    cut(body, &low, words).map(Some)
+}
+
+/// 200 units of the text from 60 before where the first word is in its lower-case form, white space runs as one space.
+pub(super) fn cut(body: &str, low: &str, words: &[&str]) -> Result<String, ()> {
     // Where the first word is, in UTF-16 units of the lower-case text; the same place is cut from the text as it is.
     let at = words.first().and_then(|w| low.find(w)).map_or(0, |byte| low[..byte].encode_utf16().count());
     let from = at.saturating_sub(60);
@@ -51,7 +56,7 @@ fn snippet(body: &str, words: &[&str]) -> Result<Option<String>, ()> {
     if text.contains('\u{fffd}') {
         return Err(());
     }
-    Ok(Some(format!("{}{text}", if from > 0 { "…" } else { "" })))
+    Ok(format!("{}{text}", if from > 0 { "…" } else { "" }))
 }
 
 /// One chat's hit; `None` to decline.
