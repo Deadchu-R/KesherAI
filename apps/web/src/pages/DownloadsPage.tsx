@@ -10,6 +10,8 @@ import { Segmented } from "../ui/Segmented";
 import { categoryStyle } from "../category-hue";
 import { DOWNLOAD_STATES, countDownloadStates, filterDownloadGroups, type DownloadFilter, type DownloadState } from "../download-filter";
 import { startPolling } from "../poll";
+import { useRowWindow } from "../list-window";
+import { ShowMoreRows } from "../ShowMoreRows";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -121,6 +123,8 @@ export function DownloadsPage() {
 
   const driveName = (id: Drive["id"]) => (id === "heavy" ? L("כונן הנתונים הכבדים", "Heavy-data drive") : L("תיקיית ההורדות", "Download folder"));
   const { running, queued, paused, finished, failed } = filterDownloadGroups(groups, state);
+  const finishedWin = useRowWindow(finished, { step: 40, resetKey: state });
+  const failedWin = useRowWindow(failed, { step: 40, resetKey: state });
   const hasPause = groups.running.length + groups.queued.length > 0;
 
   return (
@@ -257,7 +261,7 @@ export function DownloadsPage() {
       {finished.length > 0 && (
         <section className="stack dl-group cat-coded" style={categoryStyle("finished", light)} aria-label={L("הסתיימו", "Finished")}>
           <h2>{L("הסתיימו", "Finished")} <span className="muted small">{finished.length}</span></h2>
-          {finished.map((j) => (
+          {finishedWin.rows.map((j) => (
             <article key={j.id} className="card dl-item">
               <Name j={j} />
               <VerifyActions j={j} onDone={() => void refreshDownloads()} />
@@ -269,13 +273,14 @@ export function DownloadsPage() {
               </div>
             </article>
           ))}
+          <ShowMoreRows hidden={finishedWin.hidden} onMore={finishedWin.more} />
         </section>
       )}
 
       {failed.length > 0 && (
         <section className="stack dl-group cat-coded" style={categoryStyle("failed", light)} aria-label={L("נכשלו", "Failed")}>
           <h2>{L("נכשלו", "Failed")} <span className="muted small">{failed.length}</span></h2>
-          {failed.map((j) => (
+          {failedWin.rows.map((j) => (
             <article key={j.id} className="card dl-item">
               {j.status === "failed" ? (
                 <>
@@ -289,6 +294,7 @@ export function DownloadsPage() {
               </div>
             </article>
           ))}
+          <ShowMoreRows hidden={failedWin.hidden} onMore={failedWin.more} />
         </section>
       )}
     </div>
