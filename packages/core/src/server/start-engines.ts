@@ -12,6 +12,7 @@ import type { ComfyManager } from "../comfy-manager.js";
 import type { KesherConfig } from "../config.js";
 import type { FaultLog } from "../fault-log.js";
 import type { GpuGuard } from "../gpu-guard.js";
+import { kesherdPrograms } from "../kesherd-engine.js";
 import { LlamaEngine } from "../llamacpp.js";
 import type { CpuRole } from "../cpu-pool.js";
 import type { GameWatch } from "../game-watch.js";
@@ -53,6 +54,8 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
   // The one place the day rule reads its inputs (load-rules.ts, enforced in LlamaEngine.load).
   LlamaEngine.loadContext = async () => ({ noDayLoads: config.engines.noDayLoads !== false, gameRunning: config.guard.freeForPlay === false ? false : (await signal.playing().catch(() => [])).length > 0 || signal.blocksLocal() });
   guard.gameExempt = (id) => id === CPU_PROVIDER;
+  // With kesherd on, it starts, watches and stops the engine's programs (K61-K63, K73); off, the app does.
+  LlamaEngine.host = kesherdPrograms(services);
   const light = (services.lightProfile = new LightProfile({
     settings: () => config.lightProfile,
     signal,

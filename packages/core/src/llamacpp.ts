@@ -1,4 +1,5 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
+import type { ProgramHost } from "./kesherd-engine.js";
 import { randomBytes } from "node:crypto";
 import { createConnection, createServer } from "node:net";
 import { chmod, mkdir, readdir, rm, stat } from "node:fs/promises";
@@ -382,6 +383,23 @@ export class LlamaEngine {
    * Processor card names each process, so a load is never a mystery; Roee, 7.12).
    */
   static readonly running = new Map<number, { label: string; model: string; at: number; why?: LoadReason }>();
+
+  /** kesherd, when it runs the engine's programs (kesherd-engine.ts); set once by the server, unset: the app does. */
+  static host?: ProgramHost;
+
+  /**
+   * Starts one of the engine's programs: in {@link host} when it takes it, else here.
+   *
+   * @param binary - The program.
+   * @param args - Its arguments.
+   * @param options - How the app starts it itself.
+   * @param env - What it gets on top of this process's environment.
+   * @returns The process.
+   */
+  static async program(binary: string, args: string[], options: SpawnOptions, env: Record<string, string> = {}): Promise<ChildProcess> {
+    const hosted = LlamaEngine.host ? await LlamaEngine.host(binary, args, env) : undefined;
+    return hosted ?? spawn(binary, args, { ...options, ...(Object.keys(env).length ? { env: { ...(options.env ?? process.env), ...env } } : {}) });
+  }
 
   /** The setting and the game state the load rule reads (load-rules.ts); set once by the server, unset: nothing is refused. */
   static loadContext?: () => LoadContext | Promise<LoadContext>;
@@ -936,16 +954,15 @@ export class LlamaEngine {
     if (!binary || !existsSync(binary)) return "";
     if (this.helpCache?.binary === binary) return this.helpCache.text;
     if (this.helpRun?.binary === binary) return this.helpRun.promise;
-    const promise = new Promise<string>((resolve) => {
-      const p = spawn(binary, ["--help"], { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+    const promise = LlamaEngine.program(binary, ["--help"], { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }).then((p) => new Promise<string>((resolve) => {
       let out = "";
       const add = (d: Buffer) => (out = (out + d.toString()).slice(0, 400_000));
-      p.stdout.on("data", add);
-      p.stderr.on("data", add);
+      p.stdout!.on("data", add);
+      p.stderr!.on("data", add);
       const timer = setTimeout(() => p.kill(), 15_000);
       p.once("error", () => (clearTimeout(timer), resolve("")));
       p.once("close", () => (clearTimeout(timer), resolve(out)));
-    }).then((text) => {
+    })).catch(() => "").then((text) => {
       if (text) this.helpCache = { binary, text };
       if (this.helpRun?.promise === promise) this.helpRun = undefined;
       return text;
@@ -970,12 +987,13 @@ export class LlamaEngine {
     if (!binary || !existsSync(binary)) throw new Error("The llama.cpp engine is not installed yet. Install it from the Models screen.");
     const tool = join(dirname(binary), basename(binary).replace(/llama-server/, "llama-bench"));
     if (!existsSync(tool)) throw new Error("This llama.cpp build has no llama-bench.");
+    const p = await LlamaEngine.program(tool, args, { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
     return await new Promise<string>((resolve, reject) => {
-      const p = spawn(tool, args, { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
       let out = "";
-      p.stdout.on("data", (d: Buffer) => (out += d.toString()));
+      p.stdout!.on("data", (d: Buffer) => (out += d.toString()));
       const stop = () => p.kill();
-      signal?.addEventListener("abort", stop, { once: true });
+      if (signal?.aborted) stop();
+      else signal?.addEventListener("abort", stop, { once: true });
       const timer = setTimeout(stop, 15 * 60_000);
       p.once("error", (e) => (clearTimeout(timer), reject(e)));
       p.once("close", (code) => {
@@ -1410,11 +1428,13 @@ export class LlamaEngine {
     const plain = args;
     args = [...args, ...fast.args];
     LlamaEngine.perf(`llama-server start reason=${this.loadedFor?.kind ?? "unspecified"}${speed ? "" : " (retry without speed features)"} model=${alias} port=${this.opts.port} n=${++LlamaEngine.starts}`);
-    const proc = spawn(binary, ["-m", modelPath, "--host", "127.0.0.1", "--port", String(this.opts.port), "--alias", alias, ...args], {
-      stdio: ["ignore", "pipe", "pipe"],
-      windowsHide: true,
-      env: { ...process.env, ...(env ?? {}), LLAMA_API_KEY: this.apiKey },
-    });
+    const stops = this.stops;
+    const proc = await LlamaEngine.program(binary, ["-m", modelPath, "--host", "127.0.0.1", "--port", String(this.opts.port), "--alias", alias, ...args], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true }, { ...(env ?? {}), LLAMA_API_KEY: this.apiKey });
+    // A stop that came while kesherd was starting it.
+    if (stops !== this.stops) {
+      proc.kill();
+      throw new Error("Stopped while the engine was starting.");
+    }
     this.proc = proc;
     if (proc.pid) {
       const pid = proc.pid;
@@ -1488,6 +1508,9 @@ export class LlamaEngine {
     if (typeof n === "number" && n > 0) this.slotTokens = n;
   }
 
+  /** How many times a stop was asked. */
+  private stops = 0;
+
   /** Why the server was last stopped (shown in its log). */
   private stopReason?: string;
 
@@ -1497,6 +1520,7 @@ export class LlamaEngine {
    * @param reason - Why, for the log (e.g. "unused for 20 minutes").
    */
   async stop(reason?: string): Promise<void> {
+    this.stops++;
     this.stopReason = reason;
     const proc = this.proc;
     this.proc = undefined;
@@ -1580,13 +1604,12 @@ export async function findMmproj(modelPath: string): Promise<string | undefined>
  * @returns stdout and the kept log; rejects when it cannot start.
  */
 function runQuiet(tool: string, args: string[], keep: (line: string) => boolean): Promise<{ out: string; log: string }> {
-  return new Promise((resolve, reject) => {
-    const p = spawn(tool, args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+  return LlamaEngine.program(tool, args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] }).then((p) => new Promise((resolve, reject) => {
     let out = "";
     let log = "";
     let rest = "";
-    p.stdout.on("data", (d: Buffer) => (out += d.toString()).length > 100_000 && p.kill());
-    p.stderr.on("data", (d: Buffer) => {
+    p.stdout!.on("data", (d: Buffer) => (out += d.toString()).length > 100_000 && p.kill());
+    p.stderr!.on("data", (d: Buffer) => {
       const lines = (rest + d.toString()).split("\n");
       rest = lines.pop() ?? "";
       for (const l of lines) if (keep(l)) log += `${l}\n`;
@@ -1597,5 +1620,5 @@ function runQuiet(tool: string, args: string[], keep: (line: string) => boolean)
       clearTimeout(timer);
       resolve({ out, log: keep(rest) ? log + rest : log });
     });
-  });
+  }));
 }
