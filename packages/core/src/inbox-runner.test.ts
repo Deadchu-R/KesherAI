@@ -1334,6 +1334,7 @@ test("dispatcher: the hard rules hold (a sensitive task goes only to Claude, nev
     assert.equal(t.sensitivity?.level, "sensitive");
     assert.deepEqual(await log.newest(), []);
   } finally {
+    await inbox.idle();
     rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
   const off = await dispatchInbox({ "r-20261128-94": DISPATCH_TASK("r-20261128-94"), "r-20261128-95": DISPATCH_TASK("r-20261128-95", "low", "high") }, { on: false });
@@ -1346,6 +1347,7 @@ test("dispatcher: the hard rules hold (a sensitive task goes only to Claude, nev
     assert.deepEqual(await off.log.newest(), []);
     assert.deepEqual(st.settings.dispatch, { on: false, exploration: 0.3, threads: 4 });
   } finally {
+    await off.inbox.idle();
     rmSync(off.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
