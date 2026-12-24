@@ -66,14 +66,16 @@ interface Ran {
 }
 
 /** One message to a session with a read tool and a write tool; the first write is allowed, the second refused. */
-async function converse(kesherd: string | undefined, decisions: Array<"allow" | "deny" | "stop">, more: { script?: Answer[]; short?: boolean; model?: string; offers?: string[]; slowMs?: number } = {}): Promise<Ran> {
+async function converse(kesherd: string | undefined, decisions: Array<"allow" | "deny" | "stop">, more: { script?: Answer[]; short?: boolean; model?: string; offers?: string[]; slowMs?: number; server?: boolean } = {}): Promise<Ran> {
   const model = await engine(more.script ?? SCRIPT);
   const registry = new ProviderRegistry();
   registry.registerFactory(openAICompatibleFactory);
-  registry.add({ id: "llamacpp", type: "openai-compatible", location: "local", baseUrl: `http://127.0.0.1:${model.port}/v1`, apiKey: KEY, options: { llamaCpp: { slots: () => 1 } } });
+  // Another local model server (as the LM Studio and Ollama presets are saved), or KesherAI's own llama.cpp.
+  const provider = more.server ? "lmstudio" : "llamacpp";
+  registry.add({ id: provider, type: "openai-compatible", apiKey: KEY, ...(more.server ? { location: "server" as const, baseUrl: `http://localhost:${model.port}/v1` } : { location: "local" as const, baseUrl: `http://127.0.0.1:${model.port}/v1`, options: { llamaCpp: { slots: () => 1 } } }) });
   const gate: string[] = [];
   registry.setGate({ before: async () => void gate.push("before"), after: () => void gate.push("after") });
-  const modelId = `llamacpp/${more.model ?? "m"}`;
+  const modelId = `${provider}/${more.model ?? "m"}`;
   const ran: string[] = [];
   const asked: string[] = [];
   const tool = (name: string, risk: "read" | "write"): AgentTool => ({
@@ -123,7 +125,7 @@ async function converse(kesherd: string | undefined, decisions: Array<"allow" | 
   return { events: plain(session.events) as unknown[], messages: plain(session.messages) as unknown[], bodies: plain(model.bodies) as unknown[], gate, ran, asked };
 }
 
-test("a turn in kesherd is only for a llama.cpp engine on this computer", () => {
+test("a turn in kesherd is only for a model server on this computer", () => {
   const registry = new ProviderRegistry();
   registry.registerFactory(openAICompatibleFactory);
   registry.add({ id: "llamacpp", type: "openai-compatible", location: "local", baseUrl: "http://127.0.0.1:8080/v1", options: { llamaCpp: true } });
@@ -132,7 +134,11 @@ test("a turn in kesherd is only for a llama.cpp engine on this computer", () => 
   const at = (modelId: string, enabled = true) => kesherdTurns({ enabled, target: { url: "http://127.0.0.1:9", token: TOKEN }, registry, modelId });
   assert.ok(at("llamacpp/m"));
   assert.equal(at("llamacpp/m", false), undefined);
-  assert.equal(at("studio/m"), undefined);
+  assert.ok(at("studio/m"));
+  registry.add({ id: "ollama", type: "openai-compatible", location: "server", baseUrl: "http://localhost:11434/v1" });
+  registry.add({ id: "far", type: "openai-compatible", location: "cloud", baseUrl: "http://127.0.0.1:4000/v1" });
+  assert.ok(at("ollama/m"));
+  assert.equal(at("far/m"), undefined);
   assert.equal(at("lan/m"), undefined);
   assert.equal(at("nothing/m"), undefined);
 });
@@ -268,4 +274,15 @@ test("a kesherd lost right after the answer is shown: not asked again, not shown
     assert.deepEqual(there.ran, own.ran);
     assert.deepEqual(there.asked, own.asked);
   }
+});
+
+test("a chat turn of another local model server run by kesherd equals the app's own", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const { url } = await kesherd(t);
+  const own = await converse(undefined, ["allow", "deny"], { server: true });
+  const there = await converse(url, ["allow", "deny"], { server: true });
+  assert.deepEqual(there.ran, own.ran);
+  assert.deepEqual(there.asked, own.asked);
+  assert.deepEqual(there.events, own.events);
+  assert.deepEqual(there.messages, own.messages);
+  assert.deepEqual(there.bodies, own.bodies);
 });
