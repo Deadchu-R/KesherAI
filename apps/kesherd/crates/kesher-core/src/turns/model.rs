@@ -1,5 +1,5 @@
 //! One turn of a local model on this computer (openai-compatible.ts `toolTurn`): the request's body as the app's
-//! provider writes it, sent to `127.0.0.1:<port>/v1/chat/completions` and nowhere else.
+//! provider writes it, sent to `/v1/chat/completions` on this computer (127.0.0.1, or `localhost`) and nowhere else.
 
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
@@ -30,6 +30,8 @@ pub struct Template {
 pub struct LocalModel<'a> {
     /// The engine's port on 127.0.0.1.
     pub port: u16,
+    /// Reached as `localhost`.
+    pub localhost: bool,
     /// The engine's key, when it has one.
     pub key: Option<String>,
     /// Set by the app before each step.
@@ -68,7 +70,8 @@ impl ModelTurn for LocalModel<'_> {
         asked.temperature = request.temperature.or(asked.temperature);
         let body = tool_body(&asked, template.llama);
         let held = constrained(&asked, template.llama.is_some()).then(|| asked.json_schema.as_ref().map(|s| s.name.clone())).flatten();
-        let server = Loopback::parse(&format!("http://127.0.0.1:{}", self.port))?;
+        let host = if self.localhost { "localhost" } else { "127.0.0.1" };
+        let server = Loopback::parse(&format!("http://{host}:{}", self.port))?;
         let auth = self.key.as_ref().map(|k| format!("Bearer {k}"));
         let mut headers = vec![("Content-Type", "application/json")];
         if let Some(auth) = &auth {

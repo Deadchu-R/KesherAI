@@ -36,6 +36,8 @@ const FORGOTTEN: Duration = Duration::from_secs(24 * 3600);
 pub struct Start {
     /// The local engine's port.
     pub port: u16,
+    /// The app reaches it as `localhost` (127.0.0.1, then ::1), not as 127.0.0.1.
+    pub localhost: bool,
     /// Its key.
     pub key: Option<String>,
     /// The model calls left for this message.
@@ -63,6 +65,7 @@ pub fn parse_start(body: &Value) -> Result<Start, &'static str> {
     }
     Ok(Start {
         port,
+        localhost: flag("localhost"),
         key,
         max_steps: whole("maxSteps", 1000.0).ok_or("maxSteps is required")? as usize,
         final_step_report: flag("finalStepReport"),
@@ -330,7 +333,7 @@ fn work(turn: &Turn, start: Start) -> Result<(), String> {
     let template = Arc::new(Mutex::new(None));
     let specs = Arc::new(Mutex::new(Vec::new()));
     let delta = |text: &str| turn.put(item("delta", Value::text(text)));
-    let mut model = LocalModel { port: start.port, key: start.key.clone(), template: template.clone(), delta: &delta };
+    let mut model = LocalModel { port: start.port, localhost: start.localhost, key: start.key.clone(), template: template.clone(), delta: &delta };
     let mut app = App { turn, template, specs: specs.clone(), sent: 0, many_steps: start.many_steps };
     let error = Mutex::new(None);
     let mut out = Out { turn, error: &error };

@@ -1,8 +1,8 @@
 /**
  * A chat's turn run by kesherd with a local model (design D5 stage D, docs/KESHERD.md "Chat turns"): kesherd asks the
  * engine and decides what happens next; the session keeps the chat and runs every tool itself (agent
- * delegated-turn.ts). Only behind `kesherd.enabled`, only for a llama.cpp engine on this computer. Anything it cannot
- * use is undefined, and the session runs the turn itself.
+ * delegated-turn.ts). Only behind `kesherd.enabled`, only for a model server on this computer (llama.cpp, LM Studio,
+ * Ollama and the like). Anything it cannot use is undefined, and the session runs the turn itself.
  */
 import type { DelegatedItem, DelegatedLink, TurnDelegate } from "@kesher/agent";
 import { OpenAICompatibleProvider, type ProviderRegistry, type ProviderToolChatRequest } from "@kesher/providers";
@@ -59,7 +59,7 @@ async function post(o: KesherdTurnOptions, path: string, body: unknown, stop?: A
  * Where the chat's next turn may run.
  *
  * @param o - Whether and where kesherd runs, and the chat's model.
- * @returns The delegate; undefined when this turn runs in the app (kesherd off, not a llama.cpp engine here).
+ * @returns The delegate; undefined when this turn runs in the app (kesherd off, not a model server here).
  */
 export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
   if (!o.enabled) return undefined;
@@ -109,7 +109,7 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
       return !!(await enter(signal));
     },
     async start(spec) {
-      const started = await post(o, "/v1/turns", { ...spec, port: engine.port, ...(engine.apiKey ? { apiKey: engine.apiKey } : {}) });
+      const started = await post(o, "/v1/turns", { ...spec, port: engine.port, ...(engine.localhost ? { localhost: true } : {}), ...(engine.apiKey ? { apiKey: engine.apiKey } : {}) });
       if (typeof started?.turn !== "number" || typeof started.key !== "string") return undefined;
       const at = { turn: started.turn, key: started.key };
       let ended = false;
@@ -140,7 +140,7 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
       if (!now) return undefined;
       const level = o.thinking?.();
       const at = (list: typeof tools): ProviderToolChatRequest => toolRequestFor(provider.id, providerModelId, provider.location, { messages, tools: list }, o.params, "main", level);
-      return { request: at(tools), ...(tools.length ? { bare: { ...at([]), messages: [] } } : {}), llama: now.llama };
+      return { request: at(tools), ...(tools.length ? { bare: { ...at([]), messages: [] } } : {}), ...(now.llama ? { llama: now.llama } : {}) };
     },
   };
 }
