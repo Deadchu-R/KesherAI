@@ -15,7 +15,8 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
   compares the two as well. An endpoint's interface is `Kesherd<Id>` unless the endpoint names a `type`.
 - **The daemon**: `apps/kesherd`, a Rust workspace (std, and five crates.io dependencies: `rusqlite`, see Saved state, ripgrep's three for the code search, and `portable-pty` for the terminals; and
   `grep-matcher`, which was already under `grep-regex`, as a direct dependency of `kesher-core` for the leak guard's
-  match positions, approved by the owner, 23.12; no other new crate):
+  match positions, approved by the owner, 23.12; and `rustls`, `aws-lc-rs`, `rustls-platform-verifier` for outbound
+  HTTPS, approved 24.12, "Outbound HTTPS"; no other new crate):
   `crates/kesher-core` (the library: `protocol`, `auth`, `config`, `routing`, `endpoints` (one module per endpoint), `server`, `launcher`, `state`, `line_order`, `websocket`, `search`, `code_search`, `worktrees`, `git_state`, `sessions_usage`, `claude_sessions`, `chat_search`, `log_patterns`, `gzip`, `pty`, `leak_guard`) and `crates/kesherd` (the
   binary, only `main`). Hand-written HTTP/1.1, one request per connection, at most 32 connections at once.
 - **The watchdog launcher**: `kesher-core::launcher`. `supervise` runs one child, restarts it after an
@@ -26,6 +27,34 @@ interface stays web/React (plan: docs/research/r-20261219-66.md). This is the fi
   `kesherd.enabled` (off by default; Settings › Computer and graphics card › Set up by itself, or the chat's
   `change_setting`). When it is on, the PC health page and the setting card show one line: `kesherd: not running`,
   `kesherd: v0.1 (started by the app)` or `kesherd: v0.1 (started by hand)`.
+
+## Outbound HTTPS (`net::https`)
+**Approved by the owner on 24.12: exactly `rustls`, `aws-lc-rs` and `rustls-platform-verifier`**, in `apps/kesherd` only.
+No other new direct crate: the HTTP is kesherd's own (the client of `net::loopback`, over TLS).
+- **Verification** is the system's (`rustls-platform-verifier`); no setting or option weakens it. A test checks that
+  the running program's client refuses an unknown authority. The tests' local server makes its certificates as they run.
+- **Addresses:** the rules of `public-url.ts`: no address of this computer or a private network, as written, after the
+  DNS lookup or behind any of at most 5 redirects. Stricter: `https` only, the connection goes to the addresses that
+  were checked, and `Authorization`/`Cookie` are not sent on to another host. No proxy. Headers and addresses are not
+  logged. A `POST` follows no redirect.
+- **Building:** `aws-lc-rs` compiles C (`aws-lc-sys`) with the system's C compiler: the one SQLite already needs. No
+  CMake; on Windows no NASM, by the crate's `prebuilt-nasm` feature (`crates/kesher-core/Cargo.toml`). The static
+  musl build of `release.yml` was checked on Linux (no shared library). Windows is checked by `kesherd.yml`.
+- **What it brings in** (built, by system; licences from the crates' metadata):
+  - all: `rustls` 0.23.49 (Apache-2.0 OR ISC OR MIT), `rustls-webpki` 0.103.17 (ISC), `rustls-pki-types` (MIT OR
+    Apache-2.0), `rustls-platform-verifier` 0.7.1 (MIT OR Apache-2.0), `aws-lc-rs` 1.20.0 (ISC AND (Apache-2.0 OR ISC)),
+    `aws-lc-sys` 0.48.0 (ISC AND Apache-2.0 AND MIT AND BSD-3-Clause, parts also under a choice of these or MIT-0),
+    `untrusted` (ISC), `subtle` (BSD-3-Clause), `zeroize` (Apache-2.0 OR MIT), `once_cell`; to build only: `cmake`,
+    `jobserver` (MIT OR Apache-2.0), `dunce` (CC0-1.0 OR MIT-0 OR Apache-2.0).
+  - Linux: `rustls-native-certs` (Apache-2.0 OR ISC OR MIT), `openssl-probe` (MIT OR Apache-2.0).
+  - macOS: `security-framework`, `security-framework-sys`, `core-foundation`, `core-foundation-sys` (MIT OR Apache-2.0).
+  - Windows: `windows-sys`, `windows-link` (MIT OR Apache-2.0).
+  `Cargo.lock` also names crates for Android, the web and other systems that no build of kesherd compiles. The
+  installers carry no licence texts for kesherd's crates (as before this change).
+- **Used by:** the CivitAI search and pictures and the Stremio posters (K96; kesherd answers them only while
+  `kesherd.enabled` is on, the app does them itself otherwise or on any error), and, not yet used by the app, the
+  engines' release lookup (`engines/releases.rs`, K130, K131) and cloud speech to text (`speech::cloud_transcribe`).
+  Downloading a file is still the `download` run's (below).
 
 ## The app starts kesherd
 `apps/desktop/src/kesherd-launch.ts`: only while `kesherd.enabled` is on (at the app's start, or when the core first
@@ -659,8 +688,8 @@ in both, so the sums overlap). In order:
      need the TLS set.
    - *Sessions held in memory* (live rooms, guests, browser, terminal, control, pairing, notifier, schedules,
      dispatcher): **32 h** (K44, K45, K84, K85, K86, K88, K89, K90, K98). Security-sensitive: one review for each kind.
-2. **The TLS set** (`rustls` + `aws-lc-rs` + `rustls-platform-verifier`): **63.5 h** in 18 rows. Only the crate
-   approval; but most of these rows also wait for D5 or D3, and K130 and K133 (2 h) wait for nothing else.
+2. **The TLS set** (`rustls` + `aws-lc-rs` + `rustls-platform-verifier`): **approved and added 24.12** ("Outbound
+   HTTPS"). What waited for it alone is built; the other rows that named TLS wait for D5 or other state.
 3. **D3, who owns the settings file: decided and built (24.12)**, see "D3". 30 h remain in K36, K41, K57, K60, K72,
    K73, K81, K82, K92, K96; what is left of them waits for D5, TLS or running state, or stays in the app on purpose.
 4. **D2, task inbox first: 32.5 h** (K43, K49, K50, K56, K58, K69, K70, K97, K99, K104). Not a yes or no: `TaskInbox` must stop holding its
@@ -672,7 +701,7 @@ in both, so the sums overlap). In order:
 No other crate is needed: each row in the crates table below can be done without it.
 
 **Crates** (crates.io metadata, 23.12; package counts from resolving each alone for Linux x64; "new" is beyond
-kesherd's `Cargo.lock`). None was added.
+kesherd's `Cargo.lock`). Only the first row was added (24.12).
 
 | Crate | For | Crate file | Runtime packages (new) | Avoidable |
 |---|---|---|---|---|
@@ -684,7 +713,7 @@ kesherd's `Cargo.lock`). None was added.
 | `tungstenite` 0.30.0 | hub WebSocket | 70 kB | 27 (18) | Yes: extend `websocket.rs` |
 | `serde_json` 1.0.157 | shorter JSON code | 157 kB | 5 (3) | Yes: `json.rs` does it |
 
-So the only approval the port really needs is the TLS set, and only when HTTPS has to work without Node.
+The TLS set was the only approval the port really needed.
 
 **Designs that let state move** (the "Needs" column):
 - **D2, one owner per store:** kesherd takes a store's reads and writes together; the app calls it and keeps no cached
@@ -740,7 +769,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K57 | 2 | - | plan files done; week, next, progress, search need every course; settings (D3) |
 | K58 | 4 | - | one owner (D2), programs (D5) |
 | K59 | 3.5 | TLS (Moodle) | the timers' files are written by kesherd; live quiz and the timers themselves in memory (D5) |
-| K60 | 2 | TLS | settings (D3) |
+| K60 | 2 | - | Moodle is read through the app's browser (D5), not over HTTPS by the app; settings (D3) |
 | K61 | 6 | TLS for downloads | running engines (D5) |
 | K62 | 5 | TLS for downloads | running engines (D5) |
 | K63 | 5 | TLS | running engines (D5) |
@@ -777,16 +806,16 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K93 | 1.5 | -; GitHub calls stay TS | model turn and the chat list in memory (D5) |
 | K94 | 4 | TLS | OAuth state (D5) |
 | K95 | 3 | TLS | bots and hub links (D5) |
-| K96 | 3 | TLS | settings (D3) |
+| K96 | 2 | - | part built: the CivitAI search and pictures and the posters. Left: travel (watches and rates in memory), the CivitAI download (download list, D5), the search check (its result is kept in memory), settings (D3) and the Stremio taste store (D2) |
 | K97 | 5 | - | writes and the app's routes: the task inbox owner (D2) |
 | K98 | 5 | - | dispatcher (D5) |
 | K99 | 2.5 | - | self work, one list (D2, D5) |
 | K100 | 3 | - | log sources in memory (D4) |
 | K104 | 6 | - | K10 store (D2) |
 | K129 | 2.5 | TLS (other computer) | process and card readers (D5) |
-| K130 | 1 | TLS (downloads) | - |
-| K131 | 1 | TLS (downloads, cloud words) | Kokoro stays in the app |
-| K133 | 1 | TLS (downloads) | - |
+| K130 | 0 | - | built: the release lookup; the fetch is the `download` run, the archive is opened by the app |
+| K131 | 0.5 | - | built: the release lookup and cloud speech to text; left: the cloud's JSON word list. Kokoro stays in the app |
+| K133 | 0 | - | nothing needed TLS: a flow's files go through the app's download list, which already asks the `download` run |
 | K136 | 1 | TLS (downloads) | download jobs (D5) |
 | K137 | 1.5 | - | asking Unity and the queue's sync (running Unity, D5) and the live window. The graph operations, saved copies and the queue with Unity closed are built (`games/vs_ops.rs`, `games/unity_graphs.rs`), not yet used by the app |
 | K139 | 1 | - | unity-fast.ts's warm editor and link: a running program (D5). Its other parts and unity-hub.ts are built (`games/unity_fast.rs`, `games/unity_hub.rs`), not yet used by the app |
