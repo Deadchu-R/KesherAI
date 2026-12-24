@@ -398,6 +398,8 @@ answers on anything but a 200. What only the app knows goes in the request (D4).
 - **The journal's search of the chats** (K52, `POST /api/journal/search`, `port/journal_chats.rs`): the half of
   `GET /api/journal/search` that reads every chat until 30 hold all the words. The journal half stays in the app (its
   entities are in memory); the app puts its own titles and times on the hits.
+- **A prefab of a project** (K99, `GET /api/project-assets/prefab`, in `port/unity_scene.rs`): the scene reader, after
+  the app's path checks.
 
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses

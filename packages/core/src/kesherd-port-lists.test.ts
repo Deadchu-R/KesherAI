@@ -234,3 +234,27 @@ test("the journal's search of the chats: kesherd finds what the app finds", { sk
   await same(here, there, ...urls);
   assert.equal(reads, 0, "kesherd answered");
 });
+
+test("a prefab from a project: kesherd's answer equals the app's", { skip }, async (t) => {
+  const { dir, app, kesherd } = await setup(t);
+  const golden = join(import.meta.dirname, "../../../apps/kesherd/crates/kesher-core/src/unity/golden");
+  const s = kesherd(true);
+  let asked = 0;
+  const found = async () => [{ kind: "unity", name: "g", path: golden }] as never;
+  const here = app();
+  const there = app();
+  await projectAssetRoutes(here, { found, dataDir: dir });
+  await projectAssetRoutes(there, {
+    found,
+    dataDir: dir,
+    fast: async (url, folder) => {
+      const text = await askKesherdFor(url, { ...s, paths: { root: dir } } as never, { "x-kesher-folder": folder });
+      if (text !== undefined) asked++;
+      return text;
+    },
+  });
+  const url = (path: string) => `/api/project-assets/prefab?project=${encodeURIComponent(golden)}&path=${encodeURIComponent(path)}`;
+  await same(here, there, url("Assets/Prefabs/Lamp.prefab"), url("Assets/Bulb.prefab"));
+  assert.equal(asked, 2);
+  await same(here, there, url("Assets/none.prefab"), url("Assets/../x.prefab"));
+});

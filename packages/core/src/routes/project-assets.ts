@@ -131,6 +131,9 @@ export async function projectAssetRoutes(app: FastifyInstance, d: ProjectAssetDe
     if (!p) return notFound(reply);
     try {
       const { rel } = await safeAssetPath("unity", p.path, req.query.path);
+      // The same reader as a scene's, which kesherd has: it answers when it is on.
+      const text = await d.fast?.(req.url, p.path);
+      if (text !== undefined) return reply.type("application/json; charset=utf-8").send(text);
       return await unitySceneOf(p.path, rel, "prefab");
     } catch (e) {
       return fail(reply, e);
