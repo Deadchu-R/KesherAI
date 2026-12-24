@@ -454,8 +454,8 @@ but a 200. Identity test: `packages/core/src/kesherd-port-reads.test.ts` (with `
 
 ## Stage E of D5: state held in memory (24.12)
 Built: **a chat that is not open** (K89, K90; `port/closed_chat.rs`, `kesherd-closed-chat.ts`): the messages of
-`GET /api/watch/chats/:id` and `GET /api/runs/:id/transcript`, only for a chat file of 1 MB or more on disk with no events
-in memory. The app stays the one writer. Test: `kesherd-closed-chat.test.ts` (with `KESHERD_BIN`).
+`GET /api/watch/chats/:id`, `GET /api/runs/:id/transcript` and the sidebar's preview, `GET /api/conversations/:id/peek`
+(K37), only for a chat file of 1 MB or more on disk with no events in memory. The app stays the one writer. Test: `kesherd-closed-chat.test.ts` (with `KESHERD_BIN`).
 - **Gain:** the app's loop is not held by the parse; the answer comes later. Measured (Linux, plain made-up chats): 10 MB
   225 ms through kesherd against a 75 ms stall in the app; 2.5 MB 87 ms against 12 ms, hence the size limit.
 - **Paths:** the data folder in the request must be the app's (`guard.rs`), and the chat's file is read only when the
@@ -467,6 +467,14 @@ Left in the app, and why:
   gains nothing. K88 also needs randomness and security review. The share list (K44) and phone logs (K88) were moved before.
 - K89 notifications and approvals, K90 schedules, MCP and connectors, K98 dispatcher: memory is newer than any file, and
   approvals are answered only through the app's own path. Privacy and static lists are too small to gain.
+- **The chat store's writes** (K36, K37, K39, K40): the app keeps every chat's and project's summary in memory and writes
+  the files (`library.ts`), so kesherd cannot be their one writer.
+- **The chat store's other reads** (24.12): the project list and the chat list are answered from that memory (K36, K37);
+  an open chat, its context, goal, undo and diffs live in its session (K37, K39); a code environment holds variables
+  (K36); the search across chats and Claude Code's sessions are read by kesherd already (K40). Export (K39) is one click,
+  needs the date as this computer's locale writes it, and would mean a second Markdown renderer. A closed chat's usage
+  (K46) is rarely asked: the page asks it for the chat it has open. Git's diff and branches (K93) run `git` as a child
+  process, so the app's loop is not held.
 
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
@@ -975,7 +983,7 @@ in its own place (a file and its fixtures) and no shared file.
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
 | K36 | projects and code environments routes | M | 5 | Claude | port/library_projects.rs | routes/library.ts (/api/projects*, /api/code-environment*, conversation environment, setup, worktree) | HTTP replay: status, body, files | K30 |
-| K37 | chat create, read, update, delete and cleanup routes | M | 6 | Claude | port/library_chats.rs | routes/library.ts (/api/conversations, /api/conversations/:id, cleanup, activity, peek, resume) | HTTP replay: status, body, files | K30, K31 |
+| K37 | chat create, read, update, delete and cleanup routes (part built: the preview of a big closed chat) | M | 6 | Claude | port/library_chats.rs | routes/library.ts (/api/conversations, /api/conversations/:id, cleanup, activity, peek, resume) | HTTP replay: status, body, files | K30, K31 |
 | K38 | chat queue, messages, side chat and approvals routes | M | 6 | Claude | port/library_turns.rs | routes/library.ts (queue, messages, side, approvals, answers, regenerate, retry, stop) | HTTP replay with a recorded model: same SSE events | K30, K31, K32 |
 | K39 | chat undo, checkpoints, branch, context, goal and access routes | M | 5 | Claude | port/library_history_ops.rs | routes/library.ts (undo, runs/:run, checkpoints, branch, compact, context, goal, access, export) | HTTP replay: status, body, files | K30, K31 |
 | K40 | chat search and chat import routes (part built: the search across chats) | M | 5 | Claude | port/library_import.rs | routes/library.ts (/api/search, /api/import/*); import-session.ts | HTTP replay: status, body, files | K30, K31 |

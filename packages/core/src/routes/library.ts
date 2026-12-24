@@ -19,6 +19,7 @@ import { chatSlug, parseInstagram, parseWhatsApp, writePeopleChat } from "../peo
 import { readClaudeSession } from "../claude-code-import.js";
 import { findClaudeSessionsFast } from "../kesherd-claude-sessions.js";
 import { kesherdTarget } from "../kesherd-probe.js";
+import { askClosedChat } from "../kesherd-closed-chat.js";
 import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
 import { askKesherdApproval, askKesherdPatch, changeFromKesherd } from "../kesherd-settings.js";
 import type { KesherConfig } from "../config.js";
@@ -47,6 +48,17 @@ import { cleanupHours, testChatsToClean } from "../test-chats.js";
 import { QUICK_LARGE_MAX_MS } from "../quick-ask.js";
 
 const MODES: PermissionMode[] = ["plan", "ask", "auto-edit", "auto"];
+
+/**
+ * The sidebar's preview of a chat (kesherd gives the same, port/closed_chat.rs: change both).
+ *
+ * @param events - The chat's step log.
+ * @returns Its last three messages, each as one line of at most 240 characters.
+ */
+export function peekMessages(events: readonly AgentEvent[]): Array<{ who: "user" | "assistant"; text: string }> {
+  const last = events.filter((e): e is Extract<typeof e, { type: "user" | "assistant" }> => (e.type === "user" || e.type === "assistant") && !!e.text.trim()).slice(-3);
+  return last.map((e) => ({ who: e.type, text: e.text.replace(/```[\s\S]*?```/g, " [code] ").replace(/\s+/g, " ").trim().slice(0, 240) }));
+}
 
 /**
  * Projects, conversations (each one a live agent session), approvals,
@@ -479,10 +491,15 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
 
   // The sidebar's preview on hover: the last three messages as plain text, read from disk (no session is opened).
   app.get<{ Params: { id: string } }>("/api/conversations/:id/peek", async (req, reply) => {
-    const events = await eventsOf(req.params.id);
+    const { id } = req.params;
+    // A big closed chat is read by kesherd when it is on, off this event loop (kesherd-closed-chat.ts).
+    if (s.library.summary(id) && !s.conversations.liveEvents(id)) {
+      const fast = await askClosedChat(`/api/conversations/${id}/peek`, id, s);
+      if (fast !== undefined) return reply.type("application/json; charset=utf-8").send(fast);
+    }
+    const events = await eventsOf(id);
     if (!events) return reply.code(404).send({ error: "Conversation not found" });
-    const last = events.filter((e): e is Extract<typeof e, { type: "user" | "assistant" }> => (e.type === "user" || e.type === "assistant") && !!e.text.trim()).slice(-3);
-    return { messages: last.map((e) => ({ who: e.type, text: e.text.replace(/```[\s\S]*?```/g, " [code] ").replace(/\s+/g, " ").trim().slice(0, 240) })) };
+    return { messages: peekMessages(events) };
   });
 
   // A chat KesherAI stopped by closing (an update, a restart): continue it from where it stopped, or just dismiss.

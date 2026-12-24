@@ -9,6 +9,7 @@ import { gzipSync } from "node:zlib";
 import type { AgentEvent } from "@kesher/shared";
 import { askClosedChat, CLOSED_CHAT_MIN_BYTES } from "./kesherd-closed-chat.js";
 import { askKesherdRoute } from "./kesherd-port.js";
+import { peekMessages } from "./routes/library.js";
 import { watchChatMessages } from "./routes/watch-chats.js";
 import { runActivity, transcriptOf } from "./runs.js";
 import { kesherdData } from "./test-utils.js";
@@ -61,6 +62,12 @@ const CHATS: Record<string, unknown[]> = {
   stale: [{ type: "receipt", files: [] }, ...EDITS],
   long: Array.from({ length: 700 }, (_, i) => ({ type: i % 2 ? "assistant" : "user", text: `line ${i} ${"y".repeat(i)}` })),
   none: [],
+  code: [
+    { type: "user", text: "a\n```ts\nx\n```\u00a0b ``` open \ufeff" },
+    { type: "assistant", text: "``````````" },
+    { type: "assistant", text: "  \n " },
+    { type: "user", text: "word ".repeat(100) },
+  ],
 };
 
 test("kesherd reads a saved chat as the app does, and only where the roots allow", { skip: !process.env.KESHERD_BIN }, async (t) => {
@@ -80,6 +87,7 @@ test("kesherd reads a saved chat as the app does, and only where the roots allow
       const e = events as AgentEvent[];
       assert.equal(await ask(`/api/runs/${id}/transcript`), JSON.stringify({ lines: transcriptOf(e), activity: runActivity(e, new Set()) }), `${id} transcript`);
       assert.equal(await ask(`/api/watch/chats/${id}`), JSON.stringify({ messages: watchChatMessages(e) }), `${id} watch`);
+      assert.equal(await ask(`/api/conversations/${id}/peek`), JSON.stringify({ messages: peekMessages(e) }), `${id} peek`);
     }
   }
   // Left to the app: a cut through a character, half a pair, a shape the app would throw on, no file, a bad id.
@@ -93,6 +101,7 @@ test("kesherd reads a saved chat as the app does, and only where the roots allow
   for (const refused of [await kesherd(t, other, [join(data, "library")], data), await kesherd(t, data, [join(data, "outputs")], data)]) {
     assert.equal(await refused("/api/runs/edits/transcript"), undefined);
     assert.equal(await refused("/api/watch/chats/edits"), undefined);
+    assert.equal(await refused("/api/conversations/edits/peek"), undefined);
   }
 });
 

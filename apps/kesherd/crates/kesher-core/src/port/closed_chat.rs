@@ -1,10 +1,10 @@
 //! Reads of a chat that is not open in the app (stage E of D5): `GET /api/watch/chats/:id` (K89, the last messages
-//! only; the app adds the title and whether it works) and `GET /api/runs/:id/transcript` (K90), as
-//! `watchChatMessages` (packages/core/src/routes/watch-chats.ts) and `transcriptOf` / `runActivity`
-//! (packages/core/src/runs.ts) answer them from `library/conversations/<id>.json`. Read-only: the app stays the one
-//! writer. Change both sides together. The app asks only when the chat has no events in memory, so no approval of it
-//! is waiting. A multi-MB chat is then parsed here and not on the app's event loop. Anything JavaScript could answer
-//! otherwise is declined.
+//! only; the app adds the title and whether it works), `GET /api/runs/:id/transcript` (K90) and
+//! `GET /api/conversations/:id/peek` (K37), as `watchChatMessages` (packages/core/src/routes/watch-chats.ts),
+//! `transcriptOf` / `runActivity` (packages/core/src/runs.ts) and `peekMessages` (routes/library.ts) answer them from
+//! `library/conversations/<id>.json`. Read-only: the app stays the one writer. Change both sides together. The app asks
+//! only when the chat has no events in memory, so no approval of it is waiting. A multi-MB chat is then parsed here and
+//! not on the app's event loop. Anything JavaScript could answer otherwise is declined.
 //!
 //! The one path from the request is the app's data folder, and the chat's file in it is asked of [`guard::readable`].
 
@@ -19,6 +19,7 @@ use super::Route;
 pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/watch/chats/:id", handle: |req, host| watch(req, host).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/runs/:id/transcript", handle: |req, host| transcript(req, host).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/conversations/:id/peek", handle: |req, host| peek(req, host).unwrap_or_else(Response::declined) },
 ];
 
 /// The most a chat file may be, packed and unpacked.
@@ -66,12 +67,48 @@ fn answer(members: Vec<(&str, Json)>) -> Option<Response> {
     (!response.body.contains('\u{fffd}')).then_some(response)
 }
 
+/// What `trim()` and `\s` count as space in JavaScript.
+fn space(c: char) -> bool {
+    c == '\u{feff}' || (c.is_whitespace() && c != '\u{85}')
+}
+
+/// `text.replace(/```[\s\S]*?```/g, " [code] ").replace(/\s+/g, " ").trim()`.
+fn one_line(text: &str) -> String {
+    let mut plain = String::new();
+    let mut rest = text;
+    while let Some(open) = rest.find("```") {
+        let Some(close) = rest[open + 3..].find("```") else { break };
+        plain.push_str(&rest[..open]);
+        plain.push_str(" [code] ");
+        rest = &rest[open + 3 + close + 3..];
+    }
+    plain.push_str(rest);
+    plain.split(space).filter(|word| !word.is_empty()).collect::<Vec<_>>().join(" ")
+}
+
+/// The last three messages, as `peekMessages` gives them.
+fn peek_messages(events: &[Json]) -> Option<Vec<Json>> {
+    let mut out = Vec::new();
+    for e in events.iter().rev() {
+        if out.len() >= 3 {
+            break;
+        }
+        let Some(who @ ("user" | "assistant")) = text(e, "type") else { continue };
+        let said = text(e, "text")?;
+        if said.trim_matches(space).is_empty() {
+            continue;
+        }
+        out.push(Json::Obj(vec![("who".into(), Json::text(who)), ("text".into(), Json::text(slice(&one_line(said), 240)?))]));
+    }
+    out.reverse();
+    Some(out)
+}
+
 /// `WATCH_MESSAGES` and `WATCH_MESSAGE_CHARS`.
 const WATCH_MESSAGES: usize = 6;
 const WATCH_CHARS: usize = 600;
 
 fn watch_messages(events: &[Json]) -> Option<Vec<Json>> {
-    let space = |c: char| c == '\u{feff}' || (c.is_whitespace() && c != '\u{85}');
     let mut out = Vec::new();
     for e in events.iter().rev() {
         if out.len() >= WATCH_MESSAGES {
@@ -217,6 +254,10 @@ fn watch(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     answer(vec![("messages", Json::Arr(watch_messages(&events(req, host)?)?))])
 }
 
+fn peek(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
+    answer(vec![("messages", Json::Arr(peek_messages(&events(req, host)?)?))])
+}
+
 fn transcript(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     let events = events(req, host)?;
     answer(vec![("lines", Json::Arr(transcript_lines(&events)?)), ("activity", activity(&events)?)])
@@ -225,6 +266,12 @@ fn transcript(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_closed_code_block_is_folded() {
+        assert_eq!(one_line(" a\n```js\nx\n```\u{a0}b ``` c "), "a [code] b ``` c");
+        assert_eq!(one_line("``````````"), "[code] ````");
+    }
 
     #[test]
     fn a_diff_names_its_file_as_the_apps_pattern_does() {
