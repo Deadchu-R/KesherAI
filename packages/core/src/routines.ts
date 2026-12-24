@@ -3,6 +3,7 @@ import { existsSync, watch, type FSWatcher } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import { validTaskId } from "./task-inbox.js";
+import { NextDue } from "./next-due.js";
 import { inAutonomousWindow } from "@kesher/shared";
 
 /**
@@ -242,8 +243,11 @@ export function pageChange(before: string, after: string): string {
 export class Routines {
   private list_: Routine[] = [];
   private loaded?: Promise<void>;
-  private timer?: NodeJS.Timeout;
+  private closed = false;
+  private readonly timer = new NextDue(() => void this.tick().catch(() => this.planWake(this.now())));
+  private saving = Promise.resolve();
   private running = new Set<string>();
+  private checkingPages = new Set<string>();
   private due = new Map<string, number>();
   private readonly startedAt: number;
   /** Folder routines: their watchers, the names changed since the last run, and the wait before running. */
@@ -274,10 +278,10 @@ export class Routines {
       .then((t) => void (this.list_ = JSON.parse(t) as Routine[]), () => undefined)
       .then(() => this.seedDefaults())
       .then(() => {
+        if (this.closed) return;
         this.plan();
         this.watchFolders();
-        this.timer = setInterval(() => void this.tick(), 30_000);
-        this.timer.unref?.();
+        this.planWake();
       });
     return this.loaded;
   }
@@ -299,6 +303,21 @@ export class Routines {
 
   private plan() {
     for (const r of this.list_) this.due.set(r.id, nextRun(r.schedule, this.now(), r.lastRun ? Date.parse(r.lastRun) : undefined, this.startedAt));
+  }
+
+  private planWake(checkedAt?: number): void {
+    if (this.closed) return;
+    const now = this.now();
+    let due = Infinity;
+    for (const r of this.list_) {
+      if (!r.enabled || this.running.has(r.id) || this.checkingPages.has(r.id)) continue;
+      if (r.schedule.kind === "page" && !this.deps.pageText) continue;
+      const at = this.due.get(r.id);
+      if (at === undefined || !Number.isFinite(at)) continue;
+      // A due routine may be held by a busy chat, autonomous hours, or an update.
+      due = Math.min(due, checkedAt !== undefined && at <= checkedAt ? now + 30_000 : at);
+    }
+    this.timer.plan(this.list_.length ? due : undefined, now);
   }
 
   /** @returns The routines with when each runs next. */
@@ -342,6 +361,7 @@ export class Routines {
     // A page with a new address starts over (its old text is another page's).
     if (saved.schedule.kind !== "page" || (old?.schedule.kind === "page" && old.schedule.url !== saved.schedule.url)) delete saved.pageText;
     this.due.set(saved.id, nextRun(saved.schedule, this.now(), saved.lastRun ? Date.parse(saved.lastRun) : undefined, this.startedAt));
+    this.planWake();
     await this.persist();
     this.watchFolders();
     return saved;
@@ -352,6 +372,7 @@ export class Routines {
     await this.start();
     this.list_ = this.list_.filter((r) => r.id !== id);
     this.due.delete(id);
+    this.planWake();
     await this.persist();
     this.watchFolders();
   }
@@ -421,6 +442,7 @@ export class Routines {
       await this.persist().catch(() => undefined);
       return;
     }
+    if (!this.list_.includes(r)) return;
     const before = r.pageText;
     const hash = (t: string) => createHash("sha256").update(t.replace(/\s+/g, " ").trim()).digest("hex");
     if (before === undefined || hash(before) === hash(text)) {
@@ -455,8 +477,18 @@ export class Routines {
     // While an update waits for a free moment, nothing that starts an agent starts (it stays due and goes after the restart).
     const draining = this.deps.draining?.() ?? false;
     const held = (r: Routine) => r.action.type === "prompt" && waits(r) && (this.deps.localHeld?.(r.action.modelId) ?? false);
-    const due = this.list_.filter((r) => r.enabled && (this.due.get(r.id) ?? Infinity) <= t && !(busy && waits(r)) && !(draining && startsAgent(r)) && !held(r));
-    await Promise.all(due.map((r) => (r.schedule.kind === "page" ? this.checkPage(r) : this.runNow(r.id))));
+    const due = this.list_.filter((r) => r.enabled && !this.running.has(r.id) && !this.checkingPages.has(r.id) &&
+      (this.due.get(r.id) ?? Infinity) <= t && !(busy && waits(r)) && !(draining && startsAgent(r)) && !held(r));
+    const runs = due.map((r) => {
+      if (r.schedule.kind !== "page") return this.runNow(r.id);
+      this.checkingPages.add(r.id);
+      return this.checkPage(r).finally(() => {
+        this.checkingPages.delete(r.id);
+        this.planWake();
+      });
+    });
+    this.planWake(t);
+    await Promise.all(runs);
   }
 
   /**
@@ -471,6 +503,7 @@ export class Routines {
     this.running.add(id);
     // The next time is planned from now, so a routine that runs long does not start twice.
     this.due.set(id, nextRun(r.schedule, this.now() + 1000, this.now(), this.startedAt));
+    this.planWake();
     try {
       const quiet = r.action.type === "prompt" && r.action.quiet === true;
       const res = await this.act(r, extra, quiet);
@@ -489,11 +522,12 @@ export class Routines {
     } finally {
       this.running.delete(id);
       // A one-time routine has done its turn: it turns itself off (its result stays on the list).
-      if (r.schedule.kind === "once") {
+      if (r.schedule.kind === "once" && this.list_.includes(r)) {
         r.enabled = false;
         this.due.delete(id);
       }
       if (r.schedule.kind === "folder") this.quietUntil.set(id, this.now() + 60_000);
+      this.planWake();
       await this.persist().catch(() => undefined);
     }
   }
@@ -523,14 +557,20 @@ export class Routines {
     }
   }
 
-  private async persist() {
-    await mkdir(dirname(this.file), { recursive: true });
-    await writeFile(this.file, JSON.stringify(this.list_, null, 2));
+  private persist(): Promise<void> {
+    const data = JSON.stringify(this.list_, null, 2);
+    const saved = this.saving.then(async () => {
+      await mkdir(dirname(this.file), { recursive: true });
+      await writeFile(this.file, data);
+    });
+    this.saving = saved.catch(() => undefined);
+    return saved;
   }
 
   /** Stops the clock and the folder watchers. */
   close(): void {
-    clearInterval(this.timer);
+    this.closed = true;
+    this.timer.stop();
     for (const w of this.watchers.values()) w.close();
     this.watchers.clear();
     for (const t of this.settle.values()) clearTimeout(t);

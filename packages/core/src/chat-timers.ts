@@ -10,6 +10,7 @@ import type { AgentTool } from "@kesher/agent";
 import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { NextDue } from "./next-due.js";
 import { isScheduled, nextRun, parseSchedule, SCHEDULED_PER_CHAT, SCHEDULED_TOTAL, scheduleText, type ScheduledTask } from "./chat-schedule.js";
 
 /** One waiting timer. */
@@ -125,7 +126,8 @@ export class ChatTimers {
   /** When each chat's recent check-backs were set (in memory; the last day only). */
   private checkbackLog = new Map<string, number[]>();
   private loaded?: Promise<void>;
-  private clock?: NodeJS.Timeout;
+  private active = false;
+  private readonly clock = new NextDue(() => void this.tick().catch(() => undefined));
   private saving = Promise.resolve();
   private runs_: ScheduledRun[] = [];
 
@@ -142,23 +144,29 @@ export class ChatTimers {
 
   /** Reads the timers and starts the clock (once). */
   start(): Promise<void> {
+    this.active = true;
     void readFile(join(dirname(this.file), "scheduled-runs.json"), "utf8").then((t) => {
       const a = JSON.parse(t) as unknown;
       if (Array.isArray(a)) this.runs_ = [...a.filter((r): r is ScheduledRun => !!r && typeof r.id === "string" && typeof r.at === "number"), ...this.runs_].slice(-SCHEDULED_RUNS_KEPT);
     }, () => undefined);
     this.loaded ??= readFile(this.file, "utf8")
-      .then((t) => void (this.list_ = (JSON.parse(t) as ChatTimer[]).filter((x) => x && typeof x.convId === "string" && typeof x.due === "number")), () => undefined)
-      .then(() => {
-        // The first look a little after start (the chats are ready then); every 15 s after.
-        this.clock = setInterval(() => void this.tick().catch(() => undefined), 15_000);
-        this.clock.unref?.();
-      });
-    return this.loaded;
+      .then((t) => void (this.list_ = (JSON.parse(t) as ChatTimer[]).filter((x) => x && typeof x.convId === "string" && typeof x.due === "number")), () => undefined);
+    return this.loaded.then(() => this.planWake());
   }
 
   /** Stops the clock. */
   stop(): void {
-    if (this.clock) clearInterval(this.clock);
+    this.active = false;
+    this.clock.stop();
+  }
+
+  private planWake(): void {
+    if (!this.active) return;
+    let due = Infinity;
+    for (const t of this.list_) {
+      if (!t.paused && Number.isFinite(t.due)) due = Math.min(due, t.due);
+    }
+    this.clock.plan(this.list_.length ? due : undefined, this.now());
   }
 
   /** @returns Waiting timers, soonest first (of one chat, or all). */
@@ -321,7 +329,10 @@ export class ChatTimers {
   async tick(): Promise<void> {
     const now = this.now();
     const due = this.list_.filter((t) => t.due <= now && !t.paused);
-    if (!due.length) return;
+    if (!due.length) {
+      this.planWake();
+      return;
+    }
     // Whether each was missed, read before a scheduled task's `due` moves on to its next run.
     const wasLate = new Map(due.map((t) => [t, now - t.due > 5 * 60_000]));
     for (const t of due) {
@@ -379,6 +390,7 @@ export class ChatTimers {
   }
 
   private save(): Promise<void> {
+    this.planWake();
     const data = JSON.stringify(this.list_, null, 1);
     this.saving = this.saving.then(() => writeFile(this.file, data, "utf8")).catch(() => undefined);
     return this.saving;

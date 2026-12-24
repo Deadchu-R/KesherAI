@@ -3,8 +3,68 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setImmediate } from "node:timers/promises";
 import { DEFAULT_ROUTINES, Routines, awaitRoutineChat, routineChatLook, nextRun, pageChange, parseAt, routineLocalHeld, type RoutineChatLook } from "./routines.js";
 import { waitFor } from "./test-util.js";
+
+test("routine wake-ups follow edits and catch up once after sleep", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const timeouts = t.mock.method(globalThis, "setTimeout");
+  let elapsed = 0;
+  let now = Date.parse("2026-11-09T08:00:00Z");
+  t.mock.method(performance, "now", () => elapsed);
+  const advance = async (ms: number) => {
+    now += ms;
+    elapsed += ms;
+    t.mock.timers.tick(ms);
+    await setImmediate();
+  };
+  const runs: Array<[string, number]> = [];
+  let busy = false;
+  const r = new Routines(join(await mkdtemp(join(tmpdir(), "kesher-rt-")), "routines.json"), {
+    runPipeline: async () => ({ ok: true, message: "done", link: "#/pipelines" }),
+    runPrompt: async (name) => {
+      runs.push([name, now]);
+      return { ok: true, message: "done", link: "#/pipelines" };
+    },
+    notify: async () => undefined,
+    busy: () => busy,
+  }, () => now);
+  t.after(() => r.close());
+  await r.start();
+  assert.equal(timeouts.mock.callCount(), 0);
+  const once = (ms: number) => ({ kind: "once" as const, at: new Date(now + ms).toISOString() });
+  const action = { type: "prompt" as const, prompt: "Check", background: true };
+  const edited = await r.save({ name: "Edited", schedule: once(120_000), action });
+  const removed = await r.save({ name: "Removed", schedule: once(30_000), action });
+  const repeating = await r.save({ name: "Repeat", schedule: { kind: "every", minutes: 60 }, action });
+  await r.remove(removed.id);
+  await r.save({ ...edited, schedule: once(60_000) });
+  const editedDue = now + 60_000;
+  await advance(59_999);
+  assert.deepEqual(runs, []);
+  await advance(1);
+  assert.deepEqual(runs, [["Edited", editedDue]]);
+  assert.equal((await r.list()).find(({ id }) => id === edited.id)?.enabled, false);
+  await r.remove(edited.id);
+
+  now += 6 * 3_600_000;
+  busy = true;
+  await advance(10 * 60_000);
+  assert.equal(runs.length, 1);
+  busy = false;
+  await advance(29_999);
+  assert.equal(runs.length, 1);
+  await advance(1);
+  assert.deepEqual(runs, [["Edited", editedDue], ["Repeat", now]]);
+  await advance(10 * 60_000);
+  assert.equal(runs.length, 2);
+  await r.remove(repeating.id);
+  const count = timeouts.mock.callCount();
+  await advance(30 * 60_000);
+  assert.equal(timeouts.mock.callCount(), count);
+  assert.equal(runs.length, 2);
+});
 
 test("next run: daily at a time on chosen days, and every N minutes", () => {
   const mon9 = new Date(2026, 10, 9, 9, 0).getTime(); // Monday 9:00
