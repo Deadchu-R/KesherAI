@@ -18,7 +18,7 @@
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { excludeWorktrees, getWorktreesRoot, removeWorktree, worktreeFolder, type Git, type SessionWorktree } from "./session-worktrees.js";
+import { excludeWorktrees, getWorktreesRoot, gitRetry, removeWorktree, worktreeFolder, type Git, type SessionWorktree } from "./session-worktrees.js";
 import { isOwnWorktree } from "./worktree-guard.js";
 
 /** How many reused folders one lane may keep (more tasks at once fall back to a folder per task). */
@@ -165,12 +165,12 @@ export class WorktreePool {
     if (!getWorktreesRoot()) await excludeWorktrees(repo, this.git);
     await mkdir(dirname(path), { recursive: true });
     try {
-      await this.git(repo, ["worktree", "add", "--quiet", "-b", branch, path, base]);
+      await gitRetry(this.git, repo, ["worktree", "add", "--quiet", "-b", branch, path, base]);
     } catch {
       // The folder is gone but git still lists it ("missing but already registered"): forget it, then once more.
       await this.git(repo, ["worktree", "prune"]).catch(() => "");
       await this.git(repo, ["branch", "-D", branch]).catch(() => "");
-      await this.git(repo, ["worktree", "add", "--quiet", "-b", branch, path, base]);
+      await gitRetry(this.git, repo, ["worktree", "add", "--quiet", "-b", branch, path, base]);
     }
     return { reused: false };
   }
