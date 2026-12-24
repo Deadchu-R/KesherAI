@@ -10,6 +10,7 @@ import { canvasTools, CanvasStore } from "./canvas.js";
 import { DesignProposals } from "./design-proposals.js";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 import { canvasRoutes } from "./routes/canvas.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -29,9 +30,9 @@ async function folder(t: TestContext) {
 }
 
 /** The writes kesherd answered 200, by method and path. */
-async function kesherd(t: TestContext) {
+async function kesherd(t: TestContext, data: string) {
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(data)) }, stdio: "ignore" });
   t.after(() => void child.kill());
   for (let i = 0; i < 100; i++) {
     if (await fetch(`http://127.0.0.1:${port}/`).catch(() => undefined)) break;
@@ -113,8 +114,8 @@ async function designRun(data: string, options?: () => KesherdPortOptions) {
 
 // Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it).
 test("canvases: the same answers and files with kesherd writing them", { skip: !process.env.KESHERD_BIN }, async (t) => {
-  const k = await kesherd(t);
   const [alone, through] = [await folder(t), await folder(t)];
+  const k = await kesherd(t, through);
   const want = await canvasRun(alone);
   assert.deepEqual(await canvasRun(through, k.options), want);
   assert.ok(k.wrote.includes("POST /store/canvas/chat-c1"), "kesherd wrote");
@@ -122,8 +123,9 @@ test("canvases: the same answers and files with kesherd writing them", { skip: !
 });
 
 test("canvases: changes at once all stay, through kesherd and the app", { skip: !process.env.KESHERD_BIN }, async (t) => {
-  const k = await kesherd(t);
-  const dir = join(await folder(t), "canvases");
+  const data = await folder(t);
+  const k = await kesherd(t, data);
+  const dir = join(data, "canvases");
   const [theirs, ours] = [new CanvasStore(dir), new CanvasStore(dir)];
   theirs.useKesherd(k.options);
   const { id } = await ours.create("c");
@@ -136,8 +138,9 @@ test("canvases: changes at once all stay, through kesherd and the app", { skip: 
 });
 
 test("design proposals: the same records with kesherd writing them", { skip: !process.env.KESHERD_BIN }, async (t) => {
-  const k = await kesherd(t);
+  const data = await folder(t);
+  const k = await kesherd(t, data);
   const want = await designRun(await folder(t));
-  assert.deepEqual(await designRun(await folder(t), k.options), want);
+  assert.deepEqual(await designRun(data, k.options), want);
   assert.ok(k.wrote.includes(`POST /store/design-proposal/${ID}`), "kesherd wrote");
 });

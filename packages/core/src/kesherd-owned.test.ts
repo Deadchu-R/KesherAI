@@ -11,6 +11,7 @@ import { OwnedFile, type OwnedName } from "./owned-file.js";
 import { Personas } from "./personas.js";
 import { StudyPlans } from "./study-plans.js";
 import { Study } from "./study.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -70,7 +71,7 @@ test("owned files: kesherd and the app write one file at once and lose nothing",
   const dir = await folder(t);
   await mkdir(join(dir, "study"));
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir)) }, stdio: "ignore" });
   t.after(() => void child.kill());
   let wrote = 0;
   const counted: typeof fetch = async (url, init) => {
@@ -108,7 +109,7 @@ test("owned files: kesherd and the app write one file at once and lose nothing",
   assert.equal(wrote, 4, "kesherd wrote each change");
   assert.deepEqual(await new MemoryStore(file).data(), await memory.data());
   assert.equal((await memory.data()).topics.length, 1);
-  assert.deepEqual((await readdir(dir)).sort(), ["memory.json", "personas.json", "study"]);
+  assert.deepEqual((await readdir(dir)).sort(), ["kesherd", "memory.json", "personas.json", "study"]); // "kesherd" is its own folder
 
   // Personas: one saved through kesherd and one by the app alone, both stay.
   const personas = new Personas(join(dir, "people.json"));

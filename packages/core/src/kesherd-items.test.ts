@@ -13,6 +13,7 @@ import { Ideas, type IdeasDeps } from "./ideas.js";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 import { Pages } from "./pages.js";
 import { SheetStore } from "./sheets.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -32,9 +33,9 @@ async function folder(t: TestContext) {
 }
 
 /** The writes kesherd answered 200, by method and path. */
-async function kesherd(t: TestContext) {
+async function kesherd(t: TestContext, data: string) {
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(data)) }, stdio: "ignore" });
   t.after(() => void child.kill());
   for (let i = 0; i < 100; i++) {
     if (await fetch(`http://127.0.0.1:${port}/`).catch(() => undefined)) break;
@@ -118,7 +119,7 @@ async function run(data: string, options?: () => KesherdPortOptions) {
 
 test("kesherd writes documents, sheets, decks, pages and idea sessions as the app does", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const [theirs, ours] = [await folder(t), await folder(t)];
-  const k = await kesherd(t);
+  const k = await kesherd(t, theirs);
   // The folders are the app's to make; kesherd takes over from the first write after.
   for (const dir of [theirs, ours]) for (const f of ["docs", "sheets", "decks", "pages", "ideas"]) await mkdir(join(dir, f));
   const [a, b] = [await run(theirs, k.options), await run(ours)];
@@ -147,15 +148,17 @@ async function wholeRun(data: string, options?: () => KesherdPortOptions) {
   await coach.save({ notes: ["n"], analysed: 3, updatedAt: "T" });
   timers.stop();
   const files: Record<string, string> = {};
-  for (const name of (await readdir(data)).sort()) files[name] = (await readFile(join(data, name), "utf8")).replace(/"(id|taskId)":( ?)"[0-9a-f-]{8}"/g, '"$1":$2"ID"');
+  // "kesherd" is kesherd's own folder, in the data folder it was started with.
+  for (const name of (await readdir(data)).filter((n) => n !== "kesherd").sort()) files[name] = (await readFile(join(data, name), "utf8")).replace(/"(id|taskId)":( ?)"[0-9a-f-]{8}"/g, '"$1":$2"ID"');
   return { sent, files };
 }
 
-test("kesherd writes the timers, the past runs and the coach's profile as the app does", { skip: !process.env.KESHERD_BIN }, async (t) => {
+test("kesherd writes the coach's profile as the app does, and leaves timers and past runs to the app", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const [theirs, ours] = [await folder(t), await folder(t)];
-  const k = await kesherd(t);
+  const k = await kesherd(t, theirs);
   const [a, b] = [await wholeRun(theirs, k.options), await wholeRun(ours)];
   assert.deepEqual(a, b);
   assert.deepEqual(Object.keys(a.files), ["coach.json", "scheduled-runs.json", "timers.json"]);
-  for (const name of ["timers", "scheduled-runs", "coach"]) assert.ok(k.wrote.includes(`POST /store/file/${name}`), name);
+  assert.ok(k.wrote.includes("POST /store/file/coach"), "coach");
+  for (const name of ["timers", "scheduled-runs"]) assert.ok(!k.wrote.includes(`POST /store/file/${name}`), name);
 });

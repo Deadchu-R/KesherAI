@@ -20,6 +20,7 @@ import { coachRoutes } from "./routes/coach.js";
 import { gameSourceRoutes } from "./routes/game-source.js";
 import { journalRoutes } from "./routes/journal.js";
 import { projectAssetRoutes } from "./routes/project-assets.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -38,7 +39,7 @@ async function freePort(): Promise<number> {
 async function setup(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "kesherd-lists "));
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir, [...["My Game משחק", "chat-reports", "checkpoints", "game משחק", "godot", "journal", "library", "many", "one", "ue משחק", "ue"].map((n) => join(dir, n)), join(import.meta.dirname, "../../../apps/kesherd/crates/kesher-core/src/unity/golden")])) }, stdio: "ignore" });
   const apps: FastifyInstance[] = [];
   t.after(async () => {
     child.kill();

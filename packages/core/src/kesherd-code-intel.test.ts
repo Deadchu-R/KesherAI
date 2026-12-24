@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { CODE_TOOLS } from "@kesher/agent";
 import { kesherdCodeIntel, kesherdCodeSearch, withFastSearch } from "./kesherd-search.js";
+import { kesherdData } from "./test-utils.js";
 
 const target = { url: "http://127.0.0.1:1", token: "t".repeat(32) };
 
@@ -96,9 +97,10 @@ test("code intelligence: the built kesherd answers as the TypeScript does", { sk
       server.close(() => done(free));
     });
   });
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: target.token }, stdio: "ignore" });
   const root = await project();
   const hebrew = await project({ "שלום.ts": "export class Shalom {}\n" });
+  const data = await mkdtemp(join(tmpdir(), "kesherd-intel-app-"));
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: target.token, ...(await kesherdData(data, [root, hebrew])) }, stdio: "ignore" });
   try {
     let answered = 0;
     let left = 0;

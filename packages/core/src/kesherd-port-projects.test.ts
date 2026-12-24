@@ -8,6 +8,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { findGameProjects, listUnityScripts } from "./game-projects.js";
 import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -23,11 +24,12 @@ async function freePort(): Promise<number> {
 // Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it).
 test("Unity scripts: kesherd's answer equals the app's", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "kesherd-projects "));
+  const app = await mkdtemp(join(tmpdir(), "kesherd-projects-app "));
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(app, [dir])) }, stdio: "ignore" });
   t.after(async () => {
     child.kill();
-    await rm(dir, { recursive: true, force: true });
+    for (const d of [dir, app]) await rm(d, { recursive: true, force: true });
   });
   const project = join(dir, "My Game פרויקט");
   for (const file of ["Assets/Scripts/Player.cs", "Assets/_Project/b.cs", "Assets/_code/c.cs", "Assets/Art/Deep/d.cs", "Assets/.hidden/no.cs", "Assets/StreamingAssets/no.cs", "Assets/notes.txt", "Assets/שלום.cs"]) {
@@ -36,7 +38,7 @@ test("Unity scripts: kesherd's answer equals the app's", { skip: !process.env.KE
   }
 
   const options: KesherdPortOptions = { enabled: true, target: { url: `http://127.0.0.1:${port}`, token: TOKEN } };
-  const ask = (folder: string) => askKesherdRoute("/api/unity/scripts", dir, options, { "x-kesher-folder": folder });
+  const ask = (folder: string) => askKesherdRoute("/api/unity/scripts", app, options, { "x-kesher-folder": folder });
   for (let i = 0; i < 100 && (await ask(project)) === undefined; i++) await new Promise((r) => setTimeout(r, 50));
   for (const folder of [project, dir]) assert.equal(await ask(folder), JSON.stringify(await listUnityScripts(folder)), folder);
   // Left to the app: no such folder, and a folder that is not a full path.
@@ -46,9 +48,10 @@ test("Unity scripts: kesherd's answer equals the app's", { skip: !process.env.KE
 test("projects found: kesherd's answer equals the app's", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const home = await mkdtemp(join(tmpdir(), "kesherd-found "));
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  // A made-up computer: kesherd reads the home folder it is started with, and the app's side reads APPDATA too.
+  const data = join(home, "KesherAI");
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, HOME: home, USERPROFILE: home, APPDATA: join(home, "AppData", "Roaming"), ...(await kesherdData(data, [join(home, "Elsewhere")])) }, stdio: "ignore" });
   const appData = process.env.APPDATA;
-  // A made-up computer: the app's side reads APPDATA too.
   process.env.APPDATA = join(home, "AppData", "Roaming");
   t.after(async () => {
     child.kill();
@@ -73,7 +76,7 @@ test("projects found: kesherd's answer equals the app's", { skip: !process.env.K
 
   const options: KesherdPortOptions = { enabled: true, target: { url: `http://127.0.0.1:${port}`, token: TOKEN } };
   const known = { unity: [join(home, "Elsewhere", "Added")] };
-  const ask = (sent: object) => askKesherdRoute("/api/games/found", home, options, { "x-kesher-projects": JSON.stringify({ home, appData: process.env.APPDATA, ...sent }) });
+  const ask = (sent: object) => askKesherdRoute("/api/games/found", data, options, { "x-kesher-projects": JSON.stringify({ home, appData: process.env.APPDATA, ...sent }) });
   for (let i = 0; i < 100 && (await ask(known)) === undefined; i++) await new Promise((r) => setTimeout(r, 50));
   const here = await findGameProjects({ ...known, home });
   assert.equal(here.length, 7);

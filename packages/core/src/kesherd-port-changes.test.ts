@@ -18,6 +18,7 @@ import { lightProfileRoutes } from "./routes/light-profile.js";
 import { pluginRoutes } from "./routes/plugins.js";
 import { systemRoutes } from "./routes/system.js";
 import type { KesherServices } from "./services.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -41,10 +42,13 @@ function settings(): KesherConfig {
 }
 
 /** Just the services a change needs, with kesherd off (`url` undefined) or this one. */
+/** The data folder the running kesherd was started with. */
+let data = tmpdir();
+
 function services(url?: string): KesherServices {
   return {
     config: { ...settings(), kesherd: { enabled: !!url } },
-    paths: { root: tmpdir() },
+    paths: { root: data },
     kesherd: { target: () => ({ url, token: TOKEN }) },
     saveConfig: async () => {},
     registry: { listAllModels: async () => ({ models: [{ id: "b" }] }) },
@@ -67,8 +71,10 @@ async function freePort(): Promise<number> {
 
 /** A running kesherd, and the patches it gave out (the text of each 200). */
 async function kesherd(t: TestContext) {
+  const dir = await mkdtemp(join(tmpdir(), "kesherd-changes "));
+  data = dir;
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir)) }, stdio: "ignore" });
   const url = `http://127.0.0.1:${port}`;
   const real = globalThis.fetch;
   const patches: string[] = [];
@@ -81,7 +87,6 @@ async function kesherd(t: TestContext) {
     if (response.status === 200) patches.push(await response.clone().text());
     return response;
   }) as typeof fetch;
-  const dir = await mkdtemp(join(tmpdir(), "kesherd-changes "));
   t.after(async () => {
     globalThis.fetch = real;
     child.kill();

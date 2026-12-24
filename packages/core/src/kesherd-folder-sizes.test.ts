@@ -11,6 +11,7 @@ import { folderSizesFromKesherd, gameSizes, treeSizes } from "./kesherd-folder-s
 import { measureSpots, type CleanSpot } from "./pc-clean.js";
 import { folderBytes } from "./pc-games.js";
 import { folderSize } from "./pc-health.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -19,14 +20,15 @@ const skip = !process.env.KESHERD_BIN;
 /** A folder with a tree in it, a running kesherd, and the settings of an app that asks it. */
 async function setup(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "kesherd-sizes "));
+  const app = await mkdtemp(join(tmpdir(), "kesherd-sizes-app "));
   const server = createServer();
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
   server.close();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(app, [dir])) }, stdio: "ignore" });
   t.after(async () => {
     child.kill();
-    await rm(dir, { recursive: true, force: true });
+    for (const d of [dir, app]) await rm(d, { recursive: true, force: true });
   });
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 100; i++) {
@@ -41,7 +43,7 @@ async function setup(t: TestContext) {
   await writeFile(join(dir, "tree", "תיקייה", "deeper", "c"), "x".repeat(3000));
   // A junction needs no rights on Windows.
   await symlink(join(dir, "outside"), join(dir, "tree", "link"), "junction");
-  const s = { config: { kesherd: { enabled: true } }, paths: { root: dir }, kesherd: { target: () => ({ url, token: TOKEN }) } } as never;
+  const s = { config: { kesherd: { enabled: true } }, paths: { root: app }, kesherd: { target: () => ({ url, token: TOKEN }) } } as never;
   return { dir, s };
 }
 

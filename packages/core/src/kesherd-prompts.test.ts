@@ -8,6 +8,7 @@ import { test, type TestContext } from "node:test";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 import { Prompts } from "./prompts.js";
 import { withFileLock } from "./store-lock.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -98,7 +99,7 @@ test("saved prompts: the app writes only when kesherd surely did not", async (t)
 test("saved prompts: kesherd and the app write one file at once and lose nothing", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const { dir, file } = await folder(t);
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir)) }, stdio: "ignore" });
   t.after(() => void child.kill());
   let asked = 0;
   const counted: typeof fetch = async (url, init) => {
@@ -126,7 +127,7 @@ test("saved prompts: kesherd and the app write one file at once and lose nothing
   await through.remove(b!.id);
   assert.deepEqual(await alone.list(), await through.list());
   assert.equal((await alone.list()).length, 29);
-  assert.deepEqual(await readdir(dir), ["prompts.json"]);
+  assert.deepEqual((await readdir(dir)).sort(), ["kesherd", "prompts.json"]); // "kesherd" is its own folder
 
   // kesherd stops: the app carries on.
   child.kill();

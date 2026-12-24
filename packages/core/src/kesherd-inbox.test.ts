@@ -9,6 +9,7 @@ import { inboxFor } from "./inbox-test-kit.js";
 import { askKesherdInboxLines } from "./kesherd-inbox.js";
 import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
 import { inboxRunLines, LogReader } from "./log-reader.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -19,12 +20,12 @@ async function folder(t: TestContext) {
 }
 
 /** A started kesherd over a free loopback port. */
-async function kesherd(t: TestContext): Promise<KesherdPortOptions> {
+async function kesherd(t: TestContext, data: string): Promise<KesherdPortOptions> {
   const server = createServer();
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
   server.close();
-  const child = spawn(process.env.KESHERD_BIN!, [], { env: { ...process.env, KESHERD_PORT: String(port), KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, [], { env: { ...process.env, KESHERD_PORT: String(port), KESHERD_TOKEN: TOKEN, ...(await kesherdData(data)) }, stdio: "ignore" });
   t.after(() => void child.kill());
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; ; i++) {
@@ -77,8 +78,8 @@ test("two runners on one queue file: neither's tasks or changes are lost", async
 });
 
 test("the task inbox from kesherd is what the app reads from the file", { skip: !process.env.KESHERD_BIN }, async (t) => {
-  const o = await kesherd(t);
   const dir = await folder(t);
+  const o = await kesherd(t, dir);
   const file = join(dir, "task-inbox.json");
   const ask = (path: string) => askKesherdRoute(path, dir, o);
   assert.equal(await ask("/store/task-inbox/tasks"), '{"tasks":[]}');
@@ -98,18 +99,18 @@ test("the task inbox from kesherd is what the app reads from the file", { skip: 
   await writeFile(file, '{"tasks":[');
   assert.equal(await ask("/store/task-inbox/tasks"), undefined);
   assert.equal(await askKesherdInboxLines(dir, o), undefined);
-  assert.deepEqual(await readdir(dir), ["task-inbox.json"], "nothing was written");
+  assert.deepEqual(await readdir(dir), ["kesherd", "task-inbox.json"], "nothing was written"); // "kesherd" is its own folder
 });
 
 test("a queue file the runner wrote reads the same from kesherd", { skip: !process.env.KESHERD_BIN }, async (t) => {
-  const o = await kesherd(t);
+  const dir = await folder(t);
+  const o = await kesherd(t, dir);
   const runner = await folder(t);
   const written = join(runner, "task-inbox.json");
   const { inbox } = inboxFor(runner, runner, undefined, {}, undefined, { file: written });
   await inbox.add({ title: "Research: the thing", goal: "research only, no code. שלום" });
   await inbox.add({ title: "1. Add a button", goal: "add it", priority: "high" });
   // A copy: the runner may save again by itself.
-  const dir = await folder(t);
   const text = await readFile(written, "utf8");
   await writeFile(join(dir, "task-inbox.json"), text);
   const { tasks } = JSON.parse(text) as { tasks: Task[] };

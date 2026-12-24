@@ -14,13 +14,14 @@ import { buildIndexInKesherd, findDuplicatesInKesherd, walkDrivesInKesherd, scan
 import { scanComputer, scanFolder } from "./model-scan.js";
 import { Storage, userFolders } from "./storage.js";
 import type { KesherServices } from "./services.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
 /** Just the services a run needs. */
-function services(kesherd: Record<string, unknown>, modelFolders: Array<{ folder: string; source: string }> = []): Pick<KesherServices, "config" | "paths" | "kesherd"> {
+function services(kesherd: Record<string, unknown>, modelFolders: Array<{ folder: string; source: string }> = [], root = tmpdir()): Pick<KesherServices, "config" | "paths" | "kesherd"> {
   const config = KesherConfigSchema.parse({ kesherd, modelFolders });
-  return { config, paths: { root: tmpdir() } } as unknown as Pick<KesherServices, "config" | "paths" | "kesherd">;
+  return { config, paths: { root } } as unknown as Pick<KesherServices, "config" | "paths" | "kesherd">;
 }
 
 /** A model-sized (sparse) file. */
@@ -116,18 +117,19 @@ test("a drive walk asked to stop ends early and keeps what kesherd found", async
 // The identity check against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it).
 test("the model scan: kesherd's run finds what the app's scan finds", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "kesherd-runs "));
+  const app = await mkdtemp(join(tmpdir(), "kesherd-runs-app "));
   const server = createServer();
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
   server.close();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(app, [dir])) }, stdio: "ignore" });
   const token = process.env.KESHERD_TOKEN;
   process.env.KESHERD_TOKEN = TOKEN;
   t.after(async () => {
     child.kill();
     if (token === undefined) delete process.env.KESHERD_TOKEN;
     else process.env.KESHERD_TOKEN = token;
-    await rm(dir, { recursive: true, force: true });
+    for (const d of [dir, app]) await rm(d, { recursive: true, force: true });
   });
   const home = join(dir, "home");
   const own = join(dir, "מודלים של המשתמש");
@@ -139,7 +141,7 @@ test("the model scan: kesherd's run finds what the app's scan finds", { skip: !p
   await writeFile(manifest, JSON.stringify({ layers: [{ mediaType: "application/vnd.ollama.image.model", digest: "sha256:1" }] }));
   await model(join(own, "b.gguf"));
   await model(join(own, "mmproj-b.gguf"));
-  const s = services({ enabled: true, url: `http://127.0.0.1:${port}` }, [{ folder: own, source: "Folder" }]);
+  const s = services({ enabled: true, url: `http://127.0.0.1:${port}` }, [{ folder: own, source: "Folder" }], app);
   let found: Awaited<ReturnType<typeof scanComputerInKesherd>>;
   for (let i = 0; i < 50 && !found; i++) {
     found = await scanComputerInKesherd(s, home, {});

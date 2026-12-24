@@ -16,6 +16,7 @@ import { unrealLogRoute } from "./routes/unreal-log.js";
 import { unrealSourceRoutes } from "./routes/unreal-source.js";
 import { phoneLogRoutes } from "./routes/phone-log.js";
 import { Study } from "./study.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -34,7 +35,7 @@ async function freePort(): Promise<number> {
 async function setup(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "kesherd-reads "));
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir, ["Levels משחק", "My Game משחק", "Shooter משחק", "outputs", "pipelines", "unity", "unity-empty", "unity-none"].map((n) => join(dir, n)))) }, stdio: "ignore" });
   const app = Fastify();
   t.after(async () => {
     child.kill();

@@ -1,4 +1,4 @@
-import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -27,4 +27,18 @@ export function canSymlink(): Promise<boolean> {
     }
   })();
   return cached;
+}
+
+/**
+ * What a test's kesherd is started with, as the desktop app starts it: its own folder inside the app's data folder,
+ * and, when requests name folders, the roots file that says which. Tests only.
+ *
+ * @param data - The app's data folder, the one the requests name.
+ * @param roots - The folders the requests may read (never the data folder itself or one above it).
+ * @returns The environment to add to kesherd's.
+ */
+export async function kesherdData(data: string, roots: readonly string[] = []): Promise<{ KESHERD_DATA_DIR: string }> {
+  await mkdir(data, { recursive: true });
+  if (roots.length) await writeFile(join(data, "kesherd-roots.json"), JSON.stringify({ roots }));
+  return { KESHERD_DATA_DIR: join(data, "kesherd") };
 }

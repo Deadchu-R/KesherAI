@@ -217,7 +217,7 @@ const RUNS: &[(&str, &[&str])] = &[
     ("dupes", &["folders.*"]),
     ("storage-walk", &["folders.*.path"]),
     ("drive-walk", &["drives.*.root"]),
-    // Writes into the app's own folders, see `may_download`.
+    // Writes into the models folders, see `may_download`.
     ("download", &[]),
 ];
 
@@ -391,11 +391,35 @@ impl Guard {
             && self.body(&sent, "godot.*")
     }
 
-    /// A download never writes the roots file, by its name or a short one Windows gives it. Where else it may land is
-    /// `download`'s own check.
-    fn may_download(body: &Json) -> bool {
-        let path = body.get("path").and_then(Json::as_str).unwrap_or_default().to_ascii_lowercase();
-        !path.contains(ROOTS_FILE) && !path.contains('~')
+    /// A download, the one run that writes a file a request names. Never the roots file (by its name or a short one
+    /// Windows gives it), the app's `config.json` (it names the models folder) or anything under the app's `engines`
+    /// (programs and scripts run from there). The rest is `download`'s own check.
+    fn may_download(&self, body: &Json) -> bool {
+        let text = |key: &str| body.get(key).and_then(Json::as_str).unwrap_or_default();
+        let (root, path) = (text("root"), text("path"));
+        if root == "engines" || path.contains('~') || path.to_ascii_lowercase().contains(ROOTS_FILE) {
+            return false;
+        }
+        let Some(app) = &self.app else { return false };
+        // The folder `root` names, as `download` finds it.
+        let config = fs::read_to_string(app.join("config.json")).ok().and_then(|t| Json::parse(&t));
+        let set = |keys: &[&str]| {
+            let value = keys.iter().try_fold(config.as_ref()?, |v, k| v.get(k))?;
+            value.as_str().filter(|s| !s.is_empty()).map(PathBuf::from).filter(|p| p.is_absolute())
+        };
+        let folder = match root {
+            "models" => Some(set(&["modelsDir"]).unwrap_or_else(|| app.join("models"))),
+            "comfy-models" => set(&["comfyui", "modelsDir"]),
+            "heavy-models" => set(&["heavyDir"]).map(|d| d.join("models")),
+            _ => None,
+        };
+        // Not one of the folders: `download` refuses it itself.
+        let Some(folder) = folder else { return true };
+        // In small letters, as Windows and macOS compare names. `engines` may be a link to another drive.
+        let small = |p: &Path| PathBuf::from(p.to_string_lossy().to_lowercase());
+        let Some(file) = resolve(&folder.join(path)).map(|p| small(&p)) else { return false };
+        let engines = app.join("engines");
+        file != small(&app.join("config.json")) && !file.starts_with(small(&engines)) && resolve(&engines).is_some_and(|real| !file.starts_with(small(&real)))
     }
 
     fn check(&self, src: Src, head: &Request, body: &[u8]) -> bool {
@@ -423,7 +447,7 @@ impl Guard {
                 let kind = body.get("kind").and_then(Json::as_str);
                 let Some((name, folders)) = RUNS.iter().find(|(name, _)| kind == Some(name)) else { return false };
                 if *name == "download" {
-                    Self::may_download(&body)
+                    self.may_download(&body)
                 } else {
                     folders.iter().all(|at| self.body(&body, at))
                 }

@@ -9,6 +9,7 @@ import Fastify from "fastify";
 import { openHistoryStore } from "./history-db.js";
 import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
 import { historyRoutes } from "./routes/history.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 const target = { url: "http://127.0.0.1:7429", token: TOKEN };
@@ -50,7 +51,7 @@ async function freePort(): Promise<number> {
 test("the history routes: kesherd's answers equal the app's", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "kesherd-port "));
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir)) }, stdio: "ignore" });
   const store = await openHistoryStore(dir);
   t.after(async () => {
     child.kill();

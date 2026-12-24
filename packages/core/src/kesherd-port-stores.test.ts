@@ -22,6 +22,7 @@ import { ShareStore } from "./shares.js";
 import { SheetStore } from "./sheets.js";
 import { Study } from "./study.js";
 import { studyRoutes } from "./routes/study.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -51,7 +52,7 @@ async function appOver(dir: string, kesherd?: KesherdRead) {
 test("the document and canvas read routes: kesherd's answers equal the app's", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "kesherd-port "));
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir)) }, stdio: "ignore" });
   t.after(async () => {
     child.kill();
     await rm(dir, { recursive: true, force: true });

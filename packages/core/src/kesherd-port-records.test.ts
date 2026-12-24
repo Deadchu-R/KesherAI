@@ -20,6 +20,7 @@ import { skillRoutes } from "./routes/skills.js";
 import { SkillStore } from "./skill-store.js";
 import { UnityCli } from "./unity-cli.js";
 import { UnrealBridge } from "./unreal-bridge.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -32,7 +33,7 @@ async function setup(t: TestContext) {
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
   server.close();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir, ["Game משחק É", "assets", "data", "designs", "gone", "heavy", "ideas", "plugin", "skills"].map((n) => join(dir, n)))) }, stdio: "ignore" });
   const apps: FastifyInstance[] = [];
   t.after(async () => {
     child.kill();

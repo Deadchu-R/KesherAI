@@ -10,6 +10,7 @@ import { askKesherdRoute } from "./kesherd-port.js";
 import { askKesherdPatch } from "./kesherd-settings.js";
 import { cleanBar, cleanWebFilter, settingsView, teamView } from "./routes/library.js";
 import type { KesherServices } from "./services.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 
@@ -53,7 +54,7 @@ test("the settings sections and the chat bar patch: kesherd's answers equal the 
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
   server.close();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir)) }, stdio: "ignore" });
   t.after(async () => {
     child.kill();
     await rm(dir, { recursive: true, force: true });

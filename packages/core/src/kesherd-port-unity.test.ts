@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import Fastify from "fastify";
 import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
 import { unitySceneOf, unitySceneRoutes } from "./routes/unity-scene.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 const golden = fileURLToPath(new URL("../../../apps/kesherd/crates/kesher-core/src/unity/golden", import.meta.url));
@@ -29,7 +30,7 @@ test("Unity: kesherd's scene is the app's", { skip: !process.env.KESHERD_BIN }, 
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as { port: number };
   server.close();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir, ["p", "linked"].map((n) => join(dir, n)))) }, stdio: "ignore" });
   t.after(async () => {
     child.kill();
     await rm(dir, { recursive: true, force: true });

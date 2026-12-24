@@ -12,6 +12,7 @@ import { askKesherdBytes, askKesherdRoute, type KesherdPortOptions } from "./kes
 import { fileRoutes } from "./routes/files.js";
 import { godotSceneRoutes } from "./routes/godot-scene.js";
 import { unitySceneRoutes } from "./routes/unity-scene.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -51,7 +52,7 @@ async function files(root: string, entries: Record<string, string>): Promise<voi
 async function setup(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "kesherd-bytes "));
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dir, ["chat folder", "game", "preview folder", "secret", "u", "up"].map((n) => join(dir, n)))) }, stdio: "ignore" });
   const app = Fastify();
   t.after(async () => {
     child.kill();

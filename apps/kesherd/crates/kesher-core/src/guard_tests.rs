@@ -238,6 +238,46 @@ fn no_write_route_can_write_the_roots_file() {
 }
 
 #[test]
+fn no_route_writes_into_engines_or_changes_the_config() {
+    let s = Setup::new("engines");
+    write(&s.app.join("engines/run.py"), "print()");
+    let before = fs::read_to_string(s.app.join("config.json")).unwrap();
+    let download = |root: &str, path: &str| {
+        let body = format!("{{\"kind\":\"download\",\"url\":\"https://huggingface.co/a/b/resolve/main/f\",\"root\":\"{root}\",\"path\":\"{path}\"}}");
+        s.permits("POST", "/v1/runs", &[], &body)
+    };
+    assert!(download("models", "org/config.json"), "a model's own config.json");
+    assert!(!download("engines", "sd/sd.exe"));
+    // A models folder set to the app's folder, or into engines.
+    write(&s.app.join("config.json"), &format!("{{\"modelsDir\":{}}}", text(&s.app)));
+    for path in ["config.json", "CONFIG.json", "engines/run.py", "Engines/new.py"] {
+        assert!(!download("models", path), "{path}");
+    }
+    assert!(download("models", "m.gguf"));
+    write(&s.app.join("config.json"), &format!("{{\"modelsDir\":{}}}", text(&s.app.join("engines"))));
+    assert!(!download("models", "run.py"));
+    // `engines` moved to another drive: a link, and the models folder is where it goes.
+    fs::remove_dir_all(s.app.join("engines")).unwrap();
+    link(&s.outside, &s.app.join("engines"));
+    write(&s.app.join("config.json"), &format!("{{\"modelsDir\":{}}}", text(&s.outside)));
+    assert!(!download("models", "run.py"));
+    write(&s.app.join("config.json"), &before);
+
+    // The stores write their own fixed files only.
+    let host = crate::api::FakeHost { data: Some(s.app.clone()), ..Default::default() };
+    for route in crate::port::ROUTES.iter().flat_map(|m| m.iter()).filter(|r| r.pattern.starts_with("/store/") && r.method != "GET") {
+        for name in ["config", "config.json", "../config", "engines", "engines/run.py", "../engines/run"] {
+            let head = crate::protocol::parse_request(b"POST /x HTTP/1.1").unwrap();
+            let body = br#"{"was":null,"text":"{}","id":"../config","command":"c"}"#.to_vec();
+            let request = crate::api::Request { head: &head, params: vec![("id", name.to_string()), ("name", name.to_string())], body };
+            (route.handle)(&request, &host);
+            assert_eq!(fs::read_to_string(s.app.join("config.json")).unwrap(), before, "{} {name}", route.pattern);
+            assert!(!s.outside.join("run.json").exists() && !s.outside.join("run.py.json").exists(), "{} {name}", route.pattern);
+        }
+    }
+}
+
+#[test]
 fn secrets_are_known_by_name() {
     for bad in [
         "/h/.ssh/config", "/p/.ENV", "/p/.env.local", "/p/prod.env", "/p/server.PEM", "/h/.aws/credentials", "/h/.config/gh/hosts.yml",

@@ -485,6 +485,9 @@ root too; a drive's root, the home folder or above, and the data folder itself a
 is declined. A new route or run kind needs its line in `guard::RULES` / `RUNS`; a test fails until it has one.
 Whole-drive and user-folder scans are outside the roots, so the app does those itself.
 
+What kesherd never writes: the app's `config.json`, anything under its `engines` (a `download` there is declined, so
+the app fetches engines itself) and `timers.json` / `scheduled-runs.json` (the app starts chat turns from them).
+
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
 1 s up to 60 s), given up on after a crash loop, left alone after a clean exit. `/v1/status` then shows its real
@@ -606,8 +609,8 @@ written by the app. The journal has its own state in memory and stays in the app
 
 ### Chat timers and the coach's profile
 Whole-file stores (`/store/file/:name`): `timers.json` and `scheduled-runs.json` (K59, `chat-timers.ts`) and `coach.json`
-(K46, `coach.ts`). The app is still the one that holds the timers and fires them, so it sends the file's new text and
-kesherd only writes it. Test: `kesherd-items.test.ts`.
+(K46, `coach.ts`). The app is still the one that holds the timers and fires them. It sends the coach's new text and
+kesherd writes it; the two timer files kesherd only reads, so the app writes them itself. Test: `kesherd-items.test.ts`.
 
 ### The task inbox: reads only
 `port/task_inbox.rs` reads `task-inbox.json` and never writes it: `GET /store/task-inbox/tasks` (as saved, without
