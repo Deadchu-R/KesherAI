@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { pinnedGpuPlan } from "./gpus.js";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -106,4 +107,12 @@ test("VisionService: a Qwen2.5-VL file with its projector in the models folder i
   await v.ground({ png: Buffer.from("png"), width: 1000, height: 500, query: "Save" });
   assert.match(loads[0]!, /Qwen2\.5-VL-7B-Instruct-UD-Q4_K_XL\.gguf$/);
   await v.unload();
+});
+
+test("pinnedGpuPlan: only with two cards and a card that is there; the engine sees that card alone", () => {
+  const g = (index: number) => ({ index, name: `RTX ${index}`, vramTotal: 24e9, vramFree: 20e9 });
+  assert.equal(pinnedGpuPlan([g(0)], 0), undefined);
+  assert.equal(pinnedGpuPlan([g(0), g(1)], -1), undefined);
+  assert.equal(pinnedGpuPlan([g(0), g(1)], 3), undefined);
+  assert.equal(pinnedGpuPlan([g(0), g(1)], 1)!.env.CUDA_VISIBLE_DEVICES, "1");
 });

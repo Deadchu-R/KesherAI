@@ -959,6 +959,8 @@ export const KesherConfigSchema = z.object({
       enabled: z.boolean().default(false),
       /** The local vision model computer_find and browser_find_visual use (vision-models.ts); auto: the first installed. */
       visionModel: z.enum(["auto", "qwen3-vl-8b", "ui-tars-1.5-7b"]).default("auto"),
+      /** The graphics card (nvidia-smi index) the vision model is pinned to; -1: the usual choice. */
+      visionGpu: z.number().int().min(-1).max(15).default(-1),
     })
     .prefault({}),
   /** The coach (prompt and usage advice). */

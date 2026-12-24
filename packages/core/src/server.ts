@@ -348,7 +348,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The local vision models for computer_find and browser_find_visual (Phase 6): their own llama.cpp slot, on the main
   // app only (a self-work worker shares the main app's graphics card and does not load a second model).
   if (!worker) {
-    const vision = visionServiceOf(config, () => new VisionService({ paths, config, downloads, binary: () => engine.status().binaryPath }))!;
+    const vision = visionServiceOf(config, () => new VisionService({ paths, config, downloads, gpus: nvidiaGpus, binary: () => engine.status().binaryPath }))!;
     void vision.refresh();
     computer.vision = () => vision;
   }

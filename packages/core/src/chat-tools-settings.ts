@@ -52,6 +52,7 @@ const dailyCap = (about: string, max: number): Settable => ({
 /** The settings the chat may change, by key. */
 export const SETTABLE: Record<string, Settable> = {
   "kesherd.enabled": bool("kesherd (the Rust service beside the app): the desktop app starts it when its program is installed, and the health page shows its version."),
+  "computer.visionGpu": int("The graphics card (number from 0) the screen-reading (vision) model keeps to on a PC with two cards; -1: the usual choice. Applies from its next picture. כרטיס המסך של מודל הראייה.", -1, 15),
   "engines.noDayLoads": bool("No local model loads on its own between 08:00 and 23:00 unless you acted (off: allowed by day too)."),
   "meetings.keepRecording": bool("Keep meeting recordings (off: deleted after the write-up)."),
   "meetings.keepRecordingDays": int("How many days a kept meeting recording stays.", 1, 3650),
