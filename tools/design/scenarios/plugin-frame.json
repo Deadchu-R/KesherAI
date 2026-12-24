@@ -1,0 +1,74 @@
+{
+  "id": "plugin-frame",
+  "title": "Plugin frame — מסגרת הפלאגין (in-chat and phone)",
+  "screen": "plugin-frame",
+  "source": "apps/web/src/plugin-frame.tsx",
+  "sourceCommit": "a69a4ba",
+  "sourceTask": "r-20261223-84",
+  "languages": ["he", "en"],
+  "viewports": [
+    { "name": "phone", "width": 390, "height": 844 },
+    { "name": "in-chat", "width": 720, "height": 560 }
+  ],
+  "tokensOnly": true,
+  "frames": [
+    {
+      "id": "loading",
+      "title": "Loading — טוען את הפלאגין",
+      "viewport": "phone",
+      "state": "before the iframe loads; no content yet",
+      "notes": [
+        "Show a quiet loading surface in the frame area, not a spinner over the whole screen.",
+        "Keep the surrounding chat / page chrome visible so the user knows where they are.",
+        "Hebrew and English loading text use the same layout; no layout shift when it resolves."
+      ]
+    },
+    {
+      "id": "ready",
+      "title": "Ready — הפלאגין פתוח בתוך הצ׳אט",
+      "viewport": "in-chat",
+      "state": "iframe loaded; plugin content fills the frame",
+      "notes": [
+        "The iframe fills its container edge to edge with no border or background gap.",
+        "Sandbox allows scripts, forms, popups, downloads and modals; the frame keeps its accessible title.",
+        "On load the microphone request ends, so the mic prompt does not linger after the plugin appears."
+      ]
+    },
+    {
+      "id": "ready-phone",
+      "title": "Ready on phone — הפלאגין בטלפון (390 px)",
+      "viewport": "phone",
+      "state": "iframe loaded at 390 px wide",
+      "notes": [
+        "The frame takes the full phone width; plugin controls stay tappable at 390 px.",
+        "No horizontal scroll is introduced by the frame itself.",
+        "Hebrew (RTL) and English (LTR) both keep the frame full-bleed; only text direction changes."
+      ]
+    },
+    {
+      "id": "guest",
+      "title": "Guest view — תצוגת אורח",
+      "viewport": "in-chat",
+      "state": "guest files key present; plugin file URL includes the guest key",
+      "notes": [
+        "Guest frames load the same plugin file, scoped by the guest files key.",
+        "The guest view shows no owner-only controls inside the frame chrome."
+      ]
+    },
+    {
+      "id": "error",
+      "title": "Error — הפלאגין לא נטען",
+      "viewport": "phone",
+      "state": "plugin file failed to load",
+      "notes": [
+        "Show a short, plain error inside the frame area with a retry action.",
+        "Retry reloads the same plugin file; the surrounding screen stays usable.",
+        "Error text is available in Hebrew and English."
+      ]
+    }
+  ],
+  "changesFromPrevious": [
+    "Updated to match apps/web/src/plugin-frame.tsx at commit a69a4ba (review CH-15 laptop guard: picture, video, music, texture runners).",
+    "No previous board existed for plugin-frame; this is the first board, so there is no old board to show beside it."
+  ]
+}
