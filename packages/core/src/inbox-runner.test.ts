@@ -483,7 +483,8 @@ test("inbox: Who does it — a task goes back in the queue for the new executor,
     assert.deepEqual([t.runBy, t.status, !!t.runAsk], ["local", "queued", false]);
     t = await inbox.reassign("h-t-88", "antigravity");
     assert.deepEqual([t.runBy, t.status, !!t.runAsk], ["antigravity", "waiting", true], "Antigravity asks for Run again");
-    t = await inbox.movedOut("h-t-88", "to a build agent in the chat \"Fix\"");
+    assert.equal(await inbox.handToChat("h-t-88", "a build agent", async () => "Fix"), "Fix");
+    t = await inbox.task("h-t-88");
     assert.equal(t.status, "skipped");
     assert.match(t.note ?? "", /^Moved: to a build agent/);
   } finally {

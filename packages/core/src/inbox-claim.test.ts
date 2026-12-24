@@ -90,3 +90,17 @@ test("two runners handing one task to self-work: its board item is opened once",
   assert.deepEqual(opened, ["roee"]);
   assert.deepEqual((await onDisk(file)).map((x) => [x.id, x.status]), [[ID, "queued"]]);
 });
+
+test("two presses of 'give to a chat' open one chat; a chat that did not open leaves the task", async (t) => {
+  const { root, repo, file } = await project(t);
+  const inbox = inboxFor(repo, root, undefined).inbox;
+  await inbox.sync();
+  await assert.rejects(inbox.handToChat(ID, "a tester agent", () => Promise.reject(new Error("no chat"))), /no chat/);
+  assert.equal((await onDisk(file))[0]!.status, "waiting");
+  let opened = 0;
+  const open = async () => `chat ${++opened}`;
+  const both = await Promise.allSettled([inbox.handToChat(ID, "a tester agent", open), inbox.handToChat(ID, "a tester agent", open)]);
+  assert.deepEqual(both.map((r) => r.status).sort(), ["fulfilled", "rejected"]);
+  assert.equal(opened, 1);
+  assert.equal((await onDisk(file))[0]!.status, "skipped");
+});

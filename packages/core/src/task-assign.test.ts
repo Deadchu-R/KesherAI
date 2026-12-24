@@ -13,7 +13,11 @@ function deps(tasks: Record<string, Partial<InboxTaskView>>) {
     reassign: async (id, to, again) => calls.push(`reassign ${id} ${to}${again ? " again" : ""}`),
     add: async (i) => (calls.push(`add ${i.title} ${i.executor}`), { id: "r-9" }),
     toChat: async (role, title) => (calls.push(`chat ${role} ${title}`), `🛠️ ${title}`),
-    movedOut: async (id) => calls.push(`moved ${id}`),
+    handToChat: async (id, _who, open) => {
+      const chat = await open();
+      calls.push(`moved ${id}`);
+      return chat;
+    },
   };
   return { d, calls };
 }

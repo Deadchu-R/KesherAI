@@ -25,7 +25,8 @@ export interface AssignDeps {
   add: (input: { title: string; goal: string; executor: string }) => Promise<{ id: string }>;
   /** Opens a code chat whose lead hands the task to a sub-agent of the role; returns the chat's title. */
   toChat?: (role: AssignRole | SpecialistId, title: string, text: string) => Promise<string>;
-  movedOut: (id: string, where: string) => Promise<unknown>;
+  /** Ends the task as moved and runs `open` once for it (the inbox claims the task first); returns the chat's title. */
+  handToChat: (id: string, who: string, open: () => Promise<string>) => Promise<string>;
 }
 
 const nameOf = (to: AssignTo) => ASSIGN_CHOICES.find((c) => c.to === to)!.en;
@@ -65,8 +66,7 @@ export async function assignTask(d: AssignDeps, taskId: string, to: AssignTo, co
     if (running && !(await d.stop(id))) return { ok: false, text: "It could not be stopped." };
     if (role) {
       if (!d.toChat) return { ok: false, text: "This PC cannot open a chat for it (no project for the task inbox)." };
-      const chat = await d.toChat(role, t.title, t.goal);
-      await d.movedOut(id, `to a ${role} agent in the chat "${chat}"`);
+      const chat = await d.handToChat(id, `a ${role} agent`, () => d.toChat!(role, t.title, t.goal));
       return { ok: true, text: `Sent to a new chat: ${chat}.` };
     }
     await d.reassign(id, exec!, finished || running);

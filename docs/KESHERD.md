@@ -627,6 +627,8 @@ declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHER
 - **A Gemini chat's diff (K10, 24.12):** the task is written `running` and counted for today under the lock before the
   work folder is made; refused or thrown before the diff is applied, both are put back. So two writers never apply one
   diff. Test: `chat-code.test.ts`.
+- **A task given to a chat's sub-agent (K10, 24.12):** written as moving under the lock before the chat is opened, so
+  two presses or two writers open one chat; a chat that did not open, or a restart meanwhile, puts it back.
 - **Why kesherd still has no writes:** the starts and hand-offs above are claims now, so another writer under the same
   lock is safe. But no route has a write kesherd could take: every change of a task also touches what is in the runner's
   memory (the line order, asks, the board, pumps), so such a route stays in TypeScript until the runner does not hold

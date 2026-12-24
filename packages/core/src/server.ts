@@ -1358,7 +1358,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       void services.conversations.send(chat.id, helperHandoff(role, title, text)).catch(() => undefined);
       return chatTitle;
     },
-    movedOut: (id, where) => taskInbox.movedOut(id, where),
+    handToChat: (id, who, open) => taskInbox.handToChat(id, who, open),
   };
   services.assignTask = (taskId, to, confirm) => assignTask(assignDeps, taskId, to, confirm);
   // Outside Claude helpers the lead reports (POST /api/agents/external): hub row, phone progress note, commit steps (external-agents.ts).

@@ -383,6 +383,9 @@ interface ChatClaim {
   keep: () => void;
 }
 
+/** The note of a task while its chat is being opened ({@link TaskInbox.handToChat}). */
+const MOVING_NOTE = "Moving to a chat…";
+
 /** The run in progress. */
 interface Active {
   /** The start is still being written to the queue file ({@link TaskInbox} `claim`). */
@@ -1757,6 +1760,12 @@ export class TaskInbox {
       if (t.queuedByUser) {
         this.byHand.add(t.id);
         if (t.runBy === "claude") delete t.runAsk;
+      }
+      // Cut off before its chat was known to have opened: back to waiting, for the user to run or move again.
+      if (t.status === "skipped" && t.note === MOVING_NOTE) {
+        t.status = t.runBy === "local" || t.runBy === "opus" ? "queued" : "waiting";
+        delete t.endedAt;
+        t.note = "KesherAI restarted while it was moved to a chat; look for the chat before you run it again.";
       }
       if (t.status === "running" || t.status === "needs-approval") {
         // Cut off by a restart, not by the agent: back in line where it was (creation order), ready for Run again.
@@ -8546,22 +8555,52 @@ export class TaskInbox {
   }
 
   /**
-   * Marks a task as moved out of the inbox (to a chat's sub-agent): it ends here as skipped, with where it went.
+   * Hands a task to a chat's sub-agent: it ends here as skipped, with where it went. A start like any other: the task is
+   * written as moving under the queue file's lock before the chat is opened, so two presses (or two writers) open one
+   * chat, and a chat that did not open leaves the task as it was.
    *
    * @param id - The task.
-   * @param where - Where it went, in a few words.
+   * @param who - Who it goes to, in a few words ("a tester agent").
+   * @param open - Opens the chat and starts the work; returns the chat's title.
+   * @returns The chat's title.
+   * @throws 409 when it runs or changed meanwhile; what `open` throws.
    */
-  async movedOut(id: string, where: string): Promise<InboxTaskView> {
+  async handToChat(id: string, who: string, open: () => Promise<string>): Promise<string> {
     await this.load();
     const t = this.find(id);
     if (t.status === "running" || t.status === "needs-approval") throw fail("Stop it first.", 409);
-    t.status = "skipped";
-    t.endedAt = this.now();
-    t.note = `Moved: ${where}`.slice(0, 300);
-    delete t.runAsk;
+    const { status, startedAt } = t;
+    let before: InboxTaskView | undefined;
+    const undo = () => {
+      if (!before) return;
+      for (const k of Object.keys(t)) delete (t as unknown as Record<string, unknown>)[k];
+      Object.assign(t, before);
+    };
+    try {
+      await this.underLock(() => {
+        if (!this.saved.tasks.includes(t) || t.status !== status || t.startedAt !== startedAt || t.note === MOVING_NOTE) return;
+        before = structuredClone(t);
+        Object.assign(t, { status: "skipped" as InboxStatus, endedAt: this.now(), note: MOVING_NOTE });
+        delete t.runAsk;
+      });
+    } catch (e) {
+      undo();
+      throw e;
+    }
+    if (!before) throw fail("This task changed just now and was not moved.", 409);
+    let chat: string;
+    try {
+      chat = await open();
+    } catch (e) {
+      undo();
+      await this.save();
+      throw e;
+    }
+    this.lines.remove(id);
+    t.note = `Moved: to ${who} in the chat "${chat}"`.slice(0, 300);
     if (t.boardId) await this.d.board?.change("roee", [{ op: "block", id: t.boardId, result: t.note }]).catch(() => undefined);
     await this.save();
-    return t;
+    return chat;
   }
 }
 
