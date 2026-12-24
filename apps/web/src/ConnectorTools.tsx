@@ -52,6 +52,7 @@ export function ConnectorTools({ compact = false }: { compact?: boolean }) {
     setBusy(false);
   };
   const setArea = (area: string, on: boolean) => act(() => api("/api/connector-tools/areas", { method: "PUT", body: { area, on } }));
+  const setTool = (tool: string, on: boolean) => act(() => api("/api/connector-tools/tools", { method: "PUT", body: { tool, on } }));
   const preset = (p: "game-dev" | "defaults") => act(() => api("/api/connector-tools/areas", { method: "PUT", body: { preset: p } }));
   const decide = (id: string, decision: "allow" | "deny", minutes?: number) => act(() => api(`/api/connector-tools/jobs/${id}`, { method: "POST", body: { decision, ...(minutes ? { minutes } : {}) } }));
 
@@ -78,6 +79,17 @@ export function ConnectorTools({ compact = false }: { compact?: boolean }) {
                 <strong dir="auto" style={fit}>{r.title} <span className="muted small">· {r.on ? L("דלוק", "on") : L("כבוי", "off")} · {r.tools} {L("כלים", "tools")}</span></strong>
                 <span className="small" dir="auto" style={fit}>{r.about}</span>
                 <span className="muted small" dir="auto" style={fit}>{r.hint}</span>
+                {r.on && !!r.names?.length && (
+                  <details className="connector-area-tools">
+                    <summary className="small" style={{ minHeight: 44, cursor: "pointer", alignContent: "center" }}>{L("כלים בנפרד", "Single tools")}{r.names.some((t) => !t.on) && ` · ${r.names.filter((t) => !t.on).length} ${L("כבויים", "off")}`}</summary>
+                    {r.names.map((t) => (
+                      <label key={t.name} className="row" style={{ gap: 10, minHeight: 44, alignItems: "center", flexWrap: "nowrap" }}>
+                        <input type="checkbox" role="switch" checked={t.on} disabled={busy} style={{ width: 24, height: 24, flexShrink: 0 }} onChange={(e) => void setTool(t.name, e.target.checked)} />
+                        <code className="small" dir="ltr" style={fit}>{t.name}</code>
+                      </label>
+                    ))}
+                  </details>
+                )}
               </span>
             </li>
           ))}

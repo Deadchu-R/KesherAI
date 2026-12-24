@@ -5,7 +5,7 @@
  * an MCP client, which has no device key.
  */
 import type { FastifyInstance } from "fastify";
-import { EXPOSURE_AREAS, GAME_DEV_PRESET, cleanAreaSwitches, areaIsOn } from "@kesher/shared";
+import { EXPOSURE_AREAS, GAME_DEV_PRESET, cleanAreaSwitches, areaIsOn, exposureAreaOf } from "@kesher/shared";
 import { isLocalRequest, pairedDeviceOf } from "../request-origin.js";
 import type { KesherServices } from "../services.js";
 
@@ -35,8 +35,22 @@ export async function connectorToolsRoutes(app: FastifyInstance, s: KesherServic
     else if (typeof b.area === "string" && typeof b.on === "boolean" && EXPOSURE_AREAS.some((a) => a.id === b.area)) now[b.area] = b.on;
     else return reply.code(400).send({ error: "Send { area, on } or { preset: 'game-dev' | 'defaults' }." });
     s.config.mcpServer.areas = now;
+    if (b.preset === "defaults") s.config.mcpServer.offTools = [];
     await s.saveConfig();
     return s.toolExposure?.status() ?? { areas: EXPOSURE_AREAS.map((a) => ({ id: a.id, on: areaIsOn(a.id, now) })) };
+  });
+
+  // One tool on or off inside its area.
+  app.put<{ Body: { tool?: string; on?: boolean } }>("/api/connector-tools/tools", async (req, reply) => {
+    if (!owner(req)) return reply.code(403).send(denied);
+    const { tool, on } = req.body ?? {};
+    if (typeof tool !== "string" || !exposureAreaOf(tool) || typeof on !== "boolean") return reply.code(400).send({ error: "Send { tool, on } with the name of a tool that can be exposed." });
+    const off = new Set(s.config.mcpServer.offTools);
+    if (on) off.delete(tool);
+    else off.add(tool);
+    s.config.mcpServer.offTools = [...off];
+    await s.saveConfig();
+    return s.toolExposure?.status() ?? { ok: true };
   });
 
   // The owner's answer to a call waiting for approval.

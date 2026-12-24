@@ -247,7 +247,7 @@ export interface ExposureLogLine {
 export interface ExposureStatus {
   /** The master switch ("Claude connector may read and run"): while off, every call is refused. */
   connectorOn: boolean;
-  areas: Array<{ id: string; on: boolean; defaultOn: boolean; changesFiles: boolean; tools: number }>;
+  areas: Array<{ id: string; on: boolean; defaultOn: boolean; changesFiles: boolean; tools: number; names?: Array<{ name: string; on: boolean }> }>;
   pending: ExposureJobView[];
   recent: ExposureJobView[];
   log: ExposureLogLine[];
