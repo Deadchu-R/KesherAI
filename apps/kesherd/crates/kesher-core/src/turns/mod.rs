@@ -5,8 +5,9 @@
 //!
 //! `POST /v1/turns` starts one and answers `{"turn", "key"}`. `POST /v1/turns/next` with them takes the answer to the
 //! last question and waits for the next items, in order: `delta`, `event`, `message`, `reply`, `load`, then one `ask`
-//! (`step`, `again` or `tools`) or `end`. `POST /v1/turns/cancel` stops it.
+//! (`step`, `again`, `send` or `tools`) or `end`. `POST /v1/turns/cancel` stops it.
 
+pub mod cloud;
 pub mod model;
 
 use std::collections::hash_map::RandomState;
@@ -18,12 +19,13 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::agent::api::{AgentMessage, Event, EventSink, ModelReply, Role, ToolCall, ToolOutput, ToolRunner, ToolSpec};
+use crate::agent::api::{AgentMessage, Event, EventSink, ModelReply, ModelTurn, Role, ToolCall, ToolOutput, ToolRunner, ToolSpec};
 use crate::agent::execute::{Asker, CallInfo, Chat, Mode};
 use crate::agent::run::{run_with, Host, Limits, Options};
 use crate::json::{Value, Wire};
 use crate::providers::api::ToolChatRequest;
 use crate::providers::openai_request::LlamaCpp;
+use cloud::CloudModel;
 use model::{LocalModel, Template};
 
 /// The most turns held at once.
@@ -34,8 +36,12 @@ const FORGOTTEN: Duration = Duration::from_secs(24 * 3600);
 /// What a new turn is told.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Start {
-    /// The local engine's port.
+    /// The local engine's port (0 for a cloud turn).
     pub port: u16,
+    /// A cloud turn: the app's connection.
+    pub cloud: Option<String>,
+    /// That connection's address, which kesherd reads from the settings; never from the request.
+    pub base: String,
     /// The app reaches it as `localhost` (127.0.0.1, then ::1), not as 127.0.0.1.
     pub localhost: bool,
     /// Its key.
@@ -58,13 +64,16 @@ pub struct Start {
 pub fn parse_start(body: &Value) -> Result<Start, &'static str> {
     let whole = |key: &str, max: f64| body.get(key).and_then(Value::as_f64).filter(|n| n.fract() == 0.0 && *n >= 1.0 && *n <= max);
     let flag = |key: &str| matches!(body.get(key), Some(Value::Bool(true)));
-    let port = whole("port", 65535.0).ok_or("a port is required")? as u16;
+    let cloud = body.get("cloud").and_then(Value::as_str).map(str::to_string);
+    let port = if cloud.is_some() { 0 } else { whole("port", 65535.0).ok_or("a port is required")? as u16 };
     let key = body.get("apiKey").and_then(Value::as_str).map(str::to_string);
     if key.as_ref().is_some_and(|k| !k.bytes().all(|b| (0x20..=0x7e).contains(&b))) {
         return Err("bad apiKey");
     }
     Ok(Start {
         port,
+        cloud,
+        base: String::new(),
         localhost: flag("localhost"),
         key,
         max_steps: whole("maxSteps", 1000.0).ok_or("maxSteps is required")? as usize,
@@ -333,7 +342,10 @@ fn work(turn: &Turn, start: Start) -> Result<(), String> {
     let template = Arc::new(Mutex::new(None));
     let specs = Arc::new(Mutex::new(Vec::new()));
     let delta = |text: &str| turn.put(item("delta", Value::text(text)));
-    let mut model = LocalModel { port: start.port, localhost: start.localhost, key: start.key.clone(), template: template.clone(), delta: &delta };
+    let mut model: Box<dyn ModelTurn + '_> = match start.cloud {
+        Some(_) => Box::new(CloudModel { turn, base: start.base.clone(), template: template.clone() }),
+        None => Box::new(LocalModel { port: start.port, localhost: start.localhost, key: start.key.clone(), template: template.clone(), delta: &delta }),
+    };
     let mut app = App { turn, template, specs: specs.clone(), sent: 0, many_steps: start.many_steps };
     let error = Mutex::new(None);
     let mut out = Out { turn, error: &error };
@@ -343,7 +355,7 @@ fn work(turn: &Turn, start: Start) -> Result<(), String> {
     let limits = Limits { max_steps: start.max_steps, final_step_report: start.final_step_report, short_answers: start.short_answers };
     let registry: Vec<&str> = start.tools.iter().map(String::as_str).collect();
     let options = Options { host: Some(&mut app), send_files: start.send_files, ..Options::default() };
-    run_with(&mut chat, &mut model, &registry, limits, options, &mut Vec::new, &turn.stop);
+    run_with(&mut chat, &mut *model, &registry, limits, options, &mut Vec::new, &turn.stop);
     app.sync(&chat);
     drop(chat);
     if turn.stop.load(Ordering::Relaxed) {

@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createServer as tcp } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { AgentSession, type AgentTool } from "@kesher/agent";
 import { ProviderRegistry, openAICompatibleFactory } from "@kesher/providers";
 import type { AgentEvent } from "@kesher/shared";
 import { kesherdTurns } from "./kesherd-turns.js";
 import { modelTurnFor, onModelSpeed } from "./model-turn.js";
+import { guardMessages, setPrivacyGuard } from "./privacy-guard.js";
 
 const TOKEN = "test-token-0123456789";
 const KEY = "engine-key";
@@ -15,14 +19,17 @@ const KEY = "engine-key";
 type Answer = { text?: string; calls?: Array<{ name: string; args: unknown; id?: string }>; fail?: string; delayMs?: number; slow?: number };
 
 /** A stand-in for llama-server: the scripted answers in order, each request's body kept. */
-async function engine(answers: Answer[]): Promise<{ port: number; bodies: unknown[]; close(): void }> {
+async function engine(answers: Answer[]): Promise<{ port: number; bodies: unknown[]; byApp: boolean[]; close(): void }> {
   const bodies: unknown[] = [];
+  // Node names itself in every request; kesherd does not.
+  const byApp: boolean[] = [];
   const server = createServer((req, res) => {
     let body = "";
     req.on("data", (d) => (body += String(d)));
     req.on("end", async () => {
       assert.equal(req.headers.authorization, `Bearer ${KEY}`);
       bodies.push(JSON.parse(body));
+      byApp.push(req.headers["user-agent"] === "node");
       const a = answers[bodies.length - 1] ?? { text: "Nothing more." };
       if (a.fail) return void res.writeHead(500, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: a.fail } }));
       res.writeHead(200, { "content-type": "text/event-stream" });
@@ -37,7 +44,7 @@ async function engine(answers: Answer[]): Promise<{ port: number; bodies: unknow
     });
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
-  return { port: (server.address() as { port: number }).port, bodies, close: () => void server.close() };
+  return { port: (server.address() as { port: number }).port, bodies, byApp, close: () => void server.close() };
 }
 
 async function freePort(): Promise<number> {
@@ -60,19 +67,25 @@ interface Ran {
   events: unknown[];
   messages: unknown[];
   bodies: unknown[];
+  /** For each model call: whether the app itself made it. */
+  byApp: boolean[];
   gate: string[];
   ran: string[];
   asked: string[];
 }
 
 /** One message to a session with a read tool and a write tool; the first write is allowed, the second refused. */
-async function converse(kesherd: string | undefined, decisions: Array<"allow" | "deny" | "stop">, more: { script?: Answer[]; short?: boolean; model?: string; offers?: string[]; slowMs?: number; server?: boolean } = {}): Promise<Ran> {
+async function converse(kesherd: string | undefined, decisions: Array<"allow" | "deny" | "stop">, more: { script?: Answer[]; short?: boolean; model?: string; offers?: string[]; slowMs?: number; server?: boolean; cloud?: { app: string; incognito?: boolean }; secret?: string; here?: boolean; refused?: boolean } = {}): Promise<Ran> {
   const model = await engine(more.script ?? SCRIPT);
   const registry = new ProviderRegistry();
   registry.registerFactory(openAICompatibleFactory);
   // Another local model server (as the LM Studio and Ollama presets are saved), or KesherAI's own llama.cpp.
-  const provider = more.server ? "lmstudio" : "llamacpp";
-  registry.add({ id: provider, type: "openai-compatible", apiKey: KEY, ...(more.server ? { location: "server" as const, baseUrl: `http://localhost:${model.port}/v1` } : { location: "local" as const, baseUrl: `http://127.0.0.1:${model.port}/v1`, options: { llamaCpp: { slots: () => 1 } } }) });
+  // Or a cloud service that may train (the privacy guard applies), played by a server here.
+  const provider = more.cloud ? "mistral" : more.server ? "lmstudio" : "llamacpp";
+  const baseUrl = `http://${more.server ? "localhost" : "127.0.0.1"}:${model.port}/v1`;
+  registry.add({ id: provider, type: "openai-compatible", apiKey: KEY, baseUrl, ...(more.cloud ? { location: "cloud" as const } : more.server ? { location: "server" as const } : { location: "local" as const, options: { llamaCpp: { slots: () => 1 } } }) });
+  // Where kesherd reads the connection's address.
+  if (more.cloud) await writeFile(join(more.cloud.app, "config.json"), JSON.stringify({ providers: [{ id: provider, type: "openai-compatible", baseUrl }] }));
   const gate: string[] = [];
   registry.setGate({ before: async () => void gate.push("before"), after: () => void gate.push("after") });
   const modelId = `${provider}/${more.model ?? "m"}`;
@@ -83,12 +96,14 @@ async function converse(kesherd: string | undefined, decisions: Array<"allow" | 
     risk,
     run: async (args) => {
       ran.push(`${name} ${String(args.path)}`);
-      return { output: `${name} ran on ${String(args.path)}` };
+      return { output: `${name} ran on ${String(args.path)}${more.secret ? ` ${more.secret}` : ""}` };
     },
   });
   let delegated = 0;
   const delegate = () => {
-    const turns = kesherdTurns({ enabled: true, target: { url: kesherd!, token: TOKEN }, registry, modelId, offer: (reason) => void more.offers?.push(reason), ...(more.slowMs ? { slowMs: more.slowMs } : {}) });
+    const cloud = { guard: (m: Parameters<typeof guardMessages>[1]) => guardMessages(modelId, m).messages, incognito: () => !!more.cloud?.incognito };
+    const turns = kesherdTurns({ enabled: true, target: { url: kesherd!, token: TOKEN }, registry, modelId, cloud, offer: (reason) => void more.offers?.push(reason), ...(more.slowMs ? { slowMs: more.slowMs } : {}) });
+    if (more.here) return void assert.equal(turns, undefined);
     assert.ok(turns);
     return { ...turns, start: async (spec: Parameters<typeof turns.start>[0]) => {
       const link = await turns.start(spec);
@@ -110,7 +125,7 @@ async function converse(kesherd: string | undefined, decisions: Array<"allow" | 
   session.send("Read a.txt and write b.txt.");
   await done;
   model.close();
-  if (kesherd) assert.equal(delegated, 1, "the turn ran in kesherd");
+  if (kesherd) assert.equal(delegated, more.here || more.refused ? 0 : 1, more.here ? "the turn stayed in the app" : "the turn ran in kesherd");
   // What differs by nature: times, and ids made for the run.
   const ids = new Map<string, string>();
   const plain = (v: unknown): unknown =>
@@ -122,7 +137,7 @@ async function converse(kesherd: string | undefined, decisions: Array<"allow" | 
       }
       return x;
     });
-  return { events: plain(session.events) as unknown[], messages: plain(session.messages) as unknown[], bodies: plain(model.bodies) as unknown[], gate, ran, asked };
+  return { events: plain(session.events) as unknown[], messages: plain(session.messages) as unknown[], bodies: plain(model.bodies) as unknown[], byApp: model.byApp, gate, ran, asked };
 }
 
 test("a turn in kesherd is only for a model server on this computer", () => {
@@ -158,9 +173,9 @@ test("a chat turn run by kesherd equals the app's own, approvals included", { sk
 });
 
 /** A started kesherd's address; stopped with the test. */
-async function kesherd(t: TestContext): Promise<{ url: string; kill(): void }> {
+async function kesherd(t: TestContext, args: string[] = []): Promise<{ url: string; kill(): void }> {
   const port = await freePort();
-  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port), ...args], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
   t.after(() => void child.kill());
   const url = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 50; i++) {
@@ -169,6 +184,49 @@ async function kesherd(t: TestContext): Promise<{ url: string; kill(): void }> {
   }
   return { url, kill: () => void child.kill("SIGKILL") };
 }
+
+test("a cloud model's turn run by kesherd equals the app's own, and guarded text never leaves", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const app = await mkdtemp(join(tmpdir(), "kesher-turns-"));
+  await mkdir(join(app, "kesherd"));
+  t.after(() => rm(app, { recursive: true, force: true }));
+  t.after(() => setPrivacyGuard(undefined));
+  const { url } = await kesherd(t, ["--data-dir", join(app, "kesherd")]);
+  // Made here, so that no file holds anything that looks like a key.
+  const key = ["sk", "proj", "Zx81Qm2Lk93Hd7Tq0Wv5Bn6Yc4Rf1Ga8Ue"].join("-");
+  const secret = `mail dana.levi@${"acme-corp"}.co with ${key}`;
+  const sent = (r: Ran) => JSON.stringify(r.bodies);
+  for (const mode of ["ask", "block-training-providers"] as const) {
+    setPrivacyGuard(() => ({ mode, neverSend: [] }));
+    const own = await converse(undefined, ["allow", "deny"], { cloud: { app }, secret });
+    const there = await converse(url, ["allow", "deny"], { cloud: { app }, secret });
+    for (const run of [own, there]) assert.ok(!sent(run).includes(key) && !sent(run).includes("dana.levi"), `${mode}: the secret left`);
+    assert.deepEqual(there.bodies, own.bodies, mode);
+    assert.ok(there.byApp.every((app) => !app) && own.byApp.every(Boolean), "kesherd made the calls");
+    assert.deepEqual(there.events, own.events, mode);
+    assert.deepEqual(there.messages, own.messages, mode);
+    assert.deepEqual(there.ran, own.ran, mode);
+    // Hidden and sent on, or (blocked) nothing after the first call, which held no secret.
+    assert.equal(there.bodies.length, mode === "ask" ? SCRIPT.length : 1, mode);
+    if (mode === "ask") assert.ok(sent(there).includes("[key hidden]"));
+  }
+  // A private chat is not run there at all.
+  setPrivacyGuard(() => ({ mode: "ask", neverSend: [] }));
+  const own = await converse(undefined, ["allow", "deny"], { cloud: { app, incognito: true } });
+  const there = await converse(url, ["allow", "deny"], { cloud: { app, incognito: true }, here: true });
+  assert.deepEqual(there.events, own.events);
+  assert.deepEqual(there.bodies, own.bodies);
+});
+
+test("a cloud turn kesherd cannot ask (no such connection in the settings) is run by the app", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const { url } = await kesherd(t);
+  const app = await mkdtemp(join(tmpdir(), "kesher-turns-"));
+  t.after(() => rm(app, { recursive: true, force: true }));
+  const own = await converse(undefined, ["allow", "deny"], { cloud: { app } });
+  // Started without the app's folder, kesherd takes no address from anywhere else.
+  const there = await converse(url, ["allow", "deny"], { cloud: { app }, refused: true });
+  assert.deepEqual(there.events, own.events);
+  assert.deepEqual(there.bodies, own.bodies);
+});
 
 test("short answers in kesherd: the sentence before the first tool, as in the app", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const { url } = await kesherd(t);

@@ -384,10 +384,11 @@ export interface KesherdRuns {
 }
 
 /**
- * `POST /v1/turns`. Starts a chat's turn whose loop runs in kesherd with a local model (stage D): {"port" (the
- * engine's, on this computer only), "localhost"?, "apiKey"?, "maxSteps", "finalStepReport"?, "shortAnswers"?,
- * "sendFiles"?, "manySteps"?, "tools" (names)}. It takes no path and no command: every tool call is handed back to the
- * app, which runs it with its own rules and approvals. 8 turns at once (429).
+ * `POST /v1/turns`. Starts a chat's turn whose loop runs in kesherd (stage D): {"port" (a local engine's, on this
+ * computer only), "localhost"?, "apiKey"?, or instead "cloud" (a connection's id; its address is read from the app's
+ * settings, 409 for one kesherd cannot ask), "maxSteps", "finalStepReport"?, "shortAnswers"?, "sendFiles"?,
+ * "manySteps"?, "tools" (names)}. It takes no path and no command: every tool call is handed back to the app, which
+ * runs it with its own rules and approvals. 8 turns at once (429).
  */
 export interface KesherdTurnsStart {
   turn: number;

@@ -44,6 +44,8 @@ export class OpenAICompatibleProvider implements Provider {
   readonly capabilities = { chat: true, tools: true };
   private readonly baseUrl: string;
   private readonly headers: Record<string, string>;
+  /** The connection's settings add headers. */
+  private readonly ownHeaders: boolean;
   /** Whether chats carry `x-opencode-session` (OpenCode's own endpoints). */
   private readonly sessionHeader: boolean;
   /** Whether the connection has a key (it is never kept outside {@link headers}). */
@@ -56,6 +58,21 @@ export class OpenAICompatibleProvider implements Provider {
   private readonly geminiKey?: string;
   /** Set only on a Gemini API connection with a key: Google Search grounding (see {@link Provider.webSearch}). */
   readonly webSearch?: (query: string, signal?: AbortSignal) => Promise<GroundedHit[]>;
+
+  /**
+   * The key of a cloud connection with no headers of its own (design D5: kesherd may then send its chat turns, with
+   * the address it reads from the settings). Undefined for any other connection.
+   */
+  cloudEndpoint(): { apiKey?: string } | undefined {
+    if (this.location !== "cloud" || this.llamaCpp || this.ownHeaders) return undefined;
+    const { authorization } = this.headers;
+    return authorization?.startsWith("Bearer ") ? { apiKey: authorization.slice("Bearer ".length) } : {};
+  }
+
+  /** A call made outside this provider was answered: the key is not refused. */
+  answeredOk(): void {
+    if (this.hasKey) keyRefusals.clear(this.id);
+  }
 
   /**
    * The server's port and key (llama.cpp: its slots too), for a model server on this computer at
@@ -93,6 +110,7 @@ export class OpenAICompatibleProvider implements Provider {
       this.webSearch = (query, signal) => this.googleSearch(query, signal);
     }
     this.hasKey = !!config.apiKey;
+    this.ownHeaders = Object.keys((config.options?.headers as Record<string, string> | undefined) ?? {}).length > 0;
     // A connection saved again (maybe with a new key) starts without the old refusal.
     keyRefusals.clear(this.id);
     this.headers = {

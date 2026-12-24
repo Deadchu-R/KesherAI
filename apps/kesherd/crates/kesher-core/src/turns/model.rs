@@ -40,8 +40,24 @@ pub struct LocalModel<'a> {
     pub delta: &'a dyn Fn(&str),
 }
 
+/// The app's request of the step with what the loop asks of this call.
+pub(super) fn asked(template: &Mutex<Option<Template>>, request: &ModelRequest) -> Result<ToolChatRequest, String> {
+    let template = template.lock().unwrap_or_else(PoisonError::into_inner).clone().ok_or("no request was given")?;
+    let mut asked = match template.bare {
+        Some(bare) if request.tools.is_empty() => bare,
+        _ => template.request,
+    };
+    asked.messages = request.messages.clone();
+    asked.tools = request.tools.clone();
+    asked.json_schema = request.json_schema.clone();
+    asked.max_tokens = request.max_tokens.or(asked.max_tokens);
+    asked.thinking_budget = request.thinking_budget.or(asked.thinking_budget);
+    asked.temperature = request.temperature.or(asked.temperature);
+    Ok(asked)
+}
+
 /// An id for a call the server gave none: nine letters and digits, as the strictest provider asks.
-fn new_id() -> String {
+pub(super) fn new_id() -> String {
     let mut x = RandomState::new().build_hasher().finish();
     (0..9)
         .map(|_| {
@@ -57,19 +73,10 @@ const LIMITS: Limits = Limits { timeout: Duration::from_secs(3600), max: 64 * 10
 
 impl ModelTurn for LocalModel<'_> {
     fn turn(&mut self, request: &ModelRequest, stop: &AtomicBool, on_text: &mut dyn FnMut(&str)) -> Result<ModelReply, String> {
-        let template = self.template.lock().unwrap_or_else(PoisonError::into_inner).clone().ok_or("no request was given")?;
-        let mut asked = match template.bare {
-            Some(bare) if request.tools.is_empty() => bare,
-            _ => template.request,
-        };
-        asked.messages = request.messages.clone();
-        asked.tools = request.tools.clone();
-        asked.json_schema = request.json_schema.clone();
-        asked.max_tokens = request.max_tokens.or(asked.max_tokens);
-        asked.thinking_budget = request.thinking_budget.or(asked.thinking_budget);
-        asked.temperature = request.temperature.or(asked.temperature);
-        let body = tool_body(&asked, template.llama);
-        let held = constrained(&asked, template.llama.is_some()).then(|| asked.json_schema.as_ref().map(|s| s.name.clone())).flatten();
+        let llama = self.template.lock().unwrap_or_else(PoisonError::into_inner).as_ref().and_then(|t| t.llama);
+        let asked = asked(&self.template, request)?;
+        let body = tool_body(&asked, llama);
+        let held = constrained(&asked, llama.is_some()).then(|| asked.json_schema.as_ref().map(|s| s.name.clone())).flatten();
         let host = if self.localhost { "localhost" } else { "127.0.0.1" };
         let server = Loopback::parse(&format!("http://{host}:{}", self.port))?;
         let auth = self.key.as_ref().map(|k| format!("Bearer {k}"));
