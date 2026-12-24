@@ -95,6 +95,28 @@ fn plain(event: &Value) -> Value {
     Value::Obj(members.iter().filter_map(keep).collect())
 }
 
+/// Numbers the given-out call ids in order of appearance, as the fixture does (events first, then messages).
+fn numbered(v: &Value, fresh: &mut Vec<String>) -> Value {
+    match v {
+        Value::Arr(a) => Value::Arr(a.iter().map(|v| numbered(v, fresh)).collect()),
+        Value::Obj(members) => Value::Obj(
+            members
+                .iter()
+                .map(|(k, v)| {
+                    let id = v.as_str().filter(|s| matches!(k.as_str(), "id" | "callId" | "toolCallId") && s.len() == 9 && s.bytes().all(|b| b.is_ascii_alphanumeric()));
+                    let Some(id) = id else { return (k.clone(), numbered(v, fresh)) };
+                    let n = fresh.iter().position(|f| f == id).unwrap_or_else(|| {
+                        fresh.push(id.to_string());
+                        fresh.len() - 1
+                    });
+                    (k.clone(), Value::text(format!("new{}", n + 1)))
+                })
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
 fn list(v: Option<&Value>) -> Vec<Value> {
     match v {
         Some(Value::Arr(a)) => a.clone(),
@@ -140,14 +162,15 @@ fn same_as_typescript() {
             run_with(&mut chat, &mut model, &TOOLS, limits, options, &mut Vec::new, &AtomicBool::new(false));
             chat.messages
         };
-        let told: Vec<Value> = sink.0.iter().map(|e| plain(&e.to_value())).collect();
+        let mut fresh = Vec::new();
+        let told: Vec<Value> = sink.0.iter().map(|e| numbered(&plain(&e.to_value()), &mut fresh)).collect();
         let wanted: Vec<Value> = list(out.get("events")).iter().map(plain).collect();
         for (i, (a, b)) in told.iter().zip(&wanted).enumerate() {
             assert_eq!(a.write(), b.write(), "{name}: event {i}");
         }
         assert_eq!(told.len(), wanted.len(), "{name}: events");
         // What is sent carries the date; what is kept does not.
-        let got: Vec<String> = messages.iter().map(|m| m.to_value().write()).collect();
+        let got: Vec<String> = messages.iter().map(|m| numbered(&m.to_value(), &mut fresh).write()).collect();
         let want: Vec<String> = list(out.get("messages")).iter().map(|m| AgentMessage::from_value(m).unwrap().to_value().write()).collect();
         assert_eq!(got, want, "{name}: messages of {line}");
         // The TypeScript counts its system message.

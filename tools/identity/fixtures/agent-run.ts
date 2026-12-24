@@ -34,6 +34,8 @@ const scenarios: Array<{ name: string; mode: string; text: string; replies: any[
   { name: "gate hands over", mode: "ask", text: "hi", gate: { tools: ["peek"], replies: [turn("I change it", [call("1", "poke", { path: "a" })])] }, replies: [turn("the main model")] },
   { name: "open steps", mode: "ask", text: "do it", short: true, replies: [turn("Starting.", [call("1", "todo", { items: [{ title: "one" }, { title: " two  words ", state: "doing" }] })]), turn("Reading.", [call("2", "peek", { path: "a" })]), turn("All done."), turn("Marking.", [call("3", "todo", { set: [{ id: "1", state: "done" }, { id: "2", status: "completed" }] })]), turn("Done now.")] },
   { name: "bad todo", mode: "ask", text: "do it", replies: [turn("", [call("1", "todo", { items: "x" })]), turn("", [call("2", "todo", { set: { id: "9", state: "done" } })]), turn("", [call("3", "todo", {})]), turn("", [call("4", "todo", { items: [{}] })]), turn("done")] },
+  // GhostCLI numbers each answer's calls from call_0: a used id gets a new one (call-ids.ts).
+  { name: "reused ids", mode: "ask", text: "go", replies: [turn("", [call("call_0", "peek", { path: "a" })]), turn("", [call("call_0", "peek", { path: "b" }), call("call_1", "peek", { path: "c" }), call("call_1", "peek", { path: "d" })]), turn("done")] },
   { name: "asks permission", mode: "ask", text: "please change the file", short: true, replies: [turn("Should I change it now?"), turn("Changed.")] },
 ];
 
@@ -86,7 +88,11 @@ async function main(): Promise<void> {
       return rest;
     });
     const messages = (session as any).messages.map((m: any) => ({ ...m, content: m.content.replace(/\n\n\[KesherAI\] Now: [^\n]*/g, "") }));
-    cases.push({ fn: "run", in: s, out: { events: told, messages, asked } });
+    // A given-out id is random: the new ones are numbered in order of appearance.
+    const fresh = new Map<string, string>();
+    const out = JSON.parse(JSON.stringify({ events: told, messages, asked }), (key, v) =>
+      ["id", "callId", "toolCallId"].includes(key) && typeof v === "string" && /^[a-zA-Z0-9]{9}$/.test(v) ? (fresh.get(v) ?? fresh.set(v, `new${fresh.size + 1}`).get(v)) : v);
+    cases.push({ fn: "run", in: s, out });
   }
   writeGolden("agent-run", cases);
 }

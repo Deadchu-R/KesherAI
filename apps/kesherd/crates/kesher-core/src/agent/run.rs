@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use grep_regex::RegexMatcher;
 
-use super::api::{AgentMessage, ModelReply, ModelRequest, ModelTurn, Role, ToolSpec};
+use super::api::{AgentMessage, ModelReply, ModelRequest, ModelTurn, Role, ToolCall, ToolSpec};
 use super::execute::{failure_key, user, Chat};
 use super::finish::{unfinished, verification_of_run};
 use super::fit::{fit_context, Settings};
@@ -107,6 +107,43 @@ fn request(messages: Vec<AgentMessage>, tools: Vec<ToolSpec>) -> ModelRequest {
 }
 
 /// Whether a server's error says it could not read the model's tool call.
+/// Nine letters and digits for `seed`, the strictest form a provider asks for. It only has to differ from the other
+/// ids of the conversation, so no randomness is needed.
+fn call_id(seed: u64) -> String {
+    const ABC: &[u8; 62] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    // splitmix64
+    let mut x = seed.wrapping_add(0x9e37_79b9_7f4a_7c15);
+    x = (x ^ (x >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+    x = (x ^ (x >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+    x ^= x >> 31;
+    (0..9)
+        .map(|_| {
+            let c = ABC[(x % 62) as usize];
+            x /= 62;
+            char::from(c)
+        })
+        .collect()
+}
+
+/// A new id for every call whose id the conversation already used (`uniqueCallIds`, call-ids.ts): some servers number
+/// each answer's calls from `call_0`, and a repeated id hid results the model still needed.
+fn unique_call_ids(messages: &[AgentMessage], mut calls: Vec<ToolCall>) -> Vec<ToolCall> {
+    if calls.is_empty() {
+        return calls;
+    }
+    let asked = messages.iter().flat_map(|m| m.tool_calls.iter().flatten().map(|c| c.id.as_str()));
+    let mut used: HashSet<String> = asked.chain(messages.iter().filter_map(|m| m.tool_call_id.as_deref())).map(str::to_string).collect();
+    let mut seed = used.len() as u64;
+    for call in &mut calls {
+        while used.contains(&call.id) {
+            call.id = call_id(seed);
+            seed += 1;
+        }
+        used.insert(call.id.clone());
+    }
+    calls
+}
+
 fn broken_format(error: &str) -> bool {
     static BROKEN: OnceLock<RegexMatcher> = OnceLock::new();
     found(BROKEN.get_or_init(|| pattern(r"does not match the expected [0-9A-Za-z_-]+ format|failed to parse (the )?(tool call|model output)", true)), error)
@@ -316,7 +353,8 @@ fn steps(chat: &mut Chat, model: &mut dyn ModelTurn, registry: &[&str], limits: 
             chat.messages.push(user("[KesherAI] You ran out of room while thinking. Do not think any more: answer briefly now, or make the next tool call with short arguments.".to_string()));
             continue;
         }
-        let calls = reply.tool_calls.clone();
+        // One id per call over the whole conversation, whatever the server numbers them (call-ids.ts).
+        let calls = unique_call_ids(&chat.messages, reply.tool_calls.clone());
         if trim(&reply.text).is_empty() && calls.is_empty() && !stopped() {
             if !empty_asked {
                 empty_asked = true;
