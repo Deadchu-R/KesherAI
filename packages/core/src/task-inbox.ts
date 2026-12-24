@@ -462,6 +462,8 @@ const STABLE_PREFIX: readonly string[] = [
   "- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.",
   "- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).",
   "- When the task cannot be done under these rules (it needs an install or the network), do not work around them: end your report with one line starting `NEEDS-OWNER:` that says what is needed.",
+  "- KesherAI itself runs typecheck, lint and the task's check after you. When a check cannot run in your shell (pnpm is missing, a command needs approval), say so in the report and finish normally: that is never a reason for `NEEDS-OWNER:`.",
+  "- A file only for trying something out goes in `.kesher-tmp/` at the top of this folder (git ignores it), never outside this folder. Write the try-out as a node:test file there and run it with `node --test`. When your tools refuse that folder, leave the try-out out and say so.",
   "- No emails, user names, personal paths, keys or tokens in any file.",
   "- docs/REPO_MAP.md is a short map of the repo (folder, purpose, key files): look there before you search wide.",
   "- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice; docs/WORK_LIST.md, HANDOFF.md and RESEARCH_LOG.md are searched for their section, never read whole), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.",
@@ -472,6 +474,24 @@ const STABLE_PREFIX: readonly string[] = [
 
 /** How a held task's note starts; {@link retryable} and the failure classifier look for it. */
 export const OWNER_HELD = "Held for you";
+
+/** A check KesherAI or the pull request's CI runs without the agent (Rust is not one: nothing on the PC runs it after a task). */
+const OWN_CHECK = /\b(?:pnpm|typecheck|type-check|lint|eslint|tsc|test:changed|checks?|test suite|full suite|node --test)\b/i;
+/** What only a person or another rule can give: such a need still holds the task. */
+const REAL_NEED =
+  /\b(?:install|download|internet|sign.?in|log.?in|account|key|licen[cs]e|approv\w*|allow|permission|confirm|decide|choose|merge|enable|provide|mount|register|build|render\w*|boards?|browser|chromium|benchmark|measure\w*|gpu|gguf|model|device|phone|real|live|hardware|unity|unreal|cargo|clippy|rust|fix|change|codex|git|branch|commit|worktree containing|based on)\b/i;
+
+/**
+ * Whether what an agent asked the owner for is only a check that KesherAI runs by itself after the run (20–24.12: 50 tasks
+ * with finished work and green checks waited for the owner because the agent's own shell had no pnpm).
+ *
+ * @param need - The text after `NEEDS-OWNER:`.
+ */
+export function onlyOwnChecks(need: string): boolean {
+  // "make pnpm available / in an environment with pnpm" is the same wish; the command's own words are not other needs.
+  const rest = need.replace(/`[^`]*`/g, (c) => (OWN_CHECK.test(c) && !/\b(?:install|add|cargo|build)\b/i.test(c) ? " pnpm " : c));
+  return OWN_CHECK.test(rest) && !REAL_NEED.test(rest);
+}
 
 /**
  * Why a run could not go on without the owner: the task needs an install or the network, which a task run may not do
@@ -488,7 +508,7 @@ export function ownerHold(report: string | undefined, noChanges: boolean): strin
   if (!need && noChanges && /\b(conflicts? with|forbidden by|not allowed by|against) (the |these )?(run )?rules\b|\brun rules (forbid|prohibit|do not allow|don't allow)/i.test(text)) {
     need = text.split(/(?<=[.!?])\s+|\n/).find((line) => /\b(install|network|internet|download)/i.test(line));
   }
-  if (!need) return undefined;
+  if (!need || onlyOwnChecks(need)) return undefined;
   return `${OWNER_HELD} / ממתינה לך: this needs an install or the network, which a task run may not do. Do that step yourself or in a chat on the PC, then run it again. Needed: ${need.trim().slice(0, 240)}`;
 }
 
@@ -558,6 +578,9 @@ export function checkParts(check: string, allowed: string[]): { run: string[][];
 /** Programs a check part may start with: such a part is a command, never prose (18.12). */
 const COMMAND_WORDS = new Set(["node", "pnpm", "npm", "npx", "yarn", "bun", "deno", "git", "tsc", "eslint", "vitest", "jest", "python", "python3", "py", "pip", "cargo", "go", "dotnet", "make", "cmake", "gradle", "mvn", "powershell", "pwsh", "cmd", "bash", "sh", "rg", "curl", "wget", "rm", "del", "adb", "docker", "ollama", "godot"]);
 
+/** A verb that says what should be true: no command has it as a word of its own ("cargo test -p x passes with tests…"). */
+const RESULT_VERB = /(?:^|\s)(?:passes|pass|fails|exists?|shows?|has|have|is|are|prints|plays|refuses|returns|gives?|uses|parses|works|gets|answers|cannot|must|should)(?=[\s.,;:]|$)/;
+
 /**
  * Whether a check part is a sentence describing what to check rather than a command (18.12: tasks whose check was
  * "A new 0a task added after 200 waiting 16 tasks is next…" or a Hebrew sentence ended "partial" on every executor,
@@ -565,13 +588,15 @@ const COMMAND_WORDS = new Set(["node", "pnpm", "npm", "npx", "yarn", "bun", "den
  * the review read it.
  *
  * @param part - One `&&` part of the check.
- * @returns True for prose: Hebrew (or any non-ASCII) letters, a capitalised first word, or five or more words with
+ * @returns True for prose: a verb that states a result, Hebrew (or any non-ASCII) letters, a capitalised first word, or five or more words with
  * sentence punctuation.
  */
 export function isProseCheck(part: string): boolean {
   const s = part.trim();
   if (!s) return false;
   const words = s.split(/\s+/);
+  // 20–24.12: 15 tasks ended "partial" on checks such as "cargo test -p kesher-core passes with tests mirroring …".
+  if (words.length >= 4 && RESULT_VERB.test(words.slice(1).join(" "))) return true;
   // A part that starts with a program or a script path is a command (a refused one still fails), however long.
   const first = words[0]!;
   if (COMMAND_WORDS.has(first.toLowerCase().replace(/\.(exe|cmd|bat)$/i, "")) || /[\\/]|\.(js|mjs|cjs|ts|ps1|sh|py)$/i.test(first) || first.startsWith("-")) return false;

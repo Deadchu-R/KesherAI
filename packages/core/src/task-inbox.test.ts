@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, pushAllowed, pushRef, resultFileText, routeTask, runCheckOf, stablePrefix, taskFileText, validBranchName, validTaskId } from "./task-inbox.js";
+import { readFile } from "node:fs/promises";
+import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, ownerHold, parseTaskFile, pushAllowed, pushRef, resultFileText, routeTask, runCheckOf, stablePrefix, taskFileText, validBranchName, validTaskId } from "./task-inbox.js";
 
 const FILE = `---
 id: c-20261119-04
@@ -115,6 +116,24 @@ test("inbox: a check written as a sentence is prose, not a refused command (18.1
   // A long command that starts with a program, a script or a flag is still a command, not prose.
   const long = checkParts("node tools/check.js --all files under apps, then compare. && ./run.sh Builds the app, then: tests", INBOX_DEFAULTS.commands);
   assert.deepEqual([long.refused.length, long.prose.length], [2, 0]);
+});
+
+test("inbox: a check that starts with a program or a path but states a result is prose too (24.12)", () => {
+  const said = ["cargo test -p kesher-core passes with tests mirroring the TypeScript cases", "docs/KESHERD.md has a table of ten routes with measured milliseconds", "node:test with a fake server shows one request a second", "openRpcForward refuses a host that is not a paired peer (node:test)"];
+  for (const c of said) assert.deepEqual([checkParts(c, INBOX_DEFAULTS.commands).refused.length, checkParts(c, INBOX_DEFAULTS.commands).prose.length], [0, 1], c);
+  // Real commands outside the list are still refused and still fail the check.
+  for (const c of ["cargo test --locked -p kesher-core", "pnpm -s test:changed", "rm -rf packages/core/dist", "node tools/check.js has.ts"]) assert.equal(checkParts(c, INBOX_DEFAULTS.commands).refused.length, 1, c);
+});
+
+test("inbox: a finished run that only wants KesherAI's own checks is not held for the owner; a real need is (24.12)", () => {
+  const report = (need: string) => `Added six tests.\n\nNEEDS-OWNER: ${need}`;
+  for (const need of ["Run `pnpm -s typecheck && pnpm -s lint && pnpm -s test` where `pnpm` is available.", "Make `pnpm` available and run `pnpm -s typecheck && pnpm -s lint`.", "Run the pnpm checks in an environment with pnpm available."]) assert.equal(ownerHold(report(need), false), undefined, need);
+  for (const need of ["run `pnpm install sharp`, then the checks.", "run `cd apps/kesherd && cargo test`, then `pnpm -s typecheck`.", "Run the pnpm checks and render the boards from a built app.", "approve running `node tools/x.mjs`.", "allow changes under `integrations/unity/**` for this task."]) assert.match(ownerHold(report(need), false) ?? "", /^Held for you/, need);
+});
+
+test("inbox: the prompt names a try-out folder inside the worktree, and git ignores it", async () => {
+  assert.match(stablePrefix(), /\.kesher-tmp\//);
+  assert.match(await readFile(new URL("../../../.gitignore", import.meta.url), "utf8"), /^\.kesher-tmp\/$/m);
 });
 
 test("inbox: the prompt puts the task inside a marked block after KesherAI's rules", () => {
