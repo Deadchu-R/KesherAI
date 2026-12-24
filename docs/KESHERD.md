@@ -752,7 +752,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K69 | 1 | - | queued moves (D2) |
 | K70 | 1.5 | - | editor link (D5): a level, its meshes, live Godot; scene writes (D2) |
 | K71 | 3 | - | LSP and jobs (D5) |
-| K72 | 5 | - | settings (D3), move jobs (D5) |
+| K72 | 4.5 | - | the own model folders' scan of the list runs in kesherd; move jobs (D5) |
 | K73 | 2 | - | processor and light switches moved (D3); programs (D5) |
 | K74 | 5 | - (transfer stays TS) | download list in memory (D5) |
 | K75 | 4 | - | install jobs (D5) |
@@ -762,10 +762,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K79 | 2 | image codecs | - |
 | K101 | 1.5 | - | training jobs (D5) |
 | K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison is moved; the other routes and everything that deletes or writes remain |
-| K81 | 4 | - | part built: the health reading's and the cleaner's folder walks; programs, settings (D3) |
-| K82 | 5 | - | settings (D3), restart the app |
-| K80 | 4 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`); the other drives' walk, the routes and everything that deletes or writes remain |
-| K81 | 4.5 | - | the data drive's setting moved (D3); programs |
+| K81 | 3 | - | part built: the walks of the health reading, the cleaner, the data drive and the Xbox games; the data drive's setting moved (D3); what is left runs programs or deletes |
 | K82 | 4.5 | - | the internet link's settings moved (D3); restart the app |
 | K83 | 6 | - | capture and input stay in the app (D4) |
 | K84 | 5 | - | browser session (D5) |
