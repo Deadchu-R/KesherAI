@@ -8,7 +8,7 @@
  * Every model runs with `-ngl 0`, `--prio -1` and below-normal process priority (children inherit it), optionally
  * pinned to the X3D chip's CCD without the extra cache (`--cpu-range`).
  */
-import { spawn, execFile, type ChildProcess } from "node:child_process";
+import { execFile, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -21,6 +21,7 @@ import { pinRange } from "../cpu-safety.js";
 import { readChatStream } from "../cpu-stream.js";
 import type { GameWatch } from "../game-watch.js";
 import { LlamaEngine, freePort } from "../llamacpp.js";
+import { hostedPids } from "../kesherd-engine.js";
 import { classifyProcs, listLlamaServers, ownProgram, pidAlive, reapOrphans, stopProcessTree, type ProcView } from "../llama-procs.js";
 
 /** The first llama.cpp build taken to have router mode (`--models-preset`); an older one gets one server per role. */
@@ -237,11 +238,7 @@ class RouterBackend implements Backend {
     await writeFile(ini, presetIni(entries), "utf8");
     this.port ??= await freePort();
     this.log = [];
-    const proc = spawn(binary, ["--models-preset", ini, "--models-max", String(CPU_ROLES.length), "--no-models-autoload", "--host", "127.0.0.1", "--port", String(this.port)], {
-      stdio: ["ignore", "pipe", "pipe"],
-      windowsHide: true,
-      env: { ...process.env, LLAMA_API_KEY: this.apiKey },
-    });
+    const proc = await LlamaEngine.program(binary, ["--models-preset", ini, "--models-max", String(CPU_ROLES.length), "--no-models-autoload", "--host", "127.0.0.1", "--port", String(this.port)], { stdio: ["ignore", "pipe", "pipe"], windowsHide: true }, { LLAMA_API_KEY: this.apiKey });
     this.proc = proc;
     // Before any child starts (no autoload): they inherit it.
     lowPriority(proc.pid);
@@ -523,7 +520,7 @@ export async function buildCpuModels(p: {
     const bin = p.binary();
     // Only KesherAI's own llama-server (in its engines folder) is ever stopped by itself as an orphan.
     const ours = ownProgram([p.enginesDir, bin ? dirname(bin) : undefined]);
-    const views = classifyProcs(raw, { selfPid: process.pid, poolPids: backend.pids(), alive: pidAlive, roleOfModel, ours }).map(named);
+    const views = classifyProcs(raw, { selfPid: process.pid, poolPids: backend.pids(), ownPids: hostedPids, alive: pidAlive, roleOfModel, ours }).map(named);
     rss.clear();
     for (const v of views) if (v.owner === "pool" && v.role && v.role !== "router" && (CPU_ROLES as readonly string[]).includes(v.role)) rss.set(v.role as CpuRole, (rss.get(v.role as CpuRole) ?? 0) + v.rssMb);
     const reaped = await reapOrphans(views);
