@@ -8,6 +8,7 @@
  *
  * It needs cargo, and downloads the locked crates when they are not there yet.
  */
+/* global process, console, URL */
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";

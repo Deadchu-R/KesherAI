@@ -573,9 +573,13 @@ With a data directory (`--data-dir <full path>`, else `KESHERD_DATA_DIR`) kesher
 
 ## CI
 `.github/workflows/kesherd.yml` runs `cargo test` and `cargo clippy --all-targets -- -D warnings` in `apps/kesherd`
-on Ubuntu and Windows, only when a file under `apps/kesherd` or that workflow changes. It is a separate workflow, not
-a job in `ci.yml`, because the release waits for all of `ci.yml`. Both runner images have the C compiler that the
-bundled SQLite needs.
+on Ubuntu and Windows, and on Ubuntu a release build with the app's compare tests
+(`packages/core/src/kesherd*.test.ts` with `KESHERD_BIN`, which `ci.yml` skips). It runs when `apps/kesherd`, the app
+code under `packages/`, the licence notices or that workflow change. It is a separate workflow, not a job in `ci.yml`,
+because the release waits for all of `ci.yml`. Both runner images have the C compiler that the bundled SQLite needs.
+
+The installers carry the crates' licences in `kesherd/THIRD_PARTY_NOTICES.txt`; after a change to `Cargo.lock` run
+`node tools/gen-kesherd-notices.mjs` (the workflow checks it).
 
 ## In the installers
 `release.yml` (step "Build the background service (kesherd)") builds it on each release system, Windows x64 and Linux
