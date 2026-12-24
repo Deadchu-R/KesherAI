@@ -739,6 +739,9 @@ declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHER
   - A removal is done, except of a task running here. When something of one side cannot be kept (both changed one
     thing, or a task was removed), both sides are saved in `task-inbox.json.conflict-<time>`.
   - A damaged file is copied to `.damaged-<time>` first; one that cannot be read is not written over.
+- **Reads (K10):** the list, one task, the page's state and a task's field edits (priority, category, "only this",
+  model, undo of a skip) first take another writer's save: a `stat`, and a reread only when the file changed. So the
+  runner shows and edits what is in the file, not an older copy of it. Test: `kesherd-inbox.test.ts`.
 - **Starts (K10, 24.12):** the pumps read the file again before they pick a task, and every
   start of Antigravity, Claude Code, Codex, OpenCode Go, GhostCLI, Gemini code and Gemini research is a claim: under the
   lock the other writer's changes are taken, and only a task that is still there, on the same executor, startable and not
