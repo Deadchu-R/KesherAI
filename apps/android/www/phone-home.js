@@ -190,7 +190,8 @@ export function renderHome(root, d) {
     if (next !== shown) { shown = next; drawOnline(base, status, asks, questions); }
   }
 
-  checking();
+  // Drawn again (the Home tab, or once the model list loaded): what is there stays until the computer answers.
+  if (!root.firstChild) checking();
   void refresh();
   timer = setInterval(() => {
     if (!current()) return;
