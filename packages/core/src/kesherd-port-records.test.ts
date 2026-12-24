@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
+import { DesignProposals } from "./design-proposals.js";
+import { designProposalRoutes } from "./routes/design-proposals.js";
 import { GameCheckpoints } from "./game-checkpoints.js";
 import { askKesherdFor } from "./kesherd-port.js";
 import { gamesRoutes } from "./routes/games.js";
@@ -145,4 +147,25 @@ test("the saved ideas: kesherd's sessions give the app's list", { skip }, async 
   await writeFile(join(root, "broken.json"), "{");
   assert.equal(await ask(), undefined);
   await same(here, there, "/api/ideas");
+});
+
+test("the design proposals: a list over kesherd's texts equals the app's", { skip }, async (t) => {
+  const { dir, app, kesherd } = await setup(t);
+  const root = join(dir, "designs");
+  const design = (id: string, screen: string) => JSON.stringify({ id, title: `עיצוב ${screen}`, screen, state: "waiting", receivedAt: "2026-12-01T00:00:00.000Z", render: "done", notes: "n".repeat(700) }, null, 1);
+  await files(root, {
+    "d-20261201-aaaaaa/proposal.json": design("d-20261201-aaaaaa", "home"),
+    "d-20261201-bbbbbb/proposal.json": design("d-20261201-bbbbbb", "chat"),
+    "d-20261201-cccccc/proposal.json": "{",
+    "d-20261201-dddddd/page.html": "",
+  });
+  const store = () => new DesignProposals({ dir: root } as never);
+  const ask = (dirAsked: string) => askKesherdFor("/api/design-proposals", { ...kesherd(true), paths: { root: dir } } as never, undefined, { method: "POST", body: { dir: dirAsked } });
+  const here = app();
+  const there = app();
+  await designProposalRoutes(here, store());
+  let asked: string | undefined;
+  await designProposalRoutes(there, store(), async (d) => (asked = await ask(d)));
+  await same(here, there, "/api/design-proposals?fields=summary", "/api/design-proposals", "/api/design-proposals?fields=canvas");
+  assert.deepEqual(Object.keys((JSON.parse(asked!) as { texts: object }).texts).length, 3);
 });

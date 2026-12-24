@@ -15,8 +15,9 @@ type Id = { Params: { id: string } };
 /**
  * @param app - Fastify instance.
  * @param store - The design proposals.
+ * @param ask - Asks kesherd for the saved texts of a folder (none: never).
  */
-export async function designProposalRoutes(app: FastifyInstance, store: DesignProposals): Promise<void> {
+export async function designProposalRoutes(app: FastifyInstance, store: DesignProposals, ask?: (dir: string) => Promise<string | undefined>): Promise<void> {
   const fail = (reply: { code(n: number): { send(b: unknown): unknown } }, e: unknown) => {
     // "approved-exists" carries the approved ids, so the card can offer "replace" / "keep both".
     const x = e as { statusCode?: number; code?: unknown; approved?: unknown };
@@ -34,6 +35,8 @@ export async function designProposalRoutes(app: FastifyInstance, store: DesignPr
     const summary = fields !== "f";
     // A new BASE_VERSION (Claude published the design doc) turns the accepted designs published before the list is read.
     await Promise.resolve(store.syncPublished?.()).catch(() => []);
+    // kesherd reads the files before the first list when it is on (docs/KESHERD.md, "The record lists").
+    if (ask) await store.prime(ask);
     const all = await store.list();
     const page = pageOf(all, req.query.offset, req.query.limit);
     const items = fields === "c" ? page.items.map((p) => canvasIndexItem(p, store.queueAhead(p.id), store.heldByGame(p.id))) : summary ? page.items.map(summaryProposal) : page.items;

@@ -462,6 +462,21 @@ export class DesignProposals {
   }
 
   /**
+   * Fills the text cache from kesherd before the first list, so the files are not read one by one here. Only while
+   * nothing is cached, and never over a text this store has read or written meanwhile.
+   *
+   * @param ask - Sends the folder to kesherd; its JSON text, or undefined.
+   */
+  async prime(ask: (dir: string) => Promise<string | undefined>): Promise<void> {
+    if (this.metaText.size) return;
+    const text = await ask(this.deps.dir);
+    if (text === undefined) return;
+    for (const [id, saved] of Object.entries((JSON.parse(text) as { texts: Record<string, string> }).texts)) {
+      if (saved && !this.metaText.has(id)) this.metaText.set(id, saved);
+    }
+  }
+
+  /**
    * Every proposal, newest first.
    *
    * @returns The proposals' metas.
