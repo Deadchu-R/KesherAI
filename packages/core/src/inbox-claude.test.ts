@@ -578,3 +578,20 @@ test("claude: the owner changes a waiting task's paths, only inside the allowed 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("claude: a task added for an idle Claude Code (an @mention) starts at once, with no look of the branch (W8)", async () => {
+  const { root, repo } = await setup([]);
+  const { claude, runs } = fakeClaude();
+  const { inbox } = inboxFor(repo, root, claude, { commands: ["git status"], allowedPaths: ["apps/**"], claude: { askRun: false } });
+  try {
+    await inbox.sync();
+    const t = await inbox.add({ title: "Add a clear button", goal: "Add a Clear all button.", executor: "claude", risk: "low", check: "" });
+    for (let i = 0; i < 600 && !runs.length; i++) await new Promise((r) => setTimeout(r, 50));
+    assert.equal(runs.length, 1, t.id);
+  } finally {
+    await inbox.idle();
+    await inbox.flushCommits();
+    await inbox.idle();
+    rmSync(root, { recursive: true, force: true });
+  }
+});

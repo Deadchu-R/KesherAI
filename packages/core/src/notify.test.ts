@@ -224,13 +224,13 @@ test("ask notifications follow the phone's language: Hebrew by default, English 
   en.close();
 });
 
-test("a waiting note is marked answered, opens the chat, and a stopped run is not called Done", async () => {
+test("a waiting note is marked answered, opens the inbox on that approval, and a stopped run is not called Done", async () => {
   const n = new Notifier(() => ({ ...settings, waitingSeconds: 0, desktop: false }), { fetch: (async () => new Response("")) as unknown as typeof fetch });
   n.onConversationEvent("c9", () => "x", ev({ type: "status", status: "running" }), () => undefined);
   n.onConversationEvent("c9", () => "x", ev({ type: "approval_request", requestId: "r1", name: "run_command", preview: "git status" }), () => undefined);
   await new Promise((r) => setTimeout(r, 30));
   const waiting = n.sent.find((s) => s.title.startsWith("מחכה לך"))!;
-  assert.equal(waiting.path, "#/c/c9", "the chat, where its card is");
+  assert.equal(waiting.path, "#/inbox?item=r1", "the inbox, on the waiting item (W4)");
   assert.equal(waiting.resolved, undefined);
   n.onConversationEvent("c9", () => "x", ev({ type: "approval_result", requestId: "r1", decision: "allow" }), () => undefined);
   assert.equal(waiting.resolved, "approved");

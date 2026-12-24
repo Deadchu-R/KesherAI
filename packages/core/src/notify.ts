@@ -513,8 +513,9 @@ export class Notifier {
             : askLine("questionBody", lang),
           // The question itself: the step's one-line purpose (a download's size, a command's why), or the asked question.
           question: approval ? `${e.name}: ${e.purpose || e.reason}` : e.question,
-          // The chat itself: its card shows the whole step, in context (as Remote Control and Happy do).
-          path: `#/c/${convId}`,
+          // An approval opens the inbox on that item (Allow / Deny there; W4). A question, and a browser or computer
+          // step, open the chat: its card shows the whole step, in context.
+          path: approval && !control ? `#/inbox?item=${encodeURIComponent(e.requestId)}` : `#/c/${convId}`,
           ref: convId,
           buttons: chatAskButtons(convId, e, this.lang()),
           ...(approval && verdict ? { approval: { taskId: convId, step: e.requestId, verdict } } : {}),

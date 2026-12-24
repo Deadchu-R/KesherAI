@@ -22,7 +22,7 @@ export type InboxTab = "waiting" | "notes" | "screen";
  *
  * @param p.tab - The tab to open (#/watch opens the screen).
  */
-export function InboxPage({ tab: first }: { tab?: InboxTab }) {
+export function InboxPage({ tab: first, item }: { tab?: InboxTab; item?: string }) {
   const [box, refresh] = useInbox(3000);
   const [tab, setTab] = useState<InboxTab>(first ?? "waiting");
   useEffect(() => {
@@ -30,6 +30,11 @@ export function InboxPage({ tab: first }: { tab?: InboxTab }) {
   }, [first]);
   const [busy, setBusy] = useState("");
   const [seen, setSeen] = useState(seenAt);
+  // A notification or an alert opens the page on one approval: it is brought into view and marked, once.
+  const shown = !!item && box.approvals.some((p) => encodeURIComponent(p.requestId) === item);
+  useEffect(() => {
+    if (shown) document.querySelector(".inbox-approval.asked")?.scrollIntoView({ block: "center" });
+  }, [shown, item]);
   const newestNote = box.notes[0]?.at ?? 0;
   // Opening the page reads everything that is there.
   useEffect(() => {
@@ -76,7 +81,7 @@ export function InboxPage({ tab: first }: { tab?: InboxTab }) {
       <WhoWaits mine={box.approvals.length}>
         {box.approvals.length === 0 && <p className="muted">{L("אין מה לאשר כרגע. כשסוכן יחכה לך, זה יופיע כאן ובפעמון.", "Nothing to approve now. When an agent waits for you, it shows here and on the bell.")}</p>}
         {box.approvals.map((p) => (
-          <article key={p.requestId} className="card inbox-approval">
+          <article key={p.requestId} className={`card inbox-approval${encodeURIComponent(p.requestId) === item ? " asked" : ""}`}>
             <div className="row wrap">
               <span className="inbox-src"><span className="waiting-dot" aria-hidden="true" />{p.kind === "self-work" ? L("עבודה עצמית", "Self-work") : L("שיחה", "Chat")}</span>
               {p.kind === "chat" ? <a href={`#/c/${p.conversationId}`} dir="auto"><strong>{p.title || L("שיחה", "Chat")}</strong></a> : <a href="#/self-work" dir="auto"><strong>{L("עבודה עצמית", "Self-work")}</strong></a>}

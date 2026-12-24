@@ -26,7 +26,7 @@ export function TurnStatusLine({ status, local = false, todo }: { status: TurnSt
   const tool = status.tool ? <bdi className="mono" dir="ltr">{status.tool}</bdi> : null;
   const step = status.step > 0 ? <>{L("שלב", "Step")} <bdi dir="ltr">{status.step}</bdi></> : null;
   const what =
-    status.kind === "approval" ? <span className="turn-badge">{L("מחכה לאישור שלך", "Waiting for your approval")}</span>
+    status.kind === "approval" ? <a className="turn-badge" href="#/inbox">{L("מחכה לאישור שלך", "Waiting for your approval")}</a>
     : status.kind === "question" ? L("מחכה לתשובה שלך", "Waiting for your answer")
     : status.kind === "tool" ? <>{step ?? L("מריץ", "Running")}: {tool}</>
     : status.kind === "writing" ? L("כותב", "Writing")

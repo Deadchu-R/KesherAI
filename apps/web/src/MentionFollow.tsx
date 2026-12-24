@@ -63,6 +63,8 @@ export function MentionFollow({ text }: { text: string }) {
       <span className="row wrap" role="list" aria-label={he ? "שלבים" : "Steps"}>
         {FOLLOW_STEPS.map((s, i) => <span key={s} role="listitem" aria-current={i === step ? "step" : undefined} className={i === step ? (failed ? "pill bad" : "pill good") : "pill"}>{words[s]}</span>)}
       </span>
+      {/* Why it has not started yet (waits for Run, its hours, its quota): the task's own note. */}
+      {step === 0 && found.task.note && <span className="muted small" dir="auto">{found.task.note}</span>}
     </a>
   );
 }
