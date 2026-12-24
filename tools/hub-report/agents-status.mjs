@@ -16,7 +16,7 @@ import { pathToFileURL } from "node:url";
 /** The branch and file the PC reads (shared/claude-status.ts has the same names). */
 export const BRANCH = "claude-status";
 export const FILE = "claude/agents.json";
-const MAX = 10;
+const MAX = 30;
 /** Finished entries older than this are dropped on the next write (ms). */
 const KEEP_DONE_MS = 24 * 3_600_000;
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
@@ -39,7 +39,7 @@ export function readAgents(text) {
 
 /**
  * Applies one command to the file's entries: `set` creates the entry (running) or refreshes it, `done`/`fail` end it.
- * Finished entries older than a day go; past 10 entries the oldest finished ones go first, then the oldest running.
+ * Finished entries older than a day go; past 30 entries the oldest finished ones go first, then the oldest running.
  *
  * @param {Array<Record<string, unknown>>} agents - The current entries.
  * @param {{cmd: "set" | "done" | "fail", id: string, title?: string, model?: string, note?: string}} c - The command.

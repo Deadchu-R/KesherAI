@@ -26,12 +26,12 @@ test("done and fail end the entry and keep its title; a restart of a finished id
   assert.equal(applyUpdate([], { cmd: "done", id: "zz" }, T0).agents[0]!.title, "zz");
 });
 
-test("at most 10 entries: finished ones go first, old finished ones go after a day", () => {
+test("at most 30 entries: finished ones go first, old finished ones go after a day", () => {
   let list: Array<Record<string, unknown>> = [];
-  for (let i = 0; i < 10; i++) list = applyUpdate(list, { cmd: "set", id: `a${i}` }, T0 + i).agents;
+  for (let i = 0; i < 30; i++) list = applyUpdate(list, { cmd: "set", id: `a${i}` }, T0 + i).agents;
   list = applyUpdate(list, { cmd: "done", id: "a3" }, T0 + 100).agents;
   list = applyUpdate(list, { cmd: "set", id: "new" }, T0 + 200).agents;
-  assert.equal(list.length, 10);
+  assert.equal(list.length, 30);
   assert.ok(!list.some((a) => a.id === "a3"), "the finished one was dropped");
   assert.ok(list.some((a) => a.id === "new"));
   const later = applyUpdate(applyUpdate([], { cmd: "done", id: "old" }, T0).agents, { cmd: "set", id: "x" }, T0 + 25 * 3_600_000);
