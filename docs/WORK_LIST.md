@@ -281,7 +281,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 23.12 cat 16 [M] K59: live quiz, study plans, Moodle view and timers routes (part built: the study plans' and timers' files). ~3.5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K59.
 - 👤 23.12 cat 16 [S] K60: Moodle connector routes (HTTPS). ~2 h, Claude. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K60.
 - ⬜ 23.12 cat 16 [M] K61: local engine start, stop, load and update routes. ~6 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K61.
-- ⬜ 23.12 cat 16 [M] K62: model suggestion, fit, calibration, benchmark and setup routes. ~5 h, GhostCLI/Codex. After: K30, K29. Files and identity test: docs/KESHERD.md, row K62.
+- ⬜ 23.12 cat 16 [M] K62 (part built: calibration's llama-bench run): model suggestion, fit, calibration, benchmark and setup routes. ~5 h, GhostCLI/Codex. After: K30, K29. Files and identity test: docs/KESHERD.md, row K62.
 - ⬜ 23.12 cat 16 [M] K63: cluster and router setup routes. ~5 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K63.
 - ⬜ 23.12 cat 16 [M] K64: Unreal blueprint and graph routes. ~6 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K64.
 - ⬜ 23.12 cat 16 [M] K65: Unreal play tests, translate and Verse routes. ~4 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K65.

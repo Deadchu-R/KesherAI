@@ -31,6 +31,7 @@ fn accept(req: &Request) -> Reply {
             "storage-walk" => (None, result.map(|r| ("walk", r))),
             "drive-walk" => (None, result.map(|r| ("drives", r))),
             "download" => (None, result.map(|r| ("file", r))),
+            "calibrate-bench" => (None, result.map(|r| ("bench", r))),
             _ => (result, None),
         };
         let mut answer = vec![

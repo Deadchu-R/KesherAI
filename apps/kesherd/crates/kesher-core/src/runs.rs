@@ -86,6 +86,11 @@ impl Control {
         self.stop.load(Ordering::Relaxed) || self.cancelled()
     }
 
+    /// The cancel flag itself, for work that waits on a program.
+    pub fn cancel_flag(&self) -> &AtomicBool {
+        &self.cancel
+    }
+
     /// Says how far the work is.
     pub fn progress(&self, progress: Progress) {
         if let Some(run) = self.runs.lock().runs.iter_mut().find(|r| r.id == self.id) {

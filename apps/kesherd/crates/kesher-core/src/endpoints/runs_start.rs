@@ -3,6 +3,7 @@
 use std::path::Path;
 
 use crate::big_folders;
+use crate::calibrate_bench;
 use crate::disk_index;
 use crate::drive_walk;
 use crate::download::{self, Curl};
@@ -61,6 +62,16 @@ fn start(body: &[u8], app: Option<&Path>) -> (u16, String) {
             (Ok(job), Some(curl)) => RUNS.start("download", move |control| download::run(&job, &curl, control)),
             (Err(message), _) => return (400, error_body(message)),
             (_, None) => return (503, error_body("this system has no curl")),
+        },
+        Some("calibrate-bench") => match calibrate_bench::parse(&body, app) {
+            Ok(job) => match calibrate_bench::claim() {
+                Some(turn) => RUNS.start("calibrate-bench", move |control| {
+                    let _turn = turn;
+                    calibrate_bench::measure(&job, control)
+                }),
+                None => return (429, error_body("a measurement is already at work")),
+            },
+            Err(message) => return (400, error_body(message)),
         },
         _ => return (400, error_body("no such kind of run")),
     };
