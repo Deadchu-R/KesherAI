@@ -234,6 +234,9 @@ export class WhisperEngine {
   private preparing?: Promise<void>;
   private state: { busy?: string; error?: string } = {};
 
+  /** kesherd's reader of GitHub's lists (kesherd-web.ts), set by the server; unset: the app fetches itself. */
+  web?: import("./kesherd-web.js").KesherdWeb;
+
   /**
    * @param dir - Engine folder.
    * @param modelsDir - Where models go.
@@ -342,7 +345,7 @@ export class WhisperEngine {
     this.upgrading ??= (async () => {
       if (!(await this.cpuOnly())) return;
       this.state = { busy: "installing" };
-      const res = await fetch(RELEASES, { headers: { accept: "application/vnd.github+json", "user-agent": "KesherAI" } });
+      const res = (await this.web?.(RELEASES)) ?? (await fetch(RELEASES, { headers: { accept: "application/vnd.github+json", "user-agent": "KesherAI" } }));
       if (!res.ok) throw new Error(`GitHub answered ${res.status} while looking for the speech engine.`);
       const releases = (await res.json()) as Array<{ tag_name: string; draft?: boolean; assets: Array<{ name: string; browser_download_url: string; size: number }> }>;
       let tag = "";
@@ -401,7 +404,7 @@ export class WhisperEngine {
       if (process.platform !== "win32") throw new Error("There is no ready-made whisper.cpp for Linux. Use a cloud speech service (Groq or OpenAI) under Settings → Speech.");
       this.state = { busy: "installing" };
       // The newest release can be published before its files are uploaded: look through the last few.
-      const res = await fetch(RELEASES, { headers: { accept: "application/vnd.github+json", "user-agent": "KesherAI" } });
+      const res = (await this.web?.(RELEASES)) ?? (await fetch(RELEASES, { headers: { accept: "application/vnd.github+json", "user-agent": "KesherAI" } }));
       if (!res.ok) throw new Error(`GitHub answered ${res.status} while looking for the speech engine.`);
       const releases = (await res.json()) as Array<{ tag_name: string; draft?: boolean; assets: Array<{ name: string; browser_download_url: string; size: number }> }>;
       const { nvidia } = await this.gpu().catch(() => ({ nvidia: false }));

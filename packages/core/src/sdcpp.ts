@@ -283,6 +283,9 @@ export class SdEngine {
     return join(this.dir, "last-run.log");
   }
 
+  /** kesherd's reader of GitHub's lists (kesherd-web.ts), set by the server; unset: the app fetches itself. */
+  web?: import("./kesherd-web.js").KesherdWeb;
+
   /**
    * @param dir - Engine folder (inside KesherAI's engines folder).
    * @param modelsDir - Returns KesherAI's models folder.
@@ -437,7 +440,7 @@ export class SdEngine {
       const existing = await findFile(this.dir, exe);
       if (existing) return existing;
       const headers = { accept: "application/vnd.github+json", "user-agent": "KesherAI" };
-      const res = await fetch(`${RELEASES}/latest`, { headers });
+      const res = (await this.web?.(`${RELEASES}/latest`)) ?? (await fetch(`${RELEASES}/latest`, { headers }));
       if (!res.ok) throw new Error(`GitHub answered ${res.status} while looking for the image engine.`);
       const release = (await res.json()) as { tag_name: string; assets: Array<{ name: string; browser_download_url: string; size: number }> };
       const picked = pickSdAssets(release.assets.map((a) => a.name), { platform: process.platform, arch: process.arch, ...(await this.gpu()) });

@@ -10,6 +10,7 @@ import type { KesherServices } from "../services.js";
 import { PluginManifestSchema } from "@kesher/plugin-sdk";
 import { acceptedAll, compareVersions, downloadRelease, loadStoreIndex, unpackVerified, type StoreEntry } from "../plugin-store.js";
 import { changeFromKesherd } from "../kesherd-settings.js";
+import { kesherdWeb } from "../kesherd-web.js";
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -33,6 +34,9 @@ const TYPES: Record<string, string> = {
  * @param s - Services.
  */
 export async function pluginRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
+  /** Public lists and repository facts: kesherd reads them while it is on (the same answers), else the app. */
+  const web = kesherdWeb(s);
+  const read = async (url: string, init: { headers?: Record<string, string>; signal: AbortSignal }) => (await web(url, init)) ?? (await fetch(url, init));
   /** Pages, panels, styles and composer buttons from active plugins. */
   app.get("/api/plugins/ui", async () => ({ ...s.plugins.ui(), filesKey: PLUGIN_FILES_KEY }));
 
@@ -98,7 +102,7 @@ export async function pluginRoutes(app: FastifyInstance, s: KesherServices): Pro
   const storeIndex = () =>
     loadStoreIndex(s.pluginRoots, process.env.KESHER_STORE_INDEX_URL === "off" ? undefined : async () => {
       // KESHER_STORE_INDEX_URL=off keeps the copy shipped with the app (tests, offline use).
-      const r = await fetch("https://raw.githubusercontent.com/Deadchu-R/KesherAI/main/plugins/index.json", { signal: AbortSignal.timeout(8000) });
+      const r = await read("https://raw.githubusercontent.com/Deadchu-R/KesherAI/main/plugins/index.json", { signal: AbortSignal.timeout(8000) });
       if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
       return r.json();
     });
@@ -298,10 +302,10 @@ export async function pluginRoutes(app: FastifyInstance, s: KesherServices): Pro
       official,
     });
     const [officialList, search] = await Promise.all([
-      fetch("https://raw.githubusercontent.com/Deadchu-R/KesherAI/main/community/official.json", { signal: AbortSignal.timeout(8000) })
+      read("https://raw.githubusercontent.com/Deadchu-R/KesherAI/main/community/official.json", { signal: AbortSignal.timeout(8000) })
         .then((r) => (r.ok ? (r.json() as Promise<{ plugins?: string[] }>) : { plugins: [] }))
         .catch(() => ({ plugins: [] as string[] })),
-      fetch("https://api.github.com/search/repositories?q=topic:kesherai-plugin&sort=stars&per_page=60", { headers: gh, signal: AbortSignal.timeout(10_000) })
+      read("https://api.github.com/search/repositories?q=topic:kesherai-plugin&sort=stars&per_page=60", { headers: gh, signal: AbortSignal.timeout(10_000) })
         .then(async (r) => {
           if (!r.ok) throw new Error(`GitHub answered ${r.status}`);
           return ((await r.json()) as { items?: Repo[] }).items ?? [];
@@ -315,7 +319,7 @@ export async function pluginRoutes(app: FastifyInstance, s: KesherServices): Pro
       [...officialRepos].map(async (full) => {
         const found = items.find((r) => r.full_name.toLowerCase() === full);
         if (found) return shape(found, true);
-        const r = await fetch(`https://api.github.com/repos/${full}`, { headers: gh, signal: AbortSignal.timeout(8000) }).then((x) => (x.ok ? (x.json() as Promise<Repo>) : undefined)).catch(() => undefined);
+        const r = await read(`https://api.github.com/repos/${full}`, { headers: gh, signal: AbortSignal.timeout(8000) }).then((x) => (x.ok ? (x.json() as Promise<Repo>) : undefined)).catch(() => undefined);
         return r ? shape(r, true) : undefined;
       }),
     );
@@ -339,9 +343,9 @@ export async function pluginRoutes(app: FastifyInstance, s: KesherServices): Pro
     const gh = { accept: "application/vnd.github+json", "user-agent": "KesherAI" };
     type Repo = { full_name: string; html_url: string; stargazers_count: number; pushed_at: string; created_at: string; license?: { spdx_id?: string } | null; archived?: boolean };
     const [repo, raw, officialList] = await Promise.all([
-      fetch(`https://api.github.com/repos/${owner}/${name}`, { headers: gh, signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? (r.json() as Promise<Repo>) : undefined)).catch(() => undefined),
-      fetch(`https://raw.githubusercontent.com/${owner}/${name}/HEAD/kesher-plugin.json`, { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.text() : undefined)).catch(() => undefined),
-      fetch("https://raw.githubusercontent.com/Deadchu-R/KesherAI/main/community/official.json", { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? (r.json() as Promise<{ plugins?: string[] }>) : { plugins: [] })).catch(() => ({ plugins: [] as string[] })),
+      read(`https://api.github.com/repos/${owner}/${name}`, { headers: gh, signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? (r.json() as Promise<Repo>) : undefined)).catch(() => undefined),
+      read(`https://raw.githubusercontent.com/${owner}/${name}/HEAD/kesher-plugin.json`, { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? r.text() : undefined)).catch(() => undefined),
+      read("https://raw.githubusercontent.com/Deadchu-R/KesherAI/main/community/official.json", { signal: AbortSignal.timeout(8000) }).then((r) => (r.ok ? (r.json() as Promise<{ plugins?: string[] }>) : { plugins: [] })).catch(() => ({ plugins: [] as string[] })),
     ]);
     if (!repo) return reply.code(404).send({ error: "That GitHub repository was not found (or GitHub did not answer)." });
     const parsed = raw ? PluginManifestSchema.safeParse((() => { try { return JSON.parse(raw) as unknown; } catch { return undefined; } })()) : undefined;

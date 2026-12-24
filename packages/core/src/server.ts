@@ -106,6 +106,7 @@ import { HubClient } from "./hub-client.js";
 import { TasksSync } from "./tasks-sync.js";
 import { buildAutonomy, buildTaskInbox, inboxHelpers } from "./server/build-inbox.js";
 import { keepKesherdRoots } from "./kesherd-roots.js";
+import { kesherdWeb } from "./kesherd-web.js";
 import { resolveWorktreesDir, setWorktreesRoot } from "./session-worktrees.js";
 import { buildWatchdog } from "./server/build-watchdog.js";
 import { buildCpuModels } from "./server/build-cpu-pool.js";
@@ -928,6 +929,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       }
     },
   };
+  // Public lists (releases, the account's repositories): through kesherd while it is on (kesherd-web.ts).
+  github.web = updater.web = sd.web = whisper.web = kesherdWeb(services);
   // The stores kesherd can own (docs/KESHERD.md, "D2").
   const kesherdStore = () => ({ enabled: config.kesherd.enabled === true, target: kesherdTarget(config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) });
   memory.useKesherd(kesherdStore);

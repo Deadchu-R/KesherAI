@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { PROMPT_TEMPLATES } from "../prompts.js";
 import { PERSONA_TEMPLATES } from "../personas.js";
+import { kesherdWeb } from "../kesherd-web.js";
 
 /** The shared library in the main repository: prompts, personas and skills checked by the project. */
 const LIBRARY_URL = "https://raw.githubusercontent.com/Deadchu-R/KesherAI/main/community/library.json";
@@ -30,7 +31,10 @@ export async function libraryStoreRoutes(app: FastifyInstance, s: KesherServices
   });
 
   async function load() {
-    const official: Library = await fetch(LIBRARY_URL, { signal: AbortSignal.timeout(8000) })
+    // kesherd reads both while it is on (the same answers), else the app.
+    const web = kesherdWeb(s);
+    const read = async (url: string, init: { headers?: Record<string, string>; signal: AbortSignal }) => (await web(url, init)) ?? (await fetch(url, init));
+    const official: Library = await read(LIBRARY_URL, { signal: AbortSignal.timeout(8000) })
       .then((r) => (r.ok ? (r.json() as Promise<Library>) : Promise.reject(new Error(String(r.status)))))
       .catch(() => ({
         prompts: PROMPT_TEMPLATES,
@@ -38,7 +42,7 @@ export async function libraryStoreRoutes(app: FastifyInstance, s: KesherServices
         skills: ["unity-code-review", "hebrew-writing", "meeting-notes"].map((name) => ({ source: `Deadchu-R/KesherAI/community/skills/${name}`, name, description: "" })),
       }));
     type Repo = { full_name: string; description: string | null; stargazers_count: number; html_url: string; updated_at: string; owner?: { login: string } };
-    const community = await fetch("https://api.github.com/search/repositories?q=topic:kesherai-skill&sort=stars&per_page=50", { headers: { accept: "application/vnd.github+json", "user-agent": "KesherAI" }, signal: AbortSignal.timeout(10_000) })
+    const community = await read("https://api.github.com/search/repositories?q=topic:kesherai-skill&sort=stars&per_page=50", { headers: { accept: "application/vnd.github+json", "user-agent": "KesherAI" }, signal: AbortSignal.timeout(10_000) })
       .then(async (r) => (r.ok ? (((await r.json()) as { items?: Repo[] }).items ?? []) : []))
       .catch(() => [] as Repo[]);
     return {
