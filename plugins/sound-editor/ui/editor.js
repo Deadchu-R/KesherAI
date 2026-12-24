@@ -958,6 +958,7 @@
     $("prPlay").textContent = T("prStop", "■ Stop");
     await ctx.resume();
     src.start();
+    rollSteps.view?.follow(ctx, rollOptions().bpm, () => rollSrc === src);
   };
   /** Keeps the notes as a roll item and starts a chat that opens it as the Piano roll surface (roll.html: side panel, full screen on a phone). */
   $("prChat").onclick = async () => {

@@ -97,6 +97,7 @@
       $("play").textContent = TEXT.stop;
       await ctx.resume();
       s.start();
+      stepsView?.follow(ctx, +$("bpm").value || 100, () => src === s);
     };
     $("quant").onclick = () => { selection.list = []; refreshBar(); notes = quantize(notes, Math.min(len(), 1)); draw(); save(); };
     $("clear").onclick = () => { stop(); selection.list = []; refreshBar(); notes = []; draw(); save(); };

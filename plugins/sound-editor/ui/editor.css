@@ -158,6 +158,7 @@ select { background: var(--well); border: 1px solid var(--line); border-radius: 
 .stepNudge .stepNudgeName { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
 .stepNudge input[type=range] { flex: 1 1 120px; min-width: 0; max-width: 100%; }
 .stepNudge button { min-height: 32px; }
+.stepCell.now { filter: brightness(1.7); box-shadow: 0 0 0 2px var(--ink, #fff); }
 .stepCell.nudged { box-shadow: inset 0 -3px 0 var(--ink, #fff); }
 .stepCell.sel { outline: 2px dashed var(--accent, #8fa2ff); outline-offset: 1px; }
 .stepCell:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }

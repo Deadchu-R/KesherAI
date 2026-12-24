@@ -24,6 +24,12 @@ const inKit = (note) => note >= DRUM_RANGE.low && note <= DRUM_RANGE.high;
 /** The step a note starts on (the nearest sixteenth). */
 export const stepOf = (n) => Math.round(n.at / STEP);
 
+/** The step heard `sec` seconds after the pattern started at `bpm`, or -1 before it and after its `steps` (the tail). */
+export function stepAtTime(sec, bpm, steps) {
+  const step = Math.floor((sec * Math.min(300, Math.max(20, bpm || 120))) / 60 / STEP); // the same limits as synth.js
+  return step >= 0 && step < steps ? step : -1;
+}
+
 /** How many steps the pattern needs: 16 when every hit starts inside the first bar, else 32 (the most the view shows). */
 export function stepsFor(notes) {
   return (notes || []).some((n) => stepOf(n) >= STEP_COUNTS[0]) ? STEP_COUNTS[1] : STEP_COUNTS[0];

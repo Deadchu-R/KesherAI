@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEFAULT_ROWS, NUDGE_MAX, STEP, clearRow, cycleStep, gridOf, nextVel, nudgeOf, nudgeStep, offGrid, stepOf, paintMode, paintSteps, rowVelocity, rowsFor, setRowVelocity, setStep, stepsFor } from "../../../plugins/sound-editor/ui/stepseq.js";
+import { DEFAULT_ROWS, NUDGE_MAX, STEP, clearRow, cycleStep, gridOf, nextVel, nudgeOf, nudgeStep, offGrid, stepOf, paintMode, paintSteps, rowVelocity, rowsFor, setRowVelocity, setStep, stepAtTime, stepsFor } from "../../../plugins/sound-editor/ui/stepseq.js";
 import { parseSteps } from "./roll-tools.js";
 import { cleanNotes } from "../../../plugins/sound-editor/ui/synth.js";
 
@@ -137,4 +137,14 @@ test("nudge pushes a hit early or late inside its own step, and the cell keeps i
   assert.equal(nudgeOf(accent, 38, 4), 0.2);
   assert.equal(nudgeOf(nudgeStep(setStep([], 36, 0, 0.8), 36, 0, -0.4), 36, 0), 0);
   assert.equal(nudgeOf(setStep(notes, 38, 4, 0), 38, 4), 0, "taking the hit away takes the nudge with it");
+});
+
+test("the step heard during play: a sixteenth each, nothing before the start or after the pattern", () => {
+  // 120 bpm: a sixteenth lasts 0.125 s.
+  assert.equal(stepAtTime(0, 120, 16), 0);
+  assert.equal(stepAtTime(0.13, 120, 16), 1);
+  assert.equal(stepAtTime(1.99, 120, 16), 15);
+  assert.equal(stepAtTime(2, 120, 16), -1);
+  assert.equal(stepAtTime(-0.01, 120, 16), -1);
+  assert.equal(stepAtTime(0.13, 9999, 16), 2, "the bpm limits of the synth");
 });
