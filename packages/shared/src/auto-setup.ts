@@ -85,19 +85,6 @@ export function consentChoices(starterGb?: number): number[] {
 }
 
 /**
- * The welcome's consent step: one checkbox to let the starter model download by itself. Shown only when there is a
- * starter and no chat model yet; ticked when the consented size already covers it.
- *
- * @param v - The auto-setup view.
- * @returns The checkbox (`gb`: the size to consent to when ticked), or null when there is nothing to ask.
- */
-export function welcomeConsent(v: Pick<AutoSetupView, "model" | "consentGb" | "starter">): { checked: boolean; gb: number; name: string; sizeGb: number } | null {
-  if (!v.starter || v.model === "have-model" || v.model === "no-starter") return null;
-  const gb = normalizeConsentGb(v.starter.sizeGb);
-  return gb === null ? null : { checked: v.consentGb >= gb, gb, name: v.starter.name, sizeGb: v.starter.sizeGb };
-}
-
-/**
  * Builds the view: what the two habits will do now, in order of what blocks first.
  *
  * @param i - The state of config, hardware and disk.
