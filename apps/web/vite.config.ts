@@ -21,7 +21,7 @@ function firstPaintBrotli(): Plugin {
       order: "post",
       handler(options, bundle) {
         for (const chunk of Object.values(bundle)) {
-          if (chunk.type !== "chunk" || !chunk.isEntry) continue;
+          if (chunk.type !== "chunk" || !(chunk.isEntry || /[\\/]i18n-(he|en)\.ts$/.test(chunk.facadeModuleId ?? ""))) continue;
           for (const file of [chunk.fileName, ...(chunk.viteMetadata?.importedCss ?? [])]) {
             const path = join(options.dir!, file);
             const data = readFileSync(path);
@@ -33,11 +33,33 @@ function firstPaintBrotli(): Plugin {
   };
 }
 
+/**
+ * Names the two language files in index.html, so public/boot-guard.js can ask for the one in use while the entry
+ * script is still on its way (the page's policy allows no inline script).
+ */
+function languagePreload(): Plugin {
+  return {
+    name: "kesher-language-preload",
+    apply: "build",
+    transformIndexHtml: {
+      order: "post",
+      handler(_html, ctx) {
+        const attrs: Record<string, string> = { name: "kesher-strings" };
+        for (const chunk of Object.values(ctx.bundle ?? {})) {
+          const locale = chunk.type === "chunk" ? /[\\/]i18n-(he|en)\.ts$/.exec(chunk.facadeModuleId ?? "")?.[1] : undefined;
+          if (locale) attrs[`data-${locale}`] = `./${chunk.fileName}`;
+        }
+        return [{ tag: "meta", attrs, injectTo: "head" }];
+      },
+    },
+  };
+}
+
 // In development the UI runs on Vite (port 5173) and talks to the core
 // server (port 7420) through this proxy. In production the core server
 // serves the built UI itself, so the same relative URLs work.
 export default defineConfig({
-  plugins: [react(), firstPaintBrotli()],
+  plugins: [react(), languagePreload(), firstPaintBrotli()],
   // "source" makes workspace packages resolve to their TypeScript sources,
   // so editing @kesher/shared reloads the UI without a build step.
   resolve: { conditions: ["source", ...defaultClientConditions] },

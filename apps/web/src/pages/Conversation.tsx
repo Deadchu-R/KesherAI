@@ -55,6 +55,8 @@ import { answerTokens, cachePercent, pinnedCalls } from "../answer-tokens";
 import { SessionEnvBar } from "../CodeEnvironment";
 import { StepsPanel, currentSteps } from "../StepsPanel";
 // The editor and terminal are big; load them only when the IDE panel opens.
+const queueMention = (text: string, skip: readonly string[]) => import("../mention-task").then((m) => m.queueMention(text, skip));
+const MentionFollow = lazy(() => import("../MentionFollow").then((m) => ({ default: m.MentionFollow })));
 const Workspace = lazy(() => import("../ide/Workspace").then((m) => ({ default: m.Workspace })));
 // Panels a chat opens on a tap (not needed for its first paint): the Blueprint graph, the browser, voice mode, the
 // context view and the approvals dialog. Each loads the first time it opens.
@@ -806,6 +808,8 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
     try {
       await api(`/api/conversations/${id}/messages`, { method: "POST", body: { text: `${text}${blueprintContext(bpPath)}${await takeFrameLine(id)}`, ...(web ? { web: true } : {}), ...(steer ? { steer: true } : {}) } });
       void refreshLibrary().catch(() => undefined);
+      // "@claude-code …": the message went to the chat as usual, and a task for that agent joins its line.
+      if (text.includes("@")) void queueMention(text, helpers.agents.map((a) => a.name)).catch((e: Error) => toast(e.message));
     } catch (e) {
       setError((e as Error).message);
       setInput(text);
@@ -1127,6 +1131,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                       return files.length ? <>{body}<AttachmentChips convId={id} files={files} /></> : e.text.replace(GUEST_LABEL, "");
                     })()}
                     {gate.inputs.has(e.seq) && <GateInputToggle text={gate.inputs.get(e.seq)!} />}
+                    {e.text.includes("@") && !GUEST_LABEL.test(e.text) && <Suspense fallback={null}><MentionFollow text={e.text} /></Suspense>}
                     {(() => {
                       // Edited versions of this message (each edit is a branch chat): ‹ n/m › switches in place.
                       const v = messageVersions(conv, e.seq, conversations);
@@ -1432,7 +1437,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
               aria-label={t("messagePlaceholder")}
               onValue={setInput}
               commands={slashCommands}
-              at={{ models: modelOptions.filter((m) => !m.id.startsWith("agent/")).map((m) => ({ id: m.id, name: shortModelName(m.name || m.id) })), onModel: (mid) => void patch({ modelId: mid }), agents: helpers.agents.map((a) => ({ name: a.name, ...(a.description ? { hint: a.description } : a.external ? { hint: L("Antigravity CLI בעותק נפרד, רק כשאתה מפעיל", "Antigravity CLI in its own copy, only when you start it") } : {}) })) }}
+              at={{ members: true, models: modelOptions.filter((m) => !m.id.startsWith("agent/")).map((m) => ({ id: m.id, name: shortModelName(m.name || m.id) })), onModel: (mid) => void patch({ modelId: mid }), agents: helpers.agents.map((a) => ({ name: a.name, ...(a.description ? { hint: a.description } : a.external ? { hint: L("Antigravity CLI בעותק נפרד, רק כשאתה מפעיל", "Antigravity CLI in its own copy, only when you start it") } : {}) })) }}
               onKeyDown={(e) => {
                 // Enter sends (or queues while it answers); Alt+Enter steers the running turn at its next step.
                 if (e.key === "Enter" && !e.shiftKey) {

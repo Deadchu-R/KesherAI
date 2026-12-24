@@ -4,7 +4,7 @@ import { cleanStepEdit, STEP_EDIT_MAX, stepRulesOf, tierOfVerdict, withStepRule,
 import { createHash, randomBytes } from "node:crypto";
 import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { GHOSTCLI_MAX_PARALLEL, FailureWatch, NO_AUTO_ANTIGRAVITY, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, planRescue, rescueAsk, rescueKey, type RescuePlan, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, relayCheapFirst, matchRelayModel, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, pickClaudeModel, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeCostMeasure, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, lineOrder, lineReason, type LineInput, categoryIsGuessed, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
@@ -12,7 +12,8 @@ import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
 import { releaseStaleQuota } from "./quota-release.js";
 import { attentionNote, cleanBuiltNote, inAutonomousWindow, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, type StuckStopRecord, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
-import { replaceFile, uniqueTmp } from "./replace-file.js";
+import { InboxQueueStore } from "./inbox-queue-store.js";
+import { restoredSaved } from "./inbox-saved.js";
 import { BATCH_POLL_MS, BatchRunner, cleanBatchSaved, type BatchSaved } from "./batch-runner.js";
 import type { BatchProvider } from "@kesher/providers";
 import { applyStepRules, checkStepEdit, isEditedStep, stepCommandOf, stepRuleKey, changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
@@ -881,8 +882,12 @@ export class TaskInbox {
   /** Writes to the inbox branch, joined into few commits (commit-batch.ts). */
   private readonly commits: CommitBatcher;
 
+  /** The queue's file, written under its lock over what it holds now (inbox-queue-store.ts). */
+  private readonly store: InboxQueueStore;
+
   /** @param d - What the inbox needs from KesherAI. */
   constructor(private readonly d: TaskInboxDeps) {
+    this.store = new InboxQueueStore(d.file);
     this.commits = new CommitBatcher(
       (message) => this.commitNow(message),
       { quietMs: d.commitBatchMs ?? 0, ...(d.commitBatchMaxMs !== undefined ? { maxWaitMs: d.commitBatchMaxMs } : {}) },
@@ -1718,9 +1723,11 @@ export class TaskInbox {
   private async loadOnce(): Promise<void> {
     this.loaded = true;
     try {
-      const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Saved;
-      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(Array.isArray(raw.stepRules) && raw.stepRules.length ? { stepRules: stepRulesOf(raw.stepRules) } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.ghostcliBusy && [raw.ghostcliBusy.refusals, raw.ghostcliBusy.at, raw.ghostcliBusy.until].every(Number.isFinite) ? { ghostcliBusy: raw.ghostcliBusy } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.geminiChat ? { geminiChat: raw.geminiChat } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.codex ? { codex: raw.codex } : {}), ...(Array.isArray(raw.codexLog) ? { codexLog: raw.codexLog } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(Array.isArray(raw.builtIds) ? { builtIds: raw.builtIds } : {}), ...(raw.idSeq && typeof raw.idSeq.day === "string" && Number.isFinite(raw.idSeq.n) ? { idSeq: raw.idSeq } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}), ...(raw.batch ? { batch: cleanBatchSaved(raw.batch) } : {}) };
-    } catch {
+      const raw = JSON.parse(await this.store.read()) as Saved;
+      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(Array.isArray(raw.stepRules) && raw.stepRules.length ? { stepRules: stepRulesOf(raw.stepRules) } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.ghostcliBusy && [raw.ghostcliBusy.refusals, raw.ghostcliBusy.at, raw.ghostcliBusy.until].every(Number.isFinite) ? { ghostcliBusy: raw.ghostcliBusy } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.geminiChat ? { geminiChat: raw.geminiChat } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.codex ? { codex: raw.codex } : {}), ...(Array.isArray(raw.codexLog) ? { codexLog: raw.codexLog } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(Array.isArray(raw.builtIds) ? { builtIds: raw.builtIds } : {}), ...(raw.idSeq && typeof raw.idSeq.day === "string" && Number.isFinite(raw.idSeq.n) ? { idSeq: raw.idSeq } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}), ...(raw.batch ? { batch: cleanBatchSaved(raw.batch) } : {}), ...restoredSaved(raw, this.now()) };
+    } catch (error) {
+      // A damaged queue file is kept aside: the next save writes over it.
+      if ((error as NodeJS.ErrnoException).code !== "ENOENT") await copyFile(this.d.file, `${this.d.file}.damaged-${Date.now()}`).catch(() => undefined);
       this.saved = { tasks: [], today: { date: "", used: 0 } };
     }
     for (const t of this.saved.tasks) this.changeSig.set(t.id, changeSigOf(t));
@@ -2046,16 +2053,24 @@ export class TaskInbox {
     if (this.nextSave) return this.nextSave;
     const next = this.saving.then(async () => {
       this.nextSave = undefined;
-      // No indent: the file is read by code only, and the indent made it ~15% bigger to build and write (06.12).
-      const body = JSON.stringify(this.saved);
-      await mkdir(dirname(this.d.file), { recursive: true });
-      const tmp = uniqueTmp(this.d.file);
-      await writeFile(tmp, body);
-      await replaceFile(tmp, this.d.file);
+      // Under the file's lock and over its text as it is now: another writer's change is taken, not written over.
+      const merged = await this.store.write(this.saved);
+      if (merged) this.tookOver(merged.taken);
     }).catch(() => undefined);
     this.nextSave = next;
     this.saving = next;
     return next;
+  }
+
+  /** Notes another writer's tasks as they came, so they are not stamped or counted as a change made here. */
+  private tookOver(ids: readonly string[]): void {
+    for (const t of this.saved.tasks) {
+      if (!ids.includes(t.id)) continue;
+      this.changeSig.set(t.id, changeSigOf(t));
+      if (isEnded(t.status) && t.startedAt !== undefined) this.runSeen.set(t.id, t.startedAt);
+      if (t.queuedByUser) this.byHand.add(t.id);
+    }
+    for (const cb of this.listeners) cb();
   }
 
   /** The write that has not started yet (later saves join it), or undefined. */

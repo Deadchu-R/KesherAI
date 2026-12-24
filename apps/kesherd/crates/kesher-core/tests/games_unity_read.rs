@@ -3,6 +3,9 @@
 
 mod golden;
 
+use std::path::Path;
+
+use kesher_core::games::unity_edit::hierarchy_cs;
 use kesher_core::games::unity_read::*;
 use kesher_core::json::Value;
 
@@ -46,4 +49,92 @@ fn the_answers_are_those_of_the_typescript() {
     }
     std::fs::remove_dir_all(dir).unwrap();
     assert!(wrong.is_empty(), "{} differ:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[derive(Default)]
+struct Editor {
+    connected: bool,
+    warm: bool,
+    state: &'static str,
+    calls: Vec<String>,
+}
+
+impl ReadinessHost for Editor {
+    fn allowed(&self, _: &Path) -> bool {
+        true
+    }
+    fn prepare_link(&mut self, _: &Path) -> Result<(), String> {
+        self.calls.push("prepare".into());
+        Ok(())
+    }
+    fn connected(&self, _: &Path) -> bool {
+        self.connected
+    }
+    fn is_warm(&self, _: &Path) -> bool {
+        self.warm
+    }
+    fn connect_open_editor(&mut self, _: &Path) -> Result<(), String> {
+        self.calls.push("attach".into());
+        Ok(())
+    }
+    fn start_warm_editor(&mut self, _: &Path) -> Result<(), String> {
+        self.calls.push("start".into());
+        self.warm = true;
+        Ok(())
+    }
+    fn keep_warm(&mut self, _: &Path) {
+        self.calls.push("keep".into());
+    }
+    fn wait_ready(&mut self, _: &Path, timeout_ms: f64) -> EditorReadiness {
+        self.calls.push(format!("wait {timeout_ms}"));
+        EditorReadiness { state: self.state.to_string(), errors: Vec::new() }
+    }
+}
+
+#[test]
+fn waits_for_the_connected_the_open_or_a_started_editor() {
+    let dir = std::env::temp_dir().join(format!("kesher-unity-wait-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    for folder in ["Assets", "Logs", "Temp"] {
+        std::fs::create_dir_all(dir.join(folder)).unwrap();
+    }
+    let active = Some(dir.as_path());
+    let short = Value::parse(r#"{"timeoutSeconds":2}"#).unwrap();
+
+    let mut editor = Editor { connected: true, state: "ready", ..Editor::default() };
+    assert_eq!(wait_ready(&mut editor, active, &short).unwrap(), "Unity is ready (the connected editor). No compile errors.");
+    assert_eq!(editor.calls, ["prepare", "keep", "wait 5000"]);
+
+    std::fs::write(dir.join("Temp/UnityLockfile"), "").unwrap();
+    let mut editor = Editor { state: "ready", ..Editor::default() };
+    assert_eq!(wait_ready(&mut editor, active, &Value::Null).unwrap(), "Unity is ready (your open Unity Editor). No compile errors.");
+    assert_eq!(editor.calls, ["prepare", "attach", "wait 60000"]);
+    editor.state = "busy";
+    assert!(wait_ready(&mut editor, active, &short).unwrap_err().contains("did not connect within a minute"));
+
+    std::fs::remove_file(dir.join("Temp/UnityLockfile")).unwrap();
+    std::fs::write(dir.join("Logs/kesher-warm.log"), "Assets\\A.cs(2,3): warning CS0168: Unused\r\nAssets/B.cs(01,5): error CS1002: ; expected\r\n").unwrap();
+    let mut editor = Editor { state: "busy", ..Editor::default() };
+    let long = Value::parse(r#"{"timeoutSeconds":3000}"#).unwrap();
+    assert_eq!(
+        wait_ready(&mut editor, active, &long).unwrap(),
+        "Unity (a background editor KesherAI started) did not become ready within 1800 s (state: busy).\nAssets/B.cs(1,5): error CS1002: ; expected\nAssets/A.cs(2,3): warning CS0168: Unused"
+    );
+    assert_eq!(editor.calls, ["prepare", "start", "keep", "wait 1800000"]);
+
+    assert!(wait_ready(&mut editor, None, &Value::Null).unwrap_err().starts_with("No Unity project is chosen"));
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn the_hierarchy_runs_the_typescript_options() {
+    let input = Value::parse(r##"{"action":"hierarchy","depth":22,"filter":" Hero ","root":" #7 "}"##).unwrap();
+    let said = scene_hierarchy(&input, |code| {
+        assert_eq!(code, hierarchy_cs(20.0, "Hero", "#7", 300.0));
+        Ok("x".repeat(8001))
+    })
+    .unwrap();
+    assert!(said.ends_with("… (cut: 1 more characters)"));
+    let save = Value::parse(r#"{"action":"save"}"#).unwrap();
+    assert!(scene_hierarchy(&save, |_| panic!("saving must not run C#")).is_err());
 }

@@ -1,9 +1,13 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
-import { InstallDialog, installSize, type InstallView } from "./chat/InstallOffer";
+import type { InstallView } from "./chat/InstallOffer";
+import { installSize } from "./chat/install-size";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+
+// The window itself loads when something needs installing.
+const InstallDialog = lazy(() => import("./chat/InstallOffer").then((m) => ({ default: m.InstallDialog })));
 
 /** One open request for the Install window, and how its promise ends. */
 interface Ask {
@@ -84,17 +88,19 @@ function InstallAsk({ ask }: { ask: Ask }) {
     }
   };
   return (
-    <InstallDialog
-      info={info}
-      name={name}
-      size={installSize(info)}
-      starting={state === "starting"}
-      error={error}
-      why={ask.why}
-      note={L("אחרי ההתקנה הפעולה ממשיכה לבד.", "When it is installed, what you were doing goes on by itself.")}
-      onInstall={() => void install()}
-      onCancel={() => ask.done(false)}
-      onNavigate={() => ask.done(false)}
-    />
+    <Suspense fallback={null}>
+      <InstallDialog
+        info={info}
+        name={name}
+        size={installSize(info)}
+        starting={state === "starting"}
+        error={error}
+        why={ask.why}
+        note={L("אחרי ההתקנה הפעולה ממשיכה לבד.", "When it is installed, what you were doing goes on by itself.")}
+        onInstall={() => void install()}
+        onCancel={() => ask.done(false)}
+        onNavigate={() => ask.done(false)}
+      />
+    </Suspense>
   );
 }

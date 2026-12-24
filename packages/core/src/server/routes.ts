@@ -246,7 +246,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await studyPlanRoutes(app, services);
   await ideasRoutes(app, services);
   await designRoutes(app, services);
-  if (services.designProposals) await designProposalRoutes(app, services.designProposals);
+  if (services.designProposals) await designProposalRoutes(app, services.designProposals, (dir) => askKesherdFor("/api/design-proposals", services, undefined, { method: "POST", body: { dir } }));
   if (services.geminiBatches) await geminiBatchRoutes(app, services.geminiBatches);
   await canvasRoutes(app, canvases, (convId) => library.summary(convId)?.title, kesherdRead);
   await deckRoutes(app, deckStoreFor(join(paths.root, "decks")), kesherdRead);
@@ -365,6 +365,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
         return found.list;
       },
       dataDir: services.paths.root,
+      fast: (url, folder) => askKesherdFor(url, services, { "x-kesher-folder": folder }, undefined, 10_000),
       unreal: (projectFile, cmd, args) => services.unreal.assetCommand(cmd, args, projectFile),
       checkpoints: services.gameCheckpoints,
       notify: (title, body) => void services.notifier.send({ title, body, path: "#/games?saves=1", tags: ["floppy_disk"], computerOnly: true }).catch(() => undefined),

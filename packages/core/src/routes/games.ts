@@ -4,12 +4,13 @@ import { projectFileInFolder } from "../project-path.js";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import type { KesherServices } from "../services.js";
 import { findGameProjects, type GameProject } from "../game-projects.js";
 import { gameSourceRoutes } from "./game-source.js";
 import { consoleLevel, parseConsole } from "../game-console.js";
-import { HIT_KINDS, projectIndex, searchGameProject, type GameHit, type HitKind } from "../game-index.js";
+import { askKesherdFor } from "../kesherd-port.js";
+import { HIT_KINDS, projectIndex, searchGameProject, type GameSearch, type GameHit, type HitKind } from "../game-index.js";
 import { cloudOnlyCount } from "../unreal-assets.js";
 import { graphDiff, opsSummary, type ClashChoice, type SyncReport } from "../game-sync.js";
 import { sameFolder } from "../unity-cli.js";
@@ -53,6 +54,16 @@ async function readTeamConfig(file: string): Promise<GameDevTeamConfig | null> {
   const config = parseTeamConfig(JSON.parse(raw));
   if (!config) throw new Error("Invalid game-dev team settings.");
   return config;
+}
+
+/** One project's search from kesherd when it is on (it reads every source file), in the app's order; else undefined. */
+async function kesherdSearch(s: KesherServices, root: string, q: string, o: { kind?: HitKind; limit: number }): Promise<GameSearch | undefined> {
+  const url = `/api/games/search?q=${encodeURIComponent(q)}&limit=${o.limit}${o.kind ? `&kind=${o.kind}` : ""}`;
+  const text = await askKesherdFor(url, s, { "x-kesher-folder": root }, undefined, 10_000);
+  if (text === undefined) return undefined;
+  const found = JSON.parse(text) as GameSearch;
+  found.hits.sort((a, b) => b.score - a.score || a.name.length - b.name.length || a.path.localeCompare(b.path));
+  return found;
 }
 
 /**
@@ -427,7 +438,8 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
     } else list = (await found()).slice(0, 8);
     const results: Array<{ engine: GameProject["kind"]; name: string; path: string; hits: GameHit[]; counts: Record<HitKind, number> }> = [];
     for (const p of list) {
-      const r = await searchGameProject(p.path, q, { ...(kind ? { kind } : {}), limit: list.length > 1 ? 20 : 80 });
+      const opts = { ...(kind ? { kind } : {}), limit: list.length > 1 ? 20 : 80 };
+      const r = (await kesherdSearch(s, p.path, q, opts)) ?? (await searchGameProject(p.path, q, opts));
       if (list.length === 1 || r.hits.length) results.push({ engine: p.kind, name: p.name, path: p.path, hits: r.hits, counts: r.counts });
     }
     return { results };
@@ -441,6 +453,13 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
       const p = await findOne(req.query.engine, req.query.project);
       if (!p) return reply.code(400).send({ error: "Choose one of the projects found on this computer." });
       project = p.path;
+    }
+    // kesherd reads and trims the index when it is on (docs/KESHERD.md); anything unusual comes back as undefined.
+    const text = s.config.kesherd?.enabled === true ? await askKesherdFor("/api/games/checkpoints", s, { "x-kesher-folder": s.gameCheckpoints.folder() }) : undefined;
+    if (text !== undefined) {
+      const read = JSON.parse(text) as { checkpoints: Array<{ project: string }>; count: number; bytes: number };
+      const want = project ? resolve(project).toLowerCase() : undefined;
+      return { checkpoints: read.checkpoints.filter((c) => !want || c.project.toLowerCase() === want).reverse().slice(0, 200), bytes: read.bytes, count: read.count, limits: s.config.gameCheckpoints };
     }
     const [list, usage] = await Promise.all([s.gameCheckpoints.list(project), s.gameCheckpoints.usage()]);
     return { checkpoints: list.slice(0, 200).map(cpView), bytes: usage.bytes, count: usage.checkpoints, limits: s.config.gameCheckpoints };

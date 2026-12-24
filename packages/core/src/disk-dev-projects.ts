@@ -3,7 +3,8 @@
  *
  * A folder called `Intermediate`, `node_modules` or `target` is just a name. It becomes a recommendation only when
  * the project it belongs to is really there: a `.uproject` / `.uplugin` next to Unreal's `Intermediate` and `Saved`,
- * a `package.json` next to `node_modules`, a `Cargo.toml` next to `target`. Then the project's git state is read:
+ * a `package.json` next to `node_modules`, a `Cargo.toml` next to `target`, `Assets` and `ProjectSettings` next to
+ * Unity's `Library`. Then the project's git state is read:
  * uncommitted work holds the offer back (it is listed as "waiting", not removed), a clean repo or no repo is offered.
  * The checks run through a small probe, so tests use made-up folders; the real one reads the disk and runs
  * `git status` (limited to the project folder) with fixed arguments (no shell, a timeout, output capped).
@@ -29,6 +30,8 @@ interface DevKind {
   up: number;
   /** File names (lower case) or extensions (starting with ".") that prove the project. */
   markers: string[];
+  /** A name (lower case) that must be there too. */
+  also?: string;
 }
 
 /** Rule id to what proves its project. */
@@ -37,6 +40,7 @@ export const DEV_KINDS: Record<string, DevKind> = {
   "unreal-saved-junk": { up: 2, markers: [".uproject"] },
   "node-modules": { up: 1, markers: ["package.json"] },
   "cargo-target": { up: 1, markers: ["cargo.toml"] },
+  "unity-library": { up: 1, markers: ["projectsettings"], also: "assets" },
 };
 
 /** Why a dev artifact was not offered. */
@@ -81,7 +85,7 @@ export async function checkDevArtifacts(recs: DiskRec[], probe: ProjectProbe, e:
     for (let i = 0; i < kind.up; i++) dir = m.dirname(dir);
     const names = (await list(dir)).map((n) => n.toLowerCase());
     const marker = names.find((n) => kind.markers.some((k) => (k.startsWith(".") ? n.endsWith(k) && n.length > k.length : n === k)));
-    if (!marker) {
+    if (!marker || (kind.also && !names.includes(kind.also))) {
       withheld.push({ path: r.path, ruleId: r.ruleId, reason: "no-project" });
       continue;
     }

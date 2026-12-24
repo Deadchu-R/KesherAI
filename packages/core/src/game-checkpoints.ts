@@ -151,6 +151,11 @@ export class GameCheckpoints {
     return next;
   }
 
+  /** @returns The store's folder now. */
+  folder(): string {
+    return this.dir();
+  }
+
   private async read(): Promise<GameCheckpoint[]> {
     try {
       const list = JSON.parse(await readFile(join(this.dir(), "index.json"), "utf8")) as GameCheckpoint[];

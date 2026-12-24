@@ -45,3 +45,13 @@ test("other recommendations pass untouched, a failing probe means unknown (still
   assert.equal(r.recs.length, 2);
   assert.equal(r.recs[1]!.project?.git, "unknown");
 });
+
+test("a Unity Library is offered only next to Assets and ProjectSettings; another folder of that name is left alone", async () => {
+  const lib = (name: string, part: string) => n(name, 200 * MB, [n("Library", 200 * MB, [n(part, 200 * MB)])]);
+  const t = n("C:\\", 800 * MB, [lib("unity", "PackageCache"), lib("notunity", "Artifacts"), lib("mail", "Messages")]);
+  const recs = recommend({ ...idx, tree: t }, E);
+  assert.deepEqual(recs.map((x) => x.ruleId), ["unity-library", "unity-library"]);
+  const p = probe({ "c:\\unity": ["Assets", "ProjectSettings", "Library"], "c:\\notunity": ["Assets", "Library"] });
+  const r = await checkDevArtifacts(recs, p, E);
+  assert.deepEqual(r.recs.map((x) => [x.path, x.risk, x.action]), [["C:\\unity\\Library", "check", "quarantine"]]);
+});

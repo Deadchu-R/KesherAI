@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type TextareaHTMLAttributes } from "react";
 import { api } from "./api";
-import { fillCommandArgs, fillPromptFields, promptFields, usesCommandArgs, type PromptField } from "@kesher/shared";
+import { fillCommandArgs, fillPromptFields, promptFields, usesCommandArgs, type InboxMember, type PromptField } from "@kesher/shared";
+import { memberStateWords } from "./who-waits-view";
 import { getLocale, he$ } from "./i18n";
 import { loadExtensionSnapshot, promptsFromSnapshot, syncExtensions } from "./extension-sync-cache";
 
@@ -59,6 +60,8 @@ export interface AtOptions {
   onModel?: (id: string) => void;
   /** Sub-agents the lead agent hands the message to (`@name`); picking one writes `@name ` in the box. */
   agents?: Array<{ name: string; hint?: string }>;
+  /** Also offer the task inbox's agents (`/api/inbox/members`): a message that names one queues a task for it. */
+  members?: boolean;
 }
 
 /** A command the chat itself runs (`/compact`, `/fork`…), offered in the `/` menu before the saved prompts. */
@@ -110,9 +113,16 @@ export const PromptTextarea = forwardRef<HTMLTextAreaElement, Props>(function Pr
   useEffect(() => {
     if (atTyped !== undefined && !lists) void loadAtLists().then(setLists);
   }, [atTyped, lists]);
+  // The task inbox's agents with their state, read again each time `@` is typed.
+  const [members, setMembers] = useState<InboxMember[]>([]);
+  const wantMembers = !!at?.members && atTyped !== undefined;
+  useEffect(() => {
+    if (wantMembers) void api<InboxMember[]>("/api/inbox/members").then((m) => setMembers(Array.isArray(m) ? m : []), () => undefined);
+  }, [wantMembers]);
   const without = () => value.replace(/@[^\s@]*$/, "");
   const atItems: AtItem[] = atTyped === undefined || closed ? [] : [
     ...(at?.agents ?? []).map((a) => ({ group: L("סוכנים: הסוכן הראשי מעביר להם", "Agents: the lead agent hands it over"), key: `a:${a.name}`, label: `@${a.name}`, ...(a.hint ? { hint: a.hint } : {}), pick: () => onValue(`${without()}@${a.name} `) })),
+    ...members.filter((m) => !(at?.agents ?? []).some((a) => m.aliases.includes(a.name))).map((m) => ({ group: L("סוכני משימות: נכנס לתור שלהם", "Task agents: queued in their line"), key: `t:${m.id}`, label: `@${m.aliases[0]}`, hint: memberStateWords(m, getLocale() === "he"), pick: () => onValue(`${without()}@${m.aliases[0]} `) })),
     ...(at?.models ?? []).map((m) => ({ group: L("מודלים: הצ׳אט עובר אליו", "Models: the chat switches to it"), key: `m:${m.id}`, label: m.name, pick: () => { onValue(without()); at?.onModel?.(m.id); } })),
     ...(lists?.knowledge ?? []).map((k) => ({ group: L("ידע", "Knowledge"), key: `k:${k.id}`, label: k.name, pick: () => onValue(`${without()}${L("חפש בבסיס הידע", "Search the knowledge base")} "${k.name}": `) })),
     ...(lists?.pages ?? []).map((pg) => ({ group: L("דפים", "Pages"), key: `p:${pg.id}`, label: pg.title ?? pg.name ?? pg.id, pick: async () => {
@@ -120,7 +130,7 @@ export const PromptTextarea = forwardRef<HTMLTextAreaElement, Props>(function Pr
       const text = (page?.content ?? "").slice(0, 6000);
       onValue(`${without()}[${L("דף", "Page")}: ${pg.title ?? pg.name ?? pg.id}]\n${text}${(page?.content?.length ?? 0) > 6000 ? "\n…" : ""}\n`);
     } })),
-  ].filter((x) => !atTyped || x.label.toLowerCase().includes(atTyped)).filter((x, i, all) => all.slice(0, i).filter((y) => y.group === x.group).length < 4);
+  ].filter((x) => !atTyped || x.label.toLowerCase().includes(atTyped)).filter((x, i, all) => all.slice(0, i).filter((y) => y.group === x.group).length < (x.key.startsWith("t:") ? 12 : 4));
   // The chat's own commands first, then the saved prompts (as Open WebUI's and Claude Code's `/` menu).
   const items: Array<{ key: string; command: string; title: string; builtin: boolean; pick: () => void }> = typed === undefined || closed ? [] : [
     ...(commands ?? []).filter((c) => c.command.startsWith(typed)).map((c) => ({ key: `b:${c.command}`, command: c.command, title: c.title, builtin: true, pick: () => onValue(`/${c.command}${c.arg ? " " : ""}`) })),

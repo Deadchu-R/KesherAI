@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { api } from "./api";
 import { App } from "./App";
 import { isGuest } from "./guest-key";
-import { getLocale, setLocale } from "./i18n";
+import { getLocale, loadStrings, setLocale } from "./i18n";
 import { startDesktopView } from "./desktop-view";
 import { afterFirstScreen, holdStartReads } from "./start-gate";
 // The default font (redesign 2026-11): Heebo. Rubik and the others load only when picked in Appearance.
@@ -31,6 +31,8 @@ import { confirmServerLink } from "./server-link-card";
 const GuestApp = lazy(() => import("./GuestApp").then((m) => ({ default: m.GuestApp })));
 
 setLocale(getLocale());
+// Only the language in use is downloaded (i18n.ts): asked first, the first screen waits for it.
+const strings = loadStrings(getLocale());
 refocusAfterDialogs();
 // Pages refresh themselves every few seconds; in a hidden tab (or the phone app in the background)
 // those refreshes wait until it shows again, which saves battery and the computer's work.
@@ -61,8 +63,6 @@ watchVersion(typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : undefined);
 
 // A phone with a mouse lays the page out as the computer does (desktop-view.ts).
 startDesktopView();
-// The boot guard (public/boot-guard.js) shows a Reload note if this line is never reached.
-(window as { __kesherBooted?: boolean }).__kesherBooted = true;
 // The welcome card (and the start screen's ideas) wait for this answer: asked before the page's other ~30 reads,
 // which would otherwise fill the browser's six connections first. Welcome's own call shares it (api-cache.ts).
 if (!isGuest()) void api("/api/onboarding").catch(() => undefined);
@@ -71,22 +71,28 @@ if (!isGuest() && /^(#\/?)?$/.test(location.hash)) holdStartReads();
 // On the phone: the PC's history is copied here by deltas, to read it when the PC is off (history-cache.ts).
 // Its own chunk, after the first screen (the first-paint budget is 400 KB gzip).
 void afterFirstScreen().then(() => import("./history-cache")).then((m) => m.startHistorySync()).catch(() => undefined);
-// As a transition, React builds the first screen in small slices and lets the browser breathe between them,
-// instead of one long task.
-const root = createRoot(document.getElementById("root")!);
-startTransition(() => {
-  root.render(
-    <StrictMode>
-      {/* A guest of a shared project (an invite link, or one who joined) sees only the guest page. */}
-      <PageBoundary page="app">{isGuest() ? <Suspense fallback={<SlowLoading />}><GuestApp /></Suspense> : <App />}</PageBoundary>
-    </StrictMode>,
-  );
+void strings.then(() => {
+  // The boot guard (public/boot-guard.js) shows a Reload note if this line is never reached.
+  (window as { __kesherBooted?: boolean }).__kesherBooted = true;
+  // As a transition, React builds the first screen in small slices and lets the browser breathe between them,
+  // instead of one long task.
+  const root = createRoot(document.getElementById("root")!);
+  startTransition(() => {
+    root.render(
+      <StrictMode>
+        {/* A guest of a shared project (an invite link, or one who joined) sees only the guest page. */}
+        <PageBoundary page="app">{isGuest() ? <Suspense fallback={<SlowLoading />}><GuestApp /></Suspense> : <App />}</PageBoundary>
+      </StrictMode>,
+    );
+  });
 });
 
 // Installable on phones: register the service worker (not during development,
 // where it would fight Vite's hot reload).
 if ("serviceWorker" in navigator && import.meta.env.PROD) {
   addEventListener("load", () => void navigator.serviceWorker.register("./sw.js").catch(() => undefined));
+  // What the start screen does not load is fetched a little after it, so the service worker has it offline too.
+  if (!isGuest()) void navigator.serviceWorker.ready.then(afterFirstScreen).then(() => new Promise((done) => setTimeout(done, 4000))).then(() => import("./offline-parts")).then((m) => m.keepOfflineParts()).catch(() => undefined);
 }
 
 // Inside the Android app: things shared from other apps, and the home-screen widget.

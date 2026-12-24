@@ -404,3 +404,13 @@ export function rowAt(lay, v, stage) {
   if (best >= 0) return best;
   return top > lay.rows[lay.rows.length - 1].y ? lay.rows.length - 1 : 0;
 }
+
+/**
+ * The boards from the latest change to the oldest; on a tie the one added later comes first, boards with no date last.
+ * @template {{iso?: string}} T
+ * @param {T[]} boards The boards, in the order they were added.
+ * @returns {T[]} A new list.
+ */
+export function newestFirst(boards) {
+  return [...boards].reverse().sort((a, b) => (b.iso ?? "").localeCompare(a.iso ?? ""));
+}

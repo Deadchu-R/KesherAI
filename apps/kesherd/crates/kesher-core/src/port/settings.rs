@@ -140,7 +140,7 @@ fn settings(host: &dyn Host) -> Option<Json> {
     matches!(all, Json::Obj(_)).then_some(all)
 }
 
-fn object(pairs: Vec<(&str, Json)>) -> Json {
+pub(super) fn object(pairs: Vec<(&str, Json)>) -> Json {
     Json::Obj(pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 
@@ -276,7 +276,7 @@ fn plugin_dev(host: &dyn Host) -> Option<Response> {
 }
 
 /// A body's fields, only when `JSON.parse` would read them as this reader does (no name twice).
-fn body_of(req: &Request<'_>) -> Option<Json> {
+pub(super) fn body_of(req: &Request<'_>) -> Option<Json> {
     let value = req.json()?;
     let Json::Obj(pairs) = &value else { return None };
     let twice = pairs.iter().enumerate().any(|(i, (key, _))| pairs[..i].iter().any(|(k, _)| k == key));

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { link, mkdir, mkdtemp, rm, symlink, truncate, writeFile } from "node:fs/promises";
+import { link, mkdir, mkdtemp, readFile, rm, symlink, truncate, utimes, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -8,8 +8,9 @@ import { test } from "node:test";
 import { KesherConfigSchema } from "./config.js";
 import { scanBigFolders } from "./big-folders.js";
 import { findDuplicates } from "./disk-dupes.js";
+import { driveFileTag, skipInDriveWalk } from "./drive-scan.js";
 import { buildIndex } from "./disk-index.js";
-import { buildIndexInKesherd, findDuplicatesInKesherd, scanBigFoldersInKesherd, scanComputerInKesherd, walkStorageInKesherd } from "./kesherd-runs.js";
+import { buildIndexInKesherd, findDuplicatesInKesherd, walkDrivesInKesherd, scanBigFoldersInKesherd, scanComputerInKesherd, walkStorageInKesherd } from "./kesherd-runs.js";
 import { scanComputer } from "./model-scan.js";
 import { Storage, userFolders } from "./storage.js";
 import type { KesherServices } from "./services.js";
@@ -50,6 +51,7 @@ test("a run in kesherd: nothing while it is off, and any answer it cannot use le
   assert.equal(await scanBigFoldersInKesherd(services({ enabled: false }), [{ label: "h", path: home }]), undefined);
   assert.equal(await findDuplicatesInKesherd(services({ enabled: false }), [home]), undefined);
   assert.equal(await walkStorageInKesherd(services({ enabled: false }), [{ name: "Desktop", path: home }]), undefined);
+  assert.equal(await walkDrivesInKesherd(services({ enabled: false }), [{ root: home, others: [] }], []), undefined);
   assert.equal(asked, 0);
   for (const bad of [[[429, "{}"]], [[200, "{}"]], [[200, '{"run":1}'], [200, '{"state":"failed","models":[]}']], [[200, '{"run":1}'], [404, "{}"]]] as Array<Array<[number, string]>>) {
     answers = bad;
@@ -76,6 +78,39 @@ test("a run in kesherd: nothing while it is off, and any answer it cannot use le
   asked = 0;
   assert.deepEqual(await scanComputerInKesherd(on, home, {}), []);
   assert.equal(asked, 3);
+});
+
+test("the drive walk's rules are the ones kesherd's walk is held to", async () => {
+  const cases = JSON.parse(await readFile(new URL("../../../apps/kesherd/crates/kesher-core/src/drive-walk-cases.json", import.meta.url), "utf8")) as {
+    skip: Array<{ name: string; depth: number; isDir: boolean; isLink: boolean; windows: boolean; skip: boolean }>;
+    tag: Array<{ dirs: string[]; name: string; days: number; inKesher: boolean; tag: string }>;
+  };
+  for (const c of cases.skip) assert.equal(skipInDriveWalk(c, c.windows ? "win32" : "linux"), c.skip, JSON.stringify(c));
+  for (const c of cases.tag) assert.equal(driveFileTag(c.dirs, c.name, c.days * 86_400_000, c.inKesher) ?? "", c.tag, JSON.stringify(c));
+});
+
+test("a drive walk asked to stop ends early and keeps what kesherd found", async (t) => {
+  const real = globalThis.fetch;
+  const token = process.env.KESHERD_TOKEN;
+  process.env.KESHERD_TOKEN = TOKEN;
+  t.after(() => {
+    globalThis.fetch = real;
+    if (token === undefined) delete process.env.KESHERD_TOKEN;
+    else process.env.KESHERD_TOKEN = token;
+  });
+  const stop = new AbortController();
+  const posted: string[] = [];
+  globalThis.fetch = (async (url: URL, init?: RequestInit) => {
+    if (init?.method === "POST") {
+      posted.push(`${url.pathname} ${String(init.body)}`);
+      return new Response('{"run":3}');
+    }
+    stop.abort();
+    return new Response('{"state":"done","drives":[{"files":[["/mnt/d/a",5,1,"",true,"caches"]],"folders":[["",5]],"partial":true}]}');
+  }) as typeof fetch;
+  const walks = await walkDrivesInKesherd(services({ enabled: true, url: "http://127.0.0.1:9" }), [{ root: join(tmpdir(), "d"), others: [] }], [], stop.signal);
+  assert.equal(posted.at(-1), '/v1/runs/cancel {"run":3,"partial":true}');
+  assert.deepEqual(walks, [{ files: [{ path: "/mnt/d/a", bytes: 5, mtime: 1, top: "", protect: true, tag: "caches" }], folders: new Map([["", 5]]), partial: true }]);
 });
 
 // The identity check against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it).
@@ -170,4 +205,26 @@ test("the model scan: kesherd's run finds what the app's scan finds", { skip: !p
   assert.deepEqual({ ...fromKesherd.result, at: "" }, { ...fromApp.result, at: "" });
   assert.deepEqual(new Map(fromKesherd.files), new Map(fromApp.files));
   assert.deepEqual(fromKesherd.found, fromApp.found);
+
+  // Drives: the cards from kesherd's walk are the cards of the app's own walk (sizes all differ, so the order is set).
+  const disk = join(dir, "disk");
+  await sized(join(disk, "Stuff", "temp", "old.log"), 11);
+  await sized(join(disk, "Stuff", "cache", "c.bin"), 12);
+  await sized(join(disk, "Downloads", "setup.exe"), 13);
+  await sized(join(disk, "shots", "Screenshot 1.png"), 14);
+  await sized(join(disk, "Videos", "big.mkv"), 600 * 1024 * 1024);
+  await sized(join(disk, "game", "package.json"), 15);
+  await sized(join(disk, "kesher", "m.part"), 16);
+  await sized(join(disk, "inner", "other.bin"), 17);
+  const old = new Date(Date.now() - 100 * 86_400_000);
+  for (const p of [join("Stuff", "temp", "old.log"), join("Downloads", "setup.exe"), join("shots", "Screenshot 1.png"), join("kesher", "m.part")]) await utimes(join(disk, p), old, old);
+  const drive = { id: "d", kind: "fixed" as const, root: disk, totalBytes: 1, freeBytes: 1 };
+  const o = { kesherDirs: [join(disk, "kesher")], allRoots: [disk, join(disk, "inner")] };
+  const walks = await walkDrivesInKesherd(s, [{ root: disk, others: [join(disk, "inner")] }], o.kesherDirs);
+  assert.ok(walks);
+  const cardsFromKesherd = await new Storage(person).scanDrivesHere([drive], o, undefined, walks);
+  const cardsFromApp = await new Storage(person).scanDrivesHere([drive], o);
+  assert.equal(cardsFromApp.result[0]!.cards.length, 7);
+  assert.deepEqual(cardsFromKesherd.result, cardsFromApp.result);
+  assert.deepEqual(new Map(cardsFromKesherd.files), new Map(cardsFromApp.files));
 });

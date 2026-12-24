@@ -3,6 +3,7 @@ import { loadSkillBody } from "@kesher/skills";
 import { features } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
+import { askKesherdFor } from "../kesherd-port.js";
 
 /**
  * Skills: list, read, write, install from GitHub (only on this computer)
@@ -16,7 +17,9 @@ export async function skillRoutes(app: FastifyInstance, s: KesherServices): Prom
   const local = async (req: FastifyRequest, reply: FastifyReply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Skills can be installed only on this computer." });
   };
-  app.get("/api/skills", async () => (await s.skills.list()).map(({ dir: _d, ...k }) => k));
+  // kesherd reads the folders when it is on (docs/KESHERD.md, "The record lists").
+  const ask = (roots: string[]) => askKesherdFor("/api/skills", s, undefined, { method: "POST", body: { roots } });
+  app.get("/api/skills", async () => (await s.skills.listFrom(ask)).map(({ dir: _d, ...k }) => k));
   app.get<{ Params: { name: string } }>("/api/skills/:name", async (req, reply) => {
     const skill = (await s.skills.list()).find((k) => k.name === req.params.name);
     if (!skill) return reply.code(404).send({ error: "Skill not found" });

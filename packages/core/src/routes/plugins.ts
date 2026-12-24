@@ -9,6 +9,7 @@ import { extname, join, resolve } from "node:path";
 import type { KesherServices } from "../services.js";
 import { PluginManifestSchema } from "@kesher/plugin-sdk";
 import { acceptedAll, compareVersions, downloadRelease, loadStoreIndex, unpackVerified, type StoreEntry } from "../plugin-store.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -184,8 +185,11 @@ export async function pluginRoutes(app: FastifyInstance, s: KesherServices): Pro
     if (typeof req.body?.enabled !== "boolean") return reply.code(400).send({ error: "Send { enabled: true | false }" });
     // Turning a plugin on lets its code run: only on this computer (turning one off works from anywhere).
     if (req.body.enabled && !isLocalRequest(req)) return reply.code(403).send({ error: "Plugins are turned on at the computer that runs KesherAI." });
-    const prev = s.config.plugins[req.params.id];
-    s.config.plugins[req.params.id] = { enabled: req.body.enabled, settings: prev?.settings ?? {} };
+    const id = req.params.id;
+    const patched = await changeFromKesherd(`/api/plugins/${encodeURIComponent(id)}`, req.body, { plugins: { "*": { enabled: true } } }, s);
+    // A plugin's first switch has no saved values yet.
+    const prev = s.config.plugins[id];
+    s.config.plugins[id] = { enabled: patched ? (prev?.enabled ?? req.body.enabled) : req.body.enabled, settings: prev?.settings ?? {} };
     await s.saveConfig();
     await s.plugins.reload();
     return { ok: true };

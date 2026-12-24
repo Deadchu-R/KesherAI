@@ -1,7 +1,8 @@
 //! The link to the Unreal Editor (K141), the part of unreal-bridge.ts that speaks: the messages to and from the
 //! KesherAI Bridge plugin, the headless editor when Unreal is closed, the stand-in's kept reads and the queue of
 //! waiting changes, in the same files; the queue's sync is in [`super::unreal_sync`]. Blueprint lists and graphs
-//! for the page, new Blueprints and closing are in [`super::unreal_pages`]; not here yet: playing. The socket is the caller's: it gives a transport
+//! for the page, new Blueprints, the page's changes with the editor closed and closing are in [`super::unreal_pages`];
+//! not here yet: playing (a headless test run). The socket is the caller's: it gives a transport
 //! that sends one message and returns the reply. Library only, no endpoint.
 
 use std::fs;
@@ -56,6 +57,8 @@ pub struct UnrealBridge {
     last_file: Option<PathBuf>,
     /// When a Blueprint last changed (ms), 0 before that.
     pub changed_at: f64,
+    /// Changes taken back with Undo while the editor was closed, per project and Blueprint.
+    pub(crate) redo: Vec<(String, Vec<Value>)>,
 }
 
 fn word<'a>(v: &'a Value, key: &str) -> &'a str {
@@ -199,7 +202,7 @@ fn same_path(a: &Path, b: &Path) -> bool {
 impl UnrealBridge {
     /// `dir` keeps saved reads and the queue; `editor` is its name in messages.
     pub fn new(dir: PathBuf, editor: &'static str, id: Box<dyn Fn() -> String>, now: Box<dyn Fn() -> (String, f64)>) -> Self {
-        Self { dir, editor, socket: None, headless: None, id, now, info: None, playing: false, last_project: None, last_file: None, changed_at: 0.0 }
+        Self { dir, editor, socket: None, headless: None, id, now, info: None, playing: false, last_project: None, last_file: None, changed_at: 0.0, redo: Vec::new() }
     }
 
     /// The editor's name in messages.

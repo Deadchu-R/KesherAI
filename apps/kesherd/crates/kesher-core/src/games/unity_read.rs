@@ -1,6 +1,8 @@
 //! Unity's read tools that need only the project's files (K139), as unity-tools.ts and unity-vfx-read.ts answer them:
-//! `unity_list_scripts`, `unity_read_script` and `unity_vfx_read`. Not here yet: the tools that ask the open Editor
-//! (status, console, performance, screenshot, recompile) and unity-fast.ts. Library only, no endpoint.
+//! `unity_list_scripts`, `unity_read_script` and `unity_vfx_read`. Also the hierarchy of `unity_scene`, and
+//! `unity_wait_ready` as unity-fast.ts and unity-fast-tools.ts run it: the app holds the warm editor and its link and
+//! gives them as a [`ReadinessHost`]. The other tools that ask the open Editor are in [`super::unity_live`]. Library
+//! only, no endpoint.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -8,7 +10,9 @@ use std::path::Path;
 
 use super::mesh::maths::round;
 use super::mesh::skin::to_number;
-use super::unity_edit::{length, project_path, text};
+use super::unity_edit::{clamp_int, fold, hierarchy_cs, length, project_path, text};
+use super::unity_fast::ready_text;
+use super::unity_hub::compiler_messages;
 use crate::engines::js::head;
 use crate::json::Value;
 
@@ -16,6 +20,84 @@ const MAX_TEXT: u64 = 300_000;
 const MAX_VFX_BYTES: u64 = 8 * 1024 * 1024;
 const MAX_LIST: usize = 100;
 const MAX_CONTEXTS: usize = 400;
+const MAX_OUT: usize = 8000;
+
+/// The read action of `unity_scene`: the objects of the open scene. `eval` runs C# in the open Editor. Saving a scene
+/// (`action: "save"`) writes, and is not done here.
+pub fn scene_hierarchy(input: &Value, eval: impl FnOnce(&str) -> Result<String, String>) -> Result<String, String> {
+    if input.get("action").and_then(Value::as_str) == Some("save") {
+        return Err("Saving a scene is not one of the read tools.".to_string());
+    }
+    let (root, filter) = (text(input.get("root")), text(input.get("filter")));
+    let code = hierarchy_cs(clamp_int(input.get("depth"), 0.0, 20.0, 4.0), head(filter.trim(), 80), head(root.trim(), 300), 300.0);
+    eval(&code).map(|out| cut(&out, MAX_OUT))
+}
+
+/// An editor's state after a wait, with the compiler's messages (as [`compiler_messages`] makes them).
+pub struct EditorReadiness {
+    pub state: String,
+    pub errors: Vec<Value>,
+}
+
+/// What `unity_wait_ready` needs from the program that holds the editors, their link and their idle timers.
+pub trait ReadinessHost {
+    /// Whether the folder is one of the user's Unity projects.
+    fn allowed(&self, project: &Path) -> bool;
+    /// Starts the link and puts `KesherLink.cs` into the project.
+    fn prepare_link(&mut self, project: &Path) -> Result<(), String>;
+    fn connected(&self, project: &Path) -> bool;
+    /// Whether a background editor started here is running for the project.
+    fn is_warm(&self, project: &Path) -> bool;
+    /// Tells an editor the user has open where to connect.
+    fn connect_open_editor(&mut self, project: &Path) -> Result<(), String>;
+    fn start_warm_editor(&mut self, project: &Path) -> Result<(), String>;
+    /// Starts a background editor's idle time again (nothing when there is none).
+    fn keep_warm(&mut self, project: &Path);
+    fn wait_ready(&mut self, project: &Path, timeout_ms: f64) -> EditorReadiness;
+}
+
+/// `unity_wait_ready`: waits for the editor already connected, the user's open one, or a background one started here.
+pub fn wait_ready(host: &mut impl ReadinessHost, active: Option<&Path>, input: &Value) -> Result<String, String> {
+    let given = input.get("projectPath").and_then(Value::as_str).map(str::trim).filter(|p| !p.is_empty());
+    let project = given.map(Path::new).or(active).filter(|p| !p.as_os_str().is_empty());
+    let project = project.ok_or("No Unity project is chosen: make one with unity_create_project, or ask the user to pick one.")?;
+    let project = fold(&std::path::absolute(project).map_err(|e| e.to_string())?);
+    if !host.allowed(&project) {
+        return Err("That folder is not one of your Unity projects (add it first, or make it with unity_create_project).".to_string());
+    }
+    if !project.join("Assets").exists() {
+        return Err("That is not a Unity project folder (no Assets/).".to_string());
+    }
+    let seconds = match input.get("timeoutSeconds") {
+        Some(Value::Num(n)) => n.parse::<f64>().map_or(600.0, |n| n.clamp(5.0, 1800.0)),
+        _ => 600.0,
+    };
+    let timeout_ms = seconds * 1000.0;
+    host.prepare_link(&project)?;
+    let (how, ready) = if host.connected(&project) {
+        host.keep_warm(&project);
+        ("connected", host.wait_ready(&project, timeout_ms))
+    } else if project.join("Temp").join("UnityLockfile").exists() && !host.is_warm(&project) {
+        host.connect_open_editor(&project)?;
+        let ready = host.wait_ready(&project, timeout_ms.min(60_000.0));
+        if ready.state != "ready" && !host.connected(&project) {
+            return Err("The project looks open in Unity, but its KesherLink did not connect within a minute. Let Unity finish compiling (KesherLink.cs is in Assets/Editor), or close Unity so KesherAI can start its own.".to_string());
+        }
+        ("open-editor", ready)
+    } else {
+        if !host.is_warm(&project) {
+            host.start_warm_editor(&project)?;
+        }
+        host.keep_warm(&project);
+        let mut ready = host.wait_ready(&project, timeout_ms);
+        if ready.state != "ready" && ready.errors.is_empty() {
+            let log = fs::read(project.join("Logs").join("kesher-warm.log")).unwrap_or_default();
+            ready.errors = compiler_messages(&String::from_utf8_lossy(&log), 20);
+        }
+        ("started", ready)
+    };
+    Ok(ready_text(how, &ready.state, seconds, &ready.errors))
+}
 
 fn has_extension(name: &str, list: &[&str]) -> bool {
     name.rsplit_once('.').is_some_and(|(_, e)| list.iter().any(|x| e.eq_ignore_ascii_case(x)))

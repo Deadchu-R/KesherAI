@@ -123,6 +123,15 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   "app-updates": { fromResult: (tool, ok, _output, extra) => statusFromResult("app-updates", tool, ok, extra) },
   "autonomy-budget": { fromResult: (tool, ok, _output, extra) => statusFromResult("autonomy-budget", tool, ok, extra) },
   "light-jobs": { fromResult: (tool, ok, _output, extra) => statusFromResult("light-jobs", tool, ok, extra) },
+  "figma-comments": {
+    fromResult: (tool, ok, _output, extra) => {
+      if (tool !== "figma_comments" || !ok || extra?.surface?.kind !== "figma-comments") return undefined;
+      const d = extra.surface.data as { at?: unknown; link?: unknown };
+      return { kind: "figma-comments", id: `figma-comments-${Number(d.at) || 0}`, title: "Figma comments", data: typeof d.link === "string" ? d.link : "" };
+    },
+  },
+  "moe-models": { fromResult: (tool, ok, _output, extra) => (tool === "moe_models_status" && ok && extra?.surface?.kind === "moe-models" ? { kind: "moe-models", id: `moe-models-${Number((extra.surface.data as { at?: unknown }).at) || 0}`, title: "Big MoE models" } : undefined) },
+  "who-waits": { fromResult: (tool, ok, _output, extra) => (tool === "who_waits" && ok && extra?.surface?.kind === "who-waits" ? { kind: "who-waits", id: `who-waits-${Number((extra.surface.data as { at?: unknown }).at) || 0}`, title: "Who waits on whom" } : undefined) },
   sites: { fromResult: (tool, ok, _output, extra) => statusFromResult("sites", tool, ok, extra) },
   "step-permissions": { fromResult: (tool, ok, _output, extra) => statusFromResult("step-permissions", tool, ok, extra) },
   "task-sensitivity": { fromResult: (tool, ok, _output, extra) => statusFromResult("task-sensitivity", tool, ok, extra) },

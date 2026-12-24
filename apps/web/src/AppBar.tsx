@@ -9,11 +9,11 @@ import { categoryStyle } from "./category-hue";
 import { LeadBadge } from "./LeadBadge";
 import { desktop } from "./library";
 import { api, appHome, disconnectComputer, isRemote } from "./api";
-import { getLocale, setLocale, t } from "./i18n";
+import { getLocale, switchLocale, t } from "./i18n";
 import { ComputerHub } from "./ComputerHub";
 import { ComputerTabs } from "./ComputerTabs";
 import { reconnect } from "./Reconnect";
-import { InboxBell } from "./pages/InboxPage";
+import { InboxBell } from "./pages/InboxBell";
 import { DesignAssistant } from "./DesignAssistant";
 import { UpdateButton } from "./UpdateButton";
 import { SidebarEdit } from "./SidebarEdit";
@@ -118,7 +118,7 @@ export function AppBar({ hash, online, sidebarOpen, onSidebar, onLocale }: { has
           <MenuItem icon="⚙" href="#/settings">{appHome() || isRemote() ? (getLocale() === "he" ? "הגדרות המחשב" : "PC settings") : t("settings")}</MenuItem>
           {(appHome() || isRemote()) && <MenuItem icon="❤" href="#/health">{getLocale() === "he" ? "בריאות" : "Health"}</MenuItem>}
           <MenuSeparator />
-          <MenuItem icon="🌐" onSelect={() => { setLocale(getLocale() === "he" ? "en" : "he"); onLocale(); }}>{t("language")}</MenuItem>
+          <MenuItem icon="🌐" onSelect={() => { void switchLocale(getLocale() === "he" ? "en" : "he").then(onLocale); }}>{t("language")}</MenuItem>
           {/* A phone: the computer's layout (on by itself while a mouse is connected), or back to the phone's. */}
           {canChooseView() && <MenuItem icon={computerView() ? "📱" : "🖥"} onSelect={() => setViewChoice(computerView() ? "phone" : "computer")}>{computerView() ? (getLocale() === "he" ? "תצוגת טלפון" : "Phone view") : getLocale() === "he" ? "תצוגת מחשב" : "Computer view"}</MenuItem>}
           {canChooseView() && viewChoice() !== "auto" && <MenuItem icon="🖱" onSelect={() => setViewChoice("auto")}>{getLocale() === "he" ? "לפי העכבר (אוטומטי)" : "By the mouse (automatic)"}</MenuItem>}

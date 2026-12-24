@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import { Annotator, type Annotated } from "./Annotator";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import type { Annotated } from "./Annotator";
 import { api, withToken } from "./api";
 import { changeRequestText, type ChangeEngine } from "./chat/change-request";
 import { getLocale, he$, t } from "./i18n";
 import { SheetHandle } from "./SheetHandle";
 import { createConversation } from "./library";
 import { uploadToConversation } from "./phone";
+
+/** The drawing window loads when a picture is marked. */
+const Annotator = lazy(() => import("./Annotator").then((m) => ({ default: m.Annotator })));
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -123,7 +126,7 @@ export function DrawChange({ project, src, onClose }: { project?: GameRef; src?:
       </div>
     );
   // 2. Mark it up.
-  if (!marked) return <Annotator src={shot.url} doneLabel={L("הבא", "Next")} onDone={marksDone} />;
+  if (!marked) return <Suspense fallback={null}><Annotator src={shot.url} doneLabel={L("הבא", "Next")} onDone={marksDone} /></Suspense>;
   // 3. A few words, the project, and send.
   return (
     <div className="hsheet-wrap" onClick={busy ? undefined : onClose}>

@@ -3,7 +3,7 @@ import { GpuCheck } from "../GpuCheck";
 import { loadReasonText, type LoadReason } from "../load-reason";
 import { ComfyOnlyKind, ModelKindCard } from "../ModelKinds";
 import { ComfySection } from "../ComfySection";
-import { useEffect, useState } from "react";
+import { useEffect, useState, lazy, Suspense } from "react";
 import { BUILT_IN_CATEGORIES, VISION_CATEGORY, pickSetup, type ResourceLevel } from "@kesher/shared";
 import { VisionModelsSection } from "../settings/VisionModelsSection";
 import { api } from "../api";
@@ -19,7 +19,6 @@ import { ChatsAtOnce } from "../ChatsAtOnce";
 import { TaskPicksCard } from "../TaskPicksCard";
 import { DebateCard } from "../DebateCard";
 import { EffortCard } from "../EffortCard";
-import { MoeCatalogCard } from "../MoeCatalog";
 import { CalibrateButton, FitButton } from "../FitPreview";
 import { LoadSettingsButton } from "../ModelLoadSettings";
 import { MoeTuneLine } from "../MoeTune";
@@ -28,6 +27,9 @@ import { ModelFolders } from "../ModelFolders";
 import { RouterModelCard } from "../settings/AutoModelSection";
 import { standbyText, useStandby } from "../standby";
 import { Segmented } from "../ui/Segmented";
+
+/** The catalog with its Download buttons; also the chat's card, so it is its own chunk. */
+const MoeCatalogCard = lazy(() => import("../MoeCatalog").then((m) => ({ default: m.MoeCatalogCard })));
 
 interface Recommended {
   id: string; name: string; repo: string; sizeGb: number; goodForCode: boolean; downloaded: boolean;
@@ -448,7 +450,7 @@ export function ModelsPage() {
       {error && <p className="error">{error}</p>}
 
       {(tab === "chat" || tab === "code") && <StartHere onChange={refreshLocal} code={tab === "code"} />}
-      {tab === "chat" && <><TaskPicksCard /><MoeCatalogCard /><DebateCard /><EffortCard /></>}
+      {tab === "chat" && <><TaskPicksCard /><Suspense fallback={null}><MoeCatalogCard /></Suspense><DebateCard /><EffortCard /></>}
       {tab === "image" && <ImageStartHere />}
       {tab === "image" && <ComfySection />}
       {(tab === "video" || tab === "speech-to-text" || tab === "text-to-speech" || tab === "embedding") && <ModelKindCard kind={tab} />}

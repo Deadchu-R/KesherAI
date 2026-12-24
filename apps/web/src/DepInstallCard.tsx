@@ -10,7 +10,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { startPolling } from "./poll";
-import { installSize, type InstallView } from "./chat/InstallOffer";
+import type { InstallView } from "./chat/InstallOffer";
+import { installSize } from "./chat/install-size";
 import { depCardState, depPercent } from "./dep-missing";
 import "./dep-install.css";
 

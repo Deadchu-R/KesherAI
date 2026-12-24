@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { distillTotals } from "@kesher/agent";
 import { cacheByModel, emptyHelperUsage, helperUsage, requestStats, type CacheByModel } from "../coach.js";
 import { modelTurnFor } from "../conversations.js";
+import { askKesherdFor } from "../kesherd-port.js";
 import type { KesherServices } from "../services.js";
 
 /**
@@ -43,15 +44,18 @@ export async function coachRoutes(app: FastifyInstance, s: KesherServices): Prom
   });
 
   /** Totals across every conversation: tokens, waste, per model and per day, and the sub-agents' apart. */
-  app.get("/api/usage", async () => {
+  app.get("/api/usage", async (_req, reply) => {
+    // Each model's prompt-cache hits over the last day (calls whose engine reported its cache).
+    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+    // kesherd reads the chat files off the app's event loop when it is on (docs/KESHERD.md, "The usage totals").
+    const fast = await askKesherdFor("/api/usage", s, undefined, { method: "POST", body: { since, ids: s.library.listConversations().map((c) => c.id) } }, 11_000);
+    if (fast !== undefined) return reply.type("application/json; charset=utf-8").send(fast);
     const totals = { requests: 0, calls: 0, inputTokens: 0, outputTokens: 0, wastedTokens: 0, failedSteps: 0, estimated: false };
     const byModel: Record<string, number> = {};
     const byDay: Record<string, number> = {};
     const costly: Array<{ conversationId: string; title: string; prompt: string; tokens: number; wasted: number }> = [];
     // Sub-agents apart from the chats' own models (their runs' saved totals), by role and by model.
     const helpers = emptyHelperUsage();
-    // Each model's prompt-cache hits over the last day (calls whose engine reported its cache).
-    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
     const cache: CacheByModel = {};
     // Long command output shortened by the small local model (agent distill.ts): what it saved and how often the agent
     // had to open the original again (a sign the short answer hurt).

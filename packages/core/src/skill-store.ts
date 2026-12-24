@@ -73,6 +73,23 @@ export class SkillStore {
   }
 
   /**
+   * {@link SkillStore.list} of the skills (no project's), read by kesherd when it can.
+   *
+   * @param ask - Sends the folders to kesherd; its JSON text, or undefined.
+   * @returns The skills, by name.
+   */
+  async listFrom(ask: (roots: string[]) => Promise<string | undefined>): Promise<Array<SkillSummary & { own: boolean }>> {
+    const roots = this.roots();
+    const text = await ask(roots);
+    if (text === undefined) return this.list();
+    const read = JSON.parse(text) as { skills: Array<{ name: string; description: string; meta: Record<string, string>; root: number; folder: string }> };
+    this.count = read.skills.length;
+    return read.skills
+      .map(({ name, description, meta, root, folder }) => ({ name, description, dir: join(roots[root]!, folder), meta, own: resolve(roots[root]!, folder).startsWith(resolve(this.dir) + sep) }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /**
    * Writes a skill.
    *
    * @param input - Name, description and instructions.

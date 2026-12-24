@@ -126,7 +126,7 @@ function PcOnlyCard({ route, title }: { route: string; title: string }) {
     <section className="card" role="status">
       <h2 dir="auto">{title}</h2>
       {what && <p dir="auto">{getLocale() === "he" ? what.he : what.en}</p>}
-      <p className="muted small" dir="auto">{L("העמוד הזה עובד רק במחשב. פתח אותו שם, או בקש מהסוכן לעשות את זה בשבילך.", "This page works only on the PC. Open it there, or ask the agent to do it for you.")}</p>
+      <p className="muted small" dir="auto">{L("העמוד עובד רק במחשב. פתח אותו שם, או בקש מהסוכן.", "Computer only. Open it there, or ask the agent.")}</p>
       <strong>{L("פתח במחשב", "Open on the PC")}</strong>
     </section>
   );

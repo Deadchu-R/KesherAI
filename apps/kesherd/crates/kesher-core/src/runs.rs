@@ -72,12 +72,18 @@ pub struct Control {
     runs: &'static Runs,
     id: u64,
     cancel: Arc<AtomicBool>,
+    stop: Arc<AtomicBool>,
 }
 
 impl Control {
     /// Whether to stop: the work then returns, and whatever it returns is dropped.
     pub fn cancelled(&self) -> bool {
         self.cancel.load(Ordering::Relaxed)
+    }
+
+    /// Whether to end early and answer what was found so far; also true when [`Control::cancelled`].
+    pub fn stopped(&self) -> bool {
+        self.stop.load(Ordering::Relaxed) || self.cancelled()
     }
 
     /// Says how far the work is.
@@ -94,6 +100,8 @@ struct Table {
     runs: Vec<Run>,
     /// The cancel flag of every run at work.
     flags: Vec<(u64, Arc<AtomicBool>)>,
+    /// The end-early flag of every run at work.
+    stops: Vec<(u64, Arc<AtomicBool>)>,
 }
 
 /// The table of runs.
@@ -115,7 +123,7 @@ impl Default for Runs {
 impl Runs {
     /// An empty table.
     pub const fn new() -> Self {
-        Runs { table: Mutex::new(Table { last: 0, runs: Vec::new(), flags: Vec::new() }), ended: Condvar::new() }
+        Runs { table: Mutex::new(Table { last: 0, runs: Vec::new(), flags: Vec::new(), stops: Vec::new() }), ended: Condvar::new() }
     }
 
     fn lock(&self) -> MutexGuard<'_, Table> {
@@ -126,6 +134,7 @@ impl Runs {
     /// has failed.
     pub fn start(&'static self, kind: &'static str, work: impl FnOnce(&Control) -> Option<Value> + Send + 'static) -> Option<u64> {
         let cancel = Arc::new(AtomicBool::new(false));
+        let stop = Arc::new(AtomicBool::new(false));
         let id = {
             let mut table = self.lock();
             if table.runs.iter().filter(|r| r.state == State::Running).count() >= MAX_RUNNING {
@@ -135,10 +144,11 @@ impl Runs {
             let id = table.last;
             table.runs.push(Run { id, kind, state: State::Running, progress: Progress::default() });
             table.flags.push((id, cancel.clone()));
+            table.stops.push((id, stop.clone()));
             id
         };
         let spawned = thread::Builder::new().name(format!("run-{kind}")).spawn(move || {
-            let control = Control { runs: self, id, cancel };
+            let control = Control { runs: self, id, cancel, stop };
             let result = catch_unwind(AssertUnwindSafe(|| work(&control))).ok().flatten();
             self.end(id, result.map_or(State::Failed, |v| State::Done(Arc::new(v))));
         });
@@ -153,6 +163,7 @@ impl Runs {
         // A cancel that came before the end wins, whatever the work returned.
         let cancelled = table.flags.iter().any(|(n, flag)| *n == id && flag.load(Ordering::Relaxed));
         table.flags.retain(|(n, _)| *n != id);
+        table.stops.retain(|(n, _)| *n != id);
         if let Some(run) = table.runs.iter_mut().find(|r| r.id == id) {
             run.state = if cancelled { State::Cancelled } else { state };
         }
@@ -172,6 +183,16 @@ impl Runs {
     pub fn cancel(&self, id: u64) -> Option<Run> {
         let table = self.lock();
         if let Some((_, flag)) = table.flags.iter().find(|(n, _)| *n == id) {
+            flag.store(true, Ordering::Relaxed);
+        }
+        table.runs.iter().find(|r| r.id == id).cloned()
+    }
+
+    /// Asks a run to end early and keep what it found (for a kind that answers partial results); else as
+    /// [`Runs::cancel`].
+    pub fn stop(&self, id: u64) -> Option<Run> {
+        let table = self.lock();
+        if let Some((_, flag)) = table.stops.iter().find(|(n, _)| *n == id) {
             flag.store(true, Ordering::Relaxed);
         }
         table.runs.iter().find(|r| r.id == id).cloned()

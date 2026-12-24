@@ -13,6 +13,7 @@ import { heavyGate } from "../heavy-gate.js";
 import { ALREADY_ANSWERED } from "../ask-note.js";
 import { ignoreQuickBody } from "./quick-body.js";
 import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /** Left by Terminate in the data folder: the next start loads no model and starts no ComfyUI (once). */
 export const TERMINATED_FILE = "terminated";
@@ -267,7 +268,7 @@ export async function systemRoutes(app: FastifyInstance, s: KesherServices): Pro
       const mode = req.body?.mode;
       if (mode !== "quick" && mode !== "cloudflare" && mode !== "tailscale") return reply.code(400).send({ error: "mode is quick, cloudflare or tailscale" });
       const was = s.config.remote.anywhereMode;
-      s.config.remote.anywhereMode = mode;
+      if (!(await changeFromKesherd("/api/remote/anywhere-mode", req.body, { remote: { anywhereMode: true } }, s))) s.config.remote.anywhereMode = mode;
       await s.saveConfig();
       if (s.config.remote.anywhere && was !== mode) {
         s.tunnel.stop();
@@ -288,7 +289,7 @@ export async function systemRoutes(app: FastifyInstance, s: KesherServices): Pro
       if (!isLocalRequest(req)) return reply.code(403).send({ error: "Only available on this computer" });
       if (typeof req.body?.on !== "boolean") return reply.code(400).send({ error: "on must be true or false" });
       const was = s.config.remote.allowFunnel;
-      s.config.remote.allowFunnel = req.body.on;
+      if (!(await changeFromKesherd("/api/remote/allow-funnel", req.body, { remote: { allowFunnel: true } }, s))) s.config.remote.allowFunnel = req.body.on;
       await s.saveConfig();
       if (was && !req.body.on) {
         const ip = (await tailscale.self()).ip;

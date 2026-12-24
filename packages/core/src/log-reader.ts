@@ -17,6 +17,7 @@ import { carriedTimes, parseLogAsync, type LogEntry, type LogLevel } from "./log
 import { groupPatterns, isSurging, PATTERN_LABELS, recentPerHour, SURGE_FACTOR, surgeRatio, templateMatches, type LogPattern, type PatternLabel } from "./log-patterns.js";
 import { DEFAULT_HITS, MAX_HITS, searchEntries, type LogQuery, type LogSearchResult } from "./log-search.js";
 import { findProjectLog } from "./unreal-log.js";
+import { askKesherdInboxLines } from "./kesherd-inbox.js";
 import { askKesherdLogPatterns, type KesherdLogPatternsOptions } from "./kesherd-log-patterns.js";
 import { editorLogPath } from "./unity-compile.js";
 import { freshErrorPatterns, type LogAlertState } from "./log-alerts.js";
@@ -64,7 +65,7 @@ export interface LogSource {
 
 /** What the reader needs from the server (injected, so it can be tested). */
 export interface LogReaderDeps {
-  /** Whether and where kesherd runs; it then groups a log file's patterns (kesherd-log-patterns.ts). */
+  /** Whether and where kesherd runs; it then groups a log file's patterns (kesherd-log-patterns.ts) and makes the inbox's lines. */
   kesherd?: () => KesherdLogPatternsOptions | undefined;
   /** KesherAI's data folder. */
   root: string;
@@ -210,7 +211,7 @@ async function fileSource(info: Omit<LogSourceInfo, "size" | "modified">, file: 
 }
 
 /** A JSON file turned into JSON lines (the task inbox and self-work keep their runs in one JSON file). */
-async function jsonSource(info: Omit<LogSourceInfo, "size" | "modified">, file: string, toLines: (data: unknown) => string[]): Promise<LogSource | undefined> {
+async function jsonSource(info: Omit<LogSourceInfo, "size" | "modified">, file: string, toLines: (data: unknown) => string[], ready?: () => Promise<string[] | undefined>): Promise<LogSource | undefined> {
   const st = await stat(file).catch(() => undefined);
   if (!st?.isFile()) return undefined;
   return {
@@ -220,8 +221,7 @@ async function jsonSource(info: Omit<LogSourceInfo, "size" | "modified">, file: 
       return s ? `${s.size}:${s.mtimeMs}` : "none";
     },
     read: async () => {
-      const data = JSON.parse(await readFile(file, "utf8").catch(() => "null")) as unknown;
-      const lines = toLines(data);
+      const lines = (await ready?.()) ?? toLines(JSON.parse(await readFile(file, "utf8").catch(() => "null")) as unknown);
       return lines.length ? { text: lines.join("\n"), truncated: false } : undefined;
     },
   };
@@ -392,7 +392,10 @@ export class LogReader {
     }
     const updates = (await readdir(logs).catch(() => [] as string[])).filter((f) => /^update-.*\.log$/.test(f)).sort().at(-1);
     if (updates) out.push(await fileSource({ id: "kesher-update", name: "Last update", nameHe: "העדכון האחרון", group: "kesher" }, join(logs, updates)));
-    out.push(await jsonSource({ id: "inbox-runs", name: "Task inbox runs", nameHe: "הרצות תיבת המשימות", group: "agents" }, join(root, "task-inbox.json"), inboxRunLines));
+    out.push(await jsonSource({ id: "inbox-runs", name: "Task inbox runs", nameHe: "הרצות תיבת המשימות", group: "agents" }, join(root, "task-inbox.json"), inboxRunLines, async () => {
+      const kesherd = this.deps.kesherd?.();
+      return kesherd && askKesherdInboxLines(root, kesherd);
+    }));
     out.push(await jsonSource({ id: "self-work", name: "Self-work", nameHe: "עבודה עצמית", group: "agents" }, join(root, "self-work.json"), selfWorkLines));
     if (this.deps.engineLog) out.push(memorySource({ id: "engine-llama", name: "Chat engine (llama.cpp)", nameHe: "מנוע הצ'אט (llama.cpp)", group: "engines" }, this.deps.engineLog));
     if (this.deps.comfyLog) out.push(memorySource({ id: "engine-comfy", name: "ComfyUI", nameHe: "ComfyUI", group: "engines" }, this.deps.comfyLog));

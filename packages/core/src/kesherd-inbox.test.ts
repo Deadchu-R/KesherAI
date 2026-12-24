@@ -1,0 +1,119 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { inboxFor } from "./inbox-test-kit.js";
+import { askKesherdInboxLines } from "./kesherd-inbox.js";
+import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
+import { inboxRunLines, LogReader } from "./log-reader.js";
+
+const TOKEN = "test-token-0123456789";
+
+async function folder(t: TestContext) {
+  const dir = await mkdtemp(join(tmpdir(), "kesherd inbox "));
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 5 }));
+  return dir;
+}
+
+/** A started kesherd over a free loopback port. */
+async function kesherd(t: TestContext): Promise<KesherdPortOptions> {
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as { port: number };
+  server.close();
+  const child = spawn(process.env.KESHERD_BIN!, [], { env: { ...process.env, KESHERD_PORT: String(port), KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  t.after(() => void child.kill());
+  const url = `http://127.0.0.1:${port}`;
+  for (let i = 0; ; i++) {
+    const up = await fetch(`${url}/v1/status`, { headers: { authorization: `Bearer ${TOKEN}` } }).then((r) => r.ok, () => false);
+    if (up) return { enabled: true, target: { url, token: TOKEN } };
+    assert.ok(i < 100, "kesherd did not start");
+    await new Promise((done) => setTimeout(done, 50));
+  }
+}
+
+type Task = Record<string, unknown>;
+
+const TASKS: Task[] = [
+  { id: "c-20261223-01", title: "  Fix\n\tthe\u00a0thing  — שלום 😀", runBy: "ghostcli", status: "done", startedAt: 1_766_500_000_000, endedAt: 1_766_500_100_000.5, summary: "ok", diff: "+a\n-b", checks: [{ name: "tests", ok: false, note: "1 failed" }, { name: "lint", ok: true }] },
+  { id: "c-20261223-02", title: "x".repeat(200), runBy: "", status: "failed", startedAt: 1_766_400_000_000, endedAt: 1_766_500_100_000, note: "boom ".repeat(100), researchReport: "long" },
+  { id: "c-20261223-03", title: "waiting", runBy: "local", status: "waiting", startedAt: 0 },
+  { id: "c-20261223-04", status: "skipped", endedAt: 1_766_300_000_000, checks: "none" },
+];
+
+const linesSource = async (dir: string, o?: KesherdPortOptions) => (await new LogReader({ root: dir, ...(o ? { kesherd: () => o } : {}) }).search("inbox-runs", {})).lines;
+
+test("another writer's change of task-inbox.json stays at the runner's next save", async (t) => {
+  const dir = await folder(t);
+  const file = join(dir, "inbox.json");
+  const { inbox } = inboxFor(dir, dir, undefined);
+  await inbox.add({ title: "first", goal: "do it" });
+  const saved = JSON.parse(await readFile(file, "utf8")) as { tasks: Task[] };
+  await writeFile(file, JSON.stringify({ ...saved, tasks: [...saved.tasks, { ...saved.tasks[0], id: "outside-1", title: "outside" }] }));
+  await inbox.add({ title: "second", goal: "do it too" });
+  const after = JSON.parse(await readFile(file, "utf8")) as { tasks: Task[] };
+  assert.deepEqual(after.tasks.map((x) => x.title), ["first", "outside", "second"]);
+  assert.equal((await inbox.state(true)).tasks.length, 3, "and the runner has it too");
+});
+
+test("two runners on one queue file: neither's tasks or changes are lost", async (t) => {
+  const dir = await folder(t);
+  const file = join(dir, "inbox.json");
+  const onDisk = async () => (JSON.parse(await readFile(file, "utf8")) as { tasks: Task[] }).tasks.map((x) => [x.title, x.status]);
+  const first = inboxFor(dir, dir, undefined).inbox;
+  const one = await first.add({ title: "one", goal: "do it" });
+  const second = inboxFor(dir, dir, undefined).inbox;
+  await second.add({ title: "two", goal: "do it" });
+  await first.skip(one.id);
+  const three = await second.add({ title: "three", goal: "do it" });
+  await first.setPriority(one.id, "high");
+  assert.deepEqual((await onDisk()).map(([title]) => title), ["one", "two", "three"]);
+  assert.equal((await onDisk())[0]![1], "skipped");
+  assert.equal((await second.task(one.id)).status, "skipped", "the second runner took the first one's change");
+  assert.equal((await first.task(three.id)).title, "three");
+});
+
+test("the task inbox from kesherd is what the app reads from the file", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const o = await kesherd(t);
+  const dir = await folder(t);
+  const file = join(dir, "task-inbox.json");
+  const ask = (path: string) => askKesherdRoute(path, dir, o);
+  assert.equal(await ask("/store/task-inbox/tasks"), '{"tasks":[]}');
+  assert.deepEqual(await askKesherdInboxLines(dir, o), []);
+
+  await writeFile(file, JSON.stringify({ tasks: TASKS, today: { date: "2026-12-23", used: 1 } }));
+  const list = TASKS.map(({ diff: _d, researchReport: _r, ...x }) => x);
+  assert.equal(await ask("/store/task-inbox/tasks"), JSON.stringify({ tasks: list }), "byte for byte");
+  assert.equal(await ask(`/store/task-inbox/tasks/${String(TASKS[0]!.id)}`), JSON.stringify({ task: TASKS[0] }));
+  assert.equal(await ask("/store/task-inbox/tasks/c-20261223-99"), undefined);
+  assert.deepEqual(await askKesherdInboxLines(dir, o), inboxRunLines({ tasks: TASKS }));
+  assert.deepEqual(await linesSource(dir, o), await linesSource(dir));
+
+  // A title cut in the middle of an emoji, a damaged file: the app reads it itself.
+  await writeFile(file, JSON.stringify({ tasks: [{ id: "a", title: `${"x".repeat(159)}😀`, startedAt: 5 }] }));
+  assert.equal(await askKesherdInboxLines(dir, o), undefined);
+  await writeFile(file, '{"tasks":[');
+  assert.equal(await ask("/store/task-inbox/tasks"), undefined);
+  assert.equal(await askKesherdInboxLines(dir, o), undefined);
+  assert.deepEqual(await readdir(dir), ["task-inbox.json"], "nothing was written");
+});
+
+test("a queue file the runner wrote reads the same from kesherd", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const o = await kesherd(t);
+  const runner = await folder(t);
+  const written = join(runner, "task-inbox.json");
+  const { inbox } = inboxFor(runner, runner, undefined, {}, undefined, { file: written });
+  await inbox.add({ title: "Research: the thing", goal: "research only, no code. שלום" });
+  await inbox.add({ title: "1. Add a button", goal: "add it", priority: "high" });
+  // A copy: the runner may save again by itself.
+  const dir = await folder(t);
+  const text = await readFile(written, "utf8");
+  await writeFile(join(dir, "task-inbox.json"), text);
+  const { tasks } = JSON.parse(text) as { tasks: Task[] };
+  assert.equal(tasks.length, 2);
+  assert.equal(await askKesherdRoute("/store/task-inbox/tasks", dir, o), JSON.stringify({ tasks }), "byte for byte");
+  assert.deepEqual(await askKesherdInboxLines(dir, o), inboxRunLines({ tasks }));
+});

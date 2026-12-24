@@ -90,6 +90,14 @@ pub(super) fn header_path(head: &protocol::Request, name: &str) -> Option<PathBu
     head.header(name).and_then(|v| protocol::form_decode(&v.replace('+', "%2B"))).map(PathBuf::from).filter(|p| p.is_absolute())
 }
 
+/// The header the app names a folder it has already found and checked in.
+const FOLDER_HEADER: &str = "x-kesher-folder";
+
+/// The folder of [`FOLDER_HEADER`], when it is one.
+pub(super) fn folder(req: &Request<'_>) -> Option<PathBuf> {
+    header_path(req.head, FOLDER_HEADER).filter(|dir| dir.is_dir())
+}
+
 /// The file at a relative path of plain parts (`/` between them), only when it really is a file inside the folder.
 /// `None` for any other spelling, which the app resolves (or refuses) itself.
 pub(crate) fn inside_file(dir: &Path, rel: &str) -> Option<(PathBuf, fs::Metadata)> {

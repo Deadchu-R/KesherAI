@@ -26,12 +26,14 @@ pub struct ServiceStatus {
     pub(crate) ptys: AtomicUsize,
     /// The built web files served under `/web/` (`--web-dir`).
     web: Option<PathBuf>,
+    /// The app's data folder, the only place a `download` run writes under ([`crate::download::app_folder`]).
+    pub(crate) app: Option<PathBuf>,
 }
 
 impl ServiceStatus {
     /// Started now, with this launcher's status.
     pub fn new(launcher: Arc<LauncherStatus>) -> Self {
-        ServiceStatus { started: Instant::now(), launcher, pty: false, ptys: AtomicUsize::new(0), web: None }
+        ServiceStatus { started: Instant::now(), launcher, pty: false, ptys: AtomicUsize::new(0), web: None, app: None }
     }
 
     /// Lets `/v1/pty` run programs: only for `--allow-pty`.
@@ -43,6 +45,12 @@ impl ServiceStatus {
     /// Serves the files of `dir` under `/web/`: only for `--web-dir`.
     pub fn web_dir(mut self, dir: PathBuf) -> Self {
         self.web = Some(dir);
+        self
+    }
+
+    /// Lets `download` runs write in the app's folders.
+    pub fn app_dir(mut self, dir: PathBuf) -> Self {
+        self.app = Some(dir);
         self
     }
 

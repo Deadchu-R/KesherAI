@@ -412,6 +412,15 @@ export function checkReport(raw: Record<string, unknown> | undefined, msgs: Pers
   };
 }
 
+/** What the lists of reports and of uploaded chats show of one report. */
+export interface ReportRow extends Pick<StoredReport, "id" | "title" | "kind" | "status" | "createdAt" | "source" | "hasChat"> {
+  messages: number;
+  from?: ChatNumbers["from"];
+  to?: ChatNumbers["to"];
+  /** How many people are in the chat. */
+  people: number;
+}
+
 /** A stored report and its chat. */
 export interface StoredReport {
   id: string;
@@ -499,8 +508,24 @@ const CONTEXT_FULL = /context (size|length|window)|exceed|too (long|many tokens)
 export class ChatReports {
   private running = new Map<string, AbortController>();
 
-  /** @param dir - KesherAI's folder for them. */
-  constructor(private readonly dir: string) {}
+  /**
+   * @param dir - KesherAI's folder for them.
+   * @param rows - The reports' rows read elsewhere (kesherd); undefined: read them here.
+   */
+  constructor(private readonly dir: string, private readonly rows?: () => Promise<ReportRow[] | undefined>) {}
+
+  /** A row for each report, newest first. */
+  private async listRows(): Promise<ReportRow[]> {
+    let rows = await this.rows?.();
+    if (!rows) {
+      rows = [];
+      for (const id of await readdir(this.dir).catch(() => [] as string[])) {
+        const r = await this.get(id).catch(() => undefined);
+        if (r) rows.push({ id: r.id, title: r.title, kind: r.kind, status: r.status, createdAt: r.createdAt, source: r.source, hasChat: r.hasChat, messages: r.numbers.messages, from: r.numbers.from, to: r.numbers.to, people: r.numbers.people.length });
+      }
+    }
+    return rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
 
   private folder(id: string): string {
     if (!/^[\w-]{8,64}$/.test(id)) throw Object.assign(new Error("No such report."), { statusCode: 404 });
@@ -509,12 +534,7 @@ export class ChatReports {
 
   /** @returns The reports, newest first (without the chats). */
   async list(): Promise<Array<Pick<StoredReport, "id" | "title" | "kind" | "status" | "createdAt"> & { messages: number }>> {
-    const out = [];
-    for (const id of await readdir(this.dir).catch(() => [] as string[])) {
-      const r = await this.get(id).catch(() => undefined);
-      if (r) out.push({ id: r.id, title: r.title, kind: r.kind, status: r.status, createdAt: r.createdAt, messages: r.numbers.messages });
-    }
-    return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return (await this.listRows()).map((r) => ({ id: r.id, title: r.title, kind: r.kind, status: r.status, createdAt: r.createdAt, messages: r.messages }));
   }
 
   /**
@@ -573,13 +593,12 @@ export class ChatReports {
   async chats(): Promise<Array<{ id: string; title: string; source: PeopleChat["source"]; messages: number; from?: string; to?: string; people: number; createdAt: string }>> {
     const seen = new Set<string>();
     const out: Array<{ id: string; title: string; source: PeopleChat["source"]; messages: number; from?: string; to?: string; people: number; createdAt: string }> = [];
-    for (const item of await this.list()) {
-      const r = await this.get(item.id).catch(() => undefined);
-      if (!r || r.hasChat === false || !r.numbers.messages) continue;
-      const key = `${r.numbers.messages}|${r.numbers.from ?? ""}|${r.numbers.to ?? ""}`;
+    for (const r of await this.listRows()) {
+      if (r.hasChat === false || !r.messages) continue;
+      const key = `${r.messages}|${r.from ?? ""}|${r.to ?? ""}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      out.push({ id: r.id, title: r.title, source: r.source, messages: r.numbers.messages, ...(r.numbers.from ? { from: r.numbers.from } : {}), ...(r.numbers.to ? { to: r.numbers.to } : {}), people: r.numbers.people.length, createdAt: r.createdAt });
+      out.push({ id: r.id, title: r.title, source: r.source, messages: r.messages, ...(r.from ? { from: r.from } : {}), ...(r.to ? { to: r.to } : {}), people: r.people, createdAt: r.createdAt });
     }
     return out;
   }

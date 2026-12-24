@@ -4,7 +4,7 @@ import { api } from "./api";
 import { toast } from "./library";
 import { startGamepad } from "./gamepad";
 import { consoleOn, markConsoleOffered, shouldOfferConsole } from "./console-mode";
-import { switchConsole, watchGameWhileAway } from "./pages/ConsoleMode";
+import { switchConsole, watchGameWhileAway } from "./console-switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

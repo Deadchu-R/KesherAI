@@ -16,6 +16,17 @@
     }
   })();
 
+  // Ask for the interface language's file now, next to the app's script, which waits for it (i18n.ts).
+  var strings = document.querySelector('meta[name="kesher-strings"]');
+  var file = strings && strings.getAttribute(he ? "data-he" : "data-en");
+  if (file) {
+    var link = document.createElement("link");
+    link.rel = "modulepreload";
+    link.crossOrigin = "";
+    link.href = file;
+    document.head.appendChild(link);
+  }
+
   /** Whether the app has drawn: it said so, or React put its own elements in #root. */
   function booted() {
     if (window.__kesherBooted) return true;

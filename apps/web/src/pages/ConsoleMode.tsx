@@ -1,50 +1,19 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api, isRemote } from "../api";
+import { switchConsole, watchGameWhileAway } from "../console-switch";
 import { getLocale, he$ } from "../i18n";
 import { createConversation, toast } from "../library";
 import { openWithVoice } from "../phone";
 import { startGamepad } from "../gamepad";
 import { LineIcon } from "../ui/Glyph";
-import { CONSOLE_TILES, consoleOn, gamePrompt, gridCols, gridMove, setConsoleOn, type ConsoleTile, type GameAsk, type PadDir } from "../console-mode";
-// The chat loads when the console's game chat opens (this module stays in the first paint for PadHints' helpers).
+import { CONSOLE_TILES, gamePrompt, gridCols, gridMove, type ConsoleTile, type GameAsk, type PadDir } from "../console-mode";
+// The chat loads when the console's game chat opens.
 const ConversationPage = lazy(() => import("./Conversation").then((m) => ({ default: m.ConversationPage })));
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 const PAD_DIRS: Record<string, PadDir> = { UP: "up", DOWN: "down", LEFT: "left", RIGHT: "right" };
 const KEY_DIRS: Record<string, PadDir> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
-
-/** Turns console mode on (and opens its home) or off (back to the usual look). */
-export function switchConsole(on: boolean): void {
-  setConsoleOn(on);
-  location.hash = on ? "#/console" : "#/";
-}
-
-let watching = false;
-
-/**
- * While console mode is on, on the PC only: when KesherAI loses the focus (the player went back to the game) it asks
- * the server once, a few seconds later, which game is in front, and again every two minutes while it stays away, so
- * the game helper knows the game. Only the window's name is read; nothing runs while KesherAI is in front.
- */
-export function watchGameWhileAway(): void {
-  if (watching || isRemote()) return;
-  watching = true;
-  let timer: number | undefined;
-  const look = () => {
-    timer = undefined;
-    if (!consoleOn() || document.hasFocus()) return;
-    void api("/api/game-helper/seen", { method: "POST" }).catch(() => undefined);
-    timer = window.setTimeout(look, 120_000);
-  };
-  window.addEventListener("blur", () => {
-    if (consoleOn() && timer === undefined) timer = window.setTimeout(look, 3000);
-  });
-  window.addEventListener("focus", () => {
-    window.clearTimeout(timer);
-    timer = undefined;
-  });
-}
 
 /** A controller button and what it does, for the footer. */
 function Hint({ b, cls, text }: { b: string; cls: string; text: string }) {

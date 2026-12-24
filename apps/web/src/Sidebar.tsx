@@ -15,7 +15,7 @@ import { useAppMenu } from "./AppMenu";
 import { LeadBadge } from "./LeadBadge";
 import { api, appHome, disconnectComputer, isRemote } from "./api";
 import { createConversation, desktop, refreshLibrary, toast, useActivity, useLibrary } from "./library";
-import { getLocale, setLocale, t } from "./i18n";
+import { getLocale, switchLocale, t } from "./i18n";
 import { SshFolder } from "./SshFolder";
 import { NEW_CODE_EVENT } from "./AppBar";
 import { usePluginUi } from "./plugins";
@@ -680,7 +680,7 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
           <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15l.7-3.2L12.2 3.3a1.4 1.4 0 0 1 2 0l.5.5a1.4 1.4 0 0 1 0 2L6.2 14.3z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" fill="none" /></svg>
         </button>
         <a className="icon-btn foot-btn" href="#/updates" title={t("updatesNav")} aria-label={t("updatesNav")}>⬆{newVersion && <span className="update-dot" aria-hidden="true">●</span>}</a>
-        <button type="button" className="icon-btn foot-btn" title={t("language")} aria-label={t("language")} onClick={() => { setLocale(getLocale() === "he" ? "en" : "he"); onLocale(); }}>{getLocale() === "he" ? "EN" : "ע"}</button>
+        <button type="button" className="icon-btn foot-btn" title={t("language")} aria-label={t("language")} onClick={() => { void switchLocale(getLocale() === "he" ? "en" : "he").then(onLocale); }}>{getLocale() === "he" ? "EN" : "ע"}</button>
         <a className="icon-btn foot-btn" href="#/settings" title={t("settings")} aria-label={t("settings")} aria-current={hash.startsWith("#/settings") ? "page" : undefined}>⚙</a>
       </div>
       <div className="brand small-brand">

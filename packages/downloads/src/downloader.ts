@@ -85,6 +85,26 @@ interface Entry {
   verifyNext?: boolean;
 }
 
+/** What {@link ExternalFetch} is told about a job. */
+export interface ExternalFetchContext {
+  /** Aborted by pause and cancel: the other fetcher stops, and ends before it answers. */
+  signal: AbortSignal;
+  /** The hash to check the file against, when this download is to be checked. */
+  sha256?: string;
+  /** The size the catalog names, when known. */
+  size?: number;
+  /** True once the download must be slowed: the other fetcher then stops, and the download goes on here. */
+  limited: () => boolean;
+  /** Bytes so far, and the total when the server said it. */
+  progress: (received: number, total?: number) => void;
+}
+
+/**
+ * Fetches a new download's whole file somewhere else (kesherd): true when `req.dest` is in place and checked. On false
+ * the download goes on here, from `<dest>.part` when the other fetcher left one.
+ */
+export type ExternalFetch = (req: DownloadRequest, context: ExternalFetchContext) => Promise<boolean>;
+
 /** Where {@link DownloadManager.move} puts a queued job: the front, one step earlier or later, or a place (0 is first). */
 export type QueueMove = "top" | "up" | "down" | number;
 
@@ -200,6 +220,9 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
    * sets it, and it reads the current token. Absent or returning nothing: the job restarts without extra headers.
    */
   headersFor: (req: DownloadRequest) => Record<string, string> | undefined = () => undefined;
+
+  /** Another fetcher for new downloads without extra headers and without a speed limit; the server sets it. */
+  external?: ExternalFetch;
 
   /** The file that remembers unfinished downloads, once {@link restore} was called. */
   private storeFile?: string;
@@ -809,6 +832,10 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
       const pacer = new Pacer();
       const currentLimit = () => this.jobLimit(job);
 
+      if (await this.runExternal(entry, part, ctrl, room, currentLimit)) return;
+      // Paused or cancelled while the other fetcher had it.
+      if (ctrl.signal.aborted && !diskFull) return;
+
       const viaParts = await this.runParts(entry, part, ctrl, room, onBytes, currentLimit);
       if (viaParts === "stopped") return;
       if (viaParts === "single") {
@@ -881,6 +908,41 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
       delete job.repairing;
       this.update(job, { status: "failed", speed: 0, error: reason, errorKind: classifyDownloadError(`${reason} ${e.code ?? ""}`.trim()) });
     }
+  }
+
+  /** Lets {@link external} fetch a job that has nothing on disk yet; true when the job is done. */
+  private async runExternal(entry: Entry, part: string, ctrl: AbortController, room: (need: number) => Promise<void>, limit: () => number): Promise<boolean> {
+    const { job, req } = entry;
+    const limited = () => limit() > 0 || this.modeOf(job) !== "none";
+    // A big file in parts, a request with a token and a file already begun stay here.
+    if (!this.external || limited() || Object.keys(req.headers ?? {}).length) return false;
+    if (this.parts >= 2 && job.total !== undefined && job.total >= this.parallelMinBytes) return false;
+    const there = (p: string) => stat(p).then(() => true, () => false);
+    if ((await there(part)) || (await there(partsFilePath(part))) || (await there(req.dest))) return false;
+    const size = job.total;
+    await room(size ?? 0);
+    const check = req.sha256 && ((size ?? 0) <= AUTO_VERIFY_BYTES || this.verifyBig || entry.verifyNext) ? req.sha256 : undefined;
+    const count = this.counter(job);
+    this.update(job, { received: 0 });
+    const done = await this.external(req, {
+      signal: ctrl.signal,
+      ...(check ? { sha256: check } : {}),
+      ...(size !== undefined ? { size } : {}),
+      limited,
+      progress: (received, total) => {
+        if (total) job.total = total;
+        count(Math.max(0, received - job.received));
+      },
+    }).catch(() => false);
+    if (!done || ctrl.signal.aborted) return false;
+    const received = (await stat(req.dest)).size;
+    delete job.etaSeconds;
+    delete job.busy;
+    delete job.repair;
+    delete job.integrity;
+    delete entry.verifyNext;
+    this.update(job, { status: "done", speed: 0, received, total: received, ...(check ? { integrity: "ok" as const } : {}) });
+    return true;
   }
 
   /**

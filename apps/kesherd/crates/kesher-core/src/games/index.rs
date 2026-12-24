@@ -174,9 +174,14 @@ pub fn search(files: &[Indexed], assets: &[Asset], query: &str, kind: Option<&st
     out
 }
 
+/// A project's game sources, read now.
+pub fn game_files(root: &Path) -> Vec<Indexed> {
+    index_project(root, root).into_iter().filter(|f| game_code(&f.path)).collect()
+}
+
 /// A project's game sources and assets, read now.
 pub fn read_index(root: &Path) -> (Vec<Indexed>, Vec<Asset>) {
-    let files = index_project(root, root).into_iter().filter(|f| game_code(&f.path)).collect();
+    let files = game_files(root);
     let mut assets: Vec<Asset> = list_assets(root).into_iter().map(|(path, kind)| Asset { path, kind, parent: None }).collect();
     unreal_assets::with_unreal_kinds(root, &mut assets, Duration::from_millis(2500));
     (files, assets)

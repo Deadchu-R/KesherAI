@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { JobStore } from "./jobs.js";
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
+import type { spawn, SpawnOptions } from "node:child_process";
+import { JobStore, WIN_LAUNCH } from "./jobs.js";
 
 test("a job runs detached, its output and exit code are read back, and it is found again by key", { skip: process.platform === "win32" }, async () => {
   const dir = await mkdtemp(join(tmpdir(), "kesher-jobs-"));
@@ -46,6 +49,66 @@ test("running() reads only the end of a live job's log and skips jobs whose proc
     assert.deepEqual(r.map((j) => [j.id, j.state, j.output]), [["live", "running", ""]]);
     // The full reading still has the log.
     assert.equal((await jobs.find("k-ended"))?.state, "done");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+interface Call {
+  file: string;
+  args: string[];
+  opts: SpawnOptions;
+}
+
+/** A Windows machine whose PowerShell prints `says` and ends with `code`. */
+function fakeWindows(says: string, code: number): { calls: Call[]; spawn: typeof spawn } {
+  const calls: Call[] = [];
+  const fake = (file: string, args: string[], opts: SpawnOptions) => {
+    calls.push({ file, args, opts });
+    const stdout = new PassThrough();
+    const child = Object.assign(new EventEmitter(), { pid: 999, stdout, unref: () => undefined, kill: () => true });
+    if (file === "powershell.exe")
+      setImmediate(() => {
+        if (says) stdout.write(says);
+        setImmediate(() => child.emit("exit", code));
+      });
+    return child;
+  };
+  return { calls, spawn: fake as unknown as typeof spawn };
+}
+
+test("Windows: a job starts through PowerShell with a console without a window, and keeps cmd's process id", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-jobs-win-"));
+  try {
+    const win = fakeWindows("4321\r\n", 0);
+    const rec = await new JobStore(dir, { platform: "win32", spawn: win.spawn }).start("k", "C:/u/RunUAT.bat", ["BuildCookRun"], { env: { PSModulePath: "m" } });
+    assert.equal(rec.pid, 4321);
+    assert.equal(win.calls.length, 1);
+    const [ps] = win.calls;
+    assert.equal(ps!.args.at(-1), WIN_LAUNCH);
+    assert.equal(ps!.opts.windowsHide, true);
+    // Detached would give PowerShell (and so the job) no console.
+    assert.equal(ps!.opts.detached, undefined);
+    assert.match(ps!.opts.env!.KESHER_JOB_ARGS!, /^\/d \/v:on \/s \/c "call "C:\/u\/RunUAT\.bat" "BuildCookRun" >> ".+\.log" 2>&1 & echo __KESHER_EXIT__ !ERRORLEVEL! >> ".+\.log""$/);
+    assert.equal(ps!.opts.env!.KESHER_JOB_PSMODULEPATH, "m");
+    assert.match(WIN_LAUNCH, /CreateNoWindow = \$true/);
+    assert.doesNotMatch(WIN_LAUNCH, /"/);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("Windows: when PowerShell cannot start it the job runs detached, and an unclear start is not run again", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-jobs-win-"));
+  try {
+    const failed = fakeWindows("", 1);
+    const rec = await new JobStore(dir, { platform: "win32", spawn: failed.spawn }).start("k", "tool.exe", []);
+    assert.equal(rec.pid, 999);
+    assert.equal(failed.calls.length, 2);
+    assert.equal(failed.calls[1]!.opts.detached, true);
+    const unclear = fakeWindows("", 0);
+    await assert.rejects(new JobStore(dir, { platform: "win32", spawn: unclear.spawn }).start("k2", "tool.exe", []), /did not say/);
+    assert.equal(unclear.calls.length, 1);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

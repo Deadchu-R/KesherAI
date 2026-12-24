@@ -1,0 +1,296 @@
+{
+ "skip": [
+  {
+   "name": "a",
+   "depth": 3,
+   "isDir": false,
+   "isLink": true,
+   "windows": false,
+   "skip": true
+  },
+  {
+   "name": ".git",
+   "depth": 2,
+   "isDir": true,
+   "isLink": false,
+   "windows": false,
+   "skip": true
+  },
+  {
+   "name": "$Recycle.Bin",
+   "depth": 0,
+   "isDir": true,
+   "isLink": false,
+   "windows": false,
+   "skip": true
+  },
+  {
+   "name": "Node_Modules",
+   "depth": 4,
+   "isDir": true,
+   "isLink": false,
+   "windows": false,
+   "skip": true
+  },
+  {
+   "name": "venv",
+   "depth": 1,
+   "isDir": true,
+   "isLink": false,
+   "windows": false,
+   "skip": true
+  },
+  {
+   "name": "node_modules",
+   "depth": 1,
+   "isDir": false,
+   "isLink": false,
+   "windows": false,
+   "skip": false
+  },
+  {
+   "name": "Windows",
+   "depth": 0,
+   "isDir": true,
+   "isLink": false,
+   "windows": true,
+   "skip": true
+  },
+  {
+   "name": "Windows",
+   "depth": 1,
+   "isDir": true,
+   "isLink": false,
+   "windows": true,
+   "skip": false
+  },
+  {
+   "name": "Windows",
+   "depth": 0,
+   "isDir": true,
+   "isLink": false,
+   "windows": false,
+   "skip": false
+  },
+  {
+   "name": "Windows",
+   "depth": 0,
+   "isDir": false,
+   "isLink": false,
+   "windows": true,
+   "skip": false
+  },
+  {
+   "name": "Pagefile.sys",
+   "depth": 0,
+   "isDir": false,
+   "isLink": false,
+   "windows": true,
+   "skip": true
+  },
+  {
+   "name": "pagefile.sys",
+   "depth": 0,
+   "isDir": false,
+   "isLink": false,
+   "windows": false,
+   "skip": false
+  },
+  {
+   "name": "usr",
+   "depth": 0,
+   "isDir": true,
+   "isLink": false,
+   "windows": false,
+   "skip": true
+  },
+  {
+   "name": "Usr",
+   "depth": 0,
+   "isDir": true,
+   "isLink": false,
+   "windows": false,
+   "skip": false
+  },
+  {
+   "name": "usr",
+   "depth": 0,
+   "isDir": true,
+   "isLink": false,
+   "windows": true,
+   "skip": false
+  },
+  {
+   "name": "Users",
+   "depth": 0,
+   "isDir": true,
+   "isLink": false,
+   "windows": true,
+   "skip": true
+  },
+  {
+   "name": "Users",
+   "depth": 0,
+   "isDir": true,
+   "isLink": false,
+   "windows": false,
+   "skip": true
+  },
+  {
+   "name": "Games",
+   "depth": 0,
+   "isDir": true,
+   "isLink": false,
+   "windows": true,
+   "skip": false
+  },
+  {
+   "name": "System Volume Information",
+   "depth": 2,
+   "isDir": true,
+   "isLink": false,
+   "windows": true,
+   "skip": true
+  }
+ ],
+ "tag": [
+  {
+   "dirs": [],
+   "name": "a.PART",
+   "days": 3,
+   "inKesher": true,
+   "tag": "kesher-leftovers"
+  },
+  {
+   "dirs": [],
+   "name": "a.part",
+   "days": 1,
+   "inKesher": true,
+   "tag": ""
+  },
+  {
+   "dirs": [],
+   "name": "m.GGUF",
+   "days": 91,
+   "inKesher": true,
+   "tag": "kesher-models"
+  },
+  {
+   "dirs": [],
+   "name": "m.gguf",
+   "days": 89,
+   "inKesher": true,
+   "tag": ""
+  },
+  {
+   "dirs": [
+    "temp"
+   ],
+   "name": "m.gguf",
+   "days": 2,
+   "inKesher": true,
+   "tag": ""
+  },
+  {
+   "dirs": [
+    "x",
+    "$temp"
+   ],
+   "name": "a",
+   "days": 2,
+   "inKesher": false,
+   "tag": "temp"
+  },
+  {
+   "dirs": [
+    "tmp"
+   ],
+   "name": "a",
+   "days": 0.5,
+   "inKesher": false,
+   "tag": ""
+  },
+  {
+   "dirs": [
+    "tmp",
+    "cache"
+   ],
+   "name": "a",
+   "days": 0.5,
+   "inKesher": false,
+   "tag": "caches"
+  },
+  {
+   "dirs": [
+    "code cache"
+   ],
+   "name": "a",
+   "days": 0,
+   "inKesher": false,
+   "tag": "caches"
+  },
+  {
+   "dirs": [
+    "downloads"
+   ],
+   "name": "s.EXE",
+   "days": 8,
+   "inKesher": false,
+   "tag": "installers"
+  },
+  {
+   "dirs": [
+    "downloads"
+   ],
+   "name": "s.exe",
+   "days": 6,
+   "inKesher": false,
+   "tag": ""
+  },
+  {
+   "dirs": [
+    "downloads"
+   ],
+   "name": "s.exe",
+   "days": 100,
+   "inKesher": false,
+   "tag": "installers"
+  },
+  {
+   "dirs": [
+    "הורדות"
+   ],
+   "name": "a.pdf",
+   "days": 91,
+   "inKesher": false,
+   "tag": "old-downloads"
+  },
+  {
+   "dirs": [
+    "download"
+   ],
+   "name": "a.pdf",
+   "days": 89,
+   "inKesher": false,
+   "tag": ""
+  },
+  {
+   "dirs": [
+    "docs"
+   ],
+   "name": "a.zip",
+   "days": 500,
+   "inKesher": false,
+   "tag": ""
+  },
+  {
+   "dirs": [
+    "downloads"
+   ],
+   "name": "zip",
+   "days": 100,
+   "inKesher": false,
+   "tag": "old-downloads"
+  }
+ ]
+}

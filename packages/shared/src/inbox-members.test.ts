@@ -23,3 +23,10 @@ test("every member has both names, its own colour and names the parser finds", (
     for (const a of m.aliases) assert.equal(parseAgentMentions(`@${a} go`, list)?.agent, m.id, a);
   }
 });
+
+test("a member's line: what it runs, how many wait, and when its limit ends", () => {
+  const m = inboxMembers([t("codex", "running", { title: "fix" }), t("codex", "queued"), t("codex", "waiting")], [{ provider: "codex", until: 5000 }], 1000).find((x) => x.id === "codex")!;
+  assert.equal(m.running, "fix");
+  assert.equal(m.queued, 2);
+  assert.equal(m.until, 5000);
+});

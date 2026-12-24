@@ -3,6 +3,7 @@ import type { KesherServices } from "../services.js";
 import { dataLayout, DATA_FOLDER, MIN_FREE_FOR_AUTO, moveBulkyData, pickDataDrive, planMove, treeBytes } from "../data-drive.js";
 import { listDrives } from "../drives.js";
 import { retentionStatus } from "../retention.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /** The one-time move's progress (one at a time). */
 interface MoveState {
@@ -48,7 +49,7 @@ export async function dataDriveRoutes(app: FastifyInstance, s: KesherServices): 
     if (typeof v !== "string" || v.length > 80) return reply.code(400).send({ error: "setting must be auto, system or a drive id." });
     const drives = (await listDrives().catch(() => [])).filter((d) => d.kind === "fixed");
     if (v !== "auto" && v !== "system" && !drives.some((d) => d.id === v)) return reply.code(400).send({ error: "That is not a fixed drive of this computer." });
-    s.config.dataDrive = v;
+    if (!(await changeFromKesherd("/api/storage/data-drive", req.body, { dataDrive: true }, s))) s.config.dataDrive = v;
     await s.saveConfig();
     return view();
   });

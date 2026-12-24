@@ -122,6 +122,15 @@ impl FileChatStore {
     }
 }
 
+/// A chat file as the app's `readJson` reads it, half a surrogate pair as U+FFFD (for sums and counts, where the
+/// caller refuses that character in what it answers). `None` for no file or one that cannot be read or parsed.
+pub(crate) fn read_loosely(data: &Path, id: &str) -> Option<Value> {
+    let path = FileChatStore::new(data).path(id).ok()?;
+    let bytes = patiently(|| fs::read(&path)).ok()?;
+    let bytes = if bytes.starts_with(&[0x1f, 0x8b]) { gunzip(&bytes, MAX_CHAT)? } else { bytes };
+    Value::parse(&String::from_utf8(bytes).ok()?)
+}
+
 impl FileChatStore {
     /// `listConversations` after `load`: every chat without its `messages` and `events`, newest first, equal times in
     /// file name order. `project` is the list's filter: `Some(None)` keeps the chats whose `projectId` is `null`.

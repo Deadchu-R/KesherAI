@@ -2,7 +2,8 @@
  * Builds the public design site (GitHub Pages /design/) from a finished `pnpm design:render`, so an outside reader
  * (a model with no access to this repo, such as Gemini) can look at every board by URL:
  *   node --conditions=source --import tsx tools/design/publish-site.ts <siteDir> <baseUrl>
- * Reads tools/design/out/kesher/shots/*.png and tools/design/scenarios/*.json, writes into <siteDir>:
+ * Reads tools/design/out/kesher/shots/*.png, tools/design/scenarios/*.json and tools/design/waiting.json (the boards
+ * that wait for the owner's approval), writes into <siteDir>:
  *   img/<Board>.png, img/<Board>Phone.png   one picture per board and size (desktop, 390 px phone)
  *   index.html + canvas.css/js              the design document: a zoomable canvas per category (site-html.ts, site/)
  *   boards-index.json                       the canvas's small boards index (index.html is only the frame)
@@ -91,6 +92,8 @@ export interface SiteBoard {
   replaces?: string;
   /** Set on an old board: the id of the board that replaces it (the canvas shows the old one beside the new one). */
   replacedBy?: string;
+  /** The board waits for the owner's approval (listed in tools/design/waiting.json). */
+  waiting?: boolean;
 }
 /** One category: every scenario file with the same `group` name. */
 export interface SiteGroup {
@@ -126,12 +129,14 @@ interface ScenarioFile {
  * @param has Whether a picture (`<id>.png`, `<id>Phone.png`) was rendered.
  * @param base The site's absolute base URL (for the image URLs).
  * @param dateOf When a board last changed (ISO), or undefined when unknown.
+ * @param waiting The ids of the boards that wait for the owner's approval.
  */
 export function collectGroups(
   scenarios: Array<{ file: string; json: ScenarioFile }>,
   has: (png: string) => boolean,
   base: string,
   dateOf: (file: string, id: string) => string | undefined = () => undefined,
+  waiting: ReadonlySet<string> = new Set(),
 ): SiteGroup[] {
   const root = base.endsWith("/") ? base : base + "/";
   const byName = new Map<string, SiteGroup>();
@@ -149,6 +154,7 @@ export function collectGroups(
       const date = dateOf(file, b.id);
       if (date) board.date = date;
       if (b.replaces) board.replaces = b.replaces;
+      if (waiting.has(b.id)) board.waiting = true;
       g.boards.push(board);
     }
   }
@@ -251,7 +257,7 @@ export function renderIndexMd(groups: SiteGroup[]): string {
     lines.push(`## ${g.group}`, "");
     if (g.pdf) lines.push(`PDF: ${g.pdf}`, "");
     for (const b of g.boards) {
-      const extra = [b.date && `changed ${b.date}`, b.newest && "NEWEST in this category", b.replaces && `redesign of ${b.replaces}`, b.replacedBy && `old version, replaced by ${b.replacedBy}`].filter(Boolean);
+      const extra = [b.date && `changed ${b.date}`, b.newest && "NEWEST in this category", b.waiting && "WAITING for the owner's approval", b.replaces && `redesign of ${b.replaces}`, b.replacedBy && `old version, replaced by ${b.replacedBy}`].filter(Boolean);
       lines.push(`- ${b.title} | ${b.titleEn} | screen ${b.route} | ${b.images.map((i) => `${i.viewport}: ${i.url}`).join(" | ")}${extra.map((e) => ` | ${e}`).join("")}`);
     }
     lines.push("");
@@ -289,6 +295,17 @@ export function boardsJson(base: string, groups: SiteGroup[], meta: SiteMeta, fa
 }
 
 /**
+ * The board ids in tools/design/waiting.json.
+ * @param text The file's text: `{ "boards": ["BoardId", …] }`.
+ * @throws When the file is not that shape (a silent empty list would hide boards from the owner).
+ */
+export function waitingIds(text: string): Set<string> {
+  const boards = (JSON.parse(text) as { boards?: unknown }).boards;
+  if (!Array.isArray(boards) || !boards.every((id) => typeof id === "string")) throw new Error('waiting.json: expected { "boards": ["BoardId"] }');
+  return new Set(boards as string[]);
+}
+
+/**
  * Builds the site into `siteDir`.
  * @param meta What a fast publish adds to boards.json (commit, PC pictures, stale boards).
  * @param prevDir The last site, for reusing a category's PDF when its pictures are the same.
@@ -304,10 +321,11 @@ export async function buildSite(repo: string, siteDir: string, base: string, met
     problems.push(...scrub(text, file));
     scenarios.push({ file, json: JSON.parse(text) as ScenarioFile });
   }
+  const waiting = waitingIds(await readFile(join(repo, "tools/design/waiting.json"), "utf8"));
   const have = new Set(existsSync(shots) ? await readdir(shots) : []);
   // When each board last changed, from git blame of its scenario lines (needs the history: fetch-depth 0 in CI).
   const dates = new Map(scenarios.map(({ file, json }) => [file, gitBoardDates(repo, `tools/design/scenarios/${file}`, json.boards.map((b) => b.id))]));
-  const groups = collectGroups(scenarios, (p) => have.has(p), base, (file, id) => dates.get(file)?.get(id));
+  const groups = collectGroups(scenarios, (p) => have.has(p), base, (file, id) => dates.get(file)?.get(id), waiting);
   for (const g of groups) for (const b of g.boards) for (const i of b.images) {
     const path = join(shots, i.file.slice(4));
     Object.assign(i, await readPngSize(path), { sha256: createHash("sha256").update(await readFile(path)).digest("hex") });

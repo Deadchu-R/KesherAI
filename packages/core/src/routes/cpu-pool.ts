@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { runHebrewCheck, type HebrewReport } from "../hebrew-check.js";
 import { CPU_ROLES, type CpuRole } from "../cpu-pool.js";
 import type { KesherServices } from "../services.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /** The settings the CPU models card may change (all only make the processor do more or less; the phone may too). */
 interface PoolBody {
@@ -41,21 +42,24 @@ export async function cpuPoolRoutes(app: FastifyInstance, s: KesherServices): Pr
 
   app.put<{ Body: PoolBody }>("/api/cpu-pool", async (req) => {
     const b = req.body ?? {};
-    const c = s.config.cpuPool;
-    const int = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : undefined);
-    if (typeof b.enabled === "boolean") c.enabled = b.enabled;
-    if (typeof b.pinCcd === "boolean") c.pinCcd = b.pinCcd;
-    if (typeof b.keepLoaded === "boolean") c.keepLoaded = b.keepLoaded;
-    if (b.translatorDevice === "cpu" || b.translatorDevice === "gpu" || b.translatorDevice === "auto") c.translatorDevice = b.translatorDevice;
-    c.maxGenerating = int(b.maxGenerating, 1, 4) ?? c.maxGenerating;
-    // 0: a quarter of the RAM; otherwise at least 1 GB.
-    c.ramBudgetMb = b.ramBudgetMb === 0 ? 0 : (int(b.ramBudgetMb, 1024, 262_144) ?? c.ramBudgetMb);
-    c.idleWatchdog = int(b.idleWatchdog, 0, 1440) ?? c.idleWatchdog;
-    c.idleChat = int(b.idleChat, 0, 1440) ?? c.idleChat;
-    c.idleGate = int(b.idleGate, 0, 1440) ?? c.idleGate;
-    const g = s.config.guard;
-    g.idleTranslator = int(b.idleTranslator, 0, 1440) ?? g.idleTranslator;
-    g.idleEmbeddings = int(b.idleEmbeddings, 0, 1440) ?? g.idleEmbeddings;
+    const poolFields = { enabled: true, pinCcd: true, keepLoaded: true, translatorDevice: true, maxGenerating: true, ramBudgetMb: true, idleWatchdog: true, idleChat: true, idleGate: true } as const;
+    if (!(await changeFromKesherd("/api/cpu-pool", req.body, { cpuPool: poolFields, guard: { idleTranslator: true, idleEmbeddings: true } }, s))) {
+      const c = s.config.cpuPool;
+      const int = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : undefined);
+      if (typeof b.enabled === "boolean") c.enabled = b.enabled;
+      if (typeof b.pinCcd === "boolean") c.pinCcd = b.pinCcd;
+      if (typeof b.keepLoaded === "boolean") c.keepLoaded = b.keepLoaded;
+      if (b.translatorDevice === "cpu" || b.translatorDevice === "gpu" || b.translatorDevice === "auto") c.translatorDevice = b.translatorDevice;
+      c.maxGenerating = int(b.maxGenerating, 1, 4) ?? c.maxGenerating;
+      // 0: a quarter of the RAM; otherwise at least 1 GB.
+      c.ramBudgetMb = b.ramBudgetMb === 0 ? 0 : (int(b.ramBudgetMb, 1024, 262_144) ?? c.ramBudgetMb);
+      c.idleWatchdog = int(b.idleWatchdog, 0, 1440) ?? c.idleWatchdog;
+      c.idleChat = int(b.idleChat, 0, 1440) ?? c.idleChat;
+      c.idleGate = int(b.idleGate, 0, 1440) ?? c.idleGate;
+      const g = s.config.guard;
+      g.idleTranslator = int(b.idleTranslator, 0, 1440) ?? g.idleTranslator;
+      g.idleEmbeddings = int(b.idleEmbeddings, 0, 1440) ?? g.idleEmbeddings;
+    }
     await s.saveConfig();
     // Turned off: what only "keep loaded" held unloads now when idle (its idle timer starts over from now otherwise).
     if (b.keepLoaded === false) for (const r of CPU_ROLES) if (s.cpuModels?.pool.status().roles.find((x) => x.role === r)?.state === "loaded") await s.cpuModels.pool.unload(r);

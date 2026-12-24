@@ -345,6 +345,12 @@ tells anything yet, and no `onEvent` is set.
 - A plugin page's saved value (K92): `GET /api/plugins/:id/storage/:key` (`port/plugin_storage.rs`).
 Identity tests: `packages/core/src/kesherd-port-bytes.test.ts` and `kesherd-settings.test.ts` (with `KESHERD_BIN`).
 
+## Windows' sensors (`/api/pc/…`, `port/sensors.rs`)
+Not routes of the app's server: `GET /api/pc/power` (`GetSystemPowerStatus`), `/gpu-list` (the display adapters from the
+registry) and `/gpu-counters` (PDH's `GPU Process Memory` and `GPU Engine` 3D, one second apart), by `extern`
+declarations. The app (`packages/core/src/kesherd-sensors.ts`) asks before starting PowerShell or `typeperf`, only with
+`kesherd.enabled`; elsewhere than Windows and on any failure they decline. Not run on Windows yet.
+
 ## Reading one Unity scene (K69)
 `GET /api/unity/scene` (`unity/`: `yaml.rs` is `unity-prefabs.ts`, `scene.rs` is `unity-scene.ts`, `project.rs` the
 reading half of `routes/unity-scene.ts`), with the app's limits and its two "not read in time" answers. kesherd keeps its
@@ -380,6 +386,50 @@ but a 200. Identity test: `packages/core/src/kesherd-port-reads.test.ts` (with `
 - Scene lists (K69, K70): `GET /api/godot/scenes` and `/api/unity/scenes` (`port/scenes.rs`), only for a folder that is a project of that engine; links, caps and unusual paths are declined.
 - Unreal log and source (K70): `GET /api/unreal/log` and `/api/unreal/source/files`, `/file` (`port/unreal_files.rs`). The app first checks the project against the ones found on this computer; kesherd also wants a `.uproject` and reads nothing that leads out of the folder. The level list of a project without the KesherAI plugin (`GET /api/unreal/levels`, from its files) comes the same way; a level itself, and the list of a project with the plugin, ask the editor and stay.
 - Study goal and recording settings (K57): `GET /api/study/goal` and `/recordings` (`port/study_plan.rs`), with the same rule as the other study files. Week, next, progress and search depend on the clock and every course, and stay.
+
+## Work moved into kesherd: the lists and totals (24.12)
+Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
+answers on anything but a 200. What only the app knows goes in the request (D4). Identity test:
+`packages/core/src/kesherd-port-lists.test.ts` (with `KESHERD_BIN`).
+- **The usage totals** (K46, `POST /api/usage`, `port/usage.rs`): `GET /api/usage` read and parsed every chat file on
+  the app's event loop. The app now sends the ids of its chats and the time a day ago; kesherd reads the files (4 at
+  once) and adds them up. Declined: a chat it cannot read as the app would, and a prompt cut through an emoji.
+- **The bank** (K53, `POST /api/bank`, `port/bank.rs`): the walk of every chat's folder for pictures, videos, sounds and
+  models. The app names the folders, adds its generated assets and orders the items. Duplicates and deletion stay.
+- **A project's assets** (K99, `GET /api/project-assets/list`, `port/project_assets.rs`): Unity's `Assets/`, Unreal's
+  `Content/` with each package's class from its header. The app finds the project and orders the items by name. A list
+  cut short by time or a cap is declined. Files, exports and saves stay.
+- **Game source** (K68, `GET /api/games/source/files` and `/definition`, `port/game_source.rs`): the code files of a
+  project, and where a name is defined (every source file read and parsed). Opening, saving and compiling stay.
+- **A game project's search** (K67, `GET /api/games/search`, in `port/game_source.rs`): classes, functions, scripts,
+  scenes and assets of one project; the app asks once for each project and orders the hits. Declined when not every
+  package header was read in time.
+- **The chat reports' lists** (K46, `GET /api/chat-reports`, `port/chat_reports.rs`): one row for each `report.json`;
+  the app makes the list of reports and of uploaded chats from the rows. Reports, their writing and resuming stay.
+- **The journal's search of the days** (K52, `POST /api/journal/search/days`, `port/journal_days.rs`): screen text,
+  observations, actions and meetings of every day, newest first. The app searches its entities and merges.
+- **The checkpoints' size** (K92, `POST /api/checkpoints`, `port/folder_size.rs`): every file of every checkpoint store
+  is measured for Settings. The app counts the stores and checkpoints; cleaning stays.
+- **The journal's search of the chats** (K52, `POST /api/journal/search`, `port/journal_chats.rs`): the half of
+  `GET /api/journal/search` that reads every chat until 30 hold all the words. The journal half stays in the app (its
+  entities are in memory); the app puts its own titles and times on the hits.
+- **A prefab of a project** (K99, `GET /api/project-assets/prefab`, in `port/unity_scene.rs`): the scene reader, after
+  the app's path checks.
+
+## Work moved into kesherd: the record lists (24.12, Rust 16)
+Read-only, asked only while `kesherd.enabled` is on, after the app's own checks; the app answers on anything but a 200.
+Identity test: `packages/core/src/kesherd-port-records.test.ts` (with `KESHERD_BIN`).
+- **A game project's checkpoints** (K146, `GET /api/games/checkpoints`, `port/game_checkpoints.rs`): kesherd reads
+  `index.json` of the store and cuts each entry to what the list shows; the app filters by project, orders, takes 200
+  and adds the limits. An index not written as the app writes it is declined.
+- **The skills** (K53, `POST /api/skills`, `port/skills_list.rs`): the frontmatter of every `SKILL.md` in the folders the
+  app names; the app orders by name. A link, a file over the budget or frontmatter it might read otherwise is declined.
+- **The saved ideas** (K52, `POST /api/ideas`, `port/idea_list.rs`): every session file without its transcript; the app
+  adds the progress and recordings and makes the list. A search (`?q=`) reads the transcripts in the app.
+- **The design proposals** (K50, `POST /api/design-proposals`, `port/design_proposals.rs`): the text of every
+  `proposal.json`, asked only before the app has read any (the first list after a start); the rest stays in the app.
+- **The asset records** (K53, `POST /api/bank/records`, `port/asset_records.rs`): the generated assets behind
+  `GET /api/bank`, with their files' sizes and only the members the bank uses; the app orders them.
 
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
@@ -472,13 +522,66 @@ put an older text over a newer one.
    readable by their user only. **Courses stay in TypeScript:** a course is held in memory and changed around long model
    calls, and its file (lecture texts) is often over 1 MB, so they move with the model turn (D5).
 4. Docs, sheets, decks, pages, canvases (K49, K50): after D6, because open editors need the change events.
-5. The task queue (K10, K104): with D5, not before.
+5. The task queue (K10, K104): with D5, not before. **Reads done (23.12); the app's saves keep another writer's change
+   (24.12); kesherd does not write:** see "The task inbox: reads only" below.
+
+### The task inbox: reads only
+`port/task_inbox.rs` reads `task-inbox.json` and never writes it: `GET /store/task-inbox/tasks` (as saved, without
+`diff` and `researchReport`), `/store/task-inbox/tasks/:id` (one, whole) and `/store/task-inbox/log-lines`
+(`inboxRunLines`). A missing file is an empty queue; a damaged one, or what JavaScript would write otherwise, is
+declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHERD_BIN`).
+- **Used by the app:** only the log lines, for the Logs page's "Task inbox runs" (it already read the file, not the
+  runner's memory). The two task reads are not used: the runner's memory is newer than the file, and the list it answers
+  also has places in line, asks and each executor's state, which are not in the file.
+- **The app's writes (K10, 24.12):** every save of `TaskInbox` goes through `inbox-queue-store.ts`: under
+  `<file>.lock` it reads the file again, and when another writer changed it, puts that into the queue in memory
+  (`inbox-queue-merge.ts`, three-way against the text it last read or wrote) before it writes. Alone, the file is what
+  the queue in memory is, as before. Tests: `inbox-queue-store.test.ts`, `inbox-queue-merge.test.ts` and
+  `kesherd-inbox.test.ts` (two runners).
+  - A change one side made is kept. A task's run state (status, note, times, ask, branch, result) is taken from one
+    side as a whole; the side that changed the status wins. Daily counts add up, a limit's end takes the later time.
+  - A removal is done, except of a task running here. When something of one side cannot be kept (both changed one
+    thing, or a task was removed), both sides are saved in `task-inbox.json.conflict-<time>`.
+  - A damaged file is copied to `.damaged-<time>` first; one that cannot be read is not written over.
+- **Why kesherd still has no writes:** the file is safe from lost changes now, but the runner decides from its memory
+  and learns of another writer's change only at its next save: a task kesherd skipped could start before that, and the
+  line order held in memory would not follow. First the runner has to re-read before it decides (or be told of the
+  change), with a test for each decision; kesherd also has to make the lock and the write as `store_file.rs` does.
+- **Seen on the way, not changed:** the runner loads only the keys it lists in `loadOnce`, so `limits`, `research`,
+  `cleanup`, `geminiSent`, `chatAgents`, `familyUntil`, the Antigravity quota and model list and `lastError` are
+  dropped at a restart.
 
 ## What is left and what it needs
 Audit of 23.12 against the code: a row's mark now says it all. "(built)" and "(part built)" as below; **no mark: not
 built.** "Built" is mostly a library in `kesher-core` with its identity test, not yet used by the app. Open: 79
-rows, about 296 agent-hours. That does not fit before Friday 25.12: most of it waits for the state designs below,
+rows, about 270 agent-hours. That does not fit before Friday 25.12: most of it waits for the state designs below,
 and D3 and D5 come before the routes that need them.
+
+**What would unblock the most hours** (24.12; sums of the table below; a row that waits for two things is counted
+in both, so the sums overlap). In order:
+
+1. **D5, "kesherd may run it": 202 h in 52 rows.** The one decision that matters. It can be given one kind at a time
+   (as `/v1/pty` was; each kind that runs a program or writes files needs its own yes):
+   - **Downloads: yes (the owner, 24.12)**, and only downloads ("The download run").
+   - *Programs and jobs* (engines, ComfyUI, installs, builds, LSP, voice, training):
+     **69.5 h** (K42, K61, K62, K63, K64, K65, K66, K67, K68, K71, K74, K75, K76, K77, K78, K101). Question: may kesherd start, stop and watch these programs, with the
+     command lines the app builds today?
+   - *Chats and model turns* (running turns, approvals, live chats, courses): **46 h** (K36, K37, K38, K39, K40, K46, K47, K48, K55, K91, K93).
+     Question: may `agent/run.rs` run a turn and hold its approvals, with the app only subscribed? Cloud models also
+     need the TLS set.
+   - *Sessions held in memory* (live rooms, guests, browser, terminal, control, pairing, notifier, schedules,
+     dispatcher): **32 h** (K44, K45, K84, K85, K86, K88, K89, K90, K98). Security-sensitive: one review for each kind.
+2. **The TLS set** (`rustls` + `aws-lc-rs` + `rustls-platform-verifier`): **63.5 h** in 18 rows. Only the crate
+   approval; but most of these rows also wait for D5 or D3, and K130 and K133 (2 h) wait for nothing else.
+3. **D3, who owns the settings file: decided and built (24.12)**, see "D3". 30 h remain in K36, K41, K57, K60, K72,
+   K73, K81, K82, K92, K96; what is left of them waits for D5, TLS or running state, or stays in the app on purpose.
+4. **D2, task inbox first: 32.5 h** (K43, K49, K50, K56, K58, K69, K70, K97, K99, K104). Not a yes or no: `TaskInbox` must stop holding its
+   own copy (K10, 3 h) before K97, K99 and K104 can write. The stores only files (K43, K49, K50) need the same
+   rule, one store at a time.
+5. **Needs neither** (K10, K20, K51, K79, K80, K137, K139, K141, 18 h): no owner decision, but each is a design job or gains
+   nothing yet (K20: see "Parsers: measured"; K79 needs image code).
+
+No other crate is needed: each row in the crates table below can be done without it.
 
 **Crates** (crates.io metadata, 23.12; package counts from resolving each alone for Linux x64; "new" is beyond
 kesherd's `Cargo.lock`). None was added.
@@ -513,7 +616,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
    libraries).
 2. D6, then K69, K70, K43: done as far as they go without new state or crates.
 3. D2 for files that are only stored: K49, K50, K52 to K58 (about 35 h).
-4. D3 (about 6 h), then K41, K72, K73, K82.
+4. D3 (built 24.12, with the settings changes of K41, K73, K81, K82, K92).
 5. K10 and K104 (the task runtime), then K97 to K99.
 6. D5 for programs and jobs: K61 to K68, K71, K74 to K78, K80, K81, K84 to K86, K101.
 7. D5 for chats: K36 to K40, K46 to K48, K91.
@@ -521,7 +624,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 
 | Item | Hours left | Crate | Needs |
 |---|---|---|---|
-| K10 | 3 | - | owner of task-inbox.json (D2) |
+| K10 | 3 | - | the runner stops holding its own copy ("The task inbox: reads only") |
 | K20 | 2 | - | - |
 | K23 | 6 | TLS+crypto | hub state (D5) |
 | K24 | 6 | TLS | runtime (D5) |
@@ -530,19 +633,19 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K38 | 6 | - | running turns and approvals (D5) |
 | K39 | 5 | - | live chats (D5) |
 | K40 | 2.5 | - | import: live chats (D5) |
-| K41 | 2 | - | settings writes (D3 step 2), running models |
+| K41 | 0.5 | - | changes moved (D3); two reads need the running models |
 | K42 | 6 | TLS (update check) | jobs (D5) |
 | K43 | 2 | - (zip avoidable) | writes: one owner (D2); zip and pictures stay TS |
 | K44 | 3 | - | live rooms and locks (D5) |
 | K45 | 5 | randomness (avoidable) | guest sessions (D5) |
-| K46 | 4 | - | running helpers and commands (D5) |
+| K46 | 3 | - | running helpers and commands (D5) |
 | K47 | 3 | TLS for cloud models | model turn (D5) |
 | K48 | 4 | TLS for cloud models | model turn (D5) |
 | K49 | 2.5 | - | writes: one owner (D2), open-editor events (D6) |
 | K50 | 2 | - | writes: one owner (D2) |
 | K51 | 2 | - (zip avoidable) | - |
-| K52 | 4 | - | live idea sessions, capture timers and journal state in memory (D5); speech is a program |
-| K53 | 1 | - | saved prompts and memory done; knowledge: indexing jobs (D5); routes answered by the app |
+| K52 | 3 | - | live idea sessions, capture timers and journal state in memory (D5); speech is a program |
+| K53 | 0.5 | - | saved prompts and memory done; knowledge: indexing jobs (D5); routes answered by the app |
 | K54 | 2.5 | -; catalog stays TS | the personas file done; libraries (indexing jobs, D5); routes answered by the app |
 | K55 | 6 | - | courses held in memory around model turns, files over 1 MB (D5) |
 | K56 | 6 | - | one owner (D2), model turn (D5) |
@@ -556,13 +659,13 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K64 | 6 | - | editor link and queue (D5) |
 | K65 | 4 | - | editor link, programs (D5) |
 | K66 | 6 | - | programs and install jobs (D5) |
-| K67 | 5 | - | running games (D5) |
-| K68 | 4 | - | build jobs (D5) |
+| K67 | 4.5 | - | running games (D5) |
+| K68 | 3.5 | - | build jobs (D5) |
 | K69 | 1 | - | queued moves (D2) |
 | K70 | 1.5 | - | editor link (D5): a level, its meshes, live Godot; scene writes (D2) |
 | K71 | 3 | - | LSP and jobs (D5) |
 | K72 | 5 | - | settings (D3), move jobs (D5) |
-| K73 | 3 | - | settings (D3), programs (D5) |
+| K73 | 2 | - | processor and light switches moved (D3); programs (D5) |
 | K74 | 5 | - (transfer stays TS) | download list in memory (D5) |
 | K75 | 4 | - | install jobs (D5) |
 | K76 | 3 | - | ComfyUI jobs (D5) |
@@ -570,9 +673,12 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K78 | 4 | - | programs (D5) |
 | K79 | 2 | image codecs | - |
 | K101 | 1.5 | - | training jobs (D5) |
-| K80 | 4 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`); the other drives' walk, the routes and everything that deletes or writes remain |
+| K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`); the routes and everything that deletes or writes remain |
 | K81 | 5 | - | programs, settings (D3) |
 | K82 | 5 | - | settings (D3), restart the app |
+| K80 | 4 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`); the other drives' walk, the routes and everything that deletes or writes remain |
+| K81 | 4.5 | - | the data drive's setting moved (D3); programs |
+| K82 | 4.5 | - | the internet link's settings moved (D3); restart the app |
 | K83 | 6 | - | capture and input stay in the app (D4) |
 | K84 | 5 | - | browser session (D5) |
 | K85 | 3 | - | terminal sessions (D5) |
@@ -582,14 +688,14 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K89 | 3 | -; push stays TS | notifier in memory (D5) |
 | K90 | 2 | - | schedules and runs (D5) |
 | K91 | 4 | - | model and tool runtime (D5) |
-| K92 | 3 | - (zip and HTTPS stay TS) | plugin registry, settings (D3) |
+| K92 | 1.5 | - (zip and HTTPS stay TS) | plugin registry; the plugin and checkpoint settings moved (D3) |
 | K93 | 1.5 | -; GitHub calls stay TS | model turn and the chat list in memory (D5) |
 | K94 | 4 | TLS | OAuth state (D5) |
 | K95 | 3 | TLS | bots and hub links (D5) |
 | K96 | 3 | TLS | settings (D3) |
-| K97 | 6 | - | task inbox owner (D2) |
+| K97 | 5 | - | writes and the app's routes: the task inbox owner (D2) |
 | K98 | 5 | - | dispatcher (D5) |
-| K99 | 3 | - | self work, one list (D2, D5) |
+| K99 | 2.5 | - | self work, one list (D2, D5) |
 | K100 | 3 | - | log sources in memory (D4) |
 | K104 | 6 | - | K10 store (D2) |
 | K129 | 2.5 | TLS (other computer) | process and card readers (D5) |
@@ -597,9 +703,15 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K131 | 1 | TLS (downloads, cloud words) | Kokoro stays in the app |
 | K133 | 1 | TLS (downloads) | - |
 | K136 | 1 | TLS (downloads) | download jobs (D5) |
-| K137 | 2.5 | - | visual graph copies and sync; live window |
-| K139 | 1.5 | - | unity-fast.ts |
-| K141 | 1 | - | play; queued operations in kesherd (the shared graph operations are built: `games/bp_ops.rs`, `applyBpOps` with its identity test, not yet used by the app) |
+| K137 | 1.5 | - | asking Unity and the queue's sync (running Unity, D5) and the live window. The graph operations, saved copies and the queue with Unity closed are built (`games/vs_ops.rs`, `games/unity_graphs.rs`), not yet used by the app |
+| K139 | 1 | - | unity-fast.ts's warm editor and link: a running program (D5). Its other parts and unity-hub.ts are built (`games/unity_fast.rs`, `games/unity_hub.rs`), not yet used by the app |
+| K141 | 0.5 | - | play: a headless test run is a program (D5). The page's changes with the editor closed (queue, undo, redo) are built in `games/unreal_pages.rs`, not yet used by the app |
+
+**K137, K139, K141 (24.12): what stays and why.** What is left of each starts or talks to a program that stays
+running: the Unity CLI and the queue's sync (K137), the warm batch editor and its loopback link (`unity-fast.ts`,
+K139), the headless play test (K141). That is D5 for programs; no new owner question beyond it. Before the app uses
+the built parts, one thing must be decided per part: the queue files have one writer only while the whole Blueprint or
+Visual Scripting page moves (as D2), so `enqueueEdit` cannot move without undo, redo and sync.
 
 **Found in the reviews (K28), not changed:**
 - `native/remote-capture/node/src/win.rs`, `grab` (fixed 23.12, not run: no Windows here): after `ACCESS_LOST` the
@@ -633,7 +745,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K7 | Storage | history writes and deletions (change numbers, tombstones) (built) | M | 5 | Claude | K31 |
 | K8 | Storage | the chat list read from the chat files (built) | M | 5 | GhostCLI | K25, K31 |
 | K9 | Storage | chat file writes (atomic, gzipped, same format) (built) | M | 5 | Claude | K31 |
-| K10 | Tasks | task queue and saved state in kesherd (part built: the launcher's totals, the line order, the queue decisions and the store's interface) | M | 6 | Claude | - |
+| K10 | Tasks | task queue and saved state in kesherd (part built: the launcher's totals, the line order, the queue decisions, the store's interface and reads of the queue file; the app's saves keep another writer's change; kesherd writes wait for the runner to re-read before it decides) | M | 6 | Claude | - |
 | K11 | Tasks | task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module (built) | S | 3 | GhostCLI | - |
 | K12 | Tasks | queue and policy decisions (inbox-queue.ts, inbox-policy.ts) (built) | M | 6 | Claude | K29 |
 | K13 | Tasks | the process runner for task executors (built) | M | 6 | Claude | K29 |
@@ -699,7 +811,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K38 | chat queue, messages, side chat and approvals routes | M | 6 | Claude | port/library_turns.rs | routes/library.ts (queue, messages, side, approvals, answers, regenerate, retry, stop) | HTTP replay with a recorded model: same SSE events | K30, K31, K32 |
 | K39 | chat undo, checkpoints, branch, context, goal and access routes | M | 5 | Claude | port/library_history_ops.rs | routes/library.ts (undo, runs/:run, checkpoints, branch, compact, context, goal, access, export) | HTTP replay: status, body, files | K30, K31 |
 | K40 | chat search and chat import routes (part built: the search across chats) | M | 5 | Claude | port/library_import.rs | routes/library.ts (/api/search, /api/import/*); import-session.ts | HTTP replay: status, body, files | K30, K31 |
-| K41 | permissions, web filter, model team, router and effort settings routes (part built: the settings' reads and the changes that replace a value, design D3; left: model router and light jobs (running models and memory), debate, model team, permission and general settings changes) | M | 5 | Claude | port/library_prefs.rs | routes/library.ts (/api/permissions*, web-filter, model-team, model-router, light-jobs, debate, effort, chat-bar, settings) | HTTP replay: status, body, files | K30 |
+| K41 | permissions, web filter, model team, router and effort settings routes (part built: the settings' reads and the changes that replace a value, design D3; the changes of the permissions, model team, router, light jobs, debate and general settings moved 24.12; left: the model router and light jobs reads, which need the running models) | M | 5 | Claude | port/library_prefs.rs | routes/library.ts (/api/permissions*, web-filter, model-team, model-router, light-jobs, debate, effort, chat-bar, settings) | HTTP replay: status, body, files | K30 |
 | K42 | update and version routes | M | 6 | Claude | port/library_updates.rs | routes/library.ts (/api/version, /api/updates*, /api/jobs, quick-install) | HTTP replay: status, body, files | K30 |
 | K43 | files of a chat: list, read and write routes (part built: the list, downloads and previews; left: uploads and writes (one owner, D2); ZIP, PDF, Word and folder previews and media work stay in TypeScript) | M | 4 | Claude | port/files.rs | routes/files.ts, routes/editor-upload.ts; editor-upload.ts | HTTP replay: status, body, files; images and zip stay in TypeScript | K30 |
 | K44 | shared chats, shares, rooms and collaboration lock routes (part built: the owner's share list and a chat's share) | M | 4 | Claude | port/shared_chat.rs | routes/shared-chat.ts, routes/shares.ts, routes/rooms.ts, routes/collab-locks.ts; collab-lock-store.ts | HTTP replay: status, body, files | K30 |
@@ -784,7 +896,7 @@ in its own place (a file and its fixtures) and no shared file.
 #### Routes: tasks
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K97 | task inbox routes: list, create, update, delete | M | 6 | Claude | port/task_inbox.rs | routes/task-inbox.ts (tasks); task-chat-stream.ts, inbox-delta.ts, rate-window.ts | HTTP replay: status, body, files | K30, K29 |
+| K97 | task inbox routes: list, create, update, delete (part built: reads of the queue file, "The task inbox: reads only"; left: every write and the app's own routes, which answer from the runner's memory) | M | 6 | Claude | port/task_inbox.rs | routes/task-inbox.ts (tasks); task-chat-stream.ts, inbox-delta.ts, rate-window.ts | HTTP replay: status, body, files | K30, K29 |
 | K98 | task inbox routes: run, stop, dispatcher settings, events | M | 5 | Claude | port/task_inbox_run.rs | routes/task-inbox.ts (run control) | HTTP replay with a recorded model: same SSE events | K30, K29 |
 | K99 | one list, task sync, ask router, self work and project asset routes (part built: mini-apps, shortcuts, pins, text actions and the self-work folder; left: routes that need the task inbox, project discovery or running state) | M | 4 | Claude | port/one_list.rs | routes/one-list.ts, routes/tasks-sync.ts, routes/ask-router.ts, routes/self-work.ts, routes/project-assets.ts, routes/lens.ts, routes/mini-apps.ts, routes/text-helper.ts, routes/shortcuts.ts; question-router.ts, steps-tool.ts, project-assets.ts | HTTP replay: status, body, files | K30 |
 | K100 | logs, diagnostics and copilot routes | S | 3 | Claude | port/logs.rs | routes/logs.ts, routes/diagnostics.ts, routes/copilot.ts; log-open.ts, log-explain-runner.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
@@ -918,8 +1030,28 @@ never by pattern, and never one that holds a secret.
   `/api/model-team`, `/api/pins`, `/api/shortcuts`, `/api/text-helper/actions`, `/api/self-work/folder`,
   `/api/plugins/dev`. Of `remote` only its two switches are read; an object with an unknown field is declined.
 - Patches: `PUT /api/web-filter`, `/api/permissions/auto-review`, `/api/chat/effort`, `/api/pins`: each replaces a
-  value from the body alone. Changes that merge with what is there (permissions, model team, debate) stay in the app:
-  a patch computed from the file could bring back what the app has just taken away.
+  value from the body alone.
+
+**Decided by the owner (24.12):** kesherd may answer a settings change as a patch that the app applies and saves; the
+app stays the only writer of the settings file.
+
+**Changes that merge** (built 24.12, `port/settings_changes.rs`, `changeFromKesherd` in `kesherd-settings.ts`):
+- The patch is made from the request alone (kesherd does not read the file for it) and holds only what was asked for;
+  `null` removes a field. It cannot carry a secret out of the file or bring back what the app just removed.
+- The app lays it over its settings as they are when the answer arrives, only on the fields that route names, and checks
+  each changed section against the config's schema. Anything else: the whole patch is ignored and the app does the change.
+- The app's own checks (who is calling, a listed model, a file that exists) come first and stay in the app.
+- An approval is picked before kesherd is asked: revoked meanwhile, it stays revoked, and a list that shifted never
+  loses its neighbour.
+- Identity and race tests: `packages/core/src/kesherd-port-changes.test.ts`.
+- Moved: `PUT /api/chat/debate`, `/api/model-team`, `/api/light-jobs`, `/api/model-router`, `/api/settings`,
+  `/api/permissions/:index` and `DELETE` of it (K41). Declined, so the app does them: a distill model file, a sync folder.
+- Moved (`port/settings_pages.rs`): `PUT /api/cpu-pool` and the light profile's switches and release time (K73), the
+  data drive (K81), the internet link's kind and Funnel (K82), checkpoint limits, the plugin sandbox, automatic plugin
+  updates and a plugin's on/off switch (K92).
+- Left in the app: what carries a secret or what kesherd would only echo back after the app did the work (providers'
+  keys, a code environment's variables: K36, K72), model folders and moves (checked on the disk), keyboard shortcuts
+  (cleaned by the app's own list).
 
 ## D5: the runtime moves (design, 23.12)
 
@@ -936,6 +1068,8 @@ number is unknown (404) and the app does the work itself. At most 4 run at once;
   its own time limit) means it does the work in TypeScript, as before.
 - **Cancel:** `POST /v1/runs/cancel` with `{"run": <n>}`. The work sees the flag between its steps and the run ends
   `cancelled`, without a result. The app cancels a run it gives up on.
+
+**Sixth kind, `download`**: see "The download run" below.
 
 **Order:** read-only scans (model folders, K80's file parts), then downloads and install jobs, then programs
 (K61 to K68, K75, K78), then the running chats (K36 to K40).
@@ -963,8 +1097,43 @@ which checks every copy again.
 (`storage_walk.rs`). The app names the folders (finding them on Windows takes PowerShell, so that stays in the app);
 kesherd counts every file and answers `walk`: the totals, and only the files the cards can use (150 largest of each
 kind, 1 MB and more, videos, Downloads, screenshots). The child process builds the cards and compares the copies as
-before. Fixed limits: 45 seconds, 600,000 entries, 12 folders, 200,000 answered files. Not moved: the walk of the
-other drives (`drive-scan.ts`).
+before. Fixed limits: 45 seconds, 600,000 entries, 12 folders, 200,000 answered files. The walk of the
+other drives is the next kind.
+
+**Sixth kind, `drive-walk`** (K80): the walk of the drives other than the system's (`drive_walk.rs`, as `walkDrive`),
+the drives side by side. The app names each drive's root, the other roots and KesherAI's folders; kesherd answers each
+drive's top-folder totals and only the files the cards can use (200 largest of the drive and of each tag, unprotected
+screenshots and videos of 300 MB and more). The cards are built in the app. Fixed limits for each drive: 20 seconds,
+300,000 entries, 8 folders deep, 20,000 answered files. The person's "Cancel" keeps what was found:
+`POST /v1/runs/cancel` takes `"partial": true`, which ends such a run early with its result. The skip and tag rules are
+held to the TypeScript's by `drive-walk-cases.json`, read by both test suites.
+
+### The download run (the one kind that runs a program)
+**The owner approved on 24.12 one program kind for kesherd's runs: downloads.** No other program execution is
+approved (no engines, installs, builds or training): those stay in TypeScript until each gets its own yes.
+
+`{"kind": "download", "url", "root", "path", "sha256"?, "size"?}` (`kesher-core::download`). Behind `kesherd.enabled`
+(off by default); `packages/core/src/kesherd-download.ts` asks, and `DownloadManager` fetches the file itself on
+anything but `done`.
+- **The program:** the system's `curl` (`/usr/bin/curl`, `%SystemRoot%\System32\curl.exe`), never looked up on `PATH`,
+  with a fixed argument list, no shell and an emptied environment (on Windows only `SystemRoot`). `-q` (no `.curlrc`),
+  `--proto =https`, no `--location`, no `--insecure`. It is only the TLS pipe: kesherd reads its output and writes the
+  file, so no TLS or other crate was added. Without curl: 503.
+- **Addresses:** `https`, written plainly (no user, port, dot segments), of the app's catalogs: `huggingface.co/…/resolve/…`,
+  the GitHub releases the app uses (llama.cpp, whisper.cpp, stable-diffusion.cpp, uv, Real-ESRGAN, sherpa-onnx,
+  cloudflared, FFmpeg-Builds) and ComfyUI's tag zips, `registry.npmjs.org`, `nodejs.org/dist`. At most 5 redirects, each
+  checked by kesherd and only to the same service's hosts.
+- **Destination:** `root` is `engines`, `models`, `comfy-models` or `heavy-models` (the app's data folder, taken from
+  kesherd's own `<data>/kesherd`, and the folders `config.json` names); `path` is plain names inside it. A link that
+  leads outside is refused, and an existing file is never replaced.
+- **Checks:** the SHA-256 when the app would check it; at most the named size plus 10% and 64 MiB (8 GiB unnamed,
+  200 GiB at most); a body needs a length or chunks. The bytes go to `<dest>.<pid>.kpart`, renamed when all passed.
+- **Stop:** cancel kills curl. A cut or cancelled download leaves what arrived as `<dest>.part`, which the app resumes.
+- **Stays in TypeScript:** a request with a token (Hugging Face; it would show in the process list), a speed limit or
+  a busy PC, big files in parts, resuming, CivitAI (its file hosts cannot be listed), and the app's update downloads.
+- **The risk:** whoever has the token can put a new file from those public hosts (where anyone can publish a model or a
+  package) into those folders. kesherd does not run it and marks nothing executable.
+- **Differences from the app's download:** no proxy, and curl's own trust store (Windows: the system's).
 
 ## Route event-loop stalls (K4)
 

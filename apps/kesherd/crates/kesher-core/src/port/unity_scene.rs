@@ -1,4 +1,4 @@
-//! `GET /api/unity/scene` and `/api/unity/asset` (K69), as `unitySceneOf` and `unityAssetOf`
+//! `GET /api/unity/scene` and `/api/unity/asset` (K69), and `/api/project-assets/prefab` (K99), as `unitySceneOf` and `unityAssetOf`
 //! (packages/core/src/routes/unity-scene.ts, with [`crate::unity`]) read a project; read-only. Change both sides together.
 //! Errors and unusual paths are left to the app, which says why.
 
@@ -13,6 +13,7 @@ use super::{inside_file, Route};
 pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/unity/scene", handle: |req, _| scene(req).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/unity/asset", handle: |req, _| asset(req).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/project-assets/prefab", handle: |req, _| prefab(req).unwrap_or_else(Response::declined) },
 ];
 
 const KINDS: [&str; 8] = [".fbx", ".obj", ".glb", ".gltf", ".png", ".jpg", ".jpeg", ".webp"];
@@ -29,6 +30,17 @@ fn scene(req: &Request<'_>) -> Option<Response> {
     let rel = req.query("scene").ok()??.replace('\\', "/");
     let lower = rel.to_ascii_lowercase();
     if !(lower.starts_with("assets/") || lower.starts_with("packages/")) || !lower.ends_with(".unity") {
+        return None;
+    }
+    unity::project::scene_of(&dir, &rel).map(|answer| Response::ok(&answer))
+}
+
+/// `GET /api/project-assets/prefab`: a prefab read as a scene is. The app has found the project (named in
+/// `x-kesher-folder`) and checked the path.
+fn prefab(req: &Request<'_>) -> Option<Response> {
+    let dir = super::folder(req).filter(|dir| dir.join("Assets").exists() && dir.join("ProjectSettings").exists())?;
+    let rel = req.query("path").ok()??.replace('\\', "/");
+    if !rel.starts_with("Assets/") || !rel.to_ascii_lowercase().ends_with(".prefab") {
         return None;
     }
     unity::project::scene_of(&dir, &rel).map(|answer| Response::ok(&answer))

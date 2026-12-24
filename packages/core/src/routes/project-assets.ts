@@ -6,7 +6,7 @@ import type { Readable } from "node:stream";
 import { withBusy } from "../busy.js";
 import { flatToPng } from "../flat-image.js";
 import type { GameProject } from "../game-projects.js";
-import { ASSET_KINDS, MAX_OPEN, ProjectSaves, listUnityAssets, listUnrealAssets, pluginCanExport, projectPluginVersion, safeAssetPath, unrealExport, type AssetEngine, type AssetKind, type UnrealRunner } from "../project-assets.js";
+import { type ProjectAsset, ASSET_KINDS, MAX_OPEN, ProjectSaves, listUnityAssets, listUnrealAssets, pluginCanExport, projectPluginVersion, safeAssetPath, unrealExport, type AssetEngine, type AssetKind, type UnrealRunner } from "../project-assets.js";
 import { isLocalRequest } from "../request-origin.js";
 import { unitySceneOf } from "./unity-scene.js";
 
@@ -27,6 +27,8 @@ export interface ProjectAssetDeps {
   found: () => Promise<GameProject[]>;
   /** KesherAI's data folder (exports are kept under it). */
   dataDir: string;
+  /** Asks kesherd for a list of a project's files (the folder is named to it); absent or undefined: listed here. */
+  fast?: (url: string, folder: string) => Promise<string | undefined>;
   /** Runs the plugin's export or import on a project. */
   unreal?: UnrealRunner;
   checkpoints?: ConstructorParameters<typeof ProjectSaves>[0]["checkpoints"];
@@ -86,7 +88,11 @@ export async function projectAssetRoutes(app: FastifyInstance, d: ProjectAssetDe
     if (!p) return notFound(reply);
     const kinds = String(req.query.kind ?? "").split(",").filter((k): k is AssetKind => (ASSET_KINDS as readonly string[]).includes(k));
     if (!kinds.length) return reply.code(400).send({ error: "Say which kinds: model, image, audio or video." });
-    const r = p.kind === "unity" ? await listUnityAssets(p.path, kinds) : await listUnrealAssets(p.path, kinds);
+    // kesherd walks the project when it is on (docs/KESHERD.md, "The lists and totals"); the order is the app's.
+    const text = await d.fast?.(req.url, p.path);
+    const read = text === undefined ? undefined : (JSON.parse(text) as { items: ProjectAsset[]; partial: boolean });
+    read?.items.sort((a, b) => a.path.localeCompare(b.path));
+    const r = read ?? (p.kind === "unity" ? await listUnityAssets(p.path, kinds) : await listUnrealAssets(p.path, kinds));
     const plugin = p.kind === "unreal" ? await projectPluginVersion(p.path) : undefined;
     return { ...r, ...(p.kind === "unreal" ? { plugin: plugin ?? null, canExport: pluginCanExport(plugin) } : {}) };
   });
@@ -125,6 +131,9 @@ export async function projectAssetRoutes(app: FastifyInstance, d: ProjectAssetDe
     if (!p) return notFound(reply);
     try {
       const { rel } = await safeAssetPath("unity", p.path, req.query.path);
+      // The same reader as a scene's, which kesherd has: it answers when it is on.
+      const text = await d.fast?.(req.url, p.path);
+      if (text !== undefined) return reply.type("application/json; charset=utf-8").send(text);
       return await unitySceneOf(p.path, rel, "prefab");
     } catch (e) {
       return fail(reply, e);

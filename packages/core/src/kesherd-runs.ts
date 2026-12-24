@@ -8,6 +8,7 @@ import { askKesherdFor } from "./kesherd-port.js";
 import type { BigFoldersScan, ScanProgress, ScanRoot } from "./big-folders.js";
 import type { DiskIndex, IndexProgress } from "./disk-index.js";
 import type { DupeProgress, DupeResult } from "./disk-dupes.js";
+import type { DriveFileTag, DriveWalk } from "./drive-scan.js";
 import { computerFolders, type FoundModel, type ModelFolder } from "./model-scan.js";
 import type { KesherServices } from "./services.js";
 import type { FileKind, StorageListing } from "./storage.js";
@@ -43,24 +44,33 @@ interface RunAnswer {
   dupes?: unknown;
   step?: unknown;
   walk?: unknown;
+  drives?: unknown;
 }
 
 /**
  * Starts a run and follows it to its end. A run given up on (too long, or an answer that cannot be read) is cancelled,
- * so kesherd does not go on with work the app is about to do itself.
+ * so kesherd does not go on with work the app is about to do itself. When `signal` aborts, the run is asked to end
+ * early and answer what it found (`drive-walk`).
  */
-async function runInKesherd(s: Services, body: { kind: string } & Record<string, unknown>, follows = MAX_FOLLOWS, progress?: (folders: number, bytes: number, step?: unknown) => void): Promise<RunAnswer | undefined> {
+async function runInKesherd(s: Services, body: { kind: string } & Record<string, unknown>, follows = MAX_FOLLOWS, progress?: (folders: number, bytes: number, step?: unknown) => void, signal?: AbortSignal): Promise<RunAnswer | undefined> {
   const run = (await ask<{ run?: unknown }>("/v1/runs", s, body))?.run;
   if (typeof run !== "number") return undefined;
-  for (let i = 0; i < follows; i++) {
-    const at = await ask<RunAnswer>(`/v1/runs?run=${run}&wait=${WAIT_SECONDS}`, s);
-    if (at?.state === "done") return at;
-    if (at?.state === "failed" || at?.state === "cancelled") return undefined;
-    if (at?.state !== "running") break;
-    if (typeof at.folders === "number" && typeof at.bytes === "number") progress?.(at.folders, at.bytes, at.step);
+  const early = () => void ask("/v1/runs/cancel", s, { run, partial: true });
+  if (signal?.aborted) early();
+  else signal?.addEventListener("abort", early, { once: true });
+  try {
+    for (let i = 0; i < follows; i++) {
+      const at = await ask<RunAnswer>(`/v1/runs?run=${run}&wait=${WAIT_SECONDS}`, s);
+      if (at?.state === "done") return at;
+      if (at?.state === "failed" || at?.state === "cancelled") return undefined;
+      if (at?.state !== "running") break;
+      if (typeof at.folders === "number" && typeof at.bytes === "number") progress?.(at.folders, at.bytes, at.step);
+    }
+    await ask("/v1/runs/cancel", s, { run });
+    return undefined;
+  } finally {
+    signal?.removeEventListener("abort", early);
   }
-  await ask("/v1/runs/cancel", s, { run });
-  return undefined;
 }
 
 /**
@@ -165,4 +175,31 @@ export async function walkStorageInKesherd(s: Services, folders: Array<{ name: s
     files: walk.files.map(([path, bytes, mtime, i, inProject]) => ({ path, bytes, mtime, folder: folders[i]?.name ?? "", ...(inProject ? { inProject: true as const } : {}) })),
     partial: walk.partial,
   };
+}
+
+/** What `drive-walk` answers for one drive: each file as `[path, bytes, mtime, top folder, protect, tag]`. */
+interface DriveAnswer {
+  files: Array<[string, number, number, string, boolean, DriveFileTag | ""]>;
+  folders: Array<[string, number]>;
+  partial: boolean;
+}
+
+/**
+ * {@link import("./drive-scan.js").walkDrive} of several drives side by side, run in kesherd.
+ *
+ * @param s - The services (settings, data folder, the desktop app's kesherd).
+ * @param drives - Each drive's top folder, with the other drives' roots.
+ * @param kesherDirs - KesherAI's folders, for its leftovers' cards.
+ * @param signal - Ends the walks early: what was found so far is answered, `partial`.
+ * @returns One walk per drive, holding only the files the cards can use; undefined when the app must walk itself.
+ */
+export async function walkDrivesInKesherd(s: Services, drives: Array<{ root: string; others: string[] }>, kesherDirs: string[], signal?: AbortSignal): Promise<DriveWalk[] | undefined> {
+  if (s.config?.kesherd?.enabled !== true || !drives.length || !drives.every((d) => tidy(d.root)) || !kesherDirs.every((d) => isAbsolute(d))) return undefined;
+  const walks = (await runInKesherd(s, { kind: "drive-walk", drives, kesherDirs }, MAX_FOLLOWS, undefined, signal))?.drives as DriveAnswer[] | undefined;
+  if (!Array.isArray(walks) || walks.length !== drives.length) return undefined;
+  return walks.map((w) => ({
+    files: w.files.map(([path, bytes, mtime, top, protect, tag]) => ({ path, bytes, mtime, top, ...(protect ? { protect: true as const } : {}), ...(tag ? { tag } : {}) })),
+    folders: new Map(w.folders),
+    partial: w.partial,
+  }));
 }

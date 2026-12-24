@@ -138,6 +138,11 @@ function viewSurface(s: Omit<ChatSurface, "phone" | "versions">): ChatSurface {
   return { ...s, phone: "view+ask", versions: "none" };
 }
 
+/** The names of a surface whose data kind is its id and that one tool makes (shorter for every chat page). */
+function named(id: string, he: string, en: string, tool: string): Pick<ChatSurface, "id" | "title" | "kinds" | "tools"> {
+  return { id, title: { he, en }, kinds: [id], tools: [tool] };
+}
+
 /** A document, sheet or deck: the same panel and card as before the registry (DocPanel.tsx). */
 function docSurface(kind: ItemKind, title: { he: string; en: string }): ChatSurface {
   return {
@@ -327,13 +332,10 @@ export const BUILT_IN: readonly ChatSurface[] = [
   }),
   // Stays and tours (stay_search, tour_search): separate from flights, each its own lazy panel; and the saved-options comparison.
   viewSurface({
-    id: "stays",
-    title: { he: "לינה", en: "Stays" },
-    kinds: ["stays"],
+    ...named("stays", "לינה", "Stays", "stay_search"),
     card: () => import("./StaysSurface").then((m) => ({ default: m.StaysCard })),
     panel: () => import("./StaysSurface").then((m) => ({ default: m.StaysPanel })),
     panelClass: "flights-panel",
-    tools: ["stay_search"],
   }),
   viewSurface({
     id: "travel-compare",
@@ -354,87 +356,60 @@ export const BUILT_IN: readonly ChatSurface[] = [
     tools: ["travel_best_option"],
   }),
   viewSurface({
-    id: "tours",
-    title: { he: "סיורים ומקומות", en: "Tours and places" },
-    kinds: ["tours"],
+    ...named("tours", "סיורים ומקומות", "Tours and places", "tour_search"),
     card: () => import("./ToursSurface").then((m) => ({ default: m.ToursCard })),
     panel: () => import("./ToursSurface").then((m) => ({ default: m.ToursPanel })),
     panelClass: "flights-panel",
-    tools: ["tour_search"],
   }),
   // The Gemini research reader: the same page as in Settings, as the side panel (ResearchReaderSurface.tsx).
   viewSurface({
-    id: "research-reader",
-    title: { he: "קורא מחקרי Gemini", en: "Gemini research reader" },
-    kinds: ["research-reader"],
+    ...named("research-reader", "קורא מחקרי Gemini", "Gemini research reader", "research_reader_status"),
     card: () => import("./ResearchReaderSurface").then((m) => ({ default: m.ReaderCard })),
     panel: () => import("./ResearchReaderSurface").then((m) => ({ default: m.ReaderPanel })),
-    tools: ["research_reader_status"],
   }),
   // A specialised engine agent's job (engine_agent): the step card with its verification (EngineAgentCard.tsx).
   viewSurface({
-    id: "engine-agent",
-    title: { he: "סוכן מנוע", en: "Engine agent" },
-    kinds: ["engine-agent"],
+    ...named("engine-agent", "סוכן מנוע", "Engine agent", "engine_agent"),
     card: () => import("./EngineAgentCard").then((m) => ({ default: m.EngineAgentStepCard })),
     panel: () => import("./EngineAgentCard").then((m) => ({ default: m.EngineAgentPanel })),
     panelClass: "ea-panel",
-    tools: ["engine_agent"],
   }),
   // A team answer (fanout_synthesize): the planner, workers and synthesizer hops stored with the step (FanoutTrace.tsx).
   viewSurface({
-    id: "fanout-trace",
-    title: { he: "תשובת צוות", en: "Team answer" },
-    kinds: ["fanout-trace"],
+    ...named("fanout-trace", "תשובת צוות", "Team answer", "fanout_synthesize"),
     card: () => import("./FanoutTrace").then((m) => ({ default: m.FanoutTraceCard })),
     panel: () => import("./FanoutTrace").then((m) => ({ default: m.FanoutTracePanel })),
-    tools: ["fanout_synthesize"],
   }),
   // A game project's workspace (game_workspace): scene, view, console, materials, animation, graphs, code (engine/EngineWorkspaceCard.tsx).
   viewSurface({
-    id: "engine-workspace",
-    title: { he: "סביבת עבודה למשחק", en: "Game workspace" },
-    kinds: ["engine-workspace"],
+    ...named("engine-workspace", "סביבת עבודה למשחק", "Game workspace", "game_workspace"),
     card: () => import("./engine/EngineWorkspaceCard").then((m) => ({ default: m.WorkspaceCard })),
     panel: () => import("./engine/EngineWorkspaceCard").then((m) => ({ default: m.WorkspacePanel })),
-    tools: ["game_workspace"],
   }),
   {
-    id: "game-dev-team",
-    title: { he: "מצב צוות פיתוח משחקים", en: "Game-Dev Team Mode" },
-    kinds: ["game-dev-team"],
+    ...named("game-dev-team", "מצב צוות פיתוח משחקים", "Game-Dev Team Mode", "game_dev_team_settings"),
     card: () => import("./GameDevTeam").then((m) => ({ default: m.GameDevTeamCard })),
     panel: () => import("./GameDevTeam").then((m) => ({ default: m.GameDevTeamPanel })),
-    tools: ["game_dev_team_settings"],
     phone: "edit",
     versions: "none",
   },
   // Provider usage (r-20261202-43): each provider's quota left, when it fills again, its failures (ProviderUsage.tsx).
   viewSurface({
-    id: "provider-usage",
-    title: { he: "שימוש בספקים", en: "Provider usage" },
-    kinds: ["provider-usage"],
+    ...named("provider-usage", "שימוש בספקים", "Provider usage", "provider_usage"),
     card: () => import("./ProviderUsage").then((m) => ({ default: m.UsageCard })),
     panel: () => import("./ProviderUsage").then((m) => ({ default: m.UsagePanel })),
-    tools: ["provider_usage"],
   }),
   // Tasks > Gemini code (gemini_code_status): the Gemini chat agents' small code tasks; the card shows the counts, the panel is the live page (pages/GeminiCodeTab.tsx).
   viewSurface({
-    id: "gemini-code",
-    title: { he: "Gemini קוד", en: "Gemini code" },
-    kinds: ["gemini-code"],
+    ...named("gemini-code", "Gemini קוד", "Gemini code", "gemini_code_status"),
     card: () => import("./pages/GeminiCodeTab").then((m) => ({ default: m.GeminiCodeCard })),
     panel: () => import("./pages/GeminiCodeTab").then((m) => ({ default: m.GeminiCodePanel })),
-    tools: ["gemini_code_status"],
   }),
   // The lead chat's status (lead_status): the "what is waiting" counts and the approvals in the card, the live panel (LeadSurface.tsx).
   viewSurface({
-    id: "lead-status",
-    title: { he: "שיחת ניהול", en: "Lead chat" },
-    kinds: ["lead-status"],
+    ...named("lead-status", "שיחת ניהול", "Lead chat", "lead_status"),
     card: () => import("./pages/LeadSurface").then((m) => ({ default: m.LeadStatusCard })),
     panel: () => import("./pages/LeadSurface").then((m) => ({ default: m.LeadStatusPanel })),
-    tools: ["lead_status"],
   }),
   // Designs tab's publish folder (design_publish_status): a read-only status card; the batch button acts directly (pages/DesignPublishFolder.tsx).
   viewSurface({
@@ -447,67 +422,46 @@ export const BUILT_IN: readonly ChatSurface[] = [
   }),
   // The Designs approvals canvas (design_canvas_status): the canvas in the card (short) and the panel; its Approve / Reject / Publish buttons act directly (pages/DesignCanvas.tsx).
   viewSurface({
-    id: "design-canvas",
-    title: { he: "קנבס עיצובים", en: "Design canvas" },
-    kinds: ["design-canvas"],
+    ...named("design-canvas", "קנבס עיצובים", "Design canvas", "design_canvas_status"),
     card: () => import("./pages/DesignCanvas").then((m) => ({ default: m.DesignCanvasCard })),
     panel: () => import("./pages/DesignCanvas").then((m) => ({ default: m.DesignCanvasPanel })),
-    tools: ["design_canvas_status"],
   }),
   // "Copy many for Gemini" (gemini_batch_status): the Tasks bulk copy as a chat card; the buttons act directly (pages/GeminiBatch.tsx).
   viewSurface({
-    id: "gemini-batch",
-    title: { he: "העתקה מרוכזת ל-Gemini", en: "Copy many for Gemini" },
-    kinds: ["gemini-batch"],
+    ...named("gemini-batch", "העתקה מרוכזת ל-Gemini", "Copy many for Gemini", "gemini_batch_status"),
     card: () => import("./pages/GeminiBatch").then((m) => ({ default: m.GeminiBatchCard })),
     panel: () => import("./pages/GeminiBatch").then((m) => ({ default: m.GeminiBatchSurfacePanel })),
-    tools: ["gemini_batch_status"],
   }),
   // Kesher Companion (companion_status): the PC program that keeps KesherAI running; the card shows its state, the panel has the page's buttons (pages/CompanionPage.tsx).
   viewSurface({
-    id: "companion",
-    title: { he: "Kesher Companion", en: "Kesher Companion" },
-    kinds: ["companion"],
+    ...named("companion", "Kesher Companion", "Kesher Companion", "companion_status"),
     card: () => import("./pages/CompanionPage").then((m) => ({ default: m.CompanionCard })),
     panel: () => import("./pages/CompanionPage").then((m) => ({ default: m.CompanionPanel })),
-    tools: ["companion_status"],
   }),
   // Plugin sandbox (plugin_sandbox_status): the OS sandbox of plugin programs; the card counts the sandboxed ones, the panel has the setting, each plugin's badge and network switch (PluginSandbox.tsx).
   viewSurface({
-    id: "plugin-sandbox",
-    title: { he: "ארגז חול לתוספים", en: "Plugin sandbox" },
-    kinds: ["plugin-sandbox"],
+    ...named("plugin-sandbox", "ארגז חול לתוספים", "Plugin sandbox", "plugin_sandbox_status"),
     card: () => import("./PluginSandbox").then((m) => ({ default: m.SandboxCard })),
     panel: () => import("./PluginSandbox").then((m) => ({ default: m.SandboxPanel })),
-    tools: ["plugin_sandbox_status"],
   }),
   // Connector check (connector_compat): does each online connector, extension and plugin from Claude work here, partly or not, and why; the card has the summary, the panel each item (ConnectorCompat.tsx).
   viewSurface({
-    id: "connector-compat",
-    title: { he: "בדיקת מחברים ותוספים", en: "Connector check" },
-    kinds: ["connector-compat"],
+    ...named("connector-compat", "בדיקת מחברים ותוספים", "Connector check", "connector_compat"),
     card: () => import("./ConnectorCompat").then((m) => ({ default: m.CompatCard })),
     panel: () => import("./ConnectorCompat").then((m) => ({ default: m.CompatPanel })),
-    tools: ["connector_compat"],
   }),
   // Plugin updates (plugin_update_status): the timer that updates marketplace plugins; the card says what waits, the panel has the switch, the interval and Check now (PluginUpdates.tsx).
   viewSurface({
-    id: "plugin-updates",
-    title: { he: "עדכוני תוספים", en: "Plugin updates" },
-    kinds: ["plugin-updates"],
+    ...named("plugin-updates", "עדכוני תוספים", "Plugin updates", "plugin_update_status"),
     card: () => import("./PluginUpdates").then((m) => ({ default: m.UpdatesCard })),
     panel: () => import("./PluginUpdates").then((m) => ({ default: m.UpdatesPanel })),
-    tools: ["plugin_update_status"],
   }),
   // What reaches the phone (notify_categories_status): a switch per notification category, in the card itself; the
   // phone changes it too, so "edit" (PhoneCategories.tsx).
   {
-    id: "notify-categories",
-    title: { he: "מה מגיע לטלפון", en: "What reaches the phone" },
-    kinds: ["notify-categories"],
+    ...named("notify-categories", "מה מגיע לטלפון", "What reaches the phone", "notify_categories_status"),
     card: () => import("./PhoneCategories").then((m) => ({ default: m.PhoneCategoriesCard })),
     panel: () => import("./PhoneCategories").then((m) => ({ default: m.PhoneCategoriesPanel })),
-    tools: ["notify_categories_status"],
     phone: "edit",
     versions: "none",
   },
@@ -527,198 +481,155 @@ export const BUILT_IN: readonly ChatSurface[] = [
   // Settings > Connector (connector_tools_status): the areas of KesherAI's tools other AI apps may use, a switch each, the
   // calls waiting for the owner's yes and the log; acts through its own API calls, also on the phone (ConnectorTools.tsx).
   {
-    id: "connector-tools",
-    title: { he: "מחבר: כלים לאפליקציות אחרות", en: "Connector: tools for other apps" },
-    kinds: ["connector-tools"],
+    ...named("connector-tools", "מחבר: כלים לאפליקציות אחרות", "Connector: tools for other apps", "connector_tools_status"),
     card: () => import("./ConnectorTools").then((m) => ({ default: m.ConnectorToolsCard })),
     panel: () => import("./ConnectorTools").then((m) => ({ default: m.ConnectorToolsPanel })),
-    tools: ["connector_tools_status"],
     phone: "edit",
     versions: "none",
   },
   // The Updates page (app_update_status): installed version, the wait for a free moment, the last rollback (AppUpdatesSurface.tsx).
   viewSurface({
-    id: "app-updates",
-    title: { he: "עדכונים", en: "Updates" },
-    kinds: ["app-updates"],
+    ...named("app-updates", "עדכונים", "Updates", "app_update_status"),
     card: () => import("./AppUpdatesSurface").then((m) => ({ default: m.AppUpdatesCard })),
     panel: () => import("./AppUpdatesSurface").then((m) => ({ default: m.AppUpdatesPanel })),
-    tools: ["app_update_status"],
   }),
   // Tasks › Code's autonomy (autonomy_status): the four PR counts, the auto-merge rule, the self-release (pages/AutonomySurface.tsx).
   viewSurface({
-    id: "autonomy",
-    title: { he: "אוטונומיה של קוד", en: "Code autonomy" },
-    kinds: ["autonomy"],
+    ...named("autonomy", "אוטונומיה של קוד", "Code autonomy", "autonomy_status"),
     card: () => import("./pages/AutonomySurface").then((m) => ({ default: m.AutonomyCard })),
     panel: () => import("./pages/AutonomySurface").then((m) => ({ default: m.AutonomyPanel })),
-    tools: ["autonomy_status"],
   }),
   // Settings › Task inbox's "move tasks that wait too long" (stale_move_status): hours, backup agent, history line (settings/StaleMoveSurface.tsx).
   viewSurface({
-    id: "stale-move",
-    title: { he: "משימות שמחכות יותר מדי", en: "Tasks waiting too long" },
-    kinds: ["stale-move"],
+    ...named("stale-move", "משימות שמחכות יותר מדי", "Tasks waiting too long", "stale_move_status"),
     card: () => import("./settings/StaleMoveSurface").then((m) => ({ default: m.StaleMoveCard })),
     panel: () => import("./settings/StaleMoveSurface").then((m) => ({ default: m.StaleMovePanel })),
-    tools: ["stale_move_status"],
   }),
   // Sensitive or clean tasks (task_sensitivity_status): the all / sensitive / clean filter in category order, "Check again" (pages/TaskSensitivitySurface.tsx).
   viewSurface({
-    id: "task-sensitivity",
-    title: { he: "משימות רגישות", en: "Sensitive tasks" },
-    kinds: ["task-sensitivity"],
+    ...named("task-sensitivity", "משימות רגישות", "Sensitive tasks", "task_sensitivity_status"),
     card: () => import("./pages/TaskSensitivitySurface").then((m) => ({ default: m.TaskSensitivityCard })),
     panel: () => import("./pages/TaskSensitivitySurface").then((m) => ({ default: m.TaskSensitivityPanel })),
-    tools: ["task_sensitivity_status"],
   }),
   // "Stop what is stuck" (stuck_stop_status; settings/StuckStopSurface.tsx).
   viewSurface({
-    id: "stuck-stop",
-    title: { he: "עצירה של מה שתקוע", en: "Stop what is stuck" },
-    kinds: ["stuck-stop"],
+    ...named("stuck-stop", "עצירה של מה שתקוע", "Stop what is stuck", "stuck_stop_status"),
     card: () => import("./settings/StuckStopSurface").then((m) => ({ default: m.StuckStopCard })),
     panel: () => import("./settings/StuckStopSurface").then((m) => ({ default: m.StuckStopPanel })),
-    tools: ["stuck_stop_status"],
   }),
   // The Task Inbox's approval cards and the three permission tiers (step_permissions_status; settings/StepPermissionsSurface.tsx).
   viewSurface({
-    id: "step-permissions",
-    title: { he: "אישורי סוכנים והרשאות", en: "Agent approvals and permissions" },
-    kinds: ["step-permissions"],
+    ...named("step-permissions", "אישורי סוכנים והרשאות", "Agent approvals and permissions", "step_permissions_status"),
     card: () => import("./settings/StepPermissionsSurface").then((m) => ({ default: m.StepPermissionsCard })),
     panel: () => import("./settings/StepPermissionsSurface").then((m) => ({ default: m.StepPermissionsPanel })),
-    tools: ["step_permissions_status"],
   }),
   // Settings › Browser and computer › Autonomy budget (autonomy_budget_status; settings/AutonomyBudgetSurface.tsx).
   viewSurface({
-    id: "autonomy-budget",
-    title: { he: "תקציב צעדים לאוטונומיה", en: "Autonomy budget" },
-    kinds: ["autonomy-budget"],
+    ...named("autonomy-budget", "תקציב צעדים לאוטונומיה", "Autonomy budget", "autonomy_budget_status"),
     card: () => import("./settings/AutonomyBudgetSurface").then((m) => ({ default: m.AutonomyBudgetCard })),
     panel: () => import("./settings/AutonomyBudgetSurface").then((m) => ({ default: m.AutonomyBudgetPanel })),
-    tools: ["autonomy_budget_status"],
   }),
   // Settings › Model team › light jobs (light_jobs_status): titles, tags and query rewrite for the small model (settings/LightJobsSurface.tsx).
   viewSurface({
-    id: "light-jobs",
-    title: { he: "עבודות קלות למודל קטן", en: "Small-model light jobs" },
-    kinds: ["light-jobs"],
+    ...named("light-jobs", "עבודות קלות למודל קטן", "Small-model light jobs", "light_jobs_status"),
     card: () => import("./settings/LightJobsSurface").then((m) => ({ default: m.LightJobsCard })),
     panel: () => import("./settings/LightJobsSurface").then((m) => ({ default: m.LightJobsPanel })),
-    tools: ["light_jobs_status"],
+  }),
+  // A Figma file's comments (figma_comments): open threads in the card, replies in the panel (FigmaCommentsSurface.tsx).
+  {
+    ...named("figma-comments", "תגובות Figma", "Figma comments", "figma_comments"),
+    card: () => import("./FigmaCommentsSurface").then((m) => ({ default: m.FigmaCommentsCard })),
+    panel: () => import("./FigmaCommentsSurface").then((m) => ({ default: m.FigmaCommentsPanel })),
+    phone: "edit",
+    versions: "none",
+  },
+  // Models > Chat's big MoE models (moe_models_status): a Download button with the size per row (MoeCatalog.tsx).
+  viewSurface({
+    ...named("moe-models", "מודלי MoE גדולים", "Big MoE models", "moe_models_status"),
+    card: () => import("./MoeCatalog").then((m) => ({ default: m.MoeChatCard })),
+    panel: () => import("./MoeCatalog").then((m) => ({ default: m.MoeChatPanel })),
+  }),
+  // Who waits on whom (who_waits): what waits for you and each agent's line (WhoWaits.tsx).
+  viewSurface({
+    ...named("who-waits", "מי מחכה למי", "Who waits on whom", "who_waits"),
+    card: () => import("./WhoWaits").then((m) => ({ default: m.WhoWaitsCard })),
+    panel: () => import("./WhoWaits").then((m) => ({ default: m.WhoWaitsPanel })),
   }),
   // Settings › Browser and computer › Sites (sites_status): allowed and blocked sites, add and remove (settings/SitesSurface.tsx).
   viewSurface({
-    id: "sites",
-    title: { he: "אתרים מותרים וחסומים", en: "Allowed and blocked sites" },
-    kinds: ["sites"],
+    ...named("sites", "אתרים מותרים וחסומים", "Allowed and blocked sites", "sites_status"),
     card: () => import("./settings/SitesSurface").then((m) => ({ default: m.SitesCard })),
     panel: () => import("./settings/SitesSurface").then((m) => ({ default: m.SitesPanel })),
-    tools: ["sites_status"],
   }),
   // Settings › Task inbox's "when a provider hits its limit" (limit_fallback_status): the switch, the order, who waits for a reset (settings/LimitFallbackSurface.tsx).
   viewSurface({
-    id: "limit-fallback",
-    title: { he: "מעבר אוטומטי כשמגיעים למגבלה", en: "Switch when a limit is hit" },
-    kinds: ["limit-fallback"],
+    ...named("limit-fallback", "מעבר אוטומטי כשמגיעים למגבלה", "Switch when a limit is hit", "limit_fallback_status"),
     card: () => import("./settings/LimitFallbackSurface").then((m) => ({ default: m.LimitFallbackCard })),
     panel: () => import("./settings/LimitFallbackSurface").then((m) => ({ default: m.LimitFallbackPanel })),
-    tools: ["limit_fallback_status"],
   }),
   // The Tasks page's dispatcher (dispatcher_status): on/off, the waiting tasks in its order with the reason, "why?" and its chat (pages/DispatcherSurface.tsx).
   viewSurface({
-    id: "dispatcher",
-    title: { he: "מתזמן המשימות", en: "Task dispatcher" },
-    kinds: ["dispatcher"],
+    ...named("dispatcher", "מתזמן המשימות", "Task dispatcher", "dispatcher_status"),
     card: () => import("./pages/DispatcherSurface").then((m) => ({ default: m.DispatcherCard })),
     panel: () => import("./pages/DispatcherSurface").then((m) => ({ default: m.DispatcherPanel })),
-    tools: ["dispatcher_status"],
   }),
   // The Tasks page's "all agents in one place" strip (agent_board_status): one status per agent task, who waits for you, files two tasks share (pages/AgentBoardSurface.tsx).
   viewSurface({
-    id: "agent-board",
-    title: { he: "כל הסוכנים", en: "All agents" },
-    kinds: ["agent-board"],
+    ...named("agent-board", "כל הסוכנים", "All agents", "agent_board_status"),
     card: () => import("./pages/AgentBoardSurface").then((m) => ({ default: m.AgentBoardCard })),
     panel: () => import("./pages/AgentBoardSurface").then((m) => ({ default: m.AgentBoardPanel })),
-    tools: ["agent_board_status"],
   }),
   // An agent task's review pane (task_review_status): changed files, a diff per file, Approve / Reject / Ask for changes (pages/ReviewSurface.tsx).
   viewSurface({
-    id: "task-review",
-    title: { he: "סקירת שינויים", en: "Review changes" },
-    kinds: ["task-review"],
+    ...named("task-review", "סקירת שינויים", "Review changes", "task_review_status"),
     card: () => import("./pages/ReviewSurface").then((m) => ({ default: m.ReviewCard })),
     panel: () => import("./pages/ReviewSurface").then((m) => ({ default: m.ReviewPanel })),
-    tools: ["task_review_status"],
   }),
   // The Logs page (logs_status): ignored-but-surging patterns and the top patterns of a log, with Keep ignoring / Stop ignoring / Show lines (pages/LogsSurface.tsx).
   viewSurface({
-    id: "logs",
-    title: { he: "יומנים", en: "Logs" },
-    kinds: ["logs"],
+    ...named("logs", "יומנים", "Logs", "logs_status"),
     card: () => import("./pages/LogsSurface").then((m) => ({ default: m.LogsCard })),
     panel: () => import("./pages/LogsSurface").then((m) => ({ default: m.LogsPanel })),
-    tools: ["logs_status"],
   }),
   // Settings › Privacy's "My Tailscale network" (own_network_status): which *.ts.net machines are the user's own; the
   // panel saves the name, the phone too (settings/OwnNetwork.tsx).
   viewSurface({
-    id: "own-network",
-    title: { he: "רשת ה-Tailscale שלי", en: "My Tailscale network" },
-    kinds: ["own-network"],
+    ...named("own-network", "רשת ה-Tailscale שלי", "My Tailscale network", "own_network_status"),
     card: () => import("./settings/OwnNetwork").then((m) => ({ default: m.OwnNetworkCard })),
     panel: () => import("./settings/OwnNetwork").then((m) => ({ default: m.OwnNetworkPanel })),
-    tools: ["own_network_status"],
   }),
   // The Processor card's models in memory (processor_status): each llama-server with its memory and who loaded it, the
   // "Keep models loaded" switch and the idle minutes; Stop for one that is not KesherAI's (ModelLifecycle.tsx).
   viewSurface({
-    id: "processor",
-    title: { he: "מודלים בזיכרון", en: "Models in memory" },
-    kinds: ["processor"],
+    ...named("processor", "מודלים בזיכרון", "Models in memory", "processor_status"),
     card: () => import("./ModelLifecycle").then((m) => ({ default: m.ProcessorSurfaceCard })),
     panel: () => import("./ModelLifecycle").then((m) => ({ default: m.ProcessorSurfacePanel })),
-    tools: ["processor_status"],
   }),
   // My devices' laptop guard (device_target_status, CH-15): where heavy work runs and why, each computer's memory,
   // graphics memory and power; the panel checks another kind of job (DeviceTarget.tsx; the header badge opens it too).
   viewSurface({
-    id: "device-target",
-    title: { he: "איפה רצה עבודה כבדה", en: "Where heavy work runs" },
-    kinds: ["device-target"],
+    ...named("device-target", "איפה רצה עבודה כבדה", "Where heavy work runs", "device_target_status"),
     card: () => import("./DeviceTarget").then((m) => ({ default: m.DeviceTargetCard })),
     panel: () => import("./DeviceTarget").then((m) => ({ default: m.DeviceTargetPanel })),
-    tools: ["device_target_status"],
   }),
   // The weekly schedules (schedule_status `which`: autonomous work hours, update hours, quiet hours) by days and hours,
   // edited with the shared WeeklyScheduleEditor; the card shows the "next change" line (settings/ScheduleSurface.tsx).
   viewSurface({
-    id: "schedule",
-    title: { he: "לוזים: עבודה, עדכונים ושקט", en: "Schedules: work, updates, quiet" },
-    kinds: ["schedule"],
+    ...named("schedule", "לוזים: עבודה, עדכונים ושקט", "Schedules: work, updates, quiet", "schedule_status"),
     card: () => import("./settings/ScheduleSurface").then((m) => ({ default: m.ScheduleCard })),
     panel: () => import("./settings/ScheduleSurface").then((m) => ({ default: m.SchedulePanel })),
-    tools: ["schedule_status"],
   }),
   // Settings › Computer's "After a Windows update" (computer_help_status): when the PC was down lately and why, and the
   // owner's own steps so Windows finishes updates and signs in by itself (settings/ComputerHelp.tsx; words only).
   viewSurface({
-    id: "computer-help",
-    title: { he: "אחרי עדכון של Windows", en: "After a Windows update" },
-    kinds: ["computer-help"],
+    ...named("computer-help", "אחרי עדכון של Windows", "After a Windows update", "computer_help_status"),
     card: () => import("./settings/ComputerHelp").then((m) => ({ default: m.ComputerHelpCard })),
     panel: () => import("./settings/ComputerHelp").then((m) => ({ default: m.ComputerHelpPanel })),
-    tools: ["computer_help_status"],
   }),
   viewSurface({
-    id: "question-box",
-    title: { he: "תיבת שאלות", en: "Question box" },
-    kinds: ["question-box"],
+    ...named("question-box", "תיבת שאלות", "Question box", "question_box"),
     card: () => import("./QuestionBox").then((m) => ({ default: m.QuestionBoxCard })),
     panel: () => import("./QuestionBox").then((m) => ({ default: m.QuestionBoxPanel })),
-    tools: ["question_box"],
   }),
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];

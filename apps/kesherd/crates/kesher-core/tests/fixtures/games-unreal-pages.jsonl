@@ -21,4 +21,12 @@
 {"name":"saved only","said":"{\"graph\":{\"path\":\"/Game/BP_One.BP_One\",\"name\":\"BP_One\",\"graphs\":[]},\"savedAt\":\"NOW\"}"}
 {"name":"saved none","said":"null"}
 {"name":"graph none","said":"\"error: This graph was not opened while the Unreal Editor was connected, so there is no copy of it here yet.\""}
+{"name":"edit unsaved","said":"\"error: Open this Blueprint once with Unreal open (or press Sync now) so KesherAI has a copy to change.\""}
+{"name":"edit","said":"{\"queued\":true,\"results\":[{\"op\":\"add_variable\",\"ok\":false,\"error\":\"Unknown operation add_variable\"},{\"op\":\"add\",\"ok\":true,\"node\":\"new-ID\"},{\"op\":\"add\",\"ok\":true,\"node\":\"new-ID\"},{\"op\":\"connect\",\"ok\":true},{\"op\":\"delete\",\"ok\":false,\"error\":\"Node not found\"}],\"failed\":2}","ops":[{"op":"add_variable","name":"Health","type":"float"},{"op":"add","type":"event","event":"BeginPlay","ref":"begin"},{"op":"add","type":"call","function":"PrintString","ref":"say","x":300},{"op":"connect","from":{"node":"begin","pin":"then"},"to":{"node":"say","pin":"execute"}},{"op":"delete","node":"nothing"}]}
+{"name":"graph edited","said":"{\"graph\":{\"path\":\"/Game/Later/BP_Later.BP_Later\",\"name\":\"BP_Later\",\"parent\":\"UserWidget\",\"variables\":[],\"graphs\":[{\"name\":\"EventGraph\",\"kind\":\"event\",\"nodes\":[{\"id\":\"new-ID\",\"title\":\"Event BeginPlay\",\"class\":\"K2Node_Event\",\"x\":0,\"y\":0,\"pins\":[{\"name\":\"then\",\"dir\":\"out\",\"type\":\"exec\",\"links\":[\"new-ID:execute\"]}]},{\"id\":\"new-ID\",\"title\":\"Print String\",\"class\":\"K2Node_CallFunction\",\"x\":300,\"y\":0,\"pins\":[{\"name\":\"execute\",\"dir\":\"in\",\"type\":\"exec\",\"links\":[\"new-ID:then\"]},{\"name\":\"then\",\"dir\":\"out\",\"type\":\"exec\"}],\"function\":\"PrintString\"}]}]},\"pending\":1,\"offline\":true,\"savedAt\":\"NOW\"}"}
+{"name":"redo","said":"false"}
+{"name":"undo","said":"true"}
+{"name":"graph undone","said":"{\"graph\":{\"path\":\"/Game/Later/BP_Later.BP_Later\",\"name\":\"BP_Later\",\"parent\":\"UserWidget\",\"variables\":[],\"graphs\":[{\"name\":\"EventGraph\",\"kind\":\"event\",\"nodes\":[]}]},\"offline\":true,\"savedAt\":\"NOW\"}"}
+{"name":"redo again","said":"true"}
+{"name":"undo again","said":"true"}
 {"name":"graph gone","said":"{\"graph\":{\"path\":\"/Game/Later/BP_Later.BP_Later\",\"name\":\"BP_Later\",\"parent\":\"UserWidget\",\"variables\":[],\"graphs\":[{\"name\":\"EventGraph\",\"kind\":\"event\",\"nodes\":[]}]},\"offline\":true,\"savedAt\":\"NOW\"}"}

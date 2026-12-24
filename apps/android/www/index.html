@@ -956,6 +956,11 @@
       if (typeof renderComputers === "function") renderComputers();
     }
     const cameBack = sessionStorage.getItem("kesherai-connected") === "1" || new URLSearchParams(location.search).has("switch");
+    // The More tab's "Notifications" row: the notification settings, already open.
+    if (new URLSearchParams(location.search).get("show") === "notify") {
+      document.querySelector("details.more").open = true;
+      setTimeout(() => $("notify").scrollIntoView({ block: "center" }), 500);
+    }
     const recent = loadComputers().sort((a, b) => (b.lastUsed || "").localeCompare(a.lastUsed || ""))[0];
     // Just after a crash, do not connect by itself (the crash could repeat in a loop): the crash shows here, and
     // the person connects with one tap, which also sends its details to the computer.
@@ -979,9 +984,9 @@
       const byName = loadComputers().find((c) => (c.name || "").toLowerCase() === use.toLowerCase());
       if (byName) return connectComputer(byName);
     }
-    // "Continue on the computer" from a phone chat: open the saved computer at that chat.
+    // "Continue on the computer" from a phone chat, or a button on the phone's Home and More: the saved computer at that page.
     const openAt = new URLSearchParams(location.search).get("open");
-    if (openAt && /^#\/c\/[\w-]{8,64}$/.test(openAt) && (recent || saved)) {
+    if (openAt && /^#\/(c\/[\w-]{8,64}|remote|health|ideas|settings\/watch)$/.test(openAt) && (recent || saved)) {
       sessionStorage.setItem("kesherai-open-at", openAt);
       return recent ? connectComputer(recent) : connect(saved);
     }

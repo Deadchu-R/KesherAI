@@ -75,7 +75,7 @@ export interface GpuReaderDeps {
 const COUNTERS = ["\\GPU Process Memory(*)\\Dedicated Usage", "\\GPU Engine(*engtype_3D)\\Utilization Percentage"];
 
 /** The real Windows counters: two samples one second apart (the 3D use is a rate), 8 s limit, no window. */
-const realCounters = (): Promise<string> =>
+export const realCounters = (): Promise<string> =>
   new Promise((ok, no) => execFile("typeperf", [...COUNTERS, "-sc", "2"], { timeout: 8000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (e, out) => (e ? no(e) : ok(String(out)))));
 
 /**

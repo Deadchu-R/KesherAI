@@ -68,7 +68,7 @@ pub(crate) fn mtime_ms(meta: &std::fs::Metadata) -> Option<f64> {
 
 /// False for what JavaScript would write otherwise: a number in another form, a key it moves to the front (an array
 /// index) or merges (a repeat), and U+FFFD (which may stand for half a surrogate pair).
-fn as_javascript(value: &Value) -> bool {
+pub(crate) fn as_javascript(value: &Value) -> bool {
     match value {
         Value::Null | Value::Bool(_) => true,
         Value::Num(text) => text.parse::<f64>().is_ok_and(|x| Value::number(x).write() == *text),

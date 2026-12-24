@@ -1,0 +1,73 @@
+//! `POST /api/games/checkpoints` (K146): the index behind `GET /api/games/checkpoints` (games.ts, `GameCheckpoints` in
+//! game-checkpoints.ts); read-only. The app names the store's folder, then filters by project, orders and cuts the list
+//! itself. Change both sides together. An index that is not written as the app writes it is declined.
+
+use std::path::Path;
+
+use crate::api::{Json, Request, Response};
+use crate::games::checkpoints::blob_bytes;
+use crate::store_files::{as_javascript, read_text};
+
+use super::{header_path, Route};
+
+pub(super) static ROUTES: &[Route] = &[Route { method: "GET", pattern: "/api/games/checkpoints", handle: |req, _| list(req).unwrap_or_else(Response::declined) }];
+
+/// The largest index read.
+const MAX_INDEX: u64 = 32 * 1024 * 1024;
+
+/// `cpView` of games.ts.
+fn view(c: &Json) -> Option<Json> {
+    let mut out = Vec::new();
+    for key in ["id", "engine", "name", "project", "source", "label", "at"] {
+        out.push((key.to_string(), Json::text(c.get(key)?.as_str()?)));
+    }
+    match c.get("chatId") {
+        None | Some(Json::Null) => {}
+        Some(Json::Str(s)) if s.is_empty() => {}
+        Some(Json::Str(s)) => out.push(("chatId".into(), Json::text(s.as_str()))),
+        Some(_) => return None,
+    }
+    let Json::Arr(files) = c.get("files")? else { return None };
+    let mut list = Vec::new();
+    for f in files {
+        let size @ Json::Num(_) = f.get("size")? else { return None };
+        let mut m = vec![("rel".to_string(), Json::text(f.get("rel")?.as_str()?)), ("size".to_string(), size.clone())];
+        match f.get("blob") {
+            None | Some(Json::Null) => m.push(("added".into(), Json::Bool(true))),
+            Some(Json::Str(s)) if s.is_empty() => m.push(("added".into(), Json::Bool(true))),
+            Some(Json::Str(_)) => {}
+            Some(_) => return None,
+        }
+        match f.get("skipped") {
+            None | Some(Json::Null | Json::Bool(false)) => {}
+            Some(Json::Bool(true)) => m.push(("skipped".into(), Json::Bool(true))),
+            Some(_) => return None,
+        }
+        list.push(Json::Obj(m));
+    }
+    out.push(("files".into(), Json::Arr(list)));
+    Some(Json::Obj(out))
+}
+
+/// The index's entries; a store without an index has none.
+fn index(dir: &Path) -> Option<Vec<Json>> {
+    let file = dir.join("index.json");
+    if std::fs::metadata(&file).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
+        return Some(Vec::new());
+    }
+    let value = Json::parse(&read_text(&file, MAX_INDEX)?)?;
+    match value {
+        Json::Arr(list) if list.iter().all(as_javascript) => Some(list),
+        _ => None,
+    }
+}
+
+fn list(req: &Request<'_>) -> Option<Response> {
+    let all = index(&header_path(req.head, "x-kesher-folder")?)?;
+    let shown: Option<Vec<Json>> = all.iter().map(view).collect();
+    Some(Response::ok(&Json::Obj(vec![
+        ("checkpoints".into(), Json::Arr(shown?)),
+        ("count".into(), Json::number(all.len() as f64)),
+        ("bytes".into(), Json::number(blob_bytes(&all))),
+    ])))
+}

@@ -40,7 +40,7 @@ const DETACHED = new Set([
   "apps/desktop/src/main.ts", // wscript (a GUI program)
   "apps/desktop/src/worker.ts", // the app itself
   "packages/companion/src/claude-cli.ts", // detached off Windows only
-  "packages/core/src/jobs.ts", // known gap: a job's own console programs (docs/WORK_LIST.md, category 16)
+  "packages/core/src/jobs.ts", // Windows: only when PowerShell cannot start the job with a hidden console (WIN_LAUNCH)
   "packages/core/src/open-in-app.ts", // Explorer and editors
   "packages/core/src/routes/storage.ts", // `start <url>`
   "packages/core/src/tunnel.ts", // cloudflared starts nothing

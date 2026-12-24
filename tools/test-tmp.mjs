@@ -6,7 +6,7 @@
  * The folder is named `kesher-test-<pid>-…`, so the app's temp janitor (packages/core/src/temp-janitor.ts) also deletes
  * it later when a killed process could not.
  */
-/* global process */
+/* global process, URL */
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
@@ -38,6 +38,9 @@ if (isTestFile) {
     return exit(code);
   };
 }
+
+// The web app downloads only the language in use (apps/web/src/i18n.ts); its tests get both at once.
+if (isTestFile && /[\\/]apps[\\/]web[\\/]/.test(process.argv[1])) await import(new URL("../apps/web/src/i18n-node.ts", import.meta.url).href);
 
 const osTemp = tmpdir();
 // A helper of a test (a plugin host, a worker thread, a spawned node) already lives in that test's folder: what shows up

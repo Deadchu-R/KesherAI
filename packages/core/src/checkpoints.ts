@@ -469,12 +469,15 @@ export class Checkpoints {
     for (const d of await readdir(this.dir).catch(() => [] as string[])) if (d.endsWith(".git") && baseOf(d.slice(0, -4)) === safe(convId)) await rm(join(this.dir, d), { recursive: true, force: true });
   }
 
-  /** @returns What the checkpoints take on disk now. */
-  async usage(): Promise<CheckpointUsage> {
+  /**
+   * @param measure - Counts the folder's bytes elsewhere (kesherd); undefined: count them here.
+   * @returns What the checkpoints take on disk now.
+   */
+  async usage(measure?: (dir: string) => Promise<number | undefined>): Promise<CheckpointUsage> {
     const stores = (await readdir(this.sharedDir()).catch(() => [] as string[])).filter((d) => d.endsWith(".git"));
     const legacy = (await readdir(this.dir).catch(() => [] as string[])).filter((d) => d.endsWith(".git"));
     const kept = (await this.records()).reduce((n, r) => n + r.rec.list.length, 0);
-    return { bytes: await sizeOf(this.dir), shared: stores.length, legacy: legacy.length, checkpoints: kept, retentionDays: this.o.retentionDays(), maxBytes: this.o.maxBytes() };
+    return { bytes: (await measure?.(this.dir)) ?? (await sizeOf(this.dir)), shared: stores.length, legacy: legacy.length, checkpoints: kept, retentionDays: this.o.retentionDays(), maxBytes: this.o.maxBytes() };
   }
 
   /**

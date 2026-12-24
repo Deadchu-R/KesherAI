@@ -3,6 +3,7 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { extname } from "node:path";
 import { AssetBank, type BankKind } from "../asset-bank.js";
+import { askKesherdFor } from "../kesherd-port.js";
 import type { ConversationSummary } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 
@@ -28,6 +29,18 @@ export async function bankRoutes(app: FastifyInstance, s: KesherServices): Promi
     chats: () => s.library.listConversations(),
     // chats() gives the library's summaries, which carry what workspaceOf reads.
     folderOf: (c) => s.conversations.workspaceOf(c as unknown as ConversationSummary),
+    // kesherd reads the assets' records when it is on (docs/KESHERD.md, "The record lists").
+    records: async () => {
+      if (s.config?.kesherd?.enabled !== true) return undefined;
+      const text = await askKesherdFor("/api/bank/records", s, undefined, { method: "POST", body: { dir: s.paths.assets } }, 11_000);
+      return text === undefined ? undefined : (JSON.parse(text) as { records: Awaited<ReturnType<typeof s.assets.list>> }).records;
+    },
+    // kesherd walks the folders when it is on (docs/KESHERD.md, "The lists and totals").
+    walkAll: async (folders) => {
+      const text = await askKesherdFor("/api/bank", s, undefined, { method: "POST", body: { folders } }, 11_000);
+      const read = text === undefined ? undefined : (JSON.parse(text) as { folders?: Array<Array<{ path: string; size: number; ms: number }>> });
+      return read?.folders?.length === folders.length ? read.folders : undefined;
+    },
   });
 
   app.get<{ Querystring: { kind?: string } }>("/api/bank", async (req) => {

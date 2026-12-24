@@ -11,6 +11,13 @@ use std::rc::Rc;
 use kesher_core::games::unreal_bridge::UnrealBridge;
 use kesher_core::json::Value;
 
+fn list(v: Option<&Value>) -> Vec<Value> {
+    match v {
+        Some(Value::Arr(all)) => all.clone(),
+        _ => Vec::new(),
+    }
+}
+
 #[test]
 fn the_answers_are_those_of_the_typescript() {
     let root = std::env::temp_dir().join(format!("kesher-pages-{}", std::process::id()));
@@ -27,14 +34,13 @@ fn the_answers_are_those_of_the_typescript() {
     };
     let mut bridge = UnrealBridge::new(root.join("unreal"), "Unreal Editor", Box::new(id), Box::new(|| ("2026-01-30T00:00:00.000Z".to_string(), 1_769_731_200_000.0)));
     let refuse = Rc::new(Cell::new(false));
-    let no_apply = |graph: &Value, _: &str, _: &Value, _: &[(String, String)]| graph.clone();
     let mut wrong = Vec::new();
     for (_, case) in golden::cases("games-unreal-pages") {
         let name = case.get("name").and_then(Value::as_str).unwrap();
         let mut bad = vec![("x", "/Game", "Actor"), ("1ab", "/Game", "Actor"), ("BP_A", "/Other", "Actor"), ("BP_A", "/Game/a b", "Actor"), ("BP_A", "/Game", "A B")].into_iter();
         let got = match name {
             "list unknown" | "list live" | "list closed" | "list pending" => bridge.list(),
-            "graph unknown" => bridge.graph("/Game/X.X", &no_apply),
+            "graph unknown" => bridge.graph("/Game/X.X"),
             "close closed" => bridge.close_editor(true, &mut |_| false, &mut |_| {}),
             "hello" => {
                 let refuse = refuse.clone();
@@ -52,7 +58,7 @@ fn the_answers_are_those_of_the_typescript() {
                 bridge.save_list().unwrap();
                 Ok(Value::Bool(bridge.is_connected()))
             }
-            "graph live" | "graph saved" => bridge.graph("/Game/BP_One.BP_One", &no_apply),
+            "graph live" | "graph saved" => bridge.graph("/Game/BP_One.BP_One"),
             "create live" => bridge.create_blueprint("BP_New", "Game/Things/", "Actor"),
             "create bad" => {
                 // The fixture's order: each refusal has its own words.
@@ -70,20 +76,29 @@ fn the_answers_are_those_of_the_typescript() {
             }
             "create closed" => bridge.create_blueprint("BP_Later", "\\Game\\Later", "UserWidget"),
             "create again" => bridge.create_blueprint("BP_Later", "/Game/Later", "UserWidget"),
-            "graph made" => bridge.graph("/Game/Later/BP_Later.BP_Later", &no_apply),
+            "graph made" => bridge.graph("/Game/Later/BP_Later.BP_Later"),
             "graph gone" => {
                 std::fs::write(root.join("unreal/queue.json"), "[]").unwrap();
-                bridge.graph("/Game/Later/BP_Later.BP_Later", &no_apply)
+                bridge.graph("/Game/Later/BP_Later.BP_Later")
             }
             "saved only" => Ok(bridge.saved_graph("/Game/BP_One.BP_One").unwrap_or(Value::Null)),
             "saved none" => Ok(bridge.saved_graph("/Game/None.None").unwrap_or(Value::Null)),
-            "graph none" => bridge.graph("/Game/None.None", &no_apply),
+            "graph none" => bridge.graph("/Game/None.None"),
+            "edit unsaved" => bridge.enqueue_edit("/Game/None.None", "EventGraph", &[]),
+            "edit" => bridge.enqueue_edit("/Game/Later/BP_Later.BP_Later", "EventGraph", &list(case.get("ops"))),
+            "undo" | "undo again" => bridge.undo_queued("/Game/Later/BP_Later.BP_Later", false).map(Value::Bool),
+            "redo" | "redo again" => bridge.undo_queued("/Game/Later/BP_Later.BP_Later", true).map(Value::Bool),
+            "graph edited" | "graph undone" => bridge.graph("/Game/Later/BP_Later.BP_Later"),
             other => panic!("unknown step {other}"),
         };
         let got = got.unwrap_or_else(|e| Value::Str(format!("error: {e}"))).write();
         let mut got = got.replace("2026-01-30T00:00:00.000Z", "NOW");
         for n in 1..=next.get() {
             got = got.replace(&format!("{n:08x}-0000-4000-8000-000000000000"), "ID");
+        }
+        // A temporary node id is made from the same source.
+        for n in 1..=next.get() {
+            got = got.replace(&format!("new-{n:08x}"), "new-ID");
         }
         let want = case.get("said").and_then(Value::as_str).unwrap();
         if got != want {

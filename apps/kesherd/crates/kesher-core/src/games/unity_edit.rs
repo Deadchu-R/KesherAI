@@ -121,7 +121,7 @@ fn starts_with_drive(s: &str) -> bool {
 }
 
 /// `path.resolve`: `.` and `..` folded without looking at the disk.
-fn fold(path: &Path) -> PathBuf {
+pub(crate) fn fold(path: &Path) -> PathBuf {
     let mut out = PathBuf::new();
     for part in path.components() {
         match part {
