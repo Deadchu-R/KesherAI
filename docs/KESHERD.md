@@ -55,6 +55,12 @@ No other new direct crate: the HTTP is kesherd's own (the client of `net::loopba
   `kesherd.enabled` is on, the app does them itself otherwise or on any error), and, not yet used by the app, the
   engines' release lookup (`engines/releases.rs`, K130, K131) and cloud speech to text (`speech::cloud_transcribe`).
   Downloading a file is still the `download` run's (below).
+- **The app's fetch-only reads** (`GET /api/web-read?url=`, `port/web_reads.rs`, `kesherd-web.ts`): the plugin store's
+  list and catalog, a plugin's preview (K92), the skill library (K54), the releases asked by the update check (K42) and
+  by the image and speech engines' install (K130, K131), and the signed-in account's repositories (K94). kesherd asks
+  only the addresses it lists (`web-read-cases.json`, read by both test suites) and hands back the body of a 2xx JSON
+  answer as it came; the app reads it with the code it uses for its own `fetch`, and fetches itself when kesherd is off
+  or declines. The GitHub token goes with the one call, only to the repository list, which follows no redirect.
 
 ## The app starts kesherd
 `apps/desktop/src/kesherd-launch.ts`: only while `kesherd.enabled` is on (at the app's start, or when the core first
@@ -699,7 +705,8 @@ app's files. Test: `packages/core/src/kesherd-owned.test.ts` (the second half wi
 
 Staying in TypeScript (K57, K59): week, next, progress and search work from the app's read copies of every course with
 its planning rules (FSRS), so a copy in kesherd would be the same rules twice for no gain; live quiz rooms and running
-timers live only in memory; the Moodle view uses the app's token.
+timers live only in memory; the Moodle view reads through the app's browser pane with the student's own sign-in (no key,
+no HTTPS call of the app), so there is nothing of it for `net::https`.
 
 ### Idea sessions (K52)
 `GET`, `POST` and `DELETE /store/idea/:id` (`port/item_store.rs`): every save and delete of `Ideas`, in the order asked.
@@ -834,7 +841,7 @@ The TLS set was the only approval the port really needed.
 | K39 | 5 | - | live chats (D5) |
 | K40 | 2.5 | - | import: live chats (D5) |
 | K41 | 0.5 | - | changes moved (D3); two reads need the running models |
-| K42 | 6 | TLS (update check) | jobs (D5) |
+| K42 | 6 | - | the update check's release list is read through kesherd (`web-read`); jobs (D5) |
 | K43 | 2 | - (zip avoidable) | writes: one owner (D2); zip and pictures stay TS |
 | K44 | 3 | - | live rooms and locks (D5) |
 | K45 | 5 | randomness (avoidable) | guest sessions (D5) |
@@ -851,7 +858,7 @@ The TLS set was the only approval the port really needed.
 | K56 | 0 | - | the same store as K55; model turns, reading of files and pictures stay |
 | K57 | 0 | - | plan files and the courses that sync changes are written through kesherd; week, next, progress, search stay in the app (see "Study courses") |
 | K58 | 4 | - | one owner (D2), programs (D5) |
-| K59 | 3.5 | TLS (Moodle) | study plans' file written through kesherd; the timers' files are read by it and written by the app; live quiz and running timers in memory |
+| K59 | 3.5 | - | study plans' file written through kesherd; the timers' files are read by it and written by the app; live quiz and running timers in memory |
 | K60 | 2 | - | Moodle is read through the app's browser (D5), not over HTTPS by the app; settings (D3) |
 | K61 | 6 | TLS for downloads | running engines (D5) |
 | K62 | 5 | TLS for downloads | running engines (D5) |
@@ -886,8 +893,10 @@ The TLS set was the only approval the port really needed.
 | K90 | 2 | - | schedules and runs (D5) |
 | K91 | 4 | - | stays with the model and tool runtime: the MCP server's tools call the app's live state |
 | K92 | 1.5 | - (zip and HTTPS stay TS) | plugin registry; the plugin and checkpoint settings moved (D3); the store lists are one async fetch each, nothing gained by moving them |
+| K91 | 4 | - | model and tool runtime (D5) |
+| K92 | 1 | - (zip stays TS) | the plugin lists are read through kesherd (`web-read`); plugin and checkpoint settings moved (D3) |
 | K93 | 1.5 | -; GitHub calls stay TS | model turn and the chat list in memory (D5) |
-| K94 | 4 | TLS | OAuth state (D5) |
+| K94 | 3.5 | - | the repository list is read through kesherd (`web-read`); sign-ins and Google/OneDrive: OAuth state (D5) |
 | K95 | 3 | TLS | bots and hub links (D5) |
 | K96 | 2 | - | part built: the CivitAI search and pictures and the posters. Left: travel (watches and rates in memory), the CivitAI download (download list, D5), the search check (its result is kept in memory), settings (D3) and the Stremio taste store (D2) |
 | K97 | 5 | - | writes and the app's routes: the task inbox owner (D2) |

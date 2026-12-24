@@ -447,6 +447,9 @@ export class Updater {
     });
   }
 
+  /** kesherd's reader of GitHub's lists (kesherd-web.ts), set by the server; unset: the app fetches itself. */
+  web?: import("./kesherd-web.js").KesherdWeb;
+
   /**
    * @param root - The repository folder (defaults to three levels above this file).
    * @param packaged - For installed copies: where releases come from and how to run an installer.
@@ -556,7 +559,7 @@ export class Updater {
     if (!this.packaged) return [];
     if (this.historyCache && Date.now() - this.historyCache.at < 600_000) return this.historyCache.list.slice(0, count);
     type Release = { tag_name: string; body?: string | null; draft?: boolean; prerelease?: boolean; published_at?: string | null };
-    const res = await fetchRetrying(`${this.packaged.api ?? "https://api.github.com"}/repos/${this.packaged.repo}/releases?per_page=30`, { headers: { accept: "application/vnd.github+json", "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
+    const res = (await this.web?.(`${this.packaged.api ?? "https://api.github.com"}/repos/${this.packaged.repo}/releases?per_page=30`, { headers: { accept: "application/vnd.github+json", "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) })) ?? await fetchRetrying(`${this.packaged.api ?? "https://api.github.com"}/repos/${this.packaged.repo}/releases?per_page=30`, { headers: { accept: "application/vnd.github+json", "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) }).catch(() => undefined);
     if (!res?.ok) return this.historyCache?.list.slice(0, count) ?? [];
     const list = ((await res.json()) as Release[])
       .filter((r) => !r.draft && !r.prerelease && /^v?\d+\.\d+\.\d+$/.test(r.tag_name))
@@ -575,7 +578,7 @@ export class Updater {
   private async checkGitHub(info: VersionInfo, force = false): Promise<UpdateCheck> {
     if (!this.packaged) throw new Error("This copy was not installed with git, so it cannot update itself here.");
     type Release = { tag_name: string; name?: string; body?: string; draft?: boolean; prerelease?: boolean; assets: Array<{ name: string; browser_download_url: string; size: number }> };
-    const res = await fetchRetrying(`${this.packaged.api ?? "https://api.github.com"}/repos/${this.packaged.repo}/releases?per_page=10`, { headers: { accept: "application/vnd.github+json", "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) });
+    const res = (await this.web?.(`${this.packaged.api ?? "https://api.github.com"}/repos/${this.packaged.repo}/releases?per_page=10`, { headers: { accept: "application/vnd.github+json", "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) })) ?? await fetchRetrying(`${this.packaged.api ?? "https://api.github.com"}/repos/${this.packaged.repo}/releases?per_page=10`, { headers: { accept: "application/vnd.github+json", "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) });
     if (res.status === 404) return { ...info, newCommits: [], localChanges: [], checkedAt: new Date().toISOString() };
     let releases: Release[];
     if (res.ok) releases = ((await res.json()) as Release[]).filter((r) => !r.draft && !r.prerelease && /^v?\d+\.\d+\.\d+$/.test(r.tag_name));

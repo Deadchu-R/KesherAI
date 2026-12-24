@@ -67,6 +67,9 @@ export class GitHubAuth {
     private readonly gcm = new GcmGitHub(),
   ) {}
 
+  /** kesherd's reader of GitHub's lists (kesherd-web.ts), set by the server; unset: the app fetches itself. */
+  web?: import("./kesherd-web.js").KesherdWeb;
+
   private get clientId(): string | undefined {
     return this.config.clientId || this.defaultClientId || undefined;
   }
@@ -195,7 +198,9 @@ export class GitHubAuth {
   async repoList(): Promise<RepoEntry[]> {
     const token = await this.getToken();
     if (!token) throw new Error("Not signed in to GitHub.");
-    const res = await fetch(`${this.endpoints.api}/user/repos?per_page=100&sort=pushed`, { headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) });
+    const url = `${this.endpoints.api}/user/repos?per_page=100&sort=pushed`;
+    const init = { headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) };
+    const res = (await this.web?.(url, init)) ?? (await fetch(url, init));
     if (!res.ok) throw new Error(`GitHub answered ${res.status}.`);
     return toRepoEntries(await res.json());
   }
