@@ -986,6 +986,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   services.toolExposure = new ToolExposure({
     catalog: () => services.conversations.exposableTools(),
     switches: () => config.mcpServer.areas,
+    off: () => config.mcpServer.offTools,
     allowed: () => config.mcpServer.enabled !== false && services.hub?.connectorOn() === true,
     scrub: hideLocalDetails,
     file: join(paths.root, "connector-jobs.json"),

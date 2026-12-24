@@ -1079,6 +1079,8 @@ export const KesherConfigSchema = z.object({
       allowApprovals: z.boolean().default(false),
       /** Settings > Connector: which areas of KesherAI's tools other AI apps may call (packages/shared tool-exposure.ts); unset = on only for areas that change nothing. */
       areas: z.record(z.string(), z.boolean()).default({}),
+      /** Single tools the owner switched off inside an area that is on. */
+      offTools: z.array(z.string()).default([]),
     })
     .prefault({}),
   /** Claude Code plugins (Settings > Connections). */

@@ -18,6 +18,8 @@ export interface AreaRow {
   on: boolean;
   tools: number;
   changesFiles: boolean;
+  /** The area's tools and their own switches. */
+  names?: Array<{ name: string; on: boolean }>;
   /** Why the switch starts where it starts (read only: on; changes files: off). */
   hint: string;
 }
@@ -49,6 +51,7 @@ export function areaRows(s: ExposureStatus, he: boolean): AreaRow[] {
       on: a.on,
       tools: a.tools,
       changesFiles: a.changesFiles,
+      names: a.names,
       hint: a.changesFiles
         ? he ? "משנה קבצים או פרויקטים, ולכן כבוי כברירת מחדל. כל שינוי מחכה לאישור שלך." : "Changes files or projects, so it starts off. Each change waits for your yes."
         : he ? "קריאה בלבד, ולכן דלוק כברירת מחדל." : "Read only, so it starts on.",

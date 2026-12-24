@@ -233,3 +233,17 @@ test("jobs outlive a restart: a finished one keeps its answer, a running or wait
   assert.equal(next.status().pending.length, 0);
   assert.equal(runs, 0);
 });
+
+test("a single tool switched off is not listed or called, and the status says so", async () => {
+  let ran = 0;
+  const tools = [tool("design_canvas_status", "read", async () => ({ output: String(++ran) })), tool("generate_image", "safe")];
+  const x = new ToolExposure({ catalog: () => tools, switches: () => ({ pictures: true }), off: () => ["design_canvas_status"], allowed: () => true });
+  assert.deepEqual(x.list({}).map((t) => t.name), ["generate_image"]);
+  const r = await x.call("design_canvas_status", { prompt: "x" });
+  assert.equal(r.ok, false);
+  assert.match(!r.ok ? r.error : "", /switched "design_canvas_status" off/);
+  assert.equal(ran, 0);
+  const names = x.status().areas.flatMap((a) => a.names ?? []);
+  assert.deepEqual(names.find((n) => n.name === "design_canvas_status"), { name: "design_canvas_status", on: false });
+  assert.equal(names.find((n) => n.name === "generate_image")!.on, true);
+});

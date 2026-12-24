@@ -6,7 +6,8 @@
  *
  * Safety, in the order a call meets it:
  * 1. The master switch (`allowed`: "Claude connector may read and run"). Off: every call is refused.
- * 2. The area's switch (Settings > Connector; areas that change files start off) and the never-exposed list.
+ * 2. The area's switch (Settings > Connector; areas that change files start off), the tool's own switch there and the
+ *    never-exposed list.
  * 3. The arguments are checked against the tool's own schema.
  * 4. A tool that is not read-only (risk write or exec, or one that asks first) waits for the owner's yes in KesherAI
  *    (the page, the chat card, or the phone), never for the caller's own: the call becomes a job in `awaiting_approval`.
@@ -48,6 +49,8 @@ export interface ExposureDeps {
   catalog: () => readonly AgentTool[];
   /** The saved area switches (`mcpServer.areas`). */
   switches: () => Readonly<Record<string, boolean>>;
+  /** Single tools switched off (`mcpServer.offTools`). */
+  off?: () => readonly string[];
   /** The master switch: "Claude connector may read and run". */
   allowed: () => boolean;
   /** Hides personal data in text that leaves (home folder, user name, secrets); default: unchanged. */
@@ -140,7 +143,7 @@ export class ToolExposure {
   private exposed(): Array<{ tool: AgentTool; area: string }> {
     if (!this.deps.allowed()) return [];
     const saved = this.deps.switches();
-    const seen = new Set<string>();
+    const seen = new Set<string>(this.deps.off?.());
     const out: Array<{ tool: AgentTool; area: string }> = [];
     for (const tool of this.deps.catalog()) {
       const area = exposureAreaOf(tool.spec.name);
@@ -207,6 +210,7 @@ export class ToolExposure {
     if (!areaIsOn(area, this.deps.switches())) return refuse(`The "${area}" area is off. The owner can turn it on in KesherAI: Settings > Connector.`, area);
     const fault = checkToolArgs(found.spec.inputSchema as Record<string, unknown>, args ?? {});
     if (fault) return refuse(`${name}: ${fault} Call kesher_tools with name "${name}" to see the schema.`, area);
+    if (this.deps.off?.().includes(name)) return refuse(`The owner switched "${name}" off in KesherAI: Settings > Connector.`, area);
     const a = (args ?? {}) as Record<string, unknown>;
     const entry: Entry = { tool: found, args: a, abort: new AbortController(), view: { jobId: this.deps.id?.() ?? `xj-${randomUUID().slice(0, 12)}`, tool: name, area, state: "running", startedAt: this.now(), argsPreview: oneLine(this.scrub(JSON.stringify(a)), 160) } };
     const granted = !ALWAYS_ASK_EXPOSED.test(name) && (this.grants.get(name) ?? 0) > this.now();
@@ -323,15 +327,16 @@ export class ToolExposure {
   status(): ExposureStatus {
     this.prune();
     const saved = this.deps.switches();
-    const count = new Map<string, number>();
+    const off = new Set(this.deps.off?.());
+    const byArea = new Map<string, Set<string>>();
     for (const t of this.deps.catalog()) {
       const area = exposureAreaOf(t.spec.name);
-      if (area) count.set(area, (count.get(area) ?? 0) + 1);
+      if (area) byArea.set(area, (byArea.get(area) ?? new Set()).add(t.spec.name));
     }
     const views = [...this.jobs.values()].map((e) => ({ ...e.view })).sort((a, b) => b.startedAt - a.startedAt);
     return {
       connectorOn: this.deps.allowed(),
-      areas: EXPOSURE_AREAS.map((a) => ({ id: a.id, on: areaIsOn(a.id, saved), defaultOn: !a.changesFiles, changesFiles: a.changesFiles, tools: count.get(a.id) ?? 0 })),
+      areas: EXPOSURE_AREAS.map((a) => ({ id: a.id, on: areaIsOn(a.id, saved), defaultOn: !a.changesFiles, changesFiles: a.changesFiles, tools: byArea.get(a.id)?.size ?? 0, names: [...(byArea.get(a.id) ?? [])].sort().map((name) => ({ name, on: !off.has(name) })) })),
       pending: views.filter((v) => v.state === "awaiting_approval").reverse(),
       recent: views.filter((v) => v.state !== "awaiting_approval").slice(0, 10),
       log: this.lines.slice(-20).reverse(),
