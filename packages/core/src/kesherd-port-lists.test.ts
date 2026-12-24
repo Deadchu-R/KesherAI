@@ -8,10 +8,12 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { gzipSync } from "node:zlib";
 import Fastify, { type FastifyInstance } from "fastify";
+import { Checkpoints } from "./checkpoints.js";
 import { askKesherdFor } from "./kesherd-port.js";
 import { searchGameProject, type GameSearch } from "./game-index.js";
 import { Library } from "./library.js";
 import { bankRoutes } from "./routes/bank.js";
+import { checkpointRoutes } from "./routes/checkpoints.js";
 import { coachRoutes } from "./routes/coach.js";
 import { gameSourceRoutes } from "./routes/game-source.js";
 import { journalRoutes } from "./routes/journal.js";
@@ -281,4 +283,18 @@ test("a game project's search: kesherd's hits and counts equal the app's", { ski
     found.hits.sort((a, b) => b.score - a.score || a.name.length - b.name.length || a.path.localeCompare(b.path));
     assert.equal(JSON.stringify(found), JSON.stringify(await searchGameProject(root, q, { ...(kind ? { kind } : {}), limit })), url);
   }
+});
+
+test("the checkpoints' size: kesherd counts what the app counts", { skip }, async (t) => {
+  const { dir, app, kesherd } = await setup(t);
+  const store = join(dir, "checkpoints");
+  const s = (on: boolean) => ({ ...kesherd(on), paths: { root: dir }, config: { ...kesherd(on).config, checkpoints: { retentionDays: 14, maxGb: 2 } }, conversations: { checkpoints: new Checkpoints(store, { retentionDays: () => 14, maxBytes: () => 2 } as never) } }) as never;
+  const here = app();
+  const there = app();
+  await checkpointRoutes(here, s(false));
+  await checkpointRoutes(there, s(true));
+  await same(here, there, "/api/checkpoints");
+  await files(store, { "shared/a.git/objects/x": "12345", "shared/a.git/HEAD": "ref", "old.git/y": "1", "שלום/קובץ": "אבג" });
+  await same(here, there, "/api/checkpoints");
+  assert.ok(await askKesherdFor("/api/checkpoints", s(true), undefined, { method: "POST", body: { dir: store } }));
 });

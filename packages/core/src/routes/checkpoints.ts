@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { askKesherdFor } from "../kesherd-port.js";
 import type { KesherServices } from "../services.js";
 
 /**
@@ -9,7 +10,11 @@ export async function checkpointRoutes(app: FastifyInstance, s: KesherServices):
   const cps = () => s.conversations.checkpoints;
   const view = async () => {
     const c = cps();
-    const u = c ? await c.usage() : undefined;
+    // Every file of every store is measured: kesherd does that when it is on.
+    const u = c ? await c.usage(async (dir) => {
+      const text = await askKesherdFor("/api/checkpoints", s, undefined, { method: "POST", body: { dir } }, 11_000);
+      return text === undefined ? undefined : (JSON.parse(text) as { bytes: number }).bytes;
+    }) : undefined;
     return { bytes: u?.bytes ?? 0, stores: (u?.shared ?? 0) + (u?.legacy ?? 0), checkpoints: u?.checkpoints ?? 0, retentionDays: s.config.checkpoints.retentionDays, maxGb: s.config.checkpoints.maxGb };
   };
   app.get("/api/checkpoints", async () => view());
