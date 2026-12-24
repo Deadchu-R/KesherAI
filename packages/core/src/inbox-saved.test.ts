@@ -81,20 +81,6 @@ test("restart: every saved field is read back, and the next save keeps it", asyn
   assert.deepEqual(await onDisk(), { tasks: [], ...everything() });
 });
 
-test("restart: another writer's change is merged in without losing the fields read back", async (t) => {
-  const { open, onDisk } = await folder(t);
-  const first = await open();
-  Object.assign(first.saved, everything());
-  await first.save();
-  const a = await open();
-  const b = await open();
-  b.saved.researchMade = ["r.md#t", "r.md#u"];
-  await b.save();
-  a.saved.lastFetch = NOW + 1;
-  await a.save();
-  assert.deepEqual(await onDisk(), { tasks: [], ...everything(), researchMade: ["r.md#t", "r.md#u"], lastFetch: NOW + 1 });
-});
-
 test("restart: damaged parts and ended limits are left out, without an error", () => {
   const bad = { cleanup: { at: "x" }, geminiSent: [1], agQuota: { at: NOW }, limits: { codex: { kind: "session", until: NOW - 1 } }, models: "no", familyUntil: { opus: "x", other: later }, chatAgents: { A: { at: NOW, event: "?" } }, research: 3, loop: null, autoDesign: [] };
   assert.deepEqual(restoredSaved(bad, NOW), {});

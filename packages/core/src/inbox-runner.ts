@@ -12,7 +12,7 @@ import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
 import { releaseStaleQuota } from "./quota-release.js";
 import { attentionNote, cleanBuiltNote, inAutonomousWindow, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, type StuckStopRecord, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
-import { InboxQueueStore } from "./inbox-queue-store.js";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { restoredSaved } from "./inbox-saved.js";
 import { BATCH_POLL_MS, BatchRunner, cleanBatchSaved, type BatchSaved } from "./batch-runner.js";
 import type { BatchProvider } from "@kesher/providers";
@@ -882,12 +882,8 @@ export class TaskInbox {
   /** Writes to the inbox branch, joined into few commits (commit-batch.ts). */
   private readonly commits: CommitBatcher;
 
-  /** The queue's file, written under its lock over what it holds now (inbox-queue-store.ts). */
-  private readonly store: InboxQueueStore;
-
   /** @param d - What the inbox needs from KesherAI. */
   constructor(private readonly d: TaskInboxDeps) {
-    this.store = new InboxQueueStore(d.file);
     this.commits = new CommitBatcher(
       (message) => this.commitNow(message),
       { quietMs: d.commitBatchMs ?? 0, ...(d.commitBatchMaxMs !== undefined ? { maxWaitMs: d.commitBatchMaxMs } : {}) },
@@ -1723,7 +1719,7 @@ export class TaskInbox {
   private async loadOnce(): Promise<void> {
     this.loaded = true;
     try {
-      const raw = JSON.parse(await this.store.read()) as Saved;
+      const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Saved;
       this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(Array.isArray(raw.stepRules) && raw.stepRules.length ? { stepRules: stepRulesOf(raw.stepRules) } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.ghostcliBusy && [raw.ghostcliBusy.refusals, raw.ghostcliBusy.at, raw.ghostcliBusy.until].every(Number.isFinite) ? { ghostcliBusy: raw.ghostcliBusy } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.geminiChat ? { geminiChat: raw.geminiChat } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.codex ? { codex: raw.codex } : {}), ...(Array.isArray(raw.codexLog) ? { codexLog: raw.codexLog } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(Array.isArray(raw.builtIds) ? { builtIds: raw.builtIds } : {}), ...(raw.idSeq && typeof raw.idSeq.day === "string" && Number.isFinite(raw.idSeq.n) ? { idSeq: raw.idSeq } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}), ...(raw.batch ? { batch: cleanBatchSaved(raw.batch) } : {}), ...restoredSaved(raw, this.now()) };
     } catch (error) {
       // A damaged queue file is kept aside: the next save writes over it.
@@ -2053,24 +2049,16 @@ export class TaskInbox {
     if (this.nextSave) return this.nextSave;
     const next = this.saving.then(async () => {
       this.nextSave = undefined;
-      // Under the file's lock and over its text as it is now: another writer's change is taken, not written over.
-      const merged = await this.store.write(this.saved);
-      if (merged) this.tookOver(merged.taken);
+      // No indent: the file is read by code only, and the indent made it ~15% bigger to build and write (06.12).
+      const body = JSON.stringify(this.saved);
+      await mkdir(dirname(this.d.file), { recursive: true });
+      const tmp = uniqueTmp(this.d.file);
+      await writeFile(tmp, body);
+      await replaceFile(tmp, this.d.file);
     }).catch(() => undefined);
     this.nextSave = next;
     this.saving = next;
     return next;
-  }
-
-  /** Notes another writer's tasks as they came, so they are not stamped or counted as a change made here. */
-  private tookOver(ids: readonly string[]): void {
-    for (const t of this.saved.tasks) {
-      if (!ids.includes(t.id)) continue;
-      this.changeSig.set(t.id, changeSigOf(t));
-      if (isEnded(t.status) && t.startedAt !== undefined) this.runSeen.set(t.id, t.startedAt);
-      if (t.queuedByUser) this.byHand.add(t.id);
-    }
-    for (const cb of this.listeners) cb();
   }
 
   /** The write that has not started yet (later saves join it), or undefined. */
