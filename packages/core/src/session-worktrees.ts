@@ -63,18 +63,21 @@ export const WORKTREE_RETRY_DELAYS_MS = [200, 600, 1800];
 const BUSY_ERROR = /EPERM|EBUSY|EACCES|ENOTEMPTY|Permission denied|being used by another process|Directory not empty|Filename too long/i;
 
 /**
- * Runs a git step that removes files, again after 200, 600 and 1800 ms (plus jitter) when it fails for a busy file.
+ * Runs a git worktree step (add, remove, prune), again after 200, 600 and 1800 ms (plus jitter) when it fails for a busy file.
  * Any other error is thrown at once.
  *
  * @param git - Runs git.
  * @param repo - The repo root.
+ * A failed `worktree add -b` can leave its new branch behind, so its next tries use `-B` (the caller has checked that
+ * the branch did not exist, so nothing is moved).
  * @param args - The git arguments; `-c core.longpaths=true` is put in front (Windows paths over 260 characters).
  * @param sleep - Waits (ms); tests pass a fake.
  */
 export async function gitRetry(git: Git, repo: string, args: string[], sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): Promise<string> {
+  const again = args[0] === "worktree" && args[1] === "add" ? args.map((a) => (a === "-b" ? "-B" : a)) : args;
   for (let i = 0; ; i++) {
     try {
-      return await git(repo, ["-c", "core.longpaths=true", ...args]);
+      return await git(repo, ["-c", "core.longpaths=true", ...(i ? again : args)]);
     } catch (e) {
       const delay = WORKTREE_RETRY_DELAYS_MS[i];
       if (delay === undefined || !BUSY_ERROR.test(e instanceof Error ? e.message : String(e))) throw e;
@@ -179,7 +182,7 @@ export async function excludeWorktrees(repo: string, git: Git): Promise<void> {
 export async function addWorktreeOnBranch(git: Git, repo: string, path: string, branch: string, base: string): Promise<string> {
   const exists = async (b: string) => /^[0-9a-f]{40}/.test((await git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${b}^{commit}`]).catch(() => "")).trim());
   if (!(await exists(branch))) {
-    await git(repo, ["worktree", "add", "-b", branch, path, base]);
+    await gitRetry(git, repo, ["worktree", "add", "-b", branch, path, base]);
     return branch;
   }
   await git(repo, ["worktree", "prune"]).catch(() => "");
@@ -196,7 +199,7 @@ export async function addWorktreeOnBranch(git: Git, repo: string, path: string, 
       for (let i = 2; i <= 20; i++) {
         const other = `${branch}-${i}`;
         if (await exists(other)) continue;
-        await git(repo, ["worktree", "add", "-b", other, path, base]);
+        await gitRetry(git, repo, ["worktree", "add", "-b", other, path, base]);
         return other;
       }
       throw new Error(`The branch ${branch} is in use by another work folder with changes, and every other name for it is taken.`);
@@ -204,7 +207,7 @@ export async function addWorktreeOnBranch(git: Git, repo: string, path: string, 
   }
   const own = Number((await git(repo, ["rev-list", "--count", `${base}..refs/heads/${branch}`]).catch(() => "1")).trim()) || 0;
   // Commits of its own: the earlier work continues there. None: start it again from the base (-B moves it).
-  await git(repo, own > 0 ? ["worktree", "add", path, branch] : ["worktree", "add", "-B", branch, path, base]);
+  await gitRetry(git, repo, own > 0 ? ["worktree", "add", path, branch] : ["worktree", "add", "-B", branch, path, base]);
   return branch;
 }
 

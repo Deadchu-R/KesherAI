@@ -283,3 +283,15 @@ test("gitRetry: retries a busy-file failure with 200/600/1800 ms waits and core.
   assert.throws(() => assertCwdOutside(join("a", "wt"), join("a", "wt", "sub")));
   assert.doesNotThrow(() => assertCwdOutside(join("a", "wt"), join("a", "other")));
 });
+
+test("gitRetry: a busy `worktree add -b` is tried again with -B, since the branch may be left behind", async () => {
+  const { gitRetry } = await import("./session-worktrees.js");
+  const seen: string[][] = [];
+  const flaky: Git = async (_cwd, args) => {
+    seen.push(args.slice(2));
+    if (seen.length < 3) throw new Error("fatal: could not create leading directories: Permission denied");
+    return "ok";
+  };
+  assert.equal(await gitRetry(flaky, "r", ["worktree", "add", "-b", "kesher/x", "p", "abc"], async () => undefined), "ok");
+  assert.deepEqual(seen.map((a) => a[2]), ["-b", "-B", "-B"]);
+});
