@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { askClosedChat } from "../kesherd-closed-chat.js";
 import type { KesherServices } from "../services.js";
 import { listRuns, parseRunStates, runActivity, runStepsReader, transcriptOf, type RunSources } from "../runs.js";
 
@@ -44,6 +45,9 @@ export async function runsRoutes(app: FastifyInstance, s: KesherServices): Promi
       const pending = new Set(s.conversations.pendingApprovals().filter((a) => a.conversationId === req.params.id).map((a) => a.requestId));
       return { lines: transcriptOf(mem), activity: runActivity(mem, pending) };
     }
+    // A multi-MB file: kesherd, when it runs, reads it instead of this process.
+    const read = await askClosedChat(`/api/runs/${encodeURIComponent(req.params.id)}/transcript`, req.params.id, s);
+    if (read !== undefined) return reply.type("application/json; charset=utf-8").send(read);
     const c = await s.library.getConversation(req.params.id);
     if (!c) return reply.code(404).send({ error: "Run not found" });
     return { lines: transcriptOf(c.events), activity: runActivity(c.events, new Set()) };

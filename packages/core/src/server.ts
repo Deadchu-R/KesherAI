@@ -23,6 +23,7 @@ import { loadEtaMemory } from "./task-eta.js";
 import { inboxEta } from "./hub-connector.js";
 import type { SessionsUsage } from "./claude-sessions-usage.js";
 import { kesherdDownloader } from "./kesherd-download.js";
+import { askClosedChat } from "./kesherd-closed-chat.js";
 import { askKesherdFor } from "./kesherd-port.js";
 import { kesherdTarget } from "./kesherd-probe.js";
 import { readSessionsUsageFast } from "./kesherd-sessions.js";
@@ -211,7 +212,7 @@ import { trainingRoutes } from "./routes/training.js";
 import { resetRoutes } from "./routes/reset.js";
 import { remoteDeviceRoutes } from "./routes/remote-devices.js";
 import { watchPairingRoutes } from "./routes/watch-pairing.js";
-import { watchChatRoutes } from "./routes/watch-chats.js";
+import { watchChatRoutes, type WatchMessage } from "./routes/watch-chats.js";
 import { guestRoutes } from "./routes/guests.js";
 import { CanvasStore } from "./canvas.js";
 import { GitHubAuth } from "./github.js";
@@ -2061,6 +2062,12 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     list: () => library.listConversations(),
     summary: (id) => library.summary(id),
     events: async (id) => services.conversations.liveEvents(id) ?? (await library.getConversation(id))?.events,
+    // A chat that is not open: kesherd, when it runs, parses the big file instead of this process.
+    saved: async (id) => {
+      if (services.conversations.liveEvents(id)) return undefined;
+      const read = await askClosedChat(`/api/watch/chats/${encodeURIComponent(id)}`, id, services);
+      return read === undefined ? undefined : (JSON.parse(read) as { messages: WatchMessage[] }).messages;
+    },
     busy: (id) => services.conversations.isBusy(id),
     send: async (id, text) => {
       services.conversations.touch(id);

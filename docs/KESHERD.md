@@ -411,6 +411,23 @@ but a 200. Identity test: `packages/core/src/kesherd-port-reads.test.ts` (with `
 - Unreal log and source (K70): `GET /api/unreal/log` and `/api/unreal/source/files`, `/file` (`port/unreal_files.rs`). The app first checks the project against the ones found on this computer; kesherd also wants a `.uproject` and reads nothing that leads out of the folder. The level list of a project without the KesherAI plugin (`GET /api/unreal/levels`, from its files) comes the same way; a level itself, and the list of a project with the plugin, ask the editor and stay.
 - Study goal and recording settings (K57): `GET /api/study/goal` and `/recordings` (`port/study_plan.rs`), with the same rule as the other study files. Week, next, progress and search depend on the clock and every course, and stay.
 
+## Stage E of D5: state held in memory (24.12)
+Built: **a chat that is not open** (K89, K90; `port/closed_chat.rs`, `kesherd-closed-chat.ts`): the messages of
+`GET /api/watch/chats/:id` and `GET /api/runs/:id/transcript`, only for a chat file of 1 MB or more on disk with no events
+in memory. The app stays the one writer. Test: `kesherd-closed-chat.test.ts` (with `KESHERD_BIN`).
+- **Gain:** the app's loop is not held by the parse; the answer comes later. Measured (Linux, plain made-up chats): 10 MB
+  225 ms through kesherd against a 75 ms stall in the app; 2.5 MB 87 ms against 12 ms, hence the size limit.
+- **Not reached yet in the installed app:** the data folder in the request passes only when it is inside kesherd's own
+  `KESHERD_DATA_DIR` (`allowed_path`, its one use), and the app's chats are not. It starts working when the folder check
+  of D5 allows the app's library.
+
+Left in the app, and why:
+- K44 locks and rooms, K45 guests, K84 browser, K85 terminals, SSH and external agents, K86 control, K88 pairing: the
+  truth is a live session, program or token in the app's memory. A second copy would be a second writer, and reading it
+  gains nothing. K88 also needs randomness and security review. The share list (K44) and phone logs (K88) were moved before.
+- K89 notifications and approvals, K90 schedules, MCP and connectors, K98 dispatcher: memory is newer than any file, and
+  approvals are answered only through the app's own path. Privacy and static lists are too small to gain.
+
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
 answers on anything but a 200. What only the app knows goes in the request (D4). Identity test:
@@ -969,8 +986,8 @@ in its own place (a file and its fixtures) and no shared file.
 |---|---|---|---|---|---|---|---|---|
 | K87 | API key routes (no new keys made) | S | 3 | Claude | port/api_keys.rs | routes/api-keys.ts, routes/reset.ts | HTTP replay: status, body, files; keys never in an answer | K30 |
 | K88 | pairing, device and watch pairing routes (make tokens: OS randomness) (waits for a crate) (part built: the phone log reads) | M | 4 | Claude | port/pair.rs | routes/pair.ts, routes/devices.ts, routes/remote-devices.ts, routes/watch-pairing.ts, routes/phones.ts, routes/phone-log.ts | HTTP replay: status, body, files; refusals compared | K30 |
-| K89 | notification, approval inbox, watch chat and privacy routes | S | 3 | Claude | port/notifications.rs | routes/notifications.ts, routes/inbox.ts, routes/watch-chats.ts, routes/privacy.ts | HTTP replay: status, body, files; push sending stays in TypeScript | K30 |
-| K90 | companion, MCP client, connector tool and schedule routes (part built: the pipeline reads) | S | 3 | Claude | port/companion.rs | routes/companion.ts, routes/mcp.ts, routes/connector-tools.ts, routes/schedules.ts, routes/pipelines.ts, routes/runs.ts, routes/resume.ts | HTTP replay: status, body, files | K30 |
+| K89 | notification, approval inbox, watch chat and privacy routes (part built: a closed chat for the watch) | S | 3 | Claude | port/notifications.rs | routes/notifications.ts, routes/inbox.ts, routes/watch-chats.ts, routes/privacy.ts | HTTP replay: status, body, files; push sending stays in TypeScript | K30 |
+| K90 | companion, MCP client, connector tool and schedule routes (part built: the pipeline reads, a closed run's transcript) | S | 3 | Claude | port/companion.rs | routes/companion.ts, routes/mcp.ts, routes/connector-tools.ts, routes/schedules.ts, routes/pipelines.ts, routes/runs.ts, routes/resume.ts | HTTP replay: status, body, files | K30 |
 | K91 | MCP server routes | M | 4 | Claude | port/mcp_server.rs | routes/mcp-server.ts; claude-extension.ts (zip part stays), mcp-travel-tools.ts | same JSON-RPC lines and tool list | K30 |
 | K92 | extension and plugin routes (zip and HTTPS stay in TypeScript) (part built: project facts, plugin development folders and a plugin page's saved value; left: lists from the plugin and extension registries, checkpoint sizes (running state)) | M | 4 | Claude | port/extensions.rs | routes/extensions.ts, routes/plugins.ts, routes/checkpoints.ts, routes/project-facts.ts; claude-import.ts, claude-settings-hooks.ts | HTTP replay: status, body, files | K30 |
 | K93 | git panel and code review routes (rest of what /v1/git-state does not cover) (part built: git's steps and the texts; the routes need the model turn and the chat's folder) | M | 4 | Claude | port/git.rs | routes/git.ts; code-review.ts | HTTP replay with a fake program: argv, env, stdin, answer on a made-up repository | K30 |

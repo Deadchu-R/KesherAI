@@ -30,6 +30,8 @@ export interface WatchChatsDeps {
   summary: (id: string) => ConversationSummary | undefined;
   /** One chat's step log (from memory when open, else from its file), or undefined when there is none. */
   events: (id: string) => Promise<readonly AgentEvent[] | undefined>;
+  /** The last messages of a chat that is not open, as kesherd read them; undefined: read them from {@link events}. */
+  saved?: (id: string) => Promise<WatchMessage[] | undefined>;
   /** Whether the chat is working on a turn right now. */
   busy: (id: string) => boolean;
   /** Writes a message to the chat (as from the phone); throws "not found" for an unknown chat. */
@@ -37,6 +39,9 @@ export interface WatchChatsDeps {
   /** Stops the chat's turn; false when there is no such chat. */
   stop: (id: string) => Promise<boolean>;
 }
+
+/** One message in the watch's view of a chat. */
+export type WatchMessage = { role: "user" | "assistant"; text: string };
 
 /** One chat in the watch's list. */
 export interface WatchChatRow {
@@ -92,9 +97,11 @@ export async function watchChatRoutes(app: FastifyInstance, d: WatchChatsDeps): 
 
   app.get<{ Params: { id: string } }>("/api/watch/chats/:id", async (req, reply) => {
     const c = d.summary(req.params.id);
-    const events = c ? await d.events(req.params.id) : undefined;
-    if (!c || !events) return reply.code(404).send({ error: "Conversation not found" });
-    return { id: c.id, title: (c.title || "").slice(0, 60), busy: d.busy(c.id), messages: watchChatMessages(events) };
+    const saved = c ? await d.saved?.(req.params.id) : undefined;
+    const events = c && !saved ? await d.events(req.params.id) : undefined;
+    const messages = saved ?? (events ? watchChatMessages(events) : undefined);
+    if (!c || !messages) return reply.code(404).send({ error: "Conversation not found" });
+    return { id: c.id, title: (c.title || "").slice(0, 60), busy: d.busy(c.id), messages };
   });
 
   app.post<{ Params: { id: string }; Body: { text?: unknown } | undefined }>("/api/watch/chats/:id/messages", async (req, reply) => {

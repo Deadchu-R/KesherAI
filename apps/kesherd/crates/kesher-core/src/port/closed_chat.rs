@@ -1,0 +1,256 @@
+//! Reads of a chat that is not open in the app (stage E of D5): `GET /api/watch/chats/:id` (K89, the last messages
+//! only; the app adds the title and whether it works) and `GET /api/runs/:id/transcript` (K90), as
+//! `watchChatMessages` (packages/core/src/routes/watch-chats.ts) and `transcriptOf` / `runActivity`
+//! (packages/core/src/runs.ts) answer them from `library/conversations/<id>.json`. Read-only: the app stays the one
+//! writer. Change both sides together. The app asks only when the chat has no events in memory, so no approval of it
+//! is waiting. A multi-MB chat is then parsed here and not on the app's event loop. Anything JavaScript could answer
+//! otherwise is declined.
+//!
+//! The one path from the request is the app's data folder, taken only through [`allowed_path`].
+
+use std::io::Read;
+use std::path::{Path, PathBuf};
+
+use crate::api::{Host, Json, Request, Response};
+use crate::protocol::DATA_DIR_ENV;
+use crate::store_files::{as_javascript, is_id};
+
+use super::Route;
+
+pub(super) static ROUTES: &[Route] = &[
+    Route { method: "GET", pattern: "/api/watch/chats/:id", handle: |req, host| watch(req, host).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/runs/:id/transcript", handle: |req, host| transcript(req, host).unwrap_or_else(Response::declined) },
+];
+
+/// The most a chat file may be, packed and unpacked.
+const MAX_CHAT: usize = 256 * 1024 * 1024;
+
+/// The real path of `requested`, only when it is inside kesherd's own data folder (`KESHERD_DATA_DIR`). For now that
+/// is the only folder a path from a request may reach; without the variable nothing is allowed.
+fn allowed_path(requested: &Path) -> Option<PathBuf> {
+    let own = std::env::var_os(DATA_DIR_ENV).filter(|d| !d.is_empty())?;
+    allowed_in(Path::new(&own), requested)
+}
+
+/// Links are followed first, so none leads out of `root`.
+fn allowed_in(root: &Path, requested: &Path) -> Option<PathBuf> {
+    let root = std::fs::canonicalize(root).ok()?;
+    let real = std::fs::canonicalize(requested).ok()?;
+    real.starts_with(root).then_some(real)
+}
+
+/// The events of a saved chat (gzip or plain, as `readJson` of library.ts reads it).
+fn events(req: &Request<'_>, host: &dyn Host) -> Option<Vec<Json>> {
+    let id = req.param("id").filter(|id| is_id(id, 100))?;
+    let file = allowed_path(&host.data_dir()?.join("library").join("conversations").join(format!("{id}.json")))?;
+    let mut bytes = Vec::new();
+    std::fs::File::open(file).ok()?.take(MAX_CHAT as u64 + 1).read_to_end(&mut bytes).ok()?;
+    if bytes.len() > MAX_CHAT {
+        return None;
+    }
+    if bytes.starts_with(&[0x1f, 0x8b]) {
+        bytes = crate::gzip::gunzip(&bytes, MAX_CHAT)?;
+    }
+    let Json::Obj(members) = Json::parse(std::str::from_utf8(&bytes).ok()?)? else { return None };
+    match members.into_iter().find(|(k, _)| k == "events")?.1 {
+        Json::Arr(events) if events.iter().all(|e| matches!(e, Json::Obj(_))) => Some(events),
+        _ => None,
+    }
+}
+
+/// `text.slice(0, max)`: `None` when the cut would split a character.
+fn slice(text: &str, max: usize) -> Option<String> {
+    String::from_utf16(&text.encode_utf16().take(max).collect::<Vec<_>>()).ok()
+}
+
+fn text<'a>(value: &'a Json, key: &str) -> Option<&'a str> {
+    value.get(key)?.as_str()
+}
+
+fn line(role: &str, text: String) -> Json {
+    Json::Obj(vec![("role".into(), Json::text(role)), ("text".into(), Json::text(text))])
+}
+
+/// An answer, unless it holds U+FFFD, which may stand for half a surrogate pair.
+fn answer(members: Vec<(&str, Json)>) -> Option<Response> {
+    let response = Response::ok(&Json::Obj(members.into_iter().map(|(k, v)| (k.to_string(), v)).collect()));
+    (!response.body.contains('\u{fffd}')).then_some(response)
+}
+
+/// `WATCH_MESSAGES` and `WATCH_MESSAGE_CHARS`.
+const WATCH_MESSAGES: usize = 6;
+const WATCH_CHARS: usize = 600;
+
+fn watch_messages(events: &[Json]) -> Option<Vec<Json>> {
+    let space = |c: char| c == '\u{feff}' || (c.is_whitespace() && c != '\u{85}');
+    let mut out = Vec::new();
+    for e in events.iter().rev() {
+        if out.len() >= WATCH_MESSAGES {
+            break;
+        }
+        let Some(role @ ("user" | "assistant")) = text(e, "type") else { continue };
+        let said = text(e, "text")?.trim_matches(space);
+        if said.is_empty() {
+            continue;
+        }
+        let said = if said.encode_utf16().count() > WATCH_CHARS { slice(said, WATCH_CHARS - 1)? + "…" } else { said.to_string() };
+        out.push(line(role, said));
+    }
+    out.reverse();
+    Some(out)
+}
+
+/// `TRANSCRIPT_LINES`.
+const TRANSCRIPT_LINES: usize = 300;
+
+/// `[i.path, …].find((v) => typeof v === "string")`.
+const TARGETS: [&str; 6] = ["path", "file", "command", "query", "pattern", "url"];
+
+fn input(event: &Json) -> Option<&Json> {
+    event.get("input").filter(|i| matches!(i, Json::Obj(_)))
+}
+
+fn transcript_lines(events: &[Json]) -> Option<Vec<Json>> {
+    let mut out = Vec::new();
+    // Newest first, so only the lines that are sent are cut.
+    for e in events.iter().rev() {
+        if out.len() >= TRANSCRIPT_LINES {
+            break;
+        }
+        out.push(match text(e, "type") {
+            Some("user") => line("user", slice(text(e, "text")?, 4000)?),
+            Some("assistant") => line("assistant", slice(text(e, "text")?, 8000)?),
+            Some("tool_call") => {
+                let i = input(e)?;
+                let name = text(e, "name")?;
+                match TARGETS.iter().find_map(|k| text(i, k)).filter(|t| !t.is_empty()) {
+                    Some(target) => line("tool", format!("{name} {}", slice(target, 200)?)),
+                    None => line("tool", name.to_string()),
+                }
+            }
+            Some("status") if text(e, "status") == Some("error") => {
+                let message = match e.get("message") {
+                    None | Some(Json::Null) => "",
+                    Some(m) => m.as_str()?,
+                };
+                line("error", slice(message, 1000)?)
+            }
+            _ => continue,
+        });
+    }
+    out.reverse();
+    Some(out)
+}
+
+/// The first match of `/^\+\+\+ (?:b\/)?([^\r\n\t]+)/m` in a diff.
+fn diff_path(diff: &str) -> Option<&str> {
+    let taken = |s: &'_ str| s.find(['\r', '\n', '\t']).unwrap_or(s.len());
+    diff.split(['\n', '\r', '\u{2028}', '\u{2029}']).filter_map(|l| l.strip_prefix("+++ ")).find_map(|rest| {
+        let short = rest.strip_prefix("b/").filter(|s| taken(s) > 0).unwrap_or(rest);
+        Some(&short[..taken(short)]).filter(|p| !p.is_empty())
+    })
+}
+
+/// `runActivity(events, new Set())`.
+fn activity(events: &[Json]) -> Option<Json> {
+    // In the order a `Map` keeps: by first insertion.
+    let mut calls: Vec<Option<(&str, &str, Option<&str>)>> = Vec::new();
+    let mut open = std::collections::HashMap::new();
+    let mut edits: Vec<(&str, f64, f64)> = Vec::new();
+    let mut edited = std::collections::HashMap::new();
+    let mut changes: Option<&Json> = None;
+    for e in events {
+        match text(e, "type") {
+            Some("tool_call") => {
+                let i = input(e)?;
+                let path = i.get("path").filter(|p| !matches!(p, Json::Null)).or_else(|| i.get("file"));
+                let (id, name) = (text(e, "callId")?, text(e, "name")?);
+                let call = Some((id, name, path.and_then(Json::as_str)));
+                match open.get(id) {
+                    Some(&at) => calls[at] = call,
+                    None => {
+                        open.insert(id, calls.len());
+                        calls.push(call);
+                    }
+                }
+            }
+            Some("tool_result") => {
+                let call = open.remove(text(e, "callId")?).and_then(|at| calls[at].take());
+                let ok = match e.get("ok") {
+                    Some(Json::Bool(ok)) => *ok,
+                    _ => return None,
+                };
+                let diff = match e.get("diff") {
+                    None | Some(Json::Null) => "",
+                    Some(d) => d.as_str()?,
+                };
+                if !ok || diff.is_empty() {
+                    continue;
+                }
+                let path = match call.and_then(|c| c.2).or_else(|| diff_path(diff)) {
+                    Some(path) => path,
+                    None => text(e, "name")?,
+                };
+                let at = *edited.entry(path).or_insert_with(|| {
+                    edits.push((path, 0.0, 0.0));
+                    edits.len() - 1
+                });
+                let mut hunk = false;
+                for l in diff.split('\n') {
+                    if l.starts_with("@@") {
+                        hunk = true;
+                    } else if hunk && l.starts_with('+') {
+                        edits[at].1 += 1.0;
+                    } else if hunk && l.starts_with('-') {
+                        edits[at].2 += 1.0;
+                    }
+                }
+                changes = None;
+            }
+            Some("receipt") => changes = Some(e.get("files").filter(|f| matches!(f, Json::Arr(_)) && as_javascript(f))?),
+            _ => {}
+        }
+    }
+    let receipt = changes.is_some();
+    let changes = changes.cloned().unwrap_or_else(|| {
+        let edit = |&(path, added, removed): &(&str, f64, f64)| Json::Obj(vec![("path".into(), Json::text(path)), ("added".into(), Json::number(added)), ("removed".into(), Json::number(removed))]);
+        Json::Arr(edits.iter().map(edit).collect())
+    });
+    let mut out = vec![("approvals".to_string(), Json::Arr(Vec::new())), ("changes".to_string(), changes), ("receipt".to_string(), Json::Bool(receipt))];
+    if let Some((_, name, path)) = calls.iter().rev().flatten().next() {
+        let current = [Some(*name), *path].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ");
+        out.push(("current".into(), Json::text(current)));
+    }
+    Some(Json::Obj(out))
+}
+
+fn watch(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
+    answer(vec![("messages", Json::Arr(watch_messages(&events(req, host)?)?))])
+}
+
+fn transcript(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
+    let events = events(req, host)?;
+    answer(vec![("lines", Json::Arr(transcript_lines(&events)?)), ("activity", activity(&events)?)])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_path_is_allowed_only_inside_the_folder() {
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+        assert!(allowed_in(&dir.join("src"), &dir.join("src/lib.rs")).is_some());
+        for out in ["Cargo.toml", "src/../Cargo.toml", "src/none.rs"] {
+            assert!(allowed_in(&dir.join("src"), &dir.join(out)).is_none(), "{out}");
+        }
+    }
+
+    #[test]
+    fn a_diff_names_its_file_as_the_apps_pattern_does() {
+        assert_eq!(diff_path("--- a/x\n+++ b/src/x.ts\t2026\n@@"), Some("src/x.ts"));
+        assert_eq!(diff_path("+++ \n+++ y\r\n"), Some("y"));
+        assert_eq!(diff_path("+++ b/\n"), Some("b/"));
+        assert_eq!(diff_path(" +++ z"), None);
+    }
+}
