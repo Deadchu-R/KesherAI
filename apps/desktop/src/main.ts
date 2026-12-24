@@ -26,6 +26,7 @@ import { addonFile } from "./native-capture.js";
 import { controlBar } from "./control-bar.js";
 import { agentOverlay } from "./agent-overlay.js";
 import { syncEscHotkey, type EscStatus } from "./esc-abort.js";
+import { nextTrayPoll } from "./tray-poll.js";
 import { automationSwitches } from "./user-agent.js";
 import { connectComputer, forgetComputer, listComputers, openComputer } from "./computers.js";
 import { WORKER_PORT, workerHost } from "./worker.js";
@@ -1201,7 +1202,8 @@ function setupTray(coreUrl: string): void {
 
   let running: Record<string, string> = {};
   let downloading = new Set<string>();
-  const poll = async () => {
+  /** One pass; true when something is active (so the loop stays fast). */
+  const poll = async (): Promise<boolean> => {
     try {
       const [activity, jobs, convs] = await Promise.all([
         fetch(`${base}/api/conversations/activity`).then((r) => r.json() as Promise<Record<string, string>>),
@@ -1252,13 +1254,42 @@ function setupTray(coreUrl: string): void {
       });
       const n = Object.keys(activity).length;
       status = [n ? `${n} chat${n > 1 ? "s" : ""} working` : "", active.size ? `${active.size} download${active.size > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
-      tray?.setToolTip([branding.productName, status, recording ? "● recording My day" : "", phoneInControl ? "📱 phone in control" : ""].filter(Boolean).join(" · "));
-      tray?.setContextMenu(menu());
+      // Rebuild the tooltip and the menu only when their content changed.
+      const tip = [branding.productName, status, recording ? "● recording My day" : "", phoneInControl ? "📱 phone in control" : ""].filter(Boolean).join(" · ");
+      const menuKey = JSON.stringify([status, recording, phoneInControl, readyInstaller?.version ?? readyInstaller?.file ?? ""]);
+      if (tip !== shownTip) { tray?.setToolTip(tip); shownTip = tip; }
+      if (menuKey !== shownMenuKey) { tray?.setContextMenu(menu()); shownMenuKey = menuKey; }
+      return n > 0 || active.size > 0 || nowControl || (!!ao && agentOverlayView(ao, Date.now()).visible);
     } catch {
       // the core is restarting; try again next time
+      return true;
     }
   };
-  setInterval(() => void poll(), 4000);
+  let shownTip = "";
+  let shownMenuKey = "";
+  let idlePasses = 0;
+  let pollTimer: NodeJS.Timeout | undefined;
+  const schedulePoll = (delayMs: number) => {
+    clearTimeout(pollTimer);
+    pollTimer = setTimeout(() => void pollLoop(), delayMs);
+  };
+  const pollLoop = async () => {
+    const next = nextTrayPoll(idlePasses, await poll());
+    idlePasses = next.idlePasses;
+    schedulePoll(next.delayMs);
+  };
+  /** Menu or window opened or focused: back to the fast wait, and check soon. */
+  const wakePoll = () => {
+    const slow = idlePasses > 0;
+    idlePasses = 0;
+    if (slow) schedulePoll(250);
+  };
+  tray.on("mouse-enter", wakePoll);
+  tray.on("right-click", wakePoll);
+  tray.on("click", wakePoll);
+  app.on("browser-window-focus", wakePoll);
+  app.on("browser-window-created", wakePoll);
+  schedulePoll(4000);
   // Esc stops computer control (esc-abort.ts): held only while it acts, let go while the agent presses Esc itself.
   const escLoop = async () => {
     const st = await fetch(`${base}/api/computer/esc`, { signal: AbortSignal.timeout(2000) }).then((r) => (r.ok ? (r.json() as Promise<EscStatus>) : undefined)).catch(() => undefined);
