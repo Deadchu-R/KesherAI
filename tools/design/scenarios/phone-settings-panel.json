@@ -1,0 +1,63 @@
+{
+ "group": "טלפון · Phone",
+ "now": "2026-12-25T01:10:00Z",
+ "boards": [
+  {
+   "id": "PhoneSettingsPanel",
+   "title": "הגדרות הטלפון: התראות, עדכוני האפליקציה, תצוגה ויציאה מהמחשב — פאנל נטען בעת הפתיחה",
+   "titleEn": "Phone settings: notifications, app updates, display and leaving this computer — a panel loaded when opened",
+   "route": "/local.html",
+   "viewports": [
+    "phone"
+   ],
+   "height": {
+    "desktop": 1100,
+    "phone": 1100
+   },
+   "locale": "he",
+   "steps": [
+    {
+     "wait": "text=הגדרות הטלפון"
+    }
+   ]
+  },
+  {
+   "id": "PhoneSettingsPanelEn",
+   "title": "Phone settings: notifications, app updates, display and leaving this computer — a panel loaded when opened",
+   "titleEn": "Phone settings: notifications, app updates, display and leaving this computer — a panel loaded when opened",
+   "route": "/local.html",
+   "viewports": [
+    "phone"
+   ],
+   "height": {
+    "desktop": 1100,
+    "phone": 1100
+   },
+   "locale": "en",
+   "steps": [
+    {
+     "wait": "text=Phone settings"
+    }
+   ]
+  },
+  {
+   "id": "PhoneSettingsPanelInChat",
+   "title": "הגדרות הטלפון בתוך הצ׳אט: אותו פאנל, בלי לצאת מהשיחה",
+   "titleEn": "Phone settings in the chat: the same panel, without leaving the conversation",
+   "route": "/local.html?chat=1",
+   "viewports": [
+    "phone"
+   ],
+   "height": {
+    "desktop": 1100,
+    "phone": 1100
+   },
+   "locale": "he",
+   "steps": [
+    {
+     "wait": "text=הגדרות הטלפון"
+    }
+   ]
+  }
+ ]
+}
