@@ -77,6 +77,18 @@ test("two runners on one queue file: neither's tasks or changes are lost", async
   assert.equal((await first.task(three.id)).title, "three");
 });
 
+test("a runner shows another writer's saved change without saving first", async (t) => {
+  const dir = await folder(t);
+  const first = inboxFor(dir, dir, undefined).inbox;
+  const one = await first.add({ title: "one", goal: "do it" });
+  const second = inboxFor(dir, dir, undefined).inbox;
+  assert.equal((await second.task(one.id)).title, "one");
+  await first.setPriority(one.id, "high");
+  const two = await first.add({ title: "two", goal: "do it" });
+  assert.equal((await second.task(one.id)).priority, "high");
+  assert.deepEqual((await second.list()).map((x) => x.id), [one.id, two.id]);
+});
+
 test("the task inbox from kesherd is what the app reads from the file", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const dir = await folder(t);
   const o = await kesherd(t, dir);

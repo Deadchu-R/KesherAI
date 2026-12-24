@@ -2049,7 +2049,7 @@ export class TaskInbox {
 
   /** The tasks as they are now, oldest first, without their diffs; each waiting one with its place in its line. */
   async list(): Promise<InboxTaskView[]> {
-    await this.load();
+    await this.current();
     const places = this.linePlaces(undefined, await this.kesherdLine());
     return this.saved.tasks.map(({ diff: _d, ...t }) => this.withPlace(t, places));
   }
@@ -2081,6 +2081,12 @@ export class TaskInbox {
     this.nextSave = next;
     this.saving = next;
     return next;
+  }
+
+  /** The queue with another writer's saves in it, before it is shown or one task is edited; a stat when none came. */
+  private async current(): Promise<void> {
+    await this.load();
+    if (await this.store.changed()) await this.reread();
   }
 
   /** Takes another writer's changes of the queue file now, before a decision about what to start. */
@@ -2317,7 +2323,7 @@ export class TaskInbox {
    * @param tzOffsetMinutes - The viewer's timezone offset (minutes west of UTC), for the relay report's hour bands.
    */
   async state(here: boolean, tzOffsetMinutes?: number): Promise<InboxState> {
-    await this.load();
+    await this.current();
     const busy = await this.d.busy({ view: true }).catch(() => ({ free: true, reasons: [] }) as InboxBusy);
     const quota = this.saved.quota && this.saved.quota.until > this.now() ? this.saved.quota : undefined;
     this.expireAsks();
@@ -2461,7 +2467,7 @@ export class TaskInbox {
 
   /** One task with its diff. */
   async task(id: string): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     const alternate = codingAlternate(t);
     if (alternate === "claude" && this.d.claude && this.cs.enabled) return { ...t, codingFallback: alternate };
@@ -6294,7 +6300,7 @@ export class TaskInbox {
    * @param priority - `high`, `low` or `normal` (normal removes the weight).
    */
   async setPriority(id: string, priority: "high" | "normal" | "low"): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (priority === "normal") delete t.priority;
     else t.priority = priority;
@@ -6310,7 +6316,7 @@ export class TaskInbox {
    * @param id - The task.
    */
   async unskip(id: string): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (t.status !== "skipped") throw fail("It is not skipped.", 409);
     // Skipped while held: it comes back held (only Release lets it start).
@@ -6345,7 +6351,7 @@ export class TaskInbox {
    * @param category - A category id, or "" to go back to the guess from its words.
    */
   async setCategory(id: string, category: string): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (category === "") {
       delete t.categoryManual;
@@ -6368,7 +6374,7 @@ export class TaskInbox {
    * @param on - Whether the task stays with its executor.
    */
   async setOnlyThis(id: string, on: boolean): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (on) t.onlyThis = true;
     else delete t.onlyThis;
@@ -6386,7 +6392,7 @@ export class TaskInbox {
    * @returns The task.
    */
   async setModel(id: string, model: string): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (t.status === "running" || t.status === "needs-approval") throw fail("The task is running; its model cannot change now.", 409);
     const want = model.trim();
