@@ -1,10 +1,14 @@
+import { useMemo } from "react";
 import type { ConversationSummary } from "@kesher/shared";
 import { api } from "../api";
 import { dayLabel, dayOf, splitArchived } from "../chat-archive";
 import { getLocale, he$ } from "../i18n";
 import { refreshLibrary, toast, useLibrary } from "../library";
+import { useRowWindow } from "../list-window";
+import { ShowMoreRows } from "../ShowMoreRows";
 import { askConfirm } from "../ui/askText";
 import { EmptyState } from "../ui/StateViews";
+import { useScrollRows } from "./scroll-rows";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -53,7 +57,9 @@ export async function deleteChatForever(c: Pick<ConversationSummary, "id" | "tit
 /** The Archived chats page (#/archived): each archived chat with Open, Restore and Delete for good. */
 export function ArchivedPage() {
   const { conversations } = useLibrary();
-  const { archived } = splitArchived(conversations);
+  const archived = useMemo(() => splitArchived(conversations).archived, [conversations]);
+  const { rows, hidden, more } = useRowWindow(archived);
+  const { marker, showMore } = useScrollRows(hidden, more, ".archived-row");
   const he = getLocale() === "he";
   const now = new Date();
   return (
@@ -62,7 +68,7 @@ export function ArchivedPage() {
       <p className="muted small">{L("צ'אט בארכיון יוצא מהרשימות ונשמר כמו שהוא. אפשר להחזיר אותו בכל זמן.", "An archived chat leaves the lists and is kept as it is. You can bring it back any time.")}</p>
       {archived.length === 0 && <EmptyState icon="box" text={L("אין צ'אטים בארכיון.", "No archived chats.")} />}
       <ul className="archived-list">
-        {archived.map((c) => (
+        {rows.map((c) => (
           <li key={c.id} className="card archived-row">
             <a href={`#/c/${c.id}`} className="archived-title" dir="auto">
               <span aria-hidden="true">{c.kind === "code" ? "</> " : "• "}</span>{c.title || L("צ'אט בלי שם", "Untitled chat")}
@@ -75,6 +81,7 @@ export function ArchivedPage() {
           </li>
         ))}
       </ul>
+      <div ref={marker} hidden={!hidden}><ShowMoreRows hidden={hidden} onMore={showMore} /></div>
     </div>
   );
 }
