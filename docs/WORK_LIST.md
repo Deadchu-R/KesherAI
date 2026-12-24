@@ -279,7 +279,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 23.12 cat 16 [M] K57: study plan routes: week, goal, grades, timetable, energy, prefs, search, sync. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K57.
 - ⬜ 23.12 cat 16 [M] K58: study avatar routes: clips, lipsync, camera. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K58.
 - ⬜ 23.12 cat 16 [M] K59: live quiz, study plans, Moodle view and timers routes (part built: the study plans' and timers' files). ~3.5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K59.
-- 👤 23.12 cat 16 [S] K60: Moodle connector routes (HTTPS). ~2 h, Claude. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K60.
+- ⬜ 23.12 cat 16 [S] K60: Moodle connector routes (HTTPS). ~2 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K60. Not waiting for crates (24.12): Moodle is read through the app's own browser, not over HTTPS by the app, so it waits for the browser session (D5). Nothing built.
 - ⬜ 23.12 cat 16 [M] K61: local engine start, stop, load and update routes. ~6 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K61.
 - ⬜ 23.12 cat 16 [M] K62: model suggestion, fit, calibration, benchmark and setup routes. ~5 h, GhostCLI/Codex. After: K30, K29. Files and identity test: docs/KESHERD.md, row K62.
 - ⬜ 23.12 cat 16 [M] K63: cluster and router setup routes. ~5 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K63.
@@ -315,7 +315,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 23.12 cat 16 [M] K93: git panel and code review routes (rest of what /v1/git-state does not cover). ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K93.
 - 👤 23.12 cat 16 [M] K94: GitHub, Google and OneDrive routes (HTTPS). ~4 h, Claude. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K94.
 - 👤 23.12 cat 16 [S] K95: Telegram, hub, free cloud, Gemini and Claude usage routes (HTTPS). ~3 h, Claude. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K95.
-- 👤 23.12 cat 16 [S] K96: travel, Stremio, Civitai and web search check routes (HTTPS). ~3 h, GhostCLI/Codex. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K96.
+- 🔨 23.12 cat 16 [S] K96: travel, Stremio, Civitai and web search check routes (HTTPS). ~3 h, GhostCLI/Codex. After: K30. Files and identity test: docs/KESHERD.md, row K96. 24.12 part built: CivitAI search and pictures, Stremio posters (port/civitai.rs, port/posters.rs). Left: travel, the CivitAI download, the search check and the rest (running state, D5/D2/D3).
 - ⬜ 23.12 cat 16 [M] K97: task inbox routes: list, create, update, delete. ~6 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K97.
 - ⬜ 23.12 cat 16 [M] K98: task inbox routes: run, stop, dispatcher settings, events. ~5 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K98.
 - ⬜ 23.12 cat 16 [M] K99: one list, task sync, ask router, self work and project asset routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K99.
@@ -349,10 +349,10 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 23.12 cat 16 [M] K127: graphics card list and watch. ~4 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K127.
 - ⬜ 23.12 cat 16 [M] K128: graphics card guard (stops programs). ~6 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K128.
 - ⬜ 23.12 cat 16 [M] K129: heavy job gate, routing and queues. ~6 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K129.
-- ⬜ 23.12 cat 16 [M] K130: image engine (sd.cpp) arguments, run and progress. ~5 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K130.
-- ⬜ 23.12 cat 16 [M] K131: speech engines: whisper, Kokoro and Hebrew voice. ~5 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K131.
+- ✅ 23.12 cat 16 [M] K130: image engine (sd.cpp) arguments, run and progress. ~5 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K130. 24.12: the release lookup over HTTPS is built (engines/releases.rs); not yet used by the app.
+- 🔨 23.12 cat 16 [M] K131: speech engines: whisper, Kokoro and Hebrew voice. ~5 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K131. 24.12: release lookup (engines/releases.rs) and cloud speech to text (speech::cloud_transcribe), not yet used by the app. Left: the cloud's JSON word list.
 - ⬜ 23.12 cat 16 [M] K132: side engine, quick engines and runtimes. ~4 h, Claude. After: K29. Files and identity test: docs/KESHERD.md, row K132.
-- ⬜ 23.12 cat 16 [M] K133: ComfyUI flows and edit graphs. ~5 h, GhostCLI/Codex. After: K29. Files and identity test: docs/KESHERD.md, row K133.
+- ✅ 23.12 cat 16 [M] K133: ComfyUI flows and edit graphs. ~5 h, GhostCLI/Codex. After: K29. Files and identity test: docs/KESHERD.md, row K133. 24.12: nothing needed TLS; a flow's files go through the app's download list, which already asks kesherd's download run.
 - ⬜ 23.12 cat 16 [M] K134: ComfyUI jobs and manager. ~5 h, Claude. After: K29, K35. Files and identity test: docs/KESHERD.md, row K134.
 - ⬜ 23.12 cat 16 [M] K135: local vision service and grounding. ~4 h, GhostCLI/Codex. After: K29, K35. Files and identity test: docs/KESHERD.md, row K135.
 - ⬜ 23.12 cat 16 [M] K136: model download jobs and model router. ~4 h, GhostCLI/Codex. After: K29. Files and identity test: docs/KESHERD.md, row K136.
