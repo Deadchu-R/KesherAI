@@ -57,6 +57,23 @@ Every 5 minutes while the task inbox is on and not paused:
    **Dry run is the default**: it writes the plan (version, message, PRs) to the Code tab and tells the phone once,
    and pushes nothing. Turning the real release on is allowed only on the PC itself.
 
+## Keeping the agents fed (the work feeder, 24.12)
+
+`packages/core/src/work-feeder.ts` (started in `server.ts`, state in `work-feeder.json`) looks every 5 minutes at Codex,
+GhostCLI and Claude Code and gives each empty place its next task: first `docs/READY_TASKS.md`, then the items of
+`docs/WORK_LIST.md` that have a row in `docs/KESHERD.md` and wait for nothing. When nothing is ready and an agent is free, it
+makes one task that splits the next items into small ones in `docs/READY_TASKS.md` (at most every 4 hours); they start
+after that branch is merged like any other.
+
+- It follows the switch **Keep the work loop running** (Settings › Task inbox) and stops with the inbox (off, paused, outside
+  the autonomous hours). At most 4 tasks a look and 60 a day; four failures in a row among its own tasks stop it for the day.
+- It never loosens a rule: security subjects and rows the list gives to Claude go only to Claude Code, an item that names a
+  file outside the allowed paths is not started, and with "Run tap per task" on nothing is made for Claude Code.
+- An item is tried once. After that a person or the lead decides.
+- It tells the owner once: agents idle with nothing ready (with the reasons), the work list cannot be read, it stopped
+  after failures, and the lead's last cloud agent ended (`claude-status` branch, LEAD_GUIDE "Show agents in the hub").
+- Mark a row 🔨 when a cloud agent takes it, and ✅ in the same commit that builds it: the feeder goes by these marks.
+
 ## What Roee still does
 
 - Merge or Close the PRs in **Needs Roee** (one tap, from the phone too; the PC holds the GitHub account).

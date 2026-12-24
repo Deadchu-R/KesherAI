@@ -7,6 +7,7 @@
  */
 import { MissingDependencyError } from "./lazy-deps.js";
 import { LeadMorning } from "./lead-morning.js";
+import { WorkFeeder } from "./work-feeder.js";
 import { LeadInbox } from "./lead-inbox.js";
 import { ToolExposure, hideLocalDetails } from "./tool-exposure.js";
 import { exposureDirectory } from "./mcp-exposure-tools.js";
@@ -1158,6 +1159,26 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       return st.running && st.modelPath && !st.job ? `llamacpp/${basename(st.modelPath).replace(/\.gguf$/i, "").replace(/[\s/]+/g, "-")}` : undefined;
     },
   });
+  // The work feeder (work-feeder.ts): the next tasks of READY_TASKS.md and WORK_LIST.md for Codex, GhostCLI and Claude Code.
+  services.workFeeder = new WorkFeeder({
+    file: join(paths.root, "work-feeder.json"),
+    enabled: () => config.taskInbox.enabled && !config.taskInbox.paused && config.taskInbox.loop !== false && !!config.taskInbox.repo && inAutonomousWindow(new Date(), config.taskInbox.autonomousHours),
+    state: () => taskInbox.state(true),
+    docs: async () => {
+      const d = await taskInbox.docFiles(["READY_TASKS.md", "KESHERD.md", "WORK_LIST.md"]);
+      // docFiles leaves out a file over 512 KB, and the work list is bigger: read it from the ref that was just fetched.
+      const list = d["WORK_LIST.md"] ?? (config.taskInbox.repo ? await gitIn(config.taskInbox.repo)(["show", "refs/remotes/origin/main:docs/WORK_LIST.md"]).catch(() => undefined) : undefined);
+      return { ...(list ? { workList: list } : {}), kesherd: d["KESHERD.md"] ?? "", ready: d["READY_TASKS.md"] ?? "" };
+    },
+    add: (t) => taskInbox.add({ title: t.title, goal: t.goal, executor: t.executor, size: t.size, category: t.category, kind: "code", risk: t.size === "S" ? "low" : "medium", source: t.itemId.startsWith("RT-") ? "docs/READY_TASKS.md" : "docs/WORK_LIST.md", ...(t.paths ? { paths: t.paths } : {}), ...(t.check ? { check: t.check } : {}) }),
+    // An entry the lead did not touch for three hours is a session that stopped, not an agent that works.
+    busyTitles: async () => ((await services.claudeStatus?.read())?.agents ?? []).filter((a) => a.state === "running" && Date.now() - (a.updatedAt ?? a.startedAt) < 3 * 3_600_000).map((a) => a.title),
+    notify: (n) => {
+      void notifier.send({ title: n.title, body: n.body, path: "#/task-inbox", tags: ["robot"] }).catch(() => undefined);
+      services.leadInbox?.send("question", `${n.title}: ${n.body}`);
+    },
+  });
+  if (!options.worker) services.workFeeder.start();
   // The Gemini research reader (gemini-reader.ts): reads the scheduled research chats of the signed-in Gemini page in a hidden
   // tab of the built-in browser, every few hours. Off until the user turns it on; the small jobs use the CPU pool first.
   // The public boards' index (boards.json), read at most once an hour, for the current board's picture in design prompts.
@@ -2028,6 +2049,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   app.addHook("onClose", async () => { services.geminiReader?.stop(); await gateRestore; });
   app.addHook("onClose", async () => {
     services.leadSession?.stop();
+    services.workFeeder?.stop();
     services.nightLeadWatchdog?.stop();
     services.nightSelfCheck?.stop();
   });
