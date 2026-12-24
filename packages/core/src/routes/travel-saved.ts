@@ -2,6 +2,8 @@ import type { FastifyInstance } from "fastify";
 import type { SavedTravel, SavedItem } from "../travel/saved.js";
 import type { FlightQuery, StayQuery } from "../travel/types.js";
 import { watchLabel, type CheckLog, type TravelWatches, type Watch } from "../travel/watches.js";
+import { sendFromKesherd } from "../kesherd-port.js";
+import { readTravelList } from "../travel/disk-read.js";
 
 /**
  * The Travel page's Saved tab and its price trackings, every action a direct call (computer and phone, never the chat):
@@ -73,8 +75,17 @@ export function trackTitle(s: Pick<SavedItem, "label" | "title" | "card">): stri
  * @param saved - The saved options.
  * @param watches - The price watches.
  * @param everyHours - The global wait of plain watches (read at each call).
+ * @param ask - Reads a list from kesherd when enabled.
  */
-export function travelSavedRoutes(app: FastifyInstance, saved: SavedTravel, watches: TravelWatches, everyHours: () => number = () => 6): void {
+export function travelSavedRoutes(app: FastifyInstance, saved: SavedTravel, watches: TravelWatches, everyHours: () => number = () => 6, ask?: (url: string, headers: Record<string, string>) => Promise<string | undefined>): void {
+  const read = ask && ((url: string) => readTravelList(
+    (headers) => ask(url, headers),
+    [
+      ["x-kesher-travel-watches", () => watches.diskVersion()],
+      ...(url === "/api/travel/saved" ? [["x-kesher-travel-saved", () => saved.diskVersion()] as const] : []),
+    ],
+    { "x-kesher-travel-hours": String(everyHours()) },
+  ));
   const withTracking = async (items: SavedItem[]) => {
     const all = await watches.all();
     return items.map((s) => {
@@ -82,7 +93,7 @@ export function travelSavedRoutes(app: FastifyInstance, saved: SavedTravel, watc
       return { ...s, ...(w ? { tracking: trackingView(w, everyHours()) } : {}) };
     });
   };
-  app.get("/api/travel/saved", async () => ({ saved: await withTracking(await saved.all()) }));
+  app.get("/api/travel/saved", async (req, reply) => (await sendFromKesherd(read, req.url, reply)) ?? { saved: await withTracking(await saved.all()) });
   app.post<{ Body: unknown }>("/api/travel/saved", async (req, reply) => {
     const r = await saved.add(req.body);
     return typeof r === "string" ? reply.code(400).send({ error: r }) : { saved: r };
@@ -120,7 +131,7 @@ export function travelSavedRoutes(app: FastifyInstance, saved: SavedTravel, watc
     return typeof r === "string" ? reply.code(400).send({ error: r }) : { tracking: trackingView(r, everyHours()) };
   });
 
-  app.get("/api/travel/scheduled", async () => ({ items: (await watches.all()).filter((w) => !w.expired).map((w) => trackingView(w, everyHours())) }));
+  app.get("/api/travel/scheduled", async (req, reply) => (await sendFromKesherd(read, req.url, reply)) ?? { items: (await watches.all()).filter((w) => !w.expired).map((w) => trackingView(w, everyHours())) });
   app.post<{ Params: { id: string }; Body: { when?: unknown; until?: unknown } | null }>("/api/travel/scheduled/:id/reschedule", async (req, reply) => {
     const until = typeof req.body?.until === "string" ? req.body.until : undefined;
     const r = await watches.reschedule(req.params.id, req.body?.when, until);

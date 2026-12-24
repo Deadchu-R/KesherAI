@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import Fastify from "fastify";
-import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
+import { askKesherdFor, askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
 import { Pipelines } from "./pipelines.js";
 import { godotSceneRoutes } from "./routes/godot-scene.js";
 import { unitySceneRoutes } from "./routes/unity-scene.js";
@@ -16,6 +16,14 @@ import { unrealLogRoute } from "./routes/unreal-log.js";
 import { unrealSourceRoutes } from "./routes/unreal-source.js";
 import { phoneLogRoutes } from "./routes/phone-log.js";
 import { Study } from "./study.js";
+import { travelRoutes } from "./routes/travel.js";
+import { travelPlacesRoutes } from "./routes/travel-places.js";
+import { travelSavedRoutes } from "./routes/travel-saved.js";
+import { SavedPlaces } from "./travel/places.js";
+import { SavedTravel } from "./travel/saved.js";
+import { TravelWatches } from "./travel/watches.js";
+import type { IlsRates } from "./travel/ils.js";
+import type { KesherServices } from "./services.js";
 
 const TOKEN = "test-token-0123456789";
 /** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
@@ -56,8 +64,68 @@ async function setup(t: TestContext) {
   const left = async (...urls: string[]) => {
     for (const url of urls) assert.equal(await ask(url), undefined, url);
   };
-  return { dir, app, ask, same, left };
+  return { dir, app, ask, same, left, options };
 }
+
+test("travel lists: Rust answers match TypeScript and decline changed snapshots", { skip }, async (t) => {
+  const { dir, app, options } = await setup(t);
+  const watchFile = join(dir, "travel-watches.json");
+  const savedFile = join(dir, "travel-saved.json");
+  const placeFile = join(dir, "travel-places.json");
+  const watches = new TravelWatches(watchFile, {
+    rule: () => ({ everyHours: 9, percent: 8, shekel: 150 }),
+    price: async () => ({ error: "offline" }),
+    notify: async () => undefined,
+  });
+  const saved = new SavedTravel(savedFile);
+  const places = new SavedPlaces(placeFile);
+  const config = { kesherd: { enabled: false }, travel: { origin: "TLV", amadeusHost: "test", everyHours: 9, dropPercent: 8, dropShekel: 150 } };
+  let connects = 0;
+  const s = { paths: { root: dir }, config, kesherd: { target: async () => { connects++; return options.target; } } } as unknown as KesherServices;
+  const rates = { current: async () => undefined } as unknown as IlsRates;
+  const ask = (url: string, headers?: Record<string, string>) => askKesherdFor(url, s, headers);
+  await travelRoutes(app, s, watches, rates);
+  travelSavedRoutes(app, saved, watches, () => config.travel.everyHours, ask);
+  travelPlacesRoutes(app, places, undefined, undefined, ask);
+  const paths = ["/api/travel/saved", "/api/travel/scheduled", "/api/travel/places", "/api/travel"];
+  const askRust = (url: string, headers = {}) => askKesherdRoute(url, dir, options, { "x-kesher-travel-hours": "9", ...headers });
+  for (const [url, expected] of [["/api/travel/saved", { saved: [] }], ["/api/travel/scheduled", { items: [] }], ["/api/travel/places", { places: [], max: 500 }], ["/api/travel/watches", { watches: [] }]] as const) {
+    assert.equal(await askRust(url), JSON.stringify(expected));
+  }
+  const flight = { id: "flight", kind: "flight", query: { from: "TLV", to: "FCO", depart: "2027-03-12", return: "2027-03-20" },
+    paused: false, createdAt: 100, pollsToday: 2, savedId: "a", lastPollAt: 200,
+    history: Array.from({ length: 32 }, (_, at) => ({ at, ils: 1300.25 - at, who: "Wizz Air" })),
+    checks: [{ at: 1, error: "offline" }, { at: 2, ils: 1300.25, alert: "drop" }] };
+  const stay = { id: "stay", kind: "stay", query: { city: "Rome", checkin: "2027-03-12", checkout: "2027-03-20" },
+    paused: true, createdAt: 50, pollsToday: 1, savedId: "b", schedule: "daily 09:00", nextAt: 900,
+    maxIls: 1600, dropPercent: 8, until: "2027-03-11", lastError: "offline", history: [] };
+  const records = { watches: [{ ...flight, id: "old", expired: true }, flight, stay, { ...stay, id: "past", savedId: "c", expired: true }] };
+  await writeFile(watchFile, JSON.stringify(records));
+  await writeFile(savedFile, JSON.stringify({ saved: [
+    { id: "b", savedAt: 10, kind: "stay", card: { name: "Hotel" } },
+    { id: "a", savedAt: 20, kind: "flight", card: { name: "Wizz Air" } },
+    { id: "c", savedAt: 20, kind: "stay", card: { name: "Past stay" } },
+  ] }));
+  await writeFile(placeFile, JSON.stringify([{ id: "old", name: "Market", savedAt: 10 }, { id: "new", name: "Café", savedAt: 20 }]));
+  const fallback = await Promise.all(paths.map(async (url) => (await app.inject({ url })).body));
+  assert.equal(connects, 0);
+  for (const [i, url] of paths.entries()) {
+    const expected = url === "/api/travel" ? JSON.stringify({ watches: JSON.parse(fallback[i]!).watches }) : fallback[i];
+    assert.equal(await askRust(url === "/api/travel" ? "/api/travel/watches" : url), expected, url);
+  }
+  config.kesherd.enabled = true;
+  for (const [i, url] of paths.entries()) assert.equal((await app.inject({ url })).body, fallback[i], url);
+  assert.equal(connects, paths.length);
+
+  await writeFile(watchFile, JSON.stringify({ watches: [] }));
+  assert.equal(await askRust("/api/travel/watches", { "x-kesher-travel-watches": watches.diskVersion() }), undefined);
+  assert.equal((await app.inject({ url: "/api/travel" })).body, fallback[3]);
+  assert.equal((await app.inject({ url: "/api/travel/saved" })).body, fallback[0]);
+  await writeFile(placeFile, "[{}]");
+  assert.equal(await askRust("/api/travel/places"), undefined);
+  assert.equal(await askRust("/api/travel/saved?unusual=1"), undefined);
+  assert.equal(await askKesherdRoute("/api/travel/saved", dir, options, {}, { method: "POST", body: {} }), undefined);
+});
 
 test("phone logs: kesherd's answers equal the app's", { skip }, async (t) => {
   const { dir, app, same, left } = await setup(t);

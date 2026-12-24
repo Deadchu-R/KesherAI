@@ -308,6 +308,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - 👤 23.12 cat 16 [M] K94: GitHub, Google and OneDrive routes (HTTPS). ~4 h, Claude. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K94.
 - 👤 23.12 cat 16 [S] K95: Telegram, hub, free cloud, Gemini and Claude usage routes (HTTPS). ~3 h, Claude. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K95.
 - 👤 23.12 cat 16 [S] K96: travel, Stremio, Civitai and web search check routes (HTTPS). ~3 h, GhostCLI/Codex. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K96.
+  The local saved travel lists and watch summaries have a separate read-only port. See “Saved travel lists (Rust 16)” in docs/KESHERD.md.
 - ⬜ 23.12 cat 16 [M] K97: task inbox routes: list, create, update, delete. ~6 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K97.
 - ⬜ 23.12 cat 16 [M] K98: task inbox routes: run, stop, dispatcher settings, events. ~5 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K98.
 - ⬜ 23.12 cat 16 [M] K99: one list, task sync, ask router, self work and project asset routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K99.

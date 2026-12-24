@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { cleanChildAges } from "./service.js";
 import type { Cabin, FlightQuery, StayQuery } from "./types.js";
 import { replaceFile } from "../replace-file.js";
+import { TravelDiskRead } from "./disk-read.js";
 
 /**
  * Saved travel options ("☆ Save" on a flight or stay card): a copy of what the card showed, with the search it came
@@ -190,6 +191,12 @@ export function cleanSaved(body: unknown): Omit<SavedItem, "id" | "savedAt"> | {
 export class SavedTravel {
   private list: SavedItem[] = [];
   private ready: Promise<void> | undefined;
+  private readonly disk = new TravelDiskRead();
+
+  /** @returns The cached saved-options snapshot kesherd may read, or undefined during changes. */
+  diskVersion(): string | undefined {
+    return this.disk.version();
+  }
 
   /**
    * @param file - `travel-saved.json`.
@@ -204,21 +211,29 @@ export class SavedTravel {
   ) {}
 
   private load(): Promise<void> {
-    this.ready ??= readFile(this.file, "utf8").then(
+    if (this.ready) return this.ready;
+    this.disk.invalidate();
+    this.ready = readFile(this.file, "utf8").then(
       (t) => {
         const j = JSON.parse(t) as { saved?: SavedItem[] };
         this.list = Array.isArray(j.saved) ? j.saved.filter((x) => x && typeof x.id === "string" && isObj(x.card)) : [];
+        this.disk.loaded(t);
       },
-      () => undefined,
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") this.disk.loaded(null);
+      },
     );
     return this.ready;
   }
 
   private async save(): Promise<void> {
+    const persisted = this.disk.changing();
     await mkdir(dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
-    await writeFile(tmp, JSON.stringify({ saved: this.list }, null, 1), { mode: 0o600 });
+    const text = JSON.stringify({ saved: this.list }, null, 1);
+    await writeFile(tmp, text, { mode: 0o600 });
     await replaceFile(tmp, this.file);
+    persisted(text);
   }
 
   /** @returns Every saved option, newest first (a copy). */

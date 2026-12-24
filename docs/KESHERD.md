@@ -431,6 +431,14 @@ Identity test: `packages/core/src/kesherd-port-records.test.ts` (with `KESHERD_B
 - **The asset records** (K53, `POST /api/bank/records`, `port/asset_records.rs`): the generated assets behind
   `GET /api/bank`, with their files' sizes and only the members the bank uses; the app orders them.
 
+## Saved travel lists (Rust 16)
+
+With `kesherd.enabled` on, `port/travel.rs` reads saved places, saved flight and stay options, and scheduled price
+watches from the local travel files. Settings uses the same port for its watch summaries and still supplies the
+live exchange rate, defaults and key-presence flags. The TypeScript handlers answer when the port is unavailable,
+the file format is unsupported, or the cached store and the on-disk snapshot disagree. The parity cases live in
+`packages/core/src/kesherd-port-reads.test.ts`.
+
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
 1 s up to 60 s), given up on after a crash loop, left alone after a clean exit. `/v1/status` then shows its real

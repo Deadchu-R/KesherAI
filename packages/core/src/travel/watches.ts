@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import { nextRun, parseSchedule, scheduleText } from "../chat-schedule.js";
 import type { FlightQuery, StayQuery } from "./types.js";
 import { replaceFile } from "../replace-file.js";
+import { TravelDiskRead } from "./disk-read.js";
 
 /**
  * Price watches: a saved route (or stay) with dates and a highest price; KesherAI looks again every few hours
@@ -200,6 +201,12 @@ export class TravelWatches {
   private ready: Promise<void> | undefined;
   private timer: NodeJS.Timeout | undefined;
   private busy = false;
+  private readonly disk = new TravelDiskRead();
+
+  /** @returns The cached watch snapshot kesherd may read, or undefined during changes. */
+  diskVersion(): string | undefined {
+    return this.busy ? undefined : this.disk.version();
+  }
 
   /**
    * @param file - `travel-watches.json`.
@@ -215,21 +222,29 @@ export class TravelWatches {
   }
 
   private load(): Promise<void> {
-    this.ready ??= readFile(this.file, "utf8").then(
+    if (this.ready) return this.ready;
+    this.disk.invalidate();
+    this.ready = readFile(this.file, "utf8").then(
       (t) => {
         const j = JSON.parse(t) as { watches?: Watch[] };
         this.list = Array.isArray(j.watches) ? j.watches.filter((w) => w && typeof w.id === "string" && Array.isArray(w.history)) : [];
+        this.disk.loaded(t);
       },
-      () => undefined,
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") this.disk.loaded(null);
+      },
     );
     return this.ready;
   }
 
   private async save(): Promise<void> {
+    const persisted = this.disk.changing();
     await mkdir(dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
-    await writeFile(tmp, JSON.stringify({ watches: this.list }, null, 1), { mode: 0o600 });
+    const text = JSON.stringify({ watches: this.list }, null, 1);
+    await writeFile(tmp, text, { mode: 0o600 });
     await replaceFile(tmp, this.file);
+    persisted(text);
   }
 
   /** @returns All watches (a copy). */
@@ -333,6 +348,7 @@ export class TravelWatches {
     await this.load();
     const w = this.list.find((x) => x.id === id);
     if (!w) return false;
+    this.disk.invalidate();
     if (w.schedule) w.nextAt = 0;
     else delete w.lastPollAt;
     await this.pollDue([id]);
@@ -370,6 +386,7 @@ export class TravelWatches {
     await this.load();
     if (this.busy) return 0;
     this.busy = true;
+    this.disk.invalidate();
     let polled = 0;
     try {
       for (const w of this.list) {
@@ -405,6 +422,9 @@ export class TravelWatches {
         }
       }
       await this.save();
+    } catch (error) {
+      this.disk.invalidate();
+      throw error;
     } finally {
       this.busy = false;
     }

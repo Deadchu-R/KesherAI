@@ -95,6 +95,11 @@ export class SavedPlaces {
     return [...(await this.read())].sort((a, b) => b.savedAt - a.savedAt);
   }
 
+  /** @returns A promise that settles once the currently queued changes have finished. */
+  pendingWrites(): Promise<unknown> {
+    return this.queue;
+  }
+
   /**
    * Saves places; one with the same name and city as a saved one is not saved twice.
    *

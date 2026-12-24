@@ -4,6 +4,8 @@ import { isLocalRequest } from "../auth.js";
 import { AMADEUS_HOSTS } from "../travel/amadeus.js";
 import type { IlsRates } from "../travel/ils.js";
 import { MAX_POLLS_PER_DAY, MAX_WATCHES, watchLabel, type TravelWatches } from "../travel/watches.js";
+import { askKesherdFor } from "../kesherd-port.js";
+import { readTravelList } from "../travel/disk-read.js";
 
 /**
  * Settings › Travel (computer and phone): GET says which keys are set (never the keys), the defaults, the Bank of Israel
@@ -16,10 +18,24 @@ import { MAX_POLLS_PER_DAY, MAX_WATCHES, watchLabel, type TravelWatches } from "
  * @param rates - The shekel rates.
  */
 export async function travelRoutes(app: FastifyInstance, s: KesherServices, watches: TravelWatches, rates: IlsRates): Promise<void> {
-  app.get("/api/travel", async () => {
+  app.get("/api/travel", async (req) => {
     const t = s.config.travel;
     const cur = await rates.current();
-    const all = await watches.all();
+    const fromKesherd = req.url === "/api/travel" && s.config.kesherd?.enabled === true
+      ? await readTravelList(
+        (headers) => askKesherdFor("/api/travel/watches", s, headers),
+        [["x-kesher-travel-watches", () => watches.diskVersion()]],
+      )
+      : undefined;
+    let listed: unknown[] | undefined;
+    if (fromKesherd !== undefined) {
+      try {
+        const body = JSON.parse(fromKesherd) as { watches?: unknown } | null;
+        if (Array.isArray(body?.watches)) listed = body.watches;
+      } catch {
+        // Let the TypeScript store answer if kesherd returned an unreadable body.
+      }
+    }
     return {
       keys: { amadeus: !!(t.amadeusKey && t.amadeusSecret), duffel: !!t.duffelToken, travelpayouts: !!t.travelpayoutsToken },
       amadeusHost: t.amadeusHost,
@@ -30,7 +46,7 @@ export async function travelRoutes(app: FastifyInstance, s: KesherServices, watc
       maxWatches: MAX_WATCHES,
       maxPollsPerDay: MAX_POLLS_PER_DAY,
       rate: cur ? { USD: cur.table.rates.USD, EUR: cur.table.rates.EUR, date: cur.table.date, source: "Bank of Israel", stale: cur.stale } : null,
-      watches: all.map((w) => {
+      watches: listed ?? (await watches.all()).map((w) => {
         const last = w.history[w.history.length - 1];
         const ils = w.history.map((p) => p.ils);
         return { id: w.id, kind: w.kind, label: watchLabel(w), maxIls: w.maxIls ?? null, paused: w.paused, expired: !!w.expired, lastIls: last?.ils ?? null, firstIls: ils[0] ?? null, lowestIls: ils.length ? Math.min(...ils) : null, carrier: last?.who ?? "", lastPollAt: w.lastPollAt ?? null, pollsToday: w.pollsToday, lastError: w.lastError ?? null, history: w.history };
