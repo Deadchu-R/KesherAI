@@ -30,6 +30,7 @@ fn accept(req: &Request) -> Reply {
             "dupes" => (None, result.map(|r| ("dupes", r))),
             "storage-walk" => (None, result.map(|r| ("walk", r))),
             "drive-walk" => (None, result.map(|r| ("drives", r))),
+            "download" => (None, result.map(|r| ("file", r))),
             _ => (result, None),
         };
         let mut answer = vec![

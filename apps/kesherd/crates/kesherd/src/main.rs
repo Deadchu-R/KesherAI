@@ -15,6 +15,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::Arc;
 use std::time::Duration;
 
+use kesher_core::download::app_folder;
 use kesher_core::launcher::{supervise, CommandSpawner, LauncherStatus, Policy, SystemClock};
 use kesher_core::pty::kill_sessions_on_stop;
 use kesher_core::{parse_args, read_token, serve_with, Command, ServiceStatus, StateError, StateStore, DATA_DIR_ENV, NAME, PORT_ENV, RPC, SPEC, TOKEN_ENV, USAGE, VERSION};
@@ -90,6 +91,9 @@ fn main() -> ExitCode {
         println!("{NAME}: terminals are on (--allow-pty): a caller with the token can run any program");
         kill_sessions_on_stop();
         status = status.allow_pty();
+    }
+    if let Some(dir) = app_folder(data_dir.as_deref()) {
+        status = status.app_dir(dir);
     }
     if let Some(dir) = config.web_dir {
         println!("{NAME}: serving the web files of {} under /web/", dir.display());
