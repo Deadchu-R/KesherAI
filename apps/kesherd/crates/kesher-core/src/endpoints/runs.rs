@@ -33,6 +33,7 @@ fn accept(req: &Request) -> Reply {
             "download" => (None, result.map(|r| ("file", r))),
             "whisper" | "voice-say" | "system-voice" | "voice-install" => (None, result.map(|r| ("voice", r))),
             "calibrate-bench" => (None, result.map(|r| ("bench", r))),
+            "media-prep" => (None, result.map(|r| ("prep", r))),
             _ => (result, None),
         };
         let mut answer = vec![

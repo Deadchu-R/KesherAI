@@ -297,7 +297,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 23.12 cat 16 [M] K75: installables and parts routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K75.
 - ⬜ 23.12 cat 16 [S] K76: ComfyUI routes. ~3 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K76.
 - ⬜ 23.12 cat 16 [S] K77: speech, voice, voice clone and translate routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K77.
-- ⬜ 23.12 cat 16 [M] K78: media preparation and vision routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K78.
+- ⬜ 23.12 cat 16 [M] K78: media preparation and vision routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K78. (part built: the prep itself is a kesherd run, docs/KESHERD.md "The media prep run"; waits for the path check)
 - 👤 23.12 cat 16 [S] K79: image edit, background removal and web image routes (image library). ~2 h, GhostCLI/Codex. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K79.
 - ⬜ 23.12 cat 16 [M] K80: disk manager routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K80.
 - ⬜ 23.12 cat 16 [M] K81: storage, data drive and PC health routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K81.

@@ -345,13 +345,15 @@ export interface KesherdRunsCancel {
  * `POST /v1/runs`. Starts a run of a fixed kind and answers its number. The body is JSON, {"kind": "model-scan",
  * "folders": [{"folder", "source"}]}: full paths whose model files are listed, read-only; or {"kind": "disk-index",
  * "root"}: the disk manager's index of a folder (full path, no ..), read-only, nothing else taken. Or {"kind":
- * "download", "url", "root", "path", "sha256"?, "size"?} (the one kind that runs a program, the system's curl): an
- * https address of one of the app's catalogs, saved under one of the app's folders (engines, models, comfy-models,
- * heavy-models; only archives under engines). Or a voice run (whisper, voice-say, system-voice, voice-install): names
- * and data only, kesherd builds the command line, recordings and results are plain names in <data>/voice;
- * voice-install takes {engine: "f5", nvidia} or nothing. Or {"kind": "calibrate-bench", "model", "kv", "depths"}: one
- * llama-bench measurement with the app's engine, one at a time; the model must be where kesherd may read it (now: its
- * data folder). Content-Length up to 256 KiB, at most 256 folders, 4 runs at once (429).
+ * "download", "url", "root", "path", "sha256"?, "size"?} (runs the system's curl): an https address of one of the
+ * app's catalogs, saved under one of the app's folders (engines, models, comfy-models, heavy-models; only archives
+ * under engines). Or a voice run (whisper, voice-say, system-voice, voice-install): names and data only, kesherd
+ * builds the command line, recordings and results are plain names in <data>/voice; voice-install takes {engine: "f5",
+ * nvidia} or nothing. Or {"kind": "calibrate-bench", "model", "kv", "depths"}: one llama-bench measurement with the
+ * app's engine, one at a time; the model must be where kesherd may read it (now: its data folder). Or {"kind":
+ * "media-prep", "source", "encoder"?} (runs FFmpeg with kesherd's own arguments): the phone editor's prep of a file
+ * kesherd may read, encoder one of the app's by name; one at a time (429). Content-Length up to 256 KiB, at most 256
+ * folders, 4 runs at once (429).
  */
 export interface KesherdRunsStart {
   run: number;
@@ -369,7 +371,8 @@ export interface KesherdRunsQuery {
  * found (else empty); a done disk-index adds index, the disk manager's index without its at. For a download, bytes are
  * what arrived and folders the total (0 unknown); done adds file, {size, sha256}. A done voice run adds voice, {code
  * (null when stopped), and stdout and stderr for whisper, else tail}. A done calibrate-bench adds bench, {code,
- * stdout}. Runs are kept in memory only: an unknown number is 404.
+ * stdout}. For a media-prep, step is proxy, sprite or peaks, folders the length in ms and bytes 1 for a video; done
+ * adds prep, {status, cardFailed}. Runs are kept in memory only: an unknown number is 404.
  */
 export interface KesherdRuns {
   run: number;

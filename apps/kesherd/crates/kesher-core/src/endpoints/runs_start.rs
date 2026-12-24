@@ -9,6 +9,7 @@ use crate::drive_walk;
 use crate::download::{self, Curl};
 use crate::dupes;
 use crate::json::Value;
+use crate::media_prep;
 use crate::model_scan::{parse_folders, scan};
 use crate::protocol::{error_body, Request};
 use crate::routing::{error_json, Endpoint, Reply};
@@ -58,7 +59,15 @@ fn start(body: &[u8], app: Option<&Path>) -> (u16, String) {
             Ok(request) => RUNS.start("drive-walk", move |control| drive_walk::scan(&request, drive_walk::LIMITS, control)),
             Err(message) => return (400, error_body(message)),
         },
-        // The one kind that runs a program: the system's curl (docs/KESHERD.md, "The download run").
+        // FFmpeg, found and called by kesherd itself (docs/KESHERD.md, "The media prep run").
+        Some("media-prep") => match media_prep::parse(&body, app) {
+            Ok(job) => match media_prep::take_place() {
+                Some(place) => RUNS.start("media-prep", move |control| media_prep::run(&job, place, control)),
+                None => return (429, error_body("a media prep is at work")),
+            },
+            Err(message) => return (400, error_body(message)),
+        },
+        // The system's curl (docs/KESHERD.md, "The download run").
         Some("download") => match (download::parse(&body, app), Curl::system()) {
             (Ok(job), Some(curl)) => RUNS.start("download", move |control| download::run(&job, &curl, control)),
             (Err(message), _) => return (400, error_body(message)),
@@ -98,7 +107,7 @@ mod tests {
 
     #[test]
     fn what_is_refused() {
-        for bad in ["", "[]", "{}", r#"{"kind":"run","program":"sh"}"#, r#"{"kind":"disk-index"}"#, r#"{"kind":"disk-index","root":"."}"#, r#"{"kind":"model-scan","folders":["/"]}"#, r#"{"kind":"big-folders","roots":[]}"#, r#"{"kind":"dupes","folders":["x"]}"#, r#"{"kind":"storage-walk","folders":[]}"#, r#"{"kind":"drive-walk","drives":[],"kesherDirs":[]}"#, r#"{"kind":"download","url":"https://huggingface.co/a/resolve/m","root":"models","path":"m"}"#] {
+        for bad in ["", "[]", "{}", r#"{"kind":"run","program":"sh"}"#, r#"{"kind":"disk-index"}"#, r#"{"kind":"disk-index","root":"."}"#, r#"{"kind":"model-scan","folders":["/"]}"#, r#"{"kind":"big-folders","roots":[]}"#, r#"{"kind":"dupes","folders":["x"]}"#, r#"{"kind":"storage-walk","folders":[]}"#, r#"{"kind":"drive-walk","drives":[],"kesherDirs":[]}"#, r#"{"kind":"media-prep","source":"/etc/hostname"}"#, r#"{"kind":"download","url":"https://huggingface.co/a/resolve/m","root":"models","path":"m"}"#] {
             assert_eq!(start(bad.as_bytes(), None).0, 400, "{bad}");
         }
     }

@@ -803,7 +803,7 @@ The TLS set was the only approval the port really needed.
 | K75 | 4 | - | install jobs (D5) |
 | K76 | 3 | - | ComfyUI jobs (D5) |
 | K77 | 3 | - (cloud STT stays TS) | voice programs (D5) |
-| K78 | 4 | - | programs (D5) |
+| K78 | 2.5 | - | part built: the prep is the `media-prep` run; it waits for the path check. The export render, the encoder test; vision is live state |
 | K79 | 2 | image codecs | - |
 | K101 | 1.5 | - | training jobs (D5) |
 | K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison is moved; the other routes and everything that deletes or writes remain |
@@ -1279,6 +1279,28 @@ anything but `done`.
 - **The risk:** whoever has the token can put a new file from those public hosts (where anyone can publish a model or a
   package) into those folders. kesherd does not run it and marks nothing executable.
 - **Differences from the app's download:** no proxy, and curl's own trust store (Windows: the system's).
+
+### The media prep run (K78, part; D5 approved in full, 24.12)
+`{"kind": "media-prep", "source", "encoder"?}` (`kesher-core::media_prep`): the phone editor's proxy, sprite and peaks,
+the same FFmpeg arguments and files as `media-prep.ts` (`kesherd-media-prep.test.ts`). The app asks from
+`POST /api/media/prep`, after its own checks of the file, only with `kesherd.enabled` on.
+- **The program:** `ffmpeg` on the `PATH`, else the app's copy in `engines/ffmpeg`. kesherd never downloads it and
+  builds every argument; the encoder is one of six names. Limits as in the app (30 s for the report, 1 MiB of output);
+  cancel kills it (on Windows with its process tree).
+- **Paths:** `source` goes through `media_prep::allowed_path`, which for now allows only a file inside kesherd's own
+  data folder. **So the app's real files are declined and the app preps them itself** until that check is widened.
+  Its only use is this `source`. The output folder `<app>/media-prep/<id>` comes from kesherd's own data folder.
+- **Refused, so the app does it:** a playlist (`hls`, `concat`, `dash`, `imf`), one prep at a time (429), any failure.
+- **Not moved:** the status, part and export routes, the encoder test and benchmark, the vision routes (live state).
+- **Known gap:** an FFmpeg left running when kesherd is killed finishes by itself; its temporary names (`.kd-…`) do
+  not collide with the app's.
+
+**The rest of stage C's rows, looked at and not moved (24.12):**
+- K67 (games): the routes take project folders outside kesherd's data folder, and drive live editor links.
+- K71 (conversion, C# server): project folders too; the C# server is a live relay held by the app.
+- K76 (ComfyUI): the routes answer from the running ComfyUI and its install job, which the app owns. Moving them
+  means moving its supervision first, or two owners.
+- K42 (updates): the update check needs TLS, and the update's verification stays with the app.
 
 ## K74, K43, K69, K100: what is left was looked at, not moved (24.12)
 The category 16 rows that wait for neither TLS nor more of D5 than downloads. Nothing was built.
