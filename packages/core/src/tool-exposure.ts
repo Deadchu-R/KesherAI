@@ -14,13 +14,17 @@
  * 5. Text that comes back has the home folder and user name hidden, secrets removed, and is cut.
  *
  * A call that finishes within the wait answers at once; a longer one answers with a job id the client polls. Models stay
- * closed by default: the exposure loads nothing, a tool loads what it needs at its first use. Jobs live in memory only.
+ * closed by default: the exposure loads nothing, a tool loads what it needs at its first use. Jobs are also kept in a file (`file`),
+ * so a client can still ask about one after a restart. A restart never runs anything: a job that was running ends as
+ * failed, and one that was waiting for the owner's yes ends as expired.
  */
 import type { AgentTool } from "@kesher/agent";
 import { ALWAYS_ASK_EXPOSED, EXPOSURE_AREAS, EXPOSURE_LIMITS, areaIsOn, checkToolArgs, exposureAreaOf, jobEnded, type ExposedToolInfo, type ExposureCall, type ExposureJobView, type ExposureLogLine, type ExposureStatus } from "@kesher/shared";
 import { randomUUID } from "node:crypto";
 import { homedir, userInfo } from "node:os";
 import { redactLeaks } from "@kesher/shared";
+import { readFileSync } from "node:fs";
+import { writeJsonAtomic } from "./safe-json.js";
 
 /**
  * Hides this computer's home folder, user name and any secret in text that leaves for another app.
@@ -53,13 +57,16 @@ export interface ExposureDeps {
   id?: () => string;
   /** One line to the app's log. */
   log?: (line: string) => void;
+  /** Where jobs are kept over a restart (views only, never a grant); left out: memory only. */
+  file?: string;
 }
 
 /** A job inside: its public view and what is needed to run or stop it. */
 interface Entry {
   view: ExposureJobView;
-  tool: AgentTool;
-  args: Record<string, unknown>;
+  /** Missing for a job read back from the file: it has ended and can never run. */
+  tool?: AgentTool;
+  args?: Record<string, unknown>;
   abort: AbortController;
   /** Resolves when the run ends (any way). */
   ended?: Promise<void>;
@@ -90,6 +97,43 @@ export class ToolExposure {
   constructor(private readonly deps: ExposureDeps) {
     this.now = deps.now ?? Date.now;
     this.scrub = deps.scrub ?? ((s) => s);
+    this.restore();
+  }
+
+  private saving: Promise<void> = Promise.resolve();
+
+  /** Reads the jobs of the run before; one that had not ended is ended now, and nothing is started. */
+  private restore(): void {
+    let saved: unknown;
+    try {
+      saved = this.deps.file ? JSON.parse(readFileSync(this.deps.file, "utf8")) : undefined;
+    } catch {
+      return; // no file yet, or one that cannot be read: start empty
+    }
+    if (!Array.isArray(saved)) return;
+    for (const v of saved as ExposureJobView[]) {
+      if (!v || typeof v.jobId !== "string" || typeof v.tool !== "string" || typeof v.area !== "string" || typeof v.state !== "string" || typeof v.startedAt !== "number") continue;
+      const view = { ...v };
+      if (!jobEnded(view.state)) {
+        const waiting = view.state === "awaiting_approval";
+        view.state = waiting ? "expired" : "failed";
+        view.error = waiting ? "KesherAI restarted before the owner answered. Call the tool again." : "KesherAI restarted while it ran; part of it may have been done.";
+        view.endedAt = this.now();
+      }
+      this.jobs.set(view.jobId, { view, abort: new AbortController() });
+    }
+  }
+
+  /** Writes the jobs to the file, one write after another. */
+  private save(): void {
+    const file = this.deps.file;
+    if (!file) return;
+    this.saving = this.saving.then(() => writeJsonAtomic(file, [...this.jobs.values()].map((e) => e.view))).catch((err) => this.deps.log?.(`Connector jobs not saved: ${(err as Error).message}`));
+  }
+
+  /** Resolves when the writes asked for so far are on disk. */
+  flush(): Promise<void> {
+    return this.saving;
   }
 
   /** The exposed tools: those in an area that is on (and the master switch), by name. */
@@ -176,6 +220,7 @@ export class ToolExposure {
     }
     this.jobs.set(entry.view.jobId, entry);
     this.start(entry);
+    this.save();
     const wait = Math.max(0, Math.min(o.waitMs ?? EXPOSURE_LIMITS.waitMs, EXPOSURE_LIMITS.waitSecondsMax * 1000));
     // A plain timer (not unref'd): a quick tool's wait must never let the process exit with the call pending (tests have no other handle).
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -200,7 +245,7 @@ export class ToolExposure {
     e.view.state = "running";
     e.ended = (async () => {
       try {
-        const r = await e.tool.run(e.args, { signal: e.abort.signal, recordChange: () => undefined, lastUser: "" });
+        const r = await e.tool!.run(e.args!, { signal: e.abort.signal, recordChange: () => undefined, lastUser: "" });
         if (e.view.state !== "running") return;
         const text = this.scrub(r.output ?? "");
         e.view.text = text.length > EXPOSURE_LIMITS.outputChars ? `${text.slice(0, EXPOSURE_LIMITS.outputChars)}\n... [${text.length - EXPOSURE_LIMITS.outputChars} characters cut]` : text;
@@ -270,6 +315,7 @@ export class ToolExposure {
     }
     if (minutes && minutes > 0 && !ALWAYS_ASK_EXPOSED.test(e.view.tool)) this.grants.set(e.view.tool, this.now() + Math.min(Math.floor(minutes), EXPOSURE_LIMITS.grantMaxMinutes) * 60_000);
     this.start(e);
+    this.save();
     return { ...e.view };
   }
 
@@ -313,6 +359,7 @@ export class ToolExposure {
   private note(tool: string, area: string, result: ExposureLogLine["result"], note?: string): void {
     this.lines.push({ at: this.now(), tool, area, result, ...(note ? { note: oneLine(note, 120) } : {}) });
     if (this.lines.length > EXPOSURE_LIMITS.log) this.lines.splice(0, this.lines.length - EXPOSURE_LIMITS.log);
+    this.save();
     this.deps.log?.(`Connector tool ${tool} (${area}) -> ${result}${note ? `: ${oneLine(note, 80)}` : ""}`);
   }
 }

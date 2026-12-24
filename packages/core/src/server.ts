@@ -988,6 +988,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     switches: () => config.mcpServer.areas,
     allowed: () => config.mcpServer.enabled !== false && services.hub?.connectorOn() === true,
     scrub: hideLocalDetails,
+    file: join(paths.root, "connector-jobs.json"),
     log: (line) => {
       try {
         appendFileSync(join(paths.root, "logs", "main.log"), `${new Date().toISOString()} ${line}\n`);
