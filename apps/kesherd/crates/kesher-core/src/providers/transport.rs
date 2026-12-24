@@ -109,7 +109,7 @@ impl Net<'_> {
                 // A loopback call has one time limit for all of it.
                 let limits = Limits { timeout: SILENCE * 12, max: MAX_ANSWER };
                 let mut redirect = false;
-                let response = server.stream_watched(method, &url.path, headers, body, limits, watch, &mut |status, piece| {
+                let response = server.stream_with(method, &url.path, headers, body, limits, Some(stop), watch, &mut |status, piece| {
                     redirect = (300..400).contains(&status);
                     redirect || take(piece)
                 })?;

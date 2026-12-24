@@ -139,15 +139,11 @@ impl Loopback {
         self.stream_with(method, path, headers, body, limits, Some(stop), &mut |_| {}, &mut |_, piece| on(piece))
     }
 
-    /// [`Loopback::stream`] for a caller that may have to cut the call off: `watch` gets the socket, and `on` the
+    /// The one streaming call. `watch` gets the socket, for a caller that may have to cut the call off, `stop` ends it
+    /// while nothing is coming (shutting the socket down does not wake a waiting read on Windows), and `on` gets the
     /// answer's status with each piece.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn stream_watched(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8], limits: Limits, watch: &mut dyn FnMut(&TcpStream), on: &mut dyn FnMut(u16, &[u8]) -> bool) -> Result<HttpResponse, String> {
-        self.stream_with(method, path, headers, body, limits, None, watch, on)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn stream_with(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8], limits: Limits, stop: Option<&AtomicBool>, watch: &mut dyn FnMut(&TcpStream), on: &mut dyn FnMut(u16, &[u8]) -> bool) -> Result<HttpResponse, String> {
+    pub(crate) fn stream_with(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8], limits: Limits, stop: Option<&AtomicBool>, watch: &mut dyn FnMut(&TcpStream), on: &mut dyn FnMut(u16, &[u8]) -> bool) -> Result<HttpResponse, String> {
         let mut head = self.head(method, path, headers)?;
         if !body.is_empty() || method == "POST" || method == "PUT" {
             head.push_str(&format!("Content-Length: {}\r\n", body.len()));
