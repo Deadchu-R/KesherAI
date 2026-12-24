@@ -5,7 +5,7 @@
 //!
 //! `POST /v1/turns` starts one and answers `{"turn", "key"}`. `POST /v1/turns/next` with them takes the answer to the
 //! last question and waits for the next items, in order: `delta`, `event`, `message`, `reply`, `load`, then one `ask`
-//! (`step` or `tools`) or `end`. `POST /v1/turns/cancel` stops it.
+//! (`step`, `again` or `tools`) or `end`. `POST /v1/turns/cancel` stops it.
 
 pub mod model;
 
@@ -292,7 +292,8 @@ impl Host for App<'_> {
         let llama = number("slots").map(|slots| LlamaCpp { slots: slots as u64, parallel_chats: number("parallelChats").map_or(1, |n| n as u64) });
         let (conversation, specs) = (request.messages.clone(), request.tools.clone());
         *lock(&self.specs) = specs;
-        *lock(&self.template) = Some(Template { request, llama });
+        let bare = answer.get("bare").and_then(ToolChatRequest::from_value);
+        *lock(&self.template) = Some(Template { request, bare, llama });
         Ok(conversation)
     }
 
@@ -303,6 +304,11 @@ impl Host for App<'_> {
             members.push(("writeMs".to_string(), Value::number(write as f64)));
         }
         self.turn.put(item("reply", Value::Obj(members)));
+    }
+
+    fn again(&mut self) -> Result<bool, String> {
+        let answer = self.turn.ask(Value::Obj(vec![("kind".to_string(), Value::text("again"))]))?;
+        Ok(matches!(answer.get("ok"), Some(Value::Bool(true))))
     }
 
     fn tools(&mut self, chat: &mut Chat, calls: &[ToolCall]) -> Result<(), String> {

@@ -74,8 +74,18 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
     held?.();
     held = undefined;
   };
+  const enter = async (signal: AbortSignal) => {
+    release();
+    held = await o.registry.enter(provider.id, signal);
+    const now = provider.localEndpoint();
+    // The engine moved (restarted on another port) since the turn started: the app's own loop takes it from here.
+    return now?.port === engine.port ? now : undefined;
+  };
   return {
     release,
+    async again(signal) {
+      return !!(await enter(signal));
+    },
     async start(spec) {
       const started = await post(o, "/v1/turns", { ...spec, port: engine.port, ...(engine.apiKey ? { apiKey: engine.apiKey } : {}) });
       if (typeof started?.turn !== "number" || typeof started.key !== "string") return undefined;
@@ -104,13 +114,11 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
       return link;
     },
     async prepare(messages, tools, signal) {
-      release();
-      held = await o.registry.enter(provider.id, signal);
-      const now = provider.localEndpoint();
-      // The engine moved (restarted on another port) since the turn started: the app's own loop takes it from here.
-      if (!now || now.port !== engine.port) return undefined;
-      const request: ProviderToolChatRequest = toolRequestFor(provider.id, providerModelId, provider.location, { messages, tools }, o.params, "main", o.thinking?.());
-      return { request, llama: now.llama };
+      const now = await enter(signal);
+      if (!now) return undefined;
+      const level = o.thinking?.();
+      const at = (list: typeof tools): ProviderToolChatRequest => toolRequestFor(provider.id, providerModelId, provider.location, { messages, tools: list }, o.params, "main", level);
+      return { request: at(tools), ...(tools.length ? { bare: { ...at([]), messages: [] } } : {}), llama: now.llama };
     },
   };
 }
