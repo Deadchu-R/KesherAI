@@ -1,0 +1,189 @@
+diff --git a/packages/core/src/inbox-ghostcli-parallel.test.ts b/packages/core/src/inbox-ghostcli-parallel.test.ts
+index a7d430aa..ae87bf61 100644
+--- a/packages/core/src/inbox-ghostcli-parallel.test.ts
++++ b/packages/core/src/inbox-ghostcli-parallel.test.ts
+@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
+ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+ import { tmpdir } from "node:os";
+ import { join } from "node:path";
+-import { TaskInbox, PullBackoff, GHOSTCLI_PULL_MAX_WAIT_MS, cleanProviderError, isProviderTransientError, ghostcliBusyWait, ghostcliErrorClass, ghostcliLanes, isConcurrencyError, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
++import { TaskInbox, PullBackoff, GHOSTCLI_PULL_MAX_WAIT_MS, cleanProviderError, isProviderTransientError, ghostcliBusyWait, ghostcliErrorClass, ghostcliLanes, isConcurrencyError, isTaskOwnError, RUST_CHECK, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
+ 
+ /** GhostCLI's parallel lanes: the lane count, the one-at-a-time fallback after a "too many at once" answer, and no double start. */
+ 
+@@ -264,3 +264,55 @@ test("looking for another executor's task backs off while there is none, and sta
+   b.reset();
+   assert.equal(b.ready(now), true);
+ });
++
++test("ghostcli parallel: a task's own failure keeps the other lanes; an unknown provider error still drops to one", async () => {
++  assert.deepEqual(["ghostcli/claude-opus-5-6 changed no files.", "The model used all its tokens thinking and wrote no answer.", "weird upstream text", "429 too many requests"].map(isTaskOwnError), [true, true, false, false]);
++  for (const [text, lanes] of [["The model used all its tokens thinking and wrote no answer.", 3], ["weird upstream text", 1]] as const) {
++    const { root, repo } = await setup(tasks());
++    const { coder } = lanesCoder({ fail: (id, n) => (id === IDS[0] && n === 1 ? new Error(text) : undefined) });
++    const inbox = inboxFor(repo, root, coder, { parallel: 3 });
++    try {
++      await inbox.sync();
++      await inbox.pumpGhostcli();
++      await inbox.idle();
++      const rows = inbox.ghostcliRuns();
++      const hit = rows.find((r) => r.id === IDS[0])!;
++      const later = rows.filter((r) => r.startedAt > hit.endedAt);
++      assert.ok(later.length && later.every((r) => r.lanes === lanes), `${text}: ${JSON.stringify(later.map((r) => r.lanes))}`);
++    } finally {
++      rmSync(root, { recursive: true, force: true });
++    }
++  }
++});
++
++test("a task that changes kesherd is checked with cargo test, only when the owner allowed it", async () => {
++  for (const allowed of [true, false]) {
++    const id = IDS[0]!;
++    const { root, repo } = await setup({ [id]: TASK(id, "ghostcli") });
++    const { coder } = lanesCoder();
++    const ran: string[] = [];
++    const inbox = new TaskInbox({
++      settings: () => ({ enabled: true, repo, branch: "kesher-inbox", opencode: { enabled: false }, failover: { enabled: false }, ghostcli: { goodHoursOnly: false }, commands: ["git status", ...(allowed ? ["cargo test"] : [])] }),
++      file: join(root, "inbox.json"), git, startAgent: () => Promise.reject(new Error("no")), notify: () => undefined, busy: async () => ({ free: true, reasons: [] }),
++      run: async (cwd, args) => {
++        if (args[0] === "git") return git(cwd, args.slice(1));
++        ran.push(args.join(" "));
++        return { code: 0, out: "ok" };
++      },
++      coder: { ...coder!, run: async (r) => {
++        mkdirSync(join(r.worktree, "apps", "kesherd"), { recursive: true });
++        writeFileSync(join(r.worktree, "apps", "kesherd", "a.rs"), "fn a() {}\n");
++        return { text: "Added a function." };
++      } },
++    });
++    try {
++      await inbox.sync();
++      await inbox.pumpGhostcli();
++      await inbox.idle();
++      assert.equal(ran.includes(RUST_CHECK), allowed);
++      assert.equal((await inbox.task(id)).status, "done");
++    } finally {
++      rmSync(root, { recursive: true, force: true });
++    }
++  }
++});
+diff --git a/packages/core/src/inbox-runner.test.ts b/packages/core/src/inbox-runner.test.ts
+index e056b8ba..4b951eef 100644
+--- a/packages/core/src/inbox-runner.test.ts
++++ b/packages/core/src/inbox-runner.test.ts
+@@ -611,6 +611,13 @@ test("inbox: Claude's work list is read from origin/main through git, and missin
+     await sh(claude, "push", "-q", "origin", "main");
+     assert.equal(await inbox.workList(), "## Now\n- ⬜ Next thing.\n");
+     assert.equal(existsSync(join(repo, "docs", "WORK_LIST.md")), false);
++    // The real list is 740 KB: over the old 512 KB limit it read as "no list" (10.12 to 24.12).
++    const big = `## Now\n${"- ⬜ A line of the list.\n".repeat(30_000)}`;
++    writeFileSync(join(claude, "docs", "WORK_LIST.md"), big);
++    await sh(claude, "commit", "-q", "-am", "a long list");
++    await sh(claude, "push", "-q", "origin", "main");
++    const again = await inboxFor(repo, root, {}, { prompts: 0 });
++    assert.equal((await again.inbox.workList())?.length, big.length);
+   } finally {
+     rmSync(root, { recursive: true, force: true });
+   }
+diff --git a/packages/core/src/inbox-runner.ts b/packages/core/src/inbox-runner.ts
+index 83e91bda..2e665b7e 100644
+--- a/packages/core/src/inbox-runner.ts
++++ b/packages/core/src/inbox-runner.ts
+@@ -617,6 +617,22 @@ export class PullBackoff {
+   }
+ }
+ 
++/** What a task that changes kesherd is checked with. */
++export const RUST_CHECK = "cargo test --manifest-path apps/kesherd/Cargo.toml -p kesher-core --locked";
++
++/** The biggest docs/ file {@link TaskInbox.docFiles} reads (WORK_LIST.md is 740 KB on 24.12). */
++const DOC_MAX_BYTES = 4 * 1024 * 1024;
++
++/**
++ * Whether a GhostCLI error is about this one task (it changed no files, spent its answer on thinking, hit its step cap):
++ * the provider is fine, so the other lanes go on.
++ *
++ * @param msg - The error text.
++ */
++export function isTaskOwnError(msg: string): boolean {
++  return /changed no files|used all its tokens thinking|wrote no answer|step cap/i.test(msg);
++}
++
+ /** How long a provider runs one task at a time after a "too many requests" answer. */
+ export const BUSY_SERIAL_MS = 60 * 60_000;
+ 
+@@ -2628,7 +2644,7 @@ export class TaskInbox {
+    * (work-list-sync.ts). Fetches only `main` into its remote-tracking ref and reads the file through git (nothing is
+    * checked out).
+    *
+-   * @returns The file's text, or undefined when there is no project, the fetch failed or the file is missing or over 512 KB.
++   * @returns The file's text, or undefined when there is no project, the fetch failed or the file is missing or over {@link DOC_MAX_BYTES}.
+    */
+   async workList(): Promise<string | undefined> {
+     return (await this.docFiles(["WORK_LIST.md"]))["WORK_LIST.md"];
+@@ -2639,7 +2655,7 @@ export class TaskInbox {
+    * `HANDOFF.md` and `WORK_LIST.md`. Only the names asked for under `docs/` are read, never a path from outside.
+    *
+    * @param names - File names under `docs/` (letters, digits, `_`, `-`, `.md`).
+-   * @returns The text of each file that exists and is under 512 KB.
++   * @returns The text of each file that exists and is under {@link DOC_MAX_BYTES}.
+    */
+   async docFiles(names: readonly string[]): Promise<Record<string, string>> {
+     await this.load();
+@@ -2659,11 +2675,13 @@ export class TaskInbox {
+     if (fetched.code !== 0 && (await this.d.git(repo, ["rev-parse", "--verify", "--quiet", ref])).code !== 0) return {};
+     // A file in docs/ or one folder below it (research/INDEX.md); never a path that climbs out. One git process for all.
+     const wanted = names.filter((name) => /^(?:[\w-]{1,40}\/)?[\w-]{1,40}\.md$/.test(name));
+-    const read = await this.blobReader()(repo, wanted.map((n) => `${ref}:docs/${n}`), 512 * 1024);
++    const read = await this.blobReader()(repo, wanted.map((n) => `${ref}:docs/${n}`), DOC_MAX_BYTES);
+     const out: Record<string, string> = {};
+     for (const name of wanted) {
+-      const text = read.get(`${ref}:docs/${name}`)?.text;
+-      if (text !== undefined) out[name] = text;
++      const got = read.get(`${ref}:docs/${name}`);
++      if (got?.text !== undefined) out[name] = got.text;
++      // Never silent: WORK_LIST.md passed the old 512 KB limit on 10.12 and read as "no work list" for two weeks.
++      else if (got) console.warn(`[inbox] docs/${name} is ${Math.round(got.size / 1024)} KB, over the ${DOC_MAX_BYTES / 1024} KB limit: not read.`);
+     }
+     // Only a complete answer is kept: a file that is not there yet is looked for again at the next ask.
+     if (Object.keys(out).length === wanted.length) this.docCache.set(key, { at: this.now(), v: out });
+@@ -3053,7 +3071,7 @@ export class TaskInbox {
+    *   `paths`: the task's own allowed paths (the Claude connector's `kesher_add_code`), instead of Settings' list; each must be a plain relative path
+    *   inside Settings' allowed paths, or the task is refused.
+    */
+-  async add(input: { title: string; goal: string; executor?: string; risk?: string; check?: string; acceptance?: string; extraPaths?: string[]; paths?: string[]; maxFiles?: number; size?: string; kind?: string; source?: string; priority?: string; category?: string; held?: boolean }): Promise<InboxTaskView> {
++  async add(input: { title: string; goal: string; executor?: string; risk?: string; check?: string; acceptance?: string; extraPaths?: string[]; paths?: string[]; maxFiles?: number; size?: string; kind?: string; source?: string; priority?: string; category?: string; held?: boolean; quiet?: boolean }): Promise<InboxTaskView> {
+     await this.load();
+     const s = this.s;
+     const title = String(input.title ?? "").trim().slice(0, 200);
+@@ -3081,7 +3099,10 @@ export class TaskInbox {
+     // The same checks as a file from git (the text is data either way).
+     const parsed = parseTaskFile(taskFileText(spec), spec.id, s);
+     if ("error" in parsed) throw fail(parsed.error, 400);
+-    const t = await this.enqueue(parsed.spec, undefined, input.held === true);
++    // `quiet`: made by the work feeder, not by a person: no "new task" note (the board shows it).
++    const was = this.feeding;
++    this.feeding = was || input.quiet === true;
++    const t = await this.enqueue(parsed.spec, undefined, input.held === true).finally(() => (this.feeding = was));
+     await this.save();
+     // A held task is only saved here: no pump, no branch file, no board item until it is released.
+     if (input.held) return t;
+@@ -4355,7 +4376,7 @@ export class TaskInbox {
+           // (11.12: one task's error blocked Fable/Opus for an hour for all lanes and read as "too many requests").
+           if (gh) {
+             if (quota) this.blockGhostcliModel(model, wait);
+-            else if (!isConcurrencyError(error) && !isProviderTransientError(error) && !run.why) {
++            else if (!isConcurrencyError(error) && !isProviderTransientError(error) && !run.why && !isTaskOwnError(error)) {
+               // An unknown GhostCLI error (13.12: Portuguese "muitas solicitações simultâneas" was not matched): back off
+               // softly — drop to 1 lane for 15 min instead of continuing at full parallelism, so the usage report counts it
+               // and the next run does not draw the same answer again.
+@@ -7728,6 +7749,9 @@ export class TaskInbox {
+         checks.push({ name: "lint (changed files)", ok: !fail, note: fail || "ok" });
+       }
+       const parts = checkParts(runCheckOf(t, this.s.baseCheck), this.s.commands);
++      // Rust: nothing here compiled a kesherd change, so agents without cargo asked the owner to. When `cargo test` is on the
++      // owner's list KesherAI runs it itself (the library only: the Windows terminal tests need a real console).
++      if (files.some((f) => f.path.startsWith("apps/kesherd/")) && !parts.run.some((a) => a[0] === "cargo")) parts.run.push(...checkParts(RUST_CHECK, this.s.commands).run);
+       for (const r of parts.refused) checks.push({ name: "check", command: r, ok: false, note: "not on the allowed command list, so KesherAI did not run it" });
+       // A sentence describing the check is not a command: not run and not a failure (18.12: every Claude Code task
+       // ended "partial" on it and was handed on); the review reads the diff against it.

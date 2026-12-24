@@ -9,7 +9,7 @@
 export const CLAUDE_STATUS_REF = "origin/claude-status";
 export const CLAUDE_STATUS_FILE = "claude/agents.json";
 /** The most entries the file holds. */
-export const CLAUDE_STATUS_MAX = 10;
+export const CLAUDE_STATUS_MAX = 30;
 /** A running agent with no update for this long is "maybe stuck" (ms). */
 export const CLAUDE_STUCK_MS = 45 * 60_000;
 const STATES = ["running", "done", "failed"];
