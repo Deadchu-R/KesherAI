@@ -28,23 +28,24 @@ export function savedLink(): string {
 
 /** Reads a file's comments again whenever the link changes or on `reload`. */
 export function useComments(link: string): { list: Comment[] | null; error: string; reload: () => void } {
-  const [list, setList] = useState<Comment[] | null>(null);
-  const [error, setError] = useState("");
+  // Kept with the link they were read for: another file's comments are never shown (or replied to) under this one.
+  const [read, setRead] = useState<{ link: string; list: Comment[] | null; error: string }>({ link, list: null, error: "" });
   const [n, setN] = useState(0);
   useEffect(() => {
     if (!link) return;
     let on = true;
-    setError("");
+    setRead((r) => ({ link, list: r.link === link ? r.list : null, error: "" }));
     void api<{ comments: Comment[] }>("/api/figma/comments", { method: "POST", body: { link } }).then(
-      (r) => on && setList(r.comments),
-      (e: Error) => on && setError(e.message || "error"),
+      (r) => on && setRead({ link, list: r.comments, error: "" }),
+      (e: Error) => on && setRead((old) => ({ ...old, error: e.message || "error" })),
     );
     return () => {
       on = false;
     };
   }, [link, n]);
   const reload = useCallback(() => setN((v) => v + 1), []);
-  return { list, error, reload };
+  const current = read.link === link;
+  return { list: current ? read.list : null, error: current ? read.error : "", reload };
 }
 
 /** A text box with a Send button: a new comment, or a reply to `replyTo`. */
