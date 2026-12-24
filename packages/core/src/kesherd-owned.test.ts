@@ -66,6 +66,47 @@ test("an owned file: the app writes only when kesherd surely did not", async (t)
   assert.deepEqual(await listed(new OwnedFile(file, "personas")), ["changed", "declined", "kept"]);
 });
 
+test("courses: a change made during a model call stays, and a removed course stays removed", async (t) => {
+  const dir = join(await folder(t), "study");
+  let release: (text: string) => void = () => undefined;
+  let asked: () => void = () => undefined;
+  const slow = () => ({
+    turn: () => {
+      asked();
+      return new Promise<{ text: string }>((done) => (release = (text) => done({ text })));
+    },
+  });
+  const study = new Study(dir, slow as never);
+  const course = await study.addCourse("Biology");
+  const lecture = await study.addLecture(course.id, { title: "Cells", text: "A cell makes ATP in its mitochondria." });
+  const begun = () => new Promise<void>((done) => (asked = done));
+
+  let at = begun();
+  const overview = study.audioOverview(course.id, lecture.id);
+  await at;
+  await study.renameCourse(course.id, "Cell biology");
+  await study.updateLecture(course.id, lecture.id, { notes: "mine" });
+  release("A talk.");
+  assert.equal((await overview).notes, "mine");
+  const kept = await new Study(dir, () => undefined).get(course.id);
+  assert.deepEqual([kept.course.name, kept.lectures[0]!.notes, kept.lectures[0]!.audio], ["Cell biology", "mine", "A talk."]);
+
+  at = begun();
+  const late = study.audioOverview(course.id, lecture.id);
+  await at;
+  await study.removeCourse(course.id);
+  release("Too late.");
+  await assert.rejects(late, /No such course/);
+  assert.deepEqual((await readdir(dir)).sort(), ["_activity.json", "_removed.json"]);
+
+  // A damaged course file is not written over.
+  const damaged = "0f8fad5b-d9cb-469f-a165-70867728950e";
+  await writeFile(join(dir, `${damaged}.json`), "{\"course");
+  await assert.rejects(study.renameCourse(damaged, "x"), /No such course/);
+  await study.sync([{ course: { id: damaged, name: "phone", createdAt: 1 } }], []);
+  assert.equal(await readFile(join(dir, `${damaged}.json`), "utf8"), "{\"course");
+});
+
 // Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it).
 test("owned files: kesherd and the app write one file at once and lose nothing", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const dir = await folder(t);
@@ -127,6 +168,20 @@ test("owned files: kesherd and the app write one file at once and lose nothing",
   await through.remove(first.id);
   assert.deepEqual((await through.list()).map((p) => p.name), ["bet"]);
   await writeFile(join(dir, "personas.json"), JSON.stringify(names));
+
+  // Courses: kesherd writes each change, and a second copy of the app sees it.
+  const courses = new Study(join(dir, "study"), () => undefined);
+  courses.kesherd = options(port, { fetch: counted });
+  const other = new Study(join(dir, "study"), () => undefined);
+  wrote = 0;
+  const course = await courses.addCourse("אנטומיה 😀");
+  await Promise.all([courses.addCard(course.id, { front: "a", back: "b" }), other.addCard(course.id, { front: "c", back: "d" }), courses.addFocus(course.id, 5)]);
+  assert.ok(wrote >= 2, `kesherd wrote ${wrote}`);
+  assert.equal((await courses.get(course.id)).cards.length, 2);
+  assert.equal((await other.get(course.id)).focus?.length, 1);
+  await courses.removeCourse(course.id);
+  await assert.rejects(other.get(course.id), /No such course/);
+  await rm(join(dir, "study", "_removed.json"));
 
   // The study plan files: kesherd writes, the app alone reads the same.
   const study = new Study(join(dir, "study"), () => undefined);

@@ -151,12 +151,36 @@ function latinMostly(text: string): boolean {
 /** After the minute reminder finds today's goal reached, how long it skips the full read of every course (10 min). */
 export const GOAL_DONE_RECHECK_MS = 10 * 60_000;
 
+const noCourse = () => Object.assign(new Error("No such course."), { statusCode: 404 });
+
+/** A course file's text; undefined when it is damaged. */
+function readCourse(text: string): CourseData | undefined {
+  try {
+    const d = JSON.parse(text) as CourseData;
+    d.lectures ??= [];
+    d.cards ??= [];
+    d.reviews ??= [];
+    d.quizzes ??= [];
+    return d;
+  } catch {
+    return undefined;
+  }
+}
+
+/** @throws a 404 when there is no file or it is damaged. */
+function parseCourse(text: string | undefined): CourseData {
+  const d = text === undefined ? undefined : readCourse(text);
+  if (!d) throw noCourse();
+  return d;
+}
+
 /** The study store. */
 export class Study {
   /** One scheduler per target retention (0.80 to 0.95), made when first used. */
   private readonly schedulers = new Map<number, ReturnType<typeof fsrs>>();
-  private readonly cache = new Map<string, CourseData>();
-  private writing = Promise.resolve();
+  /** Courses as last read, each with what its file was then (see `get`). Never changed in place: see `change`. */
+  private readonly cache = new Map<string, { sig: string; d: CourseData }>();
+  private readonly courseFiles = new Map<string, OwnedFile>();
 
   /**
    * @param dir - Where the courses are kept.
@@ -229,7 +253,7 @@ export class Study {
     return studyNext(all, now) ?? null;
   }
 
-  /** Whether and where kesherd runs: it then owns the plan files (docs/KESHERD.md, "D2"). */
+  /** Whether and where kesherd runs: it then owns the course and plan files (docs/KESHERD.md, "D2"). */
   kesherd?: () => KesherdPortOptions;
   private files = new Map<string, OwnedFile>();
 
@@ -468,43 +492,61 @@ export class Study {
    * @param minutes - Minutes actually focused (1–600).
    */
   async addFocus(id: string, minutes: number): Promise<StudyFocus> {
-    const d = await this.get(id);
     const f = { t: Date.now(), minutes: Math.min(600, Math.max(1, Math.round(Number(minutes) || 0))) };
-    (d.focus ??= []).push(f);
-    if (d.focus.length > 5000) d.focus.splice(0, d.focus.length - 5000);
-    await this.save(d);
-    return f;
+    return this.change(id, (d) => {
+      (d.focus ??= []).push(f);
+      if (d.focus.length > 5000) d.focus.splice(0, d.focus.length - 5000);
+      return f;
+    });
   }
 
-  /** @returns One course's data (throws 404 when there is none). */
+  /**
+   * @returns One course's data (throws 404 when there is none). The same object until the file changes, so it is only
+   * read: every change goes through `change`, over the file as it is then.
+   */
   async get(id: string): Promise<CourseData> {
+    const file = this.file(id);
+    const at = await stat(file, { bigint: true }).catch(() => undefined);
+    const sig = at ? `${at.ino}:${at.size}:${at.mtimeNs}` : "";
     const hit = this.cache.get(id);
-    if (hit) return hit;
-    let d: CourseData;
-    try {
-      d = JSON.parse(await readFile(this.file(id), "utf8")) as CourseData;
-    } catch {
-      throw Object.assign(new Error("No such course."), { statusCode: 404 });
-    }
-    d.lectures ??= [];
-    d.cards ??= [];
-    d.reviews ??= [];
-    d.quizzes ??= [];
-    this.cache.set(id, d);
+    if (at && hit?.sig === sig) return hit.d;
+    this.cache.delete(id);
+    const d = parseCourse(at ? await readFile(file, "utf8").catch(() => undefined) : undefined);
+    this.cache.set(id, { sig, d });
     return d;
   }
 
-  private async save(d: CourseData): Promise<void> {
-    this.cache.set(d.course.id, d);
-    const run = this.writing.then(async () => {
-      await mkdir(this.dir, { recursive: true });
-      const f = this.file(d.course.id);
-      const tmp = uniqueTmp(f);
-      await writeFile(tmp, JSON.stringify(d));
-      await replaceFile(tmp, f);
-    });
-    this.writing = run.catch(() => undefined);
-    await run;
+  /** A course's file, which kesherd writes while it runs (docs/KESHERD.md, "D2"). */
+  private courseFile(id: string): OwnedFile {
+    let f = this.courseFiles.get(id);
+    if (!f) this.courseFiles.set(id, (f = new OwnedFile(this.file(id), `course/${id}`, () => this.kesherd?.(), dirname(this.dir), undefined, true)));
+    return f;
+  }
+
+  /**
+   * The one way a course changes: over the file as it is now, one change at a time, so nothing saved during a long model
+   * call is lost, and a removed course or lecture stays removed.
+   *
+   * @param apply - Changes the course it gets. It may run again, so it changes nothing outside it; it calls
+   * `unchanged` when there is nothing to save.
+   * @returns What `apply` returns.
+   */
+  private async change<T>(id: string, apply: (d: CourseData, unchanged: () => void) => T): Promise<T> {
+    try {
+      return await this.courseFile(id).update((text) => {
+        const d = parseCourse(text);
+        let save = true;
+        const result = apply(d, () => (save = false));
+        return { ...(save ? { text: JSON.stringify(d) } : {}), result };
+      });
+    } finally {
+      this.cache.delete(id);
+    }
+  }
+
+  /** Writes a whole new course. */
+  private async create(d: CourseData): Promise<void> {
+    await this.courseFile(d.course.id).update(() => ({ text: JSON.stringify(d), result: undefined }));
   }
 
   /** Adds a course. */
@@ -513,16 +555,16 @@ export class Study {
     // Her field from the first setup when the name does not tell (design StudySetupWizard).
     const field = detectField(n, "") || (await this.prefs()).field;
     const course: StudyCourse = { id: randomUUID(), name: n, createdAt: Date.now(), ...(field ? { field } : {}) };
-    await this.save({ course, lectures: [], cards: [], reviews: [], quizzes: [] });
+    await this.create({ course, lectures: [], cards: [], reviews: [], quizzes: [] });
     return course;
   }
 
   /** Renames a course. */
   async renameCourse(id: string, name: string): Promise<StudyCourse> {
-    const d = await this.get(id);
-    d.course.name = name.trim().slice(0, 120) || d.course.name;
-    await this.save(d);
-    return d.course;
+    return this.change(id, (d) => {
+      d.course.name = name.trim().slice(0, 120) || d.course.name;
+      return d.course;
+    });
   }
 
   /** Recordings are kept in their own folder (audio, not JSON): one file per lecture. */
@@ -549,25 +591,21 @@ export class Study {
   async saveRecording(id: string, lectureId: string, data: Buffer, mime: string): Promise<StudyLecture> {
     if (!/^audio\/(webm|ogg|mp4|wav|x-wav|mpeg)$/.test(mime)) throw Object.assign(new Error("Send the recording as audio (WebM, Ogg, MP4 or WAV)."), { statusCode: 415 });
     if (data.length < 1000 || data.length > 400 * 1024 * 1024) throw Object.assign(new Error("The recording is empty or larger than 400 MB."), { statusCode: 400 });
-    const d = await this.get(id);
-    const l = this.lecture(d, lectureId);
+    this.lecture(await this.get(id), lectureId);
     await mkdir(this.recDir(id), { recursive: true });
     const path = join(this.recDir(id), `${lectureId.replace(/[^\w-]/g, "")}.audio`);
     const tmp = uniqueTmp(path);
     await writeFile(tmp, data);
     await replaceFile(tmp, path);
-    l.recording = { t: Date.now(), bytes: data.length, mime };
-    await this.save(d);
-    return l;
+    const recording = { t: Date.now(), bytes: data.length, mime };
+    return this.change(id, (d) => Object.assign(this.lecture(d, lectureId), { recording }));
   }
 
   /** Deletes a lecture's kept recording (its transcript stays). */
   async removeRecording(id: string, lectureId: string): Promise<void> {
-    const d = await this.get(id);
-    const l = this.lecture(d, lectureId);
+    this.lecture(await this.get(id), lectureId);
     await rm(join(this.recDir(id), `${lectureId.replace(/[^\w-]/g, "")}.audio`), { force: true });
-    delete l.recording;
-    await this.save(d);
+    await this.change(id, (d) => void delete this.lecture(d, lectureId).recording);
   }
 
   /** What happens to kept recordings (Settings → Study). */
@@ -599,11 +637,11 @@ export class Study {
   /** Sets when her semester ends (YYYY-MM-DD), for "delete after the semester"; "" clears it. */
   async setSemesterEnd(id: string, date: string): Promise<StudyCourse> {
     if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw Object.assign(new Error("The date is YYYY-MM-DD."), { statusCode: 400 });
-    const d = await this.get(id);
-    if (date) d.course.semesterEnd = date;
-    else delete d.course.semesterEnd;
-    await this.save(d);
-    return d.course;
+    return this.change(id, (d) => {
+      if (date) d.course.semesterEnd = date;
+      else delete d.course.semesterEnd;
+      return d.course;
+    });
   }
 
   /**
@@ -619,8 +657,7 @@ export class Study {
     const list = Array.isArray(scenes) ? scenes : [];
     const palace = cleanPalace({ place, items: pairs.map((p, i) => ({ ...p, scene: (list[i] as { scene?: unknown } | undefined)?.scene })), t: Date.now() });
     if (!palace || palace.items.length < pairs.length) throw Object.assign(new Error("The model did not write a scene for every spot. Try again."), { statusCode: 502 });
-    d.palace = palace;
-    await this.save(d);
+    await this.change(id, (now) => void (now.palace = palace));
     return palace;
   }
 
@@ -639,45 +676,45 @@ export class Study {
     const t = String(text ?? "");
     const found = /^\s*TY {2}- /m.test(t) ? parseRis(t) : parseBibtex(t);
     if (!found.length) throw Object.assign(new Error("No sources were found in the file (send a BibTeX .bib or an RIS .ris file)."), { statusCode: 400 });
-    const d = await this.get(id);
-    const list = [...(d.sources ?? [])];
-    let added = 0;
-    for (const s of found) {
-      if (list.length >= 500) break;
-      if (list.some((x) => (s.doi && x.doi?.toLowerCase() === s.doi.toLowerCase()) || x.title.toLowerCase() === s.title.toLowerCase())) continue;
-      list.push({ ...s, id: `s${randomUUID().slice(0, 8)}`, t: Date.now() });
-      added++;
-    }
-    if (added) {
-      d.sources = list;
-      await this.save(d);
-    }
-    return { sources: list, added, found: found.length };
+    return this.change(id, (d, unchanged) => {
+      const list = [...(d.sources ?? [])];
+      let added = 0;
+      for (const s of found) {
+        if (list.length >= 500) break;
+        if (list.some((x) => (s.doi && x.doi?.toLowerCase() === s.doi.toLowerCase()) || x.title.toLowerCase() === s.title.toLowerCase())) continue;
+        list.push({ ...s, id: `s${randomUUID().slice(0, 8)}`, t: Date.now() });
+        added++;
+      }
+      if (added) d.sources = list;
+      else unchanged();
+      return { sources: list, added, found: found.length };
+    });
   }
 
   /** Saves a paper to the course's sources (once: the same DOI or title is not added twice). */
   async addSource(id: string, raw: unknown): Promise<StudySource[]> {
-    const d = await this.get(id);
     const [s] = cleanSources([raw]);
-    if (!s) throw Object.assign(new Error("A source needs a title."), { statusCode: 400 });
-    const list = d.sources ?? [];
-    const same = (x: StudySource) => (s.doi && x.doi?.toLowerCase() === s.doi.toLowerCase()) || x.title.toLowerCase() === s.title.toLowerCase();
-    if (!list.some(same)) {
-      if (list.length >= 500) throw Object.assign(new Error("The library is full (500 sources)."), { statusCode: 409 });
-      d.sources = [...list, { ...s, id: `s${randomUUID().slice(0, 8)}`, t: Date.now() }];
-      await this.save(d);
-    }
-    return d.sources ?? list;
+    return this.change(id, (d, unchanged) => {
+      if (!s) throw Object.assign(new Error("A source needs a title."), { statusCode: 400 });
+      const list = d.sources ?? [];
+      const same = (x: StudySource) => (s.doi && x.doi?.toLowerCase() === s.doi.toLowerCase()) || x.title.toLowerCase() === s.title.toLowerCase();
+      if (list.some(same)) unchanged();
+      else {
+        if (list.length >= 500) throw Object.assign(new Error("The library is full (500 sources)."), { statusCode: 409 });
+        d.sources = [...list, { ...s, id: `s${randomUUID().slice(0, 8)}`, t: Date.now() }];
+      }
+      return d.sources ?? list;
+    });
   }
 
   /** Removes a source. */
   async removeSource(id: string, sourceId: string): Promise<StudySource[]> {
-    const d = await this.get(id);
-    d.sources = (d.sources ?? []).filter((s) => s.id !== sourceId);
-    if (!d.sources.length) delete d.sources;
-    d.removed = [...(d.removed ?? []), sourceId].slice(-5000);
-    await this.save(d);
-    return d.sources ?? [];
+    return this.change(id, (d) => {
+      d.sources = (d.sources ?? []).filter((s) => s.id !== sourceId);
+      if (!d.sources.length) delete d.sources;
+      d.removed = [...(d.removed ?? []), sourceId].slice(-5000);
+      return d.sources ?? [];
+    });
   }
 
   /**
@@ -711,12 +748,12 @@ export class Study {
 
   /** Her study groups' links for a course (design StudyTogether): the whole list, checked. */
   async setGroups(id: string, raw: unknown): Promise<StudyCourse> {
-    const d = await this.get(id);
     const g = cleanGroupLinks(raw);
-    if (g.length) d.course.groups = g;
-    else delete d.course.groups;
-    await this.save(d);
-    return d.course;
+    return this.change(id, (d) => {
+      if (g.length) d.course.groups = g;
+      else delete d.course.groups;
+      return d.course;
+    });
   }
 
   /** Deletes kept recordings whose time has come (on start, daily, and when the choice changes). */
@@ -740,11 +777,11 @@ export class Study {
   /** Sets the course's exam date (YYYY-MM-DD), or clears it with "". */
   async setExam(id: string, date: string): Promise<StudyCourse> {
     if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw Object.assign(new Error("The date is YYYY-MM-DD."), { statusCode: 400 });
-    const d = await this.get(id);
-    if (date) d.course.examDate = date;
-    else delete d.course.examDate;
-    await this.save(d);
-    return d.course;
+    return this.change(id, (d) => {
+      if (date) d.course.examDate = date;
+      else delete d.course.examDate;
+      return d.course;
+    });
   }
 
   /**
@@ -752,35 +789,35 @@ export class Study {
    * or a model id. Empty goes back to auto.
    */
   async setModel(id: string, model: string): Promise<StudyCourse> {
-    const d = await this.get(id);
     const m = model.trim().slice(0, 300);
-    if (m && m !== "auto" && !/^[\w.-]+\/[^\s]+$/.test(m)) throw Object.assign(new Error("No such model."), { statusCode: 400 });
-    if (!m || m === "auto") delete d.course.model;
-    else d.course.model = m;
-    await this.save(d);
-    return d.course;
+    return this.change(id, (d) => {
+      if (m && m !== "auto" && !/^[\w.-]+\/[^\s]+$/.test(m)) throw Object.assign(new Error("No such model."), { statusCode: 400 });
+      if (!m || m === "auto") delete d.course.model;
+      else d.course.model = m;
+      return d.course;
+    });
   }
 
   /** Sets a course's field (the student's choice; "" lets KesherAI guess again). */
   async setField(id: string, field: string): Promise<StudyCourse> {
-    const d = await this.get(id);
-    if (field && !STUDY_FIELDS.some((f) => f.id === field)) throw Object.assign(new Error("No such field."), { statusCode: 400 });
-    if (field) {
-      d.course.field = field;
-      d.course.fieldChosen = true;
-    } else {
-      delete d.course.fieldChosen;
-      const guess = detectField(d.course.name, d.lectures.map((x) => `${x.title} ${x.text.slice(0, 3000)}`).join(" "));
-      if (guess) d.course.field = guess;
-      else delete d.course.field;
-    }
-    await this.save(d);
-    return d.course;
+    return this.change(id, (d) => {
+      if (field && !STUDY_FIELDS.some((f) => f.id === field)) throw Object.assign(new Error("No such field."), { statusCode: 400 });
+      if (field) {
+        d.course.field = field;
+        d.course.fieldChosen = true;
+      } else {
+        delete d.course.fieldChosen;
+        const guess = detectField(d.course.name, d.lectures.map((x) => `${x.title} ${x.text.slice(0, 3000)}`).join(" "));
+        if (guess) d.course.field = guess;
+        else delete d.course.field;
+      }
+      return d.course;
+    });
   }
 
   /** Removes a course and everything in it. */
   async removeCourse(id: string): Promise<void> {
-    await rm(this.file(id), { force: true });
+    await this.courseFile(id).remove();
     await rm(this.recDir(id), { recursive: true, force: true }).catch(() => undefined);
     await rm(this.imgDir(id), { recursive: true, force: true }).catch(() => undefined);
     this.cache.delete(id);
@@ -813,10 +850,18 @@ export class Study {
     for (const raw of arr<unknown>(courses, 500)) {
       const theirs = cleanCourseData(raw);
       if (!theirs || gone.has(theirs.course.id)) continue;
-      const mine = await this.get(theirs.course.id).catch(() => undefined);
-      const had = new Set(mine?.lectures.map((l) => l.id) ?? []);
-      const merged = mine ? mergeCourseData(mine, theirs) : theirs;
-      await this.save(merged);
+      let made: { merged: CourseData; had: Set<string> } | undefined;
+      await this.courseFile(theirs.course.id).update((text) => {
+        // A damaged file stays as it is: the phone keeps its copy.
+        const mine = text === undefined ? undefined : readCourse(text);
+        made = undefined;
+        if (text !== undefined && !mine) return { result: undefined };
+        made = { merged: mine ? mergeCourseData(mine, theirs) : theirs, had: new Set(mine?.lectures.map((l) => l.id) ?? []) };
+        return { text: JSON.stringify(made.merged), result: undefined };
+      });
+      this.cache.delete(theirs.course.id);
+      if (!made) continue;
+      const { merged, had } = made;
       // Lectures recorded on the phone and not summarized there: the computer does the heavy work by itself.
       for (const l of merged.lectures) if (!had.has(l.id) && !l.summary && l.text.length > 200) this.summarizeLater(merged.course.id, l.id);
     }
@@ -835,17 +880,18 @@ export class Study {
 
   /** Adds a lecture's text (typed, pasted, or a transcript). */
   async addLecture(id: string, p: { title?: string; text: string; date?: string; youtube?: string }): Promise<StudyLecture> {
-    const d = await this.get(id);
     const text = String(p.text ?? "").slice(0, 400_000);
-    if (!text.trim()) throw Object.assign(new Error("The lecture has no text."), { statusCode: 400 });
-    const lecture: StudyLecture = { id: randomUUID(), title: (p.title ?? "").trim().slice(0, 200) || `${d.lectures.length + 1}`, date: /^\d{4}-\d{2}-\d{2}$/.test(p.date ?? "") ? p.date! : new Date().toISOString().slice(0, 10), text, ...(p.youtube && /^[\w-]{11}$/.test(p.youtube) ? { youtube: p.youtube } : {}) };
-    d.lectures.push(lecture);
+    const lecture = await this.change(id, (d) => {
+      if (!text.trim()) throw Object.assign(new Error("The lecture has no text."), { statusCode: 400 });
+      const made: StudyLecture = { id: randomUUID(), title: (p.title ?? "").trim().slice(0, 200) || `${d.lectures.length + 1}`, date: /^\d{4}-\d{2}-\d{2}$/.test(p.date ?? "") ? p.date! : new Date().toISOString().slice(0, 10), text, ...(p.youtube && /^[\w-]{11}$/.test(p.youtube) ? { youtube: p.youtube } : {}) };
+      d.lectures.push(made);
+      if (!d.course.fieldChosen) {
+        const guess = detectField(d.course.name, d.lectures.map((x) => `${x.title} ${x.text.slice(0, 3000)}`).join(" "));
+        if (guess) d.course.field = guess;
+      }
+      return made;
+    });
     await this.logActivity("lectures").catch(() => undefined);
-    if (!d.course.fieldChosen) {
-      const guess = detectField(d.course.name, d.lectures.map((x) => `${x.title} ${x.text.slice(0, 3000)}`).join(" "));
-      if (guess) d.course.field = guess;
-    }
-    await this.save(d);
     return lecture;
   }
 
@@ -858,49 +904,45 @@ export class Study {
     const text = String(p.text ?? "").trim().slice(0, 200_000);
     if (!text) throw Object.assign(new Error("Nothing to save: the page has no text."), { statusCode: 400 });
     if (p.lectureId) {
-      const d = await this.get(id);
-      const l = d.lectures.find((x) => x.id === p.lectureId);
-      if (!l) throw Object.assign(new Error("No such lecture."), { statusCode: 404 });
-      l.text = `${l.text.trimEnd()}\n\n--- ${(p.title ?? "").trim().slice(0, 200) || url || "Web"}${url && p.title ? ` (${url})` : ""} ---\n${text}`.slice(0, 400_000);
-      await this.save(d);
-      return l;
+      return this.change(id, (d) => {
+        const l = this.lecture(d, p.lectureId!);
+        l.text = `${l.text.trimEnd()}\n\n--- ${(p.title ?? "").trim().slice(0, 200) || url || "Web"}${url && p.title ? ` (${url})` : ""} ---\n${text}`.slice(0, 400_000);
+        return l;
+      });
     }
     const lecture = await this.addLecture(id, { title: p.title, text });
     if (!url) return lecture;
-    const d = await this.get(id);
-    const l = d.lectures.find((x) => x.id === lecture.id)!;
-    l.web = url;
-    await this.save(d);
-    return l;
+    return this.change(id, (d) => Object.assign(this.lecture(d, lecture.id), { web: url }));
   }
 
   /** Changes a lecture's title, date or text. */
   async updateLecture(id: string, lectureId: string, p: Partial<Pick<StudyLecture, "title" | "date" | "text" | "summary" | "notes" | "readPos">>): Promise<StudyLecture> {
-    const d = await this.get(id);
-    const l = this.lecture(d, lectureId);
-    if (typeof p.title === "string") l.title = p.title.trim().slice(0, 200) || l.title;
-    if (typeof p.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.date)) l.date = p.date;
-    if (typeof p.text === "string" && p.text.trim()) l.text = p.text.slice(0, 400_000);
-    if (typeof p.summary === "string") l.summary = p.summary.slice(0, 100_000);
-    if (typeof p.readPos === "number" && Number.isInteger(p.readPos) && p.readPos >= 0) l.readPos = Math.min(p.readPos, l.text.length);
-    if (typeof p.notes === "string") {
-      if (p.notes.trim()) l.notes = p.notes.slice(0, 50_000);
-      else delete l.notes;
-      l.notesT = Date.now();
-    }
-    await this.save(d);
-    return l;
+    return this.change(id, (d) => {
+      const l = this.lecture(d, lectureId);
+      if (typeof p.title === "string") l.title = p.title.trim().slice(0, 200) || l.title;
+      if (typeof p.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.date)) l.date = p.date;
+      if (typeof p.text === "string" && p.text.trim()) l.text = p.text.slice(0, 400_000);
+      if (typeof p.summary === "string") l.summary = p.summary.slice(0, 100_000);
+      if (typeof p.readPos === "number" && Number.isInteger(p.readPos) && p.readPos >= 0) l.readPos = Math.min(p.readPos, l.text.length);
+      if (typeof p.notes === "string") {
+        if (p.notes.trim()) l.notes = p.notes.slice(0, 50_000);
+        else delete l.notes;
+        l.notesT = Date.now();
+      }
+      return l;
+    });
   }
 
   /** Removes a lecture (its cards stay, without the link). */
   async removeLecture(id: string, lectureId: string): Promise<void> {
-    const d = await this.get(id);
-    d.lectures = d.lectures.filter((l) => l.id !== lectureId);
-    d.removed = [...(d.removed ?? []), lectureId].slice(-5000);
+    await this.get(id);
     await rm(join(this.recDir(id), `${lectureId.replace(/[^\w-]/g, "")}.audio`), { force: true }).catch(() => undefined);
     await rm(this.videoPath(id, lectureId), { force: true }).catch(() => undefined);
-    for (const c of d.cards) if (c.lectureId === lectureId) delete c.lectureId;
-    await this.save(d);
+    await this.change(id, (d) => {
+      d.lectures = d.lectures.filter((l) => l.id !== lectureId);
+      d.removed = [...(d.removed ?? []), lectureId].slice(-5000);
+      for (const c of d.cards) if (c.lectureId === lectureId) delete c.lectureId;
+    });
   }
 
   private lecture(d: CourseData, lectureId: string): StudyLecture {
@@ -1023,24 +1065,24 @@ export class Study {
 
   /** Saves her board (title and tasks; the share key stays as it is). */
   async saveProject(id: string, raw: unknown): Promise<StudyProject | null> {
-    const d = await this.get(id);
     const p = cleanProject(raw);
-    if (!p) delete d.project;
-    else d.project = { ...p, t: Date.now(), ...(d.project?.token ? { token: d.project.token } : {}) };
-    if (!d.project?.token) delete d.project?.token;
-    await this.save(d);
-    return d.project ?? null;
+    return this.change(id, (d) => {
+      if (!p) delete d.project;
+      else d.project = { ...p, t: Date.now(), ...(d.project?.token ? { token: d.project.token } : {}) };
+      if (!d.project?.token) delete d.project?.token;
+      return d.project ?? null;
+    });
   }
 
   /** Shares the board with teammates (a new key), or stops sharing it. */
   async shareProject(id: string, on: boolean): Promise<StudyProject> {
-    const d = await this.get(id);
-    const p = d.project ?? { title: d.course.name, tasks: [], t: Date.now() };
-    if (on) p.token = randomBytes(16).toString("base64url");
-    else delete p.token;
-    d.project = { ...p, t: Date.now() };
-    await this.save(d);
-    return d.project;
+    const token = on ? randomBytes(16).toString("base64url") : undefined;
+    return this.change(id, (d) => {
+      const p = d.project ?? { title: d.course.name, tasks: [], t: Date.now() };
+      if (token) p.token = token;
+      else delete p.token;
+      return (d.project = { ...p, t: Date.now() });
+    });
   }
 
   /** The board a teammate's link opens (by its key), with its course's id. */
@@ -1054,25 +1096,26 @@ export class Study {
   async projectTeamChange(token: string, change: { action: string; id?: string; text?: string; who?: string }): Promise<StudyProject> {
     const found = await this.projectByToken(token);
     if (!found) throw Object.assign(new Error("This board is not shared."), { statusCode: 404 });
-    const d = await this.get(found.id);
-    const p = d.project!;
-    const tasks = [...p.tasks];
-    const who = cleanProject({ tasks: [{ text: "x", who: change.who }] })?.tasks[0]?.who;
-    const i = tasks.findIndex((x) => x.id === change.id);
-    if (change.action === "add") {
-      const t = cleanProject({ tasks: [{ text: change.text, ...(who ? { who } : {}) }] })?.tasks[0];
-      if (!t || tasks.length >= 100) throw Object.assign(new Error("Write the task."), { statusCode: 400 });
-      tasks.push({ ...t, id: `t${randomBytes(6).toString("hex")}` });
-    } else if (change.action === "claim" && i >= 0) {
-      if (who) tasks[i] = { ...tasks[i]!, who };
-      else { const { who: _w, ...rest } = tasks[i]!; tasks[i] = rest; }
-    } else if (change.action === "done" && i >= 0) {
-      const { done: _d, ...rest } = tasks[i]!;
-      tasks[i] = tasks[i]!.done ? rest : { ...rest, done: true };
-    } else throw Object.assign(new Error("Unknown change."), { statusCode: 400 });
-    d.project = { ...p, tasks, t: Date.now() };
-    await this.save(d);
-    return d.project;
+    return this.change(found.id, (d) => {
+      // Sharing may have stopped since the key was looked up.
+      const p = d.project;
+      if (p?.token !== token) throw Object.assign(new Error("This board is not shared."), { statusCode: 404 });
+      const tasks = [...p.tasks];
+      const who = cleanProject({ tasks: [{ text: "x", who: change.who }] })?.tasks[0]?.who;
+      const i = tasks.findIndex((x) => x.id === change.id);
+      if (change.action === "add") {
+        const t = cleanProject({ tasks: [{ text: change.text, ...(who ? { who } : {}) }] })?.tasks[0];
+        if (!t || tasks.length >= 100) throw Object.assign(new Error("Write the task."), { statusCode: 400 });
+        tasks.push({ ...t, id: `t${randomBytes(6).toString("hex")}` });
+      } else if (change.action === "claim" && i >= 0) {
+        if (who) tasks[i] = { ...tasks[i]!, who };
+        else { const { who: _w, ...rest } = tasks[i]!; tasks[i] = rest; }
+      } else if (change.action === "done" && i >= 0) {
+        const { done: _d, ...rest } = tasks[i]!;
+        tasks[i] = tasks[i]!.done ? rest : { ...rest, done: true };
+      } else throw Object.assign(new Error("Unknown change."), { statusCode: 400 });
+      return (d.project = { ...p, tasks, t: Date.now() });
+    });
   }
 
   /** Academic English practice from her English text (design AcademicEnglish): questions and hard words. */
@@ -1124,9 +1167,7 @@ export class Study {
     let text = await say(he ? " Write it in Hebrew." : "");
     // Some local models answer in English whatever they are told (found on the PC): once more, Hebrew first.
     if (he && latinMostly(text)) text = await say(" Answer in Hebrew only (עברית), every sentence.");
-    l.audio = text;
-    await this.save(d);
-    return l;
+    return this.change(id, (now) => Object.assign(this.lecture(now, lectureId), { audio: text }));
   }
 
   /** The lecture's review as a talk between two hosts (design Podcast), written once and kept. */
@@ -1142,9 +1183,7 @@ export class Study {
     let text = await say(he ? heRule : "");
     if (he && latinMostly(text)) text = await say(`${heRule} Answer in Hebrew only; an English line is a mistake.`);
     if (parsePodcast(text).length < 4) throw Object.assign(new Error("The model did not write a talk between two hosts. Try again."), { statusCode: 502 });
-    l.podcast = text;
-    await this.save(d);
-    return l;
+    return this.change(id, (now) => Object.assign(this.lecture(now, lectureId), { podcast: text }));
   }
 
   /** A video overview of a lecture: narrated slides made once by the chat model and kept (design VideoOverview). */
@@ -1157,9 +1196,7 @@ export class Study {
     let slides = await make(he ? " Write every title, bullet and narration in Hebrew." : "");
     if (he && latinMostly(slides.map((x) => `${x.title} ${x.bullets.join(" ")} ${x.say}`).join(" "))) slides = await make(" Answer in Hebrew only (עברית): every title, bullet and narration.");
     if (slides.length < 2) throw Object.assign(new Error("The model did not write the slides in the expected form; try again or pick another model."), { statusCode: 502 });
-    l.video = slides;
-    await this.save(d);
-    return l;
+    return this.change(id, (now) => Object.assign(this.lecture(now, lectureId), { video: slides }));
   }
 
   /** The course as a file to share with classmates (its material, without her history). */
@@ -1172,7 +1209,7 @@ export class Study {
     const opened = openSharedCourse(file, () => randomUUID(), (now) => JSON.parse(JSON.stringify(createEmptyCard(now))) as Record<string, unknown>);
     const d = opened && cleanCourseData(opened);
     if (!d) throw Object.assign(new Error("This is not a shared KesherAI course file."), { statusCode: 400 });
-    await this.save(d);
+    await this.create(d);
     return d.course;
   }
 
@@ -1229,15 +1266,15 @@ export class Study {
    * Keeps the syllabus she confirmed; the course's exam date becomes its next exam when none was set.
    */
   async setSyllabus(id: string, raw: unknown): Promise<StudySyllabus | null> {
-    const d = await this.get(id);
     const s = raw === null ? undefined : parseSyllabus(raw);
-    if (s) d.syllabus = s;
-    else delete d.syllabus;
-    const today = dayKey(Date.now());
-    const next = s?.exams.find((e) => e.date >= today);
-    if (next && (!d.course.examDate || d.course.examDate < today)) d.course.examDate = next.date;
-    await this.save(d);
-    return s ?? null;
+    return this.change(id, (d) => {
+      if (s) d.syllabus = s;
+      else delete d.syllabus;
+      const today = dayKey(Date.now());
+      const next = s?.exams.find((e) => e.date >= today);
+      if (next && (!d.course.examDate || d.course.examDate < today)) d.course.examDate = next.date;
+      return s ?? null;
+    });
   }
 
   /**
@@ -1249,20 +1286,20 @@ export class Study {
   async addPastExam(id: string, p: { title?: string; text?: string }): Promise<StudyPastExam> {
     const text = String(p.text ?? "").trim().slice(0, 200_000);
     if (!text) throw Object.assign(new Error("The past exam has no text."), { statusCode: 400 });
-    const d = await this.get(id);
     const e = { id: randomUUID(), title: String(p.title ?? "").trim().slice(0, 200) || "Past exam", text, t: Date.now() };
-    (d.pastExams ??= []).push(e);
-    if (d.pastExams.length > 50) d.pastExams.splice(0, d.pastExams.length - 50);
-    await this.save(d);
-    return e;
+    return this.change(id, (d) => {
+      (d.pastExams ??= []).push(e);
+      if (d.pastExams.length > 50) d.pastExams.splice(0, d.pastExams.length - 50);
+      return e;
+    });
   }
 
   /** Removes a past exam (and keeps it from coming back with a sync). */
   async removePastExam(id: string, examId: string): Promise<void> {
-    const d = await this.get(id);
-    d.pastExams = (d.pastExams ?? []).filter((e) => e.id !== examId);
-    d.removed = [...(d.removed ?? []), examId].slice(-5000);
-    await this.save(d);
+    await this.change(id, (d) => {
+      d.pastExams = (d.pastExams ?? []).filter((e) => e.id !== examId);
+      d.removed = [...(d.removed ?? []), examId].slice(-5000);
+    });
   }
 
   /**
@@ -1298,19 +1335,20 @@ export class Study {
 
   /** Cards from the "term :: meaning" lines of a lecture's notes (design NoteCards); lines already made are skipped. */
   async cardsFromNotes(id: string, lectureId: string): Promise<{ added: number }> {
-    const d = await this.get(id);
-    const l = this.lecture(d, lectureId);
-    const have = new Set(d.cards.map((c) => c.front.trim().toLowerCase()));
-    let added = 0;
-    for (const n of noteCards(l.notes ?? "")) {
-      if (have.has(n.front.toLowerCase())) continue;
-      const c = createEmptyCard(new Date());
-      d.cards.push({ id: randomUUID(), front: n.front, back: n.back, format: "text", lectureId, createdAt: Date.now(), due: c.due.toISOString(), fsrs: fromCard(c) });
-      have.add(n.front.toLowerCase());
-      added++;
-    }
-    if (added) await this.save(d);
-    return { added };
+    return this.change(id, (d, unchanged) => {
+      const l = this.lecture(d, lectureId);
+      const have = new Set(d.cards.map((c) => c.front.trim().toLowerCase()));
+      let added = 0;
+      for (const n of noteCards(l.notes ?? "")) {
+        if (have.has(n.front.toLowerCase())) continue;
+        const c = createEmptyCard(new Date());
+        d.cards.push({ id: randomUUID(), front: n.front, back: n.back, format: "text", lectureId, createdAt: Date.now(), due: c.due.toISOString(), fsrs: fromCard(c) });
+        have.add(n.front.toLowerCase());
+        added++;
+      }
+      if (!added) unchanged();
+      return { added };
+    });
   }
 
   /** Her hard cards (design HardCards): forgotten three times or more. */
@@ -1338,18 +1376,18 @@ export class Study {
       return front && back ? [{ front, back }] : [];
     }).slice(0, how === "split" ? 4 : 1);
     if (!made.length) throw Object.assign(new Error("The model did not write a card. Try again."), { statusCode: 502 });
-    const fresh = await this.get(id);
-    const i = fresh.cards.findIndex((c) => c.id === cardId);
-    if (i < 0) throw Object.assign(new Error("No such card."), { statusCode: 404 });
-    const old = fresh.cards[i]!;
-    const cards: StudyCard[] = made.map((m) => {
-      const c = createEmptyCard(new Date());
-      return { id: randomUUID(), front: m.front, back: m.back, format: old.format, ...(old.kind ? { kind: old.kind } : {}), ...(old.lectureId ? { lectureId: old.lectureId } : {}), createdAt: Date.now(), due: c.due.toISOString(), fsrs: fromCard(c) };
+    return this.change(id, (fresh) => {
+      const i = fresh.cards.findIndex((c) => c.id === cardId);
+      if (i < 0) throw Object.assign(new Error("No such card."), { statusCode: 404 });
+      const old = fresh.cards[i]!;
+      const cards: StudyCard[] = made.map((m) => {
+        const c = createEmptyCard(new Date());
+        return { id: randomUUID(), front: m.front, back: m.back, format: old.format, ...(old.kind ? { kind: old.kind } : {}), ...(old.lectureId ? { lectureId: old.lectureId } : {}), createdAt: Date.now(), due: c.due.toISOString(), fsrs: fromCard(c) };
+      });
+      fresh.cards.splice(i, 1, ...cards);
+      fresh.removed = [...(fresh.removed ?? []), cardId].slice(-5000);
+      return cards;
     });
-    fresh.cards.splice(i, 1, ...cards);
-    fresh.removed = [...(fresh.removed ?? []), cardId].slice(-5000);
-    await this.save(fresh);
-    return cards;
   }
 
 /**
@@ -1459,12 +1497,14 @@ export class Study {
     if (!this.model(d.course.model)) {
       const summary = extractiveSummary(l.text);
       if (!summary) throw Object.assign(new Error("Not enough text to summarize. Add more to the lecture, or choose a chat model."), { statusCode: 400 });
-      l.summary = summary;
-      l.terms = offlineTerms(l.text);
-      l.summaryOffline = true;
-      delete l.diagram;
-      await this.save(d);
-      return l;
+      return this.change(id, (now) => {
+        const at = this.lecture(now, lectureId);
+        at.summary = summary;
+        at.terms = offlineTerms(at.text);
+        at.summaryOffline = true;
+        delete at.diagram;
+        return at;
+      });
     }
     const parts = pieces(l.text);
     let material = l.text;
@@ -1475,17 +1515,21 @@ export class Study {
     }
     const raw = await this.ask(SUMMARY_PROMPT, `Lecture: ${l.title}\n\n${material.slice(0, 60_000)}`, signal, d.course);
     const j = jsonIn(raw) as { summary?: string; terms?: StudyTerm[]; diagram?: string; picture?: string } | undefined;
-    l.summary = (j?.summary ?? raw).slice(0, 100_000);
-    delete l.summaryOffline;
-    l.terms = Array.isArray(j?.terms) ? j!.terms.filter((t) => t && t.term && t.explain).slice(0, 80).map((t) => ({ term: String(t.term).slice(0, 120), ...(t.en ? { en: String(t.en).slice(0, 120) } : {}), explain: String(t.explain).slice(0, 400) })) : [];
+    const terms = Array.isArray(j?.terms) ? j!.terms.filter((t) => t && t.term && t.explain).slice(0, 80).map((t) => ({ term: String(t.term).slice(0, 120), ...(t.en ? { en: String(t.en).slice(0, 120) } : {}), explain: String(t.explain).slice(0, 400) })) : [];
     const diagram = String(j?.diagram ?? "").replace(/^```(?:mermaid)?\s*|```$/g, "").trim();
-    if (diagram) l.diagram = diagram.slice(0, 8000);
-    else delete l.diagram;
     const picture = String(j?.picture ?? "").replace(/[^\x20-\x7e]/g, "").trim().slice(0, 80);
-    if (picture) l.picture = picture;
-    await this.save(d);
+    const done = await this.change(id, (now) => {
+      const at = this.lecture(now, lectureId);
+      at.summary = (j?.summary ?? raw).slice(0, 100_000);
+      delete at.summaryOffline;
+      at.terms = terms;
+      if (diagram) at.diagram = diagram.slice(0, 8000);
+      else delete at.diagram;
+      if (picture) at.picture = picture;
+      return at;
+    });
     await this.logActivity("summaries").catch(() => undefined);
-    return l;
+    return done;
   }
 
   /** Runs one of her field's tools on text she pasted, or on the course's lectures. */
@@ -1564,11 +1608,12 @@ export class Study {
     if (!d.lectures.some((l) => l.summary?.trim())) throw Object.assign(new Error("Summarize at least one lecture first."), { statusCode: 400 });
     // No chat model: one topic per lecture by plain rules (study-offline.ts), labelled as such.
     if (!this.model(d.course.model)) {
-      const off = offlineCourseSummary(d);
-      if (!off) return { summary: d.courseSummary!, more: false };
-      d.courseSummary = off;
-      await this.save(d);
-      return { summary: off, more: false };
+      return this.change(id, (now, unchanged) => {
+        const off = offlineCourseSummary(now);
+        if (off) now.courseSummary = off;
+        else unchanged();
+        return { summary: off ?? now.courseSummary!, more: false };
+      });
     }
     const inp = courseSummaryInput(d);
     if (!inp) return { summary: d.courseSummary!, more: false };
@@ -1576,10 +1621,10 @@ export class Study {
     const raw = await this.ask(COURSE_SUMMARY_PROMPT, inp.user, signal, d.course, Math.min(120_000, Math.max(6000, Math.round(inp.user.length * 1.6))));
     const s = parseCourseSummary(raw, d.courseSummary, inp.ids);
     if (!s) throw Object.assign(new Error("The model did not write a summary. Try again."), { statusCode: 502 });
-    const fresh = await this.get(id);
-    fresh.courseSummary = s;
-    await this.save(fresh);
-    return { summary: s, more: !!courseSummaryInput(fresh) };
+    return this.change(id, (fresh) => {
+      fresh.courseSummary = s;
+      return { summary: s, more: !!courseSummaryInput(fresh) };
+    });
   }
 
   /** Makes flashcards from a lecture, studied in one format. */
@@ -1608,10 +1653,13 @@ export class Study {
       if (made.length >= count) break;
     }
     if (!made.length && (p.cloze || p.highlights)) throw Object.assign(new Error("The model did not return usable cards. Try again, or another model."), { statusCode: 502 });
-    d.cards.push(...made);
-    if (p.highlights) for (const h of marked) h.carded = true;
-    await this.save(d);
-    return made;
+    const carded = new Set(marked.map((h) => h.id));
+    return this.change(id, (now) => {
+      this.lecture(now, lectureId);
+      now.cards.push(...made);
+      for (const h of this.lecture(now, lectureId).highlights ?? []) if (carded.has(h.id)) h.carded = true;
+      return made;
+    });
   }
 
   /**
@@ -1644,19 +1692,17 @@ export class Study {
     if (data.length > 60 * 1024 * 1024) throw Object.assign(new Error("The file is larger than 60 MB."), { statusCode: 400 });
     const pages = (await documentText(data, name)).pages.map((p) => p.replace(/^Slide \d+\n/, "").trim()).slice(0, 300);
     if (!pages.some(Boolean)) throw Object.assign(new Error("No text was found in the slides (pictures only)."), { statusCode: 400 });
-    const d = await this.get(id);
-    const l = this.lecture(d, lectureId);
-    const at = alignSlides(pages, stampedChunks(l.text));
-    l.slides = pages.map((text, i) => ({ n: i + 1, text: text.slice(0, 2000), ...(at[i] !== undefined ? { sec: at[i] } : {}) }));
-    await this.save(d);
-    return l.slides;
+    return this.change(id, (d) => {
+      const l = this.lecture(d, lectureId);
+      const at = alignSlides(pages, stampedChunks(l.text));
+      l.slides = pages.map((text, i) => ({ n: i + 1, text: text.slice(0, 2000), ...(at[i] !== undefined ? { sec: at[i] } : {}) }));
+      return l.slides;
+    });
   }
 
   /** Removes the lecture's slides. */
   async removeSlides(id: string, lectureId: string): Promise<void> {
-    const d = await this.get(id);
-    delete this.lecture(d, lectureId).slides;
-    await this.save(d);
+    await this.change(id, (d) => void delete this.lecture(d, lectureId).slides);
   }
 
   /**
@@ -1674,12 +1720,12 @@ export class Study {
 
   /** Saves her highlights in a lecture (the whole list, checked). */
   async setHighlights(id: string, lectureId: string, raw: unknown): Promise<StudyHighlight[]> {
-    const d = await this.get(id);
-    const l = this.lecture(d, lectureId);
-    l.highlights = cleanHighlights(raw);
-    if (!l.highlights.length) delete l.highlights;
-    await this.save(d);
-    return l.highlights ?? [];
+    return this.change(id, (d) => {
+      const l = this.lecture(d, lectureId);
+      l.highlights = cleanHighlights(raw);
+      if (!l.highlights.length) delete l.highlights;
+      return l.highlights ?? [];
+    });
   }
 
   /**
@@ -1721,17 +1767,15 @@ export class Study {
 
   /** Keeps a video file with a lecture (moved into the course's recordings folder). */
   async keepVideo(id: string, lectureId: string, file: string, mime: string, from?: string): Promise<StudyLecture> {
-    const d = await this.get(id);
-    const l = this.lecture(d, lectureId);
+    this.lecture(await this.get(id), lectureId);
     await mkdir(this.recDir(id), { recursive: true });
     const dest = this.videoPath(id, lectureId);
     await rename(file, dest).catch(async () => {
       await copyFile(file, dest);
       await rm(file, { force: true });
     });
-    l.videoFile = { mime: /^video\/(mp4|webm|quicktime|x-matroska)$/.test(mime) ? mime : "video/mp4", bytes: (await stat(dest)).size, ...(from ? { from: from.slice(0, 200) } : {}) };
-    await this.save(d);
-    return l;
+    const videoFile = { mime: /^video\/(mp4|webm|quicktime|x-matroska)$/.test(mime) ? mime : "video/mp4", bytes: (await stat(dest)).size, ...(from ? { from: from.slice(0, 200) } : {}) };
+    return this.change(id, (d) => Object.assign(this.lecture(d, lectureId), { videoFile }));
   }
 
   /**
@@ -1748,20 +1792,18 @@ export class Study {
     let chapters = await ask(he ? " Write it all in Hebrew." : "");
     if (he && latinMostly(chapters.map((c) => `${c.title} ${c.summary}`).join(" "))) chapters = await ask(" Answer in Hebrew only (עברית).");
     if (chapters.length < 2) throw Object.assign(new Error("The model did not split the video in the expected form; try again or pick another model."), { statusCode: 502 });
-    l.chapters = chapters;
-    await this.save(d);
-    return l;
+    return this.change(id, (now) => Object.assign(this.lecture(now, lectureId), { chapters: chapters }));
   }
 
   /** Adds a card by hand. */
   async addCard(id: string, p: { front: string; back: string; format?: StudyFormat; kind?: string; lectureId?: string }): Promise<StudyCard> {
-    const d = await this.get(id);
-    if (!p.front?.trim() || !p.back?.trim()) throw Object.assign(new Error("A card needs a front and a back."), { statusCode: 400 });
-    const c = createEmptyCard(new Date());
-    const card: StudyCard = { id: randomUUID(), front: p.front.slice(0, 2000), back: p.back.slice(0, 6000), format: STUDY_FORMATS.includes(p.format as StudyFormat) ? p.format! : "text", ...(p.kind ? { kind: p.kind.slice(0, 30) } : {}), ...(p.lectureId ? { lectureId: p.lectureId } : {}), createdAt: Date.now(), due: c.due.toISOString(), fsrs: fromCard(c) };
-    d.cards.push(card);
-    await this.save(d);
-    return card;
+    return this.change(id, (d) => {
+      if (!p.front?.trim() || !p.back?.trim()) throw Object.assign(new Error("A card needs a front and a back."), { statusCode: 400 });
+      const c = createEmptyCard(new Date());
+      const card: StudyCard = { id: randomUUID(), front: p.front.slice(0, 2000), back: p.back.slice(0, 6000), format: STUDY_FORMATS.includes(p.format as StudyFormat) ? p.format! : "text", ...(p.kind ? { kind: p.kind.slice(0, 30) } : {}), ...(p.lectureId ? { lectureId: p.lectureId } : {}), createdAt: Date.now(), due: c.due.toISOString(), fsrs: fromCard(c) };
+      d.cards.push(card);
+      return card;
+    });
   }
 
   /** Where a course's pictures are (image occlusion cards). */
@@ -1783,30 +1825,31 @@ export class Study {
     if (!data.length || data.length > 8 * 1024 * 1024) throw Object.assign(new Error("The picture is empty or larger than 8 MB."), { statusCode: 400 });
     const boxes = cleanBoxes(p.boxes);
     if (!boxes.length) throw Object.assign(new Error("Draw at least one box over what to hide."), { statusCode: 400 });
-    const d = await this.get(id);
+    await this.get(id);
     const name = `${randomUUID()}.${ext}`;
     await mkdir(this.imgDir(id), { recursive: true });
     await writeFile(join(this.imgDir(id), name), data);
     const now = new Date();
     const title = (p.title ?? "").trim().slice(0, 200);
-    const made = boxes.map((b, i): StudyCard => {
-      const c = createEmptyCard(now);
-      return {
-        id: randomUUID(),
-        front: `🖼 ${title || "?"} — ${i + 1}/${boxes.length}`,
-        back: b.label || `#${i + 1}`,
-        format: "diagram",
-        kind: "anatomy",
-        ...(p.lectureId && d.lectures.some((l) => l.id === p.lectureId) ? { lectureId: p.lectureId } : {}),
-        createdAt: now.getTime(),
-        due: c.due.toISOString(),
-        fsrs: fromCard(c),
-        occlusion: { image: name, boxes, i },
-      };
+    return this.change(id, (d) => {
+      const made = boxes.map((b, i): StudyCard => {
+        const c = createEmptyCard(now);
+        return {
+          id: randomUUID(),
+          front: `🖼 ${title || "?"} — ${i + 1}/${boxes.length}`,
+          back: b.label || `#${i + 1}`,
+          format: "diagram",
+          kind: "anatomy",
+          ...(p.lectureId && d.lectures.some((l) => l.id === p.lectureId) ? { lectureId: p.lectureId } : {}),
+          createdAt: now.getTime(),
+          due: c.due.toISOString(),
+          fsrs: fromCard(c),
+          occlusion: { image: name, boxes, i },
+        };
+      });
+      d.cards.push(...made);
+      return made;
     });
-    d.cards.push(...made);
-    await this.save(d);
-    return made;
   }
 
   /** A course picture (for its occlusion cards). */
@@ -1827,15 +1870,15 @@ export class Study {
   async importDeckFile(id: string, raw: unknown): Promise<{ added: number; skipped: number }> {
     const deck = parseDeck(raw);
     if (!deck) throw Object.assign(new Error("This is not a KesherAI deck file."), { statusCode: 400 });
-    const d = await this.get(id);
-    const m = mergeDeck(d.cards, d.reviews, deck, () => randomUUID());
-    if (m.cards.length > 20_000) throw Object.assign(new Error("A course holds 20000 cards at most."), { statusCode: 400 });
-    if (m.added) {
-      d.cards = m.cards;
-      d.reviews = m.reviews;
-      await this.save(d);
-    }
-    return { added: m.added, skipped: m.skipped };
+    return this.change(id, (d, unchanged) => {
+      const m = mergeDeck(d.cards, d.reviews, deck, () => randomUUID());
+      if (m.cards.length > 20_000) throw Object.assign(new Error("A course holds 20000 cards at most."), { statusCode: 400 });
+      if (m.added) {
+        d.cards = m.cards;
+        d.reviews = m.reviews;
+      } else unchanged();
+      return { added: m.added, skipped: m.skipped };
+    });
   }
 
   /**
@@ -1843,28 +1886,29 @@ export class Study {
    * (front and back) already in the course is skipped.
    */
   async importCards(id: string, text: string): Promise<{ added: number; skipped: number }> {
-    const d = await this.get(id);
-    const have = new Set(d.cards.map((c) => `${c.front}\u0000${c.back}`));
-    let added = 0;
-    let skipped = 0;
-    for (const x of cardsFromTsv(text)) {
-      if (have.has(`${x.front}\u0000${x.back}`)) { skipped++; continue; }
-      have.add(`${x.front}\u0000${x.back}`);
-      const c = createEmptyCard(new Date());
-      d.cards.push({ id: randomUUID(), front: x.front, back: x.back, format: "text", createdAt: Date.now(), due: c.due.toISOString(), fsrs: fromCard(c) });
-      added++;
-    }
-    if (d.cards.length > 20_000) throw Object.assign(new Error("A course holds 20000 cards at most."), { statusCode: 400 });
-    if (added) await this.save(d);
-    return { added, skipped };
+    return this.change(id, (d, unchanged) => {
+      const have = new Set(d.cards.map((c) => `${c.front}\u0000${c.back}`));
+      let added = 0;
+      let skipped = 0;
+      for (const x of cardsFromTsv(text)) {
+        if (have.has(`${x.front}\u0000${x.back}`)) { skipped++; continue; }
+        have.add(`${x.front}\u0000${x.back}`);
+        const c = createEmptyCard(new Date());
+        d.cards.push({ id: randomUUID(), front: x.front, back: x.back, format: "text", createdAt: Date.now(), due: c.due.toISOString(), fsrs: fromCard(c) });
+        added++;
+      }
+      if (d.cards.length > 20_000) throw Object.assign(new Error("A course holds 20000 cards at most."), { statusCode: 400 });
+      if (!added) unchanged();
+      return { added, skipped };
+    });
   }
 
   /** Removes a card. */
   async removeCard(id: string, cardId: string): Promise<void> {
-    const d = await this.get(id);
-    d.cards = d.cards.filter((c) => c.id !== cardId);
-    d.removed = [...(d.removed ?? []), cardId].slice(-5000);
-    await this.save(d);
+    await this.change(id, (d) => {
+      d.cards = d.cards.filter((c) => c.id !== cardId);
+      d.removed = [...(d.removed ?? []), cardId].slice(-5000);
+    });
   }
 
   /** @returns Cards due now, earliest first (at most `limit`). */
@@ -1890,31 +1934,31 @@ export class Study {
    */
   async setRetention(id: string, value: number): Promise<StudyCourse> {
     if (typeof value !== "number" || !Number.isFinite(value)) throw Object.assign(new Error("The target is a number from 0.80 to 0.95."), { statusCode: 400 });
-    const d = await this.get(id);
-    const v = clampRetention(value);
-    if (v === courseRetention(undefined)) delete d.course.retention;
-    else d.course.retention = v;
-    d.course.retentionAt = Date.now();
-    await this.save(d);
-    return d.course;
+    return this.change(id, (d) => {
+      const v = clampRetention(value);
+      if (v === courseRetention(undefined)) delete d.course.retention;
+      else d.course.retention = v;
+      d.course.retentionAt = Date.now();
+      return d.course;
+    });
   }
 
   /** Records a review (1 again … 4 easy) and schedules the card's next one. */
   async review(id: string, cardId: string, rating: number, sure?: boolean): Promise<StudyCard> {
     if (!isGrade(rating)) throw Object.assign(new Error("Rating is 1 to 4."), { statusCode: 400 });
-    const d = await this.get(id);
-    const card = d.cards.find((c) => c.id === cardId);
-    if (!card) throw Object.assign(new Error("No such card."), { statusCode: 404 });
-    const now = new Date();
-    const before = toCard(card);
-    const elapsedDays = before.last_review ? Math.floor((now.getTime() - before.last_review.getTime()) / 86_400_000) : 0;
-    const next = this.schedulerFor(courseRetention(d.course)).next(before, now, rating).card;
-    card.fsrs = fromCard(next);
-    card.due = next.due.toISOString();
-    d.reviews.push({ cardId, t: now.getTime(), rating, format: card.format, ...(card.kind ? { kind: card.kind } : {}), elapsedDays, ...(typeof sure === "boolean" ? { sure } : {}) });
-    if (d.reviews.length > 50_000) d.reviews.splice(0, d.reviews.length - 50_000);
-    await this.save(d);
-    return card;
+    return this.change(id, (d) => {
+      const card = d.cards.find((c) => c.id === cardId);
+      if (!card) throw Object.assign(new Error("No such card."), { statusCode: 404 });
+      const now = new Date();
+      const before = toCard(card);
+      const elapsedDays = before.last_review ? Math.floor((now.getTime() - before.last_review.getTime()) / 86_400_000) : 0;
+      const next = this.schedulerFor(courseRetention(d.course)).next(before, now, rating).card;
+      card.fsrs = fromCard(next);
+      card.due = next.due.toISOString();
+      d.reviews.push({ cardId, t: now.getTime(), rating, format: card.format, ...(card.kind ? { kind: card.kind } : {}), elapsedDays, ...(typeof sure === "boolean" ? { sure } : {}) });
+      if (d.reviews.length > 50_000) d.reviews.splice(0, d.reviews.length - 50_000);
+      return card;
+    });
   }
 
   /** Makes a multiple-choice quiz from chosen lectures (or the weak ones, or all). */
@@ -1934,10 +1978,7 @@ export class Study {
       const questions = clozeQuestions(chosen.map((l) => ({ id: l.id, title: l.title, text: l.text, ...(l.summary ? { summary: l.summary } : {}) })), count, Date.now());
       if (!questions.length) throw Object.assign(new Error("Not enough material for a quiz without a model. Add more text to the lectures, or choose a chat model."), { statusCode: 400 });
       const quiz: StudyQuiz = { id: randomUUID(), t: Date.now(), questions, offline: true, ...(p.level ? { level: p.level } : {}), ...(p.mock ? { mock: p.mock } : {}) };
-      d.quizzes.push(quiz);
-      if (d.quizzes.length > 200) d.quizzes.splice(0, d.quizzes.length - 200);
-      await this.save(d);
-      return quiz;
+      return this.keepQuiz(id, quiz);
     }
     const materialOf = (total: number) => {
       const budget = Math.floor(total / chosen.length);
@@ -1959,10 +2000,7 @@ export class Study {
       const questions = await again(() => open(material, n), () => open(materialOf(16_000), Math.min(n, 4)));
       if (!questions.length) throw Object.assign(new Error("The model did not return usable questions. Try again, or another model."), { statusCode: 502 });
       const quiz: StudyQuiz = { id: randomUUID(), t: Date.now(), questions, kind: p.kind, ...(p.level ? { level: p.level } : {}), ...(p.mock ? { mock: p.mock } : {}) };
-      d.quizzes.push(quiz);
-      if (d.quizzes.length > 200) d.quizzes.splice(0, d.quizzes.length - 200);
-      await this.save(d);
-      return quiz;
+      return this.keepQuiz(id, quiz);
     }
     const past = p.style === "past" ? pastExamStyle(d.pastExams ?? []) : "";
     if (p.style === "past" && !past) throw Object.assign(new Error("Add a past exam first."), { statusCode: 400 });
@@ -1990,10 +2028,15 @@ export class Study {
     const questions = await again(() => choice(material, count), () => choice(materialOf(16_000), Math.min(count, 5)));
     if (!questions.length) throw Object.assign(new Error("The model did not return usable questions. Try again, or another model."), { statusCode: 502 });
     const quiz: StudyQuiz = { id: randomUUID(), t: Date.now(), questions, ...(p.level ? { level: p.level } : {}), ...(p.mock ? { mock: p.mock } : {}) };
-    d.quizzes.push(quiz);
-    if (d.quizzes.length > 200) d.quizzes.splice(0, d.quizzes.length - 200);
-    await this.save(d);
-    return quiz;
+    return this.keepQuiz(id, quiz);
+  }
+
+  private async keepQuiz(id: string, quiz: StudyQuiz): Promise<StudyQuiz> {
+    return this.change(id, (d) => {
+      d.quizzes.push(quiz);
+      if (d.quizzes.length > 200) d.quizzes.splice(0, d.quizzes.length - 200);
+      return quiz;
+    });
   }
 
   /**
@@ -2008,38 +2051,40 @@ export class Study {
     const list = jsonIn(raw);
     if (!Array.isArray(list)) throw Object.assign(new Error("The model did not return drug cards. Try again, or another model."), { statusCode: 502 });
     const keys = ["brands", "drugClass", "action", "uses", "dose", "sideEffects", "contraindications", "nursing", "teaching"] as const;
-    d.drugs ??= [];
-    const now = new Date();
-    for (const x of list as Array<Record<string, unknown>>) {
-      const name = String(x?.name ?? "").trim().slice(0, 120);
-      if (!name) continue;
-      const drug: StudyDrug = { id: randomUUID(), name, lectureId };
-      for (const k of keys) if (typeof x[k] === "string" && (x[k] as string).trim()) drug[k] = (x[k] as string).trim().slice(0, 1500);
-      const old = d.drugs.findIndex((g) => g.name.toLowerCase() === name.toLowerCase());
-      if (old >= 0) {
-        d.drugs[old] = { ...d.drugs[old], ...drug, id: d.drugs[old]!.id };
-        continue;
+    return this.change(id, (d) => {
+      this.lecture(d, lectureId);
+      d.drugs ??= [];
+      const now = new Date();
+      for (const x of list as Array<Record<string, unknown>>) {
+        const name = String(x?.name ?? "").trim().slice(0, 120);
+        if (!name) continue;
+        const drug: StudyDrug = { id: randomUUID(), name, lectureId };
+        for (const k of keys) if (typeof x[k] === "string" && (x[k] as string).trim()) drug[k] = (x[k] as string).trim().slice(0, 1500);
+        const old = d.drugs.findIndex((g) => g.name.toLowerCase() === name.toLowerCase());
+        if (old >= 0) {
+          d.drugs[old] = { ...d.drugs[old], ...drug, id: d.drugs[old]!.id };
+          continue;
+        }
+        d.drugs.push(drug);
+        const card = (front: string, back: string | undefined) => {
+          if (!back) return;
+          const c = createEmptyCard(now);
+          d.cards.push({ id: randomUUID(), front, back, format: "text", kind: "drug", lectureId, createdAt: now.getTime(), due: c.due.toISOString(), fsrs: fromCard(c) });
+        };
+        card(`${name}: לאיזו קבוצה שייכת ואיך פועלת?`, [drug.drugClass, drug.action].filter(Boolean).join(" — ") || undefined);
+        card(`${name}: מה האחות בודקת ועושה?`, drug.nursing);
+        card(`${name}: תופעות לוואי?`, drug.sideEffects);
       }
-      d.drugs.push(drug);
-      const card = (front: string, back: string | undefined) => {
-        if (!back) return;
-        const c = createEmptyCard(now);
-        d.cards.push({ id: randomUUID(), front, back, format: "text", kind: "drug", lectureId, createdAt: now.getTime(), due: c.due.toISOString(), fsrs: fromCard(c) });
-      };
-      card(`${name}: לאיזו קבוצה שייכת ואיך פועלת?`, [drug.drugClass, drug.action].filter(Boolean).join(" — ") || undefined);
-      card(`${name}: מה האחות בודקת ועושה?`, drug.nursing);
-      card(`${name}: תופעות לוואי?`, drug.sideEffects);
-    }
-    await this.save(d);
-    return d.drugs;
+      return d.drugs;
+    });
   }
 
   /** Removes a drug card (its flashcards stay). */
   async removeDrug(id: string, drugId: string): Promise<void> {
-    const d = await this.get(id);
-    d.drugs = (d.drugs ?? []).filter((g) => g.id !== drugId);
-    d.removed = [...(d.removed ?? []), drugId].slice(-5000);
-    await this.save(d);
+    await this.change(id, (d) => {
+      d.drugs = (d.drugs ?? []).filter((g) => g.id !== drugId);
+      d.removed = [...(d.removed ?? []), drugId].slice(-5000);
+    });
   }
 
   /** Grades a quiz by code and keeps the answers (for the weak topics). */
@@ -2079,17 +2124,18 @@ export class Study {
       marks.push(gradeMark(g.score));
       feedback.push(rubricLine(g, he));
     }
-    const fresh = await this.get(id);
-    const fz = fresh.quizzes.find((q) => q.id === quizId) ?? z;
-    fz.texts = z.questions.map((_, i) => String(texts?.[i] ?? "").slice(0, 3000));
-    fz.marks = marks;
-    fz.feedback = feedback;
-    fz.grades = grades;
-    fz.answers = z.questions.map(() => -1);
-    fz.score = marks.reduce((a, b) => a + b, 0);
-    await this.save(fresh);
+    const done = await this.change(id, (fresh) => {
+      const fz = fresh.quizzes.find((q) => q.id === quizId) ?? structuredClone(z);
+      fz.texts = z.questions.map((_, i) => String(texts?.[i] ?? "").slice(0, 3000));
+      fz.marks = marks;
+      fz.feedback = feedback;
+      fz.grades = grades;
+      fz.answers = z.questions.map(() => -1);
+      fz.score = marks.reduce((a, b) => a + b, 0);
+      return fz;
+    });
     await this.logActivity("quizzes").catch(() => undefined);
-    return fz;
+    return done;
   }
 
   /**
@@ -2139,23 +2185,25 @@ export class Study {
       if (!got) throw Object.assign(new Error("The model did not give a clear answer. Try again, or decide yourself."), { statusCode: 502 });
       check = got;
     }
-    const fresh = await this.get(id);
-    const fz = fresh.quizzes.find((x) => x.id === quizId) ?? z;
-    if (check.verdict === "fix") fixQuizQuestion(fz, index, check.answer!, mine !== undefined ? "her" : "model", check.explain);
-    if (check.verdict === "broken") fixQuizQuestion(fz, index, "remove", "model");
-    if (check.verdict !== "right") await this.save(fresh);
-    return { quiz: fz, check };
+    return this.change(id, (fresh, unchanged) => {
+      const fz = fresh.quizzes.find((x) => x.id === quizId) ?? structuredClone(z);
+      if (check.verdict === "fix") fixQuizQuestion(fz, index, check.answer!, mine !== undefined ? "her" : "model", check.explain);
+      if (check.verdict === "broken") fixQuizQuestion(fz, index, "remove", "model");
+      if (check.verdict === "right") unchanged();
+      return { quiz: fz, check };
+    });
   }
 
   /** Grades her multiple-choice answers by code. */
   async answerQuiz(id: string, quizId: string, answers: number[]): Promise<StudyQuiz> {
-    const d = await this.get(id);
-    const z = d.quizzes.find((q) => q.id === quizId);
-    if (!z) throw Object.assign(new Error("No such quiz."), { statusCode: 404 });
-    z.answers = z.questions.map((_, i) => (Number.isInteger(answers?.[i]) ? answers[i]! : -1));
-    z.score = z.questions.filter((q, i) => z.answers![i] === q.answer).length;
-    await this.save(d);
+    const done = await this.change(id, (d) => {
+      const z = d.quizzes.find((q) => q.id === quizId);
+      if (!z) throw Object.assign(new Error("No such quiz."), { statusCode: 404 });
+      z.answers = z.questions.map((_, i) => (Number.isInteger(answers?.[i]) ? answers[i]! : -1));
+      z.score = z.questions.filter((q, i) => z.answers![i] === q.answer).length;
+      return z;
+    });
     await this.logActivity("quizzes").catch(() => undefined);
-    return z;
+    return done;
   }
 }
