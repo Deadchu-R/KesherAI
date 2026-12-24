@@ -27,7 +27,7 @@ export interface KesherdPortOptions {
 
 /** A request with a body: the change routes and the runs. Without it the request is a GET. */
 export interface KesherdRequest {
-  method: "PUT" | "POST";
+  method: "PUT" | "POST" | "DELETE";
   /** Sent as JSON. */
   body: unknown;
 }

@@ -617,7 +617,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K38 | 6 | - | running turns and approvals (D5) |
 | K39 | 5 | - | live chats (D5) |
 | K40 | 2.5 | - | import: live chats (D5) |
-| K41 | 2 | - | settings writes (D3 step 2), running models |
+| K41 | 0.5 | - | changes moved (D3); two reads need the running models |
 | K42 | 6 | TLS (update check) | jobs (D5) |
 | K43 | 2 | - (zip avoidable) | writes: one owner (D2); zip and pictures stay TS |
 | K44 | 3 | - | live rooms and locks (D5) |
@@ -792,7 +792,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K38 | chat queue, messages, side chat and approvals routes | M | 6 | Claude | port/library_turns.rs | routes/library.ts (queue, messages, side, approvals, answers, regenerate, retry, stop) | HTTP replay with a recorded model: same SSE events | K30, K31, K32 |
 | K39 | chat undo, checkpoints, branch, context, goal and access routes | M | 5 | Claude | port/library_history_ops.rs | routes/library.ts (undo, runs/:run, checkpoints, branch, compact, context, goal, access, export) | HTTP replay: status, body, files | K30, K31 |
 | K40 | chat search and chat import routes (part built: the search across chats) | M | 5 | Claude | port/library_import.rs | routes/library.ts (/api/search, /api/import/*); import-session.ts | HTTP replay: status, body, files | K30, K31 |
-| K41 | permissions, web filter, model team, router and effort settings routes (part built: the settings' reads and the changes that replace a value, design D3; left: model router and light jobs (running models and memory), debate, model team, permission and general settings changes) | M | 5 | Claude | port/library_prefs.rs | routes/library.ts (/api/permissions*, web-filter, model-team, model-router, light-jobs, debate, effort, chat-bar, settings) | HTTP replay: status, body, files | K30 |
+| K41 | permissions, web filter, model team, router and effort settings routes (part built: the settings' reads and the changes that replace a value, design D3; the changes of the permissions, model team, router, light jobs, debate and general settings moved 24.12; left: the model router and light jobs reads, which need the running models) | M | 5 | Claude | port/library_prefs.rs | routes/library.ts (/api/permissions*, web-filter, model-team, model-router, light-jobs, debate, effort, chat-bar, settings) | HTTP replay: status, body, files | K30 |
 | K42 | update and version routes | M | 6 | Claude | port/library_updates.rs | routes/library.ts (/api/version, /api/updates*, /api/jobs, quick-install) | HTTP replay: status, body, files | K30 |
 | K43 | files of a chat: list, read and write routes (part built: the list, downloads and previews; left: uploads and writes (one owner, D2); ZIP, PDF, Word and folder previews and media work stay in TypeScript) | M | 4 | Claude | port/files.rs | routes/files.ts, routes/editor-upload.ts; editor-upload.ts | HTTP replay: status, body, files; images and zip stay in TypeScript | K30 |
 | K44 | shared chats, shares, rooms and collaboration lock routes (part built: the owner's share list and a chat's share) | M | 4 | Claude | port/shared_chat.rs | routes/shared-chat.ts, routes/shares.ts, routes/rooms.ts, routes/collab-locks.ts; collab-lock-store.ts | HTTP replay: status, body, files | K30 |
@@ -1011,8 +1011,22 @@ never by pattern, and never one that holds a secret.
   `/api/model-team`, `/api/pins`, `/api/shortcuts`, `/api/text-helper/actions`, `/api/self-work/folder`,
   `/api/plugins/dev`. Of `remote` only its two switches are read; an object with an unknown field is declined.
 - Patches: `PUT /api/web-filter`, `/api/permissions/auto-review`, `/api/chat/effort`, `/api/pins`: each replaces a
-  value from the body alone. Changes that merge with what is there (permissions, model team, debate) stay in the app:
-  a patch computed from the file could bring back what the app has just taken away.
+  value from the body alone.
+
+**Decided by the owner (24.12):** kesherd may answer a settings change as a patch that the app applies and saves; the
+app stays the only writer of the settings file.
+
+**Changes that merge** (built 24.12, `port/settings_changes.rs`, `changeFromKesherd` in `kesherd-settings.ts`):
+- The patch is made from the request alone (kesherd does not read the file for it) and holds only what was asked for;
+  `null` removes a field. It cannot carry a secret out of the file or bring back what the app just removed.
+- The app lays it over its settings as they are when the answer arrives, only on the fields that route names, and checks
+  each changed section against the config's schema. Anything else: the whole patch is ignored and the app does the change.
+- The app's own checks (who is calling, a listed model, a file that exists) come first and stay in the app.
+- An approval is picked before kesherd is asked: revoked meanwhile, it stays revoked, and a list that shifted never
+  loses its neighbour.
+- Identity and race tests: `packages/core/src/kesherd-port-changes.test.ts`.
+- Moved: `PUT /api/chat/debate`, `/api/model-team`, `/api/light-jobs`, `/api/model-router`, `/api/settings`,
+  `/api/permissions/:index` and `DELETE` of it (K41). Declined, so the app does them: a distill model file, a sync folder.
 
 ## D5: the runtime moves (design, 23.12)
 

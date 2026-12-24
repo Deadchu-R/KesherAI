@@ -20,7 +20,7 @@ import { readClaudeSession } from "../claude-code-import.js";
 import { findClaudeSessionsFast } from "../kesherd-claude-sessions.js";
 import { kesherdTarget } from "../kesherd-probe.js";
 import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
-import { askKesherdPatch } from "../kesherd-settings.js";
+import { askKesherdApproval, askKesherdPatch, changeFromKesherd } from "../kesherd-settings.js";
 import type { KesherConfig } from "../config.js";
 import { homedir } from "node:os";
 import { join as joinPath } from "node:path";
@@ -1078,11 +1078,11 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   app.get("/api/chat/debate", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/chat/debate", reply)) ?? s.config.debate);
   app.put<{ Body: { on?: boolean; model?: string; tokenBudget?: number; maxRevisions?: number } }>("/api/chat/debate", async (req, reply) => {
     const b = req.body ?? {};
-    const next = { ...s.config.debate, ...(typeof b.on === "boolean" ? { on: b.on } : {}), ...(typeof b.model === "string" ? { model: b.model.slice(0, 200) || "main" } : {}), ...(Number.isFinite(b.tokenBudget) ? { tokenBudget: Math.min(8000, Math.max(300, Math.round(b.tokenBudget!))) } : {}), ...(Number.isFinite(b.maxRevisions) ? { maxRevisions: Math.min(2, Math.max(0, Math.round(b.maxRevisions!))) } : {}) };
-    if (next.model !== "main" && !(await s.registry.listAllModels()).models.some((m) => m.id === next.model)) return reply.code(400).send({ error: "Unknown model" });
-    s.config.debate = next;
+    const model = typeof b.model === "string" ? b.model.slice(0, 200) || "main" : s.config.debate.model;
+    if (model !== "main" && !(await s.registry.listAllModels()).models.some((m) => m.id === model)) return reply.code(400).send({ error: "Unknown model" });
+    if (!(await changeFromKesherd("/api/chat/debate", req.body, { debate: { on: true, model: true, tokenBudget: true, maxRevisions: true } }, s))) s.config.debate = { ...s.config.debate, ...(typeof b.on === "boolean" ? { on: b.on } : {}), ...(typeof b.model === "string" ? { model: b.model.slice(0, 200) || "main" } : {}), ...(Number.isFinite(b.tokenBudget) ? { tokenBudget: Math.min(8000, Math.max(300, Math.round(b.tokenBudget!))) } : {}), ...(Number.isFinite(b.maxRevisions) ? { maxRevisions: Math.min(2, Math.max(0, Math.round(b.maxRevisions!))) } : {}) };
     await s.saveConfig();
-    return next;
+    return s.config.debate;
   });
   // Effort calibration (agent/effort.ts): low effort first, a local check, high effort only when it fails; off by default, any device may change it.
   app.get("/api/chat/effort", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/chat/effort", reply)) ?? s.config.effortCalibration);
@@ -1101,6 +1101,10 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   const lightView = () => lightJobsView(s.config.light, s.conversations.light.usedThisHour(), s.conversations.light.lastSkip);
   app.get("/api/light-jobs", async () => lightView());
   app.put<{ Body: Record<string, unknown> }>("/api/light-jobs", async (req, reply) => {
+    if (await changeFromKesherd("/api/light-jobs", req.body, { light: { on: true, tags: true, query: true, perHour: true } }, s)) {
+      await s.saveConfig();
+      return lightView();
+    }
     const r = applyLightChange(s.config.light, req.body);
     if ("error" in r) return reply.code(400).send({ error: r.error });
     s.config.light = r.settings;
@@ -1108,6 +1112,11 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     return lightView();
   });
   app.put<{ Body: { translator?: string; toolCap?: number; smallTurns?: boolean; shortAnswers?: boolean; shortAnswerLines?: number; stopOnLowMemory?: boolean; runGuardAdvise?: boolean; outputFilter?: string; distill?: boolean; distillModel?: string } }>("/api/model-team", async (req, reply) => {
+    const teamFields = { translator: true, toolCap: true, smallTurns: true, shortAnswers: true, shortAnswerLines: true, stopOnLowMemory: true, distill: { on: true }, chat: { runGuardAdvise: true, outputFilter: true } } as const;
+    if (await changeFromKesherd("/api/model-team", req.body, teamFields, s)) {
+      await s.saveConfig();
+      return team();
+    }
     if (req.body?.translator !== undefined) {
       const t = String(req.body.translator).trim();
       if (!t || t.length > 300) return reply.code(400).send({ error: "Choose a translator." });
@@ -1152,6 +1161,10 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   app.get("/api/model-router", async () => autoState());
   app.put<{ Body: { defaultAuto?: unknown; cloudKinds?: unknown; strengths?: { modelId?: unknown; list?: unknown } } }>("/api/model-router", async (req, reply) => {
     const b = req.body ?? {};
+    if (await changeFromKesherd("/api/model-router", req.body, { autoRoute: { defaultAuto: true, cloudKinds: true, strengths: { "*": true } } }, s)) {
+      await s.saveConfig();
+      return autoState();
+    }
     const known = (x: unknown): x is Strength[] => Array.isArray(x) && x.length <= STRENGTHS.length && x.every((k) => (STRENGTHS as readonly unknown[]).includes(k));
     if (b.defaultAuto !== undefined) {
       if (typeof b.defaultAuto !== "boolean") return reply.code(400).send({ error: "defaultAuto is true or false." });
@@ -1178,7 +1191,11 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   app.delete<{ Params: { index: string } }>("/api/permissions/:index", async (req, reply) => {
     const i = Number(req.params.index);
     if (!Number.isInteger(i) || i < 0 || i >= s.config.permissions.length) return reply.code(404).send({ error: "No such approval" });
-    s.config.permissions.splice(i, 1);
+    // The approval is picked before kesherd is asked: the list may change meanwhile, and another must not go.
+    const rule = s.config.permissions[i]!;
+    await askKesherdApproval("DELETE", i, undefined, s);
+    const at = s.config.permissions.indexOf(rule);
+    if (at >= 0) s.config.permissions.splice(at, 1);
     await s.saveConfig();
     return s.config.permissions;
   });
@@ -1189,8 +1206,11 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     const i = Number(req.params.index);
     const r = s.config.permissions[i];
     if (!Number.isInteger(i) || !r) return reply.code(404).send({ error: "No such approval" });
-    const m = Number(req.body?.minutes);
+    let m = Number(req.body?.minutes);
     if (!Number.isFinite(m) || m < 0) return reply.code(400).send({ error: "minutes must be 0 (for good) or more" });
+    m = (await askKesherdApproval("PUT", i, req.body, s))?.forMinutes ?? m;
+    // Revoked or replaced while kesherd was asked: it must not come back.
+    if (!s.config.permissions.includes(r)) return reply.code(404).send({ error: "No such approval" });
     const until = m > 0 ? new Date(Date.now() + Math.min(m, 366 * 24 * 60) * 60_000).toISOString() : undefined;
     const shorter = !!until && (!r.until || Date.parse(until) <= Date.parse(r.until));
     if (!isLocalRequest(req) && !shorter) return reply.code(403).send({ error: "From the phone an approval can only be shortened." });
@@ -1265,7 +1285,10 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
         return reply.code(400).send({ error: (err as Error).message });
       }
     }
-    if (b.quickAsk !== undefined) {
+    const settingsFields = { quickAsk: { device: true, largeUntil: true, localModel: true, daytime: true, idleMinutes: true, parallel: true, providerCap: true }, blockHighRiskPhone: true, numberMatchAsk: true, remote: { enabled: true, keepAwake: true }, activeModels: true } as const;
+    // kesherd's patch holds only what was sent; without it (or with a sync folder, which it declines) the app changes each.
+    const patched = await changeFromKesherd("/api/settings", req.body, settingsFields, s);
+    if (!patched && b.quickAsk !== undefined) {
       const q = b.quickAsk;
       if (q.device) s.config.quickAsk.device = q.device;
       if (q.largeUntil === null) delete s.config.quickAsk.largeUntil;
@@ -1277,18 +1300,18 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       if (typeof q.daytime === "boolean") s.config.quickAsk.daytime = q.daytime;
       if (typeof q.idleMinutes === "number") s.config.quickAsk.idleMinutes = q.idleMinutes;
     }
-    if (typeof b.blockHighRiskPhone === "boolean") s.config.blockHighRiskPhone = b.blockHighRiskPhone;
-    if (typeof b.numberMatch === "boolean") s.config.numberMatchAsk = b.numberMatch;
+    if (!patched && typeof b.blockHighRiskPhone === "boolean") s.config.blockHighRiskPhone = b.blockHighRiskPhone;
+    if (!patched && typeof b.numberMatch === "boolean") s.config.numberMatchAsk = b.numberMatch;
     let firewall: FirewallResult | undefined;
     if (typeof b.remote?.enabled === "boolean") {
-      s.config.remote.enabled = b.remote.enabled;
+      if (!patched) s.config.remote.enabled = b.remote.enabled;
       // Let the phone through Windows Firewall (Windows asks the user once).
       if (b.remote.enabled) firewall = await allowThroughFirewall(s.config.port).catch(() => undefined);
       // The game origin's port too (web builds play on their own port), with its own rule and the same scope.
       if (b.remote.enabled && firewall !== "declined" && s.webBuilds?.port) await allowThroughFirewall(s.webBuilds.port, GAME_RULE).catch(() => undefined);
     }
-    if (typeof b.remote?.keepAwake === "boolean") s.config.remote.keepAwake = b.remote.keepAwake;
-    if (b.activeModels) {
+    if (!patched && typeof b.remote?.keepAwake === "boolean") s.config.remote.keepAwake = b.remote.keepAwake;
+    if (!patched && b.activeModels) {
       s.config.activeModels = Object.fromEntries(Object.entries(b.activeModels).filter(([, v]) => typeof v === "string" && v));
     }
     let synced: number | undefined;
