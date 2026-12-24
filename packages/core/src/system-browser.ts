@@ -96,6 +96,21 @@ export function browserArgs(profileDir: string, root = false): string[] {
   ];
 }
 
+/** The longest temp folder a Chromium browser starts in: its lock socket adds 45 characters and Unix allows 104-107. */
+const MAX_BROWSER_TMP = 55;
+
+/**
+ * The browser's environment. With a long temp folder Chromium on macOS and Linux stops at once ("Socket path too long"),
+ * so it gets `/tmp` then; the profile stays where it was.
+ *
+ * @param tmp - This process's temp folder.
+ * @param platform - The operating system.
+ * @returns The environment for the browser process.
+ */
+export function browserEnv(tmp = tmpdir(), platform: NodeJS.Platform = process.platform): NodeJS.ProcessEnv {
+  return platform !== "win32" && Buffer.byteLength(tmp) > MAX_BROWSER_TMP ? { ...process.env, TMPDIR: "/tmp" } : process.env;
+}
+
 /** The tallest picture (CSS pixels); a longer page is cut there. */
 export const MAX_SHOT_HEIGHT = 16_000;
 /** How long one protocol command may take. */
@@ -131,6 +146,8 @@ class PipeBrowser {
     const out = child.stdio[4] as Readable;
     out.setEncoding("utf8");
     out.on("data", (chunk: string) => this.read(chunk));
+    // A browser that dies with data on the way resets the pipe: without a listener that error ends the whole server.
+    out.on("error", (e) => this.shut(e));
     child.once("exit", () => this.shut(new Error("browser closed")));
     child.once("error", (e) => this.shut(e));
     (child.stdio[3] as Writable).on("error", (e) => this.shut(e));
@@ -285,7 +302,7 @@ export function systemBrowserShooter(find: () => string | undefined = () => find
     const args = browserArgs(profile, typeof process.getuid === "function" && process.getuid() === 0);
     let b: PipeBrowser;
     try {
-      const child = opts.launch ? opts.launch(exe, args) : spawn(exe, args, { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"], windowsHide: true });
+      const child = opts.launch ? opts.launch(exe, args) : spawn(exe, args, { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"], windowsHide: true, env: browserEnv() });
       b = new PipeBrowser(child, profile);
     } catch (e) {
       await rm(profile, { recursive: true, force: true }).catch(() => undefined);
