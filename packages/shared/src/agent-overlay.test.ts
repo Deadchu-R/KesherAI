@@ -37,6 +37,29 @@ test("elapsedText and overlayKey: hours; the key ignores the clock but sees a ne
   assert.equal(overlayKey(agentOverlayView(undefined, 0)), "");
 });
 
+test("elapsedText floors fractional seconds and switches formats at one hour", () => {
+  assert.equal(elapsedText(0), "0:00");
+  assert.equal(elapsedText(999), "0:00");
+  assert.equal(elapsedText(3_599_999), "59:59");
+  assert.equal(elapsedText(3_600_000), "1:00:00");
+});
+
+test("overlayKey tracks overflow as well as changes to displayed rows", () => {
+  const f: AgentOverlayFrame = { enabled: true, paused: false, runs: [run("a", 0), run("b", 1), run("c", 2)] };
+  const full = overlayKey(agentOverlayView(f, 1000));
+  assert.notEqual(overlayKey(agentOverlayView({ ...f, runs: [...f.runs, run("d", 3)] }, 1000)), full);
+});
+
+test("overlayKey distinguishes colons in titles and executor names", { todo: "Unescaped field separators can make different rows share a key" }, () => {
+  const first = agentOverlayView({
+    enabled: true, paused: false, runs: [run("a", 0, { title: "Plan:draft", executor: "Local" })],
+  }, 1000);
+  const second = agentOverlayView({
+    enabled: true, paused: false, runs: [run("a", 0, { title: "Plan", executor: "draft:Local" })],
+  }, 1000);
+  assert.notEqual(overlayKey(first), overlayKey(second));
+});
+
 test("agentOverlayHtml: every text is escaped and the buttons are the overlay's own links", () => {
   const v = agentOverlayView({ enabled: true, paused: false, runs: [run("a<b", 0, { title: '<img src=x onerror="1">', executor: "A&B" })] }, 1000);
   const html = agentOverlayHtml(v);
@@ -55,6 +78,7 @@ test("overlayMode: a saved dot stays, a waiting approval opens the card, quiet t
   assert.equal(overlayMode({ ...base, autoSec: 10, idleMs: 10_000 }), "dot");
   assert.equal(overlayMode({ ...base, autoSec: 10, idleMs: 99_000, waiting: 1 }), "full");
   assert.equal(overlayMode({ ...base, autoSec: 0, idleMs: 99_000 }), "full");
+  assert.equal(overlayMode({ ...base, autoSec: -1, idleMs: 99_000 }), "full");
   assert.equal(overlayMode({ ...base, windowOpen: true }), "row");
   assert.equal(overlayMode({ ...base, saved: "row" }), "row");
 });
@@ -77,9 +101,21 @@ test("overlayKey and agentOverlayHtml: the size is part of the key; the dot page
   assert.ok(card.includes("kesher-ao://min") && card.includes("kesher-ao://pause"));
 });
 
+test("agentOverlayHtml renders a zero count when empty and includes overflow in the dot count", () => {
+  const empty = agentOverlayView(undefined, 0);
+  assert.ok(agentOverlayHtml(empty, "dot").includes("<bdi>0</bdi>"));
+  assert.ok(!agentOverlayHtml(empty).includes("kesher-ao://stop/"));
+
+  const overflow = agentOverlayView({
+    enabled: true, paused: false, runs: [run("a", 0), run("b", 1), run("c", 2), run("d", 3)],
+  }, 1000);
+  assert.ok(agentOverlayHtml(overflow, "dot").includes("<bdi>4</bdi>"));
+  assert.ok(agentOverlayHtml(overflow).includes('<div class="m">+1</div>'));
+});
+
 test("runsOnPc counts only executors that physically work on the PC", () => {
   for (const ex of ["local", "antigravity", "claude"]) assert.equal(runsOnPc(ex), true, ex);
-  for (const ex of ["gemini", "gemini-chat", "gemini-code", "opencode", "ghostcli", "opus", "auto", "", undefined]) assert.equal(runsOnPc(ex), false, String(ex));
+  for (const ex of ["gemini", "gemini-chat", "gemini-code", "opencode", "ghostcli", "opus", "auto", "Local", "local ", "", undefined]) assert.equal(runsOnPc(ex), false, String(ex));
 });
 
 test("overlayMode peek: the mouse near a dot opens the card (row under a window); without it the dot stays", () => {
@@ -97,6 +133,11 @@ test("cursorNear: inside the window grown by the margin, not beyond it", () => {
   assert.equal(cursorNear({ x: 90, y: 110 }, r, 20), true);
   assert.equal(cursorNear({ x: 160, y: 140 }, r, 28), true);
   assert.equal(cursorNear({ x: 200, y: 140 }, r, 28), false);
+  assert.equal(cursorNear({ x: 184, y: 160 }, r, 28), true);
+  assert.equal(cursorNear({ x: 185, y: 160 }, r, 28), false);
+  assert.equal(cursorNear({ x: 0, y: 0 }, { x: 0, y: 0, width: 0, height: 0 }, 0), true);
+  assert.equal(cursorNear({ x: -1, y: 0 }, { x: 0, y: 0, width: 0, height: 0 }, 0), false);
+  assert.equal(cursorNear({ x: -30, y: -25 }, { x: -40, y: -30, width: 20, height: 10 }, 0), true);
 });
 
 test("agentOverlayView: a computer run's phase reaches its row; idle is left out", () => {
