@@ -2919,7 +2919,7 @@ export class TaskInbox {
   }
 
   /** Adds a checked task to the queue and the board. */
-  private async enqueue(spec: InboxTaskSpec, boardId?: string, held = false): Promise<InboxTaskView> {
+  private async enqueue(spec: InboxTaskSpec, boardId?: string, held = false, quiet = false): Promise<InboxTaskView> {
     // The routing table; with the dispatcher on, an "auto" task goes to the scorer's top pick instead (D4).
     const routed = this.routeFor(spec);
     // The dispatcher's scorer may only move a clean task: a sensitive one stays where routeFor put it (Claude or local).
@@ -2950,7 +2950,7 @@ export class TaskInbox {
     else await this.addToBoard(t, spec, runBy);
     this.saved.tasks.push(t);
     this.trimTasks();
-    this.tellNew(t);
+    this.tellNew(t, quiet);
     return t;
   }
 
@@ -2969,12 +2969,12 @@ export class TaskInbox {
   }
 
   /** The ask or the notice of a task that just became runnable, and its executor's pump. */
-  private tellNew(t: InboxTaskView): void {
+  private tellNew(t: InboxTaskView, quiet = false): void {
     const spec = t;
     const runBy = t.runBy;
     // An Antigravity task: the PC asks right away (on the PC and the phone); it starts only on the user's tap.
     // (A task the work loop makes is offered later, one ask at a time: see offerWaiting.)
-    if (!this.feeding) {
+    if (!this.feeding && !quiet) {
       // Several tasks at once (a research report) are told as one digest push (inbox-burst.ts); the asks stay in the app.
       const asked = runBy === "antigravity" && this.makeAsk(t, undefined, false, true);
       if (!asked && !(runBy === "claude" && this.cs.askRun && this.makeAsk(t))) this.burst.add({ id: spec.id, title: spec.title, kind: "auto", single: () => this.d.notify("📥 A new task in the inbox", `${spec.id}: ${spec.title}`) });
@@ -3079,7 +3079,7 @@ export class TaskInbox {
    *   `paths`: the task's own allowed paths (the Claude connector's `kesher_add_code`), instead of Settings' list; each must be a plain relative path
    *   inside Settings' allowed paths, or the task is refused.
    */
-  async add(input: { title: string; goal: string; executor?: string; risk?: string; check?: string; acceptance?: string; extraPaths?: string[]; paths?: string[]; maxFiles?: number; size?: string; kind?: string; source?: string; priority?: string; category?: string; held?: boolean }): Promise<InboxTaskView> {
+  async add(input: { title: string; goal: string; executor?: string; risk?: string; check?: string; acceptance?: string; extraPaths?: string[]; paths?: string[]; maxFiles?: number; size?: string; kind?: string; source?: string; priority?: string; category?: string; held?: boolean; quiet?: boolean }): Promise<InboxTaskView> {
     await this.load();
     const s = this.s;
     const title = String(input.title ?? "").trim().slice(0, 200);
@@ -3107,7 +3107,8 @@ export class TaskInbox {
     // The same checks as a file from git (the text is data either way).
     const parsed = parseTaskFile(taskFileText(spec), spec.id, s);
     if ("error" in parsed) throw fail(parsed.error, 400);
-    const t = await this.enqueue(parsed.spec, undefined, input.held === true);
+    // `quiet`: made by the work feeder, not by a person: no "new task" note (the board shows it).
+    const t = await this.enqueue(parsed.spec, undefined, input.held === true, input.quiet === true);
     await this.save();
     // A held task is only saved here: no pump, no branch file, no board item until it is released.
     if (input.held) return t;

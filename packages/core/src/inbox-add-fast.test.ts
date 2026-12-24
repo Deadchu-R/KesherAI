@@ -81,3 +81,14 @@ test("saves made together all land, and the file holds the last state", async ()
   const saved = JSON.parse(readFileSync(join(root, "inbox.json"), "utf8")) as { tasks: Array<{ id: string }> };
   for (const t of made) assert.ok(saved.tasks.some((s) => s.id === t.id), `${t.id} is on disk`);
 });
+
+test("a quiet add sends no note, and a normal one added at the same time still does", async () => {
+  const { root, repo } = await setup({});
+  const { inbox, notes } = inboxFor(repo, root, undefined, { enabled: false });
+  const add = (title: string, quiet?: boolean) => inbox.add({ title, goal: "Goal.", executor: "local", ...(quiet ? { quiet } : {}) });
+  await Promise.all([add("Quiet one", true), add("Spoken one")]);
+  await add("Spoken later");
+  const told = notes.filter((n) => n.includes("new task"));
+  assert.ok(!told.some((n) => n.includes("Quiet one")), told.join(" | "));
+  assert.equal(told.filter((n) => n.includes("Spoken")).length, 2, told.join(" | "));
+});
