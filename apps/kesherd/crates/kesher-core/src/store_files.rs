@@ -131,3 +131,85 @@ pub(crate) fn words(text: &str) -> usize {
     let space = |c: char| c == '\u{feff}' || (c.is_whitespace() && c != '\u{85}');
     text.split(space).filter(|w| !w.is_empty()).count()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A new, empty folder for one test.
+    fn folder(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("kesherd-store-files-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn item(dir: &Path, id: &str, at: &str) {
+        std::fs::write(dir.join(format!("{id}.json")), format!(r#"{{"id":"{id}","updatedAt":"{at}"}}"#)).unwrap();
+    }
+
+    #[test]
+    fn an_id_cannot_leave_its_folder() {
+        assert!(is_id("a-B_9", 5));
+        for bad in ["", "abcdef", "..", "a/b", r"a\b", "a.json", "א"] {
+            assert!(!is_id(bad, 5), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn a_file_is_read_only_when_javascript_would_write_it_back() {
+        let dir = folder("json");
+        let file = dir.join("x.json");
+        let read = |text: &str| {
+            std::fs::write(&file, text).unwrap();
+            (read_json(&file).is_some(), parse_json(&file).is_some())
+        };
+        assert_eq!(read(r#"{"a":[1,true,null,"b"]}"#), (true, true));
+        assert_eq!(read(r#"{ "a": 1 }"#), (false, true), "spacing");
+        for other in [r#"{"a":1.0}"#, r#"{"b":1,"2":1}"#, r#"{"a":1,"a":2}"#, "{\"a\":\"\u{fffd}\"}", "{"] {
+            assert_eq!(read(other), (false, false), "{other}");
+        }
+        assert!(read_text(&file, 0).is_none(), "over the limit");
+        assert!(read_text(&dir, 10).is_none(), "a folder is not a file");
+        std::fs::write(&file, [0xff, 0xfe]).unwrap();
+        assert!(read_text(&file, 10).is_none(), "not UTF-8");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_folder_of_items_is_all_or_nothing() {
+        let dir = folder("items");
+        assert_eq!(read_folder(&dir.join("missing"), 8).unwrap().len(), 0);
+        assert_eq!(list_folder(&dir.join("missing")).unwrap().len(), 0);
+        item(&dir, "b", "2026-01-02T00:00:00.000Z");
+        item(&dir, "a", "2026-01-01T00:00:00.000Z");
+        // Names the store refuses are left out.
+        std::fs::write(dir.join("not.an.id.json"), "{").unwrap();
+        std::fs::write(dir.join("notes.txt"), "x").unwrap();
+        assert_eq!(read_folder(&dir, 8).unwrap().len(), 2);
+        let names: Vec<String> = list_folder(&dir).unwrap().into_iter().map(|(n, _)| n).collect();
+        assert_eq!(names, ["a.json", "b.json", "not.an.id.json", "notes.txt"]);
+        std::fs::write(dir.join("c.json"), "{").unwrap();
+        assert!(read_folder(&dir, 8).is_none(), "one item that cannot be read declines the list");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn newest_first_needs_distinct_iso_instants() {
+        let value = |at: &str| Value::parse(&format!(r#"{{"updatedAt":"{at}"}}"#)).unwrap();
+        let (old, new) = ("2026-01-01T00:00:00.000Z", "2026-02-01T00:00:00.000Z");
+        let mut items = [value(old), value(new)];
+        assert_eq!(newest_first(&mut items), Some(()));
+        assert_eq!(items[0].get("updatedAt").and_then(Value::as_str), Some(new));
+        assert_eq!(newest_first(&mut [value(old), value(old)]), None, "a tie");
+        assert_eq!(newest_first(&mut [value("2026-01-01")]), None);
+        assert_eq!(newest_first(&mut [Value::parse("{}").unwrap()]), None);
+    }
+
+    #[test]
+    fn words_split_on_javascripts_white_space() {
+        assert_eq!(words(" \u{feff}a\u{a0}b\n\tc "), 3);
+        assert_eq!(words("a\u{85}b"), 1);
+        assert_eq!(words("  "), 0);
+    }
+}

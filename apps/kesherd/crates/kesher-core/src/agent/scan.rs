@@ -50,3 +50,45 @@ impl<'a> Cur<'a> {
         Some(before)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_literal_and_a_word_move_the_cursor() {
+        let mut at = Cur::new("class Foo_1: Bar");
+        assert!(!at.lit("struct"));
+        assert_eq!(at.rest, "class Foo_1: Bar", "a miss takes nothing");
+        assert!(at.keyword("class"));
+        assert_eq!(at.word(), Some("Foo_1"));
+        assert_eq!(at.word(), None, "a colon is no word");
+        assert!(at.lit(":") && at.space());
+        assert!(!at.space());
+        assert_eq!(at.word(), Some("Bar"));
+        assert_eq!((at.rest, at.word()), ("", None));
+    }
+
+    #[test]
+    fn a_keyword_needs_space_after_it() {
+        let mut at = Cur::new("classic x");
+        assert!(!at.keyword("class"));
+        assert_eq!(at.rest, "classic x");
+        assert!(!Cur::new("class").keyword("class"));
+    }
+
+    #[test]
+    fn until_takes_the_end_character_too() {
+        let mut at = Cur::new("a, b) rest");
+        assert_eq!(at.until(')'), Some("a, b"));
+        assert_eq!(at.rest, " rest");
+        assert_eq!(at.until(')'), None);
+        assert_eq!(at.rest, " rest");
+    }
+
+    #[test]
+    fn word_characters_are_ascii_only() {
+        assert!(is_word('a') && is_word('9') && is_word('_'));
+        assert!(!is_word('é') && !is_word('א') && !is_word('-'));
+    }
+}

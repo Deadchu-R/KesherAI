@@ -62,3 +62,45 @@ pub fn head(s: &str, max: usize) -> &str {
 pub fn one_line(s: &str) -> String {
     s.split(|c: char| c.is_control() || c.is_whitespace() || c == '\u{feff}').filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" ")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(text: &str) -> Value {
+        Value::parse(text).unwrap()
+    }
+
+    #[test]
+    fn members_come_in_javascripts_order() {
+        let value = parse(r#"{"b":1,"10":2,"a":3,"2":4,"01":5,"4294967295":6}"#);
+        let keys: Vec<&str> = entries(&value).into_iter().map(|(k, _)| k).collect();
+        // Array indexes first, by number; "01" and 2^32-1 are not indexes.
+        assert_eq!(keys, ["2", "10", "b", "a", "01", "4294967295"]);
+        assert!(entries(&parse("[1]")).is_empty());
+    }
+
+    #[test]
+    fn normal_rewrites_numbers_and_order_at_every_depth() {
+        assert_eq!(normal(&parse(r#"[{"b":1.50,"1":1e2}]"#)).write(), r#"[{"1":100,"b":1.5}]"#);
+    }
+
+    #[test]
+    fn truthiness_is_javascripts() {
+        for no in ["null", "false", "0", "-0", r#""""#] {
+            assert!(!truthy(&parse(no)), "{no}");
+        }
+        for yes in ["true", "1", r#""0""#, r#""false""#, "[]", "{}"] {
+            assert!(truthy(&parse(yes)), "{yes}");
+        }
+    }
+
+    #[test]
+    fn text_helpers_match_javascript() {
+        assert_eq!(encode_component("a b/?&=#-_.!~*'()"), "a%20b%2F%3F%26%3D%23-_.!~*'()");
+        assert_eq!(encode_component("א"), "%D7%90");
+        assert_eq!(head("a😀b", 2), "a");
+        assert_eq!(head("a😀b", 3), "a😀");
+        assert_eq!(one_line("\u{feff} a\r\n\t\u{1}b\u{0}  c "), "a b c");
+    }
+}
