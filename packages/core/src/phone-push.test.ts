@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
+import type { ServerResponse } from "node:http";
 import { createDecipheriv, createECDH, hkdfSync, randomBytes } from "node:crypto";
 import { checkEndpoint, phoneMessage, PhonePush, privateAddress, webPushEncrypt } from "./phone-push.js";
 import { Notifier } from "./notify.js";
@@ -67,6 +69,54 @@ test("one phone notification per chat, in the right channel", () => {
   assert.equal(research.path, "#/task-inbox?research");
   const big = phoneMessage({ title: "t", body: "x".repeat(10_000) });
   assert.ok(Buffer.byteLength(JSON.stringify(big)) <= 3900);
+});
+
+test("the phone ping timer follows live streams, including streams that error", (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  const arm = t.mock.method(globalThis, "setInterval");
+  const disarm = t.mock.method(globalThis, "clearInterval");
+  const push = new PhonePush(() => [], async () => undefined);
+  const stream = () => Object.assign(new EventEmitter(), {
+    writeHead: () => undefined,
+    write: t.mock.fn(),
+    end: () => undefined,
+  });
+  const first = stream();
+  const second = stream();
+
+  assert.equal(arm.mock.callCount(), 0);
+  push.attach("a", first as unknown as ServerResponse);
+  assert.equal(arm.mock.callCount(), 1);
+  t.mock.timers.tick(10_000);
+  push.attach("b", second as unknown as ServerResponse);
+  assert.equal(arm.mock.callCount(), 1);
+
+  t.mock.timers.tick(9_999);
+  assert.equal(first.write.mock.callCount(), 1);
+  assert.equal(second.write.mock.callCount(), 1);
+  t.mock.timers.tick(1);
+  assert.deepEqual(first.write.mock.calls[1]?.arguments, [": ping\n\n"]);
+  assert.deepEqual(second.write.mock.calls[1]?.arguments, [": ping\n\n"]);
+
+  first.emit("close");
+  assert.equal(disarm.mock.callCount(), 0);
+  t.mock.timers.tick(20_000);
+  assert.equal(first.write.mock.callCount(), 2);
+  assert.equal(second.write.mock.callCount(), 3);
+  second.emit("error", new Error("stream failed"));
+  assert.equal(disarm.mock.callCount(), 1);
+  assert.equal(disarm.mock.calls[0]?.arguments[0], arm.mock.calls[0]?.result);
+
+  const next = stream();
+  push.attach("b", next as unknown as ServerResponse);
+  second.emit("close");
+  assert.equal(arm.mock.callCount(), 2);
+  t.mock.timers.tick(20_000);
+  assert.equal(next.write.mock.callCount(), 2);
+  assert.equal(second.write.mock.callCount(), 3);
+  next.emit("close");
+  assert.equal(disarm.mock.callCount(), 2);
+  assert.equal(disarm.mock.calls[1]?.arguments[0], arm.mock.calls[1]?.result);
 });
 
 test("live phones get it over the stream; others through their push address; a gone address is dropped", async () => {

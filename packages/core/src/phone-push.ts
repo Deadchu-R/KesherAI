@@ -163,7 +163,7 @@ export function phoneMessage(n: Note): PhoneMessage {
 export class PhonePush {
   /** Live connections, by device id. */
   private readonly live = new Map<string, Set<ServerResponse>>();
-  private readonly ping: NodeJS.Timeout;
+  private ping?: NodeJS.Timeout;
   private seq = 0;
   private readonly waitingAck = new Map<number, { device: string; done: () => void }>();
 
@@ -178,13 +178,7 @@ export class PhonePush {
     private readonly save: () => Promise<void>,
     private readonly doFetch: typeof fetch = fetch,
     private readonly ackMs = ACK_MS,
-  ) {
-    // Keeps the connections open through proxies and lets the phone notice a dead one.
-    this.ping = setInterval(() => {
-      for (const set of this.live.values()) for (const r of set) r.write(": ping\n\n");
-    }, 20_000);
-    this.ping.unref?.();
-  }
+  ) {}
 
   /**
    * Holds a phone's live connection open until it closes.
@@ -206,10 +200,20 @@ export class PhonePush {
     }
     set.add(res);
     this.live.set(deviceId, set);
-    res.on("close", () => {
-      set.delete(res);
-      if (!set.size) this.live.delete(deviceId);
-    });
+    const detach = () => {
+      if (!set.delete(res) || set.size || this.live.get(deviceId) !== set) return;
+      this.live.delete(deviceId);
+      if (!this.live.size) this.stopPing();
+    };
+    res.on("close", detach);
+    res.on("error", detach);
+    if (!this.ping) {
+      // Keeps the connections open through proxies and lets the phone notice a dead one.
+      this.ping = setInterval(() => {
+        for (const streams of this.live.values()) for (const stream of streams) stream.write(": ping\n\n");
+      }, 20_000);
+      this.ping.unref?.();
+    }
   }
 
   /** What each phone app last said about itself (see hello). */
@@ -302,9 +306,15 @@ export class PhonePush {
     if (w?.device === deviceId) w.done();
   }
 
-  /** Stops the keep-alive timer (tests). */
-  close(): void {
+  private stopPing(): void {
+    if (!this.ping) return;
     clearInterval(this.ping);
+    this.ping = undefined;
+  }
+
+  /** Stops the keep-alive timer and ends the live streams (tests). */
+  close(): void {
+    this.stopPing();
     for (const set of this.live.values()) for (const r of set) r.end();
     this.live.clear();
   }

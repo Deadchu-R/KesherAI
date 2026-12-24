@@ -64,6 +64,50 @@ test("file names only with reportFileNames, cleaned; counted either way", () => 
   assert.equal(JSON.stringify(n).includes("someone"), false, "no home path");
 });
 
+test("the heartbeat timer follows reportable runs and stops when reporting is disabled", (t) => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"] });
+  const arm = t.mock.method(globalThis, "setInterval");
+  const disarm = t.mock.method(globalThis, "clearInterval");
+  let enabled = true;
+  const sent: ActivityBatch[][] = [];
+  const a = new AgentActivity({ send: (b) => sent.push(b), enabled: () => enabled, fileNames: () => false });
+
+  assert.equal(arm.mock.callCount(), 0);
+  a.observe(snap({ runId: "old", state: "done" }));
+  assert.equal(arm.mock.callCount(), 0);
+  a.observe(snap());
+  assert.equal(arm.mock.callCount(), 1);
+  a.observe(snap({ runId: "h-2" }));
+  assert.equal(arm.mock.callCount(), 1);
+  a.flush();
+  t.mock.timers.tick(24_999);
+  assert.equal(sent.length, 1);
+  t.mock.timers.tick(1);
+  assert.deepEqual(sent[1]?.map((batch) => batch.events), [[], []]);
+
+  a.observe(snap({ state: "done" }));
+  a.flush();
+  assert.equal(disarm.mock.callCount(), 0);
+  a.observe(snap({ runId: "h-2", state: "done" }));
+  a.flush();
+  assert.equal(disarm.mock.callCount(), 1);
+  assert.equal(disarm.mock.calls[0]?.arguments[0], arm.mock.calls[0]?.result);
+
+  enabled = false;
+  a.observe(snap({ runId: "h-3" }));
+  assert.equal(arm.mock.callCount(), 1);
+  enabled = true;
+  a.observe(snap({ runId: "h-3" }));
+  assert.equal(arm.mock.callCount(), 2);
+  a.flush();
+  enabled = false;
+  const sentBeforeDisable = sent.length;
+  t.mock.timers.tick(25_000);
+  assert.equal(sent.length, sentBeforeDisable);
+  assert.equal(disarm.mock.callCount(), 2);
+  a.close();
+});
+
 test("heartbeat for going runs after 25 s of quiet; waiting carries how to answer; cancel calls stop", async () => {
   const { a, tick } = setup();
   let stopped = false;

@@ -90,20 +90,30 @@ export class AgentActivity {
   private readonly now: () => number;
   private flushTimer?: NodeJS.Timeout;
   private beatTimer?: NodeJS.Timeout;
+  private closed = false;
   private slowUntil = 0;
 
   /** @param o - Where batches go, the opt-ins and the clock. */
   constructor(private readonly o: AgentActivityOptions) {
     this.now = o.now ?? Date.now;
-    if (!o.manual) {
-      this.beatTimer = setInterval(() => this.beat(), HUB_LIMITS.agentBeatMs);
-      this.beatTimer.unref?.();
-    }
+  }
+
+  private startBeat(): void {
+    if (this.o.manual || this.closed || this.beatTimer) return;
+    this.beatTimer = setInterval(() => this.beat(), HUB_LIMITS.agentBeatMs);
+    this.beatTimer.unref?.();
+  }
+
+  private stopBeat(): void {
+    if (!this.beatTimer) return;
+    clearInterval(this.beatTimer);
+    this.beatTimer = undefined;
   }
 
   /** Stops the timers (the app is closing). */
   close(): void {
-    clearInterval(this.beatTimer);
+    this.closed = true;
+    this.stopBeat();
     clearTimeout(this.flushTimer);
   }
 
@@ -138,6 +148,7 @@ export class AgentActivity {
   observe(s: RunSnapshot, stop?: () => Promise<boolean>): void {
     if (!this.o.enabled()) {
       if (this.runs.size) this.runs.clear();
+      this.stopBeat();
       return;
     }
     const t = this.now();
@@ -157,6 +168,7 @@ export class AgentActivity {
     if (s.tokensIn !== undefined && (s.tokensIn !== before?.tokensIn || s.tokensOut !== before?.tokensOut)) this.usage(r, s);
     this.files(r, s.files ?? []);
     if (s.state !== before?.state || s.waiting?.requestId !== before?.waiting?.requestId) this.stateChanged(r, s);
+    this.startBeat();
     this.soon();
   }
 
@@ -167,7 +179,10 @@ export class AgentActivity {
    * @param s - The run as it is now, with its label.
    */
   relabel(s: RunSnapshot): void {
-    if (!this.o.enabled()) return;
+    if (!this.o.enabled()) {
+      this.stopBeat();
+      return;
+    }
     if (this.runs.has(s.runId) || GOING.has(s.state)) return this.observe(s);
     const t = this.now();
     const state = this.stateOf({ snap: s, seq: 0, pending: [], lastStepAt: 0, lastSentAt: t, files: s.files?.length ?? 0, fileNames: [], seenFiles: new Set(), lastEventAt: s.endedAt ?? s.startedAt ?? t });
@@ -287,6 +302,7 @@ export class AgentActivity {
         this.remember(id);
       }
     }
+    if (!this.runs.size || !this.o.enabled()) this.stopBeat();
     if (out.length) this.o.send(out);
     // Events left over (more than one batch holds) go with the next flush.
     if ([...this.runs.values()].some((r) => r.pending.length)) this.soon();
@@ -299,7 +315,10 @@ export class AgentActivity {
    * @returns The batches sent (tests).
    */
   beat(): ActivityBatch[] {
-    if (!this.o.enabled()) return [];
+    if (!this.o.enabled()) {
+      this.stopBeat();
+      return [];
+    }
     const t = this.now();
     const out: ActivityBatch[] = [];
     for (const r of this.runs.values()) {
