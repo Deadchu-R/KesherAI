@@ -177,7 +177,7 @@ export function buildGameEngines(paths: DataPaths, config: KesherConfig, persist
     const response = join(dir, "bridge-response.json");
     await rmFs(response, { force: true });
     await writeFileFs(request, JSON.stringify({ commands }));
-    const r = await runProgram(cmd, [p.file, "-run=KesherBridge", "-unattended", "-nop4", "-nosplash", "-NullRHI", "-stdout"], { env: { ...process.env, KESHER_BRIDGE_REQUEST: request, KESHER_BRIDGE_RESPONSE: response }, timeoutMs: 900_000, lowPriority: true });
+    const r = (await unrealBridge.engineRun?.(p.file, "bridge")) ?? (await runProgram(cmd, [p.file, "-run=KesherBridge", "-unattended", "-nop4", "-nosplash", "-NullRHI", "-stdout"], { env: { ...process.env, KESHER_BRIDGE_REQUEST: request, KESHER_BRIDGE_RESPONSE: response }, timeoutMs: 900_000, lowPriority: true }));
     const text = await readFileFs(response, "utf8").catch(() => "");
     if (!text) {
       const why = /Commandlet KesherBridge|KesherBridgeCommandlet|Could not find.*commandlet/i.test(r.out) ? "The KesherAI Bridge plugin in this project cannot work with Unreal closed yet: update it to 0.1.20 or newer from the Unreal page (Update the plugin), then try again." : r.out.split(/\r?\n/).filter((l) => /Error/i.test(l)).slice(-5).join("\n") || `The headless Unreal editor stopped (exit ${r.code}).`;
@@ -201,7 +201,7 @@ export function buildGameEngines(paths: DataPaths, config: KesherConfig, persist
     const response = join(dir, "play-test-response.json");
     await rmFs(response, { force: true });
     await writeFileFs(request, JSON.stringify(plan));
-    const r = await runProgram(cmd, [p.file, "-ExecCmds=Automation RunTests KesherAI.PlayTest.Request; Quit", "-unattended", "-nop4", "-nosplash", "-NullRHI", "-stdout", "-testexit=Automation Test Queue Empty"], { env: { ...process.env, KESHER_PLAYTEST_REQUEST: request, KESHER_PLAYTEST_RESPONSE: response }, timeoutMs: 900_000 });
+    const r = (await unrealBridge.engineRun?.(p.file, "play")) ?? (await runProgram(cmd, [p.file, "-ExecCmds=Automation RunTests KesherAI.PlayTest.Request; Quit", "-unattended", "-nop4", "-nosplash", "-NullRHI", "-stdout", "-testexit=Automation Test Queue Empty"], { env: { ...process.env, KESHER_PLAYTEST_REQUEST: request, KESHER_PLAYTEST_RESPONSE: response }, timeoutMs: 900_000 }));
     const text = await readFileFs(response, "utf8").catch(() => "");
     if (!text) throw new Error(/No automation tests matched|KesherAI\.PlayTest/i.test(r.out) ? "The KesherAI Bridge plugin in this project cannot run gameplay tests with Unreal closed yet: update it to 0.1.25 or newer from the Unreal page." : r.out.split(/\r?\n/).filter((l) => /Error/i.test(l)).slice(-5).join("\n") || `The headless Unreal editor stopped (exit ${r.code}).`);
     return JSON.parse(text) as unknown;

@@ -331,6 +331,22 @@ export interface KesherdSocketCall {
   run?: number;
 }
 
+/** The query string of `GET /v1/game-engines`. */
+export interface KesherdGameEnginesQuery {
+  engine: string;
+}
+
+/**
+ * `GET /v1/game-engines`. The editors of one engine (godot, unity or unreal) installed on this computer, newest first;
+ * read-only, it starts nothing but Windows' reg query. The other two lists are empty. No path is taken: kesherd looks
+ * where the app looks. Unreal is looked for on Windows only, without folders the user pointed to.
+ */
+export interface KesherdGameEngines {
+  godot: Array<{ path: string; csharp: boolean; version: string }>;
+  unity: Array<{ version: string; exePath: string }>;
+  unreal: Array<{ version: string; path: string; kind: string }>;
+}
+
 /** `POST /v1/lsp/close`. Ends a language server. The body is JSON, {"session": n}. */
 export interface KesherdLspClose {
   closed: boolean;
@@ -387,10 +403,14 @@ export interface KesherdRunsCancel {
  * declined). Or a voice run (whisper, voice-say, system-voice, voice-install): names and data only, kesherd builds the
  * command line, recordings and results are plain names in <data>/voice; voice-install is declined, as it writes under
  * engines. Or {"kind": "calibrate-bench", "model", "kv", "depths"}: one llama-bench measurement with the app's engine,
- * one at a time; the model must be a file under an allowed folder (kesherd-roots.json). Or {"kind": "media-prep",
- * "source", "encoder"?} (runs FFmpeg with kesherd's own arguments): the phone editor's prep of a file kesherd may
- * read, encoder one of the app's by name; one at a time (429). Content-Length up to 256 KiB, at most 256 folders, 4
- * runs at once (429).
+ * one at a time; the model must be a file under an allowed folder (kesherd-roots.json). Or {"kind": "models-delete",
+ * "path"} (a model file in the app's models folder, its split parts and the folders left empty) or {"kind":
+ * "models-move", "from"} (one of config.json's model folders into the models folder; a different file is never written
+ * over). Or {"kind": "media-prep", "source", "encoder"?} (runs FFmpeg with kesherd's own arguments): the phone
+ * editor's prep of a file kesherd may read, encoder one of the app's by name; one at a time (429). Or an engine with
+ * no window: {"kind": "godot-script", "project", "script": "res://….gd", "checkOnly"?} or {"kind": "unreal-headless",
+ * "project": a .uproject, "mode": "bridge"|"play"}: the project under an allowed folder; kesherd finds the editor and
+ * builds the command line. Content-Length up to 256 KiB, at most 256 folders, 4 runs at once (429).
  */
 export interface KesherdRunsStart {
   run: number;
@@ -409,7 +429,8 @@ export interface KesherdRunsQuery {
  * what arrived and folders the total (0 unknown); done adds file, {size, sha256}. A done voice run adds voice, {code
  * (null when stopped), and stdout and stderr for whisper, else tail}. A done calibrate-bench adds bench, {code,
  * stdout}. For a media-prep, step is proxy, sprite or peaks, folders the length in ms and bytes 1 for a video; done
- * adds prep, {status, cardFailed}. Runs are kept in memory only: an unknown number is 404.
+ * adds prep, {status, cardFailed}. A done godot-script or unreal-headless adds engine, {started, code, out, timedOut};
+ * started false means nothing was run. Runs are kept in memory only: an unknown number is 404.
  */
 export interface KesherdRuns {
   run: number;
@@ -443,6 +464,14 @@ export interface KesherdTurnsNext {
 
 /** `POST /v1/turns/cancel`. {"turn", "key"}: stops the turn. */
 export type KesherdTurnsCancel = Record<string, never>;
+
+/**
+ * `POST /v1/downloads`. The app's download list while kesherd owns it. {"op": "take"} loads <app>/downloads.json and
+ * holds it; follow (since, wait, settings, reports) answers {version, jobs, fetch} and keeps the lease; add ({id,
+ * req}), act ({id, act}) and release. kesherd writes only the files its guard lets a download write (the app's model
+ * folders, never one that is there); fetch names the downloads the app fetches itself. 409 when the list is not held.
+ */
+export type KesherdDownloads = Record<string, never>;
 
 /** The query string of `GET /v1/engine`. */
 export interface KesherdEngineQuery {
@@ -527,6 +556,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "line-order-save", method: "POST", path: "/v1/line-order", response: { order: [{ id: "string" }] } },
   { id: "pty", method: "GET", path: "/v1/pty", query: { program: "string", arg: "string", cwd: "string", cols: "number", rows: "number" }, events: { started: { pid: "number" }, output: { text: "string" }, exit: { code: "number" } } },
   { id: "socket", method: "GET", path: "/v1/socket", calls: { ping: "pong", status: "status-reply", watch: "run" }, events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" }, pong: { id: "number" }, "status-reply": { id: "number", uptimeSecs: "number", restarts: "number", launcher: "string" }, refused: { id: "number", error: "string" }, run: { id: "number", run: "number", state: "string", folders: "number", bytes: "number" } } },
+  { id: "game-engines", method: "GET", path: "/v1/game-engines", query: { engine: "string" }, response: { godot: [{ path: "string", csharp: "boolean", version: "string" }], unity: [{ version: "string", exePath: "string" }], unreal: [{ version: "string", path: "string", kind: "string" }] } },
   { id: "lsp-close", method: "POST", path: "/v1/lsp/close", response: { closed: "boolean" } },
   { id: "lsp-messages", method: "GET", path: "/v1/lsp/messages", query: { session: "string", wait: "string" }, response: { messages: [{ json: "string" }], open: "boolean" } },
   { id: "lsp-open", method: "POST", path: "/v1/lsp/open", response: { session: "number" } },
@@ -537,6 +567,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "turns-start", method: "POST", path: "/v1/turns", response: { turn: "number", key: "string" } },
   { id: "turns-next", method: "POST", path: "/v1/turns/next", response: { ended: "boolean" } },
   { id: "turns-cancel", method: "POST", path: "/v1/turns/cancel", response: {  } },
+  { id: "downloads", method: "POST", path: "/v1/downloads", response: {  } },
   { id: "engine", method: "GET", path: "/v1/engine", query: { id: "string", after: "string", wait: "string" }, response: { state: "string", code: "number", chunks: [{ err: "boolean", text: "string" }], next: "number" } },
   { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
@@ -692,6 +723,16 @@ export function isKesherdLineOrderSave(v: unknown): v is KesherdLineOrderSave {
 }
 
 /**
+ * Whether a parsed `GET /v1/game-engines` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdGameEngines(v: unknown): v is KesherdGameEngines {
+  return hasShape(v, { godot: [{ path: "string", csharp: "boolean", version: "string" }], unity: [{ version: "string", exePath: "string" }], unreal: [{ version: "string", path: "string", kind: "string" }] });
+}
+
+/**
  * Whether a parsed `POST /v1/lsp/close` answer has the contract's shape.
  *
  * @param v - The parsed JSON.
@@ -788,6 +829,16 @@ export function isKesherdTurnsNext(v: unknown): v is KesherdTurnsNext {
  * @returns True for a well-formed answer.
  */
 export function isKesherdTurnsCancel(v: unknown): v is KesherdTurnsCancel {
+  return hasShape(v, {  });
+}
+
+/**
+ * Whether a parsed `POST /v1/downloads` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdDownloads(v: unknown): v is KesherdDownloads {
   return hasShape(v, {  });
 }
 

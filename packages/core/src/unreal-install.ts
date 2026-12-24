@@ -310,10 +310,27 @@ let enginesCache: { at: number; list: Promise<UnrealEngine[]> } | undefined;
  */
 export function findEngines(): Promise<UnrealEngine[]> {
   if (!enginesCache || Date.now() - enginesCache.at > 60_000) {
-    enginesCache = { at: Date.now(), list: lookForEngines() };
+    enginesCache = { at: Date.now(), list: findElsewhere() };
     enginesCache.list.catch(() => (enginesCache = undefined));
   }
   return enginesCache.list;
+}
+
+let engineFinder: (() => Promise<UnrealEngine[] | undefined>) | undefined;
+
+/**
+ * Lets kesherd do the looking ({@link import("./kesherd-engines.js").unrealEnginesInKesherd}). It does not know the
+ * folders the user pointed to, so with any the app looks itself.
+ *
+ * @param finder - Answers undefined when the app must look.
+ */
+export function setEngineFinder(finder: typeof engineFinder): void {
+  engineFinder = finder;
+  enginesCache = undefined;
+}
+
+async function findElsewhere(): Promise<UnrealEngine[]> {
+  return (extraEngineFolders.size ? undefined : await engineFinder?.()) ?? lookForEngines();
 }
 
 /** Forgets the engines found (after the user names a folder). */

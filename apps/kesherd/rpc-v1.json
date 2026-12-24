@@ -162,6 +162,18 @@
       "maxMessageBytes": 4096
     },
     {
+      "id": "game-engines",
+      "method": "GET",
+      "path": "/v1/game-engines",
+      "doc": "The editors of one engine (godot, unity or unreal) installed on this computer, newest first; read-only, it starts nothing but Windows' reg query. The other two lists are empty. No path is taken: kesherd looks where the app looks. Unreal is looked for on Windows only, without folders the user pointed to.",
+      "query": { "engine": "string" },
+      "response": {
+        "godot": [{ "path": "string", "csharp": "boolean", "version": "string" }],
+        "unity": [{ "version": "string", "exePath": "string" }],
+        "unreal": [{ "version": "string", "path": "string", "kind": "string" }]
+      }
+    },
+    {
       "id": "lsp-close",
       "method": "POST",
       "path": "/v1/lsp/close",
@@ -201,14 +213,14 @@
       "id": "runs-start",
       "method": "POST",
       "path": "/v1/runs",
-      "doc": "Starts a run of a fixed kind and answers its number. The body is JSON, {\"kind\": \"model-scan\", \"folders\": [{\"folder\", \"source\"}]}: full paths whose model files are listed, read-only; or {\"kind\": \"disk-index\", \"root\"}: the disk manager's index of a folder (full path, no ..), read-only, nothing else taken. Or {\"kind\": \"download\", \"url\", \"root\", \"path\", \"sha256\"?, \"size\"?} (runs the system's curl): an https address of one of the app's catalogs, saved under one of the app's model folders (models, comfy-models, heavy-models; engines is declined). Or a voice run (whisper, voice-say, system-voice, voice-install): names and data only, kesherd builds the command line, recordings and results are plain names in <data>/voice; voice-install is declined, as it writes under engines. Or {\"kind\": \"calibrate-bench\", \"model\", \"kv\", \"depths\"}: one llama-bench measurement with the app's engine, one at a time; the model must be a file under an allowed folder (kesherd-roots.json). Or {\"kind\": \"media-prep\", \"source\", \"encoder\"?} (runs FFmpeg with kesherd's own arguments): the phone editor's prep of a file kesherd may read, encoder one of the app's by name; one at a time (429). Content-Length up to 256 KiB, at most 256 folders, 4 runs at once (429).",
+      "doc": "Starts a run of a fixed kind and answers its number. The body is JSON, {\"kind\": \"model-scan\", \"folders\": [{\"folder\", \"source\"}]}: full paths whose model files are listed, read-only; or {\"kind\": \"disk-index\", \"root\"}: the disk manager's index of a folder (full path, no ..), read-only, nothing else taken. Or {\"kind\": \"download\", \"url\", \"root\", \"path\", \"sha256\"?, \"size\"?} (runs the system's curl): an https address of one of the app's catalogs, saved under one of the app's model folders (models, comfy-models, heavy-models; engines is declined). Or a voice run (whisper, voice-say, system-voice, voice-install): names and data only, kesherd builds the command line, recordings and results are plain names in <data>/voice; voice-install is declined, as it writes under engines. Or {\"kind\": \"calibrate-bench\", \"model\", \"kv\", \"depths\"}: one llama-bench measurement with the app's engine, one at a time; the model must be a file under an allowed folder (kesherd-roots.json). Or {\"kind\": \"models-delete\", \"path\"} (a model file in the app's models folder, its split parts and the folders left empty) or {\"kind\": \"models-move\", \"from\"} (one of config.json's model folders into the models folder; a different file is never written over). Or {\"kind\": \"media-prep\", \"source\", \"encoder\"?} (runs FFmpeg with kesherd's own arguments): the phone editor's prep of a file kesherd may read, encoder one of the app's by name; one at a time (429). Or an engine with no window: {\"kind\": \"godot-script\", \"project\", \"script\": \"res://….gd\", \"checkOnly\"?} or {\"kind\": \"unreal-headless\", \"project\": a .uproject, \"mode\": \"bridge\"|\"play\"}: the project under an allowed folder; kesherd finds the editor and builds the command line. Content-Length up to 256 KiB, at most 256 folders, 4 runs at once (429).",
       "response": { "run": "number" }
     },
     {
       "id": "runs",
       "method": "GET",
       "path": "/v1/runs",
-      "doc": "Where a run stands: run is its number, wait (0 to 10) the seconds to wait for its end. state is running, done, failed or cancelled; folders and bytes say how far it is; models is the model files a done model-scan found (else empty); a done disk-index adds index, the disk manager's index without its at. For a download, bytes are what arrived and folders the total (0 unknown); done adds file, {size, sha256}. A done voice run adds voice, {code (null when stopped), and stdout and stderr for whisper, else tail}. A done calibrate-bench adds bench, {code, stdout}. For a media-prep, step is proxy, sprite or peaks, folders the length in ms and bytes 1 for a video; done adds prep, {status, cardFailed}. Runs are kept in memory only: an unknown number is 404.",
+      "doc": "Where a run stands: run is its number, wait (0 to 10) the seconds to wait for its end. state is running, done, failed or cancelled; folders and bytes say how far it is; models is the model files a done model-scan found (else empty); a done disk-index adds index, the disk manager's index without its at. For a download, bytes are what arrived and folders the total (0 unknown); done adds file, {size, sha256}. A done voice run adds voice, {code (null when stopped), and stdout and stderr for whisper, else tail}. A done calibrate-bench adds bench, {code, stdout}. For a media-prep, step is proxy, sprite or peaks, folders the length in ms and bytes 1 for a video; done adds prep, {status, cardFailed}. A done godot-script or unreal-headless adds engine, {started, code, out, timedOut}; started false means nothing was run. Runs are kept in memory only: an unknown number is 404.",
       "query": { "run": "string", "wait": "string" },
       "response": { "run": "number", "kind": "string", "state": "string", "folders": "number", "bytes": "number", "models": [{ "path": "string", "name": "string", "size": "number", "source": "string", "folder": "string", "format": "string" }] }
     },
@@ -231,6 +243,13 @@
       "method": "POST",
       "path": "/v1/turns/cancel",
       "doc": "{\"turn\", \"key\"}: stops the turn.",
+      "response": {}
+    },
+    {
+      "id": "downloads",
+      "method": "POST",
+      "path": "/v1/downloads",
+      "doc": "The app's download list while kesherd owns it. {\"op\": \"take\"} loads <app>/downloads.json and holds it; follow (since, wait, settings, reports) answers {version, jobs, fetch} and keeps the lease; add ({id, req}), act ({id, act}) and release. kesherd writes only the files its guard lets a download write (the app's model folders, never one that is there); fetch names the downloads the app fetches itself. 409 when the list is not held.",
       "response": {}
     },
     {

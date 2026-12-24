@@ -94,6 +94,11 @@ impl Conn for StreamOwned<ClientConnection, Timed> {
     }
 }
 
+/// Lets a streamed body run as long as it keeps arriving (a download): only the silence limit ends it.
+pub(crate) fn without_end(open: &mut Open) {
+    open.0.deadline = Instant::now() + Duration::from_secs(30 * 24 * 60 * 60);
+}
+
 /// Whether a looked-up address may be connected to.
 fn public(ip: IpAddr) -> bool {
     let odd = ip.is_unspecified() || ip.is_multicast() || matches!(ip, IpAddr::V4(v4) if v4.octets()[0] >= 240);
@@ -312,6 +317,13 @@ pub(crate) mod testing {
 
     /// Serves `names` on a port of 127.0.0.1.
     pub(crate) fn serve(names: &[&str], answers: Vec<Vec<u8>>) -> Server {
+        let mut answers = answers.into_iter();
+        let count = answers.len();
+        serve_by(names, count, move |_| answers.next().unwrap_or_default())
+    }
+
+    /// [`serve`] with the answer made from each request, for `count` connections that may come in any order.
+    pub(crate) fn serve_by(names: &[&str], count: usize, mut answer: impl FnMut(&str) -> Vec<u8> + Send + 'static) -> Server {
         let (_, authority) = new_key();
         // basicConstraints: CA.
         let root = certificate("test authority", "test authority", authority.public_key().as_ref(), &authority, (19, &der(0x30, &[&der(0x01, &[&[0xff]])])));
@@ -329,7 +341,7 @@ pub(crate) mod testing {
         let seen = Arc::new(Mutex::new(Vec::new()));
         let (tls, kept) = (Arc::new(tls), seen.clone());
         std::thread::spawn(move || {
-            for answer in answers {
+            for _ in 0..count {
                 let Ok((socket, _)) = listener.accept() else { return };
                 let mut stream = StreamOwned::new(ServerConnection::new(tls.clone()).unwrap(), socket);
                 let mut request = Vec::new();
@@ -348,8 +360,10 @@ pub(crate) mod testing {
                         _ => break,
                     }
                 }
-                kept.lock().unwrap().push(String::from_utf8_lossy(&request).into_owned());
-                let _ = stream.write_all(&answer);
+                let request = String::from_utf8_lossy(&request).into_owned();
+                let reply = answer(&request);
+                kept.lock().unwrap().push(request);
+                let _ = stream.write_all(&reply);
                 stream.conn.send_close_notify();
                 let _ = stream.flush();
             }

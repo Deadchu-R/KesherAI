@@ -8,8 +8,10 @@ use crate::disk_index;
 use crate::drive_walk;
 use crate::download::{self, Curl};
 use crate::dupes;
+use crate::games::engine_run;
 use crate::json::Value;
 use crate::media_prep;
+use crate::model_files;
 use crate::model_scan::{parse_folders, scan};
 use crate::protocol::{error_body, Request};
 use crate::routing::{error_json, Endpoint, Reply};
@@ -83,6 +85,24 @@ fn start(body: &[u8], app: Option<&Path>) -> (u16, String) {
             },
             Err(message) => return (400, error_body(message)),
         },
+        // The app's delete and move of model files, after the user confirmed (docs/KESHERD.md, "Model files").
+        Some("models-delete") => match model_files::parse_delete(&body, app) {
+            Ok(job) => RUNS.start("models-delete", move |_| model_files::delete(&job)),
+            Err(message) => return (400, error_body(message)),
+        },
+        Some("models-move") => match model_files::parse_move(&body, app) {
+            Ok(job) => RUNS.start("models-move", move |control| model_files::run_move(&job, control)),
+            Err(message) => return (400, error_body(message)),
+        },
+        // An engine's editor with no window, found and called by kesherd itself (docs/KESHERD.md, "Game engines").
+        Some(kind @ ("godot-script" | "unreal-headless")) => {
+            let Some(app) = app.map(Path::to_path_buf) else { return (400, error_body("this kesherd has no app data folder")) };
+            let kind = if kind == "godot-script" { "godot-script" } else { "unreal-headless" };
+            match engine_run::parse(kind, &body) {
+                Ok(job) => RUNS.start(kind, move |control| Some(engine_run::run(&job, &app, &|| control.cancelled()))),
+                Err(message) => return (400, error_body(message)),
+            }
+        }
         // The voice programs and the voice engine's setup (docs/KESHERD.md, "The voice runs").
         Some(named) => {
             let Some(kind) = ["whisper", "voice-say", "system-voice", "voice-install"].into_iter().find(|k| *k == named) else {

@@ -880,9 +880,9 @@ The TLS set was the only approval the port really needed.
 | K69 | 1 | - | queued moves (D2) |
 | K70 | 1.5 | - | editor link (D5): a level, its meshes, live Godot; scene writes (D2) |
 | K71 | 1.5 | - | the C# server runs in kesherd (above). Left: the plugin conversion routes, `dotnet` check and install |
-| K72 | 4.5 | - | the own model folders' scan of the list runs in kesherd; move jobs (D5) |
+| K72 | 1.5 | - | move and delete built ("Model files"), and the own model folders' scan of the list; left: the list and folder routes (live state) |
 | K73 | 2 | - | processor and light switches moved (D3); programs (D5) |
-| K74 | 5 | - (transfer stays TS) | download list in memory (D5) |
+| K74 | 1 | - | list and transfer built ("The download list"); left: ranged Repair, a check on Windows |
 | K75 | 4 | - | install jobs (D5) |
 | K76 | 3 | - | ComfyUI jobs (D5) |
 | K77 | 3 | - (cloud STT stays TS) | voice programs (D5) |
@@ -925,7 +925,7 @@ The TLS set was the only approval the port really needed.
 | K136 | 1 | TLS (downloads) | download jobs (D5) |
 | K137 | 1.5 | - | which editors run is read by kesherd on Windows; asking Unity and the queue's sync (running Unity, D5) and the live window. The graph operations, saved copies and the queue with Unity closed are built (`games/vs_ops.rs`, `games/unity_graphs.rs`), not yet used by the app |
 | K139 | 1 | - | unity-fast.ts's warm editor and link: a running program (D5). Its other parts and unity-hub.ts are built (`games/unity_fast.rs`, `games/unity_hub.rs`), not yet used by the app |
-| K141 | 0.5 | - | play: a headless test run is a program (D5). The page's changes with the editor closed (queue, undo, redo) are built in `games/unreal_pages.rs`, not yet used by the app |
+| K141 | 0.5 | - | play: the headless test run is in kesherd (24.12, "Game engines"). The page's changes with the editor closed (queue, undo, redo) are built in `games/unreal_pages.rs`, not yet used by the app |
 
 **K137, K139, K141 (24.12): what stays and why.** What is left of each starts or talks to a program that stays
 running: the Unity CLI and the queue's sync (K137), the warm batch editor and its loopback link (`unity-fast.ts`,
@@ -1418,6 +1418,21 @@ editors (one server per project, the one `initialize`, the 10-minute idle stop):
   Windows or with a real csharp-ls.
 - **Left in the app:** the page's WebSocket, `GET /api/lsp/csharp` (asks `dotnet`) and the install.
 
+## Game engines: finding and headless runs (K64, K65, 24.12)
+Behind `kesherd.enabled`; on anything but an answer the app does the work itself.
+- **Finding** (`GET /v1/game-engines?engine=`, `games/engine_find.rs`, `kesherd-engines.ts`): Godot and Unreal are asked
+  of kesherd; Unreal only on Windows and only while the user pointed to no folder of their own. Unity's list is served
+  but the app still looks itself (`findUnityEditors` answers at once). Checked on made-up install trees
+  (`tests/games_engine_find.rs`, `kesherd-engines.test.ts`).
+- **Headless runs** (`POST /v1/runs`, `games/engine_run.rs`, `games/headless.rs`): `godot-script` (godot_run_script)
+  and `unreal-headless` (graph commands and play tests with Unreal closed). The app asks only after its own approval or
+  the person's tap, and after its check that no editor has the project open. The request names a project under an
+  allowed folder; kesherd finds the editor and builds the command line, with no shell and without its token. The app
+  runs it itself only when kesherd says nothing was started; a run that was lost is a failed one, never run twice.
+  Unreal runs were not tried against a real engine (no Windows here): the commands are tested on made-up trees.
+- **Still in the app:** godot_new_project and godot_capture (they write files the request would have to name), Unity's
+  warm batch editor and Play Mode test (a program that stays running), Unreal Python, builds and packaging.
+
 ## Chat turns (D5 stage D, 24.12): the loop in kesherd, everything else in the app
 
 **The owner approved all of D5 on 24.12.** The first slice of the running chats: a turn with a model server on this
@@ -1459,12 +1474,33 @@ run in kesherd (`turns/`, `agent/run.rs`), behind `kesherd.enabled` (off by defa
   without kesherd: events, messages, request bodies, tools run, gate waits and approval cards are equal. For a cloud
   connection also with secrets in the chat: what kesherd sends is what the app would, and the secret never leaves.
 
+## The download list (K74, D5; 24.12)
+With `kesherd.enabled` on, kesherd owns the app's download list (`kesher-core::queue`, `POST /v1/downloads`): the order,
+the states and `downloads.json`, pause, resume (`.part`), range parts (`.part.json`, the app's format), the shared speed
+limit, slowing or pausing while the PC is busy, the hash check and Repair. The app is its client
+(`kesherd-downloads.ts`, the same methods as before).
+- **Fetched by kesherd** (over `rustls`, `net::https`): a catalog address into one of the model folders, only where the
+  guard lets the `download` run write, and only when no file is there. The Hugging Face token is kept in memory and sent
+  to `huggingface.co` only.
+- **Fetched by the app, still in kesherd's list:** everything else (engines, other folders, other addresses such as
+  CivitAI). kesherd says which to fetch and at what speed; the app reports how it goes.
+- **One writer:** a system lock (`<app>/kesherd/downloads.lock`) is held with the list. An app that does not follow for
+  20 s loses it: kesherd stops every transfer, saves and lets go. The app takes the list back itself only after that
+  (25 s without an answer, or a refused `take` for that long).
+- **Fallback:** off, not running or refused: the app's own queue, as before. The file is the same both ways.
+- **Differences:** Repair of a file kesherd fetched downloads it whole (no ranges of holes). No system proxy.
+
+## Model files (K72, D5; 24.12)
+With `kesherd.enabled` on, the delete and the move of model files run in kesherd (`model_files.rs`, the runs
+`models-delete` and `models-move`), after the app's own checks and the user's confirmation. kesherd takes only a model
+file inside the app's models folder, or one of the folders `config.json` lists; it never writes over a different file
+(the app's move did on one drive) and leaves a key or password file where it is. Refused: the app does it as before.
+Once a move started it is not run again by the app. The list and the other folders' routes stay in TypeScript.
+
 ## K74, K43, K69, K100: what is left was looked at, not moved (24.12)
 The category 16 rows that wait for neither TLS nor more of D5 than downloads. Nothing was built.
-- **K74, downloads:** the queue and its list live in `DownloadManager`. Requests with a Hugging Face token, resuming, a
-  speed limit and files in parts stay in TypeScript, so kesherd cannot be the one owner of the queue, and a second
-  copy could disagree with it. The transfer itself already has its run ("The download run"). The other routes ask the
-  hub (HTTPS), the engines or the hardware, or are one `statfs` or one setting.
+- **K74, downloads:** the queue moved ("The download list" above). The other routes of the row ask the hub (HTTPS), the
+  engines or the hardware, or are one `statfs` or one setting.
 - **K43, a chat's files:** the reads are moved. Uploads and writes go into a folder the app, its agent and its
   programs write too. Measured: a 256 MB upload in 16 MB pieces (`saveUploadPiece`), 970 ms, longest event-loop stall
   27 ms, so a move gains nothing and adds a second write path into the user's files.

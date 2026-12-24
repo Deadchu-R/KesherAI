@@ -132,6 +132,11 @@ export class UnrealBridge {
   private lastProject?: string;
   /** Its .uproject (for the headless editor). */
   private lastProjectFile?: string;
+  /**
+   * kesherd's run of the headless editor, when it is on ({@link import("./kesherd-engines.js").engineRunInKesherd});
+   * undefined from it: the app starts the editor itself. The request file is written before either.
+   */
+  engineRun?: (projectFile: string, mode: "bridge" | "play") => Promise<{ code: number; out: string } | undefined>;
   /** Runs commands in a headless editor (UnrealEditor-Cmd -run=KesherBridge); set by the server. */
   private headless?: (projectFile: string, commands: Array<Record<string, unknown>>) => Promise<HeadlessAnswer[]>;
   /** One headless editor at a time. */

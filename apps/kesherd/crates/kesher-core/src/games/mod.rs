@@ -14,9 +14,14 @@
 //! [`unity_graphs`] keeps those copies and their waiting changes with Unity closed (K137, in part),
 //! [`uasset`] reads Unreal package headers (K-G5) and [`unity_scene`] text scenes (K-G6; placed prefabs are expanded by
 //! [`unity_prefabs`]).
+//! [`engine_find`] lists the editors installed here and [`headless`] runs one with no window, as
+//! [`engine_run`] asks (K64, K65).
 
 pub mod bp_ops;
+pub mod engine_find;
+pub mod engine_run;
 pub mod godot;
+pub mod headless;
 pub mod mesh;
 pub mod mesh_a;
 pub mod mesh_b;

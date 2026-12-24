@@ -254,11 +254,12 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
    *
    * @param req - What to download.
    * @param paused - Start it paused (a restored job the user had paused); {@link retry} resumes it.
+   * @param id - The job's id, when another holder of the list already named it.
    * @returns A snapshot of the new job.
    */
-  enqueue(req: DownloadRequest, paused = false): DownloadJob {
+  enqueue(req: DownloadRequest, paused = false, id: string = randomUUID()): DownloadJob {
     const job: DownloadJob = {
-      id: randomUUID(),
+      id,
       label: req.label ?? req.dest,
       url: req.url,
       dest: req.dest,
@@ -297,12 +298,13 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
     const rows = (saved as { jobs?: unknown })?.jobs;
     if (!Array.isArray(rows)) return 0;
     let n = 0;
-    for (const r of rows.slice(0, 200) as Array<{ req?: unknown; status?: string }>) {
+    for (const r of rows.slice(0, 200) as Array<{ id?: unknown; req?: unknown; status?: string }>) {
       const req = cleanRestoredRequest(r?.req);
       if (!req) continue;
       if ([...this.jobs.values()].some((e) => e.req.dest === req.dest && !["done", "failed", "cancelled"].includes(e.job.status))) continue;
       const headers = this.headersFor(req);
-      this.enqueue({ ...req, ...(headers ? { headers } : {}) }, r.status === "paused" || r.status === "cancelled");
+      const id = typeof r.id === "string" && /^[A-Za-z0-9-]{1,64}$/.test(r.id) && !this.jobs.has(r.id) ? r.id : undefined;
+      this.enqueue({ ...req, ...(headers ? { headers } : {}) }, r.status === "paused" || r.status === "cancelled", id);
       n++;
     }
     this.pump();
@@ -335,7 +337,7 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
       .filter((e) => ["queued", "downloading", "paused", "cancelled"].includes(e.job.status) && !e.job.repairing)
       .map((e) => {
         const { headers: _headers, ...req } = e.req;
-        return { req, status: e.job.status === "downloading" ? "queued" : e.job.status };
+        return { id: e.job.id, req, status: e.job.status === "downloading" ? "queued" : e.job.status };
       });
     try {
       await mkdir(dirname(file), { recursive: true });
