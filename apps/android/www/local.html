@@ -249,7 +249,7 @@
   /* The bottom bar, like the remote's. */
   .app-tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; height: calc(64px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); border-top: 1px solid var(--border); background: var(--bg); }
   .app-tabs button { min-height: 0; border: 0; border-radius: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 11px; color: var(--muted); padding: 0; }
-  .app-tabs button[aria-current] { color: var(--text); }
+  .app-tabs button[aria-current] { color: var(--accent); }
   .app-tabs button[aria-current] svg { stroke: var(--accent); }
   .app-tabs button .i { font-size: 19px; }
   /* Press, slide across the bar (the button under the finger lights up), and only lifting chooses, like Apple's tab bars. */
@@ -282,6 +282,7 @@
   .about-sub { margin: 0 0 6px; font-size: 14px; color: var(--muted); }
   body.has-tabs main { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
 </style>
+<link rel="stylesheet" href="phone-shell.css" />
 </head>
 <body class="kd-has-header">
   <header>
@@ -295,6 +296,7 @@
     </div>
     <button type="button" id="modelSwitch" class="model-switch" hidden><span class="ms-top"><span id="modelName"></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><small id="modelWhere"></small></button>
     <button class="icon" id="newChat" type="button" aria-label="New chat" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></button>
+    <span class="pill head-pill" id="headPill" hidden></span>
     <button class="icon" id="menu" type="button" aria-label="Menu" hidden>☰</button>
   </header>
 
@@ -325,6 +327,8 @@
       <button type="submit" class="primary" aria-label="Send">↑</button>
     </form>
   </main>
+
+  <main id="moreView" hidden></main>
 
   <main id="toolsView" hidden>
     <div id="toolList"></div>
@@ -480,6 +484,7 @@
 
 <script type="module">
 
+  import { renderMore } from "./phone-more.js";
   const $ = (id) => document.getElementById(id);
   const lang = localStorage.getItem("lang") || (navigator.language.startsWith("he") ? "he" : "en");
   const he = lang === "he";
@@ -680,31 +685,56 @@
     document.querySelectorAll("#cats [data-tab]").forEach((b) => { if (b.dataset.tab in on) b.hidden = !on[b.dataset.tab]; });
     document.querySelectorAll("#appTabs [data-part]").forEach((b) => (b.hidden = !on[b.dataset.part]));
   }
-  const PAGES = ["homeView", "toolsView", "settingsView", "modelsView", "chatView", "chatsView"];
-  /** Shows one of the app's pages, with the bottom bar on the top-level ones. */
+  const PAGES = ["homeView", "moreView", "toolsView", "settingsView", "modelsView", "chatView", "chatsView"];
+  /** Which tab of the bottom bar a page belongs to, and whether it is one of the four tab screens. */
+  function tabOf(name) {
+    const cat = name === "modelsView" ? $("modelsView").dataset.tab : "";
+    if (name === "homeView") return { go: "home", top: true };
+    if (name === "chatsView") return { go: "chats", top: true };
+    if (name === "moreView") return { go: "more", top: true };
+    if (name === "modelsView" && cat !== "study" && cat !== "health") return { go: "phone", top: true };
+    return { go: name === "chatView" ? "" : "more", top: false };
+  }
+  /** Shows one of the app's pages, with the bottom bar on every page but a chat. */
   function showPage(name, title) {
     for (const id of PAGES) $(id).hidden = id !== name;
-    const top = name === "homeView" || name === "toolsView" || name === "settingsView" || name === "chatsView";
+    const { go, top } = tabOf(name);
     $("appTabs").hidden = name === "chatView";
     document.body.classList.toggle("has-tabs", name !== "chatView");
+    document.body.classList.toggle("top-page", top);
+    document.body.classList.toggle("sub-page", !top && name !== "chatView");
     $("chatFoot").hidden = name !== "chatView";
     $("title").hidden = name === "chatView";
     $("title").textContent = title || (name === "homeView" ? "KesherAI" : T("בטלפון הזה", "On this phone"));
-    // Gone, not only unseen: on a narrow screen the home screen's title needs the room.
-    $("back").style.display = top && name === "homeView" ? "none" : "";
     // A chat's bar is menu, home, the model, new chat (the design doc's chat screen); the phone's Back still goes back.
+    $("back").style.display = "";
     $("back").hidden = name === "chatView";
-    $("homeBtn").style.display = name === "homeView" ? "none" : "";
+    $("homeBtn").style.display = "";
     $("whereBar").hidden = name === "chatView";
-    const go = { homeView: "new", toolsView: "tools", settingsView: "settings", chatsView: "chats" }[name] ?? (name === "modelsView" && $("modelsView").dataset.tab === "study" ? "study" : "");
+    $("headPill").hidden = true;
     document.querySelectorAll("#appTabs [data-go]").forEach((b) => (b.dataset.go === go ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   }
   /** One part (a category of the models page): its own screen. */
   function openPart(tab) {
     setCat(tab);
-    showPage("modelsView", PARTS.find((x) => x.tab === tab)?.name ?? T("מודלים בטלפון", "Models on the phone"));
+    showPage("modelsView", tab === "study" || tab === "health" ? PARTS.find((x) => x.tab === tab)?.name : undefined);
     if (tab === "study") drawStudy();
     if (tab === "health") drawHealth();
+  }
+  function showSettings() { drawSettings(); showPage("settingsView", T("הגדרות", "Settings")); }
+  function showMore() {
+    renderMore($("moreView"), {
+      T, he, getJson, parts: partsOn(),
+      version: () => (newer ? `v${newer.currentName}` : "›"),
+      checkUpdate: checkPhoneUpdate,
+      open: (screen) => {
+        if (screen === "tools") { drawTools(); return showPage("toolsView", T("כל הכלים", "All tools")); }
+        if (screen === "settings") return showSettings();
+        if (screen === "log") { showSettings(); return $("logToPc").scrollIntoView({ block: "center" }); }
+        openPart(screen);
+      },
+    });
+    showPage("moreView", T("עוד", "More"));
   }
   function drawHome() {
     const on = partsOn();
@@ -1047,10 +1077,13 @@
   document.querySelectorAll("#appTabs [data-go]").forEach((b) => (b.onclick = () => {
     const go = b.dataset.go;
     if (go === "chats") { drawChats(); return showPage("chatsView", T("צ׳אטים", "Chats")); }
-    if (go === "new") { drawHome(); return showPage("homeView"); }
-    if (go === "study") return openPart("study");
-    if (go === "tools") { drawTools(); return showPage("toolsView", T("כל הכלים", "All tools")); }
-    if (go === "settings") { drawSettings(); return showPage("settingsView", T("הגדרות", "Settings")); }
+    if (go === "home") { drawHome(); return showPage("homeView"); }
+    if (go === "phone") {
+      const cat = localStorage.getItem("kesherai-phone-cat");
+      const on = partsOn();
+      return openPart(["images", "voice", "api"].includes(cat) && on[cat] ? cat : "chat");
+    }
+    if (go === "more") return showMore();
   }));
   applyParts();
 
@@ -3195,7 +3228,11 @@
     if (!list.children.length) list.append(Object.assign(document.createElement("div"), { className: "grp", textContent: T("אין עוד מודלים. הורד מודל או חבר API.", "No other models yet. Download one or connect an API.") }));
   };
   // Back: from a chat to its models, from a part to the home screen.
-  $("back").onclick = () => { if (!$("chatView").hidden) { show("models"); renderList(); } else if (!$("homeView").hidden) location.href = "index.html?switch=1"; else { drawHome(); showPage("homeView"); } };
+  $("back").onclick = () => {
+    if (!$("chatView").hidden) { show("models"); renderList(); }
+    else if (document.body.classList.contains("sub-page")) showMore();
+    else { drawHome(); showPage("homeView"); }
+  };
 
   // Opened to the plain home screen: drawn now; the phone's model list (and its engine) loads behind it.
   {
@@ -3293,11 +3330,10 @@
     .catch((e) => { $("modelList").textContent = String(e.message || e); });
 </script>
 <nav class="app-tabs" id="appTabs" aria-label="Main" hidden>
-  <button type="button" data-go="chats"><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span data-he="צ׳אטים" data-en="Chats">צ׳אטים</span></button>
-  <button type="button" data-go="new"><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-he="חדש" data-en="New">חדש</span></button>
-  <button type="button" data-go="study" data-part="study"><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/></svg><span data-he="לימודים" data-en="Study">לימודים</span></button>
-  <button type="button" data-go="tools"><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span data-he="כלים" data-en="Tools">כלים</span></button>
-  <button type="button" data-go="settings"><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></svg><span data-he="הגדרות" data-en="Settings">הגדרות</span></button>
+  <button type="button" data-go="home"><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/></svg><span data-he="בית" data-en="Home">בית</span></button>
+  <button type="button" data-go="chats"><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span data-he="צ׳אט" data-en="Chat">צ׳אט</span></button>
+  <button type="button" data-go="phone"><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span data-he="בטלפון" data-en="On phone">בטלפון</span></button>
+  <button type="button" data-go="more"><svg class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span data-he="עוד" data-en="More">עוד</span></button>
 </nav>
 <script src="drawer.js"></script>
 <script src="applock.js"></script>

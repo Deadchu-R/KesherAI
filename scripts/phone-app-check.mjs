@@ -215,7 +215,12 @@ const serve = async (route) => {
 const click = (sel) => async (page) => { await page.locator(sel).first().click({ timeout: 3000 }); };
 const SCREENS = [
   { id: "home", url: "local.html" },
-  { id: "tools", url: "local.html", run: click('#appTabs [data-go="tools"]') },
+  { id: "more", url: "local.html", run: click('#appTabs [data-go="more"]') },
+  { id: "tools", url: "local.html", run: async (page, lang) => {
+    await click('#appTabs [data-go="more"]')(page);
+    await page.locator("#moreView button").filter({ hasText: lang === "he" ? "כל הכלים" : "All tools" }).click();
+  } },
+  { id: "on-phone", url: "local.html", run: click('#appTabs [data-go="phone"]') },
   { id: "settings", url: "local.html?tab=settings" },
   { id: "settings-all-shown", url: "local.html?tab=settings", run: async (page, lang) => {
     await page.evaluate(() => { for (const el of document.querySelectorAll("#settingsView [hidden]")) el.hidden = false; });
