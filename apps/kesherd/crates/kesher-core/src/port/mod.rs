@@ -106,7 +106,7 @@ pub(crate) fn inside_file(dir: &Path, rel: &str) -> Option<(PathBuf, fs::Metadat
         return None;
     }
     let real = fs::canonicalize(dir.join(rel)).ok()?;
-    if !real.starts_with(fs::canonicalize(dir).ok()?) {
+    if !real.starts_with(fs::canonicalize(dir).ok()?) || crate::guard::secret(&real) {
         return None;
     }
     let meta = fs::metadata(&real).ok()?;

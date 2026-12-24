@@ -1,0 +1,476 @@
+//! What a request may name (docs/KESHERD.md, "What a request may name"). The token proves who asks, not what may be
+//! read: kesherd itself decides that, before a route runs, from two things no request can change. Its own start gives
+//! the app's data folder (`--data-dir` / `KESHERD_DATA_DIR`), and the app writes [`ROOTS_FILE`] there, which kesherd only
+//! reads: the folders of its projects, chats, models and games. A request outside them is declined, so the app does the
+//! work itself with its own checks. No data folder, no file or a bad one: everything that takes a path is declined.
+//!
+//! [`RULES`] says for every route what in its request is a path; a route that is not listed is declined, and the tests
+//! fail until it is.
+
+use std::ffi::OsString;
+use std::fs;
+use std::io::{ErrorKind, Read};
+use std::path::{Component, Path, PathBuf};
+
+use crate::json::Value as Json;
+use crate::protocol::{self, Request};
+
+/// The file in the app's data folder that names what may be read, written by the app:
+/// `{"roots": [full paths], "sessions": [Claude Code's folders]}`. No route of kesherd writes it.
+pub const ROOTS_FILE: &str = "kesherd-roots.json";
+const MAX_ROOTS_FILE: u64 = 1024 * 1024;
+const MAX_ROOTS: usize = 2000;
+
+/// Where one path of a request is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Src {
+    /// A query value: a folder or a file.
+    Query(&'static str),
+    /// A percent-encoded header.
+    Header(&'static str),
+    /// A member of the JSON body; `.` goes into an object, `*` into every item of a list.
+    Body(&'static str),
+    /// A query value with one path a line.
+    Lines(&'static str),
+    /// A git work tree in the query: its repository's top folder must be allowed too.
+    Repo(&'static str),
+    /// Claude Code's folder in the query: only one of the file's `sessions`.
+    Sessions(&'static str),
+    /// A relative path (the query `1`) inside the project of the query `0`, or of `x-kesher-folder` when `0` is empty.
+    Inside(&'static str, &'static str),
+    /// `x-kesher-projects`: the home folders must be the real ones, the known projects allowed.
+    Found,
+    /// The body of `POST /v1/runs`, by its `kind`.
+    Run,
+}
+
+use Src::{Body, Found, Header, Inside, Lines, Query, Repo, Run, Sessions};
+
+const FOLDER: Src = Header("x-kesher-folder");
+const PROJECT: Src = Query("project");
+
+/// Every route and endpoint: method, path pattern and the paths its request names (none for most). `x-kesher-data` is
+/// checked on every request and is not listed. `GET /v1/pty` runs any program (only with `--allow-pty`), so a check of
+/// its folder would guard nothing.
+const RULES: &[(&str, &str, &[Src])] = &[
+    ("GET", "/v1/health", &[]),
+    ("GET", "/v1/version", &[]),
+    ("GET", "/v1/status", &[]),
+    ("GET", "/v1/events", &[]),
+    ("GET", "/v1/socket", &[]),
+    ("GET", "/v1/pty", &[]),
+    ("GET", "/v1/line-order", &[]),
+    ("POST", "/v1/line-order", &[]),
+    ("GET", "/v1/runs", &[]),
+    ("POST", "/v1/runs", &[Run]),
+    ("POST", "/v1/runs/cancel", &[]),
+    ("GET", "/v1/folder-search", &[Query("root")]),
+    ("GET", "/v1/code-search", &[Query("root")]),
+    ("GET", "/v1/code-intel", &[Query("root"), Query("under")]),
+    ("GET", "/v1/git-state", &[Repo("repo")]),
+    ("GET", "/v1/worktrees", &[Repo("repo"), Lines("roots")]),
+    ("GET", "/v1/chat-search", &[Query("dir")]),
+    ("GET", "/v1/log-patterns", &[Query("file")]),
+    ("GET", "/v1/claude-sessions", &[Sessions("dir")]),
+    ("GET", "/v1/sessions-usage", &[Sessions("dir")]),
+    ("GET", "/api/conversations/:id/files", &[FOLDER]),
+    ("GET", "/api/conversations/:id/files/download", &[FOLDER]),
+    ("GET", "/api/conversations/:id/files/preview", &[FOLDER]),
+    ("GET", "/api/games/checkpoints", &[FOLDER]),
+    ("GET", "/api/games/source/files", &[FOLDER]),
+    ("GET", "/api/games/search", &[FOLDER]),
+    ("GET", "/api/games/source/definition", &[FOLDER]),
+    ("GET", "/api/games/found", &[Found]),
+    ("GET", "/api/unity/scripts", &[FOLDER]),
+    ("GET", "/api/project-assets/list", &[FOLDER]),
+    ("GET", "/api/project-assets/prefab", &[FOLDER, Inside("", "path")]),
+    ("GET", "/api/unity/scene", &[PROJECT, Inside("project", "scene")]),
+    ("GET", "/api/unity/asset", &[PROJECT, Inside("project", "path")]),
+    ("GET", "/api/godot/scene", &[PROJECT]),
+    ("GET", "/api/godot/asset", &[PROJECT]),
+    ("GET", "/api/godot/scenes", &[PROJECT]),
+    ("GET", "/api/unity/scenes", &[PROJECT]),
+    ("GET", "/api/unreal/log", &[PROJECT]),
+    ("GET", "/api/unreal/source/files", &[PROJECT]),
+    ("GET", "/api/unreal/source/file", &[PROJECT]),
+    ("GET", "/api/unreal/levels", &[PROJECT]),
+    ("POST", "/api/bank/records", &[Body("dir")]),
+    ("POST", "/api/bank", &[Body("folders.*")]),
+    ("POST", "/api/design-proposals", &[Body("dir")]),
+    ("POST", "/api/checkpoints", &[Body("dir")]),
+    ("POST", "/api/ideas", &[Body("dir")]),
+    ("POST", "/api/skills", &[Body("roots.*")]),
+    ("POST", "/api/pc-health/sizes", &[Body("dirs.*.path")]),
+    ("POST", "/api/storage/clean/sizes", &[Body("dirs.*.path")]),
+    // Only compared with what a kept scan saved.
+    ("POST", "/api/pc-health/disk/growth", &[]),
+    // Only a key of the saved facts.
+    ("GET", "/api/project-facts", &[]),
+    // Stores and lists of the app's data folder, by name or id.
+    ("GET", "/api/canvases", &[]),
+    ("GET", "/api/canvases/:id", &[]),
+    ("GET", "/store/canvas/:id", &[]),
+    ("POST", "/store/canvas/:id", &[]),
+    ("DELETE", "/store/canvas/:id", &[]),
+    ("GET", "/api/chat-reports", &[]),
+    ("GET", "/store/design-proposal/:id", &[]),
+    ("POST", "/store/design-proposal/:id", &[]),
+    ("GET", "/api/docs", &[]),
+    ("GET", "/api/docs/:id", &[]),
+    ("GET", "/api/sheets", &[]),
+    ("GET", "/api/sheets/:id", &[]),
+    ("GET", "/api/decks", &[]),
+    ("GET", "/api/decks/:id", &[]),
+    ("GET", "/api/pages", &[]),
+    ("GET", "/api/pages/:id", &[]),
+    ("GET", "/api/history", &[]),
+    ("GET", "/api/history/changes", &[]),
+    ("GET", "/api/history/:kind/:id", &[]),
+    ("GET", "/store/doc/:id", &[]),
+    ("POST", "/store/doc/:id", &[]),
+    ("DELETE", "/store/doc/:id", &[]),
+    ("GET", "/store/sheet/:id", &[]),
+    ("POST", "/store/sheet/:id", &[]),
+    ("DELETE", "/store/sheet/:id", &[]),
+    ("GET", "/store/deck/:id", &[]),
+    ("POST", "/store/deck/:id", &[]),
+    ("DELETE", "/store/deck/:id", &[]),
+    ("GET", "/store/page/:id", &[]),
+    ("POST", "/store/page/:id", &[]),
+    ("DELETE", "/store/page/:id", &[]),
+    ("GET", "/store/idea/:id", &[]),
+    ("POST", "/store/idea/:id", &[]),
+    ("DELETE", "/store/idea/:id", &[]),
+    ("POST", "/api/journal/search", &[]),
+    ("POST", "/api/journal/search/days", &[]),
+    ("GET", "/api/mini-apps", &[]),
+    ("GET", "/api/mini-apps/:id/versions", &[]),
+    ("GET", "/api/phone/logs", &[]),
+    ("GET", "/api/phone/logs/:name", &[]),
+    ("GET", "/api/pipelines", &[]),
+    ("GET", "/api/pipelines/:id", &[]),
+    ("GET", "/api/plugins/:id/storage/:key", &[]),
+    ("GET", "/api/pc/power", &[]),
+    ("GET", "/api/pc/gpu-list", &[]),
+    ("GET", "/api/pc/gpu-counters", &[]),
+    ("GET", "/api/shares", &[]),
+    ("GET", "/api/conversations/:id/share", &[]),
+    ("GET", "/store/file/:name", &[]),
+    ("POST", "/store/file/:name", &[]),
+    ("GET", "/store/prompts", &[]),
+    ("POST", "/store/prompts", &[]),
+    ("DELETE", "/store/prompts/:id", &[]),
+    ("GET", "/api/study/prefs", &[]),
+    ("GET", "/api/study/grades", &[]),
+    ("GET", "/api/study/timetable", &[]),
+    ("GET", "/api/study/goal", &[]),
+    ("GET", "/api/study/recordings", &[]),
+    ("GET", "/store/task-inbox/tasks", &[]),
+    ("GET", "/store/task-inbox/tasks/:id", &[]),
+    ("GET", "/store/task-inbox/log-lines", &[]),
+    ("GET", "/api/training/datasets", &[]),
+    ("POST", "/api/usage", &[]),
+    // Settings: read from the data folder, or a patch the app applies itself.
+    ("GET", "/api/chat-bar", &[]),
+    ("PUT", "/api/chat-bar", &[]),
+    ("GET", "/api/web-filter", &[]),
+    ("PUT", "/api/web-filter", &[]),
+    ("GET", "/api/settings/keyboard", &[]),
+    ("GET", "/api/permissions", &[]),
+    ("GET", "/api/permissions/auto-review", &[]),
+    ("PUT", "/api/permissions/auto-review", &[]),
+    ("PUT", "/api/permissions/:index", &[]),
+    ("DELETE", "/api/permissions/:index", &[]),
+    ("GET", "/api/chat/debate", &[]),
+    ("PUT", "/api/chat/debate", &[]),
+    ("GET", "/api/chat/effort", &[]),
+    ("PUT", "/api/chat/effort", &[]),
+    ("GET", "/api/model-team", &[]),
+    ("PUT", "/api/model-team", &[]),
+    ("GET", "/api/settings", &[]),
+    ("PUT", "/api/settings", &[]),
+    ("GET", "/api/pins", &[]),
+    ("PUT", "/api/pins", &[]),
+    ("GET", "/api/shortcuts", &[]),
+    ("GET", "/api/text-helper/actions", &[]),
+    ("GET", "/api/self-work/folder", &[]),
+    ("GET", "/api/plugins/dev", &[]),
+    ("PUT", "/api/light-jobs", &[]),
+    ("PUT", "/api/model-router", &[]),
+    ("PUT", "/api/cpu-pool", &[]),
+    ("PUT", "/api/light-profile", &[]),
+    ("PUT", "/api/storage/data-drive", &[]),
+    ("PUT", "/api/remote/anywhere-mode", &[]),
+    ("PUT", "/api/remote/allow-funnel", &[]),
+    ("PUT", "/api/checkpoints", &[]),
+    ("PUT", "/api/claude-plugins/sandbox", &[]),
+    ("PUT", "/api/claude-plugins/auto-update", &[]),
+    ("PUT", "/api/plugins/:id", &[]),
+];
+
+/// The run kinds of `POST /v1/runs` and where their folders are. A drive walk's other drives and KesherAI folders are
+/// only left out or labelled, never walked.
+const RUNS: &[(&str, &[&str])] = &[
+    ("model-scan", &["folders.*.folder"]),
+    ("disk-index", &["root"]),
+    ("big-folders", &["roots.*.path"]),
+    ("dupes", &["folders.*"]),
+    ("storage-walk", &["folders.*.path"]),
+    ("drive-walk", &["drives.*.root"]),
+    // Writes into the app's own folders, see `may_download`.
+    ("download", &[]),
+];
+
+/// Folder names that hold keys, passwords or a browser's profile.
+const SECRET_FOLDERS: &[&str] = &[
+    ".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".password-store", "gcloud", "keychains", ".mozilla", ".thunderbird",
+    "google-chrome", "chromium", "microsoft-edge", "bravesoftware", "vivaldi", "opera software", "user data",
+];
+/// The same, told by two folders.
+const SECRET_PAIRS: &[(&str, &str)] = &[
+    (".config", "gh"),
+    ("google", "chrome"),
+    ("google", "chrome beta"),
+    ("google", "chrome sxs"),
+    ("microsoft", "edge"),
+    ("microsoft", "credentials"),
+    ("microsoft", "protect"),
+    ("microsoft", "vault"),
+    ("mozilla", "firefox"),
+    ("application support", "firefox"),
+];
+const SECRET_FILES: &[&str] = &[
+    ".netrc", "_netrc", ".npmrc", ".pypirc", ".git-credentials", ".env", ".dockercfg", "id_rsa", "id_dsa", "id_ecdsa", "id_ed25519",
+    "credentials", "credentials.json", ".credentials.json", ".claude.json", "mcp-auth.json", "mcp.json", ".mcp.json", "google-client.json",
+    "watch-tokens.json", "free-cloud.json", "hub-secret.txt", "server-key.sealed", "server-key.sealed.old", "secrets.json", "secrets.yaml",
+    "secrets.yml", "secrets.toml", "login data", "cookies", "cookies.sqlite", "cookies.txt", "logins.json", "key4.db", "local state", "web data",
+];
+const SECRET_ENDINGS: &[&str] = &[".pem", ".key", ".pfx", ".p12", ".ppk", ".kdbx", ".keystore", ".jks", ".env"];
+
+/// Whether a path names keys, passwords, tokens or a browser's profile: refused even inside an allowed folder. By names
+/// only, so give it a resolved path where a link could matter.
+pub fn secret(path: &Path) -> bool {
+    let names: Vec<String> = path
+        .components()
+        .filter_map(|c| match c {
+            Component::Normal(name) => Some(name.to_string_lossy().to_lowercase()),
+            _ => None,
+        })
+        .collect();
+    let Some(file) = names.last() else { return false };
+    names.iter().any(|n| SECRET_FOLDERS.contains(&n.as_str()))
+        || names.windows(2).any(|w| SECRET_PAIRS.iter().any(|(a, b)| w[0] == *a && w[1] == *b))
+        || SECRET_FILES.contains(&file.as_str())
+        || SECRET_ENDINGS.iter().any(|e| file.ends_with(e))
+        || file.starts_with(".env.")
+        // A repository's settings may hold a token in an address.
+        || (file == "config" && names.len() > 1 && names[names.len() - 2] == ".git")
+}
+
+/// A full path with no `..`; on Windows on a drive letter (no share or device, which even a look at would contact) and
+/// with no name Windows reads as another one.
+fn plain(path: &Path) -> bool {
+    if !path.is_absolute() || path.as_os_str().as_encoded_bytes().contains(&0) {
+        return false;
+    }
+    path.components().all(|part| match part {
+        Component::ParentDir => false,
+        #[cfg(windows)]
+        Component::Prefix(p) => matches!(p.kind(), std::path::Prefix::Disk(_) | std::path::Prefix::VerbatimDisk(_)),
+        #[cfg(windows)]
+        Component::Normal(name) => name.to_str().is_some_and(|n| !n.contains(':') && !n.ends_with(['.', ' '])),
+        _ => true,
+    })
+}
+
+/// The path with links, junctions and short names resolved. What does not exist yet is added to its resolved parent;
+/// `None` for a path that is not [`plain`], a link to nothing, or a folder that cannot be looked at.
+fn resolve(path: &Path) -> Option<PathBuf> {
+    if !plain(path) {
+        return None;
+    }
+    let mut base = path;
+    let mut missing: Vec<OsString> = Vec::new();
+    loop {
+        match fs::canonicalize(base) {
+            Ok(mut real) => {
+                real.extend(missing.iter().rev());
+                return Some(real);
+            }
+            Err(e) if e.kind() == ErrorKind::NotFound && fs::symlink_metadata(base).is_err() => {
+                missing.push(base.file_name()?.to_os_string());
+                base = base.parent()?;
+            }
+            Err(_) => return None,
+        }
+    }
+}
+
+fn home() -> Option<PathBuf> {
+    let name = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
+    std::env::var_os(name).map(PathBuf::from).and_then(|p| resolve(&p))
+}
+
+/// The checks of one request.
+struct Guard {
+    app: Option<PathBuf>,
+    roots: Vec<PathBuf>,
+    sessions: Vec<PathBuf>,
+}
+
+impl Guard {
+    /// Reads the roots file now, so a project the user just added counts at once.
+    fn load(app: Option<&Path>) -> Guard {
+        let app = app.and_then(resolve);
+        let (mut roots, mut sessions) = (Vec::new(), Vec::new());
+        if let (Some(app), Some(home)) = (&app, home()) {
+            let mut text = String::new();
+            let read = fs::File::open(app.join(ROOTS_FILE)).and_then(|f| f.take(MAX_ROOTS_FILE + 1).read_to_string(&mut text));
+            let file = read.ok().filter(|&n| n as u64 <= MAX_ROOTS_FILE).and_then(|_| Json::parse(&text));
+            // Never a drive's or the system's root, the home folder or one above it, or one that holds the app's data.
+            let valid = |p: &PathBuf| p.parent().is_some() && !home.starts_with(p) && !app.starts_with(p) && !secret(p) && p.exists();
+            let list = |key: &str| match file.as_ref().and_then(|f| f.get(key)) {
+                Some(Json::Arr(items)) => items.iter().take(MAX_ROOTS).filter_map(|v| resolve(Path::new(v.as_str()?))).filter(&valid).collect(),
+                _ => Vec::new(),
+            };
+            roots = list("roots");
+            sessions = list("sessions");
+        }
+        Guard { app, roots, sessions }
+    }
+
+    /// Whether a resolved path is the app's own: a file directly in its data folder (settings, keys, this module's roots
+    /// file) or kesherd's own folder there.
+    fn own(&self, real: &Path) -> bool {
+        self.app.as_ref().is_some_and(|app| (real.parent() == Some(app) && !real.is_dir()) || real.starts_with(app.join("kesherd")))
+    }
+
+    /// Whether a resolved path is under an allowed folder and holds no secret.
+    fn inside(&self, real: &Path) -> bool {
+        !secret(real) && !self.own(real) && self.roots.iter().any(|root| real.starts_with(root))
+    }
+
+    fn allows(&self, path: &Path) -> bool {
+        resolve(path).is_some_and(|real| self.inside(&real))
+    }
+
+    fn text_allowed(&self, value: Option<&str>) -> bool {
+        value.is_some_and(|v| self.allows(Path::new(v)))
+    }
+
+    /// A repository: the folder, and the top folder git would read from it.
+    fn repo(&self, path: &str) -> bool {
+        let Some(real) = resolve(Path::new(path)).filter(|r| self.inside(r)) else { return false };
+        real.ancestors().find(|a| a.join(".git").exists()).is_none_or(|top| self.inside(top))
+    }
+
+    fn body(&self, body: &Json, at: &str) -> bool {
+        let (key, rest) = at.split_once('.').map_or((at, None), |(k, r)| (k, Some(r)));
+        let each = |value: &Json| match rest {
+            Some(rest) => self.body(value, rest),
+            None => self.text_allowed(value.as_str()),
+        };
+        if key == "*" {
+            return matches!(body, Json::Arr(items) if items.iter().all(each));
+        }
+        // An absent member is the route's to refuse.
+        body.get(key).is_none_or(each)
+    }
+
+    /// `x-kesher-projects`: the lists kesherd reads are the ones under the real home folders, and every project the app
+    /// names is allowed.
+    fn found(&self, head: &Request) -> bool {
+        let Some(sent) = header(head, "x-kesher-projects").and_then(|t| Json::parse(&t)) else { return false };
+        let same = |value: &Json, real: Option<PathBuf>| value.as_str().and_then(|v| resolve(Path::new(v))).is_some_and(|v| Some(v) == real);
+        let app_data = std::env::var_os("APPDATA").map(PathBuf::from).and_then(|p| resolve(&p));
+        !self.roots.is_empty()
+            && sent.get("home").is_some_and(|v| same(v, home()))
+            && sent.get("appData").is_none_or(|v| same(v, app_data))
+            && sent.get("unrealFile").is_none_or(|v| self.text_allowed(v.as_str()))
+            && self.body(&sent, "unity.*")
+            && self.body(&sent, "godot.*")
+    }
+
+    /// A download never writes the roots file, by its name or a short one Windows gives it. Where else it may land is
+    /// `download`'s own check.
+    fn may_download(body: &Json) -> bool {
+        let path = body.get("path").and_then(Json::as_str).unwrap_or_default().to_ascii_lowercase();
+        !path.contains(ROOTS_FILE) && !path.contains('~')
+    }
+
+    fn check(&self, src: Src, head: &Request, body: &[u8]) -> bool {
+        let all = |name: &str| head.query_values(name);
+        let json = || std::str::from_utf8(body).ok().and_then(Json::parse);
+        match src {
+            Query(name) => all(name).is_some_and(|v| v.iter().all(|v| v.is_empty() || self.text_allowed(Some(v)))),
+            Lines(name) => all(name).is_some_and(|v| v.iter().flat_map(|v| v.split('\n')).all(|line| line.is_empty() || self.text_allowed(Some(line)))),
+            Repo(name) => all(name).is_some_and(|v| v.iter().all(|v| self.repo(v))),
+            Sessions(name) => all(name).is_some_and(|v| {
+                v.iter().all(|v| resolve(&Path::new(v).join("projects")).is_some_and(|real| !secret(&real) && self.sessions.iter().any(|s| real.starts_with(s))))
+            }),
+            Header(name) => head.header(name).is_none() || self.text_allowed(header(head, name).as_deref()),
+            Inside(project, name) => {
+                let project = if project.is_empty() { header(head, "x-kesher-folder") } else { head.query_value(project) };
+                let Some(rel) = head.query_value(name) else { return true };
+                let Some(dir) = project.and_then(|p| resolve(Path::new(&p))) else { return false };
+                let rel = rel.replace('\\', "/");
+                rel.split('/').all(|part| !matches!(part, "" | "." | "..") && !part.contains(':')) && resolve(&dir.join(rel)).is_some_and(|real| real.starts_with(&dir) && self.inside(&real))
+            }
+            Body(at) => json().is_none_or(|b| self.body(&b, at)),
+            Found => self.found(head),
+            Run => {
+                let Some(body) = json() else { return true };
+                let kind = body.get("kind").and_then(Json::as_str);
+                let Some((name, folders)) = RUNS.iter().find(|(name, _)| kind == Some(name)) else { return false };
+                if *name == "download" {
+                    Self::may_download(&body)
+                } else {
+                    folders.iter().all(|at| self.body(&body, at))
+                }
+            }
+        }
+    }
+}
+
+/// A header's value, percent-decoded.
+fn header(head: &Request, name: &str) -> Option<String> {
+    head.header(name).and_then(|v| protocol::form_decode(&v.replace('+', "%2B")))
+}
+
+/// Whether `pattern` (`:name` matches any one segment) fits `path`.
+fn fits(pattern: &str, path: &str) -> bool {
+    let mut got = path.split('/');
+    pattern.split('/').all(|want| got.next().is_some_and(|g| want == g || (want.starts_with(':') && !g.is_empty()))) && got.next().is_none()
+}
+
+/// The rule of a request: of the patterns that fit, the one with the fewest `:name` segments, as the router picks.
+fn rule(method: &str, path: &str) -> Option<&'static [Src]> {
+    let fitting = RULES.iter().filter(|(m, pattern, _)| *m == method && fits(pattern, path));
+    fitting.min_by_key(|(_, pattern, _)| pattern.matches(':').count()).map(|(_, _, src)| *src)
+}
+
+/// Whether a request that passed the token may run: `app` is the app's data folder from kesherd's own start.
+pub(crate) fn permits(head: &Request, body: &[u8], app: Option<&Path>) -> bool {
+    // The web files' folder comes from the command line, and they check their own paths.
+    if head.path.starts_with(crate::web_files::PREFIX) {
+        return true;
+    }
+    let Some(sources) = rule(&head.method, &head.path) else { return false };
+    let data = head.header(crate::api::DATA_HEADER);
+    if data.is_none() && sources.is_empty() {
+        return true;
+    }
+    let guard = Guard::load(app);
+    // The data folder a request names is the app's own or nothing.
+    if data.is_some() {
+        let named = header(head, crate::api::DATA_HEADER).and_then(|d| resolve(Path::new(&d)));
+        if named.is_none() || named != guard.app {
+            return false;
+        }
+    }
+    sources.iter().all(|src| guard.check(*src, head, body))
+}
+
+#[cfg(test)]
+#[path = "guard_tests.rs"]
+mod tests;

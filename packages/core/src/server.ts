@@ -103,6 +103,7 @@ import { saveHubDiag } from "./hub-diag.js";
 import { HubClient } from "./hub-client.js";
 import { TasksSync } from "./tasks-sync.js";
 import { buildAutonomy, buildTaskInbox, inboxHelpers } from "./server/build-inbox.js";
+import { keepKesherdRoots } from "./kesherd-roots.js";
 import { resolveWorktreesDir, setWorktreesRoot } from "./session-worktrees.js";
 import { buildWatchdog } from "./server/build-watchdog.js";
 import { buildCpuModels } from "./server/build-cpu-pool.js";
@@ -2026,6 +2027,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     claudeUsage.stop();
   });
   app.addHook("onClose", async () => pcAlive.stop());
+  const stopKesherdRoots = keepKesherdRoots(services);
+  app.addHook("onClose", async () => stopKesherdRoots());
   app.addHook("onClose", async () => services.cpuModels?.stop());
   app.addHook("onClose", async () => dispatchEngine.stop());
   app.addHook("onClose", async () => taskInbox.flushCommits().catch(() => undefined));

@@ -136,7 +136,7 @@ fn levels(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
 /// The file, only when it really is inside the folder.
 fn inside(dir: &Path, file: &Path) -> Option<PathBuf> {
     let real = fs::canonicalize(file).ok()?;
-    real.starts_with(fs::canonicalize(dir).ok()?).then_some(real)
+    (real.starts_with(fs::canonicalize(dir).ok()?) && !crate::guard::secret(&real)).then_some(real)
 }
 
 fn source_name(name: &str) -> bool {

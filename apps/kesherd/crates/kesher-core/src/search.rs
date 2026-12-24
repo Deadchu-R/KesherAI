@@ -148,6 +148,9 @@ pub fn search_folder(request: &SearchRequest, deadline: Instant) -> Result<Vec<S
             continue;
         }
         seen += 1;
+        if crate::guard::secret(&full) {
+            continue;
+        }
         let Some(text) = read_text(&full) else { continue };
         for (i, line) in text.split('\n').enumerate() {
             if line.to_lowercase().contains(&needle) {

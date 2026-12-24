@@ -475,6 +475,16 @@ Read-only, asked only while `kesherd.enabled` is on; the app walks whatever is n
   app's event loop. The app still finds the drive in its index and keeps the snapshots. Declined on Windows when a path
   has a capital letter beyond ASCII. Identity test: `packages/core/src/kesherd-disk-growth.test.ts`.
 
+## What a request may name (`guard.rs`)
+The token says who asks, not what may be read. Before a route runs, every folder or file its request names must be
+under a root that the app wrote to `<app data>/kesherd-roots.json` (`packages/core/src/kesherd-roots.ts`, rewritten
+every 30 s while `kesherd.enabled` is on; no route of kesherd writes it). `x-kesher-data` must be the data folder kesherd
+was started with. Links, junctions and `..` are resolved first; keys, tokens and browser profiles are refused inside a
+root too; a drive's root, the home folder or above, and the data folder itself are never roots. Anything else is answered
+503 and the app does it itself. No data folder (a kesherd started by hand without `--data-dir`) or no file: every path
+is declined. A new route or run kind needs its line in `guard::RULES` / `RUNS`; a test fails until it has one.
+Whole-drive and user-folder scans are outside the roots, so the app does those itself.
+
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
 1 s up to 60 s), given up on after a crash loop, left alone after a clean exit. `/v1/status` then shows its real

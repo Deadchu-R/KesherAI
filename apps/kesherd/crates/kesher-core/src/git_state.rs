@@ -101,6 +101,10 @@ pub fn git_state(repo: &Path, deadline: Instant) -> Result<GitState, ListError> 
         let join = |t: thread::ScopedJoinHandle<'_, Result<String, ListError>>| t.join().unwrap_or(Err(ListError::Unreadable));
         (join(numstat), join(remote), head)
     });
+    // An address with a password in it is a secret: the app reads this repository itself.
+    if remote.as_ref().is_ok_and(|r| r.split_once("://").and_then(|(_, rest)| rest.split('/').next()?.rsplit_once('@')).is_some_and(|(user, _)| user.contains(':'))) {
+        return Err(ListError::Unreadable);
+    }
     let untracked = count_new(repo, untracked_paths(&status), deadline)?;
     Ok(GitState { status, numstat: optional(numstat)?, remote: optional(remote)?, head: optional(head)?, untracked })
 }

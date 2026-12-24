@@ -348,8 +348,15 @@ pub fn index_project(root: &Path, under: &Path) -> Vec<Indexed> {
     files.into_iter().filter_map(|f| indexed(root, &f)).take(MAX_INDEXED).collect()
 }
 
+/// A file that holds keys, or a link that leads out of the project, is not read.
+fn readable(root: &Path, f: &Path) -> bool {
+    !crate::guard::secret(f)
+        && (!f.symlink_metadata().is_ok_and(|m| m.is_symlink())
+            || fs::canonicalize(f).ok().zip(fs::canonicalize(root).ok()).is_some_and(|(real, root)| real.starts_with(root) && !crate::guard::secret(&real)))
+}
+
 fn indexed(root: &Path, f: &Path) -> Option<Indexed> {
-    if generated(&f.to_string_lossy()) || !f.metadata().is_ok_and(|m| m.len() <= 400_000) {
+    if !readable(root, f) || generated(&f.to_string_lossy()) || !f.metadata().is_ok_and(|m| m.len() <= 400_000) {
         return None;
     }
     let text = String::from_utf8_lossy(&fs::read(f).unwrap_or_default()).into_owned();

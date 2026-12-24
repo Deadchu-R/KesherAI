@@ -54,6 +54,7 @@ pub mod git_panel;
 mod endpoints;
 pub mod games;
 pub mod git_state;
+pub mod guard;
 pub mod launcher;
 pub mod leak_guard;
 pub mod line_order;

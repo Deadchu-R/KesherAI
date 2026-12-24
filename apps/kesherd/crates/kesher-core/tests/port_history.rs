@@ -28,7 +28,9 @@ fn the_history_routes_answer_as_the_app_does() {
     std::fs::create_dir_all(&dir).unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = listener.local_addr().unwrap();
-    std::thread::spawn(move || kesher_core::serve(listener, Arc::from(TOKEN), Duration::from_secs(15)));
+    // The data folder comes from kesherd's own start: a request may name only that one.
+    let status = Arc::new(kesher_core::ServiceStatus::default().app_dir(dir.clone()));
+    std::thread::spawn(move || kesher_core::serve_with(listener, Arc::from(TOKEN), Duration::from_secs(15), status));
     let data = dir.display().to_string().replace('%', "%25").replace(' ', "%20");
     let auth = format!("Authorization: Bearer {TOKEN}\r\n");
     let with = format!("{auth}x-kesher-data: {data}\r\n");

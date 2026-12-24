@@ -27,7 +27,9 @@ fn the_store_routes_answer_as_the_app_does() {
     }
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = listener.local_addr().unwrap();
-    std::thread::spawn(move || kesher_core::serve(listener, Arc::from(TOKEN), Duration::from_secs(15)));
+    // The data folder comes from kesherd's own start: a request may name only that one.
+    let status = Arc::new(kesher_core::ServiceStatus::default().app_dir(dir.clone()));
+    std::thread::spawn(move || kesher_core::serve_with(listener, Arc::from(TOKEN), Duration::from_secs(15), status));
     let auth = format!("Authorization: Bearer {TOKEN}\r\n");
     let with = format!("{auth}x-kesher-data: {}\r\n", dir.display().to_string().replace('%', "%25").replace(' ', "%20"));
     let put = |path: &str, text: &str| std::fs::write(dir.join(path), text).unwrap();
@@ -80,4 +82,36 @@ fn the_store_routes_answer_as_the_app_does() {
     assert_eq!(get(at, "/api/docs/a", "").0, 401);
     assert_eq!(get(at, "/api/docs/a", &format!("{with}Origin: http://127.0.0.1\r\n")).0, 403);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Over the wire: what a request names is checked whatever the token, and the app is left to answer.
+#[test]
+fn a_path_outside_the_roots_is_left_to_the_app() {
+    let top = std::env::temp_dir().join(format!("kesher-guard-wire-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&top);
+    let (app, project, outside) = (top.join("app"), top.join("project"), top.join("outside"));
+    for folder in [&app, &project, &outside] {
+        std::fs::create_dir_all(folder).unwrap();
+        std::fs::write(folder.join("a.txt"), "needle").unwrap();
+    }
+    std::fs::write(project.join(".env"), "needle=TOKEN").unwrap();
+    let text = |p: &std::path::Path| kesher_core::json::Value::text(p.to_str().unwrap()).write();
+    std::fs::write(app.join("kesherd-roots.json"), format!("{{\"roots\":[{}]}}", text(&project))).unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let at = listener.local_addr().unwrap();
+    let status = Arc::new(kesher_core::ServiceStatus::default().app_dir(app.clone()));
+    std::thread::spawn(move || kesher_core::serve_with(listener, Arc::from(TOKEN), Duration::from_secs(15), status));
+    let enc = |p: &std::path::Path| p.to_str().unwrap().bytes().map(|b| format!("%{b:02X}")).collect::<String>();
+    let auth = format!("Authorization: Bearer {TOKEN}\r\n");
+    let search = |root: &std::path::Path| get(at, &format!("/v1/folder-search?root={}&text=needle&limit=9", enc(root)), &auth);
+    let download = |folder: &std::path::Path, file: &str| get(at, &format!("/api/conversations/c/files/download?path={file}"), &format!("{auth}x-kesher-folder: {}\r\n", enc(folder)));
+
+    let (status, body) = search(&project);
+    assert_eq!(status, 200);
+    assert!(body.contains("a.txt") && !body.contains("TOKEN"), "{body}");
+    assert_eq!(download(&project, "a.txt"), (200, "needle".to_string()));
+    for (status, body) in [search(&outside), search(&top), search(&app), download(&outside, "a.txt"), download(&project, ".env"), download(&app, "kesherd-roots.json")] {
+        assert_eq!((status, body.as_str()), (503, r#"{"error":"left to the app"}"#));
+    }
+    std::fs::remove_dir_all(&top).unwrap();
 }

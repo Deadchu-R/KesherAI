@@ -8,6 +8,8 @@ use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use crate::api::Response;
+use crate::guard;
 use crate::launcher::LauncherStatus;
 use crate::web_files;
 use crate::protocol::{error_body, json_response, parse_request, status_json, MAX_CONNECTIONS, MAX_HEAD};
@@ -146,45 +148,63 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(5)));
     let mut early = Vec::new();
+    let mut head_of = None;
     let reply = match read_head(&mut stream).and_then(|(head, rest)| {
         early = rest;
         parse_request(&head)
     }) {
-        Ok(req) => match route(&req, token) {
-            // Only after the browser and token checks let it through to "no such endpoint".
-            Reply::Json(404, _) if req.method == "GET" && req.path.starts_with(web_files::PREFIX) && status.web.is_some() => {
-                Reply::stream(move |stream, _, status| {
-                    if let Some(root) = &status.web {
-                        web_files::send(stream, root, &req.path);
-                    }
-                })
-            }
-            reply => reply,
-        },
+        Ok(req) => {
+            let reply = match route(&req, token) {
+                // Only after the browser and token checks let it through to "no such endpoint".
+                Reply::Json(404, _) if req.method == "GET" && req.path.starts_with(web_files::PREFIX) && status.web.is_some() => {
+                    let path = req.path.clone();
+                    Reply::stream(move |stream, _, status| {
+                        if let Some(root) = &status.web {
+                            web_files::send(stream, root, &path);
+                        }
+                    })
+                }
+                reply => reply,
+            };
+            head_of = Some(req);
+            reply
+        }
         Err(_) => error_json(400, "bad request"),
     };
+    // What the request names must be allowed, whatever the token (`guard`).
+    let permitted = |body: &[u8]| head_of.as_ref().is_some_and(|head| guard::permits(head, body, status.app.as_deref()));
+    let left_to_app = || (503, Response::declined().body);
     match reply {
         Reply::Json(code, body) => {
             let _ = stream.write_all(json_response(code, &body).as_bytes());
         }
         Reply::Work(work) => {
-            let (code, body) = work(status);
+            let (code, body) = if permitted(&[]) { work(status) } else { left_to_app() };
             let _ = stream.write_all(json_response(code, &body).as_bytes());
         }
         Reply::Body(length, work) => {
             let (code, body) = match read_body(&mut stream, early, length) {
-                Some(body) => work(&body, status),
+                Some(body) if permitted(&body) => work(&body, status),
+                Some(_) => left_to_app(),
                 None => (400, error_body("the body did not arrive")),
             };
             let _ = stream.write_all(json_response(code, &body).as_bytes());
         }
         Reply::Answer(length, answer) => match read_body(&mut stream, early, length) {
-            Some(body) => answer(&body, &mut stream),
+            Some(body) if permitted(&body) => answer(&body, &mut stream),
+            Some(_) => {
+                let (code, body) = left_to_app();
+                let _ = stream.write_all(json_response(code, &body).as_bytes());
+            }
             None => {
                 let _ = stream.write_all(json_response(400, &error_body("the body did not arrive")).as_bytes());
             }
         },
-        Reply::Stream(take) => take(&mut stream, heartbeat, status),
+        Reply::Stream(take) if permitted(&[]) => take(&mut stream, heartbeat, status),
+        Reply::Stream(_) => {
+            let (code, body) = left_to_app();
+            let _ = stream.write_all(json_response(code, &body).as_bytes());
+        }
     }
 }
 

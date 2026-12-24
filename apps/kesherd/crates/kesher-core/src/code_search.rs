@@ -163,6 +163,9 @@ pub fn search_code(request: &CodeSearchRequest, deadline: Instant) -> Result<Vec
             continue;
         };
         let path = parts.join("/");
+        if crate::guard::secret(entry.path()) {
+            continue;
+        }
         if glob.as_ref().is_some_and(|g| !glob_matches(&mut names, g, &format!("{}{path}", request.prefix))) {
             continue;
         }
@@ -237,7 +240,7 @@ mod tests {
         t.write(".env", b"foo=1");
         assert_eq!(
             places(&t, "fo+", None, 100),
-            [".env:1:foo=1", "src/a.ts:1:const Foo = 1;", "src/a.ts:3:foo()", "src/deep/b.cs:1:\u{5e9}\u{5dc}\u{5d5}\u{5dd} FOO"]
+            ["src/a.ts:1:const Foo = 1;", "src/a.ts:3:foo()", "src/deep/b.cs:1:\u{5e9}\u{5dc}\u{5d5}\u{5dd} FOO"]
         );
         assert_eq!(places(&t, "fo+", None, 2).len(), 2);
         assert_eq!(places(&t, "\\)$", None, 100), ["src/a.ts:3:foo()"], "$ is the line's end, CRLF too");
