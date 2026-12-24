@@ -15,6 +15,7 @@ import { getLocale, t, type StringKey } from "./i18n";
 import { callDuration, formatDuration, groupCalls, groupTitle, maskSecrets, toolInfo, type ToolRun } from "./chat/tool-cards";
 import { ShotLightbox } from "./chat/ShotView";
 import { actedOnShots, foldHeader, foldKind, turnDuration, type ActedOn, type FoldKind } from "./chat/step-fold";
+import { SECOND_TICK_MS, shouldSecondTick } from "./second-tick";
 import "./activity.page.css";
 
 type Ev<T extends AgentEvent["type"]> = Extract<AgentEvent, { type: T }>;
@@ -123,9 +124,16 @@ const foldChoice = new Map<string, boolean>();
 function FoldHeader({ steps, live, current, kind, shots }: { steps: Step[]; live: boolean; current: Step | undefined; kind: FoldKind; shots: number }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!live) return;
-    const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(tick);
+    if (!shouldSecondTick(live, document.hidden)) return;
+    const tick = setInterval(() => setNow(Date.now()), SECOND_TICK_MS);
+    const onVisible = () => {
+      if (!document.hidden) setNow(Date.now());
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(tick);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [live]);
   const ms = turnDuration(steps, now);
   return <span className="activity-sum" dir="auto">{foldHeader({ steps: steps.length, ms, running: live, current: current ? stepLabel(current) : undefined, kind, shots }, getLocale() === "he")}</span>;
@@ -383,6 +391,7 @@ function ImageProgressLine() {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     let alive = true;
+    let id: ReturnType<typeof setInterval> | undefined;
     const tick = () =>
       api<ImageProgress>("/api/engines/image/progress").then((x) => {
         if (alive) {
@@ -390,11 +399,28 @@ function ImageProgressLine() {
           setNow(Date.now());
         }
       }, () => undefined);
-    void tick();
-    const id = setInterval(tick, 1000);
+    const start = () => {
+      if (id === undefined) {
+        void tick();
+        id = setInterval(tick, SECOND_TICK_MS);
+      }
+    };
+    const stop = () => {
+      if (id !== undefined) {
+        clearInterval(id);
+        id = undefined;
+      }
+    };
+    const onVisible = () => {
+      if (document.hidden) stop();
+      else start();
+    };
+    if (!document.hidden) start();
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
   if (!p.phase) return null;

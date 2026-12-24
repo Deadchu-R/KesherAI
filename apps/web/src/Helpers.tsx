@@ -8,6 +8,7 @@ import { RichText } from "./RichText";
 import { toast } from "./library";
 import { kTokens } from "./chat-status";
 import { plansOf } from "./plan-view";
+import { SECOND_TICK_MS, shouldSecondTick } from "./second-tick";
 
 /**
  * Sub-agents in the chat (docs/RESEARCH_LOG.md, "Helper agents in the chat"; design boards HelpersStrip,
@@ -89,9 +90,16 @@ function elapsed(r: HelperRunInfo, now: number): number | undefined {
 export function useNow(active: boolean): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
-    if (!active) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
+    if (!shouldSecondTick(active, document.hidden)) return;
+    const t = setInterval(() => setNow(Date.now()), SECOND_TICK_MS);
+    const onVisible = () => {
+      if (!document.hidden) setNow(Date.now());
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [active]);
   return active ? now : Date.now();
 }

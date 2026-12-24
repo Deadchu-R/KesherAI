@@ -19,6 +19,7 @@ import { SceneDiffCard } from "./SceneDiffCard";
 import { ScheduleConfirmCard } from "./chat/ScheduleConfirmCard";
 import { parseSchedulePreview } from "./schedule-confirm";
 import { useNumberMatch } from "./chat/NumberMatch";
+import { SECOND_TICK_MS, shouldSecondTick } from "./second-tick";
 
 /*
  * The cards a chat shows between messages: a tool the model ran (with its
@@ -214,9 +215,16 @@ function hostOf(url: string): string {
 export function ToolClock({ call, result }: { call: Ev<"tool_call">; result?: Ev<"tool_result"> | undefined }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (result) return;
-    const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(tick);
+    if (!shouldSecondTick(!result, document.hidden)) return;
+    const tick = setInterval(() => setNow(Date.now()), SECOND_TICK_MS);
+    const onVisible = () => {
+      if (!document.hidden) setNow(Date.now());
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(tick);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [result]);
   const ms = callDuration(call, result, now);
   return ms === undefined ? null : <bdi className="tool-time muted small" dir="ltr">{formatDuration(ms)}</bdi>;
