@@ -70,7 +70,7 @@ test("a course: lecture, summary, cards, review and quiz", async () => {
     assert.equal((await again.list())[0]?.cards, 5);
     await assert.rejects(again.get("../etc"), /No such course/);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -103,7 +103,7 @@ test("sync with the phone merges courses and keeps deletions", async () => {
     await st.sync([], [pc.id]);
     assert.equal((await st.list()).length, 0);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -116,7 +116,7 @@ test("a lecture from a file: text, a photo, and kinds that cannot be read", asyn
     await assert.rejects(st.extract("virus.exe", Buffer.from("MZ")), /cannot be read/);
     await assert.rejects(new Study(dir, () => undefined).extract("a.png", Buffer.from([1])), /chat model/);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -131,7 +131,7 @@ test("the course tutor answers from the lectures and names them", async () => {
     assert.deepEqual(r.sources, [{ lectureId: l.id, title: "אינסולין" }]);
     await assert.rejects(st.askCourse(c.id, "  "), /Ask a question/);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -152,7 +152,7 @@ test("an audio overview, and a course shared and opened by a classmate", async (
     assert.equal(d.reviews.length, 0);
     await assert.rejects(st.importCourse({ hello: 1 }), /not a shared/);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -174,7 +174,7 @@ test("a lecture recorded on the phone is summarized on the computer by itself, t
     await st.idle();
     assert.equal(ready.length, 1);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -213,7 +213,7 @@ test("a web page saved to a course: a new lecture with its address, or added to 
     assert.equal(d.lectures[0]!.web, "https://en.wikipedia.org/wiki/Beta_blocker");
     await assert.rejects(st.clipToCourse(c.id, { text: "  " }), /no text/);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -237,7 +237,7 @@ test("the daily goal: off by default, counts lectures and quizzes, and reminds o
     assert.equal(p.today.done, true);
     assert.equal(p.today.streak, 1);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -274,7 +274,7 @@ test("the minute reminder reads the courses only when a reminder can be due, and
     for (let m = 12; m < 60; m++) assert.equal(await st.remindIfDue(send, at(m)), false);
     assert.equal(reads, 3);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -302,7 +302,7 @@ test("timetable: only her courses' classes, and one reminder per class a day", a
     assert.equal(await st.askAttendanceIfDue(ask, new Date(2026, 10, 15, 12, 9)), false);
     assert.deepEqual(asked, ["✋ היית בפיזיולוגיה?"]);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -321,7 +321,7 @@ test("highlights: saved checked, made into cards once, and the cloze filter", as
     // The fake model's cards have no blank: none is kept as a fill-in-the-blank card.
     await assert.rejects(() => st.makeCards(c.id, l.id, { cloze: true }));
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -334,7 +334,7 @@ test("a question during a recording needs a transcript and answers from it", asy
     await assert.rejects(() => st.askLive(c.id, " ", "[00:30] לחץ דם"), /Ask a question/);
     assert.ok((await st.askLive(c.id, "מה הוא אמר על לחץ דם?", "[00:30] לחץ דם תקין הוא 120/80")).length > 0);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -355,7 +355,7 @@ test("slides: a PowerPoint lines up with the recording's minutes", async () => {
     await st.removeSlides(c.id, l.id);
     assert.equal((await st.get(c.id)).lectures[0]!.slides, undefined);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -374,7 +374,7 @@ test("image occlusion: one picture kept, a card per box, boxes checked", async (
     await assert.rejects(() => st.image(c.id, "../x.png"), /No such picture/);
     await assert.rejects(() => st.addOcclusion(c.id, { image: png.toString("base64"), mime: "image/gif", boxes: [] }), /PNG/);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -388,7 +388,7 @@ test("the timetable syncs with the phone: the later copy wins", async () => {
   const newer = await st.sync([], [], { slots: [{ id: "b", courseId: c.id, day: 2, start: "08:00", end: "09:00" }], t: 2000 });
   assert.deepEqual(newer.timetable.slots.map((s) => s.id), ["b"]);
   assert.equal((await st.timetable()).t, 2000);
-  await rm(dir, { recursive: true, force: true });
+  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 });
 
 test("grades sync with the phone: the later copy wins", async () => {
@@ -399,7 +399,7 @@ test("grades sync with the phone: the later copy wins", async () => {
   const r = await st.sync([], [], undefined, { rows: [{ id: "b", name: "From the phone", credits: 2, parts: [], final: 80 }], t: 2000 });
   assert.equal(r.grades.rows[0]?.name, "From the phone");
   assert.equal((await st.grades()).t, 2000);
-  await rm(dir, { recursive: true, force: true });
+  await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
 });
 
 test("a small model context: the material is cut down and the answer still comes", async () => {
@@ -423,7 +423,7 @@ test("a small model context: the material is cut down and the answer still comes
     assert.equal(s.summary, "קצר");
     assert.ok(sizes.length >= 2 && sizes.at(-1)! <= 9_000, String(sizes));
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -447,7 +447,7 @@ test("desired retention: kept inside 0.80-0.95, the default clears it, and a lon
     };
     assert.ok((await due(0.95)) <= (await due(0.8)));
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
 
@@ -478,7 +478,7 @@ test("open quiz: graded with a rubric by the model only when Grade is pressed", 
     assert.deepEqual(done.marks, [0.5]);
     assert.equal(done.score, 0.5);
     assert.match(done.feedback![0]!, /Add respiration/);
-  } finally { await rm(dir, { recursive: true, force: true }); }
+  } finally { await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); }
 });
 
 test("open quiz: malformed model output falls back to the key-term rules, labelled", async () => {
@@ -492,7 +492,7 @@ test("open quiz: malformed model output falls back to the key-term rules, labell
     assert.equal(done.grades?.[0]?.source, "rules");
     assert.equal(done.score, 1);
     assert.match(done.feedback![0]!, /Key-term check, no model/);
-  } finally { await rm(dir, { recursive: true, force: true }); }
+  } finally { await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); }
 });
 
 test("open quiz: with no model at grading time the rules grade it and an empty answer is 0", async () => {
@@ -509,7 +509,7 @@ test("open quiz: with no model at grading time the rules grade it and an empty a
     assert.equal(done.marks?.[0], 0.5);
     const blank = await st.answerOpenQuiz(c.id, quiz.id, [""]);
     assert.deepEqual(blank.marks, [0]);
-  } finally { await rm(dir, { recursive: true, force: true }); }
+  } finally { await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }); }
 });
 
 test("homework help offers calculate, asks for checked numbers, and feeds the result back", async () => {
@@ -544,6 +544,6 @@ test("homework help offers calculate, asks for checked numbers, and feeds the re
     await st.askCourse(c.id, "מה עושה אינסולין?");
     assert.equal(seen[0]!.tools.length, 0);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
