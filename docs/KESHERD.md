@@ -395,6 +395,12 @@ registry) and `/gpu-counters` (PDH's `GPU Process Memory` and `GPU Engine` 3D, o
 declarations. The app (`packages/core/src/kesherd-sensors.ts`) asks before starting PowerShell or `typeperf`, only with
 `kesherd.enabled`; elsewhere than Windows and on any failure they decline. Not run on Windows yet.
 
+**The program list and the full-screen app** (K129, `port/pc_watch.rs`): `GET /api/pc/programs` (toolhelp, then each
+process's path, processor time and memory) and `/fullscreen` (the foreground window against its screen), for what the
+game watch, the Tasks page and the light profile otherwise start PowerShell for every 10 to 30 s. No program is run and
+the request names nothing. A protected process comes without what Windows will not say. Not run on Windows yet;
+`cargo test` in CI checks the list there.
+
 ## Reading one Unity scene (K69)
 `GET /api/unity/scene` (`unity/`: `yaml.rs` is `unity-prefabs.ts`, `scene.rs` is `unity-scene.ts`, `project.rs` the
 reading half of `routes/unity-scene.ts`), with the app's limits and its two "not read in time" answers. kesherd keeps its
@@ -853,6 +859,11 @@ The TLS set was the only approval the port really needed.
 | K130 | 0 | - | built: the release lookup; the fetch is the `download` run, the archive is opened by the app |
 | K131 | 0.5 | - | built: the release lookup and cloud speech to text; left: the cloud's JSON word list. Kokoro stays in the app |
 | K133 | 0 | - | nothing needed TLS: a flow's files go through the app's download list, which already asks the `download` run |
+
+| K129 | 2 | TLS (other computer) | the program list and full-screen readers are built (`port/pc_watch.rs`); the other computer's routes (TLS) |
+| K130 | 1 | TLS (downloads) | - |
+| K131 | 1 | TLS (downloads, cloud words) | Kokoro stays in the app |
+| K133 | 1 | TLS (downloads) | - |
 | K136 | 1 | TLS (downloads) | download jobs (D5) |
 | K137 | 1.5 | - | asking Unity and the queue's sync (running Unity, D5) and the live window. The graph operations, saved copies and the queue with Unity closed are built (`games/vs_ops.rs`, `games/unity_graphs.rs`), not yet used by the app |
 | K139 | 1 | - | unity-fast.ts's warm editor and link: a running program (D5). Its other parts and unity-hub.ts are built (`games/unity_fast.rs`, `games/unity_hub.rs`), not yet used by the app |

@@ -674,9 +674,23 @@ export function readFullscreen(off: readonly FullscreenPlatform[] = []): Promise
 
 /** The foreground look is kept 30 s (the light profile looks every 10 s, and each look compiled a helper in PowerShell). */
 const readFullscreenKept = ttlCached(
-  () => new Promise<string | undefined>((ok) => execFile("powershell", ["-NoProfile", "-NonInteractive", "-Command", FULLSCREEN_PS], { windowsHide: true, timeout: 15_000 }, (_e, out) => ok(String(out ?? "").trim() || undefined))),
+  async () => {
+    const asked = await windowsFullscreenSource?.().catch(() => undefined);
+    if (asked !== undefined) return asked || undefined;
+    return new Promise<string | undefined>((ok) => execFile("powershell", ["-NoProfile", "-NonInteractive", "-Command", FULLSCREEN_PS], { windowsHide: true, timeout: 15_000 }, (_e, out) => ok(String(out ?? "").trim() || undefined)));
+  },
   30_000,
 );
+
+let windowsFullscreenSource: (() => Promise<string | undefined>) | undefined;
+
+/**
+ * Sets another way to read the Windows full-screen app, asked before PowerShell (kesherd-sensors.ts). It answers `""`
+ * when no window covers its screen, and undefined when PowerShell must be asked.
+ */
+export function setWindowsFullscreenSource(source: (() => Promise<string | undefined>) | undefined): void {
+  windowsFullscreenSource = source;
+}
 
 /**
  * Per-process graphics use from `Get-Counter` output lines of the form `pid_<pid>_...<TAB>value` (for the GPU Process

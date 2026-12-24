@@ -39,6 +39,7 @@ import { inboxGit } from "../bg-git.js";
 import { kesherdTarget, type KesherdLink } from "../kesherd-probe.js";
 import { askKesherdLineOrder } from "../kesherd-line.js";
 import { listWorktreesFast } from "../kesherd-worktrees.js";
+import { listPrograms } from "../program-source.js";
 import { batchReader } from "../git-blobs.js";
 import { githubTokenEnv } from "../git-credential.js";
 import type { TaskBoard } from "../task-board.js";
@@ -391,7 +392,7 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     const token = NETWORK_GIT.has(args[0] ?? "") ? p.githubToken?.() : undefined;
     return token ? githubTokenEnv(token) : {};
   });
-  const programs = new ProgramsCache();
+  const programs = new ProgramsCache(listPrograms);
   let gpuHighSince: number | undefined;
   const busy = async (opts?: { view?: boolean }): Promise<InboxBusy> => {
     const now = Date.now();

@@ -20,8 +20,22 @@ test("kesherd's sensor answers are read, and anything else is left to the app", 
   }
 });
 
+test("the program list and the full-screen app are read, and an odd answer is left to the app", async () => {
+  // What port/pc_watch.rs writes (its test has the same list).
+  const programs = '{"programs":[{"name":"Idle"},{"name":"GTA5","path":"C:\\\\g\\\\GTA5.EXE","pid":7,"cpuSec":1.2,"ramMb":2}]}';
+  const s = sensorSources(async (p) => (p === "/api/pc/programs" ? programs : '{"app":""}'));
+  assert.deepEqual(await s.programs(), [{ name: "Idle" }, { name: "GTA5", path: "C:\\g\\GTA5.EXE", pid: 7, cpuSec: 1.2, ramMb: 2 }]);
+  assert.equal(await s.fullscreen(), "", "no window covers the screen: PowerShell is not asked");
+  for (const bad of [undefined, "{}", '{"programs":[]}', '{"programs":[{"pid":1}]}', '{"programs":[{"name":"a","pid":"1"}]}', '{"programs":[null]}']) {
+    const none = sensorSources(async () => bad);
+    assert.deepEqual([await none.programs(), await none.fullscreen()], [undefined, undefined], String(bad));
+  }
+});
+
 test("with kesherd.enabled off nothing is asked", async () => {
   const s = useKesherdSensors({ config: { kesherd: { enabled: false } }, paths: { root: "/x" } } as unknown as Parameters<typeof useKesherdSensors>[0]);
   assert.equal(await s.power(), undefined);
   assert.equal(await s.gpuCounters(), undefined);
+  assert.equal(await s.programs(), undefined);
+  assert.equal(await s.fullscreen(), undefined);
 });

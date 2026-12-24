@@ -4,7 +4,8 @@
  * busy check (inbox-busy.ts): installed games' folders (pc-games.ts, read every 10 minutes) against the running
  * programs (every 30 seconds).
  */
-import { busyPrograms, gameFoldersForBusy, runningPrograms } from "./inbox-busy.js";
+import { busyPrograms, gameFoldersForBusy, type runningPrograms } from "./inbox-busy.js";
+import { listPrograms } from "./program-source.js";
 import { findGamesAndStoreApps } from "./pc-games.js";
 
 /** What the watch needs (tests pass fakes). */
@@ -60,7 +61,7 @@ export class GameWatch {
   private async look(): Promise<string[]> {
     const now = (this.d.now ?? Date.now)();
     if (now - this.games.at > 10 * 60_000) this.games = { at: now, list: await (this.d.games ?? (async () => gameFoldersForBusy(await findGamesAndStoreApps())))().catch(() => []) };
-    if (now - this.programs.at > 30_000) this.programs = { at: now, list: await (this.d.programs ?? runningPrograms)().catch(() => []) };
+    if (now - this.programs.at > 30_000) this.programs = { at: now, list: await (this.d.programs ?? listPrograms)().catch(() => []) };
     return busyPrograms(this.programs.list, this.games.list).games;
   }
 }

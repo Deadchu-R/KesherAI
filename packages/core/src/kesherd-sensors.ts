@@ -1,11 +1,14 @@
 /**
- * Windows' power state and graphics card readings from kesherd (`port/sensors.rs`), which asks Windows directly: no
- * PowerShell or `typeperf` started. Only with `kesherd.enabled` (off by default); on anything but a readable answer the
+ * Windows' power state, graphics card readings, program list and full-screen app from kesherd (`port/sensors.rs`,
+ * `port/pc_watch.rs`), which asks Windows directly: no PowerShell or `typeperf` started. Only with `kesherd.enabled` (off by default); on anything but a readable answer the
  * app reads them its own way as before.
  */
 import { setWindowsGpuSource } from "@kesher/downloads";
 import { setWindowsPowerSource, type PowerReading } from "./device-profile.js";
+import { setWindowsFullscreenSource } from "./heavy-app.js";
+import type { RunningProgram } from "./inbox-busy.js";
 import { askKesherdFor } from "./kesherd-port.js";
+import { setProgramSource } from "./program-source.js";
 import type { KesherServices } from "./services.js";
 
 /** Asks kesherd for a path; undefined when the app must read it itself. */
@@ -22,7 +25,7 @@ async function json(ask: SensorAsk, path: string): Promise<Record<string, unknow
 }
 
 /**
- * The three readings, asked from kesherd.
+ * The readings, asked from kesherd.
  *
  * @param ask - How to ask.
  * @returns Each resolves undefined when the app must read it itself.
@@ -43,11 +46,20 @@ export function sensorSources(ask: SensorAsk) {
     gpuList: () => text("/api/pc/gpu-list", "lines"),
     /** The GPU counters, as `typeperf`'s CSV. */
     gpuCounters: () => text("/api/pc/gpu-counters", "csv"),
+    /** The foreground app that covers its screen (`""`: none does). */
+    fullscreen: () => text("/api/pc/fullscreen", "app"),
+    /** The running programs; undefined for an empty or odd list. */
+    programs: async (): Promise<RunningProgram[] | undefined> => {
+      const list = (await json(ask, "/api/pc/programs"))?.programs;
+      if (!Array.isArray(list) || !list.length) return undefined;
+      const ok = list.every((p) => p && typeof p === "object" && typeof (p as RunningProgram).name === "string" && ["pid", "cpuSec", "ramMb"].every((k) => ["number", "undefined"].includes(typeof (p as Record<string, unknown>)[k])) && ["string", "undefined"].includes(typeof (p as RunningProgram).path));
+      return ok ? (list as RunningProgram[]) : undefined;
+    },
   };
 }
 
 /**
- * Makes the power and graphics card list readings ask kesherd first.
+ * Makes the power, graphics card list, program list and full-screen readings ask kesherd first.
  *
  * @param s - The services (settings, data folder, the desktop app's kesherd).
  * @returns The same readings (the GPU watch takes the counters from here).
@@ -56,5 +68,7 @@ export function useKesherdSensors(s: Pick<KesherServices, "config" | "paths" | "
   const sources = sensorSources((path) => askKesherdFor(path, s));
   setWindowsPowerSource(sources.power);
   setWindowsGpuSource(sources.gpuList);
+  setProgramSource(sources.programs);
+  setWindowsFullscreenSource(sources.fullscreen);
   return sources;
 }
