@@ -67,6 +67,7 @@ pub mod model_scan;
 pub mod net;
 pub mod owned;
 mod port;
+mod queue;
 pub mod protocol;
 pub mod providers;
 pub mod pty;

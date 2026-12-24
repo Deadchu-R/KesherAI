@@ -30,7 +30,7 @@ const TICK: Duration = Duration::from_millis(100);
 
 /// Whose addresses these are: a redirect stays with the same one.
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Family {
+pub(crate) enum Family {
     HuggingFace,
     GitHub,
     Npm,
@@ -53,7 +53,7 @@ const GITHUB_SOURCES: &[(&str, &str)] = &[
 
 /// The host and path of an `https` address written plainly: no user, no port, no dot segments, nothing curl or a
 /// server could read another way than this check does.
-fn split_url(url: &str) -> Option<(String, &str)> {
+pub(crate) fn split_url(url: &str) -> Option<(String, &str)> {
     let rest = url.strip_prefix("https://")?;
     let plain = |b: u8| b.is_ascii_graphic() && !b"\"'\\<>`^{}|".contains(&b);
     if url.len() > 4096 || !url.bytes().all(plain) {
@@ -86,7 +86,7 @@ fn family(host: &str) -> Option<Family> {
 }
 
 /// Whether the address is one of a catalog's: the only ones a request may name.
-fn source(url: &str) -> Option<Family> {
+pub(crate) fn source(url: &str) -> Option<Family> {
     let (host, path) = split_url(url)?;
     let path = path.to_ascii_lowercase();
     match host.as_str() {
@@ -99,7 +99,7 @@ fn source(url: &str) -> Option<Family> {
 }
 
 /// Where a redirect of `from` goes; `None` when it may not be followed.
-fn redirect(from: &str, location: &str, keep: Family) -> Option<String> {
+pub(crate) fn redirect(from: &str, location: &str, keep: Family) -> Option<String> {
     let url = if location.starts_with('/') && !location.starts_with("//") {
         format!("https://{}{location}", split_url(from)?.0)
     } else {
@@ -136,14 +136,14 @@ const MODEL_TYPES: &[&str] = &[".gguf", ".safetensors", ".sft", ".bin", ".onnx",
 const ARCHIVE_TYPES: &[&str] = &[".zip", ".tgz", ".tar.gz", ".tar.xz", ".tar.bz2"];
 
 /// Whether a file name is one the root takes.
-fn taken_type(root: &str, name: &str) -> bool {
+pub(crate) fn taken_type(root: &str, name: &str) -> bool {
     let name = name.to_ascii_lowercase();
     let ends = |types: &[&str]| types.iter().any(|t| name.ends_with(t));
     ends(MODEL_TYPES) || (root == "engines" && ends(ARCHIVE_TYPES))
 }
 
 /// The parts of a relative path with `/` between them, each a plain file name on Windows too.
-fn parts(path: &str) -> Option<Vec<String>> {
+pub(crate) fn parts(path: &str) -> Option<Vec<String>> {
     let device = |part: &str| {
         let stem = part.split('.').next().unwrap_or(part).to_ascii_lowercase();
         matches!(stem.as_str(), "con" | "prn" | "aux" | "nul")
@@ -367,7 +367,7 @@ impl Head {
 }
 
 /// The destination's folder, made one level at a time, so a link that leads outside the root is never written through.
-fn folder_inside(root: &Path, parts: &[String]) -> Option<PathBuf> {
+pub(crate) fn folder_inside(root: &Path, parts: &[String]) -> Option<PathBuf> {
     fs::create_dir_all(root).ok()?;
     let real = fs::canonicalize(root).ok()?;
     let mut dir = real.clone();
@@ -385,10 +385,10 @@ fn folder_inside(root: &Path, parts: &[String]) -> Option<PathBuf> {
 /// The destinations being written.
 static BUSY: Mutex<Option<HashSet<PathBuf>>> = Mutex::new(None);
 
-struct Claim(PathBuf);
+pub(crate) struct Claim(PathBuf);
 
 impl Claim {
-    fn take(dest: &Path) -> Option<Claim> {
+    pub(crate) fn take(dest: &Path) -> Option<Claim> {
         let mut busy = BUSY.lock().ok()?;
         busy.get_or_insert_with(HashSet::new).insert(dest.to_path_buf()).then(|| Claim(dest.to_path_buf()))
     }
