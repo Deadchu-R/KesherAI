@@ -731,7 +731,7 @@ pub(crate) fn read(source: &str, prefabs: &HashMap<String, String>) -> Option<Ve
         } else if cls == "1001" {
             // A placed prefab or model not expanded: its place and name are overrides of its root's properties.
             let src = reference(f("m_SourcePrefab")).or_else(|| reference(f("m_ParentPrefab")));
-            let (mut p, mut r, mut sc) = ([0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3]);
+            let (mut p, mut r, mut sc) = (vec![0.0; 3], vec![0.0, 0.0, 0.0, 1.0], vec![1.0; 3]);
             let (mut target, mut name) = (None, None);
             for m in yaml::mods_of(body)? {
                 let key = m.path.strip_prefix("m_Local").and_then(|k| k.split_once('.'));
@@ -739,13 +739,17 @@ pub(crate) fn read(source: &str, prefabs: &HashMap<String, String>) -> Option<Ve
                 match (key.map(|k| k.0), axis) {
                     (Some(kind @ ("Position" | "Rotation" | "Scale")), Some(i)) => {
                         target.get_or_insert(m.file_id);
-                        let arr: &mut [f64] = match kind {
+                        let arr = match kind {
                             "Position" => &mut p,
                             "Rotation" => &mut r,
                             _ => &mut sc,
                         };
-                        // The app's array would grow by a `w`.
-                        *arr.get_mut(i)? = n.js(&m.value);
+                        // A `w` override can extend position or scale to four elements.
+                        if i == arr.len() {
+                            arr.push(n.js(&m.value));
+                        } else {
+                            arr[i] = n.js(&m.value);
+                        }
                     }
                     _ if m.path == "m_Name" => name = Some(trim(&m.value).to_string()),
                     _ => {}
@@ -995,13 +999,14 @@ impl<'a> View<'a> {
             return *done;
         }
         let mut m = None;
-        let scale: [f64; 3] = list(get(o, "scale"));
-        if get(o, "active") != Some(&Json::Bool(false)) && !scale.iter().any(|s| s.abs() < 1e-9) && depth < 256 {
+        let scale = get(o, "scale");
+        let collapsed = items(scale).iter().filter_map(Json::as_f64).any(|s| s.abs() < 1e-9);
+        if get(o, "active") != Some(&Json::Bool(false)) && !collapsed && depth < 256 {
             let parent = match self.parent(o) {
                 Some(p) => self.world_of(p, depth + 1),
                 None => Some(compose([0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3])),
             };
-            m = parent.map(|pm| mul(&pm, &compose(list(get(o, "position")), list(get(o, "rotation")), scale)));
+            m = parent.map(|pm| mul(&pm, &compose(list(get(o, "position")), list(get(o, "rotation")), list(scale))));
         }
         self.world.insert(id, m);
         m
