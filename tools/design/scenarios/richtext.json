@@ -1,0 +1,134 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-24T11:14:00+02:00",
+ "boards": [
+  {
+   "id": "RichTextBefore",
+   "title": "RichText לפני: בלוק החשיבה מוצג כטקסט רגיל, בלי כיווץ ובלי צעדים",
+   "titleEn": "RichText before: the reasoning block shows as plain text, no collapse and no steps",
+   "route": "#/c/c1",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "אוזניות לעגלה",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "4m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "תבדוק כמה עולות האוזניות Aurora X2 ותוסיף אותן לעגלה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "text": "```reasoning\n1. בדיקת המחיר של האוזניות בחנות\n2. השוואת מחירים בין חנויות\n3. הוספה לעגלה\n```\n\nהמחיר הוא **₪299** — הוספתי את האוזניות לעגלה."
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "RichTextReasoningTrace",
+   "title": "RichText: עקבות חשיבה נפתחים — כותרת כיווצית, צעדים בעברית RTL, התשובה מתחת",
+   "titleEn": "RichText: collapsible reasoning trace — collapsible header, RTL Hebrew steps, answer below",
+   "route": "#/c/c1",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "אוזניות לעגלה",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "4m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "תבדוק כמה עולות האוזניות Aurora X2 ותוסיף אותן לעגלה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "text": "```reasoning\n1. בדיקת המחיר של האוזניות בחנות\n2. השוואת מחירים בין חנויות\n3. הוספה לעגלה\n```\n\nהמחיר הוא **₪299** — הוספתי את האוזניות לעגלה."
+       }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
