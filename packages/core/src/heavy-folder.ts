@@ -1,5 +1,6 @@
 import { copyFile, lstat, mkdir, readdir, readlink, rename, rm, stat, symlink, utimes } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { listPrograms } from "./program-source.js";
 
 /**
  * A folder for heavy things (Roee, 2026-11-17: the Windows drive filled up with engines; "from now on heavy things are
@@ -272,10 +273,8 @@ export const EDITOR = /godot|unity|unreal|blender/i;
  */
 export async function enginesRunning(dir: string): Promise<Array<{ id: number; name: string }>> {
   if (process.platform !== "win32") return [];
-  const { execFile } = await import("node:child_process");
   const prefix = `${resolve(dir).toLowerCase()}\\`;
-  const out = await new Promise<string>((ok) => execFile("powershell", ["-NoProfile", "-Command", "Get-Process | Where-Object { $_.Path } | ForEach-Object { \"$($_.Id)`t$($_.ProcessName)`t$($_.Path)\" }"], { windowsHide: true, timeout: 20_000, maxBuffer: 8 * 1024 * 1024 }, (_e, stdout) => ok(String(stdout ?? ""))));
-  return out.split(/\r?\n/).map((l) => l.split("\t")).filter((x) => x.length === 3 && x[2]!.toLowerCase().startsWith(prefix)).map(([id, name]) => ({ id: Number(id), name: name! })).filter((p) => p.id > 0 && p.id !== process.pid);
+  return (await listPrograms()).flatMap((p) => (p.pid && p.pid !== process.pid && p.path?.toLowerCase().startsWith(prefix) ? [{ id: p.pid, name: p.name }] : []));
 }
 
 /** Stops processes by id (with their children), and waits a moment for their files to be let go. */
