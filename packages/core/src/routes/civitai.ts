@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { KesherServices } from "../services.js";
 import { searchLoras, versionForDownload } from "../civitai.js";
 import { isLocalRequest } from "../auth.js";
+import { askKesherdFor, kesherdSender, sendFromKesherd } from "../kesherd-port.js";
 
 /** Where a LoRA's CivitAI details (trigger words, base model) are kept, next to its file. */
 const sidecar = (dir: string, name: string) => join(dir, `${name}.civitai.json`);
@@ -17,8 +18,13 @@ const sidecar = (dir: string, name: string) => join(dir, `${name}.civitai.json`)
  */
 export async function civitaiRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
   const token = () => s.config.civitai?.token || undefined;
+  // kesherd (when on) asks CivitAI itself; it gets the key with the request and only sends it to civitai.com.
+  const search = (url: string) => askKesherdFor(url, s, token() ? { "x-kesher-civitai-key": token()! } : undefined, undefined, 25_000);
+  const fromKesherd = kesherdSender(s);
 
   app.get<{ Querystring: { q?: string; nsfw?: string; base?: string } }>("/api/civitai/loras", async (req, reply) => {
+    const moved = await sendFromKesherd(search, req.url, reply);
+    if (moved) return moved;
     try {
       return { loras: await searchLoras(String(req.query.q ?? ""), { nsfw: req.query.nsfw === "1", ...(req.query.base ? { baseModel: String(req.query.base).slice(0, 40) } : {}), ...(token() ? { token: token()! } : {}) }, AbortSignal.timeout(25_000)) };
     } catch (err) {
@@ -35,6 +41,10 @@ export async function civitaiRoutes(app: FastifyInstance, s: KesherServices): Pr
       return reply.code(400).send({ error: "Not an address." });
     }
     if (url.protocol !== "https:" || url.hostname !== "image.civitai.com") return reply.code(400).send({ error: "Only CivitAI's pictures." });
+    reply.header("cache-control", "max-age=86400");
+    const moved = await fromKesherd(req.url, reply, undefined, 20_000);
+    if (moved) return moved;
+    reply.removeHeader("cache-control");
     // A small preview is enough: CivitAI resizes on its side when asked for a width.
     const small = url.href.replace(/\/(original=true|width=\d+)\//, "/width=320/");
     const res = await fetch(small, { headers: { "user-agent": "KesherAI" }, signal: AbortSignal.timeout(15_000) }).catch(() => undefined);
