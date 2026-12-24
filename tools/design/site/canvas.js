@@ -15,7 +15,7 @@
 // only once the board is drawn larger than that and the zoom has rested. A click on an artboard opens its picture
 // (the toolbar's ⧉ turns that off); a double click zooms to the board. No frameworks, no external files.
 /* global devicePixelRatio, document, window, sessionStorage, localStorage, requestAnimationFrame, setTimeout, clearTimeout, matchMedia, location, history, fetch, URL */
-import { clampPan, fitRect, overlaps, pictureFor, pinchView, rowAt, rowsLayout, rowView, stepScale, unitLayout, visibleInRows, wheelScale, worldView, zoomAt } from "./canvas-math.js";
+import { clampPan, fitRect, newestFirst, overlaps, pictureFor, pinchView, rowAt, rowsLayout, rowView, stepScale, unitLayout, visibleInRows, wheelScale, worldView, zoomAt } from "./canvas-math.js";
 
 document.documentElement.classList.add("js");
 
@@ -27,6 +27,8 @@ const pct = /** @type {HTMLOutputElement} */ (document.getElementById("pct"));
 const pdf = /** @type {HTMLAnchorElement} */ (document.getElementById("pdf"));
 const q = /** @type {HTMLInputElement} */ (document.getElementById("q"));
 const onlyNew = /** @type {HTMLInputElement} */ (document.getElementById("only-new"));
+const waitBtn = /** @type {HTMLButtonElement} */ (document.getElementById("only-waiting"));
+const tabBar = /** @type {HTMLElement} */ (document.querySelector(".tabs"));
 const empty = /** @type {HTMLElement} */ (document.querySelector(".empty"));
 const lb = /** @type {HTMLDialogElement} */ (document.getElementById("lb"));
 const lbImg = /** @type {HTMLImageElement} */ (lb.querySelector("img"));
@@ -35,7 +37,7 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
 /**
  * @typedef {{vp:"desktop"|"phone", src:string, th?:string, w?:number, h?:number}} Art
- * @typedef {{id:string, t:string, te:string, r:string, iso?:string, d?:string, n?:1, f?:1, s:string, k:string, w:number, h:number, a:Art[], old?:{id:string,a:Art[]}}} Board
+ * @typedef {{id:string, t:string, te:string, r:string, iso?:string, d?:string, n?:1, f?:1, p?:1, s:string, k:string, w:number, h:number, a:Art[], old?:{id:string,a:Art[]}}} Board
  * @typedef {{slug:string, group:string, pdf?:string, boards:Board[]}} Cat
  * @typedef {{x:number,y:number,w:number,h:number,s:number}} Box
  * @typedef {{b: Board, el: HTMLElement, box: Box, abs: Array<{img: HTMLImageElement, r: {x:number,y:number,w:number,h:number}}>}} Mounted
@@ -46,6 +48,9 @@ const kept = readJson(sessionStorage, "kd-view");
 let lightbox = localStorage.getItem("kd-lightbox") !== "0";
 /** @type {Map<string, Cat>} The index, per category slug. */
 const cats = new Map();
+/** The one row of the "waiting for approval" view: the waiting boards of every category, newest first. */
+const WAITING = { slug: "waiting", group: "מחכה לאישור · Waiting for approval", pdf: undefined, boards: [] };
+let onlyWaiting = false;
 /** @type {Map<string, Board[]>} Each category's boards that pass the search and filter. */
 const shown = new Map();
 /** @type {string[]} The categories drawn as rows, top to bottom (those with boards to show). */
@@ -198,7 +203,7 @@ function unmount(id) {
  * @returns {HTMLElement} The band (not yet on the canvas).
  */
 function buildRow(i) {
-  const c = /** @type {Cat} */ (cats.get(order[i]));
+  const c = /** @type {Cat} */ (onlyWaiting ? WAITING : cats.get(order[i]));
   const r = lay.rows[i];
   const e = el("div", "row");
   Object.assign(e.style, { left: `${lay.w - r.w}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` });
@@ -246,7 +251,7 @@ function measure() {
   for (const id of [...mounted.keys()]) unmount(id);
   for (const e of labels.values()) e.remove();
   labels.clear();
-  order = [...cats.keys()].filter((slug) => (shown.get(slug)?.length ?? 0) > 0);
+  order = (onlyWaiting ? [WAITING.slug] : [...cats.keys()]).filter((slug) => (shown.get(slug)?.length ?? 0) > 0);
   lay = rowsLayout(order.map((slug) => /** @type {Board[]} */ (shown.get(slug)).map((b) => ({ w: b.w, h: b.h }))), { rtl: true });
   size = { w: Math.max(1, lay.w), h: Math.max(1, lay.h) };
   world.style.width = flow.style.width = `${size.w}px`;
@@ -350,7 +355,7 @@ function findBoard(id) {
 /** Zooms to fit one board (clears the search when it hides the board). */
 function focusBoard(id) {
   let at = findBoard(id);
-  if (!at && (q.value || onlyNew.checked)) { q.value = ""; onlyNew.checked = false; filter(); at = findBoard(id); }
+  if (!at && (q.value || onlyNew.checked || onlyWaiting)) { q.value = ""; onlyNew.checked = false; setWaiting(false); filter(); at = findBoard(id); }
   if (!at) return;
   const box = lay.rows[at.row].boxes[at.i];
   const label = 140 / Math.max(0.05, view.s); // room for the label above the board
@@ -371,12 +376,21 @@ let filterTimer = 0;
 function runFilter() {
   const words = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const fresh = onlyNew.checked;
+  const waiting = [];
   for (const [slug, c] of cats) {
-    const list = c.boards.filter((b) => (!fresh || b.f === 1) && words.every((x) => b.s.includes(x)));
+    const list = c.boards.filter((b) => (!fresh || b.f === 1) && (!onlyWaiting || b.p === 1) && words.every((x) => b.s.includes(x)));
+    if (onlyWaiting) waiting.push(...list);
     shown.set(slug, list);
     const tab = tabs.find((t) => t.dataset.cat === slug);
     if (tab) { /** @type {HTMLElement} */ (tab.querySelector(".n")).textContent = String(list.length); tab.classList.toggle("none", list.length === 0); }
   }
+  shown.set(WAITING.slug, newestFirst(waiting));
+}
+/** Turns the "waiting for approval" view on or off (the category chips jump between rows it does not have). */
+function setWaiting(on) {
+  onlyWaiting = on;
+  waitBtn.setAttribute("aria-pressed", String(on));
+  tabBar.hidden = on;
 }
 /** Applies the search and filter, then lays out the rows again and shows the first one. */
 function filter() {
@@ -389,11 +403,13 @@ function filter() {
 /** Shows "No boards match" when no row is left. */
 function updateEmpty() {
   if (!cats.size) return; // the index is still loading (or failed): keep that message
-  empty.textContent = empty.dataset.none ?? "";
+  const noneWaiting = onlyWaiting && ![...cats.values()].some((c) => c.boards.some((b) => b.p === 1));
+  empty.textContent = (noneWaiting ? empty.dataset.noneWaiting : empty.dataset.none) ?? "";
   empty.hidden = order.length > 0;
 }
 q.addEventListener("input", () => { clearTimeout(filterTimer); filterTimer = setTimeout(filter, 250); });
 onlyNew.addEventListener("change", filter);
+waitBtn.addEventListener("click", () => { setWaiting(!onlyWaiting); filter(); });
 
 // ---- Pointer: drag to pan, two fingers to pinch, a click opens the picture ----
 /** @type {Map<number, {x:number,y:number}>} */

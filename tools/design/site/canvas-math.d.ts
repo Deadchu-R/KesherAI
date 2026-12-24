@@ -50,3 +50,4 @@ export function rowsLayout(rows: Size[][], o?: { rtl?: boolean; label?: number; 
 export function visibleInRows(lay: Pick<RowsLayout, "rows">, r: Rect): { rows: number[]; boards: Array<[number, number]> };
 export function rowView(lay: RowsLayout, i: number, stage: Size, pad?: number, max?: number, top?: number): View;
 export function rowAt(lay: RowsLayout, v: View, stage: Size): number;
+export function newestFirst<T extends { iso?: string }>(boards: T[]): T[];

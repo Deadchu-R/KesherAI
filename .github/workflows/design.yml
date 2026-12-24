@@ -235,7 +235,7 @@ jobs:
       cancel-in-progress: false
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.retry.outputs.page_url || steps.deployment.outputs.page_url }}
     steps:
       - name: The deployed site with the new boards
         id: base
@@ -256,8 +256,16 @@ jobs:
         with:
           path: _site
           retention-days: 30
+      # deploy-pages lists the run's artifacts right after the upload, and GitHub's list can lag behind a big artifact
+      # ("No artifacts named github-pages", 23.12, twice): wait a minute and try once more.
       - if: steps.base.outputs.found == 'true'
         id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+      - if: steps.deployment.outcome == 'failure'
+        id: retry
         uses: actions/deploy-pages@v4
       - if: steps.base.outputs.found != 'true'
         run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main -f design_run="$GITHUB_RUN_ID"

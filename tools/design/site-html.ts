@@ -64,6 +64,8 @@ export interface CanvasBoard {
   n?: 1;
   /** 1 when it changed within a day of the category's newest (the "only newest" filter). */
   f?: 1;
+  /** 1 when it waits for the owner's approval (the "waiting for approval" filter). */
+  p?: 1;
   /** Lower-case search text (ids, titles, route, and the old board's titles for a redesign). */
   s: string;
   /** Content hash: changes whenever its pictures or texts change. */
@@ -128,6 +130,7 @@ export function canvasIndex(groups: SiteGroup[]): CanvasIndex {
         ...(d ? { iso: b.date!, d } : {}),
         ...(b.newest ? { n: 1 as const } : {}),
         ...(fresh ? { f: 1 as const } : {}),
+        ...(b.waiting ? { p: 1 as const } : {}),
         s, k, w: box.w, h: box.h, a,
         ...(old && oldA ? { old: { id: old.id, a: oldA } } : {}),
       };
@@ -166,6 +169,7 @@ export function renderIndexHtml(groups: SiteGroup[], assetV?: string, indexV?: s
   // One world for every category (canvas.js lays the rows out); #c-<slug> links jump to a row.
   const worlds = `<section class="world" id="world" aria-label="כל העיצובים · All designs"><div class="flow"></div></section>`;
   const tabs = groups.map((g) => `<a class="tab" href="#c-${esc(g.slug)}" data-cat="${esc(g.slug)}"><span dir="auto">${esc(g.group)}</span> <span class="n">${g.boards.filter((b) => !b.replacedBy).length}</span></a>`).join("");
+  const waiting = groups.reduce((n, g) => n + g.boards.filter((b) => b.waiting && !b.replacedBy).length, 0);
   const newestLink = top ? `<a class="top-new" href="#b-${esc(top.b.id)}"><span class="badge">החדש ביותר · Newest</span> <span dir="auto">${esc(top.b.title)}</span> <span class="muted">${esc(top.g.group)}${top.b.date ? ` · ${esc(formatDate(top.b.date))}` : ""}</span></a>` : "";
   const btn = (act: string, text: string, title: string): string => `<button type="button" data-act="${act}" title="${title}" aria-label="${title}">${text}</button>`;
   return `<!doctype html>
@@ -184,12 +188,12 @@ export function renderIndexHtml(groups: SiteGroup[], assetV?: string, indexV?: s
 <header class="bar">
 <h1><span>KesherAI</span> · מסמך העיצוב <span class="muted">· Design document · ${total}</span></h1>
 ${newestLink}
-<div class="find"><input id="q" type="search" placeholder="חיפוש · Search" aria-label="חיפוש לוחות · Search boards" autocomplete="off"><label class="chk"><input id="only-new" type="checkbox"> רק החדשים · Only newest</label></div>
+<div class="find"><button type="button" id="only-waiting" class="wait" aria-pressed="false">מחכה לאישור · Waiting for approval <span class="n">${waiting}</span></button><input id="q" type="search" placeholder="חיפוש · Search" aria-label="חיפוש לוחות · Search boards" autocomplete="off"><label class="chk"><input id="only-new" type="checkbox"> רק החדשים · Only newest</label></div>
 </header>
 <nav class="tabs" aria-label="קפיצה לקטגוריה · Jump to a category">${tabs}</nav>
 <main class="stage" id="stage" tabindex="0" data-index="${indexUrl}" aria-label="קנבס העיצוב: גלגלת או צביטה להגדלה, גרירה להזזה · Design canvas: wheel or pinch to zoom, drag to pan">
 ${worlds}
-<p class="empty" data-none="אין לוחות שמתאימים · No boards match" data-fail="לא ניתן לטעון את הלוחות · Could not load the boards">טוען… · Loading…</p>
+<p class="empty" data-none="אין לוחות שמתאימים · No boards match" data-none-waiting="אין כרגע לוחות שמחכים לאישור · No boards are waiting for approval" data-fail="לא ניתן לטעון את הלוחות · Could not load the boards">טוען… · Loading…</p>
 <noscript><p class="empty">הקנבס צריך JavaScript · The canvas needs JavaScript: <a href="index.md">index.md</a></p></noscript>
 <div class="tools" role="toolbar" aria-label="תצוגה · View">${btn("out", "−", "הקטנה · Zoom out (−)")}<output id="pct" aria-live="polite">100%</output>${btn("in", "+", "הגדלה · Zoom in (+)")}${btn("fit", "⤢", "הכל במסך · Fit all (0)")}${btn("one", "1:1", "100% (1)")}<button type="button" data-act="lb" aria-pressed="true" title="לחיצה פותחת תמונה · Click opens the picture" aria-label="לחיצה פותחת תמונה · Click opens the picture">⧉</button><a id="pdf" class="pdf" href="#" hidden>PDF</a></div>
 </main>

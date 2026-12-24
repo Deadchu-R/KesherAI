@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { collectGroups, scrub, versionImports } from "./publish-site.js";
+import { collectGroups, scrub, versionImports, waitingIds } from "./publish-site.js";
 import { buildThumbs, thumbPath, type SharpSiteLike } from "./site-thumbs.js";
 import { canvasIndex, canvasIndexJson, formatDate, renderIndexHtml } from "./site-html.js";
-import { unitLayout } from "./site/canvas-math.js";
+import { newestFirst, unitLayout } from "./site/canvas-math.js";
 
 /** Two categories: one with three boards (two of them a redesign pair), one with two. */
 function sample(): ReturnType<typeof collectGroups> {
@@ -137,4 +137,21 @@ test("thumbnails: made at 0.4 of the size, kept from the last site when the pict
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("waiting for approval: only listed boards are marked, newest first, and the button counts them", () => {
+  const groups = collectGroups([{ file: "w.json", json: { group: "W", boards: [{ id: "A", title: "a", route: "#/a" }, { id: "B", title: "b", route: "#/b" }] } }], () => true, "https://x.test", undefined, waitingIds('{ "boards": ["B"] }'));
+  assert.deepEqual(canvasIndex(groups).cats[0]!.boards.map((b) => b.p), [undefined, 1]);
+  assert.match(renderIndexHtml(groups), /id="only-waiting"[^>]*>[^<]*<span class="n">1<\/span>/);
+  assert.match(renderIndexHtml(sample()), /id="only-waiting"[^>]*>[^<]*<span class="n">0<\/span>/);
+  assert.deepEqual(newestFirst([{ id: 1, iso: "2026-12-01" }, { id: 2 }, { id: 3, iso: "2026-12-09" }, { id: 4, iso: "2026-12-01" }]).map((b) => b.id), [3, 4, 1, 2]);
+  assert.throws(() => waitingIds('{ "board": [] }'), /waiting\.json/);
+});
+
+test("every id in waiting.json is a board of a scenario", async () => {
+  const dir = join(import.meta.dirname, "scenarios");
+  const ids = new Set<string>();
+  for (const f of (await readdir(dir)).filter((f) => f.endsWith(".json"))) for (const b of (JSON.parse(await readFile(join(dir, f), "utf8")) as { boards: Array<{ id: string }> }).boards) ids.add(b.id);
+  const listed = waitingIds(await readFile(join(import.meta.dirname, "waiting.json"), "utf8"));
+  assert.deepEqual([...listed].filter((id) => !ids.has(id)), []);
 });
