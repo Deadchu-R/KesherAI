@@ -77,7 +77,7 @@ impl ModelTurn for LocalModel<'_> {
             on_text(t);
         };
         let (mut failed, mut done, mut start) = (None, false, Vec::new());
-        let response = server.stream("POST", "/v1/chat/completions", &headers, body.as_bytes(), LIMITS, &mut |piece| {
+        let response = server.stream_until("POST", "/v1/chat/completions", &headers, body.as_bytes(), LIMITS, stop, &mut |piece| {
             if start.len() < 500 {
                 start.extend_from_slice(&piece[..piece.len().min(500 - start.len())]);
             }
