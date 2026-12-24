@@ -96,11 +96,11 @@ const TOOLS: &[Group] = &[
      uefn_projects material_graph model_bones transcribe_audio companion_status remote_capture_measure"),
     (Integrity::Trusted, Confidentiality::Private, &[],
      "\
-     app_update_status autonomy_status autonomy_budget_status stale_move_status limit_fallback_status dispatcher_status agent_board_status
+     app_update_status paired_devices_status autonomy_status autonomy_budget_status stale_move_status limit_fallback_status dispatcher_status agent_board_status
      task_sensitivity_status task_review_status logs_status own_network_status processor_status device_target_status schedule_status
      computer_help_status step_permissions_status stuck_stop_status remote_capture_status remote_control_status phone_model_status
      plugin_sandbox_status plugin_update_status provider_usage light_jobs_status lead_status who_waits calculate gemini_batch_status
-     gemini_code_status research_reader_status design_canvas_status design_publish_status sites_status connector_tools_status connector_compat
+     gemini_code_status research_reader_status design_canvas_status design_publish_status figma_comments moe_models_status sites_status connector_tools_status connector_compat
      notify_categories_status notifications_digest device_answers_status kesher_doctor check_tools task_board helper_wait travel_watches"),
     (Integrity::Trusted, Confidentiality::Public, &[],
      "\

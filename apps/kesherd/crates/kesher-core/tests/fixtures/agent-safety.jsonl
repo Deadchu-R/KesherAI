@@ -75,6 +75,7 @@
 {"fn":"tool","in":"companion_status","out":["tool-output","private"]}
 {"fn":"tool","in":"remote_capture_measure","out":["tool-output","private"]}
 {"fn":"tool","in":"app_update_status","out":["trusted","private"]}
+{"fn":"tool","in":"paired_devices_status","out":["trusted","private"]}
 {"fn":"tool","in":"autonomy_status","out":["trusted","private"]}
 {"fn":"tool","in":"autonomy_budget_status","out":["trusted","private"]}
 {"fn":"tool","in":"stale_move_status","out":["trusted","private"]}
@@ -106,6 +107,8 @@
 {"fn":"tool","in":"research_reader_status","out":["trusted","private"]}
 {"fn":"tool","in":"design_canvas_status","out":["trusted","private"]}
 {"fn":"tool","in":"design_publish_status","out":["trusted","private"]}
+{"fn":"tool","in":"figma_comments","out":["trusted","private"]}
+{"fn":"tool","in":"moe_models_status","out":["trusted","private"]}
 {"fn":"tool","in":"sites_status","out":["trusted","private"]}
 {"fn":"tool","in":"connector_tools_status","out":["trusted","private"]}
 {"fn":"tool","in":"connector_compat","out":["trusted","private"]}
