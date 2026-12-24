@@ -1,14 +1,20 @@
 //! The speech engine, whisper.cpp (K131), as the pure functions of packages/core/src/whisper.ts have it: change them
-//! together. `tests/engine_speech.rs` replays what the TypeScript writes. [`Stt`] runs the program; the whisper server
-//! and the JSON word list of a cloud service are not ported; the voices are in `hebrew_tts.rs`.
+//! together. `tests/engine_speech.rs` replays what the TypeScript writes. [`Stt`] runs the program and
+//! [`cloud_transcribe`] asks a cloud service; the whisper server and the JSON word list are not ported; the voices are
+//! in `hebrew_tts.rs`.
 
+use std::collections::hash_map::RandomState;
 use std::fs;
+use std::hash::BuildHasher;
 use std::path::PathBuf;
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
+use super::js::head;
 use super::run::{run, Ended};
+use crate::json::Value;
+use crate::net::https::{Https, Limits};
 use std::sync::OnceLock;
 
 use grep_regex::RegexMatcher;
@@ -198,6 +204,38 @@ pub fn whisper_args(model: &str, file: &str, language: &str, timestamps: bool, e
     args
 }
 
+/// `cloudTranscribe`: speech to text through an OpenAI-compatible `/audio/transcriptions`. Only a public `https`
+/// service is asked (a service on this computer or the home network is the app's to ask), and the key is in no error.
+///
+/// # Errors
+/// The service's refusal, or a call that fails.
+pub fn cloud_transcribe(https: &Https, base_url: &str, api_key: &str, model: &str, wav: &[u8], language: Option<&str>) -> Result<String, String> {
+    let language = language.filter(|l| !l.is_empty() && *l != "auto");
+    if [Some(model), language].iter().flatten().any(|v| v.contains(['\r', '\n'])) {
+        return Err("bad request".into());
+    }
+    // Longer than anything a recording holds by chance.
+    let boundary = format!("kesher-{:016x}{:016x}", RandomState::new().hash_one(1), RandomState::new().hash_one(2));
+    let part = |name: &str| format!("--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"");
+    let mut body = format!("{}; filename=\"speech.wav\"\r\nContent-Type: audio/wav\r\n\r\n", part("file")).into_bytes();
+    body.extend_from_slice(wav);
+    body.extend_from_slice(format!("\r\n{}\r\n\r\n{model}\r\n", part("model")).as_bytes());
+    if let Some(language) = language {
+        body.extend_from_slice(format!("{}\r\n\r\n{language}\r\n", part("language")).as_bytes());
+    }
+    body.extend_from_slice(format!("--{boundary}--\r\n").as_bytes());
+    let url = format!("{}/audio/transcriptions", base_url.strip_suffix('/').unwrap_or(base_url));
+    let headers = [("authorization", &*format!("Bearer {api_key}")), ("content-type", &*format!("multipart/form-data; boundary={boundary}"))];
+    let answer = https.post(&url, &headers, &body, Limits { timeout: Duration::from_secs(120), ..Limits::default() })?;
+    let text = String::from_utf8_lossy(&answer.body);
+    if !(200..300).contains(&answer.status) {
+        let shown = if api_key.is_empty() { text.into_owned() } else { text.replace(api_key, "***") };
+        return Err(format!("The speech service answered {}: {}", answer.status, head(&shown, 200)));
+    }
+    let json = Value::parse(&text).ok_or("The speech service's answer could not be read.")?;
+    Ok(json.get("text").and_then(Value::as_str).unwrap_or_default().trim().to_string())
+}
+
 /// The speech program run on this computer (`raw`, `detect` and `autoLanguage` of whisper.ts).
 pub struct Stt {
     /// `whisper-cli`.
@@ -284,5 +322,28 @@ impl Stt {
             return Err(format!("The speech engine failed: {}", lines[lines.len().saturating_sub(3)..].join(" ")));
         }
         Ok(ended.stdout)
+    }
+}
+
+#[cfg(test)]
+mod cloud_tests {
+    use super::*;
+    use crate::net::https::testing::{answer, serve};
+
+    #[test]
+    fn a_recording_goes_to_the_service_and_the_key_is_in_no_error() {
+        let server = serve(&["stt.example"], vec![answer("200 OK", "", br#"{"text":" shalom "}"#), answer("401 No", "", b"bad key k3y")]);
+        let https = server.client();
+        let ask = |base: &str| cloud_transcribe(&https, base, "k3y", "whisper-1", b"RIFF", Some("he"));
+        assert_eq!(ask("https://stt.example/v1/").unwrap(), "shalom");
+        let sent = server.seen.lock().unwrap()[0].clone();
+        assert!(sent.starts_with("POST /v1/audio/transcriptions HTTP/1.1\r\n") && sent.contains("authorization: Bearer k3y\r\n"), "{sent}");
+        for part in ["name=\"file\"; filename=\"speech.wav\"", "\r\n\r\nRIFF\r\n", "name=\"model\"\r\n\r\nwhisper-1\r\n", "name=\"language\"\r\n\r\nhe\r\n"] {
+            assert!(sent.contains(part), "{part}");
+        }
+        assert_eq!(ask("https://stt.example/v1").unwrap_err(), "The speech service answered 401: bad key ***");
+        for base in ["http://stt.example/v1", "https://127.0.0.1:9/v1"] {
+            assert!(ask(base).is_err(), "{base}");
+        }
     }
 }
