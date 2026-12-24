@@ -46,7 +46,7 @@ const TASKS: Task[] = [
 
 const linesSource = async (dir: string, o?: KesherdPortOptions) => (await new LogReader({ root: dir, ...(o ? { kesherd: () => o } : {}) }).search("inbox-runs", {})).lines;
 
-test("the runner keeps the queue in memory: an outside change of task-inbox.json is lost at its next save", async (t) => {
+test("another writer's change of task-inbox.json stays at the runner's next save", async (t) => {
   const dir = await folder(t);
   const file = join(dir, "inbox.json");
   const { inbox } = inboxFor(dir, dir, undefined);
@@ -55,7 +55,25 @@ test("the runner keeps the queue in memory: an outside change of task-inbox.json
   await writeFile(file, JSON.stringify({ ...saved, tasks: [...saved.tasks, { ...saved.tasks[0], id: "outside-1", title: "outside" }] }));
   await inbox.add({ title: "second", goal: "do it too" });
   const after = JSON.parse(await readFile(file, "utf8")) as { tasks: Task[] };
-  assert.deepEqual(after.tasks.map((x) => x.title), ["first", "second"], "which is why kesherd only reads it (docs/KESHERD.md)");
+  assert.deepEqual(after.tasks.map((x) => x.title), ["first", "outside", "second"]);
+  assert.equal((await inbox.state(true)).tasks.length, 3, "and the runner has it too");
+});
+
+test("two runners on one queue file: neither's tasks or changes are lost", async (t) => {
+  const dir = await folder(t);
+  const file = join(dir, "inbox.json");
+  const onDisk = async () => (JSON.parse(await readFile(file, "utf8")) as { tasks: Task[] }).tasks.map((x) => [x.title, x.status]);
+  const first = inboxFor(dir, dir, undefined).inbox;
+  const one = await first.add({ title: "one", goal: "do it" });
+  const second = inboxFor(dir, dir, undefined).inbox;
+  await second.add({ title: "two", goal: "do it" });
+  await first.skip(one.id);
+  const three = await second.add({ title: "three", goal: "do it" });
+  await first.setPriority(one.id, "high");
+  assert.deepEqual((await onDisk()).map(([title]) => title), ["one", "two", "three"]);
+  assert.equal((await onDisk())[0]![1], "skipped");
+  assert.equal((await second.task(one.id)).status, "skipped", "the second runner took the first one's change");
+  assert.equal((await first.task(three.id)).title, "three");
 });
 
 test("the task inbox from kesherd is what the app reads from the file", { skip: !process.env.KESHERD_BIN }, async (t) => {
