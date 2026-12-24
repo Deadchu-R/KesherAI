@@ -67,14 +67,18 @@ fn width(kind: u32) -> Option<u64> {
 }
 
 impl HeaderReader {
+    fn checked_end(&self, len: u64) -> io::Result<u64> {
+        self.pos
+            .checked_add(len)
+            .filter(|&end| end <= self.len)
+            .ok_or_else(|| io::Error::new(io::ErrorKind::UnexpectedEof, "truncated GGUF header"))
+    }
+
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<()> {
         if buffer.is_empty() {
             return Ok(());
         }
-        let end = self.pos.saturating_add(buffer.len() as u64);
-        if end > self.len {
-            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "truncated GGUF header"));
-        }
+        let end = self.checked_end(buffer.len() as u64)?;
         if self.at != self.pos {
             // Both are inside the file here, so the difference fits.
             self.file.seek_relative(self.pos as i64 - self.at as i64)?;
@@ -103,6 +107,7 @@ impl HeaderReader {
         if len > MAX_STRING_BYTES {
             return Err(invalid("GGUF string exceeds size limit"));
         }
+        self.checked_end(len)?;
         let mut bytes = vec![0; len as usize];
         self.read(&mut bytes)?;
         Ok(String::from_utf8_lossy(&bytes).into_owned())
