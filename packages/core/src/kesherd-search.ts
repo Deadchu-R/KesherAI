@@ -3,8 +3,8 @@
  * on and kesherd running, its `GET /v1/folder-search` reads the files, so the scan of a big folder is faster and not
  * this process's work. Off (the default), not running, too old, too slow or an odd answer: {@link searchFolder} does it here.
  */
-import type { AgentTool, FastSearch } from "@kesher/agent";
-import { isKesherdCodeSearch, isKesherdFolderSearch } from "@kesher/shared";
+import type { AgentTool, FastCodeIntel, FastSearch } from "@kesher/agent";
+import { isKesherdCodeIntel, isKesherdCodeSearch, isKesherdFolderSearch } from "@kesher/shared";
 import { searchFolder, type SearchHit } from "./folder-search.js";
 import { isLoopbackUrl, pickKesherd, type KesherdLink, type KesherdTarget } from "./kesherd-probe.js";
 
@@ -35,8 +35,8 @@ function byPlace(a: SearchHit, b: SearchHit): number {
   return x.length - y.length || a.line - b.line;
 }
 
-/** One GET that answers with hits; undefined when kesherd cannot answer (the caller then searches by itself). */
-async function askHits(path: string, params: Record<string, string>, ok: (body: unknown) => body is { hits: SearchHit[] }, o: KesherdSearchOptions, signal?: AbortSignal): Promise<SearchHit[] | undefined> {
+/** One GET; undefined when kesherd cannot answer (the caller then does the work itself). */
+async function ask<T>(path: string, params: Record<string, string>, ok: (body: unknown) => body is T, o: KesherdSearchOptions, signal?: AbortSignal): Promise<T | undefined> {
   try {
     const { target } = await pickKesherd(o.target, o.link);
     if (!target.token || !isLoopbackUrl(target.url)) return undefined;
@@ -47,10 +47,15 @@ async function askHits(path: string, params: Record<string, string>, ok: (body: 
       return undefined;
     }
     const body: unknown = await r.json();
-    return ok(body) ? body.hits.sort(byPlace) : undefined;
+    return ok(body) ? body : undefined;
   } catch {
     return undefined;
   }
+}
+
+/** One GET that answers with hits, in {@link searchFolder}'s order. */
+async function askHits(path: string, params: Record<string, string>, ok: (body: unknown) => body is { hits: SearchHit[] }, o: KesherdSearchOptions, signal?: AbortSignal): Promise<SearchHit[] | undefined> {
+  return (await ask(path, params, ok, o, signal))?.hits.sort(byPlace);
 }
 
 /**
@@ -116,14 +121,33 @@ export function kesherdCodeSearch(options: () => KesherdSearchOptions): FastSear
 }
 
 /**
- * Gives the `search` tool its fast search; other tools are returned as they are.
+ * The agent's `code_map` and `find_symbol` done by kesherd (`GET /v1/code-intel`), which reads the project outside
+ * this process. Answers undefined when the setting is off or kesherd cannot answer; the tool then reads in TypeScript.
+ *
+ * @param options - Whether and where kesherd runs, read at each call.
+ * @returns The tool context's `fastCodeIntel`.
+ */
+export function kesherdCodeIntel(options: () => KesherdSearchOptions): FastCodeIntel {
+  return async ({ tool, root, under, query }, signal) => {
+    const o = options();
+    if (!o.enabled) return undefined;
+    return (await ask("/v1/code-intel", { tool, root, ...(under ? { under } : {}), query }, isKesherdCodeIntel, o, signal))?.output;
+  };
+}
+
+/**
+ * Gives the `search`, `code_map` and `find_symbol` tools their kesherd engines; other tools are returned as they are.
  *
  * @param tool - Any agent tool.
  * @param fast - From {@link kesherdCodeSearch}.
+ * @param intel - From {@link kesherdCodeIntel}.
  * @returns The tool.
  */
-export function withFastSearch(tool: AgentTool, fast: FastSearch): AgentTool {
-  return tool.spec.name === "search" ? { ...tool, run: (input, ctx) => tool.run(input, { ...ctx, fastSearch: fast }) } : tool;
+export function withFastSearch(tool: AgentTool, fast: FastSearch, intel?: FastCodeIntel): AgentTool {
+  const name = tool.spec.name;
+  if (name === "search") return { ...tool, run: (input, ctx) => tool.run(input, { ...ctx, fastSearch: fast }) };
+  if (intel && (name === "code_map" || name === "find_symbol")) return { ...tool, run: (input, ctx) => tool.run(input, { ...ctx, fastCodeIntel: intel }) };
+  return tool;
 }
 
 /**

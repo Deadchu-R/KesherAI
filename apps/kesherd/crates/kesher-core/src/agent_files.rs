@@ -280,7 +280,7 @@ fn weight(c: char) -> (u32, u8) {
 }
 
 /// Names in the TypeScript's order: letters regardless of case first, then lower case before upper.
-fn name_order(a: &str, b: &str) -> std::cmp::Ordering {
+pub(crate) fn name_order(a: &str, b: &str) -> std::cmp::Ordering {
     let primary = |s: &str| s.chars().map(|c| weight(c).0).collect::<Vec<_>>();
     let case = |s: &str| s.chars().map(|c| weight(c).1).collect::<Vec<_>>();
     primary(a).cmp(&primary(b)).then_with(|| case(a).cmp(&case(b))).then_with(|| a.cmp(b))

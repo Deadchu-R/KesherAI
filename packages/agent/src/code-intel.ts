@@ -440,8 +440,10 @@ export const codeMapTool: AgentTool = {
   async run(input, ctx) {
     const root = rootOf(ctx);
     // The same roots as the file tools: `path` must not lead the map outside the project and the granted folders.
-    const under = str(input, "path") ? relative(root, await resolveForTool(root, ctx.extraRoots ?? [], str(input, "path"))) : "";
-    return { output: await codeMap(root, under || ".", 8_000, str(input, "query")) };
+    const dir = str(input, "path") ? await resolveForTool(root, ctx.extraRoots ?? [], str(input, "path")) : undefined;
+    const query = str(input, "query");
+    const fast = await ctx.fastCodeIntel?.({ tool: "code_map", root, ...(dir ? { under: dir } : {}), query }, ctx.signal);
+    return { output: fast ?? (await codeMap(root, (dir && relative(root, dir)) || ".", 8_000, query)) };
   },
 };
 
@@ -454,7 +456,10 @@ export const findSymbolTool: AgentTool = {
     inputSchema: { type: "object", properties: { name: { type: "string", description: "e.g. UHealthComponent, ApplyDamage, PlayerController" } }, required: ["name"] },
   },
   async run(input, ctx) {
-    return { output: await findSymbol(rootOf(ctx), str(input, "name")) };
+    const root = rootOf(ctx);
+    const name = str(input, "name");
+    const fast = await ctx.fastCodeIntel?.({ tool: "find_symbol", root, query: name }, ctx.signal);
+    return { output: fast ?? (await findSymbol(root, name)) };
   },
 };
 

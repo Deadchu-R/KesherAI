@@ -4,9 +4,11 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use super::scan::{is_word, Cur};
-use crate::agent_files::display_path;
+use crate::agent_files::{display_path, name_order};
+use crate::protocol::{error_body, json_string, Request};
 
 const IGNORED: &str = ".git node_modules dist build out .next .venv venv __pycache__ .cache target Library Temp Binaries Intermediate DerivedDataCache Saved Logs obj Obj Build Builds UserSettings Packages .vs";
 
@@ -284,8 +286,11 @@ fn sources(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     if depth > 12 {
         return;
     }
-    for (name, path, folder) in entries(dir) {
-        if out.len() >= 5000 {
+    let mut found = entries(dir);
+    // The walk's order decides which files are kept past the cap and which file owns a name: `localeCompare`'s.
+    found.sort_by(|a, b| name_order(&a.0, &b.0));
+    for (name, path, folder) in found {
+        if out.len() >= MAX_WALKED {
             return;
         }
         if folder {
@@ -331,18 +336,24 @@ fn generated(name: &str) -> bool {
     !ext.is_empty() && ext.chars().all(|c| c.is_ascii_alphabetic()) && ["min", "bundle", "generated", "g"].contains(&mark.as_str()) && parts.next().is_some()
 }
 
+/// The most files one index holds.
+const MAX_INDEXED: usize = 5000;
+/// The most source files walked (the generated and huge ones among them are left out of the index).
+const MAX_WALKED: usize = 50_000;
+
 /// The source files under `under` with their symbols. `under` must already be resolved inside `root`.
 pub fn index_project(root: &Path, under: &Path) -> Vec<Indexed> {
     let mut files = Vec::new();
     sources(under, 0, &mut files);
-    files
-        .into_iter()
-        .filter(|f| !generated(&f.to_string_lossy()) && f.metadata().is_ok_and(|m| m.len() <= 400_000))
-        .map(|f| {
-            let text = String::from_utf8_lossy(&fs::read(&f).unwrap_or_default()).into_owned();
-            Indexed { path: display_path(root, &f), symbols: symbols_with_lines(&text, &extension(&f.to_string_lossy()), 40), words: used_words(&text) }
-        })
-        .collect()
+    files.into_iter().filter_map(|f| indexed(root, &f)).take(MAX_INDEXED).collect()
+}
+
+fn indexed(root: &Path, f: &Path) -> Option<Indexed> {
+    if generated(&f.to_string_lossy()) || !f.metadata().is_ok_and(|m| m.len() <= 400_000) {
+        return None;
+    }
+    let text = String::from_utf8_lossy(&fs::read(f).unwrap_or_default()).into_owned();
+    Some(Indexed { path: display_path(root, f), symbols: symbols_with_lines(&text, &extension(&f.to_string_lossy()), 40), words: used_words(&text) })
 }
 
 fn ranks(files: &[Indexed]) -> HashMap<&str, usize> {
@@ -369,16 +380,19 @@ fn query_words(query: &str) -> Vec<String> {
 
 /// The `code_map` answer.
 pub fn code_map(root: &Path, under: &Path, budget: usize, query: &str) -> String {
-    let files = index_project(root, under);
+    map_of(&index_project(root, under), budget, query)
+}
+
+fn map_of(files: &[Indexed], budget: usize, query: &str) -> String {
     if files.is_empty() {
         return "No source files found.".to_string();
     }
-    let score = ranks(&files);
+    let score = ranks(files);
     let words = query_words(query);
     let matched = |f: &Indexed| words.iter().filter(|w| f.path.to_lowercase().contains(w.as_str()) || f.symbols.iter().any(|s| s.0.to_lowercase().contains(w.as_str()))).count();
     let used = |f: &Indexed| score.get(f.path.as_str()).copied().unwrap_or(0);
     let mut order: Vec<&Indexed> = files.iter().collect();
-    order.sort_by(|a, b| matched(b).cmp(&matched(a)).then(used(b).cmp(&used(a))).then_with(|| compare(&a.path, &b.path)));
+    order.sort_by(|a, b| matched(b).cmp(&matched(a)).then(used(b).cmp(&used(a))).then_with(|| name_order(&a.path, &b.path)));
     let (mut lines, mut size, mut skipped) = (Vec::new(), 0, 0);
     for f in order {
         let by = if used(f) > 0 { format!(" [used by {}]", used(f)) } else { String::new() };
@@ -399,7 +413,10 @@ pub fn code_map(root: &Path, under: &Path, budget: usize, query: &str) -> String
 
 /// The `find_symbol` answer.
 pub fn find_symbol(root: &Path, name: &str) -> String {
-    let files = index_project(root, root);
+    symbol_of(&index_project(root, root), name)
+}
+
+fn symbol_of(files: &[Indexed], name: &str) -> String {
     let want = trimmed(name.strip_suffix("()").unwrap_or(name));
     if want.is_empty() {
         return "Give a name.".to_string();
@@ -535,4 +552,71 @@ pub fn problems_from(output: &str) -> (Vec<String>, usize) {
     let errors = unique.iter().filter(|l| says(l, "error", true)).count();
     unique.truncate(80);
     (unique, errors)
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// `/v1/code-intel`
+
+/// How long one answer may take; the caller then reads the project itself.
+const MAX_TIME: Duration = Duration::from_secs(10);
+
+/// Which tool to answer, checked.
+#[derive(Debug, PartialEq)]
+pub struct CodeIntelRequest {
+    /// `code_map` or `find_symbol`.
+    pub tool: String,
+    /// The project, a full path.
+    pub root: PathBuf,
+    /// `code_map`: the folder to map, a full path (default: the project). The caller has checked it.
+    pub under: Option<PathBuf>,
+    /// `code_map`: the task's words. `find_symbol`: the name.
+    pub query: String,
+}
+
+impl CodeIntelRequest {
+    /// Reads `tool`, `root`, `under` and `query`; the error is the fixed text of a 400.
+    pub fn from_request(req: &Request) -> Result<Self, &'static str> {
+        let tool = req.query_value("tool").filter(|t| t == "code_map" || t == "find_symbol").ok_or("tool must be code_map or find_symbol")?;
+        let root = req.query_value("root").map(PathBuf::from).filter(|p| p.is_absolute()).ok_or("root must be a full path")?;
+        let under = req.query_value("under").filter(|u| !u.is_empty()).map(PathBuf::from);
+        if under.as_ref().is_some_and(|u| !u.is_absolute()) {
+            return Err("under must be a full path");
+        }
+        Ok(CodeIntelRequest { tool, root, under, query: req.query_value("query").unwrap_or_default() })
+    }
+}
+
+/// The index of `under`, or `None` when it cannot be the TypeScript's: a path that is not ASCII (the order of such
+/// names is `localeCompare`'s), more files than are walked, or past the deadline.
+fn index_same(root: &Path, under: &Path, deadline: Instant) -> Option<Vec<Indexed>> {
+    let mut files = Vec::new();
+    sources(under, 0, &mut files);
+    if files.len() >= MAX_WALKED {
+        return None;
+    }
+    let mut out = Vec::new();
+    for f in files {
+        if out.len() >= MAX_INDEXED {
+            break;
+        }
+        if Instant::now() >= deadline || !display_path(root, &f).is_ascii() {
+            return None;
+        }
+        out.extend(indexed(root, &f));
+    }
+    Some(out)
+}
+
+/// The status and body that answer a code intelligence request.
+pub fn code_intel_reply(request: &CodeIntelRequest) -> (u16, String) {
+    if fs::read_dir(&request.root).is_err() {
+        return (404, error_body("the folder cannot be read"));
+    }
+    let map = request.tool == "code_map";
+    let under = request.under.as_deref().filter(|_| map).unwrap_or(&request.root);
+    let Some(files) = index_same(&request.root, under, Instant::now() + MAX_TIME) else {
+        return (503, error_body("left to the app"));
+    };
+    let output = if map { map_of(&files, 8000, &request.query) } else { symbol_of(&files, &request.query) };
+    (200, format!("{{\"output\":{}}}", json_string(&output)))
 }

@@ -129,6 +129,24 @@ export interface KesherdCodeSearch {
   hits: Array<{ path: string; line: number; text: string }>;
 }
 
+/** The query string of `GET /v1/code-intel`. */
+export interface KesherdCodeIntelQuery {
+  tool: string;
+  root: string;
+  under: string;
+  query: string;
+}
+
+/**
+ * `GET /v1/code-intel`. The agent's code_map and find_symbol answers from the source files of a project; read-only.
+ * tool is code_map or find_symbol, root is the project's full path, under (code_map, optional) the full path of a
+ * folder to map, query the task's words or the name. 404 when the project cannot be read, 503 when the app should
+ * answer itself (a path that is not ASCII, too many files, over 10 s).
+ */
+export interface KesherdCodeIntel {
+  output: string;
+}
+
 /** The query string of `GET /v1/sessions-usage`. */
 export interface KesherdSessionsUsageQuery {
   dir: string;
@@ -390,6 +408,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "worktrees", method: "GET", path: "/v1/worktrees", query: { repo: "string", roots: "string" }, response: { worktrees: [{ path: "string", head: "string", branch: "string", locked: "boolean", gone: "boolean", changed: "number" }] } },
   { id: "git-state", method: "GET", path: "/v1/git-state", query: { repo: "string" }, response: { status: "string", numstat: "string", remote: "string", head: "string", untracked: [{ path: "string", added: "number" }] } },
   { id: "code-search", method: "GET", path: "/v1/code-search", query: { root: "string", pattern: "string", glob: "string", prefix: "string", limit: "number" }, response: { hits: [{ path: "string", line: "number", text: "string" }] } },
+  { id: "code-intel", method: "GET", path: "/v1/code-intel", query: { tool: "string", root: "string", under: "string", query: "string" }, response: { output: "string" } },
   { id: "sessions-usage", method: "GET", path: "/v1/sessions-usage", query: { dir: "string", since: "number" }, response: { capped: "boolean", sessions: [{ project: "string", tokens: "number", cacheRead: "number", entrypoint: "string", cwd: "string" }] } },
   { id: "claude-sessions", method: "GET", path: "/v1/claude-sessions", query: { dir: "string", limit: "number" }, response: { sessions: [{ project: "string", name: "string", title: "string", cwd: "string", size: "number", mtime: "number" }] } },
   { id: "log-patterns", method: "GET", path: "/v1/log-patterns", query: { file: "string", source: "string", levels: "string", since: "number" }, response: { total: "number", truncated: "boolean", patterns: [{ id: "string", template: "string", level: "string", cat: "string", count: "number", first: "number", last: "number", sliceMs: "number", rising: "boolean", sample: "string", sampleLine: "number", trend: "string", lines: "string" }] } },
@@ -480,6 +499,16 @@ export function isKesherdGitState(v: unknown): v is KesherdGitState {
  */
 export function isKesherdCodeSearch(v: unknown): v is KesherdCodeSearch {
   return hasShape(v, { hits: [{ path: "string", line: "number", text: "string" }] });
+}
+
+/**
+ * Whether a parsed `GET /v1/code-intel` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdCodeIntel(v: unknown): v is KesherdCodeIntel {
+  return hasShape(v, { output: "string" });
 }
 
 /**

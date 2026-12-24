@@ -75,6 +75,14 @@
       "response": { "hits": [{ "path": "string", "line": "number", "text": "string" }] }
     },
     {
+      "id": "code-intel",
+      "method": "GET",
+      "path": "/v1/code-intel",
+      "doc": "The agent's code_map and find_symbol answers from the source files of a project; read-only. tool is code_map or find_symbol, root is the project's full path, under (code_map, optional) the full path of a folder to map, query the task's words or the name. 404 when the project cannot be read, 503 when the app should answer itself (a path that is not ASCII, too many files, over 10 s).",
+      "query": { "tool": "string", "root": "string", "under": "string", "query": "string" },
+      "response": { "output": "string" }
+    },
+    {
       "id": "sessions-usage",
       "method": "GET",
       "path": "/v1/sessions-usage",

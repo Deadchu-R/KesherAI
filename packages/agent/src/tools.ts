@@ -51,10 +51,21 @@ export type FastSearch = (
   signal: AbortSignal,
 ) => Promise<Array<{ path: string; line: number; text: string }> | undefined>;
 
+/**
+ * Answers `code_map` (`under`: the folder to map, checked) or `find_symbol` (`query`: the name) for the project at
+ * `root`, in the tool's own words. Undefined when it cannot answer the same way: the tool then reads the project.
+ */
+export type FastCodeIntel = (
+  query: { tool: "code_map" | "find_symbol"; root: string; under?: string; query: string },
+  signal: AbortSignal,
+) => Promise<string | undefined>;
+
 /** What a tool can use while running. */
 export interface ToolContext {
   /** The `search` tool's faster engine, when there is one (the core's kesherd). */
   fastSearch?: FastSearch;
+  /** The same for `code_map` and `find_symbol`. */
+  fastCodeIntel?: FastCodeIntel;
   /** Absolute workspace folder; absent in plain chats. */
   workspace?: string;
   /** Folders or files the user gave access to in this conversation, outside the workspace. */
