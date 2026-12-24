@@ -62,6 +62,9 @@ export interface Capture {
   skipped?: string;
 }
 
+/** Some days' captures read elsewhere; `text` 0 leaves out what the statistics do not read. */
+export type CaptureReader = (days: string[], text: number) => Promise<Capture[][] | undefined>;
+
 /** What the model found in a stretch of time. */
 export interface Observation {
   id: string;
@@ -429,10 +432,14 @@ export class Journal {
     await writeFile(join(this.dir, day, "insights.json"), JSON.stringify(v, null, 2));
   }
 
-  /** @returns Everything for the Day page. */
-  async day(day: string) {
+  /**
+   * @param day - `YYYY-MM-DD`.
+   * @param read - Reads the captures elsewhere (kesherd), their text cut to what is sent; undefined: read them here.
+   * @returns Everything for the Day page.
+   */
+  async day(day: string, read?: CaptureReader) {
     await this.load();
-    const caps = await this.captures(day);
+    const caps = (await read?.([day], 400))?.[0] ?? (await this.captures(day));
     return {
       day,
       captures: caps.map((c) => ({ ...c, ...(c.text ? { text: c.text.slice(0, 400) } : {}) })),
@@ -443,14 +450,17 @@ export class Journal {
     };
   }
 
-  /** @returns Stats for several days (Reflect: the week). */
-  async week(endDay: string) {
+  /**
+   * @param endDay - The last of the seven days.
+   * @param read - Reads the captures elsewhere (kesherd), without their text; undefined: read them here.
+   * @returns Stats for several days (Reflect: the week).
+   */
+  async week(endDay: string, read?: CaptureReader) {
     const out: Array<{ day: string; stats: DayStats }> = [];
     const end = new Date(`${endDay}T12:00:00`);
-    for (let i = 6; i >= 0; i--) {
-      const d = dayKey(end.getTime() - i * 86_400_000);
-      out.push({ day: d, stats: dayStats(await this.captures(d), this.settings.intervalSec) });
-    }
+    const days = Array.from({ length: 7 }, (_, i) => dayKey(end.getTime() - (6 - i) * 86_400_000));
+    const found = await read?.(days, 0);
+    for (const [i, d] of days.entries()) out.push({ day: d, stats: dayStats(found?.[i] ?? (await this.captures(d)), this.settings.intervalSec) });
     return out;
   }
 

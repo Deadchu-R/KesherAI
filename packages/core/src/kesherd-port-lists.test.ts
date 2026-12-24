@@ -350,3 +350,38 @@ test("the journal's search of the days: kesherd finds what the app finds", { ski
   const body = { words: ["needle"], have: 0, limit: 3 };
   assert.ok(await askKesherdFor("/api/journal/search/days", s(true), undefined, { method: "POST", body }), "kesherd searches the days");
 });
+
+test("the journal's day and week: kesherd's captures give the app's answer", { skip }, async (t) => {
+  const { dir, app, kesherd } = await setup(t);
+  const root = join(dir, "journal");
+  // Recent days: the journal deletes old ones by itself.
+  const key = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const today = new Date();
+  today.setHours(12, 0, 0, 0);
+  const day = (back: number) => key(new Date(today.getTime() - back * 86_400_000));
+  const capture = (t: number, title: string, more = {}) => JSON.stringify({ t, app: "Code", title, ...more });
+  for (const back of [0, 1, 3, 9]) {
+    const t0 = today.getTime() - back * 86_400_000;
+    await files(join(root, day(back)), {
+      "captures.jsonl": [
+        capture(t0, "Zoom meeting", { text: `${"מילים ".repeat(100)}end`, frame: "120000.jpg" }),
+        capture(t0 + 30_000, "emoji at the cut", { text: `${"x".repeat(399)}😀 after` }),
+        "not json",
+        capture(t0 + 60_000, "half a pair far on", { text: `${"y".repeat(500)}\ud800` }),
+        capture(t0 + 90_000, "", { idle: true, text: "" }),
+        capture(t0 + 120_000, "private", { skipped: "private" }),
+        "",
+      ].join("\n"),
+    });
+  }
+  const journal = new Journal(root, () => undefined);
+  await journal.listEntities();
+  const s = (on: boolean) => ({ ...kesherd(on), paths: { root: dir }, library: { listConversations: () => [] }, journal }) as never;
+  const here = app();
+  const there = app();
+  await journalRoutes(here, s(false));
+  await journalRoutes(there, s(true));
+  await same(here, there, `/api/journal/day/${day(0)}`, `/api/journal/day/${day(2)}`, "/api/journal/day/nonsense", `/api/journal/week/${day(0)}`);
+  const body = { days: [day(0), day(1)], text: 400 };
+  assert.ok(await askKesherdFor("/api/journal/captures", s(true), undefined, { method: "POST", body }), "kesherd reads the captures");
+});

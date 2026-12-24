@@ -10,7 +10,7 @@ import { pickLanguage, transcribeWith } from "../speech-tools.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
-import type { ActionItem, Entity, JournalSettings } from "../journal.js";
+import type { ActionItem, Capture, CaptureReader, Entity, JournalSettings } from "../journal.js";
 
 /**
  * "My day" (the journal): settings, the day, replay pictures, reflect,
@@ -28,6 +28,11 @@ export async function journalRoutes(app: FastifyInstance, s: KesherServices): Pr
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "The journal's settings are changed on the computer it records." });
   };
   const opts = { preHandler: local };
+  // kesherd reads the days' captures when it is on (docs/KESHERD.md, "The lists and totals").
+  const captures: CaptureReader = async (days, text) => {
+    const found = await askKesherdFor("/api/journal/captures", s, undefined, { method: "POST", body: { days, text } }, 11_000);
+    return found === undefined ? undefined : (JSON.parse(found) as { days: Capture[][] }).days;
+  };
 
   app.get("/api/journal", opts, async () => s.journal.info());
   app.put<{ Body: Partial<JournalSettings> }>("/api/journal/settings", { preHandler: onlyHere }, async (req) => s.journal.update(req.body ?? {}));
@@ -40,13 +45,13 @@ export async function journalRoutes(app: FastifyInstance, s: KesherServices): Pr
   });
   app.post<{ Body: { minutes?: number } }>("/api/journal/forget-recent", opts, async (req) => ({ removed: await s.journal.forgetRecent(Math.min(24 * 60, Math.max(1, Number(req.body?.minutes ?? 15)))) }));
 
-  app.get<{ Params: { day: string } }>("/api/journal/day/:day", opts, async (req) => s.journal.day(req.params.day));
+  app.get<{ Params: { day: string } }>("/api/journal/day/:day", opts, async (req) => s.journal.day(req.params.day, captures));
   app.delete<{ Params: { day: string } }>("/api/journal/day/:day", opts, async (req) => {
     await s.journal.forgetDay(req.params.day);
     return { ok: true };
   });
   app.post<{ Params: { day: string }; Body: { all?: boolean } }>("/api/journal/day/:day/summarize", opts, async (req) => s.journal.summarize(req.params.day, !!req.body?.all));
-  app.get<{ Params: { day: string } }>("/api/journal/week/:day", opts, async (req) => s.journal.week(req.params.day));
+  app.get<{ Params: { day: string } }>("/api/journal/week/:day", opts, async (req) => s.journal.week(req.params.day, captures));
   app.get<{ Params: { day: string; file: string } }>("/api/journal/frame/:day/:file", opts, async (req, reply) => {
     const img = await s.journal.frame(req.params.day, req.params.file);
     if (!img) return reply.code(404).send({ error: "This picture is no longer kept." });
