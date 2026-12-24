@@ -1,0 +1,107 @@
+/** The identity check of the lists and totals moved to kesherd (the usage totals, and the ones below). */
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { gzipSync } from "node:zlib";
+import Fastify, { type FastifyInstance } from "fastify";
+import { Library } from "./library.js";
+import { coachRoutes } from "./routes/coach.js";
+
+const TOKEN = "test-token-0123456789";
+/** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
+const skip = !process.env.KESHERD_BIN;
+
+/** A free loopback port. */
+async function freePort(): Promise<number> {
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as { port: number };
+  server.close();
+  return port;
+}
+
+/** A data folder, a running kesherd, and two apps over the same files: without kesherd, and with it. */
+async function setup(t: TestContext) {
+  const dir = await mkdtemp(join(tmpdir(), "kesherd-lists "));
+  const port = await freePort();
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const apps: FastifyInstance[] = [];
+  t.after(async () => {
+    child.kill();
+    for (const app of apps) await app.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  const url = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 100; i++) {
+    if (await fetch(`${url}/v1/health`, { headers: { authorization: `Bearer ${TOKEN}` } }).then((r) => r.ok, () => false)) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  /** Settings for an app that does not ask kesherd (`false`), or asks this one. */
+  const kesherd = (enabled: boolean) => ({ config: { kesherd: { enabled } }, kesherd: { target: () => ({ url, token: TOKEN }) } });
+  const app = () => {
+    const a = Fastify();
+    apps.push(a);
+    return a;
+  };
+  return { dir, app, kesherd };
+}
+
+/** What both apps answer to the same requests. */
+async function same(here: FastifyInstance, there: FastifyInstance, ...urls: string[]): Promise<void> {
+  for (const url of urls) {
+    const a = await here.inject({ url });
+    const b = await there.inject({ url });
+    assert.equal(b.statusCode, a.statusCode, `${url}: ${b.body}`);
+    assert.equal(b.body, a.body, url);
+  }
+}
+
+test("the usage totals: kesherd's answer equals the app's", { skip }, async (t) => {
+  const { dir, app, kesherd } = await setup(t);
+  const chats = join(dir, "library", "conversations");
+  await mkdir(chats, { recursive: true });
+  const at = new Date(Date.now() - 3600_000).toISOString();
+  const events = (n: number) => [
+    { type: "note", text: "before any request", at },
+    { type: "user", text: `שאלה ${n} ${"x".repeat(500)}`, at },
+    { type: "usage", role: "main", modelId: "local/a", input: 100 * n, output: 7, estimated: false, cached: 40, tools: ["read_file", "run_command"], at },
+    { type: "tool_result", name: "run_command", ok: false, at },
+    { type: "note", text: "KesherAI asked the model to go on", at },
+    { type: "usage", role: "reviewer", modelId: "cloud/b", input: 30, output: 3, estimated: true, tools: [], at },
+    { type: "teammate", role: "reviewer", approved: false, at },
+    { type: "helper_usage", calls: 2, input: 50, output: 5, cached: 10, estimated: false, kind: "research", model: "a", at },
+    { type: "helper_usage", calls: 1, input: 9, output: 1, cached: 0, estimated: true, kind: "build", agent: "מתקן", model: "b", at },
+    { type: "helper_usage", calls: 0, input: 1, output: 1, cached: 0, estimated: false, kind: "lookup", model: "b", at },
+    { type: "distill", step: "distilled", chars: 900, kept: 100, at },
+    { type: "distill", step: "restored", at },
+    { type: "usage", role: "main", modelId: "local/a", input: 3, output: 2, estimated: false, cached: 8, tools: [], at: "2020-01-02T00:00:00.000Z" },
+    { type: "user", text: "again", at: "2020-01-02T00:00:00.000Z" },
+  ];
+  // Twelve chats with equal token counts in pairs, one gzipped, one with half an emoji nowhere the answer shows it.
+  for (let i = 0; i < 12; i++) {
+    const chat = { id: `chat-${i}`, title: `צ'אט ${i}`, createdAt: at, updatedAt: `2026-01-${String(10 + i)}T00:00:00.000Z`, messages: [], events: [...events(1 + (i >> 1)), ...(i === 3 ? [{ type: "assistant", text: "cut \ud83d", at }] : [])] };
+    const text = JSON.stringify(chat);
+    await writeFile(join(chats, `chat-${i}.json`), i === 2 ? gzipSync(text) : text);
+  }
+  const library = new Library(join(dir, "library"), () => undefined);
+  await library.load();
+  const here = app();
+  const there = app();
+  const services = (on: boolean) => ({ ...kesherd(on), paths: { root: dir }, library }) as never;
+  await coachRoutes(here, services(false));
+  let reads = 0;
+  const counted = { ...kesherd(true), paths: { root: dir }, library: { listConversations: () => library.listConversations(), getConversation: (id: string) => (reads++, library.getConversation(id)) } };
+  await coachRoutes(there, counted as never);
+  await same(here, there, "/api/usage");
+  assert.equal(reads, 0, "kesherd answered");
+  // A prompt cut through an emoji: left to the app.
+  const odd = { id: "chat-odd", title: "odd", updatedAt: at, events: [{ type: "user", text: `${"y".repeat(159)}😀`, at }, { type: "usage", role: "main", modelId: "m", input: 1e6, output: 1, estimated: false, tools: [], at }] };
+  await writeFile(join(chats, "chat-odd.json"), JSON.stringify(odd));
+  await library.load();
+  await same(here, there, "/api/usage");
+  assert.ok(reads > 0, "the app answered");
+});

@@ -381,6 +381,14 @@ but a 200. Identity test: `packages/core/src/kesherd-port-reads.test.ts` (with `
 - Unreal log and source (K70): `GET /api/unreal/log` and `/api/unreal/source/files`, `/file` (`port/unreal_files.rs`). The app first checks the project against the ones found on this computer; kesherd also wants a `.uproject` and reads nothing that leads out of the folder. The level list of a project without the KesherAI plugin (`GET /api/unreal/levels`, from its files) comes the same way; a level itself, and the list of a project with the plugin, ask the editor and stay.
 - Study goal and recording settings (K57): `GET /api/study/goal` and `/recordings` (`port/study_plan.rs`), with the same rule as the other study files. Week, next, progress and search depend on the clock and every course, and stay.
 
+## Work moved into kesherd: the lists and totals (24.12)
+Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
+answers on anything but a 200. What only the app knows goes in the request (D4). Identity test:
+`packages/core/src/kesherd-port-lists.test.ts` (with `KESHERD_BIN`).
+- **The usage totals** (K46, `POST /api/usage`, `port/usage.rs`): `GET /api/usage` read and parsed every chat file on
+  the app's event loop. The app now sends the ids of its chats and the time a day ago; kesherd reads the files (4 at
+  once) and adds them up. Declined: a chat it cannot read as the app would, and a prompt cut through an emoji.
+
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
 1 s up to 60 s), given up on after a crash loop, left alone after a clean exit. `/v1/status` then shows its real
