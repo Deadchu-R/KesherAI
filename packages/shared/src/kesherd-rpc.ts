@@ -345,9 +345,11 @@ export interface KesherdRunsCancel {
  * `POST /v1/runs`. Starts a run of a fixed kind and answers its number. The body is JSON, {"kind": "model-scan",
  * "folders": [{"folder", "source"}]}: full paths whose model files are listed, read-only; or {"kind": "disk-index",
  * "root"}: the disk manager's index of a folder (full path, no ..), read-only, nothing else taken. Or {"kind":
- * "download", "url", "root", "path", "sha256"?, "size"?} (the one kind that runs a program, the system's curl): an
- * https address of one of the app's catalogs, saved under one of the app's folders (engines, models, comfy-models,
- * heavy-models). Content-Length up to 256 KiB, at most 256 folders, 4 runs at once (429).
+ * "download", "url", "root", "path", "sha256"?, "size"?} (runs the system's curl): an https address of one of the
+ * app's catalogs, saved under one of the app's folders (engines, models, comfy-models, heavy-models). Or {"kind":
+ * "media-prep", "source", "encoder"?} (runs FFmpeg with kesherd's own arguments): the phone editor's prep of a file
+ * kesherd may read, encoder one of the app's by name; one at a time (429). Content-Length up to 256 KiB, at most 256
+ * folders, 4 runs at once (429).
  */
 export interface KesherdRunsStart {
   run: number;
@@ -363,8 +365,9 @@ export interface KesherdRunsQuery {
  * `GET /v1/runs`. Where a run stands: run is its number, wait (0 to 10) the seconds to wait for its end. state is
  * running, done, failed or cancelled; folders and bytes say how far it is; models is the model files a done model-scan
  * found (else empty); a done disk-index adds index, the disk manager's index without its at. For a download, bytes are
- * what arrived and folders the total (0 unknown); done adds file, {size, sha256}. Runs are kept in memory only: an
- * unknown number is 404.
+ * what arrived and folders the total (0 unknown); done adds file, {size, sha256}. For a media-prep, step is proxy,
+ * sprite or peaks, folders the length in ms and bytes 1 for a video; done adds prep, {status, cardFailed}. Runs are
+ * kept in memory only: an unknown number is 404.
  */
 export interface KesherdRuns {
   run: number;

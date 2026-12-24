@@ -45,14 +45,22 @@ interface RunAnswer {
   step?: unknown;
   walk?: unknown;
   drives?: unknown;
+  prep?: unknown;
 }
 
 /**
  * Starts a run and follows it to its end. A run given up on (too long, or an answer that cannot be read) is cancelled,
  * so kesherd does not go on with work the app is about to do itself. When `signal` aborts, the run is asked to end
  * early and answer what it found (`drive-walk`).
+ *
+ * @param s - The services.
+ * @param body - The run's kind and arguments.
+ * @param follows - How many times to ask before giving up.
+ * @param progress - Called after each answer that is not the last.
+ * @param signal - Ends the run early.
+ * @returns The last answer of a done run, else undefined.
  */
-async function runInKesherd(s: Services, body: { kind: string } & Record<string, unknown>, follows = MAX_FOLLOWS, progress?: (folders: number, bytes: number, step?: unknown) => void, signal?: AbortSignal): Promise<RunAnswer | undefined> {
+export async function runInKesherd(s: Services, body: { kind: string } & Record<string, unknown>, follows = MAX_FOLLOWS, progress?: (folders: number, bytes: number, step?: unknown) => void, signal?: AbortSignal): Promise<RunAnswer | undefined> {
   const run = (await ask<{ run?: unknown }>("/v1/runs", s, body))?.run;
   if (typeof run !== "number") return undefined;
   const early = () => void ask("/v1/runs/cancel", s, { run, partial: true });

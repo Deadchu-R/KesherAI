@@ -13,6 +13,7 @@ import type { KesherServices } from "../services.js";
 import { ensureFfmpeg, findFfmpeg } from "../ffmpeg.js";
 import { checkLook, exportArgs, progressOf } from "../media-export.js";
 import { ENCODER_SETTINGS, encoderArgs, EncoderPicker, encodeWithFallback, type EncoderSetting, type VideoEncoder } from "../video-encoder.js";
+import { prepareInKesherd } from "../kesherd-media-prep.js";
 import { ffmpegExec, ffmpegRunner, isPrepId, mediaKey, parseByteRange, prepare, readDone, type PrepRunner, type PrepStatus } from "../media-prep.js";
 
 /** Tests put a fake FFmpeg (and a fake encoder picker) here; nothing else touches it. With a fake runner and no picker, x264 is used. */
@@ -144,7 +145,10 @@ export async function mediaPrepRoutes(app: FastifyInstance, s: KesherServices): 
     tail = tail.then(async () => {
       try {
         const r = media.runner ?? ffmpegRunner(await ffmpeg());
-        jobs.set(id, await prepare(r, full, dirOf(id), id, (st) => jobs.set(id, st), await encoderNow()));
+        const video = await encoderNow();
+        const onStatus = (st: PrepStatus) => jobs.set(id, st);
+        const made = media.runner ? undefined : await prepareInKesherd(s, full, id, video, onStatus);
+        jobs.set(id, made ?? (await prepare(r, full, dirOf(id), id, onStatus, video)));
       } catch (err) {
         jobs.set(id, { ...(jobs.get(id) ?? first), state: "error", error: (err as Error).message });
       }
