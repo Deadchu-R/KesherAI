@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
 import { EXPOSURE_AREAS, exposureAreaOf } from "@kesher/shared";
 import { ToolExposure, needsOwnerYes } from "./tool-exposure.js";
@@ -204,4 +207,29 @@ test("computer control tools: own area (off by default), every call waits for th
   if (first.ok) on.decide(first.job.jobId, "allow", 30);
   const second = await on.call("computer_click", { prompt: "x" });
   assert.ok(second.ok && second.job.state === "awaiting_approval", "a 30-minute allowance does not carry over");
+});
+
+test("jobs outlive a restart: a finished one keeps its answer, a running or waiting one is ended and never runs", async () => {
+  const file = join(await mkdtemp(join(tmpdir(), "kesher-xj-")), "connector-jobs.json");
+  let runs = 0;
+  const tools = [
+    tool("design_canvas_status", "read"),
+    tool("generate_image", "safe", () => new Promise(() => undefined)),
+    tool("unity_blockout", "write", async () => ({ output: String(++runs) })),
+  ];
+  const deps = { catalog: () => tools, switches: () => ({ pictures: true, engines: true }), allowed: () => true, file };
+  const first = new ToolExposure(deps);
+  const ids: string[] = [];
+  for (const name of ["design_canvas_status", "generate_image", "unity_blockout"]) {
+    const r = await first.call(name, { prompt: "x" }, { waitMs: 20 });
+    assert.ok(r.ok);
+    ids.push(r.job.jobId);
+  }
+  await first.flush();
+  const next = new ToolExposure(deps);
+  assert.deepEqual(ids.map((id) => next.job(id)!.state), ["done", "failed", "expired"]);
+  assert.equal(next.job(ids[0]!)!.text, "design_canvas_status:x");
+  assert.equal(next.decide(ids[2]!, "allow"), undefined);
+  assert.equal(next.status().pending.length, 0);
+  assert.equal(runs, 0);
 });
