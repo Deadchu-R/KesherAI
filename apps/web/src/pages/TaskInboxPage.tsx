@@ -6,6 +6,7 @@
  * KesherAI's checks and the result). Everything goes through `/api/task-inbox`, so the phone in remote gets the same
  * page; at 390 px the table becomes cards.
  */
+import { TaskPaths } from "./TaskPaths";
 import { LoadState } from "../ui/LoadState";
 import { memo, useCallback, useDeferredValue, useEffect, useState } from "react";
 import { ResearchPrompt } from "../settings/GeminiReaderCard";
@@ -1112,7 +1113,7 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
           {t.acceptance && <div><b className="small">{L("קבלה", "Acceptance")}</b><p className="tinbox-goal">{t.acceptance}</p></div>}
           {t.outOfScope && <div><b className="small">{L("מחוץ לתחום", "Out of scope")}</b><p className="tinbox-goal">{t.outOfScope}</p></div>}
           {/* An older or relayed task may come without its paths: show the line only when there are some. */}
-          {!!t.allowedPaths?.length && <div><b className="small">{L("נתיבים מותרים", "Allowed paths")}</b><div className="row wrap">{t.allowedPaths.map((p) => <code key={p} dir="ltr">{p}</code>)}</div></div>}
+          <TaskPaths t={t} />
           {t.check && <div><b className="small">{L("בדיקה", "Check")}</b> <code dir="ltr">{t.check}</code></div>}
           <p className="small muted">{L(`גבולות: תקרה ${Math.max(t.maxMinutes, 120)} דק׳ · עד ${t.maxFiles} קבצים · סיכון ${t.risk === "low" ? "נמוך" : t.risk === "high" ? "גבוה" : "בינוני"}`, `Limits: ${Math.max(t.maxMinutes, 120)} min ceiling · up to ${t.maxFiles} files · ${t.risk} risk`)}</p>
         </section>

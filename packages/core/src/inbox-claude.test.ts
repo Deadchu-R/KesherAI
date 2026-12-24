@@ -522,3 +522,33 @@ test("claude: waiting tasks in Claude's own line do not make Claude Code count a
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("claude: the owner changes a waiting task's paths, only inside the allowed ones and never while it runs", async () => {
+  const id = "c-20261224-01";
+  const { root, repo } = await setup([id]);
+  let during: unknown;
+  const { claude } = fakeClaude();
+  const run = claude.run;
+  const { inbox } = inboxFor(repo, root, claude, { commands: ["git status"], allowedPaths: ["apps/**", "docs/**"] });
+  claude.run = async (o) => {
+    during = await inbox.setAllowedPaths(id, ["apps/**", "docs/**"]).then(() => "changed", (e: Error) => e.message);
+    return run(o);
+  };
+  try {
+    await inbox.sync();
+    await assert.rejects(inbox.setAllowedPaths(id, ["packages/**"]), /inside the allowed paths/);
+    await assert.rejects(inbox.setAllowedPaths(id, ["apps/../secret"]), /plain relative path/);
+    await assert.rejects(inbox.setAllowedPaths(id, []), /1 to 20/);
+    assert.deepEqual((await inbox.setAllowedPaths(id, ["apps/a.ts"])).allowedPaths, ["apps/a.ts"]);
+    await inbox.run(id, { here: true });
+    await inbox.pumpClaude();
+    for (let i = 0; i < 600 && ["waiting", "queued", "running"].includes((await inbox.task(id)).status); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.match(String(during), /between runs/);
+    assert.deepEqual((await inbox.task(id)).allowedPaths, ["apps/a.ts"]);
+  } finally {
+    await inbox.idle();
+    await inbox.flushCommits();
+    await inbox.idle();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
