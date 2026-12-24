@@ -1246,8 +1246,7 @@ screenshots and videos of 300 MB and more). The cards are built in the app. Fixe
 held to the TypeScript's by `drive-walk-cases.json`, read by both test suites.
 
 ### The download run (the one kind that runs a program)
-**The owner approved on 24.12 one program kind for kesherd's runs: downloads.** No other program execution is
-approved (no engines, installs, builds or training): those stay in TypeScript until each gets its own yes.
+The first program kind for kesherd's runs (approved on 24.12, before the rest of D5).
 
 `{"kind": "download", "url", "root", "path", "sha256"?, "size"?}` (`kesher-core::download`). Behind `kesherd.enabled`
 (off by default); `packages/core/src/kesherd-download.ts` asks, and `DownloadManager` fetches the file itself on
@@ -1290,6 +1289,24 @@ The category 16 rows that wait for neither TLS nor more of D5 than downloads. No
   Linux (4 CPUs, a generated `main.log` of 16 MB): first search 348 ms (longest stall 42 ms), the next ones 16 to
   33 ms (15 to 25 ms). kesherd keeps no parsed entries, so it would read and parse the file at every query.
   Diagnostics run programs and search for engines (D5: not approved); Copilot's sign-in is held in the app.
+
+### The voice runs (D5 stage A, and the first of stage B)
+The owner approved all of D5 on 24.12 (conditions: docs/D5_DECISION.md). Behind `kesherd.enabled`; the app's side is
+`packages/core/src/kesherd-voice.ts`, kesherd's `voice_runs.rs`, and the program runner `jobs.rs`.
+
+| Kind | Program (found by kesherd in the app's folders) | Time limit, output kept |
+| --- | --- | --- |
+| `whisper` | `whisper-cli` | detect 120 s / 1 MiB; else max(300 s, bytes/20 ms) / 4 MiB |
+| `voice-say` | Chatterbox's Python, the script the app uses | (10 + parts) min |
+| `system-voice` | PowerShell (SAPI), `say` or `espeak-ng`, at fixed paths | 10 min / 8 MiB |
+| `voice-install` | `uv`: the app's four setup steps | 1 hour a step |
+
+- Recordings and results are plain names in `<data>/voice`, checked by `jobs::allowed_path`. The result is in `voice`.
+- A cancel, a limit, or (not on Windows) stopping kesherd ends the program's tree. `KESHERD_TOKEN` is not passed on.
+- A download may put only archives under `<app>/engines`, where programs are run from.
+- The app runs the program itself when kesherd cannot. The setup is the exception: once started it is never run again
+  by itself; a failure is shown.
+- Not moved: whisper-server and the Hebrew voice's worker (they stay running: stage C), cloud speech and translation.
 
 ## Route event-loop stalls (K4)
 

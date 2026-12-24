@@ -584,6 +584,22 @@ test("approvals: a PC's snapshot goes to phones only; answers go from a phone to
   assert.equal(sockets.frames(phone.id, "refused").at(-1)?.t === "refused" && (sockets.frames(phone.id, "refused").at(-1) as { code: string }).code, "rate-limited");
 });
 
+test("approvals: another account cannot answer (no sign-in, no device of this hub)", async () => {
+  const mine = await setup();
+  const theirs = await setup();
+  const pc = await pair(mine.hub, "pc", "Home PC");
+  const stranger = await pair(theirs.hub, "phone", "Their phone");
+  assert.ok(isHubError(await mine.hub.signIn("ok:other", "ip")), "another account cannot sign in, so cannot pair a device");
+  assert.equal(await mine.hub.checkSession("forged"), false);
+  const answer: SealedBody = { type: "approval_answer", requestId: "r1", conversationId: "c1", decision: "allow" };
+  const env = await sealMessage({ from: stranger.id, to: pc.id, kind: "approval_answer" }, answer, stranger.keys.privateKey, pc.keys.publicKey);
+  for (const token of [undefined, "forged", stranger.token]) {
+    const refused = await mine.hub.answerByHttp(token, { env });
+    assert.ok(isHubError(refused) && refused.status === 401, String(token));
+  }
+  assert.equal(mine.sockets.frames(pc.id, "deliver").length, 0);
+});
+
 test("Run / Cancel commands: from a phone to a PC only (audited without content); results from a PC to a phone only", async () => {
   const { hub, store, sockets } = await setup();
   const pc = await pair(hub, "pc", "Home PC");
