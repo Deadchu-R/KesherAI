@@ -6358,6 +6358,33 @@ export class TaskInbox {
   }
 
   /**
+   * The owner changes which files a code task may change. Only between runs (never one that is going, so a run is
+   * never widened), and only inside the allowed paths of the settings; the forbidden paths stay as they are.
+   *
+   * @param id - The task.
+   * @param paths - 1 to 20 plain relative paths or globs.
+   */
+  async setAllowedPaths(id: string, paths: unknown): Promise<InboxTaskView> {
+    await this.load();
+    const t = this.find(id);
+    const fail = (message: string, statusCode: number) => Object.assign(new Error(message), { statusCode });
+    const going = this.active?.id === id || this.claudeStop?.id === id || this.opencodeStop?.id === id || this.geminiCodeStop?.id === id || this.ghostcliActive.has(id) || this.codexRuns.has(id);
+    if (going || !["waiting", "queued", "failed", "partial", "deferred-quota", "held"].includes(t.status)) throw fail("The paths can be changed only between runs.", 409);
+    if (t.kind === "research" || t.kind === "design") throw fail("The paths of a research or design task are fixed.", 400);
+    const own = Array.isArray(paths) ? [...new Set(paths.map((p) => String(p).trim()).filter(Boolean))] : [];
+    if (!own.length || own.length > 20) throw fail("Give 1 to 20 paths.", 400);
+    const allowed = this.s.allowedPaths;
+    if (own.some((p) => !validCodePath(p) || !matchesAny(p.replace(/\*+/g, "x"), allowed))) throw fail("A path is not a plain relative path inside the allowed paths.", 400);
+    const parsed = parseTaskFile(taskFileText({ ...t, allowedPaths: own }), t.id, this.s);
+    if ("error" in parsed) throw fail(parsed.error, 400);
+    t.allowedPaths = own;
+    this.refreshSensitivity(t);
+    await this.save();
+    if (t.from !== "hub") this.mirror([[`tasks/${t.id}.md`, taskFileText(t)]], `inbox: ${t.id} allowed paths`, "the task");
+    return t;
+  }
+
+  /**
    * "Only this executor" (Roee, 28.11): on, the quota failover never moves the task (the user chose to wait for its
    * executor); off, the executor is a preference and the task moves when it has no quota. Off also lets the next
    * failover pass look at it at once.
