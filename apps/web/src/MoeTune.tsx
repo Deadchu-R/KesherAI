@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useVisualPoll } from "./use-visual-poll";
 import { api } from "./api";
 import { getLocale } from "./i18n";
 import { toast } from "./library";
@@ -16,10 +17,8 @@ function useMoeTune(poll: boolean): [TuneState | null, () => void] {
   const load = useCallback(() => void api<TuneState>("/api/models/moe-tune", poll ? { cache: "no-store" } : {}).then(setState, () => undefined), [poll]);
   useEffect(() => {
     load();
-    if (!poll) return;
-    const id = setInterval(load, 3000);
-    return () => clearInterval(id);
-  }, [load, poll]);
+  }, [load]);
+  useVisualPoll(load, 3000, poll);
   return [state, load];
 }
 

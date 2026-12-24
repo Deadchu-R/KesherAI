@@ -3,6 +3,7 @@ import { Menu, MenuItem, MenuLabel, MenuNote, MenuSeparator } from "./ui/Menu";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { useVisualPoll } from "./use-visual-poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -26,11 +27,7 @@ export function ComfyChip() {
   const [open, setOpen] = useState(false);
   const [acting, setActing] = useState(false);
   const load = () => void api<Live>("/api/comfy/live").then(setSt, () => undefined);
-  useEffect(() => {
-    load();
-    const t = setInterval(() => { if (!document.hidden) load(); }, 5000);
-    return () => clearInterval(t);
-  }, []);
+  useVisualPoll(load, 5000);
   useEffect(() => {
     if (open) load();
   }, [open]);

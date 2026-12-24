@@ -6,6 +6,7 @@
  * the chat (`moe_models_status`), on the phone and in remote; every action is its own API call.
  */
 import { useCallback, useEffect, useState } from "react";
+import { useVisualPoll } from "./use-visual-poll";
 import { api } from "./api";
 import { getLocale } from "./i18n";
 import { toast } from "./library";
@@ -39,9 +40,8 @@ function useCatalog() {
   useEffect(() => {
     reload();
     readJobs();
-    const t = setInterval(() => document.visibilityState !== "hidden" && readJobs(), 3000);
-    return () => clearInterval(t);
   }, [reload, readJobs]);
+  useVisualPoll(readJobs, 3000);
   return { rows, error, jobs, reload, readJobs };
 }
 

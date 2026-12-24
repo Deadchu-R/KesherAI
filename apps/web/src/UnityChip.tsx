@@ -3,6 +3,7 @@ import { Menu, MenuItem, MenuLabel, MenuNote, MenuSeparator } from "./ui/Menu";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { desktop, toast } from "./library";
+import { useVisualPoll } from "./use-visual-poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const base = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
@@ -33,18 +34,12 @@ export function UnityChip({ onUse, onlyWhenInUse }: { onUse?: (text: string) => 
   // "Unity is reloading…" while a chat's command waits for the Editor (a cheap in-memory check, every 3 s while shown).
   const [reloading, setReloading] = useState(false);
   const shown = !!st?.cli && (!onlyWhenInUse || !!st.active || st.connected);
-  useEffect(() => {
-    if (!shown) return;
-    const check = () => {
-      if (document.hidden) return;
-      void api<{ reloading: boolean }>("/api/unity/reloading").then((r) => setReloading((was) => {
-        if (was && !r.reloading) load();
-        return r.reloading;
-      }), () => undefined);
-    };
-    const t = setInterval(check, 3000);
-    return () => clearInterval(t);
-  }, [shown]);
+  useVisualPoll(() => {
+    void api<{ reloading: boolean }>("/api/unity/reloading").then((r) => setReloading((was) => {
+      if (was && !r.reloading) load();
+      return r.reloading;
+    }), () => undefined);
+  }, 3000, shown);
   if (!st || !shown) return null;
   const choose = (project: string) =>
     void api("/api/unity/project", { method: "PUT", body: { project } }).then(() => {
