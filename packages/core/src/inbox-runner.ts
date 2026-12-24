@@ -635,6 +635,9 @@ export function isTaskOwnError(msg: string): boolean {
   return /changed no files|used all its tokens thinking|wrote no answer|step cap/i.test(msg);
 }
 
+/** A waiting task's note while the project's folder cannot be reached (its drive is not connected). */
+export const DRIVE_NOTE = "Waiting: the project's drive is not connected. / ממתין: הכונן של הפרויקט לא מחובר.";
+
 /** How long a provider runs one task at a time after a "too many requests" answer. */
 export const BUSY_SERIAL_MS = 60 * 60_000;
 
@@ -2382,7 +2385,7 @@ export class TaskInbox {
     if (!this.d.batchProvider) return undefined;
     this.batchRun ??= new BatchRunner({
       // Sending follows the inbox's kill switch and pause too; collecting what was already paid for always goes on.
-      enabled: () => this.s.batchApi === true && this.s.enabled && !this.s.paused,
+      enabled: () => this.s.batchApi === true && this.s.enabled && !this.s.paused && !this.projectGone(),
       window: () => this.s.autonomousHours,
       provider: (n) => this.d.batchProvider?.(n),
       tasks: () => this.saved.tasks,
@@ -2592,6 +2595,12 @@ export class TaskInbox {
   /** The project folder the inbox is set to, when it has one (the research reader's default target). */
   repoFolder(): string | undefined {
     return this.s.repo || undefined;
+  }
+
+  /** Whether a project is picked and its folder cannot be reached now (its drive is not connected). */
+  private projectGone(): boolean {
+    const r = this.s.repo;
+    return !!r && !existsSync(join(r, ".git"));
   }
 
   /** The project folder, checked. */
@@ -3938,13 +3947,32 @@ export class TaskInbox {
   }
 
   /**
+   * Keeps a task waiting while the project's drive is not connected; the space timer wakes the pumps again, so it
+   * starts by itself once the drive is back.
+   *
+   * @param t - The task about to start.
+   * @returns True when it must wait.
+   */
+  private async driveHold(t: InboxTaskView): Promise<boolean> {
+    if (!this.projectGone()) return false;
+    this.waitingForSpace = true;
+    if (t.note !== DRIVE_NOTE) {
+      t.note = DRIVE_NOTE;
+      await this.save();
+    }
+    return true;
+  }
+
+  /**
    * Checks the room before a task starts: low on the work folders' drive cleans first; still too low (or the system
-   * drive's guard is on) the task keeps waiting with a note, and starts by itself once there is room.
+   * drive's guard is on) the task keeps waiting with a note, and starts by itself once there is room. The same while the project's
+   * drive is not connected.
    *
    * @param t - The task about to start.
    * @returns True when it must wait.
    */
   private async spaceHold(t: InboxTaskView): Promise<boolean> {
+    if (await this.driveHold(t)) return true;
     let free = await this.workFree();
     const guard = this.d.lowSpace?.() === true;
     if (guard || (free !== undefined && free < TASK_CLEAN_BELOW)) {
@@ -6011,6 +6039,7 @@ export class TaskInbox {
       return t;
     }
     if (t.runBy !== "local") return this.run(t.id, { approvedBy: by });
+    if (this.projectGone()) throw fail(DRIVE_NOTE, 507);
     const handed = await this.handToLocal(t);
     if (!handed) throw fail("This task changed just now and was not started; look at it and press Run again.", 409);
     return handed;
@@ -6030,6 +6059,7 @@ export class TaskInbox {
     // Google's terms for a personal plan: every message to Antigravity comes from the user's own press.
     if ("here" in how ? !how.here : !how.approvedBy) throw fail("On the phone, Run answers the PC's ask: tap Run on its card.", 403);
     if (t.status === "held") throw fail(HELD_FIRST, 409);
+    if (t.status !== "running" && this.projectGone()) throw fail(DRIVE_NOTE, 507);
     if (!("approvedBy" in how && how.approvedBy === "queue")) this.byHand.add(id);
     if (t.runBy === "antigravity" && t.status !== "running" && (await this.spaceHold(t))) throw fail(t.note ?? LOW_SPACE_NOTE, 507);
     if (t.runBy === "claude") return this.startClaude(t);
@@ -7612,6 +7642,7 @@ export class TaskInbox {
    *   it then keeps its place in the line.
    */
   private async handToLocal(t: InboxTaskView, o: { fromLine?: boolean } = {}): Promise<InboxTaskView | undefined> {
+    if (await this.driveHold(t)) return undefined;
     const handed = await this.claim(t, "local", t.startedAt, () => {
       if (o.fromLine && !this.slotFree("local")) return false;
       this.assignTo(t, "local");
@@ -8282,7 +8313,7 @@ export class TaskInbox {
     };
     try {
       await this.underLock(() => {
-        if (!this.saved.tasks.includes(t) || (t.status !== "waiting" && t.status !== "queued") || t.startedAt !== startedAt || (t.chat?.tries ?? 0) !== tries || this.geminiChatBlocked()) return;
+        if (!this.saved.tasks.includes(t) || (t.status !== "waiting" && t.status !== "queued") || t.startedAt !== startedAt || (t.chat?.tries ?? 0) !== tries || this.geminiChatBlocked() || this.projectGone()) return;
         before = structuredClone(t);
         t.chat = { ...t.chat, tries, was: this.chatWas(t) };
         t.runBy = "gemini-chat";
