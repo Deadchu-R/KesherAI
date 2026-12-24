@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { agent } from "@agentclientprotocol/sdk";
@@ -1673,4 +1673,20 @@ test("worktree cleanup off: the sweep runs no git at all", async () => {
   settings.worktreeCleanup = true;
   await inbox.sweepWorktreesOnce();
   assert.ok(calls.length > 0, "on: the sweep asks git");
+});
+
+test("a damaged queue file is copied aside before anything writes over it", async () => {
+  const root = mkdtempSync(join(tmpdir(), "inbox-damaged-"));
+  try {
+    const file = join(root, "inbox.json");
+    writeFileSync(file, "{ half");
+    const none = () => Promise.reject(new Error("no"));
+    const inbox = new TaskInbox({ settings: () => ({ dailyCap: 2 }), file, git: none, run: none, startAgent: none, notify: () => undefined, busy: async () => ({ free: true, reasons: [] }), now: () => 1000, approvalMs: 1000 });
+    await inbox.failures(7);
+    const aside = readdirSync(root).filter((n) => n.startsWith("inbox.json.damaged-"));
+    assert.equal(aside.length, 1);
+    assert.equal(readFileSync(join(root, aside[0]!), "utf8"), "{ half");
+  } finally {
+    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+  }
 });
