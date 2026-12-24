@@ -46,6 +46,72 @@ export interface JobState extends JobRecord {
   output: string;
 }
 
+/** What starting a job needs from the system; tests pass fakes. */
+export interface JobSystem {
+  platform?: NodeJS.Platform;
+  spawn?: typeof spawn;
+}
+
+/**
+ * Windows: the script that starts a job's cmd with a console that has no window (`CREATE_NO_WINDOW`), so the console
+ * programs the job runs share it and none opens its own (a `detached` start has no console at all). It takes the command
+ * from the environment (no quoting through PowerShell), prints the new process id and ends. The job is not stopped with
+ * KesherAI: the job object Node puts its children in lets their own children break away. PSModulePath is handed on as
+ * KesherAI had it (PowerShell changes its own).
+ */
+export const WIN_LAUNCH = [
+  "$ErrorActionPreference = 'Stop'",
+  "$i = New-Object System.Diagnostics.ProcessStartInfo",
+  "$i.FileName = $env:KESHER_JOB_SHELL",
+  "$i.Arguments = $env:KESHER_JOB_ARGS",
+  "$i.UseShellExecute = $false",
+  "$i.CreateNoWindow = $true",
+  "$env:PSModulePath = $env:KESHER_JOB_PSMODULEPATH",
+  "Remove-Item Env:KESHER_JOB_SHELL, Env:KESHER_JOB_ARGS, Env:KESHER_JOB_PSMODULEPATH -ErrorAction SilentlyContinue",
+  "[Console]::Out.WriteLine([System.Diagnostics.Process]::Start($i).Id)",
+].join("; ");
+
+/** How long the Windows launcher may take to say the job's process id. */
+const LAUNCH_MS = 30_000;
+
+/**
+ * Runs {@link WIN_LAUNCH}.
+ *
+ * @param start - `spawn` (a fake in tests).
+ * @param shell - cmd.exe's path.
+ * @param args - Its command line.
+ * @param opts - The job's folder and environment.
+ * @returns The job's process id; undefined when PowerShell could not start it (nothing runs then).
+ * @throws Error when it cannot be told whether the job started (starting it again could run it twice).
+ */
+function launchHidden(start: typeof spawn, shell: string, args: string, opts: { cwd?: string; env: NodeJS.ProcessEnv }): Promise<number | undefined> {
+  return new Promise((resolve, reject) => {
+    const env = { ...opts.env, KESHER_JOB_SHELL: shell, KESHER_JOB_ARGS: args, ...(opts.env.PSModulePath ? { KESHER_JOB_PSMODULEPATH: opts.env.PSModulePath } : {}) };
+    const child = start("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", WIN_LAUNCH], { cwd: opts.cwd, env, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+    let out = "";
+    let settled = false;
+    const unsure = () => new Error("Windows did not say whether the job started. Look at the job's log before running it again.");
+    const settle = (how: () => void) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      // The job inherits this pipe: close our end, so nothing here waits for the job to end.
+      child.stdout?.destroy();
+      child.unref();
+      how();
+    };
+    const timer = setTimeout(() => settle(() => (child.kill(), reject(unsure()))), LAUNCH_MS);
+    child.on("error", () => settle(() => resolve(undefined)));
+    child.stdout?.on("data", (d: Buffer) => {
+      out += d.toString();
+      const m = /^\s*(\d+)\r?\n/.exec(out);
+      if (m) settle(() => resolve(Number(m[1])));
+    });
+    // The id may still be on its way when PowerShell ends.
+    child.on("exit", (code) => void setTimeout(() => settle(() => (code ? resolve(undefined) : reject(unsure()))), 1000));
+  });
+}
+
 const EXIT = /__KESHER_EXIT__ (-?\d+)\s*$/m;
 /** How much of a log's end {@link JobStore.running} reads to find the exit marker (it is the log's last line). */
 const TAIL_BYTES = 4096;
@@ -85,8 +151,14 @@ function alive(pid?: number): boolean {
 
 /** The jobs kept in one folder (`~/.kesher/jobs`). */
 export class JobStore {
-  /** @param dir - The folder that keeps the job records and logs. */
-  constructor(private readonly dir: string) {}
+  /**
+   * @param dir - The folder that keeps the job records and logs.
+   * @param sys - In tests: the platform and `spawn`.
+   */
+  constructor(
+    private readonly dir: string,
+    private readonly sys: JobSystem = {},
+  ) {}
 
   private recordPath(id: string): string {
     return join(this.dir, `${id}.json`);
@@ -95,7 +167,8 @@ export class JobStore {
   /**
    * Starts a job detached from KesherAI (it keeps running if KesherAI quits).
    * Windows .bat/.cmd files run through cmd.exe; every argument is quoted and
-   * arguments with quotes or cmd's special characters are refused.
+   * arguments with quotes or cmd's special characters are refused. On Windows the job gets a console without a window
+   * ({@link WIN_LAUNCH}); when PowerShell cannot do that, it starts detached as before (its programs may show windows).
    */
   async start(key: string, file: string, args: string[], opts: { cwd?: string; env?: NodeJS.ProcessEnv } = {}): Promise<JobRecord> {
     await mkdir(this.dir, { recursive: true });
@@ -103,24 +176,34 @@ export class JobStore {
     const log = join(this.dir, `${id}.log`);
     await writeFile(log, `> ${[file, ...args].join(" ")}\n`);
     const out = openSync(log, "a");
-    let child;
+    const start = this.sys.spawn ?? spawn;
+    const env = opts.env ?? process.env;
+    let pid: number | undefined;
     try {
-      if (process.platform === "win32") {
+      if ((this.sys.platform ?? process.platform) === "win32") {
         if ([file, ...args, log].some((a) => /["%^&|<>!\r\n]/.test(a))) throw new Error("A path or argument has a character Windows' command line cannot pass safely (\" % ^ & | < > !).");
         // "call": without it, cmd never comes back from a .bat to write the exit marker.
         const line = `${/\.(bat|cmd)$/i.test(file) ? "call " : ""}${[file, ...args].map((a) => `"${a}"`).join(" ")}`;
         // cmd runs the job with its output appended to the log by cmd itself, then writes the exit marker (/v:on:
         // !ERRORLEVEL! is read after the job). A log handle passed from Node only got the batch file's own lines:
         // the programs it started (Unreal's AutomationTool) wrote to the detached job's own hidden console instead.
-        child = spawn(process.env.ComSpec ?? "cmd.exe", ["/d", "/v:on", "/s", "/c", `"${line} >> "${log}" 2>&1 & echo __KESHER_EXIT__ !ERRORLEVEL! >> "${log}""`], { cwd: opts.cwd, env: opts.env ?? process.env, detached: true, windowsHide: true, windowsVerbatimArguments: true, stdio: "ignore" });
+        const shell = process.env.ComSpec ?? "cmd.exe";
+        const cmd = ["/d", "/v:on", "/s", "/c", `"${line} >> "${log}" 2>&1 & echo __KESHER_EXIT__ !ERRORLEVEL! >> "${log}""`];
+        pid = await launchHidden(start, shell, cmd.join(" "), { cwd: opts.cwd, env });
+        if (pid === undefined) {
+          const child = start(shell, cmd, { cwd: opts.cwd, env, detached: true, windowsHide: true, windowsVerbatimArguments: true, stdio: "ignore" });
+          child.unref();
+          pid = child.pid;
+        }
       } else {
-        child = spawn("sh", ["-c", '"$0" "$@"; echo "__KESHER_EXIT__ $?"', file, ...args], { cwd: opts.cwd, env: opts.env ?? process.env, detached: true, stdio: ["ignore", out, out] });
+        const child = start("sh", ["-c", '"$0" "$@"; echo "__KESHER_EXIT__ $?"', file, ...args], { cwd: opts.cwd, env, detached: true, stdio: ["ignore", out, out] });
+        child.unref();
+        pid = child.pid;
       }
     } finally {
       closeSync(out);
     }
-    child.unref();
-    const rec: JobRecord = { id, key, file, args, cwd: opts.cwd, log, pid: child.pid, startedAt: new Date().toISOString() };
+    const rec: JobRecord = { id, key, file, args, cwd: opts.cwd, log, pid, startedAt: new Date().toISOString() };
     await writeFile(this.recordPath(id), JSON.stringify(rec, null, 2));
     return rec;
   }
