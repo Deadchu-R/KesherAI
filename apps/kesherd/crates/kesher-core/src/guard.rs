@@ -176,6 +176,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/pc/programs", &[]),
     ("GET", "/api/pc/fullscreen", &[]),
     ("GET", "/api/pc/unity-editors", &[]),
+    ("GET", "/api/pc/llama-servers", &[]),
     ("GET", "/api/pc/power", &[]),
     ("GET", "/api/pc/gpu-list", &[]),
     ("GET", "/api/pc/gpu-counters", &[]),

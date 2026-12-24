@@ -7,6 +7,10 @@
 //! `GET /api/pc/unity-editors` (K137) is the same for the open Unity editors (`unity-running.ts`): only the project
 //! folders their command lines name are answered, never a command line (Unity Hub puts an access token on it). When
 //! one editor's command line cannot be read, the route declines: "no editor open" is never guessed.
+//!
+//! `GET /api/pc/llama-servers` (K129) is `llama-procs.ts`'s `Win32_Process` query: the running `llama-server.exe`
+//! processes with their parents, memory and command lines (an `--api-key`'s value is left out). One that cannot be
+//! read declines the whole list: the app stops orphans by it.
 
 use crate::api::{Json, Response};
 use crate::games::unity_cli::parse_processes;
@@ -17,7 +21,58 @@ pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/pc/programs", handle: |_, _| sys::programs().and_then(|p| programs_json(&p)).map_or_else(Response::declined, |j| Response::ok(&j)) },
     Route { method: "GET", pattern: "/api/pc/fullscreen", handle: |_, _| sys::fullscreen().map_or_else(Response::declined, |app| Response::ok(&Json::Obj(vec![("app".into(), Json::text(&app))]))) },
     Route { method: "GET", pattern: "/api/pc/unity-editors", handle: |_, _| sys::unity_lines().map_or_else(Response::declined, |lines| Response::ok(&editors(&lines))) },
+    Route { method: "GET", pattern: "/api/pc/llama-servers", handle: |_, _| sys::llama_servers().map_or_else(Response::declined, |list| Response::ok(&servers(&list))) },
 ];
+
+/// One `llama-server.exe`.
+#[cfg_attr(not(any(windows, test)), allow(dead_code))]
+struct Server {
+    pid: u32,
+    parent: u32,
+    /// The working set and the private bytes.
+    ram: usize,
+    private: usize,
+    line: String,
+}
+
+/// A command line without the value after `--api-key` (`--api-key x` and `--api-key=x`).
+fn without_key(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(at) = rest.find("--api-key") {
+        let after = at + "--api-key".len();
+        out.push_str(&rest[..after]);
+        rest = &rest[after..];
+        // `--api-key-file` names a file, not a key.
+        if !rest.starts_with([' ', '=']) {
+            continue;
+        }
+        let value = rest[1..].trim_start_matches(' ');
+        let end = match value.strip_prefix('"') {
+            Some(quoted) => quoted.find('"').map_or(value.len(), |i| i + 2),
+            None => value.find(' ').unwrap_or(value.len()),
+        };
+        out.push_str(&rest[..1]);
+        out.push_str("***");
+        rest = &value[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
+/// The list with `Win32_Process`'s names, so the app's one parser reads both.
+fn servers(list: &[Server]) -> Json {
+    let list = list.iter().map(|s| {
+        Json::Obj(vec![
+            ("ProcessId".into(), Json::number(f64::from(s.pid))),
+            ("ParentProcessId".into(), Json::number(f64::from(s.parent))),
+            ("WorkingSetSize".into(), Json::number(s.ram as f64)),
+            ("PrivatePageCount".into(), Json::number(s.private as f64)),
+            ("CommandLine".into(), Json::text(&without_key(&s.line))),
+        ])
+    });
+    Json::Obj(vec![("servers".into(), Json::Arr(list.collect()))])
+}
 
 /// One process. What Windows will not say about it (a protected process) is `None`.
 #[cfg_attr(not(any(windows, test)), allow(dead_code))]
@@ -104,11 +159,14 @@ mod sys {
     pub(super) fn unity_lines() -> Option<Vec<String>> {
         None
     }
+    pub(super) fn llama_servers() -> Option<Vec<super::Server>> {
+        None
+    }
 }
 
 #[cfg(windows)]
 mod sys {
-    use super::{covers, process_name, Program, Rect};
+    use super::{covers, process_name, Program, Rect, Server};
 
     /// `PROCESSENTRY32W`.
     #[repr(C)]
@@ -204,8 +262,8 @@ mod sys {
         (path, timed.then(|| kernel.saturating_add(user)), measured.then_some(memory.working_set))
     }
 
-    /// Every process's id and file name.
-    fn processes() -> Option<Vec<(u32, String)>> {
+    /// Every process's id, file name and parent's id.
+    fn processes() -> Option<Vec<(u32, String, u32)>> {
         // SAFETY: a plain call; the handle is closed below.
         let snapshot = unsafe { CreateToolhelp32Snapshot(SNAPSHOT_PROCESSES, 0) };
         if snapshot == INVALID {
@@ -217,7 +275,7 @@ mod sys {
         let mut more = unsafe { Process32FirstW(snapshot, &mut entry) } != 0;
         while more {
             let length = entry.exe.iter().position(|&u| u == 0).unwrap_or(entry.exe.len());
-            out.push((entry.pid, String::from_utf16_lossy(&entry.exe[..length])));
+            out.push((entry.pid, String::from_utf16_lossy(&entry.exe[..length]), entry.parent));
             // SAFETY: as above.
             more = unsafe { Process32NextW(snapshot, &mut entry) } != 0;
         }
@@ -230,7 +288,7 @@ mod sys {
         Some(
             processes()?
                 .into_iter()
-                .map(|(pid, exe)| {
+                .map(|(pid, exe, _)| {
                     let (path, cpu, ram) = details(pid);
                     Program { pid, exe, path, cpu, ram }
                 })
@@ -264,7 +322,35 @@ mod sys {
 
     /// The command lines of the running `Unity.exe` processes; `None` when one cannot be read.
     pub(super) fn unity_lines() -> Option<Vec<String>> {
-        processes()?.iter().filter(|(_, exe)| exe.eq_ignore_ascii_case("Unity.exe")).map(|(pid, _)| command_line(*pid)).collect()
+        processes()?.iter().filter(|(_, exe, _)| exe.eq_ignore_ascii_case("Unity.exe")).map(|(pid, ..)| command_line(*pid)).collect()
+    }
+
+    /// A process's working set and private bytes.
+    fn memory(pid: u32) -> Option<(usize, usize)> {
+        // SAFETY: a plain call; 0 means refused.
+        let process = unsafe { OpenProcess(QUERY_LIMITED_INFORMATION, 0, pid) };
+        if process == 0 {
+            return None;
+        }
+        let mut memory = Memory { size: std::mem::size_of::<Memory>() as u32, ..Memory::default() };
+        // SAFETY: `memory` is the structure the function fills, with its size.
+        let measured = unsafe { K32GetProcessMemoryInfo(process, &mut memory, memory.size) } != 0;
+        // SAFETY: the handle was opened above and is closed once.
+        unsafe { CloseHandle(process) };
+        // `PagefileUsage` is the private commit, `Win32_Process`'s `PrivatePageCount`.
+        measured.then_some((memory.working_set, memory.pagefile))
+    }
+
+    /// The running `llama-server.exe` processes; `None` when one cannot be read.
+    pub(super) fn llama_servers() -> Option<Vec<Server>> {
+        processes()?
+            .iter()
+            .filter(|(_, exe, _)| exe.eq_ignore_ascii_case("llama-server.exe"))
+            .map(|&(pid, _, parent)| {
+                let (ram, private) = memory(pid)?;
+                Some(Server { pid, parent, ram, private, line: command_line(pid)? })
+            })
+            .collect()
     }
 
     /// The foreground app's name when its window covers its screen; `""` when none does; `None` when a covering
@@ -335,6 +421,13 @@ mod tests {
         let lines = [r#""C:\U\Unity.exe" -projectPath "C:\g\My Game" -accessToken secret"#.to_string(), "Unity.exe -useHub".to_string()];
         let out = editors(&lines).write();
         assert_eq!(out, r#"{"projects":["C:\\g\\My Game"],"unnamed":true}"#);
+    }
+
+    #[test]
+    fn llama_servers_are_named_as_win32_process_names_them_and_keys_stay_out() {
+        let one = Server { pid: 10, parent: 4, ram: 3, private: 2, line: r#"llama-server.exe --api-key "a b" -m x --api-key=zz --api-key-file k"#.into() };
+        assert_eq!(servers(&[one]).write(), r#"{"servers":[{"ProcessId":10,"ParentProcessId":4,"WorkingSetSize":3,"PrivatePageCount":2,"CommandLine":"llama-server.exe --api-key *** -m x --api-key=*** --api-key-file k"}]}"#);
+        assert_eq!(servers(&[]).write(), r#"{"servers":[]}"#);
     }
 
     #[test]
