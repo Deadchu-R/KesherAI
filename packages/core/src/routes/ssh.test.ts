@@ -7,6 +7,8 @@ test("SSH: logins checked, and the SSHFS-Win path round-trips to where commands 
   assert.deepEqual(sshLogin("dana@192.168.1.20", 2222), { login: "dana@192.168.1.20", port: 2222 });
   assert.equal(sshLogin("dana@box;rm -rf /"), undefined);
   assert.equal(sshLogin("box"), undefined);
+  assert.equal(sshLogin("-oX@box"), undefined);
+  assert.equal(sshLogin("dana@-box"), undefined);
   assert.equal(sshLogin("a@b", 70000), undefined);
   const abs = sshfsPath("dana@box", 2222, "/home/dana/game");
   assert.equal(abs, "\\\\sshfs.kr\\dana@box!2222\\home\\dana\\game");

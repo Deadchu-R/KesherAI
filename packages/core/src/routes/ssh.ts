@@ -24,7 +24,7 @@ function run(cmd: string, args: string[], timeoutMs: number): Promise<{ code: nu
 
 /** user@host with a port, checked (letters, digits, dots and dashes only). */
 export function sshLogin(target: string, port?: number): { login: string; port: number } | undefined {
-  const m = /^([\w.-]{1,64})@([\w.-]{1,253})$/.exec(target.trim());
+  const m = /^(\w[\w.-]{0,63})@(\w[\w.-]{0,252})$/.exec(target.trim());
   const p = Math.round(Number(port ?? 22));
   if (!m || !(p > 0 && p < 65536)) return undefined;
   return { login: `${m[1]}@${m[2]}`, port: p };
