@@ -59,7 +59,7 @@ pub(crate) struct Timed {
 }
 
 /// An answer whose head was read; the body is still on the wire.
-pub(crate) type Open = (Wire<StreamOwned<ClientConnection, Timed>>, HttpResponse);
+pub(crate) type Open = (Wire<'static, StreamOwned<ClientConnection, Timed>>, HttpResponse);
 
 impl Timed {
     fn left(&self) -> io::Result<Duration> {
@@ -222,7 +222,7 @@ impl Https {
         let tls = ClientConnection::new(self.tls.clone(), name).map_err(|e| format!("no TLS: {e}"))?;
         // A stream's own end is far off: its silence limit is what stops it.
         let end = idle.map_or(deadline, |idle| deadline + idle * 12);
-        let mut wire = Wire { stream: StreamOwned::new(tls, Timed { socket, deadline, idle }), buf: Vec::new(), deadline: end };
+        let mut wire = Wire { stream: StreamOwned::new(tls, Timed { socket, deadline, idle }), buf: Vec::new(), deadline: end, stop: None };
         wire.send(head.as_bytes())?;
         wire.send(body)?;
         let response = wire.response_head()?;
