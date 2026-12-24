@@ -669,7 +669,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K133 | 1 | TLS (downloads) | - |
 | K136 | 1 | TLS (downloads) | download jobs (D5) |
 | K137 | 2.5 | - | visual graph copies and sync; live window |
-| K139 | 1.5 | - | unity-fast.ts |
+| K139 | 1 | - | unity-fast.ts's warm editor and link: a running program (D5). Its other parts and unity-hub.ts are built (`games/unity_fast.rs`, `games/unity_hub.rs`), not yet used by the app |
 | K141 | 0.5 | - | play: a headless test run is a program (D5). The page's changes with the editor closed (queue, undo, redo) are built in `games/unreal_pages.rs`, not yet used by the app |
 
 **Found in the reviews (K28), not changed:**
