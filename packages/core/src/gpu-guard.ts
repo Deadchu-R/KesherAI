@@ -7,6 +7,7 @@ import { ttlCached } from "./ttl-cache.js";
 import { cpuTempLimits, type CpuTempLimits } from "./cpu-temp-limits.js";
 import { GameBlockedError } from "./game-signal.js";
 import { idleMinutesNow } from "@kesher/shared";
+import { SMI_QUERIES, smiFromSource } from "./smi-source.js";
 
 /**
  * Keeps the graphics card safe and the computer pleasant to use while local
@@ -379,15 +380,9 @@ export interface Unloadable {
 export type SmiReader = () => Promise<string>;
 
 /** Reads the cards with nvidia-smi (the guard's own reader; also used by the model test's video-memory check). */
-export const realSmi: SmiReader = () =>
-  new Promise((resolve, reject) =>
-    execFile(
-      "nvidia-smi",
-      ["--query-gpu=index,name,temperature.gpu,utilization.gpu,memory.used,memory.total,power.draw,power.limit", "--format=csv,noheader,nounits"],
-      { timeout: 5000, windowsHide: true },
-      (err, out) => (err ? reject(err) : resolve(out)),
-    ),
-  );
+export const realSmi: SmiReader = async () =>
+  (await smiFromSource(SMI_QUERIES.cards)) ??
+  new Promise<string>((resolve, reject) => execFile("nvidia-smi", [...SMI_QUERIES.cards], { timeout: 5000, windowsHide: true }, (err, out) => (err ? reject(err) : resolve(out))));
 
 /** The guard. One per server. */
 export class GpuGuard {

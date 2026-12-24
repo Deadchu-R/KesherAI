@@ -403,6 +403,12 @@ the request names nothing. A protected process comes without what Windows will n
 `GET /api/pc/llama-servers` (K129) is the same for `llama-procs.ts`'s `Win32_Process` query, which PC Health's cards and
 the orphan cleanup poll: ids, parents, memory and command lines, an `--api-key`'s value left out. One server that cannot
 be read declines the whole list, since the app stops orphans by it.
+`GET /api/pc/smi?query=cards|pmon|apps|util` (K129, `port/smi.rs`) runs `nvidia-smi` for the GPU guard and the game
+watch, so the app starts no program from its event loop for them: the driver's own copy in the system folder, one of four
+argument lists built in kesherd, no shell and no window, 2 to 5 seconds. Anything else is left to the app.
+`GET /api/pc/drives` (K81, `port/drives.rs`) is `Win32_LogicalDisk` without PowerShell (declined with a network drive),
+and `GET /api/pc/agent-clis` (K85, `port/agent_clis.rs`) looks on the `PATH` for the terminal page's four tools, so no
+`where` is started. None of these was run on Windows yet.
 `GET /api/pc/unity-editors` (K137) is the same for `unity-running.ts`'s PowerShell CIM query: only the project folders
 and whether an editor named none are answered, never a command line (Unity Hub puts an access token on it). One command
 line that cannot be read declines the whole answer.

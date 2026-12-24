@@ -8,6 +8,7 @@
 import { execFile } from "node:child_process";
 import { parseGpuApps } from "./pc-fix.js";
 import { parseGpuCounters, programKey, type GpuProcess } from "./heavy-app.js";
+import { smiFromSource } from "./smi-source.js";
 
 /** One row of `nvidia-smi pmon`. */
 export interface PmonRow {
@@ -116,8 +117,8 @@ export const GPU_LOOK_MS = 10_000;
 export const GPU_IDLE_LOOK_MS = 60_000;
 
 /** The real spawn: async, 2 s limit, no window. */
-const realSmi = (args: string[]): Promise<string> =>
-  new Promise((ok, no) => execFile("nvidia-smi", args, { timeout: 2000, windowsHide: true, maxBuffer: 1024 * 1024 }, (e, out) => (e ? no(e) : ok(String(out)))));
+const realSmi = async (args: string[]): Promise<string> =>
+  (await smiFromSource(args)) ?? new Promise<string>((ok, no) => execFile("nvidia-smi", args, { timeout: 2000, windowsHide: true, maxBuffer: 1024 * 1024 }, (e, out) => (e ? no(e) : ok(String(out)))));
 
 /** Reads the per-process graphics use of an NVIDIA card (see the file's comment). One per server. */
 export class GpuReader {
