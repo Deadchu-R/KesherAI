@@ -317,9 +317,11 @@
    *
    * @param base - The sound's channels (only its channel count is used).  @param tracks - The tracks.  @param master - The master volume (default 1).
    */
-  function meterTracks(base, tracks, master = 1) {
+  function meterTracks(base, tracks, master = 1, limit = null) {
     const live = new Set(audible(tracks)), chs = base.length || 1;
     const m = Number.isFinite(master) ? Math.max(0, master) : 1;
+    // The bus's volume lane changes the level over time, so each stretch of a track is scaled by the lane there.
+    const bus = limit && limit.auto && limit.auto.master ? limiterFor({ rate: limit.rate, limiter: false, auto: { master: limit.auto.master } }) : null;
     return tracks.map((t) => {
       if (!live.has(t)) return { peak: 0, peakDb: -120, active: false, fill: 0, hot: false };
       let peak = 0;
@@ -327,7 +329,11 @@
         const x = t.samples[Math.min(ch, t.samples.length - 1)];
         if (!x) continue;
         let top = 0;
-        for (let i = 0; i < x.length; i++) { const a = x[i] < 0 ? -x[i] : x[i]; if (a > top) top = a; }
+        const at = Math.max(0, t.at || 0);
+        for (let from = 0; from < x.length; from += 65536) {
+          const end = Math.min(x.length, from + 65536), vol = bus && bus.volCurve(at + from, end - from);
+          for (let i = from; i < end; i++) { const a = (x[i] < 0 ? -x[i] : x[i]) * (vol ? vol[i - from] : 1); if (a > top) top = a; }
+        }
         peak = Math.max(peak, top * gainBound(t, ch, chs) * m);
       }
       const peakDb = toDb(peak);

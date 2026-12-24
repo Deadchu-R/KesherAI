@@ -1441,7 +1441,7 @@
   function showTrackMeters() {
     const lanes = $("layers")?.children;
     if (!lanes) return;
-    window.KMixer.meterTracks(chans, layers, master).forEach((r, k) => {
+    window.KMixer.meterTracks(chans, layers, master, limitSet()).forEach((r, k) => {
       const el = lanes[k]?.querySelector(".layer-meter");
       if (!el) return;
       el.style.width = `${Math.round(r.fill * 100)}%`;
