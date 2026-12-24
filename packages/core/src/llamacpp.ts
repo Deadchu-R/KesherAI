@@ -398,7 +398,7 @@ export class LlamaEngine {
    */
   static async program(binary: string, args: string[], options: SpawnOptions, env: Record<string, string> = {}): Promise<ChildProcess> {
     const hosted = LlamaEngine.host ? await LlamaEngine.host(binary, args, env) : undefined;
-    return hosted ?? spawn(binary, args, { ...options, ...(Object.keys(env).length ? { env: { ...(options.env ?? process.env), ...env } } : {}) });
+    return hosted ?? spawn(binary, args, { ...options, windowsHide: true, ...(Object.keys(env).length ? { env: { ...(options.env ?? process.env), ...env } } : {}) });
   }
 
   /** The setting and the game state the load rule reads (load-rules.ts); set once by the server, unset: nothing is refused. */
