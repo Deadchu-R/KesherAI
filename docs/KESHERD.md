@@ -826,9 +826,9 @@ The TLS set was the only approval the port really needed.
 | K69 | 1 | - | queued moves (D2) |
 | K70 | 1.5 | - | editor link (D5): a level, its meshes, live Godot; scene writes (D2) |
 | K71 | 3 | - | LSP and jobs (D5) |
-| K72 | 4.5 | - | the own model folders' scan of the list runs in kesherd; move jobs (D5) |
+| K72 | 2 | - | move and delete built ("Model files"); left: the list and folder routes (live state) |
 | K73 | 2 | - | processor and light switches moved (D3); programs (D5) |
-| K74 | 5 | - (transfer stays TS) | download list in memory (D5) |
+| K74 | 1 | - | list and transfer built ("The download list"); left: ranged Repair, a check on Windows |
 | K75 | 4 | - | install jobs (D5) |
 | K76 | 3 | - | ComfyUI jobs (D5) |
 | K77 | 3 | - (cloud STT stays TS) | voice programs (D5) |

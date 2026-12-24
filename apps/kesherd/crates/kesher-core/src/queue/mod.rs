@@ -241,6 +241,8 @@ struct State {
     followed: Instant,
     /// The best combined speed seen while nothing slowed the downloads.
     peak: f64,
+    /// Being released: nothing starts and nothing more is taken from the app.
+    closing: bool,
     /// Each `take` starts a new one, so an old ticker ends.
     term: u64,
     /// What `downloads.json` last got.
@@ -483,7 +485,7 @@ impl Queue {
     }
 
     fn pump(&self, state: &mut State) {
-        if state.lock.is_none() {
+        if state.lock.is_none() || state.closing {
             return;
         }
         for at in 0..state.jobs.len() {
@@ -520,11 +522,11 @@ impl Queue {
             let mut settings = Settings::default();
             settings.update(body);
             let term = self.inner.threads.fetch_add(0, Ordering::SeqCst) + 1;
-            *guard = Some(State { jobs, settings, lock: Some(lock), file, app: app.to_path_buf(), version: 1, followed: Instant::now(), peak: 0.0, term, saved: String::new() });
+            *guard = Some(State { jobs, settings, lock: Some(lock), file, app: app.to_path_buf(), version: 1, followed: Instant::now(), peak: 0.0, closing: false, term, saved: String::new() });
             let queue = self.clone();
             thread::spawn(move || queue.watch_lease(term));
         }
-        let state = guard.as_mut().ok_or(NOT_OWNER)?;
+        let state = guard.as_mut().filter(|s| !s.closing).ok_or(NOT_OWNER)?;
         state.settings.update(body);
         state.followed = Instant::now();
         state.refresh_busy();
@@ -553,7 +555,7 @@ impl Queue {
         {
             let mut guard = self.state();
             let Some(state) = guard.as_mut() else { return };
-            state.settings.concurrency = 0;
+            state.closing = true;
             for job in &mut state.jobs {
                 job.halt();
                 if job.status.running() && job.place.is_some() {
@@ -578,7 +580,7 @@ impl Queue {
         let reported = matches!(body.get("reports"), Some(Value::Arr(r)) if !r.is_empty());
         {
             let mut guard = self.state();
-            let state = guard.as_mut().ok_or(NOT_OWNER)?;
+            let state = guard.as_mut().filter(|s| !s.closing).ok_or(NOT_OWNER)?;
             state.followed = Instant::now();
             let before = state.settings.concurrency;
             if let Some(settings) = body.get("settings") {
@@ -615,6 +617,9 @@ impl Queue {
     pub(crate) fn add(&self, body: &Value) -> Result<Value, Refusal> {
         let paused = matches!(body.get("paused"), Some(Value::Bool(true)));
         self.change(|state| {
+            if state.closing {
+                return Err(NOT_OWNER);
+            }
             let id = body.get("id").and_then(Value::as_str).unwrap_or_default();
             let job = body.get("req").and_then(|req| job(&state.app, id, req, paused)).ok_or((400, "not a download"))?;
             if state.jobs.iter().any(|j| j.id == job.id) {
@@ -634,6 +639,9 @@ impl Queue {
         let act = body.get("act").and_then(Value::as_str).unwrap_or_default();
         let id = body.get("id").and_then(Value::as_str).unwrap_or_default();
         self.change(|state| {
+            if state.closing {
+                return Err(NOT_OWNER);
+            }
             if act == "pauseAll" || act == "resumeAll" {
                 for job in &mut state.jobs {
                     if act == "pauseAll" && matches!(job.status, Status::Queued | Status::Downloading) {

@@ -129,9 +129,15 @@ export class KesherdDownloads extends DownloadManager {
 
   /** The app's own queue takes the list again: kesherd does not hold it (refused, never there, or its lease is over). */
   private async fallBack(): Promise<number> {
+    // In case kesherd took the list and only its answer was lost: it lets go before anything here writes.
+    await this.ask({ op: "release" });
     this.mode = "local";
-    for (const id of this.helper?.list().map((j) => j.id) ?? []) this.helper!.cancel(id);
     for (const ctrl of this.hashing.values()) ctrl.abort();
+    if (this.helper) {
+      for (const id of this.helper.list().map((j) => j.id)) this.helper.cancel(id);
+      // The stopped downloads close their files.
+      await sleep(500);
+    }
     const early = [...this.mirror.values()].filter((m) => !m.known);
     this.mirror.clear();
     this.reports.clear();
