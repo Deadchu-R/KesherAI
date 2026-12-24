@@ -61,6 +61,7 @@ const BUDGET_KB: Record<string, number> = {
   "autonomy-budget": 3.5, // 2026-12-10: settings/AutonomyBudgetSurface.tsx + AutonomyBudgetRow.tsx + the shared shell: estimate until `pnpm measure:surfaces` runs
   "figma-comments": 8, // 2026-12-24: FigmaCommentsSurface.tsx + FigmaComments.tsx + the shared shell; measured 5.8 KB, budget ~1.3x
   "moe-models": 5, // 2026-12-24: MoeCatalog.tsx (also Models > Chat) + the shared shell; measured 3.4 KB, budget ~1.3x
+  "who-waits": 2, // 2026-12-24: WhoWaits.tsx (also the inbox page) + the shared shell; measured 1.5 KB, budget ~1.3x
   sites: 3.2, // 2026-12-11: settings/SitesSurface.tsx + SitesRows.tsx (shared with Settings › Sites) + sites-view.ts + the shared shell; measured 2.4 KB, budget ~1.3x
   "step-permissions": 4, // 2026-12-10: settings/StepPermissionsSurface.tsx + pages/StepTiers.tsx (approval card, tier chips, rules list) + the shared shell: estimate until `pnpm measure:surfaces` runs
   "task-sensitivity": 5, // 2026-12-10: measured 4.6 KB; 2026-12-10: pages/TaskSensitivitySurface.tsx + SensitivityChip.tsx + the shared shell: estimate until `pnpm measure:surfaces` runs

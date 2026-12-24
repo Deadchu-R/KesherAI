@@ -5,7 +5,11 @@ import { getLocale } from "../i18n";
 import { noteTitle } from "../note-text";
 import { useInbox, answerApproval, resolvedLabel, time, L, SEEN_KEY, SEEN_EVENT, seenAt, type InboxApproval } from "./InboxBell";
 
-// The live screen view (with the browser panel and approvals) loads when that tab opens.
+// Who waits on whom (the other waits and each agent's line) loads with the page, not with the bell.
+const WhoWaits = lazy(() => import("../WhoWaits").then((m) => ({ default: m.WhoWaits })));
+
+// The live screen view (its own tab, with the browser panel and approvals) loads when that tab opens: the bell in
+// the app bar keeps this module in the first paint.
 const ControlLive = lazy(() => import("../ControlLive").then((m) => ({ default: m.ControlLive })));
 
 /** The inbox's tabs: what waits for you, the notifications, the computer's screen (once "Watch and approve"). */
@@ -68,7 +72,8 @@ export function InboxPage({ tab: first }: { tab?: InboxTab }) {
         ))}
       </nav>
       {tab === "waiting" && (
-      <section className="stack">
+      <Suspense fallback={<div className="page-loading" aria-busy="true" />}>
+      <WhoWaits mine={box.approvals.length}>
         {box.approvals.length === 0 && <p className="muted">{L("אין מה לאשר כרגע. כשסוכן יחכה לך, זה יופיע כאן ובפעמון.", "Nothing to approve now. When an agent waits for you, it shows here and on the bell.")}</p>}
         {box.approvals.map((p) => (
           <article key={p.requestId} className="card inbox-approval">
@@ -89,7 +94,8 @@ export function InboxPage({ tab: first }: { tab?: InboxTab }) {
             </div>
           </article>
         ))}
-      </section>
+      </WhoWaits>
+      </Suspense>
       )}
       {tab === "notes" && (
       <section className="stack">

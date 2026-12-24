@@ -131,6 +131,7 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
     },
   },
   "moe-models": { fromResult: (tool, ok, _output, extra) => (tool === "moe_models_status" && ok && extra?.surface?.kind === "moe-models" ? { kind: "moe-models", id: `moe-models-${Number((extra.surface.data as { at?: unknown }).at) || 0}`, title: "Big MoE models" } : undefined) },
+  "who-waits": { fromResult: (tool, ok, _output, extra) => (tool === "who_waits" && ok && extra?.surface?.kind === "who-waits" ? { kind: "who-waits", id: `who-waits-${Number((extra.surface.data as { at?: unknown }).at) || 0}`, title: "Who waits on whom" } : undefined) },
   sites: { fromResult: (tool, ok, _output, extra) => statusFromResult("sites", tool, ok, extra) },
   "step-permissions": { fromResult: (tool, ok, _output, extra) => statusFromResult("step-permissions", tool, ok, extra) },
   "task-sensitivity": { fromResult: (tool, ok, _output, extra) => statusFromResult("task-sensitivity", tool, ok, extra) },

@@ -20,6 +20,12 @@ export interface InboxMember extends MentionMember {
   /** Degrees on the colour wheel, the same wherever the agent is drawn. */
   hue: number;
   state: MemberState;
+  /** The title of what it runs now. */
+  running?: string;
+  /** How many of its tasks wait in line. */
+  queued: number;
+  /** When its usage limit ends (ms), while it is inside one. */
+  until?: number;
 }
 
 /** The task fields the state reads. */
@@ -50,11 +56,14 @@ export function inboxMembers(tasks: readonly MemberTaskLike[], limits: readonly 
   return (Object.keys(MEMBERS) as MemberId[]).map((id) => {
     const own = tasks.filter((t) => t.runBy === id);
     const waits = own.some((t) => !(t.status === "partial" && t.merged) && agentAttentionOf(t, now).state === "needs-you");
+    const running = own.find((t) => t.status === "running");
+    const limit = limits.find((l) => l.provider === id && l.until > now);
+    const queued = own.filter((t) => t.status === "waiting" || t.status === "queued").length;
     const state: MemberState = waits ? "waits-on-you"
-      : own.some((t) => t.status === "running") ? "busy"
-      : limits.some((l) => l.provider === id && l.until > now) ? "out-of-quota"
+      : running ? "busy"
+      : limit ? "out-of-quota"
       : "free";
     const m = MEMBERS[id];
-    return { id, aliases: m.aliases, name: { he: m.he, en: EXECUTOR_NAMES[id] }, hue: m.hue, state };
+    return { id, aliases: m.aliases, name: { he: m.he, en: EXECUTOR_NAMES[id] }, hue: m.hue, state, queued, ...(running ? { running: running.title } : {}), ...(limit ? { until: limit.until } : {}) };
   });
 }

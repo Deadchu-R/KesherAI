@@ -36,7 +36,7 @@ export function whoWaitsTools(d: { waits: () => Promise<WaitItem[]> }): AgentToo
       },
       async run() {
         const items = await d.waits().catch(() => undefined);
-        return items ? { output: whoWaitsText(items) } : { output: "The list could not be read.", isError: true };
+        return items ? { output: whoWaitsText(items), surface: { kind: "who-waits", data: { at: Date.now() } } } : { output: "The list could not be read.", isError: true };
       },
     },
   ];

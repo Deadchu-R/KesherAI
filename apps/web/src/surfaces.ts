@@ -549,6 +549,12 @@ export const BUILT_IN: readonly ChatSurface[] = [
     card: () => import("./MoeCatalog").then((m) => ({ default: m.MoeChatCard })),
     panel: () => import("./MoeCatalog").then((m) => ({ default: m.MoeChatPanel })),
   }),
+  // Who waits on whom (who_waits): what waits for you and each agent's line (WhoWaits.tsx).
+  viewSurface({
+    ...named("who-waits", "מי מחכה למי", "Who waits on whom", "who_waits"),
+    card: () => import("./WhoWaits").then((m) => ({ default: m.WhoWaitsCard })),
+    panel: () => import("./WhoWaits").then((m) => ({ default: m.WhoWaitsPanel })),
+  }),
   // Settings › Browser and computer › Sites (sites_status): allowed and blocked sites, add and remove (settings/SitesSurface.tsx).
   viewSurface({
     ...named("sites", "אתרים מותרים וחסומים", "Allowed and blocked sites", "sites_status"),
