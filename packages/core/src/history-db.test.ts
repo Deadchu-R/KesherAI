@@ -3,6 +3,8 @@ import test from "node:test";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { DatabaseSync } from "node:sqlite";
 import type { Conversation, InboxTaskView } from "@kesher/shared";
 import {
@@ -380,4 +382,25 @@ test("wireHistory forgets a task that left the inbox: when it comes back it is c
   assert.equal(puts, 2);
   wire.stop();
   store.close();
+});
+
+test("the file store's index keeps its own copies, not the whole text of every item", async () => {
+  setFlagsFromString("--expose-gc");
+  const gc = runInNewContext("gc") as () => void;
+  const dir = await mkdtemp(join(tmpdir(), "kesher-history-mem-"));
+  try {
+    const store = new FileHistoryStore(join(dir, "history"));
+    await store.list();
+    gc();
+    const before = process.memoryUsage().heapUsed;
+    // Hebrew, so each character takes two bytes: 40 items hold 40 MB of text between them.
+    for (let i = 0; i < 40; i++) await store.put({ kind: "chat", id: `m${i}`, title: `chat ${i}`, updatedAt: new Date(i * 1000).toISOString(), text: `שיחה ${i} `.repeat(70_000) });
+    gc();
+    gc();
+    const grown = process.memoryUsage().heapUsed - before;
+    assert.ok(grown < 15_000_000, `the index holds ${Math.round(grown / 1e6)} MB`);
+    assert.equal((await store.list({ q: "שיחה 7", limit: 1 })).length, 1);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
