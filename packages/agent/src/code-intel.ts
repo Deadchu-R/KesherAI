@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
-import { extname, join } from "node:path";
+import { extname, join, relative } from "node:path";
 import type { AgentTool, ToolContext } from "./tools.js";
-import { IGNORED_DIRS, displayPath } from "./workspace.js";
+import { IGNORED_DIRS, displayPath, resolveForTool } from "./workspace.js";
 import { runShell } from "./shell.js";
 import { checkUnrealFolder } from "./unreal-cpp-check.js";
 
@@ -438,7 +438,10 @@ export const codeMapTool: AgentTool = {
     inputSchema: { type: "object", properties: { query: { type: "string", description: "Words of the task: matching files come first." }, path: { type: "string" } } },
   },
   async run(input, ctx) {
-    return { output: await codeMap(rootOf(ctx), str(input, "path") || ".", 8_000, str(input, "query")) };
+    const root = rootOf(ctx);
+    // The same roots as the file tools: `path` must not lead the map outside the project and the granted folders.
+    const under = str(input, "path") ? relative(root, await resolveForTool(root, ctx.extraRoots ?? [], str(input, "path"))) : "";
+    return { output: await codeMap(root, under || ".", 8_000, str(input, "query")) };
   },
 };
 
