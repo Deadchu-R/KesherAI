@@ -1221,6 +1221,23 @@ anything but `done`.
   package) into those folders. kesherd does not run it and marks nothing executable.
 - **Differences from the app's download:** no proxy, and curl's own trust store (Windows: the system's).
 
+## K74, K43, K69, K100: what is left was looked at, not moved (24.12)
+The category 16 rows that wait for neither TLS nor more of D5 than downloads. Nothing was built.
+- **K74, downloads:** the queue and its list live in `DownloadManager`. Requests with a Hugging Face token, resuming, a
+  speed limit and files in parts stay in TypeScript, so kesherd cannot be the one owner of the queue, and a second
+  copy could disagree with it. The transfer itself already has its run ("The download run"). The other routes ask the
+  hub (HTTPS), the engines or the hardware, or are one `statfs` or one setting.
+- **K43, a chat's files:** the reads are moved. Uploads and writes go into a folder the app, its agent and its
+  programs write too. Measured: a 256 MB upload in 16 MB pieces (`saveUploadPiece`), 970 ms, longest event-loop stall
+  27 ms, so a move gains nothing and adds a second write path into the user's files.
+- **K69, Unity scenes:** the reads are moved. Queuing moves rewrites `KesherAI/pending-moves.json`, which the
+  level-design chat tools write through the same function (`queueUnityMoves`), with the app's checkpoint first. Two
+  writers of one file could lose a queued move (D2).
+- **K100, logs:** the patterns are moved. The search and the merged view use the app's parsed entries. Measured on
+  Linux (4 CPUs, a generated `main.log` of 16 MB): first search 348 ms (longest stall 42 ms), the next ones 16 to
+  33 ms (15 to 25 ms). kesherd keeps no parsed entries, so it would read and parse the file at every query.
+  Diagnostics run programs and search for engines (D5: not approved); Copilot's sign-in is held in the app.
+
 ## Route event-loop stalls (K4)
 
 Measured on Windows with Node 26.13.0. Run from the repo root with
