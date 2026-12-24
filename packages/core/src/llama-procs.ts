@@ -139,6 +139,8 @@ const fileName = (p: string) => p.split(/[\\/]/).pop() ?? p;
 export interface ClassifyContext {
   /** This server's pid: what it starts is `kesher`. */
   selfPid: number;
+  /** Programs kesherd started for this server: `kesher` too. */
+  ownPids?: ReadonlySet<number>;
   /** The pool's own processes (the router, or one per role) by pid → role (`router` for the router). */
   poolPids: ReadonlyMap<number, string>;
   /** Whether a pid is alive. */
@@ -187,7 +189,7 @@ export function classifyProcs(procs: readonly LlamaProc[], c: ClassifyContext): 
   // A process's owner by its own starter; a router's child takes its router's owner (walked up, at most a few steps).
   const ownerOf = (p: LlamaProc, depth = 0): ProcOwner => {
     if (c.poolPids.has(p.pid) || c.poolPids.has(p.ppid)) return "pool";
-    if (p.ppid === c.selfPid) return "kesher";
+    if (p.ppid === c.selfPid || c.ownPids?.has(p.pid)) return "kesher";
     const parent = byPid.get(p.ppid);
     if (parent && depth < 4) return ownerOf(parent, depth + 1);
     if (p.ppid > 0 && c.alive(p.ppid)) return "other";

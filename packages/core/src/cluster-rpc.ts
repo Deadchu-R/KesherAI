@@ -1,5 +1,5 @@
-import { spawn as nodeSpawn } from "node:child_process";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { LlamaEngine } from "./llamacpp.js";
 import { existsSync } from "node:fs";
 import { createServer, connect, type Server, type Socket } from "node:net";
 import { basename, dirname, join, win32 } from "node:path";
@@ -292,14 +292,14 @@ export interface RpcChild {
 
 /** What the launcher needs from the system (all replaceable in tests). */
 export interface RpcHostDeps {
-  spawn: (command: string, args: string[]) => RpcChild;
+  spawn: (command: string, args: string[]) => RpcChild | Promise<RpcChild>;
   freePort: () => Promise<number>;
   exists: (path: string) => boolean;
 }
 
 const realDeps: RpcHostDeps = {
   // A small, fixed environment: the helper program needs nothing from the user's own variables (keys, tokens).
-  spawn: (command, args) => nodeSpawn(command, args, { stdio: "ignore", windowsHide: true, env: { PATH: process.env.PATH ?? "" } }),
+  spawn: (command, args) => LlamaEngine.program(command, args, { stdio: "ignore", windowsHide: true, env: { PATH: process.env.PATH ?? "" } }),
   freePort,
   exists: existsSync,
 };
@@ -320,6 +320,7 @@ export interface RpcHostStart {
  * session at a time; a new start replaces the old one. The token lives only in memory.
  */
 export class RpcHost {
+  private stops = 0;
   private child?: RpcChild;
   private gate?: RpcGate;
   private current?: { host: string; port: number; build: string };
@@ -347,7 +348,12 @@ export class RpcHost {
     await this.stop();
     const token = newSessionToken();
     const target = await this.deps.freePort();
-    const child = this.deps.spawn(bin, rpcServerArgs(target));
+    const stops = this.stops;
+    const child = await this.deps.spawn(bin, rpcServerArgs(target));
+    if (stops !== this.stops) {
+      child.kill();
+      throw new Error("Stopped while rpc-server was starting.");
+    }
     // Only the session's own program ends it (an older program exiting after a restart must not stop the new one).
     const ended = () => (this.child === child ? this.stop() : undefined);
     child.once("exit", () => void ended());
@@ -367,6 +373,7 @@ export class RpcHost {
 
   /** Stops the program and closes the gate. */
   async stop(): Promise<void> {
+    this.stops++;
     const { child, gate } = this;
     this.child = undefined;
     this.gate = undefined;
