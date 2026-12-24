@@ -89,7 +89,7 @@ test("Windows: a job starts through PowerShell with a console without a window, 
     assert.equal(ps!.opts.windowsHide, true);
     // Detached would give PowerShell (and so the job) no console.
     assert.equal(ps!.opts.detached, undefined);
-    assert.match(ps!.opts.env!.KESHER_JOB_ARGS!, /^\/d \/v:on \/s \/c "call "C:\/u\/RunUAT\.bat" "BuildCookRun" >> ".+\.log" 2>&1 & echo __KESHER_EXIT__ !ERRORLEVEL! >> ".+\.log""$/);
+    assert.match(ps!.opts.env!.KESHER_JOB_ARGS!, /^\/d \/v:on \/s \/c "call "C:\/u\/RunUAT\.bat" "BuildCookRun" < nul >> ".+\.log" 2>&1 & echo __KESHER_EXIT__ !ERRORLEVEL! >> ".+\.log""$/);
     assert.equal(ps!.opts.env!.KESHER_JOB_PSMODULEPATH, "m");
     assert.match(WIN_LAUNCH, /CreateNoWindow = \$true/);
     assert.doesNotMatch(WIN_LAUNCH, /"/);
@@ -107,8 +107,25 @@ test("Windows: when PowerShell cannot start it the job runs detached, and an unc
     assert.equal(failed.calls.length, 2);
     assert.equal(failed.calls[1]!.opts.detached, true);
     const unclear = fakeWindows("", 0);
-    await assert.rejects(new JobStore(dir, { platform: "win32", spawn: unclear.spawn }).start("k2", "tool.exe", []), /did not say/);
+    await assert.rejects(new JobStore(dir, { platform: "win32", spawn: unclear.spawn }).start("k2", "tool.exe", []), /did not say.*\.log$/);
     assert.equal(unclear.calls.length, 1);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("Windows: a PowerShell that cannot even be spawned (blocked) still runs the job detached", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-jobs-win-"));
+  try {
+    const win = fakeWindows("", 0);
+    const blocked = ((file: string, args: string[], opts: SpawnOptions) => {
+      if (file === "powershell.exe") throw Object.assign(new Error("spawn UNKNOWN"), { code: "UNKNOWN" });
+      return win.spawn(file, args, opts);
+    }) as unknown as typeof spawn;
+    const rec = await new JobStore(dir, { platform: "win32", spawn: blocked }).start("k", "tool.exe", []);
+    assert.equal(rec.pid, 999);
+    assert.equal(win.calls.length, 1);
+    assert.equal(win.calls[0]!.opts.detached, true);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
