@@ -10,6 +10,7 @@ use crate::download::{self, Curl};
 use crate::dupes;
 use crate::json::Value;
 use crate::media_prep;
+use crate::model_files;
 use crate::model_scan::{parse_folders, scan};
 use crate::protocol::{error_body, Request};
 use crate::routing::{error_json, Endpoint, Reply};
@@ -81,6 +82,15 @@ fn start(body: &[u8], app: Option<&Path>) -> (u16, String) {
                 }),
                 None => return (429, error_body("a measurement is already at work")),
             },
+            Err(message) => return (400, error_body(message)),
+        },
+        // The app's delete and move of model files, after the user confirmed (docs/KESHERD.md, "Model files").
+        Some("models-delete") => match model_files::parse_delete(&body, app) {
+            Ok(job) => RUNS.start("models-delete", move |_| model_files::delete(&job)),
+            Err(message) => return (400, error_body(message)),
+        },
+        Some("models-move") => match model_files::parse_move(&body, app) {
+            Ok(job) => RUNS.start("models-move", move |control| model_files::run_move(&job, control)),
             Err(message) => return (400, error_body(message)),
         },
         // The voice programs and the voice engine's setup (docs/KESHERD.md, "The voice runs").

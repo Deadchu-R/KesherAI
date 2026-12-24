@@ -17,7 +17,7 @@ export interface MoveStatus {
 }
 
 /** Every file under a folder (no links followed), with its size. */
-async function filesUnder(root: string): Promise<Array<{ path: string; size: number }>> {
+export async function filesUnder(root: string): Promise<Array<{ path: string; size: number }>> {
   const out: Array<{ path: string; size: number }> = [];
   const walk = async (dir: string): Promise<void> => {
     for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
@@ -36,7 +36,7 @@ async function filesUnder(root: string): Promise<Array<{ path: string; size: num
  * same size is not copied again. A file in use (a model loaded right now, locked on Windows) stays and is listed.
  */
 export class ModelsMove {
-  private st: MoveStatus = { running: false, files: 0, done: 0, bytes: 0, bytesDone: 0, kept: [] };
+  protected st: MoveStatus = { running: false, files: 0, done: 0, bytes: 0, bytesDone: 0, kept: [] };
   private stop?: AbortController;
 
   /** Where the move stands now (a copy). */
@@ -66,7 +66,8 @@ export class ModelsMove {
     while (this.st.running) await new Promise((r) => setTimeout(r, 20));
   }
 
-  private async run(from: string, to: string, signal: AbortSignal): Promise<void> {
+  /** The move itself; {@link status} shows where it stands. */
+  protected async run(from: string, to: string, signal: AbortSignal): Promise<void> {
     try {
       const list = await filesUnder(from);
       this.st.files = list.length;

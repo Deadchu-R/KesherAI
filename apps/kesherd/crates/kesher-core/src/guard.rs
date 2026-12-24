@@ -243,6 +243,9 @@ const RUNS: &[(&str, &[&str])] = &[
     ("download", &[]),
     ("calibrate-bench", &["model"]),
     ("media-prep", &["source"]),
+    // `model_files` holds them to the app's models folder and the folders `config.json` lists.
+    ("models-delete", &["path"]),
+    ("models-move", &["from"]),
     ("whisper", &[]),
     ("voice-say", &[]),
     ("system-voice", &[]),

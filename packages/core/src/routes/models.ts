@@ -13,14 +13,14 @@ import { forgetFoundModels } from "./engine.js";
 import { findMmproj } from "../llamacpp.js";
 import { isLocalRequest } from "../auth.js";
 import { assertWritableFolder } from "../library.js";
-import { ModelsMove } from "../models-move.js";
+import { KesherdModelsMove, deleteInKesherd } from "../kesherd-models.js";
 import { EDITOR, HEAVY_FOLDERS, HeavyFolder, enginesRunning, stopProcesses, suggestHeavyDir, type HeavyName } from "../heavy-folder.js";
 import { engineRoutes } from "./engine.js";
 import { moeTuneRoutes } from "./moe-tune.js";
 import { modelJobRoutes } from "./model-jobs.js";
 
 /** The one move of the models folder that may run at a time. */
-const mover = new ModelsMove();
+const mover = new KesherdModelsMove();
 
 function mask(config: ProviderConfig): ProviderConfig & { hasApiKey: boolean } {
   const { apiKey, ...rest } = config;
@@ -226,6 +226,12 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
     // and the model stayed listed, broken, found on the PC 2026-11-17).
     const files = await modelParts(path);
     if (files.some((f) => resolve(s.engine.status().modelPath ?? "") === resolve(f))) return reply.code(409).send({ error: "This model is loaded. Load another one (or stop the engine) first." });
+    // With `kesherd.enabled` on kesherd deletes (docs/KESHERD.md, "Model files"); what it does not, is done here.
+    const gone = await deleteInKesherd(s, path);
+    if (gone) {
+      forgetFoundModels();
+      return { ok: true, ...gone };
+    }
     let freed = 0;
     for (const f of files) {
       const size = (await stat(f).catch(() => undefined))?.size ?? 0;
@@ -233,6 +239,8 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
         await unlink(f);
         freed += size;
       } catch (e) {
+        // A part kesherd had removed before it failed.
+        if ((e as NodeJS.ErrnoException).code === "ENOENT") continue;
         return reply.code(409).send({ error: `It could not be deleted (another app may have it open): ${(e as Error).message}` });
       }
     }
@@ -255,6 +263,7 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
     const from = String(req.body?.from ?? "");
     if (!s.config.modelFolders.some((f) => f.folder === from)) return reply.code(400).send({ error: "Choose one of the folders KesherAI reads models from." });
     const to = s.paths.models;
+    mover.services = s;
     const st = mover.start(from, to);
     void mover.idle().then(async () => {
       const done = mover.status();
