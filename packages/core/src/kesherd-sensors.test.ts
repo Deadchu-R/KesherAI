@@ -32,6 +32,12 @@ test("the program list and the full-screen app are read, and an odd answer is le
   }
 });
 
+test("the open Unity editors are read, and an odd answer is left to the app", async () => {
+  const s = sensorSources(async () => '{"projects":["C:\\\\g\\\\My Game"],"unnamed":true}');
+  assert.deepEqual(await s.unityEditors(), { projects: ["C:\\g\\My Game"], unnamed: true });
+  for (const bad of [undefined, "{}", '{"projects":[1],"unnamed":false}', '{"projects":[]}']) assert.equal(await sensorSources(async () => bad).unityEditors(), undefined, String(bad));
+});
+
 test("with kesherd.enabled off nothing is asked", async () => {
   const s = useKesherdSensors({ config: { kesherd: { enabled: false } }, paths: { root: "/x" } } as unknown as Parameters<typeof useKesherdSensors>[0]);
   assert.equal(await s.power(), undefined);

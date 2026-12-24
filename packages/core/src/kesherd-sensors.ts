@@ -1,5 +1,5 @@
 /**
- * Windows' power state, graphics card readings, program list and full-screen app from kesherd (`port/sensors.rs`,
+ * Windows' power state, graphics card readings, program list, full-screen app and open Unity editors from kesherd (`port/sensors.rs`,
  * `port/pc_watch.rs`), which asks Windows directly: no PowerShell or `typeperf` started. Only with `kesherd.enabled` (off by default); on anything but a readable answer the
  * app reads them its own way as before.
  */
@@ -9,6 +9,7 @@ import { setWindowsFullscreenSource } from "./heavy-app.js";
 import type { RunningProgram } from "./inbox-busy.js";
 import { askKesherdFor } from "./kesherd-port.js";
 import { setProgramSource } from "./program-source.js";
+import { setUnitySource, type UnityProcesses } from "./unity-running.js";
 import type { KesherServices } from "./services.js";
 
 /** Asks kesherd for a path; undefined when the app must read it itself. */
@@ -55,6 +56,12 @@ export function sensorSources(ask: SensorAsk) {
       const ok = list.every((p) => p && typeof p === "object" && typeof (p as RunningProgram).name === "string" && ["pid", "cpuSec", "ramMb"].every((k) => ["number", "undefined"].includes(typeof (p as Record<string, unknown>)[k])) && ["string", "undefined"].includes(typeof (p as RunningProgram).path));
       return ok ? (list as RunningProgram[]) : undefined;
     },
+    /** The open Unity editors' projects. */
+    unityEditors: async (): Promise<UnityProcesses | undefined> => {
+      const v = await json(ask, "/api/pc/unity-editors");
+      if (!Array.isArray(v?.projects) || !v.projects.every((p) => typeof p === "string") || typeof v.unnamed !== "boolean") return undefined;
+      return { projects: v.projects as string[], unnamed: v.unnamed };
+    },
   };
 }
 
@@ -69,6 +76,7 @@ export function useKesherdSensors(s: Pick<KesherServices, "config" | "paths" | "
   setWindowsPowerSource(sources.power);
   setWindowsGpuSource(sources.gpuList);
   setProgramSource(sources.programs);
+  setUnitySource(sources.unityEditors);
   setWindowsFullscreenSource(sources.fullscreen);
   return sources;
 }

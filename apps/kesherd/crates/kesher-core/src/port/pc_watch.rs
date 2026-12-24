@@ -3,14 +3,20 @@
 //! covers its whole screen (a compiled helper). Asked from Windows here (no crate: `extern` declarations); no program
 //! is run and nothing comes from the request. Only on Windows: elsewhere, and on anything Windows will not say, the
 //! route declines and the app reads it its own way (packages/core/src/kesherd-sensors.ts).
+//!
+//! `GET /api/pc/unity-editors` (K137) is the same for the open Unity editors (`unity-running.ts`): only the project
+//! folders their command lines name are answered, never a command line (Unity Hub puts an access token on it). When
+//! one editor's command line cannot be read, the route declines: "no editor open" is never guessed.
 
 use crate::api::{Json, Response};
+use crate::games::unity_cli::parse_processes;
 
 use super::Route;
 
 pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/pc/programs", handle: |_, _| sys::programs().and_then(|p| programs_json(&p)).map_or_else(Response::declined, |j| Response::ok(&j)) },
     Route { method: "GET", pattern: "/api/pc/fullscreen", handle: |_, _| sys::fullscreen().map_or_else(Response::declined, |app| Response::ok(&Json::Obj(vec![("app".into(), Json::text(&app))]))) },
+    Route { method: "GET", pattern: "/api/pc/unity-editors", handle: |_, _| sys::unity_lines().map_or_else(Response::declined, |lines| Response::ok(&editors(&lines))) },
 ];
 
 /// One process. What Windows will not say about it (a protected process) is `None`.
@@ -62,6 +68,12 @@ fn programs_json(programs: &[Program]) -> Option<Json> {
     (!list.is_empty()).then(|| Json::Obj(vec![("programs".into(), Json::Arr(list))]))
 }
 
+/// The editors' command lines as what `parseUnityProcesses` reads from them.
+fn editors(lines: &[String]) -> Json {
+    let lines: Vec<&str> = lines.iter().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
+    parse_processes(&lines).to_value()
+}
+
 /// A window's or a screen's rectangle.
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -87,6 +99,9 @@ mod sys {
         None
     }
     pub(super) fn fullscreen() -> Option<String> {
+        None
+    }
+    pub(super) fn unity_lines() -> Option<Vec<String>> {
         None
     }
 }
@@ -154,6 +169,13 @@ mod sys {
         fn GetMonitorInfoW(monitor: isize, info: *mut Monitor) -> i32;
     }
 
+    #[link(name = "ntdll")]
+    extern "system" {
+        fn NtQueryInformationProcess(process: isize, class: u32, data: *mut u64, size: u32, written: *mut u32) -> i32;
+    }
+
+    /// `ProcessCommandLineInformation`: a `UNICODE_STRING`, its text after it.
+    const COMMAND_LINE: u32 = 60;
     const SNAPSHOT_PROCESSES: u32 = 2;
     const QUERY_LIMITED_INFORMATION: u32 = 0x1000;
     const DEFAULT_TO_NEAREST: u32 = 2;
@@ -182,7 +204,8 @@ mod sys {
         (path, timed.then(|| kernel.saturating_add(user)), measured.then_some(memory.working_set))
     }
 
-    pub(super) fn programs() -> Option<Vec<Program>> {
+    /// Every process's id and file name.
+    fn processes() -> Option<Vec<(u32, String)>> {
         // SAFETY: a plain call; the handle is closed below.
         let snapshot = unsafe { CreateToolhelp32Snapshot(SNAPSHOT_PROCESSES, 0) };
         if snapshot == INVALID {
@@ -194,14 +217,54 @@ mod sys {
         let mut more = unsafe { Process32FirstW(snapshot, &mut entry) } != 0;
         while more {
             let length = entry.exe.iter().position(|&u| u == 0).unwrap_or(entry.exe.len());
-            let (path, cpu, ram) = details(entry.pid);
-            out.push(Program { pid: entry.pid, exe: String::from_utf16_lossy(&entry.exe[..length]), path, cpu, ram });
+            out.push((entry.pid, String::from_utf16_lossy(&entry.exe[..length])));
             // SAFETY: as above.
             more = unsafe { Process32NextW(snapshot, &mut entry) } != 0;
         }
         // SAFETY: the handle was opened above and is closed once.
         unsafe { CloseHandle(snapshot) };
         Some(out)
+    }
+
+    pub(super) fn programs() -> Option<Vec<Program>> {
+        Some(
+            processes()?
+                .into_iter()
+                .map(|(pid, exe)| {
+                    let (path, cpu, ram) = details(pid);
+                    Program { pid, exe, path, cpu, ram }
+                })
+                .collect(),
+        )
+    }
+
+    /// One process's command line; `None` when Windows will not say it.
+    fn command_line(pid: u32) -> Option<String> {
+        // SAFETY: a plain call; 0 means refused.
+        let process = unsafe { OpenProcess(QUERY_LIMITED_INFORMATION, 0, pid) };
+        if process == 0 {
+            return None;
+        }
+        // Room for the longest command line (32,767 units) and its header, 8-byte aligned.
+        let mut data = vec![0u64; 9000];
+        let mut written = 0u32;
+        // SAFETY: the size given is that of `data`.
+        let status = unsafe { NtQueryInformationProcess(process, COMMAND_LINE, data.as_mut_ptr(), (data.len() * 8) as u32, &mut written) };
+        // SAFETY: the handle was opened above and is closed once.
+        unsafe { CloseHandle(process) };
+        if status < 0 {
+            return None;
+        }
+        // `UNICODE_STRING`: the length in bytes, then (on 64 bits, at 8) a pointer into `data`.
+        let length = (data[0] & 0xFFFF) as usize / 2;
+        let at = (data[1] as usize).checked_sub(data.as_ptr() as usize)? / 2;
+        let units: Vec<u16> = data.iter().flat_map(|w| [0, 16, 32, 48].map(|bit| (w >> bit) as u16)).collect();
+        Some(String::from_utf16_lossy(units.get(at..at.checked_add(length)?)?))
+    }
+
+    /// The command lines of the running `Unity.exe` processes; `None` when one cannot be read.
+    pub(super) fn unity_lines() -> Option<Vec<String>> {
+        processes()?.iter().filter(|(_, exe)| exe.eq_ignore_ascii_case("Unity.exe")).map(|(pid, _)| command_line(*pid)).collect()
     }
 
     /// The foreground app's name when its window covers its screen; `""` when none does; `None` when a covering
@@ -241,6 +304,14 @@ mod sys {
             assert!(me.path.as_deref().is_some_and(|p| exe.file_name().is_some_and(|f| p.ends_with(&*f.to_string_lossy()))), "{:?}", me.path);
             assert!(me.cpu.is_some() && me.ram.is_some_and(|r| r > 100_000));
         }
+
+        #[test]
+        fn a_command_line_is_read() {
+            let line = super::command_line(std::process::id()).expect("this command line");
+            let exe = std::env::current_exe().expect("a path");
+            let name = exe.file_stem().expect("a name").to_string_lossy();
+            assert!(line.contains(&*name), "{line}");
+        }
     }
 }
 
@@ -257,6 +328,13 @@ mod tests {
         assert_eq!(programs_json(&list).unwrap().write(), r#"{"programs":[{"name":"Idle"},{"name":"GTA5","path":"C:\\g\\GTA5.EXE","pid":7,"cpuSec":1.2,"ramMb":2}]}"#);
         assert!(programs_json(&[]).is_none());
         assert_eq!(process_name("é.ex"), "é.ex");
+    }
+
+    #[test]
+    fn only_the_project_folders_leave_the_editors_command_lines() {
+        let lines = [r#""C:\U\Unity.exe" -projectPath "C:\g\My Game" -accessToken secret"#.to_string(), "Unity.exe -useHub".to_string()];
+        let out = editors(&lines).write();
+        assert_eq!(out, r#"{"projects":["C:\\g\\My Game"],"unnamed":true}"#);
     }
 
     #[test]
