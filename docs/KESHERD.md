@@ -523,8 +523,33 @@ declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHER
 ## What is left and what it needs
 Audit of 23.12 against the code: a row's mark now says it all. "(built)" and "(part built)" as below; **no mark: not
 built.** "Built" is mostly a library in `kesher-core` with its identity test, not yet used by the app. Open: 79
-rows, about 296 agent-hours. That does not fit before Friday 25.12: most of it waits for the state designs below,
+rows, about 275 agent-hours. That does not fit before Friday 25.12: most of it waits for the state designs below,
 and D3 and D5 come before the routes that need them.
+
+**What would unblock the most hours** (24.12; sums of the table below; a row that waits for two things is counted
+in both, so the sums overlap). In order:
+
+1. **D5, "kesherd may run it": 202 h in 52 rows.** The one decision that matters. It can be given one kind at a time
+   (as `/v1/pty` was; each kind that runs a program or writes files needs its own yes):
+   - *Programs and jobs* (engines, ComfyUI, downloads, installs, builds, LSP, voice, training):
+     **69.5 h** (K42, K61, K62, K63, K64, K65, K66, K67, K68, K71, K74, K75, K76, K77, K78, K101). Question: may kesherd start, stop and watch these programs, with the
+     command lines the app builds today?
+   - *Chats and model turns* (running turns, approvals, live chats, courses): **46 h** (K36, K37, K38, K39, K40, K46, K47, K48, K55, K91, K93).
+     Question: may `agent/run.rs` run a turn and hold its approvals, with the app only subscribed? Cloud models also
+     need the TLS set.
+   - *Sessions held in memory* (live rooms, guests, browser, terminal, control, pairing, notifier, schedules,
+     dispatcher): **32 h** (K44, K45, K84, K85, K86, K88, K89, K90, K98). Security-sensitive: one review for each kind.
+2. **The TLS set** (`rustls` + `aws-lc-rs` + `rustls-platform-verifier`): **63.5 h** in 18 rows. Only the crate
+   approval; but most of these rows also wait for D5 or D3, and K130 and K133 (2 h) wait for nothing else.
+3. **D3, who owns the settings file: 34.5 h** (K36, K41, K57, K60, K72, K73, K81, K82, K92, K96). Question: does kesherd answer a change as a
+   patch that the app applies and saves (the proposed first step; no file moves)? About 6 h to build, not in the rows.
+4. **D2, task inbox first: 32.5 h** (K43, K49, K50, K56, K58, K69, K70, K97, K99, K104). Not a yes or no: `TaskInbox` must stop holding its
+   own copy (K10, 3 h) before K97, K99 and K104 can write. The stores only files (K43, K49, K50) need the same
+   rule, one store at a time.
+5. **Needs neither** (K10, K20, K51, K79, K80, K137, K139, K141, 18 h): no owner decision, but each is a design job or gains
+   nothing yet (K20: see "Parsers: measured"; K79 needs image code).
+
+No other crate is needed: each row in the crates table below can be done without it.
 
 **Crates** (crates.io metadata, 23.12; package counts from resolving each alone for Linux x64; "new" is beyond
 kesherd's `Cargo.lock`). None was added.
@@ -581,14 +606,14 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K43 | 2 | - (zip avoidable) | writes: one owner (D2); zip and pictures stay TS |
 | K44 | 3 | - | live rooms and locks (D5) |
 | K45 | 5 | randomness (avoidable) | guest sessions (D5) |
-| K46 | 4 | - | running helpers and commands (D5) |
+| K46 | 3 | - | running helpers and commands (D5) |
 | K47 | 3 | TLS for cloud models | model turn (D5) |
 | K48 | 4 | TLS for cloud models | model turn (D5) |
 | K49 | 2.5 | - | writes: one owner (D2), open-editor events (D6) |
 | K50 | 2 | - | writes: one owner (D2) |
 | K51 | 2 | - (zip avoidable) | - |
-| K52 | 4 | - | live idea sessions, capture timers and journal state in memory (D5); speech is a program |
-| K53 | 1 | - | saved prompts and memory done; knowledge: indexing jobs (D5); routes answered by the app |
+| K52 | 3 | - | live idea sessions, capture timers and journal state in memory (D5); speech is a program |
+| K53 | 0.5 | - | saved prompts and memory done; knowledge: indexing jobs (D5); routes answered by the app |
 | K54 | 2.5 | -; catalog stays TS | the personas file done; libraries (indexing jobs, D5); routes answered by the app |
 | K55 | 6 | - | courses held in memory around model turns, files over 1 MB (D5) |
 | K56 | 6 | - | one owner (D2), model turn (D5) |
@@ -602,8 +627,8 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K64 | 6 | - | editor link and queue (D5) |
 | K65 | 4 | - | editor link, programs (D5) |
 | K66 | 6 | - | programs and install jobs (D5) |
-| K67 | 5 | - | running games (D5) |
-| K68 | 4 | - | build jobs (D5) |
+| K67 | 4.5 | - | running games (D5) |
+| K68 | 3.5 | - | build jobs (D5) |
 | K69 | 1 | - | queued moves (D2) |
 | K70 | 1.5 | - | editor link (D5): a level, its meshes, live Godot; scene writes (D2) |
 | K71 | 3 | - | LSP and jobs (D5) |
@@ -628,14 +653,14 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K89 | 3 | -; push stays TS | notifier in memory (D5) |
 | K90 | 2 | - | schedules and runs (D5) |
 | K91 | 4 | - | model and tool runtime (D5) |
-| K92 | 3 | - (zip and HTTPS stay TS) | plugin registry, settings (D3) |
+| K92 | 2.5 | - (zip and HTTPS stay TS) | plugin registry, settings (D3) |
 | K93 | 1.5 | -; GitHub calls stay TS | model turn and the chat list in memory (D5) |
 | K94 | 4 | TLS | OAuth state (D5) |
 | K95 | 3 | TLS | bots and hub links (D5) |
 | K96 | 3 | TLS | settings (D3) |
 | K97 | 5 | - | writes and the app's routes: the task inbox owner (D2) |
 | K98 | 5 | - | dispatcher (D5) |
-| K99 | 3 | - | self work, one list (D2, D5) |
+| K99 | 2.5 | - | self work, one list (D2, D5) |
 | K100 | 3 | - | log sources in memory (D4) |
 | K104 | 6 | - | K10 store (D2) |
 | K129 | 2.5 | TLS (other computer) | process and card readers (D5) |
