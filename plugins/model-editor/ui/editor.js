@@ -21,7 +21,7 @@ import * as matGraph from "./material-graph.js";
 import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
 import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, poseSkin, removeBoneKeepChildren, setBoneParent, skinSummary, skinWeights } from "./skin.js";
-import { cleanMode, cleanPickMode, isAtOrigin, nearestVertex, originFromWords, originPoint, recentre } from "./origin.js";
+import { cleanMode, cleanPickMode, isAtOrigin, nearestVertex, originFromWords, originPoint, recentre, tapMarks } from "./origin.js";
 import { relaxUV, seamsByAngle, unwrapBySeams } from "./uv-unwrap.js";
 import { SEAMS_EXTRA, packSeams, tapSeamPath, unpackSeams } from "./seam-store.js";
 import { AXES as UV_AXES, MODES as UV_MODES, UvError, checkerPixels, packUV, projectUV, uvFromWords, uvStats } from "./uv-project.js";
@@ -1455,7 +1455,7 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   const ui = hits.filter((h) => h.object.userData.uiOrder !== undefined && h.object.material?.visible !== false);
   const hit = picking || edging || seaming || originArm || !ui.length ? hits[0] : ui.reduce((a, b) => (b.object.userData.uiOrder > a.object.userData.uiOrder ? b : a));
   if (originArm) { // the origin menu asked for a tap: a corner or a face of the chosen part
-    if (hit && hit.faceIndex !== undefined && hit.object === meshOfChosen()) { const m = originArm; originArm = null; originChosen(m, hit); } else msg(T("originTapMiss", "Tap the chosen part (or choose the option again)"), true);
+    if (hit && hit.faceIndex !== undefined && hit.object === meshOfChosen()) { const m = originArm; originArm = null; showOriginMarks(); originChosen(m, hit); } else msg(T("originTapMiss", "Tap the chosen part (or choose the option again)"), true);
     return;
   }
   if (seaming) { if (hit && hit.faceIndex !== undefined) tapSeamAt(hit.object, hit); return; }
@@ -2602,13 +2602,27 @@ function originChosen(mode, hit) {
   msg(T("originDone", "Origin moved; the part stayed in place"));
 }
 /** "vertex" or "face" once the origin menu has asked for a tap on the part; the next tap in the view does the move. */
-var originArm = null;
+var originArm = null, originDots = null;
+/** While a tap is awaited: yellow dots on the chosen part where it can put the origin (its corners or face middles). */
+function showOriginMarks() {
+  originDots?.removeFromParent();
+  originDots = null;
+  const mesh = originArm ? meshOfChosen() : null, pos = mesh?.geometry.getAttribute("position");
+  if (!pos || pos.isInterleavedBufferAttribute) return;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(tapMarks(pos.array.slice(0, pos.count * 3), originArm, mesh.geometry.index?.array), 3));
+  originDots = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xffe040, size: 8, sizeAttenuation: false, depthTest: false }));
+  originDots.renderOrder = 999;
+  originDots.userData.generated = true;
+  mesh.add(originDots);
+}
 $("originTo").onchange = () => {
   const v = $("originTo").value, m = cleanMode(v), pm = cleanPickMode(v);
   $("originTo").value = "";
-  if (m) { originArm = null; originChosen(m); } else if (pm === "vertex" || pm === "face") {
+  if (m) { originArm = null; showOriginMarks(); originChosen(m); } else if (pm === "vertex" || pm === "face") {
     if (!meshOfChosen()) return msg(T("originNeed", "Choose a part"), true);
     originArm = pm;
+    showOriginMarks();
     msg(T("originTap", "Tap the part where the origin should go"));
   }
 };
