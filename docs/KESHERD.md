@@ -437,6 +437,10 @@ answers on anything but a 200. What only the app knows goes in the request (D4).
 - **The journal's search of the chats** (K52, `POST /api/journal/search`, `port/journal_chats.rs`): the half of
   `GET /api/journal/search` that reads every chat until 30 hold all the words. The journal half stays in the app (its
   entities are in memory); the app puts its own titles and times on the hits.
+- **The journal's day and week** (K52, `POST /api/journal/captures`, `port/journal_captures.rs`): the captures behind
+  `GET /api/journal/day/:day` and `/week/:day`, whose files hold every capture's screen text. For a day kesherd cuts the
+  text to what is sent; for a week it keeps only what the statistics read. The app computes the statistics and adds
+  meetings, insights and entities.
 - **A prefab of a project** (K99, `GET /api/project-assets/prefab`, in `port/unity_scene.rs`): the scene reader, after
   the app's path checks.
 
@@ -911,7 +915,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K49 | docs, pages, sheets and decks routes (built: the list and one-item GETs, the stores' writes; export, the writing requests and imports stay in TypeScript) | M | 4 | Claude | port/docs.rs | routes/docs.ts, routes/pages.ts, routes/sheets.ts, routes/decks.ts | HTTP replay: status, body, files | K30 |
 | K50 | canvas, design and design proposal routes (built: canvas reads and writes, design records; the Design page, renders and publishing stay in TypeScript) | S | 3 | Claude | port/canvas.rs | routes/canvas.ts, routes/design.ts, routes/design-proposals.ts; design-proposals-light.ts | HTTP replay: status, body, files | K30 |
 | K51 | Word import and document import routes (zip) (waits for a crate) | S | 2 | GhostCLI/Codex | port/docx.rs | routes/docx.ts, routes/imports.ts | HTTP replay: status, body, files | K30 |
-| K52 | journal and ideas routes (part built: the idea list, the idea session writes) | M | 4 | Claude | port/journal.rs | routes/journal.ts, routes/ideas.ts; ideas.ts | HTTP replay: status, body, files; speech and ffmpeg through a fake program | K30 |
+| K52 | journal and ideas routes (part built: the idea list, the idea session writes, the journal searches, day and week captures) | M | 4 | Claude | port/journal.rs | routes/journal.ts, routes/ideas.ts; ideas.ts | HTTP replay: status, body, files; speech and ffmpeg through a fake program | K30 |
 | K53 | memory, knowledge, bank, skills and prompts routes (part built: the saved prompts' and memory's stores) | S | 3 | Claude | port/memory.rs | routes/memory.ts, routes/knowledge.ts, routes/bank.ts, routes/skills.ts, routes/prompts.ts; asset-bank.ts | HTTP replay: status, body, files | K30 |
 | K54 | personas, libraries and library catalog routes (local parts) (part built: the personas' store) | M | 4 | Claude | port/personas.rs | routes/personas.ts, routes/libraries.ts, routes/library-store.ts; persona-import.ts, persona-research.ts | HTTP replay: status, body, files; catalog download stays in TypeScript | K30 |
 
