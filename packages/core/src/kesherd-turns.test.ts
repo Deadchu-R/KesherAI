@@ -1,0 +1,193 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import { createServer as tcp } from "node:net";
+import { test, type TestContext } from "node:test";
+import { AgentSession, type AgentTool } from "@kesher/agent";
+import { ProviderRegistry, openAICompatibleFactory } from "@kesher/providers";
+import type { AgentEvent } from "@kesher/shared";
+import { kesherdTurns } from "./kesherd-turns.js";
+import { modelTurnFor } from "./model-turn.js";
+
+const TOKEN = "test-token-0123456789";
+const KEY = "engine-key";
+
+type Answer = { text?: string; calls?: Array<{ name: string; args: unknown; id?: string }> };
+
+/** A stand-in for llama-server: the scripted answers in order, each request's body kept. */
+async function engine(answers: Answer[]): Promise<{ port: number; bodies: unknown[]; close(): void }> {
+  const bodies: unknown[] = [];
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => (body += String(d)));
+    req.on("end", () => {
+      assert.equal(req.headers.authorization, `Bearer ${KEY}`);
+      bodies.push(JSON.parse(body));
+      const a = answers[bodies.length - 1] ?? { text: "Nothing more." };
+      res.writeHead(200, { "content-type": "text/event-stream" });
+      const send = (delta: unknown, finish: string | null = null) => res.write(`data: ${JSON.stringify({ choices: [{ delta, finish_reason: finish }] })}\n\n`);
+      if (a.text) for (const piece of a.text.match(/.{1,7}/gs)!) send({ content: piece });
+      a.calls?.forEach((c, index) => send({ tool_calls: [{ index, id: c.id ?? "call_0", function: { name: c.name, arguments: JSON.stringify(c.args) } }] }));
+      send({}, a.calls ? "tool_calls" : "stop");
+      res.end("data: [DONE]\n\n");
+    });
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  return { port: (server.address() as { port: number }).port, bodies, close: () => void server.close() };
+}
+
+async function freePort(): Promise<number> {
+  const server = tcp();
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as { port: number };
+  server.close();
+  return port;
+}
+
+const SCRIPT: Answer[] = [
+  { text: "I will look.", calls: [{ name: "peek", args: { path: "a.txt" } }] },
+  { calls: [{ name: "poke", args: { path: "b.txt" } }] },
+  { text: "" },
+  { calls: [{ name: "poke", args: { path: "c.txt" } }] },
+  { text: "Done: a was read and b was written." },
+];
+
+interface Ran {
+  events: unknown[];
+  messages: unknown[];
+  bodies: unknown[];
+  ran: string[];
+  asked: string[];
+}
+
+/** One message to a session with a read tool and a write tool; the first write is allowed, the second refused. */
+async function converse(kesherd: string | undefined, decisions: Array<"allow" | "deny" | "stop">, more: { script?: Answer[]; short?: boolean } = {}): Promise<Ran> {
+  const model = await engine(more.script ?? SCRIPT);
+  const registry = new ProviderRegistry();
+  registry.registerFactory(openAICompatibleFactory);
+  registry.add({ id: "llamacpp", type: "openai-compatible", location: "local", baseUrl: `http://127.0.0.1:${model.port}/v1`, apiKey: KEY, options: { llamaCpp: { slots: () => 1 } } });
+  const ran: string[] = [];
+  const asked: string[] = [];
+  const tool = (name: string, risk: "read" | "write"): AgentTool => ({
+    spec: { name, description: name, inputSchema: { type: "object", properties: { path: { type: "string" } } } },
+    risk,
+    run: async (args) => {
+      ran.push(`${name} ${String(args.path)}`);
+      return { output: `${name} ran on ${String(args.path)}` };
+    },
+  });
+  let delegated = 0;
+  const delegate = () => {
+    const turns = kesherdTurns({ enabled: true, target: { url: kesherd!, token: TOKEN }, registry, modelId: "llamacpp/m" });
+    assert.ok(turns);
+    return { ...turns, start: async (spec: Parameters<typeof turns.start>[0]) => {
+      const link = await turns.start(spec);
+      if (link) delegated++;
+      return link;
+    } };
+  };
+  const session = new AgentSession({ id: "s", modelId: "llamacpp/m", model: modelTurnFor(registry, "llamacpp/m", undefined, "main", { thinking: () => undefined }), mode: "ask", systemPrompt: "sys", tools: [tool("peek", "read"), tool("poke", "write")], now: () => new Date("2026-01-02T10:00:00Z"), timeZone: "UTC", ...(more.short ? { shortAnswers: () => ({ maxLines: 25 }) } : {}), ...(kesherd ? { delegate } : {}) });
+  const done = new Promise<void>((resolve) => {
+    session.on("event", (e: AgentEvent) => {
+      if (e.type === "approval_request") {
+        asked.push(e.name);
+        const decision = decisions.shift() ?? "deny";
+        setImmediate(() => (decision === "stop" ? session.stop() : session.approve(e.requestId, decision)));
+      }
+      if (e.type === "status" && (e.status === "idle" || e.status === "error")) resolve();
+    });
+  });
+  session.send("Read a.txt and write b.txt.");
+  await done;
+  model.close();
+  if (kesherd) assert.equal(delegated, 1, "the turn ran in kesherd");
+  // What differs by nature: times, and ids made for the run.
+  const ids = new Map<string, string>();
+  const plain = (v: unknown): unknown =>
+    JSON.parse(JSON.stringify(v), (k, x: unknown) => {
+      if (k === "at" || k === "waitMs" || k === "writeMs" || k === "prefix") return undefined;
+      if (["id", "callId", "toolCallId", "tool_call_id", "requestId"].includes(k) && typeof x === "string") {
+        if (!ids.has(x)) ids.set(x, `id${ids.size + 1}`);
+        return ids.get(x);
+      }
+      return x;
+    });
+  return { events: plain(session.events) as unknown[], messages: plain(session.messages) as unknown[], bodies: plain(model.bodies) as unknown[], ran, asked };
+}
+
+test("a turn in kesherd is only for a llama.cpp engine on this computer", () => {
+  const registry = new ProviderRegistry();
+  registry.registerFactory(openAICompatibleFactory);
+  registry.add({ id: "llamacpp", type: "openai-compatible", location: "local", baseUrl: "http://127.0.0.1:8080/v1", options: { llamaCpp: true } });
+  registry.add({ id: "studio", type: "openai-compatible", location: "local", baseUrl: "http://127.0.0.1:1234/v1" });
+  registry.add({ id: "lan", type: "openai-compatible", location: "local", baseUrl: "http://192.168.1.4:8080/v1", options: { llamaCpp: true } });
+  const at = (modelId: string, enabled = true) => kesherdTurns({ enabled, target: { url: "http://127.0.0.1:9", token: TOKEN }, registry, modelId });
+  assert.ok(at("llamacpp/m"));
+  assert.equal(at("llamacpp/m", false), undefined);
+  assert.equal(at("studio/m"), undefined);
+  assert.equal(at("lan/m"), undefined);
+  assert.equal(at("nothing/m"), undefined);
+});
+
+// The identity check against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it).
+test("a chat turn run by kesherd equals the app's own, approvals included", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const { url } = await kesherd(t);
+  const own = await converse(undefined, ["allow", "deny"]);
+  const there = await converse(url, ["allow", "deny"]);
+  assert.deepEqual(own.asked, ["poke", "poke"]);
+  assert.deepEqual(there.asked, own.asked);
+  assert.deepEqual(there.ran, ["peek a.txt", "poke b.txt"]);
+  assert.deepEqual(there.ran, own.ran);
+  assert.deepEqual(there.events, own.events);
+  assert.deepEqual(there.messages, own.messages);
+  assert.deepEqual(there.bodies, own.bodies);
+});
+
+/** A started kesherd's address; stopped with the test. */
+async function kesherd(t: TestContext): Promise<{ url: string; kill(): void }> {
+  const port = await freePort();
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  t.after(() => void child.kill());
+  const url = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 50; i++) {
+    if (await fetch(`${url}/v1/health`, { headers: { authorization: `Bearer ${TOKEN}` } }).then((r) => r.ok, () => false)) break;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  return { url, kill: () => void child.kill("SIGKILL") };
+}
+
+test("short answers in kesherd: the sentence before the first tool, as in the app", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const { url } = await kesherd(t);
+  const script: Answer[] = [{ calls: [{ name: "peek", args: { path: "a.txt" } }] }, { text: "I will read a.txt." }, { text: "It is read." }];
+  const own = await converse(undefined, [], { script, short: true });
+  const there = await converse(url, [], { script, short: true });
+  assert.deepEqual(there.events, own.events);
+  assert.deepEqual(there.messages, own.messages);
+  assert.deepEqual(there.bodies, own.bodies);
+});
+
+test("Stop while an approval waits in a kesherd turn: refused, and nothing runs", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const { url } = await kesherd(t);
+  const own = await converse(undefined, ["stop"]);
+  const there = await converse(url, ["stop"]);
+  assert.deepEqual(there.ran, ["peek a.txt"]);
+  assert.deepEqual(there.ran, own.ran);
+  assert.deepEqual(there.events, own.events);
+});
+
+// A kesherd that stops answering in the middle of a turn: the app goes on by itself, and nothing runs twice.
+test("a lost kesherd turn is finished by the app", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const { url, kill } = await kesherd(t);
+  const real = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = real;
+  });
+  // The connection is lost when the first tool's result is handed over.
+  globalThis.fetch = (async (input: URL | string, init?: RequestInit) => {
+    if (String(input).endsWith("/v1/turns/next") && String(init?.body).includes('"answer":{}')) kill();
+    return real(input, init);
+  }) as typeof fetch;
+  const lost = await converse(url, ["allow", "deny"]);
+  assert.deepEqual(lost.ran, ["peek a.txt", "poke b.txt"]);
+  assert.deepEqual(lost.asked, ["poke", "poke"]);
+});

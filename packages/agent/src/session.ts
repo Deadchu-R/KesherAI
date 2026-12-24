@@ -32,6 +32,7 @@ import { uniqueCallIds } from "./call-ids.js";
 import { ASK_USER_TOOL, TODO_TOOL, offersTodo, todoSpec, makeDiff, undoHunk, PRESENT_PLAN_TOOL, REQUEST_ACCESS_TOOL, askUserSpec, presentPlanSpec, requestAccessSpec, truncate, type AgentTool, type GateResult, type ToolContext } from "./tools.js";
 
 import { splitPrompt } from "./prompt.js";
+import type { TurnDelegate } from "./delegated-turn.js";
 import { PrefixWatch, prefixTokens } from "./prefix-watch.js";
 
 /** Around the chat's own part of the prompt when it rides in front of the first user message (see stabilize). */
@@ -241,6 +242,8 @@ export interface AgentSessionOptions {
    * models loop otherwise, and end with nothing to hand back.
    */
   finalStepReport?: boolean;
+  /** Where a turn's loop may run instead of here (delegated-turn.ts), read for each turn; unset or undefined: here. */
+  delegate?: () => TurnDelegate | undefined;
   /** Saved conversation to resume. */
   messages?: AgentMessage[];
   events?: AgentEvent[];
@@ -664,6 +667,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   }
 
   private hooks?: SessionHooks;
+  private readonly delegateOf?: () => TurnDelegate | undefined;
 
   /**
    * Plugin hooks for this session (Claude Code's UserPromptSubmit, PreToolUse, PostToolUse and Stop; plugin-hooks.ts in
@@ -689,6 +693,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.modelId = opts.modelId;
     this.observationMasking = opts.observationMasking;
     this.distill = opts.distill;
+    this.delegateOf = opts.delegate;
     this.model = opts.model;
     if (opts.external) this.external = opts.external;
     this.mode = opts.mode;
@@ -2032,7 +2037,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         if (plan) this.messages.push({ role: "user", content: `(A plan from your teammate ${planner.modelId}; follow it where it makes sense, the user's words come first.)\n${plan}` });
       }
       this.failures.clear();
-      for (let step = 0; step < this.maxSteps; step++) {
+      const there = await this.runDelegated(abort.signal, stats);
+      if (there.done) return;
+      for (let step = there.steps; step < this.maxSteps; step++) {
         abort.signal.throwIfAborted();
         const turn = ++this.turn;
         stats.steps++;
@@ -2253,38 +2260,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
           this.setStatus("idle");
           return;
         }
-        stats.calls += result.toolCalls.length;
-        const limit = this.parallelStep(result.toolCalls);
-        let outputs: string[] | undefined;
-        if (limit) {
-          stats.parallel++;
-          outputs = await this.executeTogether(result.toolCalls, limit, abort.signal);
-        }
-        for (const [i, call] of result.toolCalls.entries()) {
-          this.pendingImages = undefined;
-          const raw = outputs ? outputs[i]! : await this.execute(call, abort.signal);
-          // Long command output goes to the small local model first, when the setting is on (distill.ts).
-          const output = await this.distilled(call, raw, abort.signal);
-          const images = this.pendingImages as Array<{ mimeType: string; data: string }> | undefined;
-          if (images) {
-            // Screenshots are big: only the newest one stays in the conversation.
-            for (const m of this.messages) if (m.images) delete m.images;
-          }
-          // While the `todo` list has open steps, its short state ends each tool result (recitation for small models).
-          const open = call.name !== TODO_TOOL && this.shortAnswers?.() ? todoOpenLine(latestTodo(this.events)) : undefined;
-          this.messages.push({ role: "tool", toolCallId: call.id, toolName: call.name, content: open ? `${output}\n\n${open}` : output, ...(images ? { images } : {}), ...(output !== raw ? { original: raw } : {}) });
-          // The loop guard (from Microsoft's TokenEconomizer): the same step failing the same way three times gets one
-          // note to stop and change course, instead of the model trying it again (small local models do).
-          const key = failureKey(call.name, output);
-          if (key) {
-            const n = (this.failures.get(key) ?? 0) + 1;
-            this.failures.set(key, n);
-            if (n === 3) {
-              this.push({ type: "note", text: "The same step failed the same way three times: the agent was told to change course." });
-              this.messages.push({ role: "user", content: `[KesherAI] ${call.name} has now failed the same way three times (${key.split("|")[1]}). Do not run it again unchanged. Read the error, check what you assumed (open the file, list the folder, look up the API), then try a different approach, or tell the user what blocks you.` });
-            }
-          }
-        }
+        await this.runCalls(result.toolCalls, abort.signal, stats);
         this.onChange?.(this);
       }
       this.push({ type: "note", text: `Stopped after ${this.maxSteps} steps. Send a message to let it continue.` });
@@ -2303,6 +2279,160 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       if (!abort.signal.aborted && !stopRan) await this.hooks?.stop?.(false).catch(() => undefined);
       this.onChange?.(this);
     }
+  }
+
+  /** Runs one step's tool calls and puts their results into the conversation. */
+  private async runCalls(calls: ToolCall[], signal: AbortSignal, stats: { calls: number; parallel: number }): Promise<void> {
+    stats.calls += calls.length;
+    const limit = this.parallelStep(calls);
+    let outputs: string[] | undefined;
+    if (limit) {
+      stats.parallel++;
+      outputs = await this.executeTogether(calls, limit, signal);
+    }
+    for (const [i, call] of calls.entries()) {
+      this.pendingImages = undefined;
+      const raw = outputs ? outputs[i]! : await this.execute(call, signal);
+      // Long command output goes to the small local model first, when the setting is on (distill.ts).
+      const output = await this.distilled(call, raw, signal);
+      const images = this.pendingImages as Array<{ mimeType: string; data: string }> | undefined;
+      if (images) {
+        // Screenshots are big: only the newest one stays in the conversation.
+        for (const m of this.messages) if (m.images) delete m.images;
+      }
+      // While the `todo` list has open steps, its short state ends each tool result (recitation for small models).
+      const open = call.name !== TODO_TOOL && this.shortAnswers?.() ? todoOpenLine(latestTodo(this.events)) : undefined;
+      this.messages.push({ role: "tool", toolCallId: call.id, toolName: call.name, content: open ? `${output}\n\n${open}` : output, ...(images ? { images } : {}), ...(output !== raw ? { original: raw } : {}) });
+      // The loop guard (from Microsoft's TokenEconomizer): the same step failing the same way three times gets one
+      // note to stop and change course, instead of the model trying it again (small local models do).
+      const key = failureKey(call.name, output);
+      if (key) {
+        const n = (this.failures.get(key) ?? 0) + 1;
+        this.failures.set(key, n);
+        if (n === 3) {
+          this.push({ type: "note", text: "The same step failed the same way three times: the agent was told to change course." });
+          this.messages.push({ role: "user", content: `[KesherAI] ${call.name} has now failed the same way three times (${key.split("|")[1]}). Do not run it again unchanged. Read the error, check what you assumed (open the file, list the folder, look up the API), then try a different approach, or tell the user what blocks you.` });
+        }
+      }
+    }
+  }
+
+  /**
+   * The same loop run by the other side (delegated-turn.ts): it asks the model and says what comes next; this session
+   * fits the context, runs the tools and keeps the chat, as in {@link run}. Turns with what only this loop does (a
+   * team, a small or gate model, live translation, a stop hook) do not go there.
+   *
+   * @returns Whether the turn ended there; else how many of its steps are used and this loop goes on.
+   */
+  private async runDelegated(signal: AbortSignal, stats: { steps: number; calls: number; parallel: number }): Promise<{ done: boolean; steps: number }> {
+    const delegate = this.smallTurn || this.gateTurn || this.liveTranslate || this.hooks?.stop || this.team?.().length || this.maxSteps < 1 ? undefined : this.delegateOf?.();
+    const here = { done: false, steps: 0 };
+    if (!delegate) return here;
+    const shape = this.shortAnswers?.();
+    const link = await delegate
+      .start({ maxSteps: this.maxSteps, finalStepReport: this.finalStepReport, ...(shape ? { shortAnswers: shape.maxLines } : {}), sendFiles: !!this.sendMadeFiles?.() && this.tools.has("send_file") && !this.hidden.has("send_file"), manySteps: this.manySteps, tools: [...this.tools.keys()] })
+      .catch(() => undefined);
+    if (!link) return here;
+    const stop = () => link.cancel();
+    signal.addEventListener("abort", stop, { once: true });
+    let steps = 0;
+    let turn = this.turn;
+    let conversation: AgentMessage[] = [];
+    let answer: unknown;
+    // What the other side asked for and was not done yet, when it is lost: the calls of the last answer.
+    let open: ToolCall[] = [];
+    let finished = false;
+    try {
+      lost: for (;;) {
+        signal.throwIfAborted();
+        const items = await link.next(answer);
+        answer = undefined;
+        signal.throwIfAborted();
+        if (!items) break;
+        for (const item of items) {
+          // The step's model calls are over: the engine is free again.
+          if (item.message || item.event?.type === "assistant" || item.ask?.kind === "tools") delegate.release();
+          if (item.delta !== undefined) this.push({ type: "assistant_delta", turn, text: item.delta }, false);
+          else if (item.message) {
+            this.messages.push(item.message);
+            if (item.message.role === "assistant") {
+              this.lastSaid = item.message.content.trim();
+              open = item.message.toolCalls ?? [];
+              finished = !open.length;
+            } else finished = false;
+          } else if (item.load !== undefined) this.loadTool(item.load);
+          else if (item.event) {
+            const e = item.event;
+            if (e.type === "note" && typeof e.text === "string") {
+              if (e.text.startsWith("This model does not support tools")) this.toolsUnsupported = true;
+              this.push({ type: "note", text: e.text });
+            } else if (e.type === "assistant" && typeof e.text === "string") await this.delegatedAnswer(turn, e.text, open.length === 0, signal);
+          } else if (item.reply) {
+            const { reply, extra, waitMs, writeMs } = item.reply;
+            const last = this.finalStepReport && steps === this.maxSteps;
+            this.recordUsage(this.modelId, "main", conversation, reply, waitMs !== undefined && writeMs !== undefined ? { waitMs, writeMs } : undefined, last || extra ? undefined : this.watchPrefix(conversation));
+            // The calls of this answer: the message that follows says so too.
+            if (!extra) open = reply.toolCalls;
+          } else if (item.ask?.kind === "step") {
+            steps++;
+            stats.steps++;
+            turn = ++this.turn;
+            if (this.inbox.length) this.messages.push({ role: "user", content: `[KesherAI] ${this.inbox.splice(0).join("\n\n")}` });
+            if (steps > 1) this.injectSteers();
+            conversation = await this.fitContext(signal);
+            this.rewriteStep = false;
+            const prepared = await delegate.prepare(conversation, item.ask.last ? [] : this.specs(), signal).catch(() => undefined);
+            if (!prepared) {
+              steps--;
+              stats.steps--;
+              this.turn--;
+              break lost;
+            }
+            // What the nudges read: from the user's last message, or the task list when it is older.
+            const user = this.events.findLastIndex((e) => e.type === "user" && !e.steered);
+            const todo = this.events.findLastIndex((e) => e.type === "todo");
+            const from = Math.max(0, todo < 0 ? user : Math.min(user, todo));
+            answer = { messages: this.messages, events: this.events.slice(from), ...prepared };
+            open = [];
+            finished = false;
+          } else if (item.ask?.kind === "tools") {
+            open = [];
+            await this.runCalls(item.ask.calls, signal, stats);
+            this.onChange?.(this);
+            answer = {};
+          } else if (item.end) {
+            if (!item.end.ok) break lost;
+            this.setStatus("idle");
+            return { done: true, steps };
+          }
+        }
+      }
+    } finally {
+      signal.removeEventListener("abort", stop);
+      link.cancel();
+      delegate.release();
+    }
+    // Lost on the way: what was already answered is not asked again, and calls not run yet run here.
+    if (finished) {
+      this.setStatus("idle");
+      return { done: true, steps };
+    }
+    const last = this.messages.at(-1);
+    if (last?.role === "assistant" && last.toolCalls?.length) await this.runCalls(last.toolCalls, signal, stats);
+    return { done: false, steps };
+  }
+
+  /** The other side's answer text, shown as {@link run} shows it. */
+  private async delegatedAnswer(turn: number, text: string, final: boolean, signal: AbortSignal): Promise<void> {
+    let shown = text;
+    if (final && shown) shown = (await settleWithin(neutralizeLinks(shown, this.assetExists), ANSWER_STEP_MS, signal)) ?? shown;
+    if (final && shown.trim() && this.polishAnswer && !signal.aborted) {
+      const asked = [...this.messages].reverse().find((m) => m.role === "user");
+      const better = await settleWithin(this.polishAnswer(shown, typeof asked?.content === "string" ? withoutNotes(asked.content) : "", signal), ANSWER_STEP_MS, signal);
+      if (better) shown = better;
+    }
+    const check = final ? this.verificationOfRun() : undefined;
+    if (shown) this.push({ type: "assistant", turn, text: shown, ...(shown !== text ? { original: text } : {}), ...(check ?? {}) });
   }
 
   /**

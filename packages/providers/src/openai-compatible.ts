@@ -58,6 +58,18 @@ export class OpenAICompatibleProvider implements Provider {
   readonly webSearch?: (query: string, signal?: AbortSignal) => Promise<GroundedHit[]>;
 
   /**
+   * The server's port, key and llama.cpp slots, for a llama.cpp server on this computer at `http://127.0.0.1:<port>/v1`
+   * with no headers of its own (design D5: kesherd may then ask it). Undefined for any other connection.
+   */
+  localEndpoint(): { port: number; apiKey?: string; llama: { slots: number; parallelChats: number } } | undefined {
+    const port = /^http:\/\/(?:127\.0\.0\.1|localhost):(\d{1,5})\/v1$/i.exec(this.baseUrl)?.[1];
+    const { authorization, "content-type": _type, ...others } = this.headers;
+    if (!this.llamaCpp || this.location !== "local" || !port || Object.keys(others).length) return undefined;
+    const apiKey = authorization?.replace(/^Bearer /, "");
+    return { port: Number(port), ...(apiKey ? { apiKey } : {}), llama: { slots: this.llamaCpp.slots?.() ?? 0, parallelChats: this.llamaCpp.parallelChats?.() ?? 1 } };
+  }
+
+  /**
    * @param config - Needs `baseUrl` ending in `/v1` (or the API's equivalent).
    * @throws Error if `baseUrl` is missing.
    */
