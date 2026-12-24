@@ -10,6 +10,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import { GameCheckpoints } from "./game-checkpoints.js";
 import { askKesherdFor } from "./kesherd-port.js";
 import { gamesRoutes } from "./routes/games.js";
+import { ideasRoutes } from "./routes/ideas.js";
 import type { KesherServices } from "./services.js";
 import { skillRoutes } from "./routes/skills.js";
 import { SkillStore } from "./skill-store.js";
@@ -117,4 +118,31 @@ test("the skills: kesherd's list equals the app's", { skip }, async (t) => {
   await skillRoutes(there, services(true));
   await same(here, there, "/api/skills");
   assert.ok(await askKesherdFor("/api/skills", services(true), undefined, { method: "POST", body: { roots: [own, plugin] } }), "kesherd reads the folders");
+});
+
+test("the saved ideas: kesherd's sessions give the app's list", { skip }, async (t) => {
+  const { dir, app, kesherd } = await setup(t);
+  const root = join(dir, "ideas");
+  const session = (id: string, at: number, extra: object) => JSON.stringify({ id, t: at, status: "done", ...extra }, null, 1);
+  const idea = (title: string, verdict?: string) => ({ id: title, title, prompt: "a long prompt", ...(verdict ? { verdict } : {}) });
+  await files(root, {
+    "one.json": session("one", 1, { transcript: "שלום\nworld", ideas: [idea("a", "good"), idea("ב"), idea("c"), idea("d", "good")] }),
+    "two.json": session("two", 2, { ideas: [] }),
+    "not a session.json": "{}",
+  });
+  const services = (on: boolean) => ({
+    ...kesherd(on),
+    config: { ...kesherd(on).config, ideas: { keepAudio: "off", keepAudioDays: 1, audioCapGb: 1 }, heavy: {}, speech: {} },
+    paths: { root: dir },
+  }) as unknown as KesherServices;
+  const here = app();
+  const there = app();
+  await ideasRoutes(here, services(false));
+  await ideasRoutes(there, services(true));
+  await same(here, there, "/api/ideas", "/api/ideas?q=world");
+  const ask = () => askKesherdFor("/api/ideas", services(true), undefined, { method: "POST", body: { dir: root } });
+  assert.ok(await ask(), "kesherd reads the sessions");
+  await writeFile(join(root, "broken.json"), "{");
+  assert.equal(await ask(), undefined);
+  await same(here, there, "/api/ideas");
 });

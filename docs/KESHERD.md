@@ -424,6 +424,8 @@ Identity test: `packages/core/src/kesherd-port-records.test.ts` (with `KESHERD_B
   and adds the limits. An index not written as the app writes it is declined.
 - **The skills** (K53, `POST /api/skills`, `port/skills_list.rs`): the frontmatter of every `SKILL.md` in the folders the
   app names; the app orders by name. A link, a file over the budget or frontmatter it might read otherwise is declined.
+- **The saved ideas** (K52, `POST /api/ideas`, `port/idea_list.rs`): every session file without its transcript; the app
+  adds the progress and recordings and makes the list. A search (`?q=`) reads the transcripts in the app.
 
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses

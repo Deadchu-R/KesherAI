@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { Ideas } from "../ideas.js";
 import { IdeaAudio, type AudioPolicy } from "../ideas-audio.js";
 import { modelTurnFor } from "../model-turn.js";
+import { askKesherdFor } from "../kesherd-port.js";
+import type { IdeaSession } from "@kesher/shared";
 import { toWav, transcribeWith } from "../speech-tools.js";
 import { ensureFfmpeg } from "../ffmpeg.js";
 import type { KesherServices } from "../services.js";
@@ -25,6 +27,11 @@ export async function ideasRoutes(app: FastifyInstance, s: KesherServices): Prom
   const audio = new IdeaAudio(join(s.paths.root, "ideas-audio"));
   const policy = (): AudioPolicy => ({ mode: s.config.ideas.keepAudio, days: s.config.ideas.keepAudioDays, capBytes: Math.round(s.config.ideas.audioCapGb * 1024 ** 3) });
   const ideas = new Ideas(root, {
+    // kesherd reads the sessions for the list when it is on (docs/KESHERD.md, "The record lists").
+    rows: async (dir) => {
+      const text = await askKesherdFor("/api/ideas", s, undefined, { method: "POST", body: { dir } });
+      return text === undefined ? undefined : (JSON.parse(text) as { sessions: IdeaSession[] }).sessions;
+    },
     audio,
     audioPolicy: policy,
     ask: async (system, user, signal, onText, strong) => {

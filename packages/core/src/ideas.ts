@@ -21,6 +21,11 @@ export interface IdeasDeps {
   audio?: IdeaAudio;
   /** The retention settings (read each time, so a change in Settings applies at once). */
   audioPolicy?: () => AudioPolicy;
+  /**
+   * The sessions of `dir` read by kesherd (no transcripts; ideas with only their title and verdict), or undefined to read
+   * them here.
+   */
+  rows?: (dir: string) => Promise<IdeaSession[] | undefined>;
   /** Her project names. */
   projects: () => string[];
   /** Her past chats that match some words (incognito ones left out). */
@@ -78,8 +83,11 @@ export class Ideas {
   async list(q = ""): Promise<Array<Omit<IdeaSession, "transcript" | "ideas"> & { count: number; good: number; titles: string[] }>> {
     await mkdir(this.dir, { recursive: true });
     const out = [];
-    for (const n of (await readdir(this.dir)).filter((n) => n.endsWith(".json"))) {
-      const s = await this.get(n.slice(0, -5)).catch(() => undefined);
+    // A search needs the transcripts, so only the whole list is asked of kesherd.
+    const rows = q ? undefined : await this.deps.rows?.(this.dir);
+    const names = rows ? [] : (await readdir(this.dir)).filter((n) => n.endsWith(".json"));
+    for (const row of rows ?? names) {
+      const s = await (typeof row === "string" ? this.get(row.slice(0, -5)) : this.current(row)).catch(() => undefined);
       if (!s || !sessionMatches(s, q)) continue;
       const { transcript: _t, ideas, ...rest } = s;
       out.push({ ...rest, count: ideas.length, good: ideas.filter((i) => i.verdict === "good").length, titles: ideas.slice(0, 3).map((i) => i.title) });
@@ -92,7 +100,11 @@ export class Ideas {
     const raw = await readFile(this.file(id), "utf8").catch(() => {
       throw Object.assign(new Error("No such session."), { statusCode: 404 });
     });
-    const s = JSON.parse(raw) as IdeaSession;
+    return this.current(JSON.parse(raw) as IdeaSession, id);
+  }
+
+  /** A saved session with what only memory and the recordings know. */
+  private async current(s: IdeaSession, id = s.id): Promise<IdeaSession> {
     const progress = this.live.get(id);
     if (progress && (s.status === "transcribing" || s.status === "sorting")) s.progress = { ...progress, now: Date.now() };
     const kept = await this.deps.audio?.find(id);
