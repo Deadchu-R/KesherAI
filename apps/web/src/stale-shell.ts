@@ -51,8 +51,25 @@ export function versionChanged(bundled: string | undefined, server: string | und
   return !!bundled && !!server && bundled !== server;
 }
 
-/** Forgets the page's kept copies (the service worker's cache and the worker itself), so the next load is the computer's own. */
-export async function clearShell(): Promise<void> {
+/**
+ * Whether the computer answers right now. An answer of 500 and up is the internet link saying it is away.
+ * @param get - The fetch to ask with.
+ */
+export async function computerAnswers(get: typeof fetch = fetch): Promise<boolean> {
+  try {
+    return (await get("/api/hello", { cache: "no-store", signal: AbortSignal.timeout(5000) })).status < 500;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Forgets the page's kept copies (the service worker's cache and the worker itself), so the next load is the
+ * computer's own. With the computer away it keeps them: they are all the page has to open with.
+ * @param answers - Asks whether the computer answers.
+ */
+export async function clearShell(answers: () => Promise<boolean> = computerAnswers): Promise<void> {
+  if (!(await answers())) return;
   try {
     if ("caches" in globalThis) await Promise.all((await caches.keys()).map((k) => caches.delete(k)));
     if ("serviceWorker" in navigator) await Promise.all((await navigator.serviceWorker.getRegistrations()).map((r) => r.unregister()));
@@ -63,9 +80,11 @@ export async function clearShell(): Promise<void> {
 
 /**
  * Clears the kept copies and loads the page again, once (see {@link reloadOnce}).
- * @returns False when it already reloaded a moment ago and did nothing.
+ * @returns False when it did nothing: the computer is away, or it already reloaded a moment ago.
  */
 export async function recoverFromStale(): Promise<boolean> {
+  // A part that fails to load with the computer away is not an old page: reloading would only lose the kept copies.
+  if (!(await computerAnswers())) return false;
   let store: FlagStore | undefined;
   try {
     store = sessionStorage;
