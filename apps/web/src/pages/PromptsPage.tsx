@@ -6,6 +6,8 @@ import { Segmented } from "../ui/Segmented";
 import { categoryStyle } from "../category-hue";
 import { groupByKind, promptKind, PROMPT_KINDS, type PromptKind } from "../editable-groups";
 import { refreshPrompts, usePrompts, type SavedPrompt } from "../SlashMenu";
+import { useRowWindow } from "../list-window";
+import { ShowMoreRows } from "../ShowMoreRows";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Draft = Omit<SavedPrompt, "id"> & { id?: string };
@@ -37,6 +39,8 @@ export function PromptsPage() {
     await refreshPrompts();
   };
   const have = new Set(prompts.map((p) => p.command));
+  const filtered = kind === "all" ? prompts : prompts.filter((p) => promptKind(p) === kind);
+  const win = useRowWindow(filtered, { step: 40, resetKey: kind, keep: (p) => draft?.id === p.id });
   const title = (tp: Draft) => (getLocale() === "he" ? HE_TITLES[tp.command] ?? tp.title : tp.title);
   return (
     <div className="page prompts">
@@ -66,7 +70,7 @@ export function PromptsPage() {
           ...PROMPT_KINDS.map((k) => ({ id: k, label: L(...KIND_NAME[k]) })),
         ]} />
       )}
-      {groupByKind(prompts, PROMPT_KINDS, promptKind, kind).map((g) => (
+      {groupByKind(win.rows, PROMPT_KINDS, promptKind, kind).map((g) => (
         <section key={g.kind} className="stack list-group cat-coded" style={categoryStyle(g.kind, light)}>
           <h2>{L(...KIND_NAME[g.kind])}</h2>
           {g.items.map((p) => (
@@ -82,8 +86,9 @@ export function PromptsPage() {
             </section>
           ))}
         </section>
-      ))}
-      {!draft && templates.some((tp) => !have.has(tp.command)) && (
+        ))}
+        <ShowMoreRows hidden={win.hidden} onMore={win.more} />
+        {!draft && templates.some((tp) => !have.has(tp.command)) && (
         <section className="card">
           <h3>{L("להוסיף בלחיצה", "Add with one click")}</h3>
           <div className="persona-templates">

@@ -9,6 +9,8 @@ import { Select } from "../ui/Select";
 import { Segmented } from "../ui/Segmented";
 import { categoryStyle } from "../category-hue";
 import { groupByKind, personaKind, PERSONA_KINDS, type PersonaKind } from "../editable-groups";
+import { useRowWindow } from "../list-window";
+import { ShowMoreRows } from "../ShowMoreRows";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Draft = Omit<Persona, "id"> & { id?: string };
@@ -83,8 +85,10 @@ export function PersonasPage() {
   const chat = async (p: Persona) => {
     const id = await createConversation({ kind: "chat", personaId: p.id, ...(p.modelId ? { modelId: p.modelId } : {}) }).catch((e: Error) => (toast(e.message), ""));
     if (id) void refreshLibrary().catch(() => undefined);
-  };
-  return (
+    };
+    const filtered = kind === "all" ? personas : personas.filter((p) => personaKind(p) === kind);
+    const win = useRowWindow(filtered, { step: 40, resetKey: kind, keep: (p) => draft?.id === p.id });
+    return (
     <div className="page personas">
       <div className="page-head">
         <h1>{L("פרסונות", "Personas")}</h1>
@@ -174,7 +178,7 @@ export function PersonasPage() {
           ...PERSONA_KINDS.map((k) => ({ id: k, label: L(...KIND_NAME[k]) })),
         ]} />
       )}
-      {groupByKind(personas, PERSONA_KINDS, personaKind, kind).map((g) => (
+      {groupByKind(win.rows, PERSONA_KINDS, personaKind, kind).map((g) => (
         <section key={g.kind} className="stack list-group cat-coded" style={categoryStyle(g.kind, light)}>
           <h2>{L(...KIND_NAME[g.kind])}</h2>
           {g.items.map((p) => (
@@ -193,8 +197,9 @@ export function PersonasPage() {
             </section>
           ))}
         </section>
-      ))}
-      {!draft && <FoundPersonas />}
+        ))}
+        <ShowMoreRows hidden={win.hidden} onMore={win.more} />
+        {!draft && <FoundPersonas />}
       {!draft && <PersonaFile />}
       {!draft && (
         <section className="card">
