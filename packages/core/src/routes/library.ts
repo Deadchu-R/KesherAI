@@ -117,13 +117,20 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   });
 
   // ---------- Conversations ----------
-  // Agent runs (a `run` mark, runs.ts) are left out: they are on the Runs page; `runs=1` lists them too.
+  // `runs=1` includes runs with chats; `runs=only` lists active runs in the library's newest-first order.
   // `test=1` lists only test chats (test-chats.ts); without it they are in the list, and the sidebar folds them away.
-  app.get<{ Querystring: { projectId?: string; runs?: string; test?: string } }>("/api/conversations", async (req) => {
+  app.get<{ Querystring: { projectId?: string; runs?: string; test?: string; limit?: string } }>("/api/conversations", async (req, reply) => {
     const q = req.query.projectId;
+    const onlyRuns = req.query.runs === "only";
+    const rawLimit = onlyRuns ? req.query.limit : undefined;
+    const limit = rawLimit === undefined ? undefined : Number(rawLimit);
+    if (limit !== undefined && (typeof rawLimit !== "string" || !/^\d+$/.test(rawLimit) || limit < 1 || limit > 500)) {
+      return reply.code(400).send({ error: "limit must be a whole number from 1 to 500." });
+    }
     const all = s.library.listConversations(q === undefined ? undefined : q === "none" ? null : q);
-    const listed = req.query.runs === "1" ? all : all.filter((c) => !c.run);
-    return req.query.test === "1" ? listed.filter((c) => c.test === true) : listed;
+    const listed = onlyRuns ? all.filter((c) => c.run && !c.archived) : req.query.runs === "1" ? all : all.filter((c) => !c.run);
+    const matching = req.query.test === "1" ? listed.filter((c) => c.test === true) : listed;
+    return limit === undefined ? matching : matching.slice(0, limit);
   });
 
   /**
