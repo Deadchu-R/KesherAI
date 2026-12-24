@@ -1,3 +1,4 @@
+import { askKesherdFor } from "../kesherd-port.js";
 import { buildRecording, keepRecordingPiece, recordingDir, recordingResponse } from "../meeting-recording.js";
 import { join } from "node:path";
 import { rm } from "node:fs/promises";
@@ -175,7 +176,17 @@ export async function journalRoutes(app: FastifyInstance, s: KesherServices): Pr
     if (!q) return { journal: [], conversations: [] };
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     const conversations: Array<{ id: string; title: string; snippet: string; updatedAt: string }> = [];
-    for (const c of s.library.listConversations()) {
+    // kesherd reads the chat files off the app's event loop when it is on (docs/KESHERD.md, "The lists and totals").
+    const chats = s.library.listConversations();
+    const text = await askKesherdFor("/api/journal/search", s, undefined, { method: "POST", body: { words, ids: chats.map((c) => c.id) } }, 11_000);
+    if (text !== undefined) {
+      const byId = new Map(chats.map((c) => [c.id, c]));
+      for (const hit of (JSON.parse(text) as { conversations: Array<{ id: string; snippet: string }> }).conversations) {
+        const c = byId.get(hit.id);
+        if (c) conversations.push({ id: c.id, title: c.title, snippet: hit.snippet, updatedAt: c.updatedAt });
+      }
+    }
+    for (const c of text === undefined ? chats : []) {
       if (conversations.length >= 30) break;
       const full = await s.library.getConversation(c.id);
       const body = `${c.title}\n${(full?.messages ?? []).map((m) => (typeof m.content === "string" ? m.content : "")).join("\n")}`;

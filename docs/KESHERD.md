@@ -395,6 +395,9 @@ answers on anything but a 200. What only the app knows goes in the request (D4).
   cut short by time or a cap is declined. Files, exports and saves stay.
 - **Game source** (K68, `GET /api/games/source/files` and `/definition`, `port/game_source.rs`): the code files of a
   project, and where a name is defined (every source file read and parsed). Opening, saving and compiling stay.
+- **The journal's search of the chats** (K52, `POST /api/journal/search`, `port/journal_chats.rs`): the half of
+  `GET /api/journal/search` that reads every chat until 30 hold all the words. The journal half stays in the app (its
+  entities are in memory); the app puts its own titles and times on the hits.
 
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses

@@ -13,6 +13,7 @@ import { Library } from "./library.js";
 import { bankRoutes } from "./routes/bank.js";
 import { coachRoutes } from "./routes/coach.js";
 import { gameSourceRoutes } from "./routes/game-source.js";
+import { journalRoutes } from "./routes/journal.js";
 import { projectAssetRoutes } from "./routes/project-assets.js";
 
 const TOKEN = "test-token-0123456789";
@@ -208,4 +209,28 @@ test("game source: kesherd's file list and definitions equal the app's", { skip 
   for (const url of [`/api/games/source/files?${q("unreal", unreal)}`, `/api/games/source/definition?${q("unreal", unreal)}&name=Jump`]) {
     assert.ok(await askKesherdFor(url, { ...s, paths: { root: dir } } as never, { "x-kesher-folder": unreal }), url);
   }
+});
+
+test("the journal's search of the chats: kesherd finds what the app finds", { skip }, async (t) => {
+  const { dir, app, kesherd } = await setup(t);
+  const chats = join(dir, "library", "conversations");
+  await mkdir(chats, { recursive: true });
+  const at = "2026-01-01T00:00:00.000Z";
+  for (let i = 0; i < 40; i++) {
+    const messages = [{ role: "user", content: `${"מילים ".repeat(i)}Ünïcode NEEDLE  \n\t ${i}` }, { role: "assistant", content: [{ type: "image" }] }, { role: "user" }, { role: "assistant", content: i % 2 ? "הבנתי את הבקשה 😀" : "ok" }];
+    const chat = { id: `chat-${i}`, title: `שיחה ${i} İstanbul`, updatedAt: `2026-02-${String(1 + (i % 28)).padStart(2, "0")}T00:00:00.000Z`, createdAt: at, messages, events: [] };
+    await writeFile(join(chats, `chat-${i}.json`), JSON.stringify(chat));
+  }
+  const library = new Library(join(dir, "library"), () => undefined);
+  await library.load();
+  let reads = 0;
+  const counted = { listConversations: () => library.listConversations(), getConversation: (id: string) => (reads++, library.getConversation(id)) };
+  const services = (on: boolean) => ({ ...kesherd(on), paths: { root: dir }, library: on ? counted : library, journal: { search: async () => [], phoneAllowed: async () => true } }) as never;
+  const here = app();
+  const there = app();
+  await journalRoutes(here, services(false));
+  await journalRoutes(there, services(true));
+  const urls = ["needle", "NEEDLE הבנתי", "ünïcode 7", "istanbul needle", "שיחה 😀", "nothing"].map((q) => `/api/journal/search?q=${encodeURIComponent(q)}`);
+  await same(here, there, ...urls);
+  assert.equal(reads, 0, "kesherd answered");
 });
