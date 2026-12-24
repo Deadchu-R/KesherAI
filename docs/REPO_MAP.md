@@ -6,7 +6,7 @@ Made by `node tools/gen-repo-map.mjs` (`pnpm repo-map`). Folder, purpose, key fi
 
 The KesherAI agent: a tool-calling loop with file and terminal tools, permission modes, approvals, questions and undo.
 
-- `src/`: 38 source files
+- `src/`: 39 source files
 - `acp-server.ts`: ACP server interface: exposes the agent loader's project context… [AcpSkillSummary, AcpProjectContext, AcpServerOptions]
 - `answer-links.ts`: Made-up links in a model's answer… [AssetExists, neutralizeLinks]
 - `budget.ts`: The token budget of a chat on a local model (docs/WORK_LIST.md, "Models and agents"): what is left… [TOOL_OUTPUT_TOOL, KEEP_TURNS, PRUNED_MARK]
@@ -22,6 +22,7 @@ The KesherAI agent: a tool-calling loop with file and terminal tools, permission
 - `effort.ts`: Dynamic effort calibration (task r-20261205-233). [TurnResult, Verdict, verifyTurn]
 - `fanout.ts`: `fanout_synthesize` (research 1.12, "models talking to each other"): a planner splits a request… [FanoutHop, FanoutOptions, FanoutResult]
 - `index.ts`: `@kesher/agent` — the agent behind every KesherAI conversation: a tool-calling loop…
+- `line-patch.ts`: The most added plus removed lines the diff searches for. [MAX_DIFF_EDITS, linePatch, changedLines]
 - `office.ts`: Excel and PowerPoint files as text, for the model (and the chat's preview), with no extra package… [openZip, Sheet, xlsxSheets]
 - `optional.ts`: Optional packages for the agent (Roee, 9.12: no dependency is mandatory; each loads at first use). [OptionalLoader, setOptionalLoader, optionalImport]
 - `output-filter.ts`: A deterministic filter for terminal output, in the style of RTK (rtk-ai/rtk): before a command's… [OutputFilterLevel, OUTPUT_FILTER_LEVELS, FilteredOutput]
