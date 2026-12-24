@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { acceptedInput, applyBpOps, changeLabel, changeLine, parseGraphChange, parseProposal, proposalItems, summarizeChange, toggleChange, type BpDoc } from "./index.js";
+import { acceptedInput, changeLabel, changeLine, dryRun, parseGraphChange, parseProposal, proposalItems, summarizeChange, toggleChange } from "./graph-change.js";
+import { applyBpOps, type BpDoc } from "./unreal-bp.js";
 
 const doc: BpDoc = {
   path: "/Game/BP_Door.BP_Door",
@@ -35,8 +36,14 @@ test("summarizeChange: nodes added, removed and changed, links made, and the car
 });
 
 test("the result line round-trips and bad lines are ignored", () => {
-  const c = summarizeChange(doc, doc, "EventGraph");
-  assert.deepEqual(parseGraphChange(`Applied 1/1.\n${changeLine(c)}`), c);
+  const c = {
+    path: doc.path, graph: "EventGraph", kind: "unreal" as const, nodes: 1,
+    added: [{ id: "ev", title: "Event BeginPlay", class: "K2Node_Event" }],
+    removed: [], changed: [], links: 0, unlinked: 0,
+  };
+  const line = `[graph-change] ${JSON.stringify(c)}`;
+  assert.equal(changeLine(c), line);
+  assert.deepEqual(parseGraphChange(`Applied 1/1.\n${line}\nDone.`), c);
   assert.equal(parseGraphChange("Applied 1/1."), undefined);
   assert.equal(parseGraphChange("[graph-change] {not json"), undefined);
   assert.equal(parseProposal("[graph-proposal] []"), undefined);
@@ -61,8 +68,82 @@ test("toggleChange: accepting pulls in what it needs, rejecting drops what depen
 
 test("acceptedInput: the accepted operations in order, as the write tool's input; none accepted gives nothing", () => {
   const p = { path: doc.path, graph: "EventGraph", items: proposalItems(doc, "EventGraph", ops) };
-  const input = acceptedInput(p, new Set([0, 1]))!;
-  assert.deepEqual(input.ops, [ops[0], ops[1]]);
-  assert.equal(input.path, doc.path);
+  assert.deepEqual(acceptedInput(p, new Set([2, 0])), {
+    path: doc.path, graph: "EventGraph", ops: [ops[0], ops[2]], request: "Apply the 2 accepted changes.",
+  });
   assert.equal(acceptedInput(p, new Set()), undefined);
+});
+
+test("summarizeChange: an empty document has no changes", () => {
+  const empty = { ...doc, graphs: [] };
+  assert.deepEqual(summarizeChange(empty, empty, "EventGraph"), {
+    path: doc.path, graph: "EventGraph", kind: "unreal", nodes: 0,
+    added: [], removed: [], changed: [], links: 0, unlinked: 0,
+  });
+  assert.deepEqual(proposalItems(empty, "EventGraph", []), []);
+  assert.deepEqual(dryRun(empty, "EventGraph", []), []);
+});
+
+test("summarizeChange: compares a cycle and a dangling link without changing either graph", () => {
+  const before = structuredClone(doc);
+  const [source, target] = before.graphs[0]!.nodes;
+  source!.pins[0]!.links = ["old:execute", "missing:execute"];
+  target!.pins.push({ name: "then", dir: "out", type: "exec", links: ["ev:execute"] });
+  source!.pins.push({ name: "execute", dir: "in", type: "exec", links: ["old:then"] });
+  target!.pins[0]!.links = ["ev:then"];
+
+  const after = structuredClone(before);
+  after.graphs[0]!.nodes[0]!.pins[0]!.links = ["old:execute"];
+  const snapshot = structuredClone({ before, after });
+  const change = summarizeChange(before, after, "EventGraph");
+  assert.deepEqual(change.changed.map((node) => node.id), ["ev"]);
+  assert.equal(change.links, 0);
+  assert.equal(change.unlinked, 1);
+  assert.deepEqual({ before, after }, snapshot);
+});
+
+test("summarizeChange: reordering links does not rewire a node", { todo: "Outgoing link order is treated as a node change" }, () => {
+  const before = structuredClone(doc);
+  const nodes = before.graphs[0]!.nodes;
+  const [source, target] = nodes;
+  nodes.push({ ...structuredClone(target!), id: "other" });
+  source!.pins[0]!.links = ["old:execute", "other:execute"];
+  target!.pins[0]!.links = ["ev:then"];
+  nodes[2]!.pins[0]!.links = ["ev:then"];
+  const after = structuredClone(before);
+  after.graphs[0]!.nodes[0]!.pins[0]!.links!.reverse();
+
+  const change = summarizeChange(before, after, "EventGraph");
+  assert.equal(change.links, 0);
+  assert.equal(change.unlinked, 0);
+  assert.deepEqual(change.changed, []);
+});
+
+test("parseProposal: reads a tagged proposal for an empty graph", () => {
+  const proposal = { path: doc.path, graph: "EventGraph", kind: "unreal", note: "No operations", items: [] };
+  assert.deepEqual(parseProposal(`Preview only.\n[graph-proposal] ${JSON.stringify(proposal)}\nDone.`), proposal);
+  assert.equal(parseProposal('[graph-proposal] {"path":"Door"}'), undefined);
+});
+
+test("toggleChange: accepts and rejects both sides of a dependency cycle", () => {
+  const items = [
+    { op: { op: "move", node: "ev" }, label: "Move event", needs: [1] },
+    { op: { op: "move", node: "old" }, label: "Move delay", needs: [0] },
+  ];
+  const snapshot = structuredClone(items);
+  const accepted = new Set<number>();
+  const all = toggleChange(items, accepted, 0, true);
+  assert.deepEqual(all, new Set([0, 1]));
+  assert.deepEqual(toggleChange(items, all, 1, false), new Set());
+  assert.deepEqual(accepted, new Set());
+  assert.deepEqual(all, new Set([0, 1]));
+  assert.deepEqual(items, snapshot);
+});
+
+test("dryRun: reports a missing link target and leaves the input graph intact", () => {
+  const before = structuredClone(doc);
+  const snapshot = structuredClone(before);
+  const missing = { op: "connect", from: { node: "ev", pin: "then" }, to: { node: "missing", pin: "execute" } };
+  assert.deepEqual(dryRun(before, "EventGraph", [...ops.slice(0, 2), missing]), [true, true, false]);
+  assert.deepEqual(before, snapshot);
 });
