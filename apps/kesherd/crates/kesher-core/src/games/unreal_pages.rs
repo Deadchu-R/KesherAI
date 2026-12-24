@@ -1,8 +1,9 @@
 //! What the Blueprint page asks of the bridge (K141), as `list`, `graph`, `savedGraph`, `createBlueprint` and
 //! `closeEditor` of unreal-bridge.ts: change them together. `tests/games_unreal_pages.rs` replays what the TypeScript
-//! writes. The waiting changes are put on a graph by the caller's `apply` (the shared graph operations of unreal-bp.ts
-//! are not ported). Not here: playing. Library only, no endpoint.
+//! writes. Changes made with the editor closed are put on the saved copy ([`super::bp_ops`]), kept in the queue and
+//! taken back with undo and redo, as `enqueueEdit` and `undoQueued` do. Library only, no endpoint.
 
+use super::bp_ops::apply_bp_ops;
 use super::unreal_bridge::{file_for, slug, UnrealBridge};
 use super::unreal_tools::Bridge;
 use crate::agent::code_intel::compare;
@@ -10,9 +11,6 @@ use crate::json::Value;
 
 /// The plugin version that can close the editor.
 const CLOSE_PLUGIN: &str = "0.1.33";
-
-/// Puts one graph's waiting operations on a saved copy: `(graph, graph name, operations, parents) -> graph`.
-pub type Apply<'a> = &'a dyn Fn(&Value, &str, &Value, &[(String, String)]) -> Value;
 
 fn text(s: &str) -> Value {
     Value::Str(s.to_string())
@@ -44,7 +42,144 @@ fn starter(path: &str, name: &str, parent: &str) -> Value {
     object(vec![("path", text(path)), ("name", text(name)), ("parent", text(parent)), ("variables", Value::Arr(Vec::new())), ("graphs", Value::Arr(vec![events]))])
 }
 
+/// Sets a member of an object, keeping its place when it is there.
+fn set(v: &mut Value, key: &str, value: Value) {
+    if let Value::Obj(fields) = v {
+        match fields.iter_mut().find(|f| f.0 == key) {
+            Some(f) => f.1 = value,
+            None => fields.push((key.to_string(), value)),
+        }
+    }
+}
+
+/// The page's operations with an id on every node they add, later references to it rewritten (`withTempIds`).
+fn with_temp_ids(ops: &[Value], id: &dyn Fn() -> String) -> Vec<Value> {
+    let mut map: Vec<(String, String)> = Vec::new();
+    let swap = |map: &[(String, String)], v: &Value| v.as_str().and_then(|s| map.iter().rev().find(|m| m.0 == s)).map_or_else(|| v.clone(), |m| text(&m.1));
+    ops.iter()
+        .map(|raw| {
+            let mut op = if *raw == Value::Null { object(Vec::new()) } else { raw.clone() };
+            if word(&op, "op") == "add" {
+                let new = format!("new-{}", id().chars().take(8).collect::<String>());
+                if !word(&op, "ref").is_empty() {
+                    map.push((word(&op, "ref").to_string(), new.clone()));
+                }
+                set(&mut op, "ref", text(&new));
+                set(&mut op, "id", text(&new));
+            }
+            if let Some(node) = op.get("node").map(|n| swap(&map, n)) {
+                set(&mut op, "node", node);
+            }
+            for end in ["from", "to"] {
+                let Some(mut e) = op.get(end).cloned() else { continue };
+                if let Some(node) = e.get("node").map(|n| swap(&map, n)) {
+                    set(&mut e, "node", node);
+                    set(&mut op, end, e);
+                }
+            }
+            op
+        })
+        .collect()
+}
+
 impl UnrealBridge {
+    /// Blueprint classes' parents in the project, from the saved list, for object pin checks.
+    fn parents_of(&self, project: &str) -> Value {
+        let list = self.read(&self.dir().join(slug(project)).join("list.json"));
+        let mut parents = object(Vec::new());
+        for b in list.as_ref().map_or_else(Vec::new, blueprints).iter().filter(|b| !word(b, "parent").is_empty()) {
+            set(&mut parents, word(b, "name"), text(word(b, "parent")));
+        }
+        parents
+    }
+
+    /// The project's waiting graph changes for one Blueprint.
+    fn waiting(&self, project: &str, path: &str) -> Vec<Value> {
+        self.queue().into_iter().filter(|q| word(q, "kind").is_empty() && word(q, "project") == project && word(q, "path") == path).collect()
+    }
+
+    /// The graph with the waiting changes for it applied on top, and how many there are.
+    fn with_pending(&self, project: &str, path: &str, mut graph: Value) -> (Value, usize) {
+        let mine = self.waiting(project, path);
+        if !mine.is_empty() {
+            let parents = self.parents_of(project);
+            for q in &mine {
+                let ops = match q.get("ops") {
+                    Some(Value::Arr(ops)) => ops.as_slice(),
+                    _ => &[],
+                };
+                graph = apply_bp_ops(&graph, word(q, "graph"), ops, &parents).0;
+            }
+        }
+        (graph, mine.len())
+    }
+
+    /// The copy of a Blueprint that still waits to be made: an empty event graph, saved when it was asked for.
+    fn starter_copy(&self, project: &str, path: &str) -> Option<Value> {
+        let made = self.created(project, path)?;
+        let parent = made.get("parent").and_then(Value::as_str).unwrap_or("Actor");
+        Some(object(vec![("graph", starter(path, short(path), parent)), ("savedAt", made.get("at").cloned().unwrap_or(Value::Null))]))
+    }
+
+    /// A change made on the Blueprint page with Unreal closed: tried on the copy shown (with what waits); the
+    /// operations that work are queued. The answer has one result per operation.
+    pub fn enqueue_edit(&mut self, path: &str, graph: &str, ops: &[Value]) -> Result<Value, String> {
+        let project = self.last_project().filter(|p| !p.is_empty()).ok_or("Open the project in Unreal once (with the KesherAI Bridge plugin) so KesherAI knows it; after that it works with Unreal closed.")?;
+        let saved = self.read(&self.kept_file(&project, "graphs", path)).filter(|s| *s != Value::Null).or_else(|| self.starter_copy(&project, path));
+        let saved = saved.ok_or("Open this Blueprint once with Unreal open (or press Sync now) so KesherAI has a copy to change.")?;
+        let kept = match self.read(&self.dir().join(slug(&project)).join("actions.json")) {
+            Some(Value::Arr(all)) => all,
+            _ => Vec::new(),
+        };
+        let mut named = with_temp_ids(ops, &*self.id);
+        for op in &mut named {
+            if word(op, "op") != "add" || word(op, "type") != "call" || matches!(op.get("pins"), Some(Value::Arr(_))) {
+                continue;
+            }
+            let has_pins = |a: &&Value| matches!(a.get("pins"), Some(Value::Arr(p)) if !p.is_empty());
+            let known = kept.iter().filter(has_pins).find(|a| word(a, "type") == "call" && a.get("function") == op.get("function"));
+            if let Some(pins) = known.and_then(|a| a.get("pins")).cloned() {
+                set(op, "pins", pins);
+            }
+        }
+        let shown = self.with_pending(&project, path, saved.get("graph").cloned().unwrap_or(Value::Null)).0;
+        let results = apply_bp_ops(&shown, graph, &named, &self.parents_of(&project)).1;
+        let ok: Vec<Value> = named.into_iter().zip(&results).filter(|(_, r)| r.get("ok") == Some(&Value::Bool(true))).map(|(op, _)| op).collect();
+        let (queued, failed) = (!ok.is_empty(), results.len() - ok.len());
+        if queued {
+            self.add(&object(vec![("project", text(&project)), ("path", text(path)), ("graph", text(graph)), ("ops", Value::Arr(ok)), ("request", text("Changed on the Blueprint page"))]))?;
+            let key = format!("{project}|{path}");
+            self.redo.retain(|r| r.0 != key);
+        }
+        Ok(object(vec![("queued", Value::Bool(queued)), ("results", Value::Arr(results)), ("failed", Value::number(failed as f64))]))
+    }
+
+    /// Undo (or redo) with Unreal closed: takes back the Blueprint's last waiting change, or puts the last one taken
+    /// back again. Whether there was one.
+    pub fn undo_queued(&mut self, path: &str, redo: bool) -> Result<bool, String> {
+        let Some(project) = self.last_project().filter(|p| !p.is_empty()) else { return Ok(false) };
+        let key = format!("{project}|{path}");
+        let at = self.redo.iter().position(|r| r.0 == key);
+        let mut all = self.queue();
+        if redo {
+            let Some(back) = at.and_then(|i| self.redo[i].1.pop()) else { return Ok(false) };
+            all.push(back);
+        } else {
+            let mine = |q: &Value| word(q, "kind").is_empty() && matches!(q.get("clash"), None | Some(Value::Null)) && word(q, "project") == project && word(q, "path") == path;
+            let Some(i) = all.iter().rposition(mine) else { return Ok(false) };
+            let taken = all.remove(i);
+            let i = at.unwrap_or_else(|| {
+                self.redo.push((key, Vec::new()));
+                self.redo.len() - 1
+            });
+            let stack = &mut self.redo[i].1;
+            stack.push(taken);
+            stack.drain(..stack.len().saturating_sub(50));
+        }
+        self.save_queue(all)?;
+        Ok(true)
+    }
+
     fn kept_file(&self, project: &str, folder: &str, path: &str) -> std::path::PathBuf {
         self.dir().join(slug(project)).join(folder).join(file_for(path))
     }
@@ -102,7 +237,7 @@ impl UnrealBridge {
 
     /// One Blueprint's graphs: from the editor when connected (and saved), else the saved copy with the waiting
     /// changes on top.
-    pub fn graph(&mut self, path: &str, apply: Apply<'_>) -> Result<Value, String> {
+    pub fn graph(&mut self, path: &str) -> Result<Value, String> {
         let project = self.last_project().filter(|p| !p.is_empty()).ok_or_else(|| format!("Connect the {} once first.", self.editor_name()))?;
         let file = self.kept_file(&project, "graphs", path);
         let compile = self.read(&self.kept_file(&project, "compile", path)).filter(|c| *c != Value::Null);
@@ -116,24 +251,12 @@ impl UnrealBridge {
             self.write(&file, &object(vec![("graph", graph.clone()), ("savedAt", text(&at))]))?;
             return Ok(answer(vec![("graph", graph), ("offline", Value::Bool(false)), ("savedAt", text(&at))]));
         }
-        let saved = self.read(&file).or_else(|| {
-            let made = self.created(&project, path)?;
-            let parent = made.get("parent").and_then(Value::as_str).unwrap_or("Actor");
-            Some(object(vec![("graph", starter(path, short(path), parent)), ("savedAt", made.get("at").cloned().unwrap_or(Value::Null))]))
-        });
+        let saved = self.read(&file).or_else(|| self.starter_copy(&project, path));
         if let Some(saved) = saved {
-            let mut graph = saved.get("graph").cloned().unwrap_or(Value::Null);
-            let mine: Vec<Value> = self.queue().into_iter().filter(|q| word(q, "kind").is_empty() && word(q, "project") == project && word(q, "path") == path).collect();
-            if !mine.is_empty() {
-                let list = self.read(&self.dir().join(slug(&project)).join("list.json"));
-                let parents: Vec<(String, String)> = list.as_ref().map_or_else(Vec::new, blueprints).iter().filter(|b| !word(b, "parent").is_empty()).map(|b| (word(b, "name").to_string(), word(b, "parent").to_string())).collect();
-                for q in &mine {
-                    graph = apply(&graph, word(q, "graph"), q.get("ops").unwrap_or(&Value::Null), &parents);
-                }
-            }
+            let (graph, pending) = self.with_pending(&project, path, saved.get("graph").cloned().unwrap_or(Value::Null));
             let mut fields = vec![("graph", graph)];
-            if !mine.is_empty() {
-                fields.push(("pending", Value::number(mine.len() as f64)));
+            if pending > 0 {
+                fields.push(("pending", Value::number(pending as f64)));
             }
             fields.extend([("offline", Value::Bool(true)), ("savedAt", saved.get("savedAt").cloned().unwrap_or(Value::Null))]);
             return Ok(answer(fields));

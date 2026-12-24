@@ -670,7 +670,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K136 | 1 | TLS (downloads) | download jobs (D5) |
 | K137 | 2.5 | - | visual graph copies and sync; live window |
 | K139 | 1.5 | - | unity-fast.ts |
-| K141 | 1 | - | play; queued operations in kesherd (the shared graph operations are built: `games/bp_ops.rs`, `applyBpOps` with its identity test, not yet used by the app) |
+| K141 | 0.5 | - | play: a headless test run is a program (D5). The page's changes with the editor closed (queue, undo, redo) are built in `games/unreal_pages.rs`, not yet used by the app |
 
 **Found in the reviews (K28), not changed:**
 - `native/remote-capture/node/src/win.rs`, `grab` (fixed 23.12, not run: no Windows here): after `ACCESS_LOST` the

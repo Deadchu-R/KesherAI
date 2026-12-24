@@ -10,7 +10,7 @@ const root = realpathSync(mkdtempSync(join(tmpdir(), "pages-")));
 writeFileSync(join(root, "Game.uproject"), "{}");
 const bridge = new UnrealBridge(join(root, "unreal"));
 bridge.scheduleSync = () => undefined;
-const mask = (s: string) => s.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "ID").replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "NOW");
+const mask = (s: string) => s.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, "ID").replace(/new-[0-9a-f]{8}/g, "new-ID").replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "NOW");
 
 const answers: Record<string, unknown> = {
   list: { blueprints: [{ path: "/Game/b_two.b_two", name: "b_two", parent: "Actor" }, { path: "/Game/BP_One.BP_One", name: "BP_One" }, { path: "/Game/Apple.Apple", name: "Apple", parent: "Pawn" }] },
@@ -62,6 +62,24 @@ await step("graph saved", () => bridge.graph("/Game/BP_One.BP_One"));
 await step("saved only", () => bridge.savedGraph("/Game/BP_One.BP_One"));
 await step("saved none", () => bridge.savedGraph("/Game/None.None"));
 await step("graph none", () => bridge.graph("/Game/None.None"));
+// The page's changes with Unreal closed, on the Blueprint that waits to be made.
+const later = "/Game/Later/BP_Later.BP_Later";
+const ops = [
+  { op: "add_variable", name: "Health", type: "float" },
+  { op: "add", type: "event", event: "BeginPlay", ref: "begin" },
+  { op: "add", type: "call", function: "PrintString", ref: "say", x: 300 },
+  { op: "connect", from: { node: "begin", pin: "then" }, to: { node: "say", pin: "execute" } },
+  { op: "delete", node: "nothing" },
+];
+await step("edit unsaved", () => bridge.enqueueEdit("/Game/None.None", "EventGraph", []));
+await step("edit", () => bridge.enqueueEdit(later, "EventGraph", ops as never));
+cases.push({ ...(cases.pop() as object), ops });
+await step("graph edited", () => bridge.graph(later));
+await step("redo", () => bridge.undoQueued(later, true));
+await step("undo", () => bridge.undoQueued(later));
+await step("graph undone", () => bridge.graph(later));
+await step("redo again", () => bridge.undoQueued(later, true));
+await step("undo again", () => bridge.undoQueued(later));
 writeFileSync(join(root, "unreal", "queue.json"), JSON.stringify([]));
 await step("graph gone", () => bridge.graph("/Game/Later/BP_Later.BP_Later"));
 rmSync(root, { recursive: true, force: true });
