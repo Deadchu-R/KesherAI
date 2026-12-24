@@ -462,7 +462,8 @@ put an older text over a newer one.
 1. Saved prompts, `prompts.json` (K53, first: one small file, one class writes it). **Done:** `port/prompts.rs`,
    `Prompts` in `packages/core/src/prompts.ts`, test `packages/core/src/kesherd-prompts.test.ts` (with `KESHERD_BIN`).
 2. Other one-file lists with one writer class: skills and memory (K53), ideas and journal (K52), personas (K54).
-   **Done:** memory (`memory.json`) and personas (`personas.json`), whole-file stores. **Staying in TypeScript:** skills are folders, not a list file
+   **Done:** memory (`memory.json`), personas (`personas.json`), journal `settings.json` and `entities.json`, whole-file
+   stores. Ideas stay in TypeScript (one file per session, no list file). **Staying in TypeScript:** skills are folders, not a list file
    (each save is its own file; installs download from GitHub); the asset bank keeps no file of its own (it lists the
    chats' files); knowledge bases (`bases.json` and the indexes) are held and written by indexing jobs that run in the
    app, so they move with D5.
@@ -541,7 +542,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K49 | 2.5 | - | writes: one owner (D2), open-editor events (D6) |
 | K50 | 2 | - | writes: one owner (D2) |
 | K51 | 2 | - (zip avoidable) | - |
-| K52 | 4 | - | live idea sessions, capture timers and journal state in memory (D5); speech is a program |
+| K52 | 4 | - | journal `settings.json` and `entities.json` done (whole files). Ideas stay TS: one file per session, not one JSON file; day folders are per-day files. Live idea sessions, capture timers and journal state in memory (D5); speech is a program |
 | K53 | 1 | - | saved prompts and memory done; knowledge: indexing jobs (D5); routes answered by the app |
 | K54 | 2.5 | -; catalog stays TS | the personas file done; libraries (indexing jobs, D5); routes answered by the app |
 | K55 | 6 | - | courses held in memory around model turns, files over 1 MB (D5) |

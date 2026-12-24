@@ -18,9 +18,11 @@ pub(super) static ROUTES: &[Route] = &[
 ];
 
 /// The stores: name, path in the data folder, and whether only its user may read it. Nothing else can be reached.
-const FILES: [(&str, &str, bool); 11] = [
+const FILES: [(&str, &str, bool); 13] = [
     ("memory", "memory.json", false),
     ("personas", "personas.json", false),
+    ("journal-settings", "journal/settings.json", false),
+    ("journal-entities", "journal/entities.json", true),
     ("study-goal", "study/_goal.json", false),
     ("study-prefs", "study/_prefs.json", false),
     ("study-grades", "study/_grades.json", true),

@@ -1,7 +1,9 @@
 import { execFile } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { appendFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { OwnedFile } from "./owned-file.js";
 import type { ModelTurn } from "@kesher/agent";
 import { screenBackend } from "./computer.js";
 import { pruneRecordings } from "./meeting-recording.js";
@@ -248,6 +250,18 @@ export class Journal {
     private readonly screen?: ScreenSource,
   ) {
     this.reader = new TextReader(join(dir, "ocr-data"));
+    this.ownedSettings = new OwnedFile(join(dir, "settings.json"), "journal-settings", undefined, dirname(dir));
+    this.ownedEntities = new OwnedFile(join(dir, "entities.json"), "journal-entities", undefined, dirname(dir), 0o600);
+  }
+
+  private ownedSettings: OwnedFile;
+  private ownedEntities: OwnedFile;
+
+  /** Lets kesherd own settings.json and entities.json (docs/KESHERD.md, "D2"); the day folders stay here. */
+  useKesherd(kesherd: () => KesherdPortOptions): void {
+    const data = dirname(this.dir);
+    this.ownedSettings = new OwnedFile(join(this.dir, "settings.json"), "journal-settings", kesherd, data);
+    this.ownedEntities = new OwnedFile(join(this.dir, "entities.json"), "journal-entities", kesherd, data, 0o600);
   }
 
   private readonly reader: TextReader;
@@ -271,12 +285,12 @@ export class Journal {
   load(): Promise<void> {
     this.loaded ??= (async () => {
       try {
-        this.settings = { ...DEFAULTS, ...(JSON.parse(await readFile(join(this.dir, "settings.json"), "utf8")) as Partial<JournalSettings>) };
+        this.settings = { ...DEFAULTS, ...(JSON.parse((await this.ownedSettings.read())!) as Partial<JournalSettings>) };
       } catch {
         /* first time */
       }
       try {
-        this.entities = JSON.parse(await readFile(join(this.dir, "entities.json"), "utf8")) as Entity[];
+        this.entities = JSON.parse((await this.ownedEntities.read())!) as Entity[];
       } catch {
         this.entities = [];
       }
@@ -328,8 +342,8 @@ export class Journal {
     };
     if (!this.settings.modelId) delete this.settings.modelId;
     if (!this.settings.pausedUntil) delete this.settings.pausedUntil;
-    await mkdir(this.dir, { recursive: true });
-    await writeFile(join(this.dir, "settings.json"), JSON.stringify(this.settings, null, 2));
+    const text = JSON.stringify(this.settings, null, 2);
+    await this.ownedSettings.update(() => ({ text, result: undefined }));
     this.schedule();
     return this.settings;
   }
@@ -537,8 +551,8 @@ export class Journal {
   }
 
   private async saveEntities() {
-    await mkdir(this.dir, { recursive: true });
-    await writeFile(join(this.dir, "entities.json"), JSON.stringify(this.entities, null, 2));
+    const text = JSON.stringify(this.entities, null, 2);
+    await this.ownedEntities.update(() => ({ text, result: undefined }));
   }
 
   /** @returns All entities, most recent first. */
