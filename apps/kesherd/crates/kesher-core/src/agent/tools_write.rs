@@ -60,11 +60,11 @@ impl Sha256 {
             let block = std::mem::take(&mut self.rest);
             self.block(&block);
         }
-        let mut blocks = data.chunks_exact(64);
-        for block in &mut blocks {
+        let (blocks, rest) = data.as_chunks::<64>();
+        for block in blocks {
             self.block(block);
         }
-        self.rest.extend_from_slice(blocks.remainder());
+        self.rest.extend_from_slice(rest);
     }
 
     #[allow(clippy::needless_range_loop)] // the schedule reads its earlier words
