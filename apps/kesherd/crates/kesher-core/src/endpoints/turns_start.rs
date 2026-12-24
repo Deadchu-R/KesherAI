@@ -1,0 +1,30 @@
+//! `POST /v1/turns`: starts a chat's turn whose loop runs here ([`crate::turns`]).
+
+use crate::json::Value;
+use crate::protocol::{error_body, Request};
+use crate::routing::{error_json, Endpoint, Reply};
+use crate::turns::{parse_start, TURNS};
+
+pub(super) static ENDPOINT: Endpoint = Endpoint::post("/v1/turns", accept);
+
+/// The largest request body: the port, the limits and the tools' names.
+const MAX_BODY: usize = 64 * 1024;
+
+fn accept(req: &Request) -> Reply {
+    match req.header("content-length").and_then(|l| l.parse::<usize>().ok()) {
+        Some(length) if length <= MAX_BODY => Reply::body(length, |body, _| start(body)),
+        _ => error_json(400, "a Content-Length of at most 64 KiB is required"),
+    }
+}
+
+fn start(body: &[u8]) -> (u16, String) {
+    let Some(body) = std::str::from_utf8(body).ok().and_then(Value::parse) else { return (400, error_body("the body is JSON")) };
+    let start = match parse_start(&body) {
+        Ok(start) => start,
+        Err(message) => return (400, error_body(message)),
+    };
+    match TURNS.start(start) {
+        Some((turn, key)) => (200, Value::Obj(vec![("turn".into(), Value::number(turn as f64)), ("key".into(), Value::Str(key))]).write()),
+        None => (429, error_body("too many turns are at work")),
+    }
+}

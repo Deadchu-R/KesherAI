@@ -158,6 +158,7 @@ fn same_as_typescript() {
                 context: flag("context").then_some(settings),
                 gate: input.get("gate").map(|_| Gate { model: &mut gate_model, model_id: "g", tools: gate_tools.iter().cloned().collect() }),
                 send_files: false,
+                host: None,
             };
             run_with(&mut chat, &mut model, &TOOLS, limits, options, &mut Vec::new, &AtomicBool::new(false));
             chat.messages
