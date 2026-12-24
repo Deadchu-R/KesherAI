@@ -287,3 +287,19 @@ mod answers {
         assert_eq!(names(&app), ["m.gguf.part"], "what came is kept for the app");
     }
 }
+
+#[test]
+fn only_an_archive_lands_where_programs_run_from() {
+    let app = App::new("engines");
+    let engines = app.dir().join("engines");
+    fs::create_dir_all(engines.join("whisper")).unwrap();
+    let job = parse(&body(URL, "engines", "whisper/a/x.zip", &[]), Some(&app.dir())).unwrap();
+    let dir = fs::canonicalize(engines.join("whisper")).unwrap();
+    for good in ["whisper-bin-x64.zip", "uv.TAR.GZ", "a.tar.xz"] {
+        assert!(job.may_write(&dir, good), "{good}");
+    }
+    for bad in ["whisper-cli.exe", "whisper-cli", "ggml.dll", "torch.py", "a.zip.exe"] {
+        assert!(!job.may_write(&dir, bad), "{bad}");
+        assert!(job.may_write(&app.0, bad), "outside engines: {bad}");
+    }
+}

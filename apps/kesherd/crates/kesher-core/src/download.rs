@@ -115,7 +115,7 @@ pub fn app_folder(data_dir: Option<&Path>) -> Option<PathBuf> {
 }
 
 /// The folder a request's `root` names: the app's own, or one its `config.json` sets.
-fn root_folder(app: &Path, root: &str) -> Option<PathBuf> {
+pub(crate) fn root_folder(app: &Path, root: &str) -> Option<PathBuf> {
     let config = fs::read_to_string(app.join("config.json")).ok().and_then(|t| Value::parse(&t));
     let set = |keys: &[&str]| {
         let value = keys.iter().try_fold(config.as_ref()?, |v, k| v.get(k))?;
@@ -167,6 +167,8 @@ pub struct Job {
     url: String,
     family: Family,
     root: PathBuf,
+    /// `<app>/engines`, where programs are run from.
+    engines: PathBuf,
     path: Vec<String>,
     sha256: Option<String>,
     /// The most bytes taken.
@@ -200,7 +202,20 @@ pub fn parse(body: &Value, app: Option<&Path>) -> Result<Job, &'static str> {
         Some(v) => Some(v.as_f64().filter(|n| *n >= 1.0 && n.fract() == 0.0 && *n <= MAX_SIZE as f64).ok_or("size is a number of bytes, at most 200 GiB")? as u64),
     };
     let limit = size.map_or(MAX_UNKNOWN, |s| (s + s / 10 + SIZE_SLACK).min(MAX_SIZE));
-    Ok(Job { url: url.to_string(), family, root, path, sha256, limit })
+    Ok(Job { url: url.to_string(), family, root, engines: app.join("engines"), path, sha256, limit })
+}
+
+/// The only files a download may put under `<app>/engines`: archives, which nothing runs as they are. The voice and
+/// install runs start programs from there ([`crate::jobs`]), so a downloaded program or library must never land in it.
+const ARCHIVES: &[&str] = &[".zip", ".tar.gz", ".tgz", ".tar.bz2", ".tar.xz"];
+
+impl Job {
+    /// Whether `name` may be written in `dir` (a real folder, links followed).
+    fn may_write(&self, dir: &Path, name: &str) -> bool {
+        let lower = name.to_ascii_lowercase();
+        let Ok(engines) = fs::canonicalize(&self.engines) else { return true };
+        !dir.starts_with(engines) || ARCHIVES.iter().any(|a| lower.ends_with(a))
+    }
 }
 
 /// The program that fetches: the system's curl. `before` is only for the tests' stand-in.
@@ -457,6 +472,9 @@ fn remove_leftovers(dir: &Path, name: &str) {
 pub fn run(job: &Job, curl: &Curl, control: &Control) -> Option<Value> {
     let (name, folders) = job.path.split_last()?;
     let dir = folder_inside(&job.root, folders)?;
+    if !job.may_write(&dir, name) {
+        return None;
+    }
     let dest = dir.join(name);
     let _claim = Claim::take(&dest)?;
     if fs::symlink_metadata(&dest).is_ok() {
