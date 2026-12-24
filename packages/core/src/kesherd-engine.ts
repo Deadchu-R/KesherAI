@@ -32,7 +32,7 @@ const TOOLS = [["server", "llama-server"], ["bench", "llama-bench"], ["fit", "ll
  */
 export function engineTool(binary: string, server: string | undefined): (typeof TOOLS)[number][0] | undefined {
   if (!server || !basename(server).includes("llama-server") || dirname(binary) !== dirname(server)) return undefined;
-  return TOOLS.find(([, name]) => join(dirname(server), basename(server).replace("llama-server", name)) === binary)?.[0];
+  return TOOLS.find(([, name]) => join(dirname(server), basename(server).replace("llama-server", name)) === join(binary))?.[0];
 }
 
 /** Ends a program kesherd can no longer be asked about, with what it started; only while the id is still its own. */

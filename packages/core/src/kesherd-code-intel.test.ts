@@ -1,4 +1,5 @@
 /** `code_map`, `find_symbol` and `find_assets` through kesherd. With `KESHERD_BIN` set, the built kesherd's answers are compared. */
+import { realpathSync } from "node:fs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -81,7 +82,7 @@ test("code intelligence: kesherd's answer is shown as it is, and a refusal reads
     assert.equal(asked.length, 0);
     assert.deepEqual(await answers(root, () => ({ enabled: true, target, fetch: fetcher })), CALLS.map(() => "from kesherd"));
     assert.equal(asked[0]!.pathname, "/v1/code-intel");
-    assert.deepEqual(Object.fromEntries(asked[2]!.searchParams), { tool: "code_map", root, under: join(root, "src"), query: "" });
+    assert.deepEqual(Object.fromEntries(asked[2]!.searchParams), { tool: "code_map", root, under: realpathSync.native(join(root, "src")), query: "" });
     assert.deepEqual(Object.fromEntries(asked[4]!.searchParams), { tool: "find_symbol", root, query: "Widget" });
     refuse = true;
     assert.deepEqual(await answers(root, () => ({ enabled: true, target, fetch: fetcher })), here);
