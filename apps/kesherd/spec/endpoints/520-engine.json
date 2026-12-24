@@ -1,0 +1,8 @@
+{
+  "id": "engine",
+  "method": "GET",
+  "path": "/v1/engine",
+  "doc": "A program of the local engine that kesherd started: id is its number, after the chunk to read from, wait (0 to 10) the seconds to wait for something new. state is running or ended; code is the exit code (-1 when it was stopped), 0 while running. chunks is what it wrote, err for stderr; next is the after of the following request. A program nobody asks about for two minutes is stopped. An unknown number is 404.",
+  "query": { "id": "string", "after": "string", "wait": "string" },
+  "response": { "state": "string", "code": "number", "chunks": [{ "err": "boolean", "text": "string" }], "next": "number" }
+}

@@ -68,6 +68,10 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("POST", "/v1/turns/cancel", &[]),
     ("POST", "/v1/runs", &[Run]),
     ("POST", "/v1/runs/cancel", &[]),
+    // The engine's programs: the paths are inside `args`, and `engine_proc` asks `readable` for each.
+    ("GET", "/v1/engine", &[]),
+    ("POST", "/v1/engine", &[]),
+    ("POST", "/v1/engine/stop", &[]),
     ("GET", "/v1/folder-search", &[Query("root")]),
     ("GET", "/v1/code-search", &[Query("root")]),
     ("GET", "/v1/code-intel", &[Query("root"), Query("under")]),

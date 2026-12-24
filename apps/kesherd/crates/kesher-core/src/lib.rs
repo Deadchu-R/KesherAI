@@ -51,6 +51,7 @@ pub mod disk_index;
 pub mod download;
 pub mod dupes;
 pub mod config;
+pub mod engine_proc;
 pub mod engines;
 pub mod git_panel;
 mod endpoints;
