@@ -4,12 +4,12 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Worker } from "node:worker_threads";
 import type { ClaudeQuota } from "@kesher/shared";
 import { inboxSnapshot } from "./agent-activity.js";
 import { TaskInbox, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
 import { hubInboxTask } from "./hub-client.js";
 import type { ClaudeEvent, ClaudeRunEnd } from "./claude-exec.js";
+import { hangWatchdog } from "./hang-watchdog.js";
 
 /**
  * The `claude` executor (Claude Code on the PC with the user's own subscription): a task waits for the Run tap, runs
@@ -18,31 +18,10 @@ import type { ClaudeEvent, ClaudeRunEnd } from "./claude-exec.js";
  * Claude Code stand in for GitHub and the CLI.
  */
 
-/**
- * For a hang that only Windows CI shows: a second thread keeps the last steps of this file and, after 90 s without a new
- * one, writes them to stderr. It still can when this thread is blocked (no "alive" lines after the last step then).
- */
-const watchdog = new Worker(
-  `const { parentPort } = require("node:worker_threads");
-  const { writeSync } = require("node:fs");
-  const steps = [];
-  let last = Date.now(), alive = "none", told = false;
-  parentPort.on("message", (m) => {
-    if (m.alive) return void (alive = new Date().toISOString() + " " + m.alive);
-    last = Date.now(); told = false;
-    steps.push(new Date().toISOString() + " " + m.step);
-    if (steps.length > 40) steps.shift();
-  });
-  setInterval(() => {
-    if (told || Date.now() - last < 90000) return;
-    told = true;
-    writeSync(2, "[inbox-claude hang] no step for 90 s. Last alive: " + alive + "\\n" + steps.join("\\n") + "\\n");
-  }, 5000);`,
-  { eval: true, execArgv: [] },
-);
-watchdog.unref();
-const step = (text: string) => watchdog.postMessage({ step: text });
-setInterval(() => watchdog.postMessage({ alive: process.getActiveResourcesInfo().join(",") }), 5000).unref();
+// For a hang that only Windows CI shows: the report says where the main thread is (stdout is blocking here, test-tmp.mjs).
+const watchdog = hangWatchdog({ label: "inbox-claude" });
+watchdog.markWrites(process.stdout);
+const step = watchdog.step;
 beforeEach((t) => step(`test: ${t.name}`));
 afterEach((t) => step(`ended: ${t.name}`));
 
