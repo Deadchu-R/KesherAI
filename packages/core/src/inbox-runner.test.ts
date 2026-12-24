@@ -1627,6 +1627,7 @@ test("a free GhostCLI lane may take only a clean waiting OpenCode Go / Gemini co
   assert.equal(ghostcliMayPull({ ...base, risk: "high" }, none), false);
   assert.equal(ghostcliMayPull({ ...base, sensitivity: { level: "sensitive", reasons: ["word: secrets"] } } as InboxTaskView, none), false);
   assert.equal(ghostcliMayPull(base, new Set(["t1"])), false);
+  assert.equal(ghostcliMayPull({ ...base, model: "nvidia-nim/some-model" }, none), false, "the user picked its model");
   // 14.12: a task moved off GhostCLI (server cuts, a limit) is never pulled back by a free lane: no bouncing.
   assert.equal(ghostcliMayPull({ ...base, movedFrom: { from: "ghostcli", at: 1 } }, none), false);
   assert.equal(ghostcliMayPull({ ...base, movedFrom: { from: "gemini-code", at: 1, via: ["ghostcli"] } }, none), false);

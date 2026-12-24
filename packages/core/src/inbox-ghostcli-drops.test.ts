@@ -179,3 +179,30 @@ test("ghostcli: when the privacy guard keeps a file from GhostCLI, the task goes
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("ghostcli: a heavy OpenCode Go task whose model the user picked is not handed to GhostCLI", async () => {
+  for (const model of ["", "opencode-go/mimo-v2.6-pro"]) {
+    const id = "c-20261224-61";
+    const { root, repo } = await setup({ [id]: TASK(id, "opencode", "size: M\n") });
+    const { coder, runs } = cuttingCoder();
+    // The relay answered its last check: the hand-over to GhostCLI is possible.
+    coder.free!.ghostcli!.probe = async () => "OK";
+    const live = { ...settings, paused: true, ghostcli: { ...settings.ghostcli } };
+    const { inbox } = inboxFor(repo, root, coder, live);
+    try {
+      // Loaded first: a sync's probe that answers before the queue is loaded is lost with the load.
+      await inbox.list();
+      await inbox.sync();
+      const health = async () => (await inbox.state(true)).relay?.health?.ok;
+      for (let i = 0; i < 200 && !(await health()); i++) await new Promise((r) => setTimeout(r, 25));
+      assert.equal(await health(), true);
+      if (model) await inbox.setModel(id, model);
+      live.paused = false;
+      await inbox.pumpOpencode();
+      await inbox.idle();
+      assert.equal((await inbox.task(id)).runBy, model ? "opencode" : "ghostcli", JSON.stringify([model, runs.map((r) => r.model)]));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+});

@@ -333,6 +333,7 @@ test("codexMayPull: an unstarted code task of another queue that Codex's rules a
   const base = { id: "t1", kind: "code", risk: "medium", runBy: "ghostcli", executor: "ghostcli", status: "waiting", allowedPaths: ["apps/**"], title: "Add a button", goal: "Add a clear button.", check: "git status", maxFiles: 5 } as unknown as Parameters<typeof codexMayPull>[0];
   const none = new Set<string>();
   assert.equal(codexMayPull(base, none, false, now), true);
+  assert.equal(codexMayPull({ ...base, model: "nvidia-nim/some-model" }, none, false, now), false, "the user picked its model");
   assert.equal(codexMayPull({ ...base, runBy: "local", status: "queued" }, none, false, now), true, "a self-work task waiting for the night");
   assert.equal(codexMayPull(base, new Set(["t1"]), false, now), false, "running");
   assert.equal(codexMayPull({ ...base, status: "done" }, none, false, now), false);

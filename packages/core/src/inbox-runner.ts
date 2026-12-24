@@ -689,8 +689,10 @@ export function ghostcliBusyWait(refusals: number): number {
  * @param t - The task.
  * @param busy - Ids of tasks running now on another executor.
  */
-export function ghostcliMayPull(t: Pick<InboxTaskView, "id" | "runBy" | "executor" | "status" | "onlyThis" | "kind" | "risk" | "sensitivity" | "movedFrom">, busy: ReadonlySet<string>): boolean {
+export function ghostcliMayPull(t: Pick<InboxTaskView, "id" | "runBy" | "executor" | "status" | "onlyThis" | "kind" | "risk" | "sensitivity" | "movedFrom" | "model">, busy: ReadonlySet<string>): boolean {
   if (busy.has(t.id)) return false;
+  // A model the user picked is their choice of who runs it: a free lane would drop it.
+  if (t.model) return false;
   // A task that already left GhostCLI (its server cut it, or a limit) never comes back by a free lane: no bouncing
   // (14.12: tasks moved off after 3 server cuts were pulled back at once and cut again, 15 times each).
   if (t.movedFrom && (t.movedFrom.from === "ghostcli" || t.movedFrom.via?.includes("ghostcli"))) return false;
@@ -723,6 +725,8 @@ export const CODEX_PULL_FROM: readonly string[] = ["antigravity", "opus", "local
  */
 export function codexMayPull(t: InboxTaskView, busy: ReadonlySet<string>, takeHeavy: boolean, now: number): boolean {
   if (busy.has(t.id) || !CODEX_PULL_FROM.includes(t.runBy)) return false;
+  // A model the user picked is their choice of who runs it: Codex would drop it.
+  if (t.model) return false;
   const ready = t.status === "waiting" || (t.status === "queued" && t.runBy === "local") || (t.status === "deferred-quota" && (t.retryAt ?? 0) <= now);
   if (!ready) return false;
   if (t.kind === "research") return false;
@@ -3660,7 +3664,7 @@ export class TaskInbox {
    * @returns True when it was handed over (the GhostCLI loop runs it).
    */
   private async toGhostcli(t: InboxTaskView): Promise<boolean> {
-    if (!this.gcTakesHeavy || taskSize(t) === "S" || !this.saved.relayHealth?.ok || this.ghostcliBlocked()) return false;
+    if (t.model || !this.gcTakesHeavy || taskSize(t) === "S" || !this.saved.relayHealth?.ok || this.ghostcliBlocked()) return false;
     if (!safeForRelay(t).ok || scanDiff(agentPrompt(t, t.branch, this.s.baseCheck).split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length) return false;
     t.runBy = "ghostcli";
     if (t.model && !this.offersModel("ghostcli", t.model)) delete t.model;
