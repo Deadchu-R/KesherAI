@@ -130,6 +130,7 @@ pub struct UassetHeader {
 enum Fail {
     Short,
     Bad(&'static str),
+    UnknownFormat(i64),
 }
 
 type R<T> = Result<T, Fail>;
@@ -190,13 +191,13 @@ impl<'a> Cursor<'a> {
         }
         if len > 0 {
             if len > MAX_STRING {
-                return Err(Fail::Bad("string too long"));
+                return Err(Fail::Short);
             }
             let b = self.take(len)?;
             return Ok(b[..b.len() - 1].iter().map(|&c| c as char).collect());
         }
         if len < -MAX_STRING {
-            return Err(Fail::Bad("string too long"));
+            return Err(Fail::Short);
         }
         let n = -len;
         let b = self.take(n * 2)?;
@@ -267,7 +268,7 @@ fn read_summary(bytes: &[u8], guess: Option<Guess>) -> R<Summary> {
     }
     let legacy = c.i32()?;
     if !(LEGACY_FLOOR..0).contains(&legacy) {
-        return Err(Fail::Bad("Unknown package format."));
+        return Err(Fail::UnknownFormat(legacy));
     }
     let layout = if legacy < LEGACY_LATEST { guess.and_then(|g| g.layout).unwrap_or(LEGACY_LATEST) } else { legacy };
     if layout != -4 {
@@ -696,6 +697,7 @@ pub fn parse_uasset_header(bytes: &[u8]) -> UassetHeader {
         Ok(v) => s = Some(v),
         Err(Fail::Short) => first_error = Some("The file is cut short: not a whole Unreal package header.".to_string()),
         Err(Fail::Bad(m)) => first_error = Some(m.to_string()),
+        Err(Fail::UnknownFormat(version)) => first_error = Some(format!("Unknown package format ({version}).")),
     }
     let legacy = match &s {
         Some(v) => v.legacy,
@@ -735,7 +737,7 @@ pub fn parse_uasset_header(bytes: &[u8]) -> UassetHeader {
                     break;
                 }
             }
-            Err(Fail::Bad(_)) => {}
+            Err(Fail::Bad(_) | Fail::UnknownFormat(_)) => {}
         }
     }
     let Some(s) = s else {
