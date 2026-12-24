@@ -1078,6 +1078,10 @@ in its own place (a file and its fixtures) and no shared file.
 "What is left and what it needs"). The items marked "waits for a crate" (and K23, K24) are 👤 in the work list; K22 lists what is needed; nothing is added without Roee.
 JSON is written by hand in std (K30); `serde_json` would shorten many items but is not assumed.
 
+**TLS set added (24.12):** `net::https` and, on it, `providers/transport.rs` (K24): the providers' `Transport` for
+public `https` servers and for `http` on this computer only, with `fetchFollow`'s redirect and key rules (stricter: a
+public server never redirects to this computer). A home-network server is refused, so the app keeps that call.
+
 **Still not split:** the rest of the domain modules of `packages/core` that no row names (about 219,000 lines without
 tests in the package in all; route items cover the route files and the modules listed with them, and reach the rest
 through the `Host` trait), `packages/agent` and `packages/shared` code not named above, the desktop app and the

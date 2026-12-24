@@ -54,8 +54,11 @@ impl HttpResponse {
     }
 }
 
+/// The error when a caller takes no more.
+const NOT_TAKEN: &str = "the answer was not taken (too long?)";
+
 /// Printable ASCII without a space: nothing that could end a line or a request target.
-fn clean(text: &str) -> bool {
+pub(super) fn clean(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(|b| (0x21..=0x7e).contains(&b))
 }
 
@@ -126,6 +129,13 @@ impl Loopback {
     /// The same, with the body handed over as it arrives (an event stream); `on` returning false ends the call with an
     /// error. The answer's `body` is empty.
     pub fn stream(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8], limits: Limits, on: &mut dyn FnMut(&[u8]) -> bool) -> Result<HttpResponse, String> {
+        self.stream_watched(method, path, headers, body, limits, &mut |_| {}, &mut |_, piece| on(piece))
+    }
+
+    /// [`Loopback::stream`] for a caller that may have to cut the call off: `watch` gets the socket, and `on` the
+    /// answer's status with each piece.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn stream_watched(&self, method: &str, path: &str, headers: &[(&str, &str)], body: &[u8], limits: Limits, watch: &mut dyn FnMut(&TcpStream), on: &mut dyn FnMut(u16, &[u8]) -> bool) -> Result<HttpResponse, String> {
         let mut head = self.head(method, path, headers)?;
         if !body.is_empty() || method == "POST" || method == "PUT" {
             head.push_str(&format!("Content-Length: {}\r\n", body.len()));
@@ -133,34 +143,14 @@ impl Loopback {
         head.push_str("Connection: close\r\n\r\n");
         let deadline = Instant::now() + limits.timeout;
         let mut wire = Wire { stream: self.connect(deadline)?, buf: Vec::new(), deadline };
+        watch(&wire.stream);
         wire.send(head.as_bytes())?;
         wire.send(body)?;
         let response = wire.response_head()?;
         if method == "HEAD" || matches!(response.status, 100..=199 | 204 | 304) {
             return Ok(response);
         }
-        let mut give = |piece: &[u8]| if on(piece) { Ok(()) } else { Err("the answer was not taken (too long?)".to_string()) };
-        if response.header("transfer-encoding").is_some_and(|v| v.to_ascii_lowercase().contains("chunked")) {
-            loop {
-                let line = wire.line()?;
-                let size = usize::from_str_radix(line.split(';').next().unwrap_or_default().trim(), 16).map_err(|_| "bad chunk")?;
-                if size == 0 {
-                    break;
-                }
-                wire.pass(size, &mut give)?;
-                if !wire.line()?.is_empty() {
-                    return Err("bad chunk".into());
-                }
-            }
-        } else if let Some(length) = response.header("content-length") {
-            let length = length.parse().map_err(|_| "bad Content-Length")?;
-            wire.pass(length, &mut give)?;
-        } else {
-            while !wire.buf.is_empty() || wire.fill()? {
-                give(&wire.buf)?;
-                wire.buf.clear();
-            }
-        }
+        wire.body(&response, &mut |piece| if on(response.status, piece) { Ok(()) } else { Err(NOT_TAKEN.to_string()) })?;
         Ok(response)
     }
 
@@ -185,7 +175,7 @@ fn random() -> u64 {
     RandomState::new().build_hasher().finish()
 }
 
-fn left(deadline: Instant) -> Result<Duration, String> {
+pub(super) fn left(deadline: Instant) -> Result<Duration, String> {
     let left = deadline.saturating_duration_since(Instant::now());
     if left.is_zero() {
         return Err("too slow".into());
@@ -193,25 +183,38 @@ fn left(deadline: Instant) -> Result<Duration, String> {
     Ok(left)
 }
 
-/// A connection, what was read and not used yet, and when the call gives up.
-#[derive(Debug)]
-struct Wire {
-    stream: TcpStream,
-    buf: Vec<u8>,
-    deadline: Instant,
+/// What a [`Wire`] talks over: a socket, or the TLS stream on one (`https`).
+pub(crate) trait Conn: Read + Write {
+    /// Lets the next reads and writes take this long at most.
+    fn limit(&mut self, left: Duration) -> std::io::Result<()>;
 }
 
-impl Wire {
-    fn send(&mut self, bytes: &[u8]) -> Result<(), String> {
-        self.stream.set_write_timeout(Some(left(self.deadline)?)).map_err(|e| e.to_string())?;
-        self.stream.write_all(bytes).map_err(|e| format!("could not send: {e}"))
+impl Conn for TcpStream {
+    fn limit(&mut self, left: Duration) -> std::io::Result<()> {
+        self.set_write_timeout(Some(left))?;
+        self.set_read_timeout(Some(left))
+    }
+}
+
+/// A connection, what was read and not used yet, and when the call gives up.
+#[derive(Debug)]
+pub(crate) struct Wire<S: Conn = TcpStream> {
+    pub(super) stream: S,
+    pub(super) buf: Vec<u8>,
+    pub(super) deadline: Instant,
+}
+
+impl<S: Conn> Wire<S> {
+    pub(super) fn send(&mut self, bytes: &[u8]) -> Result<(), String> {
+        self.stream.limit(left(self.deadline)?).map_err(|e| e.to_string())?;
+        self.stream.write_all(bytes).and_then(|()| self.stream.flush()).map_err(|e| format!("could not send: {e}"))
     }
 
     /// Reads more; false once the other side closed.
     fn fill(&mut self) -> Result<bool, String> {
         let mut chunk = [0u8; 8192];
         loop {
-            self.stream.set_read_timeout(Some(left(self.deadline)?)).map_err(|e| e.to_string())?;
+            self.stream.limit(left(self.deadline)?).map_err(|e| e.to_string())?;
             match self.stream.read(&mut chunk) {
                 Ok(n) => {
                     self.buf.extend_from_slice(&chunk[..n]);
@@ -267,7 +270,33 @@ impl Wire {
         }
     }
 
-    fn response_head(&mut self) -> Result<HttpResponse, String> {
+    /// The body of `response`, handed over as it arrives.
+    pub(crate) fn body(&mut self, response: &HttpResponse, give: &mut dyn FnMut(&[u8]) -> Result<(), String>) -> Result<(), String> {
+        if response.header("transfer-encoding").is_some_and(|v| v.to_ascii_lowercase().contains("chunked")) {
+            loop {
+                let line = self.line()?;
+                let size = usize::from_str_radix(line.split(';').next().unwrap_or_default().trim(), 16).map_err(|_| "bad chunk")?;
+                if size == 0 {
+                    break;
+                }
+                self.pass(size, give)?;
+                if !self.line()?.is_empty() {
+                    return Err("bad chunk".into());
+                }
+            }
+        } else if let Some(length) = response.header("content-length") {
+            let length = length.parse().map_err(|_| "bad Content-Length")?;
+            self.pass(length, give)?;
+        } else {
+            while !self.buf.is_empty() || self.fill()? {
+                give(&self.buf)?;
+                self.buf.clear();
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn response_head(&mut self) -> Result<HttpResponse, String> {
         let first = self.line()?;
         let status = first.strip_prefix("HTTP/1.").and_then(|r| r.split(' ').nth(1)).and_then(|c| c.parse().ok()).ok_or("not an HTTP answer")?;
         let mut headers = Vec::new();
