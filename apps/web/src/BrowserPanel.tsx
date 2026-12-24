@@ -2,12 +2,15 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api, isRemote, withToken } from "./api";
 import { desktop } from "./library";
 import { getLocale, he$ } from "./i18n";
-import { SaveToCourse, type WebClip } from "./SaveToCourse";
+import type { WebClip } from "./SaveToCourse";
 import { BrowserDebug } from "./BrowserDebug";
 import { InstanceChip, InstanceSheet, TabIcon, type InstanceAction, type PaneInstances } from "./BrowserInstances";
 
 /** The phone's live view loads only when it is opened (scan 29.11: it was in every chat page's bundle). */
 const RemoteBrowserView = lazy(() => import("./RemoteBrowserView").then((m) => ({ default: m.RemoteBrowserView })));
+
+/** The "To course" dialog loads when it opens. */
+const SaveToCourse = lazy(() => import("./SaveToCourse").then((m) => ({ default: m.SaveToCourse })));
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -347,7 +350,7 @@ export function BrowserPanel() {
         </ol>
       )}
       {error && <p className="error small">{error}</p>}
-      {clip && <SaveToCourse clip={clip} onClose={() => setClip(null)} />}
+      {clip && <Suspense fallback={null}><SaveToCourse clip={clip} onClose={() => setClip(null)} /></Suspense>}
       {!st.tabs.length ? (
         <div className="browser-empty muted small">
           <p>{L("הדפדפן של KesherAI: המודל יכול לפתוח כאן דפים, לקרוא אותם, ללחוץ ולהקליד — ואתם רואים כל צעד.", "KesherAI's browser: the model can open pages here, read them, click and type, and you see every step.")}</p>

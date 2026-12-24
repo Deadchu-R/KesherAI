@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { welcomeConsent, type AutoSetupView, RECOMMENDED_MODELS, ROLES, partsForRole, pinsForRoles, type RoleDefinition } from "@kesher/shared";
 import { api, isRemote } from "./api";
 import { setPinOrder, usePins } from "./Sidebar";
-import { getLocale, setLocale, he$ } from "./i18n";
+import { getLocale, switchLocale, he$ } from "./i18n";
 import { refreshParts, setParts, useParts } from "./parts";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -157,7 +157,7 @@ export function Welcome({ onLocale }: { onLocale: () => void }) {
           <ol className="welcome-steps" aria-label={L("שלבים", "Steps")}>
             {STEPS.map((s, i) => <li key={s} className={i === index ? "now" : i < index ? "done" : ""} aria-current={i === index ? "step" : undefined} />)}
           </ol>
-          <button type="button" className="welcome-lang" onClick={() => { setLocale(getLocale() === "he" ? "en" : "he"); onLocale(); setInfo({ ...info }); }}>{getLocale() === "he" ? "English" : "עברית"}</button>
+          <button type="button" className="welcome-lang" onClick={() => { void switchLocale(getLocale() === "he" ? "en" : "he").then(() => { onLocale(); setInfo({ ...info }); }); }}>{getLocale() === "he" ? "English" : "עברית"}</button>
           <button type="button" className="welcome-skip" onClick={() => void finish(true)}>{L("דלג", "Skip")}</button>
         </header>
 

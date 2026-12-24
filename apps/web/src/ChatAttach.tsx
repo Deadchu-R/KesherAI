@@ -1,11 +1,14 @@
-import { useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import { api, withToken } from "./api";
-import { Annotator, type Annotated } from "./Annotator";
+import type { Annotated } from "./Annotator";
 import type { AddMenuProps } from "./AddMenu";
 import { getLocale, t } from "./i18n";
 import { desktop } from "./library";
 import { uploadFolderFile, uploadToConversation } from "./phone";
 import { folderUploadPlan } from "./attach-lines";
+
+// The drawing window loads when a picture is marked.
+const Annotator = lazy(() => import("./Annotator").then((m) => ({ default: m.Annotator })));
 
 /** Whether this browser can pick a whole folder (desktop browsers and recent Android Chrome). */
 const FOLDER_PICK = typeof document !== "undefined" && "webkitdirectory" in document.createElement("input");
@@ -167,7 +170,7 @@ export function useChatAttach(o: {
         <input ref={photoInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
         <input ref={folderInput} type="file" hidden {...{ webkitdirectory: "", directory: "" }} onChange={(e) => void uploadFolder(e.target.files).finally(() => { if (folderInput.current) folderInput.current.value = ""; })} />
         <input ref={annotInput} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) setAnnotSrc(URL.createObjectURL(f)); e.target.value = ""; }} />
-        {annotSrc && <Annotator src={annotSrc} onDone={(r) => void finishAnnotate(r)} />}
+        {annotSrc && <Suspense fallback={null}><Annotator src={annotSrc} onDone={(r) => void finishAnnotate(r)} /></Suspense>}
       </>
     ),
   };

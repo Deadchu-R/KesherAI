@@ -4,9 +4,11 @@
  * phone through remote, gets the same calm card without its own code. The card sits above the page's bottom edge and
  * never covers the menu bar; a card that was installed (or closed) leaves by itself.
  */
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { onMissingDep } from "./dep-missing";
-import { DepInstallCard } from "./DepInstallCard";
+
+// The card loads when a part is missing.
+const DepInstallCard = lazy(() => import("./DepInstallCard").then((m) => ({ default: m.DepInstallCard })));
 
 /** The host (mounted once in App.tsx). */
 export function DepMissingHost() {
@@ -18,7 +20,9 @@ export function DepMissingHost() {
   if (!ids.length) return null;
   return (
     <div className="dep-host" aria-label="Optional parts">
-      {ids.map((id) => <DepInstallCard key={id} id={id} onClose={() => setIds((cur) => cur.filter((x) => x !== id))} />)}
+      <Suspense fallback={null}>
+        {ids.map((id) => <DepInstallCard key={id} id={id} onClose={() => setIds((cur) => cur.filter((x) => x !== id))} />)}
+      </Suspense>
     </div>
   );
 }
