@@ -1,12 +1,13 @@
 /** The identity check of PC Health's folder walks in kesherd. */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, utimes, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { folderSizesFromKesherd } from "./kesherd-folder-sizes.js";
+import { measureSpots, type CleanSpot } from "./pc-clean.js";
 import { folderSize } from "./pc-health.js";
 
 const TOKEN = "test-token-0123456789";
@@ -49,4 +50,16 @@ test("PC Health's folder sizes: kesherd counts as the app does", { skip }, async
   assert.deepEqual(sizes, await Promise.all(paths.map(async (p) => (await folderSize("x", p)).bytes)));
   // A walk that meets its limit is left to the app.
   assert.deepEqual(await folderSizesFromKesherd("/api/pc-health/sizes", [{ path: paths[0], maxEntries: 1, maxMs: 4000 }], s, 6000), [null]);
+});
+
+test("the cleaner's sizes: kesherd's count equals the app's", { skip }, async (t) => {
+  const { dir, s } = await setup(t);
+  const old = new Date(Date.now() - 48 * 3_600_000);
+  await utimes(join(dir, "tree", "תיקייה", "b"), old, old);
+  const spot = (id: string, dirs: string[], olderThanHours?: number): CleanSpot => ({ id, he: "א", en: "a", noteHe: "ב", noteEn: "b", dirs, ...(olderThanHours ? { olderThanHours } : {}) });
+  const spots = [spot("all", [join(dir, "tree"), join(dir, "outside")]), spot("old", [join(dir, "tree"), join(dir, "missing")], 24)];
+  let asked: Array<number | null> | undefined;
+  const there = await measureSpots(spots, async (dirs) => (asked = await folderSizesFromKesherd("/api/storage/clean/sizes", dirs, s, 10_000)));
+  assert.deepEqual(asked, [3210, 5000, 200, 0]);
+  assert.deepEqual(there, await measureSpots(spots));
 });

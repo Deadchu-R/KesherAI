@@ -1,25 +1,32 @@
 //! The folder sizes of PC Health (K81), read-only: the walks behind `GET /api/pc-health` (`folderSize` in
-//! packages/core/src/pc-health.ts). The app names the folders and their limits and keeps everything else. A folder
-//! whose walk meets a limit comes back `null`: what was counted by then depends on the order of the walk, so the app
-//! walks that one itself. Change both sides together.
+//! packages/core/src/pc-health.ts) and behind the cleaner's `GET /api/storage/clean` (`measure` in pc-clean.ts).
+//! The app names the folders and their limits and keeps everything else; nothing is deleted here. A folder whose walk
+//! meets a limit comes back `null`: what was counted by then depends on the order of the walk, so the app walks that
+//! one itself. Change both sides together.
 
 use std::fs::{self, DirEntry};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::thread;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::api::{Json, Request, Response};
 
 use super::Route;
 
-pub(super) static ROUTES: &[Route] = &[Route { method: "POST", pattern: "/api/pc-health/sizes", handle: |req, _| health(req).unwrap_or_else(Response::declined) }];
+pub(super) static ROUTES: &[Route] = &[
+    Route { method: "POST", pattern: "/api/pc-health/sizes", handle: |req, _| health(req).unwrap_or_else(Response::declined) },
+    Route { method: "POST", pattern: "/api/storage/clean/sizes", handle: |req, _| clean(req).unwrap_or_else(Response::declined) },
+];
 
 const MAX_DIRS: usize = 500;
 const THREADS: usize = 4;
 /// The app waits 6 s.
 const MAX_TIME: Duration = Duration::from_millis(4500);
+/// The cleaner counts at most this many files of a folder; its walks may take longer (the app waits 35 s).
+const MAX_FILES: usize = 300_000;
+const CLEAN_TIME: Duration = Duration::from_secs(30);
 
 /// What an entry is, as Node's `readdir` tells it: a link (on Windows, any reparse point) and a name that is not text
 /// count as neither a file nor a folder.
@@ -74,6 +81,43 @@ fn size(root: &Path, max_entries: usize, until: Instant) -> Option<u64> {
     Some(bytes)
 }
 
+/// A file's age in milliseconds; negative for one from the future.
+fn age_ms(meta: &fs::Metadata, now: SystemTime) -> Option<f64> {
+    let ms = |t: SystemTime| t.duration_since(UNIX_EPOCH).map_or_else(|e| -e.duration().as_secs_f64(), |d| d.as_secs_f64()) * 1000.0;
+    Some(ms(now) - ms(meta.modified().ok()?))
+}
+
+/// The bytes of the files under `root` at least `older_ms` old; `None` when there are more files than counted or the
+/// time ended.
+fn old_size(root: &Path, older_ms: f64, max_files: usize, until: Instant) -> Option<u64> {
+    let now = SystemTime::now();
+    let (mut bytes, mut files) = (0u64, 0usize);
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = fs::read_dir(&dir) else { continue };
+        for entry in entries.flatten() {
+            if Instant::now() > until {
+                return None;
+            }
+            match kind(&entry) {
+                Kind::Dir => stack.push(entry.path()),
+                Kind::File => {
+                    files += 1;
+                    if files > max_files {
+                        return None;
+                    }
+                    let Ok(meta) = fs::metadata(entry.path()) else { continue };
+                    if age_ms(&meta, now).is_some_and(|age| age >= older_ms) {
+                        bytes += meta.len();
+                    }
+                }
+                Kind::Other => {}
+            }
+        }
+    }
+    Some(bytes)
+}
+
 /// Runs `work` on every item, a few at once, and keeps their order.
 fn each<T: Sync>(items: &[T], threads: usize, work: impl Fn(&T) -> Option<u64> + Sync) -> Vec<Option<u64>> {
     let next = AtomicUsize::new(0);
@@ -121,6 +165,12 @@ fn health(req: &Request<'_>) -> Option<Response> {
     Some(answer(each(&dirs, THREADS, |(path, entries, time)| size(path, *entries, until.min(Instant::now() + (*time).min(MAX_TIME))))))
 }
 
+fn clean(req: &Request<'_>) -> Option<Response> {
+    let dirs = dirs(req)?.iter().map(|d| Some((full_path(d.get("path")?)?, d.get("olderThanMs")?.as_f64()?))).collect::<Option<Vec<_>>>()?;
+    let until = Instant::now() + CLEAN_TIME;
+    Some(answer(each(&dirs, THREADS * 2, |(path, older)| old_size(path, *older, MAX_FILES, until))))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -145,6 +195,15 @@ mod tests {
         assert_eq!(size(&dir, 100, later()), Some(3210));
         assert_eq!(size(&dir, 1, later()), None);
         assert_eq!(size(&dir.join("missing"), 100, later()), Some(0));
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn only_old_enough_files_are_counted() {
+        let dir = folder("age");
+        assert_eq!(old_size(&dir, 0.0, 100, later()), Some(3210));
+        assert_eq!(old_size(&dir, 3_600_000.0, 100, later()), Some(0));
+        assert_eq!(old_size(&dir, 0.0, 2, later()), None);
         fs::remove_dir_all(dir).unwrap();
     }
 

@@ -4,6 +4,7 @@ import { basename, dirname, extname, join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { walkDrivesInKesherd, walkStorageInKesherd } from "../kesherd-runs.js";
+import { folderSizesFromKesherd } from "../kesherd-folder-sizes.js";
 import { ensureFfmpeg } from "../ffmpeg.js";
 import { moveToTrash, parseDuration, playsToEnd, Storage, type CompressedOriginal, type StorageFile, userFolders } from "../storage.js";
 import { findGamesAndStoreApps } from "../pc-games.js";
@@ -133,7 +134,8 @@ export async function storageRoutes(app: FastifyInstance, s: KesherServices): Pr
     return { ok: true };
   });
   /** Performance boost: caches and temporary files, measured; cleaned only where the person ticked. */
-  app.get("/api/storage/clean", async () => ({ spots: await measureSpots() }));
+  // The walks in kesherd when it is on.
+  app.get("/api/storage/clean", async () => ({ spots: await measureSpots(undefined, (dirs) => folderSizesFromKesherd("/api/storage/clean/sizes", dirs, s, 35_000)) }));
   app.post<{ Body: { ids?: unknown } }>("/api/storage/clean", async (req, reply) => {
     const ids = Array.isArray(req.body?.ids) ? (req.body.ids as unknown[]).map(String).slice(0, 20) : [];
     if (!ids.length) return reply.code(400).send({ error: "Nothing chosen." });

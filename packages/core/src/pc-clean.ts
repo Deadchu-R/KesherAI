@@ -88,12 +88,25 @@ async function running(): Promise<Set<string>> {
   return new Set([...out.matchAll(/^"([^"]+)"/gm)].map((m) => m[1]!.toLowerCase()));
 }
 
-/** What each place holds now, and whether a program must be closed first. */
-export async function measureSpots(spots = cleanSpots()): Promise<Array<{ id: string; he: string; en: string; noteHe: string; noteEn: string; bytes: number; closeFirst?: string[] }>> {
+/** The folders' sizes counted elsewhere (kesherd); `null` for one to count here, undefined to count them all. */
+export type SpotSizes = (dirs: Array<{ path: string; olderThanMs: number }>) => Promise<Array<number | null> | undefined>;
+
+/**
+ * What each place holds now, and whether a program must be closed first.
+ *
+ * @param spots - The places (for tests).
+ * @param sizes - Counts the folders elsewhere.
+ */
+export async function measureSpots(spots = cleanSpots(), sizes?: SpotSizes): Promise<Array<{ id: string; he: string; en: string; noteHe: string; noteEn: string; bytes: number; closeFirst?: string[] }>> {
   const live = await running();
+  const dirs = spots.flatMap((s) => s.dirs.map((path) => ({ path, olderThanMs: (s.olderThanHours ?? 0) * 3_600_000 })));
+  const counted = await sizes?.(dirs);
+  let next = 0;
   return Promise.all(
     spots.map(async (s) => {
-      const bytes = (await Promise.all(s.dirs.map((d) => measure(d, (s.olderThanHours ?? 0) * 3_600_000)))).reduce((a, b) => a + b, 0);
+      const first = next;
+      next += s.dirs.length;
+      const bytes = (await Promise.all(s.dirs.map((d, i) => counted?.[first + i] ?? measure(d, (s.olderThanHours ?? 0) * 3_600_000)))).reduce((a, b) => a + b, 0);
       const open = (s.closeFirst ?? []).filter((p) => live.has(p.toLowerCase()));
       return { id: s.id, he: s.he, en: s.en, noteHe: s.noteHe, noteEn: s.noteEn, bytes, ...(open.length ? { closeFirst: open } : {}) };
     }),

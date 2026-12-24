@@ -449,6 +449,9 @@ Read-only, asked only while `kesherd.enabled` is on; the app walks whatever is n
 `packages/core/src/kesherd-folder-sizes.test.ts` (with `KESHERD_BIN`).
 - **The health reading** (`POST /api/pc-health/sizes`, `port/folder_sizes.rs`): KesherAI's data folders and the
   temporary folder, 4 walks at once. The app names them with its own limits; a walk that meets one comes back `null`.
+- **The cleaner's measurement** (`POST /api/storage/clean/sizes`, same file): the caches and temporary files behind
+  `GET /api/storage/clean`, only files old enough. The app keeps the list of places, asks which programs run, and does
+  the cleaning; kesherd deletes nothing.
 
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
