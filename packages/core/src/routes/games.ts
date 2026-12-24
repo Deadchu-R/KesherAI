@@ -24,6 +24,7 @@ import { createHash } from "node:crypto";
 import { pairedDeviceOf } from "../request-origin.js";
 import { isRecord, writeJsonAtomic } from "../safe-json.js";
 import type { GameCheckpoint } from "../game-checkpoints.js";
+import { askKesherdFor } from "../kesherd-port.js";
 import { ValueQueue } from "../game-inspector.js";
 import { gameWebRoutes } from "./game-web.js";
 import { execFile } from "node:child_process";
@@ -442,6 +443,9 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
       if (!p) return reply.code(400).send({ error: "Choose one of the projects found on this computer." });
       project = p.path;
     }
+    // kesherd reads the same index (docs/KESHERD.md); anything unusual comes back as undefined.
+    const fast = await askKesherdFor("/api/games/checkpoints", s, { "x-kesher-folder": s.gameCheckpoints.folder(), "x-kesher-limits": JSON.stringify(s.config.gameCheckpoints), ...(project ? { "x-kesher-project": project } : {}) });
+    if (fast !== undefined) return reply.type("application/json; charset=utf-8").send(fast);
     const [list, usage] = await Promise.all([s.gameCheckpoints.list(project), s.gameCheckpoints.usage()]);
     return { checkpoints: list.slice(0, 200).map(cpView), bytes: usage.bytes, count: usage.checkpoints, limits: s.config.gameCheckpoints };
   });
