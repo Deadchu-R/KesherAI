@@ -823,9 +823,9 @@ The TLS set was the only approval the port really needed.
 | K54 | 2.5 | -; catalog stays TS | the personas file done; libraries (indexing jobs, D5); routes answered by the app |
 | K55 | 0 | - | courses are written through kesherd; model turns stay in the app |
 | K56 | 0 | - | the same store as K55; model turns, reading of files and pictures stay |
-| K57 | 2 | - | plan files done; week, next, progress, search need every course; settings (D3) |
+| K57 | 0 | - | plan files and the courses that sync changes are written through kesherd; week, next, progress, search stay in the app (see "Study courses") |
 | K58 | 4 | - | one owner (D2), programs (D5) |
-| K59 | 3.5 | TLS (Moodle) | the timers' files are written by kesherd; live quiz and the timers themselves in memory (D5) |
+| K59 | 3.5 | TLS (Moodle) | study plans' file written through kesherd; the timers' files are read by it and written by the app; live quiz and running timers in memory |
 | K60 | 2 | - | Moodle is read through the app's browser (D5), not over HTTPS by the app; settings (D3) |
 | K61 | 6 | TLS for downloads | running engines (D5) |
 | K62 | 5 | TLS for downloads | running engines (D5) |
