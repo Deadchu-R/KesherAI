@@ -119,8 +119,8 @@ function parseScalar(rest: string, more: string[]): string {
  * @returns The value, or undefined when the document has no such field.
  */
 export function yamlScalar(body: string, key: string): string | undefined {
-  const lines = body.split("\n");
-  const re = new RegExp(`^(\\s*)${key}:(?:[ \\t]+(.*))?$`);
+  const lines = body.split(/\r?\n/);
+  const re =new RegExp(`^(\\s*)${key}:(?:[ \\t]+(.*))?$`);
   for (let i = 0; i < lines.length; i++) {
     const m = re.exec(lines[i]!);
     if (!m) continue;
@@ -150,7 +150,7 @@ const scalarText = (v: string) => (/^[-+\w.]*$/.test(v) ? v : JSON.stringify(v))
 export function setProp(body: string, path: string, value: string, objRef?: string): string {
   const segs = path.split(".");
   if (segs.some((s) => !/^\w+$/.test(s)) || segs.includes("Array")) return body;
-  const lines = body.split("\n");
+  const lines = body.split(/\r?\n/);
   let from = 0, end = lines.length, parentIndent = -1;
   for (let s = 0; s < segs.length; s++) {
     let at = -1, m: RegExpExecArray | null = null;
@@ -199,8 +199,8 @@ export interface UnityMod {
  * @returns Its overrides.
  */
 export function modsOf(body: string): UnityMod[] {
-  const lines = body.split("\n");
-  const start = lines.findIndex((l) => /^\s*m_Modifications:\s*$/.test(l));
+  const lines = body.split(/\r?\n/);
+  const start =lines.findIndex((l) => /^\s*m_Modifications:\s*$/.test(l));
   if (start < 0) return [];
   const keyIndent = indentOf(lines[start]!);
   const items: string[][] = [];

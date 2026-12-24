@@ -96,6 +96,12 @@ test("a Unity scene's objects: names, parents, local position / rotation / scale
   assert.throws(() => readUnityScene("binary"), /Force Text/);
 });
 
+test("a scene with Windows line endings reads the same names and places", () => {
+  const o = readUnityScene(SCENE.replace(/\n/g, "\r\n"));
+  assert.deepEqual(o.map((x) => [x.id, x.name, x.parent]), [["101", "Crate", "0"]]);
+  assert.deepEqual(o[0]!.position, [2, 0, -1.5]);
+});
+
 test("looks: Unity's built-in meshes; placed models with their overridden place, and what hangs under them", () => {
   const o = readUnityScene(MORE);
   const by = new Map(o.map((x) => [x.name, x]));

@@ -11,6 +11,20 @@ test("YAML scalars as Unity writes them: plain, quoted with \\u escapes (Hebrew)
   assert.equal(yamlScalar("  m_x: 1\n", "m_text"), undefined);
 });
 
+test("CRLF text reads like LF: plain, quoted, folded and block values, and overrides", () => {
+  const crlf = (s: string) => s.replace(/\n/g, "\r\n");
+  assert.equal(yamlScalar(crlf("  m_Name: Crate\n  m_x: 1\n"), "m_Name"), "Crate");
+  assert.equal(yamlScalar(crlf("  m_text: \"Play\\nnow\"\n"), "m_text"), "Play\nnow");
+  assert.equal(yamlScalar(crlf("  m_text: 'It''s'\n"), "m_text"), "It's");
+  assert.equal(yamlScalar(crlf('  m_text: "A long\n    line\n\n    two"\n  m_x: 1\n'), "m_text"), "A long line\ntwo");
+  assert.equal(yamlScalar(crlf("  m_text: first\n    second\n  m_x: 1\n"), "m_text"), "first second");
+  assert.equal(yamlScalar(crlf("  m_text: |\n    one\n    two\n  m_x: 1\n"), "m_text"), "one\ntwo");
+  assert.equal(yamlScalar(crlf("  m_text: >\n    one\n    two\n  m_x: 1\n"), "m_text"), "one two");
+  const mods = modsOf(crlf("PrefabInstance:\n  m_Modification:\n    m_Modifications:\n    - target: {fileID: 4000}\n      propertyPath: m_Name\n      value: Hero\n      objectReference: {fileID: 0}\n"));
+  assert.deepEqual(mods.map((m) => [m.path, m.value]), [["m_Name", "Hero"]]);
+  assert.equal(yamlScalar(setProp(crlf("  m_Name: Old\n  m_x: 1\n"), "m_Name", "New"), "m_Name"), "New");
+});
+
 test("overrides applied to a document's text: an inline map's key, a whole field, an object reference, a nested block", () => {
   const body = "Thing:\n  m_LocalPosition: {x: 1, y: 2, z: 3}\n  m_Name: Old\n  m_text: \"long\n    text\"\n  m_Sprite: {fileID: 0}\n  m_FontData:\n    m_FontSize: 14\n  m_Children:\n  - {fileID: 5}\n";
   let b = setProp(body, "m_LocalPosition.y", "-7.5");
