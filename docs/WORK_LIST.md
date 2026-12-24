@@ -2,6 +2,8 @@
 
 Full backlog: see the 'Backlog' sections at the end. Categories: one numbered list, in "Order of work by whole categories".
 
+- ✅ X-25 Installer watchdog (24.12 check, nothing new built): already in the code. Installer exit is detected (`installer-exited` in apps/desktop server-child/server-host; `install-watch.ts`), a failed install shows the error with Retry in Hebrew/English (core `updates.ts` `installFailed`), the "is being installed" lock is freed after the grace (`installLocked`, 2 min after exit; 10 min full), and a process mutex file exists (`install-lock.ts`, tests in `install-lock.test.ts`). ⬜ Left: a real failing update on the PC.
+
 The running list of what is being worked on, what is next and what waits on Roee. Claude keeps it up to date after
 every task (and tells Roee in the chat what changed). Status: ✅ done · 🔨 in progress · ⬜ next · 👤 waits on Roee.
 Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [RESEARCH_LOG.md](RESEARCH_LOG.md).
