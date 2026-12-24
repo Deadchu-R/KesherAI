@@ -121,12 +121,20 @@ pub const SOURCE_QUERY: [&str; 2] = ["query", r"HKCU\Software\Epic Games\Unreal 
 
 /// `name REG_SZ value` on an indented line.
 fn reg_value(line: &str) -> Option<(&str, &str)> {
-    if !line.starts_with(char::is_whitespace) {
+    let body = line.strip_prefix(js_whitespace)?.trim_start_matches(js_whitespace);
+    let (name, rest) = body.split_once(js_whitespace)?;
+    let value = rest.trim_start_matches(js_whitespace).strip_prefix("REG_SZ")?.strip_prefix(js_whitespace)?;
+    let path = value.trim_start_matches(js_whitespace);
+    let line_end = ['\r', '\n', '\u{2028}', '\u{2029}'];
+    // The registry regex needs at least one character after the separator, even for an empty path.
+    if value.is_empty() || path.contains(line_end) || (path.is_empty() && value.ends_with(line_end)) {
         return None;
     }
-    let (name, rest) = line.trim_start().split_once(char::is_whitespace)?;
-    let value = rest.trim_start().strip_prefix("REG_SZ")?;
-    (value.starts_with(char::is_whitespace) && !value.trim().is_empty()).then(|| (name, value.trim()))
+    Some((name, path.trim_end_matches(js_whitespace)))
+}
+
+fn js_whitespace(c: char) -> bool {
+    c == '\u{feff}' || (c.is_whitespace() && c != '\u{0085}')
 }
 
 /// The engines in the answer of [`REGISTERED_QUERY`].
@@ -135,7 +143,7 @@ pub fn registered_engines(out: &str) -> Vec<Engine> {
     let mut engines = Vec::new();
     for line in out.lines() {
         if let Some(at) = line.to_ascii_lowercase().rfind(r"\unreal engine\") {
-            let tail = line[at + 15..].trim_end();
+            let tail = line[at + 15..].trim_end_matches(js_whitespace);
             if dotted(tail) {
                 version = tail.to_string();
             }
@@ -280,6 +288,9 @@ pub fn read_project(folder: &Path) -> Result<Project, String> {
     let file = file.filter(|f| f.exists()).ok_or("No Unreal project (.uproject) in that folder.")?;
     let text = read_text(&file)?;
     let j = Value::parse(without_bom(&text)).ok_or("The .uproject is not valid JSON.")?;
+    if j == Value::Null {
+        return Err("The .uproject contains null.".into());
+    }
     let engine = j.get("EngineAssociation").map_or(String::new(), |e| match e {
         Value::Null => String::new(),
         e => e.as_str().map_or_else(|| normal(e).write(), str::to_string),
@@ -518,6 +529,9 @@ pub fn keep_editor_plugins_out_of_game(folder: &Path) -> Result<String, String> 
 pub fn enable_bridge_in_project(folder: &Path, engine: Option<&str>) -> Result<String, String> {
     let found = read_project(folder)?;
     let mut project = open_uproject(&found.file)?;
+    if !matches!(project.json, Value::Obj(_) | Value::Arr(_)) {
+        return Err("The .uproject cannot store a Plugins list.".into());
+    }
     match project.plugins.iter_mut().find(|p| text_of(p, "Name") == "KesherAIBridge") {
         Some(p) if p.get("Enabled") == Some(&Value::Bool(true)) => return Ok(String::new()),
         Some(p) => set(p, "Enabled", Value::Bool(true)),
@@ -630,7 +644,7 @@ pub fn unreal_support(version: &str) -> (bool, bool) {
 
 /// A plugin version's release and the engine an AI-converted copy was made for.
 pub fn split_plugin_version(version: &str) -> (String, Option<String>) {
-    let s = version.trim_start();
+    let s = version.trim_start_matches(js_whitespace);
     let s = s.strip_prefix(['v', 'V']).unwrap_or(s);
     let mut end = 0;
     for part in s.split('.') {
@@ -644,9 +658,11 @@ pub fn split_plugin_version(version: &str) -> (String, Option<String>) {
         }
     }
     let converted = s[end..].get(..3).filter(|p| p.eq_ignore_ascii_case("-ue")).and_then(|_| {
-        let v = &s[end + 3..];
-        let found = major_minor(v).filter(|_| v.starts_with(|c: char| c.is_ascii_digit()));
-        found.map(|(a, b)| format!("{a}.{b}"))
+        let version = &s[end + 3..];
+        let (major, rest) = version.split_once('.')?;
+        let minor = rest.split(|c: char| !c.is_ascii_digit()).next()?;
+        let prefix = &version[..major.len() + 1 + minor.len()];
+        dotted(prefix).then(|| prefix.to_string())
     });
     (s[..end].to_string(), converted)
 }
@@ -719,7 +735,7 @@ fn find_uplugins(dir: &Path, depth: u32, out: &mut Vec<PathBuf>) {
 /// Reads one `.uplugin`.
 pub fn read_plugin(file: &Path, place: &'static str) -> Option<Plugin> {
     let text = read_text(file).ok()?;
-    let j = Value::parse(without_bom(&text))?;
+    let j = Value::parse(without_bom(&text)).filter(|j| *j != Value::Null)?;
     let text = |key: &str| {
         let v = j.get(key)?;
         crate::engines::js::truthy(v).then(|| v.as_str().map_or_else(|| normal(v).write(), str::to_string))
