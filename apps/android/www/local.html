@@ -7,6 +7,8 @@
   <script src="vendor/address.js"></script>
   <script src="vendor/phone-model.js"></script>
   <script src="vendor/providers.js"></script>
+  <script src="vendor/path.js"></script>
+  <script src="connect-why.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#121213" />
   <title>KesherAI · On this phone</title>
@@ -227,17 +229,8 @@
   }
   /* Each change may be in either language: room for its bullet on both sides. */
   #updChanges { padding-inline: 18px; }
-  .home-hi { margin: 4px 0 12px; font-size: 24px; font-weight: 500; }
-  .pc-note { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--panel); border: 1px solid var(--border); margin-bottom: 14px; font-size: 13px; color: #c9c9ce; }
-  .pc-note button { min-height: 36px; font-size: 13px; padding: 0 12px; }
-  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 6px 0 16px; }
-  .tile { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; height: 76px; border-radius: 14px; background: var(--panel); border: 1px solid var(--border); font-size: 13px; padding: 0; }
-  .tile .i { font-size: 20px; color: #c9c9ce; display: grid; place-items: center; }
   .lbl { font-size: 13px; color: var(--muted); margin: 6px 0; display: flex; justify-content: space-between; }
   .rec { display: flex; align-items: center; min-height: 48px; padding: 0 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); font-size: 15px; margin-bottom: 8px; color: var(--text); text-decoration: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; width: 100%; text-align: start; }
-  .home-compose { display: flex; gap: 8px; align-items: flex-end; margin: 8px 0 4px; }
-  .home-compose textarea { flex: 1; min-height: 48px; max-height: 140px; border-radius: 22px; border: 1px solid #2f2f35; background: var(--panel); padding: 12px 16px; font-size: 16px; resize: none; }
-  .home-compose button { width: 48px; min-height: 48px; border-radius: 24px; padding: 0; }
   .tag { font-size: 11px; padding: 2px 8px; border-radius: 10px; background: #1f2a24; color: #7fd6a4; white-space: nowrap; margin-inline-start: auto; }
   .tag.pc { background: #2a2520; color: #f0b37e; }
   .switch-row { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; padding: 8px 14px; border-radius: 12px; background: var(--panel); border: 1px solid var(--border); margin-bottom: 8px; }
@@ -281,6 +274,7 @@
   .about-name input { min-height: 44px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel-2); color: var(--text); padding: 0 12px; font: inherit; font-size: 15px; }
   .about-sub { margin: 0 0 6px; font-size: 14px; color: var(--muted); }
   body.has-tabs main { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+  .new-chat { display: block; width: 100%; margin: 0 0 10px; }
 </style>
 <link rel="stylesheet" href="phone-shell.css" />
 </head>
@@ -301,7 +295,6 @@
   </header>
 
   <main id="homeView" hidden>
-    <h2 class="home-hi" id="homeHi"></h2>
     <!-- A new version of the app (the same updates as the connect screen, here for phone-only use). -->
     <section class="upd" id="phoneUpdate" hidden aria-live="polite">
       <strong id="updTitle"></strong>
@@ -313,19 +306,7 @@
       <div class="upd-bar" id="updBarWrap" hidden><span id="updBar"></span></div>
       <p class="upd-msg" id="updMsg"></p>
     </section>
-    <div class="pc-note" id="pcNote" hidden>
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#f0b37e" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-      <span style="flex: 1" data-he="המחשב לא מחובר. הכול כאן עובד בטלפון; סריקות ומודלים גדולים צריכים את המחשב." data-en="The computer is not connected. Everything here works on the phone; scans and big models need the computer.">המחשב לא מחובר. הכול כאן עובד בטלפון; סריקות ומודלים גדולים צריכים את המחשב.</span>
-      <button type="button" id="pcConnect" data-he="התחבר" data-en="Connect">התחבר</button>
-    </div>
-    <div class="lbl"><span data-he="בטלפון, גם בלי אינטרנט" data-en="On the phone, even offline">בטלפון, גם בלי אינטרנט</span></div>
-    <div class="tiles" id="tiles"></div>
-    <div class="lbl"><span data-he="אחרונים בטלפון" data-en="Recent on the phone">אחרונים בטלפון</span></div>
-    <div id="homeRecent"></div>
-    <form class="home-compose" id="homeCompose">
-      <textarea id="homeInput" rows="1" aria-label="Message" data-ph-he="כתוב הודעה…" data-ph-en="Write a message…" placeholder="כתוב הודעה…"></textarea>
-      <button type="submit" class="primary" aria-label="Send">↑</button>
-    </form>
+    <div id="homeBody"></div>
   </main>
 
   <main id="moreView" hidden></main>
@@ -349,6 +330,7 @@
       <button type="button" data-f="net" data-he="דרך האינטרנט" data-en="Online">דרך האינטרנט</button>
       <button type="button" data-f="pc" data-he="במחשב" data-en="Computer">במחשב</button>
     </div>
+    <button type="button" class="primary new-chat" id="chatsNew" data-he="+ צ׳אט חדש" data-en="+ New chat">+ צ׳אט חדש</button>
     <div id="chatList"></div>
   </main>
 
@@ -484,6 +466,7 @@
 
 <script type="module">
 
+  import { renderHome } from "./phone-home.js";
   import { renderMore } from "./phone-more.js";
   const $ = (id) => document.getElementById(id);
   const lang = localStorage.getItem("lang") || (navigator.language.startsWith("he") ? "he" : "en");
@@ -711,7 +694,7 @@
     $("back").hidden = name === "chatView";
     $("homeBtn").style.display = "";
     $("whereBar").hidden = name === "chatView";
-    $("headPill").hidden = true;
+    showPill(name);
     document.querySelectorAll("#appTabs [data-go]").forEach((b) => (b.dataset.go === go ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   }
   /** One part (a category of the models page): its own screen. */
@@ -736,17 +719,30 @@
     });
     showPage("moreView", T("עוד", "More"));
   }
+  /** The pill in the top bar belongs to the page that set it: shown only while that page is. */
+  const pills = {};
+  function setPill(page, text, kind) {
+    pills[page] = { text, kind };
+    if (!$(page).hidden) showPill(page);
+  }
+  function showPill(page) {
+    const p = pills[page];
+    $("headPill").hidden = !p?.text;
+    if (!p) return;
+    $("headPill").textContent = p.text;
+    $("headPill").className = `pill head-pill ${p.kind}`;
+  }
   function drawHome() {
-    const on = partsOn();
-    const h = new Date().getHours();
-    $("homeHi").textContent = h < 5 ? T("לילה טוב", "Good night") : h < 12 ? T("בוקר טוב", "Good morning") : h < 18 ? T("צהריים טובים", "Good afternoon") : T("ערב טוב", "Good evening");
-    const myName = localStorage.getItem("kesherai-user-name");
-    if (myName) $("homeHi").textContent += `, ${myName}`;
-    const tiles = [...PARTS.filter((x) => on[x.id]), { id: "models", icon: "🧠", name: T("מודלים", "Models"), tab: "chat" }];
-    $("tiles").replaceChildren(...tiles.map((x) => { const b = document.createElement("button"); b.type = "button"; b.className = "tile"; b.innerHTML = '<span class="i" aria-hidden="true"></span><span></span>'; lineIcon(b.firstChild, x.icon); b.lastChild.textContent = x.name; b.onclick = () => openPart(x.tab); return b; }));
-    const recent = allChats().slice(0, 3);
-    $("homeRecent").replaceChildren(...(recent.length ? recent.map((c) => { const a = document.createElement("a"); a.className = "rec"; a.dir = "auto"; a.href = `local.html?c=${encodeURIComponent(c.id)}`; a.textContent = c.title || c.name || T("צ׳אט", "Chat"); return a; }) : [Object.assign(document.createElement("p"), { className: "muted", textContent: T("עוד אין צ׳אטים בטלפון. כתבי הודעה למטה.", "No chats on the phone yet. Write a message below.") })]));
-    $("pcNote").hidden = !!sessionStorage.getItem("kesherai-pc-ok");
+    renderHome($("homeBody"), {
+      T, he, getJson, postJson, parts: partsOn(),
+      nano: async () => (await nanoStatus()) === "ready",
+      pill: (text, kind) => setPill("homeView", text, kind),
+      open: (screen) => {
+        if (screen !== "translate") return openPart(screen);
+        openPart("voice");
+        setTimeout(() => $("translateBox")?.scrollIntoView({ block: "start" }), 100);
+      },
+    });
   }
   function drawTools() {
     const on = partsOn();
@@ -1015,6 +1011,7 @@
     void syncNanoUse();
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void syncNanoUse(); });
   }, 0);
+  $("chatsNew").onclick = () => (location.href = "local.html?new=1");
   $("setComputers").onclick = () => (location.href = "index.html?switch=1");
   /** Writes a line to the phone log (phone-log.js); never the user's words. */
   const plog = (tag, msg) => { try { window.kesherLog?.add(tag, msg); } catch { /* no log */ } };
@@ -1043,17 +1040,8 @@
   // "On the computer": the saved computer, or the screen for connecting one (it never closes the app on failure).
   $("whereComputer").onclick = () => (location.href = localStorage.getItem("kesherai-server") ? "index.html" : "index.html?switch=1");
   $("whereCloud").onclick = () => (location.href = "cloud.html");
-  $("pcConnect").onclick = () => (location.href = "index.html?switch=1");
   // Home, from every screen (top bar).
   $("homeBtn").onclick = () => { if (!$("chatView").hidden) history.replaceState(null, "", "local.html"); drawHome(); showPage("homeView"); };
-  $("homeCompose").onsubmit = (e) => {
-    e.preventDefault();
-    const text = $("homeInput").value.trim();
-    if (!text) return;
-    // A new chat with the last model; the message waits in its box (one tap sends it).
-    sessionStorage.setItem("kesherai-shared-text", text);
-    location.href = "local.html?new=1";
-  };
   // The bottom bar: press, slide (the button under the finger lights up, with a small buzz), lift to choose.
   {
     const bar = $("appTabs");
@@ -1303,7 +1291,7 @@
    * phone). Rules cannot translate, so with no model it says so. Prompt and checks: packages/shared/src/phone-model.ts.
    */
   function translateBlock() {
-    const box = Object.assign(document.createElement("div"), { className: "voice-note" });
+    const box = Object.assign(document.createElement("div"), { className: "voice-note", id: "translateBox" });
     const h = Object.assign(document.createElement("strong"), { textContent: T("תרגום", "Translate") });
     const intro = Object.assign(document.createElement("p"), { className: "status", textContent: T("מדביקים הודעה או התראה, ומתרגמים בטלפון עצמו: עברית לאנגלית ואנגלית לעברית. הטקסט לא יוצא מהטלפון.", "Paste a message or notification and translate it on the phone itself: Hebrew to English, or English to Hebrew. The text never leaves the phone.") });
     const text = Object.assign(document.createElement("textarea"), { rows: 3, placeholder: T("הטקסט לתרגום", "Text to translate"), maxLength: PM?.TRANSLATE_CHARS ?? 2000 });

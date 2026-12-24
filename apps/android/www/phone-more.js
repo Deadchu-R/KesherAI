@@ -1,4 +1,4 @@
-/* global window, document, localStorage, location */
+/* global window, localStorage, location */
 // The More tab (design board PhoneRedesignMore): the computers, this phone's settings, and the way to every screen the
 // old bottom bar and top bar led to.
 import { el, hmRow, computers, probe } from "./phone-pc.js";

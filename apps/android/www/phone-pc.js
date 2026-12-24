@@ -1,4 +1,4 @@
-/* global document, localStorage */
+/* global document, localStorage, setTimeout, clearTimeout */
 // Shared by the Home and More tabs: small DOM helpers and which saved computer answers.
 
 /** Makes an element with attributes and children (false and undefined children are skipped). */
