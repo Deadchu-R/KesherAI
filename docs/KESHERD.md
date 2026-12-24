@@ -416,6 +416,13 @@ answers on anything but a 200. What only the app knows goes in the request (D4).
 - **A prefab of a project** (K99, `GET /api/project-assets/prefab`, in `port/unity_scene.rs`): the scene reader, after
   the app's path checks.
 
+## Work moved into kesherd: the record lists (24.12, Rust 16)
+Read-only, asked only while `kesherd.enabled` is on, after the app's own checks; the app answers on anything but a 200.
+Identity test: `packages/core/src/kesherd-port-records.test.ts` (with `KESHERD_BIN`).
+- **A game project's checkpoints** (K146, `GET /api/games/checkpoints`, `port/game_checkpoints.rs`): kesherd reads
+  `index.json` of the store and cuts each entry to what the list shows; the app filters by project, orders, takes 200
+  and adds the limits. An index not written as the app writes it is declined.
+
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
 1 s up to 60 s), given up on after a crash loop, left alone after a clean exit. `/v1/status` then shows its real

@@ -1,0 +1,93 @@
+/** The identity check of the record lists kesherd reads for the app (game checkpoints, and the ones below). */
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test, type TestContext } from "node:test";
+import Fastify, { type FastifyInstance } from "fastify";
+import { GameCheckpoints } from "./game-checkpoints.js";
+import { askKesherdFor } from "./kesherd-port.js";
+import { gamesRoutes } from "./routes/games.js";
+import type { KesherServices } from "./services.js";
+import { UnityCli } from "./unity-cli.js";
+import { UnrealBridge } from "./unreal-bridge.js";
+
+const TOKEN = "test-token-0123456789";
+/** Against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). */
+const skip = !process.env.KESHERD_BIN;
+
+/** A data folder, a running kesherd, and apps over the same files. */
+async function setup(t: TestContext) {
+  const dir = await mkdtemp(join(tmpdir(), "kesherd-records "));
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as { port: number };
+  server.close();
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN }, stdio: "ignore" });
+  const apps: FastifyInstance[] = [];
+  t.after(async () => {
+    child.kill();
+    for (const app of apps) await app.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  const url = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 100; i++) {
+    if (await fetch(`${url}/v1/health`, { headers: { authorization: `Bearer ${TOKEN}` } }).then((r) => r.ok, () => false)) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  /** Settings for an app that does not ask kesherd (`false`), or asks this one. */
+  const kesherd = (enabled: boolean) => ({ config: { kesherd: { enabled } }, kesherd: { target: () => ({ url, token: TOKEN }) } });
+  const app = () => {
+    const a = Fastify();
+    apps.push(a);
+    return a;
+  };
+  return { dir, app, kesherd };
+}
+
+/** What both apps answer to the same requests. */
+async function same(here: FastifyInstance, there: FastifyInstance, ...urls: string[]): Promise<void> {
+  for (const url of urls) {
+    const a = await here.inject({ url });
+    const b = await there.inject({ url });
+    assert.equal(a.statusCode, 200, `${url}: ${a.body}`);
+    assert.equal(b.statusCode, 200, `${url}: ${b.body}`);
+    assert.equal(b.body, a.body, url);
+  }
+}
+
+/** Writes made-up files, with their folders. */
+async function files(root: string, list: Record<string, string>): Promise<void> {
+  for (const [name, text] of Object.entries(list)) {
+    await mkdir(dirname(join(root, name)), { recursive: true });
+    await writeFile(join(root, name), text);
+  }
+}
+
+test("a game project's checkpoints: kesherd's answer equals the app's", { skip }, async (t) => {
+  const { dir, app, kesherd } = await setup(t);
+  const project = join(dir, "Game משחק É");
+  await files(project, { "Assets/Door.cs": "class Door {}\n", "ProjectSettings/x": "" });
+  const folder = join(dir, "heavy", "game-checkpoints");
+  const store = new GameCheckpoints(() => folder, () => ({ days: 30, maxMB: 4096 }));
+  const services = (on: boolean) => {
+    const config = { ...kesherd(on).config, unity: { projects: [project] }, gameCheckpoints: { days: 30, maxMB: 4096 } };
+    const unity = new UnityCli(config.unity, async () => undefined, async () => ({ code: 1, stdout: "", stderr: "" }), join(dir, "data", "unity"));
+    return { ...kesherd(on), config, unity, unreal: new UnrealBridge(join(dir, "data", "unreal")), paths: { root: dir }, gameCheckpoints: store, saveConfig: async () => undefined, godot: { status: () => ({ connected: false, latest: "" }) }, notifier: { send: async () => [] } } as unknown as KesherServices;
+  };
+  const here = app();
+  const there = app();
+  await gamesRoutes(here, services(false));
+  await gamesRoutes(there, services(true));
+  const one = `/api/games/checkpoints?engine=unity&project=${encodeURIComponent(project)}`;
+  await same(here, there, "/api/games/checkpoints", one);
+  await store.beforeSave("unity", project, "source", "Save Assets/Door.cs", [join(project, "Assets", "Door.cs")]);
+  await store.beforeSave("unity", project, "chat", "Make Window.cs", [join(project, "Assets", "Door.cs"), join(project, "Assets", "Window.cs")]);
+  await same(here, there, "/api/games/checkpoints", one);
+  const ask = () => askKesherdFor("/api/games/checkpoints", services(true), { "x-kesher-folder": folder });
+  assert.ok(await ask(), "kesherd reads the index");
+  await writeFile(join(folder, "index.json"), '[{"id":1}]');
+  assert.equal(await ask(), undefined, "an unusual index is left to the app");
+});
