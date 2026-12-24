@@ -80,17 +80,23 @@ const LAUNCH_MS = 30_000;
  * @param start - `spawn` (a fake in tests).
  * @param shell - cmd.exe's path.
  * @param args - Its command line.
- * @param opts - The job's folder and environment.
+ * @param opts - The job's folder, environment and log (named in the error below).
  * @returns The job's process id; undefined when PowerShell could not start it (nothing runs then).
  * @throws Error when it cannot be told whether the job started (starting it again could run it twice).
  */
-function launchHidden(start: typeof spawn, shell: string, args: string, opts: { cwd?: string; env: NodeJS.ProcessEnv }): Promise<number | undefined> {
+function launchHidden(start: typeof spawn, shell: string, args: string, opts: { cwd?: string; env: NodeJS.ProcessEnv; log: string }): Promise<number | undefined> {
   return new Promise((resolve, reject) => {
     const env = { ...opts.env, KESHER_JOB_SHELL: shell, KESHER_JOB_ARGS: args, ...(opts.env.PSModulePath ? { KESHER_JOB_PSMODULEPATH: opts.env.PSModulePath } : {}) };
-    const child = start("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", WIN_LAUNCH], { cwd: opts.cwd, env, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = start("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", WIN_LAUNCH], { cwd: opts.cwd, env, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+    } catch {
+      // Windows throws at once, with no "error" event, when a policy or an antivirus blocks PowerShell.
+      return resolve(undefined);
+    }
     let out = "";
     let settled = false;
-    const unsure = () => new Error("Windows did not say whether the job started. Look at the job's log before running it again.");
+    const unsure = () => new Error("Windows did not say whether the job started. Look at its log before running it again: " + opts.log);
     const settle = (how: () => void) => {
       if (settled) return;
       settled = true;
@@ -185,11 +191,12 @@ export class JobStore {
         // "call": without it, cmd never comes back from a .bat to write the exit marker.
         const line = `${/\.(bat|cmd)$/i.test(file) ? "call " : ""}${[file, ...args].map((a) => `"${a}"`).join(" ")}`;
         // cmd runs the job with its output appended to the log by cmd itself, then writes the exit marker (/v:on:
-        // !ERRORLEVEL! is read after the job). A log handle passed from Node only got the batch file's own lines:
+        // !ERRORLEVEL! is read after the job; "< nul": a batch file's "pause" must not wait for a key in a console nobody
+        // sees). A log handle passed from Node only got the batch file's own lines:
         // the programs it started (Unreal's AutomationTool) wrote to the detached job's own hidden console instead.
         const shell = process.env.ComSpec ?? "cmd.exe";
-        const cmd = ["/d", "/v:on", "/s", "/c", `"${line} >> "${log}" 2>&1 & echo __KESHER_EXIT__ !ERRORLEVEL! >> "${log}""`];
-        pid = await launchHidden(start, shell, cmd.join(" "), { cwd: opts.cwd, env });
+        const cmd = ["/d", "/v:on", "/s", "/c", `"${line} < nul >> "${log}" 2>&1 & echo __KESHER_EXIT__ !ERRORLEVEL! >> "${log}""`];
+        pid = await launchHidden(start, shell, cmd.join(" "), { cwd: opts.cwd, env, log });
         if (pid === undefined) {
           const child = start(shell, cmd, { cwd: opts.cwd, env, detached: true, windowsHide: true, windowsVerbatimArguments: true, stdio: "ignore" });
           child.unref();
