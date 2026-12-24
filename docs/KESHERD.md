@@ -584,6 +584,11 @@ The same pattern: `GET`, `POST` and `DELETE /store/{doc,sheet,deck,page}/:id` (`
 by the app. Off the setting, the app writes under the same lock (a synced temporary file, renamed over). Staying in the
 app: bringing the old pages into documents at start. Test: `packages/core/src/kesherd-items.test.ts` (with `KESHERD_BIN`).
 
+### Idea sessions (K52)
+`GET`, `POST` and `DELETE /store/idea/:id` (`port/item_store.rs`): every save and delete of `Ideas`, in the order asked.
+The session is still made in the app (live progress and the running analysis stay in memory); a session over 1 MB is
+written by the app. The journal has its own state in memory and stays in the app. Test: `kesherd-items.test.ts`.
+
 ### The task inbox: reads only
 `port/task_inbox.rs` reads `task-inbox.json` and never writes it: `GET /store/task-inbox/tasks` (as saved, without
 `diff` and `researchReport`), `/store/task-inbox/tasks/:id` (one, whole) and `/store/task-inbox/log-lines`
@@ -708,7 +713,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K49 | 0.5 | - | built: the reads and writes of docs, sheets, decks and pages (D2); export, the writing requests and imports stay |
 | K50 | 0 | - | built: canvas writes and design records (D2); the Design page's writes and publishing stay |
 | K51 | 2 | - (zip avoidable) | - |
-| K52 | 3 | - | live idea sessions, capture timers and journal state in memory (D5); speech is a program |
+| K52 | 2 | - | idea session writes built (D2); live analyses, capture timers and journal state in memory (D5); speech is a program |
 | K53 | 0.5 | - | saved prompts and memory done; knowledge: indexing jobs (D5); routes answered by the app |
 | K54 | 2.5 | -; catalog stays TS | the personas file done; libraries (indexing jobs, D5); routes answered by the app |
 | K55 | 6 | - | courses held in memory around model turns, files over 1 MB (D5) |
@@ -890,7 +895,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K49 | docs, pages, sheets and decks routes (built: the list and one-item GETs, the stores' writes; export, the writing requests and imports stay in TypeScript) | M | 4 | Claude | port/docs.rs | routes/docs.ts, routes/pages.ts, routes/sheets.ts, routes/decks.ts | HTTP replay: status, body, files | K30 |
 | K50 | canvas, design and design proposal routes (built: canvas reads and writes, design records; the Design page, renders and publishing stay in TypeScript) | S | 3 | Claude | port/canvas.rs | routes/canvas.ts, routes/design.ts, routes/design-proposals.ts; design-proposals-light.ts | HTTP replay: status, body, files | K30 |
 | K51 | Word import and document import routes (zip) (waits for a crate) | S | 2 | GhostCLI/Codex | port/docx.rs | routes/docx.ts, routes/imports.ts | HTTP replay: status, body, files | K30 |
-| K52 | journal and ideas routes | M | 4 | Claude | port/journal.rs | routes/journal.ts, routes/ideas.ts; ideas.ts | HTTP replay: status, body, files; speech and ffmpeg through a fake program | K30 |
+| K52 | journal and ideas routes (part built: the idea list, the idea session writes) | M | 4 | Claude | port/journal.rs | routes/journal.ts, routes/ideas.ts; ideas.ts | HTTP replay: status, body, files; speech and ffmpeg through a fake program | K30 |
 | K53 | memory, knowledge, bank, skills and prompts routes (part built: the saved prompts' and memory's stores) | S | 3 | Claude | port/memory.rs | routes/memory.ts, routes/knowledge.ts, routes/bank.ts, routes/skills.ts, routes/prompts.ts; asset-bank.ts | HTTP replay: status, body, files | K30 |
 | K54 | personas, libraries and library catalog routes (local parts) (part built: the personas' store) | M | 4 | Claude | port/personas.rs | routes/personas.ts, routes/libraries.ts, routes/library-store.ts; persona-import.ts, persona-research.ts | HTTP replay: status, body, files; catalog download stays in TypeScript | K30 |
 

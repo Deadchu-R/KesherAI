@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { Ideas } from "../ideas.js";
 import { IdeaAudio, type AudioPolicy } from "../ideas-audio.js";
 import { modelTurnFor } from "../model-turn.js";
-import { askKesherdFor } from "../kesherd-port.js";
+import { askKesherdFor, kesherdStoreSource } from "../kesherd-port.js";
 import type { IdeaSession } from "@kesher/shared";
 import { toWav, transcribeWith } from "../speech-tools.js";
 import { ensureFfmpeg } from "../ffmpeg.js";
@@ -86,6 +86,8 @@ export async function ideasRoutes(app: FastifyInstance, s: KesherServices): Prom
       return (await s.taskInbox.add(task)).id;
     },
   });
+  // kesherd writes the session files when it is on (docs/KESHERD.md, "D2").
+  ideas.useKesherd(kesherdStoreSource(s));
 
   // Old and surplus recordings go at start and then every hour (a session's own delete removes its recording at once).
   void ideas.cleanupAudio().catch(() => undefined);

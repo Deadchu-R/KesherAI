@@ -1,9 +1,10 @@
 import { looksLikeGarbage, trimLoops } from "./lang-detect.js";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
-import { replaceFile } from "./replace-file.js";
+import { mkdir, readFile, readdir, rm } from "node:fs/promises";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { OwnedFile } from "./owned-file.js";
 import { audioUntil, type AudioPolicy, type IdeaAudio } from "./ideas-audio.js";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { CHALLENGE_PROMPT, CREATIVE_PROMPT, IDEAS_PROMPT, SUMMARY_PROMPT, TRIED_PROMPT, fallbackDirections, splitTranscript, cleanIdeas, editIdea, ideaNote, ideaQuery, ideaTask, jsonIn, mergeIdeas, mostlyHebrew, researchPrompt, sessionMatches, splitIdea, peekIdeas, isKept, type Idea, type IdeaFound, type IdeaProgress, type IdeaSession } from "@kesher/shared";
 
 /** What the ideas need from the rest of KesherAI (fakes in the tests). */
@@ -60,6 +61,9 @@ export class Ideas {
   private live = new Map<string, IdeaProgress>();
   /** How many seconds reading one second of speech took last time (a guess for the first time: 0.25). */
   private speed = 0.25;
+  private kesherd?: () => KesherdPortOptions | undefined;
+  /** Saves and deletes, in the order they were asked. */
+  private writes: Promise<unknown> = Promise.resolve();
 
   /**
    * @param dir - Where sessions are kept.
@@ -69,6 +73,26 @@ export class Ideas {
     private readonly dir: string,
     private readonly deps: IdeasDeps,
   ) {}
+
+  /**
+   * With `kesherd.enabled` on and kesherd running, kesherd writes the session files (docs/KESHERD.md, "D2").
+   *
+   * @param kesherd - Whether and where kesherd runs, asked at each write. Only for the data folder's `ideas`.
+   */
+  useKesherd(kesherd: () => KesherdPortOptions | undefined): void {
+    this.kesherd = kesherd;
+  }
+
+  /** One session's file as a store kesherd can own. */
+  private owned(id: string): OwnedFile {
+    return new OwnedFile(this.file(id), `idea/${id}`, this.kesherd, dirname(this.dir));
+  }
+
+  private inTurn(run: () => Promise<void>): Promise<void> {
+    const next = this.writes.then(run);
+    this.writes = next.catch(() => undefined);
+    return next;
+  }
 
   private file(id: string): string {
     if (!SID.test(id)) throw Object.assign(new Error("No such session."), { statusCode: 404 });
@@ -123,16 +147,15 @@ export class Ideas {
   }
 
   private async save(s: IdeaSession): Promise<void> {
-    await mkdir(this.dir, { recursive: true });
-    const tmp = `${this.file(s.id)}.${randomUUID()}.tmp`;
     const { progress: _live, recording: _rec, ...onDisk } = s;
-    await writeFile(tmp, JSON.stringify(onDisk, null, 1));
-    await replaceFile(tmp, this.file(s.id));
+    // The text is taken now: the caller may change `s` while an earlier save is still writing.
+    const text = JSON.stringify(onDisk, null, 1);
+    await this.inTurn(() => this.owned(s.id).update(() => ({ text, result: undefined })));
   }
 
   /** Deletes a session (its research chats stay). */
   async remove(id: string): Promise<void> {
-    await rm(this.file(id), { force: true });
+    await this.inTurn(() => this.owned(id).remove());
     await this.deps.audio?.remove(id);
   }
 

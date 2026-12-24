@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { DeckStore } from "./decks.js";
 import { DocStore } from "./docs.js";
+import { Ideas, type IdeasDeps } from "./ideas.js";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 import { Pages } from "./pages.js";
 import { SheetStore } from "./sheets.js";
@@ -57,7 +58,8 @@ async function run(data: string, options?: () => KesherdPortOptions) {
   const sheets = new SheetStore(join(data, "sheets"));
   const decks = new DeckStore(join(data, "decks"));
   const pages = new Pages(join(data, "pages"));
-  if (options) for (const s of [docs, sheets, decks, pages]) s.useKesherd(options);
+  const ideas = new Ideas(join(data, "ideas"), {} as IdeasDeps);
+  if (options) for (const s of [docs, sheets, decks, pages, ideas]) s.useKesherd(options);
   const answers: string[] = [];
   const say = async (p: Promise<unknown>) => answers.push(plain(await p.then((v) => JSON.stringify(v) ?? "ok", (e: Error & { statusCode?: number }) => `${e.statusCode} ${e.message}`)));
   const changes: number[] = [];
@@ -89,29 +91,36 @@ async function run(data: string, options?: () => KesherdPortOptions) {
   await say(pages.save({ id: "p2" }));
   await say(pages.remove("p2"));
   await say(pages.save({ id: "bad.id" }));
+  const idea = (id: string, title: string) => ({ id, title, kind: "idea", prompt: "p", verdict: "good", why: "", projects: [] });
+  await writeFile(join(data, "ideas", "i1.json"), JSON.stringify({ id: "i1", t: 1, seconds: 0, status: "done", transcript: "שלום", ideas: [idea("a", "A"), idea("b", "B"), idea("c", "C")] }));
+  await writeFile(join(data, "ideas", "i2.json"), JSON.stringify({ id: "i2", t: 2, seconds: 0, status: "done", ideas: [] }));
+  await say(ideas.edit("i1", "a", { title: "א 😀" }));
+  await Promise.all([say(ideas.removeIdea("i1", "b")), say(ideas.stopAll("i1"))]);
+  await say(ideas.remove("i2"));
+  await say(ideas.edit("none", "a", {}));
   // A damaged file is never written over.
   await writeFile(join(data, "docs", "damaged.json"), "{\"id\":");
   await say(docs.update("damaged", () => undefined).then(() => "written", () => "refused"));
 
   const files: Record<string, string> = {};
-  for (const folder of ["docs", "sheets", "decks", "pages"]) {
+  for (const folder of ["docs", "sheets", "decks", "pages", "ideas"]) {
     for (const name of await readdir(join(data, folder))) {
       const file = join(data, folder, name);
       files[plain(`${folder}/${name}`)] = plain(await readFile(file, "utf8"));
-      if (folder !== "pages" && name !== "damaged.json" && process.platform !== "win32") assert.equal((await stat(file)).mode & 0o777, 0o600, name);
+      if (folder !== "pages" && folder !== "ideas" && name !== "damaged.json" && process.platform !== "win32") assert.equal((await stat(file)).mode & 0o777, 0o600, name);
     }
   }
   return { answers, files, changes };
 }
 
-test("kesherd writes documents, sheets, decks and pages as the app does", { skip: !process.env.KESHERD_BIN }, async (t) => {
+test("kesherd writes documents, sheets, decks, pages and idea sessions as the app does", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const [theirs, ours] = [await folder(t), await folder(t)];
   const k = await kesherd(t);
   // The folders are the app's to make; kesherd takes over from the first write after.
-  for (const dir of [theirs, ours]) for (const f of ["docs", "sheets", "decks", "pages"]) await mkdir(join(dir, f));
+  for (const dir of [theirs, ours]) for (const f of ["docs", "sheets", "decks", "pages", "ideas"]) await mkdir(join(dir, f));
   const [a, b] = [await run(theirs, k.options), await run(ours)];
   assert.deepEqual(a, b);
-  for (const kind of ["doc", "sheet", "deck", "page"]) {
+  for (const kind of ["doc", "sheet", "deck", "page", "idea"]) {
     assert.ok(k.wrote.some((w) => w.startsWith(`POST /store/${kind}/`)), `${kind} writes`);
     assert.ok(k.wrote.some((w) => w.startsWith(`DELETE /store/${kind}/`)), `${kind} deletes`);
   }

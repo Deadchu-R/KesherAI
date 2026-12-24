@@ -1,5 +1,5 @@
 //! The writes of the stores with one file an item (docs/KESHERD.md, "D2"): `GET`, `POST` and `DELETE /store/<kind>/:id`
-//! for documents, sheets, decks and pages (K49). As `port/canvas.rs`: the app keeps every rule of an item and sends the
+//! for documents, sheets, decks and pages (K49) and idea sessions (K52). As `port/canvas.rs`: the app keeps every rule of an item and sends the
 //! new text; this writes or deletes `<folder>/<id>.json` under its lock (`port/store_file.rs`).
 
 use std::path::PathBuf;
@@ -21,6 +21,7 @@ const DOC: Kind = Kind { folder: "docs", max_id: 80, private: true };
 const SHEET: Kind = Kind { folder: "sheets", max_id: 80, private: true };
 const DECK: Kind = Kind { folder: "decks", max_id: 80, private: true };
 const PAGE: Kind = Kind { folder: "pages", max_id: 64, private: false };
+const IDEA: Kind = Kind { folder: "ideas", max_id: 64, private: false };
 
 macro_rules! routes {
     ($($kind:ident $pattern:literal),*) => {
@@ -32,7 +33,7 @@ macro_rules! routes {
     };
 }
 
-pub(super) static ROUTES: &[Route] = routes!(DOC "/store/doc/:id", SHEET "/store/sheet/:id", DECK "/store/deck/:id", PAGE "/store/page/:id");
+pub(super) static ROUTES: &[Route] = routes!(DOC "/store/doc/:id", SHEET "/store/sheet/:id", DECK "/store/deck/:id", PAGE "/store/page/:id", IDEA "/store/idea/:id");
 
 /// An item's file, for an id its store allows.
 fn file(kind: &Kind, req: &Request<'_>, host: &dyn Host) -> Option<PathBuf> {
@@ -59,7 +60,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let host = FakeHost { data: Some(dir.clone()), ..FakeHost::default() };
         let new = r#"{"was":null,"text":"{}"}"#;
-        for (pattern, folder, max) in [("/store/doc/:id", "docs", 80), ("/store/sheet/:id", "sheets", 80), ("/store/deck/:id", "decks", 80), ("/store/page/:id", "pages", 64)] {
+        for (pattern, folder, max) in [("/store/doc/:id", "docs", 80), ("/store/sheet/:id", "sheets", 80), ("/store/deck/:id", "decks", 80), ("/store/page/:id", "pages", 64), ("/store/idea/:id", "ideas", 64)] {
             assert_eq!(call(&host, "POST", pattern, "a", new).status, 503, "no folder: the app makes it");
             std::fs::create_dir_all(dir.join(folder)).unwrap();
             assert_eq!(call(&host, "POST", pattern, "a", new).status, 200);

@@ -143,6 +143,9 @@ type KesherdServices = Pick<KesherServices, "config" | "paths" | "kesherd">;
 
 const options = (s: KesherdServices): KesherdPortOptions => ({ enabled: true, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) });
 
+/** For a store kesherd can own (owned-file.ts): where kesherd is, asked at each write; undefined while it is off. */
+export const kesherdStoreSource = (s: KesherdServices): (() => KesherdPortOptions | undefined) => () => (s.config?.kesherd?.enabled === true ? options(s) : undefined);
+
 /** Sends a route's bytes from kesherd, when it gives them; undefined when the route must answer itself. */
 export type KesherdSend = (url: string, reply: FastifyReply, headers?: Record<string, string>) => Promise<FastifyReply | undefined>;
 
