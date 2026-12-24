@@ -46,6 +46,8 @@ fn a_request_names_no_program_or_path() {
         r#"{"kind":"system-voice","text":"","out":"x.wav"}"#,
         r#"{"kind":"voice-say","voice":"../x","text":"hi","lang":"he","parts":["hi"],"pauses":[0],"out":"x.wav"}"#,
         r#"{"kind":"voice-install","index":"https://evil.example"}"#,
+        r#"{"kind":"voice-install","engine":"../x"}"#,
+        r#"{"kind":"voice-install","engine":"f5","nvidia":"yes"}"#,
     ] {
         assert_eq!(refused(&app, bad), 400, "{bad}");
     }

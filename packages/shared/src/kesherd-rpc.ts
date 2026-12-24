@@ -348,8 +348,9 @@ export interface KesherdRunsCancel {
  * "download", "url", "root", "path", "sha256"?, "size"?} (the one kind that runs a program, the system's curl): an
  * https address of one of the app's catalogs, saved under one of the app's folders (engines, models, comfy-models,
  * heavy-models; only archives under engines). Or a voice run (whisper, voice-say, system-voice, voice-install): names
- * and data only, kesherd builds the command line, recordings and results are plain names in <data>/voice.
- * Content-Length up to 256 KiB, at most 256 folders, 4 runs at once (429).
+ * and data only, kesherd builds the command line, recordings and results are plain names in <data>/voice;
+ * voice-install takes {engine: "f5", nvidia} or nothing. Content-Length up to 256 KiB, at most 256 folders, 4 runs at
+ * once (429).
  */
 export interface KesherdRunsStart {
   run: number;
