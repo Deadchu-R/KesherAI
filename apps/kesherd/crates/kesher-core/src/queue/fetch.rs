@@ -151,6 +151,11 @@ fn get_once(t: &Target, stop: &Stop, range: Option<&str>) -> Result<Answer, Stri
     Err("too many redirects".into())
 }
 
+/// A file error in words the app sorts: a full disk reads `ENOSPC` on every system.
+fn disk(error: std::io::Error) -> String {
+    if error.kind() == std::io::ErrorKind::StorageFull { format!("ENOSPC: {error}") } else { error.to_string() }
+}
+
 fn status_error(status: u16) -> String {
     format!("HTTP {status}")
 }
@@ -216,13 +221,13 @@ fn one_stream(t: &Target, stop: &Stop, watch: &dyn Watch, pacer: &Mutex<Pacer>) 
     let mut options = File::options();
     options.create(true);
     if resumed { options.append(true) } else { options.write(true).truncate(true) };
-    let mut file = options.open(t.part).map_err(|e| e.to_string())?;
+    let mut file = options.open(t.part).map_err(disk)?;
     let mut written = start;
     wire.body(&response, &mut |piece| {
         if stop.stopped() {
             return Err("Stopped.".into());
         }
-        file.write_all(piece).map_err(|e| e.to_string())?;
+        file.write_all(piece).map_err(disk)?;
         written += piece.len() as u64;
         watch.count(piece.len() as u64);
         let wait = pacer.lock().map_or(Duration::ZERO, |mut p| p.delay(piece.len() as u64, watch.limit()));
@@ -233,7 +238,7 @@ fn one_stream(t: &Target, stop: &Stop, watch: &dyn Watch, pacer: &Mutex<Pacer>) 
     if total.is_some_and(|t| t != written) {
         return Err("network error: the connection closed early".into());
     }
-    file.sync_all().map_err(|e| e.to_string())
+    file.sync_all().map_err(disk)
 }
 
 /// One part: bytes `start` to `end`, both included, `done` of them on disk.
@@ -317,8 +322,8 @@ fn in_parts(t: &Target, stop: &Stop, watch: &dyn Watch, pacer: &Mutex<Pacer>) ->
         let Some(total) = probe(t, stop).filter(|n| *n >= t.parts_min) else { return Ok(false) };
         let parts = plan_parts(total, t.parts.min(8));
         // The saved parts first, then the file: a crash between leaves no full size empty file that looks finished.
-        save_parts(t.part, &parts).map_err(|e| e.to_string())?;
-        File::create(t.part).and_then(|f| f.set_len(total)).map_err(|e| e.to_string())?;
+        save_parts(t.part, &parts).map_err(disk)?;
+        File::create(t.part).and_then(|f| f.set_len(total)).map_err(disk)?;
         parts
     };
     let total: u64 = parts.last().map_or(0, |p| p.end + 1);
@@ -393,7 +398,7 @@ fn one_part(t: &Target, stop: &Stop, watch: &dyn Watch, pacer: &Mutex<Pacer>, p:
                 // Never more than the part's own bytes, even from a server that sends too much.
                 let have = done.load(Ordering::SeqCst);
                 let n = (length - have).min(piece.len() as u64);
-                file.write_all(&piece[..n as usize]).map_err(|e| e.to_string())?;
+                file.write_all(&piece[..n as usize]).map_err(disk)?;
                 done.fetch_add(n, Ordering::SeqCst);
                 watch.count(n);
                 let wait = pacer.lock().map_or(Duration::ZERO, |mut q| q.delay(n, watch.limit()));
@@ -411,7 +416,7 @@ fn one_part(t: &Target, stop: &Stop, watch: &dyn Watch, pacer: &Mutex<Pacer>, p:
             return Err("network error: the connection closed early".into());
         }
     }
-    file.sync_all().map_err(|e| e.to_string())
+    file.sync_all().map_err(disk)
 }
 
 /// The SHA-256 of a file, with the bytes read so far; `None` when stopped.
