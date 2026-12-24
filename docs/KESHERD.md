@@ -507,8 +507,8 @@ put an older text over a newer one.
    readable by their user only. **Courses stay in TypeScript:** a course is held in memory and changed around long model
    calls, and its file (lecture texts) is often over 1 MB, so they move with the model turn (D5).
 4. Docs, sheets, decks, pages, canvases (K49, K50): after D6, because open editors need the change events.
-5. The task queue (K10, K104): with D5, not before. **Reads done (23.12), writes not moved:** see "The task inbox:
-   reads only" below.
+5. The task queue (K10, K104): with D5, not before. **Reads done (23.12); the app's saves keep another writer's change
+   (24.12); kesherd does not write:** see "The task inbox: reads only" below.
 
 ### The task inbox: reads only
 `port/task_inbox.rs` reads `task-inbox.json` and never writes it: `GET /store/task-inbox/tasks` (as saved, without
@@ -518,13 +518,23 @@ declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHER
 - **Used by the app:** only the log lines, for the Logs page's "Task inbox runs" (it already read the file, not the
   runner's memory). The two task reads are not used: the runner's memory is newer than the file, and the list it answers
   also has places in line, asks and each executor's state, which are not in the file.
-- **Why no writes:** `TaskInbox` (`inbox-runner.ts`) reads the file once, keeps the queue in memory and writes the whole
-  file from that (`save`, over 140 calls). Another writer's change is lost at its next save even when both take
-  `<file>.lock`, because the runner never reads again (the first test there shows it). So one owner has to hold the
-  queue: first every change in the runner becomes one operation on a store (D3 step 2's shape), then the store moves and
-  the runner keeps no copy. A lock alone is not enough, and no lock was added.
-- **Seen on the way, not changed:** the runner takes a queue file it cannot read or parse for an empty queue, and its
-  next save writes over it (D2's stores copy such a file aside first).
+- **The app's writes (K10, 24.12):** every save of `TaskInbox` goes through `inbox-queue-store.ts`: under
+  `<file>.lock` it reads the file again, and when another writer changed it, puts that into the queue in memory
+  (`inbox-queue-merge.ts`, three-way against the text it last read or wrote) before it writes. Alone, the file is what
+  the queue in memory is, as before. Tests: `inbox-queue-store.test.ts`, `inbox-queue-merge.test.ts` and
+  `kesherd-inbox.test.ts` (two runners).
+  - A change one side made is kept. A task's run state (status, note, times, ask, branch, result) is taken from one
+    side as a whole; the side that changed the status wins. Daily counts add up, a limit's end takes the later time.
+  - A removal is done, except of a task running here. When something of one side cannot be kept (both changed one
+    thing, or a task was removed), both sides are saved in `task-inbox.json.conflict-<time>`.
+  - A damaged file is copied to `.damaged-<time>` first; one that cannot be read is not written over.
+- **Why kesherd still has no writes:** the file is safe from lost changes now, but the runner decides from its memory
+  and learns of another writer's change only at its next save: a task kesherd skipped could start before that, and the
+  line order held in memory would not follow. First the runner has to re-read before it decides (or be told of the
+  change), with a test for each decision; kesherd also has to make the lock and the write as `store_file.rs` does.
+- **Seen on the way, not changed:** the runner loads only the keys it lists in `loadOnce`, so `limits`, `research`,
+  `cleanup`, `geminiSent`, `chatAgents`, `familyUntil`, the Antigravity quota and model list and `lastError` are
+  dropped at a restart.
 
 ## What is left and what it needs
 Audit of 23.12 against the code: a row's mark now says it all. "(built)" and "(part built)" as below; **no mark: not
@@ -716,7 +726,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K7 | Storage | history writes and deletions (change numbers, tombstones) (built) | M | 5 | Claude | K31 |
 | K8 | Storage | the chat list read from the chat files (built) | M | 5 | GhostCLI | K25, K31 |
 | K9 | Storage | chat file writes (atomic, gzipped, same format) (built) | M | 5 | Claude | K31 |
-| K10 | Tasks | task queue and saved state in kesherd (part built: the launcher's totals, the line order, the queue decisions, the store's interface and reads of the queue file; writes wait for one owner) | M | 6 | Claude | - |
+| K10 | Tasks | task queue and saved state in kesherd (part built: the launcher's totals, the line order, the queue decisions, the store's interface and reads of the queue file; the app's saves keep another writer's change; kesherd writes wait for the runner to re-read before it decides) | M | 6 | Claude | - |
 | K11 | Tasks | task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module (built) | S | 3 | GhostCLI | - |
 | K12 | Tasks | queue and policy decisions (inbox-queue.ts, inbox-policy.ts) (built) | M | 6 | Claude | K29 |
 | K13 | Tasks | the process runner for task executors (built) | M | 6 | Claude | K29 |
