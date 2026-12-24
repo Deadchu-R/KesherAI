@@ -2356,8 +2356,10 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         for (const item of items) {
           // A model call is over: the engine is free again.
           if (item.reply || item.message || item.ask?.kind === "tools") delegate.release();
-          if (item.delta !== undefined) this.push({ type: "assistant_delta", turn, text: item.delta }, false);
-          else if (item.message) {
+          if (item.delta !== undefined) {
+            delegate.wrote();
+            this.push({ type: "assistant_delta", turn, text: item.delta }, false);
+          } else if (item.message) {
             this.messages.push(item.message);
             if (item.message.role === "assistant") {
               this.lastSaid = item.message.content.trim();
@@ -2373,6 +2375,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
             } else if (e.type === "assistant" && typeof e.text === "string") await this.delegatedAnswer(turn, e.text, open.length === 0, signal);
           } else if (item.reply) {
             const { reply, extra, waitMs, writeMs } = item.reply;
+            delegate.answered(reply.text.length, writeMs);
             const last = this.finalStepReport && steps === this.maxSteps;
             this.recordUsage(this.modelId, "main", conversation, reply, waitMs !== undefined && writeMs !== undefined ? { waitMs, writeMs } : undefined, last || extra ? undefined : this.watchPrefix(conversation));
             // The calls of this answer: the message that follows says so too.
@@ -2408,7 +2411,10 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
             this.onChange?.(this);
             answer = {};
           } else if (item.end) {
-            if (!item.end.ok) break lost;
+            if (!item.end.ok) {
+              delegate.failed(item.end.error ?? "");
+              break lost;
+            }
             this.setStatus("idle");
             return { done: true, steps };
           }

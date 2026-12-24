@@ -59,6 +59,17 @@ export interface TurnDelegate {
    * @returns False when the call should be left out.
    */
   again(signal: AbortSignal): Promise<boolean>;
+  /** A word of the answer came (the other side's model is not silent). */
+  wrote(): void;
+  /**
+   * A model call ended.
+   *
+   * @param chars - The answer's length.
+   * @param writeMs - From its first word to its end; unset when no word came.
+   */
+  answered(chars: number, writeMs?: number): void;
+  /** The turn ended there in this error (this app's loop goes on from here). */
+  failed(message: string): void;
   /** The step's model call ended, or will not happen: the engine is free again. Safe to call twice. */
   release(): void;
 }

@@ -31,6 +31,17 @@ export function onModelSpeed(fn: typeof speedRecorder): void {
   speedRecorder = fn;
 }
 
+/**
+ * Records how fast one answer was written, when it is long enough to tell.
+ *
+ * @param modelId - Global model id.
+ * @param chars - The characters written.
+ * @param ms - From the first word to the end.
+ */
+export function noteWritingSpeed(modelId: string, chars: number, ms: number): void {
+  if (chars > 200 && ms > 500) speedRecorder?.(modelId, Math.round(chars / 4), ms);
+}
+
 let settingsOf: ((modelFile: string) => ModelLoadSettings | undefined) | undefined;
 
 /**
@@ -135,8 +146,7 @@ export function modelTurnFor(registry: ProviderRegistry, modelId: string, params
       }
     }
     // Speed of writing (after the first word), so reading a long prompt does not count against it.
-    const ms = first ? Date.now() - first : 0;
-    if (chars > 200 && ms > 500) speedRecorder?.(modelId, Math.round(chars / 4), ms);
+    noteWritingSpeed(modelId, chars, first ? Date.now() - first : 0);
     return r;
   };
 }
