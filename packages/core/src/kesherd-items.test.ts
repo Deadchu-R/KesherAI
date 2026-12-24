@@ -97,7 +97,8 @@ async function run(data: string, options?: () => KesherdPortOptions) {
   await writeFile(join(data, "ideas", "i1.json"), JSON.stringify({ id: "i1", t: 1, seconds: 0, status: "done", transcript: "שלום", ideas: [idea("a", "A"), idea("b", "B"), idea("c", "C")] }));
   await writeFile(join(data, "ideas", "i2.json"), JSON.stringify({ id: "i2", t: 2, seconds: 0, status: "done", ideas: [] }));
   await say(ideas.edit("i1", "a", { title: "א 😀" }));
-  await Promise.all([say(ideas.removeIdea("i1", "b")), say(ideas.stopAll("i1"))]);
+  await say(ideas.removeIdea("i1", "b"));
+  await say(ideas.stopAll("i1"));
   await say(ideas.remove("i2"));
   await say(ideas.edit("none", "a", {}));
   // A damaged file is never written over.
