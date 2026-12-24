@@ -30,6 +30,13 @@ export interface GodotEditor {
   connectedAt: string;
 }
 
+/** One installed Godot editor. */
+export interface GodotInstall {
+  path: string;
+  csharp: boolean;
+  version: string;
+}
+
 /** The Godot editor link: its state, its commands, and adding the addon to a project. */
 export class GodotBridge {
   /** A Godot editor was found on this computer (the chat then offers godot_status and godot_connect). */
@@ -42,6 +49,9 @@ export class GodotBridge {
    * @param enginesDir - Where KesherAI keeps engines (Godot is looked for in its `godot` folder).
    */
   constructor(private readonly enginesDir: string) {}
+
+  /** Asks kesherd for the list ({@link import("./kesherd-engines.js").godotEditorsInKesherd}); undefined: look here. */
+  finder?: () => Promise<GodotInstall[] | undefined>;
 
   /** @returns Whether an editor is connected, and which. */
   status(): { connected: boolean; editor?: GodotEditor; latest: string } {
@@ -133,7 +143,9 @@ export class GodotBridge {
   }
 
   /** @returns Godot editors on this computer: KesherAI's own (engines/godot) first, then common install places. */
-  async findGodot(): Promise<Array<{ path: string; csharp: boolean; version: string }>> {
+  async findGodot(): Promise<GodotInstall[]> {
+    const asked = await this.finder?.();
+    if (asked) return asked;
     const roots = [join(this.enginesDir, "godot"), join(homedir(), "AppData", "Local", "Programs"), join(homedir(), "Downloads"), "C:\\Program Files\\Godot", "/usr/local/bin", "/Applications"];
     const out: Array<{ path: string; csharp: boolean; version: string }> = [];
     const walk = async (dir: string, depth: number) => {

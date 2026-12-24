@@ -1338,6 +1338,13 @@ the same FFmpeg arguments and files as `media-prep.ts` (`kesherd-media-prep.test
 - K76 (ComfyUI): the routes answer from the running ComfyUI and its install job, which the app owns. Moving them
   means moving its supervision first, or two owners.
 - K42 (updates): the update check needs TLS, and the update's verification stays with the app.
+## Game engines: finding and headless runs (K64, K65, 24.12)
+Behind `kesherd.enabled`; on anything but an answer the app does the work itself.
+- **Finding** (`GET /v1/game-engines?engine=`, `games/engine_find.rs`, `kesherd-engines.ts`): Godot and Unreal are asked
+  of kesherd; Unreal only on Windows and only while the user pointed to no folder of their own. Unity's list is served
+  but the app still looks itself (`findUnityEditors` answers at once). Checked on made-up install trees
+  (`tests/games_engine_find.rs`, `kesherd-engines.test.ts`).
+
 ## Chat turns (D5 stage D, 24.12): the loop in kesherd, everything else in the app
 
 **The owner approved all of D5 on 24.12.** The first slice of the running chats: a turn with a local llama.cpp model

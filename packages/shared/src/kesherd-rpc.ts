@@ -331,6 +331,22 @@ export interface KesherdSocketCall {
   run?: number;
 }
 
+/** The query string of `GET /v1/game-engines`. */
+export interface KesherdGameEnginesQuery {
+  engine: string;
+}
+
+/**
+ * `GET /v1/game-engines`. The editors of one engine (godot, unity or unreal) installed on this computer, newest first;
+ * read-only, it starts nothing but Windows' reg query. The other two lists are empty. No path is taken: kesherd looks
+ * where the app looks. Unreal is looked for on Windows only, without folders the user pointed to.
+ */
+export interface KesherdGameEngines {
+  godot: Array<{ path: string; csharp: boolean; version: string }>;
+  unity: Array<{ version: string; exePath: string }>;
+  unreal: Array<{ version: string; path: string; kind: string }>;
+}
+
 /**
  * `POST /v1/runs/cancel`. Asks a run to stop. The body is JSON, {"run": <number>} and nothing else (up to 64 bytes).
  * state is the run's state now: still running until its work has stopped, then cancelled; an ended run is left as it
@@ -448,6 +464,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "line-order-save", method: "POST", path: "/v1/line-order", response: { order: [{ id: "string" }] } },
   { id: "pty", method: "GET", path: "/v1/pty", query: { program: "string", arg: "string", cwd: "string", cols: "number", rows: "number" }, events: { started: { pid: "number" }, output: { text: "string" }, exit: { code: "number" } } },
   { id: "socket", method: "GET", path: "/v1/socket", calls: { ping: "pong", status: "status-reply", watch: "run" }, events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" }, pong: { id: "number" }, "status-reply": { id: "number", uptimeSecs: "number", restarts: "number", launcher: "string" }, refused: { id: "number", error: "string" }, run: { id: "number", run: "number", state: "string", folders: "number", bytes: "number" } } },
+  { id: "game-engines", method: "GET", path: "/v1/game-engines", query: { engine: "string" }, response: { godot: [{ path: "string", csharp: "boolean", version: "string" }], unity: [{ version: "string", exePath: "string" }], unreal: [{ version: "string", path: "string", kind: "string" }] } },
   { id: "runs-cancel", method: "POST", path: "/v1/runs/cancel", response: { run: "number", state: "string" } },
   { id: "runs-start", method: "POST", path: "/v1/runs", response: { run: "number" } },
   { id: "runs", method: "GET", path: "/v1/runs", query: { run: "string", wait: "string" }, response: { run: "number", kind: "string", state: "string", folders: "number", bytes: "number", models: [{ path: "string", name: "string", size: "number", source: "string", folder: "string", format: "string" }] } },
@@ -603,6 +620,16 @@ export function isKesherdLineOrder(v: unknown): v is KesherdLineOrder {
  */
 export function isKesherdLineOrderSave(v: unknown): v is KesherdLineOrderSave {
   return hasShape(v, { order: [{ id: "string" }] });
+}
+
+/**
+ * Whether a parsed `GET /v1/game-engines` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdGameEngines(v: unknown): v is KesherdGameEngines {
+  return hasShape(v, { godot: [{ path: "string", csharp: "boolean", version: "string" }], unity: [{ version: "string", exePath: "string" }], unreal: [{ version: "string", path: "string", kind: "string" }] });
 }
 
 /**
