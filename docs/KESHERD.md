@@ -849,7 +849,7 @@ The TLS set was the only approval the port really needed.
 | K68 | 3.5 | - | build jobs (D5) |
 | K69 | 1 | - | queued moves (D2) |
 | K70 | 1.5 | - | editor link (D5): a level, its meshes, live Godot; scene writes (D2) |
-| K71 | 3 | - | LSP and jobs (D5) |
+| K71 | 1.5 | - | the C# server runs in kesherd (above). Left: the plugin conversion routes, `dotnet` check and install |
 | K72 | 4.5 | - | the own model folders' scan of the list runs in kesherd; move jobs (D5) |
 | K73 | 2 | - | processor and light switches moved (D3); programs (D5) |
 | K74 | 5 | - (transfer stays TS) | download list in memory (D5) |
@@ -1358,6 +1358,19 @@ the same FFmpeg arguments and files as `media-prep.ts` (`kesherd-media-prep.test
 - K76 (ComfyUI): the routes answer from the running ComfyUI and its install job, which the app owns. Moving them
   means moving its supervision first, or two owners.
 - K42 (updates): the update check needs TLS, and the update's verification stays with the app.
+## The C# language server (K71, part; D5 stage C, 24.12)
+With `kesherd.enabled`, csharp-ls of the script editor runs in kesherd (`lsp.rs`, `/v1/lsp/open`, `send`, `messages`,
+`close`), which also does the LSP framing. The page still talks to the app, and the app keeps what is shared between
+editors (one server per project, the one `initialize`, the 10-minute idle stop): `lsp.ts` takes its server from
+`kesherd-lsp.ts`, and starts it itself when kesherd cannot (off, older, not installed, the project not in the roots).
+- **What kesherd runs:** `~/.dotnet/tools/csharp-ls`, with `--solution` and the project's first `.sln` or `.slnx`, in the
+  project's folder. The request names only the project; `guard.rs` checks it.
+- **Ends:** on close, after two minutes with no request (the app is gone), when kesherd is told to stop, and, when
+  kesherd is killed, by the closed input. At most four. A lost answer ends that server, and the next editor starts one.
+- **Tests:** `cargo test` (a shell script as the server) and `kesherd-lsp.test.ts` (with `KESHERD_BIN`). Not run on
+  Windows or with a real csharp-ls.
+- **Left in the app:** the page's WebSocket, `GET /api/lsp/csharp` (asks `dotnet`) and the install.
+
 ## Chat turns (D5 stage D, 24.12): the loop in kesherd, everything else in the app
 
 **The owner approved all of D5 on 24.12.** The first slice of the running chats: a turn with a local llama.cpp model

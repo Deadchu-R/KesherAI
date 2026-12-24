@@ -62,6 +62,11 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/v1/line-order", &[]),
     ("POST", "/v1/line-order", &[]),
     ("GET", "/v1/runs", &[]),
+    // The C# language server (`lsp.rs`): only its start names a path, and it is the folder the server runs in.
+    ("POST", "/v1/lsp/open", &[Body("project")]),
+    ("POST", "/v1/lsp/send", &[]),
+    ("GET", "/v1/lsp/messages", &[]),
+    ("POST", "/v1/lsp/close", &[]),
     // A chat turn's loop: a port on this computer, limits and tool names. No path is taken or read.
     ("POST", "/v1/turns", &[]),
     ("POST", "/v1/turns/next", &[]),

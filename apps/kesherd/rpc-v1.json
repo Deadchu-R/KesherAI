@@ -162,6 +162,35 @@
       "maxMessageBytes": 4096
     },
     {
+      "id": "lsp-close",
+      "method": "POST",
+      "path": "/v1/lsp/close",
+      "doc": "Ends a language server. The body is JSON, {\"session\": n}.",
+      "response": { "closed": "boolean" }
+    },
+    {
+      "id": "lsp-messages",
+      "method": "GET",
+      "path": "/v1/lsp/messages",
+      "doc": "What the language server of session said, each message as its JSON text, after at most wait seconds (10) for the first. open is false when the server ended and nothing is left. 404 for an unknown session.",
+      "query": { "session": "string", "wait": "string" },
+      "response": { "messages": [{ "json": "string" }], "open": "boolean" }
+    },
+    {
+      "id": "lsp-open",
+      "method": "POST",
+      "path": "/v1/lsp/open",
+      "doc": "Starts the C# language server (the user's csharp-ls) on a project. The body is JSON, {\"project\": folder}; the folder must be one the app allows. 503 when it is not installed, does not start, or four run already. A session not asked about for two minutes ends.",
+      "response": { "session": "number" }
+    },
+    {
+      "id": "lsp-send",
+      "method": "POST",
+      "path": "/v1/lsp/send",
+      "doc": "Writes one JSON-RPC message to a language server, framed. The body is JSON, {\"session\": n, \"message\": text}. 404 when the server is gone.",
+      "response": { "ok": "boolean" }
+    },
+    {
       "id": "runs-cancel",
       "method": "POST",
       "path": "/v1/runs/cancel",

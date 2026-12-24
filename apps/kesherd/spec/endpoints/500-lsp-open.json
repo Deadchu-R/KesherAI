@@ -1,0 +1,7 @@
+{
+  "id": "lsp-open",
+  "method": "POST",
+  "path": "/v1/lsp/open",
+  "doc": "Starts the C# language server (the user's csharp-ls) on a project. The body is JSON, {\"project\": folder}; the folder must be one the app allows. 503 when it is not installed, does not start, or four run already. A session not asked about for two minutes ends.",
+  "response": { "session": "number" }
+}
