@@ -98,6 +98,7 @@ import { stat } from "node:fs/promises";
 import { isAbsolute, relative, resolve as resolvePath, sep } from "node:path";
 import { displayPath, resolveForTool } from "./workspace.js";
 import { OUTLINE_MIN_LINES, ReadMemo, fileOutline, wholeLongDocNote } from "./read-memo.js";
+import { SearchMemo } from "./search-memo.js";
 import { PathRules } from "./path-rules.js";
 import { neutralizeLinks } from "./answer-links.js";
 
@@ -633,6 +634,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private nudgedCommands = new Set<string>();
   /** What read_file returned in this session (a repeated identical read of an unchanged file gets a note; read-memo.ts). */
   private readMemo = new ReadMemo();
+  /** The searches since the last change (the same one again gets a note; search-memo.ts). */
+  private searchMemo = new SearchMemo();
   /** The project's path-scoped rules (path-rules.ts), told once each when a file tool first touches their paths. */
   private pathRules?: PathRules;
   /** The tool results sent to the model in full on its last call (see fitContext). */
@@ -874,6 +877,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.messages.push({ role: "user", content: context ? `${text}\n\n---\n${context}` : text, ...(images?.length ? { images } : {}) });
     this.repeats.clear();
     this.readMemo.newMessage();
+    this.searchMemo.reset();
     this.rankSince = this.rankTick;
     this.loadToolsFor(text);
     this.routeText = text;
@@ -2829,6 +2833,15 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         // The tool itself reports a missing or unreadable file.
       }
     }
+    // A task run (it has a write guard, its own folder and a request budget): the same search again while nothing changed
+    // and its result is still in view gets a short note, and many searches with no edit get a nudge (search-memo.ts).
+    const searchKey = call.name === "search" && this.writeGuard ? SearchMemo.key(call.arguments) : undefined;
+    if (tool.risk === "write" || tool.risk === "exec") this.searchMemo.reset();
+    const searched = searchKey && this.searchMemo.repeat(searchKey, (id) => this.sentInFull.has(id));
+    if (searched) {
+      this.push({ type: "tool_result", callId: call.id, name: call.name, ok: true, output: searched });
+      return searched;
+    }
     // Loop guard: the same changing action with the same arguments a third time for one message is refused
     // (seen live: a model started the same build and the same game again and again).
     if (tool.risk === "exec" || tool.risk === "write") {
@@ -2965,7 +2978,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       const raised = taintRaisedBy(call.name, runInput, this.workspace);
       if (raised) this.taintValue = joinTaint(this.taintValue, raised);
       const reread = readKey ? this.readMemo.record(readKey.key, readKey.file, call.id, step) : undefined;
-      const output = reread ? `${truncate(out.output)}\n\n${reread}` : truncate(out.output);
+      const more = reread ?? (searchKey ? this.searchMemo.record(searchKey, call.id) : undefined);
+      const output = more ? `${truncate(out.output)}\n\n${more}` : truncate(out.output);
       if (out.images?.length) this.pendingImages = out.images;
       this.push({
         type: "tool_result",
