@@ -840,7 +840,7 @@ export class Study {
     if (!text.trim()) throw Object.assign(new Error("The lecture has no text."), { statusCode: 400 });
     const lecture: StudyLecture = { id: randomUUID(), title: (p.title ?? "").trim().slice(0, 200) || `${d.lectures.length + 1}`, date: /^\d{4}-\d{2}-\d{2}$/.test(p.date ?? "") ? p.date! : new Date().toISOString().slice(0, 10), text, ...(p.youtube && /^[\w-]{11}$/.test(p.youtube) ? { youtube: p.youtube } : {}) };
     d.lectures.push(lecture);
-    void this.logActivity("lectures").catch(() => undefined);
+    await this.logActivity("lectures").catch(() => undefined);
     if (!d.course.fieldChosen) {
       const guess = detectField(d.course.name, d.lectures.map((x) => `${x.title} ${x.text.slice(0, 3000)}`).join(" "));
       if (guess) d.course.field = guess;
