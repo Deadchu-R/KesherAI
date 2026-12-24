@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { parseAgentMentions, type InboxMember, type InboxTaskView } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
-import { FOLLOW_STEPS, followStep } from "./who-waits-view";
+import { FOLLOW_STEPS, followStep, sameGoal } from "./who-waits-view";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -29,9 +29,14 @@ export function MentionFollow({ text }: { text: string }) {
         if (!mention) return;
         const goal = mention.task.trim().slice(0, 6000);
         const { tasks } = await api<{ tasks: InboxTaskView[] }>("/api/task-inbox");
-        const task = [...tasks].reverse().find((t) => t.goal === goal && (t.executor === mention.agent || t.runBy === mention.agent));
+        const task = [...tasks].reverse().find((t) => sameGoal(t.goal, goal) && (t.executor === mention.agent || t.runBy === mention.agent));
         const member = members.find((m) => m.id === mention.agent);
         if (on && task && member) setFound({ task, member });
+        // Ended (or waiting for review): the agent's own report is only in the whole task, not in the list.
+        if (on && task && member && followStep(task.status).step >= 2) {
+          const whole = await api<InboxTaskView>(`/api/task-inbox/tasks/${task.id}`);
+          if (on) setFound({ task: whole, member });
+        }
         // A task just added may not be listed yet: a few tries, then only an existing one is followed.
         if (on && (task ? followStep(task.status).step < 3 : tries < 4)) timer = setTimeout(() => void read(tries + 1), task ? 8000 : 2000);
       } catch {
@@ -54,6 +59,7 @@ export function MentionFollow({ text }: { text: string }) {
       <span className="muted small" dir="ltr">{found.task.id}</span>
       {/* Not started yet: the task's own reason (a Run tap, a quota, the line before it). */}
       {step === 0 && found.task.note ? <span className="small" dir="auto">{found.task.note}</span> : null}
+      {step >= 2 && found.task.summary ? <span className="small" dir="auto">{found.task.summary.length > 500 ? `${found.task.summary.slice(0, 500)}…` : found.task.summary}</span> : null}
       <span className="row wrap" role="list" aria-label={he ? "שלבים" : "Steps"}>
         {FOLLOW_STEPS.map((s, i) => <span key={s} role="listitem" aria-current={i === step ? "step" : undefined} className={i === step ? (failed ? "pill bad" : "pill good") : "pill"}>{words[s]}</span>)}
       </span>

@@ -39,3 +39,17 @@ export function followStep(status: InboxTaskView["status"]): { step: number; fai
   if (status === "failed" || status === "declined" || status === "skipped") return { step: 3, failed: true };
   return { step: 0, failed: false };
 }
+
+/**
+ * Whether a listed task carries a message's goal. The list cuts a long goal (to {@link LISTED_GOAL_CHARS}), so a cut
+ * one matches by its start.
+ *
+ * @param listed - The goal as the task list carries it.
+ * @param goal - The goal the message would have queued.
+ */
+export function sameGoal(listed: string, goal: string): boolean {
+  return listed === goal || (listed.length === LISTED_GOAL_CHARS && goal.startsWith(listed));
+}
+
+/** How much of a goal `GET /api/task-inbox` carries (core inbox-light.ts `LIGHT_GOAL_CHARS`; the test holds them equal). */
+export const LISTED_GOAL_CHARS = 600;
