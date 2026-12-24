@@ -66,7 +66,7 @@ makes one task that splits the next items into small ones in `docs/READY_TASKS.m
 after that branch is merged like any other.
 
 - It follows the switch **Keep the work loop running** (Settings › Task inbox) and stops with the inbox (off, paused, outside
-  the autonomous hours). At most 4 tasks a look and 60 a day; four failures in a row among its own tasks stop it for the day.
+  the autonomous hours). At most 4 tasks a look and 200 a day; four failures in a row among its own tasks stop it for the day.
 - It never loosens a rule: security subjects and rows the list gives to Claude go only to Claude Code, an item that names a
   file outside the allowed paths is not started, and with "Run tap per task" on nothing is made for Claude Code.
 - An item is tried once. After that a person or the lead decides.
