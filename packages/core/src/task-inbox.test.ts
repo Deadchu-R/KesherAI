@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, ownerHold, parseTaskFile, pushAllowed, pushRef, resultFileText, routeTask, runCheckOf, stablePrefix, taskFileText, validBranchName, validTaskId } from "./task-inbox.js";
+import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, isProseCheck, ownerHold, parseTaskFile, pushAllowed, pushRef, resultFileText, routeTask, runCheckOf, stablePrefix, taskFileText, validBranchName, validTaskId } from "./task-inbox.js";
 
 const FILE = `---
 id: c-20261119-04
@@ -128,7 +128,7 @@ test("inbox: a check that starts with a program or a path but states a result is
 test("inbox: a finished run that only wants KesherAI's own checks is not held for the owner; a real need is (24.12)", () => {
   const report = (need: string) => `Added six tests.\n\nNEEDS-OWNER: ${need}`;
   for (const need of ["Run `pnpm -s typecheck && pnpm -s lint && pnpm -s test` where `pnpm` is available.", "Make `pnpm` available and run `pnpm -s typecheck && pnpm -s lint`.", "Run the pnpm checks in an environment with pnpm available."]) assert.equal(ownerHold(report(need), false), undefined, need);
-  for (const need of ["run `pnpm install sharp`, then the checks.", "run `cd apps/kesherd && cargo test`, then `pnpm -s typecheck`.", "Run the pnpm checks and render the boards from a built app.", "approve running `node tools/x.mjs`.", "allow changes under `integrations/unity/**` for this task."]) assert.match(ownerHold(report(need), false) ?? "", /^Held for you/, need);
+  for (const need of ["run `pnpm install sharp`, then the checks.", "run `cd apps/kesherd && cargo test`, then `pnpm -s typecheck`.", "Run the pnpm checks and render the boards from a built app.", "approve running `node tools/x.mjs`.", "run the pnpm checks, then release it.", "delete the old folder after the checks pass.", "allow changes under `integrations/unity/**` for this task."]) assert.match(ownerHold(report(need), false) ?? "", /^Held for you/, need);
 });
 
 test("inbox: the prompt names a try-out folder inside the worktree, and git ignores it", async () => {
@@ -300,4 +300,9 @@ test("agentPrompt tells the agent to search first, read ranges, and never read t
   const p = agentPrompt({ title: "t", goal: "g", kind: "code", allowedPaths: ["a"], forbiddenPaths: [] } as never, "agy/x");
   assert.match(p, /search first, then read a part with a line range/);
   assert.match(p, /HANDOFF\.md and RESEARCH_LOG\.md are searched/);
+});
+
+test("a check with a result verb is prose; the same verb inside quotes is an argument of a real command", () => {
+  assert.equal(isProseCheck("cargo test -p kesher-core passes with tests for the reader"), true);
+  for (const cmd of ['node --test --test-name-pattern "gets a note" packages/x.test.ts', "rg -n 'must be' packages/core"]) assert.equal(isProseCheck(cmd), false, cmd);
 });

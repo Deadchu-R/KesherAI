@@ -479,7 +479,7 @@ export const OWNER_HELD = "Held for you";
 const OWN_CHECK = /\b(?:pnpm|typecheck|type-check|lint|eslint|tsc|test:changed|checks?|test suite|full suite|node --test)\b/i;
 /** What only a person or another rule can give: such a need still holds the task. */
 const REAL_NEED =
-  /\b(?:install|download|internet|sign.?in|log.?in|account|key|licen[cs]e|approv\w*|allow|permission|confirm|decide|choose|merge|enable|provide|mount|register|build|render\w*|boards?|browser|chromium|benchmark|measure\w*|gpu|gguf|model|device|phone|real|live|hardware|unity|unreal|cargo|clippy|rust|fix|change|codex|git|branch|commit|worktree containing|based on)\b/i;
+  /\b(?:install|download|internet|sign.?in|log.?in|account|key|licen[cs]e|approv\w*|allow|permission|confirm|decide|choose|merge|enable|provide|mount|register|build|render\w*|boards?|browser|chromium|benchmark|measure\w*|gpu|gguf|model|device|phone|real|live|hardware|unity|unreal|cargo|clippy|rust|fix|change|codex|git|branch|commit|worktree containing|based on|delete|remove|release|publish|push|password|token|secret)\b/i;
 
 /**
  * Whether what an agent asked the owner for is only a check that KesherAI runs by itself after the run (20–24.12: 50 tasks
@@ -596,7 +596,8 @@ export function isProseCheck(part: string): boolean {
   if (!s) return false;
   const words = s.split(/\s+/);
   // 20–24.12: 15 tasks ended "partial" on checks such as "cargo test -p kesher-core passes with tests mirroring …".
-  if (words.length >= 4 && RESULT_VERB.test(words.slice(1).join(" "))) return true;
+  // Quoted text is an argument (a test's name, a search pattern), not the sentence's verb.
+  if (words.length >= 4 && RESULT_VERB.test(words.slice(1).join(" ").replace(/"[^"]*"|'[^']*'/g, "x"))) return true;
   // A part that starts with a program or a script path is a command (a refused one still fails), however long.
   const first = words[0]!;
   if (COMMAND_WORDS.has(first.toLowerCase().replace(/\.(exe|cmd|bat)$/i, "")) || /[\\/]|\.(js|mjs|cjs|ts|ps1|sh|py)$/i.test(first) || first.startsWith("-")) return false;
