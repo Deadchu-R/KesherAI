@@ -1081,6 +1081,8 @@ JSON is written by hand in std (K30); `serde_json` would shorten many items but 
 **TLS set added (24.12):** `net::https` and, on it, `providers/transport.rs` (K24): the providers' `Transport` for
 public `https` servers and for `http` on this computer only, with `fetchFollow`'s redirect and key rules (stricter: a
 public server never redirects to this computer). A home-network server is refused, so the app keeps that call.
+`hub.rs` (K23) seals and opens the hub's envelopes as hub-crypto.ts does (shared vectors, both directions); the hub
+connection and the body checks stay in the app.
 
 **Still not split:** the rest of the domain modules of `packages/core` that no row names (about 219,000 lines without
 tests in the package in all; route items cover the route files and the modules listed with them, and reach the rest

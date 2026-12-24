@@ -234,7 +234,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 23.12 cat 16 [S] K20: endpoints and TypeScript fallback for the Rust parsers. ~3 h, GhostCLI. After: K30, K-G5, K-G6, K-G7. One endpoint at a time.
 - ⬜ 23.12 cat 16 [M] K21: supervision of the local model servers with the launcher. ~6 h, Claude. After: K29. Starts and stops programs.
 - ⬜ 23.12 cat 16 [S] K22: list the new crates the port needs (TLS, crypto, randomness, zip, images, WebSocket client). ~2 h, Claude. The list goes to Roee; no code.
-- 👤 23.12 cat 16 [M] K23: hub client framing and end-to-end encryption. ~6 h, Claude. After: K22, K3. Blocked until Roee approves crates.
+- ⬜ 24.12 cat 16 [M] K23: hub client framing and end-to-end encryption. Built: `hub.rs`, the sealed envelopes (same as hub-crypto.ts, tested both ways). Left, ~2 h: the device frames and the socket to the hub over TLS, when the hub connection moves (D5).
 - ✅ 24.12 cat 16 [M] K24: provider streaming over HTTPS: `providers/transport.rs` (the `Transport` over verified TLS, or http to this computer only; redirects and keys as `fetchFollow`). Library only; a server on the home network stays in the app.
 - 🔨 23.12 cat 16 [M] K25: the next measured hot spot (read-only search and scan) into kesherd. ~5 h, Claude. A cloud agent is building it (23.12).
 - 🔨 23.12 cat 16 [M] K26: tests and clippy hardening of disk-scan, the Companion tray and remote capture. ~4 h, Claude. A cloud agent is building it (23.12).
