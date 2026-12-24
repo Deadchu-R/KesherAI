@@ -422,6 +422,8 @@ Identity test: `packages/core/src/kesherd-port-records.test.ts` (with `KESHERD_B
 - **A game project's checkpoints** (K146, `GET /api/games/checkpoints`, `port/game_checkpoints.rs`): kesherd reads
   `index.json` of the store and cuts each entry to what the list shows; the app filters by project, orders, takes 200
   and adds the limits. An index not written as the app writes it is declined.
+- **The skills** (K53, `POST /api/skills`, `port/skills_list.rs`): the frontmatter of every `SKILL.md` in the folders the
+  app names; the app orders by name. A link, a file over the budget or frontmatter it might read otherwise is declined.
 
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses

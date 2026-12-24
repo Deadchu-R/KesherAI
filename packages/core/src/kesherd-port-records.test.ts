@@ -11,6 +11,8 @@ import { GameCheckpoints } from "./game-checkpoints.js";
 import { askKesherdFor } from "./kesherd-port.js";
 import { gamesRoutes } from "./routes/games.js";
 import type { KesherServices } from "./services.js";
+import { skillRoutes } from "./routes/skills.js";
+import { SkillStore } from "./skill-store.js";
 import { UnityCli } from "./unity-cli.js";
 import { UnrealBridge } from "./unreal-bridge.js";
 
@@ -90,4 +92,29 @@ test("a game project's checkpoints: kesherd's answer equals the app's", { skip }
   assert.ok(await ask(), "kesherd reads the index");
   await writeFile(join(folder, "index.json"), '[{"id":1}]');
   assert.equal(await ask(), undefined, "an unusual index is left to the app");
+});
+
+test("the skills: kesherd's list equals the app's", { skip }, async (t) => {
+  const { dir, app, kesherd } = await setup(t);
+  const own = join(dir, "skills");
+  const plugin = join(dir, "plugin");
+  await files(own, {
+    "b-two/SKILL.md": '---\r\nname: "b-two"\r\ndescription: \'Second: עברית\'\r\nlicense: MIT\r\n---\r\nbody',
+    "Upper/SKILL.md": `---\ndescription: ${"d".repeat(1100)}\n---\n`,
+    "no-description/SKILL.md": "---\nname: x\n---\n",
+    "plain/SKILL.md": "no frontmatter",
+    "empty/readme.md": "",
+  });
+  await files(plugin, { "a_one/SKILL.md": "---\nname: b-two\ndescription: shadowed\n---\n", "z/SKILL.md": "---\nname: a one\ndescription: z\n---\n" });
+  const services = (on: boolean) => {
+    const skills = new SkillStore(own);
+    skills.setExtraRoots(() => [plugin, join(dir, "gone")]);
+    return { ...kesherd(on), paths: { root: dir }, skills } as unknown as KesherServices;
+  };
+  const here = app();
+  const there = app();
+  await skillRoutes(here, services(false));
+  await skillRoutes(there, services(true));
+  await same(here, there, "/api/skills");
+  assert.ok(await askKesherdFor("/api/skills", services(true), undefined, { method: "POST", body: { roots: [own, plugin] } }), "kesherd reads the folders");
 });
