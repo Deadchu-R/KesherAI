@@ -1207,6 +1207,13 @@ number is unknown (404) and the app does the work itself. At most 4 run at once;
 
 **Sixth kind, `download`**: see "The download run" below.
 
+**Seventh kind, `calibrate-bench`** (K62, part; `calibrate_bench.rs`, `kesherd-bench.ts`): one llama-bench
+measurement of a calibration. The request gives the model, `f16` or `q8_0` and the depths. kesherd builds the command
+line; the program is the llama-bench beside `engines.llamaServerPath` of the app's `config.json`, only inside the app's
+`engines` folder; 15 minutes, one at a time. The model must be a file kesherd may read, **for now only inside its data
+folder, so with today's folders the app still measures everything itself**. The app falls back only when no run
+started; a lost run is an error. Not covered: a kesherd ended by force leaves llama-bench running until it is done.
+
 **Order:** read-only scans (model folders, K80's file parts), then downloads and install jobs, then programs
 (K61 to K68, K75, K78), then the running chats (K36 to K40).
 

@@ -349,8 +349,9 @@ export interface KesherdRunsCancel {
  * https address of one of the app's catalogs, saved under one of the app's folders (engines, models, comfy-models,
  * heavy-models; only archives under engines). Or a voice run (whisper, voice-say, system-voice, voice-install): names
  * and data only, kesherd builds the command line, recordings and results are plain names in <data>/voice;
- * voice-install takes {engine: "f5", nvidia} or nothing. Content-Length up to 256 KiB, at most 256 folders, 4 runs at
- * once (429).
+ * voice-install takes {engine: "f5", nvidia} or nothing. Or {"kind": "calibrate-bench", "model", "kv", "depths"}: one
+ * llama-bench measurement with the app's engine, one at a time; the model must be where kesherd may read it (now: its
+ * data folder). Content-Length up to 256 KiB, at most 256 folders, 4 runs at once (429).
  */
 export interface KesherdRunsStart {
   run: number;
@@ -367,8 +368,8 @@ export interface KesherdRunsQuery {
  * running, done, failed or cancelled; folders and bytes say how far it is; models is the model files a done model-scan
  * found (else empty); a done disk-index adds index, the disk manager's index without its at. For a download, bytes are
  * what arrived and folders the total (0 unknown); done adds file, {size, sha256}. A done voice run adds voice, {code
- * (null when stopped), and stdout and stderr for whisper, else tail}. Runs are kept in memory only: an unknown number
- * is 404.
+ * (null when stopped), and stdout and stderr for whisper, else tail}. A done calibrate-bench adds bench, {code,
+ * stdout}. Runs are kept in memory only: an unknown number is 404.
  */
 export interface KesherdRuns {
   run: number;
