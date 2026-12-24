@@ -4,8 +4,8 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gitState } from "./git-panel.js";
-import { gitStateFast } from "./kesherd-git.js";
+import { gitBranches, gitState } from "./git-panel.js";
+import { gitBranchesFast, gitStateFast } from "./kesherd-git.js";
 
 const TOKEN = "test-token-0123456789";
 const target = { url: "http://127.0.0.1:7429", token: TOKEN };
@@ -68,4 +68,22 @@ test("off, down, refusing, too old, odd or elsewhere: git is asked here", async 
     () => Response.json({ ...answer, untracked: [{ path: "a.txt", added: "2" }] }),
   ];
   for (const reply of replies) assert.deepEqual(await gitStateFast(repo, { enabled: true, target, fetch: fakeFetch(reply).f }), own);
+});
+
+test("branches: kesherd's answer when on; the TypeScript's own when off or odd", async () => {
+  const { f, calls } = fakeFetch(() => Response.json({ current: "main", local: "main\nx", remote: "origin/main" }));
+  assert.deepEqual(await gitBranchesFast("/r", { enabled: true, target, fetch: f }), { current: "main", local: ["main", "x"], remote: ["origin/main"] });
+  assert.equal(calls[0]!.url.pathname, "/v1/git-branches");
+  assert.equal(calls[0]!.auth, `Bearer ${TOKEN}`);
+  const detached = fakeFetch(() => Response.json({ current: "", local: "", remote: "" }));
+  assert.deepEqual(await gitBranchesFast("/r", { enabled: true, target, fetch: detached.f }), { local: [], remote: [] });
+
+  const repo = await mkdtemp(join(tmpdir(), "kesher-branches-"));
+  execFileSync("git", ["init", "-q", "-b", "main"], { cwd: repo });
+  const own = await gitBranches(repo);
+  const off = fakeFetch(() => Response.json({ current: "x", local: "", remote: "" }));
+  assert.deepEqual(await gitBranchesFast(repo, { enabled: false, target, fetch: off.f }), own);
+  assert.equal(off.calls.length, 0);
+  const odd = fakeFetch(() => Response.json({ nope: 1 }));
+  assert.deepEqual(await gitBranchesFast(repo, { enabled: true, target, fetch: odd.f }), own);
 });

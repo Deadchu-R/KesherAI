@@ -1,0 +1,8 @@
+{
+  "id": "git-branches",
+  "method": "GET",
+  "path": "/v1/git-branches",
+  "doc": "The branches of a work tree for the Changes panel; read-only. repo is a full path. current is the checked-out branch, empty when detached; local and remote are branch names, one per line, newest commit first, up to 100 each (origin/HEAD left out). 404 when the folder is not a repository git can read.",
+  "query": { "repo": "string" },
+  "response": { "current": "string", "local": "string", "remote": "string" }
+}

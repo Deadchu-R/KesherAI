@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
-import { cleanMessage, commitPrompt, git, gitBranches, gitCommit, gitDiff, gitPull, gitPush, gitState, gitSwitch, recentMessages } from "../git-panel.js";
-import { gitStateFast } from "../kesherd-git.js";
+import { cleanMessage, commitPrompt, git, gitCommit, gitDiff, gitPull, gitPush, gitState, gitSwitch, recentMessages } from "../git-panel.js";
+import { gitBranchesFast, gitStateFast } from "../kesherd-git.js";
 import { kesherdTarget } from "../kesherd-probe.js";
 import { compareUrl, GitHubApi, parsePrText, prPrompt } from "../github-pr.js";
 import { parseReview, reviewPrompt } from "../code-review.js";
@@ -105,7 +105,9 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
 
   app.get<{ Params: { id: string } }>("/api/conversations/:id/git/branches", async (req, reply) => {
     const r = await repoOf(req.params.id, reply);
-    return r ? gitBranches(r.repo) : undefined;
+    if (!r) return;
+    const kesherd = { enabled: s.config.kesherd.enabled === true, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) };
+    return gitBranchesFast(r.repo, kesherd);
   });
 
   app.post<{ Params: { id: string }; Body: { name?: string; create?: boolean } }>("/api/conversations/:id/git/switch", async (req, reply) => {

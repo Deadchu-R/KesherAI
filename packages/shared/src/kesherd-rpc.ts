@@ -110,6 +110,22 @@ export interface KesherdGitState {
   untracked: Array<{ path: string; added: number }>;
 }
 
+/** The query string of `GET /v1/git-branches`. */
+export interface KesherdGitBranchesQuery {
+  repo: string;
+}
+
+/**
+ * `GET /v1/git-branches`. The branches of a work tree for the Changes panel; read-only. repo is a full path. current is
+ * the checked-out branch, empty when detached; local and remote are branch names, one per line, newest commit first, up
+ * to 100 each (origin/HEAD left out). 404 when the folder is not a repository git can read.
+ */
+export interface KesherdGitBranches {
+  current: string;
+  local: string;
+  remote: string;
+}
+
 /** The query string of `GET /v1/code-search`. */
 export interface KesherdCodeSearchQuery {
   root: string;
@@ -467,6 +483,16 @@ export function isKesherdWorktrees(v: unknown): v is KesherdWorktrees {
  */
 export function isKesherdGitState(v: unknown): v is KesherdGitState {
   return hasShape(v, { status: "string", numstat: "string", remote: "string", head: "string", untracked: [{ path: "string", added: "number" }] });
+}
+
+/**
+ * Whether a parsed `GET /v1/git-branches` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdGitBranches(v: unknown): v is KesherdGitBranches {
+  return hasShape(v, { current: "string", local: "string", remote: "string" });
 }
 
 /**
