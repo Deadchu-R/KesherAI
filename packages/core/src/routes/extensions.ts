@@ -8,6 +8,7 @@ import { importSettingsHooks, scanSettingsHooks } from "../claude-settings-hooks
 import { compatInputFrom, compatReport } from "../connector-compat-tool.js";
 import { join } from "node:path";
 import { buildExtensionSnapshot } from "@kesher/shared";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /**
  * Claude Desktop extensions (`.mcpb`), Claude Code plugins with their marketplaces, and "Import from Claude". Everyone
@@ -107,7 +108,7 @@ export async function extensionRoutes(app: FastifyInstance, s: KesherServices): 
   app.put<{ Body: { on?: boolean } }>("/api/claude-plugins/sandbox", async (req, reply) => {
     if (refuse(req)) return reply.code(403).send({ error: localOnly });
     if (typeof req.body?.on !== "boolean") return reply.code(400).send({ error: "on: true or false." });
-    s.config.claudePlugins.sandbox = req.body.on;
+    if (!(await changeFromKesherd("/api/claude-plugins/sandbox", req.body, { claudePlugins: { sandbox: true } }, s))) s.config.claudePlugins.sandbox = req.body.on;
     await s.saveConfig();
     return { on: req.body.on, status: await s.pluginSandbox?.status() };
   });
@@ -120,8 +121,10 @@ export async function extensionRoutes(app: FastifyInstance, s: KesherServices): 
     const { on, hours } = req.body ?? {};
     if (on !== undefined && typeof on !== "boolean") return reply.code(400).send({ error: "on: true or false." });
     if (hours !== undefined && (typeof hours !== "number" || !Number.isInteger(hours) || hours < 1 || hours > 720)) return reply.code(400).send({ error: "hours: a whole number from 1 to 720." });
-    if (on !== undefined) s.config.claudePlugins.autoUpdate = on;
-    if (hours !== undefined) s.config.claudePlugins.autoUpdateHours = hours;
+    if (!(await changeFromKesherd("/api/claude-plugins/auto-update", req.body, { claudePlugins: { autoUpdate: true, autoUpdateHours: true } }, s))) {
+      if (on !== undefined) s.config.claudePlugins.autoUpdate = on;
+      if (hours !== undefined) s.config.claudePlugins.autoUpdateHours = hours;
+    }
     await s.saveConfig();
     return autoState();
   });

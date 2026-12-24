@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { askKesherdFor } from "../kesherd-port.js";
 import type { KesherServices } from "../services.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /**
  * Coding-session checkpoints on disk (checkpoints.ts): how much they take, how long they are kept and how big they may
@@ -22,8 +23,10 @@ export async function checkpointRoutes(app: FastifyInstance, s: KesherServices):
     const b = req.body ?? {};
     if (b.retentionDays !== undefined && !(Number.isInteger(b.retentionDays) && (b.retentionDays as number) >= 1 && (b.retentionDays as number) <= 365)) return reply.code(400).send({ error: "Keep checkpoints 1 to 365 days." });
     if (b.maxGb !== undefined && !(typeof b.maxGb === "number" && b.maxGb >= 0.5 && b.maxGb <= 500)) return reply.code(400).send({ error: "The size limit is 0.5 to 500 GB." });
-    if (b.retentionDays !== undefined) s.config.checkpoints.retentionDays = b.retentionDays as number;
-    if (b.maxGb !== undefined) s.config.checkpoints.maxGb = b.maxGb as number;
+    if (!(await changeFromKesherd("/api/checkpoints", req.body, { checkpoints: { retentionDays: true, maxGb: true } }, s))) {
+      if (b.retentionDays !== undefined) s.config.checkpoints.retentionDays = b.retentionDays as number;
+      if (b.maxGb !== undefined) s.config.checkpoints.maxGb = b.maxGb as number;
+    }
     await s.saveConfig();
     return view();
   });

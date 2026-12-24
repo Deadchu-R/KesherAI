@@ -9,7 +9,14 @@ import { test, type TestContext } from "node:test";
 import Fastify, { type FastifyInstance } from "fastify";
 import { KesherConfigSchema, type KesherConfig } from "./config.js";
 import { askKesherdApproval, changeFromKesherd } from "./kesherd-settings.js";
+import { checkpointRoutes } from "./routes/checkpoints.js";
+import { cpuPoolRoutes } from "./routes/cpu-pool.js";
+import { dataDriveRoutes } from "./routes/data-drive.js";
+import { extensionRoutes } from "./routes/extensions.js";
 import { libraryRoutes } from "./routes/library.js";
+import { lightProfileRoutes } from "./routes/light-profile.js";
+import { pluginRoutes } from "./routes/plugins.js";
+import { systemRoutes } from "./routes/system.js";
 import type { KesherServices } from "./services.js";
 
 const TOKEN = "test-token-0123456789";
@@ -44,6 +51,8 @@ function services(url?: string): KesherServices {
     conversations: { light: { usedThisHour: () => 0, lastSkip: undefined }, autoModels: async () => [] },
     localModels: async () => [{ path: "/q.gguf" }],
     updater: { version: async () => ({ install: "git" }) },
+    plugins: { reload: async () => {} },
+    tunnel: { status: () => ({ running: false }) },
   } as unknown as KesherServices;
 }
 
@@ -95,7 +104,8 @@ async function replay(t: TestContext, routes: (app: FastifyInstance, s: KesherSe
       const before = patches.length;
       const res = await app.inject({ method, url: path, ...(body === undefined ? {} : { payload: body as object }) });
       const { kesherd: _on, ...config } = s.config;
-      answers.push({ status: res.statusCode, body: res.body, config: JSON.stringify(config) });
+      // Free disk space moves between the two asks.
+      answers.push({ status: res.statusCode, body: res.body.replace(/"freeBytes":\d+/g, ""), config: JSON.stringify(config) });
       assert.equal(patches.length - before, s.config.kesherd.enabled && patched ? 1 : 0, `patch: ${method} ${path} ${JSON.stringify(body)}`);
       await app.close();
     }
@@ -129,6 +139,28 @@ test("chat, model team, light jobs, router, general settings and approvals: the 
   const { url } = await kesherd(t);
   const s = services(url);
   assert.deepEqual(await askKesherdApproval("PUT", 1, { minutes: 1e9 }, s), { forMinutes: 527040 });
+});
+
+test("processor, light profile, data drive, internet link, checkpoints and plugins: the same with kesherd's patch", { skip }, async (t) => {
+  const pages = async (app: FastifyInstance, s: KesherServices) => {
+    for (const routes of [cpuPoolRoutes, lightProfileRoutes, dataDriveRoutes, checkpointRoutes, extensionRoutes, pluginRoutes, systemRoutes]) await routes(app, s);
+  };
+  await replay(t, pages, [
+    ["PUT", "/api/cpu-pool", { enabled: false, translatorDevice: "gpu", maxGenerating: 9, ramBudgetMb: 12, idleChat: 2.5, idleTranslator: -3, idleEmbeddings: 7 }, true],
+    ["PUT", "/api/cpu-pool", { ramBudgetMb: 0, keepLoaded: false }, true],
+    ["PUT", "/api/light-profile", { enabled: false, stopRuns: false, releaseMinutes: 99 }, true],
+    ["PUT", "/api/light-profile", { thresholds: { cpuOn: false } }, false],
+    ["PUT", "/api/storage/data-drive", { setting: "system" }, true],
+    ["PUT", "/api/remote/anywhere-mode", { mode: "tailscale" }, true],
+    ["PUT", "/api/remote/anywhere-mode", { mode: "open" }, false],
+    ["PUT", "/api/remote/allow-funnel", { on: true }, true],
+    ["PUT", "/api/checkpoints", { retentionDays: 30, maxGb: 2.5 }, true],
+    ["PUT", "/api/checkpoints", { maxGb: 0 }, false],
+    ["PUT", "/api/claude-plugins/sandbox", { on: false }, true],
+    ["PUT", "/api/claude-plugins/auto-update", { on: false, hours: 12 }, true],
+    ["PUT", "/api/plugins/my-plugin", { enabled: false }, true],
+    ["PUT", "/api/plugins/my-plugin", { enabled: "yes" }, false],
+  ]);
 });
 
 test("a change is laid over the settings as they are when kesherd answers: nothing removed meanwhile comes back", async (t) => {

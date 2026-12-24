@@ -539,7 +539,7 @@ declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHER
 ## What is left and what it needs
 Audit of 23.12 against the code: a row's mark now says it all. "(built)" and "(part built)" as below; **no mark: not
 built.** "Built" is mostly a library in `kesher-core` with its identity test, not yet used by the app. Open: 79
-rows, about 275 agent-hours. That does not fit before Friday 25.12: most of it waits for the state designs below,
+rows, about 270 agent-hours. That does not fit before Friday 25.12: most of it waits for the state designs below,
 and D3 and D5 come before the routes that need them.
 
 **What would unblock the most hours** (24.12; sums of the table below; a row that waits for two things is counted
@@ -557,8 +557,8 @@ in both, so the sums overlap). In order:
      dispatcher): **32 h** (K44, K45, K84, K85, K86, K88, K89, K90, K98). Security-sensitive: one review for each kind.
 2. **The TLS set** (`rustls` + `aws-lc-rs` + `rustls-platform-verifier`): **63.5 h** in 18 rows. Only the crate
    approval; but most of these rows also wait for D5 or D3, and K130 and K133 (2 h) wait for nothing else.
-3. **D3, who owns the settings file: 34.5 h** (K36, K41, K57, K60, K72, K73, K81, K82, K92, K96). Question: does kesherd answer a change as a
-   patch that the app applies and saves (the proposed first step; no file moves)? About 6 h to build, not in the rows.
+3. **D3, who owns the settings file: decided and built (24.12)**, see "D3". 30 h remain in K36, K41, K57, K60, K72,
+   K73, K81, K82, K92, K96; what is left of them waits for D5, TLS or running state, or stays in the app on purpose.
 4. **D2, task inbox first: 32.5 h** (K43, K49, K50, K56, K58, K69, K70, K97, K99, K104). Not a yes or no: `TaskInbox` must stop holding its
    own copy (K10, 3 h) before K97, K99 and K104 can write. The stores only files (K43, K49, K50) need the same
    rule, one store at a time.
@@ -600,7 +600,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
    libraries).
 2. D6, then K69, K70, K43: done as far as they go without new state or crates.
 3. D2 for files that are only stored: K49, K50, K52 to K58 (about 35 h).
-4. D3 (about 6 h), then K41, K72, K73, K82.
+4. D3 (built 24.12, with the settings changes of K41, K73, K81, K82, K92).
 5. K10 and K104 (the task runtime), then K97 to K99.
 6. D5 for programs and jobs: K61 to K68, K71, K74 to K78, K80, K81, K84 to K86, K101.
 7. D5 for chats: K36 to K40, K46 to K48, K91.
@@ -649,7 +649,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K70 | 1.5 | - | editor link (D5): a level, its meshes, live Godot; scene writes (D2) |
 | K71 | 3 | - | LSP and jobs (D5) |
 | K72 | 5 | - | settings (D3), move jobs (D5) |
-| K73 | 3 | - | settings (D3), programs (D5) |
+| K73 | 2 | - | processor and light switches moved (D3); programs (D5) |
 | K74 | 5 | - (transfer stays TS) | download list in memory (D5) |
 | K75 | 4 | - | install jobs (D5) |
 | K76 | 3 | - | ComfyUI jobs (D5) |
@@ -660,6 +660,9 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`); the routes and everything that deletes or writes remain |
 | K81 | 5 | - | programs, settings (D3) |
 | K82 | 5 | - | settings (D3), restart the app |
+| K80 | 4 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`); the other drives' walk, the routes and everything that deletes or writes remain |
+| K81 | 4.5 | - | the data drive's setting moved (D3); programs |
+| K82 | 4.5 | - | the internet link's settings moved (D3); restart the app |
 | K83 | 6 | - | capture and input stay in the app (D4) |
 | K84 | 5 | - | browser session (D5) |
 | K85 | 3 | - | terminal sessions (D5) |
@@ -669,7 +672,7 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K89 | 3 | -; push stays TS | notifier in memory (D5) |
 | K90 | 2 | - | schedules and runs (D5) |
 | K91 | 4 | - | model and tool runtime (D5) |
-| K92 | 2.5 | - (zip and HTTPS stay TS) | plugin registry, settings (D3) |
+| K92 | 1.5 | - (zip and HTTPS stay TS) | plugin registry; the plugin and checkpoint settings moved (D3) |
 | K93 | 1.5 | -; GitHub calls stay TS | model turn and the chat list in memory (D5) |
 | K94 | 4 | TLS | OAuth state (D5) |
 | K95 | 3 | TLS | bots and hub links (D5) |
@@ -1027,6 +1030,12 @@ app stays the only writer of the settings file.
 - Identity and race tests: `packages/core/src/kesherd-port-changes.test.ts`.
 - Moved: `PUT /api/chat/debate`, `/api/model-team`, `/api/light-jobs`, `/api/model-router`, `/api/settings`,
   `/api/permissions/:index` and `DELETE` of it (K41). Declined, so the app does them: a distill model file, a sync folder.
+- Moved (`port/settings_pages.rs`): `PUT /api/cpu-pool` and the light profile's switches and release time (K73), the
+  data drive (K81), the internet link's kind and Funnel (K82), checkpoint limits, the plugin sandbox, automatic plugin
+  updates and a plugin's on/off switch (K92).
+- Left in the app: what carries a secret or what kesherd would only echo back after the app did the work (providers'
+  keys, a code environment's variables: K36, K72), model folders and moves (checked on the disk), keyboard shortcuts
+  (cleaned by the app's own list).
 
 ## D5: the runtime moves (design, 23.12)
 
