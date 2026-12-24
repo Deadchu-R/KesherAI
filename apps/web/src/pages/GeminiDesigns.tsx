@@ -12,7 +12,7 @@
  */
 import { useEffect, useState } from "react";
 import { WindowedRows } from "../ShowMoreRows";
-import { designKeyCounts, dupCards, PROPOSAL_STATE_WORDS, publishedLine, type DesignFolderRecord, type DesignProposalState, type DesignPublished } from "@kesher/shared";
+import { designKeyCounts, dupCards, PROPOSAL_STATE_WORDS, publishedLine, type DesignProposalState } from "@kesher/shared";
 import { api, ApiError, withToken } from "../api";
 import "./design-dups.css";
 import { getLocale } from "../i18n";
@@ -22,39 +22,13 @@ import { FolderLine, PublishFolderButton, PublishFolderPanel } from "./DesignPub
 import { keepIfSame, startPolling } from "../poll";
 import { CardHead } from "../ui/Rows";
 import { LoadingRows } from "../ui/StateViews";
+import { safeProposals, type Proposal } from "./design-proposals-data";
+
+export { safeProposals, type Proposal } from "./design-proposals-data";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
 type State = DesignProposalState;
-/** One design proposal (design-proposals.ts `DesignProposal`). */
-export interface Proposal {
-  id: string;
-  group: string;
-  title: string;
-  screen: string;
-  kind: "new" | "change";
-  notes: string;
-  variant?: string;
-  receivedAt: string;
-  state: State;
-  note?: string;
-  render: "waiting" | "done" | "failed" | "no-browser";
-  renderError?: string;
-  task?: string;
-  /** The design task it answers (design-queue.ts): a task id or `rev-<proposal>`. */
-  taskId?: string;
-  /** When and where it went into the design doc (state "published"). */
-  published?: DesignPublished;
-  /** When and where it was written to the publish folder (state "folder"; DesignPublishFolder.tsx). */
-  folder?: DesignFolderRecord;
-  /** The approved proposal of the same screen and task this newer one would replace. */
-  updateOf?: string;
-  /** State "superseded": the newer proposal that took its place, and the state it had. */
-  supersededBy?: string;
-  was?: State;
-  /** Kept with "keep both". */
-  keep?: boolean;
-}
 
 /**
  * Sends a decision. Accepting a design whose screen and task already have an approved one needs the owner's choice
@@ -305,26 +279,6 @@ function DesignCard({ p, reload, all = [], older = [], arrivals = 1 }: { p: Prop
       <OlderVersions older={older} />
     </div>
   );
-}
-
-/**
- * The design list as it came (`GET /api/design-proposals?fields=summary`), made safe once: a proposal sent by an older
- * PC, the relay or a model may miss its title, screen or notes, and a card must never throw on it (2026-12-07).
- *
- * @param raw - The answer's `items` (any JSON).
- * @returns The proposals with an id, their texts filled (empty when missing).
- */
-export function safeProposals(raw: unknown): Proposal[] {
-  if (!Array.isArray(raw)) return [];
-  const s = (v: unknown, d = ""): string => (typeof v === "string" ? v : d);
-  return raw.filter((p): p is Record<string, unknown> => typeof p === "object" && p !== null && typeof (p as { id?: unknown }).id === "string").map((p) => {
-    const out: Record<string, unknown> = Object.fromEntries(Object.entries(p).filter(([, v]) => v !== null));
-    for (const k of ["group", "title", "screen", "notes", "receivedAt"]) out[k] = s(p[k]);
-    out.state = s(p.state, "waiting");
-    out.render = s(p.render, "waiting");
-    out.kind = p.kind === "change" ? "change" : "new";
-    return out as unknown as Proposal;
-  });
 }
 
 /** The designs view of the research library. */

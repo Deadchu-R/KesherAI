@@ -26,7 +26,8 @@ g.window ??= globalThis;
 // The page's components import their CSS (Vite bundles it); here a CSS file loads as an empty module.
 register(`data:text/javascript,${encodeURIComponent('export async function load(u, c, next) { return u.endsWith(".css") ? { format: "module", source: "", shortCircuit: true } : next(u, c); }')}`);
 
-const { TaskInboxPage, TaskPage, QueueRow } = await import("./TaskInboxPage.js");
+const { TaskInboxPage, QueueRow } = await import("./TaskInboxPage.js");
+const { TaskPage } = await import("./TaskPage.js");
 const { DesignsTab } = await import("./DesignsTab.js");
 const { safeProposals } = await import("./GeminiDesigns.js");
 const { DispatchChat } = await import("./Dispatcher.js");
@@ -127,6 +128,15 @@ test("the whole page draws the summary list in every tab, on the PC and the phon
   for (const s of [state(tasks, { settings: null, busy: null, today: undefined, counts: null }), { tasks: oddTasks() }, {}, null, "x"]) {
     assert.match(render(createElement(TaskInboxPage, { initial: s })), /tinbox/);
   }
+  loc.hash = "#/task-inbox/research-task";
+  try {
+    const html = render(createElement(TaskInboxPage, { id: "research-task", initial: state(tasks) }));
+    assert.match(html, /tinbox-task/);
+    assert.match(html, /research-task/);
+    assert.match(html, /loading-rows/);
+  } finally {
+    loc.hash = "#/task-inbox";
+  }
 });
 
 test("a task's own page draws a whole task, a summary one and a broken one", () => {
@@ -134,7 +144,7 @@ test("a task's own page draws a whole task, a summary one and a broken one", () 
   const all = [fullTask(1, "failed", "ghostcli", "code", true), fullTask(2, "running", "antigravity", "research", true), summaryTask(fullTask(3, "done", "claude", undefined, true) as never), ...oddTasks().filter(Boolean)];
   for (const t of all) {
     const id = (t as { id?: string }).id ?? "x";
-    assert.doesNotThrow(() => render(createElement(TaskPage, { id, state: s, act, busy: false, initial: t })), id);
+    assert.doesNotThrow(() => render(createElement(TaskPage, { id, state: s, act, busy: false, fromName: String, initial: t })), id);
   }
 });
 

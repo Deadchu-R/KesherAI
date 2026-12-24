@@ -6,33 +6,19 @@
  * already in the design doc, with when and which doc version. Plus the public index of every screen.
  * Every button is a direct API call (routes/design-proposals.ts), never a chat message; the same page is in the chat.
  */
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { WindowedRows } from "../ShowMoreRows";
 import { DESIGN_INDEX_URL, defaultProposalViewport, designBucket, dupCards, EXECUTOR_NAMES, type DesignBucket, manualDesignPrompt, nextProposalState, PROPOSAL_VIEWPORT_WIDTH, proposalOpenLabel, proposalPreviewScale, PREVIEW_ZOOM, stepZoom, type ProposalViewport, type DesignProposalAction, type InboxTaskSummary } from "@kesher/shared";
-import { api, withToken } from "../api";
+import { withToken } from "../api";
 import { getLocale } from "../i18n";
 import { clipboardWrite } from "../clipboard";
 import { toast } from "../library";
 import { FolderLine, PublishAllBox, PublishFolderButton, PublishFolderPanel } from "./DesignPublishFolder";
-import { ApprovedChoiceBox, ArrivalsChip, decideProposal, MarkAllPublishedButton, markProposalPublished, OlderVersions, ProposalStateChip, PublishedLine, safeProposals, SandboxPreview, UpdateOfBox, type Proposal } from "./GeminiDesigns";
-import { startPolling } from "../poll";
-import { mergeById, sameItems } from "../stable-rows";
+import { ApprovedChoiceBox, ArrivalsChip, decideProposal, MarkAllPublishedButton, markProposalPublished, OlderVersions, ProposalStateChip, PublishedLine, SandboxPreview, UpdateOfBox, type Proposal } from "./GeminiDesigns";
+import { sameItems } from "../stable-rows";
 import { EmptyState } from "../ui/StateViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
-
-/** The proposals, refreshed every 20 s; shared by the tab and its count chip (null until the first answer). */
-export function useDesignProposals(): { items: Proposal[] | null; reload: () => void } {
-  const [items, setItems] = useState<Proposal[] | null>(null);
-  // Stable, and unchanged proposals keep their object (stable-rows.ts), so the memo rows skip a poll that changed nothing.
-  const reload = useCallback(() => void api<{ items: Proposal[] }>("/api/design-proposals?fields=summary").then((r) => setItems((cur) => mergeById(cur ?? undefined, safeProposals(r?.items)) as Proposal[]), () => setItems((cur) => cur ?? [])), []);
-  useEffect(() => {
-    reload();
-    const t = startPolling(reload, 20_000, { whenHidden: "pause", skipFirst: true });
-    return t;
-  }, []);
-  return { items, reload };
-}
 
 /** The proposal's preview in a closable sheet (Escape or a tap outside closes it), with a phone/desktop switch and the design context. */
 function ProposalSheet({ p, onClose }: { p: Proposal; onClose: () => void }) {

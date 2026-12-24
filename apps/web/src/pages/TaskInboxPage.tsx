@@ -7,44 +7,34 @@
  * page; at 390 px the table becomes cards.
  */
 import { LoadState } from "../ui/LoadState";
-import { memo, useCallback, useDeferredValue, useEffect, useState } from "react";
-import { ResearchPrompt } from "../settings/GeminiReaderCard";
-import { ResearchTab } from "./ResearchTab";
-import { CodeTab } from "./CodeTab";
-import { GeminiCodeTab } from "./GeminiCodeTab";
-import { GeminiBatchTabCard } from "./GeminiBatch";
-import { DesignsTab, useDesignProposals } from "./DesignsTab";
-import { categoryLabel, hasReview, isStuckNote, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxSummaryState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxResearchRow, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota, filterBySensitivity, sensitivityCounts, type SensitivityFilter, safeInboxSummary, safeSummaryTask } from "@kesher/shared";
+import { lazy, memo, Suspense, useCallback, useDeferredValue, useEffect, useState, useTransition } from "react";
+import { useDesignProposals } from "./design-proposals-data";
+import { categoryLabel, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, RUN_ALL_KEY, describeStep, assignOfExecutor, INBOX_GIT_MISSING, RUN_STARTING_MS, WORK_LIST_STATUSES, type WorkListItem, type InboxSummaryState, designTabCount, type InboxResearchRow, type InboxTaskSummary, type InboxTaskView, type AntigravityQuota, filterBySensitivity, sensitivityCounts, type SensitivityFilter, safeInboxSummary, safeSummaryTask } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
-import { getLocale, he$ } from "../i18n";
+import { getLocale } from "../i18n";
 import { toast } from "../library";
-import { AgentLabelEditor, AgentLabelLines } from "../AgentLabel";
 import { AssignPicker, CodexPick, ModelPick } from "../AssignPicker";
 import { CategoryChip } from "../CategoryChip";
 import { SensitivityChip, SensitivityFilterRow } from "../SensitivityChip";
 import { ChipRow } from "../ui/ChipRow";
 import { statusTone } from "../task-status-tone";
 import { RunUndoButton } from "./RunUndoButton";
-import { StepApprovalCard, TierChip } from "./StepTiers";
 import { AgentBoardStrip } from "./AgentBoardStrip";
 import { OneListSync } from "./OneListSync";
 import { categoryChips } from "../category-chips";
-import { ReviewPane } from "./ReviewPane";
 import { DispatchBar, DispatchChat, PausedStrip, RankBadge, WhyButton } from "./Dispatcher";
 import { orderLine, rankSlots } from "../dispatch-view";
 import { ClaudeQuotaLine } from "../ClaudeCodeCard";
 import { keepIfSame, startPolling } from "../poll";
 import { mergeById } from "../stable-rows";
 import { RunWidget, useTaskRuns } from "./RunsPage";
-import { SIDE_TEXT } from "../failure-words";
 import { FailureChip, WhyTasksFail } from "../FailureViews";
 import type { RunView } from "@kesher/shared";
 import { statusPillHref } from "../task-status-link";
 import { clipboardWrite } from "../clipboard";
 import { RefreshNow } from "../RefreshNow";
 import { WindowedRows } from "../ShowMoreRows";
-import { ProviderUsage } from "../ProviderUsage";
 import { etaText, TimeLeftCard } from "./TimeLeftCard";
 import { QuestionBox } from "../QuestionBox";
 import { barView } from "../provider-usage";
@@ -56,8 +46,25 @@ import { INBOX_SUMMARY_PATH } from "../inbox-delta";
 const FIRST_SCREEN_TASKS = 40;
 import { PageBoundary } from "../PageBoundary";
 import { EmptyState, LoadingRows } from "../ui/StateViews";
+import { ago, BuiltButton, codexProp, executorChip, exName, forClaude, HandoffLine, L, modelProp, MovedLine, onlyProp, RunAsk, runTapped, startingNow, statusChip, StepsMeter, TaskPageLoading, type Act } from "./TaskInboxParts";
 
-const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+const DesignsTab = lazy(() => import("./DesignsTab").then((m) => ({ default: m.DesignsTab })));
+const ResearchPrompt = lazy(() => import("../settings/GeminiReaderCard").then((m) => ({ default: m.ResearchPrompt })));
+const AddTask = lazy(() => import("./TaskInboxAddTask"));
+
+let taskPageModule: Promise<typeof import("./TaskPage")> | undefined;
+const loadTaskPage = () => taskPageModule ??= import("./TaskPage").catch((error: unknown) => {
+  taskPageModule = undefined;
+  throw error;
+});
+const TaskPage = lazy(() => loadTaskPage().then((m) => ({ default: m.TaskPage })));
+const preloadTaskPage = () => { void loadTaskPage().catch(() => undefined); };
+
+const ResearchTab = lazy(() => import("./ResearchTab").then((m) => ({ default: m.ResearchTab })));
+const CodeTab = lazy(() => import("./CodeTab").then((m) => ({ default: m.CodeTab })));
+const GeminiCodeTab = lazy(() => import("./GeminiCodeTab").then((m) => ({ default: m.GeminiCodeTab })));
+const GeminiBatchTabCard = lazy(() => import("./GeminiBatch").then((m) => ({ default: m.GeminiBatchTabCard })));
+const ProviderUsage = lazy(() => import("../ProviderUsage").then((m) => ({ default: m.ProviderUsage })));
 
 /** A token count in a short form (950, 1.5K, 42K, 3.4M). */
 function tokShort(n: number): string {
@@ -85,24 +92,6 @@ function modelLine(t: InboxTaskSummary): string | null {
   if (t.runBy !== "antigravity") return null;
   if (t.modelUsed) return `${t.modelFallback ? "↘ " : ""}${t.modelUsed}`;
   return t.model ?? null;
-}
-
-/** The model picker's part of "Who does it", for an Antigravity task that has not started. */
-function modelProp(t: InboxTaskSummary, state: InboxSummaryState): { model?: { list: InboxModel[]; pick: string; auto: ModelFamily } } {
-  // Any time it is not running: a failed or put-off task runs again on the model picked here.
-  if (t.runBy !== "antigravity" || !["waiting", "queued", "deferred-quota", "failed", "partial"].includes(t.status)) return {};
-  return { model: { list: state.models ?? [], pick: t.model ?? "", auto: defaultFamilyFor(t) } };
-}
-
-/** "Model" and "Reasoning" for a Codex task that is not running (the server keeps a running task's choice). */
-function codexProp(t: InboxTaskSummary): { codex?: { pick: string } } {
-  if (t.runBy !== "codex" || !["waiting", "queued", "deferred-quota", "failed", "partial"].includes(t.status)) return {};
-  return { codex: { pick: t.model ?? "" } };
-}
-
-/** The "only this executor" switch of "Who does it": for a task given to an executor that has not started or ended. */
-function onlyProp(t: InboxTaskSummary): { only?: { on: boolean } } {
-  return t.executor !== "auto" && ["waiting", "queued", "deferred-quota"].includes(t.status) ? { only: { on: !!t.onlyThis } } : {};
 }
 
 /** The provider filter's order. */
@@ -136,42 +125,6 @@ function providerName(p: string): string {
 }
 
 /**
- * A task's steps meter (the queue row and the task's own page, on the PC, the phone in remote and inside the chat):
- * "3/7 steps" from the agent's own step list in its newest run (as the chat's task list counts it), otherwise
- * "2/~8 steps" against the estimate made when the task was queued; the bar; and the step in progress while it works.
- * The numbers refresh with the run list and the task (polled every few seconds while a task works).
- *
- * @param props.t - The task.
- * @param props.run - Its newest run, when it has one.
- * @param props.card - Shown as its own card with a "Steps" heading (the task's page).
- */
-function StepsMeter({ t, run, card }: { t: InboxTaskSummary; run?: RunView | undefined; card?: boolean }) {
-  const p = taskProgress(t, run, getLocale() === "he");
-  if (!p || (t.status === "done" && p.total === 0)) return null;
-  const count = p.exact ? `${p.done}/${p.total}` : p.done > 0 ? `${p.done}/~${p.total}` : `~${p.total}`;
-  const meter = (
-    <div className={`tinbox-meter${p.live ? " live" : ""}`}>
-      <div className="small muted tinbox-steps">
-        <bdi dir="ltr">{count}</bdi> {L("צעדים", "steps")}
-        {p.current && <> · <span dir="auto">{p.current}</span></>}
-      </div>
-      {(p.exact || p.live || p.pct > 0) && (
-        <div className="tinbox-bar" role="progressbar" aria-label={L("התקדמות הצעדים", "Steps progress")} aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.done}>
-          <i style={{ width: `${p.pct}%` }} />
-        </div>
-      )}
-    </div>
-  );
-  if (!card) return meter;
-  return (
-    <section className="card stack tinbox-progress" aria-label={L("צעדים", "Steps")}>
-      <b>{L("צעדים", "Steps")}</b>
-      {meter}
-    </section>
-  );
-}
-
-/**
  * A running task's latest steps in its queue row (r-20261201-195): collapsed by default, loaded and refreshed every
  * 4 s only while it is open (the list leaves `stepLog` out), newest first.
  *
@@ -195,151 +148,9 @@ function LiveSteps({ id }: { id: string }) {
   );
 }
 
-/** A status's chip: its words and colour. */
-function statusChip(t: InboxTaskSummary): { text: string; cls: string } {
-  const step = t.plan?.length ? ` · ${L("שלב", "step")} ${Math.min(t.plan.filter((p) => p.status === "completed").length + 1, t.plan.length)}/${t.plan.length}` : "";
-  const m: Record<InboxStatus, [string, string, string]> = {
-    waiting: [t.runBy === "antigravity" || (t.runBy === "claude" && t.runAsk) ? 'ממתין ל"הפעל"' : t.runBy === "opencode" ? "ממתין ל-OpenCode Go" : t.runBy === "ghostcli" ? "ממתין ל-GhostCLI" : t.runBy === "gemini-code" ? "ממתין ל-Gemini קוד" : t.runBy === "gemini-chat" ? "ממתין לצ'אט של Gemini" : t.runBy === "claude" ? "ממתין ל-Claude Code" : t.runBy === "codex" ? "ממתין ל-Codex" : "ממתין", t.runBy === "antigravity" || (t.runBy === "claude" && t.runAsk) ? "Waiting for Run" : t.runBy === "opencode" ? "Waiting for OpenCode Go" : t.runBy === "ghostcli" ? "Waiting for GhostCLI" : t.runBy === "gemini-code" ? "Waiting for Gemini code" : t.runBy === "gemini-chat" ? "Waiting for the Gemini chat" : t.runBy === "claude" ? "Waiting for Claude Code" : t.runBy === "codex" ? "Waiting for Codex" : "Waiting", ""],
-    queued: [t.runBy === "opus" ? "בתור" : t.boardState === "claimed" ? "הסוכן המקומי עובד עליה" : "ממתין לסוכן המקומי", t.runBy === "opus" ? "Queued" : t.boardState === "claimed" ? "The local agent is on it" : "Waiting for the local agent", t.boardState === "claimed" ? "run" : ""],
-    running: [`רץ${step}`, `Running${step}`, "run"],
-    "needs-approval": ["🔔 צריך אישור", "🔔 Needs approval", "ask"],
-    done: ["✓ הסתיים", "✓ Done", "good"],
-    partial: ["◐ חלקי", "◐ Partial", "warn"],
-    failed: ["✕ נכשל", "✕ Failed", "bad"],
-    declined: ["✕ נדחה", "✕ Declined", "bad"],
-    "deferred-quota": ["⏸ נדחה: מכסה", "⏸ Deferred: quota", "warn"],
-    skipped: ["דולג", "Skipped", ""],
-    "waiting-batch": ["⏳ ממתין ל-Batch (חצי מחיר)", "⏳ Waiting for batch (half price)", "run"],
-    held: ["⏸ מוחזקת", "⏸ Held", "warn"],
-  };
-  // Marked "already built" by the owner: done without a run (the feature was found in the code).
-  if (t.status === "done" && t.built) return { text: L("✓ כבר נבנה", "✓ Already built"), cls: "good" };
-  // Stopped by itself for no progress (stuck-stop.ts): back in the queue once ("waiting"), the second time "failed".
-  if (isStuckNote(t.note) && (t.status === "waiting" || t.status === "failed")) {
-    return t.status === "waiting" ? { text: L("⏸ נעצר: אין התקדמות · חוזר לתור", "⏸ Stopped for no progress · back in the queue"), cls: "warn" } : { text: L("✕ נעצר: אין התקדמות · לבדיקה", "✕ Stopped for no progress · needs review"), cls: "bad" };
-  }
-  // A status this page does not know (a newer PC through the relay) is shown as it came, never a crash.
-  const [he, en, cls] = m[t.status] ?? [String(t.status), String(t.status), ""];
-  // A free-Gemini task deferred by its quota tries once more by itself at the reset: show when.
-  const until = t.status === "deferred-quota" && t.retryAt ? ` · ${L("עד", "until")} ${new Date(t.retryAt).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "";
-  return { text: L(he, en) + until, cls };
-}
-
-/** The statuses "Already built" may end: the task has not ended well and does not run now. */
-const BUILT_FROM = new Set<InboxStatus>(["waiting", "queued", "failed", "partial", "deferred-quota"]);
-
-/**
- * "Already built": the feature the task asks for is found in the code, so it ends as done without a run. Asks for an
- * optional note (the commit or file that shows it); Cancel in that box sends nothing.
- */
-function BuiltButton({ t, busy, act }: { t: Pick<InboxTaskSummary, "id" | "status">; busy: boolean; act: Act }) {
-  if (!BUILT_FROM.has(t.status)) return null;
-  const mark = () => {
-    const note = prompt(L("לסמן שהמשימה כבר נבנתה? אפשר לציין קומיט או קובץ (לא חובה)", "Mark it as already built? You can add the commit or file (optional)"), "");
-    if (note === null) return;
-    void act(`/api/task-inbox/tasks/${encodeURIComponent(t.id)}/built`, { note: note.trim() });
-  };
-  return <button type="button" disabled={busy} title={L("התכונה כבר קיימת בקוד: מסיים כהושלם בלי ריצה", "The feature is already in the code: ends as done without a run")} onClick={mark}>✓ {L("כבר נבנה", "Already built")}</button>;
-}
-
-/** The executor's chip. */
-function executorChip(runBy: InboxTaskSummary["runBy"], kind?: InboxTaskSummary["kind"]): { text: string; cls: string } {
-  // Research: big research needs the user's Run (Antigravity); small research runs by itself on the free Gemini key.
-  if (kind === "research" && runBy === "antigravity") return { text: L("✦ מחקר · צריך הפעלה", "✦ Research · needs Run"), cls: "agy" };
-  if (runBy === "gemini") return { text: L("✧ מחקר · אוטומטי (Gemini חינם)", "✧ Research · automatic (free Gemini)"), cls: "local" };
-  if (runBy === "antigravity") return { text: "✦ Antigravity", cls: "agy" };
-  if (runBy === "opencode") return { text: "◈ OpenCode Go", cls: "ocgo" };
-  if (runBy === "ghostcli") return { text: kind === "research" ? L("👻 GhostCLI · מחקר", "👻 GhostCLI · research") : "👻 GhostCLI", cls: "gcli" };
-  if (runBy === "gemini-code") return { text: L("✧ Gemini קוד", "✧ Gemini code"), cls: "local" };
-  if (runBy === "gemini-chat") return { text: L("✧ צ'אט Gemini", "✧ Gemini chat"), cls: "local" };
-  if (runBy === "claude") return { text: "✳ Claude Code", cls: "claude" };
-  if (runBy === "codex") return { text: "◎ Codex", cls: "ocgo" };
-  if (runBy === "local") return { text: L("◆ מודל מקומי", "◆ Local model"), cls: "local" };
-  return { text: L("✷ סוכן Opus", "✷ Opus agent"), cls: "opus" };
-}
-
-/** The executors' short names in "moved from X". */
-const exName = (ex: InboxTaskSummary["runBy"]): string => (ex === "local" ? L("המודל המקומי", "the local model") : ex === "opus" ? L("סוכן Opus", "the Opus agent") : EXECUTOR_NAMES[ex]);
-/** "HH:MM" in the user's own time (24 h). */
-const hhmm = (ms: number) => new Date(ms).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
-
-/**
- * The quota failover's line for a task (quota-failover.ts): "↪ moved from Antigravity (quota) · back at 18:00", or,
- * for a hand-picked task while "move my tasks too" is off, the PC's ask to move it.
- */
-function MovedLine({ t }: { t: InboxTaskSummary }) {
-  const m = t.movedFrom;
-  if (m) {
-    const back = m.back && m.back > Date.now() ? L(` · חוזר ב-${hhmm(m.back)}`, ` · back at ${hhmm(m.back)}`) : "";
-    return <div className="small tinbox-moved" dir="auto" title={L(`הועבר ב-${hhmm(m.at)}`, `Moved at ${hhmm(m.at)}`)}>↪ {m.reason === "claude-pull" ? L(`Claude לקח אותה מהתור של ${exName(m.from)}`, `Claude took it from ${exName(m.from)}'s queue`) : m.reason === "stale-run" ? L(`הועברה אחרי ${m.waitedHours ?? 12} שעות בלי Run → ${exName(t.runBy)}`, `moved after ${m.waitedHours ?? 12} h without Run → ${exName(t.runBy)}`) : m.limit ? L(`${exName(m.from)} הגיע למגבלה, הועברה ל-${exName(t.runBy)}`, `${exName(m.from)} hit its limit, switched to ${exName(t.runBy)}`) : L(`הועבר מ-${exName(m.from)} (מכסה)`, `moved from ${exName(m.from)} (quota)`)}{back}</div>;
-  }
-  if (t.onlyThis && t.status === "deferred-quota") return <div className="small muted" dir="auto">📌 {L(`רק ${exName(t.runBy)}: מחכה לו`, `Only ${exName(t.runBy)}: waits for it`)}</div>;
-  if (t.quotaAskAt && (t.status === "waiting" || t.status === "deferred-quota")) return <div className="small warn" dir="auto">↪ {L(`ל-${exName(t.runBy)} נגמרה המכסה: להעביר? (מי מבצע)`, `${exName(t.runBy)} is out of quota: move it? (Who does it)`)}</div>;
-  return null;
-}
-
-/**
- * The relay chain of a task handed between agents (task-handoff.ts): "GhostCLI (partial: 3 files) → OpenCode Go free
- * (finished)", with the run going on now at the end. Nothing when there was no handoff. Its direction follows the
- * language, not the first word (an executor's Latin name would turn a Hebrew line left to right).
- */
-function HandoffLine({ t }: { t: InboxTaskSummary }) {
-  const ended = t.status === "done" || t.status === "partial" || t.status === "failed";
-  const he = getLocale() === "he";
-  const text = handoffChainText(t.chain ?? [], he, ended ? undefined : { by: t.runBy, status: t.status });
-  // The last move's reason ("handed to GhostCLI: a bigger leftover", "stays on Claude Code"), from the PC, in English.
-  const why = [...(t.chain ?? [])].reverse().find((c) => c.why)?.why;
-  if (!text && why) return <div className="small tinbox-chain" dir="ltr">⇄ {why}</div>;
-  if (!text || (!t.handoff && !why && (t.chain ?? []).every((c) => c.by === t.runBy))) return null;
-  return <div className="small tinbox-chain" dir={he ? "rtl" : "ltr"} title={t.handoff ? L("ממשיך עבודה של סוכן אחר", "Continues another agent's work") : undefined}>⇄ {text}{why ? <span dir="ltr"> · {why}</span> : null}</div>;
-}
-
 const fromName = (f: InboxTaskSummary["from"]) => ({ claude: "Claude", roee: L("רועי", "Roee"), "self-work": L("עבודה עצמית", "self-work"), hub: L("ענן Kesher", "Kesher Cloud"), device: L("מכשיר אחר", "another device") })[f];
 
-/** "2 min ago" / "in 1 h 35 min". */
-function ago(ms: number): string {
-  const min = Math.max(0, Math.round(Math.abs(ms) / 60_000));
-  const h = Math.floor(min / 60);
-  const txt = h ? L(`${h} שע׳ ו-${min % 60} דק׳`, `${h} h ${min % 60} min`) : L(`${min} דק׳`, `${min} min`);
-  return ms >= 0 ? L(`לפני ${txt}`, `${txt} ago`) : L(`בעוד ${txt}`, `in ${txt}`);
-}
-
 const clock = (at: number) => new Date(at).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" });
-
-/** The rules KesherAI's policy names, in Hebrew. */
-function ruleText(rule: string): string {
-  const he: Record<string, string> = {
-    "on the command list": "ברשימת הפקודות",
-    "not on the command list": "לא ברשימה המותרת",
-    "edited by you": "נערך על ידך",
-    "only KesherAI commits and pushes": "רק KesherAI מבצע קומיט ודוחף",
-    "git history and branches are KesherAI's": "היסטוריה וענפים של git רק דרך KesherAI",
-    "no installs": "בלי התקנות",
-    "no network": "בלי רשת",
-    "secret files": "קבצי סודות",
-    "outside the worktree": "מחוץ לתיקיית העבודה",
-    "reading inside the project": "קריאה בתוך הפרויקט",
-    "inside the allowed paths": "בתוך הנתיבים המותרים",
-    "outside the allowed paths": "מחוץ לנתיבים המותרים",
-    "a forbidden path": "נתיב אסור",
-    "an unknown kind of step": "סוג צעד לא מוכר",
-    "not allowed in a task": "לא מותר במשימה",
-    "your rule: always allow this kind": "הכלל שלך: מאושר תמיד לסוג הזה",
-    "your rule: blocked this kind": "הכלל שלך: הסוג הזה חסום",
-  };
-  return getLocale() === "he" ? he$(he[rule] ?? rule) : rule;
-}
-
-/** What to paste to Claude for its review. */
-function forClaude(t: InboxTaskSummary): string {
-  return [`Inbox ${t.id}: ${t.status}`, `Branch: ${t.pushed ? t.branch : "(not pushed)"}${t.headSha ? ` @ ${t.headSha.slice(0, 7)}` : ""}`, `Checks: ${(t.checks ?? []).map((c) => `${c.name} ${c.ok ? "ok" : "FAIL"}`).join(", ") || "none"}`, `Result: results/${t.id}.md on kesher-inbox`, ...(t.note ? [`Note: ${t.note}`] : [])].join("\n");
-}
-
-/** Tasks whose Run was just tapped (task id -> when, ms): their card shows "Starting…" instead of Run (memory only). */
-const runTapped = new Map<string, number>();
-
-/** Whether a task shows "Starting…": Run was tapped and the PC's next report has not moved it (or 60 s have not passed). */
-const startingNow = (t: InboxTaskSummary): boolean => runStarting(runTapped.get(t.id), t.status === "waiting" || t.status === "failed" || t.status === "partial" || t.status === "deferred-quota" || !!t.runAsk, Date.now());
 
 /**
  * The page.
@@ -371,9 +182,13 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
   /** The sensitivity filter (all / sensitive / clean); it keeps the list's category order. */
   const [sens, setSens] = useState<SensitivityFilter>("all");
   /** Tasks, Research ("מחקרים": Gemini prompts to paste and their status, ResearchTab.tsx) or Code ("קוד": the PRs, CodeTab.tsx). */
-  const [view, setView] = useState<"tasks" | "research" | "deep" | "code" | "gcode" | "design" | "usage">(() => (location.hash.includes("?usage") ? "usage" : location.hash.includes("?deep") ? "deep" : location.hash.includes("research") ? "research" : location.hash.includes("?gcode") ? "gcode" : location.hash.includes("?code") ? "code" : location.hash.includes("?design") ? "design" : "tasks"));
+  const [view, setView] = useState<"tasks" | "research" | "deep" | "code" | "gcode" | "design" | "usage">(() => (id ? "tasks" : location.hash.includes("?usage") ? "usage" : location.hash.includes("?deep") ? "deep" : location.hash.includes("research") ? "research" : location.hash.includes("?gcode") ? "gcode" : location.hash.includes("?code") ? "code" : location.hash.includes("?design") ? "design" : "tasks"));
   const designs = useDesignProposals();
   const [adding, setAdding] = useState(false);
+  const [addPending, startAdding] = useTransition();
+  useEffect(() => {
+    if (id) preloadTaskPage();
+  }, [id]);
   const [chat, setChat] = useState(false);
   const [busy, setBusy] = useState(false);
   /** Bumped when a "Starting…" label may expire, so the memo rows are drawn again (the clock is not a prop). */
@@ -437,14 +252,32 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
       {tab("usage", "📊", "ספקים", "Providers")}
     </div>
   );
-  if (view === "research") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<GeminiBatchTabCard kind="research" /><ResearchTab /></div>;
-  if (view === "deep") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<GeminiBatchTabCard kind="deep" /><ResearchTab mode="deep" /></div>;
-  if (view === "design") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<GeminiBatchTabCard kind="design" /><PageBoundary page="task-inbox:designs" compact><DesignsTab tasks={s?.tasks ?? []} proposals={designs.items ?? []} reload={designs.reload} /></PageBoundary></div>;
-  if (view === "usage") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<ProviderUsage /></div>;
-  if (view === "gcode") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<GeminiBatchTabCard kind="code" /><GeminiCodeTab /></div>;
-  if (view === "code") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<CodeTab /></div>;
-  if (!s) return <div className="page"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<LoadState failed={loadFailed} what={L("המשימות", "the tasks")} onRetry={load} /></div>;
-  if (id) return <TaskPage id={id} state={s} act={act} busy={busy} run={runs.get(id)} />;
+  if (view !== "tasks" && !id) {
+    const content = {
+      research: <><GeminiBatchTabCard kind="research" /><ResearchTab /></>,
+      deep: <><GeminiBatchTabCard kind="deep" /><ResearchTab mode="deep" /></>,
+      design: <><GeminiBatchTabCard kind="design" /><PageBoundary page="task-inbox:designs" compact><DesignsTab tasks={s?.tasks ?? []} proposals={designs.items ?? []} reload={designs.reload} /></PageBoundary></>,
+      usage: <ProviderUsage />,
+      gcode: <><GeminiBatchTabCard kind="code" /><GeminiCodeTab /></>,
+      code: <CodeTab />,
+    };
+    return (
+      <div className="page stack tinbox">
+        <h1>📥 {L("תיבת משימות", "Task inbox")}</h1>
+        {tabs}
+        <Suspense fallback={<LoadingRows what={L("את התצוגה", "the view")} />}>{content[view]}</Suspense>
+      </div>
+    );
+  }
+  if (!s) {
+    if (id && !loadFailed) return <TaskPageLoading id={id} task={undefined} />;
+    return <div className="page"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<LoadState failed={loadFailed} what={L("המשימות", "the tasks")} onRetry={load} /></div>;
+  }
+  if (id) return (
+    <Suspense fallback={<TaskPageLoading id={id} task={s.tasks.find((task) => task.id === id)} />}>
+      <TaskPage id={id} state={s} act={act} busy={busy} run={runs.get(id)} fromName={fromName} />
+    </Suspense>
+  );
 
   // Open: everything not finished — waiting, queued, running, waiting for an answer, or put off until a model is free
   // (Roee, 26.11). A task put off by a quota waits; it is not ended.
@@ -485,7 +318,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
 
   return (
     <div className="page stack tinbox">
-      <div className="row tinbox-head">
+      <div className="row tinbox-head" style={{ position: "relative" }}>
         <h1 className="grow">📥 {L("תיבת משימות", "Task inbox")}</h1>
         <span className="tinbox-chip">✦ {L("Antigravity היום:", "Antigravity today:")} <b>{s.today.used}/{s.settings.dailyCap}</b></span>
         <span className="tinbox-chip hide-phone">{L("◆ מודל מקומי:", "◆ Local model:")} {local}</span>
@@ -493,7 +326,12 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
           <input type="checkbox" checked={s.settings.enabled} onChange={(e) => put({ enabled: e.target.checked })} /> {L("התיבה פעילה", "Inbox on")}
         </label>
         <button type="button" disabled={!s.settings.enabled} onClick={() => put({ paused: !s.settings.paused })}>{s.settings.paused ? L("▶ המשך", "▶ Resume") : L("⏸ השהה", "⏸ Pause")}</button>
-        <button type="button" className="primary" onClick={() => setAdding(true)}>{L("＋ משימה", "＋ Task")}</button>
+        <button type="button" className="primary" aria-busy={addPending} onClick={() => startAdding(() => setAdding(true))}>{L("＋ משימה", "＋ Task")}</button>
+        {addPending && (
+          <div className="card" style={{ position: "absolute", insetBlockStart: "100%", insetInlineEnd: 0, width: "min(14rem, 100%)", zIndex: 1 }}>
+            <LoadingRows what={L("את הטופס", "the form")} rows={1} />
+          </div>
+        )}
       </div>
       {tabs}
       <QuestionBox />
@@ -556,7 +394,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
       {/* A local-model task only runs while the local agent (self-work) does. */}
       {s.tasks.some((t) => t.runBy === "local" && t.status === "queued") && <LocalAgentNotice className="tinbox-local-off" />}
 
-      <PageBoundary page="task-inbox:asks" compact>{asks.map((t) => <RunAsk key={t.id} t={t} state={s} act={act} busy={busy} />)}</PageBoundary>
+      <PageBoundary page="task-inbox:asks" compact>{asks.map((t) => <RunAsk key={t.id} source={fromName(t.from)} t={t} state={s} act={act} busy={busy} />)}</PageBoundary>
 
       {runAll.length > 1 && (
         <div className="row wrap tinbox-runall">
@@ -567,7 +405,9 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
 
       <QueuePanel state={s} put={put} />
 
-      {adding && <AddTask onDone={() => { setAdding(false); load(); }} />}
+      <Suspense fallback={null}>
+        {adding && <AddTask onDone={() => { setAdding(false); load(); }} />}
+      </Suspense>
 
       <div className="row tinbox-search" role="search">
         <input type="search" className="grow" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && shown[0]) location.hash = `#/task-inbox/${shown[0].id}`; if (e.key === "Escape") setQ(""); }} placeholder={L("חיפוש: מספר, שם, תוכן, מבצע, מצב או קטגוריה…", "Search: number, title, goal, executor, state or category…")} aria-label={L("חיפוש משימות", "Search tasks")} dir="auto" />
@@ -634,7 +474,7 @@ function ApproveSection({ tasks, state, act, busy }: { tasks: InboxTaskSummary[]
     <section className="card stack tinbox-approve" aria-label={L("ממתינות לאישורי", "Waiting for my approval")}>
       <b>✋ {L("ממתינות לאישורי", "Waiting for my approval")} <span className="tinbox-chip">{tasks.length}</span></b>
       {tasks.map((t) => (
-        <div key={t.id} className="row tinbox-approve-row">
+        <div key={t.id} className="row tinbox-approve-row" onMouseEnter={preloadTaskPage} onFocus={preloadTaskPage} onTouchStart={preloadTaskPage}>
           <a className="grow tinbox-approve-t" href={`#/task-inbox/${encodeURIComponent(t.id)}`} dir="auto"><span className="small muted" dir="ltr">{t.id}</span> {t.label?.name || t.title}</a>
           {startingNow(t) ? <button type="button" className="primary" disabled>{L("מתחיל…", "Starting…")}</button>
             : state.runHere ? <RunUndoButton id={t.id} disabled={busy} send={() => void act(`/api/task-inbox/tasks/${t.id}/run`, {}, t.id)} label={<>▶ {L("הפעל", "Run")}</>} />
@@ -665,18 +505,20 @@ function WorkListSend({ onSent }: { onSent: () => void }) {
       </button>
       {open && !items && <LoadingRows what={L("את רשימת העבודה", "the work list")} />}
       {open && items && !items.length && <EmptyState icon="box" text={L("אין פריטים פתוחים (או שאין פרויקט לתיבה).", "No open items (or no project for the inbox).")} />}
-      {open &&
-        items &&
-        [...items].sort((a, b) => order(a) - order(b) || a.order - b.order).map((i) => (
-          <div key={i.id} className="tinbox-wl-item">
-            <div className="grow tinbox-wl-t" dir="auto">
-              <span className="small muted">{i.section} · </span>
-              {i.title}
+      {open && items && (
+        <Suspense fallback={<LoadingRows what={L("את רשימת העבודה", "the work list")} />}>
+          {[...items].sort((a, b) => order(a) - order(b) || a.order - b.order).map((i) => (
+            <div key={i.id} className="tinbox-wl-item">
+              <div className="grow tinbox-wl-t" dir="auto">
+                <span className="small muted">{i.section} · </span>
+                {i.title}
+              </div>
+              <ResearchPrompt topic={i.title} refText={`${i.section}: ${i.title}`.slice(0, 120)} compact />
+              <AssignPicker id={i.id} label={L("שלח לסוכן", "Send to an agent")} onDone={onSent} />
             </div>
-            <ResearchPrompt topic={i.title} refText={`${i.section}: ${i.title}`.slice(0, 120)} compact />
-            <AssignPicker id={i.id} label={L("שלח לסוכן", "Send to an agent")} onDone={onSent} />
-          </div>
-        ))}
+          ))}
+        </Suspense>
+      )}
     </section>
   );
 }
@@ -763,53 +605,6 @@ function TermsNote() {
   );
 }
 
-type Act = (path: string, body?: unknown, runOf?: string) => Promise<void>;
-
-/**
- * The PC's question "Run this task in Antigravity?", with what the user needs to decide. After a task ended and others
- * are in line it reads "Done: X. Next in line: Y — Start?" with Start / Skip / Clear the queue (nothing starts by itself).
- */
-function RunAsk({ t, state, act, busy }: { t: InboxTaskSummary; state: InboxSummaryState; act: Act; busy: boolean }) {
-  const ask = t.runAsk!;
-  const answer = (decision: string, runOf?: string) => act("/api/task-inbox/run-answer", { requestId: ask.requestId, decision }, runOf);
-  return (
-    <section className="card tinbox-ask" aria-live="polite">
-      <div className="row wrap">
-        <b className="grow">{ask.next
-          ? <>✦ {L(`הסתיים: ${ask.next.done.slice(0, 60)}. הבא בתור: ${t.title.slice(0, 60)} — להתחיל?`, `Done: ${ask.next.done.slice(0, 60)}. Next in line: ${t.title.slice(0, 60)} — Start?`)}</>
-          : t.runBy === "claude"
-            ? <>✳ {L("להריץ את המשימה ב-Claude Code?", "Run this task in Claude Code?")} <span className="small muted">{L("(אותן מגבלות כמו אפליקציית Claude)", "(the same limits as your Claude app)")}</span></>
-            : <>✦ {L("להריץ את המשימה ב-Antigravity?", "Run this task in Antigravity?")}</>}</b>
-        <span className="small muted">{L(`פג תוקף ${ago(Date.now() - ask.until)}`, `Expires ${ago(Date.now() - ask.until)}`)}</span>
-      </div>
-      <p><b>{t.title}</b> <span className="small muted" dir="ltr">{t.id}</span></p>
-      <p className="tinbox-goal">{t.goal.slice(0, 600)}</p>
-      <div className="row wrap small muted">
-        <span>{L("פרויקט:", "Project:")} <b dir="ltr">{state.project ?? "?"}</b></span>
-        <span>{L("ענף:", "Branch:")} <b dir="ltr">{t.branch}</b></span>
-        <span>{L("נשארו היום:", "Left today:")} <b>{ask.left}</b></span>
-        {ask.next && ask.next.more > 0 && <span>{L(`עוד בתור: ${ask.next.more}`, `More in line: ${ask.next.more}`)}</span>}
-        <span>{L("מאת", "From")} {fromName(t.from)}</span>
-      </div>
-      <div className="row wrap tinbox-askbtns">
-        {startingNow(t)
-          ? <button type="button" className="primary" disabled>{L("מתחיל…", "Starting…")}</button>
-          : <>
-              {/* Run / Start counts 5 seconds first ("Starting in 5… Undo"); the answer is sent only after that. */}
-              <RunUndoButton id={ask.requestId} disabled={busy} send={() => void answer("allow", t.id)} label={<>▶ {ask.next ? L("התחל", "Start") : L("הפעל", "Run")}</>} />
-              {ask.next
-                ? <>
-                    <button type="button" disabled={busy} onClick={() => void answer("skip")}>{L("דלג", "Skip")}</button>
-                    <button type="button" disabled={busy} onClick={() => void answer("clear")}>{L("נקה את התור", "Clear the queue")}</button>
-                  </>
-                : <button type="button" disabled={busy} onClick={() => void answer("deny")}>{L("לא עכשיו", "Not now")}</button>}
-            </>}
-      </div>
-      <p className="small muted">{ask.next ? L("דילוג שואל על המשימה שאחריה; ניקוי מחזיר את כולן להמתנה. שום דבר לא מתחיל לבד.", "Skip asks about the one after; Clear puts them all back to waiting. Nothing starts by itself.") : L("לחיצה אחת מריצה את המשימה הזו בלבד. השאלה פגה אחרי 30 דקות.", "One tap runs this one task only. The ask expires after 30 minutes.")}</p>
-    </section>
-  );
-}
-
 /** One task in the queue: a table row on the computer, a card on the phone. */
 const RESEARCH_STATE: Record<InboxResearchRow["state"], { he: string; en: string; tone: string }> = {
   waiting: { he: "ממתין", en: "Waiting", tone: "" },
@@ -850,7 +645,7 @@ export const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAss
   const queueable = (t.runBy === "antigravity" || t.runBy === "local") && ["waiting", "failed", "partial", "deferred-quota"].includes(t.status);
   const copy = () => void clipboardWrite(forClaude(t)).then(() => toast(L("הועתק", "Copied")), () => toast(forClaude(t)));
   return (
-    <div className={`tinbox-row stripe-start tone-${statusTone(t.status)}`}>
+    <div className={`tinbox-row stripe-start tone-${statusTone(t.status)}`} onMouseEnter={preloadTaskPage} onFocus={preloadTaskPage} onTouchStart={preloadTaskPage}>
       <span className="tinbox-id small muted" dir="ltr">{t.id}</span>
       <div className="tinbox-title">
         <RankBadge t={t} />{t.researchNo !== undefined && <span className="tinbox-chip" dir="ltr">#{t.researchNo}</span>} <button type="button" className="link" onClick={open} dir="auto">{t.label?.name || t.title}</button> <CategoryChip t={t} onDone={onAssigned} /> <SensitivityChip t={t} />
@@ -931,247 +726,5 @@ function QueuePanel({ state, put }: { state: InboxSummaryState; put: (body: Reco
       })}
       <span className="small muted">{L("משימה בתור מחכה גם כשרצה עבודה כבדה במחשב.", "A queued task also waits while a heavy job runs on the PC.")}</span>
     </section>
-  );
-}
-
-/** "+ Task": the phone's (and the PC's) own task; it goes to the inbox branch so Claude sees it too. */
-function AddTask({ onDone }: { onDone: () => void }) {
-  const [f, setF] = useState({ title: "", goal: "", acceptance: "", check: "pnpm -s typecheck", executor: "auto", risk: "medium" });
-  /** "עיצוב": a design-board task (kind design) from three fields instead of a goal (design-tab.ts). */
-  const [design, setDesign] = useState(false);
-  const [d, setD] = useState({ screen: "", change: "", refs: "" });
-  const [busy, setBusy] = useState(false);
-  const save = async () => {
-    setBusy(true);
-    try {
-      const made = await api<{ id?: string; existing?: boolean }>("/api/task-inbox/tasks", { method: "POST", body: design ? { title: `${L("עיצוב", "Design")}: ${d.screen.trim()}`.slice(0, 200), goal: designTaskGoal(d), kind: "design", executor: f.executor, risk: "low", check: "" } : f });
-      toast(taskAddedText(made, getLocale() === "he"));
-      onDone();
-    } catch (e) {
-      toast((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
-  return (
-    <section className="card stack tinbox-add">
-      <h2>{L("＋ משימה חדשה", "＋ New task")}</h2>
-      <div className="row wrap" role="radiogroup" aria-label={L("סוג", "Type")}>
-        <label className="row small"><input type="radio" checked={!design} onChange={() => setDesign(false)} /> <span>{L("קוד", "Code")}</span></label>
-        <label className="row small"><input type="radio" checked={design} onChange={() => setDesign(true)} /> <span>🎨 {L("עיצוב", "Design")}</span></label>
-      </div>
-      {design ? (
-        <>
-          <label className="stack"><span className="small muted">{L("מסך", "Screen")}</span><input value={d.screen} maxLength={120} onChange={(e) => setD({ ...d, screen: e.target.value })} /></label>
-          <label className="stack"><span className="small muted">{L("מה לשנות", "What to change")}</span><textarea rows={3} value={d.change} maxLength={3000} onChange={(e) => setD({ ...d, change: e.target.value })} /></label>
-          <label className="stack"><span className="small muted">{L("לוחות ייחוס (שם בכל שורה)", "Reference boards (one name per line)")}</span><textarea rows={2} value={d.refs} maxLength={600} onChange={(e) => setD({ ...d, refs: e.target.value })} /></label>
-        </>
-      ) : (
-        <>
-      <label className="stack"><span className="small muted">{L("כותרת", "Title")}</span><input value={f.title} maxLength={200} onChange={set("title")} /></label>
-      <label className="stack"><span className="small muted">{L("מטרה", "Goal")}</span><textarea rows={3} value={f.goal} maxLength={6000} onChange={set("goal")} /></label>
-      <label className="stack"><span className="small muted">{L("קבלה (איך יודעים שזה עובד)", "Acceptance (how to tell it works)")}</span><textarea rows={2} value={f.acceptance} onChange={set("acceptance")} /></label>
-      <label className="stack"><span className="small muted">{L("בדיקה (רק פקודות מהרשימה המותרת ירוצו)", "Check (only commands on the allowed list run)")}</span><input dir="ltr" value={f.check} onChange={set("check")} /></label>
-        </>
-      )}
-      <div className="row wrap">
-        <label className="row small">{L("מבצע", "Executor")}
-          <select value={f.executor} onChange={set("executor")}>
-            <option value="auto">{L("אוטומטי", "Auto")}</option>
-            <option value="antigravity">✦ Antigravity</option>
-            <option value="local">{L("◆ מודל מקומי", "◆ Local model")}</option>
-            <option value="opencode">◈ OpenCode Go</option>
-            <option value="ghostcli">👻 GhostCLI</option>
-            <option value="gemini-code">{L("✧ Gemini קוד (חינמי)", "✧ Gemini code (free)")}</option>
-            <option value="claude">✳ Claude Code</option>
-            <option value="codex">{L("◎ Codex (ChatGPT, ניסיון)", "◎ Codex (ChatGPT, trial)")}</option>
-            <option value="opus">{L("✷ סוכן Opus", "✷ Opus agent")}</option>
-          </select>
-        </label>
-        <label className="row small">{L("סיכון", "Risk")}
-          <select value={f.risk} onChange={set("risk")}>
-            <option value="low">{L("נמוך", "Low")}</option>
-            <option value="medium">{L("בינוני", "Medium")}</option>
-            <option value="high">{L("גבוה", "High")}</option>
-          </select>
-        </label>
-      </div>
-      <div className="row">
-        <button type="button" className="primary" disabled={busy || (design ? !d.screen.trim() || !d.change.trim() : !f.title.trim() || !f.goal.trim())} onClick={() => void save()}>{L("הוסף", "Add")}</button>
-        <button type="button" onClick={onDone}>{L("ביטול", "Cancel")}</button>
-      </div>
-    </section>
-  );
-}
-
-/** A task's own page: the spec, the live plan, the policy, an asked step, the changes, the checks and the result. */
-export function TaskPage({ id, state, act, busy, run, initial }: { id: string; state: InboxSummaryState; act: Act; busy: boolean; run?: RunView | undefined; initial?: unknown }) {
-  // The whole task, made safe like the list (an older PC or the relay may leave out or null any field).
-  const safe = (r: unknown) => (safeSummaryTask(r) as InboxTaskView | undefined) ?? null;
-  const [t, setT] = useState<InboxTaskView | null>(() => (initial === undefined ? null : safe(initial)));
-  const [editing, setEditing] = useState(false);
-  useEffect(() => {
-    const get = () => api<unknown>(`/api/task-inbox/tasks/${encodeURIComponent(id)}`).then((r) => setT((old) => keepIfSame(old, safe(r))), () => setT(null));
-    return startPolling(get, 3000, { whenHidden: "pause" });
-  }, [id]);
-  if (!t) return <div className="page"><p><a href="#/task-inbox">📥 {L("תיבת משימות", "Task inbox")}</a></p></div>;
-  const st = statusChip(t);
-  const ex = executorChip(t.runBy, t.kind);
-  const auto = (t.decisions ?? []).filter((d) => d.verdict === "allow").length;
-  const attempts = Array.isArray(t.codingRuns) ? t.codingRuns.filter((r) => r && Number.isFinite(r.ms) && Number.isFinite(r.at)) : [];
-  const alternate = t.codingFallback;
-  const denied = (t.decisions ?? []).filter((d) => d.verdict === "deny");
-  const minutes = t.startedAt && t.endedAt ? Math.round((t.endedAt - t.startedAt) / 6000) / 10 : undefined;
-  const copy = () => void clipboardWrite(forClaude(t)).then(() => toast(L("הועתק", "Copied")), () => toast(forClaude(t)));
-  return (
-    <div className="page stack tinbox tinbox-task">
-      <p className="small"><a href="#/task-inbox">📥 {L("תיבת משימות", "Task inbox")}</a> › <span dir="ltr">{t.id}</span></p>
-      <div className="row wrap">
-        <h1 className="grow" dir="auto">{t.label?.name || t.title}</h1>
-        <button type="button" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>✎ {t.label?.name || t.label?.note ? L("ערוך שם והערה", "Edit name & note") : L("שם והערה", "Name & note")}</button>
-        <span className={`tinbox-ex ${ex.cls}`}>{ex.text}{t.modelUsed ? ` · ${t.modelUsed.replace(/^(OpenCode Go|Claude Code) · /, "")}` : ""}</span>
-        {t.mayTrain && <span className="train-tag" title={L("השירות הזה עשוי להשתמש במה שנשלח אליו לאימון; מידע רגיש מוסתר לפני שליחה", "This service may use what it is sent for training; sensitive info is hidden before sending")}>⚠ {L("עשוי לאמן על המידע שלך", "may train on your data")}</span>}
-        <span className={`tinbox-st ${st.cls}`}>{st.text}{minutes !== undefined ? ` · ${minutes} ${L("דק׳", "min")}` : ""}</span>
-        <RunWidget run={run} />
-        {(t.status === "running" || t.status === "needs-approval") && <button type="button" className="danger" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/stop`)}>■ {L("עצור", "Stop")}</button>}
-        {t.status === "done" && <button type="button" onClick={copy}>📋 {L("העתק ל-Claude", "Copy for Claude")}</button>}
-        <BuiltButton t={t} busy={busy} act={act} />
-        {t.status !== "declined" && t.status !== "skipped" && <AssignPicker id={t.id} current={assignOfExecutor(t.runBy, t.model)} {...modelProp(t, state)} {...codexProp(t)} {...onlyProp(t)} />}
-      </div>
-      <MovedLine t={t} />
-      {attempts.length > 0 && (
-        <section>
-          <h3>{L("ניסיונות ביצוע", "Task attempts")}</h3>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
-            {(["codex", "claude"] as const).map((agent) => {
-              const rows = attempts.filter((r) => r.agent === agent).reverse();
-              return <div key={agent}>
-                <b>{agent === "codex" ? "Codex" : "Claude Code"} ({rows.length})</b>
-                {rows.map((r, i) => (
-                  <p className="small" key={i}>
-                    {r.limited ? L("מגבלת שימוש", "Usage limit") : r.stopped ? L("נעצר", "Stopped") : statusChip({ ...t, status: r.status }).text}
-                    {" · "}{Math.round(r.ms / 100) / 10} {L("שנ׳", "s")}<br />
-                    <time dir="auto">{new Date(r.at).toLocaleString()}</time>
-                  </p>
-                ))}
-              </div>;
-            })}
-          </div>
-          {alternate && <button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${encodeURIComponent(t.id)}/reassign`, { to: alternate })}>
-            {L("העבר ל־", "Move to ")}{alternate === "codex" ? "Codex" : "Claude Code"}
-          </button>}
-        </section>
-      )}
-      <HandoffLine t={t} />
-      {t.modelFallback && <p className="small warn" dir="auto">↘ {L("המודל שנבחר לא היה זמין (מכסה), עבר אוטומטית:", "The chosen model could not run (quota), switched by itself:")} <span dir="ltr">{t.modelFallback}</span></p>}
-      <AgentLabelLines title={t.title} name={t.label?.name} note={t.label?.note} doing={t.status === "running" ? agentDoing({ state: "running", tool: t.decisions?.at(-1)?.what?.split(/\s+/)[0] }) : undefined} />
-      {editing && (
-        <AgentLabelEditor
-          title={t.title}
-          label={t.label ?? {}}
-          save={(l: AgentLabel) => api<{ label: AgentLabel }>(`/api/task-inbox/tasks/${encodeURIComponent(t.id)}/label`, { method: "PUT", body: l }).then((r) => setT({ ...t, label: r.label }))}
-          onClose={() => setEditing(false)}
-        />
-      )}
-      {t.runAsk && <RunAsk t={t} state={state} act={act} busy={busy} />}
-      {t.note && <p className="small tinbox-err">{t.note}</p>}
-      {t.failure && t.status !== "done" && t.status !== "running" && <FailureChip f={t.failure} />}
-      <StepsMeter t={t} run={run} card />
-      {!!t.stepLog?.length && (
-        <section className="card stack tinbox-doing">
-          <b>{t.status === "running" ? L("מה הוא עושה עכשיו", "What it is doing") : L("הצעדים האחרונים", "The last steps")}</b>
-          <ol className="small tinbox-doing-list">
-            {[...t.stepLog].reverse().map((s, i) => (
-              <li key={`${s.at}-${i}`} className={`${i === 0 && t.status === "running" ? "now" : "muted"}${s.error ? " err" : ""}`} dir="auto">
-                {s.reason ? (
-                  <details>
-                    <summary>{describeStep(s, getLocale() === "he")}<span className="muted"> · {ago(Date.now() - s.at)}</span></summary>
-                    <span className="small" dir="auto">{s.fail && SIDE_TEXT[s.fail.side] ? `${L(SIDE_TEXT[s.fail.side].he, SIDE_TEXT[s.fail.side].en)}: ` : ""}{s.reason}</span>
-                  </details>
-                ) : (
-                  <>
-                    {describeStep(s, getLocale() === "he")}
-                    <span className="muted"> · {ago(Date.now() - s.at)}</span>
-                  </>
-                )}
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-
-      {t.pending && (
-        <StepApprovalCard pending={t.pending} ruleText={ruleText(t.pending.rule)} left={ago(Date.now() - t.pending.until)} busy={busy} onAnswer={(decision, edited) => void act(`/api/task-inbox/tasks/${t.id}/answer`, { requestId: t.pending!.requestId, decision, ...(edited ? { edited } : {}) })} />
-      )}
-
-      <div className="tinbox-cols">
-        <section className="card stack">
-          <h2>{L(`המשימה (מ-${fromName(t.from)})`, `The task (from ${fromName(t.from)})`)}</h2>
-          <div><b className="small">{L("מטרה", "Goal")}</b><p className="tinbox-goal">{t.goal}</p></div>
-          {t.acceptance && <div><b className="small">{L("קבלה", "Acceptance")}</b><p className="tinbox-goal">{t.acceptance}</p></div>}
-          {t.outOfScope && <div><b className="small">{L("מחוץ לתחום", "Out of scope")}</b><p className="tinbox-goal">{t.outOfScope}</p></div>}
-          {/* An older or relayed task may come without its paths: show the line only when there are some. */}
-          {!!t.allowedPaths?.length && <div><b className="small">{L("נתיבים מותרים", "Allowed paths")}</b><div className="row wrap">{t.allowedPaths.map((p) => <code key={p} dir="ltr">{p}</code>)}</div></div>}
-          {t.check && <div><b className="small">{L("בדיקה", "Check")}</b> <code dir="ltr">{t.check}</code></div>}
-          <p className="small muted">{L(`גבולות: תקרה ${Math.max(t.maxMinutes, 120)} דק׳ · עד ${t.maxFiles} קבצים · סיכון ${t.risk === "low" ? "נמוך" : t.risk === "high" ? "גבוה" : "בינוני"}`, `Limits: ${Math.max(t.maxMinutes, 120)} min ceiling · up to ${t.maxFiles} files · ${t.risk} risk`)}</p>
-        </section>
-
-        <section className="card stack">
-          <h2>{L("תוכנית", "Plan")} <span className="small muted">{(() => { const who = t.runBy === "claude" ? "Claude Code" : t.runBy === "opencode" ? "OpenCode Go" : t.runBy === "ghostcli" ? "GhostCLI" : t.runBy === "local" ? L("המודל המקומי", "the local model") : "Antigravity"; return L(`חי, מ-${who}`, `live, from ${who}`); })()}</span></h2>
-          {t.plan?.length ? <ul className="tinbox-plan">{t.plan.map((p, i) => <li key={i} className={p.status}>{p.status === "completed" ? "✓" : p.status === "in_progress" ? "▸" : "○"} {p.content}</li>)}</ul> : <p className="small muted">{L("עוד אין תוכנית.", "No plan yet.")}</p>}
-          <b className="small">{L("אישורים בדרך", "Approvals on the way")}</b>
-          <p className="small">{L(`אוטומטי · ${auto} צעדים לפי כלל`, `Automatic · ${auto} steps by rule`)}</p>
-          {denied.slice(-6).map((d, i) => <p key={i} className="small"><span className="tinbox-st bad">{L("נדחה לפי כלל", "Denied by rule")}</span> <code dir="ltr">{d.what}</code> <span className="muted">({ruleText(d.rule)})</span></p>)}
-          {t.review && (
-            <div className="stack">
-              <b className="small">{L("סקירה של מודל שני", "Second model's review")}</b>
-              <p className="small"><span className={`tinbox-st ${t.review.verdict === "ok" ? "ok" : "bad"}`}>{t.review.verdict === "ok" ? L("תקין", "OK") : t.review.verdict === "doubtful" ? L("מפוקפק", "Doubtful") : L("נדחה", "Rejected")}</span> <span className="muted">({t.review.model})</span></p>
-              {(t.review.reasons ?? []).map((r, i) => <p key={i} className="small">{r}</p>)}
-              {t.review.offTask && <p className="small">{L("השומר ראה עבודה מחוץ למשימה:", "The watchdog saw off-task work:")} {t.review.offTask}</p>}
-            </div>
-          )}
-          {t.watchLog?.length ? (
-            <div className="stack">
-              <b className="small">{L("השומר והצלה", "Watchdog and rescue")}</b>
-              {t.watchLog.slice(-6).map((w, i) => <p key={i} className="small" dir="ltr">{w.text}</p>)}
-            </div>
-          ) : null}
-          {(t.decisions ?? []).filter((d) => d.verdict === "ask").map((d, i) => <p key={`a${i}`} className="small"><TierChip tier="ask" /> <code dir="ltr">{d.what}</code> → {d.edited ? <>{L("נערך ורץ במקומו:", "edited, run instead:")} <code dir="ltr" className="step-key">{d.edited}</code></> : d.answer === "allow" ? L("אושר", "allowed") : d.answer === "timeout" ? L("נדחה (אין תשובה)", "denied (no answer)") : d.answer ? L("נדחה", "denied") : L("מחכה", "waiting")}</p>)}
-        </section>
-      </div>
-
-      {hasReview(t) && <section className="card stack"><ReviewPane key={`${t.status}-${t.ownerReview?.at ?? 0}-${t.headSha ?? ""}`} id={t.id} /></section>}
-
-      {!!t.files?.length && (
-        <section className="card stack">
-          <div className="row"><h2 className="grow">{L("שינויים", "Changes")}</h2><span className="small muted">{t.files.length} {L("קבצים", "files")} · <span className="tinbox-plus">+{t.files.reduce((n, f) => n + f.added, 0)}</span> <span className="tinbox-minus">−{t.files.reduce((n, f) => n + f.removed, 0)}</span></span></div>
-          {t.files.map((f) => <div key={f.path} className="small" dir="ltr">{f.path} <span className="tinbox-plus">+{f.added}</span> <span className="tinbox-minus">−{f.removed}</span></div>)}
-          {typeof t.diff === "string" && <pre className="tinbox-diff" dir="ltr">{t.diff.split("\n").slice(0, 400).map((l, i) => <div key={i} className={l.startsWith("+") && !l.startsWith("+++") ? "dp" : l.startsWith("-") && !l.startsWith("---") ? "dm" : l.startsWith("@@") ? "dh" : ""}>{l || " "}</div>)}</pre>}
-        </section>
-      )}
-
-      {!!t.checks?.length && (
-        <section className="card stack">
-          <h2>{L("בדיקות של KesherAI", "KesherAI's checks")}</h2>
-          {t.checks.map((c, i) => (
-            <div key={i} className="row wrap small tinbox-check">
-              <b className="grow">{c.name === "paths" ? L("נתיבים מותרים", "Allowed paths") : c.name === "secrets and privacy" ? L("סריקת סודות ופרטיות", "Secrets and privacy scan") : c.name}</b>
-              {c.command && <code dir="ltr">{c.command}</code>}
-              <span className={`tinbox-st ${c.ok ? "good" : "bad"}`}>{c.ok ? "✓" : "✕"} {c.note}</span>
-            </div>
-          ))}
-          <p className="small muted">{L("הבדיקות רצות על ידי KesherAI עצמו, לא על ידי הסוכן, בעדיפות נמוכה.", "The checks are run by KesherAI itself, not by the agent, at low priority.")}</p>
-        </section>
-      )}
-
-      {(t.pushed || t.summary) && (
-        <section className="card stack">
-          <h2>{L("תוצאה", "Result")}</h2>
-          {t.pushed && <p className="small">{L("ענף", "Branch")} <code dir="ltr">{t.branch}</code> · {L("נדחף · קומיט", "pushed · commit")} <code dir="ltr">{(t.headSha ?? "").slice(0, 7)}</code>{t.resultWritten ? L(` · התוצאה נכתבה ל-results/${t.id}.md ב-kesher-inbox. Claude יבדוק וימזג.`, ` · the result is in results/${t.id}.md on kesher-inbox. Claude will review and merge.`) : ""}</p>}
-          {t.summary && <p className="tinbox-goal small">{t.summary}</p>}
-        </section>
-      )}
-    </div>
   );
 }
