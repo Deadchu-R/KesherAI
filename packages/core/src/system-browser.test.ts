@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { lockedPage } from "@kesher/shared";
-import { browserArgs, browserCandidates, findSystemBrowser, systemBrowserShooter } from "./system-browser.js";
+import { browserArgs, browserEnv, browserCandidates, findSystemBrowser, systemBrowserShooter } from "./system-browser.js";
 
 test("browserCandidates: Edge first on Windows (always installed), Chrome first on macOS, PATH on Linux; KESHER_CHROME before all", () => {
   const win = browserCandidates({ platform: "win32", env: { "ProgramFiles(x86)": "C:\\PF86", ProgramFiles: "C:\\PF", LOCALAPPDATA: "C:\\L" } });
@@ -28,6 +28,26 @@ test("browserArgs: headless over a pipe, own profile, no network way out, no GPU
   for (const x of ["--headless=new", "--remote-debugging-pipe", "--user-data-dir=/tmp/p", "--disable-gpu", "--proxy-bypass-list=<-loopback>", "--host-resolver-rules=MAP * ~NOTFOUND"]) assert.ok(a.includes(x), x);
   assert.ok(!a.includes("--no-sandbox"));
   assert.ok(browserArgs("/tmp/p", true).includes("--no-sandbox"));
+});
+
+test("browserEnv: a temp folder too long for Chromium's lock socket is swapped for /tmp, only then", () => {
+  const long = `/var/tmp/${"x".repeat(60)}`;
+  assert.equal(browserEnv(long, "linux").TMPDIR, "/tmp");
+  assert.equal(browserEnv(long, "darwin").TMPDIR, "/tmp");
+  assert.equal(browserEnv(long, "win32"), process.env);
+  assert.equal(browserEnv("/var/folders/ab/cdefghijklmnopqrstuvwxyz0123456/T", "darwin"), process.env);
+});
+
+test("systemBrowserShooter: a pipe the dying browser resets fails that picture, not the process", async () => {
+  const shoot = systemBrowserShooter(() => "fake-browser", {
+    startMs: 5_000,
+    launch: () => {
+      const child = spawn(process.execPath, ["-e", "setInterval(()=>{},1000)"], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
+      setImmediate(() => (child.stdio[4] as import("node:stream").Readable).destroy(new Error("read ECONNRESET")));
+      return child;
+    },
+  });
+  await assert.rejects(shoot("<p>x</p>", 390), /ECONNRESET/);
 });
 
 test("systemBrowserShooter: no browser → no-browser", async () => {
