@@ -28,7 +28,7 @@ fn engine(dir: &Path) -> String {
 #[test]
 fn unreal_engines_come_from_every_list_once_and_newest_first() {
     let root = temp("unreal");
-    let (launched, manifest, listed, built) = (engine(&root.join("a")), engine(&root.join("b")), engine(&root.join("own/UE_5.3/UE_5.3")), engine(&root.join("src")));
+    let (launched, manifest, listed, built) = (engine(&root.join("a")), engine(&root.join("b")), engine(&root.join("own").join("UE_5.3").join("UE_5.3")), engine(&root.join("src")));
     let quoted = |s: &str| s.replace('\\', "\\\\");
     let data = root.join("ProgramData");
     write(&data.join("Epic/UnrealEngineLauncher/LauncherInstalled.dat"), &format!(r#"{{"InstallationList":[{{"AppName":"UE_5.4","InstallLocation":"{}"}},{{"AppName":"UE_5.0","InstallLocation":"{}"}}]}}"#, quoted(&launched), quoted(&root.join("gone").to_string_lossy())));
