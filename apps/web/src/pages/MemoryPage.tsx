@@ -4,6 +4,7 @@ import { askText } from "../ui/askText";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { WindowedRows } from "../ShowMoreRows";
 import "./memory-page.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -174,7 +175,7 @@ export function MemoryPage() {
                 </label>
               )}
             </div>
-            {g.topics.map(({ topic: t, indices }) => (
+            <WindowedRows items={g.topics} resetKey={q} render={({ topic: t, indices }) => (
               <article key={t.id} className="card stack memory-topic">
                 <div className="row memory-topic-bar">
                   <h3 className="grow" dir="auto">{t.title}</h3>
@@ -213,7 +214,7 @@ export function MemoryPage() {
                   ))}
                 </ul>
               </article>
-            ))}
+            )} />
           </section>
         ) : null,
       )}
