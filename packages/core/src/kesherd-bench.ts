@@ -11,6 +11,9 @@ type Services = Pick<KesherServices, "config" | "paths" | "kesherd" | "engine">;
 /** Follows of 4 s each: a little over kesherd's own 15 minutes. */
 const MAX_FOLLOWS = 240;
 
+/** A run kesherd started and the app can no longer follow: its program may still be running. */
+export class LostBench extends Error {}
+
 async function ask(path: string, s: Services, body?: unknown): Promise<{ run?: unknown; state?: unknown; bench?: { code?: unknown; stdout?: unknown } } | undefined> {
   const text = await askKesherdFor(path, s, undefined, body === undefined ? undefined : { method: "POST", body });
   try {
@@ -52,7 +55,7 @@ export async function benchWithKesherd(s: Services, modelPath: string, kv: "f16"
       return stdout;
     }
     cancel();
-    throw new Error("The measurement was lost in kesherd. Try again.");
+    throw new LostBench("The measurement was lost in kesherd. Try again.");
   } finally {
     signal?.removeEventListener("abort", cancel);
   }

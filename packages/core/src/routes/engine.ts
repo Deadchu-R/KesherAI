@@ -2,7 +2,7 @@ import { freemem, totalmem } from "node:os";
 import { readFile, readdir, stat } from "node:fs/promises";
 import { heavyGate } from "../heavy-gate.js";
 import { advise, parseBench, type CalAdvice, type CalRow } from "../calibrate.js";
-import { benchWithKesherd } from "../kesherd-bench.js";
+import { LostBench, benchWithKesherd } from "../kesherd-bench.js";
 import type { FastifyInstance } from "fastify";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -648,7 +648,7 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
         for (const kv of ["q8_0", "f16"] as const) {
           s.guard.touch("llamacpp");
           // 48K deep may not fit with 16-bit context on a smaller card: then the shallower depths only.
-          const out = await benchWithKesherd(s, path, kv, [0, 16384, 49152], ctrl.signal).catch((e: Error) => (ctrl.signal.aborted ? Promise.reject(e) : benchWithKesherd(s, path, kv, [0, 16384], ctrl.signal)));
+          const out = await benchWithKesherd(s, path, kv, [0, 16384, 49152], ctrl.signal).catch((e: Error) => (ctrl.signal.aborted || e instanceof LostBench ? Promise.reject(e) : benchWithKesherd(s, path, kv, [0, 16384], ctrl.signal)));
           gpu ||= /"gpu_info":\s*"([^"]*)"/.exec(out)?.[1] ?? "";
           run.rows.push(...parseBench(out));
           run.step++;
