@@ -1,4 +1,4 @@
-/** `code_map` and `find_symbol` through kesherd. With `KESHERD_BIN` set, the built kesherd's answers are compared. */
+/** `code_map`, `find_symbol` and `find_assets` through kesherd. With `KESHERD_BIN` set, the built kesherd's answers are compared. */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -22,6 +22,14 @@ async function project(extra: Record<string, string> = {}): Promise<string> {
     "src/Game.cs": "public class Game {\n  public void Start() { Widget w; }\n}\n",
     "src/x.min.js": "function hidden() {}\n",
     "node_modules/no.ts": "export class Hidden {}\n",
+    "Assets/b_x.prefab": "",
+    "Assets/b-x.prefab": "",
+    "Assets/Zed.mat": "",
+    "Assets/apple.mat": "",
+    "Assets/שחקן.prefab": "",
+    "Content/BP_Door.uasset": "",
+    "Content/sub/T_wood.uasset": "",
+    "Content/__ExternalActors__/no.uasset": "",
     ".secret/no.ts": "export class Hidden {}\n",
     ...extra,
   };
@@ -41,6 +49,10 @@ const CALLS: Array<[string, Record<string, unknown>]> = [
   ["find_symbol", { name: "ping()" }],
   ["find_symbol", { name: "nowhere" }],
   ["find_symbol", { name: "  " }],
+  ["find_assets", {}],
+  ["find_assets", { query: "mat" }],
+  ["find_assets", { query: "BP_Door" }],
+  ["find_assets", { query: "nowhere" }],
 ];
 
 async function answers(root: string, options?: Parameters<typeof kesherdCodeIntel>[0]): Promise<string[]> {
@@ -100,7 +112,7 @@ test("code intelligence: the built kesherd answers as the TypeScript does", { sk
     for (let i = 0; i < 100 && !(await fetch(`http://127.0.0.1:${port}/v1/health`, { headers: { authorization: `Bearer ${target.token}` } }).catch(() => undefined))?.ok; i++) await new Promise((r) => setTimeout(r, 50));
     assert.deepEqual(await answers(root, options), await answers(root));
     assert.equal(answered, CALLS.length);
-    // A name that is not ASCII: the order is `localeCompare`'s, so kesherd leaves it to the app.
+    // A source file's name that is not ASCII: the order is `localeCompare`'s, so kesherd leaves it to the app.
     assert.deepEqual(await answers(hebrew, options), await answers(hebrew));
     assert.ok(left > 0);
   } finally {

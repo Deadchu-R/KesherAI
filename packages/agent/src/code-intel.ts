@@ -472,7 +472,10 @@ export const findAssetsTool: AgentTool = {
     inputSchema: { type: "object", properties: { query: { type: "string" } } },
   },
   async run(input, ctx) {
-    return { output: await findAssets(rootOf(ctx), str(input, "query")) };
+    const root = rootOf(ctx);
+    const query = str(input, "query");
+    const fast = await ctx.fastCodeIntel?.({ tool: "find_assets", root, query }, ctx.signal);
+    return { output: fast ?? (await findAssets(root, query)) };
   },
 };
 

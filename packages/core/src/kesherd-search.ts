@@ -121,7 +121,7 @@ export function kesherdCodeSearch(options: () => KesherdSearchOptions): FastSear
 }
 
 /**
- * The agent's `code_map` and `find_symbol` done by kesherd (`GET /v1/code-intel`), which reads the project outside
+ * The agent's `code_map`, `find_symbol` and `find_assets` done by kesherd (`GET /v1/code-intel`), which reads the project outside
  * this process. Answers undefined when the setting is off or kesherd cannot answer; the tool then reads in TypeScript.
  *
  * @param options - Whether and where kesherd runs, read at each call.
@@ -136,7 +136,7 @@ export function kesherdCodeIntel(options: () => KesherdSearchOptions): FastCodeI
 }
 
 /**
- * Gives the `search`, `code_map` and `find_symbol` tools their kesherd engines; other tools are returned as they are.
+ * Gives the `search`, `code_map`, `find_symbol` and `find_assets` tools their kesherd engines; other tools are returned as they are.
  *
  * @param tool - Any agent tool.
  * @param fast - From {@link kesherdCodeSearch}.
@@ -146,7 +146,7 @@ export function kesherdCodeIntel(options: () => KesherdSearchOptions): FastCodeI
 export function withFastSearch(tool: AgentTool, fast: FastSearch, intel?: FastCodeIntel): AgentTool {
   const name = tool.spec.name;
   if (name === "search") return { ...tool, run: (input, ctx) => tool.run(input, { ...ctx, fastSearch: fast }) };
-  if (intel && (name === "code_map" || name === "find_symbol")) return { ...tool, run: (input, ctx) => tool.run(input, { ...ctx, fastCodeIntel: intel }) };
+  if (intel && (name === "code_map" || name === "find_symbol" || name === "find_assets")) return { ...tool, run: (input, ctx) => tool.run(input, { ...ctx, fastCodeIntel: intel }) };
   return tool;
 }
 

@@ -451,11 +451,28 @@ fn asset_kind(name: &str) -> Option<String> {
 
 /// The game assets of the project: path and kind, in the order the TypeScript walks them.
 pub fn list_assets(root: &Path) -> Vec<(String, String)> {
+    assets_in(root, entries)
+}
+
+/// A folder's entries as Node's `readdir` gives them to `listAssets`: by bytes (on Windows, as the file system lists
+/// them), and a link is a file, listed by its name and never followed.
+fn node_entries(dir: &Path) -> Vec<(String, PathBuf, bool)> {
+    let read = |e: fs::DirEntry| Some((e.file_name().to_string_lossy().into_owned(), e.path(), e.file_type().ok()?.is_dir()));
+    let mut out: Vec<_> = fs::read_dir(dir).into_iter().flatten().filter_map(|e| read(e.ok()?)).filter(|e| !e.0.starts_with('.')).collect();
+    if !cfg!(windows) {
+        out.sort_by(|a, b| a.0.cmp(&b.0));
+    }
+    out
+}
+
+type Entries = fn(&Path) -> Vec<(String, PathBuf, bool)>;
+
+fn assets_in(root: &Path, list: Entries) -> Vec<(String, String)> {
     let start: Vec<PathBuf> = ["Assets", "Content"].iter().map(|d| root.join(d)).filter(|d| d.is_dir()).collect();
     let mut stack = if start.is_empty() { vec![root.to_path_buf()] } else { start };
     let (mut found, mut seen) = (Vec::new(), 0);
     while let Some(dir) = stack.pop().filter(|_| seen < 60_000) {
-        for (name, path, folder) in entries(&dir) {
+        for (name, path, folder) in list(&dir) {
             if folder {
                 if !ignored(&name) && name != "__ExternalActors__" && name != "__ExternalObjects__" {
                     stack.push(path);
@@ -472,14 +489,17 @@ pub fn list_assets(root: &Path) -> Vec<(String, String)> {
 
 /// The `find_assets` answer.
 pub fn find_assets(root: &Path, query: &str) -> String {
-    let found = list_assets(root);
+    assets_answer(&list_assets(root), query)
+}
+
+fn assets_answer(found: &[(String, String)], query: &str) -> String {
     if found.is_empty() {
         return "No Unity, Unreal or Godot assets found here.".to_string();
     }
     let words = query_words(query);
     if words.is_empty() {
         let mut by: Vec<(&str, usize)> = Vec::new();
-        for (_, kind) in &found {
+        for (_, kind) in found {
             match by.iter_mut().find(|k| k.0 == kind) {
                 Some(k) => k.1 += 1,
                 None => by.push((kind, 1)),
@@ -563,20 +583,20 @@ const MAX_TIME: Duration = Duration::from_secs(10);
 /// Which tool to answer, checked.
 #[derive(Debug, PartialEq)]
 pub struct CodeIntelRequest {
-    /// `code_map` or `find_symbol`.
+    /// `code_map`, `find_symbol` or `find_assets`.
     pub tool: String,
     /// The project, a full path.
     pub root: PathBuf,
     /// `code_map`: the folder to map, a full path (default: the project). The caller has checked it.
     pub under: Option<PathBuf>,
-    /// `code_map`: the task's words. `find_symbol`: the name.
+    /// `code_map`: the task's words. `find_symbol`: the name. `find_assets`: what to look for.
     pub query: String,
 }
 
 impl CodeIntelRequest {
     /// Reads `tool`, `root`, `under` and `query`; the error is the fixed text of a 400.
     pub fn from_request(req: &Request) -> Result<Self, &'static str> {
-        let tool = req.query_value("tool").filter(|t| t == "code_map" || t == "find_symbol").ok_or("tool must be code_map or find_symbol")?;
+        let tool = req.query_value("tool").filter(|t| ["code_map", "find_symbol", "find_assets"].contains(&t.as_str())).ok_or("tool must be code_map, find_symbol or find_assets")?;
         let root = req.query_value("root").map(PathBuf::from).filter(|p| p.is_absolute()).ok_or("root must be a full path")?;
         let under = req.query_value("under").filter(|u| !u.is_empty()).map(PathBuf::from);
         if under.as_ref().is_some_and(|u| !u.is_absolute()) {
@@ -612,11 +632,18 @@ pub fn code_intel_reply(request: &CodeIntelRequest) -> (u16, String) {
     if fs::read_dir(&request.root).is_err() {
         return (404, error_body("the folder cannot be read"));
     }
+    if request.tool == "find_assets" {
+        return output_reply(&assets_answer(&assets_in(&request.root, node_entries), &request.query));
+    }
     let map = request.tool == "code_map";
     let under = request.under.as_deref().filter(|_| map).unwrap_or(&request.root);
     let Some(files) = index_same(&request.root, under, Instant::now() + MAX_TIME) else {
         return (503, error_body("left to the app"));
     };
     let output = if map { map_of(&files, 8000, &request.query) } else { symbol_of(&files, &request.query) };
-    (200, format!("{{\"output\":{}}}", json_string(&output)))
+    output_reply(&output)
+}
+
+fn output_reply(output: &str) -> (u16, String) {
+    (200, format!("{{\"output\":{}}}", json_string(output)))
 }

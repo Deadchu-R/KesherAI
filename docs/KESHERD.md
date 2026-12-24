@@ -80,8 +80,8 @@ searches as before.
   look-around, back references, unusual escapes, and patterns that match an empty line.
 - **Stays in TypeScript:** a guest's search in a shared project (its secret-file filter is not changed or moved).
 
-## Work moved into kesherd: the agent's code map and symbol search (`/v1/code-intel`)
-The agent's `code_map` and `find_symbol` tools (`kesher-core::agent::code_intel`); the core asks only while
+## Work moved into kesherd: the agent's code map, symbol and asset search (`/v1/code-intel`)
+The agent's `code_map`, `find_symbol` and `find_assets` tools (`kesher-core::agent::code_intel`); the core asks only while
 `kesherd.enabled` is on (`kesherdCodeIntel`, `kesherd-search.ts`), else and on any failure `code-intel.ts` reads the
 project as before.
 - **The same:** the answer's text. `code_map`'s `path` is checked by the tool (`resolveForTool`) before either engine.
@@ -89,7 +89,8 @@ project as before.
   orders them, which is only copied for ASCII), 50,000 source files or more, and over 10 s. Links are not followed.
 - **What it saves:** measured on Linux (24.12, this repository): `code_map` about 3.1 s against 1.1 s, `find_symbol`
   2.4 to 3.0 s against 0.6 s, identical answers. The event loop's longest stall was already small (under 20 ms).
-  kesherd keeps no index between calls, so the app's word cache is not filled.
+  kesherd keeps no index between calls, so the app's word cache is not filled. `find_assets` walks the folders at
+  each call (the TypeScript re-reads only changed folders).
 
 ## Work moved into kesherd: the folder search (`/v1/folder-search`)
 The code panel's "search in the folder" (`GET /api/conversations/:id/files/search`). It was picked first because it is
