@@ -453,6 +453,11 @@ Read-only, asked only while `kesherd.enabled` is on; the app walks whatever is n
   `GET /api/storage/clean`, only files old enough. The app keeps the list of places, asks which programs run, and does
   the cleaning; kesherd deletes nothing.
 
+- **The fastest growing folders** (K80, `POST /api/pc-health/disk/growth`, `port/disk_growth.rs`): the comparison of
+  two kept scans, from `disk-snapshots.db` or `.json` (the app says which; read-only). Both were read and compared on the
+  app's event loop. The app still finds the drive in its index and keeps the snapshots. Declined on Windows when a path
+  has a capital letter beyond ASCII. Identity test: `packages/core/src/kesherd-disk-growth.test.ts`.
+
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses
 1 s up to 60 s), given up on after a crash loop, left alone after a clean exit. `/v1/status` then shows its real
@@ -712,8 +717,8 @@ So the only approval the port really needs is the TLS set, and only when HTTPS h
 | K78 | 4 | - | programs (D5) |
 | K79 | 2 | image codecs | - |
 | K101 | 1.5 | - | training jobs (D5) |
-| K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`); the routes and everything that deletes or writes remain |
-| K81 | 5 | - | programs, settings (D3) |
+| K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison is moved; the other routes and everything that deletes or writes remain |
+| K81 | 4 | - | part built: the health reading's and the cleaner's folder walks; programs, settings (D3) |
 | K82 | 5 | - | settings (D3), restart the app |
 | K80 | 4 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`); the other drives' walk, the routes and everything that deletes or writes remain |
 | K81 | 4.5 | - | the data drive's setting moved (D3); programs |

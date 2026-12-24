@@ -5,6 +5,7 @@ import type { KesherServices } from "../services.js";
 import { runHeavy } from "../heavy-jobs.js";
 import { browse, loadIndex, saveIndex, type DiskIndex, type IndexProgress } from "../disk-index.js";
 import { buildIndexInKesherd, findDuplicatesInKesherd } from "../kesherd-runs.js";
+import { growthFromKesherd } from "../kesherd-disk-growth.js";
 import { diskEnv, guardPath, GUARD_TEXT, MIN_REC_BYTES, recommend, riskOf, type DiskRec } from "../disk-rules.js";
 import { envForDrive, listDrives, pickDrive, type DriveInfo } from "../disk-drives.js";
 import { checkDevArtifacts, fsProbe, type Withheld } from "../disk-dev-projects.js";
@@ -190,7 +191,13 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
   app.get<{ Querystring: { days?: string } }>("/api/pc-health/disk/growth", async (req) => {
     const days = Math.min(90, Math.max(1, Number(req.query.days) || 7));
     const idx = await current(await systemDrive());
-    const g = idx ? await fastestGrowing(await snapshots(), idx.root, days, { caseless: e.plat === "win32" }).catch(() => undefined) : undefined;
+    if (!idx) return { days, growth: null };
+    const caseless = e.plat === "win32";
+    const store = await snapshots();
+    // Compared in kesherd when it is on.
+    const there = await growthFromKesherd({ root: idx.root, days, store: store.kind, caseless }, s);
+    if (there) return { days, growth: there.growth };
+    const g = await fastestGrowing(store, idx.root, days, { caseless }).catch(() => undefined);
     return { days, growth: g ?? null };
   });
 

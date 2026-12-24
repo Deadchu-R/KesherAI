@@ -45,7 +45,7 @@ fn kind(entry: &DirEntry) -> Kind {
     {
         use std::os::windows::fs::MetadataExt;
         const REPARSE_POINT: u32 = 0x400;
-        if entry.metadata().map_or(true, |m| m.file_attributes() & REPARSE_POINT != 0) {
+        if !entry.metadata().is_ok_and(|m| m.file_attributes() & REPARSE_POINT == 0) {
             return Kind::Other;
         }
     }
