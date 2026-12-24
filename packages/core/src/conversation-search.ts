@@ -38,17 +38,25 @@ type Passage = { text: string; seq: number; role: "user" | "assistant"; guest?: 
 /** Searches conversations. */
 export class ConversationSearch {
   private cache = new Map<string, { updatedAt: string; passages: Passage[] }>();
+  private idle?: ReturnType<typeof setTimeout>;
 
   /**
    * @param library - Where conversations are kept.
    * @param kesherd - The library's folder, and whether and where kesherd runs (asked at each search).
+   * @param keepMs - How long after the last search the passages stay in memory.
    */
   constructor(
     private readonly library: Library,
     private readonly kesherd?: { dir: string; options: () => KesherdChatSearchOptions },
+    private readonly keepMs = 5 * 60_000,
   ) {
     // Rebuilt from the saved chats when needed, so the memory watchdog may empty it.
     registerCache("conversation-search", () => this.cache.clear());
+  }
+
+  /** @returns How many chats' passages are held in memory now. */
+  get held(): number {
+    return this.cache.size;
   }
 
   private async passages(id: string, updatedAt: string): Promise<Passage[]> {
@@ -87,6 +95,8 @@ export class ConversationSearch {
     const convs = listed.filter((c) => !c.incognito).slice(0, 2000);
     const fast = await this.askKesherd(q, limit, listed, convs);
     if (fast) return fast.map((h) => hit(h.conv, q, h, opts.forModel));
+    // The passages of every chat are a second copy of their text: kept for the next words of a search, not for good.
+    clearTimeout(this.idle);
     const all: Array<Passage & { conv: (typeof convs)[number] }> = [];
     for (const c of convs) {
       // The title counts as a passage too.
@@ -95,6 +105,9 @@ export class ConversationSearch {
       if (c.tags?.length) all.push({ text: c.tags.join(" "), seq: 0, role: "user", conv: c });
       for (const p of await this.passages(c.id, c.updatedAt)) all.push({ ...p, conv: c });
     }
+    clearTimeout(this.idle);
+    this.idle = setTimeout(() => this.cache.clear(), this.keepMs);
+    this.idle.unref?.();
     const seen = new Set<string>();
     const out: ConversationHit[] = [];
     for (const h of rank(all, q, 400)) {
