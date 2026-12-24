@@ -158,8 +158,8 @@ export function renderHome(root, d) {
       }),
       heading(T("בטלפון עצמו", "On this phone")),
       el("div", { class: "hm-three" },
-        button(`🎙 ${T("שיחה קולית", "Voice")}`, go("local.html?new=1&live=1")),
-        button(`文 ${T("תרגום", "Translate")}`, () => d.open("translate")),
+        d.parts.voice && button(`🎙 ${T("שיחה קולית", "Voice")}`, go("local.html?new=1&live=1")),
+        d.parts.voice && button(`文 ${T("תרגום", "Translate")}`, () => d.open("translate")),
         button(`✎ ${T("רעיון", "Idea")}`, openPc("#/ideas"))),
     );
   }
