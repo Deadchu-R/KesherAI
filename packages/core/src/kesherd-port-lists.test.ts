@@ -12,6 +12,7 @@ import { askKesherdFor } from "./kesherd-port.js";
 import { Library } from "./library.js";
 import { bankRoutes } from "./routes/bank.js";
 import { coachRoutes } from "./routes/coach.js";
+import { gameSourceRoutes } from "./routes/game-source.js";
 import { projectAssetRoutes } from "./routes/project-assets.js";
 
 const TOKEN = "test-token-0123456789";
@@ -167,4 +168,44 @@ test("a project's assets: kesherd's list equals the app's", { skip }, async (t) 
   const list = (engine: string, path: string, kind: string) => `/api/project-assets/list?engine=${engine}&project=${encodeURIComponent(path)}&kind=${kind}`;
   await same(here, there, list("unity", unity, "model,image,audio,video"), list("unity", unity, "image"), list("unreal", unreal, "video,image"), list("unreal", unreal, "model"));
   assert.equal(asked, 4);
+});
+
+test("game source: kesherd's file list and definitions equal the app's", { skip }, async (t) => {
+  const { dir, app, kesherd } = await setup(t);
+  const unreal = join(dir, "ue משחק");
+  await files(unreal, {
+    "Source/G/Hero.h": "class G_API AHero : public AActor\n{\n  void Jump();\n};\n",
+    "Source/G/Hero.cpp": "#include \"Hero.h\"\nvoid AHero::Jump()\n{\n}\n",
+    "Source/G/b.cs": "public class Jump {}\n",
+    "Source/G/a 10.CPP": "int x;",
+    "Source/Intermediate/Gen.cpp": "class Jump {};",
+    "Plugins/P/Source/p.inl": "struct FThing {};\n",
+    "Content/hero.verse": "hero := class(creative_device):\n  Jump():void=\n",
+    "Content/stray.cpp": "class Jump {};",
+    "Config/DefaultGame.ini": "[x]\n",
+    "Other/x.cpp": "class Jump {};",
+  });
+  const godot = join(dir, "godot");
+  await files(godot, { "project.godot": "", "hero.gd": "class_name Hero\nfunc jump():\n  pass\n", "sub/s.gdshader": "void fragment() {}", ".godot/x.gd": "func jump():\n" });
+  const s = kesherd(true);
+  const services = (on: boolean) => ({ ...kesherd(on), paths: { root: dir }, unity: {} }) as never;
+  const found = async (engine: unknown, path: unknown) => ({ kind: engine, name: "p", path }) as never;
+  const here = app();
+  const there = app();
+  gameSourceRoutes(here, services(false), found);
+  gameSourceRoutes(there, services(true), found);
+  const q = (engine: string, path: string) => `engine=${engine}&project=${encodeURIComponent(path)}`;
+  await same(
+    here,
+    there,
+    `/api/games/source/files?${q("unreal", unreal)}`,
+    `/api/games/source/files?${q("godot", godot)}`,
+    `/api/games/source/definition?${q("unreal", unreal)}&name=Jump`,
+    `/api/games/source/definition?${q("unreal", unreal)}&name=AHero::Jump`,
+    `/api/games/source/definition?${q("godot", godot)}&name=jump`,
+    `/api/games/source/definition?${q("godot", godot)}&name=Nothing`,
+  );
+  for (const url of [`/api/games/source/files?${q("unreal", unreal)}`, `/api/games/source/definition?${q("unreal", unreal)}&name=Jump`]) {
+    assert.ok(await askKesherdFor(url, { ...s, paths: { root: dir } } as never, { "x-kesher-folder": unreal }), url);
+  }
 });

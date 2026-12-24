@@ -393,6 +393,8 @@ answers on anything but a 200. What only the app knows goes in the request (D4).
 - **A project's assets** (K99, `GET /api/project-assets/list`, `port/project_assets.rs`): Unity's `Assets/`, Unreal's
   `Content/` with each package's class from its header. The app finds the project and orders the items by name. A list
   cut short by time or a cap is declined. Files, exports and saves stay.
+- **Game source** (K68, `GET /api/games/source/files` and `/definition`, `port/game_source.rs`): the code files of a
+  project, and where a name is defined (every source file read and parsed). Opening, saving and compiling stay.
 
 ## Supervising a program (`--supervise`)
 `kesherd --supervise <program> [args…]` runs that program under the launcher: restarted after an error exit (pauses

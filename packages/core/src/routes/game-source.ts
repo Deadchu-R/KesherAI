@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { symbolsWithLines } from "@kesher/agent";
+import { askKesherdFor } from "../kesherd-port.js";
 import type { KesherServices } from "../services.js";
 import type { GameProject } from "../game-projects.js";
 import { definitionsOf } from "../game-index.js";
@@ -115,7 +116,11 @@ export function gameSourceRoutes(app: FastifyInstance, s: KesherServices, findOn
   app.get<{ Querystring: { engine?: string; project?: string } }>("/api/games/source/files", async (req, reply) => {
     try {
       const p = await known(req.query.engine, req.query.project);
-      return { files: await listSource(p), compile: compileOf(p) };
+      // kesherd walks the project when it is on (docs/KESHERD.md, "The lists and totals"); the order is the app's.
+      const text = await askKesherdFor(req.url, s, { "x-kesher-folder": p.path }, undefined, 10_000);
+      if (text === undefined) return { files: await listSource(p), compile: compileOf(p) };
+      const { files } = JSON.parse(text) as { files: Array<{ path: string; size: number; lang: string }> };
+      return { files: files.sort((a, b) => a.path.localeCompare(b.path)), compile: compileOf(p) };
     } catch (err) {
       return fail(reply, err);
     }
@@ -177,6 +182,9 @@ export function gameSourceRoutes(app: FastifyInstance, s: KesherServices, findOn
       const p = await known(req.query.engine, req.query.project);
       const name = String(req.query.name ?? "").slice(0, 120);
       if (!/^[\w:]+$/.test(name)) return { definitions: [] };
+      // Reading every source file takes a while: kesherd does it off the app's event loop when it is on.
+      const text = await askKesherdFor(req.url, s, { "x-kesher-folder": p.path }, undefined, 10_000);
+      if (text !== undefined) return reply.type("application/json; charset=utf-8").send(text);
       return { definitions: await definitionsOf(p.path, name) };
     } catch (err) {
       return fail(reply, err);
