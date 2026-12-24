@@ -28,6 +28,7 @@ import { DEDUPED_MARK, MASKED_MARK, projectProviderHistory } from "./projection.
 import { SAY_ONLY_NUDGE, cleanSaid, SAY_FIRST_STEPS_NUDGE, STEPS_NOTE, TURN_SHAPE_PROMPT, asksManySteps, finishFollowUp, needsSayFirst, shapeFollowUp, silentToolStart } from "./turn-shape.js";
 import { DISTILLED_MARK, RESTORE_TOOL, distillOutput, openOriginal, type DistillAsk } from "./distill.js";
 import { DEFAULT_TOOL_CAP, OPEN_CHARS, PRUNED_MARK, SUPERSEDED_MARK, TOOL_OUTPUT_TOOL, capTools, isTurnStart, openToolOutput, pinnedBefore, pinnedOutputs, pruneToolOutputs } from "./budget.js";
+import { uniqueCallIds } from "./call-ids.js";
 import { ASK_USER_TOOL, TODO_TOOL, offersTodo, todoSpec, makeDiff, undoHunk, PRESENT_PLAN_TOOL, REQUEST_ACCESS_TOOL, askUserSpec, presentPlanSpec, requestAccessSpec, truncate, type AgentTool, type GateResult, type ToolContext } from "./tools.js";
 
 import { splitPrompt } from "./prompt.js";
@@ -2109,6 +2110,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
           } else throw err;
         }
         result = await this.repairBrokenArguments(result, conversation, abort.signal, onText);
+        // One id per call over the whole conversation, whatever the server numbers them (call-ids.ts).
+        if (result.toolCalls.length) result = { ...result, toolCalls: uniqueCallIds(this.messages, result.toolCalls) };
         // The main model's own call (not the quick or gate model, not the tool-less last step): watch its stable prefix.
         const prefix = !quick && !gated && !lastStep ? this.watchPrefix(conversation) : undefined;
         this.recordUsage(quick && small ? small.modelId : gated && gate ? gate.modelId : this.modelId, "main", conversation, result, firstAt ? { waitMs: firstAt - askedAt, writeMs: Date.now() - firstAt } : undefined, prefix);
