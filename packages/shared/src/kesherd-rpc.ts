@@ -387,10 +387,12 @@ export interface KesherdRunsCancel {
  * declined). Or a voice run (whisper, voice-say, system-voice, voice-install): names and data only, kesherd builds the
  * command line, recordings and results are plain names in <data>/voice; voice-install is declined, as it writes under
  * engines. Or {"kind": "calibrate-bench", "model", "kv", "depths"}: one llama-bench measurement with the app's engine,
- * one at a time; the model must be a file under an allowed folder (kesherd-roots.json). Or {"kind": "media-prep",
- * "source", "encoder"?} (runs FFmpeg with kesherd's own arguments): the phone editor's prep of a file kesherd may
- * read, encoder one of the app's by name; one at a time (429). Content-Length up to 256 KiB, at most 256 folders, 4
- * runs at once (429).
+ * one at a time; the model must be a file under an allowed folder (kesherd-roots.json). Or {"kind": "models-delete",
+ * "path"} (a model file in the app's models folder, its split parts and the folders left empty) or {"kind":
+ * "models-move", "from"} (one of config.json's model folders into the models folder; a different file is never written
+ * over). Or {"kind": "media-prep", "source", "encoder"?} (runs FFmpeg with kesherd's own arguments): the phone
+ * editor's prep of a file kesherd may read, encoder one of the app's by name; one at a time (429). Content-Length up
+ * to 256 KiB, at most 256 folders, 4 runs at once (429).
  */
 export interface KesherdRunsStart {
   run: number;
@@ -443,6 +445,14 @@ export interface KesherdTurnsNext {
 /** `POST /v1/turns/cancel`. {"turn", "key"}: stops the turn. */
 export type KesherdTurnsCancel = Record<string, never>;
 
+/**
+ * `POST /v1/downloads`. The app's download list while kesherd owns it. {"op": "take"} loads <app>/downloads.json and
+ * holds it; follow (since, wait, settings, reports) answers {version, jobs, fetch} and keeps the lease; add ({id,
+ * req}), act ({id, act}) and release. kesherd writes only the files its guard lets a download write (the app's model
+ * folders, never one that is there); fetch names the downloads the app fetches itself. 409 when the list is not held.
+ */
+export type KesherdDownloads = Record<string, never>;
+
 /** The query string of `GET /v1/engine`. */
 export interface KesherdEngineQuery {
   id: string;
@@ -483,14 +493,6 @@ export interface KesherdEngineStart {
 export interface KesherdEngineStop {
   stopped: boolean;
 }
-
-/**
- * `POST /v1/downloads`. The app's download list while kesherd owns it. {"op": "take"} loads <app>/downloads.json and
- * holds it; follow (since, wait, settings, reports) answers {version, jobs, fetch} and keeps the lease; add ({id,
- * req}), act ({id, act}) and release. kesherd writes only the files its guard lets a download write (the app's model
- * folders, never one that is there); fetch names the downloads the app fetches itself. 409 when the list is not held.
- */
-export type KesherdDownloads = Record<string, never>;
 
 /** The body of every error answer. */
 export interface KesherdError {
@@ -544,10 +546,10 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "turns-start", method: "POST", path: "/v1/turns", response: { turn: "number", key: "string" } },
   { id: "turns-next", method: "POST", path: "/v1/turns/next", response: { ended: "boolean" } },
   { id: "turns-cancel", method: "POST", path: "/v1/turns/cancel", response: {  } },
+  { id: "downloads", method: "POST", path: "/v1/downloads", response: {  } },
   { id: "engine", method: "GET", path: "/v1/engine", query: { id: "string", after: "string", wait: "string" }, response: { state: "string", code: "number", chunks: [{ err: "boolean", text: "string" }], next: "number" } },
   { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
-  { id: "downloads", method: "POST", path: "/v1/downloads", response: {  } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -800,6 +802,16 @@ export function isKesherdTurnsCancel(v: unknown): v is KesherdTurnsCancel {
 }
 
 /**
+ * Whether a parsed `POST /v1/downloads` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdDownloads(v: unknown): v is KesherdDownloads {
+  return hasShape(v, {  });
+}
+
+/**
  * Whether a parsed `GET /v1/engine` answer has the contract's shape.
  *
  * @param v - The parsed JSON.
@@ -827,14 +839,4 @@ export function isKesherdEngineStart(v: unknown): v is KesherdEngineStart {
  */
 export function isKesherdEngineStop(v: unknown): v is KesherdEngineStop {
   return hasShape(v, { stopped: "boolean" });
-}
-
-/**
- * Whether a parsed `POST /v1/downloads` answer has the contract's shape.
- *
- * @param v - The parsed JSON.
- * @returns True for a well-formed answer.
- */
-export function isKesherdDownloads(v: unknown): v is KesherdDownloads {
-  return hasShape(v, {  });
 }

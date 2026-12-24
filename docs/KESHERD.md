@@ -1447,6 +1447,13 @@ limit, slowing or pausing while the PC is busy, the hash check and Repair. The a
 - **Fallback:** off, not running or refused: the app's own queue, as before. The file is the same both ways.
 - **Differences:** Repair of a file kesherd fetched downloads it whole (no ranges of holes). No system proxy.
 
+## Model files (K72, D5; 24.12)
+With `kesherd.enabled` on, the delete and the move of model files run in kesherd (`model_files.rs`, the runs
+`models-delete` and `models-move`), after the app's own checks and the user's confirmation. kesherd takes only a model
+file inside the app's models folder, or one of the folders `config.json` lists; it never writes over a different file
+(the app's move did on one drive) and leaves a key or password file where it is. Refused: the app does it as before.
+Once a move started it is not run again by the app. The list and the other folders' routes stay in TypeScript.
+
 ## K74, K43, K69, K100: what is left was looked at, not moved (24.12)
 The category 16 rows that wait for neither TLS nor more of D5 than downloads. Nothing was built.
 - **K74, downloads:** the queue moved ("The download list" above). The other routes of the row ask the hub (HTTPS), the
