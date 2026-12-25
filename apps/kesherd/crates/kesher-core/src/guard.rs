@@ -168,6 +168,10 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/mini-apps/:id/versions", &[]),
     ("GET", "/api/phone/logs", &[]),
     ("GET", "/api/phone/logs/:name", &[]),
+    // Conversion (`port/engine_conversion.rs`): the project is the folder a converted plugin is removed from; `dotnet` is
+    // asked for its SDKs and nothing is named.
+    ("POST", "/api/engine-plugins/converted/revert", &[FOLDER]),
+    ("GET", "/api/lsp/dotnet", &[]),
     // Public addresses of fixed hosts.
     ("GET", "/api/civitai/loras", &[]),
     ("GET", "/api/civitai/image", &[]),

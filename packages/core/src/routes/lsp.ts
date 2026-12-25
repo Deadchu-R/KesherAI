@@ -5,6 +5,7 @@ import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
 import { LanguageServers, hasProjectFiles } from "../lsp.js";
 import { lspInKesherd } from "../kesherd-lsp.js";
+import { askKesherdFor } from "../kesherd-port.js";
 
 /** Runs dotnet with arguments (no shell) and returns its exit code and output. */
 function dotnet(args: string[], timeoutMs: number): Promise<{ code: number; out: string }> {
@@ -25,6 +26,21 @@ function dotnet(args: string[], timeoutMs: number): Promise<{ code: number; out:
   });
 }
 
+/** `dotnet --list-sdks`: kesherd's answer when it gives one (`GET /api/lsp/dotnet`), else the app runs it. */
+async function dotnetCheck(s: KesherServices): Promise<{ dotnet: boolean; sdks: string[] }> {
+  const fast = await askKesherdFor("/api/lsp/dotnet", s, undefined, undefined, 25_000);
+  if (fast !== undefined) {
+    try {
+      const m = JSON.parse(fast) as { dotnet?: unknown; sdks?: unknown };
+      if (typeof m.dotnet === "boolean" && Array.isArray(m.sdks)) return { dotnet: m.dotnet, sdks: m.sdks.map(String) };
+    } catch {
+      // not kesherd's form: the app asks itself
+    }
+  }
+  const sdk = await dotnet(["--list-sdks"], 20_000);
+  return { dotnet: sdk.code === 0 && /\d+\.\d+/.test(sdk.out), sdks: sdk.code === 0 ? sdk.out.trim().split(/\r?\n/).slice(0, 6) : [] };
+}
+
 /**
  * The C# language server for the Unity script editor: whether it is ready,
  * installing it (on this computer, after the user said yes), and the
@@ -36,8 +52,8 @@ export function lspRoutes(app: FastifyInstance, s: KesherServices): LanguageServ
 
   app.get("/api/lsp/csharp", async () => {
     const project = s.unity.activeProject;
-    const sdk = await dotnet(["--list-sdks"], 20_000);
-    return { installed: servers.installed, dotnet: sdk.code === 0 && /\d+\.\d+/.test(sdk.out), sdks: sdk.code === 0 ? sdk.out.trim().split(/\r?\n/).slice(0, 6) : [], solution: project ? await hasProjectFiles(project) : false, project: project ?? null };
+    const check = await dotnetCheck(s);
+    return { installed: servers.installed, dotnet: check.dotnet, sdks: check.sdks, solution: project ? await hasProjectFiles(project) : false, project: project ?? null };
   });
 
   /** Installs csharp-ls for this user (`dotnet tool install --global csharp-ls`): no admin rights, only from this computer. */
