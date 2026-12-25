@@ -1,6 +1,6 @@
 {
  "group": "מודלים · Models",
- "now": "2026-11-21T09:00:00Z",
+ "now": "2026-12-25T09:00:00Z",
  "mocks": [
   {
    "url": "**/api/hardware",
@@ -43,7 +43,7 @@
      "fit": {
       "fit": "gpu",
       "needGb": 7.4,
-      "gpuShare": 1.0,
+      "gpuShare": 1,
       "sizeGb": 4.9
      },
      "baseModel": "Qwen/Qwen3-8B"
@@ -101,7 +101,7 @@
      "fit": {
       "fit": "gpu",
       "needGb": 6.9,
-      "gpuShare": 1.0,
+      "gpuShare": 1,
       "sizeGb": 4.7
      }
     },
@@ -128,8 +128,8 @@
      ],
      "fit": {
       "fit": "too-big",
-      "needGb": 46.0,
-      "gpuShare": 0.0,
+      "needGb": 46,
+      "gpuShare": 0,
       "sizeGb": 42.5
      }
     },
@@ -156,7 +156,7 @@
      "fit": {
       "fit": "unknown",
       "needGb": 0,
-      "gpuShare": 1.0
+      "gpuShare": 1
      }
     }
    ]
@@ -178,7 +178,7 @@
      "fit": {
       "fit": "gpu",
       "needGb": 11.3,
-      "gpuShare": 1.0,
+      "gpuShare": 1,
       "sizeGb": 10.5
      }
     },
@@ -201,8 +201,8 @@
      "kind": "llm",
      "fit": {
       "fit": "too-big",
-      "needGb": 33.0,
-      "gpuShare": 0.0,
+      "needGb": 33,
+      "gpuShare": 0,
       "sizeGb": 28.7
      }
     },
@@ -214,7 +214,7 @@
      "fit": {
       "fit": "gpu",
       "needGb": 1.1,
-      "gpuShare": 1.0,
+      "gpuShare": 1,
       "sizeGb": 0.85
      }
     }
@@ -428,6 +428,110 @@
    "height": {
     "phone": 2200
    }
+  },
+  {
+   "id": "ModelsWideHe",
+   "title": "מודלים במסך רחב: מקום פנוי, סוגים בשורה אחת, טעון עכשיו עם זיכרון, מותקנים ככרטיסים מעל המומלצים, ישן ליד חדש",
+   "titleEn": "Models on a wide screen: free space, kinds in one bar, loaded now with memory, installed as cards above suggestions, old next to new",
+   "route": "/design/modelswidehe",
+   "hub": {},
+   "locale": "he",
+   "height": 900,
+   "steps": [
+    {
+     "wait": ".bd"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/modelswidehe",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#121213;color:#ededee;font:15px/1.45 Rubik,Heebo,system-ui,sans-serif;overflow-wrap:anywhere}\nh1{font-size:20px;margin:0}h2{font-size:16px;margin:0}h3{font-size:13px;margin:8px 4px 0;color:#94949c;font-weight:500}\n.app{display:flex;min-height:100vh}.side{width:220px;flex:none;background:#18181a;border-inline-end:1px solid #2a2a2e;padding:20px 12px;display:flex;flex-direction:column;gap:4px}\n.side b{padding:8px 12px;font-size:18px}.side span{padding:9px 12px;border-radius:9px;color:#c6c6cb}.side span.on{background:rgba(152,163,255,.13);color:#ededee}\n.main{flex:1;min-width:0;padding:24px;display:flex;flex-direction:column;gap:12px;max-width:860px;margin:0 auto}\n.card{background:#18181a;border:1px solid #2a2a2e;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}\n.card.inner{background:#1f1f22}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.grow{flex:1;min-width:0}.col{display:flex;flex-direction:column;gap:10px}\n.m{color:#94949c;font-size:13px}.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 16px;border-radius:10px;border:1px solid #38383d;background:#1f1f22;font-weight:500;white-space:nowrap}\n.btn.p{background:#98a3ff;color:#121213;border-color:#98a3ff}.btn.d{color:#ff9b9b}.btn.off{opacity:.45}\n.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:#29292d;white-space:nowrap}.pill.good{color:#8fe0a8}.pill.warn{color:#f0b37e}.pill.bad{color:#ff9b9b}.pill.run{color:#98a3ff}\n.seg{display:flex;gap:4px;background:#1f1f22;border-radius:12px;padding:4px;overflow:hidden}.seg span{flex:1;min-width:0;text-align:center;min-height:44px;display:grid;place-items:center;border-radius:9px;color:#94949c;padding:0 6px;font-size:14px}.seg span.on{background:#29292d;color:#ededee}\n.stripe{border-inline-start:4px solid #98a3ff}.stripe.good{border-inline-start-color:#8fe0a8}.stripe.warn{border-inline-start-color:#f0b37e}.stripe.bad{border-inline-start-color:#ff9b9b}.stripe.idle{border-inline-start-color:#55555c}\n.radio{display:flex;gap:12px;align-items:center;min-height:52px;padding:6px 12px;border:1px solid #2a2a2e;border-radius:12px}.radio i{width:18px;height:18px;border-radius:50%;border:2px solid #55555c;flex:none}.radio.on{border-color:#98a3ff}.radio.on i{border:5px solid #98a3ff}\n.field{min-height:44px;border:1px solid #38383d;border-radius:12px;padding:10px 14px;background:#121213;color:#94949c}\n.note{border:1px solid #f0b37e55;background:#f0b37e14;border-radius:10px;padding:10px 12px;font-size:13px}.note.bad{border-color:#ff9b9b66;background:#ff9b9b14}\n.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}\n.dots{display:flex;gap:6px;justify-content:center}.dots i{width:22px;height:4px;border-radius:2px;background:#38383d}.dots i.on{background:#98a3ff}\n.phonebar{position:fixed;inset-inline:0;bottom:0;display:flex;background:#18181a;border-top:1px solid #2a2a2e;padding:6px 4px 10px}.phonebar span{flex:1;min-width:0;text-align:center;font-size:12px;color:#94949c;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.phonebar span b{font-size:19px;font-weight:400}.phonebar span.on{color:#98a3ff}\n.ph{padding:14px 14px 90px;display:flex;flex-direction:column;gap:12px}\n@media (max-width:600px){.side{display:none}.main{padding:12px}.acts .btn{flex:1}}\n.wrap{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;padding:20px 24px;align-items:start}\n.old{opacity:.7;border:1px dashed #38383d;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px}\n.old .tag{align-self:flex-start}\n.old .ln{background:#1f1f22;border-radius:8px;padding:8px 10px;font-size:12px;color:#94949c}\n.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}\n.mem{height:8px;border-radius:4px;background:#29292d;overflow:hidden}.mem i{display:block;height:100%;background:#98a3ff}\n.card .btn{min-height:40px;padding:0 12px}\n.wrap .seg{flex-wrap:wrap}.wrap .seg span{flex:1 0 auto;padding:0 12px}\n@media (max-width:600px){.old{order:2}.wrap{grid-template-columns:1fr;padding:12px}.cols{grid-template-columns:1fr}}</style></head><body><div class=\"bd\"><div class=\"app\"><div class=\"side\"><b>KesherAI</b><span class=\"\">צ׳אט</span><span class=\"\">קוד</span><span class=\"on\">מודלים</span><span class=\"\">לימודים</span><span class=\"\">הגדרות</span></div><div class=\"wrap\" style=\"flex:1;min-width:0\"><div class=\"old\"><span class=\"pill warn tag\">היום</span><div class=\"ln\">טאבים לפי סוג; כרטיס טעון עכשיו</div><div class=\"ln\">המלצות: הורד והפעל</div><div class=\"ln\">קבצים מקומיים: שורה לכל קובץ עם אייקונים</div><div class=\"ln\">חומרה ומקום פנוי בכותרת</div></div><div class=\"col\" style=\"min-width:0\">\n<div class=\"row\"><h1 class=\"grow\">מודלים והורדות</h1><span class=\"pill good\"><span class=\"ltr\">412 GB</span> פנוי</span></div>\n<div class=\"seg\"><span class=\"on\">צ׳אט</span><span class=\"\">קוד</span><span class=\"\">תמונות</span><span class=\"\">וידאו</span><span class=\"\">מוזיקה</span><span class=\"\">דיבור</span><span class=\"\">עוד</span><span class=\"\">אחסון</span></div>\n<div class=\"card stripe\"><div class=\"row\"><h2 class=\"grow\">טעון עכשיו</h2><span class=\"pill\">זיכרון בשימוש: <span class=\"ltr\">9.4 / 16 GB</span></span></div><div class=\"row\"><span class=\"m grow\">מנוע מקומי: פועל</span><span class=\"btn\">עצור מנוע</span></div><div class=\"mem\"><i style=\"width:59%\"></i></div><div class=\"row\"><span class=\"m\">כרטיס מסך <span class=\"ltr\">9.4 / 16 GB</span></span><span class=\"m\">זיכרון מערכת <span class=\"ltr\">6.1 / 32 GB</span></span></div></div>\n<h3>מותקנים · 3</h3><div class=\"cols\"><div class=\"card stripe good\"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Qwen3 14B</span></b><span class=\"pill good\">✓ טעון</span></div><span class=\"m\"><span class=\"ltr\">8.6 GB</span> · כונן <span class=\"ltr\">D:</span></span><div class=\"row acts\"><span class=\"btn\">פרוק</span><span class=\"btn\">מדוד מהירות</span><span class=\"btn\">ראייה</span><span class=\"btn\">העבר לכונן…</span><span class=\"btn d\">מחק</span></div></div><div class=\"card \"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Gemma 4 E4B</span></b><span class=\"pill \">מותקן</span></div><span class=\"m\"><span class=\"ltr\">4.1 GB</span> · כונן <span class=\"ltr\">D:</span></span><div class=\"row acts\"><span class=\"btn p\">טען</span><span class=\"btn\">טען לצד</span><span class=\"btn\">מדוד מהירות</span><span class=\"btn\">ראייה</span><span class=\"btn\">העבר לכונן…</span><span class=\"btn d\">מחק</span></div></div></div><div class=\"card \"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Llama 3.3 8B</span></b><span class=\"pill \">מותקן</span></div><span class=\"m\"><span class=\"ltr\">4.9 GB</span> · כונן <span class=\"ltr\">D:</span></span><div class=\"row acts\"><span class=\"btn p\">טען</span><span class=\"btn\">טען לצד</span><span class=\"btn\">מדוד מהירות</span><span class=\"btn\">ראייה</span><span class=\"btn\">העבר לכונן…</span><span class=\"btn d\">מחק</span></div></div>\n<h3>מומלצים למחשב הזה</h3><div class=\"cols\"><div class=\"card\"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Qwen3 8B</span></b><span class=\"m\"><span class=\"ltr\">5.2 GB</span></span></div><span class=\"m\">מהיר ועברית טובה</span><div class=\"row acts\"><span class=\"btn p\">הורד והפעל</span><span class=\"btn\">הורד · <span class=\"ltr\">5.2 GB</span></span></div></div><div class=\"card\"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Gemma 4 12B</span></b><span class=\"m\"><span class=\"ltr\">7.4 GB</span></span></div><span class=\"m\">מתאים לכרטיס המסך שלך</span><div class=\"row acts\"><span class=\"pill run\">יורד 46%</span><span class=\"btn\">בטל</span></div></div></div>\n</div></div></div></div></body></html>"
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "replaces": "DesktopRedesignModels"
+  },
+  {
+   "id": "ModelsWideHeLight",
+   "title": "מודלים במסך רחב: מקום פנוי, סוגים בשורה אחת, טעון עכשיו עם זיכרון, מותקנים ככרטיסים מעל המומלצים, ישן ליד חדש",
+   "titleEn": "Models on a wide screen: free space, kinds in one bar, loaded now with memory, installed as cards above suggestions, old next to new",
+   "route": "/design/modelswidehelight",
+   "hub": {},
+   "locale": "he",
+   "height": 900,
+   "steps": [
+    {
+     "wait": ".bd"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/modelswidehelight",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#f6f5f2;color:#1d1d1f;font:15px/1.45 Rubik,Heebo,system-ui,sans-serif;overflow-wrap:anywhere}\nh1{font-size:20px;margin:0}h2{font-size:16px;margin:0}h3{font-size:13px;margin:8px 4px 0;color:#6b6b73;font-weight:500}\n.app{display:flex;min-height:100vh}.side{width:220px;flex:none;background:#ffffff;border-inline-end:1px solid #dedcd6;padding:20px 12px;display:flex;flex-direction:column;gap:4px}\n.side b{padding:8px 12px;font-size:18px}.side span{padding:9px 12px;border-radius:9px;color:#3c3c43}.side span.on{background:rgba(79,91,213,.13);color:#1d1d1f}\n.main{flex:1;min-width:0;padding:24px;display:flex;flex-direction:column;gap:12px;max-width:860px;margin:0 auto}\n.card{background:#ffffff;border:1px solid #dedcd6;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}\n.card.inner{background:#f0efeb}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.grow{flex:1;min-width:0}.col{display:flex;flex-direction:column;gap:10px}\n.m{color:#6b6b73;font-size:13px}.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 16px;border-radius:10px;border:1px solid #cfccc5;background:#f0efeb;font-weight:500;white-space:nowrap}\n.btn.p{background:#4f5bd5;color:#f6f5f2;border-color:#4f5bd5}.btn.d{color:#b3261e}.btn.off{opacity:.45}\n.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:#e7e5df;white-space:nowrap}.pill.good{color:#146c3a}.pill.warn{color:#9a4f0a}.pill.bad{color:#b3261e}.pill.run{color:#4f5bd5}\n.seg{display:flex;gap:4px;background:#f0efeb;border-radius:12px;padding:4px;overflow:hidden}.seg span{flex:1;min-width:0;text-align:center;min-height:44px;display:grid;place-items:center;border-radius:9px;color:#6b6b73;padding:0 6px;font-size:14px}.seg span.on{background:#e7e5df;color:#1d1d1f}\n.stripe{border-inline-start:4px solid #4f5bd5}.stripe.good{border-inline-start-color:#146c3a}.stripe.warn{border-inline-start-color:#9a4f0a}.stripe.bad{border-inline-start-color:#b3261e}.stripe.idle{border-inline-start-color:#a5a29b}\n.radio{display:flex;gap:12px;align-items:center;min-height:52px;padding:6px 12px;border:1px solid #dedcd6;border-radius:12px}.radio i{width:18px;height:18px;border-radius:50%;border:2px solid #a5a29b;flex:none}.radio.on{border-color:#4f5bd5}.radio.on i{border:5px solid #4f5bd5}\n.field{min-height:44px;border:1px solid #cfccc5;border-radius:12px;padding:10px 14px;background:#f6f5f2;color:#6b6b73}\n.note{border:1px solid #9a4f0a55;background:#9a4f0a14;border-radius:10px;padding:10px 12px;font-size:13px}.note.bad{border-color:#b3261e66;background:#b3261e14}\n.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}\n.dots{display:flex;gap:6px;justify-content:center}.dots i{width:22px;height:4px;border-radius:2px;background:#cfccc5}.dots i.on{background:#4f5bd5}\n.phonebar{position:fixed;inset-inline:0;bottom:0;display:flex;background:#ffffff;border-top:1px solid #dedcd6;padding:6px 4px 10px}.phonebar span{flex:1;min-width:0;text-align:center;font-size:12px;color:#6b6b73;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.phonebar span b{font-size:19px;font-weight:400}.phonebar span.on{color:#4f5bd5}\n.ph{padding:14px 14px 90px;display:flex;flex-direction:column;gap:12px}\n@media (max-width:600px){.side{display:none}.main{padding:12px}.acts .btn{flex:1}}\n.wrap{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;padding:20px 24px;align-items:start}\n.old{opacity:.7;border:1px dashed #cfccc5;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px}\n.old .tag{align-self:flex-start}\n.old .ln{background:#f0efeb;border-radius:8px;padding:8px 10px;font-size:12px;color:#6b6b73}\n.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}\n.mem{height:8px;border-radius:4px;background:#e7e5df;overflow:hidden}.mem i{display:block;height:100%;background:#4f5bd5}\n.card .btn{min-height:40px;padding:0 12px}\n.wrap .seg{flex-wrap:wrap}.wrap .seg span{flex:1 0 auto;padding:0 12px}\n@media (max-width:600px){.old{order:2}.wrap{grid-template-columns:1fr;padding:12px}.cols{grid-template-columns:1fr}}</style></head><body><div class=\"bd\"><div class=\"app\"><div class=\"side\"><b>KesherAI</b><span class=\"\">צ׳אט</span><span class=\"\">קוד</span><span class=\"on\">מודלים</span><span class=\"\">לימודים</span><span class=\"\">הגדרות</span></div><div class=\"wrap\" style=\"flex:1;min-width:0\"><div class=\"old\"><span class=\"pill warn tag\">היום</span><div class=\"ln\">טאבים לפי סוג; כרטיס טעון עכשיו</div><div class=\"ln\">המלצות: הורד והפעל</div><div class=\"ln\">קבצים מקומיים: שורה לכל קובץ עם אייקונים</div><div class=\"ln\">חומרה ומקום פנוי בכותרת</div></div><div class=\"col\" style=\"min-width:0\">\n<div class=\"row\"><h1 class=\"grow\">מודלים והורדות</h1><span class=\"pill good\"><span class=\"ltr\">412 GB</span> פנוי</span></div>\n<div class=\"seg\"><span class=\"on\">צ׳אט</span><span class=\"\">קוד</span><span class=\"\">תמונות</span><span class=\"\">וידאו</span><span class=\"\">מוזיקה</span><span class=\"\">דיבור</span><span class=\"\">עוד</span><span class=\"\">אחסון</span></div>\n<div class=\"card stripe\"><div class=\"row\"><h2 class=\"grow\">טעון עכשיו</h2><span class=\"pill\">זיכרון בשימוש: <span class=\"ltr\">9.4 / 16 GB</span></span></div><div class=\"row\"><span class=\"m grow\">מנוע מקומי: פועל</span><span class=\"btn\">עצור מנוע</span></div><div class=\"mem\"><i style=\"width:59%\"></i></div><div class=\"row\"><span class=\"m\">כרטיס מסך <span class=\"ltr\">9.4 / 16 GB</span></span><span class=\"m\">זיכרון מערכת <span class=\"ltr\">6.1 / 32 GB</span></span></div></div>\n<h3>מותקנים · 3</h3><div class=\"cols\"><div class=\"card stripe good\"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Qwen3 14B</span></b><span class=\"pill good\">✓ טעון</span></div><span class=\"m\"><span class=\"ltr\">8.6 GB</span> · כונן <span class=\"ltr\">D:</span></span><div class=\"row acts\"><span class=\"btn\">פרוק</span><span class=\"btn\">מדוד מהירות</span><span class=\"btn\">ראייה</span><span class=\"btn\">העבר לכונן…</span><span class=\"btn d\">מחק</span></div></div><div class=\"card \"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Gemma 4 E4B</span></b><span class=\"pill \">מותקן</span></div><span class=\"m\"><span class=\"ltr\">4.1 GB</span> · כונן <span class=\"ltr\">D:</span></span><div class=\"row acts\"><span class=\"btn p\">טען</span><span class=\"btn\">טען לצד</span><span class=\"btn\">מדוד מהירות</span><span class=\"btn\">ראייה</span><span class=\"btn\">העבר לכונן…</span><span class=\"btn d\">מחק</span></div></div></div><div class=\"card \"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Llama 3.3 8B</span></b><span class=\"pill \">מותקן</span></div><span class=\"m\"><span class=\"ltr\">4.9 GB</span> · כונן <span class=\"ltr\">D:</span></span><div class=\"row acts\"><span class=\"btn p\">טען</span><span class=\"btn\">טען לצד</span><span class=\"btn\">מדוד מהירות</span><span class=\"btn\">ראייה</span><span class=\"btn\">העבר לכונן…</span><span class=\"btn d\">מחק</span></div></div>\n<h3>מומלצים למחשב הזה</h3><div class=\"cols\"><div class=\"card\"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Qwen3 8B</span></b><span class=\"m\"><span class=\"ltr\">5.2 GB</span></span></div><span class=\"m\">מהיר ועברית טובה</span><div class=\"row acts\"><span class=\"btn p\">הורד והפעל</span><span class=\"btn\">הורד · <span class=\"ltr\">5.2 GB</span></span></div></div><div class=\"card\"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Gemma 4 12B</span></b><span class=\"m\"><span class=\"ltr\">7.4 GB</span></span></div><span class=\"m\">מתאים לכרטיס המסך שלך</span><div class=\"row acts\"><span class=\"pill run\">יורד 46%</span><span class=\"btn\">בטל</span></div></div></div>\n</div></div></div></div></body></html>"
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "replaces": "DesktopRedesignModelsLight"
+  },
+  {
+   "id": "ModelsWideEn",
+   "title": "Models on a wide screen: free space, kinds in one bar, loaded now with memory, installed as cards above suggestions, old next to new",
+   "titleEn": "Models on a wide screen: free space, kinds in one bar, loaded now with memory, installed as cards above suggestions, old next to new",
+   "route": "/design/modelswideen",
+   "hub": {},
+   "locale": "en",
+   "height": 900,
+   "steps": [
+    {
+     "wait": ".bd"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/modelswideen",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#121213;color:#ededee;font:15px/1.45 Rubik,Heebo,system-ui,sans-serif;overflow-wrap:anywhere}\nh1{font-size:20px;margin:0}h2{font-size:16px;margin:0}h3{font-size:13px;margin:8px 4px 0;color:#94949c;font-weight:500}\n.app{display:flex;min-height:100vh}.side{width:220px;flex:none;background:#18181a;border-inline-end:1px solid #2a2a2e;padding:20px 12px;display:flex;flex-direction:column;gap:4px}\n.side b{padding:8px 12px;font-size:18px}.side span{padding:9px 12px;border-radius:9px;color:#c6c6cb}.side span.on{background:rgba(152,163,255,.13);color:#ededee}\n.main{flex:1;min-width:0;padding:24px;display:flex;flex-direction:column;gap:12px;max-width:860px;margin:0 auto}\n.card{background:#18181a;border:1px solid #2a2a2e;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}\n.card.inner{background:#1f1f22}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.grow{flex:1;min-width:0}.col{display:flex;flex-direction:column;gap:10px}\n.m{color:#94949c;font-size:13px}.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 16px;border-radius:10px;border:1px solid #38383d;background:#1f1f22;font-weight:500;white-space:nowrap}\n.btn.p{background:#98a3ff;color:#121213;border-color:#98a3ff}.btn.d{color:#ff9b9b}.btn.off{opacity:.45}\n.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:#29292d;white-space:nowrap}.pill.good{color:#8fe0a8}.pill.warn{color:#f0b37e}.pill.bad{color:#ff9b9b}.pill.run{color:#98a3ff}\n.seg{display:flex;gap:4px;background:#1f1f22;border-radius:12px;padding:4px;overflow:hidden}.seg span{flex:1;min-width:0;text-align:center;min-height:44px;display:grid;place-items:center;border-radius:9px;color:#94949c;padding:0 6px;font-size:14px}.seg span.on{background:#29292d;color:#ededee}\n.stripe{border-inline-start:4px solid #98a3ff}.stripe.good{border-inline-start-color:#8fe0a8}.stripe.warn{border-inline-start-color:#f0b37e}.stripe.bad{border-inline-start-color:#ff9b9b}.stripe.idle{border-inline-start-color:#55555c}\n.radio{display:flex;gap:12px;align-items:center;min-height:52px;padding:6px 12px;border:1px solid #2a2a2e;border-radius:12px}.radio i{width:18px;height:18px;border-radius:50%;border:2px solid #55555c;flex:none}.radio.on{border-color:#98a3ff}.radio.on i{border:5px solid #98a3ff}\n.field{min-height:44px;border:1px solid #38383d;border-radius:12px;padding:10px 14px;background:#121213;color:#94949c}\n.note{border:1px solid #f0b37e55;background:#f0b37e14;border-radius:10px;padding:10px 12px;font-size:13px}.note.bad{border-color:#ff9b9b66;background:#ff9b9b14}\n.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}\n.dots{display:flex;gap:6px;justify-content:center}.dots i{width:22px;height:4px;border-radius:2px;background:#38383d}.dots i.on{background:#98a3ff}\n.phonebar{position:fixed;inset-inline:0;bottom:0;display:flex;background:#18181a;border-top:1px solid #2a2a2e;padding:6px 4px 10px}.phonebar span{flex:1;min-width:0;text-align:center;font-size:12px;color:#94949c;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.phonebar span b{font-size:19px;font-weight:400}.phonebar span.on{color:#98a3ff}\n.ph{padding:14px 14px 90px;display:flex;flex-direction:column;gap:12px}\n@media (max-width:600px){.side{display:none}.main{padding:12px}.acts .btn{flex:1}}\n.wrap{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;padding:20px 24px;align-items:start}\n.old{opacity:.7;border:1px dashed #38383d;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px}\n.old .tag{align-self:flex-start}\n.old .ln{background:#1f1f22;border-radius:8px;padding:8px 10px;font-size:12px;color:#94949c}\n.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}\n.mem{height:8px;border-radius:4px;background:#29292d;overflow:hidden}.mem i{display:block;height:100%;background:#98a3ff}\n.card .btn{min-height:40px;padding:0 12px}\n.wrap .seg{flex-wrap:wrap}.wrap .seg span{flex:1 0 auto;padding:0 12px}\n@media (max-width:600px){.old{order:2}.wrap{grid-template-columns:1fr;padding:12px}.cols{grid-template-columns:1fr}}</style></head><body><div class=\"bd\"><div class=\"app\"><div class=\"side\"><b>KesherAI</b><span class=\"\">Chat</span><span class=\"\">Code</span><span class=\"on\">Models</span><span class=\"\">Study</span><span class=\"\">Settings</span></div><div class=\"wrap\" style=\"flex:1;min-width:0\"><div class=\"old\"><span class=\"pill warn tag\">Today</span><div class=\"ln\">Tabs by kind; loaded-now card</div><div class=\"ln\">Recommendations: download & run</div><div class=\"ln\">Local files: one row each, icon buttons</div><div class=\"ln\">Hardware and free space in the header</div></div><div class=\"col\" style=\"min-width:0\">\n<div class=\"row\"><h1 class=\"grow\">Models & downloads</h1><span class=\"pill good\"><span class=\"ltr\">412 GB</span> free</span></div>\n<div class=\"seg\"><span class=\"on\">Chat</span><span class=\"\">Code</span><span class=\"\">Pictures</span><span class=\"\">Video</span><span class=\"\">Music</span><span class=\"\">Speech</span><span class=\"\">More</span><span class=\"\">Storage</span></div>\n<div class=\"card stripe\"><div class=\"row\"><h2 class=\"grow\">Loaded now</h2><span class=\"pill\">memory used: <span class=\"ltr\">9.4 / 16 GB</span></span></div><div class=\"row\"><span class=\"m grow\">Local engine: running</span><span class=\"btn\">Stop engine</span></div><div class=\"mem\"><i style=\"width:59%\"></i></div><div class=\"row\"><span class=\"m\">GPU <span class=\"ltr\">9.4 / 16 GB</span></span><span class=\"m\">System memory <span class=\"ltr\">6.1 / 32 GB</span></span></div></div>\n<h3>Installed · 3</h3><div class=\"cols\"><div class=\"card stripe good\"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Qwen3 14B</span></b><span class=\"pill good\">✓ Loaded</span></div><span class=\"m\"><span class=\"ltr\">8.6 GB</span> · Drive D:</span><div class=\"row acts\"><span class=\"btn\">Unload</span><span class=\"btn\">Measure speed</span><span class=\"btn\">Vision</span><span class=\"btn\">Move to drive…</span><span class=\"btn d\">Delete</span></div></div><div class=\"card \"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Gemma 4 E4B</span></b><span class=\"pill \">Installed</span></div><span class=\"m\"><span class=\"ltr\">4.1 GB</span> · Drive D:</span><div class=\"row acts\"><span class=\"btn p\">Load</span><span class=\"btn\">Load beside</span><span class=\"btn\">Measure speed</span><span class=\"btn\">Vision</span><span class=\"btn\">Move to drive…</span><span class=\"btn d\">Delete</span></div></div></div><div class=\"card \"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Llama 3.3 8B</span></b><span class=\"pill \">Installed</span></div><span class=\"m\"><span class=\"ltr\">4.9 GB</span> · Drive D:</span><div class=\"row acts\"><span class=\"btn p\">Load</span><span class=\"btn\">Load beside</span><span class=\"btn\">Measure speed</span><span class=\"btn\">Vision</span><span class=\"btn\">Move to drive…</span><span class=\"btn d\">Delete</span></div></div>\n<h3>Recommended for this computer</h3><div class=\"cols\"><div class=\"card\"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Qwen3 8B</span></b><span class=\"m\"><span class=\"ltr\">5.2 GB</span></span></div><span class=\"m\">Fast, good Hebrew</span><div class=\"row acts\"><span class=\"btn p\">Download & run</span><span class=\"btn\">Download · <span class=\"ltr\">5.2 GB</span></span></div></div><div class=\"card\"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Gemma 4 12B</span></b><span class=\"m\"><span class=\"ltr\">7.4 GB</span></span></div><span class=\"m\">Fits your graphics card</span><div class=\"row acts\"><span class=\"pill run\">Downloading 46%</span><span class=\"btn\">Cancel</span></div></div></div>\n</div></div></div></div></body></html>"
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "replaces": "DesktopRedesignModelsEn"
+  },
+  {
+   "id": "ModelsWideEnLight",
+   "title": "Models on a wide screen: free space, kinds in one bar, loaded now with memory, installed as cards above suggestions, old next to new",
+   "titleEn": "Models on a wide screen: free space, kinds in one bar, loaded now with memory, installed as cards above suggestions, old next to new",
+   "route": "/design/modelswideenlight",
+   "hub": {},
+   "locale": "en",
+   "height": 900,
+   "steps": [
+    {
+     "wait": ".bd"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/modelswideenlight",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang=\"en\" dir=\"ltr\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#f6f5f2;color:#1d1d1f;font:15px/1.45 Rubik,Heebo,system-ui,sans-serif;overflow-wrap:anywhere}\nh1{font-size:20px;margin:0}h2{font-size:16px;margin:0}h3{font-size:13px;margin:8px 4px 0;color:#6b6b73;font-weight:500}\n.app{display:flex;min-height:100vh}.side{width:220px;flex:none;background:#ffffff;border-inline-end:1px solid #dedcd6;padding:20px 12px;display:flex;flex-direction:column;gap:4px}\n.side b{padding:8px 12px;font-size:18px}.side span{padding:9px 12px;border-radius:9px;color:#3c3c43}.side span.on{background:rgba(79,91,213,.13);color:#1d1d1f}\n.main{flex:1;min-width:0;padding:24px;display:flex;flex-direction:column;gap:12px;max-width:860px;margin:0 auto}\n.card{background:#ffffff;border:1px solid #dedcd6;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}\n.card.inner{background:#f0efeb}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.grow{flex:1;min-width:0}.col{display:flex;flex-direction:column;gap:10px}\n.m{color:#6b6b73;font-size:13px}.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 16px;border-radius:10px;border:1px solid #cfccc5;background:#f0efeb;font-weight:500;white-space:nowrap}\n.btn.p{background:#4f5bd5;color:#f6f5f2;border-color:#4f5bd5}.btn.d{color:#b3261e}.btn.off{opacity:.45}\n.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:#e7e5df;white-space:nowrap}.pill.good{color:#146c3a}.pill.warn{color:#9a4f0a}.pill.bad{color:#b3261e}.pill.run{color:#4f5bd5}\n.seg{display:flex;gap:4px;background:#f0efeb;border-radius:12px;padding:4px;overflow:hidden}.seg span{flex:1;min-width:0;text-align:center;min-height:44px;display:grid;place-items:center;border-radius:9px;color:#6b6b73;padding:0 6px;font-size:14px}.seg span.on{background:#e7e5df;color:#1d1d1f}\n.stripe{border-inline-start:4px solid #4f5bd5}.stripe.good{border-inline-start-color:#146c3a}.stripe.warn{border-inline-start-color:#9a4f0a}.stripe.bad{border-inline-start-color:#b3261e}.stripe.idle{border-inline-start-color:#a5a29b}\n.radio{display:flex;gap:12px;align-items:center;min-height:52px;padding:6px 12px;border:1px solid #dedcd6;border-radius:12px}.radio i{width:18px;height:18px;border-radius:50%;border:2px solid #a5a29b;flex:none}.radio.on{border-color:#4f5bd5}.radio.on i{border:5px solid #4f5bd5}\n.field{min-height:44px;border:1px solid #cfccc5;border-radius:12px;padding:10px 14px;background:#f6f5f2;color:#6b6b73}\n.note{border:1px solid #9a4f0a55;background:#9a4f0a14;border-radius:10px;padding:10px 12px;font-size:13px}.note.bad{border-color:#b3261e66;background:#b3261e14}\n.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}\n.dots{display:flex;gap:6px;justify-content:center}.dots i{width:22px;height:4px;border-radius:2px;background:#cfccc5}.dots i.on{background:#4f5bd5}\n.phonebar{position:fixed;inset-inline:0;bottom:0;display:flex;background:#ffffff;border-top:1px solid #dedcd6;padding:6px 4px 10px}.phonebar span{flex:1;min-width:0;text-align:center;font-size:12px;color:#6b6b73;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.phonebar span b{font-size:19px;font-weight:400}.phonebar span.on{color:#4f5bd5}\n.ph{padding:14px 14px 90px;display:flex;flex-direction:column;gap:12px}\n@media (max-width:600px){.side{display:none}.main{padding:12px}.acts .btn{flex:1}}\n.wrap{display:grid;grid-template-columns:300px minmax(0,1fr);gap:20px;padding:20px 24px;align-items:start}\n.old{opacity:.7;border:1px dashed #cfccc5;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px}\n.old .tag{align-self:flex-start}\n.old .ln{background:#f0efeb;border-radius:8px;padding:8px 10px;font-size:12px;color:#6b6b73}\n.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}\n.mem{height:8px;border-radius:4px;background:#e7e5df;overflow:hidden}.mem i{display:block;height:100%;background:#4f5bd5}\n.card .btn{min-height:40px;padding:0 12px}\n.wrap .seg{flex-wrap:wrap}.wrap .seg span{flex:1 0 auto;padding:0 12px}\n@media (max-width:600px){.old{order:2}.wrap{grid-template-columns:1fr;padding:12px}.cols{grid-template-columns:1fr}}</style></head><body><div class=\"bd\"><div class=\"app\"><div class=\"side\"><b>KesherAI</b><span class=\"\">Chat</span><span class=\"\">Code</span><span class=\"on\">Models</span><span class=\"\">Study</span><span class=\"\">Settings</span></div><div class=\"wrap\" style=\"flex:1;min-width:0\"><div class=\"old\"><span class=\"pill warn tag\">Today</span><div class=\"ln\">Tabs by kind; loaded-now card</div><div class=\"ln\">Recommendations: download & run</div><div class=\"ln\">Local files: one row each, icon buttons</div><div class=\"ln\">Hardware and free space in the header</div></div><div class=\"col\" style=\"min-width:0\">\n<div class=\"row\"><h1 class=\"grow\">Models & downloads</h1><span class=\"pill good\"><span class=\"ltr\">412 GB</span> free</span></div>\n<div class=\"seg\"><span class=\"on\">Chat</span><span class=\"\">Code</span><span class=\"\">Pictures</span><span class=\"\">Video</span><span class=\"\">Music</span><span class=\"\">Speech</span><span class=\"\">More</span><span class=\"\">Storage</span></div>\n<div class=\"card stripe\"><div class=\"row\"><h2 class=\"grow\">Loaded now</h2><span class=\"pill\">memory used: <span class=\"ltr\">9.4 / 16 GB</span></span></div><div class=\"row\"><span class=\"m grow\">Local engine: running</span><span class=\"btn\">Stop engine</span></div><div class=\"mem\"><i style=\"width:59%\"></i></div><div class=\"row\"><span class=\"m\">GPU <span class=\"ltr\">9.4 / 16 GB</span></span><span class=\"m\">System memory <span class=\"ltr\">6.1 / 32 GB</span></span></div></div>\n<h3>Installed · 3</h3><div class=\"cols\"><div class=\"card stripe good\"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Qwen3 14B</span></b><span class=\"pill good\">✓ Loaded</span></div><span class=\"m\"><span class=\"ltr\">8.6 GB</span> · Drive D:</span><div class=\"row acts\"><span class=\"btn\">Unload</span><span class=\"btn\">Measure speed</span><span class=\"btn\">Vision</span><span class=\"btn\">Move to drive…</span><span class=\"btn d\">Delete</span></div></div><div class=\"card \"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Gemma 4 E4B</span></b><span class=\"pill \">Installed</span></div><span class=\"m\"><span class=\"ltr\">4.1 GB</span> · Drive D:</span><div class=\"row acts\"><span class=\"btn p\">Load</span><span class=\"btn\">Load beside</span><span class=\"btn\">Measure speed</span><span class=\"btn\">Vision</span><span class=\"btn\">Move to drive…</span><span class=\"btn d\">Delete</span></div></div></div><div class=\"card \"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Llama 3.3 8B</span></b><span class=\"pill \">Installed</span></div><span class=\"m\"><span class=\"ltr\">4.9 GB</span> · Drive D:</span><div class=\"row acts\"><span class=\"btn p\">Load</span><span class=\"btn\">Load beside</span><span class=\"btn\">Measure speed</span><span class=\"btn\">Vision</span><span class=\"btn\">Move to drive…</span><span class=\"btn d\">Delete</span></div></div>\n<h3>Recommended for this computer</h3><div class=\"cols\"><div class=\"card\"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Qwen3 8B</span></b><span class=\"m\"><span class=\"ltr\">5.2 GB</span></span></div><span class=\"m\">Fast, good Hebrew</span><div class=\"row acts\"><span class=\"btn p\">Download & run</span><span class=\"btn\">Download · <span class=\"ltr\">5.2 GB</span></span></div></div><div class=\"card\"><div class=\"row\"><b class=\"grow\"><span class=\"ltr\">Gemma 4 12B</span></b><span class=\"m\"><span class=\"ltr\">7.4 GB</span></span></div><span class=\"m\">Fits your graphics card</span><div class=\"row acts\"><span class=\"pill run\">Downloading 46%</span><span class=\"btn\">Cancel</span></div></div></div>\n</div></div></div></div></body></html>"
+    }
+   ],
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "replaces": "DesktopRedesignModelsEnLight"
   }
  ]
 }
