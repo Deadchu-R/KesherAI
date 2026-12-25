@@ -1,10 +1,10 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import proxy from "@fastify/http-proxy";
 import "@fastify/websocket";
 import WebSocket from "ws";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
+import { forwardToLocal } from "./local-forward.js";
 import { editFlow, type ApiFlow, type NodeInfo } from "../comfy-edit.js";
 import { modelTurnFor } from "../conversations.js";
 import { flowState, folderNames, readyFlows, setupFlow, withCheckpoints, type ReadyFlow } from "../comfy-flows.js";
@@ -169,8 +169,8 @@ export async function comfyUiRoutes(app: FastifyInstance, s: KesherServices): Pr
     }
   };
 
-  // The editor's live updates (progress, previews): piped to ComfyUI's /ws. Done here rather than
-  // by the proxy, whose WebSocket handling clashes with @fastify/websocket on the same server.
+  // The editor's live updates (progress, previews): piped to ComfyUI's /ws. The forwarder
+  // below does plain requests only.
   app.get<{ Querystring: Record<string, string> }>("/comfy-ui/ws", { websocket: true, preHandler: guard }, (client, req) => {
     const search = new URLSearchParams(req.query).toString();
     const up = new WebSocket(`${s.comfy.status().url.replace(/^http/, "ws")}/ws${search ? `?${search}` : ""}`);
@@ -196,17 +196,6 @@ export async function comfyUiRoutes(app: FastifyInstance, s: KesherServices): Pr
     client.on("close", end);
   });
 
-  await app.register(proxy, {
-    upstream: s.comfy.status().url,
-    prefix: "/comfy-ui",
-    rewritePrefix: "",
-    preHandler: guard,
-    // The editor asks with its own origin; ComfyUI checks that requests come from where it is.
-    replyOptions: {
-      rewriteRequestHeaders: (_req, headers) => {
-        const { origin: _o, referer: _r, cookie: _c, authorization: _a, ...rest } = headers;
-        return { ...rest, host: new URL(s.comfy.status().url).host };
-      },
-    },
-  });
+  // The editor asks with its own origin; ComfyUI checks that requests come from where it is (the forwarder drops it).
+  await forwardToLocal(app, "/comfy-ui", () => s.comfy.status().url, guard);
 }
