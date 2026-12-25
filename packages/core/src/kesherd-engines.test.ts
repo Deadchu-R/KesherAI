@@ -34,10 +34,15 @@ test("game engines: kesherd's lists equal the app's", { skip: !process.env.KESHE
   const games = await mkdtemp(join(tmpdir(), "kesherd-engines games "));
   const oldHome = process.env.HOME;
   process.env.HOME = home;
+  // Unity Hub's settings folder follows XDG_CONFIG_HOME when it is set (CI runners set it).
+  const oldConfig = process.env.XDG_CONFIG_HOME;
+  process.env.XDG_CONFIG_HOME = join(home, ".config");
   const port = await freePort();
   const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(app, [games])) }, stdio: "ignore" });
   t.after(async () => {
     process.env.HOME = oldHome;
+    if (oldConfig === undefined) delete process.env.XDG_CONFIG_HOME;
+    else process.env.XDG_CONFIG_HOME = oldConfig;
     child.kill();
     for (const d of [home, app, games]) await rm(d, { recursive: true, force: true });
   });
