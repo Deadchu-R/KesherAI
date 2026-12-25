@@ -77,6 +77,10 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/v1/engine", &[]),
     ("POST", "/v1/engine", &[]),
     ("POST", "/v1/engine/stop", &[]),
+    // The Blueprint page's queue with the editor closed: an object path (`/Game/BP.BP`) is a name inside the app's
+    // `unreal` data folder, never a file path; nothing else is read or started.
+    ("POST", "/v1/unreal-pages/apply", &[]),
+    ("POST", "/v1/unreal-pages/undo", &[]),
     // The download list. A destination in a request is only kept as text; the queue itself asks `may_queue` before it
     // writes one, and leaves every other to the app.
     ("POST", "/v1/downloads", &[]),

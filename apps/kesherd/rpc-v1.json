@@ -289,6 +289,20 @@
       "path": "/v1/engine/stop",
       "doc": "Stops a program of the local engine and what it started. The body is JSON, {\"id\": <number>}, or {\"key\"} for a start whose answer never came: what it started is stopped and a later start with that key is refused (409).",
       "response": { "stopped": "boolean" }
+    },
+    {
+      "id": "unreal-pages-apply",
+      "method": "POST",
+      "path": "/v1/unreal-pages/apply",
+      "doc": "Queues the Blueprint page's change with the editor closed (enqueueEdit). The body is JSON, {\"path\", \"graph\", \"ops\"}, up to 1 MiB and 500 operations. 409 when the project or the copy is not known yet.",
+      "response": { "queued": "boolean", "failed": "number" }
+    },
+    {
+      "id": "unreal-pages-undo",
+      "method": "POST",
+      "path": "/v1/unreal-pages/undo",
+      "doc": "Undo or redo of the Blueprint page with the editor closed (undoQueued). The body is JSON, {\"path\", \"redo\"?}. The answer says whether a waiting change was taken back or put back; the taken-back ones are kept in memory only.",
+      "response": { "done": "boolean" }
     }
   ],
   "errors": {

@@ -1,0 +1,7 @@
+{
+  "id": "unreal-pages-undo",
+  "method": "POST",
+  "path": "/v1/unreal-pages/undo",
+  "doc": "Undo or redo of the Blueprint page with the editor closed (undoQueued). The body is JSON, {\"path\", \"redo\"?}. The answer says whether a waiting change was taken back or put back; the taken-back ones are kept in memory only.",
+  "response": { "done": "boolean" }
+}

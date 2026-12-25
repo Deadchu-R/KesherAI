@@ -545,6 +545,24 @@ export interface KesherdEngineStop {
   stopped: boolean;
 }
 
+/**
+ * `POST /v1/unreal-pages/apply`. Queues the Blueprint page's change with the editor closed (enqueueEdit). The body is
+ * JSON, {"path", "graph", "ops"}, up to 1 MiB and 500 operations. 409 when the project or the copy is not known yet.
+ */
+export interface KesherdUnrealPagesApply {
+  queued: boolean;
+  failed: number;
+}
+
+/**
+ * `POST /v1/unreal-pages/undo`. Undo or redo of the Blueprint page with the editor closed (undoQueued). The body is
+ * JSON, {"path", "redo"?}. The answer says whether a waiting change was taken back or put back; the taken-back ones
+ * are kept in memory only.
+ */
+export interface KesherdUnrealPagesUndo {
+  done: boolean;
+}
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -606,6 +624,8 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "engine", method: "GET", path: "/v1/engine", query: { id: "string", after: "string", wait: "string" }, response: { state: "string", code: "number", chunks: [{ err: "boolean", text: "string" }], next: "number" } },
   { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
+  { id: "unreal-pages-apply", method: "POST", path: "/v1/unreal-pages/apply", response: { queued: "boolean", failed: "number" } },
+  { id: "unreal-pages-undo", method: "POST", path: "/v1/unreal-pages/undo", response: { done: "boolean" } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -925,4 +945,24 @@ export function isKesherdEngineStart(v: unknown): v is KesherdEngineStart {
  */
 export function isKesherdEngineStop(v: unknown): v is KesherdEngineStop {
   return hasShape(v, { stopped: "boolean" });
+}
+
+/**
+ * Whether a parsed `POST /v1/unreal-pages/apply` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdUnrealPagesApply(v: unknown): v is KesherdUnrealPagesApply {
+  return hasShape(v, { queued: "boolean", failed: "number" });
+}
+
+/**
+ * Whether a parsed `POST /v1/unreal-pages/undo` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdUnrealPagesUndo(v: unknown): v is KesherdUnrealPagesUndo {
+  return hasShape(v, { done: "boolean" });
 }

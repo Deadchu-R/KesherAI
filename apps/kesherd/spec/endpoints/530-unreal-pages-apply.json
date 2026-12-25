@@ -1,0 +1,7 @@
+{
+  "id": "unreal-pages-apply",
+  "method": "POST",
+  "path": "/v1/unreal-pages/apply",
+  "doc": "Queues the Blueprint page's change with the editor closed (enqueueEdit). The body is JSON, {\"path\", \"graph\", \"ops\"}, up to 1 MiB and 500 operations. 409 when the project or the copy is not known yet.",
+  "response": { "queued": "boolean", "failed": "number" }
+}

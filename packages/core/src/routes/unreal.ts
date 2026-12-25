@@ -35,6 +35,7 @@ import { readFile as readFileFs } from "node:fs/promises";
 import { unrealLogRoute } from "./unreal-log.js";
 import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
 import { findGameProjectsFor } from "../kesherd-projects.js";
+import { enqueueEditInKesherd, undoQueuedInKesherd } from "../kesherd-unreal-pages.js";
 
 /** The plugin and package versions that edit variables. */
 const VARS_UNREAL = "0.1.9";
@@ -323,7 +324,9 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
       // The change shows at once on the saved copy; operations Unreal would refuse answer with the error, not queued.
       const ub = b as UnrealBridge;
       try {
-        const r = await ub.enqueueEdit(path, graph, ops.slice(0, 500) as Array<Record<string, unknown>>);
+        // kesherd queues it when it is on (the same answer); the app's own queue when it is off or declines.
+        const capped = ops.slice(0, 500) as Array<Record<string, unknown>>;
+        const r = (await enqueueEditInKesherd(s, path, graph, capped)) ?? (await ub.enqueueEdit(path, graph, capped));
         // Without a headless editor (the engine not found) the queue waits for Unreal to open.
         if (r.queued && ub.available) ub.scheduleSync();
         return r;
@@ -540,7 +543,7 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
           // Unreal closed: the Blueprint's last waiting change is taken back (or put back).
           const path = String(req.body?.path ?? "");
           if (path && !unreal.connected) {
-            if (await unreal.undoQueued(path, cmd === "redo")) return { ok: true, queued: true };
+            if ((await undoQueuedInKesherd(s, path, cmd === "redo")) ?? (await unreal.undoQueued(path, cmd === "redo"))) return { ok: true, queued: true };
             return reply.code(409).send({ error: cmd === "undo" ? "Nothing waiting to undo for this Blueprint." : "Nothing to redo." });
           }
           return await unreal.request(cmd, {}, 15_000);
