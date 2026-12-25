@@ -9,6 +9,7 @@ import { test, type TestContext } from "node:test";
 import Fastify from "fastify";
 import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
 import { Pipelines } from "./pipelines.js";
+import { TaskBoard } from "./task-board.js";
 import { godotSceneRoutes } from "./routes/godot-scene.js";
 import { unitySceneRoutes } from "./routes/unity-scene.js";
 import { unrealLevelRoutes } from "./routes/unreal-level.js";
@@ -57,7 +58,7 @@ async function setup(t: TestContext) {
   const left = async (...urls: string[]) => {
     for (const url of urls) assert.equal(await ask(url), undefined, url);
   };
-  return { dir, app, ask, same, left };
+  return { dir, app, ask, same, left, options };
 }
 
 test("phone logs: kesherd's answers equal the app's", { skip }, async (t) => {
@@ -84,6 +85,32 @@ test("pipelines: kesherd reads them as the app does", { skip }, async (t) => {
   for (const p of await pipelines.list()) assert.equal(await ask(`/api/pipelines/${p.id}`), JSON.stringify(await pipelines.get(p.id)));
   await pipelines.save({ name: "Image → video", steps: [step], inputs: [] });
   await left("/api/pipelines", "/api/pipelines/none", "/api/pipelines/a_b");
+});
+
+test("pipelines: kesherd deletes one as the app does", { skip }, async (t) => {
+  const { dir, options } = await setup(t);
+  const pipelines = new Pipelines(join(dir, "pipelines"), join(dir, "outputs"), {} as never);
+  const { id } = await pipelines.save({ name: "gone", steps: [{ id: "", type: "write_file", name: "a.txt", content: "a" } as never], inputs: [] });
+  const remove = (name: string) => askKesherdRoute(`/api/pipelines/${name}`, dir, options, undefined, { method: "DELETE", body: {} });
+  assert.equal(await remove("a_b"), undefined);
+  assert.equal(await remove(id), JSON.stringify({ ok: true }));
+  assert.equal(await pipelines.get(id), undefined);
+  assert.equal(await remove(id), JSON.stringify({ ok: true }), "already gone");
+});
+
+test("self-work board: kesherd reads it as the app does", { skip }, async (t) => {
+  const { dir, ask, left } = await setup(t);
+  const file = join(dir, "self-work", "board.json");
+  const board = new TaskBoard(file);
+  const same = async () => assert.equal(await ask("/api/self-work/board"), JSON.stringify(await board.read()));
+  await same();
+  await board.change("roee", [{ op: "add", title: "שלום \"1\"", details: "a\nb" }, { op: "add", title: "two", category: "fable" }]);
+  await board.change("claude", [{ op: "claim", id: "t1" }, { op: "note", text: "n" }]);
+  await same();
+  await writeFile(file, JSON.stringify({ tasks: [{ id: "t1", title: "  [cool DOWN] old", status: "open" }, { id: "t2", title: "[Fable] x", size: "huge" }] }));
+  await same();
+  await writeFile(file, "{");
+  await left("/api/self-work/board");
 });
 
 /** Writes made-up files under a folder. */

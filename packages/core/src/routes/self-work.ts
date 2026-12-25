@@ -209,7 +209,12 @@ export async function selfWorkRoutes(app: FastifyInstance, s: KesherServices): P
   });
 
   // The shared task board: Roee sees it and can add, reopen or note from KesherAI (and the phone).
-  app.get("/api/self-work/board", async (_req, reply) => (s.board ? s.board.read() : reply.code(503).send({ error: "No board." })));
+  // kesherd reads the same file when it is on; a worker's board is in the main app's folder, so it reads its own.
+  app.get("/api/self-work/board", async (_req, reply) => {
+    if (!s.board) return reply.code(503).send({ error: "No board." });
+    const sent = s.worker ? undefined : await sendFromKesherd((u) => askKesherdFor(u, s), "/api/self-work/board", reply);
+    return sent ?? s.board.read();
+  });
   // Where the board file is on this computer (the + menu's "the board file itself"), for this computer only.
   app.get("/api/self-work/board/file", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Only on the computer that runs KesherAI." });
