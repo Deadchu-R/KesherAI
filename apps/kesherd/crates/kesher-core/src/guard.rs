@@ -173,6 +173,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("POST", "/api/usage-log", &[]),
     ("POST", "/api/journal/search", &[]),
     ("POST", "/api/journal/search/days", &[]),
+    ("GET", "/api/journal/meetings/:day", &[]),
+    ("GET", "/api/journal/actions", &[]),
     ("GET", "/api/mini-apps", &[]),
     ("GET", "/api/mini-apps/:id/versions", &[]),
     ("GET", "/api/phone/logs", &[]),
