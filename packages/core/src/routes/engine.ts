@@ -3,6 +3,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { heavyGate } from "../heavy-gate.js";
 import { advise, parseBench, type CalAdvice, type CalRow } from "../calibrate.js";
 import { LostBench, benchWithKesherd } from "../kesherd-bench.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 import type { FastifyInstance } from "fastify";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -391,7 +392,7 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
   app.get("/api/engines/load-rules", async () => loadRulesNow());
   app.put<{ Body: { noDayLoads?: boolean } }>("/api/engines/load-rules", async (req, reply) => {
     if (typeof req.body?.noDayLoads !== "boolean") return reply.code(400).send({ error: "No loads by day: on or off." });
-    s.config.engines.noDayLoads = req.body.noDayLoads;
+    if (!(await changeFromKesherd("/api/engines/load-rules", req.body, { engines: { noDayLoads: true } }, s))) s.config.engines.noDayLoads = req.body.noDayLoads;
     await s.saveConfig();
     return loadRulesNow();
   });
@@ -400,10 +401,12 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     if (b.autoInstall !== undefined && typeof b.autoInstall !== "boolean") return reply.code(400).send({ error: "Install the engine by itself: on or off." });
     const gb = b.autoModelGb === undefined ? undefined : normalizeConsentGb(b.autoModelGb);
     if (b.autoModelGb !== undefined && gb === null) return reply.code(400).send({ error: "Starter model size: a number from 0 to 200 GB." });
-    if (b.autoInstall !== undefined) s.config.engines.autoInstall = b.autoInstall;
-    if (gb !== undefined && gb !== null) {
+    if (!(await changeFromKesherd("/api/engines/auto-setup", req.body, { engines: { autoInstall: true, autoModelGb: true } }, s))) {
+      if (b.autoInstall !== undefined) s.config.engines.autoInstall = b.autoInstall;
       if (gb === 0) delete s.config.engines.autoModelGb;
-      else s.config.engines.autoModelGb = gb;
+      else if (gb !== undefined && gb !== null) s.config.engines.autoModelGb = gb;
+    }
+    if (gb !== undefined && gb !== null) {
       quietModelFailed = false; // a new choice is a new try
     }
     await s.saveConfig();

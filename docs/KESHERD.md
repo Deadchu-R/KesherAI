@@ -1064,6 +1064,7 @@ in its own place (a file and its fixtures) and no shared file.
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
 | K61 | local engine start, stop, load and update routes | M | 6 | Claude | port/engine_run.rs | routes/engine.ts (/api/engines/beside*, llamacpp*, load-rules, auto-setup, gpu routes) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K29 |
+| K61 done 25.12 | start/stop: `engine_proc.rs`; load-rules and auto-setup changes: `port/engine_run.rs`; the rest stays in the app (see "Left in the app" in K41's notes) | | | | | | | |
 | K62 | model suggestion, fit, calibration, benchmark and setup routes | M | 5 | GhostCLI/Codex | port/engine_models.rs | routes/engine.ts (/api/models/*; calibrate.ts, bench-set.ts) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K29 |
 | K63 | cluster and router setup routes | M | 5 | Claude | port/engine_cluster.rs | routes/engine.ts (/api/cluster/*, /api/model-router/router*; cluster-rpc.ts, cluster-nodes.ts, harness-run.ts) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K29 |
 | K64 | Unreal blueprint and graph routes | M | 6 | Claude | port/unreal_graph.rs | routes/unreal.ts (blueprints, graph, edit, vars, widget*; widget-edit.ts, figma-umg.ts) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K35 |
@@ -1275,6 +1276,11 @@ app stays the only writer of the settings file.
 - Moved (`port/settings_pages.rs`): `PUT /api/cpu-pool` and the light profile's switches and release time (K73), the
   data drive (K81), the internet link's kind and Funnel (K82), checkpoint limits, the plugin sandbox, automatic plugin
   updates and a plugin's on/off switch (K92).
+- Moved (`port/engine_run.rs`, K61, 25.12): `PUT /api/engines/load-rules` and `PUT /api/engines/auto-setup` (the engine's
+  own switches and the starter model's size; 0 removes it). K61's start and stop are `engine_proc.rs`
+  (`/v1/engine*`). Left in the app on purpose: `GET /api/engines/*` (they carry the app's memory: last refusal, starter,
+  free disk), `beside*`, `llamacpp/load|install|settings|update|stop` (choose a model, install, use the network or
+  change `lastUnloaded`) and the `gpus`, `gpu-split` and `gpu-check` routes (read the machine).
 - Left in the app: what carries a secret or what kesherd would only echo back after the app did the work (providers'
   keys, a code environment's variables: K36, K72), model folders and moves (checked on the disk), keyboard shortcuts
   (cleaned by the app's own list).
