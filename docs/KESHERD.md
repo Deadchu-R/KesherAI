@@ -880,7 +880,7 @@ The TLS set was the only approval the port really needed.
 | K69 | 1 | - | queued moves (D2) |
 | K70 | 1.5 | - | editor link (D5): a level, its meshes, live Godot; scene writes (D2) |
 | K71 | 1.5 | - | the C# server runs in kesherd (above). Left: the plugin conversion routes, `dotnet` check and install |
-| K72 | 1.5 | - | move and delete built ("Model files"), the own model folders' scan, and `GET /api/models/phone` (`port/models.rs`, 25.12; measured 9 ms TS against 12 ms Rust on 200 files: not faster). Left: `/api/models` (providers' live state, 0.5 s, stays in the app), `/local`, `/folders`, `/scan`, `/vision`, `/move`, `/phone/:id` |
+| K72 | 1.5 | - | move and delete built ("Model files"), the own model folders' scan, and `GET /api/models/phone` (`port/models.rs`, 25.12; measured 9 ms TS against 12 ms Rust on 200 files: not faster). `GET /api/models/folders` built too (25.12, an echo, no disk read). Left: `/api/models` (providers' live state, 0.5 s, stays in the app), `/local`, `/folders` PUT, `/scan`, `/vision`, `/move`, `/phone/:id` |
 | K73 | 2 | - | processor and light switches moved (D3); programs (D5) |
 | K74 | 1 | - | list and transfer built ("The download list"); left: ranged Repair, a check on Windows |
 | K75 | 4 | - | install jobs (D5) |
@@ -1504,8 +1504,12 @@ first). Nothing is moved or deleted.
   kesherd, release build, 12.0 ms (first run; the list itself, without the HTTP round trip). So this route is **not**
   faster, and the move buys only that it does not run on the app's event loop. The 0.5 s of `GET /api/models` is not
   this: it asks every provider (cached first, live for Copilot and the free pool), which is live state the app holds.
-- **Left of K72:** `/api/models` (live provider state), `/api/models/local` (hardware estimate, GGUF reads for mixture-
-  of-experts), `/folders` GET and PUT (echo of settings), `/scan`, `/vision` (hub request), `/move`, `/phone/:id`
+- **Re-measured** (25.12, same 200 files, release build): kesherd 11.5 ms; TypeScript 9.0 ms (not re-run). Not faster.
+- **`GET /api/models/folders`** (25.12): `port/models.rs` answers modelsDir, defaultDir and folders from `x-kesher-models`,
+  `x-kesher-models-default` and `x-kesher-model-folders`; a path that is not full is declined. It reads no disk, so it is
+  an echo (no speed gain). Tested in the crate.
+- **Left of K72:** `/api/models` (live provider state; its 0.5 s is the providers, not files, and was not re-measured),
+  `/api/models/local` (hardware estimate, GGUF reads for mixture-of-experts), `/folders` PUT (writes settings), `/scan`, `/vision` (hub request), `/move`, `/phone/:id`
   (a ranged stream of the file) and the heavy-folder routes.
 
 ## K74, K43, K69, K100: what is left was looked at, not moved (24.12)

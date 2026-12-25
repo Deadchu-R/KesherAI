@@ -15,9 +15,14 @@ use crate::engines::gguf::{scan_folder, ModelFolder, DEFAULT_MODEL_DEPTH};
 
 use super::{header_path, header_text, Route};
 
-pub(super) static ROUTES: &[Route] = &[Route { method: "GET", pattern: "/api/models/phone", handle: |req, _| phone(req).unwrap_or_else(Response::declined) }];
+pub(super) static ROUTES: &[Route] = &[
+    Route { method: "GET", pattern: "/api/models/phone", handle: |req, _| phone(req).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/models/folders", handle: |req, _| folders_answer(req).unwrap_or_else(Response::declined) },
+];
 
 const MODELS_HEADER: &str = "x-kesher-models";
+/// The app's default download folder, for `GET /api/models/folders`.
+const DEFAULT_HEADER: &str = "x-kesher-models-default";
 const FOLDERS_HEADER: &str = "x-kesher-model-folders";
 /// The phone loads llama.cpp in WebAssembly: at most 1.95 GiB (`PHONE_MAX_BYTES`).
 const MAX_BYTES: u64 = (1.95 * 1024.0 * 1024.0 * 1024.0) as u64;
@@ -139,6 +144,19 @@ fn phone(req: &Request<'_>) -> Option<Response> {
     Some(Response::ok(&Json::Arr(rows)))
 }
 
+/// `GET /api/models/folders`: the download folder, its default and the person's folders, as the app holds them
+/// (sent in the headers, D4). Same body as the app's: `{modelsDir, defaultDir, folders: [{folder, source}]}`.
+fn folders_answer(req: &Request<'_>) -> Option<Response> {
+    let models = header_path(req.head, MODELS_HEADER)?;
+    let default = header_path(req.head, DEFAULT_HEADER)?;
+    let rows = folders(req)?
+        .into_iter()
+        .map(|f| Json::Obj(vec![("folder".into(), Json::text(f.folder.to_str().unwrap_or_default())), ("source".into(), Json::text(f.source))]))
+        .collect();
+    let text = |p: &Path| Json::text(p.to_str().unwrap_or_default());
+    Some(Response::ok(&Json::Obj(vec![("modelsDir".into(), text(&models)), ("defaultDir".into(), text(&default)), ("folders".into(), Json::Arr(rows))])))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -190,6 +208,22 @@ mod tests {
         let got = list(&dir, &[]).unwrap();
         println!("phone list of 200 files: {} models in {:?}", got.len(), start.elapsed());
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn the_folders_answer_echoes_what_the_app_sent_and_declines_the_rest() {
+        let root = if cfg!(windows) { "C:/k" } else { "/k" };
+        let list = format!(r#"[{{"folder":"{root}/lm","source":"LM Studio"}}]"#);
+        let enc = |s: &str| s.replace('/', "%2F").replace(':', "%3A").replace('"', "%22").replace('{', "%7B").replace('}', "%7D").replace('[', "%5B").replace(']', "%5D").replace(',', "%2C").replace(' ', "%20");
+        let ask = |models: &str, folders: &str| {
+            let header = format!("x-kesher-models: {}\r\nx-kesher-models-default: {}\r\nx-kesher-model-folders: {}\r\n", enc(models), enc(&format!("{root}/models")), enc(folders));
+            let head = crate::port::civitai::test_head("/api/models/folders", &header);
+            folders_answer(&Request { head: &head, params: Vec::new(), body: Vec::new() })
+        };
+        let body = ask(&format!("{root}/dl"), &list).unwrap().body;
+        assert_eq!(body, format!(r#"{{"modelsDir":"{root}/dl","defaultDir":"{root}/models","folders":[{{"folder":"{root}/lm","source":"LM Studio"}}]}}"#));
+        assert!(ask("relative", &list).is_none(), "not a full path");
+        assert!(ask(&format!("{root}/dl"), r#"[{"folder":"rel"}]"#).is_none(), "a folder that is not a full path");
     }
 
     #[test]

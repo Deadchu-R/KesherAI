@@ -337,11 +337,16 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
   });
 
   /** The download folder and the extra folders KesherAI reads models from. */
-  app.get("/api/models/folders", async () => ({
-    modelsDir: s.paths.models,
-    defaultDir: join(s.paths.root, "models"),
-    folders: s.config.modelFolders,
-  }));
+  app.get("/api/models/folders", async () => {
+    const defaultDir = join(s.paths.root, "models");
+    // With `kesherd.enabled` on kesherd answers from the state it is sent (docs/KESHERD.md, "Model files").
+    const text = await askKesherdFor("/api/models/folders", s, {
+      "x-kesher-models": encodeURIComponent(s.paths.models),
+      "x-kesher-models-default": encodeURIComponent(defaultDir),
+      "x-kesher-model-folders": encodeURIComponent(JSON.stringify(s.config.modelFolders)),
+    });
+    return text !== undefined ? (JSON.parse(text) as unknown) : { modelsDir: s.paths.models, defaultDir, folders: s.config.modelFolders };
+  });
 
   /**
    * Changes the download folder and/or the extra folders. Only from this
