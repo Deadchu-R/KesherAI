@@ -14,6 +14,7 @@ import { findMmproj } from "../llamacpp.js";
 import { isLocalRequest } from "../auth.js";
 import { assertWritableFolder } from "../library.js";
 import { KesherdModelsMove, deleteInKesherd } from "../kesherd-models.js";
+import { askKesherdFor } from "../kesherd-port.js";
 import { EDITOR, HEAVY_FOLDERS, HeavyFolder, enginesRunning, stopProcesses, suggestHeavyDir, type HeavyName } from "../heavy-folder.js";
 import { engineRoutes } from "./engine.js";
 import { moeTuneRoutes } from "./moe-tune.js";
@@ -138,7 +139,14 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
   }));
 
   /** Send a model to the phone: the computer's chat models that fit one, and each file (with resume). */
-  app.get("/api/models/phone", async () => (await phoneModels(s)).map(({ path: _p, ...m }) => m));
+  app.get("/api/models/phone", async () => {
+    // With `kesherd.enabled` on kesherd lists them (docs/KESHERD.md, "Model files"); the folders it is told are the app's.
+    const text = await askKesherdFor("/api/models/phone", s, {
+      "x-kesher-models": encodeURIComponent(s.paths.models),
+      "x-kesher-model-folders": encodeURIComponent(JSON.stringify(s.config.modelFolders)),
+    });
+    return text !== undefined ? (JSON.parse(text) as unknown) : (await phoneModels(s)).map(({ path: _p, ...m }) => m);
+  });
   app.get<{ Params: { id: string } }>("/api/models/phone/:id", async (req, reply) => {
     const m = (await phoneModels(s)).find((x) => x.id === req.params.id);
     if (!m) return reply.code(404).send({ error: "No such model" });

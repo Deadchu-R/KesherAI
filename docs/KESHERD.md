@@ -880,7 +880,7 @@ The TLS set was the only approval the port really needed.
 | K69 | 1 | - | queued moves (D2) |
 | K70 | 1.5 | - | editor link (D5): a level, its meshes, live Godot; scene writes (D2) |
 | K71 | 1.5 | - | the C# server runs in kesherd (above). Left: the plugin conversion routes, `dotnet` check and install |
-| K72 | 1.5 | - | move and delete built ("Model files"), and the own model folders' scan of the list; left: the list and folder routes (live state) |
+| K72 | 1.5 | - | move and delete built ("Model files"), the own model folders' scan, and `GET /api/models/phone` (`port/models.rs`, 25.12; measured 9 ms TS against 12 ms Rust on 200 files: not faster). Left: `/api/models` (providers' live state, 0.5 s, stays in the app), `/local`, `/folders`, `/scan`, `/vision`, `/move`, `/phone/:id` |
 | K73 | 2 | - | processor and light switches moved (D3); programs (D5) |
 | K74 | 1 | - | list and transfer built ("The download list"); left: ranged Repair, a check on Windows |
 | K75 | 4 | - | install jobs (D5) |
@@ -1495,7 +1495,18 @@ With `kesherd.enabled` on, the delete and the move of model files run in kesherd
 `models-delete` and `models-move`), after the app's own checks and the user's confirmation. kesherd takes only a model
 file inside the app's models folder, or one of the folders `config.json` lists; it never writes over a different file
 (the app's move did on one drive) and leaves a key or password file where it is. Refused: the app does it as before.
-Once a move started it is not run again by the app. The list and the other folders' routes stay in TypeScript.
+Once a move started it is not run again by the app. The list and the other folders' routes stay in TypeScript, except
+one (25.12): `GET /api/models/phone` (`port/models.rs`) lists the models the phone can take. The app sends its state in
+`x-kesher-models` (the download folder) and `x-kesher-model-folders` (its folders, JSON), both percent-encoded (D4); a
+folder that is not a full path is declined and the app lists as before. Same body (`id`, `name`, `size`, smallest
+first). Nothing is moved or deleted.
+- **Measured** (made-up folder, 200 sparse `.gguf` files in 10 sub-folders, Windows): TypeScript 9.0 ms (second run);
+  kesherd, release build, 12.0 ms (first run; the list itself, without the HTTP round trip). So this route is **not**
+  faster, and the move buys only that it does not run on the app's event loop. The 0.5 s of `GET /api/models` is not
+  this: it asks every provider (cached first, live for Copilot and the free pool), which is live state the app holds.
+- **Left of K72:** `/api/models` (live provider state), `/api/models/local` (hardware estimate, GGUF reads for mixture-
+  of-experts), `/folders` GET and PUT (echo of settings), `/scan`, `/vision` (hub request), `/move`, `/phone/:id`
+  (a ranged stream of the file) and the heavy-folder routes.
 
 ## K74, K43, K69, K100: what is left was looked at, not moved (24.12)
 The category 16 rows that wait for neither TLS nor more of D5 than downloads. Nothing was built.
