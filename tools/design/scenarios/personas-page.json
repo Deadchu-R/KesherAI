@@ -1,0 +1,761 @@
+{
+ "group": "פרסונות · Personas",
+ "now": "2026-12-25T22:45:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "PersonasPageWindowed",
+   "title": "פרסונות: 41 פרסונות בקבוצות \"סוכנים\", \"עם מאגר ידע\" ו\"שיחה\"; 40 הראשונים מוצגים ובסוף \"הצג עוד (1 נוסף)\"",
+   "titleEn": "Personas: 41 personas grouped \"Agents\", \"With a knowledge base\" and \"Chat\"; the first 40 show, and at the end \"Show more (1 more)\"",
+   "route": "#/personas",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/personas",
+     "method": "GET",
+     "json": {
+      "personas": [
+       {
+        "id": "p1",
+        "name": "פרסונה 1",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 1: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p2",
+        "name": "פרסונה 2",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 2: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p3",
+        "name": "פרסונה 3",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 3: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p4",
+        "name": "פרסונה 4",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 4: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p5",
+        "name": "פרסונה 5",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 5: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p6",
+        "name": "פרסונה 6",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 6: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p7",
+        "name": "פרסונה 7",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 7: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p8",
+        "name": "פרסונה 8",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 8: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p9",
+        "name": "פרסונה 9",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 9: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p10",
+        "name": "פרסונה 10",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 10: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p11",
+        "name": "פרסונה 11",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 11: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p12",
+        "name": "פרסונה 12",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 12: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p13",
+        "name": "פרסונה 13",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 13: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p14",
+        "name": "פרסונה 14",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 14: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p15",
+        "name": "פרסונה 15",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 15: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p16",
+        "name": "פרסונה 16",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 16: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p17",
+        "name": "פרסונה 17",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 17: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p18",
+        "name": "פרסונה 18",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 18: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p19",
+        "name": "פרסונה 19",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 19: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p20",
+        "name": "פרסונה 20",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 20: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p21",
+        "name": "פרסונה 21",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 21: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p22",
+        "name": "פרסונה 22",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 22: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p23",
+        "name": "פרסונה 23",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 23: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p24",
+        "name": "פרסונה 24",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 24: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p25",
+        "name": "פרסונה 25",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 25: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p26",
+        "name": "פרסונה 26",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 26: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p27",
+        "name": "פרסונה 27",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 27: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p28",
+        "name": "פרסונה 28",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 28: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p29",
+        "name": "פרסונה 29",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 29: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p30",
+        "name": "פרסונה 30",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 30: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p31",
+        "name": "פרסונה 31",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 31: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p32",
+        "name": "פרסונה 32",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 32: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p33",
+        "name": "פרסונה 33",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 33: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p34",
+        "name": "פרסונה 34",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 34: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p35",
+        "name": "פרסונה 35",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 35: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p36",
+        "name": "פרסונה 36",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 36: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p37",
+        "name": "פרסונה 37",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 37: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p38",
+        "name": "פרסונה 38",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 38: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p39",
+        "name": "פרסונה 39",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 39: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p40",
+        "name": "פרסונה 40",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 40: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p41",
+        "name": "פרסונה 41",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 41: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       }
+      ],
+      "templates": [
+       {
+        "name": "Unity mentor",
+        "icon": "🎮",
+        "instructions": "Mentor for Unity work: explain the scene, then the fix.",
+        "starters": [
+         "How do I fix this error?"
+        ]
+       },
+       {
+        "name": "Code reviewer",
+        "icon": "🔍",
+        "instructions": "Review code for bugs and readability, one issue at a time."
+       },
+       {
+        "name": "Translator",
+        "icon": "🌐",
+        "instructions": "Translate between Hebrew and English, keep the tone."
+       },
+       {
+        "name": "Editor",
+        "icon": "✏️",
+        "instructions": "Edit Hebrew text: fix grammar, keep the voice."
+       },
+       {
+        "name": "Teacher",
+        "icon": "📚",
+        "instructions": "Explain simply, as to a 12-year-old, with one example."
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.personas"
+    },
+    {
+     "wait": ".persona-card"
+    },
+    {
+     "wait": ".show-more-rows"
+    },
+    {
+     "scroll": ".show-more-rows"
+    }
+   ]
+  },
+  {
+   "id": "PersonasPageWindowedEn",
+   "title": "Personas: 41 personas grouped \"Agents\", \"With a knowledge base\" and \"Chat\"; the first 40 show, and at the end \"Show more (1 more)\"",
+   "titleEn": "Personas: 41 personas grouped \"Agents\", \"With a knowledge base\" and \"Chat\"; the first 40 show, and at the end \"Show more (1 more)\"",
+   "route": "#/personas",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "locale": "en",
+   "mocks": [
+    {
+     "url": "**/api/personas",
+     "method": "GET",
+     "json": {
+      "personas": [
+       {
+        "id": "p1",
+        "name": "פרסונה 1",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 1: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p2",
+        "name": "פרסונה 2",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 2: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p3",
+        "name": "פרסונה 3",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 3: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p4",
+        "name": "פרסונה 4",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 4: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p5",
+        "name": "פרסונה 5",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 5: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p6",
+        "name": "פרסונה 6",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 6: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p7",
+        "name": "פרסונה 7",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 7: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p8",
+        "name": "פרסונה 8",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 8: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p9",
+        "name": "פרסונה 9",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 9: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p10",
+        "name": "פרסונה 10",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 10: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p11",
+        "name": "פרסונה 11",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 11: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p12",
+        "name": "פרסונה 12",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 12: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p13",
+        "name": "פרסונה 13",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 13: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p14",
+        "name": "פרסונה 14",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 14: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "agentWhen": "לבדוק קוד Unity לבעיות ביצועים",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p15",
+        "name": "פרסונה 15",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 15: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p16",
+        "name": "פרסונה 16",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 16: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p17",
+        "name": "פרסונה 17",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 17: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p18",
+        "name": "פרסונה 18",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 18: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p19",
+        "name": "פרסונה 19",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 19: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p20",
+        "name": "פרסונה 20",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 20: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p21",
+        "name": "פרסונה 21",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 21: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p22",
+        "name": "פרסונה 22",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 22: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p23",
+        "name": "פרסונה 23",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 23: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p24",
+        "name": "פרסונה 24",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 24: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p25",
+        "name": "פרסונה 25",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 25: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p26",
+        "name": "פרסונה 26",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 26: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p27",
+        "name": "פרסונה 27",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 27: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p28",
+        "name": "פרסונה 28",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 28: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך.",
+        "knowledge": "מאגר ידע לדוגמה",
+        "modelId": "llamacpp/Qwen3.8-27B-Q4"
+       },
+       {
+        "id": "p29",
+        "name": "פרסונה 29",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 29: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p30",
+        "name": "פרסונה 30",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 30: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p31",
+        "name": "פרסונה 31",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 31: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p32",
+        "name": "פרסונה 32",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 32: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p33",
+        "name": "פרסונה 33",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 33: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p34",
+        "name": "פרסונה 34",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 34: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p35",
+        "name": "פרסונה 35",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 35: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p36",
+        "name": "פרסונה 36",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 36: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p37",
+        "name": "פרסונה 37",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 37: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p38",
+        "name": "פרסונה 38",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 38: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p39",
+        "name": "פרסונה 39",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 39: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p40",
+        "name": "פרסונה 40",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 40: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       },
+       {
+        "id": "p41",
+        "name": "פרסונה 41",
+        "icon": "🎭",
+        "instructions": "הוראות לדוגמה לפרסונה 41: עונה בעברית, קצר וברור, ומציע צעד אחד להמשך."
+       }
+      ],
+      "templates": [
+       {
+        "name": "Unity mentor",
+        "icon": "🎮",
+        "instructions": "Mentor for Unity work: explain the scene, then the fix.",
+        "starters": [
+         "How do I fix this error?"
+        ]
+       },
+       {
+        "name": "Code reviewer",
+        "icon": "🔍",
+        "instructions": "Review code for bugs and readability, one issue at a time."
+       },
+       {
+        "name": "Translator",
+        "icon": "🌐",
+        "instructions": "Translate between Hebrew and English, keep the tone."
+       },
+       {
+        "name": "Editor",
+        "icon": "✏️",
+        "instructions": "Edit Hebrew text: fix grammar, keep the voice."
+       },
+       {
+        "name": "Teacher",
+        "icon": "📚",
+        "instructions": "Explain simply, as to a 12-year-old, with one example."
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.personas"
+    },
+    {
+     "wait": ".persona-card"
+    },
+    {
+     "wait": ".show-more-rows"
+    },
+    {
+     "scroll": ".show-more-rows"
+    }
+   ]
+  }
+ ]
+}
