@@ -885,7 +885,7 @@ The TLS set was the only approval the port really needed.
 | K74 | 1 | - | list and transfer built ("The download list"); left: ranged Repair, a check on Windows |
 | K75 | 4 | - | install jobs (D5) |
 | K76 | 3 | - | ComfyUI jobs (D5) |
-| K77 | 3 | - (cloud STT stays TS) | voice programs (D5) |
+| K77 | 2.5 | - (cloud STT and Kokoro stay TS) | part built (`port/speech.rs`): the refusals that need only the request and `config.json`: `POST /api/speech/tts` (no text; the Hebrew voice when another is chosen, 409 `off`), `PUT /api/speech/tts/hebrew` (400 unknown, 409 Zonos), `POST /api/speech/transcribe` (under 1000 bytes), `POST /api/voice/:id/turn` and `/summary` (nothing said), `POST /api/translate` (blank, too long); everything else is declined, no program starts. Left: the app's side (each route asking `askKesherdRoute`; not wired yet, so the app answers all of it), the status reads (`/api/speech/stt`, `/tts/hebrew`, `/api/translate`, `/api/voice/:id/status`; live state of whisper, the worker, the translator), the Hebrew voice's `speak` through `hebrew_tts::ask_worker` and the whisper run (voice programs, D5), voice clone (`/api/voice-clone…`; the cloner's state) and the translation download |
 | K78 | 2.5 | - | part built: the prep is the `media-prep` run; it waits for the path check. The export render, the encoder test; vision is live state |
 | K79 | 2 | image codecs | - |
 | K101 | 1.5 | - | training jobs (D5) |
