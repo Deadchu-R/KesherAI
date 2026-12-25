@@ -162,6 +162,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/store/course/:id", &[]),
     ("POST", "/store/course/:id", &[]),
     ("DELETE", "/store/course/:id", &[]),
+    // The knowledge bases of the data folder, by id.
+    ("POST", "/store/knowledge-search", &[]),
     ("POST", "/api/journal/search", &[]),
     ("POST", "/api/journal/search/days", &[]),
     ("GET", "/api/mini-apps", &[]),

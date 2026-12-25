@@ -357,6 +357,13 @@ You add two files and regenerate two. No list, `match` or `mod` line is edited b
 - **Answer keys** are `string`, `number`, `boolean`, or a list of one example object. Anything else needs a change in
   `tools/gen-kesherd-types.mjs` first.
 
+## Work moved into kesherd: the knowledge bases' search by words (`/store/knowledge-search`, K53, part)
+`port/knowledge_search.rs`, asked by `Knowledge.search` when `kesherd.enabled` is on and no vectors take part (with an
+embedding model the whole search stays in the app). Read-only; the app names each base's generation and file count, and a
+base that does not match its manifest, or cannot be read, leaves the search to the app. Same passages, order and scores
+(`kesherd-knowledge.test.ts`, with `KESHERD_BIN`); the one difference: half a character left by a passage cut inside an
+emoji is U+FFFD. Not yet measured on real data or checked on Windows. Indexing stays in the app.
+
 ## A moved route (`src/port/`, K30)
 A route of the app that kesherd answers too keeps the app's own path (`/api/…`); it is not in `rpc-v1.json`.
 - **Add one:** a file in `crates/kesher-core/src/port/` with `pub(super) static ROUTES: &[Route]`

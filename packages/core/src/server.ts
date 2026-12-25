@@ -520,7 +520,11 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
     busy: () => chatsBusy(),
     // No model at start (Roee 18.12): catching up would embed new passages and load the embedding model.
-  }, { reindexOnLoad: "first-search" });
+  }, {
+    reindexOnLoad: "first-search",
+    // Called only at a search, long after `services` exists.
+    kesherd: () => ({ enabled: config.kesherd.enabled === true, target: kesherdTarget(config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) }),
+  });
   void knowledge.load();
   // The library store: documentation downloaded once, searched offline as knowledge bases. Unreal's API comes
   // from the installed engine's own headers (the UObject classes and Core), with no download.

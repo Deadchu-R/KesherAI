@@ -144,7 +144,7 @@ pub(crate) fn is_letter(c: char) -> bool {
 }
 
 /// `words` of knowledge.ts: each word of the lower-cased text, and a Hebrew word also without its prefixes.
-fn each_word(lower: &str, word: &mut dyn FnMut(&str)) {
+pub(crate) fn each_word(lower: &str, word: &mut dyn FnMut(&str)) {
     let mut chars = lower.char_indices().peekable();
     while let Some((start, first)) = chars.next() {
         if !is_letter(first) {
@@ -174,15 +174,15 @@ fn each_word(lower: &str, word: &mut dyn FnMut(&str)) {
 }
 
 /// The query as it is matched.
-struct Query {
+pub(crate) struct Query {
     /// Its words, each once, in order.
-    words: Vec<String>,
+    pub(crate) words: Vec<String>,
     /// The whole of it in lower case, when it has more than one word.
-    phrase: Option<String>,
+    pub(crate) phrase: Option<String>,
 }
 
 impl Query {
-    fn new(query: &str) -> Query {
+    pub(crate) fn new(query: &str) -> Query {
         let mut words: Vec<String> = Vec::new();
         each_word(&query.to_lowercase(), &mut |w| {
             if !words.iter().any(|have| have == w) {
