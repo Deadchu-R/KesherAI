@@ -33,8 +33,9 @@ export const FOLLOW_STEPS = ["queued", "running", "review", "done"] as const;
  * @returns The step (index into {@link FOLLOW_STEPS}) and whether it ended badly.
  */
 export function followStep(status: InboxTaskView["status"]): { step: number; failed: boolean } {
-  if (status === "running") return { step: 1, failed: false };
-  if (status === "partial" || status === "needs-approval") return { step: 2, failed: false };
+  // A task that asks for an approval is still in the middle of its run.
+  if (status === "running" || status === "needs-approval") return { step: 1, failed: false };
+  if (status === "partial") return { step: 2, failed: false };
   if (status === "done") return { step: 3, failed: false };
   if (status === "failed" || status === "declined" || status === "skipped") return { step: 3, failed: true };
   return { step: 0, failed: false };

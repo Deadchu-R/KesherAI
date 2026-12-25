@@ -1,10 +1,10 @@
 /**
  * The follow card under a chat message that named an agent (the MentionAgentChat board): queued, running, review,
- * done, with a link to the task. The task is found by the message itself (its text without the `@name` is the task's
+ * done, with a link to the task, and says why when the task waits for the person. The task is found by the message itself (its text without the `@name` is the task's
  * goal), so the card is the same on the computer and on the phone and nothing extra is stored.
  */
 import { useEffect, useState } from "react";
-import { parseAgentMentions, type InboxMember, type InboxTaskView } from "@kesher/shared";
+import { attentionLine, parseAgentMentions, type InboxMember, type InboxTaskView } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { FOLLOW_STEPS, followStep, sameGoal } from "./who-waits-view";
@@ -52,13 +52,13 @@ export function MentionFollow({ text }: { text: string }) {
   if (!found) return null;
   const he = getLocale() === "he";
   const { step, failed } = followStep(found.task.status);
+  const waits = attentionLine(found.task, he);
   const words = { queued: L("בתור", "Queued"), running: L("רץ", "Running"), review: L("מחכה לסקירה", "For review"), done: failed ? L("לא הצליח", "Failed") : L("הסתיים", "Done") };
   return (
     <a className="card stack mention-follow" href={`#/task-inbox/${found.task.id}`} data-testid="mention-follow">
       <strong dir="auto">{L(`${found.member.name.he} קיבל משימה`, `${found.member.name.en} got a task`)}</strong>
       <span className="muted small" dir="ltr">{found.task.id}</span>
-      {/* Not started yet: the task's own reason (a Run tap, a quota, the line before it). */}
-      {step === 0 && found.task.note ? <span className="small" dir="auto">{found.task.note}</span> : null}
+      {waits && <span className="small" dir="auto" data-testid="mention-follow-waits"><span className="pill warn">{L("מחכה לך", "Waiting for you")}</span> {waits}</span>}
       {step >= 2 && found.task.summary ? <span className="small" dir="auto">{found.task.summary.length > 500 ? `${found.task.summary.slice(0, 500)}…` : found.task.summary}</span> : null}
       <span className="row wrap" role="list" aria-label={he ? "שלבים" : "Steps"}>
         {FOLLOW_STEPS.map((s, i) => <span key={s} role="listitem" aria-current={i === step ? "step" : undefined} className={i === step ? (failed ? "pill bad" : "pill good") : "pill"}>{words[s]}</span>)}

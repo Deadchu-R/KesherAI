@@ -2,7 +2,7 @@
  * The chat's `model_subdivide` tool: rounds the meshes of a GLB in the chat's folder with the same Loop subdivision as
  * the 3D editor's Subdivide row (plugins/model-editor/ui/subdivide.js, loaded while that plugin is active). The result is
  * a new .glb beside the original (the original is never changed); smooth normals are computed again, the picture
- * coordinates (uv) are kept, other per-corner data (vertex colours, tangents, a second uv set) is dropped and said so.
+ * coordinates (uv) and the editor's creased edges are kept, other per-corner data (vertex colours, tangents, a second uv set) is dropped and said so.
  * No model is loaded and nothing is downloaded: it is plain arithmetic on the file.
  */
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -14,7 +14,9 @@ import type { SkinApi } from "./model-bones-tool.js";
 /** The part of the editor's subdivide module this tool uses (a plain browser module, so it has no types of its own). */
 export interface SubdivideApi {
   LIMITS: { levels: number[]; tris: number };
-  subdivide(mesh: { positions: Float32Array; index?: Uint32Array | null; uv?: Float32Array }, levels?: number): { positions: Float32Array; index: Uint32Array; uv?: Float32Array };
+  subdivide(mesh: { positions: Float32Array; index?: Uint32Array | null; uv?: Float32Array; creases?: Array<[number, number]> }, levels?: number): { positions: Float32Array; index: Uint32Array; uv?: Float32Array; creases?: Array<[number, number]> };
+  creasePairs(keys: unknown[] | undefined, count: number): Array<[number, number]>;
+  weld(positions: Float32Array, count: number): Uint32Array;
   trisAfter(tris: number, levels: number): number;
 }
 
@@ -89,6 +91,9 @@ export function smoothNormals(positions: Float32Array, index: Uint32Array): Floa
   return out;
 }
 
+/** The 3D editor's creased edges as its saved GLB keeps them (node extras): edge names "a|b" and the part's size then. */
+interface Creases { keys?: unknown[]; n?: number; idx?: number }
+
 /** What `subdivideGlb` returns. */
 export interface SubdivideResult { bytes: Uint8Array; meshes: number; primitives: number; trisBefore: number; trisAfter: number; dropped: string[] }
 
@@ -122,7 +127,7 @@ export function subdivideGlb(sub: SubdivideApi, glbApi: Pick<SkinApi, "readGlb" 
     return json.accessors!.length - 1;
   };
   const dropped = new Set<string>(), skipped: string[] = [];
-  const plan: Array<{ prim: Prim; positions: Float32Array; index: Uint32Array | null; uv: Float32Array | undefined }> = [];
+  const plan: Array<{ prim: Prim; positions: Float32Array; index: Uint32Array | null; uv: Float32Array | undefined; creases: Array<[number, number]>; nodes: NonNullable<Gltf["nodes"]> }> = [];
   let before = 0, after = 0;
   for (const m of meshes) for (const prim of json.meshes?.[m]?.primitives ?? []) {
     const at = prim.attributes ?? {}, label = json.meshes?.[m]?.name ?? `mesh ${m}`;
@@ -135,13 +140,16 @@ export function subdivideGlb(sub: SubdivideApi, glbApi: Pick<SkinApi, "readGlb" 
     if (uv && uv.length / 2 !== positions.length / 3) { skipped.push(`${label}: the uv does not fit the corners`); continue; }
     const tris = (index ? index.length : positions.length / 3) / 3;
     before += tris; after += sub.trisAfter(tris, levels);
-    plan.push({ prim, positions, index: index as Uint32Array | null, ...(uv ? { uv } : { uv: undefined }) });
+    // Creases are kept per node, for a part with one primitive; edge names from before the part changed do not count.
+    const nodes = json.meshes?.[m]?.primitives?.length === 1 ? (json.nodes ?? []).filter((n) => n.mesh === m) : [];
+    const kept = nodes.map((n) => n.extras?.kesherCreases as Creases | undefined).find((c) => Array.isArray(c?.keys) && c.n === positions.length / 3 && c.idx === (index ? index.length : 0));
+    plan.push({ prim, positions, index: index as Uint32Array | null, uv, creases: sub.creasePairs(kept?.keys, positions.length / 3), nodes });
   }
   if (!plan.length) return { error: skipped.length ? `Nothing to change (${skipped.slice(0, 4).join("; ")}).` : "Nothing to change." };
   if (after > sub.LIMITS.tris) return { error: `That would make ${after} triangles; the most is ${sub.LIMITS.tris}. Try fewer levels or a smaller mesh.` };
   for (const p of plan) {
     let r;
-    try { r = sub.subdivide({ positions: p.positions, index: p.index, ...(p.uv ? { uv: p.uv } : {}) }, levels); } catch (e) { return { error: e instanceof Error ? e.message : "Could not subdivide." }; }
+    try { r = sub.subdivide({ positions: p.positions, index: p.index, ...(p.uv ? { uv: p.uv } : {}), ...(p.creases.length ? { creases: p.creases } : {}) }, levels); } catch (e) { return { error: e instanceof Error ? e.message : "Could not subdivide." }; }
     for (const k of Object.keys(p.prim.attributes ?? {})) if (!["POSITION", "NORMAL", "TEXCOORD_0"].includes(k)) dropped.add(k);
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < r.positions.length; i++) { lo[i % 3] = Math.min(lo[i % 3]!, r.positions[i]!); hi[i % 3] = Math.max(hi[i % 3]!, r.positions[i]!); }
@@ -150,6 +158,13 @@ export function subdivideGlb(sub: SubdivideApi, glbApi: Pick<SkinApi, "readGlb" 
     if (r.uv) attrs.TEXCOORD_0 = push(r.uv, 34962, 5126, n, "VEC2");
     p.prim.attributes = attrs;
     p.prim.indices = push(r.index, 34963, 5125, r.index.length, "SCALAR");
+    // The halves of the creased edges, named as the editor names them (bevel.js), so it still shows them.
+    const w = r.creases?.length ? sub.weld(r.positions, n) : undefined;
+    const keys = w ? [...new Set(r.creases!.map(([a, b]) => `${Math.min(w[a]!, w[b]!)}|${Math.max(w[a]!, w[b]!)}`))] : [];
+    for (const node of p.nodes) {
+      if (keys.length) node.extras = { ...node.extras, kesherCreases: { keys, n, idx: r.index.length } };
+      else delete node.extras?.kesherCreases;
+    }
   }
   const grown = new Uint8Array(size);
   grown.set(bin);
@@ -176,7 +191,7 @@ export function modelSubdivideTool(d: ModelSubdivideDeps): AgentTool {
     risk: "write",
     spec: {
       name: "model_subdivide",
-      description: "Round (smooth) the meshes of a 3D model: Loop subdivision of a .glb in this chat's folder, 1-3 levels (each level makes four triangles from one; at most 200000 triangles after). Borders and texture seams stay closed, uv is kept, normals are made smooth again. Writes a new .glb beside the original (or as `out`); the original is never changed. `mesh` names one mesh or node (all meshes when empty).",
+      description: "Round (smooth) the meshes of a 3D model: Loop subdivision of a .glb in this chat's folder, 1-3 levels (each level makes four triangles from one; at most 200000 triangles after). Borders and texture seams stay closed, edges creased in the 3D editor stay sharp, uv is kept, normals are made smooth again. Writes a new .glb beside the original (or as `out`); the original is never changed. `mesh` names one mesh or node (all meshes when empty).",
       inputSchema: {
         type: "object",
         properties: {
