@@ -89,7 +89,10 @@ export function KeyboardSection() {
 
   return (
     <section className="card stack">
-      <h2>{L("מקלדת", "Keyboard")}</h2>
+      <div className="row">
+        <h2 className="grow">{L("מקלדת", "Keyboard")}</h2>
+        {conflicts.length > 0 && <span className="pill warn settings-wide">{conflicts.length === 1 ? L("התנגשות אחת", "1 conflict") : L(`${conflicts.length} התנגשויות`, `${conflicts.length} conflicts`)}</span>}
+      </div>
       <p className="muted small">{L("לחצו \"שינוי\" והקישו את הצירוף החדש.", "Press \"Change\", then the new keys.")}</p>
       {conflicts.map(([a, b]) => (
         <p key={a + b} className="small fit-bad" role="alert">{L(`"${nameOf(a)}" ו"${nameOf(b)}" על אותם מקשים: רק אחד יעבוד.`, `"${nameOf(a)}" and "${nameOf(b)}" share keys: only one will work.`)}</p>

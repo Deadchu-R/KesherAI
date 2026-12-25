@@ -3,7 +3,7 @@ import { GpuCheck } from "../GpuCheck";
 import { loadReasonText, type LoadReason } from "../load-reason";
 import { ComfyOnlyKind, ModelKindCard } from "../ModelKinds";
 import { ComfySection } from "../ComfySection";
-import { useEffect, useState, lazy, Suspense } from "react";
+import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { BUILT_IN_CATEGORIES, VISION_CATEGORY, pickSetup, type ResourceLevel } from "@kesher/shared";
 import { VisionModelsSection } from "../settings/VisionModelsSection";
 import { api } from "../api";
@@ -27,16 +27,15 @@ import { ModelFolders } from "../ModelFolders";
 import { RouterModelCard } from "../settings/AutoModelSection";
 import { standbyText, useStandby } from "../standby";
 import { Segmented } from "../ui/Segmented";
+import { ModelSuggestions, type Suggested } from "./ModelSuggestions";
 import "./models-wide.css";
 
 /** The catalog with its Download buttons; also the chat's card, so it is its own chunk. */
 const MoeCatalogCard = lazy(() => import("../MoeCatalog").then((m) => ({ default: m.MoeCatalogCard })));
 
-interface Recommended {
-  id: string; name: string; repo: string; sizeGb: number; goodForCode: boolean; downloaded: boolean;
+interface Recommended extends Suggested {
   /** Which app's folder the copy on this computer is in (LM Studio, Ollama…), when not KesherAI's. */
   foundIn?: string;
-  note: Record<string, string> & { en: string }; estimate: Estimate;
 }
 interface EngineStatus {
   installed: boolean; version?: string; running: boolean; modelPath?: string; log: string[];
@@ -68,7 +67,7 @@ function EngineUpdate({ onStarted }: { onStarted: (s: EngineStatus) => void }) {
 }
 
 /** "Start here": the built-in engine and one-click models. */
-function StartHere({ onChange, code }: { onChange: () => void; code?: boolean }) {
+function StartHere({ onChange, code, wide }: { onChange: () => void; code?: boolean; wide: boolean }) {
   const [models, setModels] = useState<Recommended[]>([]);
   const [engine, setEngine] = useState<EngineStatus | null>(null);
   const standby = useStandby();
@@ -77,7 +76,8 @@ function StartHere({ onChange, code }: { onChange: () => void; code?: boolean })
     void api<Recommended[]>("/api/models/recommended").then(setModels).catch(() => undefined);
     void api<EngineStatus>("/api/engines/llamacpp").then(setEngine).catch(() => undefined);
   };
-  useEffect(load, []);
+  const done = useDownloads().filter((j) => j.status === "done").length;
+  useEffect(load, [done]);
   const busy = !!engine?.job && engine.job.phase !== "error";
   useEffect(() => {
     if (!busy) return;
@@ -102,8 +102,21 @@ function StartHere({ onChange, code }: { onChange: () => void; code?: boolean })
     }
   };
   const modelName = engine?.modelPath?.split(/[\\/]/).pop();
+  const progress = (
+    <>
+      {engine?.job && (
+        <p className={engine.job.phase === "error" ? "error" : "muted"}>
+          {engine.job.message}
+          {engine.job.phase === "downloading-model" && /^Downloading/.test(engine.job.message) && (
+            <> <button type="button" className="as-link" onClick={() => void api<EngineStatus>("/api/models/setup/skip", { method: "POST" }).then(setEngine, (e: Error) => setError(e.message))}>{t("skipForNow")}</button></>
+          )}
+        </p>
+      )}
+      {error && <p className="error">{error}</p>}
+    </>
+  );
 
-  return (
+  const everything = (
     <>
     <SetUpForMe models={models} busy={busy} onStarted={(s) => { setEngine(s); setError(""); }} onError={setError} />
     <section className="card stack">
@@ -157,15 +170,7 @@ function StartHere({ onChange, code }: { onChange: () => void; code?: boolean })
       {engine?.installed && <EngineUpdate onStarted={setEngine} />}
       {engine?.running && engine.promptTps !== undefined && engine.promptTps < 100 && <p className="error small">{t("engineSlowPrompt", { tps: engine.promptTps })}</p>}
       {engine?.running && engine.runningParallel !== undefined && engine.parallel !== undefined && engine.runningParallel < engine.parallel && <p className="muted small">{t("parallelFellBack")}</p>}
-      {engine?.job && (
-        <p className={engine.job.phase === "error" ? "error" : "muted"}>
-          {engine.job.message}
-          {engine.job.phase === "downloading-model" && /^Downloading/.test(engine.job.message) && (
-            <> <button type="button" className="as-link" onClick={() => void api<EngineStatus>("/api/models/setup/skip", { method: "POST" }).then(setEngine, (e: Error) => setError(e.message))}>{t("skipForNow")}</button></>
-          )}
-        </p>
-      )}
-      {error && <p className="error">{error}</p>}
+      {!wide && progress}
       <div className="rec-grid">
         {models.filter((m) => !code || m.goodForCode).map((m) => (
           <div key={m.id} className="card rec">
@@ -185,6 +190,18 @@ function StartHere({ onChange, code }: { onChange: () => void; code?: boolean })
       </div>
       <p className="muted">{t("estimateNote")}</p>
     </section>
+    </>
+  );
+  if (!wide) return everything;
+  // The board shows only the two suggestions; the rest (set up for me, the engine, every model) stays one tap away.
+  return (
+    <>
+      <ModelSuggestions models={models} code={!!code} busy={busy} onRun={(id) => void run(id)} />
+      {progress}
+      <details className="models-more">
+        <summary>{L("הגדר בשבילי, המנוע וכל המודלים", "Set up for me, the engine and all models")}</summary>
+        <div className="stack">{everything}</div>
+      </details>
     </>
   );
 }
@@ -377,6 +394,7 @@ export function ModelsPage() {
       setLoadingPath(path);
       const r = await api<{ modelId?: string }>("/api/engines/llamacpp/load", { method: "POST", body: { modelPath: path, ...(name ? { name } : {}) } });
       toast(t("modelLoaded", { model: r.modelId ?? name ?? path.split(/[\\/]/).pop() ?? "" }));
+      dispatchEvent(new Event(BESIDE_EVENT));
     } catch (e) {
       setError((e as Error).message);
       toast((e as Error).message);
@@ -384,9 +402,19 @@ export function ModelsPage() {
       setLoadingPath("");
     }
   }
-  const loadButton = (f: LocalFile) => (
+  /** The files the engines have in memory now ("Loaded now" tells), so their cards say so and can unload them. */
+  const [loaded, setLoaded] = useState("");
+  const unload = useRef(new Map<string, () => void>());
+  const onLoaded = (rows: Array<{ path: string; stop: () => void }>) => {
+    unload.current = new Map(rows.map((r) => [r.path, r.stop]));
+    setLoaded(rows.map((r) => r.path).join("\n"));
+  };
+  const isLoaded = (f: LocalFile) => loaded.split("\n").includes(f.path);
+  const loadButton = (f: LocalFile) => (wide && isLoaded(f) ? (
+    <button type="button" className="model-unload" onClick={() => unload.current.get(f.path)?.()}>{L("פרוק", "Unload")}</button>
+  ) : (
     <button type="button" className="model-load" disabled={!!loadingPath} onClick={() => void loadInLlama(f.path, f.source === "Ollama" ? f.name : undefined)}>{loadingPath === f.path ? t("loading") : t("load")}</button>
-  );
+  ));
 
   /** Vision (chat models) and delete, for the files KesherAI itself keeps. */
   const fileTools = (f: LocalFile) => (!f.source || f.source === "KesherAI") && (
@@ -397,9 +425,6 @@ export function ModelsPage() {
       <button type="button" className="icon-btn model-tool delete" title={L("מחיקת הקובץ מהדיסק", "Delete the file from the disk")} aria-label={L(`מחיקת ${f.name}`, `Delete ${f.name}`)} onClick={() => void removeModel(f)}><span className="models-narrow">🗑</span><span className="models-wide">{L("מחק", "Delete")}</span></button>
     </>
   );
-  /** The files the engines have in memory now ("Loaded now" tells), so their cards say so. */
-  const [loaded, setLoaded] = useState("");
-  const isLoaded = (f: LocalFile) => loaded.split("\n").includes(f.path);
   const statePill = (f: LocalFile) => <span className={`pill models-wide model-state${isLoaded(f) ? " good" : ""}`}>{isLoaded(f) ? L("✓ טעון", "✓ Loaded") : L("מותקן", "Installed")}</span>;
 
   const [tab, setTabState] = useState<string>(() => {
@@ -485,7 +510,7 @@ export function ModelsPage() {
             {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && <FitButton path={f.path} name={f.name.split(/[\\/]/).pop() ?? f.name} />}
             {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && <CalibrateButton path={f.path} name={f.name.split(/[\\/]/).pop() ?? f.name} />}
             {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && loadButton(f)}
-            {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && <BesideButton path={f.path} />}
+            {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && !(wide && isLoaded(f)) && <BesideButton path={f.path} />}
             {kindOf(tab) === "chat" && f.gguf && <LoadSettingsButton path={f.path} name={f.name.split(/[\\/]/).pop() ?? f.name} />}
             {kindOf(tab) === "chat" && f.gguf && <MoeTuneLine name={f.name.split(/[\\/]/).pop() ?? f.name} />}
             <span className="models-wide models-tools">{fileTools(f)}</span>
@@ -509,7 +534,7 @@ export function ModelsPage() {
         {hw && <GpuCheck />}
       </header>
 
-      <LoadedNow local={local} onLoaded={setLoaded} />
+      <LoadedNow local={local} onLoaded={onLoaded} />
       {!wide && router}
       <nav className="tabs" role="tablist" aria-label={t("models")}>
         {groups.map((g) => (
@@ -527,7 +552,7 @@ export function ModelsPage() {
 
       {wide && installed}
       {wide && router}
-      {(tab === "chat" || tab === "code") && <StartHere onChange={refreshLocal} code={tab === "code"} />}
+      {(tab === "chat" || tab === "code") && <StartHere onChange={refreshLocal} code={tab === "code"} wide={wide} />}
       {tab === "chat" && <><TaskPicksCard /><Suspense fallback={null}><MoeCatalogCard /></Suspense><DebateCard /><EffortCard /></>}
       {tab === "image" && <ImageStartHere />}
       {tab === "image" && <ComfySection />}
@@ -552,9 +577,9 @@ export function ModelsPage() {
  * On a wide screen it is one card with the graphics card's and the computer's memory in use.
  *
  * @param p.local - The files on this computer (for the measured speed).
- * @param p.onLoaded - Told which files are loaded (one path per line).
+ * @param p.onLoaded - Told which files are loaded, each with the action that unloads it.
  */
-function LoadedNow({ local, onLoaded }: { local: LocalFile[]; onLoaded: (paths: string) => void }) {
+function LoadedNow({ local, onLoaded }: { local: LocalFile[]; onLoaded: (rows: Array<{ path: string; stop: () => void }>) => void }) {
   const [hw, setHw] = useState<Hardware | null>(null);
   const [engine, setEngine] = useState<EngineStatus | null>(null);
   const [beside, setBeside] = useState<{ running: boolean; modelPath?: string; modelId?: string } | null>(null);
@@ -577,7 +602,7 @@ function LoadedNow({ local, onLoaded }: { local: LocalFile[]; onLoaded: (paths: 
   if (beside?.running && beside.modelPath) rows.push({ path: beside.modelPath, label: L("לצד הראשי", "Beside the main one"), stop: () => void api<{ running: boolean }>("/api/engines/beside/stop", { method: "POST" }).then(setBeside, (e: Error) => toast(e.message)) });
   const paths = rows.map((r) => r.path).join("\n");
   useEffect(() => {
-    onLoaded(paths);
+    onLoaded(rows);
   }, [paths]);
   if (!rows.length) return null;
   const used = (total: number, free: number | undefined) => (free === undefined ? undefined : { used: total - free, total });

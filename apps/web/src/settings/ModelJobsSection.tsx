@@ -7,7 +7,7 @@
  * works the same from the phone (through the hub). Server side: routes/model-jobs.ts, picking in core model-jobs.ts.
  */
 import { listOf, withLists } from "../safe-answer";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { useDownloads } from "../Downloads";
@@ -50,6 +50,27 @@ function currentText(j: Job): string {
 const fitText = (s: Suggestion) =>
   s.onComputer ? L("כבר במחשב", "already on this computer") : s.fit === "gpu" ? L("נכנס לכרטיס", "fits the card") : s.fit === "partial" ? L("חלקו בזיכרון, איטי יותר", "partly in memory, slower") : "";
 
+/** The jobs a person notices when they have no model: the Settings title names the first such one. */
+const NOTICED: Partial<Record<JobId, [string, string]>> = {
+  chat: ["חסר מודל לצ'אט", "Chat model missing"],
+  image: ["חסר מודל לתמונות", "Image model missing"],
+  video: ["חסר מודל לוידאו", "Video model missing"],
+  "speech-to-text": ["חסר מודל לדיבור לטקסט", "Speech-to-text model missing"],
+  "text-to-speech": ["חסר מודל להקראה", "Read-aloud model missing"],
+};
+let missing = "";
+const watchers = new Set<() => void>();
+const watch = (l: () => void) => { watchers.add(l); return () => void watchers.delete(l); };
+function setMissing(text: string): void {
+  missing = text;
+  watchers.forEach((l) => l());
+}
+
+/** "Image model missing", from the jobs the card below last loaded; empty when none is, or the card is not shown. */
+export function useMissingModel(): string {
+  return useSyncExternalStore(watch, () => missing, () => "");
+}
+
 /** The "Models per job" card. */
 export function ModelJobsSection() {
   const [d, setD] = useState<Jobs | null>(null);
@@ -62,6 +83,11 @@ export function ModelJobsSection() {
     if (j) setD({ ...j, plan: { ids: listOf<JobId>(j.plan?.ids), totalGb: typeof j.plan?.totalGb === "number" ? j.plan.totalGb : 0 } });
   }, () => undefined);
   useEffect(load, [done]);
+  useEffect(() => {
+    const job = d?.jobs.find((j) => (j.state === "none" || j.state === "missing") && NOTICED[j.id]);
+    setMissing(job ? L(...NOTICED[job.id]!) : "");
+    return () => setMissing("");
+  }, [d]);
   const anyBusy = !!d?.jobs.some((j) => j.state === "busy");
   useEffect(() => {
     if (!anyBusy) return;
@@ -103,12 +129,16 @@ export function ModelJobsSection() {
     setTimeout(load, 800);
   };
   const he = getLocale() === "he";
+  // Jobs chosen elsewhere (music and 3D, in ComfyUI) are not counted.
+  const counted = d.jobs.filter((j) => j.state !== "manual");
+  const ready = counted.filter((j) => j.state === "ready").length;
   const lowDisk = d.freeGb !== undefined && d.freeGb < d.plan.totalGb + 5;
 
   return (
     <section className="card stack model-jobs">
       <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
         <h2 className="grow">{L("מודל לכל תפקיד", "Models per job")}</h2>
+        {counted.length > 0 && <span className={`pill settings-wide ${ready === counted.length ? "good" : "warn"}`}>{L(`${ready} מתוך ${counted.length}`, `${ready} of ${counted.length}`)}</span>}
         {d.plan.ids.length > 0 && !asking && (
           <button type="button" className="primary small" disabled={!!busy} onClick={() => setAsking(true)}>{L("הגדר את כל מה שחסר", "Set up everything missing")}</button>
         )}

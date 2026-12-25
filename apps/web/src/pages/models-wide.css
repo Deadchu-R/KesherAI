@@ -33,4 +33,11 @@
   .models-page .model-load { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
   .models-page .model-tool { width: auto; height: auto; min-height: 32px; padding: 0 12px; font-size: 13px; border: 1px solid var(--border-strong); }
   .models-page .model-tool.delete { color: var(--bad); }
+
+  /* "Recommended for this computer": two cards side by side. */
+  .models-page .models-suggest > h2 { font-size: 13px; font-weight: 500; color: var(--muted); margin: var(--sp-2) 4px; }
+  .models-page .models-suggest-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+  .models-page .models-suggest-grid .row { flex-wrap: wrap; }
+  .models-page .models-more > summary { cursor: pointer; color: var(--muted); padding: var(--sp-2) 4px; }
+  .models-page .models-more > .stack { margin-top: var(--sp-2); }
 }
