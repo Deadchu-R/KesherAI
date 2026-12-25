@@ -1,3 +1,4 @@
+import { waitFor } from "./test-util.js";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ConversationSearch, MODEL_SNIPPET_CHARS } from "./conversation-search.js";
@@ -38,7 +39,7 @@ test("past-chat search: the passages are let go after a while without a search, 
   const search = new ConversationSearch(library as never, undefined, 20);
   const first = await search.search("travel");
   assert.ok(search.held > 0);
-  await new Promise((r) => setTimeout(r, 80));
+  await waitFor(() => search.held === 0);
   assert.equal(search.held, 0);
   assert.deepEqual(await search.search("travel"), first);
 });

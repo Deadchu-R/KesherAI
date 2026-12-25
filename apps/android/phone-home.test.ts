@@ -24,9 +24,9 @@ Object.assign(globalThis, {
   localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) },
 });
 
-const url = "./www/phone-home.js";
+const url = "./www/phone-home.js"; // flake-scan-ok: a fixed relative path, not an absolute one
 type Render = (root: Node, d: Record<string, unknown>) => void;
-const load = async () => ((await import(url)) as { renderHome: Render }).renderHome;
+const load = async () => ((await import(url)) as { renderHome: Render }).renderHome; // flake-scan-ok: a fixed relative path
 
 const deps = (parts: Record<string, boolean>) => ({
   T: (_he: string, en: string) => en,
