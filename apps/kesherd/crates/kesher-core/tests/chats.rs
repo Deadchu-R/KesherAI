@@ -69,3 +69,52 @@ fn lists_the_chats_as_the_app_does() {
     assert!(store.summaries(None).is_err(), "left to the app");
     let _ = fs::remove_dir_all(&data);
 }
+
+/// The app's saves and deletes, step by step on one folder (tools/identity/fixtures/chat-replay.ts).
+#[test]
+fn a_replay_leaves_the_files_and_lists_the_app_has() {
+    let data = std::env::temp_dir().join(format!("kesher-chat-replay-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&data);
+    let folder = data.join("conversations");
+    let mut store = FileChatStore::new(&data);
+    let cases = golden::cases("chat-replay");
+    let head = &cases[0].1;
+    let count = head.get("count").and_then(Value::as_f64).unwrap() as usize;
+    let fill = Value::text(head.get("fill").and_then(Value::as_str).unwrap().repeat(count)).write();
+    let long = |text: &str| text.replace("<fill>", &fill[1..fill.len() - 1]);
+    let mut packed = 0;
+    for (line, case) in &cases[1..] {
+        let text = |value: &Value, key: &str| value.get(key).and_then(Value::as_str).unwrap().to_string();
+        replay(&mut store, &folder, &long, case);
+        let Some(Value::Arr(files)) = case.get("files") else { panic!("{line}") };
+        let mut names: Vec<String> = fs::read_dir(&folder).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
+        names.sort();
+        assert_eq!(names, files.iter().map(|f| text(f, "name")).collect::<Vec<_>>(), "{line}");
+        for file in files {
+            let mut bytes = fs::read(folder.join(text(file, "name"))).unwrap();
+            let gzip = bytes.starts_with(&[0x1f, 0x8b]);
+            assert_eq!(Some(&Value::Bool(gzip)), file.get("gzip"), "{line}");
+            if gzip {
+                packed += 1;
+                bytes = gunzip(&bytes, usize::MAX >> 1).unwrap();
+            }
+            assert!(bytes == long(&text(file, "text")).as_bytes(), "{line}: {}", text(file, "name"));
+        }
+        for (key, project) in [("all", None), ("loose", Some(None)), ("p1", Some(Some("p1")))] {
+            assert_eq!(Value::Arr(store.summaries(project).unwrap()).write(), case.get(key).unwrap().write(), "{line}: {key}");
+        }
+    }
+    assert!(packed > 0, "a gzipped chat was replayed");
+    let _ = fs::remove_dir_all(&data);
+}
+
+/// One step, through the trait only.
+fn replay(store: &mut dyn ChatStore, folder: &std::path::Path, long: &dyn Fn(&str) -> String, case: &Value) {
+    let text = |key| case.get(key).and_then(Value::as_str).unwrap();
+    if text("op") == "save" {
+        store.save(ChatRecord(Value::parse(&long(text("chat"))).unwrap())).unwrap();
+    } else {
+        let had = folder.join(format!("{}.json", text("id"))).exists();
+        assert_eq!(store.delete(text("id")).unwrap(), had);
+    }
+}

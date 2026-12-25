@@ -536,6 +536,15 @@ move as one owner; a route-by-route copy would make two writers.
 - **Switch:** one setting for the whole owner, chosen at start and never mid-run; step 2 has no per-request fallback
   (two writers), so an error stops the write and the setting goes back on the next start.
 
+**Step 1 (25.12): built as a library; the app does not call it, so there is no switch yet.** `store/api.rs` holds the
+`ChatStore` trait (summaries, list, get, save, delete; a fake beside it), `store/chats.rs` is it over today's files.
+Identity: `tests/chats.rs` replays `tools/identity/fixtures/chat-replay.ts`, where the app's `Library` saves, saves over
+and deletes on one folder. No `append` or `undo`: in the app the session changes a chat in memory and `Library` rewrites
+the whole file, so they are `ChatOwner`'s (step 2), over `save`.
+**For the owner, before step 2:** it makes kesherd the only writer, so someone must still do what `Library` does around a
+write: stamp `updatedAt` (`Clock`), copy to the sync folder, tell the listeners (Drive upload), and move chats out of a
+deleted project. Proposed: the first two in `ChatOwner`, the last two stay in the app, fed by `EventSink`.
+
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
 answers on anything but a 200. What only the app knows goes in the request (D4). Identity test:

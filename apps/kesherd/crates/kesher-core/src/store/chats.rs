@@ -131,11 +131,11 @@ pub(crate) fn read_loosely(data: &Path, id: &str) -> Option<Value> {
     Value::parse(&String::from_utf8(bytes).ok()?)
 }
 
-impl FileChatStore {
+impl ChatStore for FileChatStore {
     /// `listConversations` after `load`: every chat without its `messages` and `events`, newest first, equal times in
     /// file name order. `project` is the list's filter: `Some(None)` keeps the chats whose `projectId` is `null`.
     /// A file that cannot be read leaves the whole list to the TypeScript, so no chat goes missing without a word.
-    pub fn summaries(&self, project: Option<Option<&str>>) -> Result<Vec<Value>, String> {
+    fn summaries(&self, project: Option<Option<&str>>) -> Result<Vec<Value>, String> {
         let entries = match fs::read_dir(&self.folder) {
             Ok(entries) => entries,
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
@@ -170,9 +170,7 @@ impl FileChatStore {
         chats.sort_by(|a, b| b.0.cmp(&a.0));
         Ok(chats.into_iter().map(|(_, chat)| chat).collect())
     }
-}
 
-impl ChatStore for FileChatStore {
     fn list(&self) -> Result<Vec<ChatRecord>, String> {
         let entries = match fs::read_dir(&self.folder) {
             Ok(entries) => entries,
