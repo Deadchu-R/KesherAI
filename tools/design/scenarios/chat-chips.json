@@ -4,7 +4,7 @@
  "boards": [
   {
    "id": "ChatComfyChip",
-   "title": "צ'אט: שבב ComfyUI בכל צ'אט (מצב ותור, הפעלה ועצירה)",
+   "title": "צ'אט: שבב ComfyUI בכל צ'אט (מצב ותור, הפעלה ועצירה; לא שואל את השרת כשהחלון מוסתר)",
    "route": "#/c/c1",
    "height": {
     "desktop": 900,
@@ -94,7 +94,7 @@
      "wait": "text=עצור את ComfyUI"
     }
    ],
-   "titleEn": "Chat: the ComfyUI chip in every chat (state, queue, start and stop)",
+   "titleEn": "Chat: the ComfyUI chip in every chat (state, queue, start and stop; no polling while the window is hidden)",
    "viewports": [
     "desktop",
     "phone"
