@@ -15,6 +15,7 @@ import { checkLook, exportArgs, progressOf } from "../media-export.js";
 import { ENCODER_SETTINGS, encoderArgs, EncoderPicker, encodeWithFallback, type EncoderSetting, type VideoEncoder } from "../video-encoder.js";
 import { prepareInKesherd } from "../kesherd-media-prep.js";
 import { exportInKesherd } from "../kesherd-media-export.js";
+import { benchInKesherd } from "../kesherd-media-bench.js";
 import { ffmpegExec, ffmpegRunner, isPrepId, mediaKey, parseByteRange, prepare, readDone, type PrepRunner, type PrepStatus } from "../media-prep.js";
 
 /** Tests put a fake FFmpeg (and a fake encoder picker) here; nothing else touches it. With a fake runner and no picker, x264 is used. */
@@ -94,6 +95,11 @@ export async function mediaPrepRoutes(app: FastifyInstance, s: KesherServices): 
         const before = cpus().map((c) => c.times);
         const t0 = Date.now();
         try {
+          const inKesherd = await benchInKesherd(s, id, seconds);
+          if (inKesherd !== undefined) {
+            rows.unshift(benchRow(id, seconds, inKesherd, cpuPercent(before, cpus().map((c) => c.times))));
+            continue;
+          }
           await exec(["-hide_banner", "-loglevel", "error", ...a.input, ...benchSource(seconds), "-vf", `format=yuv420p${a.filter}`, ...a.codec, "-f", "null", "-"]);
           rows.unshift(benchRow(id, seconds, Date.now() - t0, cpuPercent(before, cpus().map((c) => c.times))));
         } catch (e) {

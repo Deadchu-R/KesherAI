@@ -886,7 +886,7 @@ The TLS set was the only approval the port really needed.
 | K75 | 4 | - | install jobs (D5) |
 | K76 | 3 | - | ComfyUI jobs (D5) |
 | K77 | 3 | - (cloud STT stays TS) | voice programs (D5) |
-| K78 | 2.5 | - | part built: the prep is the `media-prep` run and the export render the `media-export` run (25.12); both wait for the path check. The encoder test and benchmark; vision is live state |
+| K78 | 2.5 | - | part built: the prep is the `media-prep` run and the export render the `media-export` run (25.12); both wait for the path check; the encoder benchmark run is built (`media-bench`, 25.12). Left: the picker's test encodes, status and part routes; vision is live state |
 | K79 | 2 | image codecs | - |
 | K101 | 1.5 | - | training jobs (D5) |
 | K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison is moved; the other routes and everything that deletes or writes remain |
@@ -1395,7 +1395,12 @@ the same FFmpeg arguments and files as `media-prep.ts` (`kesherd-media-prep.test
 - **Paths:** `source` must be a file under an allowed root (`guard::RUNS` and `guard::readable`): a chat's folder or
   the app's assets. The output folder `<app>/media-prep/<id>` is derived by kesherd, never taken from the request.
 - **Refused, so the app does it:** a playlist (`hls`, `concat`, `dash`, `imf`), one prep at a time (429), any failure.
-- **Not moved:** the status and part routes, the encoder test and benchmark, the vision routes (live state).
+- **Not moved:** the status and part routes, the encoder picker's own test encodes, the vision routes (live state).
+- **The benchmark run (K78, 25.12):** `{"kind": "media-bench", encoder, seconds?}` (`kesher-core::media_bench`), answer
+  `{encode: {ms}}`: one encoder's encode to FFmpeg's null output, the same arguments as the route of
+  `POST /api/media/encoders/bench` (`seconds` 3 to 30) or, without `seconds`, as `probeArgs`. The app
+  (`kesherd-media-bench.ts`) keeps the local-only check, the 409s, the encoder choice, the processor's busy share and
+  the rows; a failed run is run again by the app. Nothing is written.
 - **The export render (K78, 25.12):** `{"kind": "media-export", inputs, filter, video?, audio?, folder, name, height, fps,
   quality, encoder?, total}` (`kesher-core::media_export`): the same arguments as `exportArgs` (`media-export.ts`), the
   progress of `progressOf` in thousandths in `folders`. The app (`kesherd-media-export.ts`, from `POST /api/media/export`

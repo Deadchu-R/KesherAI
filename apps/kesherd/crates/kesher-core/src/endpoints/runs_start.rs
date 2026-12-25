@@ -10,6 +10,7 @@ use crate::download::{self, Curl};
 use crate::dupes;
 use crate::games::engine_run;
 use crate::json::Value;
+use crate::media_bench;
 use crate::media_export;
 use crate::media_prep;
 use crate::model_files;
@@ -75,6 +76,11 @@ fn start(body: &[u8], app: Option<&Path>) -> (u16, String) {
                 Some(place) => RUNS.start("media-export", move |control| media_export::run(&job, place, control)),
                 None => return (429, error_body("an export is at work")),
             },
+            Err(message) => return (400, error_body(message)),
+        },
+        // One encoder's test or benchmark encode to the null output (docs/KESHERD.md, "The media prep run").
+        Some("media-bench") => match media_bench::parse(&body, app) {
+            Ok(job) => RUNS.start("media-bench", move |control| media_bench::run(&job, control)),
             Err(message) => return (400, error_body(message)),
         },
         // The system's curl (docs/KESHERD.md, "The download run").
