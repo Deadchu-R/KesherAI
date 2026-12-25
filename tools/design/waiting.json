@@ -1,1 +1,32 @@
-{ "boards": [] }
+{
+  "boards": [
+    "DesktopRedesignTasks",
+    "DesktopRedesignTasksLight",
+    "DesktopRedesignTasksEn",
+    "DesktopRedesignTasksEnLight",
+    "DesktopRedesignTasksActions",
+    "DesktopRedesignTasksActionsLight",
+    "DesktopRedesignTasksActionsEn",
+    "DesktopRedesignTasksActionsEnLight",
+    "DesktopRedesignTasksTask",
+    "DesktopRedesignTasksTaskLight",
+    "DesktopRedesignTasksTaskEn",
+    "DesktopRedesignTasksTaskEnLight",
+    "DesktopRedesignSettings",
+    "DesktopRedesignSettingsLight",
+    "DesktopRedesignSettingsEn",
+    "DesktopRedesignSettingsEnLight",
+    "DesktopRedesignSettingsKeys",
+    "DesktopRedesignSettingsKeysLight",
+    "DesktopRedesignSettingsKeysEn",
+    "DesktopRedesignSettingsKeysEnLight",
+    "DesktopRedesignSettingsAll",
+    "DesktopRedesignSettingsAllLight",
+    "DesktopRedesignSettingsAllEn",
+    "DesktopRedesignSettingsAllEnLight",
+    "DesktopRedesignSettingsChat",
+    "DesktopRedesignSettingsChatLight",
+    "DesktopRedesignSettingsChatEn",
+    "DesktopRedesignSettingsChatEnLight"
+  ]
+}
