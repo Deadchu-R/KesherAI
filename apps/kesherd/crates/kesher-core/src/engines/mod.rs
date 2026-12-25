@@ -3,7 +3,7 @@
 //! [`side`] the side and quick engines and the runtimes (K132), [`sdcpp`] the image engine (K130),
 //! [`llama_args`] llama-server's arguments (K124), [`moe_offload`] the plan for a MoE model (K124), [`llama_status`] its log (K125),
 //! [`comfy_flows`] ComfyUI flows (K133), [`speech`] whisper and [`hebrew_tts`] the voices (K131),
-//! [`router`] which model answers (K136), [`gguf`] GGUF headers and the model folders (K126),
+//! [`router`] which model answers and [`jobs`] the models-per-job card (K136), [`gguf`] GGUF headers and the model folders (K126),
 //! [`comfy_jobs`] ComfyUI's jobs and start commands (K134); [`js`] the JavaScript behaviours they copy,
 //! [`vision`] the local vision model and grounding (K135), [`releases`] the engines' downloads on GitHub (K130, K131).
 
@@ -19,6 +19,7 @@ pub mod heavy_app;
 pub mod heavy_folder;
 pub mod heavy_jobs;
 pub mod heavy_route;
+pub mod jobs;
 pub mod js;
 pub mod llama_args;
 pub mod llama_status;

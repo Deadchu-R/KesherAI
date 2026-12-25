@@ -178,6 +178,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/phone/logs", &[]),
     ("GET", "/api/phone/logs/:name", &[]),
     // Public addresses of fixed hosts.
+    ("GET", "/api/comfy/live", &[]),
     ("GET", "/api/civitai/loras", &[]),
     ("GET", "/api/civitai/image", &[]),
     ("GET", "/api/stremio/poster/:id", &[]),
@@ -311,6 +312,8 @@ const RUNS: &[(&str, &[&str])] = &[
     ("whisper", &[]),
     ("voice-say", &[]),
     ("system-voice", &[]),
+    // Names a dataset and a result, never a path (`train_runs`).
+    ("chat-train", &[]),
 ];
 
 /// Folder names that hold keys, passwords or a browser's profile.

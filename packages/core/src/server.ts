@@ -2015,6 +2015,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
     modelsDir: () => paths.models,
   });
+  chatTrainer.kesherd = new KesherdVoice(() => ({ config, paths, kesherd: services.kesherd }));
   // The generic runner: what each kind needs, and results plugged into their category. The chat trainer is one of its
   // trainers (once set up). The real trainers for embeddings
   // and music need a GPU run to check and are not given yet, so those kinds say "no trainer" until they are.

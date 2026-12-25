@@ -316,7 +316,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 23.12 cat 16 [S] K73 (part built: the pool's router and engines run in kesherd; the routes stay in the app): speculative decoding, CPU pool and light profile routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K73.
 - ⬜ 23.12 cat 16 [M] K74: download list, queue and file routes (the HTTPS transfer stays in TypeScript). ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K74.
 - ⬜ 23.12 cat 16 [M] K75: installables and parts routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K75.
-- ⬜ 23.12 cat 16 [S] K76: ComfyUI routes. ~3 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K76.
+- ⬜ 23.12 cat 16 [S] K76 (part built: the chip's live read; status, settings and jobs stay in the app): ComfyUI routes. ~3 h, Claude. After: K30, K35. Files and identity test: docs/KESHERD.md, row K76.
 - ⬜ 23.12 cat 16 [S] K77: speech, voice, voice clone and translate routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K77.
 - ⬜ 23.12 cat 16 [M] K78: media preparation and vision routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K78. (part built: the prep itself is a kesherd run, docs/KESHERD.md "The media prep run"; waits for the path check)
 - 👤 23.12 cat 16 [S] K79: image edit, background removal and web image routes (image library). ~2 h, GhostCLI/Codex. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K79.
@@ -341,7 +341,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 23.12 cat 16 [M] K98: task inbox routes: run, stop, dispatcher settings, events. ~5 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K98.
 - ⬜ 23.12 cat 16 [M] K99: one list, task sync, ask router, self work and project asset routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K99. Left: the parts that need the task inbox wait for K10 and K104.
 - ⬜ 23.12 cat 16 [S] K100: logs, diagnostics and copilot routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K100.
-- ⬜ 23.12 cat 16 [S] K101: training routes. ~2 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K101.
+- ⬜ 23.12 cat 16 [S] K101 (part built: the chat training run; its setup stays in the app): training routes. ~2 h, Claude. After: K30, K29. Files and identity test: docs/KESHERD.md, row K101.
 - ⬜ 23.12 cat 16 [M] K102: token, session and device checks of the app (auth.ts, device keys). ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K102.
 - ⬜ 23.12 cat 16 [M] K103: server guards: origin, guest limits, rate and size limits. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K103.
 - ⬜ 23.12 cat 16 [M] K104: join store, scheduling, runner and supervision and replay one task end to end. ~6 h, Claude. After: K10, K12, K13, K21. Files and identity test: docs/KESHERD.md, row K104. 24.12: the store part has a file implementation (tasks/queue_file.rs); not started otherwise.
@@ -376,7 +376,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ✅ 23.12 cat 16 [M] K133: ComfyUI flows and edit graphs. ~5 h, GhostCLI/Codex. After: K29. Files and identity test: docs/KESHERD.md, row K133. 24.12: nothing needed TLS; a flow's files go through the app's download list, which already asks kesherd's download run.
 - ⬜ 23.12 cat 16 [M] K134: ComfyUI jobs and manager. ~5 h, Claude. After: K29, K35. Files and identity test: docs/KESHERD.md, row K134.
 - ⬜ 23.12 cat 16 [M] K135: local vision service and grounding. ~4 h, GhostCLI/Codex. After: K29, K35. Files and identity test: docs/KESHERD.md, row K135.
-- ⬜ 23.12 cat 16 [M] K136: model download jobs and model router. ~4 h, GhostCLI/Codex. After: K29. Files and identity test: docs/KESHERD.md, row K136.
+- ✅ 25.12 cat 16 [M] K136: model download jobs and model router. Library only; the route that gathers the facts stays in the app. ~4 h, GhostCLI/Codex. After: K29. Files and identity test: docs/KESHERD.md, row K136.
 - ⬜ 23.12 cat 16 [M] K137: Unity command line: build, run and test. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K137.
 - ⬜ 23.12 cat 16 [M] K138: Unity edit tools (write project files). ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K138.
 - ⬜ 23.12 cat 16 [M] K139: Unity read tools. ~5 h, GhostCLI/Codex. After: K30, K-G6. Files and identity test: docs/KESHERD.md, row K139.

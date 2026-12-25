@@ -1,6 +1,6 @@
 //! Which model answers, and which models are gone (K136), as packages/core/src/model-router.ts and model-gone.ts have
-//! them: change them together. `tests/engine_router.rs` replays what the TypeScript chooses. The download job list
-//! (model-jobs.ts) waits for the file fit (K126).
+//! them: change them together. `tests/engine_router.rs` replays what the TypeScript chooses. The models-per-job card
+//! (model-jobs.ts) is in [`super::jobs`].
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::OnceLock;
