@@ -568,6 +568,8 @@ is no switch and nothing changes. Each is replayed against the TypeScript (`carg
   helpers, checks and background commands, and the profile's routes (they also write settings).
 - **K36** (`port/library_projects.rs`): a project's new and patched record, code environments' cleaning and changes. Left: the
   routes (the project list is in the app's memory; a code environment holds variables).
+- **K93** (`port/git.rs`): the check that guards a new file's diff. Left: the commit, review and pull request texts (model
+  turn) and every git write (a fallback after half a commit or push could do it twice).
 
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
