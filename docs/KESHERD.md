@@ -584,6 +584,11 @@ Read-only, asked only while `kesherd.enabled` is on; the app walks whatever is n
   app's event loop. The app still finds the drive in its index and keeps the snapshots. Declined on Windows when a path
   has a capital letter beyond ASCII. Identity test: `packages/core/src/kesherd-disk-growth.test.ts`.
 
+- **The disk fix ledger** (K80, `GET /api/pc-health/disk/log`, `port/disk_ledger.rs`): the newest 60 entries of
+  `disk-fix-log.jsonl`; read-only, the app still writes it and does every fix and undo. A line that is not written as
+  `JSON.stringify` writes it (damaged included) declines the answer. Identity test:
+  `packages/core/src/kesherd-disk-ledger.test.ts`.
+
 ## What a request may name (`guard.rs`)
 The token says who asks, not what may be read. Before a route runs, every folder or file its request names must be
 under a root that the app wrote to `<app data>/kesherd-roots.json` (`packages/core/src/kesherd-roots.ts`, rewritten
@@ -927,7 +932,7 @@ The TLS set was the only approval the port really needed.
 | K78 | 2.5 | - | part built: the prep is the `media-prep` run; it waits for the path check. The export render, the encoder test; vision is live state |
 | K79 | 2 | image codecs | - |
 | K101 | 1.5 | - | training jobs (D5) |
-| K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison is moved; the other routes and everything that deletes or writes remain |
+| K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison and the fix ledger's read are moved; the other routes and everything that deletes or writes remain |
 | K81 | 3 | - | part built: the walks of the health reading, the cleaner, the data drive and the Xbox games; the data drive's setting moved (D3); what is left runs programs or deletes |
 | K82 | 4.5 | - | the internet link's settings moved (D3); restart the app |
 | K83 | 6 | - | capture and input stay in the app (D4) |
