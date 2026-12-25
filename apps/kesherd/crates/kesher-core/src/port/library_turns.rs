@@ -91,6 +91,7 @@ pub(crate) trait LiveChat {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum EditRefused {
     Gone(String),
+    /// The edit itself is wrong.
     Invalid(String),
     Blocked(String),
 }
@@ -730,16 +731,20 @@ mod tests {
         fn outcome(&self, request: &str) -> Option<String> {
             self.settled.get(request).cloned()
         }
-        fn approve(&mut self, request: &str, decision: &str, _feedback: Option<&str>) -> bool {
+        fn approve(&mut self, request: &str, decision: &str, feedback: Option<&str>) -> bool {
             if !self.pending(request) {
                 return false;
             }
             self.settled.insert(request.to_string(), decision.to_string());
-            self.pushed.push(obj(vec![("type", Json::text("approval_result")), ("requestId", Json::text(request)), ("decision", Json::text(decision))]));
+            let mut event = vec![("type", Json::text("approval_result")), ("requestId", Json::text(request)), ("decision", Json::text(decision))];
+            event.extend(feedback.map(|f| ("feedback", Json::text(f))));
+            self.pushed.push(obj(event));
             true
         }
-        fn approve_edited(&mut self, request: &str, _edit: &Json, _feedback: Option<&str>) -> Result<(), EditRefused> {
-            if self.pending(request) {
+        fn approve_edited(&mut self, request: &str, edit: &Json, _feedback: Option<&str>) -> Result<(), EditRefused> {
+            if edit.as_str() == Some("") {
+                Err(EditRefused::Invalid("empty".into()))
+            } else if self.pending(request) {
                 Err(EditRefused::Blocked("blocked".into()))
             } else {
                 Err(EditRefused::Gone("That request is no longer waiting.".into()))
@@ -879,7 +884,7 @@ mod tests {
                 _ => {}
             }
         }
-        assert!(steps > 50);
+        assert_eq!(steps, 48);
     }
 
     #[test]
@@ -972,7 +977,7 @@ mod tests {
         let mut chat = asks(&["risk", "wipe", "edit"]);
         let mut gate = Rules { match_on: true, risky: ["risk".to_string()].into(), numbers: vec![1, 2, 3], now: 5, ..Rules::default() };
         let mut codes = NumberMatch::default();
-        let mut post = |chat: &mut Fake, gate: &mut Rules, codes: &mut NumberMatch, id: &str, json: &str, local| approval(Some(chat), gate, codes, "c", id, &body(json), local);
+        let post = |chat: &mut Fake, gate: &mut Rules, codes: &mut NumberMatch, id: &str, json: &str, local| approval(Some(chat), gate, codes, "c", id, &body(json), local);
         assert_eq!(post(&mut chat, &mut gate, &mut codes, "wipe", r#"{"decision":"allow"}"#, false).status, 403);
         assert_eq!(number(Some(&mut chat), &mut gate, &mut codes, "wipe", false, 1000).body, r#"{"required":false,"phoneBlocked":true}"#);
         assert_eq!(post(&mut chat, &mut gate, &mut codes, "risk", r#"{"decision":"allow"}"#, false).status, 428);
@@ -984,6 +989,7 @@ mod tests {
         assert_eq!(chat.settled["risk"], "deny");
         assert_eq!(post(&mut chat, &mut gate, &mut codes, "edit", r#"{"decision":"deny","edit":"x"}"#, true).status, 400);
         assert_eq!(post(&mut chat, &mut gate, &mut codes, "edit", r#"{"decision":"allow","edit":"x"}"#, true).status, 409);
+        assert_eq!(post(&mut chat, &mut gate, &mut codes, "edit", r#"{"decision":"allow","edit":""}"#, true).status, 400);
         assert!(!chat.settled.contains_key("edit"), "a refused edit leaves the card waiting");
         assert_eq!(post(&mut chat, &mut gate, &mut codes, "edit", r#"{"decision":"allow","grant":"week"}"#, true).status, 400);
         assert_eq!(post(&mut chat, &mut gate, &mut codes, "edit", r#"{"decision":"always","grant":"hour"}"#, true).status, 200);

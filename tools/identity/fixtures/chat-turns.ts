@@ -145,7 +145,7 @@ async function main(): Promise<void> {
       const session = await open(id);
       await app.inject({ method: "POST", url: `/api/conversations/${id}/messages`, payload: { text: "please write the file" } });
       const ask = await until(() => session.events.find((e) => e.type === "approval_request"));
-      cases.push({ kind: "chat", scenario: name, chat: id, model: session.modelId, events: session.events });
+      cases.push({ kind: "chat", scenario: name, chat: id, model: session.modelId, events: structuredClone(session.events) });
       const path = `/approvals/${(ask as any).requestId}`;
       await step(name, id, "POST", path, { decision: "yes" });
       const before = services.config.permissions.length;
@@ -178,8 +178,10 @@ async function main(): Promise<void> {
     await app.inject({ method: "POST", url: `/api/conversations/${id}/messages`, payload: { text: long } });
     await until(() => (session.busy || !session.events.some((e) => e.type === "assistant") ? undefined : true));
     await sleep(300);
+    // The library saves a moment behind the session; the side question reads the library.
+    await services.conversations.saveNow(id);
     const stored = (await services.library.getConversation(id))!;
-    cases.push({ kind: "chat", scenario: "side", chat: id, model: stored.modelId, events: stored.events });
+    cases.push({ kind: "chat", scenario: "side", chat: id, model: stored.modelId, events: structuredClone(session.events) });
     for (const [method, body] of [["GET"], ["POST", { text: "  " }], ["POST", { text: " what colour? " }], ["POST", { text: "sure?" }], ["GET"], ["DELETE"], ["GET"]] as const) {
       const before = sideAsked.length;
       const r = await app.inject({ method, url: `/api/conversations/${id}/side`, ...(body ? { payload: body } : {}) });

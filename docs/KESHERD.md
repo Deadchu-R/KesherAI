@@ -552,6 +552,13 @@ the whole file, so they are `ChatOwner`'s (step 2), over `save`.
 write: stamp `updatedAt` (`Clock`), copy to the sync folder, tell the listeners (Drive upload), and move chats out of a
 deleted project. Proposed: the first two in `ChatOwner`, the last two stay in the app, fed by `EventSink`.
 
+**K38 as a library (25.12; no route registered, so the app answers all of them):** `port/library_turns.rs` has the queue,
+message, side chat, approval, number-match, answer, regenerate, retry and stop rules over `LiveChat` and `Gate`, and it
+writes no file. Identity: it replays `fixtures/chat-turns.jsonl`, which `tools/identity/fixtures/chat-turns.ts` records from
+the app with a scripted model. **The owner still has to:** implement the two traits (session, queue drain, guest tools and
+view on regenerate, the approval policy, grants and rules, ask time to live), register the routes, and keep a side question
+about a chat with guest messages in the app.
+
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
 answers on anything but a 200. What only the app knows goes in the request (D4). Identity test:
@@ -950,7 +957,7 @@ The TLS set was the only approval the port really needed.
 | K24 | 1 | TLS | part built: the transport, used by kesherd's cloud turns; left: home-network servers |
 | K36 | 5 | - | settings (D3), live chats (D5) |
 | K37 | 5 | - | live chats (D5) |
-| K38 | 3 | - | part built: the turn loop for local, OpenAI-style and Anthropic models ("Chat turns"); the routes stay |
+| K38 | 3 | - | part built: the turn loop for local, OpenAI-style and Anthropic models ("Chat turns"); the routes' rules as a library (`port/library_turns.rs`), not registered until the live-chat owner |
 | K39 | 5 | - | live chats (D5) |
 | K40 | 2.5 | - | import: live chats (D5) |
 | K41 | 0.5 | - | changes moved (D3); two reads need the running models |
