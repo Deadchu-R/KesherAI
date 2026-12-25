@@ -240,3 +240,33 @@ fn timetable(v: &Json) -> bool {
         ("limits", false, &limits),
     ])
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn json(text: &str) -> Json {
+        Json::parse(text).unwrap()
+    }
+
+    #[test]
+    fn numbers_in_range() {
+        assert!(number(&json("5"), 0.0, 10.0) && whole(&json("3"), 1.0, 7.0) && positive(&json("0.5")) && tenth(&json("12.3"), 0.0, 100.0));
+        assert!(!number(&json("10.5"), 0.0, 10.0) && !whole(&json("8"), 1.0, 7.0) && !positive(&json("0")) && !tenth(&json("12.25"), 0.0, 100.0));
+        assert!(!number(&json("\"5\""), 0.0, 10.0) && !whole(&json("\"3\""), 1.0, 7.0) && !positive(&json("true")) && !tenth(&json("[1]"), 0.0, 100.0));
+    }
+
+    #[test]
+    fn texts_in_limit() {
+        assert!(one_of(&json("\"a\""), &["a", "b"]) && line(&json("\"abc\""), 5) && named(&json("\"abc\""), 5));
+        assert!(!one_of(&json("\"c\""), &["a", "b"]) && !line(&json("\"abcdef\""), 5) && !named(&json("\"\""), 5));
+        assert!(!one_of(&json("1"), &["a", "b"]) && !line(&json("1"), 5) && !named(&json("1"), 5));
+    }
+
+    #[test]
+    fn time_of_day() {
+        assert!(time(&json("\"09:30\"")) && time(&json("\"23:59\"")));
+        assert!(!time(&json("\"24:00\"")) && !time(&json("\"09:60\"")));
+        assert!(!time(&json("12")));
+    }
+}
