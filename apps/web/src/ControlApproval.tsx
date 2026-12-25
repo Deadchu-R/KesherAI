@@ -217,7 +217,7 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
   if (!pending) {
     const d = result?.decision;
     return (
-      <p className="muted approval-done">
+      <p className="muted approval-done" data-no={d === "deny" || d === "expired" || undefined}>
         <span dir="auto">{verbText(c.verb)} {c.target ?? ""}{where ? ` · ${where}` : ""}</span> · {d === "deny" ? t("denied") : d === "expired" ? L("לא נענה ב-5 דקות: נדחה", "No answer in 5 minutes: denied") : t("allowed")}
         {result?.edited && <> · <span dir="auto">{L("נערך לפני האישור:", "Edited first:")} <bdi className="cc-edited">{result.edited}</bdi></span></>}
       </p>

@@ -99,7 +99,7 @@ export type PhoneTab = (typeof PHONE_TABS)[number];
 export const APPEARANCE_PRESETS: Array<{ id: string; title: { en: string; he: string }; look: Appearance }> = [
   { id: "graphite", title: { en: "Graphite (default)", he: "גרפיט (ברירת מחדל)" }, look: {} },
   { id: "midnight", title: { en: "Midnight", he: "חצות" }, look: { colors: { bg: "#0b0d14", panel: "#11141f", "panel-2": "#171b2a", raised: "#202538", text: "#e8ebf4", muted: "#9aa3b8", accent: "#7cc4ff" } } },
-  { id: "paper", title: { en: "Paper (light)", he: "נייר (בהיר)" }, look: { colors: { bg: "#f6f5f2", panel: "#ffffff", "panel-2": "#f0efeb", raised: "#e7e5df", text: "#1d1d1f", muted: "#6b6b73", accent: "#4f5bd5" } } },
+  { id: "paper", title: { en: "Paper (light)", he: "נייר (בהיר)" }, look: { colors: { bg: "#f6f5f2", panel: "#ffffff", "panel-2": "#f0efeb", raised: "#e7e5df", text: "#1d1d1f", muted: "#63636b", accent: "#4f5bd5" } } },
   { id: "forest", title: { en: "Forest", he: "יער" }, look: { colors: { bg: "#101411", panel: "#151b17", "panel-2": "#1b231e", raised: "#243029", text: "#e9efe9", muted: "#94a398", accent: "#7fd6a0" } } },
   { id: "sunset", title: { en: "Sunset", he: "שקיעה" }, look: { colors: { accent: "#ffa27a" }, background: { kind: "gradient", from: "#1a1214", to: "#121213", angle: 160 } } },
   { id: "fulldark", title: { en: "Full dark (night, OLED, HDR)", he: "חושך מלא (לילה, OLED, HDR)" }, look: { colors: { bg: "#000000", panel: "#0a0a0b", "panel-2": "#141416", raised: "#202024", text: "#f4f4f6", muted: "#a8a8b3", accent: "#8f9aff" }, background: { kind: "plain" }, motion: "none" } },
