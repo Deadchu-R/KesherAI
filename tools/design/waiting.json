@@ -1,1 +1,20 @@
-{ "boards": [] }
+{
+  "boards": [
+    "DesktopRedesignNav",
+    "DesktopRedesignNavEn",
+    "DesktopRedesignNavLight",
+    "DesktopRedesignNavEnLight",
+    "DesktopRedesignNavEdit",
+    "DesktopRedesignNavEditEn",
+    "DesktopRedesignNavEditLight",
+    "DesktopRedesignNavEditEnLight",
+    "DesktopRedesignMore",
+    "DesktopRedesignMoreEn",
+    "DesktopRedesignMoreLight",
+    "DesktopRedesignMoreEnLight",
+    "DesktopRedesignAllTools",
+    "DesktopRedesignAllToolsEn",
+    "DesktopRedesignAllToolsLight",
+    "DesktopRedesignAllToolsEnLight"
+  ]
+}
