@@ -568,6 +568,19 @@ writes no file. Identity: it replays `fixtures/chat-turns.jsonl`, which `tools/i
 the app with a scripted model. **The owner still has to:** implement the two traits (session, queue drain, guest tools and
 view on regenerate, the approval policy, grants and rules, ask time to live), register the routes, and keep a side question
 about a chat with guest messages in the app.
+**Step 2 (25.12): chat writes, built.** `store/owner.rs` (`ChatOwner`, with `Clock`), `port/chat_owner.rs`
+(`/store/chat/:id`), and `kesherd-chats.ts`, which `Library` writes and deletes chats through. Off unless
+`kesherd.enabled`. As proposed: the stamp and the sync-folder copy are `ChatOwner`'s; the Drive upload's listeners and
+the project-delete cleanup stay in the app, called by `Library` itself (no `EventSink` yet).
+- The body is the app's own JSON text; only the top `updatedAt` changes. One lane per chat; the app numbers its
+  commands, and a late one is refused (409). A compressed text is read back and the file synced before the rename.
+- The owner is chosen at the first write. No local fallback after that: an unconfirmed write is sent again for about
+  8 s, then fails, and a live chat tries again 30 s later. Turning the setting off gives the writes back to the app.
+- Nothing is lost if kesherd stays dead: after the first unconfirmed try (and for every open chat when the app closes)
+  `Library` keeps the change in `library/unsaved/`, which only the app writes. A confirmed save removes it; the next
+  start writes what is left, and a chat file that looks newer than it is kept beside it as `<id>.replaced.json`.
+- Not moved: the summaries (the app's list is still its own memory, filled from what it saves) and projects.
+- Tests: `store/owner.rs`, `kesherd-chats.test.ts` (with `KESHERD_BIN`, both sides' files compared).
 
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app

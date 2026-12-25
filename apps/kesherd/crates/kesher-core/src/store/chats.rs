@@ -16,7 +16,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::gzip::{gunzip, gzip};
 use crate::json::Value;
-use crate::store::api::{ChatRecord, ChatStore};
+use crate::store::api::{ChatFiles, ChatRecord, ChatStore};
 
 /// `COMPRESS_ABOVE`.
 const COMPRESS_ABOVE: usize = 64 * 1024;
@@ -60,6 +60,15 @@ fn encode(text: String) -> Vec<u8> {
     }
 }
 
+/// [`encode`] for the chat owner, which is the only writer: a compressed text is read back before it may replace a file.
+pub(crate) fn encode_checked(text: &str) -> Result<Vec<u8>, String> {
+    let bytes = encode(text.to_string());
+    if bytes.starts_with(&[0x1f, 0x8b]) && gunzip(&bytes, MAX_CHAT).as_deref() != Some(text.as_bytes()) {
+        return Err("a chat file: the compressed text does not read back".to_string());
+    }
+    Ok(bytes)
+}
+
 /// Windows: a reader or a virus scanner holding the file makes a call fail for a moment; try again.
 pub(crate) fn patiently<T>(mut call: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
     let mut tries = 0;
@@ -85,7 +94,7 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         .write(true)
         .create_new(true)
         .open(&tmp)
-        .and_then(|mut file| file.write_all(bytes))
+        .and_then(|mut file| file.write_all(bytes).and_then(|()| file.sync_all()))
         .and_then(|()| patiently(|| fs::rename(&tmp, path)));
     if written.is_err() {
         let _ = fs::remove_file(&tmp);
@@ -129,6 +138,22 @@ pub(crate) fn read_loosely(data: &Path, id: &str) -> Option<Value> {
     let bytes = patiently(|| fs::read(&path)).ok()?;
     let bytes = if bytes.starts_with(&[0x1f, 0x8b]) { gunzip(&bytes, MAX_CHAT)? } else { bytes };
     Value::parse(&String::from_utf8(bytes).ok()?)
+}
+
+impl ChatFiles for FileChatStore {
+    fn write(&self, id: &str, bytes: &[u8]) -> Result<(), String> {
+        let path = self.path(id)?;
+        fs::create_dir_all(&self.folder).and_then(|()| write_atomic(&path, bytes)).map_err(|e| format!("a chat file: {e}"))
+    }
+
+    fn remove(&self, id: &str) -> Result<bool, String> {
+        let path = self.path(id)?;
+        match patiently(|| fs::remove_file(&path)) {
+            Ok(()) => Ok(true),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
+            Err(e) => Err(format!("a chat file: {e}")),
+        }
+    }
 }
 
 impl ChatStore for FileChatStore {

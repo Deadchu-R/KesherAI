@@ -5,6 +5,7 @@ import { copyFile, mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile
 import { join } from "node:path";
 import type { Conversation, ConversationSummary, Project } from "@kesher/shared";
 import { stringifyInSlices } from "./json-slices.js";
+import { ChatSaveError, type ChatOwnerClient } from "./kesherd-chats.js";
 
 /** The two kinds of item the library stores. */
 export type LibraryKind = "projects" | "conversations";
@@ -79,6 +80,9 @@ function summarize(c: Conversation): ConversationSummary {
   return summary;
 }
 
+/** Chat changes the chats' owner has not confirmed: `<id>.json`, or `<id>.deleted`. Only the app writes here. */
+const UNSAVED = "unsaved";
+
 /**
  * Saved projects and conversations: one JSON file each under
  * `<data>/library/`, kept in memory for fast lists.
@@ -98,14 +102,20 @@ export class Library {
    * (or after a delete) and put stale content back on disk.
    */
   private readonly writes = new Map<string, Promise<void>>();
+  /** The chats with a side file in `unsaved/`, each with its change's place in call order. */
+  private readonly unsaved = new Map<string, number>();
+  private order = 0;
+  private replayed?: Promise<void>;
 
   /**
    * @param dir - The library folder.
    * @param syncFolder - Returns the current sync folder, if any.
+   * @param owner - Writes the chat files in the app's place while it says so (kesherd-chats.ts).
    */
   constructor(
     private readonly dir: string,
     private readonly syncFolder: () => string | undefined,
+    private readonly owner?: ChatOwnerClient,
   ) {}
 
   private path(kind: Kind, id: string, root = this.dir): string {
@@ -118,8 +128,77 @@ export class Library {
     return folder ? join(folder, SYNC_SUBFOLDER) : undefined;
   }
 
+  private unsavedPath(id: string, end: "json" | "deleted" | "replaced.json" = "json"): string {
+    this.path("conversations", id);
+    return join(this.dir, UNSAVED, `${id}.${end}`);
+  }
+
+  /**
+   * Keeps a chat's change on disk while its owner has not confirmed it, for the next start. An older change never
+   * replaces a newer one.
+   */
+  private keepAt(id: string, at: number, value: unknown): Promise<void> {
+    return this.inOrder("conversations", `${id}:unsaved`, async () => {
+      if ((this.unsaved.get(id) ?? 0) > at) return;
+      await mkdir(join(this.dir, UNSAVED), { recursive: true });
+      await writeJsonAtomic(this.unsavedPath(id), value);
+      this.unsaved.set(id, at);
+    });
+  }
+
+  /** Drops a chat's side file once a change at least as new is in its place. */
+  private settled(id: string, at: number): Promise<void> {
+    return this.inOrder("conversations", `${id}:unsaved`, async () => {
+      const kept = this.unsaved.get(id);
+      if (kept === undefined || kept > at) return;
+      await rm(this.unsavedPath(id), { force: true });
+      this.unsaved.delete(id);
+    });
+  }
+
+  /**
+   * Puts a chat aside on disk now, without waiting for its owner (the app is closing). Nothing to do while the app is
+   * the writer itself.
+   *
+   * @param c - The chat as it is.
+   */
+  async keep(c: Conversation): Promise<void> {
+    if (this.owner?.holds()) await this.keepAt(c.id, ++this.order, { ...c, updatedAt: new Date().toISOString() });
+  }
+
+  /** Writes what an earlier run could not get its chats' owner to confirm. Before anything else writes this run. */
+  private replayUnsaved(): Promise<void> {
+    return (this.replayed ??= (async () => {
+      const files = await readdir(join(this.dir, UNSAVED)).catch(() => []);
+      const root = this.syncRoot();
+      for (const file of files) {
+        const [, id, end] = /^([\w-]+)\.(json|deleted)$/.exec(file) ?? [];
+        if (!id) continue;
+        try {
+          const path = this.path("conversations", id);
+          if (end === "deleted") {
+            await rm(path, { force: true });
+            if (root) await rm(this.path("conversations", id, root), { force: true }).catch(() => undefined);
+          } else {
+            const kept = await readJson<Conversation>(join(this.dir, UNSAVED, file));
+            if (kept?.id !== id) continue;
+            // A file that looks newer (a late write, another version of the app) is kept beside it, not lost.
+            const there = await readJson<Conversation>(path);
+            await mkdir(join(this.dir, "conversations"), { recursive: true });
+            if (there && there.updatedAt > kept.updatedAt) await copyFile(path, this.unsavedPath(id, "replaced.json"));
+            await this.persistHere("conversations", id, kept);
+          }
+          await rm(join(this.dir, UNSAVED, file), { force: true });
+        } catch (err) {
+          console.warn(`[library] could not restore an unsaved chat: ${(err as Error).message}`);
+        }
+      }
+    })());
+  }
+
   /** Reads every saved file into memory. Call once at start-up, after {@link importFromSync}. */
   async load(): Promise<void> {
+    await this.replayUnsaved();
     for (const kind of ["projects", "conversations"] as const) {
       await mkdir(join(this.dir, kind), { recursive: true });
       for (const file of await readdir(join(this.dir, kind))) {
@@ -139,6 +218,7 @@ export class Library {
    * @returns How many files were imported.
    */
   async importFromSync(): Promise<number> {
+    await this.replayUnsaved();
     const root = this.syncRoot();
     if (!root) return 0;
     let imported = 0;
@@ -206,7 +286,12 @@ export class Library {
    * @returns The item, or `undefined`.
    */
   async read(kind: Kind, id: string): Promise<({ updatedAt: string } & Record<string, unknown>) | undefined> {
-    return readJson(this.path(kind, id));
+    return readJson(this.current(kind, id));
+  }
+
+  /** Where an item's newest content is. */
+  private current(kind: Kind, id: string): string {
+    return kind === "conversations" && this.unsaved.has(id) ? this.unsavedPath(id) : this.path(kind, id);
   }
 
   /**
@@ -219,10 +304,21 @@ export class Library {
    */
   async applyRemote(kind: Kind, value: Project | Conversation): Promise<void> {
     if (!value?.id) return;
-    await mkdir(join(this.dir, kind), { recursive: true });
-    await writeJsonAtomic(this.path(kind, value.id), value);
+    const at = ++this.order;
+    if (kind === "conversations" && this.owner) await this.inOrder(kind, value.id, () => this.applyNow(kind, value).then(() => this.settled(value.id, at)));
+    else await this.applyNow(kind, value);
     if (kind === "projects") this.projects.set(value.id, value as Project);
     else this.summaries.set(value.id, summarize(value as Conversation));
+  }
+
+  private async applyNow(kind: Kind, value: Project | Conversation): Promise<void> {
+    const path = this.path(kind, value.id);
+    if (kind === "conversations" && this.owner) {
+      const done = await this.owner.save(value.id, (await stringifyInSlices(value)) ?? "null", false);
+      if (done !== "local") return;
+    }
+    await mkdir(join(this.dir, kind), { recursive: true });
+    await writeJsonAtomic(path, value);
   }
 
   /**
@@ -245,10 +341,38 @@ export class Library {
   }
 
   private persist(kind: Kind, id: string, value: unknown): Promise<void> {
-    return this.inOrder(kind, id, () => this.persistNow(kind, id, value));
+    const at = ++this.order;
+    return this.inOrder(kind, id, () => this.persistNow(kind, id, value, at));
   }
 
-  private async persistNow(kind: Kind, id: string, value: unknown): Promise<void> {
+  private async persistNow(kind: Kind, id: string, value: unknown, at: number): Promise<void> {
+    if (!(await this.persistByOwner(kind, id, value, at))) await this.persistHere(kind, id, value);
+    if (kind === "conversations") await this.settled(id, at);
+    this.listeners.forEach((l) => l({ kind, id, deleted: false, value: value as { updatedAt: string } }));
+  }
+
+  /** A chat written by its owner, stamp and sync copy included; false when the app must write it. */
+  private async persistByOwner(kind: Kind, id: string, value: unknown, at: number): Promise<boolean> {
+    if (kind !== "conversations" || !this.owner) return false;
+    const path = this.path(kind, id);
+    const done = await this.owner.save(id, (await stringifyInSlices(value)) ?? "null", true, () => this.keepAt(id, at, value));
+    if (done === "local") return false;
+    if (done.updatedAt) (value as { updatedAt: string }).updatedAt = done.updatedAt;
+    if (done.copyError) console.warn(`[library] could not write to the sync folder: ${done.copyError}`);
+    // kesherd reads the folder from the saved settings; a folder not saved yet gets its copy here.
+    const root = this.syncRoot();
+    if (root && done.updatedAt && done.sync !== this.syncFolder()) {
+      try {
+        await mkdir(join(root, kind), { recursive: true });
+        await copyFile(path, this.path(kind, id, root));
+      } catch (err) {
+        console.warn(`[library] could not write to the sync folder: ${(err as Error).message}`);
+      }
+    }
+    return true;
+  }
+
+  private async persistHere(kind: Kind, id: string, value: unknown): Promise<void> {
     await mkdir(join(this.dir, kind), { recursive: true });
     // Encoded once for both copies (the sync folder's copy compressed it a second time before).
     const body = await encodeJson(value);
@@ -262,17 +386,29 @@ export class Library {
         console.warn(`[library] could not write to the sync folder: ${(err as Error).message}`);
       }
     }
-    this.listeners.forEach((l) => l({ kind, id, deleted: false, value: value as { updatedAt: string } }));
   }
 
   private remove(kind: Kind, id: string): Promise<void> {
-    return this.inOrder(kind, id, () => this.removeNow(kind, id));
+    const at = ++this.order;
+    return this.inOrder(kind, id, () => this.removeNow(kind, id, at));
   }
 
-  private async removeNow(kind: Kind, id: string): Promise<void> {
-    await rm(this.path(kind, id), { force: true });
+  private async removeNow(kind: Kind, id: string, at: number): Promise<void> {
+    const path = this.path(kind, id);
+    let marked = false;
+    const mark = async () => {
+      // The deleted chat's side file must not bring it back.
+      await this.settled(id, at);
+      await mkdir(join(this.dir, UNSAVED), { recursive: true });
+      await writeFile(this.unsavedPath(id, "deleted"), "");
+      marked = true;
+    };
+    if (kind === "conversations") await this.settled(id, at);
+    const done = kind === "conversations" && this.owner ? await this.owner.remove(id, mark) : "local";
+    if (marked) await rm(this.unsavedPath(id, "deleted"), { force: true });
+    if (done === "local") await rm(path, { force: true });
     const root = this.syncRoot();
-    if (root) await rm(this.path(kind, id, root), { force: true }).catch(() => undefined);
+    if (root && (done === "local" || done.sync !== this.syncFolder())) await rm(this.path(kind, id, root), { force: true }).catch(() => undefined);
     this.listeners.forEach((l) => l({ kind, id, deleted: true }));
   }
 
@@ -313,7 +449,12 @@ export class Library {
     for (const s of this.summaries.values()) {
       if (s.projectId !== id) continue;
       const c = await this.getConversation(s.id);
-      if (c) await this.saveConversation({ ...c, projectId: null });
+      // One chat its owner did not confirm (it is kept in `unsaved/`) must not leave the others in the project.
+      if (c)
+        await this.saveConversation({ ...c, projectId: null }).catch((e) => {
+          if (!(e instanceof ChatSaveError)) throw e;
+          console.warn(`[library] ${e.message}`);
+        });
     }
   }
 
@@ -341,7 +482,7 @@ export class Library {
    */
   async getConversation(id: string): Promise<Conversation | undefined> {
     if (!this.summaries.has(id)) return undefined;
-    return readJson<Conversation>(this.path("conversations", id));
+    return readJson<Conversation>(this.current("conversations", id));
   }
 
   /**
@@ -352,8 +493,11 @@ export class Library {
    */
   async saveConversation(c: Conversation): Promise<Conversation> {
     const saved = { ...c, updatedAt: new Date().toISOString() };
-    this.summaries.set(saved.id, summarize(saved));
+    const summary = summarize(saved);
+    this.summaries.set(saved.id, summary);
     await this.persist("conversations", saved.id, saved);
+    // The chats' owner stamps the file itself.
+    summary.updatedAt = saved.updatedAt;
     return saved;
   }
 

@@ -33,7 +33,8 @@ import { setEngineFinder } from "./unreal-install.js";
 import { execGodot } from "./godot-fast.js";
 import { KesherdVoice } from "./kesherd-voice.js";
 import { askClosedChat } from "./kesherd-closed-chat.js";
-import { askKesherdFor } from "./kesherd-port.js";
+import { askKesherdFor, kesherdStoreSource } from "./kesherd-port.js";
+import { kesherdChats } from "./kesherd-chats.js";
 import { kesherdTarget } from "./kesherd-probe.js";
 import { readSessionsUsageFast } from "./kesherd-sessions.js";
 import Fastify from "fastify";
@@ -342,7 +343,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
 
   const autodetected = await addProviders(registry, config, options.autodetect ?? features.autodetectLocalServers);
 
-  const library = new Library(paths.library, () => config.syncFolder);
+  const library = new Library(paths.library, () => config.syncFolder, kesherdChats(paths.root, kesherdStoreSource({ config, paths, ...(options.kesherd ? { kesherd: options.kesherd } : {}) })));
   try {
     const pulled = await library.importFromSync();
     if (pulled) console.log(`[library] imported ${pulled} file(s) from the sync folder`);
