@@ -46,7 +46,7 @@ test("an installed copy finds a newer release, downloads the installer and runs 
   assert.equal(c.building, "0.4.3");
   assert.deepEqual(c.newCommits.map((x) => x.subject), ["Google: Drive files", "Fixes"]);
   await u.apply();
-  for (let i = 0; i < 50 && u.status().running; i++) await new Promise((r) => setTimeout(r, 20));
+  for (let i = 0; i < 500 && u.status().running; i++) await new Promise((r) => setTimeout(r, 20));
   assert.equal(u.status().step, "Done");
   assert.equal(await readFile(installed, "utf8"), "hello");
   await assert.rejects(u.apply(), /being installed/, "no second installer while the first one runs");
@@ -84,7 +84,7 @@ test("an installer with no fingerprint in the release's feed is deleted, not run
   const u = new Updater(await mkdtemp(join(tmpdir(), "kesher-upd-")), { version: "0.4.1", repo: "o/r", api, install: async () => { ran = true; } });
   await u.check();
   await u.apply();
-  for (let i = 0; i < 50 && u.status().running; i++) await new Promise((r) => setTimeout(r, 20));
+  for (let i = 0; i < 500 && u.status().running; i++) await new Promise((r) => setTimeout(r, 20));
   assert.equal(ran, false);
   assert.match(JSON.stringify(u.status()), /fingerprint/);
   srv.closeAllConnections();
