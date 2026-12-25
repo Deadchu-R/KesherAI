@@ -4,6 +4,7 @@
  * for the owner or a device are counted apart and never in the time. Pure (no I/O).
  */
 import type { PlanItem } from "./eta-plan.js";
+import { needReason, needsYouList, type NeedReason, type NeedsYou } from "./needs-you.js";
 import { minutesText, median, isRealRun } from "./time-estimates.js";
 import { itemCategory, itemName, ITEM_ID, NEEDS_PERSON, TITLE_NUMBERS } from "./one-list-sync.js";
 import { categoryRank, classifyCategory, TASK_CATEGORY_NAMES, type TaskCategory } from "./task-category.js";
@@ -130,6 +131,8 @@ export interface OpenWorkItem {
   size: WorkSize;
   marked: boolean;
   waits: boolean;
+  /** Why it needs the owner; a waiting item without it is built and only has to be marked done. */
+  why?: NeedReason;
 }
 
 /** The numbered bullet of "Order of work" an item sits under ("0a. **Autonomy**"), as a category. */
@@ -157,7 +160,9 @@ export function openWorkItems(markdown: string): OpenWorkItem[] {
     const partial = /🟨/u.test(lines[i.line]!.slice(0, 40));
     const size = markedSize(i.text);
     const category = itemCategory(i.title, i.section) ?? bulletCategory(lines, i.line) ?? classifyCategory({ title: i.title, goal: i.text });
-    return [{ id: i.id, category, name: itemName(i.title), text: i.text, section: i.section, size: partial ? "S" : (size ?? DEFAULT_ITEM_SIZE), marked: partial || size !== undefined, waits: itemWaits(i, partial) }];
+    const waits = itemWaits(i, partial);
+    const why = waits ? needReason(i, partial) : undefined;
+    return [{ id: i.id, category, name: itemName(i.title), text: i.text, section: i.section, size: partial ? "S" : (size ?? DEFAULT_ITEM_SIZE), marked: partial || size !== undefined, waits, ...(why ? { why } : {}) }];
   });
 }
 
@@ -206,7 +211,7 @@ export interface WorkRow {
   variance: number;
   p90Sum: number;
   etaAt: number;
-  /** Items and tasks that wait for the owner or a device: never in the time. */
+  /** Items and tasks that need the owner ({@link WorkRollup.needs}): never in the time. */
   waiting: number;
   /** Some item minutes are not measured for their size (scaled or a default). */
   guess?: boolean;
@@ -219,6 +224,8 @@ export interface WorkRollup {
   categories: WorkRow[];
   total: WorkRow;
   pace: Record<WorkSize, SizePace>;
+  /** What the waiting counts stand for, and what is built and only has to be marked done. */
+  needs: NeedsYou;
   /** Items without a size mark, counted as {@link DEFAULT_ITEM_SIZE}. */
   unmarked: number;
   /** The work list was read; without it only the tasks are in the time. */
@@ -235,7 +242,7 @@ const TASK_ID = /(?<![\w-])[rs]-\d{8}-\d+(?!\w)/g;
 /**
  * The open items no task covers. A task covers an item when its text names the item's id, its title holds the item's
  * name, or the item names the open task. `waits`: the item waits for a person, or a task already built it or holds it
- * for the owner (then it is not work to time either).
+ * for the owner (then it is not work to time either). A held one gets `why`; one only built gets none.
  *
  * @param items - {@link openWorkItems}.
  * @param tasks - The board's tasks.
@@ -252,8 +259,8 @@ export function uncoveredItems(items: readonly OpenWorkItem[], tasks: readonly R
     const name = norm(item.name);
     const own = [...(named.get(item.id) ?? []), ...(name.length >= 8 ? titles.filter((r) => r.title.includes(name)).map((r) => r.t) : [])];
     if (own.some((t) => open.has(t.id)) || (item.text.match(TASK_ID) ?? []).some((id) => open.has(id))) return [];
-    const built = own.some((t) => t.status === "done" || t.waitsForOwner);
-    return [built ? { ...item, waits: true } : item];
+    if (own.some((t) => t.status !== "done" && t.waitsForOwner)) return [{ ...item, waits: true, why: item.why ?? ("approval" as const) }];
+    return [own.some((t) => t.status === "done") ? { ...item, waits: true } : item];
   });
 }
 
@@ -368,21 +375,18 @@ export function workRollup(items: readonly OpenWorkItem[], tasks: readonly Rollu
   };
   for (const t of tasks) {
     const c = t.category ?? "other";
-    if (t.status === "needs-approval" || (t.waitsForOwner && (t.status === "failed" || t.status === "partial"))) row(c).waiting++;
-    else if (ROLLUP_OPEN.has(t.status)) {
+    if (ROLLUP_OPEN.has(t.status)) {
       row(c).tasks++;
       add(c, taskUnit(t, pace, providers));
     }
   }
   let unmarked = 0;
-  // An owner-held task already counts as waiting; its item (turned waiting by it) must not count again.
-  const held = tasks.filter((t) => t.waitsForOwner && (t.status === "failed" || t.status === "partial")).map((t) => `${t.goal ?? ""}\n${t.note ?? ""}`);
-  for (const i of uncoveredItems(items, tasks)) {
+  const uncovered = uncoveredItems(items, tasks);
+  const needs = needsYouList(uncovered, tasks, (c) => categoryRank(c as TaskCategory));
+  for (const e of needs.needsYou) row(e.category).waiting++;
+  for (const i of uncovered) {
+    if (i.waits) continue;
     const r = row(i.category);
-    if (i.waits) {
-      if (!held.some((h) => h.includes(i.id))) r.waiting++;
-      continue;
-    }
     const p = pace[i.size];
     r.items[i.size]++;
     add(i.category, { task: false, median: p.minutes, mean: p.mean, variance: p.variance, p90: p.p90 });
@@ -404,7 +408,7 @@ export function workRollup(items: readonly OpenWorkItem[], tasks: readonly Rollu
     r.etaAt = now + r.estMinutes * 60_000;
   }
   const total = sumRows(categories, now);
-  return { categories, total, pace, unmarked, listRead: items.length > 0, providers };
+  return { categories, total, pace, needs, unmarked, listRead: items.length > 0, providers };
 }
 
 const PACE_WORD = { measured: "measured", scaled: "from all finished tasks", default: "default, no history" } as const;
