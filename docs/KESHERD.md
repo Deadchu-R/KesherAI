@@ -570,6 +570,8 @@ is no switch and nothing changes. Each is replayed against the TypeScript (`carg
   routes (the project list is in the app's memory; a code environment holds variables).
 - **K93** (`port/git.rs`): the check that guards a new file's diff. Left: the commit, review and pull request texts (model
   turn) and every git write (a fallback after half a commit or push could do it twice).
+- **K43** (`port/editor_upload.rs`): a file that comes in pieces. Left: the route (the chat's folder has the app as its
+  writer) and the media work, ZIP, PDF and Word, which stay in TypeScript.
 
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
