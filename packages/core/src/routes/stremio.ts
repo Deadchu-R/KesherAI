@@ -4,7 +4,7 @@ import { modelTurnFor } from "../model-turn.js";
 import type { ApiKeys } from "../api-keys.js";
 import type { KesherServices } from "../services.js";
 import { STREMIO_MANIFEST, StremioTaste } from "../stremio.js";
-import { kesherdSender } from "../kesherd-port.js";
+import { kesherdSender, kesherdStoreSource } from "../kesherd-port.js";
 
 /**
  * Stremio: her taste (a Letterboxd export, ratings in KesherAI), recommendations by the chat model, and the addon
@@ -12,7 +12,8 @@ import { kesherdSender } from "../kesherd-port.js";
  * since Stremio cannot send a header).
  */
 export async function stremioRoutes(app: FastifyInstance, s: KesherServices, keys: ApiKeys): Promise<void> {
-  const taste = new StremioTaste(join(s.paths.root, "stremio"));
+  // kesherd owns the file while it is on (docs/KESHERD.md, "D2").
+  const taste = new StremioTaste(join(s.paths.root, "stremio"), fetch, kesherdStoreSource(s));
   const fromKesherd = kesherdSender(s);
   const ask = async (system: string, user: string) => {
     const id = s.config.activeModels.chat;

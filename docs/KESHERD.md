@@ -502,6 +502,11 @@ test: `packages/core/src/kesherd-journal.test.ts` (with `KESHERD_BIN`).
 The app picks the files of equal size, keeps the hashes and makes the groups, and reads a file itself on anything but a
 200. Identity test: `packages/core/src/kesherd-bank-hash.test.ts` (with `KESHERD_BIN`).
 
+## Work moved into kesherd: the Stremio taste file (25.12, K96, part)
+`stremio/stremio.json` is a whole-file store (`stremio`, D2), readable by its user only: `StremioTaste`
+(packages/core/src/stremio.ts) keeps the rules and reads and writes it through kesherd while it is on. Identity test:
+`packages/core/src/kesherd-stremio.test.ts` (with `KESHERD_BIN`).
+
 ## Work moved into kesherd: PowerPoint and Excel import (`/api/import`, K51, part)
 `port/import_read.rs` (`POST /api/import/read`), asked while `kesherd.enabled` is on: the app saves the upload in
 `import-tmp` of the data folder, sends its id, and removes it after. kesherd unzips it with the readers of
