@@ -1,0 +1,247 @@
+{
+  "boards": [
+    {
+      "id": "LazyChatApproval",
+      "locale": "he",
+      "route": "#/c/lz1",
+      "height": {
+        "desktop": 1000,
+        "phone": 1500
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "title": "צ׳אט: כרטיס האישור נטען רק כשצריך",
+      "titleEn": "Chat: the approval card loads only when needed",
+      "mocks": [
+        {
+          "url": "**/api/conversations/lz1",
+          "json": {
+            "id": "lz1",
+            "kind": "chat",
+            "title": "בדיקות לפני מיזוג",
+            "modelId": "qwen3-8b",
+            "mode": "ask",
+            "projectId": null,
+            "messageCount": 3,
+            "createdAt": {
+              "$ago": "20m"
+            },
+            "updatedAt": {
+              "$ago": "1m"
+            },
+            "events": [
+              {
+                "seq": 1,
+                "type": "user",
+                "at": {
+                  "$ago": "6m"
+                },
+                "text": "תריץ את הבדיקות של הנתב ותעדכן אותי"
+              },
+              {
+                "seq": 2,
+                "type": "assistant",
+                "turn": 1,
+                "at": {
+                  "$ago": "5m"
+                },
+                "text": "אני מריץ את הבדיקות. לפני הפקודה צריך את האישור שלך."
+              },
+              {
+                "seq": 3,
+                "type": "approval_request",
+                "requestId": "r1",
+                "callId": "c1",
+                "name": "run_command",
+                "preview": "pnpm test src/router.test.ts",
+                "input": {
+                  "command": "pnpm test src/router.test.ts"
+                },
+                "purpose": "לוודא שהנתב בוחר ספק לפי המשימה",
+                "reason": "Ask mode: every command is asked.",
+                "at": {
+                  "$ago": "1m"
+                }
+              }
+            ],
+            "session": {
+              "id": "lz1",
+              "mode": "ask",
+              "modelId": "qwen3-8b",
+              "status": "waiting",
+              "canUndo": false,
+              "grants": [],
+              "pendingApprovals": [
+                "r1"
+              ],
+              "pendingQuestions": [],
+              "queued": []
+            }
+          }
+        },
+        {
+          "url": "**/api/conversations/lz1/helpers",
+          "json": {
+            "runs": [],
+            "agents": []
+          }
+        },
+        {
+          "url": "**/api/conversations/lz1/events*",
+          "json": null
+        },
+        {
+          "url": "**/api/conversations/lz1/approvals/r1/match",
+          "json": {
+            "choices": [
+              "27",
+              "64",
+              "81"
+            ],
+            "pairDays": 30,
+            "required": true
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "wait": ".card.approval"
+        },
+        {
+          "top": ".card.approval"
+        }
+      ]
+    },
+    {
+      "id": "LazyChatApprovalEn",
+      "locale": "en",
+      "route": "#/c/lz2",
+      "height": {
+        "desktop": 1000,
+        "phone": 1500
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "title": "צ׳אט באנגלית: כרטיס האישור נטען רק כשצריך",
+      "titleEn": "Chat (English): the approval card loads only when needed",
+      "mocks": [
+        {
+          "url": "**/api/conversations/lz2",
+          "json": {
+            "id": "lz2",
+            "kind": "chat",
+            "title": "Tests before merge",
+            "modelId": "qwen3-8b",
+            "mode": "ask",
+            "projectId": null,
+            "messageCount": 3,
+            "createdAt": {
+              "$ago": "20m"
+            },
+            "updatedAt": {
+              "$ago": "1m"
+            },
+            "events": [
+              {
+                "seq": 1,
+                "type": "user",
+                "at": {
+                  "$ago": "6m"
+                },
+                "text": "Run the router tests and tell me"
+              },
+              {
+                "seq": 2,
+                "type": "assistant",
+                "turn": 1,
+                "at": {
+                  "$ago": "5m"
+                },
+                "text": "I am running the tests. I need your approval before the command."
+              },
+              {
+                "seq": 3,
+                "type": "approval_request",
+                "requestId": "r1",
+                "callId": "c1",
+                "name": "run_command",
+                "preview": "pnpm test src/router.test.ts",
+                "input": {
+                  "command": "pnpm test src/router.test.ts"
+                },
+                "purpose": "Check that the router picks a provider by the task",
+                "reason": "Ask mode: every command is asked.",
+                "at": {
+                  "$ago": "1m"
+                }
+              }
+            ],
+            "session": {
+              "id": "lz2",
+              "mode": "ask",
+              "modelId": "qwen3-8b",
+              "status": "waiting",
+              "canUndo": false,
+              "grants": [],
+              "pendingApprovals": [
+                "r1"
+              ],
+              "pendingQuestions": [],
+              "queued": []
+            }
+          }
+        },
+        {
+          "url": "**/api/conversations/lz2/helpers",
+          "json": {
+            "runs": [],
+            "agents": []
+          }
+        },
+        {
+          "url": "**/api/conversations/lz2/events*",
+          "json": null
+        },
+        {
+          "url": "**/api/conversations/lz2/approvals/r1/match",
+          "json": {
+            "choices": [
+              "27",
+              "64",
+              "81"
+            ],
+            "pairDays": 30,
+            "required": true
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "wait": ".card.approval"
+        },
+        {
+          "top": ".card.approval"
+        }
+      ]
+    }
+  ],
+  "group": "צ׳אט · Chat",
+  "mocks": [],
+  "now": "2026-12-25T06:11:00Z"
+}
