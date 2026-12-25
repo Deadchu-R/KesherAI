@@ -135,3 +135,82 @@ fn versions(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
         .collect::<Option<Vec<_>>>()?;
     Some(Response::ok(&Json::Obj(vec![number("currentVersion", app.current), ("versions".into(), Json::Arr(rows))])))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn manifest(text: &str) -> Json {
+        Json::parse(text).expect("test manifest is valid JSON")
+    }
+
+    #[test]
+    fn tier_known_names() {
+        assert_eq!(tier("sandboxed"), Some(0));
+        assert_eq!(tier("files"), Some(1));
+        assert_eq!(tier("network"), Some(2));
+        assert_eq!(tier("system"), Some(3));
+    }
+
+    #[test]
+    fn tier_unknown_name() {
+        assert_eq!(tier("admin"), None);
+        assert_eq!(tier(""), None);
+        assert_eq!(tier("Files"), None);
+    }
+
+    #[test]
+    fn tools_with_list() {
+        let m = manifest(r#"{"permission":"files","tools":[{"name":"read","permission":"files"},{"name":"net","permission":"network"}]}"#);
+        assert_eq!(tools(&m), Some(vec![("read", "files"), ("net", "network")]));
+    }
+
+    #[test]
+    fn tools_without_list() {
+        let m = manifest(r#"{"permission":"files"}"#);
+        assert_eq!(tools(&m), None);
+    }
+
+    #[test]
+    fn tools_missing_permission() {
+        let m = manifest(r#"{"tools":[{"name":"read"}]}"#);
+        assert_eq!(tools(&m), None);
+    }
+
+    #[test]
+    fn changes_app_permission_raised() {
+        let approved = manifest(r#"{"permission":"sandboxed","tools":[]}"#);
+        let next = manifest(r#"{"permission":"files","tools":[]}"#);
+        let out = changes(&approved, &next).expect("both manifests have a permission");
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].get("scope").and_then(Json::as_str), Some("app"));
+        assert_eq!(out[0].get("from").and_then(Json::as_str), Some("sandboxed"));
+        assert_eq!(out[0].get("to").and_then(Json::as_str), Some("files"));
+    }
+
+    #[test]
+    fn changes_tool_permission_raised() {
+        let approved = manifest(r#"{"permission":"files","tools":[{"name":"read","permission":"files"}]}"#);
+        let next = manifest(r#"{"permission":"files","tools":[{"name":"read","permission":"network"}]}"#);
+        let out = changes(&approved, &next).expect("both manifests have a permission");
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].get("scope").and_then(Json::as_str), Some("tool"));
+        assert_eq!(out[0].get("name").and_then(Json::as_str), Some("read"));
+        assert_eq!(out[0].get("from").and_then(Json::as_str), Some("files"));
+        assert_eq!(out[0].get("to").and_then(Json::as_str), Some("network"));
+    }
+
+    #[test]
+    fn changes_equal_manifests() {
+        let approved = manifest(r#"{"permission":"files","tools":[{"name":"read","permission":"files"}]}"#);
+        let next = manifest(r#"{"permission":"files","tools":[{"name":"read","permission":"files"}]}"#);
+        assert_eq!(changes(&approved, &next), Some(vec![]));
+    }
+
+    #[test]
+    fn number_writes_name_and_value() {
+        let (name, value) = number("currentVersion", 42);
+        assert_eq!(name, "currentVersion");
+        assert_eq!(value.as_f64(), Some(42.0));
+    }
+}
