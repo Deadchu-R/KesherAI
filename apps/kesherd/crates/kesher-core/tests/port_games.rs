@@ -1,5 +1,5 @@
 //! The game inspector's file list (K67) over loopback, on a hand-made project: what it lists and what is left to the
-//! app. The comparison with the TypeScript itself is packages/core/src/kesherd-port-games.test.ts.
+//! app. The expected rows follow `inspectableFiles` in packages/core/src/routes/game-inspector.ts.
 
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
