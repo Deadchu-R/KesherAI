@@ -192,3 +192,29 @@ fn build_scenes(dir: &Path, scenes: &mut BTreeSet<String>) -> Option<()> {
     }
     Some(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn utf16_units_for_hebrew_and_emoji() {
+        assert_eq!(utf16("\u{05D0}\u{05D1}"), vec![0x05D0, 0x05D1]);
+        assert_eq!(utf16("\u{1F600}"), vec![0xD83D, 0xDE00]);
+    }
+
+    #[test]
+    fn has_extension_ignores_case_and_needs_a_name() {
+        assert!(has_extension("Main.TSCN", ".tscn"));
+        assert!(has_extension(".tscn", ".tscn"));
+        assert!(!has_extension("main", ".tscn"));
+        assert!(!has_extension("tscn", ".tscn"));
+    }
+
+    #[test]
+    fn scenes_json_writes_an_array() {
+        assert_eq!(scenes_json(&[]).write(), "[]");
+        let two = vec!["res:/a.tscn".to_string(), "res:/b.tscn".to_string()];
+        assert_eq!(scenes_json(&two).write(), r#"["res:/a.tscn","res:/b.tscn"]"#);
+    }
+}
