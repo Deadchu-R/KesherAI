@@ -205,3 +205,101 @@ fn search(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     }
     Some(Response::ok(&Json::Obj(vec![("results".into(), Json::Arr(results))])))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn obj(text: &str) -> Json {
+        Json::parse(text).expect("test fixture is JSON")
+    }
+
+    #[test]
+    fn is_day_accepts_day_names() {
+        assert!(is_day("2026-12-25"));
+        assert!(is_day("0000-00-00"));
+        assert!(is_day("9999-99-99"));
+    }
+
+    #[test]
+    fn is_day_rejects_bad_formats() {
+        assert!(!is_day(""));
+        assert!(!is_day("2026-12-2"));
+        assert!(!is_day("2026-12-250"));
+        assert!(!is_day("2026/12/25"));
+        assert!(!is_day("2026-12-2x"));
+        assert!(!is_day("2026-1-25"));
+        assert!(!is_day("abcd-12-25"));
+        assert!(!is_day("2026-12-25 "));
+        assert!(!is_day("2026-12-25\n"));
+        assert!(!is_day("2026_12_25"));
+    }
+
+    #[test]
+    fn string_reads_a_present_string() {
+        let value = obj(r#"{"text":"hello"}"#);
+        assert_eq!(string(&value, "text"), Some("hello"));
+    }
+
+    #[test]
+    fn string_is_none_when_missing_or_wrong_type() {
+        let value = obj(r#"{"text":"hello","n":1,"b":true,"z":null,"a":[],"o":{}}"#);
+        assert_eq!(string(&value, "missing"), None);
+        assert_eq!(string(&value, "n"), None);
+        assert_eq!(string(&value, "b"), None);
+        assert_eq!(string(&value, "z"), None);
+        assert_eq!(string(&value, "a"), None);
+        assert_eq!(string(&value, "o"), None);
+        assert_eq!(string(&Json::text("not an object"), "text"), None);
+    }
+
+    #[test]
+    fn or_empty_falls_back_for_missing_and_null() {
+        let value = obj(r#"{"text":"hello","z":null}"#);
+        assert_eq!(or_empty(&value, "missing"), Some(""));
+        assert_eq!(or_empty(&value, "z"), Some(""));
+        assert_eq!(or_empty(&value, "text"), Some("hello"));
+        assert_eq!(or_empty(&Json::text("not an object"), "text"), Some(""));
+    }
+
+    #[test]
+    fn or_empty_is_none_for_wrong_type() {
+        let value = obj(r#"{"n":1,"b":true,"a":[],"o":{}}"#);
+        assert_eq!(or_empty(&value, "n"), None);
+        assert_eq!(or_empty(&value, "b"), None);
+        assert_eq!(or_empty(&value, "a"), None);
+        assert_eq!(or_empty(&value, "o"), None);
+    }
+
+    #[test]
+    fn or_empty_keeps_an_empty_string() {
+        let value = obj(r#"{"text":""}"#);
+        assert_eq!(or_empty(&value, "text"), Some(""));
+    }
+
+    #[test]
+    fn list_reads_a_present_array() {
+        let value = obj(r#"{"items":[1,2,3]}"#);
+        let items = list(&value, "items").expect("array");
+        assert_eq!(items.len(), 3);
+        assert_eq!(items[0].as_f64(), Some(1.0));
+    }
+
+    #[test]
+    fn list_is_none_when_missing_or_wrong_type() {
+        let value = obj(r#"{"text":"hello","n":1,"b":true,"z":null,"o":{}}"#);
+        assert_eq!(list(&value, "missing"), None);
+        assert_eq!(list(&value, "text"), None);
+        assert_eq!(list(&value, "n"), None);
+        assert_eq!(list(&value, "b"), None);
+        assert_eq!(list(&value, "z"), None);
+        assert_eq!(list(&value, "o"), None);
+        assert_eq!(list(&Json::text("not an object"), "items"), None);
+    }
+
+    #[test]
+    fn list_keeps_an_empty_array() {
+        let value = obj(r#"{"items":[]}"#);
+        assert_eq!(list(&value, "items").map(<[_]>::len), Some(0));
+    }
+}
