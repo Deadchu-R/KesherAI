@@ -147,7 +147,7 @@ test("claude: a task waits for Run, then runs on a claude/* branch with its step
     const st = await inbox.state(true);
     assert.deepEqual([st.claude?.installed, st.claude?.version, st.claude?.account, st.claude?.used, st.claude?.blocked], [true, "2.1.331", "subscription", 1, undefined]);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }
 });
 
@@ -164,7 +164,7 @@ test("claude: above the 5-hour or weekly threshold nothing starts until the rese
     assert.equal(st.claude?.blocked?.until, now + 3_600_000);
     assert.equal(f.runs.length, 0);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }
   const { root: r2, repo: repo2 } = await setup([id]);
   const g = fakeClaude();
@@ -176,7 +176,7 @@ test("claude: above the 5-hour or weekly threshold nothing starts until the rese
     assert.equal((await i2.task(id)).status, "done");
     assert.equal((await i2.state(true)).claude?.quota, undefined, "shown as unknown");
   } finally {
-    rmSync(r2, { recursive: true, force: true });
+    rmSync(r2, { recursive: true, force: true, maxRetries: 5 });
   }
 });
 
@@ -204,7 +204,7 @@ test("claude: a usage-limit message holds Claude Code: the held tasks go to Clau
     }
     assert.equal(f.runs.length, 1, "nothing else started on Claude Code");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }
 });
 
@@ -220,7 +220,7 @@ test("claude: a task locked to Claude Code stays while the quota guard holds it;
     await inbox.pumpClaude();
     assert.deepEqual([(await inbox.task(id)).runBy, (await inbox.task(id)).status], ["claude", "waiting"]);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }
   const { root: r2, repo: repo2 } = await setup([id]);
   const g = fakeClaude({ quota: { sevenDay: { usedPercentage: 40, resetsAt: now + 3_600_000 }, at: now } });
@@ -230,7 +230,7 @@ test("claude: a task locked to Claude Code stays while the quota guard holds it;
     await i2.pumpClaude();
     assert.equal((await i2.task(id)).runBy, "claude");
   } finally {
-    rmSync(r2, { recursive: true, force: true });
+    rmSync(r2, { recursive: true, force: true, maxRetries: 5 });
   }
 });
 
@@ -245,7 +245,7 @@ test("claude: an API-key login and a missing login are refused before anything s
       await assert.rejects(inbox.run(id, { here: true }), re);
       assert.equal(f.runs.length, 0);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 5 });
     }
   }
   const ids = ["c-20261124-06", "c-20261124-07"];
@@ -261,7 +261,7 @@ test("claude: an API-key login and a missing login are refused before anything s
     await inbox.idle();
     assert.equal(f.runs.length, 2);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }
 });
 
@@ -296,7 +296,7 @@ test("claude: a partial run stays on Claude Code and resumes from its -partial b
     assert.deepEqual(t.chain?.map((c) => `${c.by}:${c.status}`), ["claude:partial", "claude:partial"]);
     assert.match(t.chain?.[0]?.why ?? "", /stays on Claude Code/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }
 });
 
@@ -316,7 +316,7 @@ test("claude: with Run tap per task off, its tasks run by themselves, one at a t
     assert.deepEqual(await Promise.all(ids.map(async (x) => (await inbox.task(x)).status)), ["done", "done"]);
     assert.equal((await inbox.task(ids[0]!)).runAsk, undefined, "no ask when it runs by itself");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }
 });
 
@@ -331,7 +331,7 @@ test("claude: a task added for it starts at once, without waiting for the next l
     assert.equal(f.runs.length, 1, "started by the add itself: no sync, no pump call");
     assert.equal((await free.task(t.id)).runBy, "claude");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }
   const gated = await setup([]);
   const g = fakeClaude();
@@ -342,7 +342,7 @@ test("claude: a task added for it starts at once, without waiting for the next l
     assert.equal(g.runs.length, 0);
     assert.equal((await held.task(t.id)).status, "waiting");
   } finally {
-    rmSync(gated.root, { recursive: true, force: true });
+    rmSync(gated.root, { recursive: true, force: true, maxRetries: 5 });
   }
 });
 
@@ -365,7 +365,7 @@ test("claude: Claude Code keeps its own line: a task queued while another runs s
     assert.deepEqual(await Promise.all(ids.map(async (x) => (await inbox.task(x)).status)), ["done", "done"]);
     assert.equal(f.runs.length, 2);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }
 });
 
@@ -390,7 +390,7 @@ test("claude: a queued task is remembered over a restart and starts by itself (R
     assert.equal((await second.task(ids[1]!)).status, "waiting", "not queued: still waits for Run");
     assert.equal(after.runs.length, 1);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }
 });
 
@@ -421,7 +421,7 @@ test("claude: its line goes by category: a later 0a task runs before an earlier 
     assert.deepEqual([late16?.status, early0a?.status], ["done", "done"]);
     assert.ok((early0a?.startedAt ?? Infinity) <= (late16?.startedAt ?? 0), "the 0a task started first");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }
 });
 
@@ -452,7 +452,7 @@ test("claude: idle Claude Code pulls a task that has not started on another prov
       assert.ok(t.runAsk, "Run tap per task: it waits for the Run");
       assert.equal(f.runs.length, 0);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 5 });
     }
   }
 });
@@ -495,7 +495,7 @@ async function runCapped(id: string, claude: TaskInboxDeps["claude"], claudeSett
     await inbox.flushCommits();
     await inbox.idle();
     step(`${id}: removing the repository`);
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }
 }
 
@@ -545,7 +545,7 @@ test("claude: waiting tasks in Claude's own line do not make Claude Code count a
     assert.equal((await inbox.task(id)).status, "waiting");
     assert.equal(await inbox.claudeIdle(), true);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }
 });
 
@@ -575,7 +575,7 @@ test("claude: the owner changes a waiting task's paths, only inside the allowed 
     await inbox.idle();
     await inbox.flushCommits();
     await inbox.idle();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }
 });
 
@@ -592,6 +592,6 @@ test("claude: a task added for an idle Claude Code (an @mention) starts at once,
     await inbox.idle();
     await inbox.flushCommits();
     await inbox.idle();
-    rmSync(root, { recursive: true, force: true });
+    rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   }
 });
