@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseRubric, rubricMessages, OPEN_RUBRIC_PROMPT, rulesGrade, gradeMark, rubricLine, clampScore, RUBRIC_MAX_POINTS, type StudyLecture } from "./study.js";
+import { parseRubric, rubricMessages, OPEN_RUBRIC_PROMPT, RUBRIC_MAX_POINTS, type StudyLecture } from "./study.js";
+import { clampScore, gradeMark, rubricLine, rulesGrade, type OpenGrade } from "./study-grading.js";
 
 const lecture = { id: "l1", title: "Cells", date: "2026-01-01", text: "Mitochondria make ATP through cellular respiration. The nucleus stores DNA and controls the cell." } as StudyLecture;
 const question = { q: "What do mitochondria do?", options: [], answer: -1, explain: "Mitochondria produce ATP. They do it through cellular respiration.", lectureId: "l1" };
@@ -45,9 +46,13 @@ test("rubricMessages gives the rubric prompt, the question, the model answer and
   assert.match(String(user!.content), /Her answer: They make energy\./);
 });
 
-test("gradeMark and clampScore", () => {
-  assert.deepEqual([gradeMark(100), gradeMark(70), gradeMark(69), gradeMark(35), gradeMark(34), gradeMark(0)], [1, 1, 0.5, 0.5, 0, 0]);
-  assert.deepEqual([clampScore("x"), clampScore(NaN), clampScore(55.6), clampScore(null)], [0, 0, 56, 0]);
+test("gradeMark changes at 35 and 70 without rounding the score", () => {
+  assert.deepEqual([0, 34.9, 35, 69.9, 70, 100].map(gradeMark), [0, 0, 0.5, 0.5, 1, 1]);
+});
+
+test("clampScore rounds scores, clamps to 0 through 100, and defaults empty or invalid input to zero", () => {
+  assert.deepEqual([-1, 0, 55.4, "55.5", 99.5, 100, 101].map(clampScore), [0, 0, 55, 56, 100, 100, 100]);
+  assert.deepEqual(["", "x", NaN, Infinity, null, undefined].map(clampScore), [0, 0, 0, 0, 0, 0]);
 });
 
 test("rulesGrade: a full answer covers every point, labelled as rules", () => {
@@ -80,8 +85,30 @@ test("rulesGrade works in Hebrew with prefixes", () => {
 
 test("rulesGrade survives an empty model answer", () => {
   const g = rulesGrade({ question: { explain: "" }, text: "anything", he: false });
-  assert.equal(g.score, 0);
-  assert.equal(g.source, "rules");
+  assert.deepEqual(g, {
+    score: 0,
+    covered: [],
+    missing: [],
+    feedback: "The model answer has too few key words to check.",
+    source: "rules",
+  });
+});
+
+test("rulesGrade rounds one and two of three Hebrew points and handles a blank answer", () => {
+  const question = { explain: "הלב מזרים דם. הריאות קולטות חמצן. הכליות מסננות פסולת." };
+  const grade = (text: string) => rulesGrade({ question, text, he: true });
+  const empty = grade("  ");
+  assert.equal(empty.score, 0);
+  assert.deepEqual(empty.covered, []);
+  assert.deepEqual(empty.missing, ["הלב מזרים דם", "הריאות קולטות חמצן", "הכליות מסננות פסולת"]);
+
+  const partial = grade("הלב מזרים דם");
+  assert.equal(partial.score, 33);
+  assert.deepEqual(partial.covered, ["הלב מזרים דם"]);
+  assert.deepEqual(partial.missing, ["הריאות קולטות חמצן", "הכליות מסננות פסולת"]);
+  assert.match(partial.feedback, /^כיסית 1 מתוך 3 נקודות\./);
+  assert.equal(grade("הלב מזרים דם והריאות קולטות חמצן").score, 67);
+  assert.equal(grade(question.explain).score, 100);
 });
 
 test("rubricLine labels the rule check and not the model's", () => {
@@ -89,4 +116,13 @@ test("rubricLine labels the rule check and not the model's", () => {
   assert.match(rubricLine(rules, false), /Key-term check, no model/);
   assert.match(rubricLine(rules, true), /בלי מודל/);
   assert.doesNotMatch(rubricLine({ ...rules, source: "model" }, false), /no model/);
+});
+
+test("rubricLine formats each mark and omits empty feedback", () => {
+  const grade: OpenGrade = { score: 0, covered: [], missing: [], feedback: "", source: "model" };
+  const format = (score: number, he: boolean, feedback = "") =>
+    rubricLine({ ...grade, score, feedback }, he);
+  assert.equal(format(0, false), "✗ Not quite (0/100).");
+  assert.equal(format(50, true, "כדאי להרחיב."), "◐ נכון בחלקו (50/100). כדאי להרחיב.");
+  assert.equal(format(100, true), "✓ נכון (100/100).");
 });
