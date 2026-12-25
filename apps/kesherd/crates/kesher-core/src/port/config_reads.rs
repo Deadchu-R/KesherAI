@@ -39,6 +39,7 @@ pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/privacy", handle: |_, host| read(host, PRIVACY) },
     Route { method: "GET", pattern: "/api/own-network", handle: |_, host| read(host, OWN_NETWORK) },
     Route { method: "GET", pattern: "/api/user", handle: |_, host| user(host).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/figma", handle: |_, host| figma(host).unwrap_or_else(Response::declined) },
 ];
 
 /// The setting, or its default; `None` for another shape.
@@ -72,6 +73,24 @@ fn user(host: &dyn Host) -> Option<Response> {
     shaped(&value, &[("name", Kind::Text, false), ("address", Kind::OneOf(&["f", "m", "p"]), false)]).then(|| Response::ok(&value))
 }
 
+/// `GET /api/figma`: whether a token is saved (K75), never the token itself.
+fn figma(host: &dyn Host) -> Option<Response> {
+    connected(&settings(host)?)
+}
+
+fn connected(all: &Json) -> Option<Response> {
+    let token = match all.get("figma") {
+        None => None,
+        Some(section @ Json::Obj(_)) => section.get("token"),
+        Some(_) => return None,
+    };
+    let saved = match token {
+        None => false,
+        Some(token) => !token.as_str()?.is_empty(),
+    };
+    Some(Response::ok(&object(vec![("connected", Json::Bool(saved))])))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,5 +105,15 @@ mod tests {
         assert_eq!(body(PRIVACY).as_deref(), Some(r#"{"mode":"ask","neverSend":["a"]}"#));
         assert!(body(PARTS).is_none() && body(IDEAS).is_none(), "a missing setting has the app's default");
         assert!(answer(&Json::parse(r#"{"privacy":"SECRET"}"#).unwrap(), OWN_NETWORK).is_none());
+    }
+
+    #[test]
+    fn figma_says_connected_without_the_token() {
+        let said = |config: &str| connected(&Json::parse(config).unwrap()).map(|r| r.body);
+        assert_eq!(said(r#"{"figma":{"token":"SECRET-TOKEN"}}"#).as_deref(), Some(r#"{"connected":true}"#));
+        for none in ["{}", r#"{"figma":{}}"#, r#"{"figma":{"token":""}}"#] {
+            assert_eq!(said(none).as_deref(), Some(r#"{"connected":false}"#), "{none}");
+        }
+        assert!(said(r#"{"figma":{"token":5}}"#).is_none() && said(r#"{"figma":"SECRET"}"#).is_none());
     }
 }

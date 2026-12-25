@@ -14,11 +14,13 @@ const WAIT_SECONDS = 1;
 /** A kesherd that does not answer this many follows in a row is given up on. */
 const LOST_FOLLOWS = 5;
 
-interface RunAnswer<T> {
+/** What a follow of a run answers: its state, how far it is, and the kind's own result. */
+export interface RunAnswer<T> {
   state?: string;
   folders?: number;
   bytes?: number;
   files?: T;
+  split?: T;
 }
 
 async function ask<T>(s: Services, path: string, body?: unknown): Promise<T | undefined> {
@@ -30,8 +32,16 @@ async function ask<T>(s: Services, path: string, body?: unknown): Promise<T | un
   }
 }
 
-/** Starts a run and follows it to its end; `"refused"` when none was started. */
-async function run<T>(s: Services, body: Record<string, unknown>, at: (a: RunAnswer<T>) => void, signal?: AbortSignal): Promise<RunAnswer<T> | "refused" | "lost"> {
+/**
+ * Starts a run and follows it to its end.
+ *
+ * @param s - The services.
+ * @param body - The run's kind and names.
+ * @param at - Told each state of the run.
+ * @param signal - Cancels the run.
+ * @returns The run at its end; `"refused"` when none was started, `"lost"` when kesherd stopped answering.
+ */
+export async function followRun<T>(s: Services, body: Record<string, unknown>, at: (a: RunAnswer<T>) => void, signal?: AbortSignal): Promise<RunAnswer<T> | "refused" | "lost"> {
   const id = (await ask<{ run?: unknown }>(s, "/v1/runs", body))?.run;
   if (typeof id !== "number") return "refused";
   let lost = 0;
@@ -61,7 +71,7 @@ async function run<T>(s: Services, body: Record<string, unknown>, at: (a: RunAns
  */
 export async function deleteInKesherd(s: Services, path: string): Promise<{ freed: number; files: number } | undefined> {
   if (s.config?.kesherd?.enabled !== true) return undefined;
-  const end = await run<{ freed: number; files: number }>(s, { kind: "models-delete", path }, () => undefined);
+  const end = await followRun<{ freed: number; files: number }>(s, { kind: "models-delete", path }, () => undefined);
   return typeof end === "object" && end.state === "done" ? end.files : undefined;
 }
 
@@ -77,7 +87,7 @@ export class KesherdModelsMove extends ModelsMove {
     const list = await filesUnder(from);
     this.st.files = list.length;
     this.st.bytes = list.reduce((n, f) => n + f.size, 0);
-    const end = await run<{ kept?: string[] }>(s, { kind: "models-move", from }, (a) => {
+    const end = await followRun<{ kept?: string[] }>(s, { kind: "models-move", from }, (a) => {
       this.st.done = a.folders ?? this.st.done;
       this.st.bytesDone = a.bytes ?? this.st.bytesDone;
     }, signal);

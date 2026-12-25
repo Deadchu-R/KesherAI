@@ -134,7 +134,7 @@ export async function partsRoutes(app: FastifyInstance, s: KesherServices): Prom
 
   // ---------- Figma → the look (Settings → Appearance) ----------
   /** Whether a Figma token is saved (never the token itself). */
-  app.get("/api/figma", async () => ({ connected: !!s.config.figma.token }));
+  app.get("/api/figma", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/figma", reply), reply, () => ({ connected: !!s.config.figma.token })));
   /** Saves (or with an empty token removes) the user's Figma personal access token. Only on this computer. */
   app.put<{ Body: { token?: unknown } }>("/api/figma", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Connect Figma on the computer that runs KesherAI." });

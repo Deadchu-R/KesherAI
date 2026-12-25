@@ -174,7 +174,7 @@ fn every_run_kind_refuses_what_is_not_allowed() {
 #[test]
 fn the_voice_runs_are_listed_and_the_setup_is_declined() {
     let s = Setup::new("voice");
-    for kind in ["whisper", "voice-say", "system-voice", "chat-train"] {
+    for kind in ["whisper", "voice-say", "system-voice", "chat-train", "part-seg"] {
         assert!(s.permits("POST", "/v1/runs", &[], &format!("{{\"kind\":\"{kind}\"}}")), "{kind}");
     }
     for body in [r#"{"kind":"voice-install"}"#, r#"{"kind":"voice-install","engine":"f5","nvidia":true}"#] {

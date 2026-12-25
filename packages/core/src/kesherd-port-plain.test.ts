@@ -100,6 +100,7 @@ const CASES: Case[] = [
   ...["busy", "concurrency", "limit", "parts", "verify-auto", "notify"].map((name): Case => ["GET", `/api/downloads/${name}`, undefined, true]),
   ["GET", "/api/ideas/audio-settings", undefined, true],
   ["GET", "/api/user", undefined, true],
+  ["GET", "/api/figma", undefined, true],
   ["GET", "/api/privacy", undefined, true],
   ["GET", "/api/own-network", undefined, true],
   ["GET", "/api/travel/places", undefined, true],

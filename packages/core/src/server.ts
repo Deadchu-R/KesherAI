@@ -83,6 +83,7 @@ import { VoiceCloner } from "./voice-clone.js";
 import { voiceCloneRoutes } from "./routes/voice-clone.js";
 import { PartSegmenter } from "./part-seg.js";
 import { partSegRoutes } from "./routes/part-seg.js";
+import { partSegInKesherd } from "./kesherd-part-seg.js";
 import { BgRemover } from "./bg-remove.js";
 import { bgRemoveRoutes } from "./routes/bg-remove.js";
 import { localCall } from "./local-call.js";
@@ -2042,7 +2043,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   };
   await voiceCloneRoutes(app, voiceCloner, services.assets);
   // Splitting a 3D model into parts by meaning: P3-SAM in its own Python (part-seg.ts), set up when she asks for it.
-  await partSegRoutes(app, new PartSegmenter(join(paths.engines, "p3sam"), uvPath, freeGpu));
+  await partSegRoutes(app, new PartSegmenter(join(paths.engines, "p3sam"), uvPath, freeGpu, partSegInKesherd(services)));
   // Removing a picture's background (the image editor): rembg + BiRefNet in its own Python (bg-remove.ts).
   const bgRemover = new BgRemover(join(paths.engines, "rembg"), uvPath, freeGpu);
   await bgRemoveRoutes(app, bgRemover);

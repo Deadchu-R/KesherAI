@@ -276,6 +276,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/privacy", &[]),
     ("GET", "/api/own-network", &[]),
     ("GET", "/api/user", &[]),
+    ("GET", "/api/figma", &[]),
     ("GET", "/api/travel/places", &[]),
     ("PUT", "/api/downloads/busy", &[]),
     ("PUT", "/api/downloads/concurrency", &[]),
@@ -323,6 +324,8 @@ const RUNS: &[(&str, &[&str])] = &[
     ("system-voice", &[]),
     // Names a dataset and a result, never a path (`train_runs`).
     ("chat-train", &[]),
+    // Names a work folder of the parts engine, never a path (`part_seg`).
+    ("part-seg", &[]),
 ];
 
 /// Folder names that hold keys, passwords or a browser's profile.
