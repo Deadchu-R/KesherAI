@@ -346,6 +346,25 @@ export function importedSource(imported: ImportedRule[], e: DiskEnv): RuleSource
 /** Where the imported list is kept (inside the data folder). */
 export const rulesFileOf = (dataRoot: string) => join(dataRoot, "disk-imported-rules.json");
 
+/** The imported list as it is kept in {@link rulesFileOf}. */
+export interface ImportedFile {
+  at: string;
+  name: string;
+  total: number;
+  rules: ImportedRule[];
+  skipped: ImportSkip[];
+}
+
+/**
+ * What the page lists of the imported rules. kesherd makes the same from the file (`port/disk_rules.rs`); change both.
+ *
+ * @param f - The kept list, or `null` when none is imported.
+ * @returns The answer of `GET /api/pc-health/disk/rules`.
+ */
+export function importedRulesView(f: ImportedFile | null) {
+  return f ? { imported: true, at: f.at, name: f.name, total: f.total, count: f.rules.length, skipped: f.skipped.length, skippedList: f.skipped.slice(0, 50), rules: f.rules.slice(0, 100).map((r) => ({ id: r.id, name: r.name, source: r.source, targets: r.targets.length })), maxBytes: MAX_RULES_BYTES } : { imported: false, maxBytes: MAX_RULES_BYTES };
+}
+
 /** Reads the saved list as a matcher, for callers outside the routes (the chat tools); `undefined` when none is imported. */
 export async function loadImportedSource(dataRoot: string, e: DiskEnv): Promise<RuleSource | undefined> {
   try {

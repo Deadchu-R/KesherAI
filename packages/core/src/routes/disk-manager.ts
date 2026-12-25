@@ -10,7 +10,7 @@ import { growthFromKesherd } from "../kesherd-disk-growth.js";
 import { diskEnv, guardPath, GUARD_TEXT, MIN_REC_BYTES, recommend, riskOf, type DiskRec } from "../disk-rules.js";
 import { envForDrive, listDrives, pickDrive, type DriveInfo } from "../disk-drives.js";
 import { checkDevArtifacts, fsProbe, type Withheld } from "../disk-dev-projects.js";
-import { importedSource, MAX_RULES_BYTES, rulesFileOf, parseRulesFile, type ImportedRule, type ImportSkip } from "../disk-import-rules.js";
+import { importedRulesView, importedSource, MAX_RULES_BYTES, rulesFileOf, parseRulesFile, type ImportedFile } from "../disk-import-rules.js";
 import type { DupeProgress, DupeResult } from "../disk-dupes.js";
 import { hardlinkCopies } from "../disk-hardlink.js";
 import { explainFolder, folderProfile, type FolderExplanation, type FolderProfile } from "../disk-explain.js";
@@ -58,13 +58,6 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
   app.addHook("onClose", async () => void (await snaps)?.close());
 
   // Imported rule lists (disk-import-rules.ts): kept as templates in one file, matched through a prebuilt lookup.
-  interface ImportedFile {
-    at: string;
-    name: string;
-    total: number;
-    rules: ImportedRule[];
-    skipped: ImportSkip[];
-  }
   const rulesFile = rulesFileOf(s.paths.root);
   let imported: ImportedFile | null | undefined;
   let importedSrc: ReturnType<typeof importedSource> | undefined;
@@ -219,11 +212,8 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
   });
 
   // Imported rule lists (winapp2.ini / CleanerML): text in, declarative rules out, never run; see disk-import-rules.ts.
-  const rulesView = async () => {
-    const f = await loadImported();
-    return f ? { imported: true, at: f.at, name: f.name, total: f.total, count: f.rules.length, skipped: f.skipped.length, skippedList: f.skipped.slice(0, 50), rules: f.rules.slice(0, 100).map((r) => ({ id: r.id, name: r.name, source: r.source, targets: r.targets.length })), maxBytes: MAX_RULES_BYTES } : { imported: false, maxBytes: MAX_RULES_BYTES };
-  };
-  app.get("/api/pc-health/disk/rules", async () => rulesView());
+  const rulesView = async () => importedRulesView(await loadImported());
+  app.get("/api/pc-health/disk/rules", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/pc-health/disk/rules", reply), reply, rulesView));
   app.post<{ Body: { text?: unknown; name?: unknown } }>("/api/pc-health/disk/rules", { bodyLimit: MAX_RULES_BYTES + 4096 }, async (req, reply) => {
     const text = typeof req.body?.text === "string" ? req.body.text : "";
     if (!text) return reply.code(400).send({ error: "Send the file's text." });
