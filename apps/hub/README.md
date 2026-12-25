@@ -21,6 +21,8 @@ Design and reasons: `docs/RESEARCH_LOG.md`, entry "Kesher Cloud hub" (with its a
 - **Never:** task text, results, files, chat, passwords or tokens in plain form. Messages are sealed on the sending
   device to the receiving device's key. The one exception is a task you send to **Claude cloud**: the hub opens that
   one message in memory to start the scheduled task, and stores nothing of it.
+- **Provider keys** (off unless you set `HUB_KEYS_SECRET`): a model request sent through a saved key is read by the
+  hub in memory and forwarded; the keys are kept encrypted (docs/design/hub-provider-keys.md).
 
 ## Set it up (dashboard only, no command line)
 
@@ -62,6 +64,7 @@ the phone's browser" (`?kesher-external=1`, which the app opens in the browser).
 | `CLAUDE_TRIGGER_ID` | The scheduled task's trigger id (step 5). | For the Claude path |
 | `CLAUDE_FIRE_TOKEN` | The scheduled task's API token (step 5). | For the Claude path |
 | `HUB_PRIVATE_KEY` | Optional: unset, the hub makes its own key on first start and keeps it in its storage. Set (a P-256 private key as JWK, **Secret**), device tokens (`kh2_…`) and socket tickets are checked from it without any storage read, so paired devices still connect on a day Cloudflare refuses storage. | No |
+| `HUB_KEYS_SECRET` | Optional, off when unset: 32 or more random characters, type **Secret**. Lets the hub keep provider API keys for your devices (docs/design/hub-provider-keys.md). | No |
 | `HUB_DISABLED` | Set to `1` to switch the whole hub off at once (kill switch outside the hub). | No |
 | `VAPID_PUBLIC_KEY` | Notifications (step 7): the public key. Type **Text** is fine (it is public). | For notifications |
 | `VAPID_PRIVATE_KEY` | Notifications (step 7): the private key. **Secret**, never in a file or in git. | For notifications |

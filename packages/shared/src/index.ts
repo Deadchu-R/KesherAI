@@ -173,6 +173,7 @@ export * from "./voice-handoff.js";
 export * from "./voice-stream.js";
 export * from "./training-risk.js";
 export * from "./leak-guard.js";
+export * from "./hub-provider-route.js";
 export * from "./scope-guard.js";
 export * from "./evidence-redact.js";
 export * from "./file-card.js";

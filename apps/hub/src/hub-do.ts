@@ -14,6 +14,8 @@
  *   Socket: `GET /ws/device?ticket=…`.
  * - Signed-in owner (session cookie + same Origin for changes): `GET /api/state`, `POST /api/signout`,
  *   `POST /api/pair/check`, `POST /api/pair/approve`, `POST /api/devices/:id/revoke`, `POST /api/kill`.
+ * - Provider keys (provider-proxy.ts; 404 without `HUB_KEYS_SECRET`): a device posts to `/api/provider/<id>/…`; the
+ *   owner reads and sets `/api/provider-keys` and `/api/provider-keys/device`.
  * - The Claude connector (connector.ts): `/.well-known/oauth-*`, `/oauth/*`, `/mcp`; and, signed in,
  *   `POST /api/oauth/check`, `POST /api/oauth/decide`, `POST /api/connections/:id/revoke`.
  * - Device token (Bearer), read-only: `GET /api/diag`, the in-memory diagnostics ring (diag.ts; rate limited, never writes).
@@ -24,7 +26,7 @@
  * SQLite), so a hub that wakes without storage still knows who is on. A call that must keep something answers 503 with
  * `{error: "hub-storage-limit"}` (or `"hub-storage-error"`) instead of a bare 500; socket frames are dropped quietly.
  */
-import { cleanDeviceKind, cleanOptIn, type HubFrame } from "../../../packages/shared/src/hub.js";
+import { cleanDeviceKind, cleanOptIn, HUB_FORWARDED_HEADER, type HubFrame } from "../../../packages/shared/src/hub.js";
 import { CachedStore } from "./cached-store.js";
 import { fireClaudeTask } from "./claude-cloud.js";
 import type { TraceLookup } from "./gemini-trace.js";
@@ -34,6 +36,7 @@ import { DiagRing, diagPath } from "./diag.js";
 import { googleKeys, verifyGoogleIdToken } from "./google.js";
 import { bearer, cookie, json, readJson, sameOrigin, SESSION_COOKIE, sessionCookie } from "./http.js";
 import { Hub, isHubError, type DeviceSockets } from "./hub.js";
+import { ProviderProxy } from "./provider-proxy.js";
 import { LIMITS } from "./rate-limit.js";
 import { SqlStore } from "./sql-store.js";
 import { guardStore, secondsToUtcMidnight, storageCode } from "./storage-guard.js";
@@ -99,6 +102,7 @@ export class HubObject {
   private readonly diag = new DiagRing();
   /** Rows read and written today, per store call (memory only; in `GET /api/diag`). */
   private readonly usage = new UsageMeter();
+  private readonly providers: ProviderProxy;
 
   /**
    * @param ctx - The object's state.
@@ -120,6 +124,7 @@ export class HubObject {
       fireClaude: (text, trigger) => fireClaudeTask(text, trigger),
       warn: (message) => this.diag.add({ kind: "storage", where: "bookkeeping", message }),
     });
+    this.providers = new ProviderProxy({ store, secret: env.HUB_KEYS_SECRET, deviceForToken: (t) => this.hub.deviceForToken(t), paused: () => this.hub.paused, fetch: (input, init) => fetch(input, init) });
     // Pings are answered without waking the object (free while it hibernates).
     const { WebSocketRequestResponsePair } = cfGlobals();
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair('{"t":"ping"}', '{"t":"pong"}'));
@@ -137,7 +142,8 @@ export class HubObject {
     try {
       const res = await this.route(req);
       // Every answer that is not a success is kept with its reason (the socket upgrade's 101 is a success).
-      if (res.status !== 101 && (res.status < 200 || res.status >= 300)) {
+      // A provider's own error is not the hub's, and may quote the request: not kept.
+      if (res.status !== 101 && (res.status < 200 || res.status >= 300) && !res.headers.has(HUB_FORWARDED_HEADER)) {
         const body = (await res.clone().json().catch(() => undefined)) as { error?: unknown; message?: unknown } | undefined;
         this.diag.add({ kind: "http", where: "http", method: req.method, path, status: res.status, ...(typeof body?.error === "string" ? { code: body.error } : {}), ...(typeof body?.message === "string" ? { message: body.message } : {}), ms: Date.now() - t0 });
       }
@@ -251,6 +257,8 @@ export class HubObject {
     if (req.method === "POST" && path === "/api/push/unsubscribe") return answer(await this.hub.pushUnsubscribe(bearer(req)));
     if (req.method === "GET" && path === "/api/agents") return answer(await this.hub.agentsSince(bearer(req), url.searchParams.get("since")));
 
+    if (req.method === "POST" && path.startsWith("/api/provider/")) return this.providers.forward(req, bearer(req));
+
     if (req.method === "POST" && path === "/api/signin") {
       if (!sameOrigin(req)) return json({ error: "Not allowed." }, 403);
       const body = await readJson(req);
@@ -263,6 +271,7 @@ export class HubObject {
     const session = cookie(req, SESSION_COOKIE);
     if (!(await this.hub.checkSession(session))) return json({ error: "Sign in first." }, 401);
     if (req.method === "GET" && path === "/api/state") return json(await this.hub.state());
+    if (req.method === "GET" && path === "/api/provider-keys") return this.providers.list();
     if (req.method !== "POST") return json({ error: "Not found." }, 404);
     if (!sameOrigin(req)) return json({ error: "Not allowed." }, 403);
     const body = (await readJson(req)) ?? {};
@@ -277,7 +286,13 @@ export class HubObject {
     const conn = path === "/api/oauth/decide" ? await this.hub.geminiTrace.around(req, this.traceLookup, async () => (await connectorOwnerRoute(path, body, this.hub, url.origin))!, body) : await connectorOwnerRoute(path, body, this.hub, url.origin);
     if (conn) return conn;
     const revoke = /^\/api\/devices\/([\w-]{1,64})\/revoke$/.exec(path);
-    if (revoke) return this.hub.revoke(revoke[1]!) ? json({ ok: true }) : json({ error: "No such device." }, 404);
+    if (revoke) {
+      if (!this.hub.revoke(revoke[1]!)) return json({ error: "No such device." }, 404);
+      this.providers.forget(revoke[1]!);
+      return json({ ok: true });
+    }
+    if (path === "/api/provider-keys") return this.providers.setKey(body);
+    if (path === "/api/provider-keys/device") return this.providers.setDevice(body);
     if (path === "/api/kill") {
       switch (body.what) {
         case "pause":
@@ -296,6 +311,7 @@ export class HubObject {
           break;
         case "everything":
           this.hub.killAll();
+          this.providers.wipe();
           return json({ ok: true }, 200, { "set-cookie": sessionCookie(undefined) });
         default:
           return json({ error: "Which switch?" }, 400);
