@@ -325,7 +325,14 @@ function Home() {
           />
         </div>
       </form>
-      {!wide ? homeSections.map(section) : (
+      {!wide ? (
+        <>
+          <Suspense fallback={null}>
+            <HomeLive narrow />
+          </Suspense>
+          {homeSections.map(section)}
+        </>
+      ) : (
         <>
           {ideasFirst && section("ideas")}
           <Suspense fallback={null}>

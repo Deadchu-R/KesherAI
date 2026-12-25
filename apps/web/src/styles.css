@@ -404,6 +404,9 @@ button.on { border-color: var(--accent); }
 .home-wide .box-bar .chip.on, .home-wide .box-bar .model-chip.on { border-color: var(--accent); }
 .home-wide .box-bar .chip.mic.recording { background: #3a1d1d; border-color: #7a3434; color: #ffb4b4; }
 .home-wide .box-bar .send { width: auto; min-width: 72px; height: 44px; padding: 0 var(--sp-4); font-size: var(--fs-3); }
+.home > .home-narrow { width: min(720px, 100%); grid-template-columns: minmax(0, 1fr); }
+.home-cols .hm-card a.hm-event { display: flex; min-height: 44px; flex-wrap: nowrap; }
+.hm-time { flex: none; min-width: 48px; font-size: var(--fs-2); color: var(--text-2); font-variant-numeric: tabular-nums; }
 .home-bar { appearance: none; width: 100%; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: var(--raised); }
 .home-bar::-webkit-progress-bar { background: var(--raised); }
 .home-bar::-webkit-progress-value { background: var(--accent); }
