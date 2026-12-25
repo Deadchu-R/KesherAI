@@ -1,9 +1,13 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, withToken } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { askConfirm } from "../ui/askText";
 import { dHash, hamming } from "../image-hash";
+import { useRowWindow } from "../list-window";
+import { ShowMoreRows } from "../ShowMoreRows";
+import { filterBankRows, groupBankRows } from "./bank-rows";
+import { useScrollRows } from "./scroll-rows";
 import "./bank-page.page.css";
 
 const ModelViewer = lazy(() => import("../ModelViewer"));
@@ -13,6 +17,30 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 export interface BankItem { id: string; kind: Kind; name: string; size: number; createdAt: string; chat?: { id: string; title: string }; prompt?: string; model?: string }
 type Kind = "image" | "video" | "audio" | "model";
 interface Group { hash: string; items: string[]; bytes: number; looks?: boolean }
+
+/**
+ * Renders a batch of media cards in their existing groups, extending it as the user scrolls.
+ *
+ * @param props.items - Every card in the current view, in display order.
+ * @param props.groupOf - Group for each card.
+ * @param props.renderGroup - Renders a group heading and the current cards.
+ * @param props.resetKey - Changes when the search or filters change.
+ */
+export function BankRows<T, G>({ items, groupOf, renderGroup, resetKey }: {
+  items: readonly T[];
+  groupOf: (item: T) => G;
+  renderGroup: (group: G, rows: T[]) => ReactNode;
+  resetKey?: string;
+}) {
+  const { rows, hidden, more } = useRowWindow(items, { resetKey });
+  const { marker, showMore } = useScrollRows(hidden, more, ".bank-card");
+  return (
+    <>
+      {groupBankRows(rows, groupOf).map(([group, cards]) => renderGroup(group, cards))}
+      <div ref={marker} hidden={!hidden}><ShowMoreRows hidden={hidden} onMore={showMore} /></div>
+    </>
+  );
+}
 
 const KINDS: Array<[Kind, string, string, string]> = [["image", "🖼", "תמונות", "Pictures"], ["video", "🎬", "וידאו", "Video"], ["audio", "🎵", "סאונד", "Sound"], ["model", "🧊", "3D", "3D"]];
 const icon = (k: Kind) => KINDS.find((x) => x[0] === k)![1];
@@ -87,22 +115,11 @@ export function BankPage() {
   useEffect(() => void api<Array<{ id: string; title: string; kind: string }>>("/api/conversations").then((r) => setChats(r.filter((c) => c.kind !== "code").slice(0, 40)), () => undefined), []);
 
   const byId = useMemo(() => new Map((items ?? []).map((i) => [i.id, i])), [items]);
-  const shown = useMemo(() => {
-    const words = q.trim().toLowerCase();
-    const before = age ? Date.now() - age * 86_400_000 : Infinity;
-    const list = (items ?? []).filter((i) => (!kind || i.kind === kind) && (!age || Date.parse(i.createdAt) < before) && (!words || `${i.name} ${i.prompt ?? ""} ${i.chat?.title ?? ""}`.toLowerCase().includes(words)));
-    return order === "big" ? [...list].sort((a, b) => b.size - a.size) : list;
-  }, [items, kind, q, order, age]);
-  const days = useMemo(() => {
-    const out: Array<[string, BankItem[]]> = [];
-    if (order === "big") return shown.length ? [[L("הכי גדולים קודם", "Biggest first"), shown] as [string, BankItem[]]] : [];
-    for (const it of shown) {
-      const d = dayOf(it.createdAt);
-      if (out.at(-1)?.[0] === d) out.at(-1)![1].push(it);
-      else out.push([d, [it]]);
-    }
-    return out;
-  }, [shown, order]);
+  const shown = useMemo(() => filterBankRows(items ?? [], q, kind, age, order), [items, kind, q, order, age]);
+  const duplicateRows = useMemo(() => (dups ?? []).flatMap((group) => group.items.flatMap((id, index) => {
+    const item = byId.get(id);
+    return item ? [{ group, item, kept: index === 0 }] : [];
+  })), [dups, byId]);
   const total = (items ?? []).reduce((t, i) => t + i.size, 0);
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
@@ -227,20 +244,31 @@ export function BankPage() {
               <button type="button" className="danger" onClick={() => void remove(dups.flatMap((g) => g.items.slice(1)))}>{L("🗑 מחק עותקים (הישן נשמר)", "🗑 Delete copies (oldest kept)")}</button>
             </div>
           )}
-          {dups.map((g) => (
-            <section key={g.hash} className="card bank-group">
-              <b>{g.looks ? L("נראות אותו דבר", "Look the same") : L("אותו קובץ בדיוק", "The same file")}</b> <span className="muted">· {g.items.length} · {size(g.bytes)}</span>
-              <div className="bank-grid">{g.items.map((id, i) => { const it = byId.get(id); return it ? card(it, i === 0 ? L("✔ נשמר (הכי ישן)", "✔ Kept (oldest)") : L("עותק", "Copy")) : null; })}</div>
-            </section>
-          ))}
+          <BankRows
+            items={duplicateRows}
+            groupOf={(row) => row.group}
+            renderGroup={(g, rows) => (
+              <section key={g.hash} className="card bank-group">
+                <b>{g.looks ? L("נראות אותו דבר", "Look the same") : L("אותו קובץ בדיוק", "The same file")}</b> <span className="muted">· {g.items.length} · {size(g.bytes)}</span>
+                <div className="bank-grid">{rows.map(({ item, kept }) => card(item, kept ? L("✔ נשמר (הכי ישן)", "✔ Kept (oldest)") : L("עותק", "Copy")))}</div>
+              </section>
+            )}
+          />
         </div>
       )}
-      {!dups && days.map(([d, list]) => (
-        <section key={d}>
-          <h3 className="bank-day">{d}</h3>
-          <div className="bank-grid">{list.map((it) => card(it))}</div>
-        </section>
-      ))}
+      {!dups && (
+        <BankRows
+          items={shown}
+          resetKey={JSON.stringify([q, kind, order, age])}
+          groupOf={(it) => order === "big" ? L("הכי גדולים קודם", "Biggest first") : dayOf(it.createdAt)}
+          renderGroup={(day, rows) => (
+            <section key={day}>
+              <h3 className="bank-day">{day}</h3>
+              <div className="bank-grid">{rows.map((it) => card(it))}</div>
+            </section>
+          )}
+        />
+      )}
       {sel.size > 0 && (
         <div className="bank-bar" role="toolbar">
           <b>{L(`${sel.size} נבחרו`, `${sel.size} selected`)}</b>
