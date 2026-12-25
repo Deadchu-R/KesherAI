@@ -5253,3 +5253,59 @@ details.tinbox-timeleft > summary { cursor: pointer; display: block; }
   .card { border-radius: calc(14px * var(--r-scale, 1)); }
   :root:not([data-light="1"]) .pill:not(.claimed, .blocked) { background: var(--raised); border-color: transparent; }
 }
+
+/* ---------- The redesign on wide screens: side menu and ☰ (boards DesktopRedesignNav / More). Narrow ones are unchanged. ---------- */
+.side-state { display: none; }
+@media (min-width: 761px) {
+  .app:not(.sidebar-hidden) .appbar-start { flex-basis: max(264px, var(--side-w, 264px)); background: var(--panel); border-inline-end: 1px solid var(--border); }
+  .sidebar { background: var(--panel); padding: var(--sp-3) 10px; gap: var(--sp-1); }
+  .sidebar .sidebar-actions { gap: var(--sp-1); padding: 0; }
+  .sidebar .nav-link { display: flex; align-items: center; gap: 10px; flex: none; min-height: 32px; padding: var(--sp-1) 10px; border-radius: calc(9px * var(--r-scale, 1)); }
+  .sidebar .nav-link[aria-current="page"] { background: var(--accent-soft); padding-inline-start: 10px; }
+  .sidebar .nav-link[aria-current="page"]::before, .sidebar .nav-link[aria-current="page"]::after { content: none; }
+  .sidebar .nav-link .nav-ico, .sidebar .nav-link .plus { margin: 0; flex: none; }
+  .sidebar .nav-link.new-chat { order: -1; justify-content: center; min-height: 44px; margin-bottom: var(--sp-1); border-radius: calc(10px * var(--r-scale, 1)); background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .sidebar .nav-link.new-chat .plus { background: transparent; color: inherit; width: auto; }
+  .sidebar .nav-link.new-chat .glyph { color: inherit; }
+  .sidebar .nav-pins { flex: none; margin: 0; padding: var(--sp-1); border: 0; border-inline-start: 4px solid var(--accent); border-radius: calc(14px * var(--r-scale, 1)); background: var(--raised); }
+  .sidebar .nav-pin.cat-coded { border-inline-start: 0; }
+  .sidebar .conv-search { position: relative; padding: 6px 0; }
+  .sidebar .conv-search::before { content: "⌕"; position: absolute; top: 14px; inset-inline-start: 10px; color: var(--muted); pointer-events: none; }
+  .sidebar .conv-search input { height: 36px; padding-inline-start: 30px; background: var(--bg); border: 1px solid var(--border-strong); }
+  .sidebar .section-head { padding: var(--sp-2) 10px 2px; font-size: 12px; font-weight: 500; }
+  .sidebar .sidebar-foot { gap: var(--sp-2); padding: var(--sp-2) 0 0; border-top: 1px solid var(--border); }
+  .sidebar .foot-row .account-btn { width: auto; padding: 0; }
+  .sidebar .foot-row .account-circle { width: 34px; height: 34px; }
+  .sidebar .foot-row .account-text { display: none; }
+  .sidebar .foot-btn { width: auto; min-width: 40px; border: 1px solid var(--border-strong); border-radius: calc(9px * var(--r-scale, 1)); background: var(--raised); color: var(--text); }
+  .sidebar .foot-btn.on { border-color: var(--accent); background: var(--accent-soft); }
+  .sidebar .sidebar-foot .brand.small-brand { margin: 0; padding: var(--sp-2) 10px; border: 1px solid var(--border); border-inline-start: 4px solid var(--good); border-radius: calc(14px * var(--r-scale, 1)); background: var(--raised); color: var(--text); }
+  .sidebar .small-brand.off { border-inline-start-color: var(--bad); }
+  .sidebar .small-brand svg { display: none; }
+  .sidebar .side-state { display: inline; }
+  .sidebar-grip::after { content: ""; position: absolute; top: 45%; inset-inline: 0.5px; height: 64px; border-radius: 3px; background: var(--border-strong); }
+  /* Edit mode takes the list's place: the rows, what can be added, the hint, and Done at the bottom. */
+  .sidebar .sidebar-scroll > .side-edit ~ * { display: none; }
+  .sidebar .side-edit { display: flex; flex-direction: column; padding: 0; }
+  .sidebar .side-edit > .section-head { order: 3; position: sticky; bottom: 0; padding: var(--sp-2) 0 0; background: var(--panel); }
+  .sidebar .side-edit > .section-head > span { display: none; }
+  .sidebar .side-edit > .section-head > button { flex: 1; height: 44px; font-size: var(--fs-3); border-radius: calc(10px * var(--r-scale, 1)); }
+  .sidebar .side-edit > .section-head > button::before { content: "✓ "; }
+  .sidebar .side-edit > .side-edit-reset { order: 1; }
+  .sidebar .side-edit > .section-head + .side-edit-hint { order: 2; padding: var(--sp-2) 10px; }
+  .sidebar .side-edit-list { grid-template-columns: minmax(0, 1fr); padding: 0; gap: var(--sp-1); }
+  .sidebar .side-edit-row { min-width: 0; min-height: 38px; gap: 2px; background: var(--raised); }
+  .sidebar .side-edit-row .icon-btn { flex: none; min-width: 26px; padding: 0 2px; }
+  .sidebar .side-edit-add { flex-direction: column; flex-wrap: nowrap; gap: 0; padding: var(--sp-1) 0 0; }
+  .sidebar .side-edit-add .pill-btn { flex: none; min-height: 32px; border: 0; background: transparent; text-align: start; }
+}
+/* ☰ in three columns of cards (set only on a wide screen, MoreMenu.tsx). */
+.appbar .bar-pop.more-pop { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); align-items: start; width: min(860px, calc(100vw - 16px)); padding: 14px; background: var(--bg); border-radius: calc(14px * var(--r-scale, 1)); }
+.more-col { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.more-pop .hm-h { margin: 0 var(--sp-1) 6px; }
+.more-pop .hm-card { margin: 0; }
+.more-pop .more-computer { gap: var(--sp-1); margin-bottom: var(--sp-2); }
+.more-pop .more-list { gap: 0; padding: var(--sp-1) var(--sp-2); }
+.more-pop .kmenu-item { min-height: 38px; }
+.more-pop .kmenu-item + .kmenu-item { border-top: 1px solid var(--border); border-start-start-radius: 0; border-start-end-radius: 0; }
+.more-pop .kmenu-item.cat-coded { border-inline-start: 0; }
