@@ -392,6 +392,16 @@ button.on { border-color: var(--accent); }
 .home-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: var(--sp-4); align-items: start; }
 .home-cols > section { min-width: 0; }
 .home-cols .hm-card a { color: inherit; text-decoration: none; }
+/* Board DesktopRedesignHome: accent stripe, a question's buttons, the header's name chip and the flat message card. */
+.home-cols .hm-card.hm-accent { border-inline-start: 4px solid var(--accent); }
+.home-cols .hm-accent .hm-row > button { min-height: 44px; }
+.home-cols .hm-card a.hm-open { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--sp-4); border-radius: calc(10px * var(--r-scale, 1)); background: var(--accent); color: var(--bg); font-weight: 500; }
+.home-wide .about-ask { margin-inline-start: auto; height: auto; min-height: 36px; padding: var(--sp-1) 14px; border-radius: var(--r-pill); border: 1px solid var(--border-strong); background: var(--panel); font-size: var(--fs-2); }
+.home-wide .home-composer .box textarea { min-height: 52px; border-color: transparent; background: transparent; padding: var(--sp-1) 10px; }
+.home-wide .box-bar .chip, .home-wide .box-bar .model-chip, .home-wide .box-bar .model-menu > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: 44px; min-width: 44px; padding: 0 var(--sp-3); border: 1px solid var(--border-strong); border-radius: calc(10px * var(--r-scale, 1)); background: var(--raised); color: var(--text); font-size: var(--fs-3); }
+.home-wide .box-bar .chip.on, .home-wide .box-bar .model-chip.on { border-color: var(--accent); }
+.home-wide .box-bar .chip.mic.recording { background: #3a1d1d; border-color: #7a3434; color: #ffb4b4; }
+.home-wide .box-bar .send { width: auto; min-width: 72px; height: 44px; padding: 0 var(--sp-4); font-size: var(--fs-3); }
 .home-bar { appearance: none; width: 100%; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: var(--raised); }
 .home-bar::-webkit-progress-bar { background: var(--raised); }
 .home-bar::-webkit-progress-value { background: var(--accent); }

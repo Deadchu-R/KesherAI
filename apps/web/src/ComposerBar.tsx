@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { PermissionMode } from "@kesher/shared";
 import { AddMenu, type AddMenuProps } from "./AddMenu";
-import { t } from "./i18n";
+import { getLocale, t } from "./i18n";
 import { Mic } from "./Mic";
 import { ModelMenu } from "./ModelMenu";
 import { AgentChip } from "./AgentChip";
@@ -31,6 +31,10 @@ export function ComposerBar(p: {
   /** The approvals mode in the + menu instead of a chip (a plain chat: Claude shows it only in code). */
   modeInMenu?: boolean;
   extra?: ReactNode;
+  /** Page-only chips after the model. */
+  after?: ReactNode;
+  /** Words next to the icons (the computer's start screen). */
+  labels?: boolean;
   /** The send button(s); default: one ↑ that is off while empty or busy. */
   send?: ReactNode;
   canSend?: boolean;
@@ -41,10 +45,11 @@ export function ComposerBar(p: {
       <AddMenu {...p.attach} onInsert={p.onInsert} web={p.web} onWeb={p.onWeb} {...(p.mode && p.modeInMenu ? { mode: p.mode.value, onMode: p.mode.onChange } : {})} />
       <WebToggle on={p.web} onChange={p.onWeb} />
       {p.extra}
-      {p.onDictate && <Mic onText={p.onDictate} />}
+      {p.onDictate && <Mic onText={p.onDictate} {...(p.labels ? { label: getLocale() === "he" ? "הכתבה" : "Dictate" } : {})} />}
       {p.persona && <PersonaChip value={p.persona.value} onChange={p.persona.onChange} />}
       {/* A chat answered by an outside agent (Antigravity) keeps it: it is not a model to switch. */}
       {p.model && (p.model.value.startsWith("agent/") ? <AgentChip modelId={p.model.value} {...(p.attach.convId ? { convId: p.attach.convId } : {})} /> : <ModelMenu models={p.model.models} value={p.model.value} onChange={p.model.onChange} {...(p.model.thinking ? { thinking: p.model.thinking } : {})} {...(p.model.auto ? { auto: p.model.auto } : {})} {...(p.model.gate ? { gate: p.model.gate } : {})} {...(p.model.debate ? { debate: p.model.debate } : {})} {...(p.model.runOn ? { runOn: p.model.runOn } : {})} />)}
+      {p.after}
       {p.mode && !p.modeInMenu && (
         <Select className="model-chip" value={p.mode.value} onChange={(e) => p.mode!.onChange(e.target.value as PermissionMode)} aria-label={t("mode")}>
           <option value="plan">{t("modePlan")}</option>
