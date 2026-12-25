@@ -79,6 +79,8 @@ export interface BankDeps {
   records?: () => Promise<Awaited<ReturnType<BankDeps["assets"]["list"]>> | undefined>;
   /** The media files of each folder, walked elsewhere (kesherd); undefined: walk them here. */
   walkAll?: (folders: string[]) => Promise<Array<Array<{ path: string; size: number; ms: number }>> | undefined>;
+  /** A file's SHA-256 made elsewhere (kesherd), or undefined to read it here. */
+  hash?: (path: string) => Promise<string | undefined>;
 }
 
 const b64 = (s: string) => Buffer.from(s, "utf8").toString("base64url");
@@ -232,7 +234,7 @@ export class AssetBank {
         const key = `${p.path}|${it.size}|${it.createdAt}`;
         let h = this.hashes.get(key);
         if (!h) {
-          h = await sha256(p.path);
+          h = (await this.deps.hash?.(p.path)) ?? (await sha256(p.path));
           this.hashes.set(key, h);
         }
         byHash.set(h, [...(byHash.get(h) ?? []), it]);

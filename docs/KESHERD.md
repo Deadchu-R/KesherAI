@@ -497,6 +497,11 @@ but a 200. Identity test: `packages/core/src/kesherd-port-reads.test.ts` (with `
 on, after the app's check of who asks; the app answers on anything but a 200 (a file it would skip over, too). Identity
 test: `packages/core/src/kesherd-journal.test.ts` (with `KESHERD_BIN`).
 
+## Work moved into kesherd: the asset bank's hashing (25.12, K53, part)
+`POST /api/bank/hash` (`port/bank.rs`): one file's SHA-256, for the bank's duplicates, inside the allowed folders only.
+The app picks the files of equal size, keeps the hashes and makes the groups, and reads a file itself on anything but a
+200. Identity test: `packages/core/src/kesherd-bank-hash.test.ts` (with `KESHERD_BIN`).
+
 ## Work moved into kesherd: PowerPoint and Excel import (`/api/import`, K51, part)
 `port/import_read.rs` (`POST /api/import/read`), asked while `kesherd.enabled` is on: the app saves the upload in
 `import-tmp` of the data folder, sends its id, and removes it after. kesherd unzips it with the readers of
