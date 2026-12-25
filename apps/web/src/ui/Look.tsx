@@ -31,7 +31,7 @@ export function SectionHeading({ children }: { children: ReactNode }) {
  *
  * @param props - `name`, `note`, and any `button` attribute.
  */
-export function LinkRow({ name, note, className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { name: ReactNode; note?: ReactNode }) {
+export function LinkRow({ name, note, className, ...rest }: Omit<ButtonHTMLAttributes<HTMLButtonElement>, "name"> & { name: ReactNode; note?: ReactNode }) {
   return (
     <button type="button" {...rest} className={["hm-link", className].filter(Boolean).join(" ")}>
       <span className="hm-grow hm-title">{name}</span>
