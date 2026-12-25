@@ -926,7 +926,7 @@ The TLS set was the only approval the port really needed.
 | K77 | 3 | - (cloud STT stays TS) | voice programs (D5) |
 | K78 | 2.5 | - | part built: the prep is the `media-prep` run; it waits for the path check. The export render, the encoder test; vision is live state |
 | K79 | 2 | image codecs | - |
-| K101 | 1.5 | - | training jobs (D5) |
+| K101 | 1.5 | - | the `chat-train` run built (`train_runs.rs`); left in the app: setting the trainer up, putting the model with the chat models |
 | K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison is moved; the other routes and everything that deletes or writes remain |
 | K81 | 3 | - | part built: the walks of the health reading, the cleaner, the data drive and the Xbox games; the data drive's setting moved (D3); what is left runs programs or deletes |
 | K82 | 4.5 | - | the internet link's settings moved (D3); restart the app |
@@ -960,7 +960,7 @@ The TLS set was the only approval the port really needed.
 | K130 | 1 | TLS (downloads) | - |
 | K131 | 1 | TLS (downloads, cloud words) | Kokoro stays in the app |
 | K133 | 1 | TLS (downloads) | - |
-| K136 | 1 | TLS (downloads) | download jobs (D5) |
+| K136 | 1 | TLS (downloads) | built as a library (`engines/router.rs`, `engines/jobs.rs`, golden tests); left: the route that gathers the facts and posts a tap into kesherd's list |
 | K137 | 1.5 | - | which editors run is read by kesherd on Windows; asking Unity and the queue's sync (running Unity, D5) and the live window. The graph operations, saved copies and the queue with Unity closed are built (`games/vs_ops.rs`, `games/unity_graphs.rs`), not yet used by the app |
 | K139 | 1 | - | unity-fast.ts's warm editor and link: a running program (D5). Its other parts and unity-hub.ts are built (`games/unity_fast.rs`, `games/unity_hub.rs`), not yet used by the app |
 | K141 | 0.5 | - | play: the headless test run is in kesherd (24.12, "Game engines"). The page's changes with the editor closed (queue, undo, redo) are built in `games/unreal_pages.rs`, not yet used by the app |
@@ -1117,10 +1117,10 @@ in its own place (a file and its fixtures) and no shared file.
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
 | K72 | model list, move and delete routes | M | 5 | Claude | port/models.rs | routes/models.ts, routes/model-jobs.ts; models-move.ts | HTTP replay: status, body, files | K30 |
-| K73 | speculative decoding, CPU pool and light profile routes | S | 3 | Claude | port/moe_tune.rs | routes/moe-tune.ts, routes/cpu-pool.ts, routes/light-profile.ts, routes/cpu-temp.ts; moe-bench.ts, hebrew-check.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
+| K73 | speculative decoding, CPU pool and light profile routes (part built) | S | 3 | Claude | port/moe_tune.rs | routes/moe-tune.ts, routes/cpu-pool.ts, routes/light-profile.ts, routes/cpu-temp.ts; moe-bench.ts, hebrew-check.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K74 | download list, queue and file routes (the HTTPS transfer stays in TypeScript) | M | 5 | Claude | port/downloads.rs | routes/downloads.ts, routes/hf-token.ts | HTTP replay: status, body, files; token never in an answer | K30 |
 | K75 | installables and parts routes | M | 4 | Claude | port/installables.rs | routes/installables.ts, routes/parts.ts, routes/parts-update.ts, routes/part-seg.ts; dep-install.ts | HTTP replay with a fake program: argv, env, stdin, answer; downloads stay in TypeScript | K30 |
-| K76 | ComfyUI routes | S | 3 | Claude | port/comfy.rs | routes/comfy.ts, routes/comfy-ui.ts; comfy-live.ts, comfy-smoke.ts | HTTP replay: status and body against a fake ComfyUI | K30, K35 |
+| K76 | ComfyUI routes (part built) | S | 3 | Claude | port/comfy.rs | routes/comfy.ts, routes/comfy-ui.ts; comfy-live.ts, comfy-smoke.ts | HTTP replay: status and body against a fake ComfyUI | K30, K35 |
 | K77 | speech, voice, voice clone and translate routes | S | 3 | Claude | port/speech.rs | routes/speech.ts, routes/voice.ts, routes/voice-clone.ts, routes/translate.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K78 | media preparation and vision routes | M | 4 | Claude | port/media_prep.rs | routes/media-prep.ts, routes/vision.ts; encoder-bench.ts, media-export.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K79 | image edit, background removal and web image routes (image library) (waits for a crate) | S | 2 | GhostCLI/Codex | port/image_edit.rs | routes/image-edit.ts, routes/bg-remove.ts, routes/web-image.ts | HTTP replay: status and body, same pixels | K30 |
@@ -1208,7 +1208,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K133 | ComfyUI flows and edit graphs (part built) | M | 5 | GhostCLI/Codex | engines/comfy_flows.rs | comfy-flows.ts, comfy-edit.ts | golden: same graph JSON | K29 |
 | K134 | ComfyUI jobs and manager (built) | M | 5 | Claude | engines/comfy_jobs.rs | comfy-jobs.ts, comfy-manager.ts | fake ComfyUI: same calls | K29, K35 |
 | K135 | local vision service and grounding (built) | M | 4 | GhostCLI/Codex | engines/vision.rs | vision-service.ts, vision-local.ts, vision-ground.ts | fake server: same requests and answers | K29, K35 |
-| K136 | model download jobs and model router (part built) | M | 4 | GhostCLI/Codex | engines/jobs.rs | model-jobs.ts, model-router.ts, model-gone.ts | golden: same states and choice | K29 |
+| K136 | model download jobs and model router (built, 25.12; library only) | M | 4 | GhostCLI/Codex | engines/jobs.rs | model-jobs.ts, model-router.ts, model-gone.ts | golden: same states and choice | K29 |
 
 #### Game engines
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
