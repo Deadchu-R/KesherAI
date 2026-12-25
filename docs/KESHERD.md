@@ -786,6 +786,23 @@ built.** "Built" is mostly a library in `kesher-core` with its identity test, no
 rows, about 270 agent-hours. That does not fit before Friday 25.12: most of it waits for the state designs below,
 and D3 and D5 come before the routes that need them.
 
+### Stages (25.12, Roee asked for the category in steps)
+Hours are the open hours of the table below (audit of 23-24.12, agent-hours; rows built in part since then are not yet subtracted).
+
+| Stage | What | State | Rows | Hours left |
+|---|---|---|---|---|
+| 1 | Base (launcher, CI, checks) | mostly built | - | - |
+| 2 | Reads and searches | mostly built | - | - |
+| 3 | Saves and settings | mostly built | - | - |
+| 4 | Chats | next | K24, K36-K41, K44-K48, K93 | 50.5 |
+| 5 | Task inbox | after the K10 Windows hang is explained | K10, K90, K97-K99, K104 | 23.5 |
+| 6 | Engines and programs | open | K20, K42, K61-K68, K70-K73, K75-K78, K101, K129, K131, K136, K137, K139, K141 | 75.5 |
+| 7 | Computer and remote connection | open | K23, K80-K82, K84, K88, K89, K92, K94, K95 | 35 |
+| 8 | Documents and study | open | K49, K51-K54, K58-K60, K79, K96 | 21 |
+| - | Stays in the app or not worth moving (not decided by Roee) | open | K43, K69, K74, K83, K85-K87, K91, K100 | 26 |
+
+K130 and K133 (1 h each) are in no stage.
+
 **What would unblock the most hours** (24.12; sums of the table below; a row that waits for two things is counted
 in both, so the sums overlap). In order:
 

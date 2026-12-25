@@ -141,6 +141,7 @@ Built 24.12 (not released; typecheck, lint and budgets pass; no live or screen c
 - 🟨 Who waits and @mention: W3, W6, W7 (WhoWaits.tsx, SlashMenu.tsx, MentionFollow.tsx). Missing from W7: the agent's report as a chat reply, approvals on the follow card. W6 inserts `@name` as text, not a chip.
 - ⬜ Agent team start card: not built. The team runner is only on branch agy/r-20261220-37 (PR 478, CI failing, docs/PR_TRIAGE.md), so a Start button would have nothing to start. Fix and merge it first.
 - ⬜ Phone app redesign: another agent.
+- ⬜ cat 16 – עיצוב מחדש Rust in stages (25.12, table in docs/KESHERD.md "Stages"): 1-3 mostly built; next 4 chats (~50 h), then 5 task inbox (~24 h), 6 engines (~76 h), 7 remote (~35 h), 8 documents and study (~21 h).
 - ⬜ cat 16 – עיצוב מחדש Trial: a small KesherAI without Electron (Tauri / WebView2, the same interface), measuring memory at rest and opening time against the current app (Roee 24.12). Starts after the next release; installing any library needs his approval. [M]
 
 ## After Rust (Roee 23.12; every Rust item in category 16 comes first)
