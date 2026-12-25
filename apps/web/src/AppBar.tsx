@@ -1,18 +1,14 @@
-import { canChooseView, computerView, setViewChoice, viewChoice } from "./desktop-view";
 import { createPortal } from "react-dom";
 import { openPalette } from "./CommandPalette";
 import { useParts } from "./parts";
 import { useEffect, useRef, useState } from "react";
-import { Menu, MenuItem, MenuSeparator } from "./ui/Menu";
+import { Menu } from "./ui/Menu";
 import { useAppMenu } from "./AppMenu";
-import { categoryStyle } from "./category-hue";
-import { LeadBadge } from "./LeadBadge";
-import { desktop } from "./library";
-import { api, appHome, disconnectComputer, isRemote } from "./api";
-import { getLocale, switchLocale, t } from "./i18n";
+import { MoreItems, wideMenu } from "./MoreMenu";
+import { api, appHome } from "./api";
+import { getLocale, t } from "./i18n";
 import { ComputerHub } from "./ComputerHub";
 import { ComputerTabs } from "./ComputerTabs";
-import { reconnect } from "./Reconnect";
 import { InboxBell } from "./pages/InboxBell";
 import { DesignAssistant } from "./DesignAssistant";
 import { UpdateButton } from "./UpdateButton";
@@ -93,7 +89,7 @@ export function AppBar({ hash, online, sidebarOpen, onSidebar, onLocale }: { has
       <div className="appbar-start">
         <Menu
           className="appbar-menu"
-          popClassName="bar-pop"
+          popClassName={wideMenu() ? "bar-pop more-pop" : "bar-pop"}
           triggerClassName="bar-btn"
           aria-label={t("menu")}
           open={menu}
@@ -104,30 +100,7 @@ export function AppBar({ hash, online, sidebarOpen, onSidebar, onLocale }: { has
           }}
           trigger={Icon.menu}
         >
-          {/* The same entries as the sidebar (useAppMenu): main actions, pinned tools, shortcuts. */}
-          {[app.main, app.pinned, app.shortcuts].filter((part) => part.length).map((part, i) => (
-            <div key={i} className="kmenu-part">
-              {i > 0 && <MenuSeparator />}
-              {part.map((e) => (
-                <MenuItem key={e.key} icon={e.icon} {...(e.tool ? { className: "cat-coded", style: categoryStyle(e.group ?? "", document.documentElement.dataset.light === "1") } : {})} {...(e.run ? { onSelect: e.run } : { href: e.href! })}>{e.label}{e.external ? " ↗" : ""}{e.href === "#/lead" && <LeadBadge />}</MenuItem>
-              ))}
-            </div>
-          ))}
-          <MenuSeparator />
-          <MenuItem icon="✏" onSelect={() => setEditMenu(true)}>{getLocale() === "he" ? "עריכת התפריט" : "Edit the menu"}</MenuItem>
-          <MenuItem icon="⚙" href="#/settings">{appHome() || isRemote() ? (getLocale() === "he" ? "הגדרות המחשב" : "PC settings") : t("settings")}</MenuItem>
-          {(appHome() || isRemote()) && <MenuItem icon="❤" href="#/health">{getLocale() === "he" ? "בריאות" : "Health"}</MenuItem>}
-          <MenuSeparator />
-          <MenuItem icon="🌐" onSelect={() => { void switchLocale(getLocale() === "he" ? "en" : "he").then(onLocale); }}>{t("language")}</MenuItem>
-          {/* A phone: the computer's layout (on by itself while a mouse is connected), or back to the phone's. */}
-          {canChooseView() && <MenuItem icon={computerView() ? "📱" : "🖥"} onSelect={() => setViewChoice(computerView() ? "phone" : "computer")}>{computerView() ? (getLocale() === "he" ? "תצוגת טלפון" : "Phone view") : getLocale() === "he" ? "תצוגת מחשב" : "Computer view"}</MenuItem>}
-          {canChooseView() && viewChoice() !== "auto" && <MenuItem icon="🖱" onSelect={() => setViewChoice("auto")}>{getLocale() === "he" ? "לפי העכבר (אוטומטי)" : "By the mouse (automatic)"}</MenuItem>}
-          <MenuItem icon="⟳" href="#/updates">{t("checkUpdates")}</MenuItem>
-          <MenuItem icon="↻" onSelect={() => void reconnect({ restart: true })}>{t("restartComputerApp")}</MenuItem>
-          <MenuItem icon="💻" onSelect={() => setComputers(true)}>{getLocale() === "he" ? "מחשבים" : "Computers"}</MenuItem>
-          {appHome() && <MenuItem icon="⇄" href={`${appHome()!.replace(/\/$/, "")}/?switch=1`}>{t("switchComputer")}</MenuItem>}
-          {desktop()?.connectComputer && !isRemote() && <MenuItem icon="🔗" href="#/settings/phone">{getLocale() === "he" ? "התחבר למחשב אחר" : "Connect to another computer"}</MenuItem>}
-          {(appHome() || isRemote()) && <MenuItem icon="⏏" danger onSelect={() => { if (confirm(t("disconnectSure"))) disconnectComputer(); }}>{t("disconnectComputer")}</MenuItem>}
+          <MoreItems app={app} host={host} online={online} onEdit={() => setEditMenu(true)} onComputers={() => setComputers(true)} onLocale={onLocale} />
         </Menu>
         <PhoneSettings onLocale={onLocale} />
         <button type="button" data-slide-menu data-pad="≡" className="bar-btn" aria-label={t("toggleSidebar")} aria-pressed={sidebarOpen} title={t("toggleSidebar")} onClick={() => { setMenu(false); onSidebar(); }}>

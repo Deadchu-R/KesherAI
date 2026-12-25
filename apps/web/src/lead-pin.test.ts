@@ -10,7 +10,8 @@ test("the lead chat is the first entry of the menu, above New chat, in every men
   assert.ok(main.indexOf('key: "lead"') > 0 && main.indexOf('key: "lead"') < main.indexOf('key: "new-chat"'));
   assert.match(menu, /href: "#\/lead"/);
   assert.match(src("./Sidebar.tsx"), /e\.href === "#\/lead" && <LeadBadge/);
-  assert.match(src("./AppBar.tsx"), /e\.href === "#\/lead" && <LeadBadge/);
+  assert.match(src("./MoreMenu.tsx"), /e\.href === "#\/lead" && <LeadBadge/);
+  assert.match(src("./AppBar.tsx"), /<MoreItems app=\{app\}/);
 });
 
 test("the approval card answers through the inbox answer route with allow and deny", () => {
