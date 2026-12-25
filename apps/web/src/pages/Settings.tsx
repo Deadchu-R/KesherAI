@@ -77,6 +77,7 @@ import { useEffect, useState } from "react";
 import { isRemote } from "../api";
 import { getLocale, t } from "../i18n";
 import { ChatsAtOnce } from "../ChatsAtOnce";
+import "./settings.page.css";
 
 
 /**
