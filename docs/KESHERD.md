@@ -1124,7 +1124,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K77 | speech, voice, voice clone and translate routes | S | 3 | Claude | port/speech.rs | routes/speech.ts, routes/voice.ts, routes/voice-clone.ts, routes/translate.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K78 | media preparation and vision routes | M | 4 | Claude | port/media_prep.rs | routes/media-prep.ts, routes/vision.ts; encoder-bench.ts, media-export.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K79 | image edit, background removal and web image routes (image library) (waits for a crate) | S | 2 | GhostCLI/Codex | port/image_edit.rs | routes/image-edit.ts, routes/bg-remove.ts, routes/web-image.ts | HTTP replay: status and body, same pixels | K30 |
-| K101 | training routes (part built) | S | 2 | Claude | port/training.rs | routes/training.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30, K29 |
+| K101 | training routes (part built; `chat-train` run in `train_runs.rs`, 25.12) | S | 2 | Claude | port/training.rs | routes/training.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30, K29 |
 
 #### Routes: PC
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
