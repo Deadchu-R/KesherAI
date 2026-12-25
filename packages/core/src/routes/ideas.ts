@@ -29,9 +29,12 @@ export async function ideasRoutes(app: FastifyInstance, s: KesherServices): Prom
   const policy = (): AudioPolicy => ({ mode: s.config.ideas.keepAudio, days: s.config.ideas.keepAudioDays, capBytes: Math.round(s.config.ideas.audioCapGb * 1024 ** 3) });
   const ideas = new Ideas(root, {
     // kesherd reads the sessions for the list when it is on (docs/KESHERD.md, "The record lists").
-    rows: async (dir) => {
-      const text = await askKesherdFor("/api/ideas", s, undefined, { method: "POST", body: { dir } });
-      return text === undefined ? undefined : (JSON.parse(text) as { sessions: IdeaSession[] }).sessions;
+    rows: async (dir, q) => {
+      const text = await askKesherdFor("/api/ideas", s, undefined, { method: "POST", body: { dir, ...(q ? { q } : {}) } });
+      if (text === undefined) return undefined;
+      const answer = JSON.parse(text) as { sessions: IdeaSession[]; searched?: boolean };
+      // An older kesherd does not know the search and sends every session: then the app searches.
+      return q && !answer.searched ? undefined : answer.sessions;
     },
     audio,
     audioPolicy: policy,

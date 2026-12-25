@@ -243,7 +243,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await appLinkRoutes(app);
   await projectRoutes(app, services.study);
   await moodleRoutes(app, services);
-  await webImageRoutes(app);
+  await webImageRoutes(app, kesherdSender(services));
   await studyPlanRoutes(app, services);
   await ideasRoutes(app, services);
   await designRoutes(app, services);

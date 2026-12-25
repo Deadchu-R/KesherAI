@@ -182,6 +182,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/civitai/loras", &[]),
     ("GET", "/api/civitai/image", &[]),
     ("GET", "/api/stremio/poster/:id", &[]),
+    ("GET", "/api/web/image", &[]),
     ("GET", "/api/web-read", &[]),
     // A saved chat of the data folder, by id; the route asks `readable` for its file.
     ("GET", "/api/watch/chats/:id", &[]),

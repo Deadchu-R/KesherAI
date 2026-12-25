@@ -578,6 +578,13 @@ answers on anything but a 200. What only the app knows goes in the request (D4).
 - **A prefab of a project** (K99, `GET /api/project-assets/prefab`, in `port/unity_scene.rs`): the scene reader, after
   the app's path checks.
 
+## Work moved into kesherd: a web picture and the ideas' search (25.12)
+- **A picture from the web** (K79, `GET /api/web/image`, `port/web_image.rs`): kesherd fetches it over `net::https`
+  (no private address, no redirect, 10 MB, the five picture types) after the app's checks; the app fetches it itself
+  when kesherd declines. Image editing and background removal need codecs or a program and stay. Tests:
+  `kesherd-web-image.test.ts` (a fake kesherd) and `port/web_image.rs` (a local TLS server).
+- **The ideas' search** (K52, `POST /api/ideas` with `q`): see "The saved ideas" below.
+
 ## Work moved into kesherd: the record lists (24.12, Rust 16)
 Read-only, asked only while `kesherd.enabled` is on, after the app's own checks; the app answers on anything but a 200.
 Identity test: `packages/core/src/kesherd-port-records.test.ts` (with `KESHERD_BIN`).
@@ -587,7 +594,8 @@ Identity test: `packages/core/src/kesherd-port-records.test.ts` (with `KESHERD_B
 - **The skills** (K53, `POST /api/skills`, `port/skills_list.rs`): the frontmatter of every `SKILL.md` in the folders the
   app names; the app orders by name. A link, a file over the budget or frontmatter it might read otherwise is declined.
 - **The saved ideas** (K52, `POST /api/ideas`, `port/idea_list.rs`): every session file without its transcript; the app
-  adds the progress and recordings and makes the list. A search (`?q=`) reads the transcripts in the app.
+  adds the progress and recordings and makes the list. A search (`?q=`) is done there too, by the rule of
+  `sessionMatches`; an older kesherd does not say `searched`, and the app then searches itself.
 - **The design proposals** (K50, `POST /api/design-proposals`, `port/design_proposals.rs`): the text of every
   `proposal.json`, asked only before the app has read any (the first list after a start). Writes: "Canvases and design
   records" below.
@@ -949,7 +957,7 @@ The TLS set was the only approval the port really needed.
 | K49 | 0.5 | - | built: the reads and writes of docs, sheets, decks and pages (D2); export, the writing requests and imports stay |
 | K50 | 0 | - | built: canvas writes and design records (D2); the Design page's writes and publishing stay |
 | K51 | 1.5 | - | PowerPoint and Excel reading of `/api/import` built; Word and PDF need JavaScript libraries |
-| K52 | 2 | - | idea session writes built (D2); live analyses, capture timers and journal state in memory (D5); speech is a program |
+| K52 | 2 | - | idea session writes built (D2), the ideas' search moved; live analyses, capture timers and journal state in memory (D5); speech is a program |
 | K53 | 0.5 | - | saved prompts and memory done; knowledge: indexing jobs (D5); routes answered by the app |
 | K54 | 2.5 | -; catalog stays TS | the personas file done; libraries (indexing jobs, D5); routes answered by the app |
 | K55 | 0 | - | courses are written through kesherd; model turns stay in the app |
@@ -976,7 +984,7 @@ The TLS set was the only approval the port really needed.
 | K76 | 3 | - | built: the chip's live read (`/api/comfy/live`, port/comfy.rs); left: status and settings (the app's state) and jobs (D5) |
 | K77 | 1.5 | - (cloud STT stays TS) | part built: the voice runs; left: the workers that stay running, cloud speech and translation |
 | K78 | 2.5 | - | part built: the prep is the `media-prep` run; it waits for the path check. The export render, the encoder test; vision is live state |
-| K79 | 2 | image codecs | - |
+| K79 | 2 | image codecs | part built: the web picture's fetch; editing needs codecs, background removal a program |
 | K101 | 1.5 | - | the `chat-train` run built (`train_runs.rs`); left in the app: setting the trainer up, putting the model with the chat models |
 | K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison and the fix ledger's read are moved; the other routes and everything that deletes or writes remain |
 | K81 | 3 | - | part built: the walks of the health reading, the cleaner, the data drive and the Xbox games; the data drive's setting moved (D3); what is left runs programs or deletes |

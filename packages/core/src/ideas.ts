@@ -23,10 +23,10 @@ export interface IdeasDeps {
   /** The retention settings (read each time, so a change in Settings applies at once). */
   audioPolicy?: () => AudioPolicy;
   /**
-   * The sessions of `dir` read by kesherd (no transcripts; ideas with only their title and verdict), or undefined to read
-   * them here.
+   * The sessions of `dir` read by kesherd (no transcripts; ideas with only their title and verdict), only those that
+   * match `q` when it is given, or undefined to read them here.
    */
-  rows?: (dir: string) => Promise<IdeaSession[] | undefined>;
+  rows?: (dir: string, q: string) => Promise<IdeaSession[] | undefined>;
   /** Her project names. */
   projects: () => string[];
   /** Her past chats that match some words (incognito ones left out). */
@@ -107,12 +107,12 @@ export class Ideas {
   async list(q = ""): Promise<Array<Omit<IdeaSession, "transcript" | "ideas"> & { count: number; good: number; titles: string[] }>> {
     await mkdir(this.dir, { recursive: true });
     const out = [];
-    // A search needs the transcripts, so only the whole list is asked of kesherd.
-    const rows = q ? undefined : await this.deps.rows?.(this.dir);
+    // Rows of kesherd have no transcripts: it has already searched them.
+    const rows = await this.deps.rows?.(this.dir, q);
     const names = rows ? [] : (await readdir(this.dir)).filter((n) => n.endsWith(".json"));
     for (const row of rows ?? names) {
       const s = await (typeof row === "string" ? this.get(row.slice(0, -5)) : this.current(row)).catch(() => undefined);
-      if (!s || !sessionMatches(s, q)) continue;
+      if (!s || (!rows && !sessionMatches(s, q))) continue;
       const { transcript: _t, ideas, ...rest } = s;
       out.push({ ...rest, count: ideas.length, good: ideas.filter((i) => i.verdict === "good").length, titles: ideas.slice(0, 3).map((i) => i.title) });
     }
