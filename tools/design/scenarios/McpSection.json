@@ -1,0 +1,381 @@
+{
+ "boards": [
+  {
+   "height": {
+    "desktop": 1500,
+    "phone": 2600
+   },
+   "id": "McpSectionList",
+   "locale": "he",
+   "mocks": [
+    {
+     "json": {
+      "presets": [
+       {
+        "en": "Search and read your Notion pages, and write after you approve.",
+        "fields": [],
+        "he": "חיפוש וקריאה בעמודי Notion שלך, וכתיבה אחרי אישור.",
+        "id": "notion",
+        "name": "Notion",
+        "signIn": true,
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp"
+       },
+       {
+        "en": "Read and write your repositories, after you approve.",
+        "fields": [],
+        "he": "קריאה וכתיבה במאגרים שלך, אחרי אישור.",
+        "id": "github",
+        "name": "GitHub",
+        "signIn": true,
+        "transport": "http",
+        "url": "https://api.githubcopilot.com/mcp/"
+       }
+      ],
+      "servers": [
+       {
+        "enabled": true,
+        "headers": {},
+        "id": "kesherai-hub",
+        "name": "KesherAI hub",
+        "signIn": {
+         "account": "Roee",
+         "canRefresh": true,
+         "issuer": "hub.kesher.example",
+         "since": 1764400000000
+        },
+        "signedIn": true,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "read_file"
+          },
+          {
+           "name": "search"
+          }
+         ]
+        },
+        "transport": "http",
+        "url": "https://hub.kesher.example/mcp"
+       },
+       {
+        "enabled": true,
+        "headers": {},
+        "id": "notion",
+        "name": "Notion",
+        "signedIn": false,
+        "status": {
+         "state": "needs-sign-in",
+         "tools": []
+        },
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp"
+       },
+       {
+        "args": [
+         "-y",
+         "@modelcontextprotocol/server-filesystem",
+         "D:/Projects"
+        ],
+        "command": "npx",
+        "enabled": true,
+        "env": {},
+        "id": "filesystem",
+        "name": "Filesystem",
+        "signedIn": false,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "read_file"
+          }
+         ]
+        },
+        "transport": "stdio"
+       }
+      ]
+     },
+     "url": "**/api/mcp"
+    }
+   ],
+   "notes": "המסך הוא חלק מדף חיבורים (#/connections). כל שורה: שם, סטטוס (מחובר · N כלים / צריך התחברות / כבוי), מתג On/Off, התחבר/התנתק, ופתיחת הכלים. Google (Gmail, Calendar, Drive) ו-GitHub מוצגים למעלה. בטלפון ההתחברות נפתחת בדפדפן של המחשב.",
+   "route": "#/connections",
+   "steps": [
+    {
+     "wait": ".mcp-list"
+    },
+    {
+     "top": ".mcp-list"
+    }
+   ],
+   "title": "McpSection: רשימת המחברים עם סטטוס, התחברות, כיבוי והוספה; Google ו-GitHub למעלה",
+   "titleEn": "McpSection: connector list with status, sign-in, on/off and add; Google and GitHub on top",
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+   },
+   {
+   "height": {
+    "desktop": 1500,
+    "phone": 2600
+   },
+   "id": "McpSectionListEn",
+   "locale": "en",
+   "mocks": [
+    {
+     "json": {
+      "presets": [
+       {
+        "en": "Search and read your Notion pages, and write after you approve.",
+        "fields": [],
+        "he": "חיפוש וקריאה בעמודי Notion שלך, וכתיבה אחרי אישור.",
+        "id": "notion",
+        "name": "Notion",
+        "signIn": true,
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp"
+       },
+       {
+        "en": "Read and write your repositories, after you approve.",
+        "fields": [],
+        "he": "קריאה וכתיבה במאגרים שלך, אחרי אישור.",
+        "id": "github",
+        "name": "GitHub",
+        "signIn": true,
+        "transport": "http",
+        "url": "https://api.githubcopilot.com/mcp/"
+       }
+      ],
+      "servers": [
+       {
+        "enabled": true,
+        "headers": {},
+        "id": "kesherai-hub",
+        "name": "KesherAI hub",
+        "signIn": {
+         "account": "Roee",
+         "canRefresh": true,
+         "issuer": "hub.kesher.example",
+         "since": 1764400000000
+        },
+        "signedIn": true,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "read_file"
+          },
+          {
+           "name": "search"
+          }
+         ]
+        },
+        "transport": "http",
+        "url": "https://hub.kesher.example/mcp"
+       },
+       {
+        "enabled": true,
+        "headers": {},
+        "id": "notion",
+        "name": "Notion",
+        "signedIn": false,
+        "status": {
+         "state": "needs-sign-in",
+         "tools": []
+        },
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp"
+       },
+       {
+        "args": [
+         "-y",
+         "@modelcontextprotocol/server-filesystem",
+         "D:/Projects"
+        ],
+        "command": "npx",
+        "enabled": true,
+        "env": {},
+        "id": "filesystem",
+        "name": "Filesystem",
+        "signedIn": false,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "read_file"
+          }
+         ]
+        },
+        "transport": "stdio"
+       }
+      ]
+     },
+     "url": "**/api/mcp"
+    }
+   ],
+   "notes": "The screen is part of the Connections page (#/connections). Each row: name, status (Connected · N tools / Needs sign-in / Off), On/Off switch, sign in/sign out, and open the tools. Google (Gmail, Calendar, Drive) and GitHub are on top. On the phone, sign-in opens in the PC's browser.",
+   "route": "#/connections",
+   "steps": [
+    {
+     "wait": ".mcp-list"
+    },
+    {
+     "top": ".mcp-list"
+    }
+   ],
+   "title": "McpSection: connector list with status, sign-in, on/off and add; Google and GitHub on top",
+   "titleEn": "McpSection: connector list with status, sign-in, on/off and add; Google and GitHub on top",
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+   },
+   {
+   "height": {
+    "desktop": 1500,
+    "phone": 2600
+   },
+   "id": "McpSectionHiddenPause",
+   "locale": "he",
+   "mocks": [
+    {
+     "json": {
+      "presets": [],
+      "servers": [
+       {
+        "enabled": true,
+        "headers": {},
+        "id": "kesherai-hub",
+        "name": "KesherAI hub",
+        "signIn": {
+         "account": "Roee",
+         "canRefresh": true,
+         "issuer": "hub.kesher.example",
+         "since": 1764400000000
+        },
+        "signedIn": true,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "read_file"
+          }
+         ]
+        },
+        "transport": "http",
+        "url": "https://hub.kesher.example/mcp"
+       }
+      ]
+     },
+     "url": "**/api/mcp"
+    }
+   ],
+   "notes": "הרענון ב-McpSection משתמש ב-startPolling עם whenHidden: 'pause' (כל 3 שניות, skipFirst). כשהחלון מוסתר אין setInterval פעיל ל-/api/mcp; כשהוא חוזר, הרענון מתחדש. אותו עיקרון ב-GoogleApps (כל 2 שניות בזמן ההמתנה).",
+   "route": "#/connections",
+   "steps": [
+    {
+     "wait": ".mcp-list"
+    },
+    {
+     "top": ".mcp-list"
+    }
+   ],
+   "title": "McpSection: כשהחלון מוסתר (טלפון בכיס) הרענון של /api/mcp מושהה וחוסר בקשות רקע",
+   "titleEn": "McpSection: when the window is hidden (phone in pocket) the /api/mcp refresh pauses to avoid background requests",
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  },
+  {
+   "height": {
+    "desktop": 1500,
+    "phone": 2600
+   },
+   "id": "McpSectionAddByUrl",
+   "locale": "he",
+   "mocks": [
+    {
+     "json": {
+      "presets": [],
+      "servers": []
+     },
+     "url": "**/api/mcp"
+    }
+   ],
+   "notes": "הדיאלוג של AddDialog (what='custom'): בחירת Online/Program, שם, כתובת https (http רק למחשב הזה), והגדרות מתקדמות: מזהה וסוד לקוח OAuth וטוקן. בטלפון ההתחברות נפתחת בדפדפן של המחשב.",
+   "route": "#/connections",
+   "steps": [
+    {
+     "wait": ".mcp-add-url"
+    },
+    {
+     "click": ".mcp-add-url"
+    },
+    {
+     "wait": "[role=dialog]"
+    },
+    {
+     "fill": "[role=dialog] input:not([type])",
+     "value": "KesherAI hub"
+    },
+    {
+     "fill": "[role=dialog] input[placeholder^='https']",
+     "value": "https://hub.kesher.example/mcp"
+    },
+    {
+     "click": "[role=dialog] details summary"
+    }
+   ],
+   "title": "McpSection: הוספת מחבר לפי כתובת — דיאלוג עם שם, כתובת, התחברות OAuth וטוקן",
+   "titleEn": "McpSection: add a connector by URL — dialog with name, address, OAuth sign-in and token",
+   "viewports": [
+    "desktop",
+    "phone"
+   ]
+  }
+ ],
+ "group": "מחברים · Connectors",
+ "mocks": [
+  {
+   "json": {
+    "configured": true,
+    "connected": true,
+    "login": "roee"
+   },
+   "url": "**/api/github"
+  },
+  {
+   "json": {
+    "configured": true,
+    "connected": true,
+    "email": "roee@example.com",
+    "services": [
+     "gmail",
+     "calendar"
+    ]
+   },
+   "url": "**/api/google"
+  },
+  {
+   "json": {
+    "found": [
+     {
+      "app": "Claude Desktop",
+      "envNames": [],
+      "have": true,
+      "headerNames": [],
+      "name": "Linear",
+      "transport": "http",
+      "url": "https://mcp.linear.app/mcp",
+      "via": "mcp-remote"
+     }
+    ]
+   },
+   "url": "**/api/mcp/found"
+  }
+ ],
+ "now": "2026-12-25T15:36:00Z"
+}
