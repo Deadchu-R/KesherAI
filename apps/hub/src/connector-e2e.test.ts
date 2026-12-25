@@ -138,6 +138,7 @@ test("the writes that answer in words: research, move, cancel, action, batch of 
     ["kesher_task_action", { taskId: "r-1", action: "model", model: "gpt-6" }, "action"],
     ["kesher_task_batch", { actions: [{ taskId: "r-1", action: "run" }] }, "action"],
     ["kesher_quick_large", { action: "on", hours: 3 }, "quick-large"],
+    ["kesher_usage_stop", { weekMax: 100 }, "usage-stop"],
     ["kesher_job", { jobId: "j-1", action: "retry" }, "job-action"],
     ["kesher_approve", { conversationId: "c1", requestId: "q1", decision: "allow", forMinutes: 10 }, "approve"],
   ] as const) {

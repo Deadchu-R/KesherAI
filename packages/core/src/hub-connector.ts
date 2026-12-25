@@ -134,6 +134,8 @@ export interface ConnectorDeps {
    * clock time or for some hours (12 at most; it ends by itself), or end it now. Answers in words with the end time.
    */
   quickLarge?: (action: "status" | "on" | "off", end?: { until?: string; hours?: number }) => Promise<{ ok: boolean; text: string }>;
+  /** `kesher_usage_stop` (usage-stop.ts): read or change Claude Code's usage stop; a raise waits for the owner's card. */
+  usageStop?: (change: { fiveHourMax?: number; weekMax?: number }) => Promise<{ ok: boolean; text: string }>;
   /**
    * `kesher_ask` (quick-ask.ts): one short answer from a chat model, with no task, branch or file. Its answer comes
    * back as it is: the text, the model and the time, or an error (`timeout` after 90 s).
@@ -526,6 +528,10 @@ export class ConnectorDesk {
         if (!this.deps.quickLarge) return { ok: false, text: "This PC has no quick-answer model switch (an older KesherAI: update it)." };
         const r = await this.deps.quickLarge(q.largeAction ?? "status", { ...(q.largeUntil ? { until: q.largeUntil } : {}), ...(q.largeHours ? { hours: q.largeHours } : {}) });
         return { ok: r.ok, text: r.text };
+      }
+      case "usage-stop": {
+        if (!this.deps.usageStop) return { ok: false, text: "This PC cannot change the usage stop from here (an older KesherAI: update it)." };
+        return this.deps.usageStop({ ...(q.fiveHourMax !== undefined ? { fiveHourMax: q.fiveHourMax } : {}), ...(q.weekMax !== undefined ? { weekMax: q.weekMax } : {}) });
       }
       case "update":
         if (!this.deps.updates) return { ok: false, text: "This PC cannot report its updates here (an older KesherAI: update it once from its Updates page)." };

@@ -21,7 +21,7 @@ import { parseCategorySet, type TaskCategory } from "./task-category.js";
 import type { PlanText } from "./eta-plan.js";
 
 /** What the connector may ask a PC for (anything else is refused before it is sealed, and again on the PC). */
-export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "night" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get" | "jobs" | "job-action" | "tool-list" | "tool-call" | "tool-job" | "update" | "update-act" | "ask" | "quick-large";
+export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "night" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done" | "batch-get" | "jobs" | "job-action" | "tool-list" | "tool-call" | "tool-job" | "update" | "update-act" | "ask" | "quick-large" | "usage-stop";
 
 /**
  * The ops the hub may send a second time after a try without an answer: reads (nothing changes) and the ones that
@@ -31,7 +31,7 @@ export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "night" | "ad
 export const CONNECTOR_RETRY_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "night", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "tool-list", "research", "research-move", "cancel", "update", "quick-large"];
 
 /** The ops that change something on the PC (the rest only read). A timeout on one of these leaves the outcome unknown. */
-export const CONNECTOR_WRITE_OPS: readonly ConnectorOp[] = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "tool-call", "tool-job", "batch-claim", "batch-done", "update-act", "quick-large"];
+export const CONNECTOR_WRITE_OPS: readonly ConnectorOp[] = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "tool-call", "tool-job", "batch-claim", "batch-done", "update-act", "quick-large", "usage-stop"];
 
 /** What the connector says when a write was sent to the PC but no answer came back: "accepted, not yet received". */
 export interface SentUnconfirmed {
@@ -68,7 +68,7 @@ export function sentUnconfirmed(op: ConnectorOp, why = ""): SentUnconfirmed | nu
 /** The reads the PC's fast lane may answer from their last good answer while a fresh one is slow. */
 export const CONNECTOR_LANE_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "night", "jobs", "update"];
 
-export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "night", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act", "ask", "quick-large"];
+export const CONNECTOR_OPS: readonly ConnectorOp[] = ["usage-stop", "tasks", "task", "quotas", "agents", "night", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act", "ask", "quick-large"];
 
 /**
  * The ops the Gemini connector sends (its `kesher_batch_claim` / `kesher_batch_done`, gemini-batch-claim.ts, and
@@ -287,6 +287,9 @@ export interface ConnectorQuery {
   largeAction?: "status" | "on" | "off";
   largeUntil?: string;
   largeHours?: number;
+  /** `usage-stop` (kesher_usage_stop): the new stop percents (10-100); neither: only read them. */
+  fiveHourMax?: number;
+  weekMax?: number;
   /** `ask` (kesher_ask): the question, optional instructions, the longest answer in tokens, and where it may run. */
   prompt?: string;
   system?: string;
@@ -324,6 +327,43 @@ export const ASK_TOOL = {
 
 /** The longest one-off "large local model in the daytime" (hours); it ends by itself. */
 export const QUICK_LARGE_MAX_HOURS = 12;
+
+/**
+ * `kesher_usage_stop`: at what share of Claude's 5-hour and weekly usage KesherAI stops giving Claude Code new tasks
+ * (Settings › Task inbox › Claude Code). A raise waits for the owner's yes on the PC (core usage-stop.ts).
+ * KesherAI's own MCP server lists the same tool (mcp-connector-tools.ts).
+ */
+export const USAGE_STOP_TOOL = {
+  name: "kesher_usage_stop",
+  title: "Claude Code usage stop",
+  description: "Read or change at what percent of Claude's 5-hour and weekly usage KesherAI stops giving Claude Code new tasks (10-100; 100 = no early stop). No numbers: shows the current two. Lowering applies at once. Raising either one loosens a spending limit, so the whole change waits for the owner's yes in KesherAI (Settings > Connector): tell them, and never try to get around it. Change it only when the owner asks.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      fiveHourMax: { type: "integer", minimum: 10, maximum: 100, description: "The stop for the 5-hour window, in percent." },
+      weekMax: { type: "integer", minimum: 10, maximum: 100, description: "The stop for the week, in percent." },
+    },
+    additionalProperties: false,
+  },
+  annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+} as const;
+
+/**
+ * A `kesher_usage_stop` call as a `usage-stop` query, or what is wrong with it in words.
+ *
+ * @param args - The tool's arguments (other keys are ignored).
+ * @returns The query without its id and time, or `{ fault }`.
+ */
+export function usageStopQuery(args: Record<string, unknown>): { op: "usage-stop"; fiveHourMax?: number; weekMax?: number } | { fault: string } {
+  const out: { op: "usage-stop"; fiveHourMax?: number; weekMax?: number } = { op: "usage-stop" };
+  for (const k of ["fiveHourMax", "weekMax"] as const) {
+    const v = args[k];
+    if (v === undefined) continue;
+    if (typeof v !== "number" || !Number.isInteger(v) || v < 10 || v > 100) return { fault: `${k} must be a whole number from 10 to 100.` };
+    out[k] = v;
+  }
+  return out;
+}
 
 /**
  * `kesher_quick_large` (14.12): the one-off that lets a large local model (over 8 GB) answer quick asks in the
@@ -803,6 +843,10 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
       // On always says when it ends (Roee 14.12): exactly one of the two.
       if (!until === !hours) return null;
       return { ...base, largeAction, ...(until ? { largeUntil: until } : { largeHours: hours }) };
+    }
+    case "usage-stop": {
+      const r = usageStopQuery(q);
+      return "fault" in r ? null : { ...base, ...r };
     }
     case "update-act": {
       const updateAction = CONNECTOR_UPDATE_ACTIONS.find((u) => u === q.updateAction);

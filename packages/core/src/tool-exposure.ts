@@ -299,6 +299,34 @@ export class ToolExposure {
   }
 
   /**
+   * A card for a change of KesherAI's own that is not in any tool area (usage-stop.ts): it always waits for the owner,
+   * with no "allow for a while". An equal call already waiting is kept; an older different one of that tool is withdrawn.
+   *
+   * @param tool - What runs when the owner allows it.
+   * @param args - Its arguments.
+   * @param preview - What the card says.
+   * @returns The waiting job, or undefined when too many calls already wait.
+   */
+  askOwner(tool: AgentTool, args: Record<string, unknown>, preview: string): ExposureJobView | undefined {
+    this.prune();
+    const name = tool.spec.name;
+    const argsPreview = oneLine(this.scrub(JSON.stringify(args)), 160);
+    const same = [...this.jobs.values()].find((e) => e.view.state === "awaiting_approval" && e.view.tool === name && e.view.argsPreview === argsPreview);
+    if (same) return { ...same.view };
+    this.withdraw(name);
+    if ([...this.jobs.values()].filter((e) => e.view.state === "awaiting_approval").length >= EXPOSURE_LIMITS.pending) return undefined;
+    const view: ExposureJobView = { jobId: this.deps.id?.() ?? `xj-${randomUUID().slice(0, 12)}`, tool: name, area: "settings", state: "awaiting_approval", startedAt: this.now(), argsPreview, preview };
+    this.jobs.set(view.jobId, { view, tool, args, abort: new AbortController() });
+    this.note(name, view.area, "approval");
+    return { ...view };
+  }
+
+  /** Cancels the calls of one tool that still wait for the owner. */
+  withdraw(name: string): void {
+    for (const [id, e] of this.jobs) if (e.view.tool === name && e.view.state === "awaiting_approval") this.cancel(id);
+  }
+
+  /**
    * The owner's answer to a call waiting for approval (only KesherAI's own page or card calls this, never an MCP client).
    *
    * @param id - The job id.
@@ -317,7 +345,7 @@ export class ToolExposure {
       this.note(e.view.tool, e.view.area, "denied", "the owner said no");
       return { ...e.view };
     }
-    if (minutes && minutes > 0 && !ALWAYS_ASK_EXPOSED.test(e.view.tool)) this.grants.set(e.view.tool, this.now() + Math.min(Math.floor(minutes), EXPOSURE_LIMITS.grantMaxMinutes) * 60_000);
+    if (minutes && minutes > 0 && e.view.area !== "settings" && !ALWAYS_ASK_EXPOSED.test(e.view.tool)) this.grants.set(e.view.tool, this.now() + Math.min(Math.floor(minutes), EXPOSURE_LIMITS.grantMaxMinutes) * 60_000);
     this.start(e);
     this.save();
     return { ...e.view };

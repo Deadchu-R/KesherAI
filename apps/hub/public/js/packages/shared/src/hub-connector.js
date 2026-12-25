@@ -23,7 +23,7 @@ import { parseCategorySet } from "./task-category.js";
  */
 export const CONNECTOR_RETRY_OPS = ["tasks", "task", "quotas", "agents", "night", "approvals", "batch-items", "batch-plan", "batch-get", "jobs", "tool-list", "research", "research-move", "cancel", "update", "quick-large"];
 /** The ops that change something on the PC (the rest only read). A timeout on one of these leaves the outcome unknown. */
-export const CONNECTOR_WRITE_OPS = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "tool-call", "tool-job", "batch-claim", "batch-done", "update-act", "quick-large"];
+export const CONNECTOR_WRITE_OPS = ["add", "research", "research-move", "cancel", "action", "approve", "job-action", "tool-call", "tool-job", "batch-claim", "batch-done", "update-act", "quick-large", "usage-stop"];
 /**
  * The "accepted but not yet received" state of a write that timed out after the hub sent it: not a failure and not a
  * success, so Claude neither says "done" nor queues it twice. Reads are never in this state (they are simply retried).
@@ -48,7 +48,7 @@ export function sentUnconfirmed(op, why = "") {
 }
 /** The reads the PC's fast lane may answer from their last good answer while a fresh one is slow. */
 export const CONNECTOR_LANE_OPS = ["tasks", "task", "quotas", "agents", "night", "jobs", "update"];
-export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "night", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act", "ask", "quick-large"];
+export const CONNECTOR_OPS = ["usage-stop", "tasks", "task", "quotas", "agents", "night", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done", "batch-get", "jobs", "job-action", "tool-list", "tool-call", "tool-job", "update", "update-act", "ask", "quick-large"];
 /**
  * The ops the Gemini connector sends (its `kesher_batch_claim` / `kesher_batch_done`, gemini-batch-claim.ts, and
  * `kesher_batch_get` / the batch link, gemini-batch-remote.ts), not the Claude connector: they only mark copied items
@@ -190,6 +190,43 @@ export const ASK_TOOL = {
 };
 /** The longest one-off "large local model in the daytime" (hours); it ends by itself. */
 export const QUICK_LARGE_MAX_HOURS = 12;
+/**
+ * `kesher_usage_stop`: at what share of Claude's 5-hour and weekly usage KesherAI stops giving Claude Code new tasks
+ * (Settings › Task inbox › Claude Code). A raise waits for the owner's yes on the PC (core usage-stop.ts).
+ * KesherAI's own MCP server lists the same tool (mcp-connector-tools.ts).
+ */
+export const USAGE_STOP_TOOL = {
+    name: "kesher_usage_stop",
+    title: "Claude Code usage stop",
+    description: "Read or change at what percent of Claude's 5-hour and weekly usage KesherAI stops giving Claude Code new tasks (10-100; 100 = no early stop). No numbers: shows the current two. Lowering applies at once. Raising either one loosens a spending limit, so the whole change waits for the owner's yes in KesherAI (Settings > Connector): tell them, and never try to get around it. Change it only when the owner asks.",
+    inputSchema: {
+        type: "object",
+        properties: {
+            fiveHourMax: { type: "integer", minimum: 10, maximum: 100, description: "The stop for the 5-hour window, in percent." },
+            weekMax: { type: "integer", minimum: 10, maximum: 100, description: "The stop for the week, in percent." },
+        },
+        additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+};
+/**
+ * A `kesher_usage_stop` call as a `usage-stop` query, or what is wrong with it in words.
+ *
+ * @param args - The tool's arguments (other keys are ignored).
+ * @returns The query without its id and time, or `{ fault }`.
+ */
+export function usageStopQuery(args) {
+    const out = { op: "usage-stop" };
+    for (const k of ["fiveHourMax", "weekMax"]) {
+        const v = args[k];
+        if (v === undefined)
+            continue;
+        if (typeof v !== "number" || !Number.isInteger(v) || v < 10 || v > 100)
+            return { fault: `${k} must be a whole number from 10 to 100.` };
+        out[k] = v;
+    }
+    return out;
+}
 /**
  * `kesher_quick_large` (14.12): the one-off that lets a large local model (over 8 GB) answer quick asks in the
  * daytime too. Turning it on needs its end (a clock time or hours); it turns itself off then, and never runs during a
@@ -469,6 +506,10 @@ export function parseConnectorQuery(x) {
             if (!until === !hours)
                 return null;
             return { ...base, largeAction, ...(until ? { largeUntil: until } : { largeHours: hours }) };
+        }
+        case "usage-stop": {
+            const r = usageStopQuery(q);
+            return "fault" in r ? null : { ...base, ...r };
         }
         case "update-act": {
             const updateAction = CONNECTOR_UPDATE_ACTIONS.find((u) => u === q.updateAction);

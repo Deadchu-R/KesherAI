@@ -7,7 +7,7 @@
  * hub page, where the owner's browser opens the sealed content. `send_task` is sealed by the hub with its own key (see
  * {@link Hub.sendConnectorTask}). Every call is written to the hub's activity log (tool name and connection only).
  */
-import { askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_LIMITS, CONNECTOR_KINDS, codeArgsFault, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, type ConnectorAnswer } from "../../../packages/shared/src/hub.js";
+import { askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, USAGE_STOP_TOOL, usageStopQuery, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_LIMITS, CONNECTOR_KINDS, codeArgsFault, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, type ConnectorAnswer } from "../../../packages/shared/src/hub.js";
 import { sentUnconfirmed, type ConnectorOp } from "../../../packages/shared/src/hub-connector.js";
 import { parseResearchCall, RESEARCH_INPUT_SCHEMA, type ResearchSubmission } from "../../../packages/shared/src/research-submit.js";
 import { AGENT_LIMITS, batchCount, batchHowTo } from "../../../packages/shared/src/research-agents.js";
@@ -337,6 +337,10 @@ export const MCP_TOOLS = [
     _meta: { ui: { resourceUri: VIEW_URIS.quotas } },
   },
   {
+    ...USAGE_STOP_TOOL,
+    inputSchema: { ...USAGE_STOP_TOOL.inputSchema, properties: { ...USAGE_STOP_TOOL.inputSchema.properties, device: DEVICE_ARG } },
+  },
+  {
     name: "kesher_approvals",
     title: "Approvals waiting",
     description: "The approval cards waiting in the PC's chats (what the agent wants to do: a command or a file change, which tool, why, a short preview) and whether the PC lets Claude answer them. Shows the **approvals** view with Allow, Deny and Allow for 10 minutes. Needs the PC's \"Claude connector may read and run\" setting.",
@@ -545,6 +549,11 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
     case "kesher_quick_large": {
       // On needs its end (a clock time or hours): refused here before anything is sent; the PC checks it again.
       const q = quickLargeQuery(args);
+      if ("fault" in q) return toolError(q.fault);
+      return viaPc(hub, grantId, args, q, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
+    }
+    case "kesher_usage_stop": {
+      const q = usageStopQuery(args);
       if ("fault" in q) return toolError(q.fault);
       return viaPc(hub, grantId, args, q, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
     }

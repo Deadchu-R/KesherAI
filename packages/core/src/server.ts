@@ -13,6 +13,7 @@ import { LeadInbox } from "./lead-inbox.js";
 import { ToolExposure, hideLocalDetails } from "./tool-exposure.js";
 import { exposureDirectory } from "./mcp-exposure-tools.js";
 import { connectorToolsTools } from "./connector-tools-tool.js";
+import { usageStop } from "./usage-stop.js";
 import { ClaudeUsageWatch } from "./claude-usage.js";
 import { claudeUsageRoutes } from "./routes/claude-usage.js";
 import { companionRoutes, readCompanionStatus, runCompanionCommand } from "./routes/companion.js";
@@ -1798,6 +1799,15 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // kesher_ask: one quick answer from a chat model (no task, branch or file).
     ask: (q) => quickAsk.ask(q),
     quickLarge,
+    usageStop: usageStop({
+      current: () => config.taskInbox?.claude,
+      save: async (claude) => {
+        const r = await localCall<{ error?: string }>(config.port, "PUT", "/api/task-inbox/settings", { claude });
+        if (r.status >= 400) throw new Error(r.json.error ?? `error ${r.status}`);
+      },
+      cards: () => services.toolExposure,
+      notify: (text) => void services.notifier.send({ phone: true, title: "מחבר Claude", body: text, path: "#/settings/connector" }).catch(() => undefined),
+    }),
     updates: connectorUpdates(<T,>(method: "GET" | "POST", path: string, body?: unknown) => localCall<T>(config.port, method, path, body)),
     // The connector's approval cards also need "let the connected app answer approval cards" (Settings › MCP server).
     allowApprovals: () => config.mcpServer.allowApprovals === true,
