@@ -14,6 +14,14 @@ fn empty_html_page() {
 }
 
 #[test]
+fn amp_lt_stays_an_entity() {
+    assert_eq!(
+        html_to_text("Carlsen&#x27;s style &#8212; a &amp;lt;b&amp;gt; tag"),
+        "Carlsen's style — a &lt;b&gt; tag"
+    );
+}
+
+#[test]
 fn broken_tags() {
     assert_eq!(
         html_to_text("<p>Start<b>bold</p>tail <span"),
