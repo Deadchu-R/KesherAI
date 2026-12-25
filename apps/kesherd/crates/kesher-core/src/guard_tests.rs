@@ -377,7 +377,7 @@ fn a_new_path_from_a_request_is_noticed() {
 }
 
 const EXPECTED: &[(&str, usize)] = &[
-    ("asset_records.rs", 1), ("bank.rs", 1), ("design_proposals.rs", 1), ("files.rs", 5), ("folder_size.rs", 1), ("folder_sizes.rs", 4),
+    ("asset_records.rs", 1), ("bank.rs", 1), ("design_proposals.rs", 1), ("engine_conversion.rs", 1), ("files.rs", 5), ("folder_size.rs", 1), ("folder_sizes.rs", 4),
     ("game_checkpoints.rs", 1), ("game_source.rs", 3), ("godot_scene.rs", 1), ("idea_list.rs", 1), ("lsp_open.rs", 1), ("mod.rs", 3), ("project_assets.rs", 1),
     ("scenes.rs", 1), ("skills_list.rs", 1), ("smi.rs", 2), ("unity_projects.rs", 2), ("unity_scene.rs", 2), ("unreal_files.rs", 2),
 ];

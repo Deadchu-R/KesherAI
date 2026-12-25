@@ -188,6 +188,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/pc/unity-editors", &[]),
     ("GET", "/api/pc/llama-servers", &[]),
     ("GET", "/api/pc/smi", &[]),
+    ("GET", "/api/lsp/dotnet", &[]),
+    ("POST", "/api/engine-plugins/converted/revert", &[FOLDER]),
     ("GET", "/api/pc/drives", &[]),
     ("GET", "/api/pc/agent-clis", &[]),
     ("GET", "/api/pc/power", &[]),
