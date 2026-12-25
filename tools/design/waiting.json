@@ -1,1 +1,8 @@
-{ "boards": [] }
+{
+  "boards": [
+    "DesktopRedesignHome",
+    "DesktopRedesignHomeEn",
+    "DesktopRedesignHomeLight",
+    "DesktopRedesignHomeEnLight"
+  ]
+}
