@@ -185,6 +185,22 @@ export function findUnityEditors(places: HubPlaces = { platform: process.platfor
     .sort((a, b) => compareVersions(b.version, a.version));
 }
 
+let editorFinder: (() => Promise<UnityEditorInstall[] | undefined>) | undefined;
+
+/**
+ * Lets kesherd do the looking ({@link import("./kesherd-engines.js").unityEditorsInKesherd}).
+ *
+ * @param finder - Answers undefined when the app must look.
+ */
+export function setUnityFinder(finder: typeof editorFinder): void {
+  editorFinder = finder;
+}
+
+/** {@link findUnityEditors} on this computer: the injected finder's answer, else the app's own look. */
+export async function lookUpUnityEditors(): Promise<UnityEditorInstall[]> {
+  return (await editorFinder?.()) ?? findUnityEditors();
+}
+
 /** Compares Unity versions (`6000.6.8f1` > `6000.0.47f1` > `2022.3.10f1`). */
 export function compareVersions(a: string, b: string): number {
   const parts = (v: string) => v.split(/[.abfp]/).map((x) => Number.parseInt(x, 10) || 0);

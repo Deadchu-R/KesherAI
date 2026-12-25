@@ -1006,7 +1006,7 @@ The TLS set was the only approval the port really needed.
 | K133 | 1 | TLS (downloads) | - |
 | K136 | 1 | TLS (downloads) | built as a library (`engines/router.rs`, `engines/jobs.rs`, golden tests); left: the route that gathers the facts and posts a tap into kesherd's list |
 | K137 | 1.5 | - | which editors run is read by kesherd on Windows; asking Unity and the queue's sync (running Unity, D5) and the live window. The graph operations, saved copies and the queue with Unity closed are built (`games/vs_ops.rs`, `games/unity_graphs.rs`), not yet used by the app |
-| K139 | 1 | - | unity-fast.ts's warm editor and link: a running program (D5). Its other parts and unity-hub.ts are built (`games/unity_fast.rs`, `games/unity_hub.rs`), not yet used by the app |
+| K139 | 1 | - | unity-fast.ts's warm editor and link: a running program (D5). The app asks kesherd for the Unity editors and their templates (25.12; the fast path's new project and editor start, the tool diagnostics; it looks itself when kesherd is off or declines). The check that offers the Unity tools to a chat stays local (it cannot wait). The other parts (`games/unity_fast.rs`, the rest of `games/unity_hub.rs`) are built, not yet used by the app |
 | K141 | 0.5 | - | play: the headless test run is in kesherd (24.12, "Game engines"). The page's changes with the editor closed (queue, undo, redo) are built in `games/unreal_pages.rs`, not yet used by the app |
 
 **K137, K139, K141 (24.12): what stays and why.** What is left of each starts or talks to a program that stays
