@@ -25,7 +25,7 @@ export interface PartSegState {
  * to our folder instead of Linux's /root/sonata, and without flash-attention (which does not build on Windows) it uses
  * plain attention, the setting Sonata's authors give for that (enable_flash=False, patches of 1024).
  */
-const RUNNER = `import glob, json, os, runpy, sys
+export const RUNNER = `import glob, json, os, runpy, sys
 import numpy as np, trimesh
 a = json.loads(sys.argv[1])
 p3 = os.path.join(a["code"], "P3-SAM")
@@ -110,22 +110,38 @@ json.dump({"code": code, "ckpt": ck[0] if ck else None, "codeRevision": code_rev
 print("FETCHED", len(ck), "code", code_rev, "weights", w_rev)
 `;
 
+/** How a split run by someone else ended; `code` is null when it was stopped. */
+export interface SplitRan {
+  code: number | null;
+  tail: string;
+}
+
+/**
+ * Runs the split of the mesh saved in `work/<id>` somewhere else. Resolves to undefined when nothing was started (the
+ * segmenter then runs it), and throws when a started run was lost.
+ */
+export type SplitElsewhere = (id: string, signal: AbortSignal) => Promise<SplitRan | undefined>;
+
 /** Installs P3-SAM once and splits meshes into parts with it. */
 export class PartSegmenter {
   private state: PartSegState = { installed: false, log: [] };
   private busy?: Promise<unknown>;
   /** The program running now (to stop it). */
   private child?: ChildProcess;
+  /** Stops a split that runs elsewhere. */
+  private far?: AbortController;
 
   /**
    * @param dir - engines/p3sam.
    * @param uv - The path to uv (installs it if needed).
    * @param freeGpuBytes - The most free memory on any graphics card now (the GPU guard's reading), when known.
+   * @param elsewhere - Runs a split outside this process (kesherd), when it takes it.
    */
   constructor(
     private readonly dir: string,
     private readonly uv: () => Promise<string>,
     private readonly freeGpuBytes?: () => number | undefined | Promise<number | undefined>,
+    private readonly elsewhere?: SplitElsewhere,
   ) {}
 
   private get python() {
@@ -168,9 +184,10 @@ export class PartSegmenter {
    * @returns Whether something was stopped.
    */
   cancel(): boolean {
-    if (this.state.phase !== "working" || !this.child) return false;
+    if (this.state.phase !== "working" || (!this.child && !this.far)) return false;
     this.stopped = true;
-    this.child.kill();
+    this.child?.kill();
+    this.far?.abort();
     this.add("Stopped by the user.");
     // The screen leaves "Splitting…" at once (the run's own end may take a moment to arrive).
     Object.assign(this.state, { phase: undefined, message: "Stopped." });
@@ -227,6 +244,32 @@ export class PartSegmenter {
     return this.busy;
   }
 
+  /** Whether the split of `work/<id>` was run elsewhere; throws when it was and it failed. */
+  private async ranElsewhere(id: string): Promise<boolean> {
+    if (!this.elsewhere) return false;
+    this.far = new AbortController();
+    try {
+      const ran = await this.elsewhere(id, this.far.signal);
+      // Stopped while it was being asked for: nothing more is started.
+      if (!ran && this.stopped) throw new Error("Stopped.");
+      if (!ran) return false;
+      ran.tail.split(/\r?\n/).filter(Boolean).forEach((l) => this.add(l));
+      if (ran.code !== 0) throw new Error(`python stopped (code ${ran.code}); see the log.`);
+      return true;
+    } finally {
+      this.far = undefined;
+    }
+  }
+
+  private async runHere(work: string): Promise<void> {
+    // The runner is written again before every split: written only at setup, the lighter settings of later versions
+    // never reached a computer set up before them (found on the PC: 24 GB filled, no "kesher: lighter run" line).
+    await writeFile(join(this.dir, "runner.py"), RUNNER);
+    const paths = JSON.parse(await readFile(join(this.dir, "paths.json"), "utf8")) as { code: string; ckpt?: string };
+    const env = { ...process.env, HF_HOME: join(this.dir, "hf"), PYTHONIOENCODING: "utf-8", PYTHONUNBUFFERED: "1" };
+    await this.run(this.python, [join(this.dir, "runner.py"), JSON.stringify({ code: paths.code, ckpt: paths.ckpt ?? null, mesh: join(work, "in.glb"), out: join(work, "out"), sonata: join(this.dir, "sonata") })], env, 20 * 60_000);
+  }
+
   /**
    * Splits a mesh (a GLB of one mesh) into parts.
    *
@@ -240,18 +283,14 @@ export class PartSegmenter {
     const free = await this.freeGpuBytes?.();
     if (free !== undefined && free < 6 * 1024 ** 3) throw Object.assign(new Error(`The graphics card is full (${(free / 1024 ** 3).toFixed(1)} GB free; the parts engine needs about 6 GB). Unload the model in Models, or wait for self-work to finish.`), { statusCode: 409, code: "gpu-full" });
     if (glb.length < 20 || glb.subarray(0, 4).toString() !== "glTF") throw Object.assign(new Error("Send the mesh as a GLB."), { statusCode: 400 });
-    const work = join(this.dir, "work", randomUUID());
+    const id = randomUUID();
+    const work = join(this.dir, "work", id);
     const job = (async () => {
       Object.assign(this.state, { phase: "working", message: "Splitting into parts…" });
       await mkdir(work, { recursive: true });
       try {
         await writeFile(join(work, "in.glb"), glb);
-        // The runner is written again before every split: written only at setup, the lighter settings of later versions
-        // never reached a computer set up before them (found on the PC: 24 GB filled, no "kesher: lighter run" line).
-        await writeFile(join(this.dir, "runner.py"), RUNNER);
-        const paths = JSON.parse(await readFile(join(this.dir, "paths.json"), "utf8")) as { code: string; ckpt?: string };
-        const env = { ...process.env, HF_HOME: join(this.dir, "hf"), PYTHONIOENCODING: "utf-8", PYTHONUNBUFFERED: "1" };
-        await this.run(this.python, [join(this.dir, "runner.py"), JSON.stringify({ code: paths.code, ckpt: paths.ckpt ?? null, mesh: join(work, "in.glb"), out: join(work, "out"), sonata: join(this.dir, "sonata") })], env, 20 * 60_000);
+        if (!(await this.ranElsewhere(id))) await this.runHere(work);
         const r = JSON.parse(await readFile(join(work, "out", "parts.json"), "utf8")) as { faces: Array<[number, number, number, number]> };
         Object.assign(this.state, { phase: undefined, message: `Split into ${new Set(r.faces.map((f) => f[3]).filter((l) => l >= 0)).size} parts.` });
         return r.faces;
@@ -265,7 +304,8 @@ export class PartSegmenter {
         await rm(work, { recursive: true, force: true }).catch(() => undefined);
       }
     })();
-    this.busy = job.finally(() => (this.busy = undefined));
+    // The caller gets a failure from `job`; `busy` only says that a split is at work.
+    this.busy = job.catch(() => undefined).finally(() => (this.busy = undefined));
     return job;
   }
 }

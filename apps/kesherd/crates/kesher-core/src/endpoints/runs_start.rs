@@ -13,6 +13,7 @@ use crate::json::Value;
 use crate::media_prep;
 use crate::model_files;
 use crate::model_scan::{parse_folders, scan};
+use crate::part_seg;
 use crate::protocol::{error_body, Request};
 use crate::routing::{error_json, Endpoint, Reply};
 use crate::runs::RUNS;
@@ -107,6 +108,11 @@ fn start(body: &[u8], app: Option<&Path>) -> (u16, String) {
         // The chat model's training program, by name only (docs/KESHERD.md, "The voice runs", K101).
         Some("chat-train") => match train_runs::parse(&body, app) {
             Ok(job) => RUNS.start("chat-train", move |control| job.run(control)),
+            Err((status, message)) => return (status, error_body(message)),
+        },
+        // The parts engine's split of one mesh the app has saved (docs/KESHERD.md, "The part split run", K75).
+        Some("part-seg") => match part_seg::parse(&body, app) {
+            Ok(job) => RUNS.start("part-seg", move |control| job.run(control)),
             Err((status, message)) => return (status, error_body(message)),
         },
         // The voice programs and the voice engine's setup (docs/KESHERD.md, "The voice runs").

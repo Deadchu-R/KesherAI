@@ -987,7 +987,7 @@ The TLS set was the only approval the port really needed.
 | K72 | 1.5 | - | move and delete built ("Model files"), and the own model folders' scan of the list; left: the list and folder routes (live state) |
 | K73 | 2 | - | processor and light switches moved (D3); the MoE measuring run already runs as the `bench` program (`engine_proc.rs`, identity test with a fake llama-bench, unix only). Left in the app on purpose: pool unload, Hebrew check, CPU bench (live models) |
 | K74 | 1 | - | list and transfer built ("The download list"); left: ranged Repair, a check on Windows |
-| K75 | 4 | - | install jobs (D5) |
+| K75 | 4 | - | built: `GET /api/figma` and the parts engine's split ("The part split run"); left in the app: the installables' live state, package and engine installs (downloads and pip), the parts switch, updating in parts |
 | K76 | 3 | - | built: the chip's live read (`/api/comfy/live`, port/comfy.rs); left: status and settings (the app's state) and jobs (D5) |
 | K77 | 1.5 | - (cloud STT stays TS) | part built: the voice runs; left: the workers that stay running, cloud speech and translation |
 | K78 | 2.5 | - | part built: the prep is the `media-prep` run; it waits for the path check. The export render, the encoder test; vision is live state |
@@ -1608,6 +1608,15 @@ The category 16 rows that wait for neither TLS nor more of D5 than downloads. No
   Linux (4 CPUs, a generated `main.log` of 16 MB): first search 348 ms (longest stall 42 ms), the next ones 16 to
   33 ms (15 to 25 ms). kesherd keeps no parsed entries, so it would read and parse the file at every query.
   Diagnostics run programs and search for engines (D5: not approved); Copilot's sign-in is held in the app.
+
+### The part split run (K75)
+`{"kind": "part-seg", "work"}` (`part_seg.rs`): the app saves the mesh as `<app>/engines/p3sam/work/<work>/in.glb`, and
+kesherd runs the app's runner (`engines/part_seg_runner.py`, held to `RUNNER` in part-seg.ts by a test) with the engine's
+own Python, the same argument and environment, for at most 20 minutes, one split at a time. The code and weights named by
+`paths.json` must lie inside the engine's folder, and the runner is written to `<data>/scripts`. The app
+(`kesherd-part-seg.ts`) runs the split itself when nothing was started (kesherd off, refused, engine not found), and
+never after a start. The answer adds `split` (`code`, `tail`), so the log's lines arrive at the end of the split, not
+while it runs. The engine's setup stays in the app. Identity: `kesherd-part-seg.test.ts` and `part_seg_tests.rs`.
 
 ### The voice runs (D5 stage A, and the first of stage B)
 The owner approved all of D5 on 24.12 (conditions: docs/D5_DECISION.md). Behind `kesherd.enabled`; the app's side is
