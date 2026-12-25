@@ -1,1 +1,24 @@
-{ "boards": [] }
+{
+ "boards": [
+  "DesktopRedesignModels",
+  "DesktopRedesignModelsLight",
+  "DesktopRedesignModelsEn",
+  "DesktopRedesignModelsEnLight",
+  "DesktopRedesignChat",
+  "DesktopRedesignChatLight",
+  "DesktopRedesignChatEn",
+  "DesktopRedesignChatEnLight",
+  "DesktopRedesignChatAttach",
+  "DesktopRedesignChatAttachLight",
+  "DesktopRedesignChatAttachEn",
+  "DesktopRedesignChatAttachEnLight",
+  "DesktopRedesignChatEmpty",
+  "DesktopRedesignChatEmptyLight",
+  "DesktopRedesignChatEmptyEn",
+  "DesktopRedesignChatEmptyEnLight",
+  "DesktopRedesignChatNarrow",
+  "DesktopRedesignChatNarrowLight",
+  "DesktopRedesignChatNarrowEn",
+  "DesktopRedesignChatNarrowEnLight"
+ ]
+}
