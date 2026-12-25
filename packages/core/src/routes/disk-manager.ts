@@ -2,6 +2,7 @@ import { readdir, readFile, stat, statfs, writeFile } from "node:fs/promises";
 import { isAbsolute, join, parse } from "node:path";
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
+import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
 import { runHeavy } from "../heavy-jobs.js";
 import { browse, loadIndex, saveIndex, type DiskIndex, type IndexProgress } from "../disk-index.js";
 import { buildIndexInKesherd, findDuplicatesInKesherd } from "../kesherd-runs.js";
@@ -460,5 +461,6 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
   });
   /** Frees the quarantine now (instead of after 7 days). */
   app.post("/api/pc-health/disk/trash/free", async () => ({ freed: await purgeTrash(deps, true) }));
-  app.get("/api/pc-health/disk/log", async () => ({ log: await readLedger(s.paths.root, 60) }));
+  // Read in kesherd when it is on.
+  app.get("/api/pc-health/disk/log", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/pc-health/disk/log", reply)) ?? { log: await readLedger(s.paths.root, 60) });
 }

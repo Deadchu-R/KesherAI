@@ -122,6 +122,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("POST", "/api/storage/clean/sizes", &[Body("dirs.*.path")]),
     // Only compared with what a kept scan saved.
     ("POST", "/api/pc-health/disk/growth", &[]),
+    ("GET", "/api/pc-health/disk/log", &[]),
     // Only a key of the saved facts.
     ("GET", "/api/project-facts", &[]),
     // An upload the app saved under an id in `import-tmp` of its data folder.
