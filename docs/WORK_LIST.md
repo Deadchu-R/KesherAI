@@ -2089,3 +2089,8 @@ The 29.11 scan already covered 9c04349..6b276393; this one read 6b276393..origin
 ## Proposals (not urgent)
 
 - [ ] 23.12 cat 0a (low, M, not urgent) KesherAI reports to Claude by itself: when a task ends or fails, or the board empties, wake the lead session on the computer (lead-session.ts wake, lead-inbox.ts). A cloud session cannot be woken from outside; a claude.ai scheduled task API trigger starts a new session each time and needs a token. Do not build before Roee says so.
+
+## X-28: the 72 UI text fixes (checked 26.12)
+
+- ✅ Already done: the i18n strings of c-20261121-04 (batch, ideas, pages, health, geresh, "קובצי", "את הקבצים", ideaCode, oneNeedsClient, tabChats, plugins) are in `apps/web/src/i18n-he.ts`. Searches for the page strings (7GB, 4GB, "בחרו תיקייה", "הראי לי", "דולג לעכשיו", "עריכת צינור", "פלטפורמת בילד") also found nothing left.
+- ⬜ Left: `answer: "ענה"` is kept (it is the send button of a question card, where the imperative reads fine). "נודים" is kept: it is the term across Blueprint, ScriptNodes and parts.ts, so changing it needs one decision for all. The 12 long labels at 390 px were not rechecked with Playwright screenshots.
