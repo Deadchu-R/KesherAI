@@ -4,7 +4,7 @@ import { api, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { actionWord } from "./BrowserPanel";
-import { ControlApproval } from "./ControlApproval";
+import { ControlApproval } from "./pages/conversation/lazyParts";
 import { ControlTaskCard } from "./ControlTaskCard";
 import { liveSources, pickSource, type LiveSource, type LiveState } from "./control-live-view";
 import "./control-card.css";

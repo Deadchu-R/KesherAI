@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { withToken } from "./api";
-import { Diff } from "./ChatCards";
+import { Diff } from "./chat/Diff";
 import { diffCounts, stepZoom, type CanvasItem } from "./chat/canvas-items";
 import { PBR_ORDER } from "./chat/result-actions";
 import { getLocale, he$ } from "./i18n";
