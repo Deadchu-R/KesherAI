@@ -4,7 +4,7 @@
 //! inputs and written here as fixed values.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use kesher_core::games::projects::unity_version;
