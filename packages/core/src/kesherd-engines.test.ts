@@ -47,6 +47,8 @@ test("game engines: kesherd's lists equal the app's", { skip: !process.env.KESHE
     join(home, "Downloads/Godot_v4.4.1-stable_mono/readme.txt"),
     join(home, "Unity/Hub/Editor/6000.0.1f1/Editor/Unity"),
     join(home, "Unity/Hub/Editor/2022.3.10f1/Editor/Unity"),
+    join(home, "Unity/Hub/Editor/6000.0.1f1/Editor/Data/Resources/PackageManager/ProjectTemplates/com.unity.template.urp-blank-17.0.3.tgz"),
+    join(home, ".config/UnityHub/Templates/com.unity.template.3d.tgz"),
   ]) {
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, "");
@@ -64,7 +66,8 @@ test("game engines: kesherd's lists equal the app's", { skip: !process.env.KESHE
   const godot = await new GodotBridge(join(app, "engines")).findGodot();
   assert.ok(godot.length >= 2);
   assert.deepEqual((await ask("godot")).godot, godot);
-  const unity = findUnityEditors().map((e) => ({ version: e.version, exePath: e.exePath }));
+  const unity = findUnityEditors();
+  assert.deepEqual(unity.map((e) => e.templates.length), [2, 1]);
   assert.equal(unity.length, 2);
   assert.deepEqual((await ask("unity")).unity, unity);
 

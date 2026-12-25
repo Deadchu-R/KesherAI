@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { findFfmpeg } from "../ffmpeg.js";
 import { collectDiagnostics, parseToolVersion, type DiagnosticDetectors, type DiagnosticRow } from "../tool-diagnostics.js";
-import { findUnityEditors } from "../unity-hub.js";
+import { lookUpUnityEditors } from "../unity-hub.js";
 import { forgetEngines, findEngines } from "../unreal-install.js";
 import { runProgram } from "../unreal-tools.js";
 
@@ -26,7 +26,7 @@ async function toolVersion(file: string, args: string[]): Promise<string[]> {
 export function detectorsOf(s: Pick<KesherServices, "paths" | "godot">): DiagnosticDetectors {
   return {
     unreal: async () => (await findEngines()).map((e) => (e.kind === "source" ? `${e.version} (source)` : e.version)),
-    unity: async () => findUnityEditors().map((e) => e.version),
+    unity: async () => (await lookUpUnityEditors()).map((e) => e.version),
     godot: async () => (await s.godot.findGodot()).map((g) => (g.csharp ? `${g.version} (.NET)` : g.version)),
     ffmpeg: async () => {
       const exe = await findFfmpeg(s.paths.engines);

@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { addToManifest, argPath, compareVersions, createProjectArgs, findUnityEditors, parseCompilerMessages, parsePackageRef, pickTemplate, projectEditorVersion, warmEditorArgs, type CompilerMessage, type UnityEditorInstall } from "./unity-hub.js";
+import { addToManifest, argPath, compareVersions, createProjectArgs, findUnityEditors, lookUpUnityEditors, parseCompilerMessages, parsePackageRef, pickTemplate, projectEditorVersion, warmEditorArgs, type CompilerMessage, type UnityEditorInstall } from "./unity-hub.js";
 import { ENDPOINT_FILE, UnityLink, projectKey, type ReadyResult } from "./unity-link.js";
 import { projectPath } from "./unity-tools.js";
 
@@ -34,6 +34,8 @@ export interface FastDeps {
   link: Pick<UnityLink, "start" | "token" | "port" | "connected" | "status" | "waitReady" | "send">;
   /** The installed editors (default: Unity Hub's, found on disk). */
   editors: () => UnityEditorInstall[];
+  /** Brings {@link FastDeps.editors}'s list up to date where that takes waiting. */
+  refreshEditors?: () => Promise<void>;
   /** Starts a program with arguments (no shell). */
   spawn: (exe: string, args: string[]) => ChildLike;
   /** The text of KesherLink.cs. */
@@ -127,6 +129,7 @@ export class UnityFast {
     if (!isAbsolute(given) || !existsSync(given) || !statSync(given).isDirectory()) throw new Error("Choose a folder that exists for the new project (a full path).");
     const path = join(resolve(given), name);
     if (existsSync(path)) throw new Error(`There is already a folder named ${name} there.`);
+    await this.deps.refreshEditors?.();
     const editors = this.deps.editors();
     const editor = opts.editor ? editors.find((e) => e.version === opts.editor) : this.editorFor();
     if (!editor) throw new Error(editors.length ? `Unity ${opts.editor} is not installed; installed: ${editors.map((e) => e.version).join(", ")}.` : "No Unity editor was found (Unity Hub's editor folders). Install one with Unity Hub.");
@@ -183,6 +186,7 @@ export class UnityFast {
       throw new Error("The project looks open in Unity, but its KesherLink did not connect within a minute. Let Unity finish compiling (KesherLink.cs is in Assets/Editor), or close Unity so KesherAI can start its own.");
     }
     if (!this.warm.has(projectKey(p))) {
+      await this.deps.refreshEditors?.();
       const editor = this.editorFor(p);
       if (!editor) throw new Error("No Unity editor was found (Unity Hub's editor folders). Install one with Unity Hub.");
       const child = this.deps.spawn(editor.exePath, warmEditorArgs(p, port, this.deps.link.token));
@@ -362,9 +366,13 @@ export function sharedUnityFast(allowed: (project: string) => boolean): UnityFas
   if (shared) return shared.fast;
   const link = new UnityLink();
   let cache: { at: number; list: UnityEditorInstall[] } | undefined;
+  const fresh = () => !!cache && Date.now() - cache.at < 60_000;
   const fast = new UnityFast({
     link,
-    editors: () => (cache && Date.now() - cache.at < 60_000 ? cache.list : (cache = { at: Date.now(), list: findUnityEditors() }).list),
+    editors: () => (fresh() ? cache! : (cache = { at: Date.now(), list: findUnityEditors() })).list,
+    refreshEditors: async () => {
+      if (!fresh()) cache = { at: Date.now(), list: await lookUpUnityEditors() };
+    },
     spawn: (exe, args) => spawn(argPath(exe), args, { windowsHide: true, stdio: "ignore" }),
     bridgeSource: async () => {
       const file = linkSourceFile();

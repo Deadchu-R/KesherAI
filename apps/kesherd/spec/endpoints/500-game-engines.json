@@ -2,11 +2,11 @@
   "id": "game-engines",
   "method": "GET",
   "path": "/v1/game-engines",
-  "doc": "The editors of one engine (godot, unity or unreal) installed on this computer, newest first; read-only, it starts nothing but Windows' reg query. The other two lists are empty. No path is taken: kesherd looks where the app looks. Unreal is looked for on Windows only, without folders the user pointed to.",
+  "doc": "The editors of one engine (godot, unity or unreal) installed on this computer, newest first; read-only, it starts nothing but Windows' reg query. The other two lists are empty. No path is taken: kesherd looks where the app looks. Unreal is looked for on Windows only, without folders the user pointed to. A Unity template whose file name has no version has no `version`.",
   "query": { "engine": "string" },
   "response": {
     "godot": [{ "path": "string", "csharp": "boolean", "version": "string" }],
-    "unity": [{ "version": "string", "exePath": "string" }],
+    "unity": [{ "version": "string", "exePath": "string", "templates": [{ "id": "string", "version": "string", "file": "string", "kind": "string" }] }],
     "unreal": [{ "version": "string", "path": "string", "kind": "string" }]
   }
 }
