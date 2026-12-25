@@ -51,7 +51,7 @@ function Meter({ used, total, label }: { used: number; total: number; label: str
   );
 }
 
-interface PcStatus {
+export interface PcStatus {
   system?: { ramUsed: number; ramTotal: number; cpu: number; cpuTemp?: number };
   cards: Array<{ index: number; name: string; temp: number; util: number; memUsed: number; memTotal: number; power?: number }>;
   cooling: boolean;

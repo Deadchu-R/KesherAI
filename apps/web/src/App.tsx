@@ -97,6 +97,7 @@ const RemotePage = lazy(() => import("./pages/RemotePage").then((m) => ({ defaul
 const LeadChatPage = lazy(() => import("./pages/LeadChatPage").then((m) => ({ default: m.LeadChatPage })));
 const CompanionPage = lazy(() => import("./pages/CompanionPage").then((m) => ({ default: m.CompanionPage })));
 const HealthPage = lazy(() => import("./pages/HealthPage").then((m) => ({ default: m.HealthPage })));
+const HomeLive = lazy(() => import("./HomeLive").then((m) => ({ default: m.HomeLive })));
 const ResearchLibraryPage = lazy(() => import("./pages/ResearchLibraryPage").then((m) => ({ default: m.ResearchLibraryPage })));
 const LogsPage = lazy(() => import("./pages/LogsPage").then((m) => ({ default: m.LogsPage })));
 const CanvasPage = lazy(() => import("./pages/CanvasPage").then((m) => ({ default: m.CanvasPage })));
@@ -139,6 +140,9 @@ function useHash(): string {
   }, []);
   return hash;
 }
+
+/** The width from which Home is laid out for a computer (styles.css `.home-wide`); narrower screens keep one column. */
+const WIDE = "(min-width: 761px)";
 
 /**
  * The start screen, like Claude's: a greeting and one big message box in
@@ -228,9 +232,41 @@ function Home() {
   // The same pinned tools as every menu (useAppMenu).
   const app = useAppMenu();
   const ideas = role ? role.ideas[getLocale() === "he" ? "he" : "en"] : [t("ideaExe"), t("ideaImage"), t("ideaCode"), t("ideaExplain")];
+  const [wide, setWide] = useState(() => matchMedia(WIDE).matches);
+  useEffect(() => {
+    const media = matchMedia(WIDE);
+    const on = () => setWide(media.matches);
+    media.addEventListener("change", on);
+    return () => media.removeEventListener("change", on);
+  }, []);
+  const [pill, setPill] = useState<HTMLElement | null>(null);
+  const section = (sec: string) =>
+    sec === "ideas" ? (
+      <div key="ideas" className="ideas">
+        {ideas.map((i) => <button key={i} type="button" onClick={() => setText(i)}>{i}</button>)}
+      </div>
+    ) : sec === "recent" ? (
+      recent.length > 0 && (
+        <nav key="recent" className="home-recent" aria-label={t("recents")}>
+          {wide && <h2 className="hm-h">{t("recents")}</h2>}
+          {recent.map((c) => <a key={c.id} href={`#/c/${c.id}`} dir="auto">{c.title}</a>)}
+        </nav>
+      )
+    ) : (
+      app.pinned.length > 0 && (
+        <nav key="pins" className="home-pins" aria-label={t("allTools")}>
+          {app.pinned.map((e) => <a key={e.key} href={e.href} className="cat-coded" style={categoryStyle(e.group ?? "", document.documentElement.dataset.light === "1")}><span aria-hidden="true"><ToolIcon href={e.href!} fallback={e.icon} /></span> {e.label}</a>)}
+        </nav>
+      )
+    );
+  // Wide: ideas stay a row above or below the two columns, as the user ordered them; the rest go in the side column.
+  const ideasFirst = homeSections[0] === "ideas";
   return (
-    <div className="home">
-      <h1 className="greeting">{greeting}</h1>
+    <div className={wide ? "home home-wide" : "home"}>
+      <div className="home-head">
+        <h1 className="greeting">{greeting}</h1>
+        {wide && <span ref={setPill} />}
+      </div>
       {/* Shown from the first paint where this device knows no address yet, so the message box does not jump down. */}
       {!user?.address && !getAddress() && !askLater && <AboutYou compact onDone={() => { setAskLater(true); void loadUser().then(setUser); }} />}
       <form className="composer home-composer" onSubmit={(e) => { e.preventDefault(); void start(); }}>
@@ -272,24 +308,14 @@ function Home() {
           />
         </div>
       </form>
-      {homeSections.map((sec) =>
-        sec === "ideas" ? (
-          <div key="ideas" className="ideas">
-            {ideas.map((i) => <button key={i} type="button" onClick={() => setText(i)}>{i}</button>)}
-          </div>
-        ) : sec === "recent" ? (
-          recent.length > 0 && (
-            <nav key="recent" className="home-recent" aria-label={t("recents")}>
-              {recent.map((c) => <a key={c.id} href={`#/c/${c.id}`} dir="auto">{c.title}</a>)}
-            </nav>
-          )
-        ) : (
-          app.pinned.length > 0 && (
-            <nav key="pins" className="home-pins" aria-label={t("allTools")}>
-              {app.pinned.map((e) => <a key={e.key} href={e.href} className="cat-coded" style={categoryStyle(e.group ?? "", document.documentElement.dataset.light === "1")}><span aria-hidden="true"><ToolIcon href={e.href!} fallback={e.icon} /></span> {e.label}</a>)}
-            </nav>
-          )
-        ),
+      {!wide ? homeSections.map(section) : (
+        <>
+          {ideasFirst && section("ideas")}
+          <Suspense fallback={null}>
+            <HomeLive pill={pill}>{homeSections.filter((x) => x !== "ideas").map(section)}</HomeLive>
+          </Suspense>
+          {!ideasFirst && homeSections.includes("ideas") && section("ideas")}
+        </>
       )}
     </div>
   );
@@ -503,7 +529,7 @@ export function App() {
       <CopySheet />
       <InstallWindowHost />
       <ComputerBanner hidden={hash === "#/watch"} />
-      <ApprovalsPill hidden={hash === "#/watch" || hash.startsWith("#/inbox") || hash.startsWith("#/c/")} />
+      <ApprovalsPill hidden={((hash === "#/" || hash.startsWith("#/?")) && matchMedia(WIDE).matches) || hash === "#/watch" || hash.startsWith("#/inbox") || hash.startsWith("#/c/")} />
       <ModelPickerHost />
       <PrivacyHitHost />
       <PluginStyles />
