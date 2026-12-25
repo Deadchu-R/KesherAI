@@ -82,6 +82,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("POST", "/v1/downloads", &[]),
     // Engines installed here: kesherd looks in its own places.
     ("GET", "/v1/game-engines", &[]),
+    // Unity's saved graphs and queue with Unity closed: the project folder is checked; `path` stays inside Assets/.
+    ("POST", "/v1/unity-graphs", &[Body("folder")]),
     ("GET", "/v1/folder-search", &[Query("root")]),
     ("GET", "/v1/code-search", &[Query("root")]),
     ("GET", "/v1/code-intel", &[Query("root"), Query("under")]),

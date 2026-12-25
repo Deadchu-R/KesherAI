@@ -1,0 +1,7 @@
+{
+  "id": "unity-graphs",
+  "method": "POST",
+  "path": "/v1/unity-graphs",
+  "doc": "Unity's saved graphs and change queue with Unity closed. Body: {action: graph|check|queue|undo, folder, path}.",
+  "response": { "found": "boolean" }
+}

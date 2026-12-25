@@ -289,6 +289,13 @@
       "path": "/v1/engine/stop",
       "doc": "Stops a program of the local engine and what it started. The body is JSON, {\"id\": <number>}, or {\"key\"} for a start whose answer never came: what it started is stopped and a later start with that key is refused (409).",
       "response": { "stopped": "boolean" }
+    },
+    {
+      "id": "unity-graphs",
+      "method": "POST",
+      "path": "/v1/unity-graphs",
+      "doc": "Unity's saved graphs and change queue with Unity closed. Body: {action: graph|check|queue|undo, folder, path}.",
+      "response": { "found": "boolean" }
     }
   ],
   "errors": {

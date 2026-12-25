@@ -268,8 +268,26 @@ export function closestTemplate(stdout: string, kind: "2d" | "3d"): string | und
   return undefined;
 }
 
+/**
+ * What can answer for Unity's saved graphs and queue while Unity is closed (kesherd does, `kesherd-unity.ts`). Each call
+ * answers undefined when it cannot, and the app does it itself.
+ */
+export interface UnityOffline {
+  graph(folder: string, path: string): Promise<{ graph: BlueprintJson; offline: boolean; savedAt?: string; cached?: boolean; pending?: number } | undefined>;
+  check(folder: string, path: string): Promise<{ editor: boolean; same: boolean; stale?: boolean; savedAt?: string; pending: number } | undefined>;
+  enqueue(folder: string, path: string, graph: string, ops: VsOp[]): Promise<{ queued: boolean; results: VsResult[]; failed: number } | undefined>;
+  undo(folder: string, path: string, redo: boolean): Promise<boolean | undefined>;
+}
+
 /** Unity projects through the CLI. Same calls as the Unreal bridge, so the page is shared. */
 export class UnityCli {
+  private offlineHelper?: UnityOffline;
+
+  /** Lets another owner (kesherd) answer for the saved graphs and the queue while Unity is closed. */
+  setOffline(o: UnityOffline | undefined): void {
+    this.offlineHelper = o;
+  }
+
   private statusCache?: { at: number; ready: boolean; project?: string };
   /** Whether the CLI is installed (checked at most once a minute: the page asks every few seconds). */
   private cliCache?: { at: number; found: boolean };
@@ -502,6 +520,10 @@ export class UnityCli {
     const folder = this.path;
     const file = folder && this.cacheDir(folder) ? join(this.cacheDir(folder)!, "graphs", graphFile(path)) : undefined;
     const warm = await this.editorReady();
+    if (!warm && folder && this.offlineHelper) {
+      const fromKesherd = await this.offlineHelper.graph(folder, path);
+      if (fromKesherd) return fromKesherd;
+    }
     if (!warm && file && folder) {
       const saved = readJsonFile<{ graph: BlueprintJson; savedAt: string }>(file);
       const changed = saved ? await engineChangedAt({ baseAt: saved.savedAt } as QueuedEdit, unityAssetFile(folder, path)) : undefined;
@@ -539,7 +561,12 @@ export class UnityCli {
   async enqueueEdit(path: string, graph: string, ops: VsOp[]): Promise<{ queued: boolean; results: VsResult[]; failed: number }> {
     const folder = this.path;
     if (!folder || !this.dataDir) throw new Error("Add a Unity project first.");
-    const saved = readJsonFile<{ graph: BlueprintJson }>(join(this.cacheDir(folder)!, "graphs", graphFile(path)));
+    const fromKesherd = await this.offlineHelper?.enqueue(folder, path, graph, ops);
+    if (fromKesherd) {
+      if (fromKesherd.queued) this.redoStack.delete(`${folder}|${path}`);
+      return fromKesherd;
+    }
+    const saved =readJsonFile<{ graph: BlueprintJson }>(join(this.cacheDir(folder)!, "graphs", graphFile(path)));
     if (!saved) throw new Error("Open this graph once with Unity open (or press Sync now) so KesherAI has a copy to change.");
     const named = withTempIds(ops);
     const { graph: shown } = await this.withPending(folder, path, saved.graph);
@@ -565,6 +592,8 @@ export class UnityCli {
   async undoQueued(path: string, redo = false): Promise<boolean> {
     const folder = this.path;
     if (!folder) return false;
+    const fromKesherd = await this.offlineHelper?.undo(folder, path, redo);
+    if (fromKesherd !== undefined) return fromKesherd;
     const k = `${folder}|${path}`;
     const stack = this.redoStack.get(k) ?? [];
     const all = await this.queue();
@@ -593,6 +622,10 @@ export class UnityCli {
    */
   async checkSaved(path: string): Promise<{ editor: boolean; same: boolean; stale?: boolean; diff?: VsDiff; savedAt?: string; pending: number }> {
     const folder = this.path;
+    if (folder && this.offlineHelper && !(await this.editorReady())) {
+      const fromKesherd = await this.offlineHelper.check(folder, path);
+      if (fromKesherd) return fromKesherd;
+    }
     const file = folder && this.cacheDir(folder) ? join(this.cacheDir(folder)!, "graphs", graphFile(path)) : undefined;
     const saved = file ? readJsonFile<{ graph: BlueprintJson; savedAt: string }>(file) : undefined;
     const pending = folder ? (await this.queue()).filter((q) => !q.kind && q.path === path && sameFolder(q.project, folder)).length : 0;

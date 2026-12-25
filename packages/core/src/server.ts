@@ -27,7 +27,8 @@ import { inboxEta } from "./hub-connector.js";
 import type { SessionsUsage } from "./claude-sessions-usage.js";
 import { kesherdDownloader } from "./kesherd-download.js";
 import { KesherdDownloads } from "./kesherd-downloads.js";
-import { engineRunInKesherd, godotEditorsInKesherd, godotExecInKesherd, unityEditorsInKesherd, unrealEnginesInKesherd } from "./kesherd-engines.js";
+import { unityOfflineInKesherd } from "./kesherd-unity.js";
+import { engineRunInKesherd,godotEditorsInKesherd, godotExecInKesherd, unityEditorsInKesherd, unrealEnginesInKesherd } from "./kesherd-engines.js";
 import { setUnityFinder } from "./unity-hub.js";
 import { setEngineFinder } from "./unreal-install.js";
 import { execGodot } from "./godot-fast.js";
@@ -2100,6 +2101,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   app.addHook("onClose", async () => setEngineFinder(undefined));
   setUnityFinder(() => unityEditorsInKesherd(services));
   app.addHook("onClose", async () => setUnityFinder(undefined));
+  unityCli.setOffline(unityOfflineInKesherd(services));
   app.addHook("onClose", async () => stopKesherdRoots());
   app.addHook("onClose", async () => services.cpuModels?.stop());
   app.addHook("onClose", async () => dispatchEngine.stop());

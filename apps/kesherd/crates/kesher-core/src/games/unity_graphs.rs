@@ -1,7 +1,7 @@
 //! The Visual Scripting page with Unity closed (K137), as unity-cli.ts does it: the saved copy of a graph with the
 //! waiting changes on top, the queue of changes and their undo and redo, and whether Unity saved the graph's file
 //! since the copy was read: change them together (`tests/games_vs_ops.rs`). The same files. Not here: asking Unity,
-//! and syncing the queue when it opens. Library only, no endpoint.
+//! and syncing the queue when it opens. Served by `POST /v1/unity-graphs` (`endpoints/unity_graphs.rs`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -50,6 +50,17 @@ impl UnityGraphs {
     /// `dir` is `<data>/unity`.
     pub fn new(dir: PathBuf, id: Box<dyn Fn() -> String>, now: Box<dyn Fn() -> f64>) -> Self {
         Self { dir, id, now, redo: Vec::new() }
+    }
+
+    /// Starts with changes taken back earlier (a long-running owner keeps them between requests).
+    pub fn with_redo(mut self, redo: Vec<(String, Vec<Value>)>) -> Self {
+        self.redo = redo;
+        self
+    }
+
+    /// The changes taken back, to keep for the next request.
+    pub fn into_redo(self) -> Vec<(String, Vec<Value>)> {
+        self.redo
     }
 
     /// Where a project's copies are kept. `folder` is its full path.

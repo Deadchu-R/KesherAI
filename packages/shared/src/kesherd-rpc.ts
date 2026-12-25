@@ -545,6 +545,11 @@ export interface KesherdEngineStop {
   stopped: boolean;
 }
 
+/** `POST /v1/unity-graphs`. Unity's saved graphs and change queue with Unity closed. Body: {action: graph|check|queue|undo, folder, path}. */
+export interface KesherdUnityGraphs {
+  found: boolean;
+}
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -606,6 +611,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "engine", method: "GET", path: "/v1/engine", query: { id: "string", after: "string", wait: "string" }, response: { state: "string", code: "number", chunks: [{ err: "boolean", text: "string" }], next: "number" } },
   { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
+  { id: "unity-graphs", method: "POST", path: "/v1/unity-graphs", response: { found: "boolean" } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -925,4 +931,14 @@ export function isKesherdEngineStart(v: unknown): v is KesherdEngineStart {
  */
 export function isKesherdEngineStop(v: unknown): v is KesherdEngineStop {
   return hasShape(v, { stopped: "boolean" });
+}
+
+/**
+ * Whether a parsed `POST /v1/unity-graphs` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdUnityGraphs(v: unknown): v is KesherdUnityGraphs {
+  return hasShape(v, { found: "boolean" });
 }
