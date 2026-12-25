@@ -3,9 +3,58 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CHECKBACKS_PER_DAY, ChatTimers, parseWhen, TIMERS_PER_CHAT, timerTools } from "./chat-timers.js";
+import { CHECKBACKS_PER_DAY, ChatTimers, parseWhen, TIMER_MAX_MS, TIMERS_PER_CHAT, timerTools } from "./chat-timers.js";
 
 const T0 = Date.parse("2026-11-15T01:00:00Z");
+
+test("chat timers replan after edits, fire on time, and catch up once after a clock jump", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const timeouts = t.mock.method(globalThis, "setTimeout");
+  const dir = await mkdtemp(join(tmpdir(), "kesher-timers-"));
+  let now = T0;
+  let elapsed = 0;
+  t.mock.method(performance, "now", () => elapsed);
+  const advance = (ms: number) => {
+    now += ms;
+    elapsed += ms;
+    t.mock.timers.tick(ms);
+  };
+  const sent: string[] = [];
+  const replies = [Promise.withResolvers<void>(), Promise.withResolvers<void>()];
+  const timers = new ChatTimers(join(dir, "timers.json"), {
+    exists: async () => true,
+    send: async (_id, message) => {
+      sent.push(message);
+      replies[sent.length - 1]?.resolve();
+    },
+  }, () => now);
+  t.after(() => timers.stop());
+  await timers.start();
+  assert.equal(timeouts.mock.callCount(), 0);
+  const long = await timers.add("c", "Long wait", now + TIMER_MAX_MS);
+  const edited = await timers.add("c", "Edited", now + 120_000);
+  const cancelled = await timers.add("c", "Cancelled", now + 30_000);
+  assert.ok(typeof edited !== "string" && typeof cancelled !== "string" && typeof long !== "string");
+  assert.equal(await timers.cancel(cancelled.id), true);
+  const editedDue = now + 60_000;
+  assert.equal(await timers.reschedule(edited.id, { at: new Date(editedDue).toISOString() }), edited);
+  advance(59_999);
+  assert.deepEqual(sent, []);
+  advance(1);
+  await replies[0]!.promise;
+  assert.ok(sent[0]?.endsWith(": Edited"));
+  now = long.due + 3_600_000;
+  // The wall clock jumped during sleep, but the timeout only sees elapsed time.
+  advance(10 * 60_000);
+  await replies[1]!.promise;
+  assert.match(sent[1]!, /late.*Long wait/);
+  assert.deepEqual(timers.list(), []);
+  const count = timeouts.mock.callCount();
+  now = long.due - 60_000;
+  advance(10 * 60_000);
+  assert.equal(timeouts.mock.callCount(), count);
+  assert.equal(sent.length, 2);
+});
 
 test("parseWhen reads 'in' and 'at', and refuses the past, too soon and too far", () => {
   assert.equal(parseWhen({ in: "45m" }, T0), T0 + 45 * 60_000);
