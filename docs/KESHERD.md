@@ -562,6 +562,12 @@ HTTP requests and the files they changed (`tools/identity/fixtures/library-crud-
   tools; deleting runs, checkpoints and worktrees; attached files of an import.
 - Still TypeScript, not waiting for the owner: the export readers (`chat-import.ts`, `import-stream.ts`, the upload and
   preview of `import-session.ts`), Jan's and Claude Code's chats.
+**K38 as a library (25.12; no route registered, so the app answers all of them):** `port/library_turns.rs` has the queue,
+message, side chat, approval, number-match, answer, regenerate, retry and stop rules over `LiveChat` and `Gate`, and it
+writes no file. Identity: it replays `fixtures/chat-turns.jsonl`, which `tools/identity/fixtures/chat-turns.ts` records from
+the app with a scripted model. **The owner still has to:** implement the two traits (session, queue drain, guest tools and
+view on regenerate, the approval policy, grants and rules, ask time to live), register the routes, and keep a side question
+about a chat with guest messages in the app.
 
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
@@ -961,7 +967,7 @@ The TLS set was the only approval the port really needed.
 | K24 | 1 | TLS | part built: the transport, used by kesherd's cloud turns; left: home-network servers |
 | K36 | 5 | - | settings (D3), live chats (D5) |
 | K37 | 5 | - | live chats (D5) |
-| K38 | 3 | - | part built: the turn loop for local, OpenAI-style and Anthropic models ("Chat turns"); the routes stay |
+| K38 | 3 | - | part built: the turn loop for local, OpenAI-style and Anthropic models ("Chat turns"); the routes' rules as a library (`port/library_turns.rs`), not registered until the live-chat owner |
 | K39 | 5 | - | live chats (D5) |
 | K40 | 2.5 | - | import: live chats (D5) |
 | K41 | 0.5 | - | changes moved (D3); two reads need the running models |
