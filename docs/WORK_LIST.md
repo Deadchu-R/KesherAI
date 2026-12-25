@@ -142,6 +142,7 @@ Built 24.12 (not released; typecheck, lint and budgets pass; no live or screen c
 - ⬜ Agent team start card: not built. The team runner is only on branch agy/r-20261220-37 (PR 478, CI failing, docs/PR_TRIAGE.md), so a Start button would have nothing to start. Fix and merge it first.
 - ⬜ Phone app redesign: another agent.
 - ⬜ cat 16 – עיצוב מחדש Rust in stages (25.12, table in docs/KESHERD.md "Stages"): 1-3 mostly built; next 4 chats (~50 h), then 5 task inbox (~24 h), 6 engines (~76 h), 7 remote (~35 h), 8 documents and study (~21 h).
+- ⬜ 16 – עיצוב מחדש (Roee 25.12) Rust stage 6b, after stage 6 and before stage 7: separate the tools (games, Unity, engines) from the core into their own crate, the core never depending on a tool (docs/KESHERD.md, Stages). [L] ~12-20 agent-hours, rough.
 - ⬜ cat 16 – עיצוב מחדש Desktop: bring the phone's new design (home, the four-item bar, "More") to the computer (Roee 25.12). Boards r-20261225-29 (home), -30 (side menu and "More"), -31 (models), from tools/design/scenarios/phone-redesign.json; publish them on the design canvas before building; keep every existing function and his menu order and shortcuts. [M]
 - ⬜ cat 16 – עיצוב מחדש Trial: a small KesherAI without Electron (Tauri / WebView2, the same interface), measuring memory at rest and opening time against the current app (Roee 24.12). Starts after the next release; installing any library needs his approval. [M]
 

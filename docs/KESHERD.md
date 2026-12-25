@@ -797,6 +797,7 @@ Hours are the open hours of the table below (audit of 23-24.12, agent-hours; row
 | 4 | Chats | next | K24, K36-K41, K44-K48, K93 | 50.5 |
 | 5 | Task inbox | after the K10 Windows hang is explained | K10, K90, K97-K99, K104 | 23.5 |
 | 6 | Engines and programs | open | K20, K42, K61-K68, K70-K73, K75-K78, K101, K129, K131, K136, K137, K139, K141 | 75.5 |
+| 6b | Tools out of the core: shared base crate, core traits, tools in their own crate (S.O.L.I.D; Roee 25.12: after stage 6) | after stage 6 | - | 12-20 (rough) |
 | 7 | Computer and remote connection | open | K23, K80-K82, K84, K88, K89, K92, K94, K95 | 35 |
 | 8 | Documents and study | open | K49, K51-K54, K58-K60, K79, K96 | 21 |
 | - | Stays in the app or not worth moving (not decided by Roee) | open | K43, K69, K74, K83, K85-K87, K91, K100 | 26 |
