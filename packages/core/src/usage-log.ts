@@ -61,6 +61,9 @@ export interface UsageDay {
   suggestions: number;
 }
 
+/** The order of the totals: the newest day first, then by executor. */
+export const byDayThenExecutor = (a: UsageDay, b: UsageDay): number => (a.day === b.day ? a.executor.localeCompare(b.executor) : a.day < b.day ? 1 : -1);
+
 /** Days the log is kept. */
 export const KEEP_DAYS = 14;
 const LEVELS = new Set<UsageLevel>(["info", "warning", "error", "suggestion"]);
@@ -172,7 +175,7 @@ export class UsageLog {
       if (e.level === "suggestion") d.suggestions++;
       days.set(key, d);
     }
-    return [...days.values()].sort((a, b) => (a.day === b.day ? a.executor.localeCompare(b.executor) : a.day < b.day ? 1 : -1));
+    return [...days.values()].sort(byDayThenExecutor);
   }
 }
 

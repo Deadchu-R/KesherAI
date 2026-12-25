@@ -364,6 +364,12 @@ base that does not match its manifest, or cannot be read, leaves the search to t
 (`kesherd-knowledge.test.ts`, with `KESHERD_BIN`); the one difference: half a character left by a passage cut inside an
 emoji is U+FFFD. Not yet measured on real data or checked on Windows. Indexing stays in the app.
 
+## Work moved into kesherd: the usage log (`POST /api/usage-log`)
+The Logs page's usage log (`GET /api/usage-log`): with `kesherd.enabled` on, the app sends the parsed query and
+`port/usage_log.rs` reads, filters and totals the daily files (`usage-log.ts` is the fallback, `kesherd-usage-log.ts`
+asks). The app orders the totals. Writing, pruning, the baseline and the savings finder stay in TypeScript. Identity
+test: `packages/core/src/kesherd-usage-log.test.ts` (with `KESHERD_BIN`).
+
 ## A moved route (`src/port/`, K30)
 A route of the app that kesherd answers too keeps the app's own path (`/api/…`); it is not in `rpc-v1.json`.
 - **Add one:** a file in `crates/kesher-core/src/port/` with `pub(super) static ROUTES: &[Route]`

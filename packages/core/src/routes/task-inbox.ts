@@ -17,6 +17,7 @@ import { decisionRefusal } from "../task-review.js";
 import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
+import { usageLogFromKesherd } from "../kesherd-usage-log.js";
 import { agentBoardOf, codexSettingsOf, CLAUDE_EFFORTS, CODEX_EFFORTS, isCodexModel, type CodexEffort, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 import { workLineReader } from "../one-list-inputs.js";
 import { promptOnlyRows, researchNumbers, type PromptInfo } from "../research-prompt-rows.js";
@@ -456,7 +457,10 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   });
 
   // The usage log (usage-log.ts): read only, so a paired phone may read it too. Filters: level, executor, task, since (ms), grep.
-  app.get<{ Querystring: Record<string, string | undefined> }>("/api/usage-log", async (req) => inbox.usageLog(usageQueryOf(req.query)));
+  app.get<{ Querystring: Record<string, string | undefined> }>("/api/usage-log", async (req) => {
+    const q = usageQueryOf(req.query);
+    return (await usageLogFromKesherd(q, s)) ?? inbox.usageLog(q);
+  });
   // The savings finder on demand (it also runs once a day): writes `suggestion` entries, applies nothing.
   app.post("/api/usage-log/savings", async () => ({ suggestions: await inbox.savingsPass() }));
 
