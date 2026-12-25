@@ -562,6 +562,8 @@ is no switch and nothing changes. Each is replayed against the TypeScript (`carg
   model turns and `POST /api/chat`, which streams from the app's providers.
 - **K44** (`port/collab.rs`): the lock book and its file, the reply rules and limit of a shared chat, a guest's label. Left:
   the routes over locks, rooms and replies (live state) and the shared page; the share list is read already.
+- **K45** (`port/guests.rs`): invites and their file, guest names and scopes, the daily quota, the watch, private files and
+  the engine projects a guest may open. Left: the routes (guest sessions; they need their own security review first).
 
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app

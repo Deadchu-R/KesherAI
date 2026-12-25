@@ -82,7 +82,7 @@ pub(super) fn lock_key_problem(key: &str) -> Option<&'static str> {
 }
 
 /// Letters and digits (not the combining marks of Hebrew or Latin), space, `.`, `_`, `-`.
-fn label_char(c: char) -> bool {
+pub(super) fn label_char(c: char) -> bool {
     let mark = matches!(c, '\u{300}'..='\u{36f}' | '\u{591}'..='\u{5c7}');
     (c.is_alphanumeric() && !mark) || " ._-".contains(c)
 }
