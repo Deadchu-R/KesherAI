@@ -552,6 +552,17 @@ the whole file, so they are `ChatOwner`'s (step 2), over `save`.
 write: stamp `updatedAt` (`Clock`), copy to the sync folder, tell the listeners (Drive upload), and move chats out of a
 deleted project. Proposed: the first two in `ChatOwner`, the last two stay in the app, fed by `EventSink`.
 
+**K37 and K40, the parts over stored chats (25.12): built as libraries, no route and nothing calls them.**
+`port/library_chats.rs`: the chat list's filters, which test chats the cleanup removes, and a `PATCH`'s checks and
+changes to the file. `port/library_import.rs`: saving chats read from another app (never over one that is there), the
+counts, which chats "remove this import" takes, and a phone chat. Identity: `library_replay_tests.rs` replays real
+HTTP requests and the files they changed (`tools/identity/fixtures/library-crud-replay.ts`).
+- No route is wired: the app answers these from memory (a disk read could be older) or writes chats.
+- Waits for the owner: create, open, delete, resume, activity; `updatedAt`, the open session's model, prompt and
+  tools; deleting runs, checkpoints and worktrees; attached files of an import.
+- Still TypeScript, not waiting for the owner: the export readers (`chat-import.ts`, `import-stream.ts`, the upload and
+  preview of `import-session.ts`), Jan's and Claude Code's chats.
+
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
 answers on anything but a 200. What only the app knows goes in the request (D4). Identity test:
@@ -1124,10 +1135,10 @@ in its own place (a file and its fixtures) and no shared file.
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
 | K36 | projects and code environments routes | M | 5 | Claude | port/library_projects.rs | routes/library.ts (/api/projects*, /api/code-environment*, conversation environment, setup, worktree) | HTTP replay: status, body, files | K30 |
-| K37 | chat create, read, update, delete and cleanup routes (part built: the preview and the handoff of a big closed chat) | M | 6 | Claude | port/library_chats.rs | routes/library.ts (/api/conversations, /api/conversations/:id, cleanup, activity, peek, resume) | HTTP replay: status, body, files | K30, K31 |
+| K37 | chat create, read, update, delete and cleanup routes (part built: the preview and the handoff of a big closed chat; library: list, test cleanup, PATCH) | M | 6 | Claude | port/library_chats.rs | routes/library.ts (/api/conversations, /api/conversations/:id, cleanup, activity, peek, resume) | HTTP replay: status, body, files | K30, K31 |
 | K38 | chat queue, messages, side chat and approvals routes | M | 6 | Claude | port/library_turns.rs | routes/library.ts (queue, messages, side, approvals, answers, regenerate, retry, stop) | HTTP replay with a recorded model: same SSE events | K30, K31, K32 |
 | K39 | chat undo, checkpoints, branch, context, goal and access routes | M | 5 | Claude | port/library_history_ops.rs | routes/library.ts (undo, runs/:run, checkpoints, branch, compact, context, goal, access, export) | HTTP replay: status, body, files | K30, K31 |
-| K40 | chat search and chat import routes (part built: the search across chats) | M | 5 | Claude | port/library_import.rs | routes/library.ts (/api/search, /api/import/*); import-session.ts | HTTP replay: status, body, files | K30, K31 |
+| K40 | chat search and chat import routes (part built: the search across chats; library: saving imported chats, counts, removal) | M | 5 | Claude | port/library_import.rs | routes/library.ts (/api/search, /api/import/*); import-session.ts | HTTP replay: status, body, files | K30, K31 |
 | K41 | permissions, web filter, model team, router and effort settings routes (part built: the settings' reads and the changes that replace a value, design D3; the changes of the permissions, model team, router, light jobs, debate and general settings moved 24.12; left: the model router and light jobs reads, which need the running models) | M | 5 | Claude | port/library_prefs.rs | routes/library.ts (/api/permissions*, web-filter, model-team, model-router, light-jobs, debate, effort, chat-bar, settings) | HTTP replay: status, body, files | K30 |
 | K42 | update and version routes | M | 6 | Claude | port/library_updates.rs | routes/library.ts (/api/version, /api/updates*, /api/jobs, quick-install) | HTTP replay: status, body, files | K30 |
 | K43 | files of a chat: list, read and write routes (part built: the list, downloads and previews; left: uploads and writes (one owner, D2); ZIP, PDF, Word and folder previews and media work stay in TypeScript) | M | 4 | Claude | port/files.rs | routes/files.ts, routes/editor-upload.ts; editor-upload.ts | HTTP replay: status, body, files; images and zip stay in TypeScript | K30 |
