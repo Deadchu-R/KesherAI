@@ -564,4 +564,45 @@ mod tests {
         assert_eq!(SHORT.follow(id, 0, Duration::ZERO).unwrap().ended, Some(-1));
         let _ = fs::remove_dir_all(&app);
     }
+
+    /// The MoE measuring run (K73, `moe-bench.ts`): its exact argv passes, a fake llama-bench gets it unchanged, and its
+    /// answer comes back as written.
+    #[cfg(unix)]
+    #[test]
+    fn the_moe_measuring_run_gets_its_own_argv_and_answers() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let app = app_folder("moe");
+        let model = app.join("models/m.gguf");
+        fs::write(&model, "x").unwrap();
+        let server = app.join("engines/b1/llama-server");
+        let bench = app.join("engines/b1/llama-bench");
+        fs::write(&server, "#!/bin/sh\n").unwrap();
+        fs::write(&bench, "#!/bin/sh\nfor a in \"$@\"; do echo \"[$a]\"; done\n").unwrap();
+        fs::set_permissions(&bench, fs::Permissions::from_mode(0o755)).unwrap();
+        let config = Value::Obj(vec![("engines".into(), Value::Obj(vec![("llamaServerPath".into(), Value::text(server.to_str().unwrap()))]))]);
+        fs::write(app.join("config.json"), config.write()).unwrap();
+        // The model is read only from a folder the app listed.
+        let roots = Value::Obj(vec![("roots".into(), Value::Arr(vec![Value::text(app.join("models").to_str().unwrap())]))]);
+        fs::write(app.join(guard::ROOTS_FILE), roots.write()).unwrap();
+        let m = model.to_str().unwrap();
+        let argv = ["-m", m, "-p", "512", "-n", "64", "-r", "2", "-fa", "1", "-ncmoe", "12", "-ctk", "q8_0", "-ctv", "q8_0", "-o", "json"];
+        let list = argv.iter().map(|a| format!("{a:?}")).collect::<Vec<_>>().join(",");
+        let job = parse(&Value::parse(&format!(r#"{{"tool":"bench","args":[{list}],"key":"moe-key-1"}}"#)).unwrap(), Some(&app)).unwrap();
+        // A flag outside the measuring run's own set is still refused.
+        assert!(parse(&Value::parse(r#"{"tool":"bench","args":["--exec","sh"],"key":"moe-key-2"}"#).unwrap(), Some(&app)).is_err());
+        static TABLE: Engines = Engines::new(Duration::from_secs(60));
+        let (id, _) = TABLE.start(&job).unwrap();
+        let (mut after, mut text) = (0, String::new());
+        loop {
+            let seen = TABLE.follow(id, after, Duration::from_secs(10)).unwrap();
+            after = seen.next;
+            text.extend(seen.chunks.into_iter().filter(|c| !c.0).map(|c| c.1));
+            if seen.ended.is_some() {
+                break;
+            }
+        }
+        let want: String = argv.iter().map(|a| format!("[{a}]\n")).collect();
+        assert_eq!(text, want);
+        let _ = fs::remove_dir_all(&app);
+    }
 }
