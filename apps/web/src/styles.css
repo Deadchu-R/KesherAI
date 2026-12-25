@@ -5282,6 +5282,22 @@ details.tinbox-timeleft > summary { cursor: pointer; display: block; }
 @media (min-width: 761px) {
   .card { border-radius: calc(14px * var(--r-scale, 1)); }
   :root:not([data-light="1"]) .pill:not(.claimed, .blocked) { background: var(--raised); border-color: transparent; }
+  /* The chat and the home box (board DesktopRedesignChat): bubbles, striped approval cards, the message box as a card. */
+  .messages > .msg:not(.user, .editing) { align-self: flex-start; max-width: 92%; background: var(--panel-2); padding: var(--sp-3) var(--sp-4); border-radius: calc(14px * var(--r-scale, 1)); }
+  .messages > .msg:has(pre, table, iframe, svg.mermaid, .mermaid) { align-self: stretch; }
+  .messages > .msg.user { background: var(--accent-soft); border-radius: calc(14px * var(--r-scale, 1)); }
+  .messages .muted.empty { background: var(--panel); border: 1px solid var(--border); border-radius: calc(14px * var(--r-scale, 1)); padding: 28px var(--sp-4); }
+  .messages .tool, .steps { border-radius: calc(14px * var(--r-scale, 1)); }
+  .steps .tool { border-radius: 0; }
+  .card.approval { border-inline-start: 4px solid var(--warn); border-radius: calc(14px * var(--r-scale, 1)); }
+  .approval-done { align-self: stretch; margin: 0; padding: 10px var(--sp-4); background: var(--panel); border: 1px solid var(--border); border-inline-start: 4px solid var(--good); border-radius: calc(14px * var(--r-scale, 1)); }
+  .approval-done[data-no] { border-inline-start-color: var(--bad); }
+  .composer .box textarea, .home-composer .box textarea { border: 1px solid var(--border-strong); background: var(--bg); border-radius: calc(12px * var(--r-scale, 1)); padding: 10px 14px; }
+  .composer .box textarea:focus-visible, .home-composer .box textarea:focus-visible { border-color: var(--accent); }
+  .box-bar { flex-wrap: wrap; gap: var(--sp-2); }
+  .box-bar > .chip, .box-bar > * > .chip, .box-bar > .model-chip, .box-bar > * > .model-chip, .box-bar > .model-menu > button { height: 40px; min-width: 40px; border-radius: calc(10px * var(--r-scale, 1)); }
+  .box-bar .send { height: 44px; width: 64px; border-radius: calc(10px * var(--r-scale, 1)); }
+  .conv-tools > button, .conv-tools > * > button { border-radius: var(--r-pill); }
 }
 
 /* ---------- The redesign on wide screens: side menu and ☰ (boards DesktopRedesignNav / More). Narrow ones are unchanged. ---------- */
