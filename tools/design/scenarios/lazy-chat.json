@@ -1,0 +1,134 @@
+{
+  "group": "צ'אט · Chat",
+  "now": "2026-12-25T14:37:00Z",
+  "boards": [
+    {
+      "id": "LazyChatHe",
+      "title": "צ'אט: בלי טעינה עצלה — חלקי הצ'אט נטענים ישר, בלי מסך ביניים",
+      "titleEn": "Chat: no lazy loading — chat parts load straight away, with no in-between screen",
+      "route": "#/c/c1",
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1300
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/conversations/c1",
+          "json": {
+            "id": "c1",
+            "projectId": null,
+            "title": "בניית האפליקציה",
+            "kind": "chat",
+            "modelId": "llamacpp/Qwen3.8-27B-Q4",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "4m"
+            },
+            "updatedAt": {
+              "$ago": "1m"
+            },
+            "messageCount": 2,
+            "session": {
+              "id": "c1",
+              "status": "idle",
+              "modelId": "llamacpp/Qwen3.8-27B-Q4",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "busy": false
+            }
+          }
+        },
+        {
+          "url": "**/api/conversations/c1/helpers",
+          "json": {
+            "runs": [],
+            "agents": []
+          }
+        },
+        {
+          "url": "**/api/conversations/c1/events*",
+          "json": null
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".chat-panel"
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".chat-panel"
+        }
+      ]
+    },
+    {
+      "id": "LazyChatEn",
+      "title": "Chat: no lazy loading — chat parts load straight away, with no in-between screen",
+      "titleEn": "Chat: no lazy loading — chat parts load straight away, with no in-between screen",
+      "route": "#/c/c1",
+      "locale": "en",
+      "height": {
+        "desktop": 1000,
+        "phone": 1300
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/conversations/c1",
+          "json": {
+            "id": "c1",
+            "projectId": null,
+            "title": "Building the app",
+            "kind": "chat",
+            "modelId": "llamacpp/Qwen3.8-27B-Q4",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "4m"
+            },
+            "updatedAt": {
+              "$ago": "1m"
+            },
+            "messageCount": 2,
+            "session": {
+              "id": "c1",
+              "status": "idle",
+              "modelId": "llamacpp/Qwen3.8-27B-Q4",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "busy": false
+            }
+          }
+        },
+        {
+          "url": "**/api/conversations/c1/helpers",
+          "json": {
+            "runs": [],
+            "agents": []
+          }
+        },
+        {
+          "url": "**/api/conversations/c1/events*",
+          "json": null
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".chat-panel"
+        }
+      ],
+      "phoneSteps": [
+        {
+          "wait": ".chat-panel"
+        }
+      ]
+    }
+  ]
+}
