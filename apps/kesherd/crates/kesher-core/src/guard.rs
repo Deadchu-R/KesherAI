@@ -86,6 +86,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/v1/code-search", &[Query("root")]),
     ("GET", "/v1/code-intel", &[Query("root"), Query("under")]),
     ("GET", "/v1/git-state", &[Repo("repo")]),
+    ("GET", "/v1/git-diff", &[Repo("repo")]),
+    ("GET", "/v1/git-branches", &[Repo("repo")]),
     ("GET", "/v1/worktrees", &[Repo("repo"), Lines("roots")]),
     ("GET", "/v1/chat-search", &[Query("dir")]),
     ("GET", "/v1/log-patterns", &[Query("file")]),

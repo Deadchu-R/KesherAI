@@ -56,6 +56,7 @@ pub mod engines;
 pub mod git_panel;
 mod endpoints;
 pub mod games;
+pub mod git_reads;
 pub mod git_state;
 pub mod guard;
 pub mod hub;

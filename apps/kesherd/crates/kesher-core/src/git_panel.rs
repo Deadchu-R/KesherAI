@@ -1,7 +1,7 @@
 //! The Changes panel's git steps and texts (K93): packages/core's git-panel.ts (diff, commit, push, pull, branches),
 //! code-review.ts and the pull request texts of github-pr.ts. Change them together; `tests/git_panel.rs` replays what
 //! the TypeScript writes. The panel's state is `git_state.rs`; the model turns and GitHub's API stay in the app.
-//! Library only, no endpoint: git runs without a shell, with a time limit, and never asks for a password.
+//! The diff and the branches have endpoints (`git_reads.rs`); the writes have none. git runs without a shell, with a time limit, and never asks for a password.
 
 use std::path::Path;
 use std::process::Command;
@@ -17,7 +17,7 @@ use crate::engines::run::run;
 use crate::json::Value;
 
 /// A diff longer than this (UTF-16 units) is cut.
-const MAX_DIFF: usize = 400 * 1024;
+pub(crate) const MAX_DIFF: usize = 400 * 1024;
 const TOKEN_ENV: &str = "KESHER_GITHUB_TOKEN";
 
 /// What a git command printed.
@@ -36,7 +36,7 @@ fn trim(s: &str) -> &str {
 }
 
 /// The first `max` UTF-16 units, as `slice(0, max)` does, and whether anything was cut.
-fn head(s: &str, max: usize) -> (String, bool) {
+pub(crate) fn head(s: &str, max: usize) -> (String, bool) {
     let units: Vec<u16> = s.encode_utf16().collect();
     if units.len() <= max {
         return (s.to_string(), false);
@@ -48,6 +48,7 @@ fn head(s: &str, max: usize) -> (String, bool) {
 pub fn git(repo: &Path, args: &[&str], limit: Duration, env: &[(String, String)]) -> GitResult {
     let mut command = Command::new("git");
     command.args(["-c", "core.quotepath=false", "-c", "color.ui=false"]).args(args).current_dir(repo);
+    command.env_remove(crate::protocol::TOKEN_ENV);
     command.env("GIT_TERMINAL_PROMPT", "0").env("GCM_INTERACTIVE", "never").envs(env.iter().map(|(k, v)| (k, v)));
     #[cfg(windows)]
     {

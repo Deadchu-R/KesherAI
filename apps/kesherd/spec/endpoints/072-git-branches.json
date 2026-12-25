@@ -1,0 +1,8 @@
+{
+  "id": "git-branches",
+  "method": "GET",
+  "path": "/v1/git-branches",
+  "doc": "What the branch list reads from git; read-only. repo is a full path. current is the branch's name (empty when detached) and refs the full ref names, newest first, both as git printed them. 404 when the app should ask git itself.",
+  "query": { "repo": "string" },
+  "response": { "current": "string", "refs": "string" }
+}

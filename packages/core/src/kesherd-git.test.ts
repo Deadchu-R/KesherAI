@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtemp, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gitState } from "./git-panel.js";
-import { gitStateFast } from "./kesherd-git.js";
+import { gitBranches, gitDiff, gitState } from "./git-panel.js";
+import { gitBranchesFast, gitDiffFast, gitStateFast } from "./kesherd-git.js";
+import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
 const target = { url: "http://127.0.0.1:7429", token: TOKEN };
@@ -68,4 +70,40 @@ test("off, down, refusing, too old, odd or elsewhere: git is asked here", async 
     () => Response.json({ ...answer, untracked: [{ path: "a.txt", added: "2" }] }),
   ];
   for (const reply of replies) assert.deepEqual(await gitStateFast(repo, { enabled: true, target, fetch: fakeFetch(reply).f }), own);
+});
+
+test("the diff and the branches: the same answer as git here, from a running kesherd", { skip: !process.env.KESHERD_BIN && "KESHERD_BIN is not set" }, async (t) => {
+  const repo = await mkdtemp(join(tmpdir(), "kesher-kgitr-"));
+  const run = (...args: string[]) => execFileSync("git", ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@t", ...args], { stdio: "ignore" });
+  run("init", "-q", "-b", "main");
+  await writeFile(join(repo, "a b.txt"), "one\nשלום\n");
+  await writeFile(join(repo, "c.txt"), "c\n");
+  run("add", "-A");
+  run("commit", "-qm", "first");
+  run("branch", "other");
+  run("update-ref", "refs/remotes/origin/main", "HEAD");
+  run("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+  await writeFile(join(repo, "a b.txt"), "one\ntwo 🎉\n");
+  run("mv", "c.txt", "d.txt");
+
+  const server = createServer();
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const { port } = server.address() as { port: number };
+  server.close();
+  const data = await mkdtemp(join(tmpdir(), "kesher-kgitd-"));
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(data, [repo])) }, stdio: "ignore" });
+  t.after(() => void child.kill());
+  const url = `http://127.0.0.1:${port}`;
+  for (let i = 0; i < 100 && !(await fetch(`${url}/v1/health`, { headers: { authorization: `Bearer ${TOKEN}` } }).then((r) => r.ok, () => false)); i++) await new Promise((done) => setTimeout(done, 100));
+  let answered = 0;
+  const counting = (async (u: string | URL | Request, init?: RequestInit) => {
+    const r = await fetch(u, init);
+    if (r.ok) answered++;
+    return r;
+  }) as typeof fetch;
+  const o = { enabled: true, target: { url, token: TOKEN }, fetch: counting };
+
+  for (const path of [undefined, "a b.txt", "d.txt", "no such file"]) assert.deepEqual(await gitDiffFast(repo, path, o), await gitDiff(repo, path), String(path));
+  assert.deepEqual(await gitBranchesFast(repo, o), await gitBranches(repo));
+  assert.equal(answered, 5);
 });
