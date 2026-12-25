@@ -1,0 +1,25 @@
+BOARD TinboxPageList | תיבת משימות: הרשימה המלאה — רצה, ממתינה ל"הפעל", בתור, נכשלה ונדחתה למכסה, עם מסננים וחיפוש | Task inbox: the full list — running, waiting for Run, queued, failed and deferred by quota, with filters and search | route=#/task-inbox | viewports=['desktop', 'phone'] | locale=he | height={'desktop': 1100, 'phone': 1900} | steps=1
+  STEP {"wait": ".tinbox-row:has(.tinbox-title)"}
+BOARD TinboxPageListEn | תיבת משימות באנגלית: הרשימה המלאה עם מסננים וחיפוש | Task inbox in English: the full list with filters and search | route=#/task-inbox | viewports=['desktop', 'phone'] | locale=en | height={'desktop': 1100, 'phone': 1900} | steps=1
+  STEP {"wait": ".tinbox-row:has(.tinbox-title)"}
+BOARD TinboxPageAll | תיבת משימות: המסנן "הכול" — גם המשימות שהסתיימו (✓ הסתיים) | Task inbox: the "All" filter — the ended tasks too (✓ Done) | route=#/task-inbox | viewports=['desktop', 'phone'] | locale=he | height={'desktop': 1100, 'phone': 1900} | steps=3
+  STEP {"wait": ".tinbox-row:has(.tinbox-title)"}
+  STEP {"click": ".tinbox-filters button:has-text('הכול')"}
+  STEP {"wait": ".tinbox-row:has-text('t-0517')"}
+BOARD TinboxPageEmpty | תיבת משימות ריקה: "עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסיפו אחת כאן." | Empty task inbox: "No tasks yet. Claude writes them to the kesher-inbox branch, or add one here." | route=#/task-inbox | viewports=['desktop', 'phone'] | locale=he | height={'desktop': 900, 'phone': 1500} | steps=1
+  STEP {"wait": ".tinbox-empty"}
+BOARD TinboxPageEmptyEn | תיבת משימות ריקה באנגלית | Empty task inbox in English: "No tasks yet" | route=#/task-inbox | viewports=['desktop', 'phone'] | locale=en | height={'desktop': 900, 'phone': 1500} | steps=1
+  STEP {"wait": ".tinbox-empty"}
+BOARD TinboxPageLoading | תיבת משימות בטעינה: שורות שלד ו"טוען את המשימות…" מתחת ללשוניות | Task inbox loading: skeleton rows and "Loading the tasks…" under the tabs | route=#/task-inbox | viewports=['desktop', 'phone'] | locale=he | height=None | steps=1
+  STEP {"wait": ".state-loading"}
+BOARD TinboxPageError | תיבת משימות: הטעינה נכשלה — "לא הצלחתי לטעון: המשימות. המחשב אולי עמוס." עם "נסה שוב" | Task inbox: loading failed — "Could not load the tasks. The computer may be busy." with Retry | route=#/task-inbox | viewports=['desktop', 'phone'] | locale=he | height=None | steps=1
+  STEP {"wait": ".state-error"}
+BOARD TinboxPageTaskRunning | משימה אחת בדף שלה: רצה ב-GhostCLI — מטרה, קבלה, תוכנית חיה, צעדים, אישורים לפי כלל ושינויים | One task's page: running on GhostCLI — goal, acceptance, live plan, steps, rule decisions and changes | route=#/task-inbox/t-0518 | viewports=['desktop', 'phone'] | locale=he | height={'desktop': 1200, 'phone': 2200} | steps=2
+  STEP {"wait": ".tinbox-task"}
+  STEP {"wait": ".tinbox-plan"}
+BOARD TinboxPageTaskDone | משימה שהסתיימה: ✓ הסתיים — בדיקות KesherAI עברו, הענף נדחף, סיכום התוצאה וסקירת השינויים | A finished task: ✓ Done — KesherAI's checks passed, the branch pushed, the result summary and the change review | route=#/task-inbox/t-0517 | viewports=['desktop', 'phone'] | locale=he | height={'desktop': 1400, 'phone': 2600} | steps=2
+  STEP {"wait": ".tinbox-task"}
+  STEP {"wait": ".tinbox-check"}
+BOARD TinboxPageTaskDoneEn | משימה שהסתיימה באנגלית | A finished task in English: ✓ Done, checks, pushed branch and result | route=#/task-inbox/t-0517 | viewports=['desktop', 'phone'] | locale=en | height={'desktop': 1400, 'phone': 2600} | steps=2
+  STEP {"wait": ".tinbox-task"}
+  STEP {"wait": ".tinbox-check"}
