@@ -564,6 +564,8 @@ is no switch and nothing changes. Each is replayed against the TypeScript (`carg
   the routes over locks, rooms and replies (live state) and the shared page; the share list is read already.
 - **K45** (`port/guests.rs`): invites and their file, guest names and scopes, the daily quota, the watch, private files and
   the engine projects a guest may open. Left: the routes (guest sessions; they need their own security review first).
+- **K46** (`port/chat_side.rs`): the coach's answer, the profile's notes, the helper runs' files. Left: the routes over live
+  helpers, checks and background commands, and the profile's routes (they also write settings).
 
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
