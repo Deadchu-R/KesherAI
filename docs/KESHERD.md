@@ -560,6 +560,8 @@ is no switch and nothing changes. Each is replayed against the TypeScript (`carg
   the routes, which run a model turn and check app keys.
 - **K47** (`port/generate.rs`): inline completion, next edit and span edit (prompts, answer cleanup, limits). Left: the
   model turns and `POST /api/chat`, which streams from the app's providers.
+- **K44** (`port/collab.rs`): the lock book and its file, the reply rules and limit of a shared chat, a guest's label. Left:
+  the routes over locks, rooms and replies (live state) and the shared page; the share list is read already.
 
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
