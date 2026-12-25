@@ -130,6 +130,9 @@ export function gameSourceRoutes(app: FastifyInstance, s: KesherServices, findOn
     try {
       const p = await known(req.query.engine, req.query.project);
       const { abs, rel } = sourcePath(p, String(req.query.path ?? ""));
+      // kesherd reads the file when it is on (K68); the path is checked above and sent relative. A big or odd file is read here.
+      const kept = await askKesherdFor(`/api/games/source/file?path=${encodeURIComponent(rel)}`, s, { "x-kesher-folder": p.path }, undefined, 10_000);
+      if (kept !== undefined) return { path: rel, lang: sourceLang(rel), ...(JSON.parse(kept) as object) };
       const st = await stat(abs);
       if (st.size > MAX) return reply.code(400).send({ error: "The file is too big to edit here." });
       const text = await readFile(abs, "utf8");
