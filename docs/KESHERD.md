@@ -432,6 +432,15 @@ pair, a line of 128 MB, layouts more than 400 deep. The guests' and the project-
 app's check that a project is chosen. Declined: no such folder, a folder that cannot be listed, a name that is not
 UTF-8, over 4 s. One script's read and write stay in the app. Identity: `packages/core/src/kesherd-port-projects.test.ts`.
 
+## The Unreal project list (K66, part)
+`GET /api/unreal/projects` (`port/unreal_projects.rs`, on the walk above): `{latest, projects}` with each project's
+`plugin` (the `VersionName` of `Plugins/KesherAIBridge/KesherAIBridge.uplugin`, `null` without it, `"?"` when it is not
+JSON), `open` (the editor's `.uproject` is in the folder) and `support` (`unrealSupport`: 5.1+, full 5.8+). The app sends
+`x-kesher-projects` (with `unrealFile`) and `x-kesher-bridge` (its plugin version). Declined: a `VersionName` that is not
+text, a file that is not UTF-8 or over 256 KiB. `routes/unreal.ts` does not ask for it yet (it still lists by itself).
+The install queue, `open-editor`, `install`, the Unity CLI routes and `create` stay in the app for a later task. Tests:
+the unit tests of the module, with fixtures written by hand from `engine-support.ts`.
+
 ## The projects found (K146, part)
 `GET /api/games/found` (`port/unity_projects.rs`), not a route of the app's server: `findGameProjects`' walk of the
 usual folders, Unity Hub's and Godot's lists. The app (`kesherd-projects.ts`) sends what it knows and the user's home.
@@ -1068,7 +1077,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K63 | cluster and router setup routes | M | 5 | Claude | port/engine_cluster.rs | routes/engine.ts (/api/cluster/*, /api/model-router/router*; cluster-rpc.ts, cluster-nodes.ts, harness-run.ts) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K29 |
 | K64 | Unreal blueprint and graph routes | M | 6 | Claude | port/unreal_graph.rs | routes/unreal.ts (blueprints, graph, edit, vars, widget*; widget-edit.ts, figma-umg.ts) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K35 |
 | K65 | Unreal play tests, translate and Verse routes | M | 4 | Claude | port/unreal_tests.rs | routes/unreal.ts (test, play, play-tests*, translate, verse; unity-test.ts) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K35 |
-| K66 | Unreal projects, scripts, CLI and install routes (part built: the Unity script list and the projects found) | M | 6 | Claude | port/unreal_projects.rs | routes/unreal.ts (projects, scripts, cli, create, open-editor, install, queue) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K35 |
+| K66 | Unreal projects, scripts, CLI and install routes (part built: the Unity script list, the projects found, and the Unreal project list with the plugin version; left: `/api/unity/cli` (runs the Unity CLI), `create`, `open-editor`, `install`, `install-all`, `queue`, and the app asking for `/api/unreal/projects`) | M | 6 | Claude | port/unreal_projects.rs | routes/unreal.ts (projects, scripts, cli, create, open-editor, install, queue) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K35 |
 | K67 | games, game helper and game inspector routes | M | 5 | Claude | port/games.rs | routes/games.ts, routes/game.ts, routes/game-inspector.ts; capture-bench.ts, game-console.ts, phone-frame.ts | HTTP replay: status, body, files; capture stays in TypeScript | K30 |
 | K68 | game source, web build and night build routes | M | 4 | Claude | port/game_source.rs | routes/game-source.ts, routes/game-web.ts, routes/night-builds.ts; game-backups.ts, night-build-runners.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K69 | Unity scene routes (part built: the scene list, one scene and assets; left: moves) | M | 5 | Claude | port/unity_scene.rs | routes/unity-scene.ts; unity-prefabs.ts | HTTP replay: status, body, files | K30, K-G6 |
