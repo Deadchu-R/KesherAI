@@ -922,7 +922,7 @@ The TLS set was the only approval the port really needed.
 | K130 | 1 | TLS (downloads) | - |
 | K131 | 1 | TLS (downloads, cloud words) | Kokoro stays in the app |
 | K133 | 1 | TLS (downloads) | - |
-| K136 | 1 | TLS (downloads) | download jobs (D5) |
+| K136 | 1 | TLS (downloads) | router built (`engines/router.rs`); the models-per-job card, run mark and starter pick built (`engines/jobs.rs`), its golden fixture still to be written by `apps/kesherd/scripts/engine-jobs-fixture.ts`; left: the route that gathers the facts and posts a tap into kesherd's list |
 | K137 | 1.5 | - | which editors run is read by kesherd on Windows; asking Unity and the queue's sync (running Unity, D5) and the live window. The graph operations, saved copies and the queue with Unity closed are built (`games/vs_ops.rs`, `games/unity_graphs.rs`), not yet used by the app |
 | K139 | 1 | - | unity-fast.ts's warm editor and link: a running program (D5). Its other parts and unity-hub.ts are built (`games/unity_fast.rs`, `games/unity_hub.rs`), not yet used by the app |
 | K141 | 0.5 | - | play: the headless test run is in kesherd (24.12, "Game engines"). The page's changes with the editor closed (queue, undo, redo) are built in `games/unreal_pages.rs`, not yet used by the app |
