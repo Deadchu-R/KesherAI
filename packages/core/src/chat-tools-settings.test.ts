@@ -97,3 +97,14 @@ test("change_setting: the trip watches' settings and the home airport; travel ke
   assert.match(await applySetting(c, "travel.travelpayoutsToken", "x", save), /only be changed in Settings/);
   assert.equal(KesherConfigSchema.shape.travel.parse(c.travel).origin, "HFA");
 });
+
+test("change_setting: the model team settings change from a chat, the model files do not", async () => {
+  const c = KesherConfigSchema.parse({});
+  const save = () => {};
+  assert.match(await applySetting(c, "chat.outputFilter", "strict", save), /\(not set\) → strict/, "the chat group is made when it was never saved");
+  assert.equal(c.chat?.outputFilter, "strict");
+  assert.match(await applySetting(c, "chat.outputFilter", "loud", save), /^Not changed/);
+  assert.match(await applySetting(c, "shortAnswers", false, save), /→ false/);
+  assert.match(await applySetting(c, "toolCap", 200, save), /^Not changed/);
+  assert.match(await applySetting(c, "distill.model", "x.gguf", save), /only be changed in Settings/);
+});
