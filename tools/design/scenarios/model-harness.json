@@ -1,0 +1,63 @@
+{
+  "group": "מודלים · Models",
+  "now": "2026-12-25T17:15:00Z",
+  "boards": [
+    {
+      "id": "ModelHarnessRunning",
+      "title": "בדיקת מודל רצה: הדיאלוג פתוח עם \"הבדיקה רצה… (דקה-שתיים)\" וכפתור \"התחל בדיקה\" מושבת; הרענון נעצר כשהחלון מוסתר",
+      "titleEn": "Model test running: \"Testing… (a minute or two)\" with Start test disabled; the refresh pauses while the window is hidden",
+      "route": "#/models",
+      "viewports": ["phone", "desktop"],
+      "height": { "phone": 1100, "desktop": 900 },
+      "locale": "he",
+      "mocks": [
+        { "url": "**/api/models/local", "method": "GET", "json": [{ "gguf": true, "name": "Qwen3.6-27B-Q4_K_M.gguf", "path": "/models/Qwen3.6-27B-Q4_K_M.gguf", "size": 17716740096, "source": "KesherAI" }] },
+        { "url": "**/api/models/harness**", "method": "GET", "json": { "state": "running", "since": { "$agoMs": "45s" } } }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": ".harness-open" },
+        { "click": ".harness-open" },
+        { "wait": ".harness-dialog [role=status]" }
+      ]
+    },
+    {
+      "id": "ModelHarnessResultEn",
+      "title": "Model test result in English: speed at three context sizes, 20 tool calls, Hebrew and video memory",
+      "titleEn": "Model test result in English: speed at three context sizes, 20 tool calls, Hebrew and video memory",
+      "route": "#/models",
+      "viewports": ["phone", "desktop"],
+      "height": { "phone": 1100, "desktop": 900 },
+      "locale": "en",
+      "mocks": [
+        { "url": "**/api/models/local", "method": "GET", "json": [{ "gguf": true, "name": "Qwen3.6-27B-Q4_K_M.gguf", "path": "/models/Qwen3.6-27B-Q4_K_M.gguf", "size": 17716740096, "source": "KesherAI" }] },
+        { "url": "**/api/models/harness**", "method": "GET", "json": { "state": "done", "at": { "$agoMs": "20s" }, "result": { "model": "Qwen3.6-27B-Q4_K_M.gguf", "speed": [{ "contextTokens": 512, "firstVisibleMs": 380, "ppTps": 1450, "tgTps": 31, "totalMs": 4300 }, { "contextTokens": 8192, "firstVisibleMs": 6900, "ppTps": 1210, "tgTps": 27, "totalMs": 11800 }, { "contextTokens": 32768, "firstVisibleMs": 40100, "ppTps": 820, "tgTps": 19, "totalMs": 46800 }], "json": { "passed": 18, "total": 20 }, "hebrew": [{ "axis": "instruction", "ok": true }, { "axis": "mixed", "ok": true }, { "axis": "rtl-code", "ok": true }, { "axis": "summary", "ok": false }], "spill": { "peakGb": 21.4, "limitGb": 22.8, "ok": true } } } }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": ".harness-open" },
+        { "click": ".harness-open" },
+        { "wait": ".harness-dialog .harness-row" }
+        ]
+        },
+        {
+        "id": "ModelHarnessRunningEn",
+    "title": "Model test running in English: \"Testing… (a minute or two)\" with Start test disabled; the refresh pauses while the window is hidden",
+    "titleEn": "Model test running in English: \"Testing… (a minute or two)\" with Start test disabled; the refresh pauses while the window is hidden",
+      "route": "#/models",
+      "viewports": ["phone", "desktop"],
+      "height": { "phone": 1100, "desktop": 900 },
+      "locale": "en",
+      "mocks": [
+        { "url": "**/api/models/local", "method": "GET", "json": [{ "gguf": true, "name": "Qwen3.6-27B-Q4_K_M.gguf", "path": "/models/Qwen3.6-27B-Q4_K_M.gguf", "size": 17716740096, "source": "KesherAI" }] },
+        { "url": "**/api/models/harness**", "method": "GET", "json": { "state": "running", "since": { "$agoMs": "45s" } } }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": ".harness-open" },
+        { "click": ".harness-open" },
+        { "wait": ".harness-dialog [role=status]" }
+      ]
+    }
+  ]
+}
