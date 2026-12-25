@@ -3,6 +3,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { heavyGate } from "../heavy-gate.js";
 import { advise, parseBench, type CalAdvice, type CalRow } from "../calibrate.js";
 import { LostBench, benchWithKesherd } from "../kesherd-bench.js";
+import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
 import type { FastifyInstance } from "fastify";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -245,6 +246,9 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
   app.get<{ Querystring: { tool?: string; lang?: string } }>("/api/models/suggest", async (req, reply) => {
     const tool = req.query.tool;
     if (tool !== "study" && tool !== "chat-report" && tool !== "code") return reply.code(400).send({ error: "Unknown tool." });
+    // kesherd answers the "no suggestion" case (the chat model is not the built-in engine's); anything else is ours.
+    const moved = await sendFromKesherd((u) => askKesherdFor(u, s), req.url, reply);
+    if (moved) return moved;
     const active = s.config.activeModels.chat;
     const st = s.engine.status();
     if (active && !active.startsWith("llamacpp/")) return { suggestion: null };

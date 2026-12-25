@@ -211,6 +211,12 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/training/datasets", &[]),
     ("POST", "/api/usage", &[]),
     // Settings: read from the data folder, or a patch the app applies itself.
+    // The checks in front of the model routes (port/engine_models.rs): they read the settings file only.
+    ("GET", "/api/models/suggest", &[]),
+    ("GET", "/api/models/load-settings", &[]),
+    ("PUT", "/api/models/load-settings", &[]),
+    ("POST", "/api/models/fit", &[]),
+    ("POST", "/api/models/calibrate", &[]),
     ("GET", "/api/chat-bar", &[]),
     ("PUT", "/api/chat-bar", &[]),
     ("GET", "/api/web-filter", &[]),
