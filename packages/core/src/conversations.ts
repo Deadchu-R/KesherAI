@@ -24,7 +24,7 @@ import { kesherdTarget } from "./kesherd-probe.js";
 import { kesherdTurns } from "./kesherd-turns.js";
 import { kesherdCodeIntel, kesherdCodeSearch, withFastSearch } from "./kesherd-search.js";
 import { detectHardwareCached } from "@kesher/downloads";
-import { stuckMinutes, stuckResumePrompt, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type RerouteReason, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
+import { type WaitingCard, stuckMinutes, stuckResumePrompt, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type RerouteReason, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
 import { heavyGate } from "./heavy-gate.js";
 import { localRuns } from "./local-runs.js";
 import { UNITY_TOOL_NAMES } from "./unity-tools.js";
@@ -2673,14 +2673,17 @@ export class ConversationManager {
    *
    * @returns Oldest first.
    */
-  pendingQuestions(): Array<{ conversationId: string; title: string; at: string }> {
+  pendingQuestions(): WaitingCard[] {
     const titles = new Map(this.deps.library.listConversations().map((c) => [c.id, c.title]));
-    const out: Array<{ conversationId: string; title: string; at: string }> = [];
+    const out: Array<WaitingCard & { at: string }> = [];
     for (const [id, s] of this.sessions) {
       const pending = new Set(s.info().pendingQuestions);
       if (!pending.size) continue;
       for (const e of s.events) {
-        if (e.type === "question" && pending.has(e.questionId)) out.push({ conversationId: id, title: titles.get(id) ?? "", at: e.at });
+        if (e.type !== "question" || !pending.has(e.questionId)) continue;
+        // A folder, sign-in or several-questions card is answered in the chat.
+        const ask = e.kind || e.items?.length ? undefined : { questionId: e.questionId, question: e.question, ...(e.options ? { options: e.options } : {}) };
+        out.push({ conversationId: id, title: titles.get(id) ?? "", at: e.at, ...(ask ? { ask } : {}) });
       }
     }
     return out.sort((a, b) => a.at.localeCompare(b.at));

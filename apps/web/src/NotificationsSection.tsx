@@ -174,7 +174,10 @@ function PhoneApps() {
     : L("כבוי בטלפון הזה. מפעילים באפליקציה: הגדרות ← התראות.", "Off on this phone. Turn it on in the app: Settings → Notifications.");
   return (
     <section className="card stack">
-      <h2>{L("התראות לאפליקציה בטלפון", "Notifications to the phone app")}</h2>
+      <div className="row">
+        <h2 className="grow">{L("התראות לאפליקציה בטלפון", "Notifications to the phone app")}</h2>
+        {phones.some((p) => p.plugin && !p.error && p.permission !== false && (p.connected || p.live)) && <span className="pill good settings-wide">{L("● מופעל", "● On")}</span>}
+      </div>
       {phones.length === 0 ? (
         <p className="muted">{L("פתחו את אפליקציית KesherAI בטלפון: בפעם הראשונה היא מפעילה התראות בעצמה (אנדרואיד יבקש רשות פעם אחת), בלי ntfy ובלי הגדרות.", "Open the KesherAI app on the phone: the first time, it turns notifications on by itself (Android asks for permission once), with no ntfy and nothing to set up.")}</p>
       ) : (

@@ -213,7 +213,8 @@ export async function selfWorkRoutes(app: FastifyInstance, s: KesherServices): P
   app.get("/api/self-work/board", async (_req, reply) => {
     if (!s.board) return reply.code(503).send({ error: "No board." });
     const board = s.board;
-    return kesherdOr(s.worker ? Promise.resolve(false) : sendFromKesherd((u) => askKesherdFor(u, s), "/api/self-work/board", reply), reply, () => board.read());
+    if (s.worker) return board.read();
+    return kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/self-work/board", reply), reply, () => board.read());
   });
   // Where the board file is on this computer (the + menu's "the board file itself"), for this computer only.
   app.get("/api/self-work/board/file", async (req, reply) => {

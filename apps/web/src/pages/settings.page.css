@@ -1,6 +1,8 @@
 /* Settings on wide screens, after the desktop redesign boards (tools/design/scenarios/desktop-redesign-settings.json):
    section cards with the phone design's start stripe (look.css), name-and-control rows, switches, and compact
    categories. Shapes only, and nothing here applies at 760px and under. */
+/* The state pills of the desktop boards: not on a phone. */
+@media (max-width: 760px) { .settings-page .settings-wide { display: none; } }
 @media (min-width: 761px) {
   .settings-page h1 { font-size: 20px; }
   .settings-page .settings-search { max-width: none; }

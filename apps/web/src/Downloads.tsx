@@ -125,8 +125,10 @@ export function eta(seconds: number): string {
   const nf = (n: number, unit: "second" | "minute" | "hour") => new Intl.NumberFormat(getLocale(), { style: "unit", unit, unitDisplay: "short" }).format(n);
   if (seconds < 60) return nf(Math.max(1, Math.round(seconds)), "second");
   if (seconds < 3600) return nf(Math.round(seconds / 60), "minute");
-  const h = Math.floor(seconds / 3600);
-  const m = Math.round((seconds % 3600) / 60);
+  // Whole minutes first, so 7199 s reads "2 hr", not "1 hr 60 min".
+  const minutes = Math.round(seconds / 60);
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
   return m ? `${nf(h, "hour")} ${nf(m, "minute")}` : nf(h, "hour");
 }
 

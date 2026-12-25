@@ -364,6 +364,8 @@ button.on { border-color: var(--accent); }
 .composer .box { flex-direction: column; align-items: stretch; gap: 6px; padding: var(--sp-3) 14px 10px; }
 .composer textarea { min-height: 28px; max-height: 40vh; font-size: var(--fs-4); }
 .box-bar { display: flex; align-items: center; gap: 6px; }
+.box-more, .box-more-items { display: contents; }
+.box-bar .box-more-btn { display: none; }
 .model-chip { height: 32px; border: 0; background: transparent; color: var(--muted); font-size: 13px; padding: 0 var(--sp-2); border-radius: calc(8px * var(--r-scale, 1)); max-width: 46%; }
 .model-chip:hover, .model-chip:focus { background: var(--panel-2); color: var(--text); }
 .chip { height: 32px; width: 32px; padding: 0; border-radius: calc(8px * var(--r-scale, 1)); border: 1px solid var(--border-strong); background: transparent; font-size: var(--fs-5); color: var(--muted); }
@@ -392,6 +394,16 @@ button.on { border-color: var(--accent); }
 .home-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: var(--sp-4); align-items: start; }
 .home-cols > section { min-width: 0; }
 .home-cols .hm-card a { color: inherit; text-decoration: none; }
+/* Board DesktopRedesignHome: accent stripe, a question's buttons, the header's name chip and the flat message card. */
+.home-cols .hm-card.hm-accent { border-inline-start: 4px solid var(--accent); }
+.home-cols .hm-accent .hm-row > button { min-height: 44px; }
+.home-cols .hm-card a.hm-open { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--sp-4); border-radius: calc(10px * var(--r-scale, 1)); background: var(--accent); color: var(--bg); font-weight: 500; }
+.home-wide .about-ask { margin-inline-start: auto; height: auto; min-height: 36px; padding: var(--sp-1) 14px; border-radius: var(--r-pill); border: 1px solid var(--border-strong); background: var(--panel); font-size: var(--fs-2); }
+.home-wide .home-composer .box textarea { min-height: 52px; border-color: transparent; background: transparent; padding: var(--sp-1) 10px; }
+.home-wide .box-bar .chip, .home-wide .box-bar .model-chip, .home-wide .box-bar .model-menu > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: 44px; min-width: 44px; padding: 0 var(--sp-3); border: 1px solid var(--border-strong); border-radius: calc(10px * var(--r-scale, 1)); background: var(--raised); color: var(--text); font-size: var(--fs-3); }
+.home-wide .box-bar .chip.on, .home-wide .box-bar .model-chip.on { border-color: var(--accent); }
+.home-wide .box-bar .chip.mic.recording { background: #3a1d1d; border-color: #7a3434; color: #ffb4b4; }
+.home-wide .box-bar .send { width: auto; min-width: 72px; height: 44px; padding: 0 var(--sp-4); font-size: var(--fs-3); }
 .home-bar { appearance: none; width: 100%; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: var(--raised); }
 .home-bar::-webkit-progress-bar { background: var(--raised); }
 .home-bar::-webkit-progress-value { background: var(--accent); }
@@ -1751,7 +1763,7 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 /* Phone: the chat box's buttons wrap onto a second line instead of squeezing over each other. */
 @media (max-width: 600px) {
   .box-bar { flex-wrap: wrap; row-gap: 6px; }
-  .box-bar > * { flex-shrink: 0; }
+  .box-bar > *, .box-more-items > * { flex-shrink: 0; }
   .box-bar .model-chip, .box-bar .model-menu > button { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .box-bar .web-chip > span { display: none; }
   .box-bar .web-chip { width: 32px; padding: 0; justify-content: center; }
@@ -2261,6 +2273,9 @@ main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 }
 .pane-btn { display: inline-flex; align-items: center; gap: 6px; padding-inline: 10px; }
 .pane-btn svg { flex: none; }
+/* The running task's pill (wide screens); a phone keeps the icon and count. */
+.step-run { display: none; }
+@media (min-width: 761px) { .step-run { display: inline-block; max-width: 32ch; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pane-btn:has(.step-run) > :is(svg, .pane-btn-count) { display: none; } }
 .checkback-chip { display: inline-flex; align-items: center; gap: var(--sp-1); padding: var(--sp-1) 10px; border-radius: 999px; background: var(--surface-2, rgba(127,127,127,.14)); font-size: var(--fs-2); white-space: nowrap; }
 .bgcmd-chip { display: inline-flex; align-items: center; gap: var(--sp-1); padding: var(--sp-1) 10px; border-radius: 999px; background: var(--surface-2, rgba(127,127,127,.14)); font-size: var(--fs-2); white-space: nowrap; max-width: 100%; }
 /* "Update" in the top bar when a newer version is out. */
@@ -5305,8 +5320,19 @@ details.tinbox-timeleft > summary { cursor: pointer; display: block; }
   .composer .box textarea, .home-composer .box textarea { border: 1px solid var(--border-strong); background: var(--bg); border-radius: calc(12px * var(--r-scale, 1)); padding: 10px 14px; }
   .composer .box textarea:focus-visible, .home-composer .box textarea:focus-visible { border-color: var(--accent); }
   .box-bar { flex-wrap: wrap; gap: var(--sp-2); }
-  .box-bar > .chip, .box-bar > * > .chip, .box-bar > .model-chip, .box-bar > * > .model-chip, .box-bar > .model-menu > button { height: 40px; min-width: 40px; border-radius: calc(10px * var(--r-scale, 1)); }
+  .box-bar > .chip, .box-bar > * > .chip, .box-bar > .model-chip, .box-bar > * > .model-chip, .box-bar > .model-menu > button, .box-more-items > .chip, .box-more-items > * > button { height: 40px; min-width: 40px; border-radius: calc(10px * var(--r-scale, 1)); }
   .box-bar .send { height: 44px; width: 64px; border-radius: calc(10px * var(--r-scale, 1)); }
+  /* The chat's box: "+", "⋯", send. The rest is in the "⋯" panel; its dot says web search is on or Compact is offered. */
+  .composer .box-bar { position: relative; }
+  .composer:has(.box-more.open) { z-index: 40; }
+  .composer .box-more { display: block; }
+  .composer .box-bar > * > .chip:is(.box-more-btn, [aria-haspopup]) { width: 44px; height: 44px; justify-content: center; }
+  .composer .box-bar .box-more-btn { display: inline-flex; align-items: center; position: relative; }
+  .composer .box-more:has(.web-chip.on, .ctx-compact) > .box-more-btn::after { content: ""; position: absolute; top: 6px; inset-inline-end: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .composer .box-more-items { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); position: absolute; bottom: calc(100% + var(--sp-2)); inset-inline-start: 0; z-index: 20; width: min(260px, 100%); padding: 6px; background: var(--panel-2); border: 1px solid var(--border-strong); border-radius: calc(12px * var(--r-scale, 1)); box-shadow: var(--shadow-1); visibility: hidden; }
+  .composer .box-more.open > .box-more-items, .composer .box-more-items :is(.mic.recording, .mic.working, .mic-detected, .dialog-backdrop) { visibility: visible; }
+  .composer .box-more-items > button, .composer .box-more-items > * > button { width: 100%; justify-content: flex-start; gap: var(--sp-2); font-size: var(--fs-2); }
+  .composer .box-more-items :is(.mic, .voice-chip)::after { content: attr(aria-label); }
   .conv-tools > button, .conv-tools > * > button { border-radius: var(--r-pill); }
 }
 
