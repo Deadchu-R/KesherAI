@@ -552,6 +552,13 @@ the whole file, so they are `ChatOwner`'s (step 2), over `save`.
 write: stamp `updatedAt` (`Clock`), copy to the sync folder, tell the listeners (Drive upload), and move chats out of a
 deleted project. Proposed: the first two in `ChatOwner`, the last two stay in the app, fed by `EventSink`.
 
+## Stage 4 without the live owner: libraries only (25.12)
+Parts of K36 to K48 and K93 that need no live state, each in `port/` with no routes: the app does not call them, so there
+is no switch and nothing changes. Each is replayed against the TypeScript (`cargo test`, fixtures from
+`tools/identity/fixtures/`).
+- **K48** (`port/compat_api.rs`): the OpenAI and Anthropic request shapes, answers, stream events and model lists. Left:
+  the routes, which run a model turn and check app keys.
+
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
 answers on anything but a 200. What only the app knows goes in the request (D4). Identity test:
