@@ -4,6 +4,7 @@ import type { KesherServices } from "../services.js";
 import { visionServiceOf } from "../vision-service.js";
 import { BENCH_TASKS, runVisionBench, type BenchTask, type Drawn } from "../vision-bench.js";
 import type { BrowserBridge } from "../browser-bridge.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /** What Settings shows about one vision model. */
 export interface VisionModelView {
@@ -80,7 +81,7 @@ export async function visionRoutes(app: FastifyInstance, s: KesherServices): Pro
   app.put<{ Body: { model?: unknown } }>("/api/vision/choice", async (req, reply) => {
     const model = req.body?.model as VisionChoice;
     if (!CHOICES.includes(model)) return reply.code(400).send({ error: `model: one of ${CHOICES.join(", ")}` });
-    s.config.computer.visionModel = model;
+    if (!(await changeFromKesherd("/api/vision/choice", req.body, { computer: { visionModel: true } }, s))) s.config.computer.visionModel = model;
     await s.saveConfig();
     return { choice: model };
   });

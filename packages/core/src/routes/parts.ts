@@ -5,6 +5,8 @@ import { PARTS, partOn, cleanAppearance, type Appearance } from "@kesher/shared"
 import type { KesherServices } from "../services.js";
 import { ensureVideoModel } from "../sdcpp.js";
 import { isLocalRequest, pairedDeviceOf } from "../auth.js";
+import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /**
  * Settings → Parts: turning parts of KesherAI on and off. Off: its pages
@@ -38,26 +40,30 @@ export async function partsRoutes(app: FastifyInstance, s: KesherServices): Prom
    */
   app.put<{ Body: { done?: boolean; role?: string; simple?: boolean } }>("/api/onboarding", async (req, reply) => {
     if (typeof req.body?.role === "string" && !/^[a-z0-9,-]*$/.test(req.body.role)) return reply.code(400).send({ error: "role: role ids joined with commas." });
-    if (typeof req.body?.done === "boolean") s.config.onboarding.done = req.body.done;
-    if (typeof req.body?.simple === "boolean") s.config.onboarding.simple = req.body.simple;
-    if (typeof req.body?.role === "string") s.config.onboarding.role = req.body.role.slice(0, 200);
+    if (!(await changeFromKesherd("/api/onboarding", req.body, { onboarding: { done: true, simple: true, role: true } }, s))) {
+      if (typeof req.body?.done === "boolean") s.config.onboarding.done = req.body.done;
+      if (typeof req.body?.simple === "boolean") s.config.onboarding.simple = req.body.simple;
+      if (typeof req.body?.role === "string") s.config.onboarding.role = req.body.role.slice(0, 200);
+    }
     await s.saveConfig();
     return s.config.onboarding;
   });
 
   /** About the user (name, how to address her). Her own settings: the phone may change them too. */
-  app.get("/api/user", async () => s.config.user);
+  app.get("/api/user", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/user", reply)) ?? s.config.user);
   app.put<{ Body: { name?: string; address?: string } }>("/api/user", async (req, reply) => {
     const b = req.body ?? {};
-    if (typeof b.name === "string") {
-      const n = [...b.name].filter((ch) => ch >= " " && ch !== "<" && ch !== ">").join("").trim().slice(0, 60);
-      if (n) s.config.user.name = n;
-      else delete s.config.user.name;
-    }
-    if (typeof b.address === "string") {
-      if (b.address === "f" || b.address === "m" || b.address === "p") s.config.user.address = b.address;
-      else if (b.address === "") delete s.config.user.address;
-      else return reply.code(400).send({ error: "address is f, m or p." });
+    if (!(await changeFromKesherd("/api/user", req.body, { user: { name: true, address: true } }, s))) {
+      if (typeof b.name === "string") {
+        const n = [...b.name].filter((ch) => ch >= " " && ch !== "<" && ch !== ">").join("").trim().slice(0, 60);
+        if (n) s.config.user.name = n;
+        else delete s.config.user.name;
+      }
+      if (typeof b.address === "string") {
+        if (b.address === "f" || b.address === "m" || b.address === "p") s.config.user.address = b.address;
+        else if (b.address === "") delete s.config.user.address;
+        else return reply.code(400).send({ error: "address is f, m or p." });
+      }
     }
     await s.saveConfig();
     return s.config.user;
@@ -205,7 +211,7 @@ export async function partsRoutes(app: FastifyInstance, s: KesherServices): Prom
   /** Simple mode on or off (only what the menu shows; from the phone too). Body: `{ simple: boolean }`. */
   app.put<{ Body: { simple?: unknown } }>("/api/parts/simple", async (req, reply) => {
     if (typeof req.body?.simple !== "boolean") return reply.code(400).send({ error: "simple: true or false." });
-    s.config.onboarding.simple = req.body.simple;
+    if (!(await changeFromKesherd("/api/parts/simple", req.body, { onboarding: { simple: true } }, s))) s.config.onboarding.simple = req.body.simple;
     await s.saveConfig();
     return view();
   });

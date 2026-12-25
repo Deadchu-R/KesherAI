@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { checkBackends, lastBackendCheck, setSearchEngine, setSearchKeys } from "@kesher/agent";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /**
  * Web search diagnostic: one query on each search backend (Tavily and Brave when a key is set, DuckDuckGo, Lite, Yahoo,
@@ -47,7 +48,7 @@ export async function webSearchCheckRoutes(app: FastifyInstance, s: KesherServic
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "The search engine is chosen on the computer that runs KesherAI." });
     const engine = String(req.body?.engine ?? "");
     if (!ENGINES.has(engine)) return reply.code(400).send({ error: "Unknown search engine." });
-    s.config.webEngine = engine as typeof s.config.webEngine;
+    if (!(await changeFromKesherd("/api/web-engine", req.body, { webEngine: true }, s))) s.config.webEngine = engine as typeof s.config.webEngine;
     await s.saveConfig();
     return { engine };
   });

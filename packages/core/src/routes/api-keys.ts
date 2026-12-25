@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { KesherServices } from "../services.js";
 import type { ApiKeys } from "../api-keys.js";
 import { isLocalRequest } from "../auth.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /**
  * App access keys for the model APIs: list, create (the key is shown once),
@@ -31,7 +32,7 @@ export async function apiKeyRoutes(app: FastifyInstance, s: KesherServices, keys
   });
   app.delete<{ Params: { id: string } }>("/api/api-keys/:id", { preHandler: local }, async (req, reply) => ((await keys.revoke(req.params.id)) ? view() : reply.code(404).send({ error: "No such key." })));
   app.put<{ Body: { requireKeyLocally?: boolean } }>("/api/api-keys/settings", { preHandler: local }, async (req) => {
-    s.config.apiAuth.requireKeyLocally = !!req.body?.requireKeyLocally;
+    if (!(await changeFromKesherd("/api/api-keys/settings", req.body, { apiAuth: { requireKeyLocally: true } }, s))) s.config.apiAuth.requireKeyLocally = !!req.body?.requireKeyLocally;
     await s.saveConfig();
     return view();
   });
