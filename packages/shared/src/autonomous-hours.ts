@@ -1,8 +1,9 @@
 /**
- * "Autonomous work hours" (Settings > Task inbox): the things KesherAI does by itself on the PC (the task inbox runners,
- * the research loop, self-release, self-work restarts) may start only inside the weekly schedule (schedule.ts: rows of
- * days and hours), by the PC's local clock. A task the user starts by hand (Run, Add to queue) is always allowed. Off
- * by default. The old setting (one daily window `{ enabled, from, to }`) is still read and becomes one row for all days.
+ * "Autonomous work hours" (Settings > Task inbox): the hours of the models that run on this computer (GPU or CPU). By
+ * themselves they may start only inside the weekly schedule (schedule.ts: rows of days and hours), by the PC's local
+ * clock (see {@link heldByHours}); cloud executors, the work feeder and the research loop start at any hour. Opening
+ * PRs, merging and self-release follow the hours too. A task the user starts by hand (Run, Add to queue) is always
+ * allowed. Off by default. The old setting (one daily window `{ enabled, from, to }`) is still read and becomes one row for all days.
  */
 import { cleanSchedule, defaultSchedule, isInSchedule, normalizeSchedule, type WeeklySchedule } from "./schedule.js";
 
@@ -29,6 +30,19 @@ export const WINDOW_NOTE = "Waiting for the night window. / ממתין לחלו�
  */
 export function inAutonomousWindow(now: Date | number, cfg?: unknown): boolean {
   return isInSchedule(cfg, now);
+}
+
+/**
+ * The one place that decides whether work waits for the hours: only work computed on this computer does.
+ *
+ * @param executor - Who computes it: "local" is a model on this computer (GPU or CPU); any other name is a cloud
+ *   service, which never waits.
+ * @param now - The clock.
+ * @param cfg - The setting, in either stored shape.
+ * @returns True when it must not start by itself now.
+ */
+export function heldByHours(executor: string, now: Date | number, cfg?: unknown): boolean {
+  return executor === "local" && !inAutonomousWindow(now, cfg);
 }
 
 /**

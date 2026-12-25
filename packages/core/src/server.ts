@@ -45,7 +45,7 @@ import { clearCodeIntelCache } from "@kesher/agent";
 import { lastValue } from "./last-value.js";
 import { ensureMemoryWatchdog, registerCache } from "./memory-watchdog.js";
 import { BUILT_IN_FACTORIES, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
-import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, inAutonomousWindow, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL, taskSensitivity } from "@kesher/shared";
+import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, heldByHours, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL, taskSensitivity } from "@kesher/shared";
 import type { HelperRunInfo, WaitItem } from "@kesher/shared";
 import { privacyContext } from "./privacy-guard.js";
 import { saveConfig } from "./config.js";
@@ -1484,7 +1484,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const quickAsk = new QuickAsk({
     localAllowed: async (id) => {
       const game = (services.gameSignal?.blocksLocal() ?? false) || ((await services.gameSignal?.playing())?.length ?? 0) > 0;
-      const inWindow = inAutonomousWindow(new Date(), config.taskInbox.autonomousHours);
+      const inWindow = !heldByHours("local", new Date(), config.taskInbox.autonomousHours);
       const q = id ? quickParse(id) : undefined;
       if (q) return quickLocalAllowed({ game, inWindow, bytes: quickSizes.get(q.path), daytime: config.quickAsk.daytime, largeNow: (config.quickAsk.largeUntil ?? 0) > Date.now() });
       return !game && inWindow;
@@ -1510,7 +1510,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // prefer "phone" (r-20261220-19): the CPU model, the GPU model only when already loaded, else a provider.
     phone: async () => {
       const game = (services.gameSignal?.blocksLocal() ?? false) || ((await services.gameSignal?.playing())?.length ?? 0) > 0;
-      const inWindow = inAutonomousWindow(new Date(), config.taskInbox.autonomousHours);
+      const inWindow = !heldByHours("local", new Date(), config.taskInbox.autonomousHours);
       const cpuLoaded = quickEngines.loaded("cpu");
       const gpuLoaded = quickEngines.loaded("gpu");
       const want = config.quickAsk.localModel ? await findGguf(config.quickAsk.localModel) : undefined;

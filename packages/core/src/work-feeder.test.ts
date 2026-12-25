@@ -242,7 +242,7 @@ test("feeder: its own switch, the work loop's, pause, the inbox and the hours ea
   const noon = new Date(2026, 11, 24, 12);
   assert.equal(feederOn(on, noon), true);
   assert.equal(feederOn({ ...on, feeder: undefined }, noon), false, "off until the owner turns it on");
-  for (const off of [{ enabled: false }, { paused: true }, { loop: false }, { feeder: false }, { repo: "" }, { autonomousHours: { enabled: true, from: "23:00", to: "08:00" } }]) assert.equal(feederOn({ ...on, ...off }, noon), false, JSON.stringify(off));
+  for (const off of [{ enabled: false }, { paused: true }, { loop: false }, { feeder: false }, { repo: "" }]) assert.equal(feederOn({ ...on, ...off }, noon), false, JSON.stringify(off));
 });
 
 test("feeder: with the project's drive gone nothing is read or made, and the owner is told once", async () => {

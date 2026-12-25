@@ -5,7 +5,7 @@
  * on: it spends API money and needs a paid key in the Anthropic or Gemini connection.
  *
  * - Which tasks: shared `planBatch` decides (not urgent, no tools, not sensitive, a batchable kind, a provider with a
- *   key, inside the night window). Here a candidate is a waiting research task that is not "only this executor"; a task
+ *   key; a cloud service, so at any hour). Here a candidate is a waiting research task that is not "only this executor"; a task
  *   whose text is sensitive (its stored mark, a security subject, or the privacy scan) is never sent.
  * - A task is written `waiting-batch`, under the queue file's lock, before it is sent, so two writers never send one
  *   task and nothing else starts it meanwhile. A send whose answer never came (a restart) goes back to waiting after
@@ -75,8 +75,6 @@ export interface BatchSaved {
 export interface BatchRunnerDeps {
   /** Settings › Task inbox › batchApi. */
   enabled: () => boolean;
-  /** The autonomous-hours setting (planBatch's window). */
-  window: () => unknown;
   /** The adapter for a provider when it has a key; undefined otherwise. */
   provider: (name: string) => BatchProvider | undefined;
   /** The inbox's live task list (changed in place). */
@@ -111,7 +109,7 @@ export class BatchRunner {
   }
 
   /**
-   * One pass: collect what is ready, then (setting on, inside the window) send what may wait. Never throws.
+   * One pass: collect what is ready, then (setting on) send what may wait. Never throws.
    *
    * @returns Whether anything changed.
    */
@@ -158,7 +156,7 @@ export class BatchRunner {
     if ((s.retryAt ?? 0) > this.now()) return false;
     const { items, providers } = this.candidates();
     if (!items.length || !providers.length) return false;
-    const plan = planBatch(items, { window: this.d.window(), now: this.now(), providers, maxItems: 50 });
+    const plan = planBatch(items, { providers, maxItems: 50 });
     let changed = false;
     for (const g of plan.groups) {
       const p = this.d.provider(g.provider);

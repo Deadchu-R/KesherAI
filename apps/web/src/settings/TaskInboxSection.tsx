@@ -584,7 +584,7 @@ export function TaskInboxSection() {
         <span>
           <b>{L("מחקר לילי דרך Batch API (חצי מחיר)", "Night research through the Batch API (half price)")}</b>
           <br />
-          <span className="muted">{L("בשעות העבודה העצמאית: משימות מחקר בלי תוכן רגיש נשלחות יחד ל-Batch של Anthropic או Gemini, והתשובות נאספות בתוך יום. עולה כסף ב-API וצריך מפתח בתשלום בחיבור. כבוי כברירת מחדל.", "In the autonomous hours: research tasks without sensitive content go together to the Anthropic or Gemini batch, answers are collected within a day. Spends API money and needs a paid key in that connection. Off by default.")}</span>
+          <span className="muted">{L("משימות מחקר בלי תוכן רגיש נשלחות יחד ל-Batch של Anthropic או Gemini, והתשובות נאספות בתוך יום. עולה כסף ב-API וצריך מפתח בתשלום בחיבור. כבוי כברירת מחדל.", "Research tasks without sensitive content go together to the Anthropic or Gemini batch, answers are collected within a day. Spends API money and needs a paid key in that connection. Off by default.")}</span>
           {s.batch ? <span className="muted"> {L(`פתוחים: ${s.batch.open} (${s.batch.tasks} משימות) · נחסך כ-$${s.batch.batchSavedUsd.toFixed(2)}`, `Open: ${s.batch.open} (${s.batch.tasks} tasks) · saved about $${s.batch.batchSavedUsd.toFixed(2)}`)}</span> : null}
         </span>
       </label>
@@ -663,7 +663,7 @@ export function TaskInboxSection() {
         {L("לא כשכרטיס המסך מעל", "Not while the graphics card is above")} {c.gpuBusyPercent > 0 ? num("gpuBusyPercent", c.gpuBusyPercent, [20, 30, 40, 50, 60, 80], "%") : "40%"} {L("במשך 2 דק׳", "for 2 min")}
       </label>
       <h3>{L("שעות עבודה אוטונומית", "Autonomous work hours")}</h3>
-      <p className="small muted">{L("משימות שרצות לבד (OpenCode, GhostCLI, Gemini, מודל מקומי, לולאת המחקר, שחרור עצמי) מתחילות רק בחלון הזה, לפי שעון המחשב. משימה שאתה מריץ ידנית תמיד מותרת.", "Tasks that run by themselves (OpenCode, GhostCLI, Gemini, the local model, the research loop, self-release) start only in this window, by the PC's clock. A task you run by hand is always allowed.")}</p>
+      <p className="small muted">{L("השעות הן למודלים שרצים על המחשב הזה (כרטיס מסך או מעבד): לבדם הם מתחילים רק בחלון הזה, לפי שעון המחשב. מבצעים בענן (Claude Code, Codex, GhostCLI, Gemini), מזין המשימות ולולאת המחקר מתחילים בכל שעה. פתיחת PR, מיזוג ושחרור עצמי עדיין רק בחלון. משימה שאתה מריץ ידנית תמיד מותרת.", "The hours are for models that run on this computer (GPU or CPU): by themselves they start only in this window, by the PC's clock. Cloud executors (Claude Code, Codex, GhostCLI, Gemini), the work feeder and the research loop start at any hour. Opening PRs, merging and self-release still happen only in the window. A task you run by hand is always allowed.")}</p>
       <WeeklyScheduleEditor value={c.autonomousHours} masterLabel={L("רק בשעות האלה", "Only in these hours")} onChange={(next) => put({ autonomousHours: next })} />
       <StuckStopRow value={c.stuckStop} save={put} />
       <p className={`small ${s.busy.free ? "" : "tinbox-err"}`}>● {s.busy.free ? L("עכשיו: פנוי.", "Now: free.") : L("עכשיו: עסוק.", "Now: busy.")} {s.busy.reasons.join(", ")}{s.busy.gpu !== undefined ? ` GPU ${s.busy.gpu}%` : ""}</p>
