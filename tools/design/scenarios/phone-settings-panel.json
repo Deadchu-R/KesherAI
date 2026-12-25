@@ -11,11 +11,13 @@
     "phone"
    ],
    "height": {
-    "desktop": 1100,
-    "phone": 1100
+    "phone": 844
    },
    "locale": "he",
    "steps": [
+    {
+     "click": ".phone-settings-btn"
+    },
     {
      "wait": "text=הגדרות הטלפון"
     }
@@ -30,11 +32,13 @@
     "phone"
    ],
    "height": {
-    "desktop": 1100,
-    "phone": 1100
+    "phone": 844
    },
    "locale": "en",
    "steps": [
+    {
+     "click": ".phone-settings-btn"
+    },
     {
      "wait": "text=Phone settings"
     }
@@ -49,11 +53,13 @@
     "phone"
    ],
    "height": {
-    "desktop": 1100,
-    "phone": 1100
+    "phone": 844
    },
    "locale": "he",
    "steps": [
+    {
+     "click": ".phone-settings-btn"
+    },
     {
      "wait": "text=הגדרות הטלפון"
     }
