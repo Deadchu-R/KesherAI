@@ -1,8 +1,8 @@
 //! Reads of a chat that is not open in the app (stage E of D5): `GET /api/watch/chats/:id` (K89, the last messages
-//! only; the app adds the title and whether it works), `GET /api/runs/:id/transcript` (K90) and
-//! `GET /api/conversations/:id/peek` (K37), as `watchChatMessages` (packages/core/src/routes/watch-chats.ts),
-//! `transcriptOf` / `runActivity` (packages/core/src/runs.ts) and `peekMessages` (routes/library.ts) answer them from
-//! `library/conversations/<id>.json`. Read-only: the app stays the one writer. Change both sides together. The app asks
+//! only; the app adds the title and whether it works), `GET /api/runs/:id/transcript` (K90),
+//! `GET /api/conversations/:id/peek` and `/handoff` (K37; the app adds the handoff's title), as `watchChatMessages`
+//! (packages/core/src/routes/watch-chats.ts), `transcriptOf` / `runActivity` (packages/core/src/runs.ts),
+//! `peekMessages` and `handoffMessages` (routes/library.ts) answer them from `library/conversations/<id>.json`. Read-only: the app stays the one writer. Change both sides together. The app asks
 //! only when the chat has no events in memory, so no approval of it is waiting. A multi-MB chat is then parsed here and
 //! not on the app's event loop. Anything JavaScript could answer otherwise is declined.
 //!
@@ -20,6 +20,7 @@ pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/watch/chats/:id", handle: |req, host| watch(req, host).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/runs/:id/transcript", handle: |req, host| transcript(req, host).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/conversations/:id/peek", handle: |req, host| peek(req, host).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/conversations/:id/handoff", handle: |req, host| handoff(req, host).unwrap_or_else(Response::declined) },
 ];
 
 /// The most a chat file may be, packed and unpacked.
@@ -99,6 +100,27 @@ fn peek_messages(events: &[Json]) -> Option<Vec<Json>> {
             continue;
         }
         out.push(Json::Obj(vec![("who".into(), Json::text(who)), ("text".into(), Json::text(slice(&one_line(said), 240)?))]));
+    }
+    out.reverse();
+    Some(out)
+}
+
+/// The last messages, as `handoffMessages` gives them: at most 12, within 12000 UTF-16 units.
+fn handoff_messages(events: &[Json]) -> Option<Vec<Json>> {
+    let mut out = Vec::new();
+    let mut room: usize = 12_000;
+    for e in events.iter().rev() {
+        if out.len() >= 12 || room <= 200 {
+            break;
+        }
+        let Some(role @ ("user" | "assistant")) = text(e, "type") else { continue };
+        let said = text(e, "text")?.trim_matches(space);
+        if said.is_empty() {
+            continue;
+        }
+        let said = slice(said, room.min(4000))?;
+        room -= said.encode_utf16().count();
+        out.push(Json::Obj(vec![("role".into(), Json::text(role)), ("content".into(), Json::text(said))]));
     }
     out.reverse();
     Some(out)
@@ -256,6 +278,10 @@ fn watch(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
 
 fn peek(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     answer(vec![("messages", Json::Arr(peek_messages(&events(req, host)?)?))])
+}
+
+fn handoff(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
+    answer(vec![("messages", Json::Arr(handoff_messages(&events(req, host)?)?))])
 }
 
 fn transcript(req: &Request<'_>, host: &dyn Host) -> Option<Response> {

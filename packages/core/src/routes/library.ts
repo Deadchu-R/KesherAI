@@ -50,6 +50,25 @@ import { QUICK_LARGE_MAX_MS } from "../quick-ask.js";
 const MODES: PermissionMode[] = ["plan", "ask", "auto-edit", "auto"];
 
 /**
+ * What the phone keeps to continue a chat when the computer drops (kesherd gives the same, port/closed_chat.rs: change both).
+ *
+ * @param events - The chat's step log.
+ * @returns Its last messages, at most 12 of them, 4000 characters each and about 12000 in all.
+ */
+export function handoffMessages(events: readonly AgentEvent[]): Array<{ role: "user" | "assistant"; content: string }> {
+  const turns = events.filter((e): e is Extract<AgentEvent, { type: "user" | "assistant" }> => (e.type === "user" || e.type === "assistant") && !!e.text.trim()).slice(-12);
+  const out: Array<{ role: "user" | "assistant"; content: string }> = [];
+  let room = 12_000;
+  for (const e of [...turns].reverse()) {
+    if (room <= 200) break;
+    const text = e.text.trim().slice(0, Math.min(4000, room));
+    out.unshift({ role: e.type, content: text });
+    room -= text.length;
+  }
+  return out;
+}
+
+/**
  * The sidebar's preview of a chat (kesherd gives the same, port/closed_chat.rs: change both).
  *
  * @param events - The chat's step log.
@@ -480,20 +499,19 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     return s.conversations.liveEvents(id) ?? (await s.library.getConversation(id))?.events;
   };
 
+  const handoffTitle = (id: string) => String(s.library.summary(id)?.title ?? "").slice(0, 120);
+
   app.get<{ Params: { id: string } }>("/api/conversations/:id/handoff", async (req, reply) => {
-    // An open chat answers from memory; only a closed one is read from its file.
-    const events = await eventsOf(req.params.id);
-    if (!events) return reply.code(404).send({ error: "Conversation not found" });
-    const turns = events.filter((e): e is Extract<typeof e, { type: "user" | "assistant" }> => (e.type === "user" || e.type === "assistant") && !!e.text.trim()).slice(-12);
-    const out: Array<{ role: "user" | "assistant"; content: string }> = [];
-    let room = 12_000;
-    for (const e of [...turns].reverse()) {
-      if (room <= 200) break;
-      const text = e.text.trim().slice(0, Math.min(4000, room));
-      out.unshift({ role: e.type, content: text });
-      room -= text.length;
+    const { id } = req.params;
+    // An open chat answers from memory; a big closed one is read by kesherd when it is on, as the preview below.
+    if (s.library.summary(id) && !s.conversations.liveEvents(id)) {
+      const fast = await askClosedChat(`/api/conversations/${id}/handoff`, id, s);
+      // kesherd sends `{"messages":[…]}`; the title is the app's.
+      if (fast !== undefined) return reply.type("application/json; charset=utf-8").send(`{"title":${JSON.stringify(handoffTitle(id))},${fast.slice(1)}`);
     }
-    return { title: String(s.library.summary(req.params.id)?.title ?? "").slice(0, 120), messages: out };
+    const events = await eventsOf(id);
+    if (!events) return reply.code(404).send({ error: "Conversation not found" });
+    return { title: handoffTitle(req.params.id), messages: handoffMessages(events) };
   });
 
   // The sidebar's preview on hover: the last three messages as plain text, read from disk (no session is opened).
