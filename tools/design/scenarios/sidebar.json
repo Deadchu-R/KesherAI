@@ -744,6 +744,102 @@
      "contentType": "text/event-stream"
     }
    ]
+  },
+  {
+   "id": "SidebarTaskRunsFew",
+   "title": "התפריט הצדדי עם ״הצגת ריצות משימות״ פתוח ומעט ריצות: הרשימה קצרה ואין כפתור ״הצג עוד״ (ריצות נטענות במנות של 100, עד 500)",
+   "titleEn": "Sidebar with \"Show task runs\" open and few runs: a short list and no \"Show more\" button (runs load in batches of 100, up to 500)",
+   "route": "#/settings",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".sidebar .section-head"
+    },
+    {
+     "click": ".side-tests-toggle:has-text(\"ריצות\")"
+    },
+    {
+     "waitMs": 700
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".appbar [data-slide-menu]"
+    },
+    {
+     "click": ".appbar [data-slide-menu]"
+    },
+    {
+     "wait": ".sidebar.open"
+    },
+    {
+     "click": ".side-tests-toggle:has-text(\"ריצות\")"
+    },
+    {
+     "waitMs": 800
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/conversations?runs=only*",
+     "method": "GET",
+     "json": [
+      {
+       "id": "r1",
+       "projectId": null,
+       "title": "ריצת משימה 1: בדיקת סרגל",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2h"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       },
+       "run": "task"
+      },
+      {
+       "id": "r2",
+       "projectId": null,
+       "title": "ריצת משימה 2: בדיקת סרגל",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "3h"
+       },
+       "updatedAt": {
+        "$ago": "3h"
+       },
+       "run": "task"
+      },
+      {
+       "id": "r3",
+       "projectId": null,
+       "title": "ריצת משימה 3: בדיקת סרגל",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "4h"
+       },
+       "updatedAt": {
+        "$ago": "4h"
+       },
+       "run": "task"
+      }
+     ]
+    }
+   ]
   }
  ]
 }
