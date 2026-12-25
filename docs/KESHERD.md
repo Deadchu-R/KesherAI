@@ -662,6 +662,13 @@ Read-only, asked only while `kesherd.enabled` is on; the app walks whatever is n
   `disk-fix-log.jsonl`; read-only, the app still writes it and does every fix and undo. A line that is not written as
   `JSON.stringify` writes it (damaged included) declines the answer. Identity test:
   `packages/core/src/kesherd-disk-ledger.test.ts`.
+- **The imported cleaning rules** (K80, `GET /api/pc-health/disk/rules`, `port/disk_rules.rs`): the list kept in
+  `disk-imported-rules.json` as the page shows it; read-only, the app still imports, removes and matches the rules. A
+  file not written as `JSON.stringify` writes it (half written included) is declined. Identity test:
+  `packages/core/src/kesherd-disk-rules.test.ts`.
+
+Stage 7, looked at again (25.12): no other part moves without the live state, a program run or a delete. The Noctalia
+status (K81) is a few file checks against the app's own environment: asking over HTTP would cost more than it saves.
 
 ## Work moved into kesherd: plain settings and the saved places (25.12)
 Asked only while `kesherd.enabled` is on, after the app's own checks; the app answers on anything but a 200. A new
@@ -1023,7 +1030,7 @@ The TLS set was the only approval the port really needed.
 | K78 | 2.5 | - | part built: the prep is the `media-prep` run; it waits for the path check. The export render, the encoder test; vision is live state |
 | K79 | 2 | image codecs | part built: the web picture's fetch; editing needs codecs, background removal a program |
 | K101 | 1.5 | - | the `chat-train` run built (`train_runs.rs`); left in the app: setting the trainer up, putting the model with the chat models |
-| K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison and the fix ledger's read are moved; the other routes and everything that deletes or writes remain |
+| K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison and the reads of the fix ledger and the imported rules are moved; the other routes and everything that deletes or writes remain |
 | K81 | 3 | - | part built: the walks of the health reading, the cleaner, the data drive and the Xbox games; the data drive's setting moved (D3); what is left runs programs or deletes |
 | K82 | 4.5 | - | the internet link's settings moved (D3); restart the app |
 | K83 | 6 | - | capture and input stay in the app (D4) |

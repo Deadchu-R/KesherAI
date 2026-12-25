@@ -125,6 +125,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     // Only compared with what a kept scan saved.
     ("POST", "/api/pc-health/disk/growth", &[]),
     ("GET", "/api/pc-health/disk/log", &[]),
+    ("GET", "/api/pc-health/disk/rules", &[]),
     // Only a key of the saved facts.
     ("GET", "/api/project-facts", &[]),
     // An upload the app saved under an id in `import-tmp` of its data folder.
