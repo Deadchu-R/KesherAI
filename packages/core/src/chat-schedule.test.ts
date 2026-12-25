@@ -246,7 +246,7 @@ test("past runs are kept with a redacted excerpt, newest first, and survive a re
   assert.deepEqual(timers.runs("new1").length, 1);
   timers.finishRun("nope", "x");
   await (timers as unknown as { saving: Promise<void> }).saving; // the runs file is written before it is read back
-  const again = new ChatTimers((timers as unknown as { file: string }).file, { send: async () => undefined, exists: async () => true });
+  const again = new ChatTimers((timers as unknown as { file: string }).file, { send: async () => undefined, exists: async () => true }, () => state.now); // the test's clock: on the real one the timer is long overdue and fires
   await again.start();
   await waitFor(() => again.runs().length === 2);
   assert.equal(again.runs().length, 2);
