@@ -1,0 +1,26 @@
+<!DOCTYPE html><html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;background:#121213;color:#ededee;font:15px/1.45 Rubik,Heebo,system-ui,sans-serif;overflow-wrap:anywhere}
+h1{font-size:20px;margin:0}h2{font-size:16px;margin:0}h3{font-size:13px;margin:8px 4px 0;color:#94949c;font-weight:500}
+.app{display:flex;min-height:100vh}.side{width:220px;flex:none;background:#18181a;border-inline-end:1px solid #2a2a2e;padding:20px 12px;display:flex;flex-direction:column;gap:4px}
+.side b{padding:8px 12px;font-size:18px}.side span{padding:9px 12px;border-radius:9px;color:#c6c6cb}.side span.on{background:rgba(152,163,255,.13);color:#ededee}
+.main{flex:1;min-width:0;padding:24px;display:flex;flex-direction:column;gap:12px;max-width:860px;margin:0 auto}
+.card{background:#18181a;border:1px solid #2a2a2e;border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.card.inner{background:#1f1f22}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.grow{flex:1;min-width:0}.col{display:flex;flex-direction:column;gap:10px}
+.m{color:#94949c;font-size:13px}.btn{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:0 16px;border-radius:10px;border:1px solid #38383d;background:#1f1f22;font-weight:500;white-space:nowrap}
+.btn.p{background:#98a3ff;color:#121213;border-color:#98a3ff}.btn.d{color:#ff9b9b}.btn.off{opacity:.45}
+.pill{font-size:12px;padding:3px 10px;border-radius:999px;background:#29292d;white-space:nowrap}.pill.good{color:#8fe0a8}.pill.warn{color:#f0b37e}.pill.bad{color:#ff9b9b}.pill.run{color:#98a3ff}
+.seg{display:flex;gap:4px;background:#1f1f22;border-radius:12px;padding:4px;overflow:hidden}.seg span{flex:1;min-width:0;text-align:center;min-height:44px;display:grid;place-items:center;border-radius:9px;color:#94949c;padding:0 6px;font-size:14px}.seg span.on{background:#29292d;color:#ededee}
+.stripe{border-inline-start:4px solid #98a3ff}.stripe.good{border-inline-start-color:#8fe0a8}.stripe.warn{border-inline-start-color:#f0b37e}.stripe.bad{border-inline-start-color:#ff9b9b}.stripe.idle{border-inline-start-color:#55555c}
+.radio{display:flex;gap:12px;align-items:center;min-height:52px;padding:6px 12px;border:1px solid #2a2a2e;border-radius:12px}.radio i{width:18px;height:18px;border-radius:50%;border:2px solid #55555c;flex:none}.radio.on{border-color:#98a3ff}.radio.on i{border:5px solid #98a3ff}
+.field{min-height:44px;border:1px solid #38383d;border-radius:12px;padding:10px 14px;background:#121213;color:#94949c}
+.note{border:1px solid #f0b37e55;background:#f0b37e14;border-radius:10px;padding:10px 12px;font-size:13px}.note.bad{border-color:#ff9b9b66;background:#ff9b9b14}
+.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.dots{display:flex;gap:6px;justify-content:center}.dots i{width:22px;height:4px;border-radius:2px;background:#38383d}.dots i.on{background:#98a3ff}
+.phonebar{position:fixed;inset-inline:0;bottom:0;display:flex;background:#18181a;border-top:1px solid #2a2a2e;padding:6px 4px 10px}.phonebar span{flex:1;min-width:0;text-align:center;font-size:12px;color:#94949c;min-height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}.phonebar span b{font-size:19px;font-weight:400}.phonebar span.on{color:#98a3ff}
+.ph{padding:14px 14px 90px;display:flex;flex-direction:column;gap:12px}
+@media (max-width:600px){.side{display:none}.main{padding:12px}.acts .btn{flex:1}}</style></head><body><div class="bd"><div class="ph">
+    <div class="row"><h1 class="grow">On this phone</h1><span class="pill ">41 GB free</span></div>
+    <div class="seg"><span class="on">Chat</span><span>Pictures</span><span>Voice</span><span>Online</span></div>
+    <span class="m">Run on the phone, no computer and no internet after the download.</span>
+    <div class="card stripe good"><div class="row"><b class="grow">Gemini Nano</b><span class="pill good">✓ Built in, ready</span></div><span class="m">Fast, for short answers</span><span class="btn p">Open chat</span></div>
+    <div class="card stripe"><div class="row"><b class="grow"><span class="ltr">Gemma 4 E2B</span></b><span class="pill run">Downloading 46%</span></div><span class="m"><span class="ltr">1.2 / 2.6 GB</span></span><span class="btn ">Cancel</span></div>
+    <div class="card"><div class="row"><b class="grow"><span class="ltr">Qwen3 4B</span></b><span class="m"><span class="ltr">2.5 GB</span></span></div><span class="m">Better Hebrew, slower</span><span class="btn ">Download · 2.5 GB</span></div></div><div class="phonebar"><span class=""><b>⌂</b>Home</span><span class=""><b>💬</b>Chat</span><span class="on"><b>▦</b>On phone</span><span class=""><b>☰</b>More</span></div></div></body></html>
