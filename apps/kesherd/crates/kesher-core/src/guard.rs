@@ -109,6 +109,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/godot/scenes", &[PROJECT]),
     ("GET", "/api/unity/scenes", &[PROJECT]),
     ("GET", "/api/unreal/log", &[PROJECT]),
+    ("GET", "/api/unreal/plugin-version", &[PROJECT]),
     ("GET", "/api/unreal/source/files", &[PROJECT]),
     ("GET", "/api/unreal/source/file", &[PROJECT]),
     ("GET", "/api/unreal/levels", &[PROJECT]),
