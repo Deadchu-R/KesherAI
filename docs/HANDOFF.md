@@ -293,3 +293,7 @@ GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:0
 
 ## History (summary)
 Moved to docs/HANDOFF_HISTORY.md (finished history and old states; add new history there, not here).
+
+## PC goes off on 26.12 around 15:00 Israel time (maybe 1-2 weeks)
+Before then: install 0.6.688; if Roee approves a release of the desktop design, have it out by about 12:00 so it can be installed and looked at; PC tasks push their branches to GitHub by about 14:00.
+Waits for the PC after that: installs, memory and speed measurements, kesherd on real Windows (CI covers build and tests), faults that only show there.
