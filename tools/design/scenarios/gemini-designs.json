@@ -1,9 +1,9 @@
 {
  "group": "סוכנים · Agents",
- "now": "2026-11-30T05:00:00Z",
+ "now": "2026-12-24T18:00:00Z",
  "mocks": [
   {
-   "url": "**/api/design-proposals",
+   "url": "**/api/design-proposals?*",
    "method": "GET",
    "json": {
     "items": [
@@ -102,6 +102,44 @@
   {
    "id": "ResearchGeminiDesigns",
    "title": "מחקרים › עיצובים מ-Gemini: תמונת מחשב/טלפון לכל עיצוב, הערות, אשר / צריך שינויים / דחה, ומשימת בנייה",
+   "titleEn": "Research › Designs from Gemini: desktop/phone picture per design, notes, Accept / Needs changes / Reject, and a build task",
+   "route": "#/research/designs",
+   "height": {
+    "desktop": 1900,
+    "phone": 2600
+   },
+   "steps": [
+    {
+     "wait": ".gdesign-card"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "id": "ResearchGeminiDesignsEn",
+   "title": "מחקרים › עיצובים מ-Gemini: אותו מסך באנגלית (צמד LTR)",
+   "titleEn": "Research › Designs from Gemini: the same screen in English (LTR twin)",
+   "route": "#/research/designs",
+   "locale": "en",
+   "height": {
+    "desktop": 1900,
+    "phone": 2600
+   },
+   "steps": [
+    {
+     "wait": ".gdesign-card"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "id": "ResearchGeminiDesignsInChat",
+   "title": "מחקרים › עיצובים מ-Gemini: התצוגה בתוך הצ'אט (כרטיס בהודעה, פאנל ומסך מלא)",
+   "titleEn": "Research › Designs from Gemini: the in-chat view (card in a message, panel and full screen)",
    "route": "#/research/designs",
    "height": {
     "desktop": 1900,
@@ -119,6 +157,7 @@
   {
    "id": "ResearchGeminiDesignsDecided",
    "title": "מחקרים › עיצובים מ-Gemini: עיצובים שהוחלטו, מאושר עם משימת בנייה ותיקיית המועמדים למסמך העיצוב",
+   "titleEn": "Research › Designs from Gemini: decided designs, accepted with a build task and the candidate folder for the design doc",
    "route": "#/research/designs",
    "height": {
     "desktop": 1300,
@@ -142,6 +181,7 @@
   {
    "id": "ResearchDesignPrompt",
    "title": "משימות › מחקרים: בקשת עיצוב ל-Gemini עם כללי העיצוב של KesherAI, שני וריאנטים ושליחה עם kesher_submit_design",
+   "titleEn": "Tasks › Research: a design request to Gemini with KesherAI's design rules, two variants and submit with kesher_submit_design",
    "route": "#/task-inbox?research",
    "height": {
     "desktop": 1400,
