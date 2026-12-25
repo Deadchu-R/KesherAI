@@ -60,6 +60,20 @@ export function agentStateTone(s) {
     return s === "working" || s === "done" ? "good" : s === "needs-you" ? "warn" : s === "failed" ? "bad" : "muted";
 }
 /**
+ * Why a task waits for the person, in words, naming the step of an approval; empty when it does not wait.
+ *
+ * @param t - The task.
+ * @param he - Hebrew text.
+ * @param now - The clock (ms).
+ */
+export function attentionLine(t, he, now = Date.now()) {
+    const a = agentAttentionOf(t, now);
+    if (a.state !== "needs-you" || !a.reason)
+        return "";
+    const step = a.reason === "approval" && t.pending?.what ? `: ${t.pending.what}` : "";
+    return `${REASON_WORDS[a.reason][he ? "he" : "en"]}${step}`;
+}
+/**
  * The phone and watch notification text for a task that needs the person (null when it does not). One line each, short
  * enough for a watch card; the title carries the task, the body the reason (an approval names the step).
  *
@@ -68,13 +82,11 @@ export function agentStateTone(s) {
  * @param now - The clock (ms).
  */
 export function attentionNote(t, he, now = Date.now()) {
-    const a = agentAttentionOf(t, now);
-    if (a.state !== "needs-you" || !a.reason)
+    const line = attentionLine(t, he, now);
+    if (!line)
         return null;
-    const word = REASON_WORDS[a.reason][he ? "he" : "en"];
-    const step = a.reason === "approval" && t.pending?.what ? `: ${t.pending.what}` : "";
     const title = he ? `סוכן מחכה לך · ${t.id}` : `Agent waits for you · ${t.id}`;
-    return { title: title.slice(0, 60), body: `${t.title.slice(0, 80)} · ${word}${step}`.slice(0, 160) };
+    return { title: title.slice(0, 60), body: `${t.title.slice(0, 80)} · ${line}`.slice(0, 160) };
 }
 /** The order rows show in: what needs the person first, then what runs, then the rest. */
 const STATE_ORDER = { "needs-you": 0, failed: 1, working: 2, queued: 3, done: 4, idle: 5 };
