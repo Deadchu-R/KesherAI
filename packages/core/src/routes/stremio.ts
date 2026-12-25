@@ -76,8 +76,7 @@ export async function stremioRoutes(app: FastifyInstance, s: KesherServices, key
     if (!p?.poster || !/^https:\/\/(images\.metahub\.space|m\.media-amazon\.com|image\.tmdb\.org)\//.test(p.poster)) return reply.code(404).send({ error: "No poster." });
     // kesherd (when on) fetches it: the address goes with the request, kesherd reads no file.
     reply.header("cache-control", "private, max-age=86400");
-    const moved = await fromKesherd(req.url, reply, { "x-kesher-poster": p.poster }, 20_000);
-    if (moved) return moved;
+    if (await fromKesherd(req.url, reply, { "x-kesher-poster": p.poster }, 20_000)) return reply;
     reply.removeHeader("cache-control");
     const r = await fetch(p.poster, { redirect: "error", signal: AbortSignal.timeout(15_000) }).catch(() => undefined);
     const type = r?.headers.get("content-type") ?? "";

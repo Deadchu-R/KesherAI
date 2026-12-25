@@ -30,9 +30,7 @@ export async function webImageRoutes(app: FastifyInstance, fromKesherd?: Kesherd
     if (!ips.length || ips.some((a) => privateAddress(a.address))) return reply.code(400).send({ error: "That address is not on the web." });
     // Sent normalized, so kesherd reads the address that was just checked. It checks it again itself.
     reply.header("cache-control", "max-age=3600");
-    await fromKesherd?.(`/api/web/image?url=${encodeURIComponent(url.href)}`, reply, undefined, 16_000);
-    // Not by what the call returns: awaiting a sent reply (it is a thenable) gives undefined.
-    if (reply.sent) return reply;
+    if (await fromKesherd?.(`/api/web/image?url=${encodeURIComponent(url.href)}`, reply, undefined, 16_000)) return reply;
     reply.removeHeader("cache-control");
     const res = await fetch(url, { redirect: "error", headers: { "user-agent": "KesherAI" }, signal: AbortSignal.timeout(15_000) }).catch(() => undefined);
     const type = (res?.headers.get("content-type") ?? "").split(";")[0]!.trim();

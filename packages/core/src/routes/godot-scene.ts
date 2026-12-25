@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { copyFile, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { GodotBridge } from "../godot-bridge.js";
-import { sendFromKesherd, type KesherdRead, type KesherdSend } from "../kesherd-port.js";
+import { kesherdOr, sendFromKesherd, type KesherdRead, type KesherdSend } from "../kesherd-port.js";
 import { readTscn, writeTscn, type TscnChange, type TscnNode } from "../tscn.js";
 
 /**
@@ -149,7 +149,7 @@ export async function godotAssetOf(project: unknown, path: unknown): Promise<{ t
 export async function godotSceneRoutes(app: FastifyInstance, g: GodotBridge, checkpoints?: GameCheckpoints, kesherd?: KesherdRead, kesherdFile?: KesherdSend): Promise<void> {
   app.get<{ Querystring: { project?: string } }>("/api/godot/scenes", async (req, reply) => {
     try {
-      return (await sendFromKesherd(kesherd, req.url, reply)) ?? { scenes: await godotScenes(req.query.project) };
+      return await kesherdOr(sendFromKesherd(kesherd, req.url, reply), reply, async () => ({ scenes: await godotScenes(req.query.project) }));
     } catch (e) {
       return reply.code((e as { statusCode?: number }).statusCode ?? 500).send({ error: (e as Error).message });
     }
@@ -157,7 +157,7 @@ export async function godotSceneRoutes(app: FastifyInstance, g: GodotBridge, che
 
   app.get<{ Querystring: { project?: string; scene?: string } }>("/api/godot/scene", async (req, reply) => {
     try {
-      return (await sendFromKesherd(kesherd, req.url, reply)) ?? (await godotSceneOf(req.query.project, req.query.scene));
+      return await kesherdOr(sendFromKesherd(kesherd, req.url, reply), reply, async () => (await godotSceneOf(req.query.project, req.query.scene)));
     } catch (e) {
       return reply.code((e as { statusCode?: number }).statusCode ?? 500).send({ error: (e as Error).message });
     }

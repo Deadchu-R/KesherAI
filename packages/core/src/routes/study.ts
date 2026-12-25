@@ -2,7 +2,7 @@
  * Study (students): courses, lectures, summaries, flashcards with spaced repetition, quizzes graded by code, and
  * recall per study format. The phone reaches it through remote like every other page.
  */
-import { sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
+import { kesherdOr, sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
 import type { FastifyInstance } from "fastify";
 import { createReadStream, createWriteStream, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -51,10 +51,10 @@ export async function studyRoutes(app: FastifyInstance, s: KesherServices, keshe
     return st.progress();
   });
   /** Simple mode and the first visit (design StudyWelcome / StudySimple). */
-  app.get("/api/study/prefs", async (req, reply) => (await sendFromKesherd(kesherd, req.url, reply)) ?? st.prefs());
-  app.get("/api/study/grades", async (req, reply) => (await sendFromKesherd(kesherd, req.url, reply)) ?? st.grades());
+  app.get("/api/study/prefs", async (req, reply) => kesherdOr(sendFromKesherd(kesherd, req.url, reply), reply, () => st.prefs()));
+  app.get("/api/study/grades", async (req, reply) => kesherdOr(sendFromKesherd(kesherd, req.url, reply), reply, () => st.grades()));
   app.put("/api/study/grades", { bodyLimit: 512 * 1024 }, async (req) => st.setGrades(req.body));
-  app.get("/api/study/timetable", async (req, reply) => (await sendFromKesherd(kesherd, req.url, reply)) ?? st.timetable());
+  app.get("/api/study/timetable", async (req, reply) => kesherdOr(sendFromKesherd(kesherd, req.url, reply), reply, () => st.timetable()));
   app.put("/api/study/timetable", { bodyLimit: 256 * 1024 }, async (req) => st.setTimetable(req.body));
   // Study's settings and the first setup's place (design StudySetupWizard); each value is checked by cleanStudyPrefs.
   app.put<{ Body: Record<string, unknown> }>("/api/study/prefs", async (req) => {
@@ -155,7 +155,7 @@ export async function studyRoutes(app: FastifyInstance, s: KesherServices, keshe
     await st.removeRecording(req.params.id, req.params.lid);
     return { ok: true };
   });
-  app.get("/api/study/recordings", async (req, reply) => (await sendFromKesherd(kesherd, req.url, reply)) ?? st.recordingSettings());
+  app.get("/api/study/recordings", async (req, reply) => kesherdOr(sendFromKesherd(kesherd, req.url, reply), reply, () => st.recordingSettings()));
   app.put<{ Body: { keep?: boolean; deleteAfter?: "never" | "30" | "90" | "semester"; asked?: boolean } }>("/api/study/recordings", async (req) => st.setRecordingSettings(req.body ?? {}));
 
   // The course models: which Hebrew model is on the computer, the models to choose from, and a course waiting for its own.

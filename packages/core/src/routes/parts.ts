@@ -5,7 +5,7 @@ import { PARTS, partOn, cleanAppearance, type Appearance } from "@kesher/shared"
 import type { KesherServices } from "../services.js";
 import { ensureVideoModel } from "../sdcpp.js";
 import { isLocalRequest, pairedDeviceOf } from "../auth.js";
-import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
+import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 import { changeFromKesherd } from "../kesherd-settings.js";
 
 /**
@@ -50,7 +50,7 @@ export async function partsRoutes(app: FastifyInstance, s: KesherServices): Prom
   });
 
   /** About the user (name, how to address her). Her own settings: the phone may change them too. */
-  app.get("/api/user", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/user", reply)) ?? s.config.user);
+  app.get("/api/user", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/user", reply), reply, () => s.config.user));
   app.put<{ Body: { name?: string; address?: string } }>("/api/user", async (req, reply) => {
     const b = req.body ?? {};
     if (!(await changeFromKesherd("/api/user", req.body, { user: { name: true, address: true } }, s))) {

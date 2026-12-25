@@ -20,7 +20,7 @@ import { readClaudeSession } from "../claude-code-import.js";
 import { findClaudeSessionsFast } from "../kesherd-claude-sessions.js";
 import { kesherdTarget } from "../kesherd-probe.js";
 import { askClosedChat } from "../kesherd-closed-chat.js";
-import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
+import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 import { askKesherdApproval, askKesherdPatch, changeFromKesherd } from "../kesherd-settings.js";
 import type { KesherConfig } from "../config.js";
 import { homedir } from "node:os";
@@ -1105,9 +1105,9 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   });
 
   // ---------- Permanent approvals ----------
-  app.get("/api/permissions", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/permissions", reply)) ?? s.config.permissions);
+  app.get("/api/permissions", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/permissions", reply), reply, () => s.config.permissions));
   // Smart auto approvals: turned on only from this computer (it lets commands run without asking); off from anywhere.
-  app.get("/api/permissions/auto-review", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/permissions/auto-review", reply)) ?? { on: s.config.autoReview === true });
+  app.get("/api/permissions/auto-review", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/permissions/auto-review", reply), reply, () => ({ on: s.config.autoReview === true })));
   app.put<{ Body: { on?: boolean } }>("/api/permissions/auto-review", async (req, reply) => {
     const on = req.body?.on === true;
     if (on && !isLocalRequest(req)) return reply.code(403).send({ error: "Turn this on from the computer itself." });
@@ -1117,7 +1117,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     return { on: s.config.autoReview };
   });
   // Debate / critic mode (agent/debate.ts): planner, answer, critic with a token budget; off by default, any device may change it.
-  app.get("/api/chat/debate", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/chat/debate", reply)) ?? s.config.debate);
+  app.get("/api/chat/debate", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/chat/debate", reply), reply, () => s.config.debate));
   app.put<{ Body: { on?: boolean; model?: string; tokenBudget?: number; maxRevisions?: number } }>("/api/chat/debate", async (req, reply) => {
     const b = req.body ?? {};
     const model = typeof b.model === "string" ? b.model.slice(0, 200) || "main" : s.config.debate.model;
@@ -1127,7 +1127,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     return s.config.debate;
   });
   // Effort calibration (agent/effort.ts): low effort first, a local check, high effort only when it fails; off by default, any device may change it.
-  app.get("/api/chat/effort", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/chat/effort", reply)) ?? s.config.effortCalibration);
+  app.get("/api/chat/effort", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/chat/effort", reply), reply, () => s.config.effortCalibration));
   app.put<{ Body: { on?: boolean } }>("/api/chat/effort", async (req) => {
     const patch = await askKesherdPatch("/api/chat/effort", req.body, ["effortCalibration"], s);
     s.config.effortCalibration = patch ? patch.effortCalibration : { on: req.body?.on === true };
@@ -1137,7 +1137,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   // The model team (design ModelTeam): which model translates an answer written in another language than the user's.
   // Also the token budget's per-turn tool cap (budget.ts in the agent package) and model size per turn.
   const team = () => teamView(s.config);
-  app.get("/api/model-team", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/model-team", reply)) ?? team());
+  app.get("/api/model-team", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/model-team", reply), reply, () => team()));
   // The small model's light jobs (light-model.ts): chat titles, chat tags and the knowledge query rewrite, each off
   // unless turned on, with one hourly limit. Settings › Model team and the chat card (light_jobs_status) use these.
   const lightView = () => lightJobsView(s.config.light, s.conversations.light.usedThisHour(), s.conversations.light.lastSkip);
@@ -1264,7 +1264,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
 
   // Settings → Web: the user's filter for every chat (safe search, .onion through Tor, blocked sites). Changed only
   // on this computer, since it can loosen what the model may read.
-  app.get("/api/web-filter", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/web-filter", reply)) ?? s.config.webFilter);
+  app.get("/api/web-filter", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/web-filter", reply), reply, () => s.config.webFilter));
   app.put<{ Body: { safeSearch?: string; onion?: boolean; blocked?: unknown } }>("/api/web-filter", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Web filtering is changed on the computer that runs KesherAI." });
     const patch = await askKesherdPatch("/api/web-filter", req.body, ["webFilter"], s);
@@ -1274,7 +1274,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   });
 
   // Settings → Chats: which buttons every chat's bar shows by default (a chat can change its own). Any device.
-  app.get("/api/chat-bar", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/chat-bar", reply)) ?? s.config.chatBar ?? {});
+  app.get("/api/chat-bar", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/chat-bar", reply), reply, () => s.config.chatBar ?? {}));
   app.put<{ Body: unknown }>("/api/chat-bar", async (req) => {
     const patch = await askKesherdPatch("/api/chat-bar", req.body, ["chatBar"], s);
     s.config.chatBar = patch ? patch.chatBar! : (cleanBar(req.body) ?? {});
@@ -1283,7 +1283,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   });
 
   // ---------- Settings ----------
-  app.get("/api/settings", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/settings", reply)) ?? settingsView(s.config));
+  app.get("/api/settings", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/settings", reply), reply, () => settingsView(s.config)));
 
   /** Cloud folders found on this computer (OneDrive, Google Drive, Dropbox, iCloud), to back up to with one click. */
   app.get("/api/sync/suggestions", async () => cloudFolders());

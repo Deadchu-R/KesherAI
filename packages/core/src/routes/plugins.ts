@@ -1,5 +1,5 @@
 import { isLocalRequest } from "../auth.js";
-import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
+import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 import { findAffinity, findBlender, openInAffinity, openInBlender } from "../open-in-app.js";
 import type { FastifyInstance } from "fastify";
 import { PLUGIN_FILES_KEY } from "../auth.js";
@@ -80,7 +80,7 @@ export async function pluginRoutes(app: FastifyInstance, s: KesherServices): Pro
   });
 
   /** Plugin folders she is developing (RESEARCH_LOG "Open source"): loaded where they are, reloaded on every change. */
-  app.get("/api/plugins/dev", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/plugins/dev", reply)) ?? { folders: s.config.pluginDevFolders });
+  app.get("/api/plugins/dev", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/plugins/dev", reply), reply, () => ({ folders: s.config.pluginDevFolders })));
   app.post<{ Body: { folder?: string; remove?: boolean } }>("/api/plugins/dev", async (req, reply) => {
     // Code that runs on this computer: only from this computer.
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Plugins are loaded on the computer that runs KesherAI." });
