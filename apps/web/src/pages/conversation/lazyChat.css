@@ -1,0 +1,7 @@
+.chat-lazy-placeholder {
+  block-size: 2.5rem;
+}
+
+.chat-lazy-error {
+  min-block-size: 2.5rem;
+}

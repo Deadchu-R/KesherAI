@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AttachmentChips } from "./chat/Attachments";
 import { api, withToken } from "./api";
 import { openArtifact } from "./ArtifactPanel";
-import { Diff } from "./ChatCards";
+import { Diff } from "./chat/Diff";
 import { createPortal } from "react-dom";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";

@@ -3,7 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { SheetHandle } from "../SheetHandle";
 import { toast } from "../library";
-import { Diff } from "../ChatCards";
+import { Diff } from "../chat/Diff";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
