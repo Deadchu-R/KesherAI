@@ -319,7 +319,7 @@ export function ApprovalCard({ convId, ev, pending, result }: { convId: string; 
   if (!pending) {
     const d = result?.decision;
     return (
-      <p className="muted approval-done">
+      <p className="muted approval-done" data-no={d === "deny" || d === "expired" || undefined}>
         <span dir="auto">{summary(ev.name, ev.input)}</span> · {d === "deny" ? t("denied") : d === "expired" ? t("expired") : t("allowed")}
       </p>
     );
