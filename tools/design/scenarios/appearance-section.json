@@ -416,6 +416,107 @@
    ]
   },
   {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "AppearanceFigmaConnectedComments",
+   "title": "פיגמא מחוברת: קישור \"תגובות בקובץ\" למסך התגובות, לצד ייבוא צבעים ו\"נתק\"",
+   "titleEn": "Figma connected: a \"File comments\" link to the comments screen, beside importing colours and Disconnect",
+   "replaces": "AppearanceFigmaConnected",
+   "route": "#/settings/appearance",
+   "height": {
+    "desktop": 1000,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/appearance",
+     "method": "GET",
+     "json": {
+      "appearance": {},
+      "canUndo": false
+     }
+    },
+    {
+     "url": "**/api/appearance/saved",
+     "method": "GET",
+     "json": {
+      "looks": []
+     }
+    },
+    {
+     "url": "**/api/figma",
+     "method": "GET",
+     "json": {
+      "connected": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.look"
+    },
+    {
+     "scroll": "a[href='#/figma-comments']"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "AppearanceFigmaConnectedCommentsEn",
+   "title": "Figma connected: a \"File comments\" link to the comments screen, beside importing colours and Disconnect",
+   "titleEn": "Figma connected: a \"File comments\" link to the comments screen, beside importing colours and Disconnect",
+   "route": "#/settings/appearance",
+   "height": {
+    "desktop": 1000,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/appearance",
+     "method": "GET",
+     "json": {
+      "appearance": {},
+      "canUndo": false
+     }
+    },
+    {
+     "url": "**/api/appearance/saved",
+     "method": "GET",
+     "json": {
+      "looks": []
+     }
+    },
+    {
+     "url": "**/api/figma",
+     "method": "GET",
+     "json": {
+      "connected": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "section.look"
+    },
+    {
+     "scroll": "a[href='#/figma-comments']"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
        "viewports": [
         "desktop",
         "phone"
