@@ -5223,3 +5223,11 @@ details.tinbox-timeleft > summary { cursor: pointer; display: block; }
 .tinbox-eta-deadline label { display: flex; flex-direction: column; gap: 4px; }
 .tinbox-eta-deadline .warn { color: var(--warn); }
 .tinbox-eta-set { border: 1px solid var(--border-strong); border-radius: 12px; padding: 6px 10px; }
+
+/* The phone redesign's look on wide screens: softer card corners and filled pills (shapes only; nothing moves).
+   The fill is for dark looks only: on a light one the good and warn text loses contrast on it.
+   Cards and rows for new screens: ui/Look.tsx. */
+@media (min-width: 761px) {
+  .card { border-radius: calc(14px * var(--r-scale, 1)); }
+  :root:not([data-light="1"]) .pill:not(.claimed, .blocked) { background: var(--raised); border-color: transparent; }
+}

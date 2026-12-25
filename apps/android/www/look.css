@@ -1,0 +1,21 @@
+/* The redesign's cards, strips and rows (design boards PhoneRedesign*). One copy for the phone app (phone-shell.css)
+   and the computer (apps/web/src/ui/Look.tsx). Colours are tokens; the fallbacks are the phone's own values. */
+.hm-card { background: var(--panel); border: 1px solid var(--border); border-radius: calc(14px * var(--r-scale, 1)); padding: 14px 16px; margin: 0 0 12px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.hm-card.good { border-inline-start: 4px solid var(--good, #8fe0a8); }
+.hm-card.warn { border-inline-start: 4px solid var(--warn, #f0b37e); }
+.hm-card.bad { border-inline-start: 4px solid var(--bad, #ff9b9b); }
+.hm-card.idle { border-inline-start: 4px solid #55555c; }
+.hm-card p { margin: 0; }
+.hm-card > .pill { align-self: flex-start; }
+.hm-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.hm-grow { flex: 1; min-width: 0; }
+.hm-title { font-size: 16px; font-weight: 500; }
+.hm-muted { color: var(--muted); font-size: 13px; }
+.hm-h { font-size: 13px; color: var(--muted); font-weight: 500; margin: 8px 4px; }
+.hm-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.hm-three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.hm-three button, .hm-two button { padding: 0 6px; font-size: 15px; }
+.hm-pre { margin: 0; max-height: 120px; overflow: auto; font-size: 12px; white-space: pre-wrap; background: var(--panel-2); border-radius: 8px; padding: 8px; text-align: left; }
+button.hm-link { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 56px; height: auto; text-align: start; background: var(--panel); border-radius: calc(14px * var(--r-scale, 1)); margin: 0 0 12px; padding: 8px 16px; }
+button.hm-plain { display: flex; align-items: center; gap: 8px; width: 100%; height: auto; text-align: start; background: transparent; border: 0; padding: 0; }
+@media (hover: hover) { button.hm-link:hover { background: var(--raised); } button.hm-plain:hover { background: transparent; } }
