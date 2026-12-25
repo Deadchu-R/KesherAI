@@ -30,6 +30,7 @@ const GUARD = `@layer kesher-guard, kesher-look;
   [data-guard] {
     --bg: #121213; --panel: #18181a; --panel-2: #1f1f22; --raised: #29292d; --text: #ededee; --text-2: #c6c6cb; --muted: #94949c;
     --accent: #98a3ff; --accent-ink: #121213; --accent-soft: rgb(152 163 255 / 0.13); --border: rgb(255 255 255 / 0.07); --border-strong: rgb(255 255 255 / 0.12);
+    --good: #6fd3a5; --warn: #f2b66d; --bad: #f08a8a; --live: #f2b66d;
     visibility: visible !important; opacity: 1 !important; filter: none !important; clip-path: none !important; mask: none !important;
     pointer-events: auto !important; color: #ededee !important; font-size: 15px !important; z-index: 100000 !important;
   }
@@ -39,6 +40,7 @@ const GUARD = `@layer kesher-guard, kesher-look;
   [data-guard]::before, [data-guard]::after, [data-guard] *::before, [data-guard] *::after { content: none !important; }
   [data-guard] button { color: #ededee !important; background: #29292d !important; }
   [data-guard] button.primary { color: #121213 !important; background: #98a3ff !important; }
+  a.approvals-pill[data-guard] { color: #121213 !important; }
 }`;
 
 function setStyle(id: string, css: string): void {

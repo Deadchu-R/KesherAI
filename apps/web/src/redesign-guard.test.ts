@@ -57,3 +57,11 @@ test("every Settings section is still in its category", () => {
     for (const name of names.split(" ")) assert.match(entry, new RegExp(`<${name}\\b`), `Settings > ${id} lost ${name}`);
   }
 });
+
+test("Models: the screen's order is the page's order, so the keyboard follows it", () => {
+  const css = readFileSync(new URL("./pages/models-wide.css", import.meta.url), "utf8");
+  assert.doesNotMatch(css, /\.models-page > [^{]*\{[^}]*\border:/);
+  const page = readFileSync(new URL("./pages/Models.tsx", import.meta.url), "utf8");
+  assert.ok(page.indexOf("{wide && installed}") < page.indexOf("<StartHere onChange"));
+  assert.ok(page.indexOf("<StartHere onChange") < page.indexOf("{!wide && installed}"));
+});

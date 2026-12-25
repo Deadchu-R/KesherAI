@@ -4,7 +4,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { WaitItem } from "@kesher/shared";
+import type { InboxTaskView, WaitItem } from "@kesher/shared";
 import { api, isRemote } from "./api";
 import { startPolling } from "./poll";
 import { getLocale } from "./i18n";
@@ -22,10 +22,11 @@ interface Live {
   questions: WaitItem[];
   activity: Record<string, string>;
   selfWork?: string;
+  tasks: InboxTaskView[];
 }
 
 function useHomeLive(): [Live, () => void] {
-  const [live, setLive] = useState<Live>({ approvals: [], questions: [], activity: {} });
+  const [live, setLive] = useState<Live>({ approvals: [], questions: [], activity: {}, tasks: [] });
   const [n, setN] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -40,6 +41,7 @@ function useHomeLive(): [Live, () => void] {
       read<WaitItem[]>("/api/inbox/waits", (w) => ({ questions: Array.isArray(w) ? w.filter((x) => x.who === "roee" && x.what !== "approval") : [] })),
       read<Record<string, string>>("/api/conversations/activity", (activity) => ({ activity: activity ?? {} })),
       read<{ run?: { status?: string } }>("/api/self-work", (r) => ({ selfWork: r?.run?.status })),
+      read<{ tasks?: InboxTaskView[] }>("/api/task-inbox?fields=summary", (r) => ({ tasks: r?.tasks?.filter((x) => x.status === "running") ?? [] })),
     ]).then(() => undefined), 5000, { whenHidden: "pause" });
     return () => {
       alive = false;
@@ -61,13 +63,13 @@ function Meter({ label, value, pct }: { label: string; value: string; pct: numbe
 }
 
 /** One thing that runs now: its name, a note, a way to stop it, and its progress when it is known. */
-function Running({ name, note, href, pct, onStop }: { name: string; note: string; href?: string; pct?: number; onStop: () => Promise<unknown> }) {
+function Running({ name, note, href, pct, onStop }: { name: string; note: string; href?: string; pct?: number; onStop?: () => Promise<unknown> }) {
   return (
     <Card>
       <div className="hm-row">
         {href ? <a className="hm-grow hm-title" href={href} dir="auto">{name}</a> : <span className="hm-grow hm-title" dir="auto">{name}</span>}
         <span className="pill">{note}</span>
-        <button type="button" onClick={() => void onStop().catch((e: Error) => toast(e.message))}>{L("עצור", "Stop")}</button>
+        {onStop && <button type="button" onClick={() => void onStop().catch((e: Error) => toast(e.message))}>{L("עצור", "Stop")}</button>}
       </div>
       {pct !== undefined && <progress className="home-bar" max={100} value={pct} aria-label={name} />}
     </Card>
@@ -87,7 +89,7 @@ export function HomeLive({ pill, children }: { pill: HTMLElement | null; childre
   const post = (path: string) => api(path, { method: "POST", body: {} }).then(refresh);
   const chats = Object.keys(live.activity).filter((id) => live.activity[id] === "running");
   const selfWork = live.selfWork === "running";
-  const running = chats.length + downloads.length + (selfWork ? 1 : 0);
+  const running = chats.length + downloads.length + live.tasks.length + (selfWork ? 1 : 0);
   const waiting = live.approvals.length + live.questions.length;
   const card = live.pc?.cards[0];
   const answer = (a: InboxApproval, decision: "allow" | "deny") => void answerApproval(a, decision).then(refresh);
@@ -101,7 +103,7 @@ export function HomeLive({ pill, children }: { pill: HTMLElement | null; childre
           <Card key={a.requestId} tone="warn">
             <b className="hm-title" dir="auto">{L("אישור", "Approve")}: {a.purpose || a.reason || a.tool}</b>
             <a className="hm-muted" href={a.kind === "chat" ? `#/c/${a.conversationId}` : "#/self-work"} dir="auto">{a.title || L("שיחה", "Chat")} · {waitedWords(Date.parse(a.at) || 0, Date.now(), he)}</a>
-            {a.preview && <pre className="hm-pre" dir="ltr">{a.preview}</pre>}
+            {a.preview && <pre className="hm-pre" dir="ltr" tabIndex={0}>{a.preview}</pre>}
             <div className="hm-row">
               <button type="button" className="primary" onClick={() => answer(a, "allow")}>{L("אשר", "Allow")}</button>
               <button type="button" onClick={() => answer(a, "deny")}>{L("דחה", "Deny")}</button>
@@ -116,6 +118,10 @@ export function HomeLive({ pill, children }: { pill: HTMLElement | null; childre
         {selfWork && <Running name={L("עבודה עצמית", "Self-work")} href="#/self-work" note={L("עובד", "working")} onStop={() => post("/api/self-work/stop")} />}
         {chats.map((id) => (
           <Running key={id} name={conversations.find((c) => c.id === id)?.title ?? L("שיחה", "Chat")} href={`#/c/${id}`} note={L("עונה", "answering")} onStop={() => post(`/api/conversations/${id}/stop`)} />
+        ))}
+        {live.tasks.map((x) => (
+          // A Gemini run cannot be stopped from here (the same as on the task's own page).
+          <Running key={x.id} name={x.title} href={`#/task-inbox/${x.id}`} note={L("משימה", "task")} {...(x.runBy === "gemini" ? {} : { onStop: () => post(`/api/task-inbox/tasks/${x.id}/stop`) })} />
         ))}
         {downloads.map((j) => (
           // Stopping a download pauses it: it goes on from the same place (Downloads page).

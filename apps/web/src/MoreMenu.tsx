@@ -12,7 +12,7 @@ import { LeadBadge } from "./LeadBadge";
 import { desktop } from "./library";
 import { useNewVersion } from "./new-version";
 import { reconnect } from "./Reconnect";
-import { Card, SectionHeading } from "./ui/Look";
+import { Card } from "./ui/Look";
 import { MenuItem, MenuSeparator } from "./ui/Menu";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -24,7 +24,7 @@ export const wideMenu = (): boolean => matchMedia("(min-width: 761px)").matches;
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="more-group" role="group" aria-label={title}>
-      <SectionHeading>{title}</SectionHeading>
+      <div className="hm-h" aria-hidden="true">{title}</div>
       <Card className="more-list">{children}</Card>
     </div>
   );
@@ -115,7 +115,7 @@ export function MoreItems({ app, host, online, onEdit, onComputers, onLocale }: 
       </div>
       <div className="more-col">
         <div role="group" aria-label={L("המחשב", "The computer")}>
-          <SectionHeading>{L("המחשב", "The computer")}</SectionHeading>
+          <div className="hm-h" aria-hidden="true">{L("המחשב", "The computer")}</div>
           <ComputerCard name={host || location.hostname} online={online} />
           <Card className="more-list">{health}{computer}</Card>
         </div>

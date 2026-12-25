@@ -314,8 +314,20 @@ interface Hardware { ramTotal: number; ramFree?: number; gpus: Array<{ name: str
 
 const gb = (b: number) => `${(b / 1024 ** 3).toFixed(1)} GB`;
 
+/** The width from which this page is laid out for a computer (models-wide.css). */
+const WIDE = "(min-width: 761px)";
+
 /** Search Hugging Face, download any file, and load downloaded GGUF files. */
 export function ModelsPage() {
+  // On a wide screen the installed files come before the suggestions (the board's order). They are placed there in
+  // the page itself, not by CSS `order`, so Tab goes through them in the order they are seen.
+  const [wide, setWide] = useState(() => typeof matchMedia === "function" && matchMedia(WIDE).matches);
+  useEffect(() => {
+    const media = typeof matchMedia === "function" ? matchMedia(WIDE) : undefined;
+    const on = () => setWide(!!media?.matches);
+    media?.addEventListener("change", on);
+    return () => media?.removeEventListener("change", on);
+  }, []);
   const [local, setLocal] = useState<LocalFile[]>([]);
   const downloads = useDownloads();
   const [hw, setHw] = useState<Hardware | null>(null);
@@ -434,6 +446,55 @@ export function ModelsPage() {
   // The engine's category for a tab ("code" models are chat models).
   const kindOf = (id: string) => (id === "code" ? "chat" : id);
 
+  // "Auto"'s small router model, recommended beside the big one (one click, never by itself).
+  const router = <RouterModelCard />;
+  const installed = tab === "storage" ? (
+    <section className="card stack models-installed">
+      <h2>{t("localFiles")}<span className="models-wide"> · {local.length}</span></h2>
+      {disk?.freeGb !== undefined && <p className={`small ${disk.freeGb < 10 ? "error" : "muted"}`}>{L(`פנוי בכונן של המודלים: ${disk.freeGb.toFixed(0)} GB מתוך ${disk.totalGb?.toFixed(0) ?? "?"} GB`, `Free on the models drive: ${disk.freeGb.toFixed(0)} GB of ${disk.totalGb?.toFixed(0) ?? "?"} GB`)}</p>}
+      <ModelFolders onChange={refreshLocal} />
+      <div className="list model-list">
+        {local.map((f) => (
+          <div key={f.path} className={`row${isLoaded(f) ? " is-loaded" : ""}`}>
+            <span className="mono grow" dir="ltr">{f.name}</span>
+            {f.gguf && statePill(f)}
+            {f.source && f.source !== "KesherAI" && <span className="pill">{f.source}</span>}
+            <span className="muted mono" dir="ltr">{gb(f.size)}</span>
+            {f.estimate && f.gguf && <RatingBadge e={f.estimate} measured={f.measured} />}
+            {f.gguf && loadButton(f)}
+            {fileTools(f)}
+          </div>
+        ))}
+        {!local.length && <p className="muted">{t("noLocalModels")}</p>}
+      </div>
+    </section>
+  ) : tab !== VISION_CATEGORY.id && local.filter(ofTab).length > 0 ? (
+    <section className="card stack models-installed">
+      <h2>{t("onThisComputer")}<span className="models-wide"> · {local.filter(ofTab).length}</span></h2>
+      <div className="list model-list">
+        {local.filter(ofTab).map((f) => (
+          <div key={f.path} className={`row${isLoaded(f) ? " is-loaded" : ""}`}>
+            <span className="mono grow" dir="ltr">{f.name}</span>
+            {f.gguf && statePill(f)}
+            {f.source && f.source !== "KesherAI" && <span className="pill">{f.source}</span>}
+            <span className="muted mono" dir="ltr">{gb(f.size)}</span>
+            {f.estimate && f.gguf && <RatingBadge e={f.estimate} measured={f.measured} />}
+            {kindOf(tab) === "chat" && f.gguf && <BenchButton path={f.path} onDone={refreshLocal} />}
+            {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && <HarnessButton path={f.path} name={f.name.split(/[\\/]/).pop() ?? f.name} />}
+            {f.parts && f.parts.have < f.parts.of && <span className="pill warn" title={getLocale() === "he" ? "ההורדה לא הסתיימה. מצאו את המודל למטה ולחצו שוב על הורדה: היא ממשיכה מאיפה שנעצרה." : "The download did not finish. Find the model below and press Download again: it continues where it stopped."}>{getLocale() === "he" ? `חסרים חלקים (${f.parts.have}/${f.parts.of})` : `Parts missing (${f.parts.have}/${f.parts.of})`}</span>}
+            {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && <FitButton path={f.path} name={f.name.split(/[\\/]/).pop() ?? f.name} />}
+            {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && <CalibrateButton path={f.path} name={f.name.split(/[\\/]/).pop() ?? f.name} />}
+            {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && loadButton(f)}
+            {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && <BesideButton path={f.path} />}
+            {kindOf(tab) === "chat" && f.gguf && <LoadSettingsButton path={f.path} name={f.name.split(/[\\/]/).pop() ?? f.name} />}
+            {kindOf(tab) === "chat" && f.gguf && <MoeTuneLine name={f.name.split(/[\\/]/).pop() ?? f.name} />}
+            <span className="models-wide models-tools">{fileTools(f)}</span>
+          </div>
+        ))}
+      </div>
+    </section>
+  ) : null;
+
   return (
     <div className="page models-page">
       <header className="page-head">
@@ -449,8 +510,7 @@ export function ModelsPage() {
       </header>
 
       <LoadedNow local={local} onLoaded={setLoaded} />
-      {/* "Auto"'s small router model, recommended beside the big one (one click, never by itself). */}
-      <RouterModelCard />
+      {!wide && router}
       <nav className="tabs" role="tablist" aria-label={t("models")}>
         {groups.map((g) => (
           <button key={g.id} type="button" role="tab" aria-selected={group.id === g.id} className={`cat-coded${group.id === g.id ? " on" : ""}`} style={categoryStyle(g.id, document.documentElement.dataset.light === "1")} onClick={() => setTab(g.kinds[0]!)}>
@@ -465,6 +525,8 @@ export function ModelsPage() {
 
       {error && <p className="error">{error}</p>}
 
+      {wide && installed}
+      {wide && router}
       {(tab === "chat" || tab === "code") && <StartHere onChange={refreshLocal} code={tab === "code"} />}
       {tab === "chat" && <><TaskPicksCard /><Suspense fallback={null}><MoeCatalogCard /></Suspense><DebateCard /><EffortCard /></>}
       {tab === "image" && <ImageStartHere />}
@@ -475,58 +537,9 @@ export function ModelsPage() {
       {(tab === "video" || tab === "music" || tab === "3d") && <ComfySection />}
       {current.engine === "soon" && <p className="card muted">{t("engineSoon", { category: current.label })}</p>}
 
+      {!wide && installed}
       {tab !== "storage" && tab !== VISION_CATEGORY.id && (
-        <>
-          {local.filter(ofTab).length > 0 && (
-            <section className="card stack models-installed">
-              <h2>{t("onThisComputer")}<span className="models-wide"> · {local.filter(ofTab).length}</span></h2>
-              <div className="list model-list">
-                {local.filter(ofTab).map((f) => (
-                  <div key={f.path} className={`row${isLoaded(f) ? " is-loaded" : ""}`}>
-                    <span className="mono grow" dir="ltr">{f.name}</span>
-                    {f.gguf && statePill(f)}
-                    {f.source && f.source !== "KesherAI" && <span className="pill">{f.source}</span>}
-                    <span className="muted mono" dir="ltr">{gb(f.size)}</span>
-                    {f.estimate && f.gguf && <RatingBadge e={f.estimate} measured={f.measured} />}
-                    {kindOf(tab) === "chat" && f.gguf && <BenchButton path={f.path} onDone={refreshLocal} />}
-                    {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && <HarnessButton path={f.path} name={f.name.split(/[\\/]/).pop() ?? f.name} />}
-                    {f.parts && f.parts.have < f.parts.of && <span className="pill warn" title={getLocale() === "he" ? "ההורדה לא הסתיימה. מצאו את המודל למטה ולחצו שוב על הורדה: היא ממשיכה מאיפה שנעצרה." : "The download did not finish. Find the model below and press Download again: it continues where it stopped."}>{getLocale() === "he" ? `חסרים חלקים (${f.parts.have}/${f.parts.of})` : `Parts missing (${f.parts.have}/${f.parts.of})`}</span>}
-                    {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && <FitButton path={f.path} name={f.name.split(/[\\/]/).pop() ?? f.name} />}
-                    {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && <CalibrateButton path={f.path} name={f.name.split(/[\\/]/).pop() ?? f.name} />}
-                    {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && loadButton(f)}
-                    {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && <BesideButton path={f.path} />}
-                    {kindOf(tab) === "chat" && f.gguf && <LoadSettingsButton path={f.path} name={f.name.split(/[\\/]/).pop() ?? f.name} />}
-                    {kindOf(tab) === "chat" && f.gguf && <MoeTuneLine name={f.name.split(/[\\/]/).pop() ?? f.name} />}
-                    <span className="models-wide models-tools">{fileTools(f)}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-          <HubBrowser key={tab} fixedCategory={kindOf(tab)} {...(tab === "code" ? { initialQuery: "coder" } : {})} onDownloaded={refreshLocal} />
-        </>
-      )}
-
-      {tab === "storage" && (
-        <section className="card stack models-installed">
-          <h2>{t("localFiles")}<span className="models-wide"> · {local.length}</span></h2>
-          {disk?.freeGb !== undefined && <p className={`small ${disk.freeGb < 10 ? "error" : "muted"}`}>{L(`פנוי בכונן של המודלים: ${disk.freeGb.toFixed(0)} GB מתוך ${disk.totalGb?.toFixed(0) ?? "?"} GB`, `Free on the models drive: ${disk.freeGb.toFixed(0)} GB of ${disk.totalGb?.toFixed(0) ?? "?"} GB`)}</p>}
-          <ModelFolders onChange={refreshLocal} />
-          <div className="list model-list">
-            {local.map((f) => (
-              <div key={f.path} className={`row${isLoaded(f) ? " is-loaded" : ""}`}>
-                <span className="mono grow" dir="ltr">{f.name}</span>
-                {f.gguf && statePill(f)}
-                {f.source && f.source !== "KesherAI" && <span className="pill">{f.source}</span>}
-                <span className="muted mono" dir="ltr">{gb(f.size)}</span>
-                {f.estimate && f.gguf && <RatingBadge e={f.estimate} measured={f.measured} />}
-                {f.gguf && loadButton(f)}
-                {fileTools(f)}
-              </div>
-            ))}
-            {!local.length && <p className="muted">{t("noLocalModels")}</p>}
-          </div>
-        </section>
+        <HubBrowser key={tab} fixedCategory={kindOf(tab)} {...(tab === "code" ? { initialQuery: "coder" } : {})} onDownloaded={refreshLocal} />
       )}
     </div>
   );

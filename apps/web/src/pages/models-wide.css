@@ -13,10 +13,6 @@
   .models-page > .tabs button.cat-coded { flex: 1 0 auto; justify-content: center; border: 0; border-radius: calc(9px * var(--r-scale, 1)); }
   .models-page > .tabs button.cat-coded.on { background: var(--raised); box-shadow: inset 0 -3px var(--cat); }
 
-  /* What is installed comes before what to download (the board's order). */
-  .models-page > :is(.page-head, .loaded-now-list, .tabs, .seg-pills, .error) { order: -2; }
-  .models-page > .models-installed { order: -1; }
-
   .models-page .card { border-radius: calc(14px * var(--r-scale, 1)); }
 
   .models-page .loaded-now-list { flex-shrink: 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--border); border-inline-start: 4px solid var(--accent); border-radius: calc(14px * var(--r-scale, 1)); }
