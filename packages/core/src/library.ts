@@ -5,6 +5,7 @@ import { copyFile, mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile
 import { join } from "node:path";
 import type { Conversation, ConversationSummary, Project } from "@kesher/shared";
 import { stringifyInSlices } from "./json-slices.js";
+import type { ChatOwnerClient } from "./kesherd-chats.js";
 
 /** The two kinds of item the library stores. */
 export type LibraryKind = "projects" | "conversations";
@@ -102,10 +103,12 @@ export class Library {
   /**
    * @param dir - The library folder.
    * @param syncFolder - Returns the current sync folder, if any.
+   * @param owner - Writes the chat files in the app's place while it says so (kesherd-chats.ts).
    */
   constructor(
     private readonly dir: string,
     private readonly syncFolder: () => string | undefined,
+    private readonly owner?: ChatOwnerClient,
   ) {}
 
   private path(kind: Kind, id: string, root = this.dir): string {
@@ -219,10 +222,20 @@ export class Library {
    */
   async applyRemote(kind: Kind, value: Project | Conversation): Promise<void> {
     if (!value?.id) return;
-    await mkdir(join(this.dir, kind), { recursive: true });
-    await writeJsonAtomic(this.path(kind, value.id), value);
+    if (kind === "conversations" && this.owner) await this.inOrder(kind, value.id, () => this.applyNow(kind, value));
+    else await this.applyNow(kind, value);
     if (kind === "projects") this.projects.set(value.id, value as Project);
     else this.summaries.set(value.id, summarize(value as Conversation));
+  }
+
+  private async applyNow(kind: Kind, value: Project | Conversation): Promise<void> {
+    const path = this.path(kind, value.id);
+    if (kind === "conversations" && this.owner) {
+      const done = await this.owner.save(value.id, (await stringifyInSlices(value)) ?? "null", false);
+      if (done !== "local") return;
+    }
+    await mkdir(join(this.dir, kind), { recursive: true });
+    await writeJsonAtomic(path, value);
   }
 
   /**
@@ -249,6 +262,32 @@ export class Library {
   }
 
   private async persistNow(kind: Kind, id: string, value: unknown): Promise<void> {
+    if (!(await this.persistByOwner(kind, id, value))) await this.persistHere(kind, id, value);
+    this.listeners.forEach((l) => l({ kind, id, deleted: false, value: value as { updatedAt: string } }));
+  }
+
+  /** A chat written by its owner, stamp and sync copy included; false when the app must write it. */
+  private async persistByOwner(kind: Kind, id: string, value: unknown): Promise<boolean> {
+    if (kind !== "conversations" || !this.owner) return false;
+    const path = this.path(kind, id);
+    const done = await this.owner.save(id, (await stringifyInSlices(value)) ?? "null", true);
+    if (done === "local") return false;
+    if (done.updatedAt) (value as { updatedAt: string }).updatedAt = done.updatedAt;
+    if (done.copyError) console.warn(`[library] could not write to the sync folder: ${done.copyError}`);
+    // kesherd reads the folder from the saved settings; a folder not saved yet gets its copy here.
+    const root = this.syncRoot();
+    if (root && done.updatedAt && done.sync !== this.syncFolder()) {
+      try {
+        await mkdir(join(root, kind), { recursive: true });
+        await copyFile(path, this.path(kind, id, root));
+      } catch (err) {
+        console.warn(`[library] could not write to the sync folder: ${(err as Error).message}`);
+      }
+    }
+    return true;
+  }
+
+  private async persistHere(kind: Kind, id: string, value: unknown): Promise<void> {
     await mkdir(join(this.dir, kind), { recursive: true });
     // Encoded once for both copies (the sync folder's copy compressed it a second time before).
     const body = await encodeJson(value);
@@ -262,7 +301,6 @@ export class Library {
         console.warn(`[library] could not write to the sync folder: ${(err as Error).message}`);
       }
     }
-    this.listeners.forEach((l) => l({ kind, id, deleted: false, value: value as { updatedAt: string } }));
   }
 
   private remove(kind: Kind, id: string): Promise<void> {
@@ -270,9 +308,11 @@ export class Library {
   }
 
   private async removeNow(kind: Kind, id: string): Promise<void> {
-    await rm(this.path(kind, id), { force: true });
+    const path = this.path(kind, id);
+    const done = kind === "conversations" && this.owner ? await this.owner.remove(id) : "local";
+    if (done === "local") await rm(path, { force: true });
     const root = this.syncRoot();
-    if (root) await rm(this.path(kind, id, root), { force: true }).catch(() => undefined);
+    if (root && (done === "local" || done.sync !== this.syncFolder())) await rm(this.path(kind, id, root), { force: true }).catch(() => undefined);
     this.listeners.forEach((l) => l({ kind, id, deleted: true }));
   }
 
@@ -352,8 +392,11 @@ export class Library {
    */
   async saveConversation(c: Conversation): Promise<Conversation> {
     const saved = { ...c, updatedAt: new Date().toISOString() };
-    this.summaries.set(saved.id, summarize(saved));
+    const summary = summarize(saved);
+    this.summaries.set(saved.id, summary);
     await this.persist("conversations", saved.id, saved);
+    // The chats' owner stamps the file itself.
+    summary.updatedAt = saved.updatedAt;
     return saved;
   }
 

@@ -1,3 +1,4 @@
+import { ChatSaveError } from "./kesherd-chats.js";
 import type { Checkpoints } from "./checkpoints.js";
 import { cloudNeedsToolSearch } from "./cloud-tool-search.js";
 import { UNTRUSTED_RULE } from "./browser-safety.js";
@@ -2590,12 +2591,19 @@ export class ConversationManager {
     if (c?.worktree && worktree !== "keep") await removeSessionWorktree(c.worktree, this.git, worktree === "remove").catch(() => false);
   }
 
-  private scheduleSave(id: string): void {
+  private scheduleSave(id: string, delay = 300): void {
     clearTimeout(this.saveTimers.get(id));
     this.saveTimers.set(
       id,
-      setTimeout(() => void this.saveNow(id), 300),
+      setTimeout(() => void this.saveNow(id).catch((e) => this.saveLater(id, e)), delay),
     );
+  }
+
+  /** A save the chats' owner did not confirm is tried again; any other failure is thrown on. */
+  private saveLater(id: string, e: unknown): void {
+    if (!(e instanceof ChatSaveError)) throw e;
+    console.warn(`[library] ${e.message}`);
+    this.scheduleSave(id, 30_000);
   }
 
   /**
@@ -2903,7 +2911,11 @@ export class ConversationManager {
     }
     for (const [id, s] of this.sessions) {
       s.stop();
-      await this.saveNow(id);
+      // One chat the owner did not confirm must not keep the others from being saved.
+      await this.saveNow(id).catch((e) => {
+        if (!(e instanceof ChatSaveError)) throw e;
+        console.warn(`[library] ${e.message}`);
+      });
     }
     // Outside agents' CLIs (Antigravity) end with KesherAI; their session ids are saved above.
     for (const a of this.outside.values()) a.close();

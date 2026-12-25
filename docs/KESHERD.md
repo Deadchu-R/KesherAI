@@ -552,6 +552,17 @@ the whole file, so they are `ChatOwner`'s (step 2), over `save`.
 write: stamp `updatedAt` (`Clock`), copy to the sync folder, tell the listeners (Drive upload), and move chats out of a
 deleted project. Proposed: the first two in `ChatOwner`, the last two stay in the app, fed by `EventSink`.
 
+**Step 2 (25.12): chat writes, built.** `store/owner.rs` (`ChatOwner`, with `Clock`), `port/chat_owner.rs`
+(`/store/chat/:id`), and `kesherd-chats.ts`, which `Library` writes and deletes chats through. Off unless
+`kesherd.enabled`. As proposed: the stamp and the sync-folder copy are `ChatOwner`'s; the Drive upload's listeners and
+the project-delete cleanup stay in the app, called by `Library` itself (no `EventSink` yet).
+- The body is the app's own JSON text; only the top `updatedAt` changes. One lane per chat; the app numbers its
+  commands, and a late one is refused (409). A compressed text is read back and the file synced before the rename.
+- The owner is chosen at the first write. No local fallback after that: an unconfirmed write is sent again for about
+  8 s, then fails, and a live chat tries again 30 s later. Turning the setting off gives the writes back to the app.
+- Not moved: the summaries (the app's list is still its own memory, filled from what it saves) and projects.
+- Tests: `store/owner.rs`, `kesherd-chats.test.ts` (with `KESHERD_BIN`, both sides' files compared).
+
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
 answers on anything but a 200. What only the app knows goes in the request (D4). Identity test:

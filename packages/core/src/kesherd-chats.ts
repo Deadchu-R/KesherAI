@@ -1,0 +1,99 @@
+/**
+ * The chats' writes by kesherd's `ChatOwner` (docs/KESHERD.md, "Moving the live-chat owner", step 2). With
+ * `kesherd.enabled` on and kesherd answering at the first write, {@link Library} hands every chat write and delete to
+ * it for the rest of the run, and never writes a chat file itself at the same time: a write kesherd did not confirm is
+ * sent again with the same number, then fails. Only the setting turned off (which stops kesherd) gives the writes back
+ * to the app, until the next start.
+ */
+import { randomUUID } from "node:crypto";
+import { askKesherdStore, type KesherdPortOptions } from "./kesherd-port.js";
+import { isLoopbackUrl, pickKesherd } from "./kesherd-probe.js";
+
+/** What kesherd did with a chat command; all members absent when a later command of the chat had already been done. */
+export interface ChatOwnerDone {
+  /** The stamp kesherd gave a saved chat. */
+  updatedAt?: string | null;
+  /** The sync folder kesherd worked on, if any. */
+  sync?: string | null;
+  /** Why the sync folder's copy was not written. */
+  copyError?: string | null;
+}
+
+/** `local`: the app does the write itself. */
+export type ChatOwnerAnswer = ChatOwnerDone | "local";
+
+/** Who writes the chat files. */
+export interface ChatOwnerClient {
+  /** Writes a chat's JSON text; with `stamp`, kesherd sets `updatedAt` and copies it to the sync folder. */
+  save(id: string, text: string, stamp: boolean): Promise<ChatOwnerAnswer>;
+  /** Deletes a chat and its copy in the sync folder. */
+  remove(id: string): Promise<ChatOwnerAnswer>;
+}
+
+/** kesherd owns the chats and did not confirm a write: the chat stays in memory, and a later save writes it. */
+export class ChatSaveError extends Error {
+  constructor() {
+    super("kesherd did not save the chat. If this goes on, turn kesherd off in Settings.");
+    this.name = "ChatSaveError";
+  }
+}
+
+/** The waits between tries: kesherd restarts 1 s after a crash, and the app's close gives up after 10 s. */
+const WAITS = [500, 1000, 2000, 4000];
+
+/**
+ * The app's side of `ChatOwner`.
+ *
+ * @param dataDir - The app's data folder (the chats are in its `library`).
+ * @param source - Where kesherd is; undefined while the setting is off.
+ * @param waits - The waits between tries.
+ * @returns The client; it answers `local` while the app is the writer.
+ */
+export function kesherdChats(dataDir: string, source: () => KesherdPortOptions | undefined, waits: number[] = WAITS): ChatOwnerClient {
+  const writer = randomUUID();
+  let seq = 0;
+  let owns: Promise<boolean> | undefined;
+  const probe = async () => {
+    const o = source();
+    if (!o) return false;
+    return (await askKesherdStore("GET", "/store/chat", undefined, dataDir, o).catch(() => undefined))?.status === 200;
+  };
+
+  /** One try; undefined when kesherd did not confirm it. */
+  async function attempt(o: KesherdPortOptions, method: string, id: string, at: number, text?: string): Promise<ChatOwnerDone | undefined> {
+    try {
+      const { target } = await pickKesherd(o.target, o.link);
+      if (!target.token || !isLoopbackUrl(target.url)) return undefined;
+      const r = await (o.fetch ?? fetch)(`${target.url}/store/chat/${id}`, {
+        method,
+        headers: { authorization: `Bearer ${target.token}`, "x-kesher-data": encodeURIComponent(dataDir), "x-kesher-writer": writer, "x-kesher-seq": String(at), ...(text === undefined ? {} : { "content-type": "application/json" }) },
+        ...(text === undefined ? {} : { body: text }),
+        signal: AbortSignal.timeout(o.timeoutMs ?? 30_000),
+      });
+      if (r.status === 200) return (await r.json()) as ChatOwnerDone;
+      await r.body?.cancel();
+      return r.status === 409 ? {} : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  async function send(method: string, id: string, text?: string): Promise<ChatOwnerAnswer> {
+    // Numbered when asked, so the order is the caller's.
+    const at = ++seq;
+    if (!(await (owns ??= probe()))) return "local";
+    for (let i = 0; ; i++) {
+      const o = source();
+      if (!o) {
+        owns = Promise.resolve(false);
+        return "local";
+      }
+      const done = await attempt(o, method, id, at, text);
+      if (done) return done;
+      if (i >= waits.length) throw new ChatSaveError();
+      await new Promise((r) => setTimeout(r, waits[i]));
+    }
+  }
+
+  return { save: (id, text, stamp) => send(stamp ? "POST" : "PUT", id, text), remove: (id) => send("DELETE", id) };
+}
