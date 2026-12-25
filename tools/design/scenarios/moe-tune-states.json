@@ -115,8 +115,8 @@
    ],
    "locale": "he",
    "id": "MoeTuneMeasuring",
-   "title": "מודד: הכפתור \"מודד… 3/8\" כבוי, \"עצירה\" לידו, תיבת הסימון כבויה; נבדק שוב כל 3 שניות",
-   "titleEn": "Measuring: the button \"Measuring… 3/8\" disabled, Stop beside it, the checkbox disabled; checked again every 3 s",
+   "title": "מודד: הכפתור \"מודד… 3/8\" כבוי, \"עצירה\" לידו, תיבת הסימון כבויה; נבדק שוב כל 3 שניות רק כשהחלון גלוי, ומיד כשהוא חוזר",
+   "titleEn": "Measuring: the button \"Measuring… 3/8\" disabled, Stop beside it, the checkbox disabled; checked again every 3 s only while the window is visible, and at once when it returns",
    "route": "#/models",
    "height": {
     "desktop": 760,
