@@ -14,6 +14,7 @@ import { ensureFfmpeg, findFfmpeg } from "../ffmpeg.js";
 import { checkLook, exportArgs, progressOf } from "../media-export.js";
 import { ENCODER_SETTINGS, encoderArgs, EncoderPicker, encodeWithFallback, type EncoderSetting, type VideoEncoder } from "../video-encoder.js";
 import { prepareInKesherd } from "../kesherd-media-prep.js";
+import { exportInKesherd } from "../kesherd-media-export.js";
 import { ffmpegExec, ffmpegRunner, isPrepId, mediaKey, parseByteRange, prepare, readDone, type PrepRunner, type PrepStatus } from "../media-prep.js";
 
 /** Tests put a fake FFmpeg (and a fake encoder picker) here; nothing else touches it. With a fake runner and no picker, x264 is used. */
@@ -231,17 +232,22 @@ export async function mediaPrepRoutes(app: FastifyInstance, s: KesherServices): 
     const total = graph.duration || firstLength;
     void (async () => {
       try {
-        const r = media.runner ?? ffmpegRunner(await ffmpeg());
         const { encoder, picker: p } = graph.video ? await encoderNow() : { encoder: "libx264" as const, picker: undefined };
         const t0 = performance.now();
-        // A card encoder that fails falls back to x264 once (the progress starts again from 0).
-        const used = await encodeWithFallback(p, encoder, (e) => {
-          exports.set(job, { state: "running", progress: 0 });
-          return r.stream(exportArgs(graph, out, checkLook(body), e), (chunk) => {
-            const pr = progressOf(Buffer.from(chunk).toString("utf8"), total);
-            if (pr !== undefined) exports.set(job, { state: "running", progress: pr });
+        const look = checkLook(body);
+        const there = media.runner ? undefined : await exportInKesherd(s, graph, out, look, total, { encoder, picker: p }, (progress) => exports.set(job, { state: "running", progress }));
+        let used: VideoEncoder = there?.encoder ?? "libx264";
+        if (!there) {
+          const r = media.runner ?? ffmpegRunner(await ffmpeg());
+          // A card encoder that fails falls back to x264 once (the progress starts again from 0).
+          used = await encodeWithFallback(p, encoder, (e) => {
+            exports.set(job, { state: "running", progress: 0 });
+            return r.stream(exportArgs(graph, out, look, e), (chunk) => {
+              const pr = progressOf(Buffer.from(chunk).toString("utf8"), total);
+              if (pr !== undefined) exports.set(job, { state: "running", progress: pr });
+            });
           });
-        });
+        }
         exports.set(job, { state: "done", progress: 1, path: relative(folder, out).split(sep).join("/"), ...(graph.video ? { encoder: used } : {}), seconds: Math.round(performance.now() - t0) / 1000 });
       } catch (err) {
         exports.set(job, { state: "error", progress: 0, error: (err as Error).message });

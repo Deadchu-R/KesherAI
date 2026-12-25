@@ -10,6 +10,7 @@ use crate::download::{self, Curl};
 use crate::dupes;
 use crate::games::engine_run;
 use crate::json::Value;
+use crate::media_export;
 use crate::media_prep;
 use crate::model_files;
 use crate::model_scan::{parse_folders, scan};
@@ -66,6 +67,13 @@ fn start(body: &[u8], app: Option<&Path>) -> (u16, String) {
             Ok(job) => match media_prep::take_place() {
                 Some(place) => RUNS.start("media-prep", move |control| media_prep::run(&job, place, control)),
                 None => return (429, error_body("a media prep is at work")),
+            },
+            Err(message) => return (400, error_body(message)),
+        },
+        Some("media-export") => match media_export::parse(&body, app) {
+            Ok(job) => match media_export::take_place() {
+                Some(place) => RUNS.start("media-export", move |control| media_export::run(&job, place, control)),
+                None => return (429, error_body("an export is at work")),
             },
             Err(message) => return (400, error_body(message)),
         },

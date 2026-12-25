@@ -886,7 +886,7 @@ The TLS set was the only approval the port really needed.
 | K75 | 4 | - | install jobs (D5) |
 | K76 | 3 | - | ComfyUI jobs (D5) |
 | K77 | 3 | - (cloud STT stays TS) | voice programs (D5) |
-| K78 | 2.5 | - | part built: the prep is the `media-prep` run; it waits for the path check. The export render, the encoder test; vision is live state |
+| K78 | 2.5 | - | part built: the prep is the `media-prep` run and the export render the `media-export` run (25.12); both wait for the path check. The encoder test and benchmark; vision is live state |
 | K79 | 2 | image codecs | - |
 | K101 | 1.5 | - | training jobs (D5) |
 | K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison is moved; the other routes and everything that deletes or writes remain |
@@ -1395,7 +1395,14 @@ the same FFmpeg arguments and files as `media-prep.ts` (`kesherd-media-prep.test
 - **Paths:** `source` must be a file under an allowed root (`guard::RUNS` and `guard::readable`): a chat's folder or
   the app's assets. The output folder `<app>/media-prep/<id>` is derived by kesherd, never taken from the request.
 - **Refused, so the app does it:** a playlist (`hls`, `concat`, `dash`, `imf`), one prep at a time (429), any failure.
-- **Not moved:** the status, part and export routes, the encoder test and benchmark, the vision routes (live state).
+- **Not moved:** the status and part routes, the encoder test and benchmark, the vision routes (live state).
+- **The export render (K78, 25.12):** `{"kind": "media-export", inputs, filter, video?, audio?, folder, name, height, fps,
+  quality, encoder?, total}` (`kesher-core::media_export`): the same arguments as `exportArgs` (`media-export.ts`), the
+  progress of `progressOf` in thousandths in `folders`. The app (`kesherd-media-export.ts`, from `POST /api/media/export`
+  and `/trim`) checks the edit and builds the graph; kesherd refuses inputs it may not read, a `folder` outside the roots,
+  a name with a path, an existing file, and a filter with `movie`, `textfile`, `sendcmd`, `subtitles` and the like (the
+  app renders those). Written to `.kd-…` and renamed; a card encoder that fails falls back to x264 once. One at a time
+  (429). The test with a fake program is unix only.
 - **Known gap:** an FFmpeg left running when kesherd is killed finishes by itself; its temporary names (`.kd-…`) do
   not collide with the app's.
 
