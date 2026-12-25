@@ -32,3 +32,8 @@ test("the user's waits come first, oldest first, then each agent's line", () => 
 test("an empty list says nothing waits", () => {
   assert.equal(waitsSummary(groupWaits({})), "Nothing waits on you");
 });
+
+test("a plain question keeps its words and choices, so it can be answered where it is listed", () => {
+  const [q] = groupWaits({ questions: [{ conversationId: "c1", title: "Chat", at: "2026-12-25T09:00:00Z", ask: { questionId: "q1", question: "Which branch?", options: ["main", "release"] } }] });
+  assert.deepEqual(q?.ask, { conversationId: "c1", questionId: "q1", question: "Which branch?", options: ["main", "release"] });
+});

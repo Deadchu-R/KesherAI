@@ -4,7 +4,7 @@
  */
 import { useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { InboxTaskView, WaitItem } from "@kesher/shared";
+import type { InboxEta, InboxTaskView, WaitItem } from "@kesher/shared";
 import { api, isRemote } from "./api";
 import { startPolling } from "./poll";
 import { getLocale } from "./i18n";
@@ -13,16 +13,17 @@ import { ACTIVE, eta, useDownloads } from "./Downloads";
 import { answerApproval, L, type InboxApproval } from "./pages/InboxBell";
 import type { PcStatus } from "./ComputerHub";
 import { waitedWords, waitKindWords } from "./who-waits-view";
-import { Card, LinkRow, SectionHeading } from "./ui/Look";
+import { Card, SectionHeading } from "./ui/Look";
 
 interface Live {
   pc?: PcStatus;
   name?: string;
   approvals: InboxApproval[];
   questions: WaitItem[];
-  activity: Record<string, string>;
-  selfWork?: string;
+  activity: Record<string, { status: string; since: number }>;
+  selfWork?: { status?: string; startedAt?: number; until?: number; items?: unknown[] } | undefined;
   tasks: InboxTaskView[];
+  eta?: InboxEta["tasks"] | undefined;
 }
 
 function useHomeLive(): [Live, () => void] {
@@ -39,9 +40,9 @@ function useHomeLive(): [Live, () => void] {
       read<InboxApproval[]>("/api/approvals", (a) => ({ approvals: Array.isArray(a) ? a : [] })),
       // Approvals have their own cards, with Allow and Deny.
       read<WaitItem[]>("/api/inbox/waits", (w) => ({ questions: Array.isArray(w) ? w.filter((x) => x.who === "roee" && x.what !== "approval") : [] })),
-      read<Record<string, string>>("/api/conversations/activity", (activity) => ({ activity: activity ?? {} })),
-      read<{ run?: { status?: string } }>("/api/self-work", (r) => ({ selfWork: r?.run?.status })),
-      read<{ tasks?: InboxTaskView[] }>("/api/task-inbox?fields=summary", (r) => ({ tasks: r?.tasks?.filter((x) => x.status === "running") ?? [] })),
+      read<Live["activity"]>("/api/conversations/activity?since=1", (activity) => ({ activity: activity ?? {} })),
+      read<{ run?: Live["selfWork"] }>("/api/self-work", (r) => ({ selfWork: r?.run ?? undefined })),
+      read<{ tasks?: InboxTaskView[]; eta?: InboxEta }>("/api/task-inbox?fields=summary", (r) => ({ tasks: r?.tasks?.filter((x) => x.status === "running") ?? [], eta: r?.eta?.tasks })),
     ]).then(() => undefined), 5000, { whenHidden: "pause" });
     return () => {
       alive = false;
@@ -52,6 +53,25 @@ function useHomeLive(): [Live, () => void] {
 }
 
 const gib = (b: number) => (b / 1024 ** 3).toFixed(1);
+
+const left = (ms: number) => L(`נשארו ${eta(ms / 1000)}`, `${eta(ms / 1000)} left`);
+
+/** How much of the way from `start` to `end` has passed, 0 to 100. */
+const passed = (start: number, end: number, now: number) => Math.round(Math.min(100, Math.max(0, ((now - start) / (end - start)) * 100)));
+
+/** A running task's note and bar: from the queue's estimate; without one, only that it runs. */
+export function taskProgress(startedAt: number | undefined, etaAt: number | undefined, now: number): { note: string; pct?: number } {
+  if (!etaAt || etaAt <= now) return { note: L("משימה", "task") };
+  return { note: left(etaAt - now), ...(startedAt && startedAt < etaAt ? { pct: passed(startedAt, etaAt, now) } : {}) };
+}
+
+/** Self-work's note and bar: the items done, and the time it was given (the bar is that time passing). */
+export function selfWorkProgress(run: NonNullable<Live["selfWork"]>, now: number): { note: string; pct?: number } {
+  const done = run.items?.length ?? 0;
+  const words = [done ? L(`${done} הושלמו`, `${done} done`) : L("עובד", "working")];
+  if (!run.startedAt || !run.until || run.until <= now) return { note: words[0]! };
+  return { note: `${words[0]} · ${L(`עוד עד ${eta((run.until - now) / 1000)}`, `up to ${eta((run.until - now) / 1000)} more`)}`, pct: passed(run.startedAt, run.until, now) };
+}
 
 function Meter({ label, value, pct }: { label: string; value: string; pct: number }) {
   return (
@@ -65,7 +85,7 @@ function Meter({ label, value, pct }: { label: string; value: string; pct: numbe
 /** One thing that runs now: its name, a note, a way to stop it, and its progress when it is known. */
 function Running({ name, note, href, pct, onStop }: { name: string; note: string; href?: string; pct?: number; onStop?: () => Promise<unknown> }) {
   return (
-    <Card>
+    <Card className="hm-accent">
       <div className="hm-row">
         {href ? <a className="hm-grow hm-title" href={href} dir="auto">{name}</a> : <span className="hm-grow hm-title" dir="auto">{name}</span>}
         <span className="pill">{note}</span>
@@ -87,12 +107,15 @@ export function HomeLive({ pill, children }: { pill: HTMLElement | null; childre
   const downloads = useDownloads().filter((j) => ACTIVE.has(j.status));
   const he = getLocale() === "he";
   const post = (path: string) => api(path, { method: "POST", body: {} }).then(refresh);
-  const chats = Object.keys(live.activity).filter((id) => live.activity[id] === "running");
-  const selfWork = live.selfWork === "running";
+  const chats = Object.keys(live.activity).filter((id) => live.activity[id]!.status === "running");
+  const selfWork = live.selfWork?.status === "running" ? live.selfWork : undefined;
+  const now = Date.now();
   const running = chats.length + downloads.length + live.tasks.length + (selfWork ? 1 : 0);
   const waiting = live.approvals.length + live.questions.length;
   const card = live.pc?.cards[0];
   const answer = (a: InboxApproval, decision: "allow" | "deny") => void answerApproval(a, decision).then(refresh);
+  const reply = (ask: NonNullable<WaitItem["ask"]>, text: string) =>
+    void api(`/api/conversations/${ask.conversationId}/answers/${ask.questionId}`, { method: "POST", body: { text } }).then(refresh, (e: Error) => toast(e.message));
   return (
     <div className="home-cols">
       {pill && live.pc && createPortal(<span className="pill good">● {L("מחובר", "Connected")}{isRemote() ? "" : ` · ${L("המחשב הזה", "this computer")}`}</span>, pill)}
@@ -111,21 +134,28 @@ export function HomeLive({ pill, children }: { pill: HTMLElement | null; childre
           </Card>
         ))}
         {live.questions.map((q) => (
-          <LinkRow key={`${q.link}-${q.since}`} name={<bdi>{waitKindWords(q.what, he)}: {q.title}</bdi>} note={waitedWords(q.since, Date.now(), he)} onClick={() => { location.hash = q.link; }} />
+          <Card key={q.ask?.questionId ?? `${q.link}-${q.since}`} className="hm-accent">
+            <b className="hm-title" dir="auto">{waitKindWords(q.what, he)}: {q.ask?.question ?? q.title}</b>
+            <a className="hm-muted" href={q.link}>{q.ask && <><bdi>{q.title || L("שיחה", "Chat")}</bdi> · </>}{waitedWords(q.since, now, he)}</a>
+            <div className="hm-row">
+              {q.ask?.options?.map((o) => <button key={o} type="button" dir="auto" onClick={() => reply(q.ask!, o)}>{o}</button>)}
+              <a className="hm-open" href={q.link}>{q.what === "question" ? L("ענה", "Answer") : L("פתח", "Open")}</a>
+            </div>
+          </Card>
         ))}
         <SectionHeading>{L("רץ עכשיו", "Running now")}{running ? ` · ${running}` : ""}</SectionHeading>
         {!running && <Card><p className="hm-muted">{L("שום דבר לא רץ.", "Nothing is running.")}</p></Card>}
-        {selfWork && <Running name={L("עבודה עצמית", "Self-work")} href="#/self-work" note={L("עובד", "working")} onStop={() => post("/api/self-work/stop")} />}
+        {selfWork && <Running name={L("עבודה עצמית", "Self-work")} href="#/self-work" {...selfWorkProgress(selfWork, now)} onStop={() => post("/api/self-work/stop")} />}
         {chats.map((id) => (
-          <Running key={id} name={conversations.find((c) => c.id === id)?.title ?? L("שיחה", "Chat")} href={`#/c/${id}`} note={L("עונה", "answering")} onStop={() => post(`/api/conversations/${id}/stop`)} />
+          <Running key={id} name={conversations.find((c) => c.id === id)?.title ?? L("שיחה", "Chat")} href={`#/c/${id}`} note={`${L("עונה", "answering")} · ${eta((now - live.activity[id]!.since) / 1000)}`} onStop={() => post(`/api/conversations/${id}/stop`)} />
         ))}
         {live.tasks.map((x) => (
           // A Gemini run cannot be stopped from here (the same as on the task's own page).
-          <Running key={x.id} name={x.title} href={`#/task-inbox/${x.id}`} note={L("משימה", "task")} {...(x.runBy === "gemini" ? {} : { onStop: () => post(`/api/task-inbox/tasks/${x.id}/stop`) })} />
+          <Running key={x.id} name={x.title} href={`#/task-inbox/${x.id}`} {...taskProgress(x.startedAt, live.eta?.[x.id]?.etaAt, now)} {...(x.runBy === "gemini" ? {} : { onStop: () => post(`/api/task-inbox/tasks/${x.id}/stop`) })} />
         ))}
         {downloads.map((j) => (
           // Stopping a download pauses it: it goes on from the same place (Downloads page).
-          <Running key={j.id} name={j.label} href="#/downloads" note={j.etaSeconds ? L(`נשארו ${eta(j.etaSeconds)}`, `${eta(j.etaSeconds)} left`) : L("מוריד", "downloading")} {...(j.total ? { pct: Math.round((j.received / j.total) * 100) } : {})} onStop={() => post(`/api/downloads/${j.id}/pause`)} />
+          <Running key={j.id} name={j.label} href="#/downloads" note={j.etaSeconds ? left(j.etaSeconds * 1000) : L("מוריד", "downloading")} {...(j.total ? { pct: Math.round((j.received / j.total) * 100) } : {})} onStop={() => post(`/api/downloads/${j.id}/pause`)} />
         ))}
       </section>
       <section>

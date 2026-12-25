@@ -20,6 +20,16 @@ export interface WaitItem {
   since: number;
   /** Where it is answered or read, as an app path (`#/…`). */
   link: string;
+  /** A plain waiting question: its words and choices, so a screen can answer it where it is listed. */
+  ask?: WaitAsk;
+}
+
+/** What answers a waiting question: `POST /api/conversations/:conversationId/answers/:questionId`. */
+export interface WaitAsk {
+  conversationId: string;
+  questionId: string;
+  question: string;
+  options?: string[];
 }
 
 /** A waiting approval or question of a conversation. */
@@ -30,6 +40,8 @@ export interface WaitingCard {
   at: string;
   /** "self-work": it runs in the worker, so it is answered from the inbox page. */
   kind?: "chat" | "self-work";
+  /** A question that one answer closes (not a folder, sign-in or several-questions card). */
+  ask?: Omit<WaitAsk, "conversationId">;
 }
 
 /** A task with its times. */
@@ -48,6 +60,7 @@ export function groupWaits(src: { approvals?: readonly WaitingCard[]; questions?
     title: c.title,
     since: Date.parse(c.at) || 0,
     link: c.kind === "self-work" ? "#/inbox" : `#/c/${c.conversationId}`,
+    ...(c.ask ? { ask: { conversationId: c.conversationId, ...c.ask } } : {}),
   });
   const items = [...(src.approvals ?? []).map(card("approval")), ...(src.questions ?? []).map(card("question"))];
   for (const t of src.tasks ?? []) {

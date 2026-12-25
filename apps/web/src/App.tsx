@@ -30,7 +30,7 @@ import { Suspense, lazy, useEffect, useState } from "react";
 import type { WebClip } from "./SaveToCourse";
 import { api, isRemote } from "./api";
 import { startPolling } from "./poll";
-import { getAddress, getLocale, t } from "./i18n";
+import { getAddress, getLocale, he$, t } from "./i18n";
 import { Sidebar } from "./Sidebar";
 import { categoryStyle } from "./category-hue";
 import { useAppMenu } from "./AppMenu";
@@ -240,6 +240,15 @@ function Home() {
     return () => media.removeEventListener("change", on);
   }, []);
   const [pill, setPill] = useState<HTMLElement | null>(null);
+  // Wide: the "what should I call you" question is a button in the header that opens the card (board DesktopRedesignHome).
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const askAbout = !user?.address && !getAddress() && !askLater;
+  const he = getLocale() === "he";
+  const incognitoChip = (
+    <button type="button" className={`model-chip${incognito ? " on" : ""}`} aria-pressed={incognito} disabled={!!draftId} onClick={() => setIncognito(!incognito)} title={he ? "צ'אט בלי זיכרון: לא קורא ולא שומר זיכרון, ולא מופיע בחיפוש" : "Incognito: no memory read or filed, left out of search"}>
+      👻{wide || incognito ? (he ? " בלי זיכרון" : " Incognito") : ""}
+    </button>
+  );
   const section = (sec: string) =>
     sec === "ideas" ? (
       <div key="ideas" className="ideas">
@@ -265,14 +274,15 @@ function Home() {
     <div className={wide ? "home home-wide" : "home"}>
       <div className="home-head">
         <h1 className="greeting">{greeting}</h1>
+        {wide && askAbout && <button type="button" className="about-ask" aria-expanded={aboutOpen} onClick={() => setAboutOpen(!aboutOpen)}>{he ? he$("איך לקרוא לך?") : "What should I call you?"}</button>}
         {wide && <span ref={setPill} />}
       </div>
       {/* Shown from the first paint where this device knows no address yet, so the message box does not jump down. */}
-      {!user?.address && !getAddress() && !askLater && <AboutYou compact onDone={() => { setAskLater(true); void loadUser().then(setUser); }} />}
+      {askAbout && (!wide || aboutOpen) && <AboutYou compact onDone={() => { setAskLater(true); void loadUser().then(setUser); }} />}
       <form className="composer home-composer" onSubmit={(e) => { e.preventDefault(); void start(); }}>
         <div className="box">
           <PromptTextarea
-            rows={3}
+            rows={wide ? 1 : 3}
             // Not on a touch screen: no keyboard opens by itself there, and focusing while the page is first built
             // makes the browser lay the whole page out inside that one long step.
             autoFocus={!matchMedia("(pointer: coarse)").matches}
@@ -299,11 +309,18 @@ function Home() {
             model={{ models, value: modelId, onChange: (m) => { setModelId(m); setRoute(""); }, auto: { on: route === "auto" || route === "gate", onChange: (on) => setRoute(on ? "auto" : "") }, gate: { on: route === "gate", onChange: (on) => setRoute(on ? "gate" : "") } }}
             mode={{ value: mode, onChange: (m) => { setMode(m); if (draftId) void api(`/api/conversations/${draftId}`, { method: "PATCH", body: { mode: m } }).catch(() => undefined); } }}
             modeInMenu
-            extra={
-              <button type="button" className={`model-chip${incognito ? " on" : ""}`} aria-pressed={incognito} disabled={!!draftId} onClick={() => setIncognito(!incognito)} title={getLocale() === "he" ? "צ'אט בלי זיכרון: לא קורא ולא שומר זיכרון, ולא מופיע בחיפוש" : "Incognito: no memory read or filed, left out of search"}>
-                👻{incognito ? (getLocale() === "he" ? " בלי זיכרון" : " Incognito") : ""}
-              </button>
-            }
+            {...(!wide ? { extra: incognitoChip } : {
+              labels: true,
+              after: (
+                <>
+                  <button type="button" className={`model-chip${route === "gate" ? " on" : ""}`} aria-pressed={route === "gate"} onClick={() => setRoute(route === "gate" ? "" : "gate")} title={he ? "מהיר: מודל קטן על המעבד מנתב את ההודעה" : "Fast: a small model on the processor routes the message"}>
+                    ⚡ {he ? "מהיר" : "Fast"}
+                  </button>
+                  {incognitoChip}
+                </>
+              ),
+              send: <button type="submit" className="primary send" disabled={!text.trim() || busy}>{t("send")}</button>,
+            })}
             canSend={!!text.trim() && !busy}
           />
         </div>

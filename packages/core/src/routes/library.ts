@@ -387,7 +387,8 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   app.get<{ Querystring: { q?: string; limit?: string } }>("/api/conversations/search", async (req) => s.conversationSearch.search(String(req.query.q ?? ""), Math.min(50, Math.max(1, Number(req.query.limit) || 20))));
 
   /** Which conversations are working right now (`running`) or waiting for an answer (`waiting`). */
-  app.get("/api/conversations/activity", async () => s.conversations.activity());
+  // `?since=1`: each chat's status with when it began (the Home screen shows how long it has been answering).
+  app.get<{ Querystring: { since?: string } }>("/api/conversations/activity", async (req) => (req.query.since === "1" ? s.conversations.activitySince() : s.conversations.activity()));
 
   /** Named code environments (any folder), picked when a code session starts. */
   app.get("/api/code-environments", async () => s.config.namedEnvironments ?? []);
