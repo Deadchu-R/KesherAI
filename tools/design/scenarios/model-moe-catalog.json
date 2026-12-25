@@ -4,8 +4,8 @@
   "boards": [
     {
       "id": "ModelsMoeCatalog",
-      "title": "מודלים: \"מודלי MoE גדולים\" — תג \"דורש העברת מומחים ל-RAM\" לכל מודל שלא נכנס בכרטיס 24 GB, עם גודל, רישיון והערה; לידיעה בלבד, לא מוריד",
-      "titleEn": "Models: \"Big MoE models\": a \"Needs offload\" badge on each model bigger than a 24 GB card, with size, licence and note; information only",
+      "title": "לפני: \"מודלי MoE גדולים\" — תג, גודל, רישיון והערה לכל מודל; לידיעה בלבד, בלי כפתור הורדה (המצב הישן)",
+      "titleEn": "Before: \"Big MoE models\": a badge, size, licence and note on each model; information only, no Download button (the old look)",
       "route": "#/models",
       "viewports": [
         "phone",

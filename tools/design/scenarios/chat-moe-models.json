@@ -1,0 +1,54 @@
+{
+  "group": "צ'אט · Chat",
+  "now": "2026-12-24T09:00:00Z",
+  "mocks": [
+    { "url": "**/api/models/moe-catalog", "json": [
+      { "id": "qwen4-35b-a3b", "name": "Qwen4 35B-A3B", "repo": "unsloth/Qwen4-35B-A3B-GGUF", "quant": "UD-Q4_K_M", "parts": 1, "sizeGb": 35.2, "totalB": 35, "activeB": 3.8, "license": "Apache-2.0", "licenseOpen": true, "filePattern": "UD-Q4_K_M.*\\.gguf$", "note": { "en": "Alibaba's Qwen4 mixture-of-experts model. The experts stay in RAM.", "he": "מודל המומחים של Qwen4 מבית עליבבא. המומחים נשארים ב-RAM." }, "needsOffload": true, "tooBig": false },
+      { "id": "qwen38-flash-next", "name": "Qwen3.8 Flash-Next", "repo": "unsloth/Qwen3.8-Flash-Next-GGUF", "quant": "UD-IQ3_XXS", "parts": 4, "sizeGb": 83.6, "totalB": 125, "activeB": 6, "license": "qwen-community-1.0", "licenseOpen": false, "filePattern": "UD-IQ3_XXS/.*\\.gguf$", "note": { "en": "A 125B mixture-of-experts model. The licence is Qwen's community licence, not Apache.", "he": "מודל מומחים של 125B. הרישיון הוא הרישיון הקהילתי של Qwen ולא Apache." }, "needsOffload": true, "tooBig": false }
+    ] },
+    { "url": "**/api/downloads/plan*", "json": { "fitsDisk": true, "freeGb": 500, "drive": "d", "drives": [{ "id": "d", "dir": "D:\\KesherAI\\models" }] } },
+    { "url": "**/api/downloads", "method": "GET", "json": [] },
+    { "url": "**/api/conversations/c371", "method": "GET", "json": {
+      "id": "c371", "projectId": null, "title": "מודלי MoE", "kind": "chat", "modelId": "qwen3", "mode": "ask",
+      "createdAt": { "$ago": "20m" }, "updatedAt": { "$ago": "2m" }, "messageCount": 4,
+      "session": { "id": "c371", "status": "idle", "modelId": "qwen3", "mode": "ask", "pendingApprovals": [], "pendingQuestions": [], "canUndo": false, "grants": [], "queued": [] },
+      "events": [
+        { "seq": 1, "at": { "$ago": "3m" }, "type": "user", "text": "אילו מודלי MoE גדולים אפשר להוריד?" },
+        { "seq": 2, "at": { "$ago": "3m" }, "type": "tool_call", "callId": "c371t", "name": "moe_models_status", "input": {} },
+        { "seq": 3, "at": { "$ago": "3m" }, "type": "tool_result", "callId": "c371t", "name": "moe_models_status", "ok": true, "output": "2 big MoE models: Qwen4 35B-A3B (35 GB, Apache-2.0), Qwen3.8 Flash-Next (84 GB, community licence).", "surface": { "kind": "moe-models", "data": { "at": { "$agoMs": "3m" } } } },
+        { "seq": 4, "at": { "$ago": "3m" }, "type": "assistant", "turn": 1, "text": "יש שני מודלים; ההורדה מתחילה רק בלחיצה שלך." }
+      ]
+    } },
+    { "url": "**/api/conversations/c371/events*", "body": ": hi\n\n", "contentType": "text/event-stream" }
+  ],
+  "boards": [
+    {
+      "id": "ChatMoeModelsCard",
+      "title": "מודלי MoE בצ'אט: הכרטיס אחרי moe_models_status — שני מודלים, \"הורד · 35 GB\" בכל שורה ו\"פתח את עמוד המודלים\"",
+      "titleEn": "Big MoE models in a chat: the card after moe_models_status: two models, a Download with the size on each row, and Open the Models page",
+      "route": "#/c/c371",
+      "viewports": ["phone", "desktop"],
+      "height": { "phone": 1100, "desktop": 900 },
+      "locale": "he",
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": "[data-testid=moe-download]" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "id": "ChatMoeModelsCardEn",
+      "title": "מודלי MoE בצ'אט באנגלית: הכרטיס עם \"Download · 35 GB\" בכל שורה ו\"Open the Models page\"",
+      "titleEn": "Big MoE models in a chat (English): the card with a \"Download · 35 GB\" button on each row and Open the Models page",
+      "route": "#/c/c371",
+      "viewports": ["phone", "desktop"],
+      "height": { "phone": 1100, "desktop": 900 },
+      "locale": "en",
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": "[data-testid=moe-download]" },
+        { "waitMs": 400 }
+      ]
+    }
+  ]
+}

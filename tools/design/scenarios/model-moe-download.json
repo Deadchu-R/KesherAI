@@ -1,0 +1,125 @@
+{
+  "group": "מודלים · Models",
+  "now": "2026-12-24T09:00:00Z",
+  "boards": [
+    {
+      "id": "ModelsMoeDownload",
+      "title": "מודלים: \"מודלי MoE גדולים\" — כפתור \"הורד · 35 GB\" עם הגודל בכל שורה; לא מוריד בלי לחיצה (החדש, ליד הישן)",
+      "titleEn": "Models: \"Big MoE models\": a \"Download · 35 GB\" button with the size on each row; nothing downloads without a press (new, next to the old one)",
+      "route": "#/models",
+      "viewports": ["phone", "desktop"],
+      "height": { "phone": 1700, "desktop": 1200 },
+      "locale": "he",
+      "mocks": [
+        { "url": "**/api/models/picks", "json": { "vramGb": 24, "ramGb": 94, "tasks": [{ "task": "chat", "rows": [{ "id": "qwen38-27b", "name": "Qwen3.8 27B", "quant": "Q4_K_M", "score": 86.0, "fitsVram": true, "contextTokens": 65536, "needGb": 21.2, "tokensPerSecond": 48 }] }] } },
+        { "url": "**/api/chat/debate", "json": { "on": false, "model": "main", "tokenBudget": 1500, "maxRevisions": 1 } },
+        { "url": "**/api/models/moe-catalog", "json": [
+          { "id": "qwen4-35b-a3b", "name": "Qwen4 35B-A3B", "repo": "unsloth/Qwen4-35B-A3B-GGUF", "quant": "UD-Q4_K_M", "parts": 1, "sizeGb": 35.2, "totalB": 35, "activeB": 3.8, "license": "Apache-2.0", "licenseOpen": true, "filePattern": "UD-Q4_K_M.*\\.gguf$", "note": { "en": "Alibaba's Qwen4 mixture-of-experts model, 1M-token context. The 4-bit file is bigger than a 24 GB card, so the experts stay in RAM.", "he": "מודל המומחים של Qwen4 מבית עליבבא, הקשר של מיליון טוקנים. קובץ ה-4 ביט גדול מכרטיס של 24 GB, ולכן המומחים נשארים ב-RAM." }, "needsOffload": true, "tooBig": false },
+          { "id": "qwen38-flash-next", "name": "Qwen3.8 Flash-Next", "repo": "unsloth/Qwen3.8-Flash-Next-GGUF", "quant": "UD-IQ3_XXS", "parts": 4, "sizeGb": 83.6, "totalB": 125, "activeB": 6, "license": "qwen-community-1.0", "licenseOpen": false, "filePattern": "UD-IQ3_XXS/.*\\.gguf$", "note": { "en": "A 125B mixture-of-experts model (a preview of Qwen4). Needs about 90 GB of RAM plus the card; the licence is Qwen's community licence, not Apache.", "he": "מודל מומחים של 125B (תצוגה מקדימה של Qwen4). צריך כ-90 GB RAM בנוסף לכרטיס; הרישיון הוא הרישיון הקהילתי של Qwen ולא Apache." }, "needsOffload": true, "tooBig": false }
+        ] },
+        { "url": "**/api/downloads/plan*", "json": { "fitsDisk": true, "freeGb": 500, "drive": "d", "drives": [{ "id": "d", "dir": "D:\\KesherAI\\models" }] } },
+        { "url": "**/api/downloads", "method": "GET", "json": [] }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": "[data-testid=moe-download]" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "ModelsMoeDownloadEn",
+      "title": "מודלים באנגלית: כפתור \"Download · 35 GB\" עם הגודל בכל שורה של מודלי MoE גדולים",
+      "titleEn": "Models (English): a \"Download · 35 GB\" button with the size on each row of the big MoE models",
+      "route": "#/models",
+      "viewports": ["phone", "desktop"],
+      "height": { "phone": 1700, "desktop": 1200 },
+      "locale": "en",
+      "mocks": [
+        { "url": "**/api/models/picks", "json": { "vramGb": 24, "ramGb": 94, "tasks": [{ "task": "chat", "rows": [{ "id": "qwen38-27b", "name": "Qwen3.8 27B", "quant": "Q4_K_M", "score": 86.0, "fitsVram": true, "contextTokens": 65536, "needGb": 21.2, "tokensPerSecond": 48 }] }] } },
+        { "url": "**/api/chat/debate", "json": { "on": false, "model": "main", "tokenBudget": 1500, "maxRevisions": 1 } },
+        { "url": "**/api/models/moe-catalog", "json": [
+          { "id": "qwen4-35b-a3b", "name": "Qwen4 35B-A3B", "repo": "unsloth/Qwen4-35B-A3B-GGUF", "quant": "UD-Q4_K_M", "parts": 1, "sizeGb": 35.2, "totalB": 35, "activeB": 3.8, "license": "Apache-2.0", "licenseOpen": true, "filePattern": "UD-Q4_K_M.*\\.gguf$", "note": { "en": "Alibaba's Qwen4 mixture-of-experts model, 1M-token context. The 4-bit file is bigger than a 24 GB card, so the experts stay in RAM.", "he": "מודל המומחים של Qwen4 מבית עליבבא." }, "needsOffload": true, "tooBig": false },
+          { "id": "qwen38-flash-next", "name": "Qwen3.8 Flash-Next", "repo": "unsloth/Qwen3.8-Flash-Next-GGUF", "quant": "UD-IQ3_XXS", "parts": 4, "sizeGb": 83.6, "totalB": 125, "activeB": 6, "license": "qwen-community-1.0", "licenseOpen": false, "filePattern": "UD-IQ3_XXS/.*\\.gguf$", "note": { "en": "A 125B mixture-of-experts model (a preview of Qwen4). Needs about 90 GB of RAM plus the card; the licence is Qwen's community licence, not Apache.", "he": "מודל מומחים של 125B." }, "needsOffload": true, "tooBig": false }
+        ] },
+        { "url": "**/api/downloads/plan*", "json": { "fitsDisk": true, "freeGb": 500, "drive": "d", "drives": [{ "id": "d", "dir": "D:\\KesherAI\\models" }] } },
+        { "url": "**/api/downloads", "method": "GET", "json": [] }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": "[data-testid=moe-download]" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "ModelsMoeDownloadAsk",
+      "title": "מודלים: רישיון שאינו קוד פתוח רגיל — הורדה פותחת אישור עם הגודל, מספר הקבצים, היעד, \"קרא רישיון\" וביטול",
+      "titleEn": "Models: a licence that is not standard open-source: Download opens a confirm with size, file count, target, Read licence and Cancel",
+      "route": "#/models",
+      "viewports": ["phone", "desktop"],
+      "height": { "phone": 1900, "desktop": 1300 },
+      "locale": "he",
+      "mocks": [
+        { "url": "**/api/models/picks", "json": { "vramGb": 24, "ramGb": 94, "tasks": [{ "task": "chat", "rows": [{ "id": "qwen38-27b", "name": "Qwen3.8 27B", "quant": "Q4_K_M", "score": 86.0, "fitsVram": true, "contextTokens": 65536, "needGb": 21.2, "tokensPerSecond": 48 }] }] } },
+        { "url": "**/api/chat/debate", "json": { "on": false, "model": "main", "tokenBudget": 1500, "maxRevisions": 1 } },
+        { "url": "**/api/models/moe-catalog", "json": [
+          { "id": "qwen38-flash-next", "name": "Qwen3.8 Flash-Next", "repo": "unsloth/Qwen3.8-Flash-Next-GGUF", "quant": "UD-IQ3_XXS", "parts": 4, "sizeGb": 83.6, "totalB": 125, "activeB": 6, "license": "qwen-community-1.0", "licenseOpen": false, "filePattern": "UD-IQ3_XXS/.*\\.gguf$", "note": { "en": "A 125B mixture-of-experts model (a preview of Qwen4).", "he": "מודל מומחים של 125B (תצוגה מקדימה של Qwen4). הרישיון הוא הרישיון הקהילתי של Qwen ולא Apache." }, "needsOffload": true, "tooBig": false }
+        ] },
+        { "url": "**/api/downloads/plan*", "json": { "fitsDisk": true, "freeGb": 500, "drive": "d", "drives": [{ "id": "d", "dir": "D:\\KesherAI\\models" }] } },
+        { "url": "**/api/downloads", "method": "GET", "json": [] }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": "[data-testid=moe-download]" },
+        { "click": "[data-testid=moe-download]" },
+        { "wait": "[role=group]" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "ModelsMoeDownloadBusy",
+      "title": "מודלים: ההורדה רצה — \"יורד ברקע 42%\" וקישור \"הצג בהורדות\" במקום הכפתור",
+      "titleEn": "Models: the download is running: \"Downloading 42%\" and a Show in downloads link instead of the button",
+      "route": "#/models",
+      "viewports": ["phone", "desktop"],
+      "height": { "phone": 1700, "desktop": 1200 },
+      "locale": "he",
+      "mocks": [
+        { "url": "**/api/models/picks", "json": { "vramGb": 24, "ramGb": 94, "tasks": [{ "task": "chat", "rows": [{ "id": "qwen38-27b", "name": "Qwen3.8 27B", "quant": "Q4_K_M", "score": 86.0, "fitsVram": true, "contextTokens": 65536, "needGb": 21.2, "tokensPerSecond": 48 }] }] } },
+        { "url": "**/api/chat/debate", "json": { "on": false, "model": "main", "tokenBudget": 1500, "maxRevisions": 1 } },
+        { "url": "**/api/models/moe-catalog", "json": [
+          { "id": "qwen4-35b-a3b", "name": "Qwen4 35B-A3B", "repo": "unsloth/Qwen4-35B-A3B-GGUF", "quant": "UD-Q4_K_M", "parts": 1, "sizeGb": 35.2, "totalB": 35, "activeB": 3.8, "license": "Apache-2.0", "licenseOpen": true, "filePattern": "UD-Q4_K_M.*\\.gguf$", "note": { "en": "Alibaba's Qwen4 mixture-of-experts model.", "he": "מודל המומחים של Qwen4 מבית עליבבא. המומחים נשארים ב-RAM." }, "needsOffload": true, "tooBig": false }
+        ] },
+        { "url": "**/api/downloads/plan*", "json": { "fitsDisk": true, "freeGb": 500, "drive": "d", "drives": [{ "id": "d", "dir": "D:\\KesherAI\\models" }] } },
+        { "url": "**/api/downloads", "method": "GET", "json": [{ "id": "j1", "status": "running", "received": 15900000000, "total": 37800000000, "hub": { "repo": "unsloth/Qwen4-35B-A3B-GGUF", "path": "Qwen4-35B-A3B-UD-Q4_K_M.gguf" } }] }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": "[data-testid=moe-download-progress]" },
+        { "waitMs": 300 }
+      ]
+    },
+    {
+      "id": "ModelsMoeDownloadFullEn",
+      "title": "מודלים באנגלית: אין מספיק מקום בכונן — הכפתור כבוי ומתחתיו \"Not enough space: 20 GB free\"",
+      "titleEn": "Models (English): not enough space on the drive: the button is off, with \"Not enough space: 20 GB free\" under it",
+      "route": "#/models",
+      "viewports": ["phone", "desktop"],
+      "height": { "phone": 1700, "desktop": 1200 },
+      "locale": "en",
+      "mocks": [
+        { "url": "**/api/models/picks", "json": { "vramGb": 24, "ramGb": 94, "tasks": [{ "task": "chat", "rows": [{ "id": "qwen38-27b", "name": "Qwen3.8 27B", "quant": "Q4_K_M", "score": 86.0, "fitsVram": true, "contextTokens": 65536, "needGb": 21.2, "tokensPerSecond": 48 }] }] } },
+        { "url": "**/api/chat/debate", "json": { "on": false, "model": "main", "tokenBudget": 1500, "maxRevisions": 1 } },
+        { "url": "**/api/models/moe-catalog", "json": [
+          { "id": "qwen4-35b-a3b", "name": "Qwen4 35B-A3B", "repo": "unsloth/Qwen4-35B-A3B-GGUF", "quant": "UD-Q4_K_M", "parts": 1, "sizeGb": 35.2, "totalB": 35, "activeB": 3.8, "license": "Apache-2.0", "licenseOpen": true, "filePattern": "UD-Q4_K_M.*\\.gguf$", "note": { "en": "Alibaba's Qwen4 mixture-of-experts model. The experts stay in RAM.", "he": "מודל המומחים של Qwen4." }, "needsOffload": true, "tooBig": false }
+        ] },
+        { "url": "**/api/downloads/plan*", "json": { "fitsDisk": false, "freeGb": 20, "drive": "d", "drives": [{ "id": "d", "dir": "D:\\KesherAI\\models" }] } },
+        { "url": "**/api/downloads", "method": "GET", "json": [] }
+      ],
+      "steps": [
+        { "local": { "key": "kesher-token", "value": "design" } },
+        { "wait": "[data-testid=moe-download]" },
+        { "waitMs": 300 }
+      ]
+    }
+  ]
+}
