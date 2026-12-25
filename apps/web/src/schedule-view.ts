@@ -44,7 +44,7 @@ export const USE_WORDS: Record<ScheduleUse, UseWords> = {
     startsFrom: ["יופעל", "Starts"],
     off: ["כבוי: ללא הגבלת שעות", "Off: no hour limit"],
     master: ["רק בשעות האלה", "Only in these hours"],
-    hint: ["משימות שרצות לבד מתחילות רק בשעות שבלוז, לפי שעון המחשב. משימה שאתה מריץ ידנית תמיד מותרת.", "Tasks that run by themselves start only in the scheduled hours, by the PC's clock. A task you run by hand is always allowed."],
+    hint: ["השעות הן למודלים שרצים על המחשב הזה: לבדם הם מתחילים רק בשעות שבלוז, לפי שעון המחשב. מבצעים בענן מתחילים בכל שעה; PR, מיזוג ושחרור עצמי עדיין לפי השעות. משימה שאתה מריץ ידנית תמיד מותרת.", "The hours are for models that run on this computer: by themselves they start only in the scheduled hours, by the PC's clock. Cloud executors start at any hour; PRs, merges and self-release still follow the hours. A task you run by hand is always allowed."],
   },
   updates: {
     until: ["התקנה אוטומטית מותרת עד", "Automatic install allowed until"],

@@ -584,7 +584,7 @@ export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: Ta
       }
     })(),
   });
-  // Autonomous work hours: no new PR, merge or self-release step starts outside the window.
+  // PRs, merges and self-release follow the autonomous work hours, whatever computes them (not heldByHours).
   loop.start(5 * 60_000, () => !!p.config.taskInbox.enabled && !p.config.taskInbox.paused && inAutonomousWindow(new Date(), p.config.taskInbox.autonomousHours));
   return loop;
 }

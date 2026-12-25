@@ -11,7 +11,7 @@ import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } fr
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
 import { releaseStaleQuota } from "./quota-release.js";
-import { attentionNote, cleanBuiltNote, inAutonomousWindow, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, type StuckStopRecord, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
+import { attentionNote, cleanBuiltNote, heldByHours, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, type StuckStopRecord, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
 import { InboxQueueStore } from "./inbox-queue-store.js";
 import { restoredSaved } from "./inbox-saved.js";
 import { BATCH_POLL_MS, BatchRunner, cleanBatchSaved, type BatchSaved } from "./batch-runner.js";
@@ -889,9 +889,9 @@ export class TaskInbox {
     return { window: { open, resumeAt: next.daysAhead === 0 ? hhmm : `${next.at.toLocaleDateString("en-US", { weekday: "short" })} ${hhmm}` } };
   }
 
-  /** Whether the autonomous work hours are on and closed now (the PC's local clock; see autonomous-hours.ts). */
-  private windowClosed(): boolean {
-    return !inAutonomousWindow(new Date(this.now()), this.s.autonomousHours);
+  /** Whether the hours hold this executor back now (the PC's local clock): only the local model (heldByHours). */
+  private windowClosed(executor = "local"): boolean {
+    return heldByHours(executor, new Date(this.now()), this.s.autonomousHours);
   }
 
   /**
@@ -904,7 +904,7 @@ export class TaskInbox {
     // Roee 11.12: tasks may run at any hour; only work that needs this PC's own compute (the local model) is kept to the
     // night. Cloud executors (Antigravity, OpenCode Go, GhostCLI, Gemini, Claude) are never stopped by the window,
     // also when the task was written for the local model and another executor took it: what counts is who runs it (runBy).
-    for (const t of this.saved.tasks.filter((x) => x.status === "running" && !this.byHand.has(x.id) && x.runBy === "local")) {
+    for (const t of this.saved.tasks.filter((x) => x.status === "running" && !this.byHand.has(x.id) && this.windowClosed(x.runBy))) {
       if (!(await this.stop(t.id).catch(() => false))) continue;
       this.userStops.delete(t.id);
       Object.assign(t, { status: "waiting" as InboxStatus, note: WINDOW_NOTE, resultWritten: false });
@@ -2390,7 +2390,6 @@ export class TaskInbox {
     this.batchRun ??= new BatchRunner({
       // Sending follows the inbox's kill switch and pause too; collecting what was already paid for always goes on.
       enabled: () => this.s.batchApi === true && this.s.enabled && !this.s.paused && !this.projectGone(),
-      window: () => this.s.autonomousHours,
       provider: (n) => this.d.batchProvider?.(n),
       tasks: () => this.saved.tasks,
       // The one object (cleaned at load): a copy made during a send would lose what is written into the old one.
@@ -4046,7 +4045,7 @@ export class TaskInbox {
     // Autonomous work hours: a task the user started by hand is always allowed (see windowClosed). Only tasks for the
     // local model (this PC's own compute) wait for the night; cloud executors run at any hour (Roee 11.12). It goes by
     // who runs the task now (`runBy`), so a task written for the local model and handed to a cloud executor still runs.
-    const shut = !draining && !this.byHand.has(t.id) && t.runBy === "local" && this.windowClosed();
+    const shut = !draining && !this.byHand.has(t.id) && this.windowClosed(t.runBy);
     if (!draining && !shut) return false;
     const note = draining ? DRAIN_NOTE : WINDOW_NOTE;
     if (t.note !== note) {
@@ -6909,7 +6908,7 @@ export class TaskInbox {
     }
     for (const ex of only ? [only] : QUEUE_EXECUTORS) {
       // Outside the autonomous hours only the local model's line waits; the cloud lines run at any hour (Roee 11.12).
-      if (!tapped && ex === "local" && this.windowClosed()) {
+      if (!tapped && this.windowClosed(ex)) {
         const head = this.saved.tasks.find((x) => x.id === (this.ordered(ex)[0] ?? this.lines.first(ex)));
         if (head) await this.drainNote(head);
         continue;
@@ -7279,6 +7278,7 @@ export class TaskInbox {
   /**
    * Keeps the lines fed from the research backlog: while an executor has fewer than 3 tasks in line (and, for
    * Antigravity, today's cap and the model quota allow it), the next backlog task becomes an inbox task and is queued.
+   * An executor that is off gets nothing. It runs at any hour; a queued local task waits for the hours.
    * Lead tasks (size L) stay in the backlog for Claude and Roee. Settings › Task inbox › loop: false turns it off.
    */
   private async feedFromResearch(): Promise<void> {
@@ -7289,6 +7289,8 @@ export class TaskInbox {
       // take them (on, a key, under its own cap and limit); otherwise they wait in the backlog as before.
       const gap = ex === "antigravity" && this.antigravityOut();
       if (gap && this.opencodeBlocked()) continue;
+      // Self-work off: the local model is off, so nothing is added to its line (it stays in the backlog).
+      if (ex === "local" && this.d.selfWorkDown?.()) continue;
       // Antigravity's tasks wait for the user's Run (they are never queued from here); the local line is automatic.
       const waiting = () => (gap ? this.saved.tasks.filter((t) => t.runBy === "opencode" && t.status === "waiting").length : ex === "antigravity" ? this.saved.tasks.filter((t) => t.runBy === "antigravity" && t.status === "waiting" && !t.standing).length : this.lines.size(ex));
       for (let n = 0; n < 3 && waiting() < 3; n++) {

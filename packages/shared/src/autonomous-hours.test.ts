@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AUTONOMOUS_HOURS_DEFAULTS, autonomousScheduleOf, cleanAutonomousHours, inAutonomousWindow } from "./autonomous-hours.js";
+import { AUTONOMOUS_HOURS_DEFAULTS, autonomousScheduleOf, cleanAutonomousHours, heldByHours, inAutonomousWindow } from "./autonomous-hours.js";
 import { minutesOfDay } from "./schedule.js";
 
 /** A local-time clock (the function reads the PC's local clock, so the tests build local dates). */
@@ -53,4 +53,12 @@ test("cleanAutonomousHours migrates the old shape to the weekly one and refuses 
   assert.throws(() => cleanAutonomousHours({ from: "7pm" }));
   assert.throws(() => cleanAutonomousHours("x"));
   assert.throws(() => cleanAutonomousHours([]));
+});
+
+test("only work computed on this computer waits for the hours", () => {
+  const closed = at(12);
+  assert.equal(heldByHours("local", closed, night), true);
+  for (const cloud of ["claude", "codex", "ghostcli", "gemini", "cloud"]) assert.equal(heldByHours(cloud, closed, night), false, cloud);
+  assert.equal(heldByHours("local", at(23, 30), night), false);
+  assert.equal(heldByHours("local", closed, undefined), false, "the setting is off");
 });

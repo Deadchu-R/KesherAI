@@ -514,7 +514,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
         )}
         {s.window && !s.window.open && (
           <a href="#/settings/inbox" className="tinbox-chip warn wrap" title={L("הגדרות ← תיבת משימות ← שעות עבודה אוטונומית", "Settings → Task inbox → Autonomous work hours")}>
-            🌙 {L(`העבודה האוטונומית תתחדש ב-${s.window.resumeAt ?? ""}`, `Autonomous work resumes at ${s.window.resumeAt ?? ""}`)}
+            🌙 {L(`המודלים במחשב יחזרו לעבוד ב-${s.window.resumeAt ?? ""}`, `Models on this computer resume at ${s.window.resumeAt ?? ""}`)}
           </a>
         )}
         {s.claude?.installed && <a href="#/connections" className={`tinbox-chip ${s.claude.blocked ? "warn" : ""}`}><ClaudeQuotaLine s={s.claude} max={{ fiveHour: s.settings.claude?.fiveHourMax ?? 80, week: s.settings.claude?.weekMax ?? 85 }} /></a>}

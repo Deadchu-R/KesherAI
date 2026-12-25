@@ -1,4 +1,3 @@
-import { inAutonomousWindow } from "./autonomous-hours.js";
 
 /** One queued task as the batch planner sees it. */
 export interface BatchCandidate {
@@ -18,7 +17,7 @@ export interface BatchCandidate {
 }
 
 /** Why an item was not put in a batch. */
-export type BatchSkipReason = "urgent" | "tools" | "sensitive" | "kind" | "provider" | "window";
+export type BatchSkipReason = "urgent" | "tools" | "sensitive" | "kind" | "provider";
 
 /** A group of items that go to one provider's batch endpoint together. */
 export interface BatchGroup {
@@ -35,10 +34,6 @@ export interface BatchPlan {
 
 /** Planner options; all optional. */
 export interface BatchPlanOptions {
-  /** The night-window setting (see `inAutonomousWindow`); missing = always inside. */
-  window?: unknown;
-  /** The clock; default now. */
-  now?: Date | number;
   /** Kinds that may be batched. */
   kinds?: readonly string[];
   /** Providers that have a batch endpoint, with the cost factor (informational only). */
@@ -57,9 +52,9 @@ export const BATCH_API_PROVIDERS: readonly string[] = ["anthropic", "gemini", "o
 /**
  * Decides which queued tasks may go through a provider's batch API (about 50% cheaper, results later) and groups them.
  * An item is eligible when it is not urgent, needs no tools, holds no sensitive content, its kind and provider are
- * batchable, and the clock is inside the night window. Pure: no network, no clock unless `now` is missing.
+ * batchable. At any hour: a batch is a cloud service, which the autonomous hours do not hold. Pure: no network, no clock.
  * @param items the queued tasks.
- * @param opts window, kinds, providers and group limits.
+ * @param opts kinds, providers and group limits.
  * @returns the groups (one provider each, in input order) and the skipped items with a reason.
  */
 export function planBatch(items: readonly BatchCandidate[], opts: BatchPlanOptions = {}): BatchPlan {
@@ -67,7 +62,6 @@ export function planBatch(items: readonly BatchCandidate[], opts: BatchPlanOptio
   const providers = opts.providers ?? BATCH_API_PROVIDERS;
   const maxItems = Math.max(1, Math.floor(opts.maxItems ?? 100));
   const maxChars = Math.max(1, Math.floor(opts.maxChars ?? 400_000));
-  const inside = inAutonomousWindow(opts.now ?? Date.now(), opts.window);
   const plan: BatchPlan = { groups: [], skipped: [] };
   const open = new Map<string, BatchGroup>();
   for (const it of items) {
@@ -76,7 +70,6 @@ export function planBatch(items: readonly BatchCandidate[], opts: BatchPlanOptio
       : it.needsTools ? "tools"
       : !kinds.includes(it.kind) ? "kind"
       : !providers.includes(it.provider) ? "provider"
-      : !inside ? "window"
       : null;
     if (reason) { plan.skipped.push({ id: it.id, reason }); continue; }
     const chars = Math.max(0, it.chars ?? 0);

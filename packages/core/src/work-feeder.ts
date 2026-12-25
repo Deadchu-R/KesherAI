@@ -21,7 +21,7 @@
  * ready, it says so once, with the reasons, instead of staying silent.
  */
 import { readFile, rename, writeFile } from "node:fs/promises";
-import { categoryFromTitle, CLAUDE_DEFAULTS, codexSettingsOf, GHOSTCLI_DEFAULTS, heldDrafts, inAutonomousWindow, type InboxState, type InboxTaskView, openWorkItems, type TaskCategory, taskSensitivity, workListLines, type WorkSize } from "@kesher/shared";
+import { categoryFromTitle, CLAUDE_DEFAULTS, codexSettingsOf, GHOSTCLI_DEFAULTS, heldDrafts, type InboxState, type InboxTaskView, openWorkItems, type TaskCategory, taskSensitivity, workListLines, type WorkSize } from "@kesher/shared";
 import { matchesAny } from "./inbox-policy.js";
 import { localDay } from "./work-loop.js";
 
@@ -365,7 +365,7 @@ export interface WorkFeederDeps {
   /** Its state file (absent: memory only, as in tests). */
   file?: string;
   now?: () => number;
-  /** {@link feederOn}: the switches and the hours. */
+  /** {@link feederOn}: the switches. */
   enabled: () => boolean;
   /** Whether the project's folder can be reached (its drive is connected). */
   projectThere?: () => boolean;
@@ -383,10 +383,10 @@ export interface WorkFeederDeps {
 
 /**
  * Whether the feeder may look now: the inbox on and not paused, the work loop and the feeder's own switch on (both on
- * unless turned off), a project picked, and inside the autonomous hours.
+ * unless turned off) and a project picked. Any hour: it feeds only cloud executors, which the hours do not hold.
  */
-export function feederOn(s: Pick<InboxState["settings"], "enabled" | "paused" | "loop" | "feeder" | "repo" | "autonomousHours">, now = new Date()): boolean {
-  return s.enabled && !s.paused && s.loop !== false && s.feeder === true && !!s.repo && inAutonomousWindow(now, s.autonomousHours);
+export function feederOn(s: Pick<InboxState["settings"], "enabled" | "paused" | "loop" | "feeder" | "repo">): boolean {
+  return s.enabled && !s.paused && s.loop !== false && s.feeder === true && !!s.repo;
 }
 
 /**
