@@ -1,12 +1,38 @@
 import type { FastifyInstance } from "fastify";
-import { extname } from "node:path";
+import { randomUUID } from "node:crypto";
+import { mkdir, rm, writeFile } from "node:fs/promises";
+import { extname, join } from "node:path";
 import { documentText, pptxSlides, xlsxSheets } from "@kesher/agent";
 import { MAX_COLS, MAX_ROWS, addr, csvCells } from "@kesher/shared";
 import type { DocStore } from "../docs.js";
 import type { DeckStore } from "../decks.js";
 import type { SheetStore } from "../sheets.js";
+import { askKesherdFor, type KesherdServices } from "../kesherd-port.js";
 
 const bad = (msg: string) => Object.assign(new Error(msg), { statusCode: 400 });
+
+/**
+ * A PowerPoint's slides or a workbook's first sheet read by kesherd (port/import_read.rs), so a big file is not unzipped
+ * on the app's event loop. The upload goes through a file of the data folder: it is too big for a request body.
+ *
+ * @returns Undefined when the app must read the file itself.
+ */
+async function readByKesherd<T>(s: KesherdServices | undefined, kind: "pptx" | "xlsx", data: Buffer): Promise<T | undefined> {
+  if (s?.config?.kesherd?.enabled !== true) return undefined;
+  const id = randomUUID();
+  const dir = join(s.paths.root, "import-tmp");
+  const file = join(dir, id);
+  try {
+    await mkdir(dir, { recursive: true });
+    await writeFile(file, data, { mode: 0o600 });
+    const answer = await askKesherdFor("/api/import/read", s, undefined, { method: "POST", body: { id, kind } }, 30_000);
+    return answer === undefined ? undefined : (JSON.parse(answer) as T);
+  } catch {
+    return undefined;
+  } finally {
+    await rm(file, { force: true }).catch(() => undefined);
+  }
+}
 
 /**
  * Other programs' files as KesherAI's own (canvas documents, "others as options"): a Word, PDF, Markdown or text file
@@ -15,8 +41,9 @@ const bad = (msg: string) => Object.assign(new Error(msg), { statusCode: 400 });
  *
  * @param app - Fastify instance.
  * @param stores - The documents, decks and sheets.
+ * @param kesherd - Where kesherd is, for PowerPoint and Excel files.
  */
-export async function importRoutes(app: FastifyInstance, stores: { docs: DocStore; decks: DeckStore; sheets: SheetStore }): Promise<void> {
+export async function importRoutes(app: FastifyInstance, stores: { docs: DocStore; decks: DeckStore; sheets: SheetStore }, kesherd?: KesherdServices): Promise<void> {
   app.post<{ Body: { name?: string; data?: string } }>("/api/import", { bodyLimit: 45 * 1024 * 1024 }, async (req) => {
     const name = String(req.body?.name ?? "file").slice(0, 200);
     const data = Buffer.from(String(req.body?.data ?? ""), "base64");
@@ -25,7 +52,8 @@ export async function importRoutes(app: FastifyInstance, stores: { docs: DocStor
     const ext = extname(name).toLowerCase();
     const title = name.replace(/\.[^.]+$/, "").slice(0, 160) || "Imported";
     if (ext === ".pptx") {
-      const slides = pptxSlides(data).slice(0, 80).map((t, i) => {
+      const texts = (await readByKesherd<{ slides: string[] }>(kesherd, "pptx", data))?.slides ?? pptxSlides(data);
+      const slides = texts.slice(0, 80).map((t, i) => {
         const lines = t.split("\n").map((l) => l.trim()).filter(Boolean);
         return { id: `s${i + 1}`, layout: i === 0 ? "title" : "bullets", title: lines[0] ?? "", bullets: lines.slice(1, 8) };
       });
@@ -37,10 +65,10 @@ export async function importRoutes(app: FastifyInstance, stores: { docs: DocStor
       let cells: Record<string, string>;
       if (ext === ".csv") cells = csvCells(data.toString("utf8").replace(/^\uFEFF/, "").slice(0, 6_000_000));
       else {
-        const sheet = xlsxSheets(data, MAX_ROWS)[0];
-        if (!sheet) throw bad("No sheet was found in this file.");
+        const rows = (await readByKesherd<{ rows: string[][] }>(kesherd, "xlsx", data))?.rows ?? xlsxSheets(data, MAX_ROWS)[0]?.rows;
+        if (!rows) throw bad("No sheet was found in this file.");
         cells = {};
-        sheet.rows.slice(0, MAX_ROWS).forEach((row, r) => row.slice(0, MAX_COLS).forEach((v, c) => { if (v !== "") cells[addr(c, r)] = v.slice(0, 2000); }));
+        rows.slice(0, MAX_ROWS).forEach((row, r) => row.slice(0, MAX_COLS).forEach((v, c) => { if (v !== "") cells[addr(c, r)] = v.slice(0, 2000); }));
       }
       const s = await stores.sheets.create({ title, cells });
       return { kind: "sheet", id: s.id, hash: `#/sheets/${s.id}` };

@@ -124,6 +124,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("POST", "/api/pc-health/disk/growth", &[]),
     // Only a key of the saved facts.
     ("GET", "/api/project-facts", &[]),
+    // An upload the app saved under an id in `import-tmp` of its data folder.
+    ("POST", "/api/import/read", &[]),
     // Stores and lists of the app's data folder, by name or id.
     ("GET", "/api/canvases", &[]),
     ("GET", "/api/canvases/:id", &[]),
