@@ -38,14 +38,30 @@ export type KesherdRead = (url: string) => Promise<string | undefined>;
 /**
  * Sends kesherd's answer of a read route, when it gives one. Call it only after the route's own checks.
  *
+ * It says so with a boolean, never with the reply: a sent reply is a thenable, so awaiting it gives undefined.
+ *
  * @param read - How to ask (none: never).
  * @param url - The request's path and query.
  * @param reply - The request's reply.
- * @returns The sent reply, or undefined when the route must answer itself.
+ * @returns True when the reply is sent; false when the route must answer itself.
  */
-export async function sendFromKesherd(read: KesherdRead | undefined, url: string, reply: FastifyReply): Promise<FastifyReply | undefined> {
+export async function sendFromKesherd(read: KesherdRead | undefined, url: string, reply: FastifyReply): Promise<boolean> {
   const text = await read?.(url);
-  return text === undefined ? undefined : reply.type("application/json; charset=utf-8").send(text);
+  if (text === undefined) return false;
+  reply.type("application/json; charset=utf-8").send(text);
+  return true;
+}
+
+/**
+ * A route's answer: kesherd's when it was sent, else the route's own.
+ *
+ * @param handled - What {@link sendFromKesherd} or a {@link KesherdSend} said.
+ * @param reply - The request's reply.
+ * @param own - The route's own work; not run when kesherd answered.
+ * @returns What the route returns.
+ */
+export async function kesherdOr<T>(handled: Promise<boolean>, reply: FastifyReply, own: () => T): Promise<FastifyReply | Awaited<T>> {
+  return (await handled) ? reply : await own();
 }
 
 /** Asks kesherd; a 200 with its body still to be read, else undefined. `done` ends the time limit. */
@@ -147,8 +163,8 @@ const options = (s: KesherdServices): KesherdPortOptions => ({ enabled: true, ta
 /** For a store kesherd can own (owned-file.ts): where kesherd is, asked at each write; undefined while it is off. */
 export const kesherdStoreSource = (s: KesherdServices): (() => KesherdPortOptions | undefined) => () => (s.config?.kesherd?.enabled === true ? options(s) : undefined);
 
-/** Sends a route's bytes from kesherd, when it gives them; undefined when the route must answer itself. */
-export type KesherdSend = (url: string, reply: FastifyReply, headers?: Record<string, string>, timeoutMs?: number) => Promise<FastifyReply | undefined>;
+/** Sends a route's bytes from kesherd, when it gives them; false when the route must answer itself. */
+export type KesherdSend = (url: string, reply: FastifyReply, headers?: Record<string, string>, timeoutMs?: number) => Promise<boolean>;
 
 /**
  * {@link askKesherdBytes} with the app's own settings, sent as the request's answer. Call it only after the route's own
@@ -159,11 +175,12 @@ export type KesherdSend = (url: string, reply: FastifyReply, headers?: Record<st
  */
 export function kesherdSender(s: KesherdServices): KesherdSend {
   return async (url, reply, headers, timeoutMs) => {
-    if (s.config?.kesherd?.enabled !== true) return undefined;
+    if (s.config?.kesherd?.enabled !== true) return false;
     const a = await askKesherdBytes(url, s.paths.root, { ...options(s), ...(timeoutMs ? { timeoutMs } : {}) }, headers);
-    if (!a) return undefined;
+    if (!a) return false;
     if (a.disposition) reply.header("content-disposition", a.disposition);
-    return reply.header("content-type", a.type).header("content-length", a.length).send(a.body);
+    reply.header("content-type", a.type).header("content-length", a.length).send(a.body);
+    return true;
   };
 }
 

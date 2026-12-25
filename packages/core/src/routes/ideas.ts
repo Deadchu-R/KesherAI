@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { Ideas } from "../ideas.js";
 import { IdeaAudio, type AudioPolicy } from "../ideas-audio.js";
 import { modelTurnFor } from "../model-turn.js";
-import { askKesherdFor, kesherdStoreSource, sendFromKesherd } from "../kesherd-port.js";
+import { askKesherdFor, kesherdStoreSource, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 import type { IdeaSession } from "@kesher/shared";
 import { toWav, transcribeWith } from "../speech-tools.js";
 import { ensureFfmpeg } from "../ffmpeg.js";
@@ -101,7 +101,7 @@ export async function ideasRoutes(app: FastifyInstance, s: KesherServices): Prom
 
   /** How long recordings are kept for "Transcribe again": `{ keepAudio, keepAudioDays, audioCapGb }`. */
   const audioSettings = () => ({ keepAudio: s.config.ideas.keepAudio, keepAudioDays: s.config.ideas.keepAudioDays, audioCapGb: s.config.ideas.audioCapGb });
-  app.get("/api/ideas/audio-settings", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/ideas/audio-settings", reply)) ?? audioSettings());
+  app.get("/api/ideas/audio-settings", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/ideas/audio-settings", reply), reply, () => audioSettings()));
   app.put<{ Body: { keepAudio?: unknown; keepAudioDays?: unknown; audioCapGb?: unknown } }>("/api/ideas/audio-settings", async (req, reply) => {
     const b = req.body ?? {};
     if (b.keepAudio !== undefined && b.keepAudio !== "days" && b.keepAudio !== "forever" && b.keepAudio !== "off") return reply.code(400).send({ error: "Keep recordings: days, forever or off." });

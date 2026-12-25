@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { findPlaces, findPlacesInImage, type FindPlacesDeps, type PlaceVision } from "../travel/find-places.js";
 import { PLACES_MAX, cleanPlace, type PlaceInput, type SavedPlaces } from "../travel/places.js";
-import { sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
+import { kesherdOr, sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
 
 /**
  * The saved places (travel/places.ts): `GET /api/travel/places`, `POST` `{ places: [...] }`, `PATCH` and `DELETE`
@@ -33,7 +33,7 @@ export function travelPlacesRoutes(app: FastifyInstance, places: SavedPlaces, fi
     return findPlaces(text, finder, stop.signal);
   });
 
-  app.get("/api/travel/places", async (_req, reply) => (await sendFromKesherd(read, "/api/travel/places", reply)) ?? { places: await places.all(), max: PLACES_MAX });
+  app.get("/api/travel/places", async (_req, reply) => kesherdOr(sendFromKesherd(read, "/api/travel/places", reply), reply, async () => ({ places: await places.all(), max: PLACES_MAX })));
 
   app.post<{ Body: { places?: unknown } | null }>("/api/travel/places", async (req, reply) => {
     const raw = req.body?.places;

@@ -23,8 +23,7 @@ export async function civitaiRoutes(app: FastifyInstance, s: KesherServices): Pr
   const fromKesherd = kesherdSender(s);
 
   app.get<{ Querystring: { q?: string; nsfw?: string; base?: string } }>("/api/civitai/loras", async (req, reply) => {
-    const moved = await sendFromKesherd(search, req.url, reply);
-    if (moved) return moved;
+    if (await sendFromKesherd(search, req.url, reply)) return reply;
     try {
       return { loras: await searchLoras(String(req.query.q ?? ""), { nsfw: req.query.nsfw === "1", ...(req.query.base ? { baseModel: String(req.query.base).slice(0, 40) } : {}), ...(token() ? { token: token()! } : {}) }, AbortSignal.timeout(25_000)) };
     } catch (err) {
@@ -42,8 +41,7 @@ export async function civitaiRoutes(app: FastifyInstance, s: KesherServices): Pr
     }
     if (url.protocol !== "https:" || url.hostname !== "image.civitai.com") return reply.code(400).send({ error: "Only CivitAI's pictures." });
     reply.header("cache-control", "max-age=86400");
-    const moved = await fromKesherd(req.url, reply, undefined, 20_000);
-    if (moved) return moved;
+    if (await fromKesherd(req.url, reply, undefined, 20_000)) return reply;
     reply.removeHeader("cache-control");
     // A small preview is enough: CivitAI resizes on its side when asked for a width.
     const small = url.href.replace(/\/(original=true|width=\d+)\//, "/width=320/");

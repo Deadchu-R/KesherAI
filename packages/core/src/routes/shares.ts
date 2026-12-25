@@ -3,7 +3,7 @@
  * link reads the page at /s/<token> (outside /api, so it needs no other key: the token is the key).
  */
 import type { FastifyInstance } from "fastify";
-import { sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
+import { kesherdOr, sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
 import { sharePage, SHARE_HEADERS, snapshotOf, type ChatEvent, type ShareStore } from "../shares.js";
 
 /**
@@ -15,11 +15,10 @@ import { sharePage, SHARE_HEADERS, snapshotOf, type ChatEvent, type ShareStore }
  * @param kesherd - With it, kesherd reads `shares.json` when it is on and answers (kesherd-port.ts).
  */
 export async function shareRoutes(app: FastifyInstance, store: ShareStore, readChat: (convId: string) => Promise<{ title: string; events: readonly ChatEvent[] } | undefined>, kesherd?: KesherdRead): Promise<void> {
-  app.get("/api/shares", async (req, reply) => (await sendFromKesherd(kesherd, req.url, reply)) ?? { shares: (await store.list()).map(({ token, ...s }) => ({ ...s, path: `/s/${token}` })) });
+  app.get("/api/shares", async (req, reply) => kesherdOr(sendFromKesherd(kesherd, req.url, reply), reply, async () => ({ shares: (await store.list()).map(({ token, ...s }) => ({ ...s, path: `/s/${token}` })) })));
 
   app.get<{ Params: { id: string } }>("/api/conversations/:id/share", async (req, reply) => {
-    const read = await sendFromKesherd(kesherd, req.url, reply);
-    if (read) return read;
+    if (await sendFromKesherd(kesherd, req.url, reply)) return reply;
     const s = await store.ofChat(req.params.id);
     if (!s) return { share: null };
     const { token, ...rest } = s;

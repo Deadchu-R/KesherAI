@@ -5,7 +5,7 @@ import { dirname, join, relative, sep } from "node:path";
 import { findGameProjects } from "../game-projects.js";
 import { JobQueue, withBusy } from "../busy.js";
 import type { UnrealBridge } from "../unreal-bridge.js";
-import { sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
+import { kesherdOr, sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
 
 /**
  * An Unreal level without Unreal (SceneStandIn board): its levels, a level's actors and its meshes' shapes for the 3D
@@ -128,7 +128,7 @@ export async function unrealLevelRoutes(app: FastifyInstance, b: UnrealBridge, k
       return { levels: scan.levels, fromDisk: true, assets: scan.assets, ...(note ? { note } : {}) };
     };
     // kesherd reads the same files when it is on, after the check of the project above.
-    if (pf && dir && !hasPlugin(dir)) return (await sendFromKesherd(kesherd, `/api/unreal/levels?project=${encodeURIComponent(dir)}`, reply)) ?? withSizes(await fromFiles(), dir);
+    if (pf && dir && !hasPlugin(dir)) return await kesherdOr(sendFromKesherd(kesherd, `/api/unreal/levels?project=${encodeURIComponent(dir)}`, reply), reply, async () => withSizes(await fromFiles(), dir));
     try {
       const r = await b.standIn<{ levels: string[] }>("levels", "", pf);
       if (!r.levels?.length && dir) {

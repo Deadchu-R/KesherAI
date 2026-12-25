@@ -1,5 +1,5 @@
 import { cleanSteps } from "../steps-tool.js";
-import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
+import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 import { mkdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve, sep } from "node:path";
@@ -114,7 +114,7 @@ export async function selfWorkRoutes(app: FastifyInstance, s: KesherServices): P
   });
 
   // Where self-work makes its copies (e.g. a big second drive). Only from this computer.
-  app.get("/api/self-work/folder", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/self-work/folder", reply)) ?? { folder: s.config.selfWorkDir ?? null });
+  app.get("/api/self-work/folder", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/self-work/folder", reply), reply, () => ({ folder: s.config.selfWorkDir ?? null })));
   app.put<{ Body: { folder?: string | null } }>("/api/self-work/folder", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Choose the folder on the computer that runs KesherAI." });
     const f = req.body?.folder;

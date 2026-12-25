@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { sendFromKesherd, type KesherdRead, type KesherdSend } from "../kesherd-port.js";
+import { kesherdOr, sendFromKesherd, type KesherdRead, type KesherdSend } from "../kesherd-port.js";
 import type { GameCheckpoints } from "../game-checkpoints.js";
 import { createReadStream, existsSync } from "node:fs";
 import { mkdir, open, readdir, readFile, realpath, stat, writeFile } from "node:fs/promises";
@@ -500,7 +500,7 @@ export async function queueUnityMoves(project: unknown, scene: unknown, moves: u
 export async function unitySceneRoutes(app: FastifyInstance, checkpoints?: GameCheckpoints, kesherd?: KesherdRead, kesherdFile?: KesherdSend, kesherdScene?: KesherdRead): Promise<void> {
   app.get<{ Querystring: { project?: string } }>("/api/unity/scenes", async (req, reply) => {
     try {
-      return (await sendFromKesherd(kesherd, req.url, reply)) ?? (await unitySceneList(req.query.project));
+      return await kesherdOr(sendFromKesherd(kesherd, req.url, reply), reply, async () => (await unitySceneList(req.query.project)));
     } catch (e) {
       const f = fail(e);
       return reply.code(f.code).send({ error: f.error });
@@ -509,7 +509,7 @@ export async function unitySceneRoutes(app: FastifyInstance, checkpoints?: GameC
 
   app.get<{ Querystring: { project?: string; scene?: string } }>("/api/unity/scene", async (req, reply) => {
     try {
-      return (await sendFromKesherd(kesherdScene, req.url, reply)) ?? (await unitySceneOf(req.query.project, req.query.scene));
+      return await kesherdOr(sendFromKesherd(kesherdScene, req.url, reply), reply, async () => (await unitySceneOf(req.query.project, req.query.scene)));
     } catch (e) {
       const f = fail(e);
       return reply.code(f.code).send({ error: f.error });
