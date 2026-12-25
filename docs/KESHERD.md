@@ -170,8 +170,13 @@ ahead/behind, changed files with their line counts, origin and the last commit.
   `.gitattributes` are still counted by git. Measured on Linux (22.12, 300 files; time of one read, and the longest
   stall of the app's event loop): no new files, 24 ms and 26 ms, no difference; 20 new files, 119 ms (100 ms stall)
   against 25 ms (5 ms); 200 new files, 864 ms (925 ms) against 36 ms (6 ms).
-- **Only the panel's read.** A diff of one file, the commit message, the pull request text, and the check before a new
-  file's diff (`git diff --no-index` reads any path) still ask git in TypeScript and never rely on kesherd.
+- **Diff and branches too** (K93, 25.12; `/v1/git-diff`, `/v1/git-branches`, `git_reads.rs`): the panel's diff of tracked
+  files and its branch list, through `gitDiffFast` and `gitBranchesFast`, with the same git arguments, for a plain
+  repository only; any git failure is the app's to answer. Identity test: `kesherd-git.test.ts` (with `KESHERD_BIN`).
+  The gain is small (git was already a child process).
+- **Still in TypeScript:** a new file's diff and the check before it (`git diff --no-index` reads any path), the commit
+  message, review and pull request texts (model turn), and every git write (a fallback after half a commit or push could
+  do it twice).
 - **Read-only:** no optional locks (so, unlike the TypeScript's `status`, it does not write the refreshed index) and
   no fsmonitor. It answers file names and counts, never file contents.
 
@@ -516,6 +521,21 @@ not used by the app), outside helpers, computer control, control tasks, autonomy
 live session or from state the app writes. Moving a route would need the state too, which is a whole-owner move (D2),
 not a route.
 
+### Moving the live-chat owner (stage 4: K36-K39, K44-K48; design, not built)
+Today the app's `Library` and `ConversationManager` hold summaries, open sessions, events, approvals and rooms. They
+move as one owner; a route-by-route copy would make two writers.
+- **The core's traits** (the core depends on these, never on a tool): `ChatStore` (summaries, events, append, undo),
+  `ModelTurn` and `ToolRunner` (both exist, `agent::api`), `Approver` (ask, answer), `EventSink` (exists), `Clock`.
+- **`ChatOwner`** (one module): the open sessions, one queue of commands for each chat, the only caller of `ChatStore`'s
+  writes. Sharing, locks, rooms, guests, coach and helpers are separate modules that read it through a small `ChatView`.
+- **The app's side:** `ToolRunner` and `Approver` answer over `/v1/turns`' ask-and-answer, so tools and permissions stay
+  in TypeScript until stage 6b; TypeScript registry and prompts feed `ModelTurn` the same way.
+- **Order:** 1. `ChatStore` over today's files, both sides replayed on one folder. 2. `ChatOwner` owns writes and the
+  summaries; the app's `Library` becomes its client. 3. sessions and turns (built loop, `turns/`). 4. side reports,
+  shares, rooms and guests (guest routes get their own security review). 5. the OpenAI/Anthropic API (K48).
+- **Switch:** one setting for the whole owner, chosen at start and never mid-run; step 2 has no per-request fallback
+  (two writers), so an error stops the write and the setting goes back on the next start.
+
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
 answers on anything but a 200. What only the app knows goes in the request (D4). Identity test:
@@ -801,7 +821,7 @@ Hours are the open hours of the table below (audit of 23-24.12, agent-hours; row
 | 1 | Base (launcher, CI, checks) | mostly built | - | - |
 | 2 | Reads and searches | mostly built | - | - |
 | 3 | Saves and settings | mostly built | - | - |
-| 4 | Chats | next | K24, K36-K41, K44-K48, K93 | 50.5 |
+| 4 | Chats | K24 built, K93's reads moved; the rest waits for the live-chat owner | K24, K36-K41, K44-K48, K93 | 50.5 |
 | 5 | Task inbox | after the K10 Windows hang is explained | K10, K90, K97-K99, K104 | 23.5 |
 | 6 | Engines and programs | open | K20, K42, K61-K68, K70-K73, K75-K78, K101, K129, K131, K136, K137, K139, K141 | 75.5 |
 | 6b | Tools out of the core: shared base crate, core traits, tools in their own crate (S.O.L.I.D; Roee 25.12: after stage 6) | after stage 6 | - | 12-20 (rough) |
@@ -1017,7 +1037,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K21 | Engines | supervision of the local model servers with the launcher (built) | M | 6 | Claude | K29 |
 | K22 | Hub links | list the new crates the port needs (TLS, crypto, randomness, zip, images, WebSocket client) (built) | S | 2 | Claude | - |
 | K23 | Hub links | hub client framing and end-to-end encryption (waits for crates) | M | 6 | Claude | K22, K3 |
-| K24 | Hub links | provider streaming over HTTPS (keys stay protected) (waits for crates) | M | 6 | Claude | K22, K33 |
+| K24 | Hub links | provider streaming over HTTPS (keys stay protected) (built: providers/transport.rs, used by cloud turns; home-network servers and the hub connection stay in the app) | M | 6 | Claude | K22, K33 |
 | K25 | Server | the next measured hot spot (read-only search and scan) into kesherd (built) | M | 5 | Claude | - |
 | K26 | Other crates | tests and clippy hardening of disk-scan, the Companion tray and remote capture (built) | M | 4 | Claude | - |
 | K27 | Other crates | review the disk scanner's unsafe Windows calls and MFT parsing of bad input (built: reviewed 23.12; the calls in `win.rs` and the record, run, boot sector and journal parsing; no defect found) | S | 3 | Claude | K26 |
@@ -1146,7 +1166,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K90 | companion, MCP client, connector tool and schedule routes (part built: the pipeline reads, a closed run's transcript) | S | 3 | Claude | port/companion.rs | routes/companion.ts, routes/mcp.ts, routes/connector-tools.ts, routes/schedules.ts, routes/pipelines.ts, routes/runs.ts, routes/resume.ts | HTTP replay: status, body, files | K30 |
 | K91 | MCP server routes | M | 4 | Claude | port/mcp_server.rs | routes/mcp-server.ts; claude-extension.ts (zip part stays), mcp-travel-tools.ts | same JSON-RPC lines and tool list | K30 |
 | K92 | extension and plugin routes (zip and HTTPS stay in TypeScript) (part built: project facts, plugin development folders and a plugin page's saved value; left: lists from the plugin and extension registries, checkpoint sizes (running state)) | M | 4 | Claude | port/extensions.rs | routes/extensions.ts, routes/plugins.ts, routes/checkpoints.ts, routes/project-facts.ts; claude-import.ts, claude-settings-hooks.ts | HTTP replay: status, body, files | K30 |
-| K93 | git panel and code review routes (rest of what /v1/git-state does not cover) (part built: git's steps and the texts; the routes need the model turn and the chat's folder) | M | 4 | Claude | port/git.rs | routes/git.ts; code-review.ts | HTTP replay with a fake program: argv, env, stdin, answer on a made-up repository | K30 |
+| K93 | git panel and code review routes (rest of what /v1/git-state does not cover) (part built: git's steps and the texts; the state, tracked diff and branches reads; the rest needs the model turn or writes) | M | 4 | Claude | port/git.rs | routes/git.ts; code-review.ts | HTTP replay with a fake program: argv, env, stdin, answer on a made-up repository | K30 |
 | K94 | GitHub, Google and OneDrive routes (HTTPS) (waits for a crate) | M | 4 | Claude | port/github.rs | routes/github.ts, routes/google.ts, routes/onedrive.ts | HTTP replay: status and body against a recorded server | K30 |
 | K95 | Telegram, hub, free cloud, Gemini and Claude usage routes (HTTPS) (waits for a crate) | S | 3 | Claude | port/telegram.rs | routes/telegram.ts, routes/hub.ts, routes/free-cloud.ts, routes/gemini-reader.ts, routes/gemini-batch.ts, routes/claude-usage.ts, routes/tor.ts; hub-check.ts | HTTP replay: status and body against a recorded server | K30 |
 | K96 | travel, Stremio, Civitai and web search check routes (HTTPS) (waits for a crate) | S | 3 | GhostCLI/Codex | port/travel.rs | routes/travel.ts, routes/travel-page.ts, routes/travel-saved.ts, routes/stremio.ts, routes/civitai.ts, routes/web-search-check.ts; civitai.ts | HTTP replay: status and body against a recorded server | K30 |

@@ -67,6 +67,22 @@
       "response": { "status": "string", "numstat": "string", "remote": "string", "head": "string", "untracked": [{ "path": "string", "added": "number" }] }
     },
     {
+      "id": "git-diff",
+      "method": "GET",
+      "path": "/v1/git-diff",
+      "doc": "The Changes panel's diff against HEAD, of everything or of one tracked path; read-only. repo is a full path. diff is git's output, cut at 400 Ki characters (cut says so). 404 when the app should ask git itself.",
+      "query": { "repo": "string", "path": "string" },
+      "response": { "diff": "string", "cut": "boolean" }
+    },
+    {
+      "id": "git-branches",
+      "method": "GET",
+      "path": "/v1/git-branches",
+      "doc": "What the branch list reads from git; read-only. repo is a full path. current is the branch's name (empty when detached) and refs the full ref names, newest first, both as git printed them. 404 when the app should ask git itself.",
+      "query": { "repo": "string" },
+      "response": { "current": "string", "refs": "string" }
+    },
+    {
       "id": "code-search",
       "method": "GET",
       "path": "/v1/code-search",

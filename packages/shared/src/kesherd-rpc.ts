@@ -110,6 +110,36 @@ export interface KesherdGitState {
   untracked: Array<{ path: string; added: number }>;
 }
 
+/** The query string of `GET /v1/git-diff`. */
+export interface KesherdGitDiffQuery {
+  repo: string;
+  path: string;
+}
+
+/**
+ * `GET /v1/git-diff`. The Changes panel's diff against HEAD, of everything or of one tracked path; read-only. repo is
+ * a full path. diff is git's output, cut at 400 Ki characters (cut says so). 404 when the app should ask git itself.
+ */
+export interface KesherdGitDiff {
+  diff: string;
+  cut: boolean;
+}
+
+/** The query string of `GET /v1/git-branches`. */
+export interface KesherdGitBranchesQuery {
+  repo: string;
+}
+
+/**
+ * `GET /v1/git-branches`. What the branch list reads from git; read-only. repo is a full path. current is the branch's
+ * name (empty when detached) and refs the full ref names, newest first, both as git printed them. 404 when the app
+ * should ask git itself.
+ */
+export interface KesherdGitBranches {
+  current: string;
+  refs: string;
+}
+
 /** The query string of `GET /v1/code-search`. */
 export interface KesherdCodeSearchQuery {
   root: string;
@@ -546,6 +576,8 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "folder-search", method: "GET", path: "/v1/folder-search", query: { root: "string", text: "string", limit: "number" }, response: { hits: [{ path: "string", line: "number", text: "string" }] } },
   { id: "worktrees", method: "GET", path: "/v1/worktrees", query: { repo: "string", roots: "string" }, response: { worktrees: [{ path: "string", head: "string", branch: "string", locked: "boolean", gone: "boolean", changed: "number" }] } },
   { id: "git-state", method: "GET", path: "/v1/git-state", query: { repo: "string" }, response: { status: "string", numstat: "string", remote: "string", head: "string", untracked: [{ path: "string", added: "number" }] } },
+  { id: "git-diff", method: "GET", path: "/v1/git-diff", query: { repo: "string", path: "string" }, response: { diff: "string", cut: "boolean" } },
+  { id: "git-branches", method: "GET", path: "/v1/git-branches", query: { repo: "string" }, response: { current: "string", refs: "string" } },
   { id: "code-search", method: "GET", path: "/v1/code-search", query: { root: "string", pattern: "string", glob: "string", prefix: "string", limit: "number" }, response: { hits: [{ path: "string", line: "number", text: "string" }] } },
   { id: "code-intel", method: "GET", path: "/v1/code-intel", query: { tool: "string", root: "string", under: "string", query: "string" }, response: { output: "string" } },
   { id: "sessions-usage", method: "GET", path: "/v1/sessions-usage", query: { dir: "string", since: "number" }, response: { capped: "boolean", sessions: [{ project: "string", tokens: "number", cacheRead: "number", entrypoint: "string", cwd: "string" }] } },
@@ -640,6 +672,26 @@ export function isKesherdWorktrees(v: unknown): v is KesherdWorktrees {
  */
 export function isKesherdGitState(v: unknown): v is KesherdGitState {
   return hasShape(v, { status: "string", numstat: "string", remote: "string", head: "string", untracked: [{ path: "string", added: "number" }] });
+}
+
+/**
+ * Whether a parsed `GET /v1/git-diff` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdGitDiff(v: unknown): v is KesherdGitDiff {
+  return hasShape(v, { diff: "string", cut: "boolean" });
+}
+
+/**
+ * Whether a parsed `GET /v1/git-branches` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdGitBranches(v: unknown): v is KesherdGitBranches {
+  return hasShape(v, { current: "string", refs: "string" });
 }
 
 /**

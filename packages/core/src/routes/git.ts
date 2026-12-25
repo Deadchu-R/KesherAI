@@ -1,8 +1,8 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
-import { cleanMessage, commitPrompt, git, gitBranches, gitCommit, gitDiff, gitPull, gitPush, gitState, gitSwitch, recentMessages } from "../git-panel.js";
-import { gitStateFast } from "../kesherd-git.js";
+import { cleanMessage, commitPrompt, git, gitCommit, gitDiff, gitPull, gitPush, gitState, gitSwitch, recentMessages } from "../git-panel.js";
+import { gitBranchesFast, gitDiffFast, gitStateFast } from "../kesherd-git.js";
 import { kesherdTarget } from "../kesherd-probe.js";
 import { compareUrl, GitHubApi, parsePrText, prPrompt } from "../github-pr.js";
 import { parseReview, reviewPrompt } from "../code-review.js";
@@ -40,12 +40,13 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
     }
   };
 
+  const kesherd = () => ({ enabled: s.config.kesherd.enabled === true, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) });
+
   app.get<{ Params: { id: string } }>("/api/conversations/:id/git", async (req, reply) => {
     const r = await repoOf(req.params.id, reply);
     if (!r) return;
     // Polled by the panel, so done by kesherd when it is on. The write steps below ask git themselves.
-    const kesherd = { enabled: s.config.kesherd.enabled === true, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) };
-    return gitStateFast(r.repo, kesherd);
+    return gitStateFast(r.repo, kesherd());
   });
 
   app.get<{ Params: { id: string }; Querystring: { path?: string; untracked?: string } }>("/api/conversations/:id/git/diff", async (req, reply) => {
@@ -59,7 +60,7 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
       if (!state.files.some((f) => f.state === "?" && f.path === path)) return reply.code(400).send({ error: "That is not a new file in this project." });
       return gitDiff(r.repo, path, true);
     }
-    return gitDiff(r.repo, path || undefined);
+    return gitDiffFast(r.repo, path || undefined, kesherd());
   });
 
   app.post<{ Params: { id: string }; Body: { model?: string } }>("/api/conversations/:id/git/message", async (req, reply) => {
@@ -105,7 +106,7 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
 
   app.get<{ Params: { id: string } }>("/api/conversations/:id/git/branches", async (req, reply) => {
     const r = await repoOf(req.params.id, reply);
-    return r ? gitBranches(r.repo) : undefined;
+    return r ? gitBranchesFast(r.repo, kesherd()) : undefined;
   });
 
   app.post<{ Params: { id: string }; Body: { name?: string; create?: boolean } }>("/api/conversations/:id/git/switch", async (req, reply) => {
