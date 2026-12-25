@@ -89,3 +89,17 @@ test("a file that claims billions of corners through a zero stride is refused, n
   assert.ok("error" in res);
   assert.match((res as { error: string }).error, /unusable stride|Nothing to change/);
 });
+
+test("edges creased in the 3D editor stay sharp, and their halves are saved for the editor", () => {
+  const read = glb.readGlb(cubeGlb())!;
+  const json = read.json as unknown as { nodes: Array<{ extras?: { kesherCreases?: { keys: string[]; n: number; idx: number } } }> };
+  json.nodes[0]!.extras = { kesherCreases: { keys: ["0|1"], n: 8, idx: 36 } };
+  const creased = subdivideGlb(sub, glb, new Uint8Array(glb.writeGlb(read.json, read.bin)), 1);
+  const plain = subdivideGlb(sub, glb, cubeGlb(), 1);
+  assert.ok(!("error" in creased) && !("error" in plain));
+  if ("error" in creased || "error" in plain) return;
+  assert.notDeepEqual(creased.bytes, plain.bytes);
+  const kept = (glb.readGlb(creased.bytes)!.json as unknown as typeof json).nodes[0]!.extras!.kesherCreases!;
+  assert.equal(kept.keys.length, 2);
+  assert.equal(kept.idx, 144);
+});
