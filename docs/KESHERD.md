@@ -552,6 +552,16 @@ the whole file, so they are `ChatOwner`'s (step 2), over `save`.
 write: stamp `updatedAt` (`Clock`), copy to the sync folder, tell the listeners (Drive upload), and move chats out of a
 deleted project. Proposed: the first two in `ChatOwner`, the last two stay in the app, fed by `EventSink`.
 
+**K39 (25.12): built as a library; no route is mounted, so the app answers all of it.** `port/library_history_ops.rs`
+(undo, run diff and undo, checkpoint restore, branch, context, compact, goal, access) over an `OpenChat` trait, with
+`agent::undo` and `ChatStore`; `chat_export.rs` is the Markdown and HTML export. Identity: the app's own route handlers
+write `tests/fixtures/library-history.jsonl` (`tools/identity/fixtures/library-history.ts`), replayed by
+`library_history_ops_tests.rs`. **Waits for `ChatOwner` (step 2):** an `OpenChat` over its session (one command at a
+time per chat) with the session's `Changes`; the routes, each with its `guard::RULES` line (`access` for this computer
+only); what only the app knows in them (game and folder checkpoint stores, `checkpointFolders`, the guest marking, the
+date as this computer writes it, the export's headers, the `preCompact` hook, sending a branch's or goal's message).
+The goal's own check after each stop (`checkGoal`) is a model turn and is not built.
+
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
 answers on anything but a 200. What only the app knows goes in the request (D4). Identity test:
