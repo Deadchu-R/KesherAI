@@ -62,7 +62,11 @@ export async function journalRoutes(app: FastifyInstance, s: KesherServices): Pr
   // Meetings: the app records the call (microphone + the call's sound), sends each half-minute piece to
   // /api/speech/transcribe, and adds the text here; at the end the model writes it up.
   app.post<{ Body: { title?: string } }>("/api/journal/meetings", opts, async (req) => s.journal.startMeeting(String(req.body?.title ?? "")));
-  app.get<{ Params: { day: string } }>("/api/journal/meetings/:day", opts, async (req) => s.journal.meetings(req.params.day));
+  app.get<{ Params: { day: string } }>("/api/journal/meetings/:day", opts, async (req, reply) => {
+    const { day } = req.params;
+    const found = /^\d{4}-\d{2}-\d{2}$/.test(day) ? await askKesherdFor(`/api/journal/meetings/${day}`, s) : undefined;
+    return found === undefined ? s.journal.meetings(day) : reply.type("application/json; charset=utf-8").send(found);
+  });
   app.post<{ Params: { day: string; id: string }; Body: { t?: number; text?: string; who?: string } }>("/api/journal/meetings/:day/:id/segment", opts, async (req, reply) => {
     try {
       const who = req.body?.who === "me" || req.body?.who === "others" ? req.body.who : undefined;
@@ -164,7 +168,10 @@ export async function journalRoutes(app: FastifyInstance, s: KesherServices): Pr
     return { ok: true };
   });
 
-  app.get("/api/journal/actions", opts, async () => s.journal.openActions());
+  app.get("/api/journal/actions", opts, async (_req, reply) => {
+    const found = await askKesherdFor("/api/journal/actions", s);
+    return found === undefined ? s.journal.openActions() : reply.type("application/json; charset=utf-8").send(found);
+  });
   app.patch<{ Params: { day: string; id: string }; Body: { state: ActionItem["state"] } }>("/api/journal/actions/:day/:id", opts, async (req, reply) => {
     if (!["open", "done", "dismissed"].includes(req.body?.state)) return reply.code(400).send({ error: "state must be open, done or dismissed" });
     return s.journal.setAction(req.params.day, req.params.id, req.body.state);
