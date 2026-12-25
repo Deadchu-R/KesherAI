@@ -53,6 +53,17 @@ function laid(current: unknown, patch: unknown, allowed: Allowed): unknown {
   return out;
 }
 
+/** A plain object (a settings section), not a list or a value. */
+const isSection = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** Puts a changed setting in place. A section stays the same object, as when the app changes it: parts of the app hold it (`Devices` holds `remote`). */
+function replace(config: KesherConfig, key: keyof KesherConfig, value: unknown): void {
+  const now: unknown = config[key];
+  if (!isSection(now) || !isSection(value)) return void Object.assign(config, { [key]: value });
+  for (const field of Object.keys(now)) if (!Object.hasOwn(value, field)) delete now[field];
+  Object.assign(now, value);
+}
+
 /**
  * A change that merges with what is there, made through kesherd's patch (design D3, docs/KESHERD.md). The patch holds
  * only what the request asked for; it is laid over the settings as they are when the answer arrives, so nothing removed
@@ -78,7 +89,7 @@ export async function changeFromKesherd(path: string, body: unknown, allowed: { 
       next[key] = laid(s.config[key as keyof KesherConfig], value, may);
       if (!KesherConfigSchema.shape[key as keyof typeof KesherConfigSchema.shape].safeParse(next[key]).success) return false;
     }
-    Object.assign(s.config, next);
+    for (const [key, value] of Object.entries(next)) replace(s.config, key as keyof KesherConfig, value);
     return true;
   } catch {
     return false;

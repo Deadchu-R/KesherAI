@@ -12,6 +12,7 @@ import { branding } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
 import { speechTools } from "../speech-tools.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /**
  * KesherAI as an MCP server, so other AI apps (Claude Code, Claude Desktop,
@@ -296,8 +297,10 @@ export async function mcpServerRoutes(app: FastifyInstance, s: KesherServices): 
   });
   app.put<{ Body: { enabled?: boolean; allowApprovals?: boolean } }>("/api/mcp-server", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Only on this computer." });
-    if (typeof req.body?.enabled === "boolean") s.config.mcpServer.enabled = req.body.enabled;
-    if (typeof req.body?.allowApprovals === "boolean") s.config.mcpServer.allowApprovals = req.body.allowApprovals;
+    if (!(await changeFromKesherd("/api/mcp-server", req.body, { mcpServer: { enabled: true, allowApprovals: true } }, s))) {
+      if (typeof req.body?.enabled === "boolean") s.config.mcpServer.enabled = req.body.enabled;
+      if (typeof req.body?.allowApprovals === "boolean") s.config.mcpServer.allowApprovals = req.body.allowApprovals;
+    }
     await s.saveConfig();
     return { enabled: s.config.mcpServer.enabled, allowApprovals: s.config.mcpServer.allowApprovals };
   });

@@ -15,6 +15,7 @@ import { checkLook, exportArgs, progressOf } from "../media-export.js";
 import { ENCODER_SETTINGS, encoderArgs, EncoderPicker, encodeWithFallback, type EncoderSetting, type VideoEncoder } from "../video-encoder.js";
 import { prepareInKesherd } from "../kesherd-media-prep.js";
 import { ffmpegExec, ffmpegRunner, isPrepId, mediaKey, parseByteRange, prepare, readDone, type PrepRunner, type PrepStatus } from "../media-prep.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /** Tests put a fake FFmpeg (and a fake encoder picker) here; nothing else touches it. With a fake runner and no picker, x264 is used. */
 export const media: { runner?: PrepRunner; picker?: EncoderPicker } = {};
@@ -108,7 +109,7 @@ export async function mediaPrepRoutes(app: FastifyInstance, s: KesherServices): 
   app.put<{ Body: { encoder?: string } }>("/api/media/encoders", async (req, reply) => {
     const want = req.body?.encoder as EncoderSetting;
     if (!ENCODER_SETTINGS.includes(want)) return reply.code(400).send({ error: "Unknown encoder." });
-    s.config.videoEncoder = want;
+    if (!(await changeFromKesherd("/api/media/encoders", req.body, { videoEncoder: true }, s))) s.config.videoEncoder = want;
     await s.saveConfig();
     const p = media.picker ?? ((await findFfmpeg(s.paths.engines)) ? await pickerOf().catch(() => undefined) : undefined);
     return p ? p.report(want) : { setting: want, tried: [], picked: "libx264" };

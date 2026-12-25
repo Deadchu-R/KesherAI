@@ -98,20 +98,26 @@ fn change_chat_bar(req: &Request<'_>) -> Option<Response> {
 
 /// A field's kind in the config's schema.
 #[derive(Clone, Copy)]
-enum Kind {
+pub(super) enum Kind {
     Bool,
     Int,
+    /// Any number.
+    Number,
+    /// An array of texts.
+    Texts,
     Text,
     OneOf(&'static [&'static str]),
     /// An object of numbers.
     Numbers,
 }
 
-fn is_kind(value: &Json, kind: Kind) -> bool {
+pub(super) fn is_kind(value: &Json, kind: Kind) -> bool {
     match kind {
         Kind::Bool => is_bool(value),
         Kind::Int => matches!(value, Json::Num(_)) && value.as_f64().is_some_and(|n| n.fract() == 0.0),
         Kind::Text => value.as_str().is_some(),
+        Kind::Number => matches!(value, Json::Num(_)),
+        Kind::Texts => matches!(value, Json::Arr(items) if items.iter().all(|i| i.as_str().is_some())),
         Kind::OneOf(all) => value.as_str().is_some_and(|s| all.contains(&s)),
         Kind::Numbers => matches!(value, Json::Obj(pairs) if pairs.iter().all(|(_, v)| is_kind(v, Kind::Int))),
     }
@@ -119,7 +125,7 @@ fn is_kind(value: &Json, kind: Kind) -> bool {
 
 /// An object with only these fields, each of its kind, and every required one (`true`) there. An unknown field could
 /// hold anything, so the whole object is declined.
-fn shaped(value: &Json, fields: &[(&str, Kind, bool)]) -> bool {
+pub(super) fn shaped(value: &Json, fields: &[(&str, Kind, bool)]) -> bool {
     let Json::Obj(pairs) = value else { return false };
     let known = pairs.iter().all(|(key, v)| fields.iter().any(|(name, kind, _)| name == key && is_kind(v, *kind)));
     known && fields.iter().all(|(name, _, required)| !required || value.get(name).is_some())
@@ -135,7 +141,7 @@ fn texts(value: Json) -> Option<Json> {
 }
 
 /// The whole file, for an answer put together from several settings. It never leaves as it is.
-fn settings(host: &dyn Host) -> Option<Json> {
+pub(super) fn settings(host: &dyn Host) -> Option<Json> {
     let all = parse_json(&host.data_dir()?.join("config.json"))?;
     matches!(all, Json::Obj(_)).then_some(all)
 }

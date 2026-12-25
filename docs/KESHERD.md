@@ -589,6 +589,23 @@ Read-only, asked only while `kesherd.enabled` is on; the app walks whatever is n
   `JSON.stringify` writes it (damaged included) declines the answer. Identity test:
   `packages/core/src/kesherd-disk-ledger.test.ts`.
 
+## Work moved into kesherd: plain settings and the saved places (25.12)
+Asked only while `kesherd.enabled` is on, after the app's own checks; the app answers on anything but a 200. A new
+setting is one line in a table. Identity test: `packages/core/src/kesherd-port-plain.test.ts` (with `KESHERD_BIN`).
+- **Reads** (`port/config_reads.rs`, named fields of `config.json`, no secret among them): the six download settings,
+  the ideas' recording settings, the user's name and form of address, privacy and the own network.
+- **Saves** (`port/config_saves.rs`, a patch from the body alone, as in D3; kesherd declines what the app would refuse,
+  ignore or clean otherwise): the download settings, the agent overlay, local API keys, coach, guests, remote devices,
+  ideas' recordings, video encoder, vision model, MCP server, user, onboarding, simple mode and the search engine.
+- **The saved places** (K96, `GET /api/travel/places`, `port/travel_places.rs`); adding and changing stay in the app.
+- A patch now changes a settings section in place. Before, `Devices` kept the old `remote` object after a patch.
+
+Left in the app: answers that hold running state (Copilot, business mode, onboarding, ComfyUI, MCP server, vision, web
+search check, API keys, the overlay); saves that carry a secret (web keys, Figma, hub relays, remote desktop's PIN) or
+that the app cleans by its own lists (privacy's never-send, own network, appearance, shortcuts, text actions, keyboard,
+phones, free cloud, helpers); saves whose truth is a store in memory (memory, journal, cooldown, task inbox settings);
+computer use, the guards, the gate and autonomy (K86); the self-work folder (it makes a folder).
+
 ## What a request may name (`guard.rs`)
 The token says who asks, not what may be read. Before a route runs, every folder or file its request names must be
 under a root that the app wrote to `<app data>/kesherd-roots.json` (`packages/core/src/kesherd-roots.ts`, rewritten
@@ -799,22 +816,22 @@ rows, about 270 agent-hours. That does not fit before Friday 25.12: most of it w
 and D3 and D5 come before the routes that need them.
 
 ### Stages (25.12, Roee asked for the category in steps)
-Hours are the open hours of the table below (audit of 23-24.12, agent-hours; rows built in part since then are not yet subtracted).
+Hours are the open hours of the table below, corrected on 25.12 for what was built since the audit of 23-24.12 (agent-hours; a row built in part is a rough estimate).
 
 | Stage | What | State | Rows | Hours left |
 |---|---|---|---|---|
-| 1 | Base (launcher, CI, checks) | mostly built | - | - |
-| 2 | Reads and searches | mostly built | - | - |
-| 3 | Saves and settings | mostly built | - | - |
-| 4 | Chats | next | K24, K36-K41, K44-K48, K93 | 50.5 |
-| 5 | Task inbox | after the K10 Windows hang is explained | K10, K90, K97-K99, K104 | 23.5 |
-| 6 | Engines and programs | open | K20, K42, K61-K68, K70-K73, K75-K78, K101, K129, K131, K136, K137, K139, K141 | 75.5 |
+| 1 | Base (launcher, CI, checks) | mostly built | - | 0 |
+| 2 | Reads and searches | mostly built | - | 0 |
+| 3 | Saves and settings | mostly built | - | 0 |
+| 4 | Chats | next | K24, K36-K41, K44-K48, K93 | 40 |
+| 5 | Task inbox | after the K10 Windows hang is explained | K10, K90, K97-K99, K104 | 22.5 |
+| 6 | Engines and programs | open | K20, K42, K61-K68, K70-K73, K75-K78, K101, K129, K131, K136, K137, K139, K141 | 63 |
 | 6b | Tools out of the core: shared base crate, core traits, tools in their own crate (S.O.L.I.D; Roee 25.12: after stage 6) | after stage 6 | - | 12-20 (rough) |
-| 7 | Computer and remote connection | open | K23, K80-K82, K84, K88, K89, K92, K94, K95 | 35 |
-| 8 | Documents and study | open | K49, K51-K54, K58-K60, K79, K96 | 21 |
+| 7 | Computer and remote connection | open | K23, K80-K82, K84, K88, K89, K92, K94, K95 | 33 |
+| 8 | Documents and study | open | K49, K51-K54, K58-K60, K79, K96 | 20 |
 | - | Stays in the app or not worth moving (not decided by Roee) | open | K43, K69, K74, K83, K85-K87, K91, K100 | 26 |
 
-K130 and K133 (1 h each) are in no stage.
+K130 and K133 (built, 0 h) are in no stage. Stages 1 to 3 have no open row of their own: the reads and plain saves still in TypeScript belong to rows of later stages. All open rows: 204.5 h, without 6b.
 
 **What would unblock the most hours** (24.12; sums of the table below; a row that waits for two things is counted
 in both, so the sums overlap). In order:
@@ -885,19 +902,19 @@ The TLS set was the only approval the port really needed.
 |---|---|---|---|
 | K10 | 3 | - | the runner stops holding its own copy ("The task inbox: reads only") |
 | K20 | 2 | - | - |
-| K23 | 6 | TLS+crypto | hub state (D5) |
-| K24 | 6 | TLS | runtime (D5) |
+| K23 | 4 | TLS+crypto | part built: the envelopes (`hub.rs`); the hub connection and body checks (D5) |
+| K24 | 1 | TLS | part built: the transport, used by kesherd's cloud turns; left: home-network servers |
 | K36 | 5 | - | settings (D3), live chats (D5) |
-| K37 | 6 | - | live chats (D5) |
-| K38 | 6 | - | running turns and approvals (D5) |
+| K37 | 5 | - | live chats (D5) |
+| K38 | 3 | - | part built: the turn loop for local, OpenAI-style and Anthropic models ("Chat turns"); the routes stay |
 | K39 | 5 | - | live chats (D5) |
 | K40 | 2.5 | - | import: live chats (D5) |
 | K41 | 0.5 | - | changes moved (D3); two reads need the running models |
 | K42 | 6 | - | the update check's release list is read through kesherd (`web-read`); jobs (D5) |
 | K43 | 2 | - (zip avoidable) | writes: one owner (D2); zip and pictures stay TS |
 | K44 | 3 | - | live rooms and locks (D5) |
-| K45 | 5 | randomness (avoidable) | guest sessions (D5) |
-| K46 | 3 | - | the coach's profile is written by kesherd; running helpers and commands (D5) |
+| K45 | 4.5 | randomness (avoidable) | guest sessions (D5) |
+| K46 | 2 | - | the coach's profile is written by kesherd; running helpers and commands (D5) |
 | K47 | 3 | TLS for cloud models | model turn (D5) |
 | K48 | 4 | TLS for cloud models | model turn (D5) |
 | K49 | 0.5 | - | built: the reads and writes of docs, sheets, decks and pages (D2); export, the writing requests and imports stay |
@@ -912,23 +929,23 @@ The TLS set was the only approval the port really needed.
 | K58 | 4 | - | one owner (D2), programs (D5) |
 | K59 | 3.5 | - | study plans' file written through kesherd; the timers' files are read by it and written by the app; live quiz and running timers in memory |
 | K60 | 2 | - | Moodle is read through the app's browser (D5), not over HTTPS by the app; settings (D3) |
-| K61 | 6 | TLS for downloads | running engines (D5) |
-| K62 | 5 | TLS for downloads | running engines (D5) |
-| K63 | 5 | TLS | running engines (D5) |
-| K64 | 6 | - | editor link and queue (D5) |
-| K65 | 4 | - | editor link, programs (D5) |
-| K66 | 6 | - | programs and install jobs (D5) |
+| K61 | 3 | TLS for downloads | part built: the engine's programs run in kesherd ("The engine's programs"); the routes stay |
+| K62 | 3 | TLS for downloads | part built: llama-bench, llama-fit-params, the model scan and calibrate runs; the routes stay |
+| K63 | 3.5 | TLS | part built: rpc-server runs in kesherd; the routes stay |
+| K64 | 5 | - | part built: engine finding and headless runs; left: editor link and queue (D5) |
+| K65 | 3 | - | part built: headless play tests; left: the editor link (D5) |
+| K66 | 5 | - | programs and install jobs (D5) |
 | K67 | 4.5 | - | running games (D5) |
-| K68 | 3.5 | - | build jobs (D5) |
+| K68 | 3 | - | build jobs (D5) |
 | K69 | 1 | - | queued moves (D2) |
 | K70 | 1.5 | - | editor link (D5): a level, its meshes, live Godot; scene writes (D2) |
 | K71 | 1.5 | - | the C# server runs in kesherd (above). Left: the plugin conversion routes, `dotnet` check and install |
 | K72 | 1.5 | - | move and delete built ("Model files"), and the own model folders' scan of the list; left: the list and folder routes (live state) |
-| K73 | 2 | - | processor and light switches moved (D3); programs (D5) |
+| K73 | 1 | - | processor and light switches moved (D3); programs (D5) |
 | K74 | 1 | - | list and transfer built ("The download list"); left: ranged Repair, a check on Windows |
 | K75 | 4 | - | install jobs (D5) |
 | K76 | 3 | - | ComfyUI jobs (D5) |
-| K77 | 3 | - (cloud STT stays TS) | voice programs (D5) |
+| K77 | 1.5 | - (cloud STT stays TS) | part built: the voice runs; left: the workers that stay running, cloud speech and translation |
 | K78 | 2.5 | - | part built: the prep is the `media-prep` run; it waits for the path check. The export render, the encoder test; vision is live state |
 | K79 | 2 | image codecs | - |
 | K101 | 1.5 | - | training jobs (D5) |
@@ -943,24 +960,17 @@ The TLS set was the only approval the port really needed.
 | K88 | 3 | randomness (avoidable) | pairing codes in memory (D5) |
 | K89 | 3 | -; push stays TS | notifier in memory (D5) |
 | K90 | 2 | - | schedules and runs (D5) |
-| K91 | 4 | - | stays with the model and tool runtime: the MCP server's tools call the app's live state |
-| K92 | 1.5 | - (zip and HTTPS stay TS) | plugin registry; the plugin and checkpoint settings moved (D3); the store lists are one async fetch each, nothing gained by moving them |
 | K91 | 4 | - | model and tool runtime (D5) |
 | K92 | 1 | - (zip stays TS) | the plugin lists are read through kesherd (`web-read`); plugin and checkpoint settings moved (D3) |
 | K93 | 1.5 | -; GitHub calls stay TS | model turn and the chat list in memory (D5) |
 | K94 | 3.5 | - | the repository list is read through kesherd (`web-read`); sign-ins and Google/OneDrive: OAuth state (D5) |
 | K95 | 3 | TLS | bots and hub links (D5) |
-| K96 | 2 | - | part built: the CivitAI search and pictures and the posters. Left: travel (watches and rates in memory), the CivitAI download (download list, D5), the search check (its result is kept in memory), settings (D3) and the Stremio taste store (D2) |
-| K97 | 5 | - | writes and the app's routes: the task inbox owner (D2) |
+| K96 | 1.5 | - | part built: the CivitAI search and pictures, the posters, the saved places' list and the search engine's choice. Left: travel (watches and rates in memory), the CivitAI download (download list, D5), the search check (its result is kept in memory) and the Stremio taste store (D2) |
+| K97 | 4 | - | writes and the app's routes: the task inbox owner (D2) |
 | K98 | 5 | - | dispatcher (D5) |
 | K99 | 2.5 | - | self work, one list (D2, D5) |
 | K100 | 3 | - | log sources in memory (D4) |
 | K104 | 6 | - | K10 store (D2) |
-| K129 | 2.5 | TLS (other computer) | process and card readers (D5) |
-| K130 | 0 | - | built: the release lookup; the fetch is the `download` run, the archive is opened by the app |
-| K131 | 0.5 | - | built: the release lookup and cloud speech to text; left: the cloud's JSON word list. Kokoro stays in the app |
-| K133 | 0 | - | nothing needed TLS: a flow's files go through the app's download list, which already asks the `download` run |
-
 | K129 | 2 | TLS (other computer) | the program list and full-screen readers are built (`port/pc_watch.rs`); the other computer's routes (TLS) |
 | K130 | 1 | TLS (downloads) | - |
 | K131 | 1 | TLS (downloads, cloud words) | Kokoro stays in the app |

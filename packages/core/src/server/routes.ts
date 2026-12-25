@@ -210,7 +210,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
         return heavyGate.run({ en: "Places in a screenshot (local vision model)", he: "מקומות מצילום מסך (מודל ראייה מקומי)" }, () => v.plan({ system: q.system, user: q.user, image: q.image, maxTokens: 800, signal: q.signal }), q.signal);
       },
     };
-  });
+  }, (u) => askKesherdFor(u, services));
   // The Travel page's searches run the chat's own travel tools (same rules, same providers).
   travelPageRoutes(app, () => travelTools({ ...travel, ask: () => (services.worker ? undefined : engineAsk({ baseUrl: () => services.engine.baseUrl, apiKey: services.engine.apiKey, ready: () => services.engine.status().running && !!services.engine.status().modelPath, slots: () => services.engine.slots(), parallelChats: () => services.engine.parallelChats(), maxTokens: 1500 })) }), () => travel.flights, () => travel.weather, () => travel.geocoder);
   if (services.geminiReader) await geminiReaderRoutes(app, services.geminiReader, () => services.hub, ((ti) => (ti ? () => ti.list() : undefined))(services.taskInbox));

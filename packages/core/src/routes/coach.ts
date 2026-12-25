@@ -4,6 +4,7 @@ import { cacheByModel, emptyHelperUsage, helperUsage, requestStats, type CacheBy
 import { modelTurnFor } from "../conversations.js";
 import { askKesherdFor } from "../kesherd-port.js";
 import type { KesherServices } from "../services.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /**
  * Usage and the coach: what each request cost in tokens and how much was
@@ -93,9 +94,11 @@ export async function coachRoutes(app: FastifyInstance, s: KesherServices): Prom
   /** Coach settings: `{ learn?, modelId? }` (`modelId: null` = use each conversation's model). */
   app.put<{ Body: { learn?: boolean; modelId?: string | null } }>("/api/coach/settings", async (req) => {
     const b = req.body ?? {};
-    if (typeof b.learn === "boolean") s.config.coach.learn = b.learn;
-    if (b.modelId === null) delete s.config.coach.modelId;
-    else if (typeof b.modelId === "string") s.config.coach.modelId = b.modelId;
+    if (!(await changeFromKesherd("/api/coach/settings", req.body, { coach: { learn: true, modelId: true } }, s))) {
+      if (typeof b.learn === "boolean") s.config.coach.learn = b.learn;
+      if (b.modelId === null) delete s.config.coach.modelId;
+      else if (typeof b.modelId === "string") s.config.coach.modelId = b.modelId;
+    }
     await s.saveConfig();
     return { ok: true };
   });
