@@ -5,6 +5,7 @@ import { PARTS, partOn, cleanAppearance, type Appearance } from "@kesher/shared"
 import type { KesherServices } from "../services.js";
 import { ensureVideoModel } from "../sdcpp.js";
 import { isLocalRequest, pairedDeviceOf } from "../auth.js";
+import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
 
 /**
  * Settings → Parts: turning parts of KesherAI on and off. Off: its pages
@@ -46,7 +47,7 @@ export async function partsRoutes(app: FastifyInstance, s: KesherServices): Prom
   });
 
   /** About the user (name, how to address her). Her own settings: the phone may change them too. */
-  app.get("/api/user", async () => s.config.user);
+  app.get("/api/user", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/user", reply)) ?? s.config.user);
   app.put<{ Body: { name?: string; address?: string } }>("/api/user", async (req, reply) => {
     const b = req.body ?? {};
     if (typeof b.name === "string") {
@@ -128,7 +129,7 @@ export async function partsRoutes(app: FastifyInstance, s: KesherServices): Prom
 
   // ---------- Figma → the look (Settings → Appearance) ----------
   /** Whether a Figma token is saved (never the token itself). */
-  app.get("/api/figma", async () => ({ connected: !!s.config.figma.token }));
+  app.get("/api/figma", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/figma", reply)) ?? { connected: !!s.config.figma.token });
   /** Saves (or with an empty token removes) the user's Figma personal access token. Only on this computer. */
   app.put<{ Body: { token?: unknown } }>("/api/figma", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Connect Figma on the computer that runs KesherAI." });

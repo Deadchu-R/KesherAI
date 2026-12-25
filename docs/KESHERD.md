@@ -883,7 +883,7 @@ The TLS set was the only approval the port really needed.
 | K72 | 1.5 | - | move and delete built ("Model files"), and the own model folders' scan of the list; left: the list and folder routes (live state) |
 | K73 | 2 | - | processor and light switches moved (D3); programs (D5) |
 | K74 | 1 | - | list and transfer built ("The download list"); left: ranged Repair, a check on Windows |
-| K75 | 4 | - | install jobs (D5) |
+| K75 | 4 | - | install jobs (D5); built: `GET /api/installables` (the 400), `GET /api/user`, `GET /api/figma` (`port/installables.rs`); the rest holds live state |
 | K76 | 3 | - | ComfyUI jobs (D5) |
 | K77 | 3 | - (cloud STT stays TS) | voice programs (D5) |
 | K78 | 2.5 | - | part built: the prep is the `media-prep` run; it waits for the path check. The export render, the encoder test; vision is live state |
