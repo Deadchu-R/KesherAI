@@ -41,6 +41,7 @@ pub mod api;
 pub mod agent_files;
 pub mod agent_rules;
 pub mod agent;
+mod chat_export;
 pub mod appauth;
 pub mod auth;
 pub mod big_folders;
