@@ -33,7 +33,8 @@ export async function pipelineRoutes(app: FastifyInstance, s: KesherServices): P
     }
   });
   app.delete<{ Params: { id: string } }>("/api/pipelines/:id", async (req) => {
-    await s.pipelines.remove(req.params.id);
+    const gone = await askKesherdFor(req.url, s, undefined, { method: "DELETE", body: {} });
+    if (gone === undefined) await s.pipelines.remove(req.params.id);
     return { ok: true };
   });
   app.post<{ Params: { id: string }; Body: { inputs?: Record<string, string> } }>("/api/pipelines/:id/run", async (req, reply) => {

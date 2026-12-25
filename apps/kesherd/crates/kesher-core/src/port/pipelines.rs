@@ -1,17 +1,21 @@
 //! `GET /api/pipelines` and `/:id` (K90), as `Pipelines.list` and `get` (packages/core/src/pipelines.ts) read
-//! `pipelines/`; read-only. Change both sides together. The list is answered without the templates, which the app adds.
-//! Saving, running and the runs stay in the app.
+//! `pipelines/`, and `DELETE /api/pipelines/:id` as `remove` does it (the app keeps no copy of these files). Change both
+//! sides together. The list is answered without the templates, which the app adds. Saving, running and the runs stay in
+//! the app.
 
 use std::collections::HashSet;
+use std::path::PathBuf;
 
 use crate::api::{Host, Json, Request, Response};
 use crate::store_files::{is_id, list_folder, parse_json};
 
+use super::store_file::remove_at;
 use super::Route;
 
 pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/pipelines", handle: |_, host| list(host).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/pipelines/:id", handle: |req, host| one(req, host).unwrap_or_else(Response::declined) },
+    Route { method: "DELETE", pattern: "/api/pipelines/:id", handle: |req, host| file(req, host).map_or_else(Response::declined, |f| remove_at(&f)) },
 ];
 
 const MAX_PIPELINES: usize = 500;
@@ -64,10 +68,14 @@ fn list(host: &dyn Host) -> Option<Response> {
     Some(Response::ok(&Json::Obj(vec![("pipelines".into(), Json::Arr(found))])))
 }
 
-fn one(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
-    // Ids the app would strip characters from are left to it.
+/// The pipeline's file; ids the app would strip characters from are left to it.
+fn file(req: &Request<'_>, host: &dyn Host) -> Option<PathBuf> {
     let id = req.param("id").filter(|id| is_id(id, 100) && !id.contains('_'))?;
-    let value = parse_json(&host.data_dir()?.join("pipelines").join(format!("{id}.json")))?;
+    Some(host.data_dir()?.join("pipelines").join(format!("{id}.json")))
+}
+
+fn one(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
+    let value = parse_json(&file(req, host)?)?;
     Some(Response::ok(&value))
 }
 

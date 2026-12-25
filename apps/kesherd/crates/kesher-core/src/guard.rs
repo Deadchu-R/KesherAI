@@ -193,6 +193,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("POST", "/api/journal/captures", &[]),
     ("GET", "/api/pipelines", &[]),
     ("GET", "/api/pipelines/:id", &[]),
+    ("DELETE", "/api/pipelines/:id", &[]),
     ("GET", "/api/plugins/:id/storage/:key", &[]),
     // What runs on this computer: nothing is named, and only names and project folders are answered.
     ("GET", "/api/pc/programs", &[]),
@@ -246,6 +247,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/shortcuts", &[]),
     ("GET", "/api/text-helper/actions", &[]),
     ("GET", "/api/self-work/folder", &[]),
+    ("GET", "/api/self-work/board", &[]),
     ("GET", "/api/plugins/dev", &[]),
     ("PUT", "/api/light-jobs", &[]),
     ("PUT", "/api/model-router", &[]),
