@@ -28,7 +28,7 @@ const CAP: usize = 1 << 20;
 const TAIL: usize = 300;
 
 /// The encoders of `video-encoder.ts`.
-const ENCODERS: [&str; 6] = ["libx264", "h264_nvenc", "h264_amf", "h264_qsv", "h264_videotoolbox", "h264_vaapi"];
+pub(crate) const ENCODERS: [&str; 6] = ["libx264", "h264_nvenc", "h264_amf", "h264_qsv", "h264_videotoolbox", "h264_vaapi"];
 
 /// One prep at a time: FFmpeg already uses the whole machine.
 static BUSY: AtomicBool = AtomicBool::new(false);
@@ -71,9 +71,9 @@ pub fn take_place() -> Option<Place> {
 
 // ---- the program ----
 
-struct Ended {
-    ok: bool,
-    err: Vec<u8>,
+pub(crate) struct Ended {
+    pub(crate) ok: bool,
+    pub(crate) err: Vec<u8>,
 }
 
 fn kill(child: &mut Child) {
@@ -86,7 +86,7 @@ fn kill(child: &mut Child) {
 /// Runs `program` with `args`, never through a shell. Standard output goes to `sink` as it comes. With `capped`, more
 /// than [`CAP`] on either output stops it; else only the end of the error output is kept. `None` when it cannot start,
 /// is over its time, or the run was cancelled.
-fn exec(program: &Path, args: &[String], limit: Option<Duration>, capped: bool, stop: &dyn Fn() -> bool, sink: &mut dyn FnMut(&[u8])) -> Option<Ended> {
+pub(crate) fn exec(program: &Path, args: &[String], limit: Option<Duration>, capped: bool, stop: &dyn Fn() -> bool, sink: &mut dyn FnMut(&[u8])) -> Option<Ended> {
     let mut command = Command::new(program);
     command.args(args).env_remove("KESHERD_TOKEN").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(windows)]
@@ -143,7 +143,7 @@ fn exec(program: &Path, args: &[String], limit: Option<Duration>, capped: bool, 
 }
 
 /// FFmpeg as the app finds it: the one on the `PATH`, else KesherAI's own copy in its engines folder.
-fn find_ffmpeg(engines: &Path, stop: &dyn Fn() -> bool) -> Option<PathBuf> {
+pub(crate) fn find_ffmpeg(engines: &Path, stop: &dyn Fn() -> bool) -> Option<PathBuf> {
     let works = |p: &Path| exec(p, &["-version".into()], Some(Duration::from_secs(10)), true, stop, &mut |_| {}).is_some_and(|e| e.ok);
     let system = PathBuf::from("ffmpeg");
     if works(&system) {
@@ -170,40 +170,42 @@ fn find_file(dir: &Path, name: &str, depth: u32) -> Option<PathBuf> {
 
 // ---- the arguments, as media-prep.ts ----
 
-fn strings(parts: &[&str]) -> Vec<String> {
+pub(crate) fn strings(parts: &[&str]) -> Vec<String> {
     parts.iter().map(|s| s.to_string()).collect()
 }
 
 /// `ffInput`: only local files and pipes, also for what the input nests.
-fn input(file: &str, before: &[&str]) -> Vec<String> {
+pub(crate) fn input(file: &str, before: &[&str]) -> Vec<String> {
     let mut args = strings(before);
     args.extend(strings(&["-protocol_whitelist", "file,pipe", "-i", file]));
     args
 }
 
-/// `encoderArgs` at the proxy's quality (26): before the input, the filter's end, the codec.
-fn encoder_args(encoder: &str) -> (&'static [&'static str], &'static str, Vec<String>) {
-    let codec: &[&str] = match encoder {
-        "h264_nvenc" => &["-preset", "p4", "-rc", "vbr", "-cq", "26", "-b:v", "0"],
-        "h264_amf" => &["-quality", "balanced", "-rc", "cqp", "-qp_i", "26", "-qp_p", "26"],
-        "h264_qsv" => &["-preset", "veryfast", "-global_quality", "26"],
-        "h264_videotoolbox" => &["-q:v", "58"],
-        "h264_vaapi" => &["-qp", "26"],
-        _ => &["-preset", "veryfast", "-crf", "26"],
+/// `encoderArgs` at `crf`, x264's scale (the proxy uses 26): before the input, the filter's end, the codec.
+pub(crate) fn encoder_args(encoder: &str, crf: u32) -> (&'static [&'static str], &'static str, Vec<String>) {
+    let q = crf.to_string();
+    let codec = match encoder {
+        "h264_nvenc" => strings(&["-preset", "p4", "-rc", "vbr", "-cq", &q, "-b:v", "0"]),
+        "h264_amf" => strings(&["-quality", "balanced", "-rc", "cqp", "-qp_i", &q, "-qp_p", &q]),
+        "h264_qsv" => strings(&["-preset", "veryfast", "-global_quality", &q]),
+        // VideoToolbox's -q:v runs 1 to 100, higher is better: crf 26 gives 58.
+        "h264_videotoolbox" => strings(&["-q:v", &(100.0 - f64::from(crf) * 1.6).round().clamp(1.0, 100.0).to_string()]),
+        "h264_vaapi" => strings(&["-qp", &q]),
+        _ => strings(&["-preset", "veryfast", "-crf", &q]),
     };
     let mut all = strings(&["-c:v", encoder]);
-    all.extend(strings(codec));
+    all.extend(codec);
     match encoder {
         "h264_vaapi" => (&["-vaapi_device", "/dev/dri/renderD128"], ",format=nv12,hwupload", all),
         _ => (&[], "", all),
     }
 }
 
-const QUIET: [&str; 4] = ["-y", "-hide_banner", "-loglevel", "error"];
+pub(crate) const QUIET:[&str; 4] = ["-y", "-hide_banner", "-loglevel", "error"];
 
 fn proxy_args(source: &str, output: &str, fps: u32, encoder: &str) -> Vec<String> {
     let g = ((f64::from(if fps == 0 { 30 } else { fps }) * 0.5).round().max(1.0) as u32).to_string();
-    let (before, filter, codec) = encoder_args(encoder);
+    let (before, filter, codec) = encoder_args(encoder, 26);
     let mut args = strings(&QUIET);
     args.extend(input(source, before));
     args.extend(["-vf".into(), format!("scale=-2:min(480\\,ih),format=yuv420p{filter}")]);

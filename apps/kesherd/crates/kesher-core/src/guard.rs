@@ -86,8 +86,6 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/v1/code-search", &[Query("root")]),
     ("GET", "/v1/code-intel", &[Query("root"), Query("under")]),
     ("GET", "/v1/git-state", &[Repo("repo")]),
-    ("GET", "/v1/git-diff", &[Repo("repo")]),
-    ("GET", "/v1/git-branches", &[Repo("repo")]),
     ("GET", "/v1/worktrees", &[Repo("repo"), Lines("roots")]),
     ("GET", "/v1/chat-search", &[Query("dir")]),
     ("GET", "/v1/log-patterns", &[Query("file")]),
@@ -124,11 +122,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("POST", "/api/storage/clean/sizes", &[Body("dirs.*.path")]),
     // Only compared with what a kept scan saved.
     ("POST", "/api/pc-health/disk/growth", &[]),
-    ("GET", "/api/pc-health/disk/log", &[]),
     // Only a key of the saved facts.
     ("GET", "/api/project-facts", &[]),
-    // An upload the app saved under an id in `import-tmp` of its data folder.
-    ("POST", "/api/import/read", &[]),
     // Stores and lists of the app's data folder, by name or id.
     ("GET", "/api/canvases", &[]),
     ("GET", "/api/canvases/:id", &[]),
@@ -167,10 +162,6 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/store/course/:id", &[]),
     ("POST", "/store/course/:id", &[]),
     ("DELETE", "/store/course/:id", &[]),
-    // The knowledge bases of the data folder, by id.
-    ("POST", "/store/knowledge-search", &[]),
-    // The usage log of the data folder; the body only filters it.
-    ("POST", "/api/usage-log", &[]),
     ("POST", "/api/journal/search", &[]),
     ("POST", "/api/journal/search/days", &[]),
     ("GET", "/api/mini-apps", &[]),
@@ -178,22 +169,18 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/phone/logs", &[]),
     ("GET", "/api/phone/logs/:name", &[]),
     // Public addresses of fixed hosts.
-    ("GET", "/api/comfy/live", &[]),
     ("GET", "/api/civitai/loras", &[]),
     ("GET", "/api/civitai/image", &[]),
     ("GET", "/api/stremio/poster/:id", &[]),
-    ("GET", "/api/web/image", &[]),
     ("GET", "/api/web-read", &[]),
     // A saved chat of the data folder, by id; the route asks `readable` for its file.
     ("GET", "/api/watch/chats/:id", &[]),
     ("GET", "/api/runs/:id/transcript", &[]),
     ("GET", "/api/conversations/:id/peek", &[]),
-    ("GET", "/api/conversations/:id/handoff", &[]),
     // Days by name (`YYYY-MM-DD`) in the data folder's journal.
     ("POST", "/api/journal/captures", &[]),
     ("GET", "/api/pipelines", &[]),
     ("GET", "/api/pipelines/:id", &[]),
-    ("DELETE", "/api/pipelines/:id", &[]),
     ("GET", "/api/plugins/:id/storage/:key", &[]),
     // What runs on this computer: nothing is named, and only names and project folders are answered.
     ("GET", "/api/pc/programs", &[]),
@@ -247,7 +234,6 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/shortcuts", &[]),
     ("GET", "/api/text-helper/actions", &[]),
     ("GET", "/api/self-work/folder", &[]),
-    ("GET", "/api/self-work/board", &[]),
     ("GET", "/api/plugins/dev", &[]),
     ("PUT", "/api/light-jobs", &[]),
     ("PUT", "/api/model-router", &[]),
@@ -260,36 +246,6 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("PUT", "/api/claude-plugins/sandbox", &[]),
     ("PUT", "/api/claude-plugins/auto-update", &[]),
     ("PUT", "/api/plugins/:id", &[]),
-    ("GET", "/api/downloads/busy", &[]),
-    ("GET", "/api/downloads/concurrency", &[]),
-    ("GET", "/api/downloads/limit", &[]),
-    ("GET", "/api/downloads/parts", &[]),
-    ("GET", "/api/downloads/verify-auto", &[]),
-    ("GET", "/api/downloads/notify", &[]),
-    ("GET", "/api/ideas/audio-settings", &[]),
-    ("GET", "/api/privacy", &[]),
-    ("GET", "/api/own-network", &[]),
-    ("GET", "/api/user", &[]),
-    ("GET", "/api/travel/places", &[]),
-    ("PUT", "/api/downloads/busy", &[]),
-    ("PUT", "/api/downloads/concurrency", &[]),
-    ("PUT", "/api/downloads/limit", &[]),
-    ("PUT", "/api/downloads/parts", &[]),
-    ("PUT", "/api/downloads/verify-auto", &[]),
-    ("PUT", "/api/downloads/notify", &[]),
-    ("PUT", "/api/agent-overlay/settings", &[]),
-    ("PUT", "/api/api-keys/settings", &[]),
-    ("PUT", "/api/coach/settings", &[]),
-    ("PUT", "/api/guests/settings", &[]),
-    ("PUT", "/api/remote/devices", &[]),
-    ("PUT", "/api/ideas/audio-settings", &[]),
-    ("PUT", "/api/media/encoders", &[]),
-    ("PUT", "/api/vision/choice", &[]),
-    ("PUT", "/api/mcp-server", &[]),
-    ("PUT", "/api/user", &[]),
-    ("PUT", "/api/onboarding", &[]),
-    ("PUT", "/api/parts/simple", &[]),
-    ("PUT", "/api/web-engine", &[]),
 ];
 
 /// The run kinds of `POST /v1/runs` and where their paths are. A drive walk's other drives and KesherAI folders are
@@ -307,6 +263,10 @@ const RUNS: &[(&str, &[&str])] = &[
     ("download", &[]),
     ("calibrate-bench", &["model"]),
     ("media-prep", &["source"]),
+    // The export reads its inputs and writes one new file into `folder`; the test and the benchmark take no path.
+    ("media-export", &["inputs.*", "folder"]),
+    ("encoder-test", &[]),
+    ("encoder-bench", &[]),
     // `model_files` holds them to the app's models folder and the folders `config.json` lists.
     ("models-delete", &["path"]),
     ("models-move", &["from"]),
@@ -315,8 +275,6 @@ const RUNS: &[(&str, &[&str])] = &[
     ("whisper", &[]),
     ("voice-say", &[]),
     ("system-voice", &[]),
-    // Names a dataset and a result, never a path (`train_runs`).
-    ("chat-train", &[]),
 ];
 
 /// Folder names that hold keys, passwords or a browser's profile.

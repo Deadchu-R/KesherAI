@@ -170,13 +170,8 @@ ahead/behind, changed files with their line counts, origin and the last commit.
   `.gitattributes` are still counted by git. Measured on Linux (22.12, 300 files; time of one read, and the longest
   stall of the app's event loop): no new files, 24 ms and 26 ms, no difference; 20 new files, 119 ms (100 ms stall)
   against 25 ms (5 ms); 200 new files, 864 ms (925 ms) against 36 ms (6 ms).
-- **Diff and branches too** (K93, 25.12; `/v1/git-diff`, `/v1/git-branches`, `git_reads.rs`): the panel's diff of tracked
-  files and its branch list, through `gitDiffFast` and `gitBranchesFast`, with the same git arguments, for a plain
-  repository only; any git failure is the app's to answer. Identity test: `kesherd-git.test.ts` (with `KESHERD_BIN`).
-  The gain is small (git was already a child process).
-- **Still in TypeScript:** a new file's diff and the check before it (`git diff --no-index` reads any path), the commit
-  message, review and pull request texts (model turn), and every git write (a fallback after half a commit or push could
-  do it twice).
+- **Only the panel's read.** A diff of one file, the commit message, the pull request text, and the check before a new
+  file's diff (`git diff --no-index` reads any path) still ask git in TypeScript and never rely on kesherd.
 - **Read-only:** no optional locks (so, unlike the TypeScript's `status`, it does not write the refreshed index) and
   no fsmonitor. It answers file names and counts, never file contents.
 
@@ -362,19 +357,6 @@ You add two files and regenerate two. No list, `match` or `mod` line is edited b
 - **Answer keys** are `string`, `number`, `boolean`, or a list of one example object. Anything else needs a change in
   `tools/gen-kesherd-types.mjs` first.
 
-## Work moved into kesherd: the knowledge bases' search by words (`/store/knowledge-search`, K53, part)
-`port/knowledge_search.rs`, asked by `Knowledge.search` when `kesherd.enabled` is on and no vectors take part (with an
-embedding model the whole search stays in the app). Read-only; the app names each base's generation and file count, and a
-base that does not match its manifest, or cannot be read, leaves the search to the app. Same passages, order and scores
-(`kesherd-knowledge.test.ts`, with `KESHERD_BIN`); the one difference: half a character left by a passage cut inside an
-emoji is U+FFFD. Not yet measured on real data or checked on Windows. Indexing stays in the app.
-
-## Work moved into kesherd: the usage log (`POST /api/usage-log`)
-The Logs page's usage log (`GET /api/usage-log`): with `kesherd.enabled` on, the app sends the parsed query and
-`port/usage_log.rs` reads, filters and totals the daily files (`usage-log.ts` is the fallback, `kesherd-usage-log.ts`
-asks). The app orders the totals. Writing, pruning, the baseline and the savings finder stay in TypeScript. Identity
-test: `packages/core/src/kesherd-usage-log.test.ts` (with `KESHERD_BIN`).
-
 ## A moved route (`src/port/`, K30)
 A route of the app that kesherd answers too keeps the app's own path (`/api/…`); it is not in `rpc-v1.json`.
 - **Add one:** a file in `crates/kesher-core/src/port/` with `pub(super) static ROUTES: &[Route]`
@@ -481,28 +463,14 @@ Read-only, asked only while `kesherd.enabled` is on, after the app's own checks 
 but a 200. Identity test: `packages/core/src/kesherd-port-reads.test.ts` (with `KESHERD_BIN`).
 - Phone logs (K88): `GET /api/phone/logs` and `/:name?as=json` (`port/phone_log.rs`); only this computer may ask, as before.
 - Pipelines (K90): `GET /api/pipelines` (the app adds the templates) and `/:id` (`port/pipelines.rs`). The list is declined when `localeCompare` order is not certain (names beyond ASCII letters, digits, spaces and Hebrew letters).
-- Deleting a pipeline (K90, `DELETE /api/pipelines/:id`): the app keeps no copy of these files, so kesherd removes the
-  file; an id the app would strip characters from is left to it.
-- The self-work board (K99, `GET /api/self-work/board`, `port/task_board.rs`): from `self-work/board.json`, which the
-  app reads again whenever it changes; changes stay in `TaskBoard`. A worker reads its own (the file is the main app's).
-  Left in the app for stage 5: task inbox routes (K97, K98: the runner's memory), routines and pipeline runs, MCP,
-  connector tools, Companion and resume (K90: live state), one list, task sync and ask router (K99: the inbox or live
-  services), and K104 (needs K10).
 - Scene lists (K69, K70): `GET /api/godot/scenes` and `/api/unity/scenes` (`port/scenes.rs`), only for a folder that is a project of that engine; links, caps and unusual paths are declined.
 - Unreal log and source (K70): `GET /api/unreal/log` and `/api/unreal/source/files`, `/file` (`port/unreal_files.rs`). The app first checks the project against the ones found on this computer; kesherd also wants a `.uproject` and reads nothing that leads out of the folder. The level list of a project without the KesherAI plugin (`GET /api/unreal/levels`, from its files) comes the same way; a level itself, and the list of a project with the plugin, ask the editor and stay.
 - Study goal and recording settings (K57): `GET /api/study/goal` and `/recordings` (`port/study_plan.rs`), with the same rule as the other study files. Week, next, progress and search depend on the clock and every course, and stay.
 
-## Work moved into kesherd: PowerPoint and Excel import (`/api/import`, K51, part)
-`port/import_read.rs` (`POST /api/import/read`), asked while `kesherd.enabled` is on: the app saves the upload in
-`import-tmp` of the data folder, sends its id, and removes it after. kesherd unzips it with the readers of
-`agent/documents.rs` and returns the slides' text or the first sheet's rows; the app shapes them and writes the deck or
-sheet. CSV, Markdown, text, PDF and Word stay in the app, and so does any file kesherd declines. Test:
-`kesherd-import.test.ts` (with `KESHERD_BIN`).
-
 ## Stage E of D5: state held in memory (24.12)
 Built: **a chat that is not open** (K89, K90; `port/closed_chat.rs`, `kesherd-closed-chat.ts`): the messages of
 `GET /api/watch/chats/:id`, `GET /api/runs/:id/transcript` and the sidebar's preview, `GET /api/conversations/:id/peek`
-and `/handoff` (K37; the app adds the handoff's title), only for a chat file of 1 MB or more on disk with no events in memory. The app stays the one writer. Test: `kesherd-closed-chat.test.ts` (with `KESHERD_BIN`).
+(K37), only for a chat file of 1 MB or more on disk with no events in memory. The app stays the one writer. Test: `kesherd-closed-chat.test.ts` (with `KESHERD_BIN`).
 - **Gain:** the app's loop is not held by the parse; the answer comes later. Measured (Linux, plain made-up chats): 10 MB
   225 ms through kesherd against a 75 ms stall in the app; 2.5 MB 87 ms against 12 ms, hence the size limit.
 - **Paths:** the data folder in the request must be the app's (`guard.rs`), and the chat's file is read only when the
@@ -527,30 +495,6 @@ Looked at again with D5 approved (24.12, K85, K86, K91): the terminal (behind it
 not used by the app), outside helpers, computer control, control tasks, autonomy and the MCP server each answer from a
 live session or from state the app writes. Moving a route would need the state too, which is a whole-owner move (D2),
 not a route.
-
-### Moving the live-chat owner (stage 4: K36-K39, K44-K48; design, not built)
-Today the app's `Library` and `ConversationManager` hold summaries, open sessions, events, approvals and rooms. They
-move as one owner; a route-by-route copy would make two writers.
-- **The core's traits** (the core depends on these, never on a tool): `ChatStore` (summaries, events, append, undo),
-  `ModelTurn` and `ToolRunner` (both exist, `agent::api`), `Approver` (ask, answer), `EventSink` (exists), `Clock`.
-- **`ChatOwner`** (one module): the open sessions, one queue of commands for each chat, the only caller of `ChatStore`'s
-  writes. Sharing, locks, rooms, guests, coach and helpers are separate modules that read it through a small `ChatView`.
-- **The app's side:** `ToolRunner` and `Approver` answer over `/v1/turns`' ask-and-answer, so tools and permissions stay
-  in TypeScript until stage 6b; TypeScript registry and prompts feed `ModelTurn` the same way.
-- **Order:** 1. `ChatStore` over today's files, both sides replayed on one folder. 2. `ChatOwner` owns writes and the
-  summaries; the app's `Library` becomes its client. 3. sessions and turns (built loop, `turns/`). 4. side reports,
-  shares, rooms and guests (guest routes get their own security review). 5. the OpenAI/Anthropic API (K48).
-- **Switch:** one setting for the whole owner, chosen at start and never mid-run; step 2 has no per-request fallback
-  (two writers), so an error stops the write and the setting goes back on the next start.
-
-**Step 1 (25.12): built as a library; the app does not call it, so there is no switch yet.** `store/api.rs` holds the
-`ChatStore` trait (summaries, list, get, save, delete; a fake beside it), `store/chats.rs` is it over today's files.
-Identity: `tests/chats.rs` replays `tools/identity/fixtures/chat-replay.ts`, where the app's `Library` saves, saves over
-and deletes on one folder. No `append` or `undo`: in the app the session changes a chat in memory and `Library` rewrites
-the whole file, so they are `ChatOwner`'s (step 2), over `save`.
-**For the owner, before step 2:** it makes kesherd the only writer, so someone must still do what `Library` does around a
-write: stamp `updatedAt` (`Clock`), copy to the sync folder, tell the listeners (Drive upload), and move chats out of a
-deleted project. Proposed: the first two in `ChatOwner`, the last two stay in the app, fed by `EventSink`.
 
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
@@ -585,13 +529,6 @@ answers on anything but a 200. What only the app knows goes in the request (D4).
 - **A prefab of a project** (K99, `GET /api/project-assets/prefab`, in `port/unity_scene.rs`): the scene reader, after
   the app's path checks.
 
-## Work moved into kesherd: a web picture and the ideas' search (25.12)
-- **A picture from the web** (K79, `GET /api/web/image`, `port/web_image.rs`): kesherd fetches it over `net::https`
-  (no private address, no redirect, 10 MB, the five picture types) after the app's checks; the app fetches it itself
-  when kesherd declines. Image editing and background removal need codecs or a program and stay. Tests:
-  `kesherd-web-image.test.ts` (a fake kesherd) and `port/web_image.rs` (a local TLS server).
-- **The ideas' search** (K52, `POST /api/ideas` with `q`): see "The saved ideas" below.
-
 ## Work moved into kesherd: the record lists (24.12, Rust 16)
 Read-only, asked only while `kesherd.enabled` is on, after the app's own checks; the app answers on anything but a 200.
 Identity test: `packages/core/src/kesherd-port-records.test.ts` (with `KESHERD_BIN`).
@@ -601,8 +538,7 @@ Identity test: `packages/core/src/kesherd-port-records.test.ts` (with `KESHERD_B
 - **The skills** (K53, `POST /api/skills`, `port/skills_list.rs`): the frontmatter of every `SKILL.md` in the folders the
   app names; the app orders by name. A link, a file over the budget or frontmatter it might read otherwise is declined.
 - **The saved ideas** (K52, `POST /api/ideas`, `port/idea_list.rs`): every session file without its transcript; the app
-  adds the progress and recordings and makes the list. A search (`?q=`) is done there too, by the rule of
-  `sessionMatches`; an older kesherd does not say `searched`, and the app then searches itself.
+  adds the progress and recordings and makes the list. A search (`?q=`) reads the transcripts in the app.
 - **The design proposals** (K50, `POST /api/design-proposals`, `port/design_proposals.rs`): the text of every
   `proposal.json`, asked only before the app has read any (the first list after a start). Writes: "Canvases and design
   records" below.
@@ -627,28 +563,6 @@ Read-only, asked only while `kesherd.enabled` is on; the app walks whatever is n
   two kept scans, from `disk-snapshots.db` or `.json` (the app says which; read-only). Both were read and compared on the
   app's event loop. The app still finds the drive in its index and keeps the snapshots. Declined on Windows when a path
   has a capital letter beyond ASCII. Identity test: `packages/core/src/kesherd-disk-growth.test.ts`.
-
-- **The disk fix ledger** (K80, `GET /api/pc-health/disk/log`, `port/disk_ledger.rs`): the newest 60 entries of
-  `disk-fix-log.jsonl`; read-only, the app still writes it and does every fix and undo. A line that is not written as
-  `JSON.stringify` writes it (damaged included) declines the answer. Identity test:
-  `packages/core/src/kesherd-disk-ledger.test.ts`.
-
-## Work moved into kesherd: plain settings and the saved places (25.12)
-Asked only while `kesherd.enabled` is on, after the app's own checks; the app answers on anything but a 200. A new
-setting is one line in a table. Identity test: `packages/core/src/kesherd-port-plain.test.ts` (with `KESHERD_BIN`).
-- **Reads** (`port/config_reads.rs`, named fields of `config.json`, no secret among them): the six download settings,
-  the ideas' recording settings, the user's name and form of address, privacy and the own network.
-- **Saves** (`port/config_saves.rs`, a patch from the body alone, as in D3; kesherd declines what the app would refuse,
-  ignore or clean otherwise): the download settings, the agent overlay, local API keys, coach, guests, remote devices,
-  ideas' recordings, video encoder, vision model, MCP server, user, onboarding, simple mode and the search engine.
-- **The saved places** (K96, `GET /api/travel/places`, `port/travel_places.rs`); adding and changing stay in the app.
-- A patch now changes a settings section in place. Before, `Devices` kept the old `remote` object after a patch.
-
-Left in the app: answers that hold running state (Copilot, business mode, onboarding, ComfyUI, MCP server, vision, web
-search check, API keys, the overlay); saves that carry a secret (web keys, Figma, hub relays, remote desktop's PIN) or
-that the app cleans by its own lists (privacy's never-send, own network, appearance, shortcuts, text actions, keyboard,
-phones, free cloud, helpers); saves whose truth is a store in memory (memory, journal, cooldown, task inbox settings);
-computer use, the guards, the gate and autonomy (K86); the self-work folder (it makes a folder).
 
 ## What a request may name (`guard.rs`)
 The token says who asks, not what may be read. Before a route runs, every folder or file its request names must be
@@ -859,24 +773,6 @@ built.** "Built" is mostly a library in `kesher-core` with its identity test, no
 rows, about 270 agent-hours. That does not fit before Friday 25.12: most of it waits for the state designs below,
 and D3 and D5 come before the routes that need them.
 
-### Stages (25.12, Roee asked for the category in steps)
-Hours are the open hours of the table below, corrected on 25.12 for what was built since the audit of 23-24.12 (agent-hours; a row built in part is a rough estimate).
-
-| Stage | What | State | Rows | Hours left |
-|---|---|---|---|---|
-| 1 | Base (launcher, CI, checks) | mostly built | - | 0 |
-| 2 | Reads and searches | mostly built | - | 0 |
-| 3 | Saves and settings | mostly built | - | 0 |
-| 4 | Chats | K24 built, K93's reads moved; the rest waits for the live-chat owner | K24, K36-K41, K44-K48, K93 | 40 |
-| 5 | Task inbox | after the K10 Windows hang is explained | K10, K90, K97-K99, K104 | 22.5 |
-| 6 | Engines and programs | open | K20, K42, K61-K68, K70-K73, K75-K78, K101, K129, K131, K136, K137, K139, K141 | 63 |
-| 6b | Tools out of the core: shared base crate, core traits, tools in their own crate (S.O.L.I.D; Roee 25.12: after stage 6) | after stage 6 | - | 12-20 (rough) |
-| 7 | Computer and remote connection | open | K23, K80-K82, K84, K88, K89, K92, K94, K95 | 33 |
-| 8 | Documents and study | open | K49, K51-K54, K58-K60, K79, K96 | 20 |
-| - | Stays in the app or not worth moving (not decided by Roee) | open | K43, K69, K74, K83, K85-K87, K91, K100 | 26 |
-
-K130 and K133 (built, 0 h) are in no stage. Stages 1 to 3 have no open row of their own: the reads and plain saves still in TypeScript belong to rows of later stages. All open rows: 204.5 h, without 6b.
-
 **What would unblock the most hours** (24.12; sums of the table below; a row that waits for two things is counted
 in both, so the sums overlap). In order:
 
@@ -946,25 +842,25 @@ The TLS set was the only approval the port really needed.
 |---|---|---|---|
 | K10 | 3 | - | the runner stops holding its own copy ("The task inbox: reads only") |
 | K20 | 2 | - | - |
-| K23 | 4 | TLS+crypto | part built: the envelopes (`hub.rs`); the hub connection and body checks (D5) |
-| K24 | 1 | TLS | part built: the transport, used by kesherd's cloud turns; left: home-network servers |
+| K23 | 6 | TLS+crypto | hub state (D5) |
+| K24 | 6 | TLS | runtime (D5) |
 | K36 | 5 | - | settings (D3), live chats (D5) |
-| K37 | 5 | - | live chats (D5) |
-| K38 | 3 | - | part built: the turn loop for local, OpenAI-style and Anthropic models ("Chat turns"); the routes stay |
+| K37 | 6 | - | live chats (D5) |
+| K38 | 6 | - | running turns and approvals (D5) |
 | K39 | 5 | - | live chats (D5) |
 | K40 | 2.5 | - | import: live chats (D5) |
 | K41 | 0.5 | - | changes moved (D3); two reads need the running models |
 | K42 | 6 | - | the update check's release list is read through kesherd (`web-read`); jobs (D5) |
 | K43 | 2 | - (zip avoidable) | writes: one owner (D2); zip and pictures stay TS |
 | K44 | 3 | - | live rooms and locks (D5) |
-| K45 | 4.5 | randomness (avoidable) | guest sessions (D5) |
-| K46 | 2 | - | the coach's profile is written by kesherd; running helpers and commands (D5) |
+| K45 | 5 | randomness (avoidable) | guest sessions (D5) |
+| K46 | 3 | - | the coach's profile is written by kesherd; running helpers and commands (D5) |
 | K47 | 3 | TLS for cloud models | model turn (D5) |
 | K48 | 4 | TLS for cloud models | model turn (D5) |
 | K49 | 0.5 | - | built: the reads and writes of docs, sheets, decks and pages (D2); export, the writing requests and imports stay |
 | K50 | 0 | - | built: canvas writes and design records (D2); the Design page's writes and publishing stay |
-| K51 | 1.5 | - | PowerPoint and Excel reading of `/api/import` built; Word and PDF need JavaScript libraries |
-| K52 | 2 | - | idea session writes built (D2), the ideas' search moved; live analyses, capture timers and journal state in memory (D5); speech is a program |
+| K51 | 2 | - (zip avoidable) | - |
+| K52 | 2 | - | idea session writes built (D2); live analyses, capture timers and journal state in memory (D5); speech is a program |
 | K53 | 0.5 | - | saved prompts and memory done; knowledge: indexing jobs (D5); routes answered by the app |
 | K54 | 2.5 | -; catalog stays TS | the personas file done; libraries (indexing jobs, D5); routes answered by the app |
 | K55 | 0 | - | courses are written through kesherd; model turns stay in the app |
@@ -973,27 +869,27 @@ The TLS set was the only approval the port really needed.
 | K58 | 4 | - | one owner (D2), programs (D5) |
 | K59 | 3.5 | - | study plans' file written through kesherd; the timers' files are read by it and written by the app; live quiz and running timers in memory |
 | K60 | 2 | - | Moodle is read through the app's browser (D5), not over HTTPS by the app; settings (D3) |
-| K61 | 3 | TLS for downloads | part built: the engine's programs run in kesherd ("The engine's programs"); the routes stay |
-| K62 | 3 | TLS for downloads | part built: llama-bench, llama-fit-params, the model scan and calibrate runs; the routes stay |
-| K63 | 3.5 | TLS | part built: rpc-server runs in kesherd; the routes stay |
-| K64 | 5 | - | part built: engine finding and headless runs; left: editor link and queue (D5) |
-| K65 | 3 | - | part built: headless play tests; left: the editor link (D5) |
-| K66 | 5 | - | programs and install jobs (D5) |
+| K61 | 6 | TLS for downloads | running engines (D5) |
+| K62 | 5 | TLS for downloads | running engines (D5) |
+| K63 | 5 | TLS | running engines (D5) |
+| K64 | 6 | - | editor link and queue (D5) |
+| K65 | 4 | - | editor link, programs (D5) |
+| K66 | 6 | - | programs and install jobs (D5) |
 | K67 | 4.5 | - | running games (D5) |
-| K68 | 3 | - | build jobs (D5) |
+| K68 | 3.5 | - | build jobs (D5) |
 | K69 | 1 | - | queued moves (D2) |
 | K70 | 1.5 | - | editor link (D5): a level, its meshes, live Godot; scene writes (D2) |
 | K71 | 1.5 | - | the C# server runs in kesherd (above). Left: the plugin conversion routes, `dotnet` check and install |
 | K72 | 1.5 | - | move and delete built ("Model files"), and the own model folders' scan of the list; left: the list and folder routes (live state) |
-| K73 | 2 | - | processor and light switches moved (D3); the MoE measuring run already runs as the `bench` program (`engine_proc.rs`, identity test with a fake llama-bench, unix only). Left in the app on purpose: pool unload, Hebrew check, CPU bench (live models) |
+| K73 | 2 | - | processor and light switches moved (D3); programs (D5) |
 | K74 | 1 | - | list and transfer built ("The download list"); left: ranged Repair, a check on Windows |
 | K75 | 4 | - | install jobs (D5) |
-| K76 | 3 | - | built: the chip's live read (`/api/comfy/live`, port/comfy.rs); left: status and settings (the app's state) and jobs (D5) |
-| K77 | 1.5 | - (cloud STT stays TS) | part built: the voice runs; left: the workers that stay running, cloud speech and translation |
-| K78 | 2.5 | - | part built: the prep is the `media-prep` run; it waits for the path check. The export render, the encoder test; vision is live state |
-| K79 | 2 | image codecs | part built: the web picture's fetch; editing needs codecs, background removal a program |
-| K101 | 1.5 | - | the `chat-train` run built (`train_runs.rs`); left in the app: setting the trainer up, putting the model with the chat models |
-| K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison and the fix ledger's read are moved; the other routes and everything that deletes or writes remain |
+| K76 | 3 | - | ComfyUI jobs (D5) |
+| K77 | 3 | - (cloud STT stays TS) | voice programs (D5) |
+| K78 | 2.5 | - | built: the prep (`media-prep`), the export render (`media-export`), the card encoders' test (`encoder-test`) and one encoder's benchmark (`encoder-bench`) run in kesherd (`media_export.rs`, `kesherd-media-export.ts`); vision is live state and stays in the app. Unix fake-FFmpeg tests not yet run on Windows |
+| K79 | 2 | image codecs | - |
+| K101 | 1.5 | - | training jobs (D5) |
+| K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison is moved; the other routes and everything that deletes or writes remain |
 | K81 | 3 | - | part built: the walks of the health reading, the cleaner, the data drive and the Xbox games; the data drive's setting moved (D3); what is left runs programs or deletes |
 | K82 | 4.5 | - | the internet link's settings moved (D3); restart the app |
 | K83 | 6 | - | capture and input stay in the app (D4) |
@@ -1004,24 +900,31 @@ The TLS set was the only approval the port really needed.
 | K88 | 3 | randomness (avoidable) | pairing codes in memory (D5) |
 | K89 | 3 | -; push stays TS | notifier in memory (D5) |
 | K90 | 2 | - | schedules and runs (D5) |
+| K91 | 4 | - | stays with the model and tool runtime: the MCP server's tools call the app's live state |
+| K92 | 1.5 | - (zip and HTTPS stay TS) | plugin registry; the plugin and checkpoint settings moved (D3); the store lists are one async fetch each, nothing gained by moving them |
 | K91 | 4 | - | model and tool runtime (D5) |
 | K92 | 1 | - (zip stays TS) | the plugin lists are read through kesherd (`web-read`); plugin and checkpoint settings moved (D3) |
 | K93 | 1.5 | -; GitHub calls stay TS | model turn and the chat list in memory (D5) |
 | K94 | 3.5 | - | the repository list is read through kesherd (`web-read`); sign-ins and Google/OneDrive: OAuth state (D5) |
 | K95 | 3 | TLS | bots and hub links (D5) |
-| K96 | 1.5 | - | part built: the CivitAI search and pictures, the posters, the saved places' list and the search engine's choice. Left: travel (watches and rates in memory), the CivitAI download (download list, D5), the search check (its result is kept in memory) and the Stremio taste store (D2) |
-| K97 | 4 | - | writes and the app's routes: the task inbox owner (D2) |
+| K96 | 2 | - | part built: the CivitAI search and pictures and the posters. Left: travel (watches and rates in memory), the CivitAI download (download list, D5), the search check (its result is kept in memory), settings (D3) and the Stremio taste store (D2) |
+| K97 | 5 | - | writes and the app's routes: the task inbox owner (D2) |
 | K98 | 5 | - | dispatcher (D5) |
 | K99 | 2.5 | - | self work, one list (D2, D5) |
 | K100 | 3 | - | log sources in memory (D4) |
 | K104 | 6 | - | K10 store (D2) |
+| K129 | 2.5 | TLS (other computer) | process and card readers (D5) |
+| K130 | 0 | - | built: the release lookup; the fetch is the `download` run, the archive is opened by the app |
+| K131 | 0.5 | - | built: the release lookup and cloud speech to text; left: the cloud's JSON word list. Kokoro stays in the app |
+| K133 | 0 | - | nothing needed TLS: a flow's files go through the app's download list, which already asks the `download` run |
+
 | K129 | 2 | TLS (other computer) | the program list and full-screen readers are built (`port/pc_watch.rs`); the other computer's routes (TLS) |
 | K130 | 1 | TLS (downloads) | - |
 | K131 | 1 | TLS (downloads, cloud words) | Kokoro stays in the app |
 | K133 | 1 | TLS (downloads) | - |
-| K136 | 1 | TLS (downloads) | built as a library (`engines/router.rs`, `engines/jobs.rs`, golden tests); left: the route that gathers the facts and posts a tap into kesherd's list |
+| K136 | 1 | TLS (downloads) | download jobs (D5) |
 | K137 | 1.5 | - | which editors run is read by kesherd on Windows; asking Unity and the queue's sync (running Unity, D5) and the live window. The graph operations, saved copies and the queue with Unity closed are built (`games/vs_ops.rs`, `games/unity_graphs.rs`), not yet used by the app |
-| K139 | 1 | - | unity-fast.ts's warm editor and link: a running program (D5). The app asks kesherd for the Unity editors and their templates (25.12; the fast path's new project and editor start, the tool diagnostics; it looks itself when kesherd is off or declines). The check that offers the Unity tools to a chat stays local (it cannot wait). The other parts (`games/unity_fast.rs`, the rest of `games/unity_hub.rs`) are built, not yet used by the app |
+| K139 | 1 | - | unity-fast.ts's warm editor and link: a running program (D5). Its other parts and unity-hub.ts are built (`games/unity_fast.rs`, `games/unity_hub.rs`), not yet used by the app |
 | K141 | 0.5 | - | play: the headless test run is in kesherd (24.12, "Game engines"). The page's changes with the editor closed (queue, undo, redo) are built in `games/unreal_pages.rs`, not yet used by the app |
 
 **K137, K139, K141 (24.12): what stays and why.** What is left of each starts or talks to a program that stays
@@ -1076,7 +979,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K21 | Engines | supervision of the local model servers with the launcher (built) | M | 6 | Claude | K29 |
 | K22 | Hub links | list the new crates the port needs (TLS, crypto, randomness, zip, images, WebSocket client) (built) | S | 2 | Claude | - |
 | K23 | Hub links | hub client framing and end-to-end encryption (waits for crates) | M | 6 | Claude | K22, K3 |
-| K24 | Hub links | provider streaming over HTTPS (keys stay protected) (built: providers/transport.rs, used by cloud turns; home-network servers and the hub connection stay in the app) | M | 6 | Claude | K22, K33 |
+| K24 | Hub links | provider streaming over HTTPS (keys stay protected) (waits for crates) | M | 6 | Claude | K22, K33 |
 | K25 | Server | the next measured hot spot (read-only search and scan) into kesherd (built) | M | 5 | Claude | - |
 | K26 | Other crates | tests and clippy hardening of disk-scan, the Companion tray and remote capture (built) | M | 4 | Claude | - |
 | K27 | Other crates | review the disk scanner's unsafe Windows calls and MFT parsing of bad input (built: reviewed 23.12; the calls in `win.rs` and the record, run, boot sector and journal parsing; no defect found) | S | 3 | Claude | K26 |
@@ -1124,7 +1027,7 @@ in its own place (a file and its fixtures) and no shared file.
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
 | K36 | projects and code environments routes | M | 5 | Claude | port/library_projects.rs | routes/library.ts (/api/projects*, /api/code-environment*, conversation environment, setup, worktree) | HTTP replay: status, body, files | K30 |
-| K37 | chat create, read, update, delete and cleanup routes (part built: the preview and the handoff of a big closed chat) | M | 6 | Claude | port/library_chats.rs | routes/library.ts (/api/conversations, /api/conversations/:id, cleanup, activity, peek, resume) | HTTP replay: status, body, files | K30, K31 |
+| K37 | chat create, read, update, delete and cleanup routes (part built: the preview of a big closed chat) | M | 6 | Claude | port/library_chats.rs | routes/library.ts (/api/conversations, /api/conversations/:id, cleanup, activity, peek, resume) | HTTP replay: status, body, files | K30, K31 |
 | K38 | chat queue, messages, side chat and approvals routes | M | 6 | Claude | port/library_turns.rs | routes/library.ts (queue, messages, side, approvals, answers, regenerate, retry, stop) | HTTP replay with a recorded model: same SSE events | K30, K31, K32 |
 | K39 | chat undo, checkpoints, branch, context, goal and access routes | M | 5 | Claude | port/library_history_ops.rs | routes/library.ts (undo, runs/:run, checkpoints, branch, compact, context, goal, access, export) | HTTP replay: status, body, files | K30, K31 |
 | K40 | chat search and chat import routes (part built: the search across chats) | M | 5 | Claude | port/library_import.rs | routes/library.ts (/api/search, /api/import/*); import-session.ts | HTTP replay: status, body, files | K30, K31 |
@@ -1142,7 +1045,7 @@ in its own place (a file and its fixtures) and no shared file.
 |---|---|---|---|---|---|---|---|---|
 | K49 | docs, pages, sheets and decks routes (built: the list and one-item GETs, the stores' writes; export, the writing requests and imports stay in TypeScript) | M | 4 | Claude | port/docs.rs | routes/docs.ts, routes/pages.ts, routes/sheets.ts, routes/decks.ts | HTTP replay: status, body, files | K30 |
 | K50 | canvas, design and design proposal routes (built: canvas reads and writes, design records; the Design page, renders and publishing stay in TypeScript) | S | 3 | Claude | port/canvas.rs | routes/canvas.ts, routes/design.ts, routes/design-proposals.ts; design-proposals-light.ts | HTTP replay: status, body, files | K30 |
-| K51 | Word import and document import routes (part built: the PowerPoint and Excel reading of `/api/import`; no crate needed for it) | S | 2 | GhostCLI/Codex | port/docx.rs | routes/docx.ts, routes/imports.ts | HTTP replay: status, body, files | K30 |
+| K51 | Word import and document import routes (zip) (waits for a crate) | S | 2 | GhostCLI/Codex | port/docx.rs | routes/docx.ts, routes/imports.ts | HTTP replay: status, body, files | K30 |
 | K52 | journal and ideas routes (part built: the idea list, the idea session writes, the journal searches, day and week captures) | M | 4 | Claude | port/journal.rs | routes/journal.ts, routes/ideas.ts; ideas.ts | HTTP replay: status, body, files; speech and ffmpeg through a fake program | K30 |
 | K53 | memory, knowledge, bank, skills and prompts routes (part built: the saved prompts' and memory's stores) | S | 3 | Claude | port/memory.rs | routes/memory.ts, routes/knowledge.ts, routes/bank.ts, routes/skills.ts, routes/prompts.ts; asset-bank.ts | HTTP replay: status, body, files | K30 |
 | K54 | personas, libraries and library catalog routes (local parts) (part built: the personas' store) | M | 4 | Claude | port/personas.rs | routes/personas.ts, routes/libraries.ts, routes/library-store.ts; persona-import.ts, persona-research.ts | HTTP replay: status, body, files; catalog download stays in TypeScript | K30 |
@@ -1176,14 +1079,14 @@ in its own place (a file and its fixtures) and no shared file.
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
 | K72 | model list, move and delete routes | M | 5 | Claude | port/models.rs | routes/models.ts, routes/model-jobs.ts; models-move.ts | HTTP replay: status, body, files | K30 |
-| K73 | speculative decoding, CPU pool and light profile routes (part built) | S | 3 | Claude | port/moe_tune.rs | routes/moe-tune.ts, routes/cpu-pool.ts, routes/light-profile.ts, routes/cpu-temp.ts; moe-bench.ts, hebrew-check.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
+| K73 | speculative decoding, CPU pool and light profile routes | S | 3 | Claude | port/moe_tune.rs | routes/moe-tune.ts, routes/cpu-pool.ts, routes/light-profile.ts, routes/cpu-temp.ts; moe-bench.ts, hebrew-check.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K74 | download list, queue and file routes (the HTTPS transfer stays in TypeScript) | M | 5 | Claude | port/downloads.rs | routes/downloads.ts, routes/hf-token.ts | HTTP replay: status, body, files; token never in an answer | K30 |
 | K75 | installables and parts routes | M | 4 | Claude | port/installables.rs | routes/installables.ts, routes/parts.ts, routes/parts-update.ts, routes/part-seg.ts; dep-install.ts | HTTP replay with a fake program: argv, env, stdin, answer; downloads stay in TypeScript | K30 |
-| K76 | ComfyUI routes (part built) | S | 3 | Claude | port/comfy.rs | routes/comfy.ts, routes/comfy-ui.ts; comfy-live.ts, comfy-smoke.ts | HTTP replay: status and body against a fake ComfyUI | K30, K35 |
+| K76 | ComfyUI routes | S | 3 | Claude | port/comfy.rs | routes/comfy.ts, routes/comfy-ui.ts; comfy-live.ts, comfy-smoke.ts | HTTP replay: status and body against a fake ComfyUI | K30, K35 |
 | K77 | speech, voice, voice clone and translate routes | S | 3 | Claude | port/speech.rs | routes/speech.ts, routes/voice.ts, routes/voice-clone.ts, routes/translate.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K78 | media preparation and vision routes | M | 4 | Claude | port/media_prep.rs | routes/media-prep.ts, routes/vision.ts; encoder-bench.ts, media-export.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K79 | image edit, background removal and web image routes (image library) (waits for a crate) | S | 2 | GhostCLI/Codex | port/image_edit.rs | routes/image-edit.ts, routes/bg-remove.ts, routes/web-image.ts | HTTP replay: status and body, same pixels | K30 |
-| K101 | training routes (part built; `chat-train` run in `train_runs.rs`, 25.12) | S | 2 | Claude | port/training.rs | routes/training.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30, K29 |
+| K101 | training routes (part built) | S | 2 | Claude | port/training.rs | routes/training.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30, K29 |
 
 #### Routes: PC
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
@@ -1202,10 +1105,10 @@ in its own place (a file and its fixtures) and no shared file.
 | K87 | API key routes (no new keys made) | S | 3 | Claude | port/api_keys.rs | routes/api-keys.ts, routes/reset.ts | HTTP replay: status, body, files; keys never in an answer | K30 |
 | K88 | pairing, device and watch pairing routes (make tokens: OS randomness) (waits for a crate) (part built: the phone log reads) | M | 4 | Claude | port/pair.rs | routes/pair.ts, routes/devices.ts, routes/remote-devices.ts, routes/watch-pairing.ts, routes/phones.ts, routes/phone-log.ts | HTTP replay: status, body, files; refusals compared | K30 |
 | K89 | notification, approval inbox, watch chat and privacy routes (part built: a closed chat for the watch) | S | 3 | Claude | port/notifications.rs | routes/notifications.ts, routes/inbox.ts, routes/watch-chats.ts, routes/privacy.ts | HTTP replay: status, body, files; push sending stays in TypeScript | K30 |
-| K90 | companion, MCP client, connector tool and schedule routes (part built: the pipeline reads and delete, a closed run's transcript) | S | 3 | Claude | port/companion.rs | routes/companion.ts, routes/mcp.ts, routes/connector-tools.ts, routes/schedules.ts, routes/pipelines.ts, routes/runs.ts, routes/resume.ts | HTTP replay: status, body, files | K30 |
+| K90 | companion, MCP client, connector tool and schedule routes (part built: the pipeline reads, a closed run's transcript) | S | 3 | Claude | port/companion.rs | routes/companion.ts, routes/mcp.ts, routes/connector-tools.ts, routes/schedules.ts, routes/pipelines.ts, routes/runs.ts, routes/resume.ts | HTTP replay: status, body, files | K30 |
 | K91 | MCP server routes | M | 4 | Claude | port/mcp_server.rs | routes/mcp-server.ts; claude-extension.ts (zip part stays), mcp-travel-tools.ts | same JSON-RPC lines and tool list | K30 |
 | K92 | extension and plugin routes (zip and HTTPS stay in TypeScript) (part built: project facts, plugin development folders and a plugin page's saved value; left: lists from the plugin and extension registries, checkpoint sizes (running state)) | M | 4 | Claude | port/extensions.rs | routes/extensions.ts, routes/plugins.ts, routes/checkpoints.ts, routes/project-facts.ts; claude-import.ts, claude-settings-hooks.ts | HTTP replay: status, body, files | K30 |
-| K93 | git panel and code review routes (rest of what /v1/git-state does not cover) (part built: git's steps and the texts; the state, tracked diff and branches reads; the rest needs the model turn or writes) | M | 4 | Claude | port/git.rs | routes/git.ts; code-review.ts | HTTP replay with a fake program: argv, env, stdin, answer on a made-up repository | K30 |
+| K93 | git panel and code review routes (rest of what /v1/git-state does not cover) (part built: git's steps and the texts; the routes need the model turn and the chat's folder) | M | 4 | Claude | port/git.rs | routes/git.ts; code-review.ts | HTTP replay with a fake program: argv, env, stdin, answer on a made-up repository | K30 |
 | K94 | GitHub, Google and OneDrive routes (HTTPS) (waits for a crate) | M | 4 | Claude | port/github.rs | routes/github.ts, routes/google.ts, routes/onedrive.ts | HTTP replay: status and body against a recorded server | K30 |
 | K95 | Telegram, hub, free cloud, Gemini and Claude usage routes (HTTPS) (waits for a crate) | S | 3 | Claude | port/telegram.rs | routes/telegram.ts, routes/hub.ts, routes/free-cloud.ts, routes/gemini-reader.ts, routes/gemini-batch.ts, routes/claude-usage.ts, routes/tor.ts; hub-check.ts | HTTP replay: status and body against a recorded server | K30 |
 | K96 | travel, Stremio, Civitai and web search check routes (HTTPS) (waits for a crate) | S | 3 | GhostCLI/Codex | port/travel.rs | routes/travel.ts, routes/travel-page.ts, routes/travel-saved.ts, routes/stremio.ts, routes/civitai.ts, routes/web-search-check.ts; civitai.ts | HTTP replay: status and body against a recorded server | K30 |
@@ -1215,7 +1118,7 @@ in its own place (a file and its fixtures) and no shared file.
 |---|---|---|---|---|---|---|---|---|
 | K97 | task inbox routes: list, create, update, delete (part built: reads of the queue file, "The task inbox: reads only"; left: a file store that writes, unused (`tasks/queue_file.rs`); left: the app's own routes, which answer from the runner's memory) | M | 6 | Claude | port/task_inbox.rs | routes/task-inbox.ts (tasks); task-chat-stream.ts, inbox-delta.ts, rate-window.ts | HTTP replay: status, body, files | K30, K29 |
 | K98 | task inbox routes: run, stop, dispatcher settings, events | M | 5 | Claude | port/task_inbox_run.rs | routes/task-inbox.ts (run control) | HTTP replay with a recorded model: same SSE events | K30, K29 |
-| K99 | one list, task sync, ask router, self work and project asset routes (part built: mini-apps, shortcuts, pins, text actions, the self-work folder and board; left: routes that need the task inbox, project discovery or running state) | M | 4 | Claude | port/one_list.rs | routes/one-list.ts, routes/tasks-sync.ts, routes/ask-router.ts, routes/self-work.ts, routes/project-assets.ts, routes/lens.ts, routes/mini-apps.ts, routes/text-helper.ts, routes/shortcuts.ts; question-router.ts, steps-tool.ts, project-assets.ts | HTTP replay: status, body, files | K30 |
+| K99 | one list, task sync, ask router, self work and project asset routes (part built: mini-apps, shortcuts, pins, text actions and the self-work folder; left: routes that need the task inbox, project discovery or running state) | M | 4 | Claude | port/one_list.rs | routes/one-list.ts, routes/tasks-sync.ts, routes/ask-router.ts, routes/self-work.ts, routes/project-assets.ts, routes/lens.ts, routes/mini-apps.ts, routes/text-helper.ts, routes/shortcuts.ts; question-router.ts, steps-tool.ts, project-assets.ts | HTTP replay: status, body, files | K30 |
 | K100 | logs, diagnostics and copilot routes | S | 3 | Claude | port/logs.rs | routes/logs.ts, routes/diagnostics.ts, routes/copilot.ts; log-open.ts, log-explain-runner.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 
 #### Server
@@ -1267,7 +1170,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K133 | ComfyUI flows and edit graphs (part built) | M | 5 | GhostCLI/Codex | engines/comfy_flows.rs | comfy-flows.ts, comfy-edit.ts | golden: same graph JSON | K29 |
 | K134 | ComfyUI jobs and manager (built) | M | 5 | Claude | engines/comfy_jobs.rs | comfy-jobs.ts, comfy-manager.ts | fake ComfyUI: same calls | K29, K35 |
 | K135 | local vision service and grounding (built) | M | 4 | GhostCLI/Codex | engines/vision.rs | vision-service.ts, vision-local.ts, vision-ground.ts | fake server: same requests and answers | K29, K35 |
-| K136 | model download jobs and model router (built, 25.12; library only) | M | 4 | GhostCLI/Codex | engines/jobs.rs | model-jobs.ts, model-router.ts, model-gone.ts | golden: same states and choice | K29 |
+| K136 | model download jobs and model router (part built) | M | 4 | GhostCLI/Codex | engines/jobs.rs | model-jobs.ts, model-router.ts, model-gone.ts | golden: same states and choice | K29 |
 
 #### Game engines
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
@@ -1492,7 +1395,19 @@ the same FFmpeg arguments and files as `media-prep.ts` (`kesherd-media-prep.test
 - **Paths:** `source` must be a file under an allowed root (`guard::RUNS` and `guard::readable`): a chat's folder or
   the app's assets. The output folder `<app>/media-prep/<id>` is derived by kesherd, never taken from the request.
 - **Refused, so the app does it:** a playlist (`hls`, `concat`, `dash`, `imf`), one prep at a time (429), any failure.
-- **Not moved:** the status, part and export routes, the encoder test and benchmark, the vision routes (live state).
+- **Not moved:** the status and part routes and the vision routes (live state).
+
+### The media export run (K78, rest)
+Three more kinds of `POST /v1/runs` (`media_export.rs`), all through the one place of the prep (429 when busy), with
+the same arguments as the app (`media-export.ts`, `video-encoder.ts`, the bench route) and a fallback to the app on any failure.
+- `media-export`: `{inputs, filter, video?, audio?, look, encoder, folder, name, total}`. The app builds the graph
+  (`mediaEditToFfmpeg`) and sends it; kesherd builds `exportArgs`, re-checks the look, refuses an input or `folder`
+  `guard.rs` does not allow, a name with a path, a wrong extension or a file that is there, and removes its own
+  half-written file on failure. A card encoder that fails falls back to x264 once. Answer `export`: `{cardFailed, encoder?, seconds}`;
+  the progress is `folders` in thousandths with `step: "export"`.
+- `encoder-test`: no arguments; answer `encoders`: `{tried: [{id, ok}]}` (list, then a test encode of each card encoder in turn).
+- `encoder-bench`: `{encoder, seconds}`; answer `timing`: `{ms}`. The app adds the processor's busy share itself.
+- **Tests:** `cargo test` (the arguments against the app's, the readers; on Unix also a shell script as FFmpeg).
 - **Known gap:** an FFmpeg left running when kesherd is killed finishes by itself; its temporary names (`.kd-…`) do
   not collide with the app's.
 
