@@ -64,6 +64,7 @@ pub mod leak_guard;
 pub mod line_order;
 mod lsp;
 pub mod log_patterns;
+pub mod media_export;
 pub mod media_prep;
 pub mod model_files;
 pub mod model_scan;

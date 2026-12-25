@@ -886,7 +886,7 @@ The TLS set was the only approval the port really needed.
 | K75 | 4 | - | install jobs (D5) |
 | K76 | 3 | - | ComfyUI jobs (D5) |
 | K77 | 3 | - (cloud STT stays TS) | voice programs (D5) |
-| K78 | 2.5 | - | part built: the prep is the `media-prep` run; it waits for the path check. The export render, the encoder test; vision is live state |
+| K78 | 2.5 | - | built: the prep (`media-prep`), the export render (`media-export`), the card encoders' test (`encoder-test`) and one encoder's benchmark (`encoder-bench`) run in kesherd (`media_export.rs`, `kesherd-media-export.ts`); vision is live state and stays in the app. Unix fake-FFmpeg tests not yet run on Windows |
 | K79 | 2 | image codecs | - |
 | K101 | 1.5 | - | training jobs (D5) |
 | K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison is moved; the other routes and everything that deletes or writes remain |
@@ -1395,7 +1395,19 @@ the same FFmpeg arguments and files as `media-prep.ts` (`kesherd-media-prep.test
 - **Paths:** `source` must be a file under an allowed root (`guard::RUNS` and `guard::readable`): a chat's folder or
   the app's assets. The output folder `<app>/media-prep/<id>` is derived by kesherd, never taken from the request.
 - **Refused, so the app does it:** a playlist (`hls`, `concat`, `dash`, `imf`), one prep at a time (429), any failure.
-- **Not moved:** the status, part and export routes, the encoder test and benchmark, the vision routes (live state).
+- **Not moved:** the status and part routes and the vision routes (live state).
+
+### The media export run (K78, rest)
+Three more kinds of `POST /v1/runs` (`media_export.rs`), all through the one place of the prep (429 when busy), with
+the same arguments as the app (`media-export.ts`, `video-encoder.ts`, the bench route) and a fallback to the app on any failure.
+- `media-export`: `{inputs, filter, video?, audio?, look, encoder, folder, name, total}`. The app builds the graph
+  (`mediaEditToFfmpeg`) and sends it; kesherd builds `exportArgs`, re-checks the look, refuses an input or `folder`
+  `guard.rs` does not allow, a name with a path, a wrong extension or a file that is there, and removes its own
+  half-written file on failure. A card encoder that fails falls back to x264 once. Answer `export`: `{cardFailed, encoder?, seconds}`;
+  the progress is `folders` in thousandths with `step: "export"`.
+- `encoder-test`: no arguments; answer `encoders`: `{tried: [{id, ok}]}` (list, then a test encode of each card encoder in turn).
+- `encoder-bench`: `{encoder, seconds}`; answer `timing`: `{ms}`. The app adds the processor's busy share itself.
+- **Tests:** `cargo test` (the arguments against the app's, the readers; on Unix also a shell script as FFmpeg).
 - **Known gap:** an FFmpeg left running when kesherd is killed finishes by itself; its temporary names (`.kd-…`) do
   not collide with the app's.
 

@@ -10,7 +10,7 @@ use crate::download::{self, Curl};
 use crate::dupes;
 use crate::games::engine_run;
 use crate::json::Value;
-use crate::media_prep;
+use crate::{media_export, media_prep};
 use crate::model_files;
 use crate::model_scan::{parse_folders, scan};
 use crate::protocol::{error_body, Request};
@@ -66,6 +66,28 @@ fn start(body: &[u8], app: Option<&Path>) -> (u16, String) {
             Ok(job) => match media_prep::take_place() {
                 Some(place) => RUNS.start("media-prep", move |control| media_prep::run(&job, place, control)),
                 None => return (429, error_body("a media prep is at work")),
+            },
+            Err(message) => return (400, error_body(message)),
+        },
+        // The export render, the card encoders' test and one encoder's speed (docs/KESHERD.md, "The media export run").
+        Some("media-export") => match media_export::parse_export(&body, app) {
+            Ok(job) => match media_prep::take_place() {
+                Some(place) => RUNS.start("media-export", move |control| media_export::run_export(&job, place, control)),
+                None => return (429, error_body("a media job is at work")),
+            },
+            Err(message) => return (400, error_body(message)),
+        },
+        Some("encoder-test") => match media_export::parse_test(app) {
+            Ok(job) => match media_prep::take_place() {
+                Some(place) => RUNS.start("encoder-test", move |control| media_export::run_test(&job, place, control)),
+                None => return (429, error_body("a media job is at work")),
+            },
+            Err(message) => return (400, error_body(message)),
+        },
+        Some("encoder-bench") => match media_export::parse_bench(&body, app) {
+            Ok(job) => match media_prep::take_place() {
+                Some(place) => RUNS.start("encoder-bench", move |control| media_export::run_bench(&job, place, control)),
+                None => return (429, error_body("a media job is at work")),
             },
             Err(message) => return (400, error_body(message)),
         },
