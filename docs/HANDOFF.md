@@ -297,3 +297,5 @@ Moved to docs/HANDOFF_HISTORY.md (finished history and old states; add new histo
 ## PC goes off on 26.12 around 15:00 Israel time (maybe 1-2 weeks)
 Before then: install 0.6.688; if Roee approves a release of the desktop design, have it out by about 12:00 so it can be installed and looked at; PC tasks push their branches to GitHub by about 14:00.
 Waits for the PC after that: installs, memory and speed measurements, kesherd on real Windows (CI covers build and tests), faults that only show there.
+
+0.6.688 is installed (25.12, seen 16:58 Israel). The work feeder is off until Roee ticks it in Settings > Task inbox (the connector cannot change settings). Still to see: a Codex task starting with no terminal window.
