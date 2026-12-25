@@ -605,6 +605,26 @@ time per chat) with the session's `Changes`; the routes, each with its `guard::R
 only); what only the app knows in them (game and folder checkpoint stores, `checkpointFolders`, the guest marking, the
 date as this computer writes it, the export's headers, the `preCompact` hook, sending a branch's or goal's message).
 The goal's own check after each stop (`checkGoal`) is a model turn and is not built.
+## Stage 4 without the live owner: libraries only (25.12)
+Parts of K36 to K48 and K93 that need no live state, each in `port/` with no routes: the app does not call them, so there
+is no switch and nothing changes. Each is replayed against the TypeScript (`cargo test`, fixtures from
+`tools/identity/fixtures/`).
+- **K48** (`port/compat_api.rs`): the OpenAI and Anthropic request shapes, answers, stream events and model lists. Left:
+  the routes, which run a model turn and check app keys.
+- **K47** (`port/generate.rs`): inline completion, next edit and span edit (prompts, answer cleanup, limits). Left: the
+  model turns and `POST /api/chat`, which streams from the app's providers.
+- **K44** (`port/collab.rs`): the lock book and its file, the reply rules and limit of a shared chat, a guest's label. Left:
+  the routes over locks, rooms and replies (live state) and the shared page; the share list is read already.
+- **K45** (`port/guests.rs`): invites and their file, guest names and scopes, the daily quota, the watch, private files and
+  the engine projects a guest may open. Left: the routes (guest sessions; they need their own security review first).
+- **K46** (`port/chat_side.rs`): the coach's answer, the profile's notes, the helper runs' files. Left: the routes over live
+  helpers, checks and background commands, and the profile's routes (they also write settings).
+- **K36** (`port/library_projects.rs`): a project's new and patched record, code environments' cleaning and changes. Left: the
+  routes (the project list is in the app's memory; a code environment holds variables).
+- **K93** (`port/git.rs`): the check that guards a new file's diff. Left: the commit, review and pull request texts (model
+  turn) and every git write (a fallback after half a commit or push could do it twice).
+- **K43** (`port/editor_upload.rs`): a file that comes in pieces. Left: the route (the chat's folder has the app as its
+  writer) and the media work, ZIP, PDF and Word, which stay in TypeScript.
 
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app

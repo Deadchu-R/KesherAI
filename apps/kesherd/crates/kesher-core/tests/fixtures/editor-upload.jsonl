@@ -1,0 +1,56 @@
+{"fn":"name","in":{"name":""},"out":"file"}
+{"fn":"name","in":{"name":"."},"out":"file"}
+{"fn":"name","in":{"name":".."},"out":"file"}
+{"fn":"name","in":{"name":"a.png"},"out":"a.png"}
+{"fn":"name","in":{"name":"../../etc/x.PNG"},"out":"x.PNG"}
+{"fn":"name","in":{"name":"c:\\dir\\שלום (1).Glb"},"out":"שלום (1).Glb"}
+{"fn":"name","in":{"name":".hidden.mp4"},"out":"hidden.mp4"}
+{"fn":"name","in":{"name":"...x.wav"},"out":"x.wav"}
+{"fn":"name","in":{"name":"a<>:\"|?*.obj"},"out":"a_______.obj"}
+{"fn":"name","in":{"name":"tab\tx\n.stl"},"out":"tab_x_.stl"}
+{"fn":"name","in":{"name":"😀.jpg"},"out":"_.jpg"}
+{"fn":"name","in":{"name":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.png"},"out":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"}
+{"fn":"name","in":{"name":"dir/"},"out":"file"}
+{"fn":"name","in":{"name":"x.exe"},"out":"x.exe"}
+{"fn":"name","in":{"name":"png"},"out":"png"}
+{"fn":"name","in":{"name":"x."},"out":"x."}
+{"fn":"name","in":{"name":"a b_-.mtl"},"out":"a b_-.mtl"}
+{"fn":"name","in":{"name":".png"},"out":"png"}
+{"fn":"check","in":{"name":"","size":10},"out":"This kind of file cannot be opened in the editors (a model, picture, sound or video)."}
+{"fn":"check","in":{"name":".","size":10},"out":"This kind of file cannot be opened in the editors (a model, picture, sound or video)."}
+{"fn":"check","in":{"name":"..","size":10},"out":"This kind of file cannot be opened in the editors (a model, picture, sound or video)."}
+{"fn":"check","in":{"name":"a.png","size":10},"out":["a.png","image"]}
+{"fn":"check","in":{"name":"../../etc/x.PNG","size":10},"out":["x.PNG","image"]}
+{"fn":"check","in":{"name":"c:\\dir\\שלום (1).Glb","size":10},"out":["שלום (1).Glb","model"]}
+{"fn":"check","in":{"name":".hidden.mp4","size":10},"out":["hidden.mp4","video"]}
+{"fn":"check","in":{"name":"...x.wav","size":10},"out":["x.wav","audio"]}
+{"fn":"check","in":{"name":"a<>:\"|?*.obj","size":10},"out":["a_______.obj","model"]}
+{"fn":"check","in":{"name":"tab\tx\n.stl","size":10},"out":["tab_x_.stl","model"]}
+{"fn":"check","in":{"name":"😀.jpg","size":10},"out":["_.jpg","image"]}
+{"fn":"check","in":{"name":"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.png","size":10},"out":"This kind of file cannot be opened in the editors (a model, picture, sound or video)."}
+{"fn":"check","in":{"name":"dir/","size":10},"out":"This kind of file cannot be opened in the editors (a model, picture, sound or video)."}
+{"fn":"check","in":{"name":"x.exe","size":10},"out":"This kind of file cannot be opened in the editors (a model, picture, sound or video)."}
+{"fn":"check","in":{"name":"png","size":10},"out":"This kind of file cannot be opened in the editors (a model, picture, sound or video)."}
+{"fn":"check","in":{"name":"x.","size":10},"out":"This kind of file cannot be opened in the editors (a model, picture, sound or video)."}
+{"fn":"check","in":{"name":"a b_-.mtl","size":10},"out":["a b_-.mtl","part"]}
+{"fn":"check","in":{"name":".png","size":10},"out":"This kind of file cannot be opened in the editors (a model, picture, sound or video)."}
+{"fn":"check","in":{"name":"a.png","size":0},"out":"The file is empty."}
+{"fn":"check","in":{"name":"a.png","size":-1},"out":"The file is empty."}
+{"fn":"check","in":{"name":"a.png","size":1073741824},"out":["a.png","image"]}
+{"fn":"check","in":{"name":"a.png","size":1073741825},"out":"A file up to 1 GB."}
+{"fn":"piece","in":{"id":"upload-01","index":1,"total":2,"name":"a.png","size":6,"bytes":"def"},"out":1}
+{"fn":"piece","in":{"id":"upload-01","index":1,"total":2,"name":"a.png","size":6,"bytes":"def"},"out":1}
+{"fn":"piece","in":{"id":"upload-01","index":0,"total":2,"name":"a.png","size":6,"bytes":"abc"},"out":["a.png","abcdef"]}
+{"fn":"piece","in":{"id":"upload-02","index":0,"total":1,"name":"a.png","size":3,"bytes":"new"},"out":["a (2).png","new"]}
+{"fn":"piece","in":{"id":"upload-03","index":0,"total":1,"name":"a.png","size":3,"bytes":"new"},"out":["a (3).png","new"]}
+{"fn":"piece","in":{"id":"upload-04","index":0,"total":1,"name":"a.png","size":9,"bytes":"short"},"out":[400,"The pieces do not add up to the file's size."]}
+{"fn":"piece","in":{"id":"upload-05","index":0,"total":1,"name":"a.exe","size":1,"bytes":"x"},"out":[415,"This kind of file cannot be opened in the editors (a model, picture, sound or video)."]}
+{"fn":"piece","in":{"id":"short","index":0,"total":1,"name":"a.png","size":1,"bytes":"x"},"out":[400,"The upload id is not valid."]}
+{"fn":"piece","in":{"id":"upload/06","index":0,"total":1,"name":"a.png","size":1,"bytes":"x"},"out":[400,"The upload id is not valid."]}
+{"fn":"piece","in":{"id":"upload-07","index":0,"total":0,"name":"a.png","size":1,"bytes":"x"},"out":[400,"Too many pieces."]}
+{"fn":"piece","in":{"id":"upload-07","index":0,"total":257,"name":"a.png","size":1,"bytes":"x"},"out":[400,"Too many pieces."]}
+{"fn":"piece","in":{"id":"upload-07","index":0,"total":1.5,"name":"a.png","size":1,"bytes":"x"},"out":[400,"Too many pieces."]}
+{"fn":"piece","in":{"id":"upload-07","index":-1,"total":2,"name":"a.png","size":1,"bytes":"x"},"out":[400,"This piece's place is not valid."]}
+{"fn":"piece","in":{"id":"upload-07","index":2,"total":2,"name":"a.png","size":1,"bytes":"x"},"out":[400,"This piece's place is not valid."]}
+{"fn":"piece","in":{"id":"upload-07","index":0.5,"total":2,"name":"a.png","size":1,"bytes":"x"},"out":[400,"This piece's place is not valid."]}
+{"fn":"piece","in":{"id":"upload-07","index":0,"total":1,"name":"a.png","size":1,"bytes":""},"out":[400,"An empty piece."]}

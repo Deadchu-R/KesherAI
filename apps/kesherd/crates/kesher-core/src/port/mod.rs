@@ -205,6 +205,30 @@ pub(crate) fn reply(head: &protocol::Request) -> Option<Reply> {
     ))
 }
 
+/// The lines of a golden fixture (`include_str!`d by a library's own test), each as (function, `in`, `out`, line).
+#[cfg(test)]
+pub(super) fn golden(text: &'static str) -> impl Iterator<Item = (String, Json, Json, &'static str)> {
+    text.lines().map(|line| {
+        let case = Json::parse(line).expect("a JSON line");
+        let take = |k: &str| case.get(k).cloned().unwrap_or(Json::Null);
+        (take("fn").as_str().expect("fn").to_string(), take("in"), take("out"), line)
+    })
+}
+
+/// A value with every object's members in name order, for comparisons where the order is never sent.
+#[cfg(test)]
+pub(super) fn sorted(value: &Json) -> Json {
+    match value {
+        Json::Arr(a) => Json::Arr(a.iter().map(sorted).collect()),
+        Json::Obj(members) => {
+            let mut members: Vec<(String, Json)> = members.iter().map(|(k, v)| (k.clone(), sorted(v))).collect();
+            members.sort_by(|a, b| a.0.cmp(&b.0));
+            Json::Obj(members)
+        }
+        other => other.clone(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

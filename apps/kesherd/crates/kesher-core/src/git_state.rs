@@ -110,7 +110,7 @@ pub fn git_state(repo: &Path, deadline: Instant) -> Result<GitState, ListError> 
 }
 
 /// git's quotes taken off a path, as `parseStatus` does it.
-fn unquote(path: &str) -> String {
+pub(crate) fn unquote(path: &str) -> String {
     let Some(inner) = path.strip_prefix('"').and_then(|p| p.strip_suffix('"')) else { return path.to_string() };
     let mut out = String::with_capacity(inner.len());
     let mut chars = inner.chars();
