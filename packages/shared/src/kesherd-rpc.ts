@@ -369,11 +369,12 @@ export interface KesherdGameEnginesQuery {
 /**
  * `GET /v1/game-engines`. The editors of one engine (godot, unity or unreal) installed on this computer, newest first;
  * read-only, it starts nothing but Windows' reg query. The other two lists are empty. No path is taken: kesherd looks
- * where the app looks. Unreal is looked for on Windows only, without folders the user pointed to.
+ * where the app looks. Unreal is looked for on Windows only, without folders the user pointed to. A Unity template
+ * whose file name has no version has no `version`.
  */
 export interface KesherdGameEngines {
   godot: Array<{ path: string; csharp: boolean; version: string }>;
-  unity: Array<{ version: string; exePath: string }>;
+  unity: Array<{ version: string; exePath: string; templates: Array<{ id: string; version: string; file: string; kind: string }> }>;
   unreal: Array<{ version: string; path: string; kind: string }>;
 }
 
@@ -551,6 +552,8 @@ export interface KesherdError {
 
 /** The JSON type of one key. */
 export type KesherdJsonType = "string" | "number" | "boolean";
+/** The shape of one response key: its JSON type, or one example object of a list (which may hold lists). */
+export type KesherdShape = KesherdJsonType | readonly [{ readonly [key: string]: KesherdShape }];
 
 /** One endpoint as the contract lists it: the response keys (or, for a stream, the event names). */
 export interface KesherdEndpoint {
@@ -560,7 +563,7 @@ export interface KesherdEndpoint {
   /** Query-string keys and their types. */
   query?: Record<string, KesherdJsonType>;
   /** Response keys and their JSON types (JSON answers); a list of objects is written as one example. */
-  response?: Record<string, KesherdJsonType | readonly [Record<string, KesherdJsonType>]>;
+  response?: Record<string, KesherdShape>;
   /** Event names and their keys (the streams). */
   events?: Record<string, Record<string, KesherdJsonType>>;
   /** The calls a WebSocket takes, each with the event that answers it. */
@@ -588,7 +591,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "line-order-save", method: "POST", path: "/v1/line-order", response: { order: [{ id: "string" }] } },
   { id: "pty", method: "GET", path: "/v1/pty", query: { program: "string", arg: "string", cwd: "string", cols: "number", rows: "number" }, events: { started: { pid: "number" }, output: { text: "string" }, exit: { code: "number" } } },
   { id: "socket", method: "GET", path: "/v1/socket", calls: { ping: "pong", status: "status-reply", watch: "run" }, events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" }, pong: { id: "number" }, "status-reply": { id: "number", uptimeSecs: "number", restarts: "number", launcher: "string" }, refused: { id: "number", error: "string" }, run: { id: "number", run: "number", state: "string", folders: "number", bytes: "number" } } },
-  { id: "game-engines", method: "GET", path: "/v1/game-engines", query: { engine: "string" }, response: { godot: [{ path: "string", csharp: "boolean", version: "string" }], unity: [{ version: "string", exePath: "string" }], unreal: [{ version: "string", path: "string", kind: "string" }] } },
+  { id: "game-engines", method: "GET", path: "/v1/game-engines", query: { engine: "string" }, response: { godot: [{ path: "string", csharp: "boolean", version: "string" }], unity: [{ version: "string", exePath: "string", templates: [{ id: "string", version: "string", file: "string", kind: "string" }] }], unreal: [{ version: "string", path: "string", kind: "string" }] } },
   { id: "lsp-close", method: "POST", path: "/v1/lsp/close", response: { closed: "boolean" } },
   { id: "lsp-messages", method: "GET", path: "/v1/lsp/messages", query: { session: "string", wait: "string" }, response: { messages: [{ json: "string" }], open: "boolean" } },
   { id: "lsp-open", method: "POST", path: "/v1/lsp/open", response: { session: "number" } },
@@ -781,7 +784,7 @@ export function isKesherdLineOrderSave(v: unknown): v is KesherdLineOrderSave {
  * @returns True for a well-formed answer.
  */
 export function isKesherdGameEngines(v: unknown): v is KesherdGameEngines {
-  return hasShape(v, { godot: [{ path: "string", csharp: "boolean", version: "string" }], unity: [{ version: "string", exePath: "string" }], unreal: [{ version: "string", path: "string", kind: "string" }] });
+  return hasShape(v, { godot: [{ path: "string", csharp: "boolean", version: "string" }], unity: [{ version: "string", exePath: "string", templates: [{ id: "string", version: "string", file: "string", kind: "string" }] }], unreal: [{ version: "string", path: "string", kind: "string" }] });
 }
 
 /**
