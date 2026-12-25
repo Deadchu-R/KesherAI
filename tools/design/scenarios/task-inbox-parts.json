@@ -1,0 +1,3077 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-25T11:06:00.000Z",
+ "mocks": [
+  {
+   "url": "**/api/task-inbox",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "paused": false,
+     "repo": "D:/Projects/KesherAI",
+     "branch": "kesher-inbox",
+     "fetchMinutes": 10,
+     "dailyCap": 10,
+     "maxMinutes": 30,
+     "model": "",
+     "allowedPaths": [
+      "apps/web/"
+     ],
+     "forbiddenPaths": [],
+     "commands": [],
+     "notWhileGame": false,
+     "notWhileEditor": false,
+     "gpuBusyPercent": 80
+    },
+    "today": {},
+    "busy": false,
+    "runHere": false,
+    "project": "KesherAI",
+    "lastFetch": {
+     "$agoMs": "1m"
+    },
+    "tasks": [
+     {
+      "id": "t-1001",
+      "title": "להוסיף סינון לפי תאריך ביומן השימוש (1)",
+      "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1001",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "7m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "in_progress"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1002",
+      "title": "לתקן את כפתור השמירה בדף ההגדרות (2)",
+      "goal": "לתקן את כפתור השמירה בדף ההגדרות",
+      "status": "needs-approval",
+      "runBy": "claude",
+      "branch": "gcli/t-1002",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "14m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1003",
+      "title": "להוסיף חיפוש מהיר בצ׳אטים (3)",
+      "goal": "להוסיף חיפוש מהיר בצ׳אטים",
+      "status": "queued",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1003",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "21m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1004",
+      "title": "לשפר את טעינת התמונות בגלריה (4)",
+      "goal": "לשפר את טעינת התמונות בגלריה",
+      "status": "failed",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1004",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "28m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1005",
+      "title": "לתקן את התצוגה בטלפון של דף המשימות (5)",
+      "goal": "לתקן את התצוגה בטלפון של דף המשימות",
+      "status": "done",
+      "runBy": "claude",
+      "branch": "gcli/t-1005",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "35m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1006",
+      "title": "להוסיף התראות על משימות שהסתיימו (6)",
+      "goal": "להוסיף התראות על משימות שהסתיימו",
+      "status": "declined",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1006",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "42m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1007",
+      "title": "לשפר את ביצועי הרשימה הארוכה (7)",
+      "goal": "לשפר את ביצועי הרשימה הארוכה",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1007",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "49m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "in_progress"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1008",
+      "title": "לתקן את שפת ברירת המחדל של ההודעות (8)",
+      "goal": "לתקן את שפת ברירת המחדל של ההודעות",
+      "status": "needs-approval",
+      "runBy": "claude",
+      "branch": "gcli/t-1008",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "56m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1009",
+      "title": "להוסיף סינון לפי תאריך ביומן השימוש (9)",
+      "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+      "status": "queued",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1009",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "63m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1010",
+      "title": "לתקן את כפתור השמירה בדף ההגדרות (10)",
+      "goal": "לתקן את כפתור השמירה בדף ההגדרות",
+      "status": "failed",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1010",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "70m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1011",
+      "title": "להוסיף חיפוש מהיר בצ׳אטים (11)",
+      "goal": "להוסיף חיפוש מהיר בצ׳אטים",
+      "status": "done",
+      "runBy": "claude",
+      "branch": "gcli/t-1011",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "77m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1012",
+      "title": "לשפר את טעינת התמונות בגלריה (12)",
+      "goal": "לשפר את טעינת התמונות בגלריה",
+      "status": "declined",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1012",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "84m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1013",
+      "title": "לתקן את התצוגה בטלפון של דף המשימות (13)",
+      "goal": "לתקן את התצוגה בטלפון של דף המשימות",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1013",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "91m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "in_progress"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1014",
+      "title": "להוסיף התראות על משימות שהסתיימו (14)",
+      "goal": "להוסיף התראות על משימות שהסתיימו",
+      "status": "needs-approval",
+      "runBy": "claude",
+      "branch": "gcli/t-1014",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "98m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1015",
+      "title": "לשפר את ביצועי הרשימה הארוכה (15)",
+      "goal": "לשפר את ביצועי הרשימה הארוכה",
+      "status": "queued",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1015",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "105m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1016",
+      "title": "לתקן את שפת ברירת המחדל של ההודעות (16)",
+      "goal": "לתקן את שפת ברירת המחדל של ההודעות",
+      "status": "failed",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1016",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "112m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1017",
+      "title": "להוסיף סינון לפי תאריך ביומן השימוש (17)",
+      "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+      "status": "done",
+      "runBy": "claude",
+      "branch": "gcli/t-1017",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "119m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1018",
+      "title": "לתקן את כפתור השמירה בדף ההגדרות (18)",
+      "goal": "לתקן את כפתור השמירה בדף ההגדרות",
+      "status": "declined",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1018",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "126m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1019",
+      "title": "להוסיף חיפוש מהיר בצ׳אטים (19)",
+      "goal": "להוסיף חיפוש מהיר בצ׳אטים",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1019",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "133m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "in_progress"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1020",
+      "title": "לשפר את טעינת התמונות בגלריה (20)",
+      "goal": "לשפר את טעינת התמונות בגלריה",
+      "status": "needs-approval",
+      "runBy": "claude",
+      "branch": "gcli/t-1020",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "140m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1021",
+      "title": "לתקן את התצוגה בטלפון של דף המשימות (21)",
+      "goal": "לתקן את התצוגה בטלפון של דף המשימות",
+      "status": "queued",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1021",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "147m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1022",
+      "title": "להוסיף התראות על משימות שהסתיימו (22)",
+      "goal": "להוסיף התראות על משימות שהסתיימו",
+      "status": "failed",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1022",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "154m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1023",
+      "title": "לשפר את ביצועי הרשימה הארוכה (23)",
+      "goal": "לשפר את ביצועי הרשימה הארוכה",
+      "status": "done",
+      "runBy": "claude",
+      "branch": "gcli/t-1023",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "161m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1024",
+      "title": "לתקן את שפת ברירת המחדל של ההודעות (24)",
+      "goal": "לתקן את שפת ברירת המחדל של ההודעות",
+      "status": "declined",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1024",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "168m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1025",
+      "title": "להוסיף סינון לפי תאריך ביומן השימוש (25)",
+      "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1025",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "175m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "in_progress"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1026",
+      "title": "לתקן את כפתור השמירה בדף ההגדרות (26)",
+      "goal": "לתקן את כפתור השמירה בדף ההגדרות",
+      "status": "needs-approval",
+      "runBy": "claude",
+      "branch": "gcli/t-1026",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "182m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1027",
+      "title": "להוסיף חיפוש מהיר בצ׳אטים (27)",
+      "goal": "להוסיף חיפוש מהיר בצ׳אטים",
+      "status": "queued",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1027",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "189m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1028",
+      "title": "לשפר את טעינת התמונות בגלריה (28)",
+      "goal": "לשפר את טעינת התמונות בגלריה",
+      "status": "failed",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1028",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "196m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1029",
+      "title": "לתקן את התצוגה בטלפון של דף המשימות (29)",
+      "goal": "לתקן את התצוגה בטלפון של דף המשימות",
+      "status": "done",
+      "runBy": "claude",
+      "branch": "gcli/t-1029",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "203m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1030",
+      "title": "להוסיף התראות על משימות שהסתיימו (30)",
+      "goal": "להוסיף התראות על משימות שהסתיימו",
+      "status": "declined",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1030",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "210m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1031",
+      "title": "לשפר את ביצועי הרשימה הארוכה (31)",
+      "goal": "לשפר את ביצועי הרשימה הארוכה",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1031",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "217m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "in_progress"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1032",
+      "title": "לתקן את שפת ברירת המחדל של ההודעות (32)",
+      "goal": "לתקן את שפת ברירת המחדל של ההודעות",
+      "status": "needs-approval",
+      "runBy": "claude",
+      "branch": "gcli/t-1032",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "224m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1033",
+      "title": "להוסיף סינון לפי תאריך ביומן השימוש (33)",
+      "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+      "status": "queued",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1033",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "231m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1034",
+      "title": "לתקן את כפתור השמירה בדף ההגדרות (34)",
+      "goal": "לתקן את כפתור השמירה בדף ההגדרות",
+      "status": "failed",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1034",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "238m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1035",
+      "title": "להוסיף חיפוש מהיר בצ׳אטים (35)",
+      "goal": "להוסיף חיפוש מהיר בצ׳אטים",
+      "status": "done",
+      "runBy": "claude",
+      "branch": "gcli/t-1035",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "245m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1036",
+      "title": "לשפר את טעינת התמונות בגלריה (36)",
+      "goal": "לשפר את טעינת התמונות בגלריה",
+      "status": "declined",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1036",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "252m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1037",
+      "title": "לתקן את התצוגה בטלפון של דף המשימות (37)",
+      "goal": "לתקן את התצוגה בטלפון של דף המשימות",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1037",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "259m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "in_progress"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1038",
+      "title": "להוסיף התראות על משימות שהסתיימו (38)",
+      "goal": "להוסיף התראות על משימות שהסתיימו",
+      "status": "needs-approval",
+      "runBy": "claude",
+      "branch": "gcli/t-1038",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "266m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1039",
+      "title": "לשפר את ביצועי הרשימה הארוכה (39)",
+      "goal": "לשפר את ביצועי הרשימה הארוכה",
+      "status": "queued",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1039",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "273m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1040",
+      "title": "לתקן את שפת ברירת המחדל של ההודעות (40)",
+      "goal": "לתקן את שפת ברירת המחדל של ההודעות",
+      "status": "failed",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1040",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "280m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1041",
+      "title": "להוסיף סינון לפי תאריך ביומן השימוש (41)",
+      "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+      "status": "done",
+      "runBy": "claude",
+      "branch": "gcli/t-1041",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "287m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1042",
+      "title": "לתקן את כפתור השמירה בדף ההגדרות (42)",
+      "goal": "לתקן את כפתור השמירה בדף ההגדרות",
+      "status": "declined",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1042",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "294m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1043",
+      "title": "להוסיף חיפוש מהיר בצ׳אטים (43)",
+      "goal": "להוסיף חיפוש מהיר בצ׳אטים",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1043",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "301m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "in_progress"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1044",
+      "title": "לשפר את טעינת התמונות בגלריה (44)",
+      "goal": "לשפר את טעינת התמונות בגלריה",
+      "status": "needs-approval",
+      "runBy": "claude",
+      "branch": "gcli/t-1044",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "308m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1045",
+      "title": "לתקן את התצוגה בטלפון של דף המשימות (45)",
+      "goal": "לתקן את התצוגה בטלפון של דף המשימות",
+      "status": "queued",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1045",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "315m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1046",
+      "title": "להוסיף התראות על משימות שהסתיימו (46)",
+      "goal": "להוסיף התראות על משימות שהסתיימו",
+      "status": "failed",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1046",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "322m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1047",
+      "title": "לשפר את ביצועי הרשימה הארוכה (47)",
+      "goal": "לשפר את ביצועי הרשימה הארוכה",
+      "status": "done",
+      "runBy": "claude",
+      "branch": "gcli/t-1047",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "329m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1048",
+      "title": "לתקן את שפת ברירת המחדל של ההודעות (48)",
+      "goal": "לתקן את שפת ברירת המחדל של ההודעות",
+      "status": "declined",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1048",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "336m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1049",
+      "title": "להוסיף סינון לפי תאריך ביומן השימוש (49)",
+      "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1049",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "343m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "in_progress"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1050",
+      "title": "לתקן את כפתור השמירה בדף ההגדרות (50)",
+      "goal": "לתקן את כפתור השמירה בדף ההגדרות",
+      "status": "needs-approval",
+      "runBy": "claude",
+      "branch": "gcli/t-1050",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "350m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1051",
+      "title": "להוסיף חיפוש מהיר בצ׳אטים (51)",
+      "goal": "להוסיף חיפוש מהיר בצ׳אטים",
+      "status": "queued",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1051",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "357m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1052",
+      "title": "לשפר את טעינת התמונות בגלריה (52)",
+      "goal": "לשפר את טעינת התמונות בגלריה",
+      "status": "failed",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1052",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "364m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1053",
+      "title": "לתקן את התצוגה בטלפון של דף המשימות (53)",
+      "goal": "לתקן את התצוגה בטלפון של דף המשימות",
+      "status": "done",
+      "runBy": "claude",
+      "branch": "gcli/t-1053",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "371m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1054",
+      "title": "להוסיף התראות על משימות שהסתיימו (54)",
+      "goal": "להוסיף התראות על משימות שהסתיימו",
+      "status": "declined",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1054",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "378m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1055",
+      "title": "לשפר את ביצועי הרשימה הארוכה (55)",
+      "goal": "לשפר את ביצועי הרשימה הארוכה",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1055",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "385m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "in_progress"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1056",
+      "title": "לתקן את שפת ברירת המחדל של ההודעות (56)",
+      "goal": "לתקן את שפת ברירת המחדל של ההודעות",
+      "status": "needs-approval",
+      "runBy": "claude",
+      "branch": "gcli/t-1056",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "392m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1057",
+      "title": "להוסיף סינון לפי תאריך ביומן השימוש (57)",
+      "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+      "status": "queued",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1057",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "399m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1058",
+      "title": "לתקן את כפתור השמירה בדף ההגדרות (58)",
+      "goal": "לתקן את כפתור השמירה בדף ההגדרות",
+      "status": "failed",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1058",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "406m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1059",
+      "title": "להוסיף חיפוש מהיר בצ׳אטים (59)",
+      "goal": "להוסיף חיפוש מהיר בצ׳אטים",
+      "status": "done",
+      "runBy": "claude",
+      "branch": "gcli/t-1059",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "413m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1060",
+      "title": "לשפר את טעינת התמונות בגלריה (60)",
+      "goal": "לשפר את טעינת התמונות בגלריה",
+      "status": "declined",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1060",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "420m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1061",
+      "title": "לתקן את התצוגה בטלפון של דף המשימות (61)",
+      "goal": "לתקן את התצוגה בטלפון של דף המשימות",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1061",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "427m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "in_progress"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1062",
+      "title": "להוסיף התראות על משימות שהסתיימו (62)",
+      "goal": "להוסיף התראות על משימות שהסתיימו",
+      "status": "needs-approval",
+      "runBy": "claude",
+      "branch": "gcli/t-1062",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "434m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1063",
+      "title": "לשפר את ביצועי הרשימה הארוכה (63)",
+      "goal": "לשפר את ביצועי הרשימה הארוכה",
+      "status": "queued",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1063",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "441m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1064",
+      "title": "לתקן את שפת ברירת המחדל של ההודעות (64)",
+      "goal": "לתקן את שפת ברירת המחדל של ההודעות",
+      "status": "failed",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1064",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "448m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1065",
+      "title": "להוסיף סינון לפי תאריך ביומן השימוש (65)",
+      "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+      "status": "done",
+      "runBy": "claude",
+      "branch": "gcli/t-1065",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "455m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1066",
+      "title": "לתקן את כפתור השמירה בדף ההגדרות (66)",
+      "goal": "לתקן את כפתור השמירה בדף ההגדרות",
+      "status": "declined",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1066",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "462m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1067",
+      "title": "להוסיף חיפוש מהיר בצ׳אטים (67)",
+      "goal": "להוסיף חיפוש מהיר בצ׳אטים",
+      "status": "running",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1067",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "469m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "in_progress"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1068",
+      "title": "לשפר את טעינת התמונות בגלריה (68)",
+      "goal": "לשפר את טעינת התמונות בגלריה",
+      "status": "needs-approval",
+      "runBy": "claude",
+      "branch": "gcli/t-1068",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "476m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1069",
+      "title": "לתקן את התצוגה בטלפון של דף המשימות (69)",
+      "goal": "לתקן את התצוגה בטלפון של דף המשימות",
+      "status": "queued",
+      "runBy": "antigravity",
+      "branch": "gcli/t-1069",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "483m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     },
+     {
+      "id": "t-1070",
+      "title": "להוסיף התראות על משימות שהסתיימו (70)",
+      "goal": "להוסיף התראות על משימות שהסתיימו",
+      "status": "failed",
+      "runBy": "ghostcli",
+      "branch": "gcli/t-1070",
+      "modelUsed": "GhostCLI · claude-opus-5-5",
+      "startedAt": {
+       "$agoMs": "490m"
+      },
+      "plan": [
+       {
+        "content": "לקרוא את הדף",
+        "status": "completed"
+       },
+       {
+        "content": "לעשות את השינוי",
+        "status": "pending"
+       },
+       {
+        "content": "להריץ בדיקות",
+        "status": "pending"
+       }
+      ],
+      "category": "🧩",
+      "executor": "auto",
+      "risk": "low",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 6,
+      "from": "claude"
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "TinboxPartsBefore",
+   "title": "לפני: כל המשימות בבת אחת — 6 משימות בלי כפתור הצג עוד",
+   "titleEn": "Before: all tasks at once — 6 tasks, no show-more button",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 10,
+       "dailyCap": 10,
+       "maxMinutes": 30,
+       "model": "",
+       "allowedPaths": [
+        "apps/web/"
+       ],
+       "forbiddenPaths": [],
+       "commands": [],
+       "notWhileGame": false,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 80
+      },
+      "today": {},
+      "busy": false,
+      "runHere": false,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "1m"
+      },
+      "tasks": [
+       {
+        "id": "t-1001",
+        "title": "להוסיף סינון לפי תאריך ביומן השימוש (1)",
+        "goal": "להוסיף סינון לפי תאריך ביומן השימוש",
+        "status": "running",
+        "runBy": "ghostcli",
+        "branch": "gcli/t-1001",
+        "modelUsed": "GhostCLI · claude-opus-5-5",
+        "startedAt": {
+         "$agoMs": "7m"
+        },
+        "plan": [
+         {
+          "content": "לקרוא את הדף",
+          "status": "completed"
+         },
+         {
+          "content": "לעשות את השינוי",
+          "status": "in_progress"
+         },
+         {
+          "content": "להריץ בדיקות",
+          "status": "pending"
+         }
+        ],
+        "category": "🧩",
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude"
+       },
+       {
+        "id": "t-1002",
+        "title": "לתקן את כפתור השמירה בדף ההגדרות (2)",
+        "goal": "לתקן את כפתור השמירה בדף ההגדרות",
+        "status": "needs-approval",
+        "runBy": "claude",
+        "branch": "gcli/t-1002",
+        "modelUsed": "GhostCLI · claude-opus-5-5",
+        "startedAt": {
+         "$agoMs": "14m"
+        },
+        "plan": [
+         {
+          "content": "לקרוא את הדף",
+          "status": "completed"
+         },
+         {
+          "content": "לעשות את השינוי",
+          "status": "pending"
+         },
+         {
+          "content": "להריץ בדיקות",
+          "status": "pending"
+         }
+        ],
+        "category": "🧩",
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude"
+       },
+       {
+        "id": "t-1003",
+        "title": "להוסיף חיפוש מהיר בצ׳אטים (3)",
+        "goal": "להוסיף חיפוש מהיר בצ׳אטים",
+        "status": "queued",
+        "runBy": "antigravity",
+        "branch": "gcli/t-1003",
+        "modelUsed": "GhostCLI · claude-opus-5-5",
+        "startedAt": {
+         "$agoMs": "21m"
+        },
+        "plan": [
+         {
+          "content": "לקרוא את הדף",
+          "status": "completed"
+         },
+         {
+          "content": "לעשות את השינוי",
+          "status": "pending"
+         },
+         {
+          "content": "להריץ בדיקות",
+          "status": "pending"
+         }
+        ],
+        "category": "🧩",
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude"
+       },
+       {
+        "id": "t-1004",
+        "title": "לשפר את טעינת התמונות בגלריה (4)",
+        "goal": "לשפר את טעינת התמונות בגלריה",
+        "status": "failed",
+        "runBy": "ghostcli",
+        "branch": "gcli/t-1004",
+        "modelUsed": "GhostCLI · claude-opus-5-5",
+        "startedAt": {
+         "$agoMs": "28m"
+        },
+        "plan": [
+         {
+          "content": "לקרוא את הדף",
+          "status": "completed"
+         },
+         {
+          "content": "לעשות את השינוי",
+          "status": "pending"
+         },
+         {
+          "content": "להריץ בדיקות",
+          "status": "pending"
+         }
+        ],
+        "category": "🧩",
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude"
+       },
+       {
+        "id": "t-1005",
+        "title": "לתקן את התצוגה בטלפון של דף המשימות (5)",
+        "goal": "לתקן את התצוגה בטלפון של דף המשימות",
+        "status": "done",
+        "runBy": "claude",
+        "branch": "gcli/t-1005",
+        "modelUsed": "GhostCLI · claude-opus-5-5",
+        "startedAt": {
+         "$agoMs": "35m"
+        },
+        "plan": [
+         {
+          "content": "לקרוא את הדף",
+          "status": "completed"
+         },
+         {
+          "content": "לעשות את השינוי",
+          "status": "pending"
+         },
+         {
+          "content": "להריץ בדיקות",
+          "status": "pending"
+         }
+        ],
+        "category": "🧩",
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude"
+       },
+       {
+        "id": "t-1006",
+        "title": "להוסיף התראות על משימות שהסתיימו (6)",
+        "goal": "להוסיף התראות על משימות שהסתיימו",
+        "status": "declined",
+        "runBy": "antigravity",
+        "branch": "gcli/t-1006",
+        "modelUsed": "GhostCLI · claude-opus-5-5",
+        "startedAt": {
+         "$agoMs": "42m"
+        },
+        "plan": [
+         {
+          "content": "לקרוא את הדף",
+          "status": "completed"
+         },
+         {
+          "content": "לעשות את השינוי",
+          "status": "pending"
+         },
+         {
+          "content": "להריץ בדיקות",
+          "status": "pending"
+         }
+        ],
+        "category": "🧩",
+        "executor": "auto",
+        "risk": "low",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".tinbox-row:has(.tinbox-title)"
+    }
+   ]
+  },
+  {
+   "id": "TinboxPartsList",
+   "title": "נטען בחלקים: 60 הראשונות מוצגות ובסוף הרשימה הצג עוד (10 נוספים)",
+   "titleEn": "Loaded in parts: the first 60 show, and at the end of the list Show more (10 more)",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-row:has(.tinbox-title)"
+    },
+    {
+     "wait": ".show-more-rows"
+    }
+   ]
+  },
+  {
+   "id": "TinboxPartsAfterMore",
+   "title": "אחרי הצג עוד: כל 70 המשימות מוצגות והכפתור נעלם",
+   "titleEn": "After Show more: all 70 tasks show and the button is gone",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": ".show-more-rows"
+    },
+    {
+     "click": ".show-more-rows"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "TinboxPartsEn",
+   "title": "נטען בחלקים באנגלית: Show more (10 more) בסוף הרשימה",
+   "titleEn": "Loaded in parts in English: Show more (10 more) at the end of the list",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-row:has(.tinbox-title)"
+    },
+    {
+     "wait": ".show-more-rows"
+    }
+   ]
+  },
+  {
+   "id": "TinboxPartsInChat",
+   "title": "תצוגת הצ׳אט: תיבת המשימות בטלפון נטענת בחלקים עם הצג עוד",
+   "titleEn": "In-chat view: the task inbox on the phone loads in parts with Show more",
+   "route": "#/task-inbox",
+   "viewports": [
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-row:has(.tinbox-title)"
+    },
+    {
+     "wait": ".show-more-rows"
+    }
+   ]
+  }
+ ]
+}
