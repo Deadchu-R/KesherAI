@@ -26,6 +26,8 @@ export interface VoiceResult {
   stdout?: string;
   stderr?: string;
   tail?: string;
+  /** A training run: the GGUF file it made, in the run's own folder (empty when there is none). */
+  gguf?: string;
 }
 
 /** `not-started`: the app does the work. `lost`: it started and its end is not known. */
@@ -61,11 +63,11 @@ export class KesherdVoice {
   }
 
   /** Starts a run and follows it to its end. */
-  private async run(body: { kind: string } & Record<string, unknown>, progress?: (done: number, total: number) => void): Promise<VoiceRun> {
+  private async run(body: { kind: string } & Record<string, unknown>, progress?: (done: number, total: number) => void, signal?: AbortSignal): Promise<VoiceRun> {
     const run = (await this.ask<{ run?: unknown }>("/v1/runs", body))?.run;
     if (typeof run !== "number") return "not-started";
     const until = Date.now() + MAX_MS;
-    for (let lost = 0; lost < LOST && Date.now() < until; ) {
+    for (let lost = 0; lost < LOST && Date.now() < until && !signal?.aborted; ) {
       const at = await this.ask<{ state?: unknown; folders?: number; bytes?: number; voice?: VoiceResult }>(`/v1/runs?run=${run}&wait=${WAIT_SECONDS}`);
       if (at?.state === "done" && at.voice) return at.voice;
       if (at?.state === "failed" || at?.state === "cancelled") return "lost";
@@ -153,5 +155,23 @@ export class KesherdVoice {
     if (end === "lost") throw new Error("The connection to the setup was lost. Look at the voice engine's state and tap Set it up again if it is not ready.");
     if (end.code !== 0) throw new Error(`The setup stopped. ${(end.tail ?? "").trim().split("\n").slice(-3).join(" ")}`.trim());
     return true;
+  }
+
+  /**
+   * Trains a chat model's LoRA with the app's unsloth script (K101).
+   *
+   * @param ask - Plain names: the result `name`, a `dataset` in the datasets folder and a `base` from CHAT_BASES.
+   * @param signal - Aborted by stop: the run is cancelled.
+   * @returns The GGUF it made (undefined when there is none); "not-started" when the app must train itself.
+   * @throws Error when it started and did not end well: it is not run again by itself.
+   */
+  async train(ask: { name: string; dataset: string; base: string; steps?: number; rank?: number }, signal?: AbortSignal): Promise<string | undefined> {
+    if (!this.on) return "not-started";
+    const end = await this.run({ kind: "chat-train", ...ask }, undefined, signal);
+    if (end === "not-started") return "not-started";
+    if (signal?.aborted) throw new Error("Stopped.");
+    if (end === "lost") throw new Error("The connection to the training was lost. Look at the trainer's state before you train again.");
+    if (end.code !== 0) throw new Error(`The training stopped. ${(end.tail ?? "").trim().split("\n").slice(-3).join(" ")}`.trim());
+    return end.gguf ? join(this.services().paths.root, "kesherd", "train", ask.name, "gguf", end.gguf) : undefined;
   }
 }

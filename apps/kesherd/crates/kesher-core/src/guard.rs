@@ -271,6 +271,8 @@ const RUNS: &[(&str, &[&str])] = &[
     ("whisper", &[]),
     ("voice-say", &[]),
     ("system-voice", &[]),
+    // Names a dataset and a result, never a path (`train_runs`).
+    ("chat-train", &[]),
 ];
 
 /// Folder names that hold keys, passwords or a browser's profile.

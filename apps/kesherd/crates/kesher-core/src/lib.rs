@@ -84,6 +84,7 @@ pub mod gzip;
 pub mod zip;
 pub mod jobs;
 pub mod json;
+pub mod train_runs;
 pub mod voice_runs;
 pub mod state;
 mod store_files;

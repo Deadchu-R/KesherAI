@@ -112,14 +112,14 @@ fn text_of<'a>(body: &'a Value, key: &str) -> Option<&'a str> {
     body.get(key).and_then(Value::as_str)
 }
 
-fn answer(ended: &Ended, keys: &[(&str, &str)]) -> Value {
+pub(crate) fn answer(ended: &Ended, keys: &[(&str, &str)]) -> Value {
     let mut members = vec![("code".to_string(), ended.code.map_or(Value::Null, |c| Value::number(f64::from(c))))];
     members.extend(keys.iter().map(|(k, v)| (k.to_string(), Value::text(*v))));
     Value::Obj(members)
 }
 
 /// The last `max` bytes, from a character's start.
-fn tail(text: &str, max: usize) -> &str {
+pub(crate) fn tail(text: &str, max: usize) -> &str {
     let mut from = text.len().saturating_sub(max);
     while !text.is_char_boundary(from) {
         from += 1;

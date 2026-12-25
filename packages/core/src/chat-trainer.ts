@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
+import type { KesherdVoice } from "./kesherd-voice.js";
 import type { TrainRunner } from "./training-runner.js";
 
 /**
@@ -31,7 +32,7 @@ export interface ChatTrainState {
   result?: string;
 }
 
-const SCRIPT = String.raw`
+export const SCRIPT = String.raw`
 import json, sys, os
 args = json.loads(sys.argv[1])
 from unsloth import FastLanguageModel
@@ -58,6 +59,8 @@ export class ChatTrainer {
   private state: ChatTrainState = { installed: false, log: [] };
   private busy?: Promise<void>;
   private abort?: AbortController;
+  /** kesherd's runs, when the app has them (kesherd-voice.ts): the training program runs there. */
+  kesherd?: KesherdVoice;
 
   /**
    * @param dir - engines/unsloth.
@@ -187,6 +190,11 @@ export class ChatTrainer {
     Object.assign(this.state, { phase: "training", message: `Training ${req.name}…`, result: undefined });
     const work = (async () => {
       try {
+        // kesherd trains it when it is on and takes the request; a dataset named outside the datasets folder, or a result
+        // name already used, is refused there and the app trains as before. Once started it is not run again.
+        const made = await this.kesherd?.train({ name: req.name, dataset: basename(req.dataset, ".jsonl"), base: req.base, ...(req.steps === undefined ? {} : { steps: req.steps }), ...(req.rank === undefined ? {} : { rank: req.rank }) }, abort.signal);
+        if (made !== undefined && made !== "not-started") return await done(made);
+        if (made === undefined && this.kesherd) return await done(undefined);
         await mkdir(out, { recursive: true });
         const script = join(this.dir, "kesher_train.py");
         await writeFile(script, SCRIPT);
