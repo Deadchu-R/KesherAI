@@ -307,8 +307,8 @@ function ClaudeSettingsCard({ s, put }: { s: InboxState; put: (body: Record<stri
         <input type="checkbox" checked={c.cheapSmall !== false} disabled={!c.enabled} onChange={(e) => set({ cheapSmall: e.target.checked })} />
         <span className="grow">{L("משימות קטנות (מסמכים, עיצוב, קובץ אחד) רצות על מודל Claude קטן ברמת מאמץ נמוכה", "Small tasks (docs, style, one file) run on the small Claude model at low effort")}</span>
       </label>
-      {pick("fiveHourMax", [50, 60, 70, 80, 90, 95], "לא להתחיל משימה כשחלון 5 השעות מעל", "Start no task while the 5-hour window is above", "%")}
-      {pick("weekMax", [50, 60, 70, 80, 85, 90, 95], "לא להתחיל משימה כשהחלון השבועי מעל", "Start no task while the weekly window is above", "%")}
+      {pick("fiveHourMax", [50, 60, 70, 80, 90, 95, 100], "לא להתחיל משימה כשחלון 5 השעות מעל", "Start no task while the 5-hour window is above", "%")}
+      {pick("weekMax", [50, 60, 70, 80, 85, 90, 95, 100], "לא להתחיל משימה כשהחלון השבועי מעל", "Start no task while the weekly window is above", "%")}
       <label className="row wrap small">
         <span className="grow">{L("עצירה אחרי כך וכך סבבים בריצה אחת", "Stop a run after this many turns")}</span>
         <select value={c.maxTurns} disabled={!c.enabled} onChange={(e) => set({ maxTurns: Number(e.target.value) })} aria-label={L("מקסימום סבבים", "Max turns")}>

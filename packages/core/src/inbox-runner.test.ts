@@ -1319,6 +1319,7 @@ test("dispatcher on: an auto task goes to the top pick, waiting rows get their r
     assert.equal(rows.filter((r) => r.what === "assign").length, 2);
     assert.ok(rows.every((r) => r.executor === "ghostcli" && r.excluded.some((e) => e.executor === "claude")));
   } finally {
+    await inbox.idle();
     rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
   }
 });
