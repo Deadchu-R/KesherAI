@@ -8,7 +8,7 @@
  */
 import { TaskPaths } from "./TaskPaths";
 import { LoadState } from "../ui/LoadState";
-import { memo, useCallback, useDeferredValue, useEffect, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useState, type CSSProperties } from "react";
 import { ResearchPrompt } from "../settings/GeminiReaderCard";
 import { ResearchTab } from "./ResearchTab";
 import { CodeTab } from "./CodeTab";
@@ -369,6 +369,8 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
   }, [dq]);
   /** A category chip's filter ("" = every category). */
   const [cat, setCat] = useState<TaskCategory | "">("");
+  /** Wide screens: the category, sensitivity and provider filters are folded until asked for, or while one is on. */
+  const [more, setMore] = useState(false);
   /** The sensitivity filter (all / sensitive / clean); it keeps the list's category order. */
   const [sens, setSens] = useState<SensitivityFilter>("all");
   /** Tasks, Research ("מחקרים": Gemini prompts to paste and their status, ResearchTab.tsx) or Code ("קוד": the PRs, CodeTab.tsx). */
@@ -483,11 +485,15 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
   // and the PC then asks "Next in line — Start?" for each: nothing starts without its own Start).
   const runAll = s.runHere ? s.tasks.filter((t) => t.runBy === "antigravity" && t.status === "waiting" && !t.runAsk?.next && !startingNow(t) && !/^Queued/.test(t.note ?? "")) : [];
   const put = (body: Record<string, unknown>) => void api("/api/task-inbox/settings", { method: "PUT", body }).then(load, (e) => toast((e as Error).message));
+  const unfolded = more || !!cat || !!prov || sens !== "all";
+  // The one state beside the title (wide screens): off, paused, out of quota, or on.
+  const state = !s.settings.enabled ? L("כבויה", "Off") : s.settings.paused ? L("⏸ מושהית", "⏸ Paused") : s.quota ? L(`⏸ מכסה: עד ${clock(s.quota.until)}`, `⏸ Quota: until ${clock(s.quota.until)}`) : L("● פועלת", "● On");
 
   return (
     <div className="page stack tinbox">
       <div className="row tinbox-head">
         <h1 className="grow">📥 {L("תיבת משימות", "Task inbox")}</h1>
+        <span className={`tinbox-chip tinbox-state ${state.startsWith("●") ? "good" : "warn"}`}>{state}</span>
         <span className="tinbox-chip">✦ {L("Antigravity היום:", "Antigravity today:")} <b>{s.today.used}/{s.settings.dailyCap}</b></span>
         <span className="tinbox-chip hide-phone">{L("◆ מודל מקומי:", "◆ Local model:")} {local}</span>
         <label className="row small">
@@ -573,9 +579,10 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
       <div className="row tinbox-search" role="search">
         <input type="search" className="grow" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && shown[0]) location.hash = `#/task-inbox/${shown[0].id}`; if (e.key === "Escape") setQ(""); }} placeholder={L("חיפוש: מספר, שם, תוכן, מבצע, מצב או קטגוריה…", "Search: number, title, goal, executor, state or category…")} aria-label={L("חיפוש משימות", "Search tasks")} dir="auto" />
         {searching && <button type="button" className="chip-text" onClick={() => setQ("")} aria-label={L("נקה חיפוש", "Clear search")}>✕</button>}
+        {!searching && <button type="button" className="tinbox-fold" aria-expanded={unfolded} onClick={() => setMore(!unfolded)}>⚲ {L("סינון", "Filter")} {unfolded ? "▴" : "▾"}</button>}
       </div>
       {searching && <p className="small muted" role="status">{L(`נמצאו ${shown.length} משימות (מכל המצבים). Enter פותח את הראשונה.`, `${shown.length} found (in every state). Enter opens the first.`)}</p>}
-      {!searching && <>
+      {!searching && <div className={`tinbox-find${unfolded ? "" : " folded"}`}>
       <div className="tinbox-cats">
         <ChipRow label={L("סינון לפי קטגוריה", "Filter by category")} selected={cat ? [cat] : []} onToggle={(k) => setCat(cat === k ? "" : (k as TaskCategory))}
           options={categoryChips(cn?.categories).map(({ id, count }) => ({ id, label: categoryLabel(id, getLocale() === "he"), ...(count ? { count } : {}) }))} />
@@ -594,16 +601,13 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
           </select>
         </label>
       </div>
-      </>}
+      </div>}
 
       {!prov && !cat && sens === "all" && <ResearchRows rows={(s.research ?? []).filter((r) => (searching ? matchesQuery(`${r.title} research מחקר Gemini`, dq) : filter === "all" || (filter === "open" ? r.state !== "done" : filter === "ended" ? r.state === "done" : filter === r.state)))} />}
 
       {s.eta && <TimeLeftCard eta={s.eta} ids={shown.map((t) => t.id)} />}
 
       <div className="card tinbox-table">
-        <div className="tinbox-row tinbox-th small muted">
-          <span>#</span><span>{L("משימה", "Task")}</span><span>{L("מבצע", "Executor")}</span><span>{L("מצב", "State")}</span><span>{L("ענף", "Branch")}</span><span />
-        </div>
         {!shown.length && <p className="muted tinbox-empty">{searching ? L("לא נמצאה משימה כזו.", "No task matches.") : s.tasks.length ? L("אין משימות כאן.", "No tasks here.") : L("עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסף אחת כאן.", "No tasks yet. Claude writes them to the kesher-inbox branch, or add one here.")}</p>}
         {/* A row that still throws shows a small card with "Try again" here, and the rest of the page keeps working. */}
         <PageBoundary page="task-inbox:rows" compact>
@@ -723,7 +727,7 @@ function ProviderMeterStrip() {
   const active = items.filter((q) => q.state !== "off");
   if (!active.length) return null;
   return (
-    <div className="small tinbox-meter" role="group" aria-label={L("מד ספקים", "Provider meter")}>
+    <div className="small tinbox-meter providers" role="group" aria-label={L("מד ספקים", "Provider meter")}>
       {active.map((q) => {
         // Each provider may have several bars (day/week/5h); pick the tightest (lowest share left).
         const bars = (q.bars ?? []).map((b) => barView(b, now));
@@ -738,7 +742,7 @@ function ProviderMeterStrip() {
         const name = providerName(q.id);
         const warn = q.state === "out" || q.state === "low";
         return (
-          <span key={q.id} className={`tinbox-chip${warn ? " tinbox-err" : ""}`} dir="ltr" title={`${name}: ${tightest.left.en}${tightest.reset ? ` · ${tightest.reset.en}` : ""}${tightest.burn ? ` · ${tightest.burn.en}` : ""}`}>
+          <span key={q.id} className={`tinbox-chip${warn ? " tinbox-err" : ""}`} style={{ "--p": `${tightest.pct ?? 0}%` } as CSSProperties} dir="ltr" title={`${name}: ${tightest.left.en}${tightest.reset ? ` · ${tightest.reset.en}` : ""}${tightest.burn ? ` · ${tightest.burn.en}` : ""}`}>
             {name} · {tightest.pct !== undefined ? `${tightest.pct}%` : tightest.left.en}{tightest.reset ? ` · ${tightest.reset.en}` : ""}
           </span>
         );
@@ -1028,7 +1032,7 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
   return (
     <div className="page stack tinbox tinbox-task">
       <p className="small"><a href="#/task-inbox">📥 {L("תיבת משימות", "Task inbox")}</a> › <span dir="ltr">{t.id}</span></p>
-      <div className="row wrap">
+      <div className="row wrap tinbox-task-head">
         <h1 className="grow" dir="auto">{t.label?.name || t.title}</h1>
         <button type="button" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>✎ {t.label?.name || t.label?.note ? L("ערוך שם והערה", "Edit name & note") : L("שם והערה", "Name & note")}</button>
         <span className={`tinbox-ex ${ex.cls}`}>{ex.text}{t.modelUsed ? ` · ${t.modelUsed.replace(/^(OpenCode Go|Claude Code) · /, "")}` : ""}</span>
