@@ -6220,3 +6220,7 @@ crates into the Cargo cache outside the repository.
 https://rustsec.org/advisories/RUSTSEC-2025-0007 (read through a search summary);
 https://github.com/openai/codex/blob/main/codex-rs/Cargo.toml ,
 https://github.com/block/goose/blob/main/Cargo.toml , https://github.com/zed-industries/zed/blob/main/Cargo.toml
+
+## 2026-12-25 — Providers working on the repo while the PC is off
+
+See `docs/design/cloud-providers.md`: a GhostCLI workflow (not to be used before GhostCLI allows it in writing), Codex cloud tasks as the official route on the current plan, nothing for Gemini or Antigravity.

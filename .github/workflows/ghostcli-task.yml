@@ -1,0 +1,68 @@
+name: GhostCLI task
+
+# A task for GhostCLI while the PC is off (docs/design/cloud-providers.md). Run by hand only: never add push,
+# pull_request or a fork trigger, because the job holds the GhostCLI key.
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "What to do (no private details: the run log of a public repo is public)"
+        required: true
+        type: string
+      branch:
+        description: "Branch name; it becomes gcli/cloud-<name>"
+        required: true
+        type: string
+
+permissions:
+  contents: write # push the run's own gcli/cloud-* branch
+
+# One run at a time: the key is personal and the PC is off. A third dispatch replaces the one that is waiting.
+concurrency:
+  group: ghostcli-key
+  cancel-in-progress: false
+
+# Inputs never appear inside a `run:` line. The script reads the task from the event file, not from `env:`,
+# because Actions prints a step's env in the log before the leak guard could check it.
+jobs:
+  task:
+    # GHOSTCLI_PC_OFF is the owner's switch: "true" only while the PC does not use the key. Unset: nothing runs.
+    if: github.ref == 'refs/heads/main' && github.actor == github.repository_owner && vars.GHOSTCLI_PC_OFF == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # No package install: nothing from outside runs in the job that holds the key.
+      - name: Check the branch and the task text
+        id: check
+        run: node tools/cloud-task/ghostcli-task.mjs check
+        env:
+          BRANCH_INPUT: ${{ inputs.branch }}
+      - name: Run the task
+        run: node tools/cloud-task/ghostcli-task.mjs run
+        env:
+          GHOSTCLI_API_KEY: ${{ secrets.GHOSTCLI_API_KEY }}
+          GHOSTCLI_MODEL: ${{ vars.GHOSTCLI_MODEL }}
+      - name: Push the branch
+        env:
+          BRANCH: ${{ steps.check.outputs.branch }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          case "$BRANCH" in gcli/cloud-?*) ;; *) echo "::error::Not a gcli/cloud- branch"; exit 1 ;; esac
+          git add -A
+          if git diff --cached --quiet; then echo "::error::No file changed"; exit 1; fi
+          if git diff --cached --name-only | grep -qi '^\.github/'; then echo "::error::.github changed"; exit 1; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q \
+            -m "gcli cloud task: ${BRANCH#gcli/cloud-}" \
+            -m "Written by GhostCLI in GitHub Actions. Not tested: review and run the checks before a merge." \
+            -m "Desktop-he: משימת ענן של GhostCLI, ממתינה לבדיקה
+          Phone-he: משימת ענן של GhostCLI, ממתינה לבדיקה"
+          AUTH=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$AUTH"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $AUTH" push origin "HEAD:refs/heads/$BRANCH"
