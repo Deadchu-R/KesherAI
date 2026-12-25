@@ -167,6 +167,15 @@ fn send(stream: &mut TcpStream, response: &Response, events: &[(String, Json)]) 
     }
 }
 
+/// The largest body a route takes: a chat is bigger than anything else sent.
+fn max_body(route: &Route) -> usize {
+    if route.pattern.starts_with("/store/chat/") {
+        chat_owner::MAX_CHAT_BODY
+    } else {
+        MAX_BODY
+    }
+}
+
 /// The answer of a moved route; `None` when no route has this path. The caller has checked the browser and the token.
 pub(crate) fn reply(head: &protocol::Request) -> Option<Reply> {
     let routes = ROUTES.iter().flat_map(|module| module.iter());
@@ -181,7 +190,7 @@ pub(crate) fn reply(head: &protocol::Request) -> Option<Reply> {
     }
     let length = match head.header("content-length").map(str::parse::<usize>) {
         None => 0,
-        Some(Ok(length)) if length <= MAX_BODY => length,
+        Some(Ok(length)) if length <= max_body(route) => length,
         _ => return Some(crate::routing::error_json(400, "the body is too long")),
     };
     let host = RequestHost { data: header_path(head, DATA_HEADER), events: Mutex::default() };

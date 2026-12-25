@@ -132,6 +132,11 @@ const RULES: &[(&str, &str, &[Src])] = &[
     // Stores and lists of the app's data folder, by name or id.
     ("GET", "/api/canvases", &[]),
     ("GET", "/api/canvases/:id", &[]),
+    // The chats' writes: an id, and the app's own data folder.
+    ("GET", "/store/chat", &[]),
+    ("POST", "/store/chat/:id", &[]),
+    ("PUT", "/store/chat/:id", &[]),
+    ("DELETE", "/store/chat/:id", &[]),
     ("GET", "/store/canvas/:id", &[]),
     ("POST", "/store/canvas/:id", &[]),
     ("DELETE", "/store/canvas/:id", &[]),

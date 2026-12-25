@@ -138,6 +138,31 @@ pub trait ChatStore {
     fn delete(&mut self, id: &str) -> Result<bool, String>;
 }
 
+/// The writes [`crate::store::owner::ChatOwner`] makes: one chat's file, already encoded.
+pub trait ChatFiles {
+    /// Puts the file in place whole: a failure leaves the old one.
+    fn write(&self, id: &str, bytes: &[u8]) -> Result<(), String>;
+    /// Removes it; whether it was there.
+    fn remove(&self, id: &str) -> Result<bool, String>;
+}
+
+/// Chat files in memory; `.1` makes every write fail.
+#[derive(Debug, Default)]
+pub struct FakeChatFiles(pub std::sync::Mutex<BTreeMap<String, Vec<u8>>>, pub std::sync::atomic::AtomicBool);
+
+impl ChatFiles for FakeChatFiles {
+    fn write(&self, id: &str, bytes: &[u8]) -> Result<(), String> {
+        if self.1.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err("the disk is full".to_string());
+        }
+        self.0.lock().map_err(|_| "poisoned")?.insert(id.to_string(), bytes.to_vec());
+        Ok(())
+    }
+    fn remove(&self, id: &str) -> Result<bool, String> {
+        Ok(self.0.lock().map_err(|_| "poisoned")?.remove(id).is_some())
+    }
+}
+
 /// A history in memory. Its snippet is the start of the text: the passage around searched words is the real store's.
 #[derive(Debug, Default)]
 pub struct FakeHistoryStore {
