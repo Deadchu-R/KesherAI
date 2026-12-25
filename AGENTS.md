@@ -30,6 +30,9 @@ Rules for any coding agent in this repository (KesherAI's own code chats and sel
 - Before a release also `pnpm -s lint` (CI fails on lint).
 - Do not run prettier. Do not add dependencies without asking.
 
+## Design: S.O.L.I.D (Roee, 25.12)
+Follow S.O.L.I.D in new and changed code, TypeScript and Rust: one reason to change per module; add by extending, not by editing what works; an implementation can stand in for its interface; small interfaces; depend on interfaces, not on concrete modules (tools on the core's traits, the core never on a tool).
+
 ## Commits
 - First line: what changed (for a release: `0.6.NN: …`). Then a short body.
 - Then these two lines, in Hebrew, for the update notes:
