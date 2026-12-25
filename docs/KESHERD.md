@@ -881,7 +881,7 @@ The TLS set was the only approval the port really needed.
 | K70 | 1.5 | - | editor link (D5): a level, its meshes, live Godot; scene writes (D2) |
 | K71 | 1.5 | - | the C# server runs in kesherd (above). Left: the plugin conversion routes, `dotnet` check and install |
 | K72 | 1.5 | - | move and delete built ("Model files"), and the own model folders' scan of the list; left: the list and folder routes (live state) |
-| K73 | 2 | - | processor and light switches moved (D3); programs (D5) |
+| K73 | 2.5 | - | processor and light switches moved (D3); the MoE measuring run already runs as the `bench` program (`engine_proc.rs`, identity test with a fake llama-bench, unix only). Left in the app on purpose: pool unload, Hebrew check, CPU bench (live models) |
 | K74 | 1 | - | list and transfer built ("The download list"); left: ranged Repair, a check on Windows |
 | K75 | 4 | - | install jobs (D5) |
 | K76 | 3 | - | ComfyUI jobs (D5) |
