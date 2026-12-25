@@ -268,7 +268,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   }
   await sheetRoutes(app, sheetStoreFor(join(paths.root, "sheets")), kesherdRead);
   await lensRoutes(app, services);
-  await importRoutes(app, { docs: docStoreFor(join(paths.root, "docs")), decks: deckStoreFor(join(paths.root, "decks")), sheets: sheetStoreFor(join(paths.root, "sheets")) });
+  await importRoutes(app, { docs: docStoreFor(join(paths.root, "docs")), decks: deckStoreFor(join(paths.root, "decks")), sheets: sheetStoreFor(join(paths.root, "sheets")) }, services);
   // Share links: a chat as a read-only page at /s/<token> (never an incognito chat).
   const shares = new ShareStore(join(paths.root, "shares.json"));
   await shareRoutes(app, shares, async (convId) => {

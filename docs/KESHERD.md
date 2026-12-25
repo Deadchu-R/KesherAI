@@ -480,6 +480,13 @@ but a 200. Identity test: `packages/core/src/kesherd-port-reads.test.ts` (with `
 - Unreal log and source (K70): `GET /api/unreal/log` and `/api/unreal/source/files`, `/file` (`port/unreal_files.rs`). The app first checks the project against the ones found on this computer; kesherd also wants a `.uproject` and reads nothing that leads out of the folder. The level list of a project without the KesherAI plugin (`GET /api/unreal/levels`, from its files) comes the same way; a level itself, and the list of a project with the plugin, ask the editor and stay.
 - Study goal and recording settings (K57): `GET /api/study/goal` and `/recordings` (`port/study_plan.rs`), with the same rule as the other study files. Week, next, progress and search depend on the clock and every course, and stay.
 
+## Work moved into kesherd: PowerPoint and Excel import (`/api/import`, K51, part)
+`port/import_read.rs` (`POST /api/import/read`), asked while `kesherd.enabled` is on: the app saves the upload in
+`import-tmp` of the data folder, sends its id, and removes it after. kesherd unzips it with the readers of
+`agent/documents.rs` and returns the slides' text or the first sheet's rows; the app shapes them and writes the deck or
+sheet. CSV, Markdown, text, PDF and Word stay in the app, and so does any file kesherd declines. Test:
+`kesherd-import.test.ts` (with `KESHERD_BIN`).
+
 ## Stage E of D5: state held in memory (24.12)
 Built: **a chat that is not open** (K89, K90; `port/closed_chat.rs`, `kesherd-closed-chat.ts`): the messages of
 `GET /api/watch/chats/:id`, `GET /api/runs/:id/transcript` and the sidebar's preview, `GET /api/conversations/:id/peek`
@@ -890,7 +897,7 @@ The TLS set was the only approval the port really needed.
 | K48 | 4 | TLS for cloud models | model turn (D5) |
 | K49 | 0.5 | - | built: the reads and writes of docs, sheets, decks and pages (D2); export, the writing requests and imports stay |
 | K50 | 0 | - | built: canvas writes and design records (D2); the Design page's writes and publishing stay |
-| K51 | 2 | - (zip avoidable) | - |
+| K51 | 1.5 | - | PowerPoint and Excel reading of `/api/import` built; Word and PDF need JavaScript libraries |
 | K52 | 2 | - | idea session writes built (D2); live analyses, capture timers and journal state in memory (D5); speech is a program |
 | K53 | 0.5 | - | saved prompts and memory done; knowledge: indexing jobs (D5); routes answered by the app |
 | K54 | 2.5 | -; catalog stays TS | the personas file done; libraries (indexing jobs, D5); routes answered by the app |
@@ -1076,7 +1083,7 @@ in its own place (a file and its fixtures) and no shared file.
 |---|---|---|---|---|---|---|---|---|
 | K49 | docs, pages, sheets and decks routes (built: the list and one-item GETs, the stores' writes; export, the writing requests and imports stay in TypeScript) | M | 4 | Claude | port/docs.rs | routes/docs.ts, routes/pages.ts, routes/sheets.ts, routes/decks.ts | HTTP replay: status, body, files | K30 |
 | K50 | canvas, design and design proposal routes (built: canvas reads and writes, design records; the Design page, renders and publishing stay in TypeScript) | S | 3 | Claude | port/canvas.rs | routes/canvas.ts, routes/design.ts, routes/design-proposals.ts; design-proposals-light.ts | HTTP replay: status, body, files | K30 |
-| K51 | Word import and document import routes (zip) (waits for a crate) | S | 2 | GhostCLI/Codex | port/docx.rs | routes/docx.ts, routes/imports.ts | HTTP replay: status, body, files | K30 |
+| K51 | Word import and document import routes (part built: the PowerPoint and Excel reading of `/api/import`; no crate needed for it) | S | 2 | GhostCLI/Codex | port/docx.rs | routes/docx.ts, routes/imports.ts | HTTP replay: status, body, files | K30 |
 | K52 | journal and ideas routes (part built: the idea list, the idea session writes, the journal searches, day and week captures) | M | 4 | Claude | port/journal.rs | routes/journal.ts, routes/ideas.ts; ideas.ts | HTTP replay: status, body, files; speech and ffmpeg through a fake program | K30 |
 | K53 | memory, knowledge, bank, skills and prompts routes (part built: the saved prompts' and memory's stores) | S | 3 | Claude | port/memory.rs | routes/memory.ts, routes/knowledge.ts, routes/bank.ts, routes/skills.ts, routes/prompts.ts; asset-bank.ts | HTTP replay: status, body, files | K30 |
 | K54 | personas, libraries and library catalog routes (local parts) (part built: the personas' store) | M | 4 | Claude | port/personas.rs | routes/personas.ts, routes/libraries.ts, routes/library-store.ts; persona-import.ts, persona-research.ts | HTTP replay: status, body, files; catalog download stays in TypeScript | K30 |
