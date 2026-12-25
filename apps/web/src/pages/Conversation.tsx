@@ -1,9 +1,11 @@
 import { usePersonas } from "../Personas";
 import { ModelsBackLine } from "../chat/ModelsBackLine";
+import { RunReceipt } from "../RunReceipt";
 import { Menu, MenuItem, MenuSeparator } from "../ui/Menu";
 import { appearanceChanged } from "../appearance";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { ReportDialog } from "../ReportDialog";
 import { ChatBarButton, barShows, useBarDefaults } from "../ChatBar";
 import type { AgentEvent, AgentSessionInfo, ConversationSummary, JobProgress, ModelInfo, PermissionMode, QueueMode, Teammate, ThinkingLevel, WebPrefs } from "@kesher/shared";
 import { stopAsks, wantsSteer, type StopAfter } from "@kesher/shared";
@@ -13,6 +15,7 @@ import { chatStatus, contextShare, imageForkAt, kTokens } from "../chat-status";
 import { useModels } from "../useModels";
 import { RichText } from "../RichText";
 import { PromptTextarea, expandSlash, type SlashCommand } from "../SlashMenu";
+import { SideChat } from "../chat/SideChat";
 import { QueueChips, queueMode } from "../chat/QueueChips";
 import { messageVersions, openVersion, takeVersionScroll } from "../branch-versions";
 import { ContextRing } from "../chat/ContextRing";
@@ -20,14 +23,20 @@ import { CacheChip } from "../chat/CacheChip";
 import { dayBreaks, dayLabel } from "../chat-archive";
 import { deleteChatForever, setArchived } from "./ArchivedPage";
 import { TurnDoneLine, TurnStatusLine } from "../chat/TurnStatusLine";
+import { RunGuardLine } from "../chat/RunGuardLine";
+import { RerouteLine } from "../chat/RerouteLine";
 import { openRerouteOffer } from "../chat/reroute-line";
+import { ConnectorSignInCard } from "../chat/ConnectorSignInCard";
 import { currentGuardAdvice } from "../chat/run-guard-line";
+import { TodoCard } from "../chat/TodoCard";
+import { GateAckLine, GateInputToggle, GatePlanCard, QuickAnswerBar, TranslatedText } from "../chat/GateCards";
 import { ackShows, bigAsked, foldAcks, foldPlans, gateHidden, gateInputs } from "../chat/gate-view";
 import { todoCount, todoView } from "../chat/todo-view";
 import { turnStatus, turnSummary } from "../turn-status";
 import { ChatLiveContext, mergeProgress } from "../chat/ChatLive";
 import { shortModelName } from "../ModelMenu";
 import { TrainWarnLine, guardBeforeSend } from "../privacy";
+import { CoachPanel } from "../CoachPanel";
 import { useWebSearch } from "../WebToggle";
 import { UnityChip } from "../UnityChip";
 import { ComfyChip } from "../ComfyChip";
@@ -35,21 +44,42 @@ import { useParts } from "../parts";
 import { takeOpening } from "../phone";
 import { SpeakButton, autoSpeak, speak } from "../Speak";
 import { usePluginUi } from "../plugins";
+import { PluginFrame } from "../plugin-frame";
+import { FilesPanel } from "../FilesPanel";
 import { SHOW_BROWSER_EVENT } from "../open-in-browser";
 import { clampPaneWidth, expandedPaneWidth, initialPaneWidth } from "../paneWidth";
+import { SourcesPanel } from "../SourcesPanel";
 import { WebPrefsChip } from "../WebPrefsChip";
 import { answerSources } from "../answerSources";
 import { answerTokens, cachePercent, pinnedCalls } from "../answer-tokens";
+import { SessionEnvBar } from "../CodeEnvironment";
+import { StepsPanel, currentSteps } from "../StepsPanel";
+// The editor and terminal are big; load them only when the IDE panel opens.
+const queueMention = (text: string, skip: readonly string[]) => import("../mention-task").then((m) => m.queueMention(text, skip));
+const MentionFollow = lazy(() => import("../MentionFollow").then((m) => ({ default: m.MentionFollow })));
+const Workspace = lazy(() => import("../ide/Workspace").then((m) => ({ default: m.Workspace })));
+// Panels a chat opens on a tap (not needed for its first paint): the Blueprint graph, the browser, voice mode, the
+// context view and the approvals dialog. Each loads the first time it opens.
+const BlueprintChatPanel = lazy(() => import("../BlueprintChatPanel").then((m) => ({ default: m.BlueprintChatPanel })));
+const BrowserPanel = lazy(() => import("../BrowserPanel").then((m) => ({ default: m.BrowserPanel })));
+const VoiceMode = lazy(() => import("../VoiceMode").then((m) => ({ default: m.VoiceMode })));
+const ContextPanel = lazy(() => import("../ContextPanel").then((m) => ({ default: m.ContextPanel })));
+const PermissionsSection = lazy(() => import("../settings/PermissionsSection").then((m) => ({ default: m.PermissionsSection })));
 import { ActivityGroup, groupSummary, type Step } from "../Activity";
 import { getLocale, t, he$ } from "../i18n";
 import { takeFrameLine } from "../scene-frame";
 import { blueprintContext, chatBlueprint } from "../blueprint-chat";
 import { useChatAttach } from "../ChatAttach";
 import { ComposerBar } from "../ComposerBar";
+import { ApprovalCard, QuestionCard, ToolCard } from "../ChatCards";
+import { ControlApproval } from "../ControlApproval";
 import { itemFromResult, openedFile, resultExtra } from "../surfaces";
 import { pickCloudModel } from "../remote-surface";
 import { SurfaceCard, SurfaceOpenCard, useSurfaces } from "../chat/surface-ui";
+import { HelperCard, HelperSheet, HelperSwapNotice, HelpersStrip, useHelperRuns } from "../Helpers";
+import { PlanCard, PlanSheet } from "../PlanCard";
 import { plansOf } from "../plan-view";
+import { ShareDialog } from "../chat/ShareDialog";
 import { useOwnerTyping } from "../chat/ShareReplies";
 import { ScheduledButton } from "../chat/ScheduledList";
 import { CanvasButton, GroupButton, TeamButton, TimersButton, BackgroundCommandsRow, exportChat, openChatCanvas } from "../chat/ChatHeaderTools";
@@ -63,51 +93,7 @@ import { StatusCard } from "../StatusSurfaceShell";
 import { loadState } from "../status-surfaces-view";
 import { LeadLive } from "./LeadLive";
 import { ChipRow } from "../ui/ChipRow";
-import { ConnectorSignIn } from "./conversation/ConnectorSignIn";
-import { helperIsLive, useHelperRuns, useTaskSteps } from "./conversation/conversationData";
-import { lazyChat } from "./conversation/lazyChat";
 import "./conversation.page.css";
-import "./conversation/lazyChat.css";
-
-const queueMention = (text: string, skip: readonly string[]) => import("../mention-task").then((m) => m.queueMention(text, skip));
-const MentionFollow = lazy(() => import("../MentionFollow").then((m) => ({ default: m.MentionFollow })));
-// Keep the editor and terminal out of the first paint and reserve the IDE column while it loads.
-const Workspace = lazy(() => import("../ide/Workspace").then((m) => ({ default: m.Workspace })));
-
-// The text transcript and composer stay in this chunk. Cards and panels load when their own conditions are met.
-const RunReceipt = lazyChat(async () => ({ default: (await import("../RunReceipt")).RunReceipt }));
-const ReportDialog = lazyChat(async () => ({ default: (await import("../ReportDialog")).ReportDialog }));
-const SideChat = lazyChat(async () => ({ default: (await import("../chat/SideChat")).SideChat }));
-const TodoCard = lazyChat(async () => ({ default: (await import("../chat/TodoCard")).TodoCard }));
-const RunGuardLine = lazyChat(async () => ({ default: (await import("../chat/RunGuardLine")).RunGuardLine }));
-const RerouteLine = lazyChat(async () => ({ default: (await import("../chat/RerouteLine")).RerouteLine }));
-const GateAckLine = lazyChat(async () => ({ default: (await import("../chat/GateCards")).GateAckLine }));
-const GateInputToggle = lazyChat(async () => ({ default: (await import("../chat/GateCards")).GateInputToggle }));
-const GatePlanCard = lazyChat(async () => ({ default: (await import("../chat/GateCards")).GatePlanCard }));
-const QuickAnswerBar = lazyChat(async () => ({ default: (await import("../chat/GateCards")).QuickAnswerBar }));
-const TranslatedText = lazyChat(async () => ({ default: (await import("../chat/GateCards")).TranslatedText }), ({ text, render }) => render(text));
-const CoachPanel = lazyChat(async () => ({ default: (await import("../CoachPanel")).CoachPanel }));
-const PluginFrame = lazyChat(async () => ({ default: (await import("../plugin-frame")).PluginFrame }));
-const FilesPanel = lazyChat(async () => ({ default: (await import("../FilesPanel")).FilesPanel }));
-const SourcesPanel = lazyChat(async () => ({ default: (await import("../SourcesPanel")).SourcesPanel }));
-const StepsPanel = lazyChat(async () => ({ default: (await import("../StepsPanel")).StepsPanel }));
-const SessionEnvBar = lazyChat(async () => ({ default: (await import("../CodeEnvironment")).SessionEnvBar }));
-const ApprovalCard = lazyChat(async () => ({ default: (await import("../ChatCards")).ApprovalCard }));
-const QuestionCard = lazyChat(async () => ({ default: (await import("../ChatCards")).QuestionCard }));
-const ToolCard = lazyChat(async () => ({ default: (await import("../ChatCards")).ToolCard }));
-const ControlApproval = lazyChat(async () => ({ default: (await import("../ControlApproval")).ControlApproval }));
-const PlanCard = lazyChat(async () => ({ default: (await import("../PlanCard")).PlanCard }));
-const PlanSheet = lazyChat(async () => ({ default: (await import("../PlanCard")).PlanSheet }));
-const HelperCard = lazyChat(async () => ({ default: (await import("../Helpers")).HelperCard }));
-const HelperSheet = lazyChat(async () => ({ default: (await import("../Helpers")).HelperSheet }));
-const HelperSwapNotice = lazyChat(async () => ({ default: (await import("../Helpers")).HelperSwapNotice }));
-const HelpersStrip = lazyChat(async () => ({ default: (await import("../Helpers")).HelpersStrip }));
-const ShareDialog = lazyChat(async () => ({ default: (await import("../chat/ShareDialog")).ShareDialog }));
-const BlueprintChatPanel = lazyChat(async () => ({ default: (await import("../BlueprintChatPanel")).BlueprintChatPanel }));
-const BrowserPanel = lazyChat(async () => ({ default: (await import("../BrowserPanel")).BrowserPanel }));
-const VoiceMode = lazyChat(async () => ({ default: (await import("../VoiceMode")).VoiceMode }));
-const ContextPanel = lazyChat(async () => ({ default: (await import("../ContextPanel")).ContextPanel }));
-const PermissionsSection = lazyChat<{ conversationId: string; modelId: string }>(async () => ({ default: (await import("../settings/PermissionsSection")).PermissionsSection }));
 
 /**
  * Parts many chat surfaces share. Named here so they load with the chat page, not with each surface's first open
@@ -556,7 +542,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
 
   // The task's steps (the model's set_steps list). The pane opens by itself the first time a list appears in
   // this conversation, on a screen wide enough; closing it is remembered for the conversation.
-  const taskSteps = useTaskSteps(events);
+  const taskSteps = useMemo(() => currentSteps(events), [events]);
   // The agent's live task list (its `todo` tool): a card above the status line, and "3/7" in that line.
   const todo = useMemo(() => todoView(events), [events]);
   const stepsFallback = useMemo(() => {
@@ -901,6 +887,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
       )}
       {attachments.elements}
       {voice && (
+        <Suspense fallback={null}>
         <VoiceMode
           chatId={id}
           busy={busy}
@@ -916,13 +903,14 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           }}
           onClose={() => setVoice(false)}
         />
+        </Suspense>
       )}
       {reportOpen && <ReportDialog chat={id} onClose={() => setReportOpen(false)} />}
       {approvalsOpen &&
         createPortal(
           <div className="dialog-backdrop" role="presentation" onClick={() => setApprovalsOpen(false)}>
             <div className="dialog card stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-              <PermissionsSection conversationId={conv.id} modelId={conv.modelId} />
+              <Suspense fallback={<div className="page-loading" aria-busy="true" />}><PermissionsSection conversationId={conv.id} modelId={conv.modelId} /></Suspense>
               <button type="button" style={{ alignSelf: "end" }} onClick={() => setApprovalsOpen(false)}>{getLocale() === "he" ? "סגור" : "Close"}</button>
             </div>
           </div>,
@@ -1043,6 +1031,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
         return panel ? <div className="plugin-panel"><PluginFrame pluginId={panel.pluginId} file={panel.file} title={panel.title} conversationId={id} onInsertPrompt={setInput} uses={panel.uses ?? []} /></div> : null;
       })()}
       {bpOpen && (
+        <Suspense fallback={null}>
         <BlueprintChatPanel
           convId={id}
           busy={busy}
@@ -1050,6 +1039,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           onChange={setBpPath}
           onSend={(text) => void api(`/api/conversations/${id}/messages`, { method: "POST", body: { text: `${text}${blueprintContext(bpPath)}` } }).catch((e: Error) => setError(e.message))}
         />
+        </Suspense>
       )}
 
       <div className={`conv-split ${showIde ? "with-ide" : ""}`}>
@@ -1088,7 +1078,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                   convId={id}
                   // Videos and songs a surface card shows are not drawn a second time as a MadeMedia player.
                   surfaced={new Set(b.steps.flatMap((st) => { const it = st.result ? itemFromResult(surfaces, st.call.name, st.result.ok, st.result.output, resultExtra(st.result)) : undefined; return it && (it.kind === "video" || it.kind === "audio") ? [it.id] : []; }))}
-                  renderStep={(s, acted) => s.call.name === "ask_user" ? null : <ToolCard call={s.call} {...(s.result ? { result: s.result } : {})} {...(acted ? { acted } : {})} convId={id} pinned={pinnedResults.has(s.call.callId)} />}
+                  renderStep={(s, acted) => <ToolCard call={s.call} {...(s.result ? { result: s.result } : {})} {...(acted ? { acted } : {})} convId={id} pinned={pinnedResults.has(s.call.callId)} />}
                   liveOutput={liveOut}
                   // A delegate call's sub-agents show as their own cards under the group, not folded inside it.
                   after={[
@@ -1402,7 +1392,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           )}
           {/* Sub-agents the user started (the outside agent): no delegate call to sit under, so they come last. */}
           {helpers.runs.some((r) => !r.callId) && <div className="hcards">{helpers.runs.filter((r) => !r.callId).map((r) => <HelperCard key={r.id} run={r} convId={id} />)}</div>}
-          {helpers.runs.some((r) => (r.swap?.phase === "loading" || r.swap?.phase === "back") && helperIsLive(r)) && <HelperSwapNotice runs={helpers.runs} convId={id} />}
+          <HelperSwapNotice runs={helpers.runs} convId={id} />
           {error && <p className="error">{error}</p>}
           <div ref={bottom} style={{ scrollMarginBottom: "240px" }} />
           {farUp && (
@@ -1425,19 +1415,17 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
             void attachments.attach(paths);
           }}
         >
-          {helpers.runs.some(helperIsLive) && (
-            <HelpersStrip
-              runs={helpers.runs}
-              convId={id}
-              onOpen={(r) => {
-                // A computer shows the card in the thread; the phone (or a run with no card) opens it as a sheet.
-                // A plan's sub-agent opens its plan (its card, or the plan's sheet on the phone).
-                const card = document.getElementById(r.plan ? `plan-${r.plan.id}` : `helper-${r.id}`);
-                if (card && !matchMedia("(max-width: 760px)").matches) card.scrollIntoView({ block: "center", behavior: "smooth" });
-                else setHelperSheet(r.plan ? `plan:${r.plan.id}` : r.id);
-              }}
-            />
-          )}
+          <HelpersStrip
+            runs={helpers.runs}
+            convId={id}
+            onOpen={(r) => {
+              // A computer shows the card in the thread; the phone (or a run with no card) opens it as a sheet.
+              // A plan's sub-agent opens its plan (its card, or the plan's sheet on the phone).
+              const card = document.getElementById(r.plan ? `plan-${r.plan.id}` : `helper-${r.id}`);
+              if (card && !matchMedia("(max-width: 760px)").matches) card.scrollIntoView({ block: "center", behavior: "smooth" });
+              else setHelperSheet(r.plan ? `plan:${r.plan.id}` : r.id);
+            }}
+          />
           {helperSheet?.startsWith("plan:") && plans.find((v) => `plan:${v.plan.id}` === helperSheet) && <PlanSheet view={plans.find((v) => `plan:${v.plan.id}` === helperSheet)!} convId={id} onOpen={(r) => setHelperSheet(r.id)} onClose={() => setHelperSheet(null)} />}
           {helperSheet && helpers.runs.find((r) => r.id === helperSheet) && <HelperSheet run={helpers.runs.find((r) => r.id === helperSheet)!} convId={id} onClose={() => setHelperSheet(null)} />}
           {!conv.auto && <TrainWarnLine convId={id} modelId={conv.modelId} />}
@@ -1459,7 +1447,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
               }}
             />
             {/* A connector that is on but needs a sign-in: sign in here (the PC) or from the PC's browser (the phone). */}
-            <ConnectorSignIn />
+            <ConnectorSignInCard />
             {/* Messages typed while it works: chips to edit, send now or remove, and the Queue / Steer switch. */}
             <QueueChips convId={id} queued={info?.queued ?? []} {...(info?.queuePaused ? { paused: true } : {})} busy={busy} typing={!!input.trim()} mode={qMode} onMode={setQMode} {...(info?.canSteer === false ? { canSteer: false } : {})} asking={stopAsk && busy && stopAsks(info?.queued.length ?? 0, info?.queuePaused)} onStop={(after) => (after ? stopTurn(after) : setStopAsk(false))} />
             {pluginUi.composerActions.length > 0 && (
@@ -1564,10 +1552,10 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           </div>
           <div className="conv-panes-body">
             {sourcesFor !== null && sources.get(sourcesFor) && <SourcesPanel data={sources.get(sourcesFor)!} onClose={() => setSourcesFor(null)} />}
-            {browserOpen && <BrowserPanel />}
+            {browserOpen && <Suspense fallback={null}><BrowserPanel /></Suspense>}
             {stepsOpen && <StepsPanel steps={taskSteps.steps} busy={busy} fallback={stepsFallback} onClose={() => setStepsOpen(false)} />}
             {filesOpen && <FilesPanel convId={id} refresh={toolResults} onCount={(n) => setFileCount(n)} />}
-            {contextOpen && <ContextPanel convId={id} refresh={busy ? -1 : events.length} lastCall={lastMainCall} />}
+            {contextOpen && <Suspense fallback={null}><ContextPanel convId={id} refresh={busy ? -1 : events.length} lastCall={lastMainCall} /></Suspense>}
             {coachOpen && <CoachPanel convId={id} refresh={events.length} onUsePrompt={(text) => setInput(text)} />}
           </div>
         </aside>
