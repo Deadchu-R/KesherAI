@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -41,6 +41,7 @@ test("chats: the app writes only while it is the owner", async (t) => {
   await assert.rejects(library.saveConversation(chat("a")), ChatSaveError);
   assert.deepEqual(posted, ["1", "1", "1"], "the same command, sent again");
   await assert.rejects(readFile(file), /ENOENT/, "the app did not write it too");
+  assert.equal((await library.getConversation("a"))?.id, "a", "kept, and read from there");
   // A later command was already done: nothing to do.
   answer = () => new Response("{}", { status: 409 });
   await library.saveConversation(chat("a"));
@@ -66,6 +67,56 @@ test("chats: no kesherd at the first write leaves the app the writer for the run
   await library.saveConversation(chat("a"));
   assert.equal(asked, 1);
   assert.ok((await library.getConversation("a"))?.id);
+});
+
+test("chats: what a dead kesherd did not confirm is written at the next start", async (t) => {
+  const dir = await folder(t);
+  const root = join(dir, "library");
+  const at = (name: string) => join(root, "conversations", `${name}.json`);
+  const plain = () => new Library(root, () => undefined);
+  const first = plain();
+  await first.load();
+  await first.saveConversation(chat("a", { title: "old" }));
+  await first.saveConversation(chat("gone"));
+
+  let dead = false;
+  const fake: typeof fetch = async (_url, init) => {
+    if (!init?.method || init.method === "GET") return new Response('{"ok":true}');
+    if (dead) throw new TypeError("fetch failed", { cause: { code: "ECONNREFUSED" } });
+    return new Response("{}");
+  };
+  const source = (): KesherdPortOptions => ({ enabled: true, target: { url: "http://127.0.0.1:1", token: TOKEN }, fetch: fake });
+  const library = new Library(root, () => undefined, kesherdChats(dir, source, []));
+  await library.load();
+  await library.saveConversation(chat("confirmed"));
+  dead = true;
+  await assert.rejects(library.saveConversation(chat("a", { title: "first" })), ChatSaveError);
+  await assert.rejects(library.saveConversation(chat("a", { title: "new" })), ChatSaveError);
+  await assert.rejects(library.saveConversation(chat("b")), ChatSaveError);
+  await assert.rejects(library.deleteConversation("gone"), ChatSaveError);
+  // The app closing puts a live chat aside without asking kesherd.
+  await library.keep(chat("live"));
+  assert.match(await readFile(at("a"), "utf8"), /"old"/, "the chat files were left alone");
+  assert.deepEqual((await readdir(join(root, "unsaved"))).sort(), ["a.json", "b.json", "gone.deleted", "live.json"]);
+
+  const next = plain();
+  await next.load();
+  assert.equal((await next.getConversation("a"))?.title, "new");
+  assert.ok((await next.getConversation("b")) && (await next.getConversation("live")));
+  assert.equal(await next.getConversation("gone"), undefined);
+  await assert.rejects(readFile(at("gone")), /ENOENT/);
+  assert.deepEqual(await readdir(join(root, "unsaved")), []);
+});
+
+test("chats: a confirmed save drops the kept copy", async (t) => {
+  const dir = await folder(t);
+  let fails = 1;
+  const fake: typeof fetch = async (_url, init) => new Response("{}", { status: init?.method === "POST" && fails-- > 0 ? 503 : 200 });
+  const source = (): KesherdPortOptions => ({ enabled: true, target: { url: "http://127.0.0.1:1", token: TOKEN }, fetch: fake });
+  const library = new Library(join(dir, "library"), () => undefined, kesherdChats(dir, source, [1]));
+  await library.load();
+  await library.saveConversation(chat("a"));
+  assert.deepEqual(await readdir(join(dir, "library", "unsaved")), []);
 });
 
 /** A free loopback port. */
@@ -99,7 +150,7 @@ test("chats: kesherd's files are the ones the app writes", { skip: !process.env.
   let local = 0;
   const client = kesherdChats(theirs, () => ({ enabled: true, target: { url: `http://127.0.0.1:${port}`, token: TOKEN } }));
   const counted = (answer: Awaited<ReturnType<ChatOwnerClient["save"]>>) => (answer === "local" ? local++ : written++, answer);
-  const owner: ChatOwnerClient = { save: async (...a) => counted(await client.save(...a)), remove: async (id) => counted(await client.remove(id)) };
+  const owner: ChatOwnerClient = { save: async (...a) => counted(await client.save(...a)), remove: async (...a) => counted(await client.remove(...a)), holds: () => client.holds() };
   const libraries = [new Library(join(theirs, "library"), () => sync, owner), new Library(join(ours, "library"), () => ourSync)];
   for (const l of libraries) await l.load();
 

@@ -2643,17 +2643,23 @@ export class ConversationManager {
    * @param id - Conversation id.
    */
   private async writeSession(id: string): Promise<void> {
+    const chat = this.liveChat(id);
+    if (chat) await this.deps.library.saveConversation(chat);
+  }
+
+  /** An open chat as it is now, as it would be saved. */
+  private liveChat(id: string): Conversation | undefined {
     const session = this.sessions.get(id);
     const conversation = this.deps.library.summary(id);
-    if (!session || !conversation) return;
-    await this.deps.library.saveConversation({
+    if (!session || !conversation) return undefined;
+    return {
       ...conversation,
       modelId: session.modelId,
       mode: session.mode,
       messages: session.messages,
       events: session.events,
       ...(this.agentSessions.has(id) ? { agentSession: this.agentSessions.get(id)! } : {}),
-    });
+    };
   }
 
   /**
@@ -2909,13 +2915,23 @@ export class ConversationManager {
       const before = (await this.interrupted()).filter((x) => !working.some(([id]) => id === x.id));
       await writeFile(this.interruptedFile, JSON.stringify([...before, ...working.map(([id]) => ({ id, at: new Date().toISOString() }))])).catch(() => undefined);
     }
-    for (const [id, s] of this.sessions) {
-      s.stop();
-      // One chat the owner did not confirm must not keep the others from being saved.
-      await this.saveNow(id).catch((e) => {
+    for (const s of this.sessions.values()) s.stop();
+    // While kesherd writes the chats, each is put aside first: the close is cut off after 10 s, and a dead kesherd
+    // takes longer than that to give up on.
+    await Promise.all(
+      [...this.sessions.keys()].map(async (id) => {
+        const chat = this.liveChat(id);
+        if (chat) await this.deps.library.keep(chat).catch((e) => console.warn(`[library] could not put a chat aside: ${(e as Error).message}`));
+      }),
+    );
+    for (const id of this.sessions.keys()) {
+      try {
+        await this.saveNow(id);
+      } catch (e) {
         if (!(e instanceof ChatSaveError)) throw e;
         console.warn(`[library] ${e.message}`);
-      });
+        break;
+      }
     }
     // Outside agents' CLIs (Antigravity) end with KesherAI; their session ids are saved above.
     for (const a of this.outside.values()) a.close();

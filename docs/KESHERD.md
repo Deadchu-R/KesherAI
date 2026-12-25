@@ -560,6 +560,9 @@ the project-delete cleanup stay in the app, called by `Library` itself (no `Even
   commands, and a late one is refused (409). A compressed text is read back and the file synced before the rename.
 - The owner is chosen at the first write. No local fallback after that: an unconfirmed write is sent again for about
   8 s, then fails, and a live chat tries again 30 s later. Turning the setting off gives the writes back to the app.
+- Nothing is lost if kesherd stays dead: after the first unconfirmed try (and for every open chat when the app closes)
+  `Library` keeps the change in `library/unsaved/`, which only the app writes. A confirmed save removes it; the next
+  start writes what is left, and a chat file that looks newer than it is kept beside it as `<id>.replaced.json`.
 - Not moved: the summaries (the app's list is still its own memory, filled from what it saves) and projects.
 - Tests: `store/owner.rs`, `kesherd-chats.test.ts` (with `KESHERD_BIN`, both sides' files compared).
 

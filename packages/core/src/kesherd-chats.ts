@@ -2,7 +2,8 @@
  * The chats' writes by kesherd's `ChatOwner` (docs/KESHERD.md, "Moving the live-chat owner", step 2). With
  * `kesherd.enabled` on and kesherd answering at the first write, {@link Library} hands every chat write and delete to
  * it for the rest of the run, and never writes a chat file itself at the same time: a write kesherd did not confirm is
- * sent again with the same number, then fails. Only the setting turned off (which stops kesherd) gives the writes back
+ * sent again with the same number, then fails; after the first such try the app keeps the change in a side file
+ * (`library/unsaved/`, never written by kesherd) for the next start. Only the setting turned off (which stops kesherd) gives the writes back
  * to the app, until the next start.
  */
 import { randomUUID } from "node:crypto";
@@ -23,15 +24,22 @@ export interface ChatOwnerDone {
 export type ChatOwnerAnswer = ChatOwnerDone | "local";
 
 /** Who writes the chat files. */
+/** The app's side of kesherd's `ChatOwner`. */
 export interface ChatOwnerClient {
-  /** Writes a chat's JSON text; with `stamp`, kesherd sets `updatedAt` and copies it to the sync folder. */
-  save(id: string, text: string, stamp: boolean): Promise<ChatOwnerAnswer>;
+  /**
+   * Writes a chat's JSON text; with `stamp`, kesherd sets `updatedAt` and copies it to the sync folder. `unconfirmed`
+   * runs once, after the first try kesherd did not confirm.
+   */
+  save(id: string, text: string, stamp: boolean, unconfirmed?: () => Promise<void>): Promise<ChatOwnerAnswer>;
   /** Deletes a chat and its copy in the sync folder. */
-  remove(id: string): Promise<ChatOwnerAnswer>;
+  remove(id: string, unconfirmed?: () => Promise<void>): Promise<ChatOwnerAnswer>;
+  /** Whether kesherd has been chosen as the writer. */
+  holds(): boolean;
 }
 
 /** kesherd owns the chats and did not confirm a write: the chat stays in memory, and a later save writes it. */
 export class ChatSaveError extends Error {
+  /** Says what to do, in words for the user. */
   constructor() {
     super("kesherd did not save the chat. If this goes on, turn kesherd off in Settings.");
     this.name = "ChatSaveError";
@@ -53,6 +61,7 @@ export function kesherdChats(dataDir: string, source: () => KesherdPortOptions |
   const writer = randomUUID();
   let seq = 0;
   let owns: Promise<boolean> | undefined;
+  let chosen = false;
   const probe = async () => {
     const o = source();
     if (!o) return false;
@@ -78,22 +87,27 @@ export function kesherdChats(dataDir: string, source: () => KesherdPortOptions |
     }
   }
 
-  async function send(method: string, id: string, text?: string): Promise<ChatOwnerAnswer> {
+  async function send(method: string, id: string, text?: string, unconfirmed?: () => Promise<void>): Promise<ChatOwnerAnswer> {
     // Numbered when asked, so the order is the caller's.
     const at = ++seq;
-    if (!(await (owns ??= probe()))) return "local";
+    if (!(await (owns ??= probe().then((yes) => (chosen = yes))))) return "local";
     for (let i = 0; ; i++) {
       const o = source();
       if (!o) {
-        owns = Promise.resolve(false);
+        owns = Promise.resolve((chosen = false));
         return "local";
       }
       const done = await attempt(o, method, id, at, text);
       if (done) return done;
+      if (i === 0) await unconfirmed?.();
       if (i >= waits.length) throw new ChatSaveError();
       await new Promise((r) => setTimeout(r, waits[i]));
     }
   }
 
-  return { save: (id, text, stamp) => send(stamp ? "POST" : "PUT", id, text), remove: (id) => send("DELETE", id) };
+  return {
+    save: (id, text, stamp, unconfirmed) => send(stamp ? "POST" : "PUT", id, text, unconfirmed),
+    remove: (id, unconfirmed) => send("DELETE", id, undefined, unconfirmed),
+    holds: () => chosen,
+  };
 }

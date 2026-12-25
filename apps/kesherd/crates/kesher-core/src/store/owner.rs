@@ -1,7 +1,8 @@
 //! `ChatOwner` (docs/KESHERD.md, "Moving the live-chat owner", step 2): the one writer of the chat files while the app's
 //! `Library` is its client (packages/core/src/kesherd-chats.ts). The app sends the text its own `JSON.stringify` made;
 //! only the value of `updatedAt` is replaced, so every other byte is the app's, half surrogate pairs included. Each chat
-//! has one lane: its commands run one at a time, and one that arrives after a later one of the same app is refused.
+//! has one lane: its commands run one at a time, one that arrives after a later one of the same app is refused, and one
+//! sent again after it was done gets the same answer (the app did not receive it).
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -47,7 +48,8 @@ pub enum Saved {
     Late,
 }
 
-type Lane = Arc<Mutex<Option<(String, u64)>>>;
+/// The last command done in a lane: its app, its number and the stamp it gave.
+type Lane = Arc<Mutex<Option<(String, u64, Option<String>)>>>;
 
 /// The owner of the chats' writes.
 pub struct ChatOwner<C: Clock> {
@@ -61,41 +63,47 @@ impl<C: Clock> ChatOwner<C> {
         ChatOwner { clock, lanes: Mutex::default() }
     }
 
-    /// Runs one command of a chat in its lane; its number counts only once it succeeded, so a failed one can be sent again.
-    fn in_lane<T>(&self, id: &str, order: Order<'_>, late: T, job: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    /// Runs one command of a chat in its lane, and returns the stamp it gave; `None` for a command older than the last
+    /// one done. Its number counts only once it succeeded, so a failed one can be sent again.
+    fn in_lane(&self, id: &str, order: Order<'_>, job: impl FnOnce() -> Result<Option<String>, String>) -> Result<Option<Option<String>>, String> {
         let lane = Arc::clone(self.lanes.lock().map_err(|_| "the chat owner failed")?.entry(id.to_string()).or_default());
         let mut done = lane.lock().map_err(|_| "the chat owner failed")?;
-        if done.as_ref().is_some_and(|(writer, seq)| writer == order.writer && *seq >= order.seq) {
-            return Ok(late);
+        if let Some((writer, seq, stamp)) = done.as_ref() {
+            if writer == order.writer && *seq >= order.seq {
+                return Ok((*seq == order.seq).then(|| stamp.clone()));
+            }
         }
-        let result = job()?;
-        *done = Some((order.writer.to_string(), order.seq));
-        Ok(result)
+        let stamp = job()?;
+        *done = Some((order.writer.to_string(), order.seq, stamp.clone()));
+        Ok(Some(stamp))
     }
 
     /// Writes a chat. With `stamp`, `updatedAt` becomes now; without it (a chat from another computer) the text stays.
     /// `copy` is the sync folder's store: its failure is told, not an error, as in the app.
     pub fn save(&self, files: &dyn ChatFiles, copy: Option<&dyn ChatFiles>, id: &str, order: Order<'_>, text: &str, stamp: bool) -> Result<Saved, String> {
         let at = updated_at_of(text, id).ok_or("not this chat's text")?;
-        self.in_lane(id, order, Saved::Late, || {
+        let mut copy_error = None;
+        let done = self.in_lane(id, order, || {
             let updated_at = stamp.then(|| self.clock.now_iso());
             let stamped = updated_at.as_ref().map(|now| format!("{}\"{now}\"{}", &text[..at.start], &text[at.end..]));
             let bytes = encode_checked(stamped.as_deref().unwrap_or(text))?;
             files.write(id, &bytes)?;
-            let copy_error = copy.and_then(|copy| copy.write(id, &bytes).err());
-            Ok(Saved::Done { updated_at, copy_error })
-        })
+            copy_error = copy.and_then(|copy| copy.write(id, &bytes).err());
+            Ok(updated_at)
+        })?;
+        Ok(done.map_or(Saved::Late, |updated_at| Saved::Done { updated_at, copy_error }))
     }
 
     /// Deletes a chat and its copy (a copy that stays is told); `false` when a later command was already done.
     pub fn delete(&self, files: &dyn ChatFiles, copy: Option<&dyn ChatFiles>, id: &str, order: Order<'_>) -> Result<bool, String> {
-        self.in_lane(id, order, false, || {
+        let done = self.in_lane(id, order, || {
             files.remove(id)?;
             if let Some(copy) = copy {
                 let _ = copy.remove(id);
             }
-            Ok(true)
-        })
+            Ok(None)
+        })?;
+        Ok(done.is_some())
     }
 }
 
@@ -201,7 +209,12 @@ mod tests {
         files.1.store(true, Ordering::SeqCst);
         assert!(owner.save(&files, None, "c", order("a", 5), CHAT, true).is_err());
         files.1.store(false, Ordering::SeqCst);
-        assert!(matches!(owner.save(&files, None, "c", order("a", 5), CHAT, true), Ok(Saved::Done { .. })));
+        let first = owner.save(&files, None, "c", order("a", 5), CHAT, true);
+        assert!(matches!(first, Ok(Saved::Done { .. })));
+        // Sent again: the same answer, nothing written.
+        files.1.store(true, Ordering::SeqCst);
+        assert_eq!(owner.save(&files, None, "c", order("a", 5), CHAT, true), first);
+        files.1.store(false, Ordering::SeqCst);
         assert!(owner.delete(&files, None, "c", order("a", 7)).unwrap());
         assert_eq!(owner.save(&files, None, "c", order("a", 6), CHAT, true), Ok(Saved::Late));
         assert!(files.0.lock().unwrap().is_empty());
