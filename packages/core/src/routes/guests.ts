@@ -7,7 +7,8 @@ import { pairedDeviceIdOf } from "../request-origin.js";
 import { cleanForShare } from "../shares.js";
 import { BeatLimit, roomKey, SceneRooms } from "../scene-rooms.js";
 import { guestEngineProjects, guestPathPrivate, guestProjectFolder, type GuestEngine } from "../guest-scenes.js";
-import { collabLockRoutes, guestLockLabel } from "./collab-locks.js";
+import { kesherdStoreSource } from "../kesherd-port.js";
+import { collabLockRoutes } from "./collab-locks.js";
 import { sceneKeyOf, splitByLocks } from "../collab-locks.js";
 import { godotAssetOf, godotSceneOf, godotScenes } from "./godot-scene.js";
 import { unityAssetOf, unitySceneOf, unityScenes } from "./unity-scene.js";
@@ -24,7 +25,7 @@ import { changeFromKesherd } from "../kesherd-settings.js";
  *   others' colours and cameras, follow them, and with "edit" select), read only: no route here writes a scene.
  */
 export async function guestRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
-  const invites = new GuestInvites(join(s.paths.root, "guest-invites.json"));
+  const invites = new GuestInvites(join(s.paths.root, "guest-invites.json"), kesherdStoreSource(s));
   const quota = (s.guestQuota ??= new GuestQuota());
   const limit = () => s.config.remote.guestDailyLimit;
   const devices = () => s.config.remote.devices;
@@ -110,7 +111,7 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     if (!d || guestOf(d.scope)?.projectId !== req.params.id) return reply.code(404).send({ error: "No such guest." });
     await s.deviceKeys?.remove(d.id);
     rooms.kick(d.id);
-    await lockStore?.releaseAll(guestLockLabel(d.name));
+    await lockStore?.releaseAll(d.id);
     return { ok: true };
   });
 
@@ -121,6 +122,7 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     if (d.email && !s.config.remote.guestBanned.includes(d.email)) s.config.remote.guestBanned.push(d.email);
     await s.deviceKeys?.remove(d.id);
     rooms.kick(d.id);
+    await lockStore?.releaseAll(d.id);
     await s.saveConfig();
     return { ok: true, banned: d.email ?? null };
   });
@@ -360,7 +362,7 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
       const who = g.name.replace(/ \(guest\)$/, "");
       // Editors obey locks: an object (or a scene) someone else holds cannot be selected from here.
       const asked = Array.isArray(req.body?.selection) ? req.body.selection.filter((x): x is string => typeof x === "string").slice(0, 50) : [];
-      const { allowed, refused } = lockStore && asked.length ? splitByLocks(lockStore.book(g.projectId), sceneKeyOf(String(req.body?.project ?? ""), sc.scene), asked, guestLockLabel(g.name)) : { allowed: asked, refused: [] };
+      const { allowed, refused } = lockStore && asked.length ? splitByLocks(await lockStore.book(g.projectId), sceneKeyOf(String(req.body?.project ?? ""), sc.scene), asked, g.id) : { allowed: asked, refused: [] };
       const r = rooms.beat(sc.room, `${g.id}:${tab}`, who, { ...(req.body ?? {}), selection: allowed }, Date.now(), g.role);
       if ("error" in r) return reply.code(409).send(r);
       if (r.joined && Date.now() - (entered.get(g.id) ?? -Infinity) > 600_000) {

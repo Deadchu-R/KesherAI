@@ -478,7 +478,8 @@ fn branch_chat(input: &BranchInput<'_>, seq: f64, keep: &[&Event], messages: Vec
     Value::Obj(members)
 }
 
-/// "Keep going until done": each chat's goal, in memory as the app holds it.
+/// "Keep going until done": each open chat's goal and rounds. A goal is saved in its chat's `goal` member
+/// (packages/core/src/chat-goals.ts: change both sides together).
 #[derive(Debug, Default)]
 pub(crate) struct Goals(pub BTreeMap<String, (String, u32)>);
 
@@ -491,6 +492,26 @@ pub(crate) struct GoalSet {
 }
 
 impl Goals {
+    /// Takes the goal a chat's file holds, when the chat is opened.
+    pub fn restore(&mut self, id: &str, chat: &Value) {
+        let Some(saved) = chat.get("goal") else { return };
+        if let (Some(goal), Some(rounds)) = (saved.get("goal").and_then(Value::as_str), saved.get("rounds").and_then(Value::as_f64)) {
+            self.0.entry(id.to_string()).or_insert_with(|| (goal.to_string(), rounds as u32));
+        }
+    }
+
+    /// The members of an open chat as it is saved: with its goal, or without one.
+    pub fn mark(&self, id: &str, chat: &mut Vec<(String, Value)>) {
+        let goal = self.0.get(id).map(|(goal, rounds)| Value::Obj(vec![("goal".into(), Value::text(goal)), ("rounds".into(), number(*rounds as usize))]));
+        match (chat.iter().position(|(k, _)| k == "goal"), goal) {
+            (Some(at), Some(goal)) => chat[at].1 = goal,
+            (Some(at), None) => {
+                chat.remove(at);
+            }
+            (None, goal) => chat.extend(goal.map(|g| ("goal".to_string(), g))),
+        }
+    }
+
     /// `GET /api/conversations/:id/goal`: the goal and its rounds, or `{}`.
     pub fn get(&self, id: &str) -> Response {
         match self.0.get(id) {

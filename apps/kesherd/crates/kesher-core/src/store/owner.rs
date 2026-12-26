@@ -4,6 +4,7 @@
 //! has one lane: its commands run one at a time, one that arrives after a later one of the same app is refused, and one
 //! sent again after it was done gets the same answer (the app did not receive it).
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ops::Range;
 use std::sync::{Arc, Mutex};
@@ -82,12 +83,26 @@ impl<C: Clock> ChatOwner<C> {
     /// Writes a chat. With `stamp`, `updatedAt` becomes now; without it (a chat from another computer) the text stays.
     /// `copy` is the sync folder's store: its failure is told, not an error, as in the app.
     pub fn save(&self, files: &dyn ChatFiles, copy: Option<&dyn ChatFiles>, id: &str, order: Order<'_>, text: &str, stamp: bool) -> Result<Saved, String> {
-        let at = updated_at_of(text, id).ok_or("not this chat's text")?;
+        self.change(files, copy, id, order, stamp, || Ok(Cow::Borrowed(text)))
+    }
+
+    /// [`save`](Self::save) of a text made inside the chat's lane, so it can be built from the file as it is then.
+    pub fn change<'t>(
+        &self,
+        files: &dyn ChatFiles,
+        copy: Option<&dyn ChatFiles>,
+        id: &str,
+        order: Order<'_>,
+        stamp: bool,
+        text: impl FnOnce() -> Result<Cow<'t, str>, String>,
+    ) -> Result<Saved, String> {
         let mut copy_error = None;
         let done = self.in_lane(id, order, || {
+            let text = text()?;
+            let at = updated_at_of(&text, id).ok_or("not this chat's text")?;
             let updated_at = stamp.then(|| self.clock.now_iso());
             let stamped = updated_at.as_ref().map(|now| format!("{}\"{now}\"{}", &text[..at.start], &text[at.end..]));
-            let bytes = encode_checked(stamped.as_deref().unwrap_or(text))?;
+            let bytes = encode_checked(stamped.as_deref().unwrap_or(&text))?;
             files.write(id, &bytes)?;
             copy_error = copy.and_then(|copy| copy.write(id, &bytes).err());
             Ok(updated_at)

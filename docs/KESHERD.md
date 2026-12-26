@@ -625,10 +625,10 @@ is no switch and nothing changes. Each is replayed against the TypeScript (`carg
   by "Model routes" below; the routes, their app keys, plain chat and the model list stay in the app.
 - **K47** (`port/generate.rs`): inline completion, next edit and span edit (prompts, answer cleanup, limits). Used by
   "Model routes" below; `POST /api/chat`, which streams from the app's providers, is left.
-- **K44** (`port/collab.rs`): the lock book and its file, the reply rules and limit of a shared chat, a guest's label. Left:
-  the routes over locks, rooms and replies (live state) and the shared page; the share list is read already.
-- **K45** (`port/guests.rs`): invites and their file, guest names and scopes, the daily quota, the watch, private files and
-  the engine projects a guest may open. Left: the routes (guest sessions; they need their own security review first).
+- **K44** (`port/collab.rs`): the lock book and its file (used since step 4), the reply rules and limit of a shared chat,
+  a guest's label. Left: rooms and replies (live state) and the shared page.
+- **K45** (`port/guests.rs`): invites and their file (used since step 4), guest names and scopes, the daily quota, the
+  watch, private files and the engine projects a guest may open. Left: the guest routes (see step 4).
 - **K46** (`port/chat_side.rs`): the coach's answer, the profile's notes, the helper runs' files. The routes that read
   files only are wired ("K46: the chat side views"); the rest is listed there with what holds it.
 - **K36** (`port/library_projects.rs`): a project's new and patched record, code environments' cleaning and changes. Three
@@ -685,14 +685,15 @@ app answers when kesherd does not, and a slice never adds a second writer of a c
 | 3.2 | kesherd holds the summaries (`store/summaries.rs`), kept inside each chat's write lane; `GET /store/chat-summaries/:token` | built |
 | 3.3 | `GET /api/conversations` asks it (`Library.conversationList`) | built |
 | 3.4 | The other answers that need only the list: import counts, "remove this import", test cleanup (`conversationList`, `chatsToRemove`) | built |
-| 3.5 | Delete and PATCH of a chat with no session as kesherd commands; the app's memory takes the answer | delete: since step 2. PATCH: waits (below) |
+| 3.5 | Delete and PATCH of a chat with no session as kesherd commands; the app's memory takes the answer | built: delete since step 2; PATCH (`/store/chat-patch/:id`) and hand-added files 26.12 (below) |
 | 3.6 | Create, import and branch written by kesherd | since step 2 (they save through `Library`); the record is built in the app until 3.7 |
-| 3.7 | Sessions: open, resume, activity, delete and PATCH of an open chat; runs, checkpoints, worktrees | |
-| 3.8 | Goal, run diff and undo, checkpoint restore | |
-| 3.9 | The app drops its summaries (`Library.summary` is synchronous and widely used: it needs a pushed copy) | |
+| 3.7 | Sessions: open, resume, activity, delete and PATCH of an open chat; runs, checkpoints, worktrees | open (below); their file writes and deletes are kesherd's since step 2 |
+| 3.8 | Goal, run diff and undo, checkpoint restore | goal: saved in the chat 26.12; the rest waits for 3.7 |
+| 3.9 | The app drops its summaries (`Library.summary` is synchronous and widely used: it needs a pushed copy) | open (below) |
 
 How 3.2 and 3.3 keep chats safe:
-- The app's memory still says which chats there are. kesherd's list is used only when no write is on its way, no change
+- The app's memory still says which chats there are (a new `<id>.json` in the folder is added to it at each list, and
+  kesherd adds it to its own). kesherd's list is used only when no write is on its way, no change
   waits in `library/unsaved/`, nothing changed during the ask, and it names the same ids with the same `updatedAt`.
   So a deleted chat cannot come back through it and an unsaved change is not hidden. Otherwise the app's own list.
 - The app writes chat files itself at times (the sync folder's import, unsaved changes at start, the setting turned
@@ -705,20 +706,71 @@ How 3.2 and 3.3 keep chats safe:
 - 3.4's two removals take a chat only when both lists pick it, so kesherd's can only make a removal smaller.
 - Test: `kesherd-chats.test.ts` (with `KESHERD_BIN`), `store/summaries.rs`.
 
-**For the owner, when a slice gets there:**
-- 3.5: once the app drops its memory, a chat file is the truth. A chat file put into the library by hand or by another
-  program while running would then appear (today: at the next start). Accept, or keep a list of ids beside the files?
-  Proposed: accept; a second list is one more thing to lose step with the files. Until the answer, PATCH stays in the
-  app: it opens a session to change a closed chat, and a kesherd write beside that could be undone by the session's
-  next save, for no gain while the app holds its list.
-- 3.7 (sessions) and 3.9 come after that answer: they are what make the files the truth.
-- 3.8: a goal lives only in the app's memory and a restart drops it. Save it in the chat? Proposed: yes, as one field of
-  the chat, cleared when the goal is met or removed; a restart then shows it and does not send a message by itself.
+**Slice 3.5, built (26.12).**
+- `PATCH` of a chat with no session, when it changes only the file (`title`, `projectId`, `web`, `bar`, `toolsOff`,
+  `thinking`, `debate`, `runOn`, `archived`, `test`, `pinned`): `ConversationManager.patchClosed` →
+  `Library.patchConversation` → `POST /store/chat-patch/:id`. kesherd reads the file inside the chat's write lane and
+  writes only the members that change, so every other byte stays. The app opens no session for it.
+- The app makes the change itself (`update`, as before) when a session is there, when the patch names the model, mode,
+  persona, team or anything else, when kesherd answers that it left it (half a surrogate pair, say), and when kesherd is
+  not the writer. A read of the chat waits for a patch on its way.
+- A hand-added file: its name is `<id>.json` and its `id` says the same; other names are left alone. It is listed at the
+  next list, with or without kesherd. A file removed or edited by hand is still seen only at the next start.
+- Tests: `kesherd-chats.test.ts` (with `KESHERD_BIN`: both sides' files compared), `library_replay_tests.rs` (the app's
+  real `PATCH` requests, over the file's text), `store/summaries.rs`.
+
+**Slice 3.8, the goal, built (26.12).** `goal` (`{ goal, rounds }`, `ChatGoal`) is a member of the chat, written with
+the chat whether the app or kesherd is the writer (`chat-goals.ts`). It is taken off when the goal is met or removed, and
+also when the app gives up on it (7 rounds, or a failed check). After a restart `GET …/goal` shows it and nothing is sent;
+the next time the agent stops in that chat it is checked, as before. A branch gets no goal. The Rust `Goals` reads and
+writes the same member. Test: `chat-goals.test.ts`.
+
+**What is left of step 3 (26.12).**
+- 3.7: a session is the agent's memory, tools, permissions and model, all in the app. Moving it is the design's "ToolRunner
+  and Approver answer over `/v1/turns`' ask-and-answer" with the K38 and K39 routes, one owner at once: a copy of the
+  session's state in kesherd beside the app's would be two writers. No smaller part of it writes anything kesherd does not
+  write already.
+- 3.8's run diff and undo and checkpoint restore go through the open session's change store, so they move with 3.7.
+- 3.9: the app's summaries answer `Library.summary` at once in many places, and stay the fallback while kesherd is off. They
+  can go only after 3.7, when the callers that need them are kesherd's.
+
+**Decided by the owner (26.12):**
+- **3.5: a chat file added by hand to the library folder appears immediately.** No separate list of ids: once the app
+  drops its memory, a chat file is the truth, so a file put there by the user or another program while the app runs is
+  listed at once (today: at the next start).
+- **3.8: a chat's goal is saved inside the chat**, as one field of the chat file, cleared when the goal is met or
+  removed. A restart then shows it and sends no message by itself.
 
 **Fixed (26.12): the sync folder and a delete on its way.** The folder's import copied chat files outside the chats'
 write lanes: during a delete that had not finished it copied the chat (or project) back, and a save at the same moment
 could be overwritten. Each import and export copy now waits its turn among that item's writes and reads the files again
 (`Library.importOne`); a Drive download of an item whose delete is on its way is dropped. Test: `kesherd-chats.test.ts`.
+
+### Step 4: the files of shared projects (26.12)
+Written order: side reports (K46, not covered here), shares, rooms, guests. These slices need no session and no model
+turn. Each is off unless `kesherd.enabled`; the app makes the change itself when kesherd did not.
+
+| Slice | What | State |
+|---|---|---|
+| 4.1 | Scene locks, `collab-locks.json`: take, release, a removed guest's (`POST /store/locks`, `port/scene_locks.rs`) | built |
+| 4.2 | Invites, `guest-invites.json`: add, use once, cancel (`POST /store/invites`, `port/invite_writes.rs`) | built |
+| 4.3 | Shares, `shares.json`: share, reply settings, revoke, views (`POST /store/shares`, `port/share_writes.rs`) | built |
+| 4.4 | Rooms of an open scene (`scene-rooms.ts`, `scene-edits.ts`) | waits: live state, one holder for owner and guests; not ported |
+| 4.5 | Guests' replies in a shared chat, its live view and typing; guest chats | waits: sessions (step 3, 3.7) and model turns |
+| 4.6 | Guests' scene reads (`/api/guest/scene…`) by kesherd's readers | waits: see below |
+
+- **The app keeps** who may ask (its auth hook and routes), the making of records (tokens stay in the app; kesherd gets
+  an invite's hash), and every guest route. kesherd's `/store` routes take only kesherd's own token.
+- **One writer at a time:** both sides read, change and write under `<file>.lock` (`owned-commands.ts`, `owned.rs`).
+  Reads stay in the app, from the file (the share list too, checked against the file at each use).
+- **Lock holders:** a lock belongs to a device id (`holder` in the file, never sent to a client), shown by its label.
+  The owner's devices are one holder.
+- **Unknown outcome** (kesherd did not answer in time): the app shows an error and does not write too. For an invite
+  this can spend it without giving a key: the owner makes a new one.
+- **Before 4.6 is wired:** its routes in the access matrix, each query value read once, the private-file rule on the
+  resolved path, and room keys equal on Windows (Node's `realpath`, lower case; without `canonicalize`'s prefix).
+- Test: `kesherd-collab.test.ts` (with `KESHERD_BIN`): the same steps with and without kesherd, both writing one file at
+  once, and who may reach each route. Rust: `scene_locks.rs`, `share_writes.rs`, `guests.rs`.
 
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app

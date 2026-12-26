@@ -8,7 +8,7 @@ import { mkdir, stat, writeFile } from "node:fs/promises";
 import { createReadStream, existsSync } from "node:fs";
 import { basename, dirname, join, resolve as resolvePath, sep as pathSep } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { AgentEvent, ConversationKind, PermissionMode, Project, RunChoice, Teammate, ThinkingLevel } from "@kesher/shared";
+import type { AgentEvent, Conversation, ConversationKind, PermissionMode, Project, RunChoice, Teammate, ThinkingLevel } from "@kesher/shared";
 import { applyControlEdit, cleanRunChoice, NumberMatchStore, phoneView, STOP_AND_UPDATE_LABEL, THINKING_LEVELS, updateWaitsLine, updateWaitsOf, updatesAllowedNow, VOICE_CUT_MAX } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { startSSE } from "../sse.js";
@@ -574,9 +574,11 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       if (b.gate !== undefined && typeof b.gate !== "boolean") return reply.code(400).send({ error: "gate is true or false." });
       const rest = Object.fromEntries((["title", "modelId", "mode", "projectId", "team", "group", "personaId"] as const).filter((k) => b[k] !== undefined).map((k) => [k, b[k]])) as Partial<Pick<typeof b, "title" | "modelId" | "mode" | "projectId" | "team" | "group" | "personaId">>;
       if (rest.title !== undefined && typeof rest.title !== "string") return reply.code(400).send({ error: "title must be text" });
-      const c = await s.conversations.update(req.params.id, { ...rest, ...(web !== undefined ? { web: cleanWebPrefs(web) } : {}), ...(bar !== undefined ? { bar: cleanBar(bar) } : {}), ...(toolsOff ? { toolsOff: [...new Set(toolsOff)] } : {}), ...(b.debate !== undefined ? { debate: b.debate as "on" | "off" | null } : {}), ...(b.runOn !== undefined ? { runOn: b.runOn as RunChoice | null } : {}), ...(b.thinking !== undefined ? { thinking: b.thinking as ThinkingLevel | null } : {}), ...(typeof b.archived === "boolean" ? { archived: b.archived } : {}), ...(typeof b.test === "boolean" ? { test: b.test } : {}), ...(typeof b.pinned === "boolean" ? { pinned: b.pinned } : {}), ...(typeof b.auto === "boolean" ? { auto: b.auto } : {}), ...(typeof b.gate === "boolean" ? { gate: b.gate } : {}) });
+      const changes = { ...rest, ...(web !== undefined ? { web: cleanWebPrefs(web) } : {}), ...(bar !== undefined ? { bar: cleanBar(bar) } : {}), ...(toolsOff ? { toolsOff: [...new Set(toolsOff)] } : {}), ...(b.debate !== undefined ? { debate: b.debate as "on" | "off" | null } : {}), ...(b.runOn !== undefined ? { runOn: b.runOn as RunChoice | null } : {}), ...(b.thinking !== undefined ? { thinking: b.thinking as ThinkingLevel | null } : {}), ...(typeof b.archived === "boolean" ? { archived: b.archived } : {}), ...(typeof b.test === "boolean" ? { test: b.test } : {}), ...(typeof b.pinned === "boolean" ? { pinned: b.pinned } : {}), ...(typeof b.auto === "boolean" ? { auto: b.auto } : {}), ...(typeof b.gate === "boolean" ? { gate: b.gate } : {}) };
+      // A chat with no session: its file is changed where it is (docs/KESHERD.md, step 3, slice 3.5).
+      const c = (await s.conversations.patchClosed(req.params.id, changes)) ?? (await s.conversations.update(req.params.id, changes));
       if (!c) return reply.code(404).send({ error: "Conversation not found" });
-      const { messages: _m, events: _e, ...summary } = c;
+      const { messages: _m, events: _e, ...summary } = c as Conversation;
       return summary;
     },
   );

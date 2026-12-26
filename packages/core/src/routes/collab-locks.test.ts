@@ -4,7 +4,7 @@ import Fastify from "fastify";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { collabLockRoutes, guestLockLabel, type LockGuest } from "./collab-locks.js";
+import { collabLockRoutes, type LockGuest } from "./collab-locks.js";
 import { LockStore } from "../collab-lock-store.js";
 import type { KesherServices } from "../services.js";
 
@@ -51,10 +51,7 @@ test("a restart keeps live locks, and a removed guest's locks go", async () => {
   const { app, root, store } = await setup();
   await app.inject({ method: "POST", url: "/api/guest/locks/take", payload: { key: scene } });
   const again = new LockStore(join(root, "collab-locks.json"));
-  await again.load();
-  assert.equal(again.list("p1").length, 1);
-  assert.equal(await store.releaseAll(guestLockLabel("Dana (guest)")), 1);
-  const empty = new LockStore(join(root, "collab-locks.json"));
-  await empty.load();
-  assert.equal(empty.list("p1").length, 0);
+  assert.equal((await again.list("p1")).length, 1);
+  assert.equal(await store.releaseAll("d1"), 1);
+  assert.equal((await new LockStore(join(root, "collab-locks.json")).list("p1")).length, 0);
 });

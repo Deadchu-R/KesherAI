@@ -1,12 +1,12 @@
 //! K45, project invites and guests (guests.ts, guest-scenes.ts), as a library. Guest sessions, quotas and the alerts are
-//! live state of the app, and the guest routes get a security review of their own before they move, so nothing here is
-//! asked for yet. The clock and the random bytes are the caller's.
+//! live state of the app, so the guest routes stay there. The invite file's changes are asked for (`invite_writes.rs`). The clock and the random bytes are the caller's.
 #![allow(dead_code)] // the app does not call it yet
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::agent::tools_write::sha256;
+use crate::owned::FileLock;
 use crate::agent_rules::js_space;
 use crate::games::unreal_bridge::iso;
 use crate::json::Value;
@@ -100,7 +100,10 @@ fn pretty(value: &Value, depth: usize, out: &mut String) {
     out.push(close);
 }
 
-/// `guest-invites.json`. Its writer must be the only one.
+/// The most the file may be.
+const MAX_FILE: u64 = 4 * 1024 * 1024;
+
+/// `guest-invites.json`; every change is made under its lock.
 pub(super) struct Invites {
     file: PathBuf,
 }
@@ -138,20 +141,51 @@ impl Invites {
         out
     }
 
-    fn write(&self, list: Vec<Value>, now: f64) -> Result<(), String> {
-        let store = || -> std::io::Result<()> {
-            if let Some(dir) = self.file.parent() {
-                fs::create_dir_all(dir)?;
-            }
-            let tmp = self.file.with_extension(format!("{}.tmp", std::process::id()));
-            let mut options = fs::OpenOptions::new();
-            options.write(true).create(true).truncate(true);
-            #[cfg(unix)]
-            std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-            std::io::Write::write_all(&mut options.open(&tmp)?, Self::text(list, now).as_bytes())?;
-            fs::rename(&tmp, &self.file)
+    /// Reads, changes and writes under the file's lock, one at a time here and against the app. `change` says whether
+    /// there is something to write. `None` when the app must do it: nothing was written.
+    fn change<T>(&self, now: f64, change: impl FnOnce(&mut Vec<Value>) -> (bool, T)) -> Option<T> {
+        let lock = FileLock::take(&self.file)?;
+        let mut list = match lock.read_json(MAX_FILE)? {
+            Some(Value::Arr(list)) => list,
+            _ => Vec::new(),
         };
-        store().map_err(|e| e.to_string())
+        let (changed, answer) = change(&mut list);
+        if changed {
+            lock.replace_as(Self::text(list, now).as_bytes(), true).ok()?;
+        }
+        Some(answer)
+    }
+
+    /// Adds a finished record.
+    pub(super) fn add(&self, invite: Value, now: f64) -> Option<()> {
+        self.change(now, |list| {
+            list.push(invite);
+            (true, ())
+        })
+    }
+
+    /// Uses the invite with this token hash, once; `Some(None)` when there is none to use.
+    pub(super) fn take_hash(&self, hash: &str, name: &str, now: f64) -> Option<Option<Value>> {
+        self.change(now, |list| {
+            let used = Self::mark_used(list, hash, name, now);
+            (used.is_some(), used)
+        })
+    }
+
+    fn mark_used(list: &mut [Value], hash: &str, name: &str, now: f64) -> Option<Value> {
+        let at = Self::usable(list, hash, now)?;
+        let Value::Obj(members) = &mut list[at] else { return None };
+        let by = Some(guest_name(name)).filter(|n| !n.is_empty()).unwrap_or_else(|| "Guest".to_string());
+        for (key, value) in [("usedAt", iso(now)), ("usedBy", by)] {
+            members.retain(|(k, _)| k != key);
+            members.push((key.to_string(), Value::Str(value)));
+        }
+        Some(list[at].clone())
+    }
+
+    fn usable(list: &[Value], hash: &str, now: f64) -> Option<usize> {
+        let at = list.iter().position(|i| member(i, "hash") == Some(hash))?;
+        (!used(&list[at]) && ends_after(&list[at], now)).then_some(at)
     }
 
     /// Makes an invite: the token for the link (only its hash is kept) and the invite.
@@ -185,37 +219,21 @@ impl Invites {
             members.push(("email", s(&m)));
         }
         let invite = Value::Obj(members.into_iter().map(|(k, v)| (k.to_string(), v)).collect());
-        let mut list = self.read();
-        list.push(invite.clone());
-        self.write(list, now)?;
+        self.add(invite.clone(), now).ok_or("The invite could not be saved.")?;
         Ok((token, invite))
-    }
-
-    fn usable(list: &[Value], token: &str, now: f64) -> Option<usize> {
-        let hash = token_shaped(token).then(|| sha256(token.as_bytes()))?;
-        let at = list.iter().position(|i| member(i, "hash") == Some(&hash))?;
-        (!used(&list[at]) && ends_after(&list[at], now)).then_some(at)
     }
 
     /// An invite that can still be used.
     pub(super) fn open(&self, token: &str, now: f64) -> Option<Value> {
         let mut list = self.read();
-        Self::usable(&list, token, now).map(|i| list.swap_remove(i))
+        let hash = token_shaped(token).then(|| sha256(token.as_bytes()))?;
+        Self::usable(&list, &hash, now).map(|i| list.swap_remove(i))
     }
 
     /// Uses an invite, once.
     pub(super) fn take(&self, token: &str, name: &str, now: f64) -> Option<Value> {
-        let mut list = self.read();
-        let at = Self::usable(&list, token, now)?;
-        let Value::Obj(members) = &mut list[at] else { return None };
-        let by = Some(guest_name(name)).filter(|n| !n.is_empty()).unwrap_or_else(|| "Guest".to_string());
-        for (key, value) in [("usedAt", iso(now)), ("usedBy", by)] {
-            members.retain(|(k, _)| k != key);
-            members.push((key.to_string(), Value::Str(value)));
-        }
-        let invite = list[at].clone();
-        self.write(list, now).ok()?;
-        Some(invite)
+        let hash = token_shaped(token).then(|| sha256(token.as_bytes()))?;
+        self.take_hash(&hash, name, now)?
     }
 
     /// The project's invites, newest first, without their hashes.
@@ -227,12 +245,13 @@ impl Invites {
         self.read().into_iter().filter(|i| member(i, "projectId") == Some(project)).rev().map(without_hash).collect()
     }
 
-    /// Cancels an invite nobody used.
-    pub(super) fn cancel(&self, id: &str, now: f64) -> bool {
-        let list = self.read();
-        let count = list.len();
-        let left: Vec<Value> = list.into_iter().filter(|i| member(i, "id") != Some(id) || used(i)).collect();
-        left.len() != count && self.write(left, now).is_ok()
+    /// Cancels an invite nobody used; `Some(false)` when there is none.
+    pub(super) fn cancel(&self, id: &str, now: f64) -> Option<bool> {
+        self.change(now, |list| {
+            let count = list.len();
+            list.retain(|i| member(i, "id") != Some(id) || used(i));
+            (list.len() != count, list.len() != count)
+        })
     }
 }
 
@@ -405,6 +424,16 @@ pub(super) fn guest_engine_projects(workspace: &Path) -> Vec<(&'static str, Stri
     out
 }
 
+/// A canonical path as Node's `realpath` writes it: without the `\\?\` Windows' `canonicalize` puts in front.
+fn plain(path: PathBuf) -> PathBuf {
+    let Some(text) = path.to_str() else { return path };
+    match (text.strip_prefix(r"\\?\UNC\"), text.strip_prefix(r"\\?\")) {
+        (Some(share), _) => PathBuf::from(format!(r"\\{share}")),
+        (None, Some(rest)) => PathBuf::from(rest),
+        (None, None) => path,
+    }
+}
+
 /// The real folder of an engine project a guest named, only when it is inside the shared folder; else the status and
 /// message to answer.
 pub(super) fn guest_project_folder(workspace: &Path, project: &str) -> Result<PathBuf, (u16, &'static str)> {
@@ -418,12 +447,13 @@ pub(super) fn guest_project_folder(workspace: &Path, project: &str) -> Result<Pa
     if parts.iter().any(|p| p.starts_with('.') || guest_secret(p)) {
         return Err(outside);
     }
-    let root = fs::canonicalize(workspace).map_err(|_| (404, "The shared project's folder is not there."))?;
-    let dir = fs::canonicalize(parts.iter().fold(root.clone(), |d, p| d.join(p))).map_err(|_| (404, "No such project in the shared folder."))?;
-    if dir.starts_with(&root) {
-        Ok(dir)
-    } else {
-        Err(outside)
+    let root = fs::canonicalize(workspace).map(plain).map_err(|_| (404, "The shared project's folder is not there."))?;
+    let dir = fs::canonicalize(parts.iter().fold(root.clone(), |d, p| d.join(p))).map(plain).map_err(|_| (404, "No such project in the shared folder."))?;
+    // Also where it really is: a link with a plain name must not lead into a private folder.
+    let hidden = |part: std::path::Component<'_>| part.as_os_str().to_str().is_none_or(|p| p.starts_with('.') || guest_secret(p));
+    match dir.strip_prefix(&root) {
+        Ok(inside) if !inside.components().any(hidden) => Ok(dir),
+        _ => Err(outside),
     }
 }
 
@@ -471,6 +501,7 @@ mod tests {
     #[test]
     fn an_invite_works_once() {
         let dir = std::env::temp_dir().join(format!("kesherd-invites-{}", std::process::id()));
+        fs::create_dir_all(&dir).expect("a folder");
         let invites = Invites::new(&dir.join("guest-invites.json"));
         let random = Random { token: [251; 32], id: [255; 16] };
         let now = 1_800_000_000_000.0;
@@ -479,12 +510,23 @@ mod tests {
         assert!(invites.open(&token, now).is_some() && invites.open(&token, now + 25.0 * HOUR).is_none());
         let used = invites.take(&token, "  Dana <x> ", now).expect("used");
         assert_eq!(member(&used, "usedBy"), Some("Dana x"));
-        assert!(invites.take(&token, "Noa", now).is_none() && !invites.cancel(member(&invite, "id").expect("id"), now));
+        assert!(invites.take(&token, "Noa", now).is_none() && invites.cancel(member(&invite, "id").expect("id"), now) == Some(false));
         assert!(invites.list("p1")[0].get("hash").is_none());
         for (role, hours, mail) in [("write", 1.0, None), ("read", 169.0, None), ("read", 0.4, None), ("read", 1.0, Some("a@b"))] {
             assert!(invites.create("p1", role, hours, mail, &random, now).is_err(), "{role} {hours}");
         }
+        // Many at once: one of them gets the invite, and no lock or temporary file is left.
+        let (token, _) = invites.create("p1", "read", 1.0, None, &random_of(7), now).expect("another");
+        let got = std::thread::scope(|scope| {
+            let all: Vec<_> = (0..8).map(|_| scope.spawn(|| invites.take(&token, "Noa", now).is_some())).collect();
+            all.into_iter().map(|t| t.join().expect("a thread")).filter(|got| *got).count()
+        });
+        assert_eq!((got, fs::read_dir(&dir).expect("the folder").count()), (1, 1));
         let _ = fs::remove_dir_all(dir);
+    }
+
+    fn random_of(byte: u8) -> Random {
+        Random { token: [byte; 32], id: [byte; 16] }
     }
 
     #[test]
@@ -498,6 +540,11 @@ mod tests {
             fs::write(shared.join(p), "").expect("a file");
         }
         assert_eq!(guest_engine_projects(&shared), [("godot", "a".to_string()), ("unity", "games/one".to_string())]);
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(shared.join(".hidden"), shared.join("plain")).expect("a link");
+            assert_eq!(guest_project_folder(&shared, "plain").expect_err("refused").0, 403);
+        }
         assert!(guest_project_folder(&shared, "games\\one").is_ok() && guest_project_folder(&shared, ".").is_ok());
         for bad in ["", "/etc", "c:x", "../shared", ".hidden", "a/.git"] {
             assert_eq!(guest_project_folder(&shared, bad).map_err(|e| e.0), Err(403), "{bad}");
