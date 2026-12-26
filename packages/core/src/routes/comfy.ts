@@ -5,6 +5,7 @@ import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
 import { readComfyLive } from "../comfy-live.js";
 import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /**
  * Managed ComfyUI: status, install (downloads; started by the user),
@@ -22,7 +23,13 @@ export async function comfyRoutes(app: FastifyInstance, s: KesherServices): Prom
     if ((b.folder !== undefined || b.port !== undefined) && !isLocalRequest(req)) return reply.code(403).send({ error: "Choose ComfyUI's folder and port on the computer itself." });
   };
   const view = () => ({ ...s.comfy.status(), autoStart: s.config.comfyui.autoStart, port: s.config.comfyui.port, ownFolder: s.config.comfyui.folder ?? null });
-  app.get("/api/comfy", async () => view());
+  // kesherd (when on) words the view the app gives it (a header; a log too long for one is the app's to answer).
+  app.get("/api/comfy", async (req, reply) => {
+    const state = view();
+    const sent = encodeURIComponent(JSON.stringify(state));
+    if (sent.length < 12_000 && (await sendFromKesherd((url) => askKesherdFor(url, s, { "x-kesher-comfy-view": sent }, undefined, 3000), req.url, reply))) return reply;
+    return state;
+  });
   // The chip under every chat box: up or not and the queue, without the log or the folder (cheap to ask often).
   // kesherd (when on) asks ComfyUI's /queue itself, on this computer only; it gets the state only the app knows.
   app.get("/api/comfy/live", async (req, reply) => {
@@ -45,6 +52,11 @@ export async function comfyRoutes(app: FastifyInstance, s: KesherServices): Prom
   });
   app.put<{ Body: { folder?: string | null; port?: number; autoStart?: boolean } }>("/api/comfy", { preHandler: localForPaths }, async (req, reply) => {
     const b = req.body ?? {};
+    // kesherd checks the body the same way and answers the new values; anything else (a 400 too) is answered below.
+    if (await changeFromKesherd("/api/comfy", req.body, { comfyui: { folder: true, port: true, autoStart: true } }, s)) {
+      await s.saveConfig();
+      return view();
+    }
     if (b.folder !== undefined) {
       if (b.folder && !existsSync(join(b.folder, "main.py")) && !existsSync(join(b.folder, "ComfyUI", "main.py"))) return reply.code(400).send({ error: "That folder has no ComfyUI (main.py, or ComfyUI\\main.py in a portable copy)." });
       if (b.folder) s.config.comfyui.folder = b.folder;

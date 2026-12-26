@@ -102,6 +102,7 @@ test("a route that returns early does not go on when kesherd answered", async (t
   await answered("/api/civitai/loras?q=a");
   await answered("/api/civitai/image?url=https%3A%2F%2Fimage.civitai.com%2Fa%2Fwidth%3D450%2Fb.jpeg");
   await answered("/api/comfy/live");
+  await answered("/api/comfy");
   assert.equal(reads, 0);
   clean();
 });
