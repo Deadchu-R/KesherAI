@@ -8,7 +8,7 @@
 import { askKesherdStore, kesherdStoreSource, type KesherdServices, type KesherdPortOptions } from "./kesherd-port.js";
 
 /** What the fast path asks. */
-export type KesherdUnityFastOp = "new-project" | "scripts" | "scene-actions";
+export type KesherdUnityFastOp = "new-project" | "scripts" | "scene-actions" | "add-package";
 
 /** Asks kesherd one op; undefined when the app must do it itself. */
 export type UnityFastAsk = (op: KesherdUnityFastOp, ask: Record<string, unknown>) => Promise<{ value: unknown } | undefined>;
@@ -73,6 +73,24 @@ const isStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x)
 export function isPlannedProject(v: unknown): v is PlannedProject {
   const p = v as Partial<Record<keyof PlannedProject, unknown>> | null;
   return !!p && typeof p.path === "string" && typeof p.exe === "string" && isStrings(p.args) && typeof p.version === "string" && typeof p.template === "string";
+}
+
+/** A package added to a manifest's text as kesherd made it. */
+export interface PackageAdded {
+  id: string;
+  version: string;
+  manifest: string;
+}
+
+/**
+ * Whether an answer is a package added to a manifest.
+ *
+ * @param v - The parsed answer.
+ * @returns True when the shape fits.
+ */
+export function isPackageAdded(v: unknown): v is PackageAdded {
+  const p = v as Partial<Record<keyof PackageAdded, unknown>> | null;
+  return !!p && typeof p.id === "string" && typeof p.version === "string" && typeof p.manifest === "string";
 }
 
 /**

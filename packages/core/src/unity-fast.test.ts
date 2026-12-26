@@ -126,6 +126,32 @@ test("add package: manifest edit with no editor connected", async () => {
   await assert.rejects(fast.addPackage(project, "bad id;"), /not a package/);
 });
 
+test("add package: kesherd's manifest text is written; declined or odd falls back; a refusal throws its text", async () => {
+  const project = await mkdtemp(join(tmpdir(), "kesher-proj-"));
+  await mkdir(join(project, "Assets"), { recursive: true });
+  await mkdir(join(project, "Packages"), { recursive: true });
+  const file = join(project, "Packages", "manifest.json");
+  await writeFile(file, JSON.stringify({ dependencies: {} }));
+  const asked: Array<Record<string, unknown>> = [];
+  let answer: () => { value: unknown } | undefined = () => ({ value: { id: "com.unity.k", version: "9.9.9", manifest: "KESHERD-TEXT\n" } });
+  const fast = new UnityFast({ link: fakeLink().link, editors: () => [], spawn: () => exited(0), bridgeSource: async () => "//", allowed: () => true, ask: async (_op, a) => (asked.push(a), answer()) });
+  assert.match(await fast.addPackage(project, "com.unity.k@9.9.9"), /Added com\.unity\.k@9\.9\.9/);
+  assert.equal(await readFile(file, "utf8"), "KESHERD-TEXT\n");
+  assert.equal(asked[0]!.ref, "com.unity.k@9.9.9");
+  // Declined, and an odd answer: the app's own edit.
+  await writeFile(file, JSON.stringify({ dependencies: {} }));
+  answer = () => undefined;
+  await fast.addPackage(project, "com.unity.cinemachine@3.1.2");
+  answer = () => ({ value: { id: 1 } });
+  await fast.addPackage(project, "com.unity.other@1.0.0");
+  const deps = (JSON.parse(await readFile(file, "utf8")) as { dependencies: Record<string, string> }).dependencies;
+  assert.deepEqual(deps, { "com.unity.cinemachine": "3.1.2", "com.unity.other": "1.0.0" });
+  answer = () => {
+    throw new Error("Give a version for com.unity.x");
+  };
+  await assert.rejects(fast.addPackage(project, "com.unity.x"), /Give a version/);
+});
+
 test("kesherd plans a new project and checks scripts and scene actions; a refusal throws its text; declined falls back", async () => {
   const project = await mkdtemp(join(tmpdir(), "kesher-proj-"));
   await mkdir(join(project, "Assets"), { recursive: true });

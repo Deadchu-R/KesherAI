@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { addToManifest, argPath, compareVersions, createProjectArgs, findUnityEditors, lookUpUnityEditors, parseCompilerMessages, parsePackageRef, pickTemplate, projectEditorVersion, warmEditorArgs, type CompilerMessage, type UnityEditorInstall } from "./unity-hub.js";
 import { ENDPOINT_FILE, UnityLink, projectKey, type ReadyResult } from "./unity-link.js";
 import { projectPath } from "./unity-tools.js";
-import { isCheckedScripts, isPlannedProject, type PlannedProject, type UnityFastAsk } from "./kesherd-unity-fast.js";
+import { isCheckedScripts, isPackageAdded, isPlannedProject, type PlannedProject, type UnityFastAsk } from "./kesherd-unity-fast.js";
 
 /**
  * Unity's fast path (WORK_LIST "Engine agents on a real Unity project" E1–E4; docs/RESEARCH_LOG.md "30.11 Unity fast
@@ -273,15 +273,23 @@ export class UnityFast {
    */
   async addPackage(project: string, ref: string): Promise<string> {
     const p = this.checkProject(project);
+    const connected = this.deps.link.connected(p);
+    const file = join(p, "Packages", "manifest.json");
+    // No editor: kesherd makes the new manifest text (same refusals); undefined: the app does it below.
+    const manifest = connected || !this.deps.ask ? undefined : await readFile(file, "utf8").catch(() => undefined);
+    const k = manifest === undefined ? undefined : await this.deps.ask?.("add-package", { ref: String(ref ?? ""), manifest });
+    if (k && isPackageAdded(k.value)) {
+      await writeFile(file, k.value.manifest);
+      return `Added ${k.value.id}${k.value.version ? `@${k.value.version}` : ""} to Packages/manifest.json; Unity resolves it when the project opens.`;
+    }
     const pkg = parsePackageRef(ref);
     if (!pkg) throw new Error(`"${ref}" is not a package id (e.g. com.unity.cinemachine or com.unity.cinemachine@3.1.2).`);
-    if (this.deps.link.connected(p)) {
+    if (connected) {
       const before = this.deps.link.status(p).readies;
       const said = await this.deps.link.send<string>(p, "add_package", { package: pkg.version ? `${pkg.id}@${pkg.version}` : pkg.id }, 600_000);
       const ready = await this.deps.link.waitReady(p, { after: before, timeoutMs: 600_000 });
       return `${said}\n${ready.state === "ready" ? `Unity is ready${ready.errors.length ? ` with ${ready.errors.length} compile errors:\n${formatErrors(ready.errors)}` : "."}` : "Unity did not say ready within 10 minutes."}`;
     }
-    const file = join(p, "Packages", "manifest.json");
     await writeFile(file, addToManifest(await readFile(file, "utf8"), { [pkg.id]: pkg.version ?? "" }));
     return `Added ${pkg.id}${pkg.version ? `@${pkg.version}` : ""} to Packages/manifest.json; Unity resolves it when the project opens.`;
   }

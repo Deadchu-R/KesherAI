@@ -3,6 +3,7 @@
 //! - `new-project`: `name`, `parent`, `template`, `editor` -> `{path, exe, args, version, template}`; the app starts the program.
 //! - `scripts`: `project`, `scripts: [{path, code}]` -> `[{abs, rel}]` (the app writes the files).
 //! - `scene-actions`: `list` (may be absent) -> the checked actions.
+//! - `add-package`: `ref`, `manifest` (the text of `Packages/manifest.json`) -> `{id, version, manifest}` (the app writes it).
 //!
 //! A refusal is a 409 with `{"error": text}`, the text the app throws. The warm editor and its link stay in the app (D5).
 
@@ -10,7 +11,7 @@ use std::path::Path;
 
 use crate::games::engine_find;
 use crate::games::unity_fast::{checked_scripts, new_project, scene_actions};
-use crate::games::unity_hub::Editor;
+use crate::games::unity_hub::{add_to_manifest, parse_package_ref, Editor};
 use crate::json::Value;
 use crate::protocol::{error_body, Request};
 use crate::routing::{error_json, Endpoint, Reply};
@@ -79,7 +80,20 @@ fn run(request: &Value, home: Option<&Path>, editors: &[Editor]) -> (u16, String
             Ok(actions) => (200, Value::Arr(actions).write()),
             Err(message) => refused(message),
         },
-        _ => (400, error_body("op is new-project, scripts or scene-actions")),
+        "add-package" => add_package(str_of(request, "ref"), str_of(request, "manifest")),
+        _ => (400, error_body("op is new-project, scripts, scene-actions or add-package")),
+    }
+}
+
+/// `add-package`: the manifest text with the package added (nothing is written; the app writes the file).
+fn add_package(reference: &str, manifest: &str) -> (u16, String) {
+    let refused = |message: String| (409, object(vec![("error", Value::text(message))]).write());
+    let Some((id, version)) = parse_package_ref(reference) else {
+        return refused(format!("\"{reference}\" is not a package id (e.g. com.unity.cinemachine or com.unity.cinemachine@3.1.2)."));
+    };
+    match add_to_manifest(manifest, &id, &version) {
+        Ok(text) => (200, object(vec![("id", Value::text(&id)), ("version", Value::text(&version)), ("manifest", Value::text(text))]).write()),
+        Err(message) => refused(message),
     }
 }
 
@@ -113,5 +127,21 @@ mod tests {
         assert_eq!(code, 409);
         assert!(body.contains("Use a name with letters"), "{body}");
         assert_eq!(ask(r#"{"op":"nope"}"#, &[]).0, 400);
+    }
+
+    #[test]
+    fn adds_a_package_to_manifest_text() {
+        let (code, body) = ask(r#"{"op":"add-package","ref":"com.unity.cinemachine@3.1.2","manifest":"{\"dependencies\":{}}"}"#, &[]);
+        assert_eq!(code, 200);
+        let v = Value::parse(&body).unwrap();
+        assert_eq!(str_of(&v, "id"), "com.unity.cinemachine");
+        assert_eq!(str_of(&v, "version"), "3.1.2");
+        assert_eq!(str_of(&v, "manifest"), "{\n  \"dependencies\": {\n    \"com.unity.cinemachine\": \"3.1.2\"\n  }\n}\n");
+        let (code, body) = ask(r#"{"op":"add-package","ref":"com.unity.x","manifest":"{}"}"#, &[]);
+        assert_eq!(code, 409);
+        assert!(body.contains("Give a version for com.unity.x"), "{body}");
+        let (code, body) = ask(r#"{"op":"add-package","ref":"Bad Ref","manifest":"{}"}"#, &[]);
+        assert_eq!(code, 409);
+        assert!(body.contains("is not a package id"), "{body}");
     }
 }

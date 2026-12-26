@@ -2,6 +2,6 @@
   "id": "unity-fast",
   "method": "POST",
   "path": "/v1/unity-fast",
-  "doc": "The checks of Unity's fast path that need no running editor. The body is JSON, {\"op\": \"new-project\"|\"scripts\"|\"scene-actions\", ..}: new-project (name, parent, template, editor) answers {path, exe, args, version, template} and the app starts the program; scripts (project, scripts: [{path, code}]) answers [{abs, rel}] and the app writes the files; scene-actions (list) answers the checked actions. A refusal is a 409 {\"error\": text}, the text the app throws. The warm editor and its link stay in the app.",
+  "doc": "The checks of Unity's fast path that need no running editor. The body is JSON, {\"op\": \"new-project\"|\"scripts\"|\"scene-actions\"|\"add-package\", ..}: new-project (name, parent, template, editor) answers {path, exe, args, version, template} and the app starts the program; scripts (project, scripts: [{path, code}]) answers [{abs, rel}] and the app writes the files; scene-actions (list) answers the checked actions; add-package (ref, manifest: the text of Packages/manifest.json) answers {id, version, manifest} and the app writes the file. A refusal is a 409 {\"error\": text}, the text the app throws. The warm editor and its link stay in the app.",
   "response": {}
 }
