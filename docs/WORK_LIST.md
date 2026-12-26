@@ -304,6 +304,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 23.12 cat 16 [M] K43: files of a chat: list, read and write routes (part built: list and download). ~2.5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K43.
 - ⬜ 23.12 cat 16 [M] K44: shared chats, shares, rooms and collaboration lock routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K44.
 - ⬜ 23.12 cat 16 [M] K45: project invites and guest routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K45.
+  - 26.12: Roee approved ("כן, לאשר הזמנות") that kesherd writes the guests' invite and share files when `kesherd.enabled` is on. Only those files; off by default. Separately reviewed.
 - ⬜ 23.12 cat 16 [M] K46: chat side reports: coach, chat checks, chat reports, background commands, helpers (part built: the coach's profile file). ~3.5 h, GhostCLI/Codex. After: K30. Files and identity test: docs/KESHERD.md, row K46.
 - ⬜ 23.12 cat 16 [S] K47: model streaming routes: chat generate, span edit, code complete. ~3 h, GhostCLI/Codex. After: K30, K33. Files and identity test: docs/KESHERD.md, row K47.
 - ⬜ 23.12 cat 16 [M] K48: OpenAI and Anthropic compatible API routes. ~4 h, Claude. After: K30, K33. Files and identity test: docs/KESHERD.md, row K48.
