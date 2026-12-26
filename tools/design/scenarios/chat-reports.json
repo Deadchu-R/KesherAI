@@ -1,0 +1,1645 @@
+{
+ "group": "צ׳אט · Chat",
+ "now": "2026-12-26T11:40:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "ChatReportsPage",
+   "title": "דוחות הצ׳אט: רשימת הדוחות בצד מציגה רק את 60 הראשונים, ובסוף כפתור \"הצג עוד (15 נוספים)\"; הדוח הפתוח תמיד מוצג",
+   "titleEn": "Chat reports: the side list draws only the first 60 reports, with \"Show more (15 more)\" at the end; the open report always shows",
+   "route": "#/chat-reports",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/chat-reports",
+     "method": "GET",
+     "json": {
+      "reports": [
+       {
+        "id": "r1",
+        "title": "צ׳אט המשפחה של יום שישי",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 157
+       },
+       {
+        "id": "r2",
+        "title": "דוח צ׳אט 2",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 194
+       },
+       {
+        "id": "r3",
+        "title": "דוח צ׳אט 3",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 231
+       },
+       {
+        "id": "r4",
+        "title": "דוח צ׳אט 4",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-24T09:00:00Z",
+        "messages": 268
+       },
+       {
+        "id": "r5",
+        "title": "דוח צ׳אט 5",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-25T09:00:00Z",
+        "messages": 305
+       },
+       {
+        "id": "r6",
+        "title": "דוח צ׳אט 6",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-26T09:00:00Z",
+        "messages": 342
+       },
+       {
+        "id": "r7",
+        "title": "דוח צ׳אט 7",
+        "kind": "family",
+        "status": "error",
+        "createdAt": "2026-12-27T09:00:00Z",
+        "messages": 379
+       },
+       {
+        "id": "r8",
+        "title": "דוח צ׳אט 8",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-28T09:00:00Z",
+        "messages": 416
+       },
+       {
+        "id": "r9",
+        "title": "דוח צ׳אט 9",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-20T09:00:00Z",
+        "messages": 453
+       },
+       {
+        "id": "r10",
+        "title": "דוח צ׳אט 10",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 490
+       },
+       {
+        "id": "r11",
+        "title": "דוח צ׳אט 11",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 527
+       },
+       {
+        "id": "r12",
+        "title": "דוח צ׳אט 12",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 564
+       },
+       {
+        "id": "r13",
+        "title": "דוח צ׳אט 13",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-24T09:00:00Z",
+        "messages": 601
+       },
+       {
+        "id": "r14",
+        "title": "דוח צ׳אט 14",
+        "kind": "work",
+        "status": "error",
+        "createdAt": "2026-12-25T09:00:00Z",
+        "messages": 638
+       },
+       {
+        "id": "r15",
+        "title": "דוח צ׳אט 15",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-26T09:00:00Z",
+        "messages": 675
+       },
+       {
+        "id": "r16",
+        "title": "דוח צ׳אט 16",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-27T09:00:00Z",
+        "messages": 712
+       },
+       {
+        "id": "r17",
+        "title": "דוח צ׳אט 17",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-28T09:00:00Z",
+        "messages": 749
+       },
+       {
+        "id": "r18",
+        "title": "דוח צ׳אט 18",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-20T09:00:00Z",
+        "messages": 786
+       },
+       {
+        "id": "r19",
+        "title": "דוח צ׳אט 19",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 823
+       },
+       {
+        "id": "r20",
+        "title": "דוח צ׳אט 20",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 860
+       },
+       {
+        "id": "r21",
+        "title": "דוח צ׳אט 21",
+        "kind": "couple",
+        "status": "error",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 897
+       },
+       {
+        "id": "r22",
+        "title": "דוח צ׳אט 22",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-24T09:00:00Z",
+        "messages": 934
+       },
+       {
+        "id": "r23",
+        "title": "דוח צ׳אט 23",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-25T09:00:00Z",
+        "messages": 971
+       },
+       {
+        "id": "r24",
+        "title": "דוח צ׳אט 24",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-26T09:00:00Z",
+        "messages": 1008
+       },
+       {
+        "id": "r25",
+        "title": "דוח צ׳אט 25",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-27T09:00:00Z",
+        "messages": 1045
+       },
+       {
+        "id": "r26",
+        "title": "דוח צ׳אט 26",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-28T09:00:00Z",
+        "messages": 1082
+       },
+       {
+        "id": "r27",
+        "title": "דוח צ׳אט 27",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-20T09:00:00Z",
+        "messages": 1119
+       },
+       {
+        "id": "r28",
+        "title": "דוח צ׳אט 28",
+        "kind": "group",
+        "status": "error",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 1156
+       },
+       {
+        "id": "r29",
+        "title": "דוח צ׳אט 29",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 1193
+       },
+       {
+        "id": "r30",
+        "title": "דוח צ׳אט 30",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 1230
+       },
+       {
+        "id": "r31",
+        "title": "דוח צ׳אט 31",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-24T09:00:00Z",
+        "messages": 1267
+       },
+       {
+        "id": "r32",
+        "title": "דוח צ׳אט 32",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-25T09:00:00Z",
+        "messages": 1304
+       },
+       {
+        "id": "r33",
+        "title": "דוח צ׳אט 33",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-26T09:00:00Z",
+        "messages": 1341
+       },
+       {
+        "id": "r34",
+        "title": "דוח צ׳אט 34",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-27T09:00:00Z",
+        "messages": 1378
+       },
+       {
+        "id": "r35",
+        "title": "דוח צ׳אט 35",
+        "kind": "friends",
+        "status": "error",
+        "createdAt": "2026-12-28T09:00:00Z",
+        "messages": 1415
+       },
+       {
+        "id": "r36",
+        "title": "דוח צ׳אט 36",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-20T09:00:00Z",
+        "messages": 1452
+       },
+       {
+        "id": "r37",
+        "title": "דוח צ׳אט 37",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 1489
+       },
+       {
+        "id": "r38",
+        "title": "דוח צ׳אט 38",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 1526
+       },
+       {
+        "id": "r39",
+        "title": "דוח צ׳אט 39",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 1563
+       },
+       {
+        "id": "r40",
+        "title": "דוח צ׳אט 40",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-24T09:00:00Z",
+        "messages": 1600
+       },
+       {
+        "id": "r41",
+        "title": "דוח צ׳אט 41",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-25T09:00:00Z",
+        "messages": 1637
+       },
+       {
+        "id": "r42",
+        "title": "דוח צ׳אט 42",
+        "kind": "family",
+        "status": "error",
+        "createdAt": "2026-12-26T09:00:00Z",
+        "messages": 1674
+       },
+       {
+        "id": "r43",
+        "title": "דוח צ׳אט 43",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-27T09:00:00Z",
+        "messages": 1711
+       },
+       {
+        "id": "r44",
+        "title": "דוח צ׳אט 44",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-28T09:00:00Z",
+        "messages": 1748
+       },
+       {
+        "id": "r45",
+        "title": "דוח צ׳אט 45",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-20T09:00:00Z",
+        "messages": 1785
+       },
+       {
+        "id": "r46",
+        "title": "דוח צ׳אט 46",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 1822
+       },
+       {
+        "id": "r47",
+        "title": "דוח צ׳אט 47",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 1859
+       },
+       {
+        "id": "r48",
+        "title": "דוח צ׳אט 48",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 1896
+       },
+       {
+        "id": "r49",
+        "title": "דוח צ׳אט 49",
+        "kind": "work",
+        "status": "error",
+        "createdAt": "2026-12-24T09:00:00Z",
+        "messages": 1933
+       },
+       {
+        "id": "r50",
+        "title": "דוח צ׳אט 50",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-25T09:00:00Z",
+        "messages": 1970
+       },
+       {
+        "id": "r51",
+        "title": "דוח צ׳אט 51",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-26T09:00:00Z",
+        "messages": 2007
+       },
+       {
+        "id": "r52",
+        "title": "דוח צ׳אט 52",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-27T09:00:00Z",
+        "messages": 2044
+       },
+       {
+        "id": "r53",
+        "title": "דוח צ׳אט 53",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-28T09:00:00Z",
+        "messages": 2081
+       },
+       {
+        "id": "r54",
+        "title": "דוח צ׳אט 54",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-20T09:00:00Z",
+        "messages": 2118
+       },
+       {
+        "id": "r55",
+        "title": "דוח צ׳אט 55",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 2155
+       },
+       {
+        "id": "r56",
+        "title": "דוח צ׳אט 56",
+        "kind": "couple",
+        "status": "error",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 2192
+       },
+       {
+        "id": "r57",
+        "title": "דוח צ׳אט 57",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 2229
+       },
+       {
+        "id": "r58",
+        "title": "דוח צ׳אט 58",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-24T09:00:00Z",
+        "messages": 2266
+       },
+       {
+        "id": "r59",
+        "title": "דוח צ׳אט 59",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-25T09:00:00Z",
+        "messages": 2303
+       },
+       {
+        "id": "r60",
+        "title": "דוח צ׳אט 60",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-26T09:00:00Z",
+        "messages": 2340
+       },
+       {
+        "id": "r61",
+        "title": "דוח צ׳אט 61",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-27T09:00:00Z",
+        "messages": 2377
+       },
+       {
+        "id": "r62",
+        "title": "דוח צ׳אט 62",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-28T09:00:00Z",
+        "messages": 2414
+       },
+       {
+        "id": "r63",
+        "title": "דוח צ׳אט 63",
+        "kind": "group",
+        "status": "error",
+        "createdAt": "2026-12-20T09:00:00Z",
+        "messages": 2451
+       },
+       {
+        "id": "r64",
+        "title": "דוח צ׳אט 64",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 2488
+       },
+       {
+        "id": "r65",
+        "title": "דוח צ׳אט 65",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 2525
+       },
+       {
+        "id": "r66",
+        "title": "דוח צ׳אט 66",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 2562
+       },
+       {
+        "id": "r67",
+        "title": "דוח צ׳אט 67",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-24T09:00:00Z",
+        "messages": 2599
+       },
+       {
+        "id": "r68",
+        "title": "דוח צ׳אט 68",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-25T09:00:00Z",
+        "messages": 2636
+       },
+       {
+        "id": "r69",
+        "title": "דוח צ׳אט 69",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-26T09:00:00Z",
+        "messages": 2673
+       },
+       {
+        "id": "r70",
+        "title": "דוח צ׳אט 70",
+        "kind": "friends",
+        "status": "error",
+        "createdAt": "2026-12-27T09:00:00Z",
+        "messages": 2710
+       },
+       {
+        "id": "r71",
+        "title": "דוח צ׳אט 71",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-28T09:00:00Z",
+        "messages": 2747
+       },
+       {
+        "id": "r72",
+        "title": "דוח צ׳אט 72",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-20T09:00:00Z",
+        "messages": 2784
+       },
+       {
+        "id": "r73",
+        "title": "דוח צ׳אט 73",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 2821
+       },
+       {
+        "id": "r74",
+        "title": "דוח צ׳אט 74",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 2858
+       },
+       {
+        "id": "r75",
+        "title": "דוח צ׳אט 75",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 2895
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/chat-reports/r1",
+     "method": "GET",
+     "json": {
+      "id": "r1",
+      "title": "צ׳אט המשפחה של יום שישי",
+      "kind": "friends",
+      "voice": "friend",
+      "createdAt": "2026-12-20T09:00:00Z",
+      "status": "done",
+      "numbers": {
+       "messages": 1842,
+       "from": "2026-11-01T09:00:00Z",
+       "to": "2026-12-20T09:00:00Z",
+       "days": 49,
+       "people": [
+        {
+         "name": "דנה",
+         "messages": 812,
+         "words": 4200,
+         "starts": 41,
+         "replyMinutes": 12,
+         "questions": 88,
+         "laughs": 120,
+         "love": 9,
+         "night": 3,
+         "topEmojis": [
+          "😂",
+          "❤️"
+         ]
+        },
+        {
+         "name": "אבי",
+         "messages": 640,
+         "words": 3100,
+         "starts": 22,
+         "replyMinutes": 25,
+         "questions": 40,
+         "laughs": 60,
+         "love": 4,
+         "night": 12,
+         "topEmojis": [
+          "😂",
+          "👍"
+         ]
+        },
+        {
+         "name": "נועה",
+         "messages": 390,
+         "words": 1900,
+         "starts": 9,
+         "replyMinutes": 48,
+         "questions": 15,
+         "laughs": 20,
+         "love": 2,
+         "night": 1,
+         "topEmojis": [
+          "❤️"
+         ]
+        }
+       ],
+       "hours": [
+        20,
+        18,
+        16,
+        14,
+        12,
+        10,
+        8,
+        6,
+        4,
+        2,
+        0,
+        0,
+        90,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        180,
+        150,
+        0,
+        0
+       ],
+       "months": [
+        {
+         "month": "2026-11",
+         "messages": 900
+        },
+        {
+         "month": "2026-12",
+         "messages": 942
+        }
+       ],
+       "busiestDay": {
+        "day": "2026-12-05T09:00:00Z",
+        "messages": 96
+       },
+       "longestSilence": {
+        "from": "2026-11-18T09:00:00Z",
+        "to": "2026-11-24T09:00:00Z",
+        "days": 6
+       },
+       "longestStreak": 31,
+       "topWords": [
+        "בוקר",
+        "אוכל",
+        "משפחה",
+        "עבודה",
+        "חג"
+       ]
+      },
+      "report": {
+       "headline": "שלושה אנשים, הרבה צחוק, ויום שישי אחד שכולם מחכים לו",
+       "read": "הצ׳אט הזה הוא מקום בטוח: כולם מדברים, כולם צוחקים, ואף אחד לא נשאר בחוץ.",
+       "moves": {
+        "keep": [
+         "ההודעות הקצרות של בוקר"
+        ],
+        "stop": [
+         "להיעלם לשבוע"
+        ],
+        "say": [
+         "איך היה היום?"
+        ]
+       },
+       "askMore": [
+        "מה גרם לשבוע השקט?",
+        "מי פותח את השיחות?"
+       ],
+       "wouldHelp": [
+        {
+         "ask": "הוסף את הייצוא של ינואר",
+         "kind": "export"
+        }
+       ],
+       "scores": [
+        {
+         "name": "חום",
+         "value": "4/5",
+         "measured": true,
+         "of5": 4
+        },
+        {
+         "name": "איזון",
+         "value": "גבוה",
+         "measured": false
+        }
+       ],
+       "findings": [
+        {
+         "title": "כולם משתתפים",
+         "body": "אף אחד לא נשאר עם פחות מעשר הודעות.",
+         "measured": true,
+         "quotes": [
+          {
+           "who": "דנה",
+           "at": "2026-12-05T09:00:00Z",
+           "text": "בוקר טוב לכולם!"
+          }
+         ]
+        }
+       ],
+       "turningPoint": {
+        "when": "5 בדצמבר",
+        "what": "היום הראשון שבו כולם השתתפו.",
+        "quotes": []
+       },
+       "roles": [
+        {
+         "name": "דנה",
+         "role": "הפותחת"
+        },
+        {
+         "name": "אבי",
+         "role": "המגיב המהיר"
+        }
+       ],
+       "next": "המשיכו ככה."
+      },
+      "followUps": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".cr-item"
+    },
+    {
+     "wait": ".show-more-rows"
+    }
+   ]
+  },
+  {
+   "id": "ChatReportsPage",
+   "title": "Chat reports: the side list draws only the first 60 reports, with \"Show more (15 more)\" at the end; the open report always shows",
+   "titleEn": "דוחות הצ׳אט: רשימת הדוחות בצד מציגה רק את 60 הראשונים, ובסוף כפתור \"הצג עוד (15 נוספים)\"; הדוח הפתוח תמיד מוצג",
+   "route": "#/chat-reports",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "locale": "en",
+   "mocks": [
+    {
+     "url": "**/api/chat-reports",
+     "method": "GET",
+     "json": {
+      "reports": [
+       {
+        "id": "r1",
+        "title": "צ׳אט המשפחה של יום שישי",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 157
+       },
+       {
+        "id": "r2",
+        "title": "דוח צ׳אט 2",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 194
+       },
+       {
+        "id": "r3",
+        "title": "דוח צ׳אט 3",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 231
+       },
+       {
+        "id": "r4",
+        "title": "דוח צ׳אט 4",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-24T09:00:00Z",
+        "messages": 268
+       },
+       {
+        "id": "r5",
+        "title": "דוח צ׳אט 5",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-25T09:00:00Z",
+        "messages": 305
+       },
+       {
+        "id": "r6",
+        "title": "דוח צ׳אט 6",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-26T09:00:00Z",
+        "messages": 342
+       },
+       {
+        "id": "r7",
+        "title": "דוח צ׳אט 7",
+        "kind": "family",
+        "status": "error",
+        "createdAt": "2026-12-27T09:00:00Z",
+        "messages": 379
+       },
+       {
+        "id": "r8",
+        "title": "דוח צ׳אט 8",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-28T09:00:00Z",
+        "messages": 416
+       },
+       {
+        "id": "r9",
+        "title": "דוח צ׳אט 9",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-20T09:00:00Z",
+        "messages": 453
+       },
+       {
+        "id": "r10",
+        "title": "דוח צ׳אט 10",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 490
+       },
+       {
+        "id": "r11",
+        "title": "דוח צ׳אט 11",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 527
+       },
+       {
+        "id": "r12",
+        "title": "דוח צ׳אט 12",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 564
+       },
+       {
+        "id": "r13",
+        "title": "דוח צ׳אט 13",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-24T09:00:00Z",
+        "messages": 601
+       },
+       {
+        "id": "r14",
+        "title": "דוח צ׳אט 14",
+        "kind": "work",
+        "status": "error",
+        "createdAt": "2026-12-25T09:00:00Z",
+        "messages": 638
+       },
+       {
+        "id": "r15",
+        "title": "דוח צ׳אט 15",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-26T09:00:00Z",
+        "messages": 675
+       },
+       {
+        "id": "r16",
+        "title": "דוח צ׳אט 16",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-27T09:00:00Z",
+        "messages": 712
+       },
+       {
+        "id": "r17",
+        "title": "דוח צ׳אט 17",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-28T09:00:00Z",
+        "messages": 749
+       },
+       {
+        "id": "r18",
+        "title": "דוח צ׳אט 18",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-20T09:00:00Z",
+        "messages": 786
+       },
+       {
+        "id": "r19",
+        "title": "דוח צ׳אט 19",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 823
+       },
+       {
+        "id": "r20",
+        "title": "דוח צ׳אט 20",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 860
+       },
+       {
+        "id": "r21",
+        "title": "דוח צ׳אט 21",
+        "kind": "couple",
+        "status": "error",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 897
+       },
+       {
+        "id": "r22",
+        "title": "דוח צ׳אט 22",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-24T09:00:00Z",
+        "messages": 934
+       },
+       {
+        "id": "r23",
+        "title": "דוח צ׳אט 23",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-25T09:00:00Z",
+        "messages": 971
+       },
+       {
+        "id": "r24",
+        "title": "דוח צ׳אט 24",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-26T09:00:00Z",
+        "messages": 1008
+       },
+       {
+        "id": "r25",
+        "title": "דוח צ׳אט 25",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-27T09:00:00Z",
+        "messages": 1045
+       },
+       {
+        "id": "r26",
+        "title": "דוח צ׳אט 26",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-28T09:00:00Z",
+        "messages": 1082
+       },
+       {
+        "id": "r27",
+        "title": "דוח צ׳אט 27",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-20T09:00:00Z",
+        "messages": 1119
+       },
+       {
+        "id": "r28",
+        "title": "דוח צ׳אט 28",
+        "kind": "group",
+        "status": "error",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 1156
+       },
+       {
+        "id": "r29",
+        "title": "דוח צ׳אט 29",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 1193
+       },
+       {
+        "id": "r30",
+        "title": "דוח צ׳אט 30",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 1230
+       },
+       {
+        "id": "r31",
+        "title": "דוח צ׳אט 31",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-24T09:00:00Z",
+        "messages": 1267
+       },
+       {
+        "id": "r32",
+        "title": "דוח צ׳אט 32",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-25T09:00:00Z",
+        "messages": 1304
+       },
+       {
+        "id": "r33",
+        "title": "דוח צ׳אט 33",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-26T09:00:00Z",
+        "messages": 1341
+       },
+       {
+        "id": "r34",
+        "title": "דוח צ׳אט 34",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-27T09:00:00Z",
+        "messages": 1378
+       },
+       {
+        "id": "r35",
+        "title": "דוח צ׳אט 35",
+        "kind": "friends",
+        "status": "error",
+        "createdAt": "2026-12-28T09:00:00Z",
+        "messages": 1415
+       },
+       {
+        "id": "r36",
+        "title": "דוח צ׳אט 36",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-20T09:00:00Z",
+        "messages": 1452
+       },
+       {
+        "id": "r37",
+        "title": "דוח צ׳אט 37",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 1489
+       },
+       {
+        "id": "r38",
+        "title": "דוח צ׳אט 38",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 1526
+       },
+       {
+        "id": "r39",
+        "title": "דוח צ׳אט 39",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 1563
+       },
+       {
+        "id": "r40",
+        "title": "דוח צ׳אט 40",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-24T09:00:00Z",
+        "messages": 1600
+       },
+       {
+        "id": "r41",
+        "title": "דוח צ׳אט 41",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-25T09:00:00Z",
+        "messages": 1637
+       },
+       {
+        "id": "r42",
+        "title": "דוח צ׳אט 42",
+        "kind": "family",
+        "status": "error",
+        "createdAt": "2026-12-26T09:00:00Z",
+        "messages": 1674
+       },
+       {
+        "id": "r43",
+        "title": "דוח צ׳אט 43",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-27T09:00:00Z",
+        "messages": 1711
+       },
+       {
+        "id": "r44",
+        "title": "דוח צ׳אט 44",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-28T09:00:00Z",
+        "messages": 1748
+       },
+       {
+        "id": "r45",
+        "title": "דוח צ׳אט 45",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-20T09:00:00Z",
+        "messages": 1785
+       },
+       {
+        "id": "r46",
+        "title": "דוח צ׳אט 46",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 1822
+       },
+       {
+        "id": "r47",
+        "title": "דוח צ׳אט 47",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 1859
+       },
+       {
+        "id": "r48",
+        "title": "דוח צ׳אט 48",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 1896
+       },
+       {
+        "id": "r49",
+        "title": "דוח צ׳אט 49",
+        "kind": "work",
+        "status": "error",
+        "createdAt": "2026-12-24T09:00:00Z",
+        "messages": 1933
+       },
+       {
+        "id": "r50",
+        "title": "דוח צ׳אט 50",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-25T09:00:00Z",
+        "messages": 1970
+       },
+       {
+        "id": "r51",
+        "title": "דוח צ׳אט 51",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-26T09:00:00Z",
+        "messages": 2007
+       },
+       {
+        "id": "r52",
+        "title": "דוח צ׳אט 52",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-27T09:00:00Z",
+        "messages": 2044
+       },
+       {
+        "id": "r53",
+        "title": "דוח צ׳אט 53",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-28T09:00:00Z",
+        "messages": 2081
+       },
+       {
+        "id": "r54",
+        "title": "דוח צ׳אט 54",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-20T09:00:00Z",
+        "messages": 2118
+       },
+       {
+        "id": "r55",
+        "title": "דוח צ׳אט 55",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 2155
+       },
+       {
+        "id": "r56",
+        "title": "דוח צ׳אט 56",
+        "kind": "couple",
+        "status": "error",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 2192
+       },
+       {
+        "id": "r57",
+        "title": "דוח צ׳אט 57",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 2229
+       },
+       {
+        "id": "r58",
+        "title": "דוח צ׳אט 58",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-24T09:00:00Z",
+        "messages": 2266
+       },
+       {
+        "id": "r59",
+        "title": "דוח צ׳אט 59",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-25T09:00:00Z",
+        "messages": 2303
+       },
+       {
+        "id": "r60",
+        "title": "דוח צ׳אט 60",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-26T09:00:00Z",
+        "messages": 2340
+       },
+       {
+        "id": "r61",
+        "title": "דוח צ׳אט 61",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-27T09:00:00Z",
+        "messages": 2377
+       },
+       {
+        "id": "r62",
+        "title": "דוח צ׳אט 62",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-28T09:00:00Z",
+        "messages": 2414
+       },
+       {
+        "id": "r63",
+        "title": "דוח צ׳אט 63",
+        "kind": "group",
+        "status": "error",
+        "createdAt": "2026-12-20T09:00:00Z",
+        "messages": 2451
+       },
+       {
+        "id": "r64",
+        "title": "דוח צ׳אט 64",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 2488
+       },
+       {
+        "id": "r65",
+        "title": "דוח צ׳אט 65",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 2525
+       },
+       {
+        "id": "r66",
+        "title": "דוח צ׳אט 66",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 2562
+       },
+       {
+        "id": "r67",
+        "title": "דוח צ׳אט 67",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-24T09:00:00Z",
+        "messages": 2599
+       },
+       {
+        "id": "r68",
+        "title": "דוח צ׳אט 68",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-25T09:00:00Z",
+        "messages": 2636
+       },
+       {
+        "id": "r69",
+        "title": "דוח צ׳אט 69",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-26T09:00:00Z",
+        "messages": 2673
+       },
+       {
+        "id": "r70",
+        "title": "דוח צ׳אט 70",
+        "kind": "friends",
+        "status": "error",
+        "createdAt": "2026-12-27T09:00:00Z",
+        "messages": 2710
+       },
+       {
+        "id": "r71",
+        "title": "דוח צ׳אט 71",
+        "kind": "couple",
+        "status": "done",
+        "createdAt": "2026-12-28T09:00:00Z",
+        "messages": 2747
+       },
+       {
+        "id": "r72",
+        "title": "דוח צ׳אט 72",
+        "kind": "family",
+        "status": "done",
+        "createdAt": "2026-12-20T09:00:00Z",
+        "messages": 2784
+       },
+       {
+        "id": "r73",
+        "title": "דוח צ׳אט 73",
+        "kind": "group",
+        "status": "done",
+        "createdAt": "2026-12-21T09:00:00Z",
+        "messages": 2821
+       },
+       {
+        "id": "r74",
+        "title": "דוח צ׳אט 74",
+        "kind": "work",
+        "status": "done",
+        "createdAt": "2026-12-22T09:00:00Z",
+        "messages": 2858
+       },
+       {
+        "id": "r75",
+        "title": "דוח צ׳אט 75",
+        "kind": "friends",
+        "status": "done",
+        "createdAt": "2026-12-23T09:00:00Z",
+        "messages": 2895
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/chat-reports/r1",
+     "method": "GET",
+     "json": {
+      "id": "r1",
+      "title": "צ׳אט המשפחה של יום שישי",
+      "kind": "friends",
+      "voice": "friend",
+      "createdAt": "2026-12-20T09:00:00Z",
+      "status": "done",
+      "numbers": {
+       "messages": 1842,
+       "from": "2026-11-01T09:00:00Z",
+       "to": "2026-12-20T09:00:00Z",
+       "days": 49,
+       "people": [
+        {
+         "name": "דנה",
+         "messages": 812,
+         "words": 4200,
+         "starts": 41,
+         "replyMinutes": 12,
+         "questions": 88,
+         "laughs": 120,
+         "love": 9,
+         "night": 3,
+         "topEmojis": [
+          "😂",
+          "❤️"
+         ]
+        },
+        {
+         "name": "אבי",
+         "messages": 640,
+         "words": 3100,
+         "starts": 22,
+         "replyMinutes": 25,
+         "questions": 40,
+         "laughs": 60,
+         "love": 4,
+         "night": 12,
+         "topEmojis": [
+          "😂",
+          "👍"
+         ]
+        },
+        {
+         "name": "נועה",
+         "messages": 390,
+         "words": 1900,
+         "starts": 9,
+         "replyMinutes": 48,
+         "questions": 15,
+         "laughs": 20,
+         "love": 2,
+         "night": 1,
+         "topEmojis": [
+          "❤️"
+         ]
+        }
+       ],
+       "hours": [
+        20,
+        18,
+        16,
+        14,
+        12,
+        10,
+        8,
+        6,
+        4,
+        2,
+        0,
+        0,
+        90,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        180,
+        150,
+        0,
+        0
+       ],
+       "months": [
+        {
+         "month": "2026-11",
+         "messages": 900
+        },
+        {
+         "month": "2026-12",
+         "messages": 942
+        }
+       ],
+       "busiestDay": {
+        "day": "2026-12-05T09:00:00Z",
+        "messages": 96
+       },
+       "longestSilence": {
+        "from": "2026-11-18T09:00:00Z",
+        "to": "2026-11-24T09:00:00Z",
+        "days": 6
+       },
+       "longestStreak": 31,
+       "topWords": [
+        "בוקר",
+        "אוכל",
+        "משפחה",
+        "עבודה",
+        "חג"
+       ]
+      },
+      "report": {
+       "headline": "שלושה אנשים, הרבה צחוק, ויום שישי אחד שכולם מחכים לו",
+       "read": "הצ׳אט הזה הוא מקום בטוח: כולם מדברים, כולם צוחקים, ואף אחד לא נשאר בחוץ.",
+       "moves": {
+        "keep": [
+         "ההודעות הקצרות של בוקר"
+        ],
+        "stop": [
+         "להיעלם לשבוע"
+        ],
+        "say": [
+         "איך היה היום?"
+        ]
+       },
+       "askMore": [
+        "מה גרם לשבוע השקט?",
+        "מי פותח את השיחות?"
+       ],
+       "wouldHelp": [
+        {
+         "ask": "הוסף את הייצוא של ינואר",
+         "kind": "export"
+        }
+       ],
+       "scores": [
+        {
+         "name": "חום",
+         "value": "4/5",
+         "measured": true,
+         "of5": 4
+        },
+        {
+         "name": "איזון",
+         "value": "גבוה",
+         "measured": false
+        }
+       ],
+       "findings": [
+        {
+         "title": "כולם משתתפים",
+         "body": "אף אחד לא נשאר עם פחות מעשר הודעות.",
+         "measured": true,
+         "quotes": [
+          {
+           "who": "דנה",
+           "at": "2026-12-05T09:00:00Z",
+           "text": "בוקר טוב לכולם!"
+          }
+         ]
+        }
+       ],
+       "turningPoint": {
+        "when": "5 בדצמבר",
+        "what": "היום הראשון שבו כולם השתתפו.",
+        "quotes": []
+       },
+       "roles": [
+        {
+         "name": "דנה",
+         "role": "הפותחת"
+        },
+        {
+         "name": "אבי",
+         "role": "המגיב המהיר"
+        }
+       ],
+       "next": "המשיכו ככה."
+      },
+      "followUps": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".cr-item"
+    },
+    {
+     "wait": ".show-more-rows"
+    }
+   ]
+  }
+ ]
+}
