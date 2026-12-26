@@ -21,6 +21,7 @@ import { addChapters } from "../video-chapters.js";
 import { editLength } from "../video-timeline.js";
 import { pickLanguage, toWav } from "../speech-tools.js";
 import { folderOutline, zipOutline } from "../attach-outline.js";
+import { holdEditorUploadServices } from "./editor-upload.js";
 import { searchFolderFast } from "../kesherd-search.js";
 import { kesherdTarget } from "../kesherd-probe.js";
 import { cleanDuckKeys } from "../video-duck.js";
@@ -69,6 +70,7 @@ async function listFiles(root: string): Promise<ConversationFile[]> {
  */
 export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
   const fromKesherd = kesherdSender(s);
+  holdEditorUploadServices(s);
   let cutting = false;
   // Finding shot changes decodes the whole video, so one at a time too.
   let scanning = false;

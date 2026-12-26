@@ -4,7 +4,7 @@
  * is only ever stored under a cleaned name with an allowed extension.
  */
 import { createWriteStream, existsSync } from "node:fs";
-import { mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, rm, stat } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { Readable } from "node:stream";
@@ -104,6 +104,10 @@ export async function saveUploadPiece(p: UploadPiece): Promise<PieceResult> {
   if (!Number.isInteger(p.index) || p.index < 0 || p.index >= p.total) throw new UploadRefused("This piece's place is not valid.");
   if (!p.bytes.length) throw new UploadRefused("An empty piece.");
   if (p.bytes.length > EDITOR_CHUNK_MAX) throw new UploadRefused("A piece up to 16 MB.", 413);
+  // Nothing is written through a link (the same refusal as apps/kesherd's port/editor_upload.rs).
+  for (const sub of [".upload-tmp", "shared"]) {
+    if ((await lstat(join(p.folder, sub)).catch(() => undefined))?.isSymbolicLink()) throw new UploadRefused("The upload folder is a link.");
+  }
   const tmp = join(p.folder, ".upload-tmp", p.id);
   await mkdir(tmp, { recursive: true });
   await pipeline(Readable.from(p.bytes), createWriteStream(join(tmp, `${String(p.index).padStart(4, "0")}.part`)));

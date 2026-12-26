@@ -105,7 +105,7 @@ The local KesherAI server: model registry, chat and image routes, downloads, plu
 - `docs.ts`
 - `docx.ts`
 - `downloads.ts`: Body of `POST /api/downloads`.
-- `editor-upload.ts`: A file the editors opened from the computer or the phone, sent in pieces so a big one…
+- `editor-upload.ts`: The largest piece sent to kesherd: as base64 in JSON it must fit the 1 MB body of a moved route.
 - `engine-conversion.ts`: Runs git with its output as bytes, never through a shell.
 - `engine.ts`: Installs the llama.cpp engine if it is missing.
 - `extensions.ts`: Claude Desktop extensions (`.mcpb`), Claude Code plugins with their marketplaces, and…

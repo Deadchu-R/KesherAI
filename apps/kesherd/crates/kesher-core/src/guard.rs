@@ -96,6 +96,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/conversations/:id/files", &[FOLDER]),
     ("GET", "/api/conversations/:id/files/download", &[FOLDER]),
     ("GET", "/api/conversations/:id/files/preview", &[FOLDER]),
+    ("POST", "/api/conversations/:id/files/piece", &[FOLDER]),
     ("GET", "/api/games/checkpoints", &[FOLDER]),
     ("GET", "/api/games/source/files", &[FOLDER]),
     ("GET", "/api/games/search", &[FOLDER]),
