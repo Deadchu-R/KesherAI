@@ -1476,8 +1476,8 @@ The TLS set was the only approval the port really needed.
 | K58 | 4 | - | one owner (D2), programs (D5) |
 | K59 | 3.5 | - | study plans' file written through kesherd; the timers' files are read by it and written by the app; live quiz and running timers in memory |
 | K60 | 2 | - | Moodle is read through the app's browser (D5), not over HTTPS by the app; settings (D3) |
-| K61 | 3 | TLS for downloads | part built: the engine's programs run in kesherd ("The engine's programs"); the routes stay |
-| K62 | 3 | TLS for downloads | part built: llama-bench, llama-fit-params, the model scan and calibrate runs; `POST /api/models/suggest` (`port/engine_models.rs`: the scoring of `GET /api/models/suggest`, pure, no model loaded; the app sends hardware numbers, files and the "Start here" list, and answers itself on anything but 200; tests: unit + guard). Left: `/api/models/fit`, `calibrate`, `benchmark`, `harness`, `load-settings`, `setup/*`, `picks`, `recommended` stay in TypeScript (they start llama programs or write settings: need a fake-program replay test first); no HTTP-replay identity test of the suggest route against the TypeScript yet |
+| K61 | 3 | TLS for downloads | part built: the engine's programs run in kesherd ("The engine's programs"); load-rules and auto-setup changes moved. The other routes stay ("The engine routes that stay") |
+| K62 | 3 | TLS for downloads | part built: llama-bench, llama-fit-params, the model scan and calibrate runs; `POST /api/models/suggest` (`port/engine_models.rs`: the scoring of `GET /api/models/suggest`; identity test `kesherd-models-suggest.test.ts`). The other routes stay ("The engine routes that stay") |
 | K63 | 3.5 | TLS | part built: rpc-server runs in kesherd; the routes stay (26.12: checked, none moved: `/api/cluster/status`, `/api/cluster/rpc*` and `/api/model-router/router*` decide from app state (`devices.share`, the paired peers and their tokens, `engines.llamaVersion`, the side engine, downloads, the chat's `runOn`), and the rpc gate's token and allowed addresses are the app's; kesherd has none of these and gets no new endpoint. Left for a later step: the gate's TCP relay, if kesherd is to own it) |
 | K64 | 5 | - | moved: engine finding, headless runs, kept play-test list (`port/unreal_graph.rs`); checked 26.12: every other route (blueprints, graph, graph/check, edit, apply, vars, translate, widget*) reads the app's kept graphs or queue or asks the editor link, so it stays for D5 |
 | K65 | 3 | - | part built: headless play tests; moved: the Functional Test stub (`GET /api/unreal/play-tests/stub`, port/unreal_tests.rs, both reading plans through `unreal_plan.rs`); stays: run, test, list, keep, translate, Verse, the editor link (D5) |
@@ -2027,6 +2027,25 @@ engine the app makes, and the CPU pool's router), llama-bench, llama-fit-params 
 - kesherd stops a program with what it started when asked, when kesherd is told to stop, and when nobody asked about it
   for two minutes. A kesherd that died or forgot a program: the app ends it. A kesherd ended by force on Windows with
   the app gone too leaves it, and the next start's orphan reaper stops it.
+- Identity test `kesherd-engine-argv.test.ts` (with `KESHERD_BIN`, Linux): made-up llama programs get the same arguments,
+  environment and stdin from kesherd as from the app (load, `--help`, bench, the MoE bench, fit, rpc-server).
+- The model folders the person added (`config.modelFolders`) are not in `kesherd-roots.json` unless a project uses the
+  same folder, so kesherd declines a model there and the app starts it itself. Listing them would widen what every
+  kesherd route may read: not done.
+
+### The engine routes that stay (K61 to K63, part 6A; 26.12)
+No new endpoint, guard rule or `engine_cluster.rs`: each of these decides from the app's memory or changes its state.
+- `GET /api/engines/*`, `beside*`, `llamacpp/load|stop`: the running engine, the last refusal, the starter model, the
+  free disk, `lastUnloaded`. `install`, `update`, `models/setup*`, `recommended/:id/run`, `picks/apply`, `kinds`:
+  downloads and installs. `llamacpp/settings`: saves and reloads. `gpus`, `gpu-split`, `gpu-check`: read the cards.
+- `models/fit`, `calibrate*`, `benchmark`, `harness`: their programs already run in kesherd; the cache, the run's state
+  and the reading of the output stay with the engine the app holds (`fit-replay.test.ts` pins fit's two runs).
+- `models/load-settings`: the app's own settings in memory; the read would need a second copy of the sampling presets
+  (`sampling-presets.ts`), and the save writes the settings and reloads. The unmerged Rust read is not taken: its preset
+  values differ from the app's.
+- `models/picks`, `recommended`: the app would send the cards and the model scan and get its own lists back.
+- `/api/cluster/*`, `/api/model-router/router*` (K63): paired devices and their tokens, the sharing switch, the side
+  engine, downloads and the chat's own choice are the app's. rpc-server itself runs in kesherd.
 
 **Order:** read-only scans (model folders, K80's file parts), then downloads and install jobs, then programs
 (K61 to K68, K75, K78), then the running chats (K36 to K40).
