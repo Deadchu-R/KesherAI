@@ -135,6 +135,56 @@ async function text(path: string): Promise<{ packed: boolean; text: string }> {
   return { packed, text: (packed ? gunzipSync(bytes) : bytes).toString("utf8").replace(/"updatedAt":"20[^"]*"/, '"updatedAt":"T"') };
 }
 
+test("chats: kesherd's list is used only when it agrees with the app's memory", async (t) => {
+  const dir = await folder(t);
+  let list: unknown;
+  let asked: string[] = [];
+  let posts = 200;
+  const fake: typeof fetch = async (url, init) => {
+    if (String(url).includes("/store/chat-summaries/")) return asked.push(String(url)), new Response(JSON.stringify(list));
+    return new Response('{"ok":true}', { status: init?.method === "POST" || init?.method === "DELETE" ? posts : 200 });
+  };
+  const source = (): KesherdPortOptions => ({ enabled: true, target: { url: "http://127.0.0.1:1", token: TOKEN }, fetch: fake });
+  const library = new Library(join(dir, "library"), () => undefined, kesherdChats(dir, source, []));
+  await library.load();
+  await library.saveConversation(chat("a"));
+  await library.saveConversation(chat("b", { projectId: "p" }));
+  const own = library.listConversations();
+  const theirs = own.map((c) => ({ ...c, title: "from kesherd" }));
+  const titles = async (project?: string | null) => (await library.conversationList(project)).map((c) => c.title);
+
+  list = theirs;
+  assert.deepEqual(await titles(), ["from kesherd", "from kesherd"]);
+  assert.deepEqual(await titles("p"), ["from kesherd"]);
+  // A deleted chat it still names, one it lacks, one twice, an older time: the app's own list.
+  for (const bad of [[...theirs, { ...theirs[0]!, id: "gone" }], theirs.slice(1), [theirs[0], theirs[0]], theirs.map((c) => ({ ...c, updatedAt: "2020" })), { error: "no" }]) {
+    list = bad;
+    assert.deepEqual(await library.conversationList(), own, JSON.stringify(bad));
+  }
+  // While a change waits to be saved, kesherd is not asked.
+  posts = 503;
+  await assert.rejects(library.saveConversation(chat("a", { title: "unsaved" })), ChatSaveError);
+  list = library.listConversations().map((c) => ({ ...c, title: "from kesherd" }));
+  asked = [];
+  assert.ok((await titles()).includes("unsaved"));
+  assert.deepEqual(asked, []);
+});
+
+test("chats: a delete kesherd did not confirm stays deleted when the files are read again", async (t) => {
+  const dir = await folder(t);
+  const fake: typeof fetch = async (_url, init) => new Response("{}", { status: init?.method === "DELETE" ? 503 : 200 });
+  const source = (): KesherdPortOptions => ({ enabled: true, target: { url: "http://127.0.0.1:1", token: TOKEN }, fetch: fake });
+  const plain = new Library(join(dir, "library"), () => undefined);
+  await plain.load();
+  await plain.saveConversation(chat("a"));
+  const library = new Library(join(dir, "library"), () => undefined, kesherdChats(dir, source, []));
+  await library.load();
+  await assert.rejects(library.deleteConversation("a"), ChatSaveError);
+  // As when the sync folder is changed.
+  await library.load();
+  assert.equal(library.summary("a"), undefined);
+});
+
 test("chats: kesherd's files are the ones the app writes", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const [theirs, ours, sync, ourSync] = [await folder(t), await folder(t), await folder(t), await folder(t)];
   await writeFile(join(theirs, "config.json"), JSON.stringify({ syncFolder: sync }));
@@ -150,7 +200,7 @@ test("chats: kesherd's files are the ones the app writes", { skip: !process.env.
   let local = 0;
   const client = kesherdChats(theirs, () => ({ enabled: true, target: { url: `http://127.0.0.1:${port}`, token: TOKEN } }));
   const counted = (answer: Awaited<ReturnType<ChatOwnerClient["save"]>>) => (answer === "local" ? local++ : written++, answer);
-  const owner: ChatOwnerClient = { save: async (...a) => counted(await client.save(...a)), remove: async (...a) => counted(await client.remove(...a)), holds: () => client.holds() };
+  const owner: ChatOwnerClient = { save: async (...a) => counted(await client.save(...a)), remove: async (...a) => counted(await client.remove(...a)), summaries: (files) => client.summaries(files), holds: () => client.holds() };
   const libraries = [new Library(join(theirs, "library"), () => sync, owner), new Library(join(ours, "library"), () => ourSync)];
   for (const l of libraries) await l.load();
 
@@ -172,4 +222,24 @@ test("chats: kesherd's files are the ones the app writes", { skip: !process.env.
   assert.deepEqual((await readdir(join(theirs, "library", "conversations"))).sort(), ["big.json", "remote.json"]);
   assert.deepEqual(await readdir(join(sync, "KesherAI", "conversations")), ["big.json"]);
   assert.deepEqual([written, local], [4, 0], "kesherd did every write");
+
+  // The list kesherd holds is the app's, byte for byte, after each kind of write.
+  const library = libraries[0]!;
+  let used = 0;
+  const same = async (step: string) => {
+    for (const project of [undefined, null, "p"]) {
+      const list = await library.conversationList(project);
+      assert.equal(JSON.stringify(list), JSON.stringify(library.listConversations(project)), step);
+      if (list[0] && list[0] !== library.summary(list[0].id)) used++;
+    }
+  };
+  await same("first ask");
+  await library.saveConversation(chat("new", { projectId: "p", title: `cut \ud83d "}]\\ שם` }));
+  await same("save");
+  for (const id of ["t-b", "t"]) await library.applyRemote("conversations", chat(id));
+  await same("equal times");
+  await library.deleteConversation("big");
+  await same("delete");
+  assert.ok(!(await library.conversationList()).some((c) => c.id === "big"));
+  assert.ok(used >= 8, `kesherd's answer was the one given (${used})`);
 });

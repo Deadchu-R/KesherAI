@@ -110,6 +110,12 @@ export class Library {
   /** The chats with a side file in `unsaved/`, each with its change's place in call order. */
   private readonly unsaved = new Map<string, number>();
   private order = 0;
+  /** Goes up with every change of a chat in this run. */
+  private changes = 0;
+  /** A new one whenever the app writes chat files itself, for kesherd's list. */
+  private files: string = randomUUID();
+  /** Chats deleted in this run: a file still there must not bring one back. */
+  private readonly deleted = new Set<string>();
   private replayed?: Promise<void>;
 
   /**
@@ -182,6 +188,7 @@ export class Library {
         try {
           const path = this.path("conversations", id);
           if (end === "deleted") {
+            this.deleted.add(id);
             await rm(path, { force: true });
             if (root) await rm(this.path("conversations", id, root), { force: true }).catch(() => undefined);
           } else {
@@ -211,7 +218,8 @@ export class Library {
         const item = await readJson<Project | Conversation>(join(this.dir, kind, file));
         if (!item?.id) continue;
         if (kind === "projects") this.projects.set(item.id, item as Project);
-        else this.summaries.set(item.id, summarize(item as Conversation));
+        // A delete or a change not confirmed yet is newer than the file.
+        else if (!this.deleted.has(item.id) && !this.unsaved.has(item.id)) this.summaries.set(item.id, summarize(item as Conversation));
       }
     }
   }
@@ -238,6 +246,7 @@ export class Library {
         if (!local || local.updatedAt < remote.updatedAt) {
           await copyFile(join(root, kind, file), join(this.dir, kind, file));
           imported++;
+          this.files = randomUUID();
         }
       }
     }
@@ -318,6 +327,10 @@ export class Library {
   async applyRemote(kind: Kind, value: Project | Conversation): Promise<void> {
     if (!value?.id) return;
     const at = ++this.order;
+    if (kind === "conversations") {
+      this.changes++;
+      this.deleted.delete(value.id);
+    }
     if (kind === "conversations" && this.owner) await this.inOrder(kind, value.id, () => this.applyNow(kind, value).then(() => this.settled(value.id, at)));
     else await this.applyNow(kind, value);
     if (kind === "projects") this.projects.set(value.id, value as Project);
@@ -332,6 +345,7 @@ export class Library {
     }
     await mkdir(join(this.dir, kind), { recursive: true });
     await writeJsonAtomic(path, value);
+    this.files = randomUUID();
   }
 
   /**
@@ -390,6 +404,7 @@ export class Library {
     // Encoded once for both copies (the sync folder's copy compressed it a second time before).
     const body = await encodeJson(value);
     await writeJsonAtomic(this.path(kind, id), value, body);
+    this.files = randomUUID();
     const root = this.syncRoot();
     if (root) {
       try {
@@ -419,7 +434,10 @@ export class Library {
     if (kind === "conversations") await this.settled(id, at);
     const done = kind === "conversations" && this.owner ? await this.owner.remove(id, mark) : "local";
     if (marked) await rm(this.unsavedPath(id, "deleted"), { force: true });
-    if (done === "local") await rm(path, { force: true });
+    if (done === "local") {
+      await rm(path, { force: true });
+      this.files = randomUUID();
+    }
     const root = this.syncRoot();
     if (root && (done === "local" || done.sync !== this.syncFolder())) await rm(this.path(kind, id, root), { force: true }).catch(() => undefined);
     this.listeners.forEach((l) => l({ kind, id, deleted: true }));
@@ -482,6 +500,34 @@ export class Library {
   }
 
   /**
+   * {@link listConversations} as kesherd holds it, while it writes the chats. Its answer is used only when nothing is on
+   * its way to disk and it names the same chats with the same times as this memory: a deleted chat cannot come back
+   * through it, and an unsaved change is not hidden by it.
+   *
+   * @param projectId - As in {@link listConversations}.
+   * @returns Conversation summaries, newest first.
+   */
+  async conversationList(projectId?: string | null): Promise<ConversationSummary[]> {
+    const settled = () => !this.writes.size && !this.unsaved.size;
+    if (this.owner && settled()) {
+      const before = this.changes;
+      const theirs = await this.owner.summaries(this.files);
+      if (theirs && before === this.changes && settled() && this.sameChats(theirs)) {
+        return projectId === undefined ? theirs : theirs.filter((s) => s.projectId === projectId);
+      }
+    }
+    return this.listConversations(projectId);
+  }
+
+  private sameChats(theirs: ConversationSummary[]): boolean {
+    return (
+      theirs.length === this.summaries.size &&
+      new Set(theirs.map((t) => t.id)).size === theirs.length &&
+      theirs.every((t) => this.summaries.get(t.id)?.updatedAt === t.updatedAt)
+    );
+  }
+
+  /**
    * @param id - Conversation id.
    * @returns Its summary (no disk read), or `undefined`.
    */
@@ -507,6 +553,8 @@ export class Library {
   async saveConversation(c: Conversation): Promise<Conversation> {
     const saved = { ...c, updatedAt: new Date().toISOString() };
     const summary = summarize(saved);
+    this.changes++;
+    this.deleted.delete(saved.id);
     this.summaries.set(saved.id, summary);
     await this.persist("conversations", saved.id, saved);
     // The chats' owner stamps the file itself.
@@ -516,6 +564,8 @@ export class Library {
 
   /** @param id - Conversation to delete. */
   async deleteConversation(id: string): Promise<void> {
+    this.changes++;
+    this.deleted.add(id);
     this.summaries.delete(id);
     await this.remove("conversations", id);
   }

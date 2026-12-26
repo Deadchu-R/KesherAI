@@ -648,6 +648,42 @@ through kesherd (step 2); what these routes need besides is in the app's memory.
    a goal is saved in the chat (today a restart drops it).
 4. **Run diff and undo, checkpoint restore:** go through the open session's change store. Step 3.
 
+### Step 3: the slices (26.12)
+Option (a) of question 1: the summaries move together with sessions. Each slice is off unless `kesherd.enabled`, the
+app answers when kesherd does not, and a slice never adds a second writer of a chat.
+
+| Slice | What | State |
+|---|---|---|
+| 3.1 | One order: newest `updatedAt` first, equal times by id (`Library`, `ChatStore`). Before: the order of loading and saving | built |
+| 3.2 | kesherd holds the summaries (`store/summaries.rs`), kept inside each chat's write lane; `GET /store/chat-summaries/:token` | built |
+| 3.3 | `GET /api/conversations` asks it (`Library.conversationList`) | built |
+| 3.4 | The other answers that need only the list: import counts, "remove this import", test cleanup | |
+| 3.5 | Delete and PATCH of a chat with no session as kesherd commands; the app's memory takes the answer | |
+| 3.6 | Create, import and branch written by kesherd | |
+| 3.7 | Sessions: open, resume, activity, delete and PATCH of an open chat; runs, checkpoints, worktrees | |
+| 3.8 | Goal, run diff and undo, checkpoint restore | |
+| 3.9 | The app drops its summaries (`Library.summary` is synchronous and widely used: it needs a pushed copy) | |
+
+How 3.2 and 3.3 keep chats safe:
+- The app's memory still says which chats there are. kesherd's list is used only when no write is on its way, no change
+  waits in `library/unsaved/`, nothing changed during the ask, and it names the same ids with the same `updatedAt`.
+  So a deleted chat cannot come back through it and an unsaved change is not hidden. Otherwise the app's own list.
+- The app writes chat files itself at times (the sync folder's import, unsaved changes at start, the setting turned
+  off). It then sends a new token and kesherd reads the files again.
+- A summary is the file's own text without `messages` and `events`. A file kesherd cannot cut is left out, so the lists
+  differ and the app answers.
+- Fixed on the way: `load()` (run again when the sync folder changes) brought back a chat whose delete kesherd had not
+  confirmed.
+- No gain yet: the app still holds its list. These slices prove the two are the same before the app's goes.
+- Test: `kesherd-chats.test.ts` (with `KESHERD_BIN`), `store/summaries.rs`.
+
+**For the owner, when a slice gets there:**
+- 3.5: once the app drops its memory, a chat file is the truth. A chat file put into the library by hand or by another
+  program while running would then appear (today: at the next start). Accept, or keep a list of ids beside the files?
+- 3.8: a goal lives only in the app's memory and a restart drops it. Save it in the chat?
+- Already true since step 2, to fix before 3.7: the sync folder's import copies chat files itself, past kesherd's lanes.
+  It takes only a file with a newer stamp, but a save landing at the same moment could be overwritten.
+
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
 answers on anything but a 200. What only the app knows goes in the request (D4). Identity test:

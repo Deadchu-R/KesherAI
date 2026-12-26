@@ -7,6 +7,7 @@
  * to the app, until the next start.
  */
 import { randomUUID } from "node:crypto";
+import type { ConversationSummary } from "@kesher/shared";
 import { askKesherdStore, type KesherdPortOptions } from "./kesherd-port.js";
 import { isLoopbackUrl, pickKesherd } from "./kesherd-probe.js";
 
@@ -33,6 +34,11 @@ export interface ChatOwnerClient {
   save(id: string, text: string, stamp: boolean, unconfirmed?: () => Promise<void>): Promise<ChatOwnerAnswer>;
   /** Deletes a chat and its copy in the sync folder. */
   remove(id: string, unconfirmed?: () => Promise<void>): Promise<ChatOwnerAnswer>;
+  /**
+   * The chat list kesherd holds, newest first; undefined while it is not the writer or gives none. `files` changes
+   * whenever the app wrote chat files itself, so kesherd reads them again.
+   */
+  summaries(files: string): Promise<ConversationSummary[] | undefined>;
   /** Whether kesherd has been chosen as the writer. */
   holds(): boolean;
 }
@@ -45,6 +51,9 @@ export class ChatSaveError extends Error {
     this.name = "ChatSaveError";
   }
 }
+
+/** How long a list waits for kesherd (its first answer reads every chat file) before the app gives its own. */
+const LIST_WAIT = 1000;
 
 /** The waits between tries: kesherd restarts 1 s after a crash, and the app's close gives up after 10 s. */
 const WAITS = [500, 1000, 2000, 4000];
@@ -105,7 +114,20 @@ export function kesherdChats(dataDir: string, source: () => KesherdPortOptions |
     }
   }
 
+  async function summaries(files: string): Promise<ConversationSummary[] | undefined> {
+    const o = chosen ? source() : undefined;
+    if (!o) return undefined;
+    try {
+      const r = await askKesherdStore("GET", `/store/chat-summaries/${files}`, undefined, dataDir, { ...o, timeoutMs: LIST_WAIT });
+      const list: unknown = r?.status === 200 ? JSON.parse(r.body) : undefined;
+      return Array.isArray(list) ? (list as ConversationSummary[]) : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
   return {
+    summaries,
     save: (id, text, stamp, unconfirmed) => send(stamp ? "POST" : "PUT", id, text, unconfirmed),
     remove: (id, unconfirmed) => send("DELETE", id, undefined, unconfirmed),
     holds: () => chosen,
