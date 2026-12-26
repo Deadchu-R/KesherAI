@@ -545,6 +545,13 @@ export interface KesherdEngineStop {
   stopped: boolean;
 }
 
+/**
+ * `POST /v1/model-jobs`. The Models per job card (K136) from facts the app gathered: {facts, models, router, image:
+ * {name, sizeGb}} gives {jobs, plan: {ids, totalGb}}, as model-jobs.ts. Reads and writes nothing; a tap posts the
+ * job's own setup route.
+ */
+export type KesherdModelJobs = Record<string, never>;
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -606,6 +613,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "engine", method: "GET", path: "/v1/engine", query: { id: "string", after: "string", wait: "string" }, response: { state: "string", code: "number", chunks: [{ err: "boolean", text: "string" }], next: "number" } },
   { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
+  { id: "model-jobs", method: "POST", path: "/v1/model-jobs", response: {  } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -925,4 +933,14 @@ export function isKesherdEngineStart(v: unknown): v is KesherdEngineStart {
  */
 export function isKesherdEngineStop(v: unknown): v is KesherdEngineStop {
   return hasShape(v, { stopped: "boolean" });
+}
+
+/**
+ * Whether a parsed `POST /v1/model-jobs` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdModelJobs(v: unknown): v is KesherdModelJobs {
+  return hasShape(v, {  });
 }

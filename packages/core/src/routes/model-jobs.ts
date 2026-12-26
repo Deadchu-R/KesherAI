@@ -3,10 +3,11 @@ import { existsSync } from "node:fs";
 import { statfs } from "node:fs/promises";
 import { join } from "node:path";
 import { budgetOf, detectHardwareCached } from "@kesher/downloads";
-import { ROUTER_MODEL, VISION_MODELS } from "@kesher/shared";
+import { RECOMMENDED_MODELS, ROUTER_MODEL, VISION_MODELS } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
-import { buildModelJobs, setupAllPlan } from "../model-jobs.js";
+import { askKesherdFor } from "../kesherd-port.js";
+import { buildModelJobs, setupAllPlan, type ModelJob, type ModelJobFacts } from "../model-jobs.js";
 import { matchRecommended } from "../model-scan.js";
 import { imageDownloadPending, imagePickFor } from "../sdcpp.js";
 import { RECOMMENDED_VIDEO_MODEL, videoStatus } from "../video-setup.js";
@@ -14,6 +15,17 @@ import { engineBusy, modelsOnComputer } from "./engine.js";
 import { classifySpeechModels } from "../hebrew-tts.js";
 import { speechModelsOnComputer } from "./speech.js";
 import { visionServiceOf } from "../vision-service.js";
+
+/** kesherd's answer as `{ jobs, plan }`, or undefined when it is not that (the app then picks itself). */
+function parseKesherdJobs(text: string): { jobs: ModelJob[]; plan: { ids: string[]; totalGb: number } } | undefined {
+  try {
+    const r = JSON.parse(text) as { jobs?: unknown; plan?: { ids?: unknown; totalGb?: unknown } };
+    if (!Array.isArray(r.jobs) || !Array.isArray(r.plan?.ids) || typeof r.plan?.totalGb !== "number") return undefined;
+    return { jobs: r.jobs as ModelJob[], plan: { ids: r.plan.ids as string[], totalGb: r.plan.totalGb } };
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * "Models per job" (Settings › General): `GET /api/models/jobs?lang=he` → `{ jobs, plan: { ids, totalGb }, freeGb }`.
@@ -44,8 +56,7 @@ export async function modelJobRoutes(app: FastifyInstance, s: KesherServices): P
     await vs?.refresh().catch(() => undefined);
     const visionPick = vs?.model();
     const visionOffer = vs?.missing();
-    const jobs = buildModelJobs(
-      {
+    const facts: ModelJobFacts = {
         active: s.config.activeModels,
         ...(hw ? { budget: budgetOf(hw) } : {}),
         hebrew: req.query.lang === "he",
@@ -67,11 +78,14 @@ export async function modelJobRoutes(app: FastifyInstance, s: KesherServices): P
         ...(vs && visionOffer
           ? { visionState: { ...(visionPick ? { found: visionPick.name } : {}), busy: VISION_MODELS.some((m) => vs.busy(m.id)), offer: { name: visionOffer.name, sizeGb: visionOffer.sizeGb, installId: visionOffer.installId }, withoutProjector: vs.withoutProjector() } }
           : {}),
-      },
-      imagePickFor,
-    );
-    const plan = setupAllPlan(jobs);
+    };
+    // kesherd picks the rows when it is on (the same picking as model-jobs.ts); the app's own path is the fallback.
+    const pick = imagePickFor(facts.budget ? facts.budget.vram / 1024 ** 3 : 0);
+    const text = await askKesherdFor("/v1/model-jobs", s, undefined, { method: "POST", body: { facts, models: RECOMMENDED_MODELS, router: ROUTER_MODEL, image: { name: pick.name, sizeGb: pick.sizeGb } } });
+    const fromKesherd = text === undefined ? undefined : parseKesherdJobs(text);
+    const jobs = fromKesherd?.jobs ?? buildModelJobs(facts, imagePickFor);
+    const plan = fromKesherd?.plan ?? (() => { const p = setupAllPlan(jobs); return { ids: p.jobs.map((j) => j.id), totalGb: p.totalGb }; })();
     const disk = await statfs(s.paths.models).then((st) => (st.bavail * st.bsize) / 1024 ** 3, () => undefined);
-    return { jobs, plan: { ids: plan.jobs.map((j) => j.id), totalGb: plan.totalGb }, ...(disk !== undefined ? { freeGb: Math.round(disk * 10) / 10 } : {}) };
+    return { jobs, plan, ...(disk !== undefined ? { freeGb: Math.round(disk * 10) / 10 } : {}) };
   });
 }
