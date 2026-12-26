@@ -1,0 +1,198 @@
+{
+ "group": "תיבת דואר · Inbox",
+ "now": "2026-12-25T01:52:00Z",
+ "boards": [
+  {
+   "id": "InboxBellWaitingHe",
+   "title": "פעמון התיבת דואר: ספירה אדומה כשמחכים לאישור, אישורים עם אישור/דחייה, התראות אחרונות וקישור לדף המלא",
+   "titleEn": "Inbox bell: red count while waiting for approval, approvals with Allow/Deny, latest notifications and a link to the full page",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/inbox?*",
+     "method": "GET",
+     "json": {
+      "approvals": [
+       {
+        "requestId": "req-1",
+        "kind": "chat",
+        "conversationId": "c-1",
+        "title": "תיקון באג ב־parser",
+        "tool": "run_command",
+        "purpose": "הרצת הבדיקות של המודול",
+        "reason": "הפקודה תריץ את כל הבדיקות",
+        "preview": "pnpm -s test",
+        "at": 1797155820000
+       },
+       {
+        "requestId": "req-2",
+        "kind": "self-work",
+        "title": "",
+        "tool": "write_file",
+        "purpose": "כתיבת לוח עיצוב חדש",
+        "reason": "",
+        "preview": "tools/design/scenarios/inbox-bell.json",
+        "at": 1797154800000
+       }
+      ],
+      "notes": [
+       {
+        "title": "הורדה הסתיימה: מודל שפה",
+        "body": "ההורדה של המודל הסתיימה בהצלחה.",
+        "path": "#/models",
+        "resolved": null,
+        "at": 1797153000000
+       },
+       {
+        "title": "עבודה ארוכה נגמרה",
+        "body": "המשימה הסתיימה, אפשר לבדוק את התוצאה.",
+        "path": "#/runs",
+        "resolved": "done",
+        "at": 1797149000000
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".inbox-bell"
+    },
+    {
+     "click": ".inbox-bell"
+    },
+    {
+     "wait": ".inbox-pop-head"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "InboxBellEmptyHe",
+   "title": "פעמון התיבת דואר בלי המתנה: נקודה קטנה על ההתראות החדשות, פאנל עם \"אין מה לאשר כרגע\" ו\"אין התראות עדיין\"",
+   "titleEn": "Inbox bell with nothing waiting: a small dot for new notifications, a panel with \"Nothing to approve now\" and \"No notifications yet\"",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/inbox?*",
+     "method": "GET",
+     "json": {
+      "approvals": [],
+      "notes": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".inbox-bell"
+    },
+    {
+     "click": ".inbox-bell"
+    },
+    {
+     "wait": ".inbox-pop-head"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "InboxBellWaitingEn",
+   "title": "Inbox bell in English: count badge while waiting, approvals with Allow/Deny, latest notifications and a link to the full page",
+   "titleEn": "Inbox bell in English: count badge while waiting, approvals with Allow/Deny, latest notifications and a link to the full page",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/inbox?*",
+     "method": "GET",
+     "json": {
+      "approvals": [
+       {
+        "requestId": "req-1",
+        "kind": "chat",
+        "conversationId": "c-1",
+        "title": "Fix a bug in the parser",
+        "tool": "run_command",
+        "purpose": "Run the module tests",
+        "reason": "The command runs the whole test suite",
+        "preview": "pnpm -s test",
+        "at": 1797155820000
+       }
+      ],
+      "notes": [
+       {
+        "title": "Download finished: language model",
+        "body": "The model download finished successfully.",
+        "path": "#/models",
+        "resolved": null,
+        "at": 1797153000000
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".inbox-bell"
+    },
+    {
+     "click": ".inbox-bell"
+    },
+    {
+     "wait": ".inbox-pop-head"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
