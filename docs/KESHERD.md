@@ -789,6 +789,16 @@ Read-only, asked only while `kesherd.enabled` is on; the app walks whatever is n
   `disk-imported-rules.json` as the page shows it; read-only, the app still imports, removes and matches the rules. A
   file not written as `JSON.stringify` writes it (half written included) is declined. Identity test:
   `packages/core/src/kesherd-disk-rules.test.ts`.
+- **Read routes that stay in the app (K80, checked 26.12):** each answer is built from the app's live state, a program or
+  the app's own rule tables, not from a saved file alone, so moving it would copy that state or be a second rule engine.
+  - `GET /disk/drives`: the 30 s drive-list cache, `statfs`, and which drives are indexed or scanning now.
+  - `GET /disk/index`, `/disk/live`: the scan state and the change-journal watcher (`states`, `follow`).
+  - `GET /disk/browse`, `/disk/recs`, `/disk/vhdx`: the in-memory index plus the built-in risk rules (`riskOf`,
+    `recommend`, dev-artifact probes) and the imported rules; the rules are TypeScript only.
+  - `GET /disk/dupes`: `running` and `progress` of the live run; only its saved result is a file.
+  - `GET /disk/auto`: the live config and the running auto-clean's last run.
+  - `GET /disk/win-tasks`: the task cards come from the app's own list and the platform.
+  - `GET /disk/growth`, `/disk/rules` and `/disk/log` are already moved.
 
 Stage 7, looked at again (25.12): no other part moves without the live state, a program run or a delete. The Noctalia
 status (K81) is a few file checks against the app's own environment: asking over HTTP would cost more than it saves.
@@ -1153,7 +1163,7 @@ The TLS set was the only approval the port really needed.
 | K78 | 2.5 | - | built: the prep (`media-prep`), the export render (`media-export`), the card encoders' test (`encoder-test`) and one encoder's benchmark (`encoder-bench`) run in kesherd (`media_export.rs`, `kesherd-media-export.ts`); vision is live state and stays in the app. Unix fake-FFmpeg tests not yet run on Windows |
 | K79 | 2 | image codecs | part built: the web picture's fetch; editing needs codecs, background removal a program |
 | K101 | 1.5 | - | the `chat-train` run built (`train_runs.rs`); left in the app: setting the trainer up, putting the model with the chat models |
-| K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison and the reads of the fix ledger and the imported rules are moved; the other routes and everything that deletes or writes remain |
+| K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison and the reads of the fix ledger and the imported rules are moved; the other GET routes were each checked (26.12) and stay, see "Read routes that stay" in the disk manager part; everything that deletes or writes remains |
 | K81 | 3 | - | part built: the walks of the health reading, the cleaner, the data drive and the Xbox games; the data drive's setting moved (D3); what is left runs programs or deletes |
 | K82 | 4.5 | - | the internet link's settings moved (D3); restart the app |
 | K83 | 6 | - | capture and input stay in the app (D4) |
