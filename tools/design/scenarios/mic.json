@@ -1,0 +1,151 @@
+{
+ "group": "דיבור · Speech",
+ "now": "2026-12-26T09:19:00Z",
+ "mocks": [
+  {
+   "url": "**/api/models",
+   "json": {
+    "errors": [],
+    "models": [
+     {
+      "id": "llamacpp/Qwen3.8-27B-Q4",
+      "name": "Qwen3.8 27B",
+      "providerId": "llamacpp",
+      "providerModelId": "Qwen3.8-27B-Q4",
+      "category": "chat",
+      "location": "local"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/comfy/live",
+   "json": {
+    "installed": false,
+    "up": false,
+    "managed": false,
+    "running": 0,
+    "pending": 0
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "MicIdle",
+   "title": "מיקרופון בשורת הכתיבה: כפתור עם תווית «דבר» ליד המודל, בלי תווית בטלפון",
+   "titleEn": "Microphone in the composer row: a labelled Talk button beside the model, icon only on the phone",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".home-composer .box-bar .chip.mic"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "MicSetup",
+   "title": "הקלטה ראשונה בלי מנוע: חלון ההכנה עם הורדה מקומית אחת",
+   "titleEn": "First recording with no engine: the setup window with a one-time local download",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/speech/stt",
+     "method": "GET",
+     "json": {
+      "choice": "local",
+      "language": "auto",
+      "local": {
+       "engine": false,
+       "localPossible": true,
+       "recommended": {
+        "label": "Whisper turbo",
+        "sizeGb": 1.6
+       }
+      },
+      "clouds": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".home-composer .box-bar .chip.mic"
+    },
+    {
+     "click": ".home-composer .box-bar .chip.mic"
+    },
+    {
+     "wait": ".dialog-backdrop .dialog"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "MicSetupEn",
+   "locale": "en",
+   "title": "הקלטה ראשונה בלי מנוע: חלון ההכנה עם הורדה מקומית אחת",
+   "titleEn": "First recording with no engine: the setup window with a one-time local download",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/speech/stt",
+     "method": "GET",
+     "json": {
+      "choice": "local",
+      "language": "auto",
+      "local": {
+       "engine": false,
+       "localPossible": true,
+       "recommended": {
+        "label": "Whisper turbo",
+        "sizeGb": 1.6
+       }
+      },
+      "clouds": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".home-composer .box-bar .chip.mic"
+    },
+    {
+     "click": ".home-composer .box-bar .chip.mic"
+    },
+    {
+     "wait": ".dialog-backdrop .dialog"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  }
+ ]
+}
