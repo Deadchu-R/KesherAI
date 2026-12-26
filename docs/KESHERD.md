@@ -977,7 +977,7 @@ The TLS set was the only approval the port really needed.
 | K62 | 3 | TLS for downloads | part built: llama-bench, llama-fit-params, the model scan and calibrate runs; the routes stay |
 | K63 | 3.5 | TLS | part built: rpc-server runs in kesherd; the routes stay |
 | K64 | 5 | - | part built: engine finding and headless runs; left: editor link and queue (D5) |
-| K65 | 3 | - | part built: headless play tests; moved: the Functional Test stub (`GET /api/unreal/play-tests/stub`, port/unreal_tests.rs); stays: run, test, list, keep, translate, Verse, the editor link (D5) |
+| K65 | 3 | - | part built: headless play tests; moved: the Functional Test stub (`GET /api/unreal/play-tests/stub`, port/unreal_tests.rs); stays (checked 26.12, each needs more than a read of the project): list `GET play-tests` (it reports the editor link, D5), Keep `POST play-tests` (checkpoint and write), run, stop and the live state (start a program), test and play (editor link), translate and Verse (a model), unity-test.ts (starts Unity) |
 | K66 | 5 | - | programs and install jobs (D5) |
 | K67 | 4.5 | - | running games (D5) |
 | K68 | 3 | - | build jobs (D5) |
