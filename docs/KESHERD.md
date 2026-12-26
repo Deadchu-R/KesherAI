@@ -1637,11 +1637,12 @@ not name the tools crates (the compiler enforces it), the same tests pass, no be
 **Ready now:** Part 0, 5.0; 5E and 5F (not their waiting routes); 6A-6G, 6I-6N; 7A, 7B, 7F-7I; 8A-8D, 8F. 7 and 8 do not
 wait for 6 or 6b, but must be merged before T0 or wait until T4.
 
-**Owner questions:**
-1. K79: may kesherd take the `image` crate, or does image editing stay in TypeScript?
-2. The rows that "stay in the app or not worth moving" (K43's zip and pictures, K69, K74, K83, K85-K87, K91, K100): drop them from the Rust plan?
-3. K84, K88, K89 (and K90, K98) answer from live sessions in the app: move each whole owner into kesherd, or leave them in TypeScript?
-4. 6b before 7 and 8 (they wait about 19 h), or after them?
+**Owner decisions (Roee, 27.12):**
+1. K79: kesherd may take the `image` crate for image editing (that crate only). 8E can start.
+2. The rows that stay in the app or are not worth moving (K43's zip and pictures, K69, K74, K83, K85-K87, K91, K100) are
+   off the Rust plan. 6G is K70 only.
+3. K84, K88, K89 stay in the app for now: 7C, 7D and 7E do not start.
+4. 6b comes after stages 7 and 8.
 
 ### Older notes on what is left
 1. More in the saved state, as areas move into kesherd (now the launcher's totals and the task line). The executors'
