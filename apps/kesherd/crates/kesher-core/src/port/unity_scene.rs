@@ -25,7 +25,7 @@ fn project(req: &Request<'_>) -> Option<PathBuf> {
     (dir.is_absolute() && dir.join("Assets").exists() && dir.join("ProjectSettings").exists()).then_some(dir)
 }
 
-fn scene(req: &Request<'_>) -> Option<Response> {
+pub(super) fn scene(req: &Request<'_>) -> Option<Response> {
     let dir = project(req)?;
     let rel = req.query("scene").ok()??.replace('\\', "/");
     let lower = rel.to_ascii_lowercase();
@@ -46,7 +46,7 @@ fn prefab(req: &Request<'_>) -> Option<Response> {
     unity::project::scene_of(&dir, &rel).map(|answer| Response::ok(&answer))
 }
 
-fn asset(req: &Request<'_>) -> Option<Response> {
+pub(super) fn asset(req: &Request<'_>) -> Option<Response> {
     let dir = project(req)?;
     let rel = req.query("path").ok()??;
     let lower = rel.to_ascii_lowercase();

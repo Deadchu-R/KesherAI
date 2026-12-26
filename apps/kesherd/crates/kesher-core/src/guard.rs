@@ -266,6 +266,12 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("POST", "/store/rooms", &[]),
     ("POST", "/store/invites", &[]),
     ("POST", "/store/shares", &[]),
+    ("POST", "/store/typing", &[]),
+    // A guest's scene reads (`port/guest_scenes.rs`): the engine project's folder and the file inside it.
+    ("GET", "/store/guest/godot/scene", &[PROJECT, Inside("project", "scene")]),
+    ("GET", "/store/guest/godot/asset", &[PROJECT, Inside("project", "path")]),
+    ("GET", "/store/guest/unity/scene", &[PROJECT, Inside("project", "scene")]),
+    ("GET", "/store/guest/unity/asset", &[PROJECT, Inside("project", "path")]),
     ("GET", "/api/conversations/:id/share", &[]),
     ("GET", "/store/file/:name", &[]),
     ("POST", "/store/file/:name", &[]),

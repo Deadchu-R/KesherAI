@@ -33,7 +33,7 @@ fn ends(name: &str, kinds: &[&str]) -> bool {
     kinds.iter().any(|kind| lower.ends_with(kind))
 }
 
-fn asset(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
+pub(super) fn asset(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
     let dir = project(req)?;
     let asked = req.query("path").ok()??;
     let rel = asked.strip_prefix("res://").unwrap_or(&asked);
@@ -51,7 +51,7 @@ fn asset(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
     (meta.len() <= MAX_ASSET).then(|| Response::file(real, kind, Some("attachment".into())))
 }
 
-fn scene(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
+pub(super) fn scene(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
     let dir = project(req)?;
     let asked = req.query("scene").ok()??;
     let rel = asked.strip_prefix("res://").unwrap_or(&asked);
