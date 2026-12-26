@@ -2,8 +2,8 @@
  * The Visual Scripting page with Unity closed, moved into kesherd (K137, docs/KESHERD.md): the saved copy of a graph with
  * the waiting changes on top, whether Unity saved its file since, the queue, and a change with its undo and redo. With
  * `kesherd.enabled` on and kesherd running, `POST /v1/unity-graphs` answers them from the same files. Off (the default),
- * not running, too old, too slow or an odd answer: {@link UnityCli} does it itself as before. Asking a running Unity and
- * the queue's sync stay in the app.
+ * not running, too old, too slow or an odd answer: {@link UnityCli} does it itself as before. Asking Unity (`unity
+ * command`, else a batch editor) is `POST /v1/unity-request`; the queue's sync, which calls it, stays in the app.
  */
 import { askKesherdStore, type KesherdPortOptions } from "./kesherd-port.js";
 
@@ -53,6 +53,37 @@ export async function askKesherdUnityGraphs(op: KesherdUnityOp, ask: KesherdUnit
     throw new Error(message);
   }
   return { value };
+}
+
+/**
+ * One Bridge command asked of Unity through kesherd (`POST /v1/unity-request`): the same argv and result as
+ * `UnityCli.request`.
+ *
+ * @param folder - The project folder.
+ * @param cmd - The command (list, graph, apply, compile, ...).
+ * @param args - Its arguments.
+ * @param timeoutMs - How long the app waits for the command; kesherd's answer may take longer (a batch editor boots).
+ * @param dataDir - The app's data folder (not its `unity` folder).
+ * @param o - Whether and where kesherd runs; undefined while it is off.
+ * @returns The command's result; undefined when the app must ask itself (kesherd off, away or declined).
+ * @throws Error with the text the app would throw when the command fails, or when it is not known whether it ran.
+ */
+export async function askKesherdUnityRequest(folder: string, cmd: string, args: Record<string, unknown>, timeoutMs: number, dataDir: string, o: KesherdPortOptions | undefined): Promise<{ value: unknown } | undefined> {
+  if (!o) return undefined;
+  const wait = { ...o, timeoutMs: Math.max(timeoutMs, 600_000) + 30_000 };
+  const answer = await askKesherdStore("POST", "/v1/unity-request", { folder, cmd, args, timeoutMs }, dataDir, wait);
+  if (!answer) return undefined;
+  let body: { value?: unknown; error?: unknown } | null;
+  try {
+    body = JSON.parse(answer.body) as { value?: unknown; error?: unknown } | null;
+  } catch {
+    return undefined;
+  }
+  if (answer.status === 409) {
+    if (typeof body?.error !== "string") return undefined;
+    throw new Error(body.error);
+  }
+  return body && typeof body === "object" && "value" in body ? { value: body.value } : undefined;
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);

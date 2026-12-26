@@ -558,6 +558,15 @@ export interface KesherdEngineStop {
  */
 export type KesherdUnityGraphs = Record<string, never>;
 
+/**
+ * `POST /v1/unity-request`. One KesherAI Bridge command asked of Unity through its command line, as unity-cli.ts's
+ * request does: in the open editor (unity command), else in a batch editor (unity run). The body is JSON, {"folder":
+ * project, "cmd": name, "args": {..}, "timeoutMs": number}; folder must be a Unity project folder (it holds
+ * ProjectSettings). 200 {"value": result}; a failure (no CLI, the command's own error) is a 409 {"error": text}, the
+ * text the app throws. A bad body is a 400 and the app asks itself.
+ */
+export type KesherdUnityRequest = Record<string, never>;
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -620,6 +629,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
   { id: "unity-graphs", method: "POST", path: "/v1/unity-graphs", response: {  } },
+  { id: "unity-request", method: "POST", path: "/v1/unity-request", response: {  } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -948,5 +958,15 @@ export function isKesherdEngineStop(v: unknown): v is KesherdEngineStop {
  * @returns True for a well-formed answer.
  */
 export function isKesherdUnityGraphs(v: unknown): v is KesherdUnityGraphs {
+  return hasShape(v, {  });
+}
+
+/**
+ * Whether a parsed `POST /v1/unity-request` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdUnityRequest(v: unknown): v is KesherdUnityRequest {
   return hasShape(v, {  });
 }

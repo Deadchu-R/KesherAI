@@ -7,7 +7,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { batchFiles, engineChangedAt, nodeSig, sortForSync, unityAssetFile, type ClashChoice, type SyncBatch, type SyncReport } from "./game-sync.js";
 import type { BlueprintJson, QueuedEdit } from "./unreal-bridge.js";
-import { askKesherdUnityGraphs, isKesherdEnqueued, isKesherdOfflineGraph, isKesherdSavedCheck, type KesherdUnityAsk, type KesherdUnityOp } from "./kesherd-unity.js";
+import { askKesherdUnityGraphs, askKesherdUnityRequest,isKesherdEnqueued, isKesherdOfflineGraph, isKesherdSavedCheck, type KesherdUnityAsk, type KesherdUnityOp } from "./kesherd-unity.js";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 import { applyVsOps, COMMON_UNITS, diffVsGraphs, searchUnits, type VsDiff, type VsDoc, type VsOp, type VsResult, type VsUnit } from "@kesher/shared";
 
@@ -448,6 +448,9 @@ export class UnityCli {
   /** {@link request} in a given project folder (a sync of a project that is not the one shown). */
   private async requestIn<T = unknown>(path: string | undefined, cmd: string, args: Record<string, unknown> = {}, timeoutMs = 60_000): Promise<T> {
     if (!path) throw new Error("Add a Unity project first.");
+    const o = this.kesherd?.();
+    const asked = this.dataDir && o ? await askKesherdUnityRequest(path, cmd, args, timeoutMs, dirname(this.dataDir), o) : undefined;
+    if (asked) return asked.value as T;
     const name = `kesher_${cmd === "compile" ? "check" : cmd}`;
     const flags = Object.entries(args).flatMap(([k, v]) => (v === undefined || v === "" ? [] : [`--${k}`, typeof v === "string" ? v : JSON.stringify(v)]));
     const warm = await this.editorReady(path);

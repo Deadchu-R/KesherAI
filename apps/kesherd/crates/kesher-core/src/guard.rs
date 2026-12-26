@@ -70,6 +70,9 @@ const RULES: &[(&str, &str, &[Src])] = &[
     // The Visual Scripting page with Unity closed (K137): the project folder; the graph path is inside it and is only
     // ever joined under `Assets/` without `..`.
     ("POST", "/v1/unity-graphs", &[Body("folder")]),
+    // One Bridge command asked of Unity (K137): the project folder, which must hold ProjectSettings; the command and
+    // argument names are letters, digits, `_` and `-`, and nothing goes through a shell.
+    ("POST", "/v1/unity-request", &[Body("folder")]),
     // A chat turn's loop: a port on this computer, limits and tool names. No path is taken or read.
     ("POST", "/v1/turns", &[]),
     ("POST", "/v1/turns/next", &[]),

@@ -172,7 +172,7 @@ mod tests {
         assert!(matches!(sized("1048577", &auth), Reply::Json(400, _)));
         assert!(matches!(sized("12", "Bearer no"), Reply::Json(401, _)));
         assert!(matches!(route(&req("POST", "/v1/line-order", &a), TOKEN), Reply::Json(400, _)), "no length");
-        let other = error_body("only GET (and POST for /v1/engine, /v1/engine/stop, /v1/line-order, /v1/lsp/close, /v1/lsp/open, /v1/lsp/send, /v1/downloads, /v1/runs/cancel, /v1/runs, /v1/turns/cancel, /v1/turns/next, /v1/turns, /v1/unity-graphs)");
+        let other = error_body("only GET (and POST for /v1/engine, /v1/engine/stop, /v1/line-order, /v1/lsp/close, /v1/lsp/open, /v1/lsp/send, /v1/downloads, /v1/runs/cancel, /v1/runs, /v1/turns/cancel, /v1/turns/next, /v1/turns, /v1/unity-graphs, /v1/unity-request)");
         assert!(matches!(route(&req("PUT", "/v1/line-order", &a), TOKEN), Reply::Json(405, b) if b == other));
         let ws = [("upgrade", "websocket"), ("connection", "Upgrade"), ("sec-websocket-version", "13"), ("sec-websocket-key", "dGhlIHNhbXBsZSBub25jZQ==")];
         let with = |more: &[(&str, &str)]| route(&req("GET", "/v1/socket", &[&ws[..], more].concat()), TOKEN);

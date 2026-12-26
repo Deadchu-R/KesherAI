@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { askKesherdUnityGraphs, isKesherdEnqueued, isKesherdOfflineGraph, isKesherdSavedCheck } from "./kesherd-unity.js";
+import { askKesherdUnityGraphs, askKesherdUnityRequest,isKesherdEnqueued, isKesherdOfflineGraph, isKesherdSavedCheck } from "./kesherd-unity.js";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 
 const options = (status: number, body: string, seen: { url?: string; body?: string; data?: string } = {}): KesherdPortOptions => ({
@@ -28,6 +28,18 @@ test("null means no copy; a 409 throws the same text; off or declined answers un
   await assert.rejects(askKesherdUnityGraphs("enqueue", { folder: "/p" }, "/d", options(409, '{"error":"Open this graph once"}')), /Open this graph once/);
   assert.equal(await askKesherdUnityGraphs("queue", { folder: "/p" }, "/d", undefined), undefined);
   assert.equal(await askKesherdUnityGraphs("queue", { folder: "/p" }, "/d", options(503, '{"error":"no"}')), undefined);
+});
+
+test("a Unity request goes to kesherd with the folder, command, arguments and timeout; its value or error comes back", async () => {
+  const seen: { url?: string; body?: string } = {};
+  const r = await askKesherdUnityRequest("/p", "compile", { a: "x" }, 20_000, "/data", options(200, '{"value":{"ok":true}}', seen));
+  assert.deepEqual(r, { value: { ok: true } });
+  assert.match(seen.url ?? "", /\/v1\/unity-request$/);
+  assert.deepEqual(JSON.parse(seen.body ?? ""), { folder: "/p", cmd: "compile", args: { a: "x" }, timeoutMs: 20_000 });
+  await assert.rejects(askKesherdUnityRequest("/p", "list", {}, 1000, "/d", options(409, '{"error":"boom"}')), /boom/);
+  assert.equal(await askKesherdUnityRequest("/p", "list", {}, 1000, "/d", undefined), undefined);
+  assert.equal(await askKesherdUnityRequest("/p", "list", {}, 1000, "/d", options(400, '{"error":"no"}')), undefined);
+  assert.equal(await askKesherdUnityRequest("/p", "list", {}, 1000, "/d", options(200, "[]")), undefined);
 });
 
 test("odd shapes are not taken", () => {
