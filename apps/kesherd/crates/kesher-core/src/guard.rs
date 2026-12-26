@@ -101,6 +101,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/conversations/:id/files/preview", &[FOLDER]),
     // K36: the session's worktree folder; the two reads of code environments look `folder` up in `config.json` only.
     ("GET", "/api/conversations/:id/worktree", &[FOLDER]),
+    // A run's diff: the chat's folder; the run's files are asked of `readable` one by one.
+    ("GET", "/api/conversations/:id/runs/:run/diff", &[FOLDER]),
     ("GET", "/api/code-environments", &[]),
     ("GET", "/api/code-environment", &[]),
     ("GET", "/api/games/checkpoints", &[FOLDER]),

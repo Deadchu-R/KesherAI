@@ -741,10 +741,15 @@ interface moves: then each kind of file has one writer, and no live state is cop
 
 | Slice | What moves to kesherd | Why it is safe alone | State |
 |---|---|---|---|
-| 3.7.1 | Run diff: `GET /api/conversations/:id/runs/:run/diff` | read only; from the run's record on disk, the same one the session reads | design |
+| 3.7.1 | Run diff: `GET /api/conversations/:id/runs/:run/diff` | read only; from the run's record on disk, the same one the session reads | built (below) |
 | 3.7.2 | The run records, `undo/<chat>/<run>.json` (`UndoStore`) | kesherd writes them for the whole app, or the app does; never both after a write of unknown outcome | design |
 | 3.7.3 | A run's undo, whole, one file or one change (3.8's run undo) | kesherd puts the files back and rewrites the record (needs 3.7.2); the session still adds the event and the note to the chat | design |
 | 3.7.4 | The session itself: queue, approvals, answers, turns, open and resume, checkpoints, `Undo` of the last write; K38 and K39's routes | one switch for all of it, chosen at start (below) | not built |
+
+**3.7.1, built (26.12).** `port/run_changes.rs` reads `undo/<chat>/<run>.json` through `store/undo_files.rs` (read
+only) and the files as they are now; the app asks with the chat's folder and does not open the chat for it. Left to the
+app: no record, a file outside the allowed folders or a secret one, a file over 16 MB, text that may hold half a
+surrogate pair, and a cut through one. Test: `kesherd-run-changes.test.ts` (with `KESHERD_BIN`).
 
 3.7.4 cannot be cut by route. What it needs, in this order, each a library nothing calls until the last:
 1. A `SessionHost` in kesherd that implements `library_turns::LiveChat` and `library_history_ops::OpenChat` over
