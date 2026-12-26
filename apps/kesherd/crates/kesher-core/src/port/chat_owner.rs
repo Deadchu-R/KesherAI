@@ -2,8 +2,10 @@
 //! the chat's JSON text. The files are `<data>/library/conversations`; the sync folder is the one in the app's
 //! `config.json`, never one a request names. Every answer but 200 and 409 means nothing was written.
 //! `GET /store/chat-summaries/:token` is the chat list held in memory ([`SummaryIndex`]); the app sends another token
-//! once it wrote chat files itself.
+//! once it wrote chat files itself. `POST /store/chat-patch/:id` is a `PATCH` of a chat that has no open session: the
+//! body is what changes, and kesherd applies it to the file's own text.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -12,8 +14,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 use crate::api::{Host, Json, Request, Response};
 use crate::store::chats::FileChatStore;
 use crate::store::owner::{ChatOwner, Order, Saved, SystemClock};
-use crate::store::summaries::{Indexed, SummaryIndex};
+use crate::store::summaries::{summary_of, Indexed, SummaryIndex};
 
+use super::library_chats::patch_text;
 use super::{header_text, Route};
 
 pub(super) static ROUTES: &[Route] = &[
@@ -22,6 +25,7 @@ pub(super) static ROUTES: &[Route] = &[
     Route { method: "POST", pattern: "/store/chat/:id", handle: save },
     Route { method: "PUT", pattern: "/store/chat/:id", handle: put },
     Route { method: "DELETE", pattern: "/store/chat/:id", handle: delete },
+    Route { method: "POST", pattern: "/store/chat-patch/:id", handle: patch },
 ];
 
 /// The largest chat text: as much as a chat file may unpack to.
@@ -103,12 +107,45 @@ fn write(request: &Request<'_>, host: &dyn Host, stamp: bool) -> Response {
     let sync = stores.sync.as_ref().filter(|_| stamp);
     let files = Indexed { files: &stores.files, index: &stores.index };
     match owner().save(&files, sync.map(|(_, store)| store as _), id, order, text, stamp) {
-        Ok(Saved::Done { updated_at, copy_error }) => Response::ok(&Json::Obj(vec![
-            ("updatedAt".into(), updated_at.map_or(Json::Null, |t| Json::text(&t))),
-            ("sync".into(), sync.map_or(Json::Null, |(folder, _)| Json::text(folder))),
-            ("copyError".into(), copy_error.map_or(Json::Null, |e| Json::text(&e))),
-        ])),
-        Ok(Saved::Late) => crate::api::Response { status: 409, ..Response::declined() },
+        Ok(Saved::Done { updated_at, copy_error }) => Response::ok(&Json::Obj(done(updated_at, sync, copy_error))),
+        Ok(Saved::Late) => late(),
+        Err(_) => Response::declined(),
+    }
+}
+
+/// The members of a write's answer.
+fn done(updated_at: Option<String>, sync: Option<&(String, FileChatStore)>, copy_error: Option<String>) -> Vec<(String, Json)> {
+    vec![
+        ("updatedAt".into(), updated_at.map_or(Json::Null, |t| Json::text(&t))),
+        ("sync".into(), sync.map_or(Json::Null, |(folder, _)| Json::text(folder))),
+        ("copyError".into(), copy_error.map_or(Json::Null, |e| Json::text(&e))),
+    ]
+}
+
+fn late() -> Response {
+    Response { status: 409, ..Response::declined() }
+}
+
+/// The answer is a write's, with the chat's new `summary` as the file writes it.
+fn patch(request: &Request<'_>, host: &dyn Host) -> Response {
+    let writer = header_text(request.head, "x-kesher-writer").unwrap_or_default();
+    let (Some(stores), Some((id, order)), Ok(body)) = (stores(host), command(request, &writer), std::str::from_utf8(&request.body)) else {
+        return Response::declined();
+    };
+    let sync = stores.sync.as_ref();
+    let files = Indexed { files: &stores.files, index: &stores.index };
+    let text = || {
+        let text = stores.files.text(id)?.ok_or("no such chat")?;
+        patch_text(&text, body).map(Cow::Owned).map_err(|_| "left to the app".to_string())
+    };
+    match owner().change(&files, sync.map(|(_, store)| store as _), id, order, true, text) {
+        Ok(Saved::Done { updated_at, copy_error }) => {
+            let Some(summary) = stores.files.text(id).ok().flatten().and_then(|t| summary_of(&t)) else { return Response::declined() };
+            let head = Json::Obj(done(updated_at, sync, copy_error)).write();
+            let body = format!("{},\"summary\":{}}}", &head[..head.len() - 1], summary.text());
+            Response { status: 200, body, file: None, bytes: None }
+        }
+        Ok(Saved::Late) => late(),
         Err(_) => Response::declined(),
     }
 }
@@ -120,7 +157,7 @@ fn delete(request: &Request<'_>, host: &dyn Host) -> Response {
     let files = Indexed { files: &stores.files, index: &stores.index };
     match owner().delete(&files, sync.map(|(_, store)| store as _), id, order) {
         Ok(true) => Response::ok(&Json::Obj(vec![("sync".into(), sync.map_or(Json::Null, |(folder, _)| Json::text(folder)))])),
-        Ok(false) => crate::api::Response { status: 409, ..Response::declined() },
+        Ok(false) => late(),
         Err(_) => Response::declined(),
     }
 }

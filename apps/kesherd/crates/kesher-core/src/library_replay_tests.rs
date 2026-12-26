@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::super::library_chats::{apply_patch, check_patch, cleanup_plan, list, ListQuery, Refusal};
+use super::super::library_chats::{apply_patch, check_patch, cleanup_plan, list, patch_text, ListQuery, Refusal};
 use super::*;
 use crate::gzip::gunzip;
 use crate::store::api::FakeChatStore;
@@ -128,7 +128,11 @@ fn answer(store: &mut FileChatStore, case: &Value, written: &BTreeMap<String, Va
                 Err(e) => return Some(error(e)),
             };
             let Some(chat) = store.get(id).unwrap() else { return Some((404, r#"{"error":"Conversation not found"}"#.to_string())) };
-            let Value::Obj(mut members) = apply_patch(&chat, &patch).unwrap().0 else { panic!() };
+            // The owner's way, over the file's text, changes the same things in the same order.
+            let applied = apply_patch(&chat, &patch).unwrap();
+            let patched = patch_text(&chat.0.write(), &body.unwrap().write()).unwrap();
+            assert_eq!(patched, applied.0.write(), "{id}");
+            let Value::Obj(mut members) = applied.0 else { panic!() };
             set(&mut members, "updatedAt", Value::text(stamp(id)));
             let next = ChatRecord(Value::Obj(members));
             store.save(next.clone()).unwrap();

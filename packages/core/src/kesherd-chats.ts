@@ -21,6 +21,12 @@ export interface ChatOwnerDone {
   copyError?: string | null;
 }
 
+/** What kesherd did with a chat's patch: {@link ChatOwnerDone}, and the chat's new summary. */
+export interface ChatOwnerPatched extends ChatOwnerDone {
+  /** The summary as the patched file holds it. */
+  summary?: ConversationSummary;
+}
+
 /** `local`: the app does the write itself. */
 export type ChatOwnerAnswer = ChatOwnerDone | "local";
 
@@ -32,6 +38,11 @@ export interface ChatOwnerClient {
    * runs once, after the first try kesherd did not confirm.
    */
   save(id: string, text: () => Promise<string>, stamp: boolean, unconfirmed?: () => Promise<void>): Promise<ChatOwnerAnswer>;
+  /**
+   * Applies a `PATCH` of a chat that has no open session to its file. `local` also when kesherd answered that it left it
+   * to the app: nothing was written then.
+   */
+  patch(id: string, changes: Record<string, unknown>): Promise<ChatOwnerPatched | "local">;
   /** Deletes a chat and its copy in the sync folder. */
   remove(id: string, unconfirmed?: () => Promise<void>): Promise<ChatOwnerAnswer>;
   /**
@@ -77,12 +88,12 @@ export function kesherdChats(dataDir: string, source: () => KesherdPortOptions |
     return (await askKesherdStore("GET", "/store/chat", undefined, dataDir, o).catch(() => undefined))?.status === 200;
   };
 
-  /** One try; undefined when kesherd did not confirm it. */
-  async function attempt(o: KesherdPortOptions, method: string, id: string, at: number, text?: string): Promise<ChatOwnerDone | undefined> {
+  /** One try; `declined` when kesherd answered that it wrote nothing, undefined when there was no answer. */
+  async function attempt(o: KesherdPortOptions, method: string, path: string, at: number, text?: string): Promise<ChatOwnerPatched | "declined" | undefined> {
     try {
       const { target } = await pickKesherd(o.target, o.link);
       if (!target.token || !isLoopbackUrl(target.url)) return undefined;
-      const r = await (o.fetch ?? fetch)(`${target.url}/store/chat/${id}`, {
+      const r = await (o.fetch ?? fetch)(`${target.url}${path}`, {
         method,
         headers: { authorization: `Bearer ${target.token}`, "x-kesher-data": encodeURIComponent(dataDir), "x-kesher-writer": writer, "x-kesher-seq": String(at), ...(text === undefined ? {} : { "content-type": "application/json" }) },
         ...(text === undefined ? {} : { body: text }),
@@ -90,13 +101,14 @@ export function kesherdChats(dataDir: string, source: () => KesherdPortOptions |
       });
       if (r.status === 200) return (await r.json()) as ChatOwnerDone;
       await r.body?.cancel();
-      return r.status === 409 ? {} : undefined;
+      return r.status === 409 ? {} : "declined";
     } catch {
       return undefined;
     }
   }
 
-  async function send(method: string, id: string, build?: () => Promise<string>, unconfirmed?: () => Promise<void>): Promise<ChatOwnerAnswer> {
+  /** With `mayDecline`, a command kesherd answered and did not do is the app's; otherwise it is sent again. */
+  async function send(method: string, path: string, build?: () => Promise<string>, unconfirmed?: () => Promise<void>, mayDecline = false): Promise<ChatOwnerPatched | "local"> {
     // Numbered when asked, so the order is the caller's.
     const at = ++seq;
     if (!(await (owns ??= probe().then((yes) => (chosen = yes))))) return "local";
@@ -107,8 +119,9 @@ export function kesherdChats(dataDir: string, source: () => KesherdPortOptions |
         owns = Promise.resolve((chosen = false));
         return "local";
       }
-      const done = await attempt(o, method, id, at, text);
-      if (done) return done;
+      const done = await attempt(o, method, path, at, text);
+      if (done === "declined" && mayDecline) return "local";
+      if (done && done !== "declined") return done;
       // A side file that cannot be written (a full disk) does not end the tries.
       if (i === 0) await unconfirmed?.().catch((e) => console.warn(`[library] could not put a chat aside: ${(e as Error).message}`));
       if (i >= waits.length) throw new ChatSaveError();
@@ -130,8 +143,10 @@ export function kesherdChats(dataDir: string, source: () => KesherdPortOptions |
 
   return {
     summaries,
-    save: (id, text, stamp, unconfirmed) => send(stamp ? "POST" : "PUT", id, text, unconfirmed),
-    remove: (id, unconfirmed) => send("DELETE", id, undefined, unconfirmed),
+    save: (id, text, stamp, unconfirmed) => send(stamp ? "POST" : "PUT", `/store/chat/${id}`, text, unconfirmed),
+    // A member set to `undefined` takes it off the chat, so it is sent as null.
+    patch: (id, changes) => send("POST", `/store/chat-patch/${id}`, async () => JSON.stringify(changes, (_k, v: unknown) => (v === undefined ? null : v)), undefined, true),
+    remove: (id, unconfirmed) => send("DELETE", `/store/chat/${id}`, undefined, unconfirmed),
     holds: () => chosen,
   };
 }

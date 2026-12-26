@@ -30,7 +30,7 @@ pub struct FileChatStore {
 }
 
 /// An id that builds no path: `^[\w-]+$`.
-fn safe(id: &str) -> bool {
+pub(crate) fn safe(id: &str) -> bool {
     !id.is_empty() && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
@@ -116,14 +116,23 @@ impl FileChatStore {
         }
     }
 
-    fn read(path: &Path) -> Result<Option<ChatRecord>, String> {
+    /// A chat file's text; `None` for no file.
+    pub(crate) fn text(&self, id: &str) -> Result<Option<String>, String> {
+        Self::unpacked(&self.path(id)?)
+    }
+
+    fn unpacked(path: &Path) -> Result<Option<String>, String> {
         let bytes = match patiently(|| fs::read(path)) {
             Ok(bytes) => bytes,
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
             Err(e) => return Err(format!("a chat file: {e}")),
         };
         let bytes = if bytes.starts_with(&[0x1f, 0x8b]) { gunzip(&bytes, MAX_CHAT).ok_or("a chat file: damaged gzip")? } else { bytes };
-        let text = String::from_utf8(bytes).map_err(|_| "a chat file: not UTF-8")?;
+        String::from_utf8(bytes).map(Some).map_err(|_| "a chat file: not UTF-8".to_string())
+    }
+
+    fn read(path: &Path) -> Result<Option<ChatRecord>, String> {
+        let Some(text) = Self::unpacked(path)? else { return Ok(None) };
         if has_half_pair(&text) {
             return Err("a chat file: half a surrogate pair".to_string());
         }

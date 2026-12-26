@@ -11,7 +11,7 @@ use std::sync::{Mutex, MutexGuard};
 
 use crate::gzip::gunzip;
 use crate::store::api::ChatFiles;
-use crate::store::chats::{patiently, FileChatStore, MAX_CHAT};
+use crate::store::chats::{patiently, safe, FileChatStore, MAX_CHAT};
 
 /// One chat's summary: what the list sorts by, and its JSON text.
 #[derive(Debug, Clone, PartialEq)]
@@ -54,14 +54,14 @@ fn value_end(b: &[u8], from: usize) -> Option<usize> {
     None
 }
 
-/// The summary of a chat's text as `JSON.stringify` writes it (no space between members); `None` for anything else, and
-/// for a chat with no id.
-pub fn summary_of(text: &str) -> Option<Summary> {
+/// The top members of an object's text as `JSON.stringify` writes it (no space between members): each name and value
+/// as it is written. `None` for anything else.
+pub(crate) fn members(text: &str) -> Option<Vec<(&str, &str)>> {
     let b = text.as_bytes();
     if b.first() != Some(&b'{') || b.last() != Some(&b'}') {
         return None;
     }
-    let (mut id, mut updated_at, mut kept) = ("", "", String::from("{"));
+    let mut all = Vec::new();
     let mut at = 1;
     while at + 1 < b.len() {
         if b[at] != b'"' {
@@ -71,9 +71,21 @@ pub fn summary_of(text: &str) -> Option<Summary> {
         if b.get(key_end) != Some(&b':') {
             return None;
         }
-        let key = text.get(at + 1..key_end - 1)?;
         let end = value_end(b, key_end + 1)?;
-        let value = text.get(key_end + 1..end)?;
+        all.push((text.get(at + 1..key_end - 1)?, text.get(key_end + 1..end)?));
+        match b[end] {
+            b',' => at = end + 1,
+            b'}' if end + 1 == b.len() => break,
+            _ => return None,
+        }
+    }
+    Some(all)
+}
+
+/// The summary of a chat's text as `JSON.stringify` writes it; `None` for anything else, and for a chat with no id.
+pub fn summary_of(text: &str) -> Option<Summary> {
+    let (mut id, mut updated_at, mut kept) = ("", "", String::from("{"));
+    for (key, value) in members(text)? {
         let string = value.strip_prefix('"').and_then(|v| v.strip_suffix('"')).unwrap_or_default();
         match key {
             "id" => id = string,
@@ -84,16 +96,18 @@ pub fn summary_of(text: &str) -> Option<Summary> {
             if kept.len() > 1 {
                 kept.push(',');
             }
-            kept.push_str(text.get(at..end)?);
-        }
-        match b[end] {
-            b',' => at = end + 1,
-            b'}' if end + 1 == b.len() => break,
-            _ => return None,
+            kept.extend(["\"", key, "\":", value]);
         }
     }
     kept.push('}');
     (!id.is_empty()).then(|| Summary { id: id.to_string(), updated_at: updated_at.to_string(), text: kept })
+}
+
+impl Summary {
+    /// The summary's JSON text.
+    pub fn text(&self) -> &str {
+        &self.text
+    }
 }
 
 /// The summary of a chat file's bytes, plain or gzip.
@@ -145,6 +159,23 @@ fn put(chats: &mut HashMap<String, Summary>, id: &str, chat: Option<Summary>) {
     };
 }
 
+/// Takes in the chat files nobody told the index about: a `<id>.json` put into the folder by hand or by another
+/// program is listed at once. Only new names are read.
+fn add_new(chats: &mut HashMap<String, Summary>, folder: &Path) {
+    let Ok(entries) = fs::read_dir(folder) else { return };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(id) = name.to_str().and_then(|n| n.strip_suffix(".json")) else { continue };
+        if chats.contains_key(id) || !safe(id) {
+            continue;
+        }
+        let read = fs::read(entry.path()).ok().and_then(|bytes| summary_of_file(&bytes));
+        if let Some(chat) = read.filter(|chat| chat.id == id) {
+            chats.insert(chat.id.clone(), chat);
+        }
+    }
+}
+
 /// The summaries of one folder's chats.
 #[derive(Debug, Default)]
 pub struct SummaryIndex {
@@ -182,8 +213,12 @@ impl SummaryIndex {
     pub fn list(&self, token: &str, folder: &Path) -> Option<String> {
         {
             let mut state = self.state();
-            match &*state {
-                State::Ready(held, chats) if held == token => return Some(json(chats)),
+            match &mut *state {
+                State::Ready(held, chats) if held == token => {
+                    // Under the lock: a removal done meanwhile tells the index after this and takes the chat out.
+                    add_new(chats, folder);
+                    return Some(json(chats));
+                }
                 State::Building(_) => return None,
                 _ => *state = State::Building(HashMap::new()),
             }
@@ -268,10 +303,14 @@ mod tests {
         let ids = |list: String| list.split("\"id\":\"").skip(1).map(|p| p.split('"').next().unwrap().to_string()).collect::<Vec<_>>();
         assert_eq!(ids(index.list("one", &folder).unwrap()), ["new", "a", "a-x", "b"]);
         kept.remove("new").unwrap();
-        // Written past the owner: seen only once the token changes.
+        // A file added by hand is listed at once; a change past the owner is seen only once the token changes.
         files.write("outside", chat("outside", "3").as_bytes()).unwrap();
-        assert_eq!(ids(index.list("one", &folder).unwrap()), ["a", "a-x", "b"]);
-        assert_eq!(ids(index.list("two", &folder).unwrap()), ["outside", "a", "a-x", "b"]);
+        fs::write(folder.join("copy of b.json"), chat("b", "9")).unwrap();
+        assert_eq!(ids(index.list("one", &folder).unwrap()), ["outside", "a", "a-x", "b"]);
+        files.write("b", chat("b", "4").as_bytes()).unwrap();
+        assert_eq!(ids(index.list("one", &folder).unwrap()), ["outside", "a", "a-x", "b"]);
+        fs::remove_file(folder.join("copy of b.json")).unwrap();
+        assert_eq!(ids(index.list("two", &folder).unwrap()), ["b", "outside", "a", "a-x"]);
         fs::remove_dir_all(&data).unwrap();
     }
 }

@@ -165,6 +165,9 @@ export const IDLE_SESSION_MS = 30 * 60_000;
  * tools in code conversations, a tool per active media model, plugin
  * tools) and saves them as they change.
  */
+/** The members of a chat's patch that change only its file (the others need the session or the model registry). */
+const FILE_ONLY: ReadonlySet<string> = new Set(["title", "projectId", "web", "bar", "toolsOff", "thinking", "debate", "runOn", "archived", "test", "pinned"]);
+
 export class ConversationManager {
   /**
    * Claude Code plugins' sub-agents and hooks (set by the server once the plugin store exists). The hooks are the user's
@@ -2165,6 +2168,18 @@ export class ConversationManager {
     if (!worthRewriting(question)) return undefined;
     const q = await this.light.run("query", question, signal).catch(() => undefined);
     return q && q.toLowerCase() !== question.trim().toLowerCase() ? q : undefined;
+  }
+
+  /**
+   * {@link update} of a chat that has no session, applied to its file by the chats' owner without opening one.
+   *
+   * @param id - Conversation id.
+   * @param patch - Fields to change.
+   * @returns The new summary, or `undefined`: nothing was done, so call {@link update}.
+   */
+  async patchClosed(id: string, patch: Parameters<ConversationManager["update"]>[1]): Promise<ConversationSummary | undefined> {
+    if (this.sessions.has(id) || this.opening.has(id) || !Object.keys(patch).every((key) => FILE_ONLY.has(key))) return undefined;
+    return this.deps.library.patchConversation(id, patch);
   }
 
   /**

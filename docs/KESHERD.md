@@ -667,14 +667,15 @@ app answers when kesherd does not, and a slice never adds a second writer of a c
 | 3.2 | kesherd holds the summaries (`store/summaries.rs`), kept inside each chat's write lane; `GET /store/chat-summaries/:token` | built |
 | 3.3 | `GET /api/conversations` asks it (`Library.conversationList`) | built |
 | 3.4 | The other answers that need only the list: import counts, "remove this import", test cleanup (`conversationList`, `chatsToRemove`) | built |
-| 3.5 | Delete and PATCH of a chat with no session as kesherd commands; the app's memory takes the answer | delete: since step 2. PATCH: open (decided 26.12, below) |
+| 3.5 | Delete and PATCH of a chat with no session as kesherd commands; the app's memory takes the answer | built: delete since step 2; PATCH (`/store/chat-patch/:id`) and hand-added files 26.12 (below) |
 | 3.6 | Create, import and branch written by kesherd | since step 2 (they save through `Library`); the record is built in the app until 3.7 |
 | 3.7 | Sessions: open, resume, activity, delete and PATCH of an open chat; runs, checkpoints, worktrees | |
 | 3.8 | Goal, run diff and undo, checkpoint restore | |
 | 3.9 | The app drops its summaries (`Library.summary` is synchronous and widely used: it needs a pushed copy) | |
 
 How 3.2 and 3.3 keep chats safe:
-- The app's memory still says which chats there are. kesherd's list is used only when no write is on its way, no change
+- The app's memory still says which chats there are (a new `<id>.json` in the folder is added to it at each list, and
+  kesherd adds it to its own). kesherd's list is used only when no write is on its way, no change
   waits in `library/unsaved/`, nothing changed during the ask, and it names the same ids with the same `updatedAt`.
   So a deleted chat cannot come back through it and an unsaved change is not hidden. Otherwise the app's own list.
 - The app writes chat files itself at times (the sync folder's import, unsaved changes at start, the setting turned
@@ -686,6 +687,19 @@ How 3.2 and 3.3 keep chats safe:
 - No gain yet: the app still holds its list. These slices prove the two are the same before the app's goes.
 - 3.4's two removals take a chat only when both lists pick it, so kesherd's can only make a removal smaller.
 - Test: `kesherd-chats.test.ts` (with `KESHERD_BIN`), `store/summaries.rs`.
+
+**Slice 3.5, built (26.12).**
+- `PATCH` of a chat with no session, when it changes only the file (`title`, `projectId`, `web`, `bar`, `toolsOff`,
+  `thinking`, `debate`, `runOn`, `archived`, `test`, `pinned`): `ConversationManager.patchClosed` →
+  `Library.patchConversation` → `POST /store/chat-patch/:id`. kesherd reads the file inside the chat's write lane and
+  writes only the members that change, so every other byte stays. The app opens no session for it.
+- The app makes the change itself (`update`, as before) when a session is there, when the patch names the model, mode,
+  persona, team or anything else, when kesherd answers that it left it (half a surrogate pair, say), and when kesherd is
+  not the writer. A read of the chat waits for a patch on its way.
+- A hand-added file: its name is `<id>.json` and its `id` says the same; other names are left alone. It is listed at the
+  next list, with or without kesherd. A file removed or edited by hand is still seen only at the next start.
+- Tests: `kesherd-chats.test.ts` (with `KESHERD_BIN`: both sides' files compared), `library_replay_tests.rs` (the app's
+  real `PATCH` requests, over the file's text), `store/summaries.rs`.
 
 **Decided by the owner (26.12):**
 - **3.5: a chat file added by hand to the library folder appears immediately.** No separate list of ids: once the app

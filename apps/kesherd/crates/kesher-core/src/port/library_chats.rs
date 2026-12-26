@@ -2,8 +2,8 @@
 //! which test chats the cleanup removes, and a chat's `PATCH` (its checks and what it changes in the file). Change
 //! both sides together.
 //!
-//! No route here yet, and nothing calls it: these answer from the app's memory or write chats, so they move with the
-//! live-chat owner (D5, docs/KESHERD.md). The owner keeps what is not in the file: it stamps `updatedAt`, changes the
+//! No route here. The chat owner calls [`patch_text`] for a chat with no open session (`port/chat_owner.rs`); the rest
+//! answers from the app's memory and moves with the sessions (D5, docs/KESHERD.md). The owner keeps what is not in the file: it stamps `updatedAt`, changes the
 //! open session (model, prompt, tools), and deletes a chat with its runs, checkpoints and worktree. It must also make
 //! a change to an open chat through its session, never from the file alone.
 //!
@@ -15,6 +15,7 @@ use crate::agent::js;
 use crate::json::Value;
 use crate::sessions_usage::iso_ms;
 use crate::store::api::{ChatRecord, ChatStore};
+use crate::store::summaries::members;
 
 pub(super) static ROUTES: &[Route] = &[];
 
@@ -315,6 +316,33 @@ pub(super) fn apply_patch(chat: &ChatRecord, patch: &Patch<'_>) -> Result<ChatRe
     Ok(ChatRecord(Value::Obj(m)))
 }
 
+/// [`check_patch`] and [`apply_patch`] over the chat file's own text: only what the patch changes is written anew,
+/// every other member keeps its bytes. `updatedAt` is the caller's to stamp.
+pub(super) fn patch_text(text: &str, body: &str) -> Result<String, Refusal> {
+    // Half a surrogate pair would be read as U+FFFD; the NUL marks the file's own values below.
+    if ["\\ud", "\\uD", "\\u0000"].iter().any(|escape| body.contains(escape)) {
+        return Err(leave("a character only the app writes"));
+    }
+    let body = Value::parse(body).ok_or_else(|| leave("a body that is not JSON"))?;
+    let patch = check_patch(&body)?;
+    let members = members(text).ok_or_else(|| leave("not a chat's text"))?;
+    let marks = members.iter().enumerate().map(|(i, (key, _))| (key.to_string(), Value::Str(format!("\0{i}"))));
+    let Value::Obj(next) = apply_patch(&ChatRecord(Value::Obj(marks.collect())), &patch)?.0 else { return Err(leave("not an object")) };
+    let mut out = String::from("{");
+    for (i, (key, value)) in next.iter().enumerate() {
+        if i > 0 {
+            out.push(',');
+        }
+        out.extend(["\"", key, "\":"]);
+        match value.as_str().and_then(|v| v.strip_prefix('\0')).and_then(|n| n.parse::<usize>().ok()) {
+            Some(n) => out.push_str(members.get(n).ok_or_else(|| leave("an unknown member"))?.1),
+            None => out.push_str(&value.write()),
+        }
+    }
+    out.push('}');
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -337,6 +365,16 @@ mod tests {
             store.save(ChatRecord(parse(text))).unwrap();
         }
         assert_eq!(cleanup_plan(&store, None, 1.9e12).unwrap(), ["old"]);
+    }
+
+    #[test]
+    fn a_patch_of_the_text_keeps_every_other_byte() {
+        let chat = r#"{"id":"c","title":"a","messages":[{"text":"\ud800 }\"","n":1.50e1}],"archived":true,"updatedAt":"old"}"#;
+        let next = patch_text(chat, r#"{"title":"b","archived":false,"pinned":true}"#).unwrap();
+        assert_eq!(next, r#"{"id":"c","title":"b","messages":[{"text":"\ud800 }\"","n":1.50e1}],"updatedAt":"old","pinned":true}"#);
+        for body in [r#"{"title":"\ud800"}"#, r#"{"modelId":"x/y"}"#, "nope"] {
+            assert!(matches!(patch_text(chat, body), Err(Refusal::Leave(_))), "{body}");
+        }
     }
 
     #[test]
