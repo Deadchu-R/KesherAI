@@ -1,0 +1,159 @@
+{
+  "group": "לימודים · Study",
+  "now": "2026-12-26T12:10:00Z",
+  "mocks": [
+    {
+      "url": "**/api/study/prefs",
+      "method": "GET",
+      "json": {
+        "simple": false,
+        "welcomed": true,
+        "easyRead": false,
+        "path": false
+      }
+    },
+    {
+      "url": "**/api/study/courses/c1",
+      "method": "GET",
+      "json": {
+        "course": {
+          "id": "c1",
+          "name": "אנטומיה",
+          "createdAt": 1,
+          "field": "medicine",
+          "fieldChosen": true
+        },
+        "lectures": [
+          {
+            "id": "l1",
+            "title": "מערכת השלד",
+            "date": "2026-12-01",
+            "chars": 4200,
+            "cards": 12,
+            "terms": [
+              { "term": "עצם הירך", "en": "Femur", "explain": "העצם הארוכה ביותר בגוף." }
+            ]
+          },
+          {
+            "id": "l2",
+            "title": "מערכת השרירים",
+            "date": "2026-12-05",
+            "chars": 3100,
+            "cards": 8,
+            "terms": []
+          },
+          {
+            "id": "l3",
+            "title": "מערכת העצבים",
+            "date": "2026-12-10",
+            "chars": 2800,
+            "cards": 6,
+            "terms": []
+          }
+        ],
+        "cards": 24,
+        "due": 6,
+        "drugs": [],
+        "quizzes": [],
+        "plan": null,
+        "pastExams": [],
+        "mocks": []
+      }
+    },
+    {
+      "url": "**/api/study/avatar",
+      "method": "GET",
+      "json": {
+        "accepted": true,
+        "clip": null
+      }
+    },
+    {
+      "url": "**/api/conversations/c21",
+      "method": "GET",
+      "json": {
+        "id": "c21",
+        "projectId": null,
+        "title": "לימודים וקנבס",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": { "$ago": "30m" },
+        "updatedAt": { "$ago": "2m" },
+        "messageCount": 3,
+        "session": {
+          "id": "c21",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          { "seq": 1, "at": { "$ago": "10m" }, "type": "user", "text": "תפתח לי את הקורס אנטומיה" },
+          { "seq": 2, "at": { "$ago": "9m" }, "type": "tool_call", "callId": "c21k0", "name": "open_in_chat", "input": { "item": "#/study/c1" } },
+          { "seq": 3, "at": { "$ago": "8m" }, "type": "tool_result", "callId": "c21k0", "name": "open_in_chat", "ok": true, "output": "Opened in the chat: #/study/c1\nThe user sees it in the side panel." },
+          { "seq": 4, "at": { "$ago": "7m" }, "type": "assistant", "turn": 1, "text": "הקורס נפתח בצד." }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c21/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/parts",
+      "json": { "simple": false, "parts": [] }
+    }
+  ],
+  "boards": [
+    {
+      "id": "StudyPageLecturesHe",
+      "title": "דף קורס: כותרת הקורס, לשוניות החלקים, רשימת ההרצאות עם מספר הכרטיסיות והתאריך",
+      "titleEn": "Course page: course title, section tabs, lecture list with card counts and dates",
+      "route": "#/study/c1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 900 },
+      "locale": "he",
+      "steps": [{ "wait": ".study-list" }]
+    },
+    {
+      "id": "StudyPageLecturesEn",
+      "title": "Course page in English: course title, section tabs, lecture list with card counts and dates",
+      "titleEn": "Course page in English: course title, section tabs, lecture list with card counts and dates",
+      "route": "#/study/c1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 900 },
+      "locale": "en",
+      "steps": [{ "wait": ".study-list" }]
+    },
+    {
+      "id": "StudyPageLazyAvatarHe",
+      "title": "מצלמת אווטאר נטענת רק כשהדף נפתח: קודם '…' קצר, ואז המצלמה עם האזהרה",
+      "titleEn": "Avatar camera loads only when the page opens: a brief '…' first, then the camera with its warning",
+      "route": "#/study/avatar",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 700, "phone": 900 },
+      "locale": "he",
+      "steps": [{ "wait": ".study-avatar-warn[role=alert]" }]
+    },
+    {
+      "id": "StudyPageInChatHe",
+      "title": "הקורס בתוך הצ'אט: כרטיס בצד שפותח את דף הקורס, בלי לעזוב את השיחה",
+      "titleEn": "Course inside the chat: a side card that opens the course page without leaving the conversation",
+      "route": "#/c/c21",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 820, "phone": 844 },
+      "locale": "he",
+      "steps": [
+        { "wait": ".item-card" },
+        { "click": ".item-card" },
+        { "wait": ".page-panel-body" }
+      ]
+    }
+  ]
+}
