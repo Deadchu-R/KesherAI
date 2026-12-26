@@ -30,6 +30,8 @@ pub enum Kind {
     Messages,
     /// `POST /v1/chat/completions` with tools.
     Chat,
+    /// A plain chat answer (`POST /api/chat`, `/v1/chat/completions` without tools): [`super::plain`] runs it.
+    Plain,
     /// `POST /api/conversations/:id/git/message`.
     Commit,
     /// `POST /api/conversations/:id/git/review`.
@@ -49,6 +51,7 @@ impl Kind {
             "spanEdit" => Kind::SpanEdit,
             "messages" => Kind::Messages,
             "chat" => Kind::Chat,
+            "plain" => Kind::Plain,
             "commit" => Kind::Commit,
             "review" => Kind::Review,
             "prText" => Kind::PrText,
@@ -189,6 +192,7 @@ pub(super) fn run(turn: &Turn, kind: Kind, template: &Arc<Mutex<Option<Template>
         }
         Kind::Messages => return messages(turn, &input, stream, template, model),
         Kind::Chat => return chat(turn, &input, stream, template, model),
+        Kind::Plain => return Err(BAD.to_string()),
     };
     turn.put(item("result", answer));
     Ok(())

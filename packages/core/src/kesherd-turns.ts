@@ -7,7 +7,7 @@
  * runs the turn itself.
  */
 import type { DelegatedItem, DelegatedLink, TurnDelegate } from "@kesher/agent";
-import { AnthropicProvider, OpenAICompatibleProvider, type ProviderRegistry, type ProviderToolChatRequest, type ProviderToolChatResult } from "@kesher/providers";
+import { AnthropicProvider, OpenAICompatibleProvider, type ProviderChatRequest, type ProviderRegistry, type ProviderToolChatRequest, type ProviderToolChatResult } from "@kesher/providers";
 import type { AgentMessage, ModelLocation, RerouteReason, ThinkingLevel, ToolSpec } from "@kesher/shared";
 import { isLoopbackUrl, pickKesherd, type KesherdLink, type KesherdTarget } from "./kesherd-probe.js";
 import { noteWritingSpeed, toolRequestFor } from "./model-turn.js";
@@ -36,6 +36,8 @@ export interface KesherdTurnOptions {
     /** The chat is private (incognito): it runs in the app, whose rules decide. */
     incognito(): boolean;
   };
+  /** Set for a plain chat answer (kesherd-plain.ts): an Anthropic connection is then asked for a chat, not a turn. */
+  plain?: ProviderChatRequest;
   /** The request of a call that is not a chat's step (kesherd-single.ts). Unset: a chat's. */
   request?: (providerId: string, providerModelId: string, location: ModelLocation, messages: AgentMessage[], tools: ToolSpec[]) => ProviderToolChatRequest;
 }
@@ -108,6 +110,10 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
       if (!stillCloud()) return { no: true };
       const guarded = cloud!.guard(messages);
       if (provider instanceof AnthropicProvider) {
+        if (o.plain) {
+          const { apiKey, defaultMaxTokens } = await provider.outsideChat({ ...o.plain, messages: guarded }, signal);
+          return { messages: guarded, key: apiKey, defaultMaxTokens };
+        }
         if (!request) return { no: true };
         const { apiKey, answered, ...settings } = await provider.outside({ ...request, messages: guarded, tools: request.tools.filter((t) => tools.includes(t.name)) }, signal);
         record = answered;

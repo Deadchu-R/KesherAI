@@ -164,14 +164,13 @@ export class AnthropicProvider implements Provider {
     }));
   }
 
-  /** @inheritDoc */
-  async *chat(request: ProviderChatRequest, signal?: AbortSignal): AsyncIterable<ChatStreamEvent> {
+  /** The body of a plain chat request. */
+  private chatBody(request: ProviderChatRequest): string {
     const system = request.messages.filter((m) => m.role === "system").map((m) => m.content).join("\n\n");
     const messages = request.messages
       .filter((m) => m.role === "user" || m.role === "assistant")
       .map((m) => ({ role: m.role, content: m.content }));
-
-    const bodyText = JSON.stringify({
+    return JSON.stringify({
       model: request.providerModelId,
       max_tokens: request.maxTokens ?? this.defaultMaxTokens,
       temperature: request.temperature,
@@ -179,6 +178,25 @@ export class AnthropicProvider implements Provider {
       messages,
       stream: true,
     });
+  }
+
+  /**
+   * A plain chat whose request is sent outside this provider (kesherd): the key and the default answer length, after
+   * the same token pre-check as {@link chat}.
+   *
+   * @param request - The request, its messages as they will be sent.
+   * @param signal - Stops the pre-check.
+   * @throws Error when the pre-check finds that the key cannot run the call.
+   */
+  async outsideChat(request: ProviderChatRequest, signal?: AbortSignal): Promise<{ apiKey: string; defaultMaxTokens: number }> {
+    const authError = await streamPreflightError(this.baseUrl, this.headers, this.chatBody(request), signal);
+    if (authError) throw new Error(authError);
+    return { apiKey: this.apiKey, defaultMaxTokens: this.defaultMaxTokens };
+  }
+
+  /** @inheritDoc */
+  async *chat(request: ProviderChatRequest, signal?: AbortSignal): AsyncIterable<ChatStreamEvent> {
+    const bodyText = this.chatBody(request);
     const authError = await streamPreflightError(this.baseUrl, this.headers, bodyText, signal);
     if (authError) throw new Error(authError);
     const res = await fetchOk(`${this.baseUrl}/messages`, {

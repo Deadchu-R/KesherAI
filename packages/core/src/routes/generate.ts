@@ -6,6 +6,7 @@ import type { KesherServices } from "../services.js";
 import { FORWARDED_HEADER, choiceNote, heavyRefusal, mayRunHere, runImagesOnPeer } from "../heavy-route.js";
 import { IMAGE_JOB_HEADER, ImageProgress, imageJobKey } from "../image-progress.js";
 import { startSSE } from "../sse.js";
+import { plainChat } from "../kesherd-plain.js";
 
 /**
  * Generation routes: streamed chat, images, and serving the assets they
@@ -34,7 +35,7 @@ export async function generateRoutes(app: FastifyInstance, s: KesherServices): P
 
     const sse = startSSE(req, reply);
     try {
-      for await (const event of target.provider.chat({ providerModelId: target.providerModelId, ...rest }, sse.closed)) {
+      for await (const event of plainChat(s, modelId, target.provider, { providerModelId: target.providerModelId, ...rest }, sse.closed)) {
         sse.send(event);
       }
     } catch (err) {

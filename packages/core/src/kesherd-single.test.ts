@@ -10,6 +10,7 @@ import { ProviderRegistry, anthropicFactory, openAICompatibleFactory } from "@ke
 import Fastify from "fastify";
 import { anthropicRoutes } from "./routes/anthropic.js";
 import { codeRoutes } from "./routes/code.js";
+import { generateRoutes } from "./routes/generate.js";
 import { openAIRoutes } from "./routes/openai.js";
 import { spanEditRoutes } from "./routes/span-edit.js";
 import { setPrivacyGuard } from "./privacy-guard.js";
@@ -23,10 +24,10 @@ const TOKEN = "test-token-0123456789";
 const KEY = "engine-key";
 process.env.KESHERD_TOKEN = TOKEN;
 
-type Answer = { text?: string; call?: { name: string; args: unknown }; fail?: string };
+type Answer = { think?: string; text?: string; call?: { name: string; args: unknown }; fail?: string };
 
 /** What a model call carried, and whether the app (Node names itself; kesherd does not) or kesherd made it. */
-type Seen = { path: string; body: unknown; byApp: boolean };
+type Seen = { path: string; body: unknown; auth: string; byApp: boolean };
 
 /** A stand-in model server speaking both APIs: answers with `next`, keeps what it was asked. */
 async function modelServer(t: TestContext) {
@@ -36,7 +37,7 @@ async function modelServer(t: TestContext) {
     req.on("data", (d) => (body += String(d)));
     req.on("end", () => {
       const anthropic = req.url === "/v1/messages";
-      state.seen.push({ path: req.url ?? "", body: JSON.parse(body), byApp: req.headers["user-agent"] === "node" });
+      state.seen.push({ path: req.url ?? "", body: JSON.parse(body), auth: String(req.headers.authorization ?? req.headers["x-api-key"]), byApp: req.headers["user-agent"] === "node" });
       const a = state.next;
       if (a.fail) return void res.writeHead(400, { "content-type": "application/json" }).end(JSON.stringify({ error: { message: a.fail } }));
       res.writeHead(200, { "content-type": "text/event-stream" });
@@ -57,9 +58,11 @@ async function modelServer(t: TestContext) {
         return void res.end();
       }
       const chunk = (delta: unknown, finish: string | null = null) => send({ choices: [{ delta, finish_reason: finish }] });
+      if (a.think) chunk({ reasoning_content: a.think });
       for (const content of pieces) chunk({ content });
       if (a.call) chunk({ tool_calls: [{ index: 0, id: "call_0", function: { name: a.call.name, arguments: JSON.stringify(a.call.args) } }] });
       chunk({}, a.call ? "tool_calls" : "stop");
+      send({ choices: [], usage: { prompt_tokens: 11, completion_tokens: 7, prompt_tokens_details: { cached_tokens: 3 } } });
       res.end("data: [DONE]\n\n");
     });
   });
@@ -96,6 +99,8 @@ async function app(t: TestContext, model: string, kesherdUrl: string | undefined
   registry.registerFactory(anthropicFactory);
   registry.add({ id: "llamacpp", type: "openai-compatible", location: "local", apiKey: KEY, baseUrl: model, options: { llamaCpp: { slots: () => 3 } } });
   registry.add({ id: "studio", type: "openai-compatible", location: "local", apiKey: KEY, baseUrl: model });
+  // A service that takes one chat at a time: its plain chat stays in the app's queue.
+  registry.add({ id: "ghostcli", type: "openai-compatible", location: "local", apiKey: KEY, baseUrl: model });
   registry.add({ id: "anthropic", type: "anthropic", apiKey: KEY, baseUrl: model });
   // A cloud service that may train (the privacy guard applies), played by the same server.
   registry.add({ id: "mistral", type: "openai-compatible", location: "cloud", apiKey: KEY, baseUrl: model });
@@ -107,6 +112,7 @@ async function app(t: TestContext, model: string, kesherdUrl: string | undefined
     await anthropicRoutes(scope, services);
     codeRoutes(scope, services);
     spanEditRoutes(scope, services);
+    await generateRoutes(scope, services);
   });
   await server.listen({ host: "127.0.0.1", port: 0 });
   t.after(() => server.close());
@@ -131,6 +137,10 @@ const messages = (model: string, stream: boolean) => ({
 const chat = (model: string, stream: boolean) => ({ model, stream, temperature: 0.2, max_tokens: 64, tools: openAiTools, messages: [{ role: "user", content: "read a.txt" }] });
 const span = (stream: boolean) => ({ kind: "code", language: "ts", title: "a.ts", before: "const a = 1;\n", selected: "const b = 2;", after: "\nconst c = 3;", instruction: "rename b", model: "studio/m", stream });
 
+function said(model: string, stream: boolean) {
+  return { model, stream, messages: [{ role: "system", content: "Be brief." }, { role: "user", content: "hi שלום" }] };
+}
+
 type Case = [name: string, path: string, body: unknown, answer: Answer];
 const call = { name: "peek", args: { path: "a.txt" } };
 const CASES: Case[] = [
@@ -149,11 +159,19 @@ const CASES: Case[] = [
   ["a refused streamed call", "/v1/messages", messages("studio/m", true), { fail: "no such model" }],
   // Made here, so that no file holds anything that looks like a key.
   ["cloud, a secret hidden", "/api/span-edit", { ...span(false), model: "mistral/m", before: `// key ${["sk", "proj", "Zx81Qm2Lk93Hd7Tq0Wv5Bn6Yc4Rf1Ga8Ue"].join("-")}\n` }, { text: "const beta = 2;" }],
-  ["plain chat", "/v1/chat/completions", { model: "studio/m", stream: true, messages: [{ role: "user", content: "hi" }] }, { text: "Hello." }],
+  ["plain chat", "/v1/chat/completions", said("studio/m", false), { text: "Hello, שלום." }],
+  ["plain chat, streamed with thinking", "/v1/chat/completions", said("llamacpp/m", true), { think: "hmm", text: "<think>x</think> Hello." }],
+  ["plain cloud chat", "/v1/chat/completions", said("mistral/m", true), { text: "Hello." }],
+  ["plain chat through Anthropic", "/v1/chat/completions", said("anthropic/claude-x", false), { text: "Hello." }],
+  ["plain chat through Anthropic, streamed", "/v1/chat/completions", said("anthropic/claude-x", true), { text: "Hello." }],
+  ["the app's chat", "/api/chat", { modelId: "llamacpp/nemotron", thinking: "off", temperature: 0.5, maxTokens: 50, messages: said("", false).messages }, { think: "hmm", text: "Hello." }],
+  ["the app's chat in the cloud", "/api/chat", { modelId: "mistral/m", thinking: "low", messages: said("", false).messages }, { text: "Hello." }],
+  ["a refused plain chat", "/v1/chat/completions", said("studio/m", true), { fail: "no such model" }],
+  ["a chat at a serial service", "/v1/chat/completions", said("ghostcli/m", true), { text: "Hello." }],
 ];
 
-/** The cases the app makes itself even with kesherd there: a refusal is asked again by the app, plain chat never leaves it. */
-const APP_CALLS: Record<string, boolean[]> = { "a refused call": [false, true], "a refused streamed call": [false, true], "plain chat": [true] };
+/** The cases the app makes itself even with kesherd there: a refusal is asked again by the app, a service with a queue is asked from it. */
+const APP_CALLS: Record<string, boolean[]> = { "a refused call": [false, true], "a refused streamed call": [false, true], "a refused plain chat": [false, true], "a chat at a serial service": [true] };
 
 async function run(t: TestContext, kesherdUrl: string | undefined, model: Awaited<ReturnType<typeof modelServer>>) {
   setPrivacyGuard(() => ({ mode: "ask", neverSend: [] }));
@@ -165,7 +183,7 @@ async function run(t: TestContext, kesherdUrl: string | undefined, model: Awaite
     model.state.seen = [];
     const r = await fetch(`${bases["llamacpp/m"]}${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const text = (await r.text()).replace(/msg_[0-9a-f]{32}/g, "msg").replace(/chatcmpl-[0-9a-f-]{36}/g, "chatcmpl").replace(/"created":\d+/g, '"created":0');
-    out.push({ name, status: r.status, type: r.headers.get("content-type"), body: text, asked: model.state.seen.map((s) => ({ path: s.path, body: s.body })), byApp: model.state.seen.map((s) => s.byApp) });
+    out.push({ name, status: r.status, type: r.headers.get("content-type"), body: text, asked: model.state.seen.map((s) => ({ path: s.path, body: s.body, auth: s.auth })), byApp: model.state.seen.map((s) => s.byApp) });
   }
   return out;
 }

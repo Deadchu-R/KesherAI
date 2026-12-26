@@ -94,6 +94,62 @@ pub fn home_of(app: &Path, id: &str) -> Option<String> {
     Loopback::home(&base).is_ok().then_some(base)
 }
 
+/// Where a call to a model server goes: this computer, or `home` on the home network.
+pub(super) struct Server<'a> {
+    pub port: u16,
+    pub localhost: bool,
+    pub home: Option<&'a str>,
+    pub key: Option<&'a str>,
+}
+
+/// Posts a chat request's `body` and hands each payload of the answer to `push`.
+pub(super) fn stream_local(at: &Server, body: &str, stop: &AtomicBool, push: &mut dyn FnMut(&str) -> Result<(), String>) -> Result<(), String> {
+    let host = if at.localhost { "localhost" } else { "127.0.0.1" };
+    let (server, path) = match at.home {
+        Some(base) => (Loopback::home(base)?, "/chat/completions"),
+        None => (Loopback::parse(&format!("http://{host}:{}", at.port))?, "/v1/chat/completions"),
+    };
+    let auth = at.key.map(|k| format!("Bearer {k}"));
+    let mut headers = vec![("Content-Type", "application/json")];
+    if let Some(auth) = &auth {
+        headers.push(("Authorization", auth));
+    }
+    let mut reader = SseReader::default();
+    let (mut failed, mut done, mut start) = (None, false, Vec::new());
+    let response = server.stream_until("POST", path, &headers, body.as_bytes(), LIMITS, stop, &mut |piece| {
+        if start.len() < 500 {
+            start.extend_from_slice(&piece[..piece.len().min(500 - start.len())]);
+        }
+        for data in reader.push(piece) {
+            if data == "[DONE]" {
+                done = true;
+            }
+            if done {
+                break;
+            }
+            if let Err(e) = push(&data) {
+                failed = Some(e);
+                return false;
+            }
+        }
+        !stop.load(Ordering::Relaxed)
+    });
+    if stop.load(Ordering::Relaxed) {
+        return Err("Stopped.".to_string());
+    }
+    if let Some(e) = failed {
+        return Err(e);
+    }
+    let status = response?.status;
+    if !(200..300).contains(&status) {
+        return Err(format!("{status}: {}", String::from_utf8_lossy(&start)));
+    }
+    match reader.end().filter(|d| !done && d != "[DONE]") {
+        Some(data) => push(&data),
+        None => Ok(()),
+    }
+}
+
 /// A model that reads a long prompt is silent for minutes, and a long answer takes many.
 const LIMITS: Limits = Limits { timeout: Duration::from_secs(3600), max: 64 * 1024 * 1024 };
 
@@ -103,55 +159,14 @@ impl ModelTurn for LocalModel<'_> {
         let asked = asked(&self.template, request)?;
         let body = tool_body(&asked, llama);
         let held = constrained(&asked, llama.is_some()).then(|| asked.json_schema.as_ref().map(|s| s.name.clone())).flatten();
-        let host = if self.localhost { "localhost" } else { "127.0.0.1" };
-        let (server, path) = match &self.home {
-            Some(base) => (Loopback::home(base)?, "/chat/completions"),
-            None => (Loopback::parse(&format!("http://{host}:{}", self.port))?, "/v1/chat/completions"),
-        };
-        let auth = self.key.as_ref().map(|k| format!("Bearer {k}"));
-        let mut headers = vec![("Content-Type", "application/json")];
-        if let Some(auth) = &auth {
-            headers.push(("Authorization", auth));
-        }
         let mut turn = ToolTurn::new(held.as_deref());
-        let mut reader = SseReader::default();
         let delta = self.delta;
         let mut say = |t: &str| {
             delta(t);
             on_text(t);
         };
-        let (mut failed, mut done, mut start) = (None, false, Vec::new());
-        let response = server.stream_until("POST", path, &headers, body.as_bytes(), LIMITS, stop, &mut |piece| {
-            if start.len() < 500 {
-                start.extend_from_slice(&piece[..piece.len().min(500 - start.len())]);
-            }
-            for data in reader.push(piece) {
-                if data == "[DONE]" {
-                    done = true;
-                }
-                if done {
-                    break;
-                }
-                if let Err(e) = turn.push(&data, &mut say) {
-                    failed = Some(e);
-                    return false;
-                }
-            }
-            !stop.load(Ordering::Relaxed)
-        });
-        if stop.load(Ordering::Relaxed) {
-            return Err("Stopped.".to_string());
-        }
-        if let Some(e) = failed {
-            return Err(e);
-        }
-        let status = response?.status;
-        if !(200..300).contains(&status) {
-            return Err(format!("{status}: {}", String::from_utf8_lossy(&start)));
-        }
-        if let Some(data) = reader.end().filter(|d| !done && d != "[DONE]") {
-            turn.push(&data, &mut say)?;
-        }
+        let server = Server { port: self.port, localhost: self.localhost, home: self.home.as_deref(), key: self.key.as_deref() };
+        stream_local(&server, &body, stop, &mut |data| turn.push(data, &mut say))?;
         turn.finish(false, !asked.tools.is_empty(), &mut new_id, &mut say)
     }
 }

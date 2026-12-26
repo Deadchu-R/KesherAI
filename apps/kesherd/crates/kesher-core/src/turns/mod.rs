@@ -10,6 +10,7 @@
 
 pub mod cloud;
 pub mod model;
+mod plain;
 pub mod single;
 
 use std::collections::hash_map::RandomState;
@@ -324,11 +325,16 @@ fn list<T: Wire>(value: &Value, key: &str) -> Result<Vec<T>, String> {
     items.iter().map(|v| T::from_value(v).ok_or_else(|| format!("a bad item in {key}"))).collect()
 }
 
+/// llama.cpp's slots in the app's answer to `step`.
+fn llama_of(answer: &Value) -> Option<LlamaCpp> {
+    let number = |key: &str| answer.get("llama").and_then(|l| l.get(key)).and_then(Value::as_f64);
+    number("slots").map(|slots| LlamaCpp { slots: slots as u64, parallel_chats: number("parallelChats").map_or(1, |n| n as u64) })
+}
+
 /// The app's request in its answer to `step`.
 fn template_of(answer: &Value) -> Result<Template, String> {
     let request = answer.get("request").and_then(ToolChatRequest::from_value).ok_or("the answer has no request")?;
-    let number = |key: &str| answer.get("llama").and_then(|l| l.get(key)).and_then(Value::as_f64);
-    let llama = number("slots").map(|slots| LlamaCpp { slots: slots as u64, parallel_chats: number("parallelChats").map_or(1, |n| n as u64) });
+    let llama = llama_of(answer);
     let bare = answer.get("bare").and_then(ToolChatRequest::from_value);
     Ok(Template { request, bare, llama })
 }
@@ -377,6 +383,9 @@ impl Host for App<'_> {
 }
 
 fn work(turn: &Turn, start: Start) -> Result<(), String> {
+    if start.single == Some(single::Kind::Plain) {
+        return plain::run(turn, &start);
+    }
     let template = Arc::new(Mutex::new(None));
     let specs = Arc::new(Mutex::new(Vec::new()));
     // A single call hands its text over as `out` items, shaped for its route.

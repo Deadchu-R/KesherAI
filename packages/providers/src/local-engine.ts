@@ -130,6 +130,11 @@ export class LocalEngineProvider extends OpenAICompatibleProvider {
     if (this.onThisPc && gate()) throw new Error("A game is running on this computer, so the local engine gets no new request now.");
   }
 
+  /** Undefined while this computer's engine gets no new request, so that no call is made for it outside this provider. */
+  override localEndpoint(): ReturnType<OpenAICompatibleProvider["localEndpoint"]> {
+    return this.onThisPc && gate() ? undefined : super.localEndpoint();
+  }
+
   /** @inheritDoc */
   override async *chat(request: ProviderChatRequest, signal?: AbortSignal): AsyncIterable<ChatStreamEvent> {
     this.refuseDuringGame();

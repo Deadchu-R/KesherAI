@@ -628,9 +628,9 @@ Parts of K36 to K48 and K93 that need no live state, each in `port/` with no rou
 is no switch and nothing changes. Each is replayed against the TypeScript (`cargo test`, fixtures from
 `tools/identity/fixtures/`).
 - **K48** (`port/compat_api.rs`): the OpenAI and Anthropic request shapes, answers, stream events and model lists. Used
-  by "Model routes" below; the routes, their app keys, plain chat and the model list stay in the app.
+  by "Model routes" below; the routes, their app keys and the model list stay in the app.
 - **K47** (`port/generate.rs`): inline completion, next edit and span edit (prompts, answer cleanup, limits). Used by
-  "Model routes" below; `POST /api/chat`, which streams from the app's providers, is left.
+  "Model routes" below; `POST /api/chat`'s model call too (no prompt to build, so nothing of it is here).
 - **K44** (`port/collab.rs`): the lock book and its file (used since step 4), the reply rules and limit of a shared chat,
   a guest's label. Rooms: step 4.4. Left: replies (live state) and the shared page.
 - **K45** (`port/guests.rs`): invites and their file (used since step 4), guest names and scopes, the daily quota, the
@@ -1437,8 +1437,8 @@ The TLS set was the only approval the port really needed.
 | K44 | 3 | - | live rooms and locks (D5) |
 | K45 | 4.5 | randomness (avoidable) | guest sessions (D5) |
 | K46 | 2 | - | file-only reads built; running helpers, commands and checks and model turns (D5) |
-| K47 | 3 | TLS for cloud models | part built: inline, next edit and span edit ("Model routes"); plain chat streaming (D5) |
-| K48 | 4 | TLS for cloud models | part built: `/v1/messages` and tool calls of `/v1/chat/completions` ("Model routes"); plain chat, model list (D5) |
+| K47 | 0 | - | built: the model calls of inline, next edit, span edit and plain chat ("Model routes"); the routes, limits and model choice stay |
+| K48 | 0 | - | built: the model calls of `/v1/messages` and `/v1/chat/completions` ("Model routes"); the model list and app keys stay (reasons there) |
 | K49 | 0.5 | - | built: the reads and writes of docs, sheets, decks and pages (D2); export, the writing requests and imports stay |
 | K50 | 0 | - | built: canvas writes and design records (D2); the Design page's writes and publishing stay |
 | K51 | 1.5 | - | PowerPoint and Excel reading of `/api/import` built; Word and PDF need JavaScript libraries |
@@ -1612,8 +1612,8 @@ in its own place (a file and its fixtures) and no shared file.
 | K44 | shared chats, shares, rooms and collaboration lock routes (part built: the owner's share list and a chat's share) | M | 4 | Claude | port/shared_chat.rs | routes/shared-chat.ts, routes/shares.ts, routes/rooms.ts, routes/collab-locks.ts; collab-lock-store.ts | HTTP replay: status, body, files | K30 |
 | K45 | project invites and guest routes | M | 5 | Claude | port/guests.rs | routes/guests.ts; guest-scenes.ts | HTTP replay: status, body, files; refused requests compared too | K30 |
 | K46 | chat side reports: coach, chat checks, chat reports, background commands, helpers (part built: the coach's profile file and the file-only reads) | M | 4 | GhostCLI/Codex | port/chat_reports.rs | routes/chat-checks.ts, routes/coach.ts, routes/chat-reports.ts, routes/background.ts, routes/helpers.ts | HTTP replay: status, body, files | K30 |
-| K47 | model streaming routes: chat generate, span edit, code complete | S | 3 | GhostCLI/Codex | port/generate.rs | routes/generate.ts, routes/span-edit.ts, routes/code.ts; code-complete.ts, next-edit.ts | HTTP replay with a recorded model: same SSE events | K30, K33 |
-| K48 | OpenAI and Anthropic compatible API routes | M | 4 | Claude | port/compat_api.rs | routes/openai.ts, routes/anthropic.ts | HTTP replay with a recorded model: same SSE events, key refusals | K30, K33 |
+| K47 | model streaming routes: chat generate, span edit, code complete (built: their model calls; "Model routes") | S | 3 | GhostCLI/Codex | port/generate.rs | routes/generate.ts, routes/span-edit.ts, routes/code.ts; code-complete.ts, next-edit.ts | HTTP replay with a recorded model: same SSE events | K30, K33 |
+| K48 | OpenAI and Anthropic compatible API routes (built: their model calls; the model list and app keys stay in TypeScript) | M | 4 | Claude | port/compat_api.rs | routes/openai.ts, routes/anthropic.ts | HTTP replay with a recorded model: same SSE events, key refusals | K30, K33 |
 
 #### Routes: documents
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
@@ -2099,9 +2099,19 @@ question, so a hosted chat's unwritten ones are seen. A chat with a guest's mess
 - **The app** (`kesherd-single.ts`) keeps the routes, access keys, size limits, the model choice, the gate, the time
   limits and the streaming to the client. It makes the call itself when kesherd is off, unreachable or unable, and when
   the call fails before anything was streamed on. A refused call is therefore asked twice.
-- **Stays in the app:** `/v1/chat/completions` without tools and `POST /api/chat` (the providers' plain chat, which
-  kesherd has no request builder for), every other kind of connection (Gemini, plugins, other computers' models),
-  `/v1/models`, `/v1/messages/count_tokens` and `/v1/ask`.
+- **Plain chat** (`POST /api/chat`, and `/v1/chat/completions` without tools; start `single: "plain"`,
+  `turns/plain.rs`, `kesherd-plain.ts`): kesherd sends the providers' plain request and hands each of their events to
+  the route, which writes the client's answer as before. A cloud key leaves the app only in its answer to `send`
+  (Anthropic: after the same token pre-check). As in the app, no privacy guard runs on these two paths. A failure after
+  the first event ends the answer with an error; before it, the app asks again.
+- **Stays in the app:**
+  - connections kesherd cannot ask (plugins' and other API kinds, headers of their own, anything that is not an
+    OpenAI-compatible or Anthropic connection);
+  - a service that takes one chat at a time (`SERIAL_PROVIDERS`): its queue is the app's, for every caller;
+  - this computer's external engine while a game runs (it refuses there; kesherd is given no address for it);
+  - `/v1/models`: the list is the app's registry (its cache, sleeping computers, business mode, plugin providers).
+    kesherd would have to ask every provider itself, with their keys, or be sent the finished list only to shape it;
+  - `/v1/messages/count_tokens` (an estimate, no model call) and `/v1/ask` (the app chooses and loads the model).
 - **Different:** `message_start` goes out with the first piece of the answer, not before the model is asked.
 - **Identity:** `kesherd-single.test.ts` (with `KESHERD_BIN`): the routes against a scripted model server, with and
   without kesherd: answers and request bodies are equal, and a key in the text never leaves.

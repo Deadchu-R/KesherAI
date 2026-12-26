@@ -5,6 +5,7 @@ import type { KesherServices } from "../services.js";
 import { startSSE } from "../sse.js";
 import { clientGone, kesherdSingle } from "../kesherd-single.js";
 import { parseAsk } from "../quick-ask.js";
+import { plainChat } from "../kesherd-plain.js";
 
 /** The subset of an OpenAI chat completion request KesherAI understands. */
 interface OpenAIChatBody {
@@ -210,7 +211,7 @@ export async function openAIRoutes(app: FastifyInstance, s: KesherServices): Pro
       });
       try {
         sse.send(chunk({ role: "assistant" }, null));
-        for await (const ev of target.provider.chat(request, sse.closed)) {
+        for await (const ev of plainChat(s, body.model, target.provider, request, sse.closed)) {
           if (ev.type === "delta") sse.send(chunk({ content: ev.text }, null));
           else if (ev.type === "reasoning") sse.send(chunk({ reasoning_content: ev.text }, null));
           else if (ev.type === "error") sse.send({ error: { message: ev.message } });
@@ -227,7 +228,7 @@ export async function openAIRoutes(app: FastifyInstance, s: KesherServices): Pro
 
     let text = "";
     let usage: { inputTokens?: number; outputTokens?: number } | undefined;
-    for await (const ev of target.provider.chat(request)) {
+    for await (const ev of plainChat(s, body.model, target.provider, request)) {
       if (ev.type === "delta") text += ev.text;
       else if (ev.type === "done") usage = ev.usage;
       else if (ev.type === "error") return reply.code(502).send({ error: { message: ev.message } });
