@@ -59,9 +59,9 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 978 source files; folders: chat-checks/ (5), gate/ (9), routes/ (159), server/ (19), travel/ (27)
+- `src/`: 995 source files; folders: chat-checks/ (5), gate/ (9), routes/ (159), server/ (19), travel/ (27)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
-- name groups: kesherd* (35), unity* (21), chat* (20), model* (18), inbox* (17), disk* (16), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), comfy* (6), control* (6), cpu* (6)
+- name groups: kesherd* (40), chat* (21), unity* (21), model* (18), inbox* (17), disk* (16), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), comfy* (6), control* (6), cpu* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
 - `server/`: server start-up and wiring
 
@@ -155,7 +155,7 @@ The local KesherAI server: model registry, chat and image routes, downloads, plu
 - `media-prep.ts`: Tests put a fake FFmpeg (and a fake encoder picker) here; nothing else touches it.
 - `memory.ts`: The Memory page: topics and their facts (general and per project), pause, filing by itself, a…
 - `mini-apps.ts`: The biggest page file served (a mini-app page is one self-contained HTML file).
-- `model-jobs.ts`: "Models per job" (Settings › General): `GET /api/models/jobs?lang=he` →…
+- `model-jobs.ts`: kesherd's answer as `{ jobs, plan }`, or undefined when it is not that (the app then picks itself).
 - `models.ts`: The one move of the models folder that may run at a time.
 - `moe-tune.ts`: "Tune for this PC" for mixture-of-experts models (docs/WORK_LIST.md #58, M3 and M4).
 - `moodle.ts`: The student's Moodle in Study (moodle.ts, design MoodleStudy): its courses, what is due, and…
@@ -388,7 +388,7 @@ Kesher Cloud hub: a thin always-on relay (Cloudflare Worker + one Durable Object
 
 The KesherAI interface. The desktop app shows it in a window; phones open it from the core server.
 
-- `src/`: 819 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (72), ui/ (18)
+- `src/`: 820 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (72), ui/ (18)
 - name groups: study* (35), model* (14), travel* (14), media* (11), phone* (11), plugin* (10), research* (8), chat* (7), control* (7), home* (7), scene* (7), agent* (6), blueprint* (6), disk* (6), remote* (6), app* (5), design* (5), mcp* (5), page* (5), task* (5), browser* (4), code* (4), computer* (4), connector* (4), i18n* (4)
 
 ## Other

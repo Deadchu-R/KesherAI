@@ -32,7 +32,7 @@ export interface AssignChoice {
 /** The list, in the order it is shown. */
 export const ASSIGN_CHOICES: readonly AssignChoice[] = [
   { to: "claude", icon: "✷", he: "Claude (סוכן Opus)", en: "Claude (Opus agent)", noteHe: "Claude מריץ אותה בסוכן שלו", noteEn: "Claude runs it with its own agent" },
-  { to: "antigravity", icon: "✦", he: "Antigravity", en: "Antigravity", noteHe: "מחכה ללחיצה על הרצה", noteEn: "Waits for your Run" },
+  { to: "antigravity", icon: "✦", he: "Antigravity", en: "Antigravity", noteHe: "משימה רגישה או פרטית מחכה להרצה", noteEn: "Sensitive or private waits for Run" },
   { to: "gemini", icon: "✧", he: "Gemini (חינמי, מחקר)", en: "Gemini (free, research)", noteHe: "רץ לבד, למשימות מחקר בלבד", noteEn: "Runs by itself, research tasks only" },
   { to: "claude-code", icon: "✳", he: "Claude Code במחשב", en: "Claude Code on the PC", noteHe: "המנוי שלך, מחכה ללחיצה על הרצה", noteEn: "Your subscription, waits for your Run" },
   { to: "opencode", icon: "◈", he: "OpenCode Go (תוכנית קבועה)", en: "OpenCode Go (flat plan)", noteHe: "רץ לבד, משימות קוד", noteEn: "Runs by itself, code tasks" },

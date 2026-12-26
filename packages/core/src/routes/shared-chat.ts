@@ -7,6 +7,8 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { AgentEvent } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { GuestQuota, guestOf } from "../guests.js";
+import { kesherdStoreSource } from "../kesherd-port.js";
+import { TypingHolder } from "../typing-holder.js";
 import { pairedDeviceIdOf } from "../request-origin.js";
 import { cleanForShare, type ShareStore } from "../shares.js";
 import { canReply, ChatLive, DENIAL_TEXT, guestLabelName, guestLabelOf, guestMessage, guestTag, OWNER_TYPING, REMOVED, ReplyLimit, repliesEnded, updateReplies } from "../shared-chat.js";
@@ -23,6 +25,7 @@ export const LIVE_POLLS_PER_MINUTE = 100;
  */
 export async function sharedChatRoutes(app: FastifyInstance, s: KesherServices, store: ShareStore): Promise<void> {
   const live = new ChatLive();
+  const typists = new TypingHolder(s.paths.root, live, kesherdStoreSource(s));
   const limit = new ReplyLimit();
   /** Live polls per guest: each walks the chat's events, so a scripted guest is bounded. */
   const polls = new ReplyLimit();
@@ -35,7 +38,11 @@ export async function sharedChatRoutes(app: FastifyInstance, s: KesherServices, 
     const opened = await s.conversations.open(id);
     if (opened && !followed.has(opened.session)) {
       followed.add(opened.session);
-      opened.session.on("event", (e: AgentEvent) => live.see(id, e as { type: string; text?: string; status?: string }));
+      opened.session.on("event", (e: AgentEvent) => {
+        live.see(id, e as { type: string; text?: string; status?: string });
+        // A message was sent: the owner's typing ends with it.
+        if (e.type === "user") void typists.stop(id, OWNER_TYPING);
+      });
     }
     return opened;
   };
@@ -80,7 +87,7 @@ export async function sharedChatRoutes(app: FastifyInstance, s: KesherServices, 
     if (!c) return reply.code(404).send({ error: "No such chat." });
     const share = await store.live(c.id);
     const project = c.projectId ? s.library.getProject(c.projectId) : undefined;
-    const typing = new Set(live.typingIn(c.id));
+    const typing = new Set((await typists.read(c.id)).typing);
     const muted = share?.replies?.muted ?? [];
     const guests = project
       ? s.config.remote.devices.filter((d) => guestOf(d.scope)?.projectId === project.id).map((d) => {
@@ -107,7 +114,7 @@ export async function sharedChatRoutes(app: FastifyInstance, s: KesherServices, 
       return { ...(old ?? { on: false, until: null, tools: false, perMinute: 6 }), muted: [...set].slice(-200) };
     });
     if (!r) return reply.code(404).send({ error: "Share this chat first." });
-    live.stop(req.params.id, guest);
+    await typists.stop(req.params.id, guest);
     return r;
   });
 
@@ -120,7 +127,7 @@ export async function sharedChatRoutes(app: FastifyInstance, s: KesherServices, 
     if (!c) return reply.code(404).send({ error: "No such chat." });
     const share = await store.live(c.id);
     if (!share?.replies?.on || repliesEnded(share, Date.now())) return { on: false };
-    live.beat(c.id, OWNER_TYPING, "");
+    await typists.beat(c.id, OWNER_TYPING, "");
     return { on: true };
   });
 
@@ -172,8 +179,7 @@ export async function sharedChatRoutes(app: FastifyInstance, s: KesherServices, 
       messages,
       // The answer being written: text only (approvals, questions and tool steps never come here).
       writing: busy ? cleanForShare(live.writingIn(c.id)) : "",
-      typing: live.typingIn(c.id, g.id),
-      ownerTyping: live.ownerTyping(c.id),
+      ...(await typists.read(c.id, g.id)),
       deleted,
       lastSeq,
       replies: may.ok ? { canSend: true, tools: !!share?.replies?.tools, perMinute: share?.replies?.perMinute ?? 6 } : { canSend: false, why: DENIAL_TEXT[may.why] },
@@ -187,7 +193,7 @@ export async function sharedChatRoutes(app: FastifyInstance, s: KesherServices, 
     const c = chatFor(g, req.params.id);
     if (!c) return reply.code(404).send({ error: "No such chat in this project." });
     if (!canReply({ share: await store.live(c.id), guest: g, chatProjectId: c.projectId, now: Date.now() }).ok) return reply.code(403).send({ error: "You cannot write in this chat." });
-    if (!live.beat(c.id, g.id, g.name)) return reply.code(429).send({ error: "At most one a second." });
+    if (!(await typists.beat(c.id, g.id, g.name))) return reply.code(429).send({ error: "At most one a second." });
     return { ok: true };
   });
 
@@ -206,7 +212,7 @@ export async function sharedChatRoutes(app: FastifyInstance, s: KesherServices, 
     if (wait) return reply.code(429).send({ error: lang(req) === "he" ? `לאט יותר: אפשר לשלוח שוב בעוד ${wait} שניות.` : `Slow down: you can send again in ${wait} seconds.` });
     const left = quota.take(g.id, s.config.remote.guestDailyLimit);
     if (left < 0) return reply.code(429).send({ error: lang(req) === "he" ? "נגמרו התשובות להיום. מחר יהיו עוד." : `That is today's ${s.config.remote.guestDailyLimit} answers. More tomorrow.` });
-    live.stop(c.id, g.id);
+    await typists.stop(c.id, g.id);
     await openChat(c.id);
     try {
       const r = await s.conversations.send(c.id, text, { guest: { name: guestLabelName(g.name, guestTag(g.id)), tools: !!share!.replies!.tools } });

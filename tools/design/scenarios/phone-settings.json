@@ -1,0 +1,75 @@
+{
+ "group": "טלפון · Phone",
+ "now": "2026-12-25T01:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/remote/links",
+   "method": "GET",
+   "json": {
+    "name": "PC-Haifa"
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "PhoneSettings",
+   "title": "הגדרות הטלפון: הלוח נטען רק בפתיחה (lazy), אותו תוכן — התראות, עדכוני אפליקציה, תצוגה ויציאה מהמחשב",
+   "titleEn": "Phone settings: the panel loads only when opened (lazy), same content — notifications, app updates, display and leaving the computer",
+   "replaces": "PhoneSettingsSplit",
+   "route": "#/",
+   "viewports": [
+    "phone",
+    "desktop"
+   ],
+   "height": {
+    "phone": 1400,
+    "desktop": 1000
+   },
+   "locale": "he",
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".phone-settings-btn"
+    },
+    {
+     "wait": ".phone-set-note"
+    }
+   ]
+  },
+  {
+   "id": "PhoneSettingsEn",
+   "title": "הגדרות הטלפון באנגלית: אותו לוח lazy — Phone settings, Notifications, App updates, Display, Leaving this computer",
+   "titleEn": "Phone settings in English: the same lazy panel — Phone settings, Notifications, App updates, Display, Leaving this computer",
+   "replaces": "PhoneSettingsSplit",
+   "route": "#/",
+   "viewports": [
+    "phone",
+    "desktop"
+   ],
+   "height": {
+    "phone": 1400,
+    "desktop": 1000
+   },
+   "locale": "en",
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "click": ".phone-settings-btn"
+    },
+    {
+     "wait": ".phone-set-note"
+    }
+   ]
+  }
+ ]
+}

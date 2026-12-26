@@ -50,6 +50,8 @@ test("a screen change joins the open design task of its screen instead of openin
   // Only Personas is new; styles.css and main open nothing; Runs joined the open task with its commit.
   assert.deepEqual(made.length, 1);
   const list = await inbox.list();
+  const opened = list.find((t) => t.id === made[0]!.id)!;
+  assert.deepEqual([opened.executor, opened.runBy], ["ghostcli", "ghostcli"], "GhostCLI by default, not Antigravity");
   assert.deepEqual(list.filter((t) => t.kind === "design").map((t) => t.title).sort(), ["עיצוב: PersonasPage", "עיצוב: RunsPage"]);
   assert.match(list.find((t) => t.id === open.id)!.goal, /Also changed since \(commit abcdef0\): The screen's code changed/);
   await inbox.mirrorSettled();

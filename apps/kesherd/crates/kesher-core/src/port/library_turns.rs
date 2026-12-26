@@ -557,8 +557,41 @@ pub(crate) trait SideModels {
     fn turn(&mut self, model: &str) -> Result<&mut dyn ModelTurn, String>;
 }
 
+/// What the model is asked for a side question (side-chat.ts): the chat's events as context, the side thread so far and
+/// the question. `None` is the app's: a guest's words go marked as untrusted (shared-chat.ts), and a context cut in the
+/// middle of a character is not written the same.
+pub(crate) fn side_messages(events: &[Json], thread: &[(Role, String)], question: &str) -> Option<Vec<AgentMessage>> {
+    let mut lines = Vec::new();
+    for event in events {
+        let said = text(event, "text").unwrap_or_default();
+        match text(event, "type") {
+            Some("user") if said.starts_with("[Guest: ") => return None,
+            Some("user") => lines.push(format!("User: {said}")),
+            Some("assistant") if !js::trim(said).is_empty() => lines.push(format!("Assistant: {said}")),
+            _ => {}
+        }
+    }
+    let mut context = lines.join("\n\n");
+    if js::len(&context) > CONTEXT_CHARS {
+        let tail = js::tail(&context, CONTEXT_CHARS);
+        if js::len(tail) != CONTEXT_CHARS {
+            return None;
+        }
+        context = format!("…{tail}");
+    }
+    if context.is_empty() {
+        context = "(empty)".to_string();
+    }
+    let system = format!("You answer a side question about the conversation below. It is a quick aside: answer it briefly and do not continue the conversation's task, do not use tools, and do not repeat the conversation. Reply in the user's language.\n\n--- The conversation (for context only) ---\n{context}");
+    let message = |role, content: &str| AgentMessage { role, content: content.to_string(), tool_calls: None, tool_call_id: None, tool_name: None, images: None, original: None };
+    let mut messages = vec![message(Role::System, &system)];
+    messages.extend(thread.iter().map(|(role, said)| message(*role, said)));
+    messages.push(message(Role::User, question));
+    Some(messages)
+}
+
 /// The answer without its `<think>…</think>` blocks and the space after each.
-fn without_thinking(text: &str) -> String {
+pub(crate) fn side_answer(text: &str) -> String {
     let mut out = String::new();
     let mut rest = text;
     while let Some((before, tail)) = rest.split_once("<think>") {
@@ -602,40 +635,18 @@ impl SideChats {
         let Some(model) = model.filter(|m| !m.is_empty() && !m.starts_with("agent/")) else {
             return Response::error(400, "This chat has no model that can answer a side question.");
         };
-        let mut lines = Vec::new();
         let events = match chat.get("events") {
             Some(Json::Arr(events)) => events.as_slice(),
             _ => &[],
         };
-        for event in events {
-            let said = text(event, "text").unwrap_or_default();
-            match text(event, "type") {
-                // A guest's words go marked as untrusted (shared-chat.ts): the app does that.
-                Some("user") if said.starts_with("[Guest: ") => return Response::declined(),
-                Some("user") => lines.push(format!("User: {said}")),
-                Some("assistant") if !js::trim(said).is_empty() => lines.push(format!("Assistant: {said}")),
-                _ => {}
-            }
-        }
-        let mut context = lines.join("\n\n");
-        if js::len(&context) > CONTEXT_CHARS {
-            context = format!("…{}", js::tail(&context, CONTEXT_CHARS));
-        }
-        if context.is_empty() {
-            context = "(empty)".to_string();
-        }
-        let system = format!("You answer a side question about the conversation below. It is a quick aside: answer it briefly and do not continue the conversation's task, do not use tools, and do not repeat the conversation. Reply in the user's language.\n\n--- The conversation (for context only) ---\n{context}");
-        let message = |role, content: &str| AgentMessage { role, content: content.to_string(), tool_calls: None, tool_call_id: None, tool_name: None, images: None, original: None };
         let mut thread = self.0.get(id).cloned().unwrap_or_default();
-        let mut messages = vec![message(Role::System, &system)];
-        messages.extend(thread.iter().map(|(role, said)| message(*role, said)));
-        messages.push(message(Role::User, &question));
+        let Some(messages) = side_messages(events, &thread, &question) else { return Response::declined() };
         let request = ModelRequest { messages, tools: Vec::new(), max_tokens: None, json_schema: None, thinking_budget: None, temperature: None };
         let reply = match models.turn(&model).and_then(|turn| turn.turn(&request, stop, &mut |_| {})) {
             Ok(reply) => reply,
             Err(e) => return Response::error(502, &e),
         };
-        let answer = without_thinking(&reply.text);
+        let answer = side_answer(&reply.text);
         thread.push((Role::User, question));
         thread.push((Role::Assistant, answer.clone()));
         thread.drain(..thread.len().saturating_sub(20));

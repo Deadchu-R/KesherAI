@@ -6,6 +6,7 @@
 import { agentAttentionOf } from "./agent-board.js";
 import type { MemberTaskLike } from "./inbox-members.js";
 import { EXECUTOR_NAMES } from "./quota-failover.js";
+import { activeDecision, type OwnerReview } from "./task-review.js";
 
 /** What kind of wait it is. */
 export type WaitKind = "approval" | "question" | "review" | "task";
@@ -44,8 +45,27 @@ export interface WaitingCard {
   ask?: Omit<WaitAsk, "conversationId">;
 }
 
-/** A task with its times. */
-export type WaitTaskLike = MemberTaskLike & { addedAt?: number; updatedAt?: number };
+/** A task with its times, and what says who looks at its partial work. */
+export type WaitTaskLike = MemberTaskLike & { addedAt?: number; updatedAt?: number; from?: string; note?: string; endedAt?: number; ownerReview?: OwnerReview };
+
+/** A run's note that a safety rule, or the owner's own stop, ended it: it is not retried by itself. */
+export const RULE_STOP = /stopped by you|privacy guard|may not use|outside the allowed paths|personal path|user name|declined|security|forbidden|sign in again/i;
+
+/** Notes of partial work only the owner can move on: held for them, stopped by a rule, or kept on this computer only. */
+const OWNER_NOTE = /held for you|not committed or pushed/i;
+
+/**
+ * Who has to look at a task's partial work (Roee, 26.12): nobody once it was merged or the owner answered; Claude for a
+ * task it ordered or ran; the owner for the rest, and for anything held for them or stopped by a safety rule.
+ *
+ * @param t - The task.
+ */
+export function partialReviewer(t: WaitTaskLike): "roee" | "claude" | undefined {
+  if (t.merged || activeDecision(t)) return undefined;
+  const note = t.note ?? "";
+  if (OWNER_NOTE.test(note) || RULE_STOP.test(note)) return "roee";
+  return t.from === "claude" || t.runBy === "claude" ? "claude" : "roee";
+}
 
 /**
  * Groups everything that waits: the user's items first, then each agent's, each group oldest first.
@@ -65,9 +85,10 @@ export function groupWaits(src: { approvals?: readonly WaitingCard[]; questions?
   const items = [...(src.approvals ?? []).map(card("approval")), ...(src.questions ?? []).map(card("question"))];
   for (const t of src.tasks ?? []) {
     const state = agentAttentionOf(t, now);
-    // A partial task whose branch was merged has been looked at.
-    if (t.status === "partial" && t.merged) continue;
-    const who = state.state === "needs-you" ? "roee" : state.state === "working" || state.state === "queued" ? t.runBy : undefined;
+    // A partial task whose branch was merged, or that the owner answered, has been looked at.
+    const reviewer = t.status === "partial" ? partialReviewer(t) : undefined;
+    if (t.status === "partial" && !reviewer) continue;
+    const who = reviewer ?? (state.state === "needs-you" ? "roee" : state.state === "working" || state.state === "queued" ? t.runBy : undefined);
     if (!who) continue;
     const what: WaitKind = state.reason === "approval" ? "approval" : state.reason === "partial" ? "review" : "task";
     const since = who === "roee" ? (t.updatedAt ?? t.addedAt) : (t.addedAt ?? t.updatedAt);

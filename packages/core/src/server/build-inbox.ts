@@ -460,6 +460,8 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     // Many files out of git with one process (git-blobs.ts), not two per file.
     blobs: batchReader(() => findGit()),
     run: runner("run", true),
+    // Owner, 26.12: a task that is surely neither security-sensitive nor private starts without the Run tap.
+    agyByItself: true,
     // The unmodified Antigravity CLI in ACP mode, in the task's worktree only; no token or key passes through KesherAI.
     startAgent: async (cwd, h) => {
       const local = agyPath();

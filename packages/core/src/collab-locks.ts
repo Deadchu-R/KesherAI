@@ -20,10 +20,10 @@ export interface Lock {
   owner: string;
   /** A short colour index (0-7) the screen maps to a colour, so the same person keeps the same chip colour. */
   color: number;
-  /** Who holds it, when that is not the label itself (a guest's device id). Never sent to other people. */
-  holder?: string;
   takenAt: number;
   expiresAt: number;
+  /** Who holds it (a device id), when that is not the label: two people of one name are two holders. Not for clients. */
+  holder?: string;
 }
 
 /** The answer of {@link LockBook.take}: the lock, or who holds it and for how long. */
@@ -44,7 +44,11 @@ export function lockKeyProblem(key: string): string | undefined {
 /** A stable colour index for an owner, so the chip keeps its colour between sessions. */
 export const ownerColor = (owner: string): number => [...owner].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % 8;
 
+/** Who a lock belongs to. */
 const holderOf = (l: Lock): string => l.holder ?? l.owner;
+
+/** A lock as everyone sees it: without the holder's id. */
+export const shownLock = ({ holder: _, ...lock }: Lock): Omit<Lock, "holder"> => lock;
 
 /** The set of live locks. */
 export class LockBook {
@@ -69,7 +73,7 @@ export class LockBook {
    * @param ttlMs - Time to live; clamped to 1 s .. {@link LOCK_LIMITS.maxTtlMs}.
    * @param override - True only for the project's owner: takes the lock over from anyone.
    */
-  take(key: string, owner: string, ttlMs: number = LOCK_LIMITS.ttlMs, override = false, holder = owner): TakeResult {
+  take(key: string, owner: string, ttlMs: number = LOCK_LIMITS.ttlMs, override = false, holder: string = owner): TakeResult {
     const problem = lockKeyProblem(key) ?? (!OWNER.test(owner) || PERSONAL.test(owner) ? "the owner is not a plain label" : undefined);
     if (problem) return { ok: false, reason: "invalid", problem };
     this.sweep();
@@ -78,8 +82,8 @@ export class LockBook {
     if (!held && this.locks.size >= LOCK_LIMITS.locks) return { ok: false, reason: "invalid", problem: "too many locks are held" };
     const t = this.now();
     const ttl = Math.min(LOCK_LIMITS.maxTtlMs, Math.max(1000, Number.isFinite(ttlMs) ? Math.floor(ttlMs) : LOCK_LIMITS.ttlMs));
-    const renewed = !!held && holderOf(held) === holder;
-    const lock: Lock = { key, owner, color: ownerColor(owner), ...(holder !== owner ? { holder } : {}), takenAt: renewed ? held.takenAt : t, expiresAt: t + ttl };
+    const renewed = held !== undefined && holderOf(held) === holder;
+    const lock: Lock = { key, owner, color: ownerColor(owner), takenAt: renewed ? held!.takenAt : t, expiresAt: t + ttl, ...(holder === owner ? {} : { holder }) };
     this.locks.set(key, lock);
     return { ok: true, lock, renewed };
   }
@@ -92,26 +96,19 @@ export class LockBook {
     return this.locks.delete(key);
   }
 
-  /** Drops every lock of one owner (a revoked device or a closed session) and returns the keys dropped. */
-  releaseAll(owner: string): string[] {
-    const keys = [...this.locks.values()].filter((l) => l.owner === owner).map((l) => l.key);
-    for (const k of keys) this.locks.delete(k);
-    return keys;
-  }
-
-  /** Drops every lock one holder has, whatever its label, and returns the keys dropped. */
-  releaseHolder(holder: string): string[] {
+  /** Drops every lock of one holder (a revoked device or a closed session) and returns the keys dropped. */
+  releaseAll(holder: string): string[] {
     const keys = [...this.locks.values()].filter((l) => holderOf(l) === holder).map((l) => l.key);
     for (const k of keys) this.locks.delete(k);
     return keys;
   }
 
   /** Whether `owner` may write to `key` now: no lock, or their own. A write under a scene lock also checks the scene. */
-  canWrite(key: string, owner: string): { ok: true } | { ok: false; heldBy: string } {
+  canWrite(key: string, holder: string): { ok: true } | { ok: false; heldBy: string } {
     this.sweep();
     for (const k of [key, key.split("#")[0] ?? key]) {
       const held = this.locks.get(k);
-      if (held && holderOf(held) !== owner) return { ok: false, heldBy: held.owner };
+      if (held && holderOf(held) !== holder) return { ok: false, heldBy: held.owner };
     }
     return { ok: true };
   }
@@ -139,7 +136,7 @@ export class LockBook {
       const l = raw as Partial<Lock>;
       if (typeof l?.key !== "string" || typeof l.owner !== "string" || typeof l.takenAt !== "number" || typeof l.expiresAt !== "number") continue;
       if (lockKeyProblem(l.key) || !OWNER.test(l.owner) || l.expiresAt <= t || l.expiresAt - t > LOCK_LIMITS.maxTtlMs) continue;
-      this.locks.set(l.key, { key: l.key, owner: l.owner, color: ownerColor(l.owner), ...(typeof l.holder === "string" ? { holder: l.holder } : {}), takenAt: l.takenAt, expiresAt: l.expiresAt });
+      this.locks.set(l.key, { key: l.key, owner: l.owner, color: ownerColor(l.owner), takenAt: l.takenAt, expiresAt: l.expiresAt, ...(typeof l.holder === "string" && l.holder !== l.owner && l.holder.length <= 100 ? { holder: l.holder } : {}) });
     }
     return this.locks.size;
   }
@@ -162,11 +159,11 @@ export function sceneKeyOf(project: string, scene: string): string {
  * @param ids - Object ids asked for.
  * @param owner - The asker's lock label.
  */
-export function splitByLocks(book: LockBook, sceneKey: string, ids: string[], owner: string): { allowed: string[]; refused: { id: string; heldBy: string }[] } {
+export function splitByLocks(book: LockBook, sceneKey: string, ids: string[], holder: string): { allowed: string[]; refused: { id: string; heldBy: string }[] } {
   const allowed: string[] = [];
   const refused: { id: string; heldBy: string }[] = [];
   for (const id of ids) {
-    const r = book.canWrite(`${sceneKey}#${id.replace(/#/g, "_")}`, owner);
+    const r = book.canWrite(`${sceneKey}#${id.replace(/#/g, "_")}`, holder);
     if (r.ok) allowed.push(id);
     else refused.push({ id, heldBy: r.heldBy });
   }

@@ -5,12 +5,13 @@
  * steps, approvals or instructions; attached files by name only; local paths and anything that looks like a key are
  * hidden. The token (128 bits) is the only key, so each share can be revoked on its own, and expires (7 days by default).
  */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { homedir } from "node:os";
-import { dirname } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { ShareReplies } from "./shared-chat.js";
-import { replaceFile, uniqueTmp } from "./replace-file.js";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { OwnedCommands } from "./owned-commands.js";
+import { writeDurable } from "./store-lock.js";
 
 /** One message in a share. */
 export interface SharedMessage {
@@ -91,28 +92,63 @@ export function snapshotOf(events: readonly ChatEvent[]): SharedMessage[] {
   return out.slice(-500);
 }
 
-/** The shares, in one file. */
+/** One change of the shares' file. */
+type ShareChange = { op: "put"; share: Share } | { op: "replies"; convId: string; replies: ShareReplies } | { op: "revoke"; id: string } | { op: "view"; id: string };
+
+/** Makes a change to the list, as kesherd does (port/share_writes.rs; change both sides together). */
+function applyChange(list: Share[], c: ShareChange): void {
+  if (c.op === "put") {
+    const i = list.findIndex((s) => s.convId === c.share.convId);
+    if (i < 0) list.push(c.share);
+    else list[i] = c.share;
+    return;
+  }
+  const i = list.findIndex((s) => (c.op === "replies" ? s.convId === c.convId : s.id === c.id || (c.op === "revoke" && s.convId === c.id)));
+  if (i < 0) return;
+  if (c.op === "revoke") list.splice(i, 1);
+  else if (c.op === "view") list[i]!.views++;
+  else list[i]!.replies = c.replies;
+}
+
+/** The shares, in one file. Changes are made under its lock, by kesherd when it is on. */
 export class ShareStore {
-  private shares: Share[] | undefined;
-  private writes = Promise.resolve();
+  private readonly owned: OwnedCommands;
+  private cache: { as: string; list: Share[] } | undefined;
 
-  /** @param file - shares.json in KesherAI's data folder. */
-  constructor(private readonly file: string) {}
-
-  private async all(): Promise<Share[]> {
-    this.shares ??= await readFile(this.file, "utf8").then((t) => JSON.parse(t) as Share[], () => []);
-    return this.shares;
+  /**
+   * @param file - shares.json in KesherAI's data folder.
+   * @param kesherd - Whether and where kesherd runs.
+   */
+  constructor(file: string, kesherd?: () => KesherdPortOptions | undefined) {
+    this.owned = new OwnedCommands(file, "/store/shares", kesherd);
   }
 
-  private save(): Promise<void> {
-    const run = this.writes.then(async () => {
-      await mkdir(dirname(this.file), { recursive: true });
-      const tmp = uniqueTmp(this.file);
-      await writeFile(tmp, JSON.stringify(this.shares ?? []), { mode: 0o600 });
-      await replaceFile(tmp, this.file);
+  /** The list as the file holds it now; read again only when the file changed. Not to be changed by the caller. */
+  private async all(): Promise<Share[]> {
+    const as = await stat(this.owned.file, { bigint: true }).then((f) => `${f.mtimeNs}:${f.size}:${f.ino}`, () => "none");
+    if (this.cache?.as !== as) this.cache = { as, list: await this.parse() };
+    return this.cache.list;
+  }
+
+  private async parse(): Promise<Share[]> {
+    const text = await this.owned.text();
+    try {
+      const v = JSON.parse(text ?? "[]") as unknown;
+      return Array.isArray(v) ? (v as Share[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  /** Makes a change: kesherd does, else this does. Call it inside `owned.one`. */
+  private async change(c: ShareChange): Promise<void> {
+    this.cache = undefined;
+    if (await this.owned.send(c)) return;
+    await this.owned.locked(async () => {
+      const list = await this.parse();
+      applyChange(list, c);
+      await writeDurable(this.owned.file, JSON.stringify(list), 0o600);
     });
-    this.writes = run.catch(() => undefined);
-    return run;
   }
 
   /** @returns The shares, newest first, without their messages. */
@@ -133,17 +169,15 @@ export class ShareStore {
    */
   async share(convId: string, title: string, messages: SharedMessage[], days: number, now = Date.now(), lang: "he" | "en" = "en"): Promise<Share> {
     if (!messages.length) throw Object.assign(new Error("There is nothing to share in this chat yet."), { code: 400 });
-    const list = await this.all();
-    const at = new Date(now).toISOString();
-    const expiresAt = days > 0 ? new Date(now + Math.min(days, 365) * 86_400_000).toISOString() : null;
-    let s = list.find((x) => x.convId === convId);
-    if (s) Object.assign(s, { title: cleanForShare(title).slice(0, 200), messages, updatedAt: at, expiresAt, lang });
-    else {
-      s = { id: randomBytes(6).toString("hex"), token: randomBytes(16).toString("base64url"), convId, title: cleanForShare(title).slice(0, 200), messages, createdAt: at, updatedAt: at, expiresAt, views: 0, lang };
-      list.push(s);
-    }
-    await this.save();
-    return s;
+    return this.owned.one(async () => {
+      const old = (await this.all()).find((x) => x.convId === convId);
+      const at = new Date(now).toISOString();
+      const expiresAt = days > 0 ? new Date(now + Math.min(days, 365) * 86_400_000).toISOString() : null;
+      const fresh = { title: cleanForShare(title).slice(0, 200), messages };
+      const s: Share = old ? { ...old, ...fresh, updatedAt: at, expiresAt, lang } : { id: randomBytes(6).toString("hex"), token: randomBytes(16).toString("base64url"), convId, ...fresh, createdAt: at, updatedAt: at, expiresAt, views: 0, lang };
+      await this.change({ op: "put", share: s });
+      return s;
+    });
   }
 
   /**
@@ -165,9 +199,9 @@ export class ShareStore {
     if (!/^[\w-]{22}$/.test(token)) return undefined;
     const s = (await this.all()).find((x) => x.token === token);
     if (!s || (s.expiresAt && Date.parse(s.expiresAt) <= now)) return undefined;
-    s.views++;
-    void this.save().catch(() => undefined);
-    return s;
+    // The page does not wait for the count.
+    void this.owned.one(() => this.change({ op: "view", id: s.id })).catch(() => undefined);
+    return { ...s, views: s.views + 1 };
   }
 
   /**
@@ -189,13 +223,13 @@ export class ShareStore {
    * @returns The new settings, an error, or undefined when the chat has no share.
    */
   async setReplies(convId: string, change: (old: ShareReplies | undefined, share: Share) => ShareReplies | { error: string }): Promise<ShareReplies | { error: string } | undefined> {
-    const s = await this.live(convId);
-    if (!s) return undefined;
-    const next = change(s.replies, s);
-    if ("error" in next) return next;
-    s.replies = next;
-    await this.save();
-    return next;
+    return this.owned.one(async () => {
+      const s = await this.live(convId);
+      if (!s) return undefined;
+      const next = change(s.replies, s);
+      if (!("error" in next)) await this.change({ op: "replies", convId, replies: next });
+      return next;
+    });
   }
 
   /**
@@ -205,12 +239,11 @@ export class ShareStore {
    * @returns Whether there was one.
    */
   async revoke(id: string): Promise<boolean> {
-    const list = await this.all();
-    const i = list.findIndex((s) => s.id === id || s.convId === id);
-    if (i < 0) return false;
-    list.splice(i, 1);
-    await this.save();
-    return true;
+    return this.owned.one(async () => {
+      if (!(await this.all()).some((s) => s.id === id || s.convId === id)) return false;
+      await this.change({ op: "revoke", id });
+      return true;
+    });
   }
 }
 

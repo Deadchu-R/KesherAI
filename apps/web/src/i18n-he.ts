@@ -262,7 +262,7 @@ export const he: Record<StringKey, string> = {
   voiceHint: "דבר כרגיל; ההודעה נשלחת כשאתה עוצר. Esc מסיים.",
   voiceEnd: "סיים שיחה",
   voiceNeedsStt: "צריך קודם להגדיר דיבור לטקסט: הקש פעם אחת על כפתור המיקרופון.",
-  micStart: "דבר (דיבור לטקסט)",
+  micStart: "הכתבה (דיבור לטקסט)",
   micStop: "עצור והפוך לטקסט",
   micNothing: "לא נשמע דיבור.",
   micDenied: "הגישה למיקרופון נחסמה. אפשר אותה ל-KesherAI ונסה שוב.",

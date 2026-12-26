@@ -1,0 +1,298 @@
+{
+ "group": "Chat",
+ "now": "2026-12-25T12:01:00Z",
+ "boards": [
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "SlashMenuSlashHe",
+   "title": "SlashMenu: / menu in the composer (W3, W6, W7)",
+   "titleEn": "SlashMenu: / menu in the composer (W3, W6, W7)",
+   "route": "#/",
+   "height": {
+    "desktop": 900,
+    "phone": 1150
+   },
+   "mocks": [
+    {
+     "url": "**/api/prompts",
+     "json": {
+      "prompts": [
+       {
+        "id": "p1",
+        "command": "review",
+        "title": "Code review",
+        "text": "Review: {{input}}"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/inbox/members",
+     "json": [
+      {
+       "id": "claude",
+       "aliases": [
+        "claude-code"
+       ],
+       "name": {
+        "he": "Claude Code",
+        "en": "Claude Code"
+       },
+       "hue": 20,
+       "state": "busy",
+       "queued": 1
+      },
+      {
+       "id": "ghostcli",
+       "aliases": [
+        "ghostcli"
+       ],
+       "name": {
+        "he": "GhostCLI",
+        "en": "GhostCLI"
+       },
+       "hue": 265,
+       "state": "free",
+       "queued": 0
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".home-composer textarea"
+    },
+    {
+     "fill": ".home-composer textarea",
+     "value": "/re"
+    },
+    {
+     "wait": ".slash-menu"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "SlashMenuAtHe",
+   "title": "SlashMenu: @ menu in the composer (W6, W7)",
+   "titleEn": "SlashMenu: @ menu in the composer (W6, W7)",
+   "route": "#/",
+   "height": {
+    "desktop": 900,
+    "phone": 1150
+   },
+   "mocks": [
+    {
+     "url": "**/api/prompts",
+     "json": {
+      "prompts": [
+       {
+        "id": "p1",
+        "command": "review",
+        "title": "Code review",
+        "text": "Review: {{input}}"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/inbox/members",
+     "json": [
+      {
+       "id": "claude",
+       "aliases": [
+        "claude-code"
+       ],
+       "name": {
+        "he": "Claude Code",
+        "en": "Claude Code"
+       },
+       "hue": 20,
+       "state": "busy",
+       "queued": 1
+      },
+      {
+       "id": "ghostcli",
+       "aliases": [
+        "ghostcli"
+       ],
+       "name": {
+        "he": "GhostCLI",
+        "en": "GhostCLI"
+       },
+       "hue": 265,
+       "state": "free",
+       "queued": 0
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".home-composer textarea"
+    },
+    {
+     "fill": ".home-composer textarea",
+     "value": "@cl"
+    },
+    {
+     "wait": ".slash-menu"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "SlashMenuSlashEn",
+   "title": "SlashMenu: / menu in the composer (W3, W6, W7)",
+   "titleEn": "SlashMenu: / menu in the composer (W3, W6, W7)",
+   "route": "#/",
+   "height": {
+    "desktop": 900,
+    "phone": 1150
+   },
+   "mocks": [
+    {
+     "url": "**/api/prompts",
+     "json": {
+      "prompts": [
+       {
+        "id": "p1",
+        "command": "review",
+        "title": "Code review",
+        "text": "Review: {{input}}"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/inbox/members",
+     "json": [
+      {
+       "id": "claude",
+       "aliases": [
+        "claude-code"
+       ],
+       "name": {
+        "he": "Claude Code",
+        "en": "Claude Code"
+       },
+       "hue": 20,
+       "state": "busy",
+       "queued": 1
+      },
+      {
+       "id": "ghostcli",
+       "aliases": [
+        "ghostcli"
+       ],
+       "name": {
+        "he": "GhostCLI",
+        "en": "GhostCLI"
+       },
+       "hue": 265,
+       "state": "free",
+       "queued": 0
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".home-composer textarea"
+    },
+    {
+     "fill": ".home-composer textarea",
+     "value": "/re"
+    },
+    {
+     "wait": ".slash-menu"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "SlashMenuAtEn",
+   "title": "SlashMenu: @ menu in the composer (W6, W7)",
+   "titleEn": "SlashMenu: @ menu in the composer (W6, W7)",
+   "route": "#/",
+   "height": {
+    "desktop": 900,
+    "phone": 1150
+   },
+   "mocks": [
+    {
+     "url": "**/api/prompts",
+     "json": {
+      "prompts": [
+       {
+        "id": "p1",
+        "command": "review",
+        "title": "Code review",
+        "text": "Review: {{input}}"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/inbox/members",
+     "json": [
+      {
+       "id": "claude",
+       "aliases": [
+        "claude-code"
+       ],
+       "name": {
+        "he": "Claude Code",
+        "en": "Claude Code"
+       },
+       "hue": 20,
+       "state": "busy",
+       "queued": 1
+      },
+      {
+       "id": "ghostcli",
+       "aliases": [
+        "ghostcli"
+       ],
+       "name": {
+        "he": "GhostCLI",
+        "en": "GhostCLI"
+       },
+       "hue": 265,
+       "state": "free",
+       "queued": 0
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".home-composer textarea"
+    },
+    {
+     "fill": ".home-composer textarea",
+     "value": "@cl"
+    },
+    {
+     "wait": ".slash-menu"
+    }
+   ]
+  }
+ ]
+}

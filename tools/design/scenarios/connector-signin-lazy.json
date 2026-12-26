@@ -1,0 +1,230 @@
+{
+ "group": "מחברים · Connectors",
+ "now": "2026-12-25T06:15:00Z",
+ "mocks": [
+  {
+   "url": "**/api/github",
+   "json": {
+    "configured": false,
+    "connected": false,
+    "login": null
+   }
+  },
+  {
+   "url": "**/api/mcp/found",
+   "json": {
+    "found": []
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "ConnectorSignInLazyHe",
+   "title": "צ'אט: כרטיס התחברות למחבר נטען רק כשצריך — טעינה עצלה, שגיאה עם נסה שוב, בטלפון כפתורים 44px",
+   "titleEn": "Chat: connector sign-in card loads only when needed — lazy load, error with Retry, 44px buttons on phone",
+   "locale": "he",
+   "route": "#/c/connector-signin-he",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "replaces": "ChatConnectorSignIn",
+   "mocks": [
+    {
+     "url": "**/api/conversations/connector-signin-he",
+     "json": {
+      "id": "connector-signin-he",
+      "kind": "chat",
+      "mode": "ask",
+      "modelId": "qwen3",
+      "projectId": null,
+      "title": "משימות להיום",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "connector-signin-he",
+       "mode": "ask",
+       "modelId": "qwen3",
+       "status": "idle",
+       "canUndo": false,
+       "grants": [],
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "type": "user",
+        "at": {
+         "$ago": "3m"
+        },
+        "text": "מה פתוח אצלי ב-Notion היום?"
+       },
+       {
+        "seq": 2,
+        "type": "assistant",
+        "turn": 1,
+        "at": {
+         "$ago": "2m"
+        },
+        "text": "כדי לקרוא מ-Notion צריך קודם להתחבר אליו. לחץ \"התחבר\" בכרטיס למטה, ואחרי ההתחברות אמשיך."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/connector-signin-he/helpers",
+     "json": {
+      "agents": [],
+      "runs": []
+     }
+    },
+    {
+     "url": "**/api/conversations/connector-signin-he/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/mcp",
+     "json": {
+      "presets": [],
+      "servers": [
+       {
+        "id": "notion",
+        "name": "Notion",
+        "preset": "notion",
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "needs-sign-in",
+         "tools": []
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".connector-signin"
+    }
+   ]
+  },
+  {
+   "id": "ConnectorSignInLazyEn",
+   "title": "Chat: connector sign-in card loads only when needed — lazy load, error with Retry, 44px buttons on phone",
+   "titleEn": "Chat: connector sign-in card loads only when needed — lazy load, error with Retry, 44px buttons on phone",
+   "locale": "en",
+   "route": "#/c/connector-signin-en",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "replaces": "ChatConnectorSignIn",
+   "mocks": [
+    {
+     "url": "**/api/conversations/connector-signin-en",
+     "json": {
+      "id": "connector-signin-en",
+      "kind": "chat",
+      "mode": "ask",
+      "modelId": "qwen3",
+      "projectId": null,
+      "title": "Today's tasks",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "connector-signin-en",
+       "mode": "ask",
+       "modelId": "qwen3",
+       "status": "idle",
+       "canUndo": false,
+       "grants": [],
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "type": "user",
+        "at": {
+         "$ago": "3m"
+        },
+        "text": "What is open in my Notion today?"
+       },
+       {
+        "seq": 2,
+        "type": "assistant",
+        "turn": 1,
+        "at": {
+         "$ago": "2m"
+        },
+        "text": "To read from Notion I need to sign in first. Press \"Sign in\" on the card below, and I will continue after."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/connector-signin-en/helpers",
+     "json": {
+      "agents": [],
+      "runs": []
+     }
+    },
+    {
+     "url": "**/api/conversations/connector-signin-en/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/mcp",
+     "json": {
+      "presets": [],
+      "servers": [
+       {
+        "id": "notion",
+        "name": "Notion",
+        "preset": "notion",
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "needs-sign-in",
+         "tools": []
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".connector-signin"
+    }
+   ]
+  }
+ ]
+}

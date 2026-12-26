@@ -12,7 +12,7 @@ import { dirname, join } from "node:path";
 import { crashReporter, type App } from "electron";
 import { writeFile as writeText } from "node:fs/promises";
 import { LogBuffer } from "./log-buffer.js";
-import { heapHolders, memLine, MEM_LINE_EVERY_MS, type HeapNode } from "./heap-report.js";
+import { ALIVE_EVERY_MS, aliveDelayMs, heapHolders, memLine, MEM_LINE_EVERY_MS, sampleMemory, type HeapNode } from "./heap-report.js";
 
 /**
  * Starts the log and watches for the ways the app can end.
@@ -47,7 +47,7 @@ export function startMainLog(app: App, file: string): (line: string) => void {
   } catch {
     // no log yet
   }
-  // The last moment the previous run was alive (kept every 2 s in a small file beside the log).
+  // The last moment the previous run was alive (kept every 5 s, or every second while the heap is above 70% of its limit, in a small file beside the log).
   const aliveFile = `${file}.alive`;
   let was = "";
   try {
@@ -64,22 +64,27 @@ export function startMainLog(app: App, file: string): (line: string) => void {
   write(`start ${app.getVersion()} pid ${process.pid}`);
   const started = Date.now();
   // Written in the background (never more than one write at a time): a synchronous write every second held up the window
-  // whenever the disk was slow.
+  // whenever the disk was slow. Every 5 s, or every second while the heap is above 70% of its limit.
   let aliveBusy = false;
-  setInterval(() => {
-    if (aliveBusy) return;
+  const writeAlive = () => {
+    let sample: ReturnType<typeof sampleMemory> | undefined;
     try {
-      const m = process.memoryUsage();
+      sample = sampleMemory();
+      const m = sample.usage;
       const mb = (b: number) => Math.round(b / 1024 ** 2);
-      aliveBusy = true;
-      void writeText(aliveFile, `${new Date().toISOString()} (pid ${process.pid}, ${Math.round((Date.now() - started) / 1000)} s after start; this app ${mb(m.rss)} MB, heap ${mb(m.heapUsed)}/${mb(m.heapTotal)} MB, external ${mb(m.external)} MB; computer free ${mb(freemem())} of ${mb(totalmem())} MB)`).then(
-        () => (aliveBusy = false),
-        () => (aliveBusy = false),
-      );
+      if (!aliveBusy) {
+        aliveBusy = true;
+        void writeText(aliveFile, `${new Date().toISOString()} (pid ${process.pid}, ${Math.round((Date.now() - started) / 1000)} s after start; this app ${mb(m.rss)} MB, heap ${mb(m.heapUsed)}/${mb(m.heapTotal)} MB, external ${mb(m.external)} MB; computer free ${mb(freemem())} of ${mb(totalmem())} MB)`).then(
+          () => (aliveBusy = false),
+          () => (aliveBusy = false),
+        );
+      }
     } catch {
       // as above
     }
-  }, 1000).unref();
+    setTimeout(writeAlive, sample ? aliveDelayMs(sample.usage.heapUsed, sample.heapLimit) : ALIVE_EVERY_MS).unref();
+  };
+  setTimeout(writeAlive, ALIVE_EVERY_MS).unref();
   // Native crashes leave a minidump in the app's Crashpad folder (nothing is sent anywhere).
   try {
     crashReporter.start({ uploadToServer: false, compress: false });
@@ -167,7 +172,9 @@ export async function watchHeap(write: (line: string) => void): Promise<void> {
     periodic.unref();
     let told = false;
     const timer = setInterval(() => {
-      if (told || process.memoryUsage().heapUsed < 1.2 * 1024 ** 3) return;
+      if (told) return;
+      const sample = sampleMemory();
+      if (sample.usage.heapUsed < 1.2 * 1024 ** 3) return;
       told = true;
       clearInterval(timer);
       void profile().then(

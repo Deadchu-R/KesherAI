@@ -149,7 +149,7 @@ export function noAutoMoveTo(to: FailoverTarget | string): boolean {
 }
 
 /** The note a waiting task shows (board and phone) when only Antigravity is left: it waits instead of moving there. */
-export const NO_AUTO_ANTIGRAVITY = "Waits: Antigravity needs your OK for every run, so nothing moves there by itself; it goes to another executor when one has room, or ask the lead chat.";
+export const NO_AUTO_ANTIGRAVITY = "Waits: nothing moves to Antigravity by itself; it goes to another executor when one has room, or ask the lead chat.";
 
 /** Statuses of a task that has not started (or stopped on its quota) and may move. */
 const MOVABLE = new Set<InboxStatus>(["waiting", "queued", "deferred-quota"]);

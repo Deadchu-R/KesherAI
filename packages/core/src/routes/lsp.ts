@@ -59,6 +59,16 @@ export function lspRoutes(app: FastifyInstance, s: KesherServices): LanguageServ
   /** Installs csharp-ls for this user (`dotnet tool install --global csharp-ls`): no admin rights, only from this computer. */
   app.post("/api/lsp/csharp/install", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Install it on the computer that runs KesherAI." });
+    // kesherd runs the same command when it is on (port/engine_conversion.rs); it answers 200 only when it ran it.
+    const fromKesherd = await askKesherdFor("/api/lsp/csharp/install", s, { "x-kesher-local": "1" }, { method: "POST", body: {} }, 610_000).catch(() => undefined);
+    if (fromKesherd) {
+      try {
+        const v = JSON.parse(fromKesherd) as { ok?: unknown; out?: unknown };
+        if (typeof v.ok === "boolean" && typeof v.out === "string") return { ok: v.ok, out: v.out };
+      } catch {
+        // not JSON: the app installs it itself
+      }
+    }
     const r = await dotnet(["tool", "install", "--global", "csharp-ls"], 600_000);
     const ok = r.code === 0 || /already installed/i.test(r.out);
     if (!ok && r.code === -1) return reply.code(400).send({ error: ".NET SDK was not found. Install the .NET SDK (8 or newer) from dot.net first.", out: r.out });

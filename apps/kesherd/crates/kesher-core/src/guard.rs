@@ -74,6 +74,12 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("POST", "/v1/turns", &[]),
     ("POST", "/v1/turns/next", &[]),
     ("POST", "/v1/turns/cancel", &[]),
+    // The hosted chats (`port/sessions.rs`): a chat id, never a path; the files are the app's own data folder's.
+    ("GET", "/v1/sessions", &[]),
+    ("POST", "/v1/sessions/:id", &[]),
+    ("POST", "/v1/sessions/:id/command", &[]),
+    ("POST", "/v1/sessions/:id/next", &[]),
+    ("DELETE", "/v1/sessions/:id", &[]),
     ("POST", "/v1/runs", &[Run]),
     ("POST", "/v1/runs/cancel", &[]),
     // The engine's programs: the paths are inside `args`, and `engine_proc` asks `readable` for each.
@@ -83,6 +89,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     // The download list. A destination in a request is only kept as text; the queue itself asks `may_queue` before it
     // writes one, and leaves every other to the app.
     ("POST", "/v1/downloads", &[]),
+    // The models-per-job card: facts in, rows out; no path is taken or read.
+    ("POST", "/v1/model-jobs", &[]),
     // Engines installed here: kesherd looks in its own places.
     ("GET", "/v1/game-engines", &[]),
     ("GET", "/v1/folder-search", &[Query("root")]),
@@ -99,6 +107,12 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/conversations/:id/files", &[FOLDER]),
     ("GET", "/api/conversations/:id/files/download", &[FOLDER]),
     ("GET", "/api/conversations/:id/files/preview", &[FOLDER]),
+    // K36: the session's worktree folder; the two reads of code environments look `folder` up in `config.json` only.
+    ("GET", "/api/conversations/:id/worktree", &[FOLDER]),
+    // A run's diff: the chat's folder; the run's files are asked of `readable` one by one.
+    ("GET", "/api/conversations/:id/runs/:run/diff", &[FOLDER]),
+    ("GET", "/api/code-environments", &[]),
+    ("GET", "/api/code-environment", &[]),
     ("GET", "/api/games/checkpoints", &[FOLDER]),
     ("GET", "/api/games/source/files", &[FOLDER]),
     ("GET", "/api/games/search", &[FOLDER]),
@@ -120,6 +134,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/unreal/source/files", &[PROJECT]),
     ("GET", "/api/unreal/source/file", &[PROJECT]),
     ("GET", "/api/unreal/levels", &[PROJECT]),
+    ("GET", "/api/unreal/play-tests", &[PROJECT]),
+    ("GET", "/api/unreal/play-tests/stub", &[PROJECT]),
     ("POST", "/api/bank/records", &[Body("dir")]),
     ("POST", "/api/bank", &[Body("folders.*")]),
     ("POST", "/api/bank/hash", &[Body("file")]),
@@ -149,10 +165,16 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("POST", "/store/chat/:id", &[]),
     ("PUT", "/store/chat/:id", &[]),
     ("DELETE", "/store/chat/:id", &[]),
+    ("POST", "/store/chat-patch/:id", &[]),
     ("GET", "/store/canvas/:id", &[]),
     ("POST", "/store/canvas/:id", &[]),
     ("DELETE", "/store/canvas/:id", &[]),
     ("GET", "/api/chat-reports", &[]),
+    // Reports by id in the data folder, a command's log by id in its `background`, and the coach's file.
+    ("GET", "/api/chat-reports/:id", &[]),
+    ("POST", "/api/chat-reports/peek", &[]),
+    ("GET", "/api/conversations/:id/commands/:cid/output", &[]),
+    ("GET", "/api/coach/profile", &[]),
     ("GET", "/store/design-proposal/:id", &[]),
     ("POST", "/store/design-proposal/:id", &[]),
     ("GET", "/api/docs", &[]),
@@ -234,10 +256,27 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/pc/smi", &[]),
     ("GET", "/api/pc/drives", &[]),
     ("GET", "/api/pc/agent-clis", &[]),
+    ("POST", "/api/lsp/csharp/install", &[]),
     ("GET", "/api/pc/power", &[]),
     ("GET", "/api/pc/gpu-list", &[]),
     ("GET", "/api/pc/gpu-counters", &[]),
     ("GET", "/api/shares", &[]),
+    // Run records: the ids are plain names, checked by the route.
+    ("GET", "/store/run-record", &[]),
+    ("POST", "/store/run-record/:chat/:run", &[]),
+    ("DELETE", "/store/run-record/:chat/:run", &[]),
+    // A run's undo: every file it may write is named, so it must be under the roots and no secret.
+    ("POST", "/store/run-undo/:chat/:run", &[Body("paths.*")]),
+    ("POST", "/store/locks", &[]),
+    ("POST", "/store/rooms", &[]),
+    ("POST", "/store/invites", &[]),
+    ("POST", "/store/shares", &[]),
+    ("POST", "/store/typing", &[]),
+    // A guest's scene reads (`port/guest_scenes.rs`): the engine project's folder and the file inside it.
+    ("GET", "/store/guest/godot/scene", &[PROJECT, Inside("project", "scene")]),
+    ("GET", "/store/guest/godot/asset", &[PROJECT, Inside("project", "path")]),
+    ("GET", "/store/guest/unity/scene", &[PROJECT, Inside("project", "scene")]),
+    ("GET", "/store/guest/unity/asset", &[PROJECT, Inside("project", "path")]),
     ("GET", "/api/conversations/:id/share", &[]),
     ("GET", "/store/file/:name", &[]),
     ("POST", "/store/file/:name", &[]),

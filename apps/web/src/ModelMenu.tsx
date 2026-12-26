@@ -142,7 +142,7 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
       <button type="button" data-slide-menu className="model-chip" aria-haspopup="listbox" aria-expanded={open} aria-label={t("pickModel")} {...(away ? { title: away } : {})} onClick={() => setOpen(!open)}>
         <span className={`where-dot ${current?.location ?? "local"}`} aria-hidden="true" />
         {onDevice && <span className="model-chip-device" title={t("runsOn", { name: deviceName(onDevice) })}>🖥 {deviceName(onDevice)} ·</span>}
-        {gate?.on ? <span className="model-chip-auto">⚡ {L("מהיר · מנתב", "Fast · routes")} ·</span> : auto?.on && <span className="model-chip-auto">✨ {L("אוטומטי", "Auto")} ·</span>}
+        {!gate?.on && auto?.on && <span className="model-chip-auto">✨ {L("אוטומטי", "Auto")} ·</span>}
         <span className="model-chip-name" title={value || undefined}><bdi>{current?.name ?? (value ? shortModelName(value) : t("defaultModel"))}</bdi></span>
         {!auto?.on && <TrainTag modelId={value} short />}
         {levels.length > 0 && thinking?.value && levels.includes(thinking.value) && <span className="model-chip-think" title={L("רמת חשיבה", "Thinking level")}>· {levelName(thinking.value)}</span>}

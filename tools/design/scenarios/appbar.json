@@ -1,0 +1,158 @@
+{
+ "group": "השורה העליונה · AppBar",
+ "now": "2026-12-26T03:11:00Z",
+ "boards": [
+  {
+   "id": "AppBarDefault",
+   "title": "שורת העליונה: תפריט ☰ במסך רחב — שלוש עמודות כרטיסים (התחלה, כלים מוצמדים, קיצורי דרך, תצוגה ושפה, המחשב); בטלפון רשימה אחת",
+   "titleEn": "Top bar: ☰ menu on wide screens — three card columns (start, pinned tools, shortcuts, view and language, the computer); one list on the phone",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/images",
+       "#/docs",
+       "#/knowledge",
+       "#/models",
+       "#/runs"
+      ]
+     }
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": [
+       {
+        "id": "s1",
+        "label": "Gmail",
+        "icon": "✉",
+        "href": "https://mail.google.com"
+       },
+       {
+        "id": "s2",
+        "label": "פרויקט KesherAI",
+        "icon": "💻",
+        "href": "#/c/s2"
+       },
+       {
+        "id": "s3",
+        "label": "יומן",
+        "icon": "📅",
+        "href": "https://calendar.google.com"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".appbar-menu .bar-btn"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "AppBarEnglish",
+   "title": "Top bar: ☰ menu on wide screens — three card columns (start, pinned tools, shortcuts, view and language, the computer); one list on the phone",
+   "titleEn": "Top bar: ☰ menu on wide screens — three card columns (start, pinned tools, shortcuts, view and language, the computer); one list on the phone",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/images",
+       "#/docs",
+       "#/knowledge",
+       "#/models",
+       "#/runs"
+      ]
+     }
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": [
+       {
+        "id": "s1",
+        "label": "Gmail",
+        "icon": "✉",
+        "href": "https://mail.google.com"
+       },
+       {
+        "id": "s2",
+        "label": "KesherAI project",
+        "icon": "💻",
+        "href": "#/c/s2"
+       },
+       {
+        "id": "s3",
+        "label": "Calendar",
+        "icon": "📅",
+        "href": "https://calendar.google.com"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".appbar-menu .bar-btn"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

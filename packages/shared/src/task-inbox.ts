@@ -903,6 +903,10 @@ export interface InboxTaskView extends InboxTaskSpec {
    * and for Claude Code it is their start even with "Run tap per task" on. Saved, so it survives a restart.
    */
   queuedByUser?: boolean;
+  /** The user took it out of the queue: nothing starts it until they queue, run or assign it again. */
+  unqueued?: boolean;
+  /** Its current or last run started without a Run tap (Antigravity, agy-unattended.ts). */
+  byItself?: boolean;
   branchRetried?: boolean;
   /** How many times a research's web search came back empty (blocked); each wait is twice the one before (30, 60, 120 minutes). */
   searchTries?: number;

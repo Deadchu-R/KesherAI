@@ -50,7 +50,7 @@ test("hard rule: a security-sensitive task is ranked to nobody (Antigravity is n
   const stats = summarizeRuns(Array.from({ length: 20 }, () => row({ executor: "ghostcli" })));
   const r = scoreExecutors(task({ sensitive: true, relayOk: false, trainOk: false }), stats, allOpen);
   assert.deepEqual(names(r), []);
-  assert.match(r.excluded.find((e) => e.executor === "antigravity")!.why, /OK for every run/);
+  assert.match(r.excluded.find((e) => e.executor === "antigravity")!.why, /never picked automatically/);
   assert.deepEqual(names(scoreExecutors(task({ executor: "antigravity", onlyThis: true, sensitive: true }), stats, allOpen)), ["antigravity"]);
 });
 

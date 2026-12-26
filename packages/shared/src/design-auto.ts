@@ -2,7 +2,7 @@
  * Design tasks made by themselves from screen changes (task inbox r-20261202-15; Roee: every new screen or change to a
  * screen goes into the design doc first). When an inbox task or a commit on `main` changes interface files under
  * `apps/web/src` (pages, components, CSS), the inbox opens one design task per changed screen, at most one per screen a
- * day, for a design agent that is not Claude (Antigravity, or a Gemini design agent through `kesher_next_design`).
+ * day, for a design agent that is not Claude (GhostCLI, or a Gemini design agent through `kesher_next_design`).
  * Behind-the-scenes changes (tests, hooks, plain `.ts` logic, server code) open nothing.
  *
  * Pure and runtime-neutral: the PC's inbox runner (packages/core/src/inbox-runner.ts) calls it with the changed files.

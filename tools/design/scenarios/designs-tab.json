@@ -884,6 +884,644 @@
  ],
  "boards": [
   {
+   "id": "DesignsTabWindowed",
+   "title": "משימות › עיצובים: הרשימות נטענות בחלקים — 25 הצעות ממתינות, 20 מוצגות וכפתור \"הצג עוד (5 נוספים)\"",
+   "titleEn": "Tasks › Designs: lists load in parts — 25 waiting proposals, 20 shown and a \"Show more (5 more)\" button",
+   "route": "#/task-inbox?design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 2400,
+    "phone": 4200
+   },
+   "replaces": "DesignsTabOverview",
+   "mocks": [
+    {
+     "url": "**/api/design-proposals?*",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w1",
+        "group": "g-20261224-w1",
+        "title": "עיצוב: מסך 1 — וריאנט A",
+        "screen": "מסך 1",
+        "taskId": "r-20261224-71",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w2",
+        "group": "g-20261224-w2",
+        "title": "עיצוב: מסך 2 — וריאנט A",
+        "screen": "מסך 2",
+        "taskId": "r-20261224-72",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w3",
+        "group": "g-20261224-w3",
+        "title": "עיצוב: מסך 3 — וריאנט A",
+        "screen": "מסך 3",
+        "taskId": "r-20261224-73",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w4",
+        "group": "g-20261224-w4",
+        "title": "עיצוב: מסך 4 — וריאנט A",
+        "screen": "מסך 4",
+        "taskId": "r-20261224-74",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w5",
+        "group": "g-20261224-w5",
+        "title": "עיצוב: מסך 5 — וריאנט A",
+        "screen": "מסך 5",
+        "taskId": "r-20261224-75",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w6",
+        "group": "g-20261224-w6",
+        "title": "עיצוב: מסך 6 — וריאנט A",
+        "screen": "מסך 6",
+        "taskId": "r-20261224-76",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w7",
+        "group": "g-20261224-w7",
+        "title": "עיצוב: מסך 7 — וריאנט A",
+        "screen": "מסך 7",
+        "taskId": "r-20261224-77",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w8",
+        "group": "g-20261224-w8",
+        "title": "עיצוב: מסך 8 — וריאנט A",
+        "screen": "מסך 8",
+        "taskId": "r-20261224-78",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w9",
+        "group": "g-20261224-w9",
+        "title": "עיצוב: מסך 9 — וריאנט A",
+        "screen": "מסך 9",
+        "taskId": "r-20261224-79",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w10",
+        "group": "g-20261224-w10",
+        "title": "עיצוב: מסך 10 — וריאנט A",
+        "screen": "מסך 10",
+        "taskId": "r-20261224-80",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w11",
+        "group": "g-20261224-w11",
+        "title": "עיצוב: מסך 11 — וריאנט A",
+        "screen": "מסך 11",
+        "taskId": "r-20261224-81",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w12",
+        "group": "g-20261224-w12",
+        "title": "עיצוב: מסך 12 — וריאנט A",
+        "screen": "מסך 12",
+        "taskId": "r-20261224-82",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w13",
+        "group": "g-20261224-w13",
+        "title": "עיצוב: מסך 13 — וריאנט A",
+        "screen": "מסך 13",
+        "taskId": "r-20261224-83",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w14",
+        "group": "g-20261224-w14",
+        "title": "עיצוב: מסך 14 — וריאנט A",
+        "screen": "מסך 14",
+        "taskId": "r-20261224-84",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w15",
+        "group": "g-20261224-w15",
+        "title": "עיצוב: מסך 15 — וריאנט A",
+        "screen": "מסך 15",
+        "taskId": "r-20261224-85",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w16",
+        "group": "g-20261224-w16",
+        "title": "עיצוב: מסך 16 — וריאנט A",
+        "screen": "מסך 16",
+        "taskId": "r-20261224-86",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w17",
+        "group": "g-20261224-w17",
+        "title": "עיצוב: מסך 17 — וריאנט A",
+        "screen": "מסך 17",
+        "taskId": "r-20261224-87",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w18",
+        "group": "g-20261224-w18",
+        "title": "עיצוב: מסך 18 — וריאנט A",
+        "screen": "מסך 18",
+        "taskId": "r-20261224-88",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w19",
+        "group": "g-20261224-w19",
+        "title": "עיצוב: מסך 19 — וריאנט A",
+        "screen": "מסך 19",
+        "taskId": "r-20261224-89",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w20",
+        "group": "g-20261224-w20",
+        "title": "עיצוב: מסך 20 — וריאנט A",
+        "screen": "מסך 20",
+        "taskId": "r-20261224-90",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w21",
+        "group": "g-20261224-w21",
+        "title": "עיצוב: מסך 21 — וריאנט A",
+        "screen": "מסך 21",
+        "taskId": "r-20261224-91",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w22",
+        "group": "g-20261224-w22",
+        "title": "עיצוב: מסך 22 — וריאנט A",
+        "screen": "מסך 22",
+        "taskId": "r-20261224-92",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w23",
+        "group": "g-20261224-w23",
+        "title": "עיצוב: מסך 23 — וריאנט A",
+        "screen": "מסך 23",
+        "taskId": "r-20261224-93",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w24",
+        "group": "g-20261224-w24",
+        "title": "עיצוב: מסך 24 — וריאנט A",
+        "screen": "מסך 24",
+        "taskId": "r-20261224-94",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       },
+       {
+        "kind": "change",
+        "notes": "",
+        "render": "done",
+        "sizes": {
+         "desktop": {
+          "w": 1280,
+          "h": 620
+         },
+         "phone": {
+          "w": 390,
+          "h": 780
+         }
+        },
+        "id": "d-20261224-w25",
+        "group": "g-20261224-w25",
+        "title": "עיצוב: מסך 25 — וריאנט A",
+        "screen": "מסך 25",
+        "taskId": "r-20261224-95",
+        "receivedAt": {
+         "$ago": "2h"
+        },
+        "state": "new"
+       }
+      ],
+      "candidates": "design-proposals/candidates"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".dtab-row"
+    },
+    {
+     "wait": ".show-more-rows"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
    "id": "DesignsTabOverview",
    "title": "משימות › עיצובים: 3 משימות עיצוב עם המבצע, הצעות שהגיעו עם תמונה, ממתינים לפרסום עם \"פרסם הכל לתיקייה\", ופורסמו",
    "titleEn": "Tasks › Designs: 3 design tasks with who runs them, proposals with a thumbnail, Waiting to publish with \"Publish all to folder\", and Published",

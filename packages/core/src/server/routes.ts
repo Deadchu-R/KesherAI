@@ -4,7 +4,7 @@
  */
 import { bankRoutes } from "../routes/bank.js";
 import { roomRoutes } from "../routes/rooms.js";
-import { SceneRooms } from "../scene-rooms.js";
+import { SceneHolder } from "../scene-holder.js";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { features } from "@kesher/shared";
@@ -30,7 +30,7 @@ import { libraryStoreRoutes } from "../routes/library-store.js";
 import { comfyRoutes } from "../routes/comfy.js";
 import { installableRoutes } from "../routes/installables.js";
 import { diagnosticsRoutes } from "../routes/diagnostics.js";
-import { askKesherdFor, kesherdSender } from "../kesherd-port.js";
+import { askKesherdFor, kesherdSender, kesherdStoreSource } from "../kesherd-port.js";
 import { phoneLogRoutes } from "../routes/phone-log.js";
 import { pipelineRoutes } from "../routes/pipelines.js";
 import { notificationRoutes } from "../routes/notifications.js";
@@ -231,7 +231,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await gameRoutes(app, services);
   await textHelperRoutes(app, services);
   await timerRoutes(app, chatTimers, (id) => library.summary(id)?.title);
-  await backgroundRoutes(app, background);
+  await backgroundRoutes(app, background, services);
   // kesherd answers the read routes of the file-backed stores when it is on (docs/KESHERD.md, "A moved route").
   const kesherdStore = () => ({ enabled: services.config.kesherd.enabled === true, target: kesherdTarget(services.config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) });
   const kesherdRead: KesherdRead = (url) => askKesherdRoute(url, paths.root, kesherdStore());
@@ -270,7 +270,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await lensRoutes(app, services);
   await importRoutes(app, { docs: docStoreFor(join(paths.root, "docs")), decks: deckStoreFor(join(paths.root, "decks")), sheets: sheetStoreFor(join(paths.root, "sheets")) }, services);
   // Share links: a chat as a read-only page at /s/<token> (never an incognito chat).
-  const shares = new ShareStore(join(paths.root, "shares.json"));
+  const shares = new ShareStore(join(paths.root, "shares.json"), kesherdStoreSource(services));
   await shareRoutes(app, shares, async (convId) => {
     const summary = library.summary(convId);
     if (!summary || summary.incognito) return undefined;
@@ -315,7 +315,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await mediaPrepRoutes(app, services);
   await imageEditRoutes(app, services);
   await bankRoutes(app, services);
-  await roomRoutes(app, (services.sceneRooms ??= new SceneRooms()));
+  await roomRoutes(app, (services.sceneRooms ??= new SceneHolder(paths.root, kesherdStoreSource(services))));
   await googleRoutes(app, services);
   await onedriveRoutes(app, services);
   await guardRoutes(app, services);

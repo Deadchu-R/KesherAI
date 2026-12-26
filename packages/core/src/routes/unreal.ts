@@ -171,7 +171,11 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
     let stopRun: AbortController | undefined;
     app.get(`${base}/play-tests`, async (_req, reply) => {
       try {
-        return { tests: await listPlans(dir()), connected: unreal.connected, headless: unreal.canPlayHeadless };
+        const d = dir();
+        // kesherd reads the kept tests when it is on (it says `tests` only); on anything else the app lists them itself.
+        const asked = await askKesherdFor(`/api/unreal/play-tests?project=${encodeURIComponent(d)}`, s);
+        const theirs = asked === undefined ? undefined : (JSON.parse(asked) as { tests?: Awaited<ReturnType<typeof listPlans>> }).tests;
+        return { tests: Array.isArray(theirs) ? theirs : await listPlans(d), connected: unreal.connected, headless: unreal.canPlayHeadless };
       } catch (err) {
         return fail(reply, err);
       }
@@ -213,7 +217,12 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
     });
     app.post<{ Body: { name?: string; kind?: string } }>(`${base}/play-tests/stub`, async (req, reply) => {
       try {
-        return { text: functionalTestStub(await loadPlan(dir(), String(req.body?.name ?? "")), req.body?.kind === "blueprint" ? "blueprint" : "cpp") };
+        const d = dir();
+        const asked = String(req.body?.name ?? "");
+        const as = req.body?.kind === "blueprint" ? "blueprint" : "cpp";
+        // kesherd writes the same text from the kept file when it is on; a missing or odd test is left to the lines below.
+        if (await sendFromKesherd((url) => askKesherdFor(url, s), `/api/unreal/play-tests/stub?project=${encodeURIComponent(d)}&name=${encodeURIComponent(asked)}&kind=${as}`, reply)) return reply;
+        return { text: functionalTestStub(await loadPlan(d, asked), as) };
       } catch (err) {
         return fail(reply, err);
       }

@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply } from "fastify";
 import type { AgentMessage, ToolSpec } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
+import { clientGone, kesherdSingle } from "../kesherd-single.js";
 
 /**
  * An Anthropic-compatible Messages API at `/v1/messages`, so apps and SDKs
@@ -116,6 +117,35 @@ export async function anthropicRoutes(app: FastifyInstance, s: KesherServices): 
     ];
     const clean = (t: string) => t.replace(/<think>[\s\S]*?<\/think>\s*/g, "");
 
+    const sseHead = { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-transform", connection: "keep-alive", "x-accel-buffering": "no" };
+    // In kesherd when it can; nothing is written before its first piece, so the call below can still make the answer.
+    if (typeof body.model === "string") {
+      const gone = clientGone(reply.raw);
+      let streaming = false;
+      const there = await kesherdSingle({
+        services: s,
+        modelId,
+        kind: "messages",
+        input: { body, id, model: body.model, stream: !!body.stream },
+        signal: body.stream ? gone : AbortSignal.any([gone, AbortSignal.timeout(30 * 60_000)]),
+        onOut: (events) => {
+          if (!streaming) {
+            streaming = true;
+            reply.hijack();
+            reply.raw.writeHead(200, sseHead);
+          }
+          if (!reply.raw.writableEnded) reply.raw.write(events);
+        },
+      });
+      if (streaming) {
+        if (!there && !reply.raw.writableEnded) reply.raw.write(`event: error\ndata: ${JSON.stringify({ type: "error", error: { type: "api_error", message: "The model's answer was cut off." } })}\n\n`);
+        if (!reply.raw.writableEnded) reply.raw.end();
+        return reply;
+      }
+      if (there?.answer) return there.answer;
+      if (gone.aborted) return reply;
+    }
+
     if (!body.stream) {
       try {
         const r = await turn({ messages, tools }, AbortSignal.timeout(30 * 60_000), () => undefined);
@@ -137,7 +167,7 @@ export async function anthropicRoutes(app: FastifyInstance, s: KesherServices): 
 
     const abort = new AbortController();
     reply.hijack();
-    reply.raw.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-cache, no-transform", connection: "keep-alive", "x-accel-buffering": "no" });
+    reply.raw.writeHead(200, sseHead);
     reply.raw.on("close", () => !reply.raw.writableFinished && abort.abort());
     const send = (event: string, data: unknown) => !reply.raw.writableEnded && reply.raw.write(`event: ${event}\ndata: ${JSON.stringify({ type: event, ...(data as object) })}\n\n`);
     send("message_start", { message: { id, type: "message", role: "assistant", model: body.model, content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: input, output_tokens: 0 } } });

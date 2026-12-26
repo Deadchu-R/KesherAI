@@ -137,14 +137,14 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
     },
     {
       name: "kesher_add_design",
-      description: "Adds a design task to KesherAI's Designs tab: a board for one screen, made by another model (default antigravity, which waits for Run) and only reviewed and published by Claude. Give the screen, what to change, and optional reference boards.",
+      description: "Adds a design task to KesherAI's Designs tab: a board for one screen, made by another model (default ghostcli) and only reviewed and published by Claude. Give the screen, what to change, and optional reference boards.",
       inputSchema: {
         type: "object",
         properties: {
           screen: { type: "string", maxLength: 120, description: "The screen, e.g. ModelMenu." },
           change: { type: "string", maxLength: 1500, description: "What to change or design." },
           refs: { type: "string", maxLength: 600, description: "Optional reference boards, comma separated." },
-          executor: { type: "string", description: "Who does it (default antigravity)." },
+          executor: { type: "string", description: "Who does it (default ghostcli)." },
         },
         required: ["screen", "change"],
         additionalProperties: false,
@@ -152,7 +152,7 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
       annotations: { readOnlyHint: false, destructiveHint: false },
       run: (args) => {
         const screen = String(args.screen ?? "").slice(0, 120);
-        return viaDesk(ask, { op: "add", title: `עיצוב: ${screen}`.slice(0, 200), goal: designTaskGoal({ screen, change: String(args.change ?? ""), refs: String(args.refs ?? "") }), executor: args.executor ?? "antigravity", kind: "design" }, (a) => (a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added."));
+        return viaDesk(ask, { op: "add", title: `עיצוב: ${screen}`.slice(0, 200), goal: designTaskGoal({ screen, change: String(args.change ?? ""), refs: String(args.refs ?? "") }), executor: args.executor ?? "ghostcli", kind: "design" }, (a) => (a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added."));
       },
     },
     {

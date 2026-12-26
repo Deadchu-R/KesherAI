@@ -140,7 +140,7 @@ export function scoreExecutors(t, stats, rooms, fo = FAILOVER_DEFAULTS, ds = {},
     const allowed = [];
     for (const ex of failoverOrder(t, fo)) {
         // Antigravity needs the owner's OK for every run: the scorer never ranks it (only "only this executor" names it).
-        const why = noAutoMoveTo(ex) ? "Antigravity needs your OK for every run, so it is never picked automatically" : failoverBlock(t, ex, rooms[ex]);
+        const why = noAutoMoveTo(ex) ? "Antigravity is only used when chosen, so it is never picked automatically" : failoverBlock(t, ex, rooms[ex]);
         if (why)
             excluded.push({ executor: ex, why });
         else

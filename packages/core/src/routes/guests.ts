@@ -1,12 +1,17 @@
-import { join } from "node:path";
+import { realpath } from "node:fs/promises";
+import { join, posix, relative, resolve, sep } from "node:path";
+import { finished } from "node:stream";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { KesherServices } from "../services.js";
-import { GUEST_ERROR, GuestInvites, GuestQuota, GuestRate, GuestWatch, googlePoll, googleStart, guestName, guestOf, guestRealPrivate, publicError, reservedGuestName, guestScope, type GuestAlert, type GuestRole } from "../guests.js";
+import { GUEST_ERROR, GuestInvites, GuestQuota, GuestRate, GuestWatch, googlePoll, googleStart, guestName, guestOf, guestRealPrivate, oneAtATime, publicError, reservedGuestName, guestScope, type GuestAlert, type GuestRole } from "../guests.js";
 import { clientAddress, guestFilesKey } from "../auth.js";
 import { pairedDeviceIdOf } from "../request-origin.js";
 import { cleanForShare } from "../shares.js";
-import { BeatLimit, roomKey, SceneRooms } from "../scene-rooms.js";
+import { SceneHolder } from "../scene-holder.js";
+import { BeatLimit, roomKey } from "../scene-rooms.js";
+import { DownloadSlots } from "../download-slots.js";
 import { guestEngineProjects, guestPathPrivate, guestProjectFolder, type GuestEngine } from "../guest-scenes.js";
+import { askKesherdFor, kesherdOr, kesherdSender, kesherdStoreSource, sendFromKesherd } from "../kesherd-port.js";
 import { collabLockRoutes } from "./collab-locks.js";
 import { sceneKeyOf, splitByLocks } from "../collab-locks.js";
 import { godotAssetOf, godotSceneOf, godotScenes } from "./godot-scene.js";
@@ -24,7 +29,7 @@ import { changeFromKesherd } from "../kesherd-settings.js";
  *   others' colours and cameras, follow them, and with "edit" select), read only: no route here writes a scene.
  */
 export async function guestRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
-  const invites = new GuestInvites(join(s.paths.root, "guest-invites.json"));
+  const invites = new GuestInvites(join(s.paths.root, "guest-invites.json"), kesherdStoreSource(s));
   const quota = (s.guestQuota ??= new GuestQuota());
   const limit = () => s.config.remote.guestDailyLimit;
   const devices = () => s.config.remote.devices;
@@ -34,6 +39,9 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
   const messageRate = new GuestRate(10, 60_000);
   const MAX_CHATS = 30;
   const MAX_WAITING = 3;
+  /** A cap's check and the action it allows run as one step (by guest for chats, by chat for messages). */
+  const newChats = oneAtATime();
+  const newMessages = oneAtATime();
   /** The scene locks (routes/collab-locks.ts); set once the routes below are made. */
   // eslint-disable-next-line prefer-const -- the routes are made later in this function and read by closures above
   let lockStore: Awaited<ReturnType<typeof collabLockRoutes>> | undefined;
@@ -75,7 +83,7 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     return free;
   };
   /** The scenes' rooms, the same ones the owner's pages beat into (routes/rooms.ts). */
-  const rooms = (s.sceneRooms ??= new SceneRooms());
+  const rooms = (s.sceneRooms ??= new SceneHolder(s.paths.root, kesherdStoreSource(s)));
 
   // ---- The owner's (a guest key cannot reach these: auth.ts sends it only to /api/guest/*). ----
 
@@ -120,8 +128,8 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     const d = devices().find((x) => x.id === req.params.guest);
     if (!d || guestOf(d.scope)?.projectId !== req.params.id) return reply.code(404).send({ error: "No such guest." });
     await s.deviceKeys?.remove(d.id);
-    rooms.kick(d.id);
-    await lockStore?.releaseHolder(d.id);
+    await rooms.kick(d.id);
+    await lockStore?.releaseAll(d.id);
     return { ok: true };
   });
 
@@ -131,8 +139,8 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     if (!d || guestOf(d.scope)?.projectId !== req.params.id) return reply.code(404).send({ error: "No such guest." });
     if (d.email && !s.config.remote.guestBanned.includes(d.email)) s.config.remote.guestBanned.push(d.email);
     await s.deviceKeys?.remove(d.id);
-    rooms.kick(d.id);
-    await lockStore?.releaseHolder(d.id);
+    await rooms.kick(d.id);
+    await lockStore?.releaseAll(d.id);
     await s.saveConfig();
     return { ok: true, banned: d.email ?? null };
   });
@@ -254,16 +262,18 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     const g = guestBehind(req);
     if (!g) return refuse(reply);
     if (g.role !== "edit") return reply.code(403).send({ error: "You can read this project, not write in it." });
-    if (s.library.listConversations(g.projectId).filter((c) => c.guestId === g.id).length >= MAX_CHATS) return reply.code(429).send({ error: "That is the most chats one guest can have here." });
-    if (!chatRate.allow(g.id)) return reply.code(429).send({ error: "Too many new chats. Wait a minute." });
-    try {
-      // In the project's folder when it has one: the guest's chat may read its files (read only, guests.ts).
-      const folder = s.library.getProject(g.projectId)?.workspace;
-      const c = await s.conversations.create({ kind: "chat", projectId: g.projectId, source: "guest", guestId: g.id, incognito: true, title: `${g.name.replace(/ \(guest\)$/, "")}: new chat`, ...(folder ? { workspace: folder } : {}) });
-      return { id: c.id };
-    } catch (err) {
-      return reply.code(400).send({ error: publicError((err as Error).message) });
-    }
+    return newChats(g.id, async () => {
+      if (s.library.listConversations(g.projectId).filter((c) => c.guestId === g.id).length >= MAX_CHATS) return reply.code(429).send({ error: "That is the most chats one guest can have here." });
+      if (!chatRate.allow(g.id)) return reply.code(429).send({ error: "Too many new chats. Wait a minute." });
+      try {
+        // In the project's folder when it has one: the guest's chat may read its files (read only, guests.ts).
+        const folder = s.library.getProject(g.projectId)?.workspace;
+        const c = await s.conversations.create({ kind: "chat", projectId: g.projectId, source: "guest", guestId: g.id, incognito: true, title: `${g.name.replace(/ \(guest\)$/, "")}: new chat`, ...(folder ? { workspace: folder } : {}) });
+        return { id: c.id };
+      } catch (err) {
+        return reply.code(400).send({ error: publicError((err as Error).message) });
+      }
+    });
   });
 
   /** A message in one of the guest's own chats (edit only), counted against the daily allowance. */
@@ -276,16 +286,18 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     const text = String(req.body?.text ?? "").trim().slice(0, 20_000);
     if (!text) return reply.code(400).send({ error: "Empty message" });
     if (!messageRate.allow(g.id)) return reply.code(429).send({ error: "Too many messages. Wait a minute." });
-    const opened = await s.conversations.open(c.id);
-    if ((opened?.session.queued.length ?? 0) >= MAX_WAITING) return reply.code(429).send({ error: "Wait for the answers to your earlier messages." });
-    const left = quota.take(g.id, limit());
-    if (left < 0) return reply.code(429).send({ error: `That is today's ${limit()} answers. More tomorrow.` });
-    try {
-      await s.conversations.send(c.id, text);
-      return { ok: true, left };
-    } catch (err) {
-      return reply.code(409).send({ error: publicError((err as Error).message) });
-    }
+    return newMessages(c.id, async () => {
+      const opened = await s.conversations.open(c.id);
+      if ((opened?.session.queued.length ?? 0) >= MAX_WAITING) return reply.code(429).send({ error: "Wait for the answers to your earlier messages." });
+      const left = quota.take(g.id, limit());
+      if (left < 0) return reply.code(429).send({ error: `That is today's ${limit()} answers. More tomorrow.` });
+      try {
+        await s.conversations.send(c.id, text);
+        return { ok: true, left };
+      } catch (err) {
+        return reply.code(409).send({ error: publicError((err as Error).message) });
+      }
+    });
   });
 
   // ---- A scene together (RESEARCH_LOG "A scene together, for guests through share links"). The guest names an engine
@@ -303,20 +315,54 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     const status = (e as { statusCode?: number }).statusCode;
     return reply.code(status ?? 500).send({ error: status ? publicError((e as Error).message) : GUEST_ERROR });
   };
+  /** Each value is read once: one given twice is refused. */
+  const once = (...values: unknown[]) => {
+    if (values.some(Array.isArray)) throw Object.assign(new Error("Say each thing once."), { statusCode: 400 });
+  };
+  const sendKesherd = kesherdSender(s);
+  /** Files passed on from kesherd at once, leaving it room for the rest of the app; the app reads the others itself. */
+  const passing = new DownloadSlots(4, 8);
+  /** {@link sendKesherd} in one of those, held until the answer has gone out; false when the route must answer itself. */
+  const passKesherd = async (who: string, url: string, reply: FastifyReply): Promise<boolean> => {
+    const done = passing.take(who);
+    if (!done) return false;
+    let sent = false;
+    try {
+      sent = await sendKesherd(url, reply);
+    } finally {
+      if (!sent || reply.raw.destroyed) done();
+      else finished(reply.raw, done);
+    }
+    return sent;
+  };
+  /** kesherd's guest reader (port/guest_scenes.rs), with the folder and the name as they were checked here. */
+  const theirs = (engine: GuestEngine, what: "scene" | "asset", dir: string, file: string) =>
+    `/store/guest/${engine}/${what}?${new URLSearchParams({ project: dir, [what === "scene" ? "scene" : "path"]: file.replace(/^res:\/\//, "") })}`;
+  /** A project's scenes, by kesherd's walk when it gives them. */
+  const listed = async (engine: GuestEngine, dir: string): Promise<string[]> => {
+    const answer = await askKesherdFor(`/api/${engine}/scenes?${new URLSearchParams({ project: dir })}`, s);
+    if (answer !== undefined) return (JSON.parse(answer) as { scenes: string[] }).scenes;
+    return (engine === "godot" ? godotScenes(dir) : unityScenes(dir)).catch(() => []);
+  };
   /**
    * The guest's scene, checked: a known engine, a scene of its kind that is not private, and the engine project's real
    * folder inside the shared folder. Throws with a statusCode (403 for anything outside).
    */
   const sceneOf = async (g: { projectId: string }, q: { engine?: unknown; project?: unknown; scene?: unknown }) => {
+    once(q.engine, q.project, q.scene);
     const engine = engineOf(q.engine);
-    const scene = String(q.scene ?? "");
-    if (!engine || !SCENE[engine].test(scene)) throw Object.assign(new Error("Say which engine and which scene."), { statusCode: 400 });
-    if (guestPathPrivate(scene)) throw Object.assign(new Error("That is not inside the shared project."), { statusCode: 403 });
+    const asked = String(q.scene ?? "");
+    if (!engine || !SCENE[engine].test(asked)) throw Object.assign(new Error("Say which engine and which scene."), { statusCode: 400 });
+    if (guestPathPrivate(asked)) throw Object.assign(new Error("That is not inside the shared project."), { statusCode: 403 });
     const workspace = s.library.getProject(g.projectId)?.workspace;
     if (!workspace) throw Object.assign(new Error("This project has no folder to share scenes from."), { statusCode: 404 });
     const dir = await guestProjectFolder(workspace, q.project);
+    // One spelling of the project and the scene, as the Scenes list writes them: the room and the lock keys come from it.
+    const project = relative(await realpath(resolve(workspace)), dir).split(sep).join("/") || ".";
+    const path = posix.normalize(asked.replace(/^res:\/\//i, "").replace(/\\/g, "/")).replace(/^\/+/, "");
+    const scene = engine === "godot" ? `res://${path}` : path;
     if (await guestRealPrivate(dir, scene.replace(/^res:\/\//, ""))) throw Object.assign(new Error("That is not inside the shared project."), { statusCode: 403 });
-    return { engine, scene, dir, room: await roomKey(`${engine}|${dir}|${scene}`) };
+    return { engine, scene, dir, project, room: await roomKey(`${engine}|${dir}|${scene}`) };
   };
 
   /** The engine scenes in the project's folder, which of them the owner has open now, and the 3D editor to open them. */
@@ -327,15 +373,17 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     const page = s.plugins.ui().pages.find((p) => p.pluginId === "model-editor" && p.id === "editor");
     const editor = page ? { pluginId: page.pluginId, file: page.file, title: page.title, uses: page.uses, filesKey: guestFilesKey(g.id) } : null;
     if (!workspace) return { scenes: [], editor };
-    const scenes: Array<{ engine: GuestEngine; project: string; scene: string; open: boolean }> = [];
+    const found: Array<{ engine: GuestEngine; project: string; scene: string; room: string }> = [];
     for (const p of await guestEngineProjects(workspace)) {
       const dir = await guestProjectFolder(workspace, p.project).catch(() => undefined);
       if (!dir) continue;
-      for (const scene of await (p.engine === "godot" ? godotScenes(dir) : unityScenes(dir)).catch(() => [] as string[])) {
-        if (scenes.length >= 300 || guestPathPrivate(scene) || scene.includes("|")) continue;
-        scenes.push({ engine: p.engine, project: p.project, scene, open: rooms.open(await roomKey(`${p.engine}|${dir}|${scene}`)) });
+      for (const scene of await listed(p.engine, dir)) {
+        if (found.length >= 300 || guestPathPrivate(scene) || scene.includes("|")) continue;
+        found.push({ engine: p.engine, project: p.project, scene, room: await roomKey(`${p.engine}|${dir}|${scene}`) });
       }
     }
+    const open = await rooms.open(found.map((f) => f.room));
+    const scenes = found.map(({ room: _, ...f }, i) => ({ ...f, open: open[i] === true }));
     // The open ones first: where the owner is now.
     return { scenes: scenes.sort((a, b) => Number(b.open) - Number(a.open)), editor };
   });
@@ -346,7 +394,9 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     if (!g) return refuse(reply);
     try {
       const sc = await sceneOf(g, req.query);
-      return sc.engine === "godot" ? await godotSceneOf(sc.dir, sc.scene) : await unitySceneOf(sc.dir, sc.scene);
+      const ask = (url: string) => askKesherdFor(url, s, undefined, undefined, 30_000);
+      const own = (): Promise<unknown> => (sc.engine === "godot" ? godotSceneOf(sc.dir, sc.scene) : unitySceneOf(sc.dir, sc.scene));
+      return await kesherdOr(sendFromKesherd(ask, theirs(sc.engine, "scene", sc.dir, sc.scene), reply), reply, own);
     } catch (e) {
       return failed(reply, e);
     }
@@ -358,12 +408,15 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     if (!g) return refuse(reply);
     try {
       const sc = await sceneOf(g, req.query);
-      if (guestPathPrivate(req.query.path) || (await guestRealPrivate(sc.dir, String(req.query.path ?? "").replace(/^res:\/\//, "")))) return reply.code(403).send({ error: "That is not inside the shared project." });
+      once(req.query.path);
+      const path = String(req.query.path ?? "");
+      if (guestPathPrivate(path) || (await guestRealPrivate(sc.dir, path.replace(/^res:\/\//, "")))) return reply.code(403).send({ error: "That is not inside the shared project." });
+      if (await passKesherd(g.id, theirs(sc.engine, "asset", sc.dir, path), reply)) return reply;
       if (sc.engine === "godot") {
-        const a = await godotAssetOf(sc.dir, req.query.path);
+        const a = await godotAssetOf(sc.dir, path);
         return reply.type(a.type).header("content-disposition", "attachment").send(a.bytes);
       }
-      const bytes = await unityAssetOf(sc.dir, req.query.path);
+      const bytes = await unityAssetOf(sc.dir, path);
       return reply.type("application/octet-stream").header("content-disposition", "attachment").send(bytes);
     } catch (e) {
       return failed(reply, e);
@@ -382,8 +435,8 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
       const who = g.name.replace(/ \(guest\)$/, "");
       // Editors obey locks: an object (or a scene) someone else holds cannot be selected from here.
       const asked = Array.isArray(req.body?.selection) ? req.body.selection.filter((x): x is string => typeof x === "string").slice(0, 50) : [];
-      const { allowed, refused } = lockStore && asked.length ? splitByLocks(lockStore.book(g.projectId), sceneKeyOf(String(req.body?.project ?? ""), sc.scene), asked, g.id) : { allowed: asked, refused: [] };
-      const r = rooms.beat(sc.room, `${g.id}:${tab}`, who, { ...(req.body ?? {}), selection: allowed }, Date.now(), g.role);
+      const { allowed, refused } = lockStore && asked.length ? splitByLocks(await lockStore.book(g.projectId), sceneKeyOf(sc.project, sc.scene), asked, g.id) : { allowed: asked, refused: [] };
+      const r = await rooms.beat({ room: sc.room, member: `${g.id}:${tab}`, name: who, data: { camera: req.body?.camera, selection: allowed }, guest: g.role });
       if ("error" in r) return reply.code(409).send(r);
       if (r.joined && Date.now() - (entered.get(g.id) ?? -Infinity) > 600_000) {
         entered.set(g.id, Date.now());
@@ -391,7 +444,7 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
         void s.notifier.send({ title: "KesherAI: a guest", body: `${who} opened the scene ${sc.scene.split("/").pop()} in "${project}" with you (${g.role === "edit" ? "can select" : "watching"}).`, tags: ["busts_in_silhouette"] }).catch(() => undefined);
       }
       // Guests see who is dragging what (the chips) too; they never write.
-      return { others: r.others, drags: rooms.edits.locks(sc.room), ...(refused.length ? { refused } : {}) };
+      return { others: r.others, drags: r.drags, ...(refused.length ? { refused } : {}) };
     } catch (e) {
       return failed(reply, e);
     }
@@ -402,7 +455,7 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     const g = guestBehind(req);
     if (!g) return refuse(reply);
     const sc = await sceneOf(g, req.body ?? {}).catch(() => undefined);
-    if (sc) rooms.leave(sc.room, `${g.id}:${String(req.body?.tab ?? "").replace(/[^\w-]/g, "").slice(0, 40)}`);
+    if (sc) await rooms.leave(sc.room, `${g.id}:${String(req.body?.tab ?? "").replace(/[^\w-]/g, "").slice(0, 40)}`);
     return { ok: true };
   });
 

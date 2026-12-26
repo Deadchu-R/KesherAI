@@ -480,6 +480,82 @@
      "waitMs": 500
     }
    ]
+  },
+  {
+   "route": "#/settings/notifications",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 2000,
+    "phone": 3000
+   },
+   "steps": [
+    {
+     "wait": ".notify-min"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "id": "NotifSectionOnPill",
+   "title": "הגדרות › התראות: טלפון מחובר, תגית \"מופעל\" בכותרת (רק במסכים רחבים)",
+   "titleEn": "Settings › Notifications: a connected phone, an \"On\" pill in the heading (wide screens only)",
+   "mocks": [
+    {
+     "url": "**/api/phone-push/phones",
+     "method": "GET",
+     "json": {
+      "phones": [
+       {
+        "id": "p1",
+        "name": "Pixel 9",
+        "connected": true,
+        "push": true,
+        "at": {
+         "$ago": "3m"
+        },
+        "plugin": true,
+        "permission": true,
+        "live": true,
+        "error": null
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "route": "#/settings/notifications",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 2000,
+    "phone": 3000
+   },
+   "steps": [
+    {
+     "wait": ".notify-min"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "id": "NotifSectionNoPill",
+   "title": "הגדרות › התראות: בלי טלפון מחובר, בלי תגית מצב בכותרת",
+   "titleEn": "Settings › Notifications: no phone connected, no status pill in the heading",
+   "mocks": [
+    {
+     "url": "**/api/phone-push/phones",
+     "method": "GET",
+     "json": {
+      "phones": []
+     }
+    }
+   ]
   }
  ]
 }

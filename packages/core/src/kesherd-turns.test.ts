@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createServer as tcp } from "node:net";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { AgentSession, type AgentTool } from "@kesher/agent";
@@ -19,7 +19,7 @@ const KEY = "engine-key";
 type Answer = { text?: string; calls?: Array<{ name: string; args: unknown; id?: string }>; fail?: string; delayMs?: number; slow?: number };
 
 /** A stand-in for llama-server: the scripted answers in order, each request's body kept. */
-async function engine(answers: Answer[]): Promise<{ port: number; bodies: unknown[]; byApp: boolean[]; close(): void }> {
+async function engine(answers: Answer[], host = "127.0.0.1"): Promise<{ port: number; bodies: unknown[]; byApp: boolean[]; close(): void }> {
   const bodies: unknown[] = [];
   // Node names itself in every request; kesherd does not.
   const byApp: boolean[] = [];
@@ -43,7 +43,7 @@ async function engine(answers: Answer[]): Promise<{ port: number; bodies: unknow
       res.end("data: [DONE]\n\n");
     });
   });
-  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  await new Promise<void>((done) => server.listen(0, host, done));
   return { port: (server.address() as { port: number }).port, bodies, byApp, close: () => void server.close() };
 }
 
@@ -75,19 +75,20 @@ interface Ran {
 }
 
 /** One message to a session with a read tool and a write tool; the first write is allowed, the second refused. */
-async function converse(kesherd: string | undefined, decisions: Array<"allow" | "deny" | "stop">, more: { script?: Answer[]; short?: boolean; model?: string; offers?: string[]; slowMs?: number; server?: boolean; cloud?: { app: string; incognito?: boolean }; secret?: string; here?: boolean; refused?: boolean; anthropic?: boolean } = {}): Promise<Ran> {
-  const model = await (more.anthropic ? claude : engine)(more.script ?? SCRIPT);
+async function converse(kesherd: string | undefined, decisions: Array<"allow" | "deny" | "stop">, more: { script?: Answer[]; short?: boolean; model?: string; offers?: string[]; slowMs?: number; server?: boolean; home?: { app: string; ip: string }; cloud?: { app: string; incognito?: boolean }; secret?: string; here?: boolean; refused?: boolean; anthropic?: boolean } = {}): Promise<Ran> {
+  const model = await (more.anthropic ? claude : engine)(more.script ?? SCRIPT, more.home?.ip);
   const registry = new ProviderRegistry();
   registry.registerFactory(openAICompatibleFactory);
   registry.registerFactory(anthropicFactory);
   // Another local model server (as the LM Studio and Ollama presets are saved), or KesherAI's own llama.cpp.
   // Or a cloud service that may train (the privacy guard applies), played by a server here.
-  const provider = more.anthropic ? "anthropic" : more.cloud ? "mistral" : more.server ? "lmstudio" : "llamacpp";
-  const baseUrl = `http://${more.server ? "localhost" : "127.0.0.1"}:${model.port}/v1`;
+  const provider = more.anthropic ? "anthropic" : more.cloud ? "mistral" : more.home ? "lan" : more.server ? "lmstudio" : "llamacpp";
+  const baseUrl = `http://${more.home?.ip ?? (more.server ? "localhost" : "127.0.0.1")}:${model.port}/v1`;
   const type = more.anthropic ? "anthropic" : "openai-compatible";
-  registry.add({ id: provider, type, apiKey: KEY, baseUrl, ...(more.cloud ? { location: "cloud" as const } : more.server ? { location: "server" as const } : { location: "local" as const, options: { llamaCpp: { slots: () => 1 } } }) });
+  registry.add({ id: provider, type, apiKey: KEY, baseUrl, ...(more.cloud ? { location: "cloud" as const } : more.server || more.home ? { location: "server" as const } : { location: "local" as const, options: { llamaCpp: { slots: () => 1 } } }) });
   // Where kesherd reads the connection's address.
   if (more.cloud) await writeFile(join(more.cloud.app, "config.json"), JSON.stringify({ providers: [{ id: provider, type, baseUrl }] }));
+  if (more.home) await writeFile(join(more.home.app, "config.json"), JSON.stringify({ providers: [{ id: provider, type, baseUrl }] }));
   const gate: string[] = [];
   registry.setGate({ before: async () => void gate.push("before"), after: () => void gate.push("after") });
   const modelId = `${provider}/${more.model ?? "m"}`;
@@ -142,7 +143,7 @@ async function converse(kesherd: string | undefined, decisions: Array<"allow" | 
   return { events: plain(session.events) as unknown[], messages: plain(session.messages) as unknown[], bodies: plain(model.bodies) as unknown[], byApp: model.byApp, gate, ran, asked };
 }
 
-test("a turn in kesherd is only for a model server on this computer", () => {
+test("a turn in kesherd is only for a model server on this computer or the home network, or a cloud one", () => {
   const registry = new ProviderRegistry();
   registry.registerFactory(openAICompatibleFactory);
   registry.add({ id: "llamacpp", type: "openai-compatible", location: "local", baseUrl: "http://127.0.0.1:8080/v1", options: { llamaCpp: true } });
@@ -156,7 +157,13 @@ test("a turn in kesherd is only for a model server on this computer", () => {
   registry.add({ id: "far", type: "openai-compatible", location: "cloud", baseUrl: "http://127.0.0.1:4000/v1" });
   assert.ok(at("ollama/m"));
   assert.equal(at("far/m"), undefined);
-  assert.equal(at("lan/m"), undefined);
+  assert.ok(at("lan/m"));
+  for (const [id, baseUrl] of [["name", "http://nas.local:8080/v1"], ["vpn", "http://100.64.0.1:8080/v1"], ["tls", "https://192.168.1.4/v1"], ["public", "http://8.8.8.8/v1"]] as const) {
+    registry.add({ id, type: "openai-compatible", location: "local", baseUrl });
+    assert.equal(at(`${id}/m`), undefined, id);
+  }
+  registry.add({ id: "far-lan", type: "openai-compatible", location: "cloud", baseUrl: "http://192.168.1.4:8080/v1" });
+  assert.equal(at("far-lan/m"), undefined);
   assert.equal(at("nothing/m"), undefined);
 });
 
@@ -390,6 +397,26 @@ test("a chat turn of another local model server run by kesherd equals the app's 
   const there = await converse(url, ["allow", "deny"], { server: true });
   assert.deepEqual(there.ran, own.ran);
   assert.deepEqual(there.asked, own.asked);
+  assert.deepEqual(there.events, own.events);
+  assert.deepEqual(there.messages, own.messages);
+  assert.deepEqual(there.bodies, own.bodies);
+});
+
+// Needs an address of a home network on this computer.
+const HOME_IP = Object.values(networkInterfaces())
+  .flatMap((list) => list ?? [])
+  .find((a) => a.family === "IPv4" && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address))?.address;
+
+test("a chat turn of a model server on the home network run by kesherd equals the app's own", { skip: !process.env.KESHERD_BIN || !HOME_IP }, async (t) => {
+  const app = await mkdtemp(join(tmpdir(), "kesher-turns-"));
+  await mkdir(join(app, "kesherd"));
+  t.after(() => rm(app, { recursive: true, force: true }));
+  const { url } = await kesherd(t, ["--data-dir", join(app, "kesherd")]);
+  const home = { app, ip: HOME_IP! };
+  const own = await converse(undefined, ["allow", "deny"], { home });
+  const there = await converse(url, ["allow", "deny"], { home });
+  assert.deepEqual(there.asked, own.asked);
+  assert.deepEqual(there.ran, own.ran);
   assert.deepEqual(there.events, own.events);
   assert.deepEqual(there.messages, own.messages);
   assert.deepEqual(there.bodies, own.bodies);

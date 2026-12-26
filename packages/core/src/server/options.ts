@@ -33,6 +33,11 @@ export interface KesherServerOptions {
   /** Installed copies: update from GitHub releases (the desktop app passes its version and how to run an installer). */
   updates?: PackagedUpdates;
   /**
+   * The folder the {@link Updater} works on: version, git and `scripts/update.mjs` (default: the repository this server
+   * runs from). Tests give a temporary folder, so an update never pulls or builds the developer's own checkout.
+   */
+  updateRoot?: string;
+  /**
    * "Update in parts" (parts-update.ts), given by the desktop shell: the public keys built into it, its version, the
    * parts it started this server with, and how to restart only the server process.
    */

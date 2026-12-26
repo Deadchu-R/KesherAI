@@ -260,7 +260,7 @@ test("chats: kesherd's files are the ones the app writes", { skip: !process.env.
   let local = 0;
   const client = kesherdChats(theirs, () => ({ enabled: true, target: { url: `http://127.0.0.1:${port}`, token: TOKEN } }));
   const counted = (answer: Awaited<ReturnType<ChatOwnerClient["save"]>>) => (answer === "local" ? local++ : written++, answer);
-  const owner: ChatOwnerClient = { save: async (...a) => counted(await client.save(...a)), remove: async (...a) => counted(await client.remove(...a)), summaries: (files) => client.summaries(files), holds: () => client.holds() };
+  const owner: ChatOwnerClient = { save: async (...a) => counted(await client.save(...a)), remove: async (...a) => counted(await client.remove(...a)), patch: (...a) => client.patch(...a), summaries: (files) => client.summaries(files), holds: () => client.holds() };
   const libraries = [new Library(join(theirs, "library"), () => sync, owner), new Library(join(ours, "library"), () => ourSync)];
   for (const l of libraries) await l.load();
 
@@ -283,6 +283,18 @@ test("chats: kesherd's files are the ones the app writes", { skip: !process.env.
   assert.deepEqual(await readdir(join(sync, "KesherAI", "conversations")), ["big.json"]);
   assert.deepEqual([written, local], [4, 0], "kesherd did every write");
 
+  // A patch of a closed chat writes what the app writes when it sets the same members and saves.
+  const changes = { title: `שם " \\ }] חדש`, projectId: "p", web: { only: ["docs.example.org"] }, bar: undefined, toolsOff: ["mcp:x"], thinking: "high", debate: undefined, runOn: "here", test: true, pinned: true, archived: true };
+  const patched = await libraries[0]!.patchConversation("remote", changes);
+  assert.ok(patched, "kesherd did the patch");
+  assert.equal(JSON.stringify(patched), JSON.stringify(libraries[0]!.summary("remote")));
+  await libraries[1]!.saveConversation({ ...(await libraries[1]!.getConversation("remote"))!, ...(changes as Partial<Conversation>) });
+  assert.deepEqual(await text(at(join(theirs, "library"), "remote")), await text(at(join(ours, "library"), "remote")), "patched");
+  assert.deepEqual(await text(at(join(sync, "KesherAI"), "remote")), await text(at(join(ourSync, "KesherAI"), "remote")), "patched, in the sync folder");
+  assert.equal(await libraries[0]!.patchConversation("remote", { title: "cut \ud83d" }), undefined, "left to the app");
+  assert.equal(await libraries[0]!.patchConversation("none", { title: "x" }), undefined);
+  assert.equal(await libraries[1]!.patchConversation("remote", { title: "x" }), undefined, "the app is the writer");
+
   // The list kesherd holds is the app's, byte for byte, after each kind of write.
   const library = libraries[0]!;
   let used = 0;
@@ -298,10 +310,36 @@ test("chats: kesherd's files are the ones the app writes", { skip: !process.env.
   await same("save");
   for (const id of ["t-b", "t"]) await library.applyRemote("conversations", chat(id));
   await same("equal times");
+  // A file put there by hand is listed at once, by both.
+  await writeFile(join(theirs, "library", "conversations", "by-hand.json"), JSON.stringify(chat("by-hand")));
+  await same("added by hand");
+  assert.ok((await library.conversationList()).some((c) => c.id === "by-hand"));
   const pick = (chats: { id: string }[]) => chats.map((c) => c.id);
   assert.deepEqual(await library.chatsToRemove(pick), pick(library.listConversations()));
   await library.deleteConversation("big");
   await same("delete");
   assert.ok(!(await library.conversationList()).some((c) => c.id === "big"));
   assert.ok(used >= 8, `kesherd's answer was the one given (${used})`);
+});
+
+test("chats: a chat file added by hand is listed at once, a deleted one put back too", async (t) => {
+  const dir = await folder(t);
+  const library = new Library(join(dir, "library"), () => undefined);
+  await library.load();
+  await library.saveConversation(chat("a"));
+  const at = (name: string) => join(dir, "library", "conversations", `${name}.json`);
+  await writeFile(at("b"), JSON.stringify(chat("b")));
+  // Not chats: a copy under another name, and half a file (read again once it is whole).
+  await writeFile(at("a-copy"), JSON.stringify(chat("a")));
+  await writeFile(at("half"), '{"id":"half"');
+  const ids = async () => (await library.conversationList()).map((c) => c.id).sort();
+  assert.deepEqual(await ids(), ["a", "b"]);
+  assert.equal((await library.getConversation("b"))?.id, "b");
+  await new Promise((r) => setTimeout(r, 20));
+  await writeFile(at("half"), JSON.stringify(chat("half")));
+  assert.deepEqual(await ids(), ["a", "b", "half"]);
+  await library.deleteConversation("b");
+  assert.deepEqual(await ids(), ["a", "half"]);
+  await writeFile(at("b"), JSON.stringify(chat("b")));
+  assert.deepEqual(await ids(), ["a", "b", "half"]);
 });

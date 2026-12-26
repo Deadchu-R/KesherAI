@@ -141,3 +141,10 @@ test("kesher_task since and updatedAt: Nothing changed, or only the newer steps;
   assert.equal((await tool(tools, "kesher_tasks").run({ fields: ["id", "updatedAt"] }, signal))[0]!.text, "id | updatedAt\nr-1 | 1970-01-01T00:00:05.000Z");
   await assert.rejects(() => tool(tools, "kesher_task").run({ taskId: "r-1", since: "later" }, signal), /Bad since/);
 });
+
+test("local connector tools: a design task goes to GhostCLI unless another executor is named", async () => {
+  const { tools, asked } = fake(() => ({ ok: true }));
+  await tool(tools, "kesher_add_design").run({ screen: "Menu", change: "bigger" }, signal);
+  await tool(tools, "kesher_add_design").run({ screen: "Menu", change: "bigger", executor: "antigravity" }, signal);
+  assert.deepEqual(asked.map((q) => q.executor), ["ghostcli", "antigravity"]);
+});

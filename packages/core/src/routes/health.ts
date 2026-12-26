@@ -301,9 +301,13 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   // kesherd (docs/KESHERD.md): one line on the health page; only probed when `kesherd.enabled` is on. The desktop app
   // starts its own kesherd when asked with the setting on (s.kesherd) and stops it once the setting is off. The answer
   // never carries the token (only the line, the version and who started it).
-  const kesherdNow = () => {
+  const kesherdNow = async () => {
     const enabled = s.config.kesherd.enabled === true;
-    if (!enabled) s.kesherd?.stop?.();
+    if (!enabled) {
+      // The chats kesherd holds (`kesherd.sessions`) come back to the app before it stops.
+      await s.conversations.endHosting();
+      s.kesherd?.stop?.();
+    }
     return probeKesherd({ enabled, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) });
   };
   app.get("/api/kesherd", async () => kesherdNow());

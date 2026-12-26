@@ -9,14 +9,11 @@ import { PersonaChip, type Persona } from "./Personas";
 import { WebToggle } from "./WebToggle";
 import { Select } from "./ui/Select";
 
-/**
- * The "⋯" group. Its chips stay mounted while closed (hidden by CSS), so the gamepad and a notification can
- * still start the microphone, and a recording one stays in sight.
- */
+/** The "⋯" group: the less used chips. They stay mounted while closed (hidden by CSS). */
 function More({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
-  const label = getLocale() === "he" ? "עוד: חיפוש ברשת, מיקרופון, דמות, מודל ואישורים" : "More: web search, microphone, persona, model and approvals";
+  const label = getLocale() === "he" ? "עוד: חיפוש ברשת, דמות ועוד" : "More: web search, persona and more";
   useEffect(() => {
     if (!open) return;
     const close = (e: Event) => {
@@ -46,7 +43,7 @@ function More({ children }: { children: ReactNode }) {
 /**
  * The row under every chat box (start screen, chat, code start), one
  * component so a new button shows everywhere at once: + (attachments and
- * tools), web search, microphone, persona, model, approvals mode, and send.
+ * tools), model, Fast, "⋯" (web search, persona, approvals mode), microphone, and send.
  * Each part shows only when its props are given; `extra` adds page-only
  * chips (Unity, voice mode), `send` replaces the send button (stop/queue).
  */
@@ -77,14 +74,19 @@ export function ComposerBar(p: {
     <div className="box-bar">
       {/* The approvals mode is in one place: a chip in code chats (always in sight), the + menu in plain chats. */}
       <AddMenu {...p.attach} onInsert={p.onInsert} web={p.web} onWeb={p.onWeb} {...(p.mode && p.modeInMenu ? { mode: p.mode.value, onMode: p.mode.onChange } : {})} />
-      {/* The chat on a wide screen folds these into "⋯" (board DesktopRedesignChat); elsewhere they are in the row. */}
+      {/* A chat answered by an outside agent (Antigravity) keeps it: it is not a model to switch. */}
+      {p.model && (p.model.value.startsWith("agent/") ? <AgentChip modelId={p.model.value} {...(p.attach.convId ? { convId: p.attach.convId } : {})} /> : <ModelMenu models={p.model.models} value={p.model.value} onChange={p.model.onChange} {...(p.model.thinking ? { thinking: p.model.thinking } : {})} {...(p.model.auto ? { auto: p.model.auto } : {})} {...(p.model.gate ? { gate: p.model.gate } : {})} {...(p.model.debate ? { debate: p.model.debate } : {})} {...(p.model.runOn ? { runOn: p.model.runOn } : {})} />)}
+      {/* A toggle, so it is on the bar and never in a menu (Roee, 26.12). */}
+      {p.model?.gate && !p.model.value.startsWith("agent/") && (
+        <button type="button" className={`model-chip fast-chip${p.model.gate.on ? " on" : ""}`} aria-pressed={p.model.gate.on} onClick={() => p.model!.gate!.onChange(!p.model!.gate!.on)} title={getLocale() === "he" ? "מהיר: מודל קטן על המעבד מנתב את ההודעה" : "Fast: a small model on the processor routes the message"}>
+          ⚡ {getLocale() === "he" ? "מהיר" : "Fast"}
+        </button>
+      )}
+      {/* A wide screen folds these into "⋯" (board DesktopRedesignChat); elsewhere they are in the row. */}
       <More>
       <WebToggle on={p.web} onChange={p.onWeb} />
       {p.extra}
-      {p.onDictate && <Mic onText={p.onDictate} {...(p.labels ? { label: getLocale() === "he" ? "הכתבה" : "Dictate" } : {})} />}
       {p.persona && <PersonaChip value={p.persona.value} onChange={p.persona.onChange} />}
-      {/* A chat answered by an outside agent (Antigravity) keeps it: it is not a model to switch. */}
-      {p.model && (p.model.value.startsWith("agent/") ? <AgentChip modelId={p.model.value} {...(p.attach.convId ? { convId: p.attach.convId } : {})} /> : <ModelMenu models={p.model.models} value={p.model.value} onChange={p.model.onChange} {...(p.model.thinking ? { thinking: p.model.thinking } : {})} {...(p.model.auto ? { auto: p.model.auto } : {})} {...(p.model.gate ? { gate: p.model.gate } : {})} {...(p.model.debate ? { debate: p.model.debate } : {})} {...(p.model.runOn ? { runOn: p.model.runOn } : {})} />)}
       {p.after}
       {p.mode && !p.modeInMenu && (
         <Select className="model-chip" value={p.mode.value} onChange={(e) => p.mode!.onChange(e.target.value as PermissionMode)} aria-label={t("mode")}>
@@ -96,6 +98,8 @@ export function ComposerBar(p: {
       )}
       </More>
       <span className="grow" />
+      {/* Outside "⋯": always mounted and in sight, so the gamepad and a notification can start it. */}
+      {p.onDictate && <Mic onText={p.onDictate} {...(p.labels ? { label: getLocale() === "he" ? "הכתבה" : "Dictate" } : {})} />}
       {p.send ?? <button type="submit" className="primary send" disabled={!p.canSend} aria-label={t("send")}>↑</button>}
     </div>
   );

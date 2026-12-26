@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { startVisiblePoll } from "./visible-poll";
 import { Diff } from "./chat/Diff";
 import type { AgentEvent } from "@kesher/shared";
 import { explainCommand, parseScenePreview } from "@kesher/shared";
@@ -183,8 +184,7 @@ export function ToolClock({ call, result }: { call: Ev<"tool_call">; result?: Ev
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (result) return;
-    const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(tick);
+    return startVisiblePoll(() => setNow(Date.now()), 1000);
   }, [result]);
   const ms = callDuration(call, result, now);
   return ms === undefined ? null : <bdi className="tool-time muted small" dir="ltr">{formatDuration(ms)}</bdi>;

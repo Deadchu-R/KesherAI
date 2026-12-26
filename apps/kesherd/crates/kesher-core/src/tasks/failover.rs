@@ -15,7 +15,7 @@ pub const MAX_QUOTA_MOVES: u32 = 3;
 /// Default hours an Antigravity task waits for the Run tap before it moves.
 pub const STALE_RUN_DEFAULT_HOURS: f64 = 12.0;
 /// The note of a waiting task when only Antigravity is left.
-pub const NO_AUTO_ANTIGRAVITY: &str = "Waits: Antigravity needs your OK for every run, so nothing moves there by itself; it goes to another executor when one has room, or ask the lead chat.";
+pub const NO_AUTO_ANTIGRAVITY: &str = "Waits: nothing moves to Antigravity by itself; it goes to another executor when one has room, or ask the lead chat.";
 
 /// Who may take code tasks, in the default order.
 pub const CODE_TARGETS: [&str; 5] = ["ghostcli", "opencode", "gemini-code", "antigravity", "local"];

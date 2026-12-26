@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -45,9 +45,9 @@ const scriptedFactory: ProviderFactory = {
   }),
 };
 
-async function setup() {
+async function setup(updateRoot?: string) {
   const dataDir = await mkdtemp(join(tmpdir(), "kesher-conv-"));
-  const server = await createKesherServer({ dataDir, autodetect: false, pluginRoots: [] });
+  const server = await createKesherServer({ dataDir, autodetect: false, pluginRoots: [], ...(updateRoot ? { updateRoot } : {}) });
   server.services.registry.registerFactory(scriptedFactory);
   await server.app.inject({ method: "POST", url: "/api/providers", payload: { id: "fake", type: "scripted" } });
   return { server, dataDir };
@@ -410,7 +410,12 @@ test("conversation search finds words in messages and answers, Hebrew prefixes t
 });
 
 test("a working chat is on disk at once (an update's installer gives no time to save); one that only waits for an answer does not hold the update", async () => {
-  const { server, dataDir } = await setup();
+  // A stand-in checkout: the route runs its scripts/update.mjs, never the real one (which pulls and builds this repository).
+  const checkout = await mkdtemp(join(tmpdir(), "kesher-checkout-"));
+  await mkdir(join(checkout, ".git"));
+  await mkdir(join(checkout, "scripts"));
+  await writeFile(join(checkout, "scripts", "update.mjs"), `import { writeFileSync } from "node:fs";\nwriteFileSync("ran.txt", process.argv[2]);\n`);
+  const { server, dataDir } = await setup(checkout);
   const folder = await mkdtemp(join(tmpdir(), "kesher-proj-"));
   try {
     const project = (await server.app.inject({ method: "POST", url: "/api/projects", payload: { name: "G", workspace: folder } })).json() as { id: string };
@@ -427,6 +432,9 @@ test("a working chat is on disk at once (an update's installer gives no time to 
     // This chat waits for an approval, so it is not "working": it does not hold an update (8.12, a waiting chat blocked updates for hours).
     const upd = await server.app.inject({ method: "POST", url: "/api/updates/apply", payload: {} });
     assert.notEqual((upd.json() as { code?: string }).code, "chats-working");
+    // The update started, and in the stand-in checkout.
+    const ran = await until(async () => (await readFile(join(checkout, "ran.txt"), "utf8").catch(() => "")) || undefined, 30_000);
+    assert.equal(ran, join(checkout, ".kesher-update.json"));
   } finally {
     await server.close();
   }

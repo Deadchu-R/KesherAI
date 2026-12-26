@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::model::{asked, new_id, Template};
-use super::{item, list, Turn};
+use super::{list, Turn};
 use crate::agent::api::{AgentMessage, ModelReply, ModelRequest, ModelTurn};
 use crate::json::{Value, Wire};
 use crate::net::loopback::Loopback;
@@ -31,15 +31,20 @@ pub struct Upstream {
     pub anthropic: bool,
 }
 
-/// The connection `id` in the app's settings: an OpenAI-compatible one with no headers of its own, or an Anthropic one,
-/// over `https` (or `http` on this computer). `None` for anything else, and the app runs the turn itself.
-pub fn upstream_of(app: &Path, id: &str) -> Option<Upstream> {
+/// The entry of the connection `id` in the app's `config.json`.
+pub(super) fn connection(app: &Path, id: &str) -> Option<Value> {
     if !valid_id(id) {
         return None;
     }
     let config = Value::parse(&std::fs::read_to_string(app.join("config.json")).ok()?)?;
     let Some(Value::Arr(providers)) = config.get("providers") else { return None };
-    let entry = providers.iter().find(|p| p.get("id").and_then(Value::as_str) == Some(id))?;
+    providers.iter().find(|p| p.get("id").and_then(Value::as_str) == Some(id)).cloned()
+}
+
+/// The connection `id` in the app's settings: an OpenAI-compatible one with no headers of its own, or an Anthropic one,
+/// over `https` (or `http` on this computer). `None` for anything else, and the app runs the turn itself.
+pub fn upstream_of(app: &Path, id: &str) -> Option<Upstream> {
+    let entry = connection(app, id)?;
     let written = entry.get("baseUrl").and_then(Value::as_str);
     let (anthropic, base) = match entry.get("type").and_then(Value::as_str)? {
         "openai-compatible" if entry.get("options").and_then(|o| o.get("headers")).is_none() => (false, written?),
@@ -52,6 +57,59 @@ pub fn upstream_of(app: &Path, id: &str) -> Option<Upstream> {
     (safe && !base.contains(['?', '#', '@'])).then(|| Upstream { base: base.to_string(), anthropic })
 }
 
+/// Sends one request and hands each event of the answer to `push`.
+pub(super) fn stream_cloud(request: HttpRequest, stop: &AtomicBool, push: &mut dyn FnMut(&str) -> Result<(), String>) -> Result<(), String> {
+    let mut reader = SseReader::default();
+    let (mut failed, mut done, mut start) = (None, false, Vec::new());
+    let status = Net::system()?.send(&request, stop, &mut |piece| {
+        if start.len() < 500 {
+            start.extend_from_slice(&piece[..piece.len().min(500 - start.len())]);
+        }
+        for data in reader.push(piece) {
+            done = done || data == "[DONE]";
+            if done || failed.is_some() {
+                break;
+            }
+            failed = push(&data).err();
+        }
+    });
+    if stop.load(Ordering::Relaxed) {
+        return Err("Stopped.".to_string());
+    }
+    if let Some(e) = failed {
+        return Err(e);
+    }
+    let status = status?;
+    if !(200..300).contains(&status) {
+        return Err(format!("{status}: {}", String::from_utf8_lossy(&start)));
+    }
+    match reader.end().filter(|d| !done && d != "[DONE]") {
+        Some(data) => push(&data),
+        None => Ok(()),
+    }
+}
+
+/// The headers of an OpenAI-compatible cloud call; `said` is each message's role and content.
+pub(super) fn openai_call_headers(base: &str, said: &[(&str, &str)], key: Option<&str>) -> Vec<(String, String)> {
+    let mut headers: Vec<(String, String)> = openai_headers(base, &[], key).into_iter().collect();
+    // Some services' gateways refuse a request that names no program.
+    if !headers.iter().any(|(name, _)| name == "user-agent") {
+        headers.push(("user-agent".to_string(), "KesherAI/1.0".to_string()));
+    }
+    if host_of(base).is_some_and(|h| h == "opencode.ai" || h.ends_with(".opencode.ai")) {
+        let said: Vec<(&str, Value)> = said.iter().map(|(role, content)| (*role, Value::text(*content))).collect();
+        let said: Vec<(&str, &Value)> = said.iter().map(|(role, content)| (*role, content)).collect();
+        headers.push(("x-opencode-session".to_string(), conversation_key(&said)));
+    }
+    headers
+}
+
+/// The headers of an Anthropic call.
+pub(super) fn anthropic_headers(key: &str) -> Vec<(String, String)> {
+    let headers = [("x-api-key", key), ("anthropic-version", API_VERSION), ("content-type", "application/json"), ("user-agent", "KesherAI/1.0")];
+    headers.iter().map(|(n, v)| (n.to_string(), v.to_string())).collect()
+}
+
 /// The model of one run.
 pub struct CloudModel<'a> {
     /// Asked before every call.
@@ -60,6 +118,8 @@ pub struct CloudModel<'a> {
     pub upstream: Upstream,
     /// Set by the app before each step.
     pub template: std::sync::Arc<std::sync::Mutex<Option<Template>>>,
+    /// Hands over the answer's text as it comes.
+    pub delta: &'a dyn Fn(&str),
 }
 
 impl CloudModel<'_> {
@@ -73,53 +133,13 @@ impl CloudModel<'_> {
         Ok((messages, answer))
     }
 
-    /// Sends one request and hands each event of the answer to `push`.
-    fn stream(&self, request: HttpRequest, stop: &AtomicBool, push: &mut dyn FnMut(&str) -> Result<(), String>) -> Result<(), String> {
-        let mut reader = SseReader::default();
-        let (mut failed, mut done, mut start) = (None, false, Vec::new());
-        let status = Net::system()?.send(&request, stop, &mut |piece| {
-            if start.len() < 500 {
-                start.extend_from_slice(&piece[..piece.len().min(500 - start.len())]);
-            }
-            for data in reader.push(piece) {
-                done = done || data == "[DONE]";
-                if done || failed.is_some() {
-                    break;
-                }
-                failed = push(&data).err();
-            }
-        });
-        if stop.load(Ordering::Relaxed) {
-            return Err("Stopped.".to_string());
-        }
-        if let Some(e) = failed {
-            return Err(e);
-        }
-        let status = status?;
-        if !(200..300).contains(&status) {
-            return Err(format!("{status}: {}", String::from_utf8_lossy(&start)));
-        }
-        match reader.end().filter(|d| !done && d != "[DONE]") {
-            Some(data) => push(&data),
-            None => Ok(()),
-        }
-    }
-
     fn openai(&self, asked: &ToolChatRequest, key: Option<&str>, stop: &AtomicBool, say: &mut dyn FnMut(&str)) -> Result<ModelReply, String> {
         let base = &self.upstream.base;
-        let mut headers: Vec<(String, String)> = openai_headers(base, &[], key).into_iter().collect();
-        // Some services' gateways refuse a request that names no program.
-        if !headers.iter().any(|(name, _)| name == "user-agent") {
-            headers.push(("user-agent".to_string(), "KesherAI/1.0".to_string()));
-        }
-        if host_of(base).is_some_and(|h| h == "opencode.ai" || h.ends_with(".opencode.ai")) {
-            let said: Vec<(&str, Value)> = asked.messages.iter().map(|m| (m.role.as_str(), Value::text(&m.content))).collect();
-            let said: Vec<(&str, &Value)> = said.iter().map(|(role, content)| (*role, content)).collect();
-            headers.push(("x-opencode-session".to_string(), conversation_key(&said)));
-        }
+        let said: Vec<(&str, &str)> = asked.messages.iter().map(|m| (m.role.as_str(), m.content.as_str())).collect();
+        let headers = openai_call_headers(base, &said, key);
         let request = HttpRequest { method: "POST", url: format!("{base}/chat/completions"), headers, body: openai_request::tool_body(asked, None).into_bytes() };
         let mut turn = openai_stream::ToolTurn::new(None);
-        self.stream(request, stop, &mut |data| turn.push(data, say))?;
+        stream_cloud(request, stop, &mut |data| turn.push(data, say))?;
         turn.finish(true, !asked.tools.is_empty(), &mut new_id, say)
     }
 
@@ -132,12 +152,11 @@ impl CloudModel<'_> {
             default_max_tokens: answer.get("defaultMaxTokens").and_then(Value::as_f64).unwrap_or(default.default_max_tokens),
             prompt_cache: answer.get("promptCache").map_or(default.prompt_cache, |v| *v == Value::Bool(true)),
         };
-        let headers = [("x-api-key", key), ("anthropic-version", API_VERSION), ("content-type", "application/json"), ("user-agent", "KesherAI/1.0")];
-        let headers = headers.iter().map(|(n, v)| (n.to_string(), v.to_string())).collect();
+        let headers = anthropic_headers(key);
         let body = anthropic_request::tool_body(asked, model, &settings, ttl, false).into_bytes();
         let request = HttpRequest { method: "POST", url: format!("{}/messages", self.upstream.base), headers, body };
         let mut turn = anthropic_stream::ToolTurn::default();
-        self.stream(request, stop, &mut |data| turn.push(data, say))?;
+        stream_cloud(request, stop, &mut |data| turn.push(data, say))?;
         Ok(turn.finish())
     }
 }
@@ -147,9 +166,9 @@ impl ModelTurn for CloudModel<'_> {
         let mut asked = asked(&self.template, request)?;
         let (messages, answer) = self.allowed(&asked)?;
         asked.messages = messages;
-        let turn = self.turn;
+        let delta = self.delta;
         let mut say = |t: &str| {
-            turn.put(item("delta", Value::text(t)));
+            delta(t);
             on_text(t);
         };
         if self.upstream.anthropic {

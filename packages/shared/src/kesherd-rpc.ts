@@ -478,9 +478,10 @@ export interface KesherdRuns {
 /**
  * `POST /v1/turns`. Starts a chat's turn whose loop runs in kesherd (stage D): {"port" (a local engine's, on this
  * computer only), "localhost"?, "apiKey"?, or instead "cloud" (a connection's id; its address is read from the app's
- * settings, 409 for one kesherd cannot ask), "maxSteps", "finalStepReport"?, "shortAnswers"?, "sendFiles"?,
- * "manySteps"?, "tools" (names)}. It takes no path and no command: every tool call is handed back to the app, which
- * runs it with its own rules and approvals. 8 turns at once (429).
+ * settings, 409 for one kesherd cannot ask), or "server" (the id of a model server on the home network, read and
+ * checked the same way), "maxSteps", "finalStepReport"?, "shortAnswers"?, "sendFiles"?, "manySteps"?, "tools"
+ * (names)}. It takes no path and no command: every tool call is handed back to the app, which runs it with its own
+ * rules and approvals. 8 turns at once (429).
  */
 export interface KesherdTurnsStart {
   turn: number;
@@ -558,6 +559,13 @@ export interface KesherdEngineStop {
  */
 export type KesherdUnityGraphs = Record<string, never>;
 
+/**
+ * `POST /v1/model-jobs`. The Models per job card (K136) from facts the app gathered: {facts, models, router, image:
+ * {name, sizeGb}} gives {jobs, plan: {ids, totalGb}}, as model-jobs.ts. Reads and writes nothing; a tap posts the
+ * job's own setup route.
+ */
+export type KesherdModelJobs = Record<string, never>;
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -620,6 +628,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
   { id: "unity-graphs", method: "POST", path: "/v1/unity-graphs", response: {  } },
+  { id: "model-jobs", method: "POST", path: "/v1/model-jobs", response: {  } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -948,5 +957,15 @@ export function isKesherdEngineStop(v: unknown): v is KesherdEngineStop {
  * @returns True for a well-formed answer.
  */
 export function isKesherdUnityGraphs(v: unknown): v is KesherdUnityGraphs {
+  return hasShape(v, {  });
+}
+
+/**
+ * Whether a parsed `POST /v1/model-jobs` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdModelJobs(v: unknown): v is KesherdModelJobs {
   return hasShape(v, {  });
 }

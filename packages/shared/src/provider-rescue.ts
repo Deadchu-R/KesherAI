@@ -75,7 +75,7 @@ export function rescueBlock(t: RescueTask, to: FailoverTarget, room: ExecutorRoo
   // The owner's rules first, so the reason names the rule, not a generic block.
   if (t.sensitive && to === "ghostcli") return "a task with sensitive words never goes to GhostCLI";
   if (t.kind === "research" && to !== "gemini") return "research goes only to the free Gemini key";
-  if (to === "antigravity") return "Antigravity needs the owner's OK for every run";
+  if (to === "antigravity") return "nothing moves to Antigravity by itself";
   if (to === "local" && !localAllowedNow(ctx)) return ctx.gameRunning ? "the local model stays off while a game runs" : "the local model runs only from 23:00 to 08:00";
   return failoverBlock(t, to, room);
 }

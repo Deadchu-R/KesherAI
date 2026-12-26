@@ -604,8 +604,7 @@ export function TaskInboxSection() {
       <p className="small muted">{L('"כבה" עוצר גם את המשיכה מ-GitHub, מיד.', '"Off" also stops fetching from GitHub, at once.')}</p>
 
       <h3>✦ Antigravity</h3>
-      <label className="row small"><input type="radio" checked readOnly /> <span><b>{L('רק כשאני לוחץ "הפעל"', "Only when I press Run")}</b><br /><span className="muted">{L("במחשב, או בתשובה לשאלה בטלפון. משימה אחת בכל לחיצה, בלי המשך אוטומטי, בלי ריצות במקביל.", "On the PC, or answering its ask on the phone. One task per tap, no automatic follow-up, no parallel runs.")}</span></span></label>
-      <label className="row small locked"><input type="radio" disabled /> <span><b>{L("אוטומטי", "Automatic")}</b> 🔒<br /><span className="muted">{L("נעול: תנאי השימוש של Google לא מתירים זאת בתוכנית אישית. לעבודה בלי השגחה: מפתח API של AI Studio.", "Locked: Google's terms do not allow it on a personal plan. For unattended work: an AI Studio API key.")}</span></span></label>
+      <p className="small"><b>{L("משימה נקייה מתחילה לבד", "A clean task starts by itself")}</b><br /><span className="muted">{L('משימה מקובץ שאינה רגישה או פרטית מתחילה בלי "הפעל", אחת בכל פעם. משימה רגישה או פרטית, או הודעה מצ\'אט, מחכה ללחיצה שלך. כשהמכסה נגמרת היא עוברת ל-GhostCLI.', "A task from a file that is not sensitive or private starts without Run, one at a time. A sensitive or private task, or a chat message, waits for your tap. Out of quota, it goes to GhostCLI.")}</span></p>
       <label className="row wrap small">
         <span className="grow">{L("מודל (ריק: ברירת המחדל של Gemini)", "Model (empty: Gemini's default)")}</span>
         <input dir="ltr" defaultValue={c.model} placeholder="Gemini" maxLength={80} onBlur={(e) => e.target.value.trim() !== c.model && put({ model: e.target.value.trim() })} aria-label={L("מודל", "Model")} />

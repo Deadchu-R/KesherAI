@@ -1,0 +1,143 @@
+//! The owner of open chats (slice 3.7.4, docs/KESHERD.md "the `SessionHost` interface"), mounted by `port/sessions.rs`.
+//! It holds each open chat ([`chat`]), runs the K38 rules on the app's commands, and pumps a turn's items into the chat.
+//! The app stays the one that knows models, prompts, tools and permissions.
+
+mod chat;
+mod commands;
+mod facts;
+mod ports;
+mod pump;
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+
+use crate::json::Value;
+use crate::port::NumberMatch;
+use crate::store::owner::Clock;
+
+use chat::{Chat, Given, State};
+pub(crate) use ports::{LocalTurns, OwnedStore, SessionStore, TurnStarter};
+#[cfg(test)]
+pub(crate) use ports::{Stamped, TurnRun, CONFLICT};
+
+/// An answer to a call: the status and the body.
+pub(crate) type Answer = (u16, Value);
+
+fn object(members: Vec<(&str, Value)>) -> Value {
+    Value::Obj(members.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
+}
+
+fn error(status: u16, message: &str) -> Answer {
+    (status, object(vec![("error", Value::text(message))]))
+}
+
+fn locked<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The chats that are open.
+pub(crate) struct SessionHost {
+    given: Arc<Given>,
+    turns: Box<dyn TurnStarter>,
+    chats: Mutex<HashMap<String, Arc<Chat>>>,
+    codes: Mutex<NumberMatch>,
+}
+
+impl SessionHost {
+    /// A host with no chat open. `new_id` names a queued message.
+    pub(crate) fn new(store: Box<dyn SessionStore>, turns: Box<dyn TurnStarter>, clock: Box<dyn Clock + Send + Sync>, new_id: Box<dyn Fn() -> String + Send + Sync>) -> Self {
+        SessionHost { given: Arc::new(Given { store, clock, new_id }), turns, chats: Mutex::default(), codes: Mutex::default() }
+    }
+
+    /// An id as a queued message's is made.
+    pub(crate) fn random_id() -> String {
+        format!("{:08x}", facts::random_u32())
+    }
+
+    fn get(&self, id: &str) -> Option<Arc<Chat>> {
+        locked(&self.chats).get(id).cloned()
+    }
+
+    /// Opens a chat from its file, or gives the open one.
+    pub(crate) fn open(&self, id: &str) -> Answer {
+        // One lock over the load, so two opens cannot make two chats.
+        let mut chats = locked(&self.chats);
+        let chat = match chats.get(id) {
+            Some(chat) => chat.clone(),
+            None => {
+                let file = match self.given.store.load(id) {
+                    Ok(Some(file)) => file,
+                    Ok(None) => return error(404, "Conversation not found"),
+                    Err(_) => return error(503, "left to the app"),
+                };
+                let Some(mut state) = State::open(id, &file) else { return error(503, "left to the app") };
+                state.expire_unanswered(self.given.clock.as_ref());
+                let chat = Arc::new(Chat { state: Mutex::new(state), ..Chat::default() });
+                chats.insert(id.to_string(), chat.clone());
+                chat
+            }
+        };
+        drop(chats);
+        let state = chat.lock();
+        (200, object(vec![("record", state.record()), ("queue", state.queue()), ("busy", Value::Bool(state.busy()))]))
+    }
+
+    /// Forgets a chat another writer took over.
+    fn forget(&self, id: &str, chat: &Arc<Chat>) {
+        let mut chats = locked(&self.chats);
+        if chats.get(id).is_some_and(|c| Arc::ptr_eq(c, chat)) {
+            chats.remove(id);
+        }
+        drop(chats);
+        chat.changed.notify_all();
+    }
+
+    /// The items for the app ([`chat::State::take_items`]), waiting up to `wait` for the first one.
+    pub(crate) fn next(&self, id: &str, wait: Duration, after: Option<u64>) -> Answer {
+        let Some(chat) = self.get(id) else { return error(404, "not open") };
+        let deadline = Instant::now() + wait;
+        let mut state = chat.lock();
+        loop {
+            let _ = state.flush(id, &self.given, false);
+            let left = deadline.saturating_duration_since(Instant::now());
+            if state.has_items(after) || state.closed || left.is_zero() {
+                break;
+            }
+            // Woken to write what waits, too.
+            state = chat.changed.wait_timeout(state, left.min(chat::SAVE_AFTER)).unwrap_or_else(PoisonError::into_inner).0;
+        }
+        if state.stale {
+            drop(state);
+            self.forget(id, &chat);
+            return error(404, "not open");
+        }
+        (200, object(vec![("items", Value::Arr(state.take_items(after)))]))
+    }
+
+    /// Lets a chat go, writing what is left unless `discard` (a deleted chat). A chat that cannot be written stays.
+    pub(crate) fn close(&self, id: &str, discard: bool) -> Answer {
+        let Some(chat) = self.get(id) else { return error(404, "not open") };
+        {
+            let mut state = chat.lock();
+            if let Some(turn) = state.turn.take() {
+                turn.cancel();
+            }
+            if !discard {
+                if let Err(e) = state.flush(id, &self.given, true) {
+                    // A chat another writer changed is dropped, or it would be kept for ever.
+                    if !state.stale {
+                        return error(500, &e);
+                    }
+                }
+            }
+            state.let_go();
+        }
+        locked(&self.chats).remove(id);
+        chat.changed.notify_all();
+        (200, object(vec![("ok", Value::Bool(true))]))
+    }
+}
+
+#[cfg(test)]
+mod tests;

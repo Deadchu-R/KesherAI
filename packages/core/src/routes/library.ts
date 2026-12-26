@@ -8,7 +8,7 @@ import { mkdir, stat, writeFile } from "node:fs/promises";
 import { createReadStream, existsSync } from "node:fs";
 import { basename, dirname, join, resolve as resolvePath, sep as pathSep } from "node:path";
 import { randomUUID } from "node:crypto";
-import type { AgentEvent, ConversationKind, PermissionMode, Project, RunChoice, Teammate, ThinkingLevel } from "@kesher/shared";
+import type { AgentEvent, Conversation, ConversationKind, PermissionMode, Project, RunChoice, Teammate, ThinkingLevel } from "@kesher/shared";
 import { applyControlEdit, cleanRunChoice, NumberMatchStore, phoneView, STOP_AND_UPDATE_LABEL, THINKING_LEVELS, updateWaitsLine, updateWaitsOf, updatesAllowedNow, VOICE_CUT_MAX } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { startSSE } from "../sse.js";
@@ -18,6 +18,7 @@ import { ImportSessions } from "../import-session.js";
 import { chatSlug, parseInstagram, parseWhatsApp, writePeopleChat } from "../people-chats.js";
 import { readClaudeSession } from "../claude-code-import.js";
 import { findClaudeSessionsFast } from "../kesherd-claude-sessions.js";
+import { askRunDiff } from "../kesherd-run-changes.js";
 import { kesherdTarget } from "../kesherd-probe.js";
 import { askClosedChat } from "../kesherd-closed-chat.js";
 import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
@@ -40,7 +41,8 @@ import { compareVersions } from "../updates.js";
 import { GAME_RULE, allowThroughFirewall, type FirewallResult } from "../firewall.js";
 import { readProject } from "../unreal-install.js";
 import { findGameProjects, findScripts } from "../game-projects.js";
-import { SideChats } from "../side-chat.js";
+import { SideChats, type SideQuestion } from "../side-chat.js";
+import { kesherdSingle } from "../kesherd-single.js";
 import { modelTurnFor } from "../model-turn.js";
 import { freeStateOf, readUpdateFacts, readUpdateWaits } from "../update-waits.js";
 import { ignoreQuickBody } from "./quick-body.js";
@@ -391,7 +393,8 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   app.get<{ Querystring: { since?: string } }>("/api/conversations/activity", async (req) => (req.query.since === "1" ? s.conversations.activitySince() : s.conversations.activity()));
 
   /** Named code environments (any folder), picked when a code session starts. */
-  app.get("/api/code-environments", async () => s.config.namedEnvironments ?? []);
+  // kesherd answers this read and the folder's when it is on and no environment holds variables.
+  app.get("/api/code-environments", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/code-environments", reply), reply, () => s.config.namedEnvironments ?? []));
   /** Saves one (id "new" makes one); a name is needed. */
   app.put<{ Params: { id: string }; Body: Record<string, unknown> }>("/api/code-environments/:id", async (req, reply) => {
     // A setup command runs by itself when a session starts: only set on this computer (scan 53).
@@ -415,7 +418,9 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   });
 
   /** A folder's code environment (setup command, actions, variables), for the Code page. */
-  app.get<{ Querystring: { folder?: string } }>("/api/code-environment", async (req) => (s.config.codeEnvironments?.[String(req.query.folder ?? "")] as Project["environment"]) ?? {});
+  app.get<{ Querystring: { folder?: string } }>("/api/code-environment", async (req, reply) =>
+    kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), req.url, reply), reply, () => (s.config.codeEnvironments?.[String(req.query.folder ?? "")] as Project["environment"]) ?? {}),
+  );
   app.put<{ Querystring: { folder?: string }; Body: unknown }>("/api/code-environment", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Environments are edited on the computer that runs KesherAI." });
     const folder = String(req.query.folder ?? "");
@@ -446,7 +451,12 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   /** A session's setup command (a new worktree's `npm install`): running, done or failed, with its output. */
   app.get<{ Params: { id: string } }>("/api/conversations/:id/setup", async (req) => s.conversations.setupCommandOf(req.params.id) ?? { status: "none", log: "" });
   /** A session's worktree: its branch and what deleting the session would lose there. */
-  app.get<{ Params: { id: string } }>("/api/conversations/:id/worktree", async (req) => (await s.conversations.worktreeWorkOf(req.params.id)) ?? null);
+  app.get<{ Params: { id: string } }>("/api/conversations/:id/worktree", async (req, reply) => {
+    const wt = s.library.summary(req.params.id)?.worktree;
+    // kesherd runs git there when it is on.
+    if (wt && (await sendFromKesherd((u) => askKesherdFor(u, s, { "x-kesher-folder": wt.path, "x-kesher-branch": wt.branch, "x-kesher-base": wt.base }, undefined, 25_000), req.url, reply))) return reply;
+    return (await s.conversations.worktreeWorkOf(req.params.id)) ?? null;
+  });
 
   app.post<{ Body: { projectId?: string | null; kind?: ConversationKind; modelId?: string; mode?: PermissionMode; workspace?: string; personaId?: string; worktree?: boolean; incognito?: boolean; environment?: string; auto?: boolean; gate?: boolean; test?: boolean; title?: string } }>(
     "/api/conversations",
@@ -566,9 +576,11 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       if (b.gate !== undefined && typeof b.gate !== "boolean") return reply.code(400).send({ error: "gate is true or false." });
       const rest = Object.fromEntries((["title", "modelId", "mode", "projectId", "team", "group", "personaId"] as const).filter((k) => b[k] !== undefined).map((k) => [k, b[k]])) as Partial<Pick<typeof b, "title" | "modelId" | "mode" | "projectId" | "team" | "group" | "personaId">>;
       if (rest.title !== undefined && typeof rest.title !== "string") return reply.code(400).send({ error: "title must be text" });
-      const c = await s.conversations.update(req.params.id, { ...rest, ...(web !== undefined ? { web: cleanWebPrefs(web) } : {}), ...(bar !== undefined ? { bar: cleanBar(bar) } : {}), ...(toolsOff ? { toolsOff: [...new Set(toolsOff)] } : {}), ...(b.debate !== undefined ? { debate: b.debate as "on" | "off" | null } : {}), ...(b.runOn !== undefined ? { runOn: b.runOn as RunChoice | null } : {}), ...(b.thinking !== undefined ? { thinking: b.thinking as ThinkingLevel | null } : {}), ...(typeof b.archived === "boolean" ? { archived: b.archived } : {}), ...(typeof b.test === "boolean" ? { test: b.test } : {}), ...(typeof b.pinned === "boolean" ? { pinned: b.pinned } : {}), ...(typeof b.auto === "boolean" ? { auto: b.auto } : {}), ...(typeof b.gate === "boolean" ? { gate: b.gate } : {}) });
+      const changes = { ...rest, ...(web !== undefined ? { web: cleanWebPrefs(web) } : {}), ...(bar !== undefined ? { bar: cleanBar(bar) } : {}), ...(toolsOff ? { toolsOff: [...new Set(toolsOff)] } : {}), ...(b.debate !== undefined ? { debate: b.debate as "on" | "off" | null } : {}), ...(b.runOn !== undefined ? { runOn: b.runOn as RunChoice | null } : {}), ...(b.thinking !== undefined ? { thinking: b.thinking as ThinkingLevel | null } : {}), ...(typeof b.archived === "boolean" ? { archived: b.archived } : {}), ...(typeof b.test === "boolean" ? { test: b.test } : {}), ...(typeof b.pinned === "boolean" ? { pinned: b.pinned } : {}), ...(typeof b.auto === "boolean" ? { auto: b.auto } : {}), ...(typeof b.gate === "boolean" ? { gate: b.gate } : {}) };
+      // A chat with no session: its file is changed where it is (docs/KESHERD.md, step 3, slice 3.5).
+      const c = (await s.conversations.patchClosed(req.params.id, changes)) ?? (await s.conversations.update(req.params.id, changes));
       if (!c) return reply.code(404).send({ error: "Conversation not found" });
-      const { messages: _m, events: _e, ...summary } = c;
+      const { messages: _m, events: _e, ...summary } = c as Conversation;
       return summary;
     },
   );
@@ -687,7 +699,13 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     const modelId = c.modelId || s.config.activeModels.chat;
     if (!modelId || modelId.startsWith("agent/")) return reply.code(400).send({ error: "This chat has no model that can answer a side question." });
     try {
-      const answer = await side.ask(c.id, c.events, text, modelTurnFor(s.registry, modelId), AbortSignal.timeout(180_000));
+      const signal = AbortSignal.timeout(180_000);
+      // With kesherd on it makes the call (kesherd-single.ts); the thread stays here.
+      const first = async (input: SideQuestion) => {
+        const r = await kesherdSingle({ services: s, modelId, kind: "side", input: { ...input }, signal });
+        return typeof r?.answer === "string" ? r.answer : undefined;
+      };
+      const answer = await side.ask(c.id, c.events, text, modelTurnFor(s.registry, modelId), signal, first);
       return { answer, thread: side.thread(c.id) };
     } catch (err) {
       return reply.code(502).send({ error: (err as Error).message });
@@ -1092,9 +1110,13 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     }
   });
 
-  // "Undo all" on a run's receipt: every file the run changed, as before it. A file changed since is named first
-  // (conflicts) and changed only when the user says so (force).
+  // A run's "Review": each file's diff.
   app.get<{ Params: { id: string; run: string } }>("/api/conversations/:id/runs/:run/diff", async (req, reply) => {
+    const { id, run } = req.params;
+    const chat = s.library.summary(id);
+    // From the run's record on disk (kesherd-run-changes.ts), so the chat is not opened for it.
+    const fromKesherd = chat && (await askRunDiff(id, run, s.conversations.liveSession(id)?.info().workspace ?? s.conversations.workspaceOf(chat), s));
+    if (fromKesherd !== undefined) return reply.type("application/json; charset=utf-8").send(fromKesherd);
     const opened = await s.conversations.open(req.params.id);
     if (!opened) return reply.code(404).send({ error: "Conversation not found" });
     try {
@@ -1103,6 +1125,8 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       return reply.code(409).send({ error: (err as Error).message });
     }
   });
+  // "Undo all" on a run's receipt: every file the run changed, as before it. A file changed since is named first
+  // (conflicts) and changed only when the user says so (force).
   app.post<{ Params: { id: string; run: string }; Body: { force?: boolean; path?: string; hunk?: number } }>("/api/conversations/:id/runs/:run/undo", async (req, reply) => {
     const opened = await s.conversations.open(req.params.id);
     if (!opened) return reply.code(404).send({ error: "Conversation not found" });
@@ -1371,6 +1395,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     if (b.syncFolder !== undefined) {
       if (b.syncFolder) {
         s.config.syncFolder = b.syncFolder;
+        await s.conversations.releaseHostedIdle();
         await s.library.importFromSync();
         await s.library.load();
         synced = await s.library.exportToSync();

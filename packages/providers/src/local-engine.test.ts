@@ -43,8 +43,11 @@ test("LocalEngineProvider: counts as local, refuses cloud addresses, pauses on t
   const here = new LocalEngineProvider({ id: "e", type: "local-engine", baseUrl: "127.0.0.1:1" });
   const lan = new LocalEngineProvider({ id: "l", type: "local-engine", baseUrl: "http://192.168.1.9:1" });
   assert.equal(here.location, "local");
+  assert.equal(here.localEndpoint()?.port, 1);
   setLocalEngineGate(() => true);
   try {
+    // Nor is its address handed out, so kesherd does not call it instead.
+    assert.equal(here.localEndpoint(), undefined);
     const req = { providerModelId: "m", messages: [] } as never;
     await assert.rejects(async () => { for await (const _ of here.chat!(req)) void _; }, /game is running/);
     await assert.rejects(here.chatWithTools!({ providerModelId: "m", messages: [], tools: [] }), /game is running/);

@@ -311,14 +311,7 @@ function Home() {
             modeInMenu
             {...(!wide ? { extra: incognitoChip } : {
               labels: true,
-              after: (
-                <>
-                  <button type="button" className={`model-chip${route === "gate" ? " on" : ""}`} aria-pressed={route === "gate"} onClick={() => setRoute(route === "gate" ? "" : "gate")} title={he ? "מהיר: מודל קטן על המעבד מנתב את ההודעה" : "Fast: a small model on the processor routes the message"}>
-                    ⚡ {he ? "מהיר" : "Fast"}
-                  </button>
-                  {incognitoChip}
-                </>
-              ),
+              after: incognitoChip,
               send: <button type="submit" className="primary send" disabled={!text.trim() || busy}>{t("send")}</button>,
             })}
             canSend={!!text.trim() && !busy}

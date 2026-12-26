@@ -91,6 +91,28 @@ impl Loopback {
         Ok(Loopback { addrs: ips.into_iter().map(|ip| SocketAddr::new(ip, port)).collect(), host: host.to_string(), base: base.trim_end_matches('/').to_string() })
     }
 
+    /// A plain `http://` address written as a home-network IPv4 literal (10.x, 172.16-31.x, 192.168.x, 169.254.x), the
+    /// ranges local-engine.ts `parseEngineUrl` accepts besides this computer. No name is looked up. Only for the model
+    /// server the app's settings name (`turns/`); everything else uses [`Loopback::parse`].
+    ///
+    /// # Errors
+    /// For any other address.
+    pub(crate) fn home(url: &str) -> Result<Self, String> {
+        const NOT_HOME: &str = "not a home-network address";
+        let rest = url.strip_prefix("http://").ok_or(NOT_HOME)?;
+        let (host, base) = rest.find('/').map_or((rest, ""), |at| rest.split_at(at));
+        if !(base.is_empty() || clean(base) && !base.contains(['?', '#'])) {
+            return Err("bad address".into());
+        }
+        let (name, port) = host.split_once(':').map_or((host, None), |(n, p)| (n, Some(p)));
+        let port: u16 = port.map_or(Ok(80), str::parse).map_err(|_| "bad port")?;
+        let ip: Ipv4Addr = name.parse().map_err(|_| NOT_HOME)?;
+        if !(ip.is_private() || ip.is_link_local()) {
+            return Err(NOT_HOME.into());
+        }
+        Ok(Loopback { addrs: vec![SocketAddr::new(ip.into(), port)], host: host.to_string(), base: base.trim_end_matches('/').to_string() })
+    }
+
     fn connect(&self, deadline: Instant) -> Result<TcpStream, String> {
         let mut last = "could not connect".to_string();
         for addr in &self.addrs {
@@ -454,6 +476,17 @@ mod tests {
         }
         for url in ["http://192.168.1.5", "http://0.0.0.0:1", "http://example.com", "https://127.0.0.1", "http://127.0.0.1@evil.example", "http://localhost.evil.example", "http://[::]:1", "http://127.0.0.1:99999", "file:///etc/passwd"] {
             assert!(Loopback::parse(url).is_err(), "{url}");
+        }
+    }
+
+    #[test]
+    fn a_home_address_is_a_private_ipv4_literal_over_http_only() {
+        for url in ["http://10.0.0.5:8080/v1", "http://172.16.0.1/v1", "http://172.31.255.255:1/v1", "http://192.168.1.20:11434/v1", "http://169.254.3.4/v1"] {
+            assert!(Loopback::home(url).is_ok(), "{url}");
+        }
+        let others = ["https://192.168.1.20/v1", "ws://192.168.1.20/v1", "http://127.0.0.1:1/v1", "http://localhost/v1", "http://nas.local/v1", "http://172.32.0.1/v1", "http://100.64.0.1/v1", "http://8.8.8.8/v1", "http://0.0.0.0/v1", "http://[fd00::1]/v1", "http://u@192.168.1.20/v1", "http://192.168.1.20.example.com/v1", "http://192.168.1.20:x/v1", "http://192.168.1.20/v1?a"];
+        for url in others {
+            assert!(Loopback::home(url).is_err(), "{url}");
         }
     }
 

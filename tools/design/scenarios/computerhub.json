@@ -1,6 +1,6 @@
 {
   "group": "המחשב · Computer",
-  "now": "2026-12-12T00:00:00Z",
+  "now": "2026-12-25T16:58:00Z",
   "boards": [
     {
       "id": "ComputerHubOpen",
@@ -313,7 +313,7 @@
           "waitMs": 400
         }
       ],
-      "notes": "הלוגיקה ב-PcLoad וב-useEffect של ComputerHub משתמשת ב-document.hidden וב-startPolling עם whenHidden: 'pause'; כשהחלון מוסתר אין setInterval פעיל ל-/api/pc-status או ל-/api/hardware."
+      "notes": "PcLoad עכשיו משתמש ב-startVisiblePoll (visible-poll.ts) במקום setInterval: הטיקים מדלגים כשהחלון מוסתר (document.hidden) ורענון אחד מתבצע כשהחלון חוזר להיות גלוי; ה-polling של ComputerHub עצמו עדיין startPolling עם whenHidden: 'pause'. כשהחלון מוסתר אין בקשות רקע ל-/api/pc-status או ל-/api/hardware."
     }
   ]
 }

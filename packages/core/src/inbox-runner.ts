@@ -6,7 +6,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { GHOSTCLI_MAX_PARALLEL, FailureWatch, NO_AUTO_ANTIGRAVITY, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, planRescue, rescueAsk, rescueKey, type RescuePlan, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, relayCheapFirst, matchRelayModel, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, pickClaudeModel, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeCostMeasure, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, lineOrder, lineReason, type LineInput, categoryIsGuessed, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { GHOSTCLI_MAX_PARALLEL, FailureWatch, NO_AUTO_ANTIGRAVITY, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, planRescue, rescueAsk, rescueKey, type RescuePlan, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, relayCheapFirst, matchRelayModel, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, pickClaudeModel, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeCostMeasure, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, lineOrder, lineReason, type LineInput, categoryIsGuessed, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary, RULE_STOP } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
@@ -18,6 +18,7 @@ import { BATCH_POLL_MS, BatchRunner, cleanBatchSaved, type BatchSaved } from "./
 import type { BatchProvider } from "@kesher/providers";
 import { applyStepRules, checkStepEdit, isEditedStep, stepCommandOf, stepRuleKey, changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip, readLeaks } from "./privacy-guard.js";
+import { mayRunUnattended } from "./agy-unattended.js";
 import { codexCheckBlock, type CodexCheck, type CodexEvent, type CodexRunEnd } from "./codex-exec.js";
 import { buildChatCodeQueue, chatCodeEligible, chatCodeFiles, checkChatDiff, geminiChatRoom } from "./chat-code.js";
 import { buildChatCodeView, checkChatCodeFields, type ChatCodeCheck, type ChatCodeFields } from "./chat-code-view.js";
@@ -77,8 +78,8 @@ import { workItemsCache } from "./one-list-inputs.js";
 export type RunCmd = (cwd: string, args: string[], timeoutMs?: number) => Promise<{ code: number; out: string }>;
 
 /** The row notes when the table's Antigravity pick went elsewhere: it needs the owner's OK for every run (r-20261220-65). */
-export const NO_AUTO_AG_GHOSTCLI = "Runs on GhostCLI: Antigravity needs your OK for every run, so nothing is given to it by itself (tap Run on Antigravity to choose it).";
-export const NO_AUTO_AG_CLAUDE = "Goes to Claude Code on the PC: Antigravity needs your OK for every run, and this task is not safe for GhostCLI (sensitive or private).";
+export const NO_AUTO_AG_GHOSTCLI = "Runs on GhostCLI: nothing is given to Antigravity by itself (assign it to Antigravity to choose it).";
+export const NO_AUTO_AG_CLAUDE = "Goes to Claude Code on the PC: nothing is given to Antigravity by itself, and this task is not safe for GhostCLI (sensitive or private).";
 /** What a task kept for Claude's own Opus agent shows: it does not run by itself. */
 export const OPUS_WAIT_NOTE = "Waiting for Claude: Claude's own agent takes it (it never runs by itself here).";
 
@@ -156,6 +157,8 @@ export interface TaskInboxDeps {
   selfWorkDown?: () => boolean;
   /** The folder where the PC saves Gemini research reports (`gemini-research`); its new reports go to the repository (research-sync.ts). Absent: none. */
   geminiDir?: string;
+  /** Antigravity starts a task by itself when agy-unattended.ts allows it (the app: on); absent, every run is a tap. */
+  agyByItself?: boolean;
   /** This computer's user name and home folder, which the privacy scan looks for. */
   me?: { username?: string; home?: string };
   /** The Batch API adapter for a provider ("anthropic", "gemini") when its connection has a key (batch-runner.ts); absent: no batches. */
@@ -1494,6 +1497,7 @@ export class TaskInbox {
     if (!s.enabled || s.paused || this.failingOver) return;
     this.failingOver = true;
     try {
+      if (fo.enabled) await this.antigravityToGhostcli();
       if (fo.enabled) await this.failoverPass(fo);
       await this.stalePass(fo);
     } finally {
@@ -1508,7 +1512,7 @@ export class TaskInbox {
     if (fo.askFirst) return this.rescueAskPass(fo);
     for (const t of this.saved.tasks) {
       if (t.status !== "waiting" && t.status !== "queued" && t.status !== "deferred-quota") continue;
-      if (this.active?.id === t.id || this.codexRuns.has(t.id)) continue;
+      if (this.active?.id === t.id || this.codexRuns.has(t.id) || t.unqueued) continue;
       const rooms = this.failoverRooms(t);
       const d = pickFailover(this.failoverTask(t), rooms, fo);
       if (d.action === "move") {
@@ -1580,7 +1584,7 @@ export class TaskInbox {
     let changed = false;
     // Most important category first (task-category.ts), so it is the first to move when the target has room for few.
     for (const t of [...this.saved.tasks].sort((a, b) => categoryRank(categoryOf(a)) - categoryRank(categoryOf(b)))) {
-      if (t.runBy !== "antigravity" || t.status !== "waiting" || this.active?.id === t.id) continue;
+      if (t.runBy !== "antigravity" || t.status !== "waiting" || this.active?.id === t.id || t.unqueued) continue;
       // Waiting since the last time it (re)entered the line; unknown (old tasks without a date): never moved.
       const since = Math.max(t.addedAt ?? 0, t.movedFrom?.at ?? 0, t.endedAt ?? 0, t.startedAt ?? 0);
       if (!since) continue;
@@ -1886,7 +1890,7 @@ export class TaskInbox {
    * @param pred - Which tasks may start now.
    */
   private pickNext(pred: (t: InboxTaskView) => boolean): InboxTaskView | undefined {
-    const can = this.saved.tasks.filter(pred);
+    const can = this.saved.tasks.filter((t) => !t.unqueued && pred(t));
     const first = can[0];
     if (!first) return undefined;
     // Every executor's line goes by category (Roee 18.12): the user's own "Queue" tap first, then
@@ -2139,7 +2143,7 @@ export class TaskInbox {
     let before: InboxTaskView | undefined;
     let failed = false;
     await this.underLock(() => {
-      if (!this.saved.tasks.includes(t) || t.runBy !== runBy || !RUNNABLE.has(t.status) || t.startedAt !== startedAt) return;
+      if (!this.saved.tasks.includes(t) || t.runBy !== runBy || !RUNNABLE.has(t.status) || t.startedAt !== startedAt || t.unqueued) return;
       before = structuredClone(t);
       if (take() === false) before = undefined;
     }).catch((e: unknown) => {
@@ -2665,7 +2669,61 @@ export class TaskInbox {
     void this.pumpGeminiCode().catch(() => undefined);
     void this.pumpClaude().catch(() => undefined);
     void this.pumpCodex().catch(() => undefined);
-    void this.pump().catch(() => undefined);
+    void this.pump().then(() => this.pumpAntigravity()).catch(() => undefined);
+  }
+
+  /** The tasks an automatic start was tried for since the app started: one try each, then the Run tap. */
+  private readonly triedUnattended = new Set<string>();
+
+  /** One automatic start at a time: two passes must not refuse each other's. */
+  private startingUnattended = false;
+
+  /** Whether this task starts without a Run tap: the rule allows it and it has never run or been tried. */
+  private startsByItself(t: InboxTaskView): boolean {
+    return !!this.d.agyByItself && !t.unqueued && t.startedAt === undefined && !this.triedUnattended.has(t.id) && mayRunUnattended(t, this.failoverTask(t));
+  }
+
+  /**
+   * Starts the next waiting Antigravity task that needs no Run tap (agy-unattended.ts), when the one slot is free and no
+   * other `agy` runs. A queued line goes first ({@link pump}); a task that already ran waits for the user's tap.
+   */
+  private async pumpAntigravity(): Promise<void> {
+    await this.load();
+    const s = this.s;
+    if (!this.d.agyByItself || !s.enabled || s.paused || !s.repo || this.d.draining?.()) return;
+    if (this.active || runningAgents("agy") > 0 || this.lines.size("antigravity") || this.antigravityOut()) return;
+    if (agyRestartWait(this.lastAgyEnd, this.now(), s.agyRestartGapSec) > 0) return;
+    const t = this.pickNext((x) => x.status === "waiting" && this.startsByItself(x) && this.cannotRun(x) === undefined);
+    if (!t) return;
+    if (this.startingUnattended) return;
+    this.startingUnattended = true;
+    this.triedUnattended.add(t.id);
+    try {
+      await this.run(t.id, { approvedBy: "auto", byItself: true });
+    } catch (e) {
+      // Another run got the slot first: it keeps its turn. Any other failure asks for the tap.
+      if ((e as { statusCode?: number; code?: number }).code === 409) this.triedUnattended.delete(t.id);
+      else {
+        t.note = `Did not start by itself: ${(e as Error).message}`.slice(0, 300);
+        this.makeAsk(t);
+        await this.save();
+      }
+    } finally {
+      this.startingUnattended = false;
+    }
+  }
+
+  /**
+   * Antigravity is out of quota: its tasks that need no Run tap go to GhostCLI when GhostCLI may take them (owner,
+   * 26.12). A sensitive or private one, or "only this executor", waits for Antigravity.
+   */
+  private async antigravityToGhostcli(): Promise<void> {
+    if (!this.d.agyByItself || !this.antigravityOut()) return;
+    for (const t of this.saved.tasks.filter((x) => x.runBy === "antigravity" && (x.status === "waiting" || x.status === "queued" || x.status === "deferred-quota"))) {
+      const task = this.failoverTask(t);
+      if (t.unqueued || t.onlyThis || this.active?.id === t.id || !mayRunUnattended(t, task) || failoverBlock(task, "ghostcli", this.failoverRooms(t).ghostcli)) continue;
+      await this.moveForQuota(t, "ghostcli", undefined, "Antigravity is out of quota");
+    }
   }
 
   /** The work list's open items for the whole-category estimate (read in the background, at most every 10 minutes). */
@@ -3027,6 +3085,7 @@ export class TaskInbox {
     void this.pumpOpencode().catch(() => undefined);
     void this.pumpGhostcli().catch(() => undefined);
     void this.pumpGeminiCode().catch(() => undefined);
+    void this.pumpAntigravity().catch(() => undefined);
     this.mirror([[`tasks/${t.id}.md`, taskFileText(t)]], `inbox: task ${t.id}`, "the task");
     return t;
   }
@@ -3141,6 +3200,7 @@ export class TaskInbox {
     void this.pumpGhostcli().catch(() => undefined);
     void this.pumpGeminiCode().catch(() => undefined);
     void this.pumpCodex().catch(() => undefined);
+    void this.pumpAntigravity().catch(() => undefined);
     // The branch copy is a mirror: the task is saved above. Its write waits behind a running commit (pull and push, up
     // to a minute), so the caller does not (06.12: the connector's add timed out on the hub while a push ran).
     this.mirror([[`tasks/${spec.id}.md`, taskFileText(parsed.spec)]], `inbox: task ${spec.id}`, "the task");
@@ -5045,7 +5105,7 @@ export class TaskInbox {
     if (this.claudeBlocked()) return undefined;
     const running = (x: InboxTaskView): boolean => this.active?.id === x.id || this.pool.holds(x.id) || this.claudeStop?.id === x.id;
     const now = this.now();
-    const may = this.saved.tasks.filter((x) => claudeMayPull({ t: x, running: running(x), sensitive: false }, now));
+    const may = this.saved.tasks.filter((x) => !x.unqueued && claudeMayPull({ t: x, running: running(x), sensitive: false }, now));
     const t = pickClaudePull(may.map((x) => ({ t: x, running: false, sensitive: !!this.failoverTask(x).sensitive })), true, now);
     if (!t || (mine.length && categoryRank(categoryOf(t)) >= ownBest)) return undefined;
     const from = t.runBy;
@@ -5881,6 +5941,7 @@ export class TaskInbox {
   private clearQueue(why = "The queue was cleared; press Run when you want it.", ex: QueueExecutor = "antigravity"): void {
     for (const id of this.lines.clear(ex)) {
       const t = this.saved.tasks.find((x) => x.id === id);
+      if (t) t.unqueued = true;
       if (t && t.note?.startsWith("Queued")) t.note = why;
     }
   }
@@ -5920,7 +5981,7 @@ export class TaskInbox {
    * @param next - For the ask after a finished task: its title and how many more are in line.
    */
   private makeAsk(t: InboxTaskView, next?: { done: string; more: number }, quiet = false, burst = false): boolean {
-    if (this.cannotRun(t, false, !!next)) return false;
+    if (this.startsByItself(t) || this.cannotRun(t, false, !!next)) return false;
     const now = this.now();
     const left = this.s.dailyCap - this.today().used;
     t.runAsk = { requestId: randomBytes(12).toString("hex"), at: now, until: now + (this.d.approvalMs ?? 30 * 60_000), left: Math.max(0, left), ...(next ? { next } : {}) };
@@ -5953,6 +6014,8 @@ export class TaskInbox {
     const t = this.find(id);
     const no = this.cannotRun(t);
     if (no) throw fail(no.msg, no.code);
+    // The user asked to be asked: from now on this task waits for that tap.
+    this.triedUnattended.add(id);
     this.makeAsk(t);
     await this.save();
     return t;
@@ -6055,6 +6118,8 @@ export class TaskInbox {
     if (!t || !by) return undefined;
     const next = t.runAsk?.next;
     delete t.runAsk;
+    // "Not now", "Skip" or "Clear": it does not start by itself afterwards either.
+    if (decision !== "allow" && t.runBy === "antigravity") t.unqueued = true;
     if (next && decision !== "allow") {
       if (decision === "clear") {
         t.note = "The queue was cleared; press Run when you want it.";
@@ -6087,14 +6152,19 @@ export class TaskInbox {
    * @param id - The task.
    * @param how - `here`: the press came from this computer itself; `approvedBy`: the verified device that answered the ask.
    */
-  async run(id: string, how: { here: boolean } | { approvedBy: string }): Promise<InboxTaskView> {
+  async run(id: string, how: { here: boolean } | { approvedBy: string; byItself?: boolean }): Promise<InboxTaskView> {
     await this.load();
     const t = this.find(id);
     // Google's terms for a personal plan: every message to Antigravity comes from the user's own press.
     if ("here" in how ? !how.here : !how.approvedBy) throw fail("On the phone, Run answers the PC's ask: tap Run on its card.", 403);
     if (t.status === "held") throw fail(HELD_FIRST, 409);
     if (t.status !== "running" && this.projectGone()) throw fail(DRIVE_NOTE, 507);
-    if (!("approvedBy" in how && how.approvedBy === "queue")) this.byHand.add(id);
+    const byItself = "approvedBy" in how && how.byItself === true;
+    // The user's own Run lifts "taken out of the queue"; the line's and the automatic start never do.
+    if (!byItself && !("approvedBy" in how && how.approvedBy === "queue")) {
+      this.byHand.add(id);
+      delete t.unqueued;
+    }
     if (t.runBy === "antigravity" && t.status !== "running" && (await this.spaceHold(t))) throw fail(t.note ?? LOW_SPACE_NOTE, 507);
     if (t.runBy === "claude") return this.startClaude(t);
     // A second press on a task that is already starting or running (a hub card and the phone's ask both tapped): nothing more to start.
@@ -6128,6 +6198,8 @@ export class TaskInbox {
     const active: Active = { id, ...("approvedBy" in how && how.approvedBy === "queue" ? { quiet: true } : {}), done: new Promise<void>((r) => (end = r)), end: () => end(), claiming: true };
     this.active = active;
     const claimed = await this.claim(t, "antigravity", t.startedAt, () => {
+      if (byItself) t.byItself = true;
+      else delete t.byItself;
       t.status = "running";
       t.note = "Starting…";
     });
@@ -6804,6 +6876,15 @@ export class TaskInbox {
     await this.load();
     const t = this.find(id);
     if (!by) throw fail("Only your paired phone or this computer can queue a task.", 403);
+    const held = t.unqueued;
+    delete t.unqueued;
+    // Free-Gemini research has no line: queueing it again only lets its own pump take it.
+    if (held && t.runBy === "gemini") {
+      delete t.note;
+      await this.save();
+      void this.pumpGemini().catch(() => undefined);
+      return this.withPlace(t);
+    }
     if ((t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code" || t.runBy === "codex" || t.runBy === "claude") && (t.status === "waiting" || t.status === "deferred-quota" || t.status === "failed" || t.status === "partial")) {
       // OpenCode Go takes the first waiting task in the list: queuing one moves it to the front. A failed or partial
       // one goes back to waiting (a partial run continues from its pushed branch).
@@ -6844,7 +6925,17 @@ export class TaskInbox {
   async queueRemove(id: string): Promise<InboxTaskView> {
     await this.load();
     const t = this.find(id);
-    if (this.lines.remove(id) && t.note?.startsWith("Queued")) t.note = "Taken out of the queue; add it again when you want it.";
+    const wasQueued = this.lines.remove(id);
+    // Also an executor that takes waiting tasks by itself (no line): it must not start this one.
+    const notStarted = t.status === "waiting" || t.status === "queued" || t.status === "deferred-quota";
+    if (notStarted) {
+      t.unqueued = true;
+      delete t.queuedByUser;
+      delete t.runAsk;
+      // A local task already on the board: self-work must not take it from there either.
+      if (t.runBy === "local" && t.boardId && t.boardState === "open") await this.d.board?.change("roee", [{ op: "edit", id: t.boardId, forKesher: false }]).catch(() => undefined);
+    }
+    if (notStarted || (wasQueued && t.note?.startsWith("Queued"))) t.note = "Taken out of the queue; add it again when you want it.";
     await this.save();
     return t;
   }
@@ -6952,8 +7043,9 @@ export class TaskInbox {
           this.lines.remove(id);
           continue;
         }
-        const mustAsk = ex === "antigravity" && !tapped;
-        const step = queueStep({ queued: this.lines.size(ex), slotFree: this.slotFree(ex), heavy: this.heavyJob(), ask: mustAsk || this.s.askBeforeNext[ex], afterEnd: mustAsk || this.pendingDone[ex] !== undefined });
+        const byItself = ex === "antigravity" && !tapped && this.startsByItself(t);
+        const mustAsk = ex === "antigravity" && !tapped && !byItself;
+        const step = queueStep({ queued: this.lines.size(ex), slotFree: this.slotFree(ex), heavy: this.heavyJob(), ask: !byItself && (mustAsk || this.s.askBeforeNext[ex]), afterEnd: mustAsk || this.pendingDone[ex] !== undefined });
         if (step.kind === "idle") break;
         if (step.kind === "wait") {
           const note = `Queued: waiting for ${step.job} to finish (a heavy job runs).`;
@@ -6976,6 +7068,8 @@ export class TaskInbox {
           break;
         }
         if (ex === "antigravity" && (await this.spaceHold(t))) break;
+        // Taken out of the line while this pass was waiting.
+        if (!this.lines.has(id)) continue;
         // Self-work's hand-off leaves the line only when it is written; a refused one stays in its place.
         if (ex !== "local") this.lines.remove(id);
         try {
@@ -7008,8 +7102,9 @@ export class TaskInbox {
     if (this.lines.size("antigravity")) this.pendingDone.antigravity = ended.title;
     await this.syncStanding().catch(() => undefined);
     const r = await this.pump("antigravity", true).catch(() => ({}) as { started?: string; asked?: string });
+    if (!r.started && !r.asked) await this.pumpAntigravity().catch(() => undefined);
     if (this.dc.on) await this.refreshOrder().catch(() => undefined);
-    const waiting = !r.started && !r.asked ? this.pickNext((x) => x.runBy === "antigravity" && x.status === "waiting" && !x.standing && x.id !== ended.id && this.cannotRun(x) === undefined) : undefined;
+    const waiting = !r.started && !r.asked ? this.pickNext((x) => x.runBy === "antigravity" && x.status === "waiting" && !x.standing && x.id !== ended.id && !this.startsByItself(x) && this.cannotRun(x) === undefined) : undefined;
     // The first waiting task gets a fresh "Next in line - Start?" ask: the phone's notification shows its Run button
     // (hub ask note, answered with the paired key). One ask is one run and ends at 30 minutes or when a task starts.
     if (waiting) {
@@ -7216,7 +7311,7 @@ export class TaskInbox {
 
   /**
    * Opens the design tasks a change to screens needs (design-auto.ts): one per changed screen a day, kind `design`,
-   * for Antigravity only (`only_this`, so a quota failover never moves it to Claude); Gemini design agents may take it
+   * for GhostCLI only (`only_this`, so a quota failover never moves it to Claude); Gemini design agents may take it
    * too through `kesher_next_design`. A behind-the-scenes change, a design or research task's own run, or the setting
    * turned off opens nothing. One notification for the set; the asks come later, one at a time (offerWaiting).
    *
@@ -7249,7 +7344,7 @@ export class TaskInbox {
           a.keys[p.key] = "task" in same ? same.task.id : `proposal:${same.proposal}`;
           continue;
         }
-        const spec: InboxTaskSpec = { id: this.newTaskId(), title: p.title, executor: "antigravity", onlyThis: true, kind: "design", size: "S", risk: "low", from: "self-work", base: "origin/main", allowedPaths: [`${DESIGN_TASK_PATH}**`], forbiddenPaths: [...s.forbiddenPaths], check: "", maxMinutes: s.maxMinutes, maxFiles: 6, goal: p.goal };
+        const spec: InboxTaskSpec = { id: this.newTaskId(), title: p.title, executor: "ghostcli", onlyThis: true, kind: "design", size: "S", risk: "low", from: "self-work", base: "origin/main", allowedPaths: [`${DESIGN_TASK_PATH}**`], forbiddenPaths: [...s.forbiddenPaths], check: "", maxMinutes: s.maxMinutes, maxFiles: 6, goal: p.goal };
         const parsed = parseTaskFile(taskFileText(spec), spec.id, s);
         if ("error" in parsed) continue;
         made.push(await this.enqueue(parsed.spec));
@@ -7261,6 +7356,7 @@ export class TaskInbox {
     }
     await this.save();
     if (!made.length) return made;
+    void this.pumpGhostcli().catch(() => undefined);
     this.d.notify(`🎨 ${made.length === 1 ? "A design task opened" : `${made.length} design tasks opened`}`, made.map((t) => `${t.id}: ${t.title}`).join("\n").slice(0, 400), { path: "#/design" });
     this.mirror(written, `inbox: ${written.length} design task${written.length === 1 ? "" : "s"} from a screen change`, "the design tasks");
     return made;
@@ -7583,7 +7679,7 @@ export class TaskInbox {
     // Ids that are gone, started or finished drop out; the first one still waiting gets its ask (once).
     while (l.offer.length) {
       const t = this.saved.tasks.find((x) => x.id === l.offer![0]);
-      if (t && t.status === "waiting" && t.runBy === "antigravity" && !this.makeAsk(t)) return;
+      if (t && t.status === "waiting" && t.runBy === "antigravity" && !this.startsByItself(t) && !this.makeAsk(t)) return;
       l.offer.shift();
       if (t && t.status === "waiting" && t.runAsk) break;
     }
@@ -7807,9 +7903,10 @@ export class TaskInbox {
     checks.push({ name: "secrets and privacy", ok: !found.length, note: found.length ? found.map((f) => `${f.kind} in ${f.file}`).slice(0, 5).join(", ") : "nothing found" });
     // A run on a relay or a service that may train (third parties) must not change security files: checked on the real
     // files, since the path patterns can be broad (security scan 26.11).
-    const thirdParty = t.model === RELAY_PIN || /ghostcli/i.test(t.modelUsed ?? "") || !!t.mayTrain;
+    // A run that started by itself is held to the same rule: nobody looked at it before it began.
+    const thirdParty = !!t.byItself || t.model === RELAY_PIN || /ghostcli/i.test(t.modelUsed ?? "") || !!t.mayTrain;
     const touched = thirdParty ? files.map((f) => f.path).filter(isSecurityFile) : [];
-    if (touched.length) checks.push({ name: "security files", ok: false, note: `a third-party model changed security files: ${touched.slice(0, 5).join(", ")}` });
+    if (touched.length) checks.push({ name: "security files", ok: false, note: `${t.byItself ? "a run that started without a Run tap" : "a third-party model"} changed security files: ${touched.slice(0, 5).join(", ")}` });
     const version = changesVersion(diff);
     if (version) checks.push({ name: "version fields", ok: false, note: "a package.json version changed (releases are the lead's)" });
     let blocked = !!paths.outside.length || paths.tooMany || !!found.length || version || !!touched.length;
@@ -8644,9 +8741,11 @@ export class TaskInbox {
       if (!may.ok) throw fail(`Not for Codex: ${may.why}`, 409);
     }
     this.lines.remove(id);
+    delete t.unqueued;
     this.assignTo(t, to);
     await this.openBoardFor(t, to);
     await this.save();
+    if (to === "antigravity") void this.pumpAntigravity().catch(() => undefined);
     // Antigravity asks "Run this?" on the PC and the phone, as for a new task.
     if (to === "antigravity" || (to === "claude" && this.cs.askRun)) this.makeAsk(t);
     if (to === "claude" && !this.cs.askRun) void this.pumpClaude().catch(() => undefined);
@@ -8896,7 +8995,7 @@ const AUTO_RETRIES = 2;
  */
 export function retryable(note?: string): boolean {
   // "sign in again": the user has to sign in first (Codex, 14.12); a retry would only fail the same way.
-  return !(note ?? "").startsWith(OWNER_HELD) && !/^\s*stopped by you|privacy guard|may not use|outside the allowed paths|personal path|user name|declined|security|forbidden|sign in again/i.test(note ?? "");
+  return !(note ?? "").startsWith(OWNER_HELD) && !RULE_STOP.test(note ?? "");
 }
 
 /** How long a research whose web search found nothing waits before its one retry (the engines' block cooldown). */

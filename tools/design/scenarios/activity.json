@@ -1470,6 +1470,218 @@
      "wait": ".activity-fails"
     }
    ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ActivityImageProgress",
+   "title": "שורת התקדמות תמונה חיה: מצייר, שלב 12 מתוך 20, עם פס התקדמות",
+   "titleEn": "Live image progress line: drawing, step 12 of 20, with a progress bar",
+   "route": "#/c/ac9",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/ac9",
+     "json": {
+      "id": "ac9",
+      "projectId": null,
+      "title": "שועל לפוסטר",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "ac9",
+       "status": "running",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "user",
+        "text": "צייר שועל לפוסטר בסגנון פוסטר, צורות נועזות"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "tool_call",
+        "callId": "g1",
+        "name": "generate_image",
+        "input": {
+         "prompt": "a red fox, poster style, bold shapes"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/engines/image/progress",
+     "json": {
+      "phase": "sampling",
+      "step": 12,
+      "steps": 20,
+      "secondsPerStep": 1.2,
+      "startedAt": {
+       "$agoMs": "15s"
+      },
+      "device": "gpu"
+     }
+    },
+    {
+     "url": "**/api/conversations/ac9/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/ac9/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".image-progress"
+    },
+    {
+     "top": ".activity"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ActivityImageProgressEn",
+   "title": "Live image progress line in English: drawing, step 12 of 20, on the processor",
+   "titleEn": "Live image progress line in English: drawing, step 12 of 20, on the processor",
+   "route": "#/c/ac10",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/ac10",
+     "json": {
+      "id": "ac10",
+      "projectId": null,
+      "title": "Fox for a poster",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "ac10",
+       "status": "running",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "user",
+        "text": "Draw a fox for a poster, poster style, bold shapes"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "tool_call",
+        "callId": "g1",
+        "name": "generate_image",
+        "input": {
+         "prompt": "a red fox, poster style, bold shapes"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/engines/image/progress",
+     "json": {
+      "phase": "sampling",
+      "step": 12,
+      "steps": 20,
+      "secondsPerStep": 1.2,
+      "startedAt": {
+       "$agoMs": "15s"
+      },
+      "device": "cpu"
+     }
+    },
+    {
+     "url": "**/api/conversations/ac10/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/ac10/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".image-progress"
+    },
+    {
+     "top": ".activity"
+    }
+   ]
   }
  ]
 }
