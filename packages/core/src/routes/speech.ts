@@ -6,6 +6,7 @@ import { CLOUD_STT, transcribeWith } from "../speech-tools.js";
 import { classifySpeechModels, HEBREW_TTS_ENGINES, type HebrewTtsEngine } from "../hebrew-tts.js";
 import { scanFolder, type FoundModel } from "../model-scan.js";
 import { modelsOnComputer } from "./engine.js";
+import { kesherdRefuser, sendRefusal } from "../kesherd-speech.js";
 
 /** The last speech-model scan: Settings polls "Models per job" every few seconds while a download runs. */
 let speechScan: { dir: string; at: number; models: Promise<FoundModel[]> } | undefined;
@@ -51,6 +52,8 @@ export const ZONOS_NOTE = {
  * @param s - Services.
  */
 export async function speechRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
+  /** kesherd's refusals (K77, port/speech.rs): asked first while `kesherd.enabled` is on; else the routes' own checks. */
+  const refuse = kesherdRefuser(s);
   const clouds = () =>
     s.config.providers
       .filter((p) => CLOUD_STT[p.id] && p.apiKey)
@@ -85,6 +88,7 @@ export async function speechRoutes(app: FastifyInstance, s: KesherServices): Pro
   });
   /** Chooses the Hebrew voice: `{ engine: "system" | "f5" }` (Zonos is refused until it can run here). */
   app.put<{ Body: { engine?: string } }>("/api/speech/tts/hebrew", async (req, reply) => {
+    if (req.body && typeof req.body === "object" && sendRefusal(await refuse("PUT", "/api/speech/tts/hebrew", "application/json", JSON.stringify(req.body)), reply)) return reply;
     const engine = req.body?.engine as HebrewTtsEngine;
     if (!HEBREW_TTS_ENGINES.includes(engine)) return reply.code(400).send({ error: "Unknown engine." });
     if (engine === "zonos") return reply.code(409).send({ error: ZONOS_NOTE.en, code: "unsupported" });
@@ -112,6 +116,8 @@ export async function speechRoutes(app: FastifyInstance, s: KesherServices): Pro
 
   /** Reads text aloud: `{ text, provider: "local", voice }` → WAV (Kokoro), or a cloud voice (OpenAI) → MP3. */
   app.post<{ Body: { text?: string; provider?: string; voice?: string; speed?: number } }>("/api/speech/tts", async (req, reply) => {
+    // Only the two refusals kesherd decides: no text, or the Hebrew voice when another is chosen.
+    if (req.body && typeof req.body === "object" && (req.body.provider === "hebrew" || !req.body.text) && sendRefusal(await refuse("POST", "/api/speech/tts", "application/json", JSON.stringify(req.body)), reply)) return reply;
     const text = String(req.body?.text ?? "").slice(0, 4000);
     if (!text) return reply.code(400).send({ error: "No text" });
     // Hebrew with the Hebrew voice chosen in Settings: F5-TTS → WAV. A 409 with `code` tells the page to use the
@@ -190,6 +196,7 @@ export async function speechRoutes(app: FastifyInstance, s: KesherServices): Pro
    */
   app.post<{ Querystring: { lang?: string; partial?: string; app?: string } }>("/api/speech/transcribe", async (req, reply) => {
     const wav = req.body as Buffer;
+    if (Buffer.isBuffer(wav) && wav.length > 0 && wav.length < 1000 && sendRefusal(await refuse("POST", "/api/speech/transcribe", String(req.headers["content-type"] ?? "audio/wav"), wav), reply)) return reply;
     if (!Buffer.isBuffer(wav) || wav.length < 1000) return reply.code(400).send({ error: "Send a WAV recording as audio/wav." });
     const lang = req.query.lang ?? s.config.speech.language;
     const local = await s.whisper.status();
