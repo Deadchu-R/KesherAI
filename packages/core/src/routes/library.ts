@@ -862,15 +862,25 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
    * asks the browser to save it.
    */
   app.get<{ Params: { id: string }; Querystring: { format?: string; print?: string; download?: string } }>("/api/conversations/:id/export", async (req, reply) => {
-    const conv = await s.library.getConversation(req.params.id);
-    if (!conv) return reply.code(404).send({ error: "Conversation not found" });
+    const { id } = req.params;
     const html = req.query.format === "html";
-    const name = exportFileName(conv, html ? "html" : "md");
+    // A big chat is read and written out by kesherd when it is on; the date is this computer's locale's, so it goes along.
+    const summary = s.library.summary(id);
+    let fast: string | undefined;
+    if (summary) {
+      const date = (locale: string) => new Date(summary.createdAt).toLocaleString(locale);
+      const query = `${html ? "?format=html" : "?format=md"}${req.query.print ? "&print=1" : ""}`;
+      fast = await askClosedChat(`/api/conversations/${id}/export${query}`, id, s, undefined, { "x-kesher-date-en": date("en-GB"), "x-kesher-date-he": date("he-IL") });
+    }
+    const conv = fast === undefined ? await s.library.getConversation(id) : undefined;
+    const named = conv ?? (fast === undefined ? undefined : summary);
+    if (!named) return reply.code(404).send({ error: "Conversation not found" });
+    const name = exportFileName(named, html ? "html" : "md");
     if (req.query.download) reply.header("content-disposition", `attachment; filename="chat.${html ? "html" : "md"}"; filename*=UTF-8''${encodeURIComponent(name)}`);
     reply.type(html ? "text/html; charset=utf-8" : "text/markdown; charset=utf-8");
     // The printable page: its own styles and pictures only; a script only for the print dialog.
     if (html) reply.header("content-security-policy", `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; script-src ${req.query.print ? "'unsafe-inline'" : "'none'"}; base-uri 'none'; form-action 'none'`);
-    return html ? conversationHtml(conv, !!req.query.print) : conversationMarkdown(conv);
+    return fast ?? (html ? conversationHtml(conv!, !!req.query.print) : conversationMarkdown(conv!));
   });
 
   /** "Keep going until done": `{ goal }` sets it and sends it; an empty goal stops it. */

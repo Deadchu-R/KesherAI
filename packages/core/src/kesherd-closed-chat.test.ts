@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { gzipSync } from "node:zlib";
-import type { AgentEvent } from "@kesher/shared";
+import type { AgentEvent, Conversation } from "@kesher/shared";
+import { conversationHtml, conversationMarkdown } from "./chat-export.js";
 import { askClosedChat, CLOSED_CHAT_MIN_BYTES } from "./kesherd-closed-chat.js";
 import { askKesherdRoute } from "./kesherd-port.js";
 import { handoffMessages, peekMessages } from "./routes/library.js";
@@ -28,7 +29,7 @@ async function kesherd(t: TestContext, app: string, roots: string[], data: strin
     if (await fetch(`http://127.0.0.1:${port}/`).catch(() => undefined)) break;
     await new Promise((r) => setTimeout(r, 50));
   }
-  return (path: string) => askKesherdRoute(path, data, { enabled: true, target: { url: `http://127.0.0.1:${port}`, token: TOKEN } });
+  return (path: string, headers?: Record<string, string>) => askKesherdRoute(path, data, { enabled: true, target: { url: `http://127.0.0.1:${port}`, token: TOKEN } }, headers);
 }
 
 const call = (callId: string, name: string, input: Record<string, unknown>) => ({ type: "tool_call", callId, name, input });
@@ -93,6 +94,31 @@ test("kesherd reads a saved chat as the app does, and only where the roots allow
       assert.equal(await ask(`/api/conversations/${id}/handoff`), JSON.stringify({ messages: handoffMessages(e) }), `${id} handoff`);
     }
   }
+  // The export: the chat's file as the app's own renderer writes it, with the dates the app sends.
+  const DATES = { "x-kesher-date-en": "01/02/2026, 10:11:12", "x-kesher-date-he": "1.2.2026, 10:11:12" };
+  const local = Date.prototype.toLocaleString;
+  t.mock.method(Date.prototype, "toLocaleString", function (this: Date, locale?: string) {
+    return locale === "he-IL" ? DATES["x-kesher-date-he"] : locale === "en-GB" ? DATES["x-kesher-date-en"] : local.call(this);
+  });
+  const written = [
+    { type: "user", text: "שלום **bold** <b> & `x`" },
+    call("1", "edit_file", {}),
+    call("2", "edit_file", {}),
+    { type: "assistant", text: "# Title\n\n- one\n- [two](https://example.com)\n\n```ts\n<a>\n```\n| a | b |\n|---|---|\n| 1 | 2 |" },
+    { type: "answer", text: "yes" },
+  ];
+  for (const [id, events] of Object.entries({ written, edits: EDITS, none: [] })) {
+    const chat = { id, title: "a/b: שם 😀", createdAt: "2026-02-01T10:11:12.000Z", modelId: "m/x", events };
+    await writeFile(join(folder, `${id}.json`), JSON.stringify(chat));
+    const c = chat as unknown as Conversation;
+    assert.equal(await ask(`/api/conversations/${id}/export?format=md`, DATES), conversationMarkdown(c), `${id} markdown`);
+    assert.equal(await ask(`/api/conversations/${id}/export?format=html`, DATES), conversationHtml(c), `${id} page`);
+    assert.equal(await ask(`/api/conversations/${id}/export?format=html&print=1`, DATES), conversationHtml(c, true), `${id} print`);
+  }
+  assert.equal(await ask("/api/conversations/written/export?format=md"), undefined, "no date");
+  await writeFile(join(folder, "untitled.json"), JSON.stringify({ id: "untitled", events: [] }));
+  for (const id of ["untitled", "missing"]) assert.equal(await ask(`/api/conversations/${id}/export?format=md`, DATES), undefined, id);
+
   // Left to the app: a cut through a character, half a pair, a shape the app would throw on, no file, a bad id.
   await put("split", [{ type: "user", text: `${"a".repeat(3999)}😀` }]);
   await put("half", [{ type: "user", text: "\ud800" }]);
@@ -106,6 +132,7 @@ test("kesherd reads a saved chat as the app does, and only where the roots allow
     assert.equal(await refused("/api/watch/chats/edits"), undefined);
     assert.equal(await refused("/api/conversations/edits/peek"), undefined);
     assert.equal(await refused("/api/conversations/edits/handoff"), undefined);
+    assert.equal(await refused("/api/conversations/edits/export?format=md", DATES), undefined);
   }
 });
 
@@ -117,5 +144,7 @@ test("kesherd is asked only about a big chat, and only while it is on", async (t
   await writeFile(join(library, "conversations", "small.json"), "{}");
   const services = (enabled: boolean) => ({ config: { kesherd: { enabled } }, paths: { library } }) as Parameters<typeof askClosedChat>[2];
   const ask = (id: string, on = true) => askClosedChat("/api/x", id, services(on), async () => "asked");
+  const waiting = { ...services(true), library: { hasUnsaved: () => true } };
+  assert.equal(await askClosedChat("/api/x", "big", waiting, async () => "asked"), undefined, "an unconfirmed change is only the app's to read");
   assert.deepEqual(await Promise.all([ask("big"), ask("small"), ask("missing"), ask("../big"), ask("big", false)]), ["asked", undefined, undefined, undefined, undefined]);
 });

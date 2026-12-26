@@ -591,6 +591,25 @@ only); what only the app knows in them (game and folder checkpoint stores, `chec
 date as this computer writes it, the export's headers, the `preCompact` hook, sending a branch's or goal's message).
 The goal's own check after each stop (`checkGoal`) is a model turn and is not built.
 
+**K39 export, wired (25.12).** `GET /api/conversations/:id/export` is answered by kesherd (`port/closed_chat.rs`)
+when `kesherd.enabled` is on and the chat file is 1 MB or more. It is read-only: the app's handler reads that file also
+while the chat is open. The app sends the date in both languages, keeps its own headers, and reads the file itself
+when a change is waiting in `library/unsaved/` (the preview, handoff, watch and transcript reads now do too) or on any
+answer but 200. Test: `kesherd-closed-chat.test.ts` (with `KESHERD_BIN`).
+
+**For the owner: the other K37, K39 and K40 routes are not file-only, so none is wired.** Chat writes already go
+through kesherd (step 2); what these routes need besides is in the app's memory.
+1. **Who holds the chat summaries?** The list, counts, test cleanup, "remove this import", and every create, import or
+   branch use the app's list. A chat that kesherd wrote or removed by itself would be missing from it or stay in it,
+   and a later save could bring a deleted chat back. Options: (a) keep these in the app until step 3 moves sessions and
+   summaries together (proposed); (b) kesherd holds the summaries first and the app asks it for every list, with one
+   order for equal `updatedAt` (today: the order of loading and saving).
+2. **Delete, open, resume, activity, PATCH:** need the session (running turn, approvals, model, prompt, tools), runs,
+   checkpoints and worktree. They move with step 3.
+3. **Goal:** kept only in the app's memory, and setting one sends a message. It moves with step 3; decide then whether
+   a goal is saved in the chat (today a restart drops it).
+4. **Run diff and undo, checkpoint restore:** go through the open session's change store. Step 3.
+
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
 answers on anything but a 200. What only the app knows goes in the request (D4). Identity test:

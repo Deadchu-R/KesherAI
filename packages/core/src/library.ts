@@ -289,6 +289,14 @@ export class Library {
     return readJson(this.current(kind, id));
   }
 
+  /**
+   * @param id - Conversation id.
+   * @returns True while the chat's newest content is in the side file, not in the chat's own file.
+   */
+  hasUnsaved(id: string): boolean {
+    return this.unsaved.has(id);
+  }
+
   /** Where an item's newest content is. */
   private current(kind: Kind, id: string): string {
     return kind === "conversations" && this.unsaved.has(id) ? this.unsavedPath(id) : this.path(kind, id);

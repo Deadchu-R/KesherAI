@@ -195,6 +195,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/runs/:id/transcript", &[]),
     ("GET", "/api/conversations/:id/peek", &[]),
     ("GET", "/api/conversations/:id/handoff", &[]),
+    ("GET", "/api/conversations/:id/export", &[]),
     // Days by name (`YYYY-MM-DD`) in the data folder's journal.
     ("POST", "/api/journal/captures", &[]),
     ("GET", "/api/pipelines", &[]),

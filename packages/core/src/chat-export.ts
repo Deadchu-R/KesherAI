@@ -176,7 +176,7 @@ ${print ? "<script>addEventListener('load', () => setTimeout(() => print(), 300)
 }
 
 /** A file name for the chat (its title, without characters file systems refuse). */
-export function exportFileName(c: Conversation, ext: string): string {
+export function exportFileName(c: Pick<Conversation, "title">, ext: string): string {
   const base = [...c.title].map((ch) => (ch.charCodeAt(0) < 32 || '\\/:*?"<>|'.includes(ch) ? " " : ch)).join("").replace(/\s+/g, " ").trim().slice(0, 80) || "chat";
   return `${base}.${ext}`;
 }
