@@ -1,0 +1,101 @@
+{
+  "group": "לימודים · Study",
+  "now": "2026-12-24T18:55:00Z",
+  "mocks": [
+    {
+      "url": "**/api/study/courses/c1",
+      "method": "GET",
+      "json": {
+        "course": { "id": "c1", "name": "אנטומיה", "createdAt": 1, "field": "medicine", "fieldChosen": true },
+        "lectures": [
+          { "id": "l1", "title": "מערכת הדם" },
+          { "id": "l2", "title": "מערכת השרירים" },
+          { "id": "l3", "title": "מערכת העצבים" }
+        ],
+        "cards": 24,
+        "due": 6,
+        "drugs": [],
+        "pastExams": [],
+        "mocks": [],
+        "plan": null,
+        "syllabus": null
+      }
+    },
+    {
+      "url": "**/api/study/courses/c1/lectures/l1",
+      "method": "GET",
+      "json": {
+        "id": "l1",
+        "title": "מערכת הדם",
+        "date": "2026-12-01",
+        "text": "הלב שואב דם אל העורק הראשי. העורק מוביל דם לכליה. בשנת 1628 תיאר הארווי את מחזור הדם. בשנת 1901 התגלו סוגי הדם. לחץ דם הוא הכוח שהדם מפעיל על דופן העורק. P = F / A מגדיר לחץ.",
+        "summary": "הלב מזרים דם בעורקים. העורק מוביל דם לכליה. לחץ דם הוא הכוח שהדם מפעיל על דופן העורק.",
+        "terms": [
+          { "term": "לב", "en": "Heart", "explain": "השריר שמשאב את הדם בעורקים." },
+          { "term": "עורק", "en": "Artery", "explain": "כלי דם שמוביל דם מהלב החוצה." },
+          { "term": "לחץ דם", "en": "Blood pressure", "explain": "הכוח שהדם מפעיל על דופן העורק." }
+        ],
+        "notes": "",
+        "highlights": [],
+        "slides": [],
+        "summaryOffline": true
+      }
+    },
+    {
+      "url": "**/api/study/courses/c1/cards?lecture=l1",
+      "method": "GET",
+      "json": { "cards": [] }
+    },
+    {
+      "url": "**/api/study/courses/c1/where*",
+      "method": "GET",
+      "json": {
+        "places": [
+          {
+            "lectureId": "l1",
+            "title": "מערכת הדם",
+            "count": 2,
+            "spots": [
+              { "at": 120, "text": "הלב שואב דם אל העורק הראשי." },
+              { "at": 240, "text": "העורק מוביל דם לכליה." }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "StudyLectureViewHe",
+      "title": "הרצאה: סיכום, מונחים, תרשים, קריאה וכלים",
+      "titleEn": "Lecture: summary, terms, diagram, reading and tools",
+      "route": "#/study/c1/l/l1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 1000 },
+      "locale": "he",
+      "steps": [
+        { "wait": ".study-lecture" },
+        { "click": ".study-lecture [role=tab]:has-text(\"מונחים\")" },
+        { "wait": ".study-terms" },
+        { "click": ".study-terms .ghost.small" },
+        { "wait": ".study-where" }
+      ]
+    },
+    {
+      "id": "StudyLectureViewEn",
+      "title": "Lecture: summary, terms, diagram, reading and tools",
+      "titleEn": "Lecture: summary, terms, diagram, reading and tools",
+      "route": "#/study/c1/l/l1",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 900, "phone": 1000 },
+      "locale": "en",
+      "steps": [
+        { "wait": ".study-lecture" },
+        { "click": ".study-lecture [role=tab]:has-text(\"Terms\")" },
+        { "wait": ".study-terms" },
+        { "click": ".study-terms .ghost.small" },
+        { "wait": ".study-where" }
+      ]
+    }
+  ]
+}
