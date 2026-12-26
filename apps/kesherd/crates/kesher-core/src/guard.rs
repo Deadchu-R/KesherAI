@@ -153,6 +153,11 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("POST", "/store/canvas/:id", &[]),
     ("DELETE", "/store/canvas/:id", &[]),
     ("GET", "/api/chat-reports", &[]),
+    // Reports by id in the data folder, a command's log by id in its `background`, and the coach's file.
+    ("GET", "/api/chat-reports/:id", &[]),
+    ("POST", "/api/chat-reports/peek", &[]),
+    ("GET", "/api/conversations/:id/commands/:cid/output", &[]),
+    ("GET", "/api/coach/profile", &[]),
     ("GET", "/store/design-proposal/:id", &[]),
     ("POST", "/store/design-proposal/:id", &[]),
     ("GET", "/api/docs", &[]),

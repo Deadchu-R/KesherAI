@@ -538,6 +538,14 @@ export class ChatReports {
   }
 
   /**
+   * @param id - A report.
+   * @returns Whether something here is reading, writing or importing it now.
+   */
+  writing(id: string): boolean {
+    return this.running.has(id) || this.importing.has(id);
+  }
+
+  /**
    * A report as the screen should show it: one still marked as being read or written that nothing here is writing
    * (KesherAI restarted, or it crashed) is stopped, and says so, so it can be tried again instead of waiting forever.
    */

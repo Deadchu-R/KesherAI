@@ -38,6 +38,12 @@ export async function chatReportRoutes(app: FastifyInstance, s: KesherServices):
   app.get("/api/chat-reports/chats", async () => ({ chats: off() ? [] : await reports.chats() }));
   /** Who is in a chat file and how much (before choosing who "I" am). */
   app.post<{ Body: { source?: string; title?: string; text?: string; parts?: unknown[]; fromReport?: string } }>("/api/chat-reports/peek", { bodyLimit: 300 * 1024 * 1024 }, async (req, reply) => {
+    // A chat already uploaded is read and counted by kesherd when it is on (docs/KESHERD.md, "K46: the chat side views").
+    const from = req.body?.fromReport;
+    if (typeof from === "string" && from) {
+      const fast = await askKesherdFor("/api/chat-reports/peek", s, undefined, { method: "POST", body: { fromReport: from } }, 10_000);
+      if (fast !== undefined) return reply.type("application/json; charset=utf-8").send(fast);
+    }
     try {
       const b = req.body ?? {};
       // A chat already uploaded (another report's copy), or a new file.
@@ -63,7 +69,15 @@ export async function chatReportRoutes(app: FastifyInstance, s: KesherServices):
     const r = await reports.start(chat, { kind, voice, lang, ...(b.me ? { me: String(b.me).slice(0, 80) } : {}), ...(b.backstory ? { backstory: String(b.backstory).slice(0, 1000) } : {}), ...(b.names && typeof b.names === "object" ? { names: Object.fromEntries(Object.entries(b.names).slice(0, 60).map(([k, v]) => [String(k).slice(0, 80), String(v).slice(0, 60)])) } : {}) }, ask(typeof b.model === "string" ? b.model : undefined));
     return { id: r.id };
   });
-  app.get<{ Params: { id: string } }>("/api/chat-reports/:id", async (req) => reports.live(req.params.id));
+  app.get<{ Params: { id: string } }>("/api/chat-reports/:id", async (req, reply) => {
+    const { id } = req.params;
+    // A report that is being written is answered here; kesherd reads a finished or failed one.
+    if (/^[\w-]{8,64}$/.test(id) && !reports.writing(id)) {
+      const fast = await askKesherdFor(`/api/chat-reports/${id}`, s, undefined, undefined, 10_000);
+      if (fast !== undefined) return reply.type("application/json; charset=utf-8").send(fast);
+    }
+    return reports.live(id);
+  });
   // A report that failed (a context error, the model stopped): written again from the chat it has.
   // A finished report's full report, written again from its kept notes (no new read of the chat).
   app.post<{ Params: { id: string }; Body: { model?: string } }>("/api/chat-reports/:id/full", async (req) => reports.fullReport(req.params.id, ask(typeof req.body?.model === "string" ? req.body.model : undefined)));
