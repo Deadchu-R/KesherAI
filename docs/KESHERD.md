@@ -974,7 +974,7 @@ The TLS set was the only approval the port really needed.
 | K59 | 3.5 | - | study plans' file written through kesherd; the timers' files are read by it and written by the app; live quiz and running timers in memory |
 | K60 | 2 | - | Moodle is read through the app's browser (D5), not over HTTPS by the app; settings (D3) |
 | K61 | 3 | TLS for downloads | part built: the engine's programs run in kesherd ("The engine's programs"); the routes stay |
-| K62 | 3 | TLS for downloads | part built: llama-bench, llama-fit-params, the model scan and calibrate runs; the routes stay |
+| K62 | 3 | TLS for downloads | part built: llama-bench, llama-fit-params, the model scan and calibrate runs; the guards of `GET /api/models/suggest` and `/load-settings` and `POST /api/models/calibrate` and `/fit` (400s, and `{"suggestion":null}` for a non-built-in chat model) are in `port/engine_models.rs`, tested with a fake host and no program. Left: the app does not ask them yet (kesherd's 400 is not a 200, so `kesherd-port.ts` must pass it on), and the rest stays in the app: the suggestion (hardware, engine state), the calibration run state, `/fit` (llama-fit-params), load-settings, benchmark, harness, picks, recommended, setup |
 | K63 | 3.5 | TLS | part built: rpc-server runs in kesherd; the routes stay |
 | K64 | 5 | - | part built: engine finding and headless runs; left: editor link and queue (D5) |
 | K65 | 3 | - | part built: headless play tests; left: the editor link (D5) |
