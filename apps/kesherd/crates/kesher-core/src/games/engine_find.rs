@@ -62,6 +62,8 @@ pub struct UnrealPlaces {
     pub program_files: String,
     /// The home folder.
     pub home: String,
+    /// The drives scanned for engine folders.
+    pub drives: Vec<char>,
 }
 
 impl UnrealPlaces {
@@ -73,6 +75,7 @@ impl UnrealPlaces {
             local_app_data: var("LOCALAPPDATA").map(PathBuf::from).unwrap_or_else(|| home.join("AppData").join("Local")),
             program_files: var("ProgramFiles").unwrap_or_else(|| "C:\\Program Files".into()),
             home: home.to_string_lossy().into_owned(),
+            drives: "CDEFGH".chars().collect(),
         })
     }
 }
@@ -104,7 +107,7 @@ pub fn unreal(places: &UnrealPlaces, extra: &[String], reg: &mut dyn FnMut(&[&st
     let logs = files(&places.local_app_data.join("EpicGamesLauncher").join("Saved").join("Logs"), launcher_log);
     found.extend(logged_engines(&logs.iter().map(|f| text(f)).collect::<Vec<_>>().join("\n")));
     found.extend(registered_engines(&reg(&REGISTERED_QUERY)));
-    found.extend(folder_engines(&engine_parents(&places.program_files, &places.home, extra)));
+    found.extend(folder_engines(&engine_parents(&places.program_files, &places.home, &places.drives, extra)));
     found.extend(source_engines(&reg(&SOURCE_QUERY)));
     usable_engines(found)
 }

@@ -193,10 +193,10 @@ fn names_in(dir: &Path) -> Vec<String> {
 }
 
 /// The folders engines are usually in: Program Files, every drive, the home folder, and the user's own.
-pub fn engine_parents(program_files: &str, home: &str, extra: &[String]) -> Vec<String> {
+pub fn engine_parents(program_files: &str, home: &str, drives: &[char], extra: &[String]) -> Vec<String> {
     let mut parents = vec![format!("{program_files}\\Epic Games")];
     parents.extend(extra.iter().cloned());
-    for drive in "CDEFGH".chars() {
+    for drive in drives.iter().copied() {
         for sub in ["Epic Games", "EpicGames", "Program Files\\Epic Games", "UnrealEngine", "Unreal Engine", "Epic"] {
             parents.push(format!("{drive}:\\{sub}"));
         }

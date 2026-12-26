@@ -35,7 +35,7 @@ fn unreal_engines_come_from_every_list_once_and_newest_first() {
     write(&data.join("Epic/UnrealEngineLauncher/LauncherInstalled.dat"), &format!(r#"{{"InstallationList":[{{"AppName":"UE_5.4","InstallLocation":"{}"}},{{"AppName":"UE_5.0","InstallLocation":"{}"}}]}}"#, quoted(&launched), quoted(&root.join("gone").to_string_lossy())));
     write(&data.join("Epic/EpicGamesLauncher/Data/Manifests/x.item"), &format!(r#"{{"AppName":"UE_5.6","InstallLocation":"{}"}}"#, quoted(&manifest)));
     write(&data.join("Epic/EpicGamesLauncher/Data/Manifests/y.txt"), &format!(r#"{{"AppName":"UE_9.9","InstallLocation":"{}"}}"#, quoted(&built)));
-    let places = UnrealPlaces { program_data: data.to_string_lossy().into_owned(), local_app_data: root.join("Local"), program_files: root.join("pf").to_string_lossy().into_owned(), home: root.join("home").to_string_lossy().into_owned() };
+    let places = UnrealPlaces { program_data: data.to_string_lossy().into_owned(), local_app_data: root.join("Local"), program_files: root.join("pf").to_string_lossy().into_owned(), home: root.join("home").to_string_lossy().into_owned(), drives: Vec::new() };
     // The launcher's folder is named twice (again in the user's own folders): listed once.
     let extra = [root.join("own").to_string_lossy().into_owned()];
     let reg = |args: &[&str]| if args[1].starts_with("HKCU") { format!("    {{ABC}}    REG_SZ    {built}\r\n") } else { String::new() };
