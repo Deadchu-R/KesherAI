@@ -315,3 +315,78 @@ test("hosted: undo, run undo, checkpoint restore, compact, context, access, bran
   assert.deepEqual(hosted.chat, alone.chat);
   assert.deepEqual(hosted.branch, alone.branch);
 });
+
+/** The K36 and K37 routes over a chat the host owns and one nobody opened: the answers, the list and the files left. */
+async function chatRoutes(a: Awaited<ReturnType<typeof app>>) {
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-ws-"));
+  const { conversations, library } = a.server.services;
+  const call = async (method: "GET" | "POST" | "PATCH" | "DELETE", url: string, payload?: Record<string, unknown>) => {
+    const r = await a.server.app.inject({ method, url, ...(payload ? { payload } : {}) });
+    return { status: r.statusCode, body: r.json() as Record<string, unknown> };
+  };
+  const out: unknown[] = [];
+  const project = (await call("POST", "/api/projects", { name: "P", workspace })).body.id as string;
+  out.push(await call("PATCH", `/api/projects/${project}`, { name: "Q", instructions: "be short" }));
+  const open = await a.create({ kind: "chat", projectId: project });
+  const closed = await a.create({ kind: "chat", projectId: project });
+  await talk(a, open);
+  /** The file as the chat is now: the host writes it a moment after the answer. */
+  const saved = async (id: string) => {
+    const now = async () => JSON.stringify(bare(await a.file(id)));
+    const held = async () => JSON.stringify(bare((await library.getConversation(id))!));
+    await until(async () => (await now()) === (await held()), "the file as the chat is");
+  };
+  await saved(open);
+  for (const id of [open, closed]) {
+    const url = `/api/conversations/${id}`;
+    out.push(await call("PATCH", url, { title: `t ${id === open ? 1 : 2}`, pinned: true, toolsOff: ["web"], thinking: "low" }));
+    await saved(id);
+    for (const rest of ["", "/peek", "/handoff", "/environment", "/setup", "/worktree"]) out.push(await call("GET", url + rest));
+  }
+  out.push(await call("PATCH", `/api/conversations/${open}`, { thinking: null, projectId: null }), await call("PATCH", `/api/conversations/${open}`, { projectId: project }));
+  await saved(open);
+  /** Every page of the sidebar's list, in one order whatever the two chats' stamps were. */
+  const list = async (query = "") => {
+    const r = (await a.server.app.inject({ method: "GET", url: `/api/conversations${query}` })).json() as Array<{ title: string }>;
+    return r.sort((x, y) => x.title.localeCompare(y.title));
+  };
+  out.push(await list(), await list(`?projectId=${project}`), await call("GET", "/api/conversations/activity"));
+  out.push(await call("DELETE", `/api/projects/${project}`), await call("GET", "/api/projects"));
+  await saved(open);
+  await saved(closed);
+  out.push(await list());
+  const files = [bare(await a.file(open)), bare(await a.file(closed))];
+  assert.deepEqual([(await a.file(open)).projectId, (await a.file(closed)).projectId], [null, null]);
+  const test = await a.create({ kind: "chat", test: true });
+  await talk(a, test);
+  out.push(await call("POST", "/api/conversations/cleanup-tests", { olderThanHours: 0 }));
+  const hosted = library.isHeld(open);
+  out.push(await call("DELETE", `/api/conversations/${open}`), await call("GET", `/api/conversations/${open}`), await list());
+  assert.equal(conversations.activity()[open], undefined);
+  // Nothing the host still had is written back.
+  await new Promise((r) => setTimeout(r, 1_000));
+  for (const id of [open, test]) await assert.rejects(a.file(id), { code: "ENOENT" });
+  const ids = [open, closed, test, project];
+  const same = JSON.parse(
+    ids
+      .reduce((s, id, i) => s.replaceAll(id, `ID${i}`), JSON.stringify(out).replaceAll(a.dataDir, "DATA").replaceAll(workspace, "WS").replaceAll(basename(workspace), "WS"))
+      .replace(/"(id|callId|run|toolCallId)":"[0-9a-f-]{36}"/g, '"$1":"ID"')
+      .replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "TIME")
+      .replace(/"(seq|ms|at|statusSince|size|waitMs|writeMs|[a-zA-Z]+Ms)":\d+/g, '"$1":0'),
+  ) as unknown;
+  return { answers: same, files, hosted };
+}
+
+test("hosted: the project and chat routes leave what the app alone leaves", { skip }, async (t) => {
+  const off = await app(t, false);
+  const alone = await chatRoutes(off);
+  assert.deepEqual(off.calls, []);
+  const on = await app(t, true);
+  const hosted = await chatRoutes(on);
+  assert.ok(hosted.hosted && !alone.hosted, "on: kesherd held the chat");
+  // Each one did its work (the only refusal is the deleted chat's read): matching refusals would prove nothing.
+  const statuses = (alone.answers as Array<{ status?: number }>).flatMap((r) => (r.status ? [r.status] : []));
+  assert.deepEqual(statuses.filter((s) => s !== 200), [404]);
+  assert.deepEqual(hosted.answers, alone.answers);
+  assert.deepEqual(hosted.files, alone.files);
+});
