@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { GuestInvites, GuestQuota, GuestWatch, guestFileTools, guestName, guestOf, guestScope, reservedGuestName } from "./guests.js";
+import { GuestInvites, GuestQuota, GuestWatch, guestFileTools, guestName, guestOf, guestScope, guestSecret, reservedGuestName } from "./guests.js";
 
 test("an invite works once, for its project and role, and only its hash is kept", async () => {
   const dir = await mkdtemp(join(tmpdir(), "kesher-guests-"));
@@ -87,4 +87,11 @@ test("a guest reads the project's files but never its secrets, and gets no tool 
   assert.equal(await run("read_file", { path: ".env" }), "This file is private to the project's owner.");
   assert.equal(await run("read_file", { path: "keys/id_rsa" }), "This file is private to the project's owner.");
   assert.equal(await run("read_file", { path: "src/a.ts" }), "1: hello");
+});
+
+test("more key, sign-in and browser files are private to the owner", () => {
+  const names = [".git-credentials", ".dockercfg", ".credentials.json", "_netrc", ".claude.json", "mcp-auth.json", "mcp.json", ".mcp.json", "google-client.json", "watch-tokens.json", "free-cloud.json", "hub-secret.txt", "server-key.sealed", "server-key.sealed.old", "login data", "cookies", "cookies.sqlite", "cookies.txt", "logins.json", "key4.db", "local state", "web data", "k.ppk", "prod.env"];
+  for (const n of names) for (const p of [n, `a/${n}`, `a\\${n.toUpperCase()}`]) assert.equal(guestSecret(p), true, p);
+  for (const p of [".gnupg/x", "a/.aws/config", ".azure/x", ".kube/config", ".docker/config.json", ".password-store/a", ".mozilla/x", ".thunderbird/x", ".config/gh/hosts.yml"]) assert.equal(guestSecret(p), true, p);
+  for (const p of ["src/cookies.ts", "docs/mcp.md", "environment.ts", "a/.config/app.json", "data/state.json"]) assert.equal(guestSecret(p), false, p);
 });

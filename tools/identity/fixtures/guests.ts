@@ -12,6 +12,8 @@ for (const scope of ["", "project:abc-1:read", "project:a:edit", "project:a:own"
 const paths = [
   "", "a.txt", ".env", "x/.ENV.local", ".env.a.b", ".env.", ".envrc", "a.env", "k.pem", "d/K.KEY", "a.keystore", "a.keys", "id_rsa", "id_ed25519.pub", "id_rsa.bak", "my_id_rsa", ".npmrc", "credentials", "Credentials.JSON", "credentials.yml",
   "secret.json", "secrets.prod.yaml", "secrets.yml", "secret.toml", "secrets.env", "secrets.a.b.json", "secretsauce.json", "secret..json", ".git", ".git/config", "a/.ssh/x", ".gitignore", "a\\.git\\y", "res://scenes/a.tscn", "res://../x", "a\\..\\b", "Assets/x.unity", "..", "pem", ".pem", ".env ", ".env::$DATA", "game/server.pem::$DATA", ".git./config", "a.pem. .", "x:y/z", "./a/../b",
+  ".git-credentials", "a/.dockercfg", ".credentials.json", ".credentials", "_netrc", ".claude.json", "mcp-auth.json", "mcp.json", ".MCP.json", "google-client.json", "watch-tokens.json", "free-cloud.json", "hub-secret.txt", "server-key.sealed", "server-key.sealed.old", "d/Login Data", "cookies", "cookies.sqlite", "cookies.txt", "logins.json", "key4.db", "Local State", "Web Data", "k.ppk", "prod.env",
+  ".gnupg/x", "a/.aws/config", ".azure", ".kube/config", ".docker/config.json", ".password-store/a", ".mozilla/x", ".thunderbird/x", ".config/gh/hosts.yml", "a/.config/app.json", "src/cookies.ts", "docs/mcp.md",
 ];
 for (const path of paths) add("secret", { path }, [guestSecret(path), guestPathPrivate(path)]);
 const output = [".env", "src/a.ts:12: const x", "  k.pem  ", "cfg/secrets.json:3-", "a.ts:x:.env", "notes: .env is here", ".git/config:1:url", "b.key:12", ".npmrc  (12 bytes)", "src/a.ts  (3 bytes)", ""].join("\n");
