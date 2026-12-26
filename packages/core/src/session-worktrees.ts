@@ -16,7 +16,7 @@
 import { copyFile, mkdir, readFile, appendFile } from "node:fs/promises";
 import { existsSync, realpathSync } from "node:fs";
 import { lstat, readdir, rm, rmdir, stat, statfs, writeFile } from "node:fs/promises";
-import { basename, dirname, isAbsolute, join, resolve, sep, win32 } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep, win32 } from "node:path";
 import ignore from "ignore";
 import { driveStopped, removeTree } from "./remove-folder.js";
 import { gitdirOf } from "./worktree-guard.js";
@@ -387,11 +387,12 @@ async function untrackedDirs(path: string, git: Git, args: string[]): Promise<st
 /** Full paths of checkout-relative folders, without one that is a repository of its own (its work is not git's to judge). */
 const ownFolders = (path: string, dirs: string[]): string[] => dirs.map((d) => join(path, ...d.split("/"))).filter((d) => !existsSync(join(d, ".git")));
 
-/** Whether a folder's parent really is inside the checkout: a linked package folder leads elsewhere and is left alone. */
+/**
+ * Whether a folder's parent is in the checkout just where its path says. git on Windows walks into junctions, so a
+ * folder it lists may lie behind one: outside the checkout, or another folder of it with tracked files.
+ */
 function within(checkout: string, dir: string): boolean {
-  const root = realLower(checkout);
-  const parent = realLower(dirname(dir));
-  return parent === root || parent.startsWith(`${root}${sep}`);
+  return realLower(dirname(dir)) === join(realLower(checkout), relative(checkout, dirname(dir)).toLowerCase());
 }
 
 /**

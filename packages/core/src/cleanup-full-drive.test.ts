@@ -97,6 +97,20 @@ test("an ended task's folder loses only ignored rebuildable folders, never throu
   }
 });
 
+test("a folder git lists from behind a junction is left alone, also when it leads inside the checkout", async () => {
+  const { root, repo } = await project();
+  try {
+    const wt = await createSessionWorktree(repo, "gcli-r-20261226-7-1", git);
+    await symlink(join(wt.path, "vendor"), join(wt.path, "alias"), "junction");
+    // git for Windows walks into a junction and lists what is behind it; said here by hand, so every system checks it.
+    const windows: Git = async (cwd, args) => (await git(cwd, args)) + (args.includes("--ignored") ? "alias/node_modules/\0" : "");
+    await dropRebuildable(repo, wt.path, windows);
+    assert.equal(existsSync(join(wt.path, "vendor", "node_modules", "kept.js")), true);
+  } finally {
+    await rmRetry(root);
+  }
+});
+
 test("nearly full drive: idle folders lose their packages, the running one keeps everything", async () => {
   const { root, repo } = await project();
   try {
