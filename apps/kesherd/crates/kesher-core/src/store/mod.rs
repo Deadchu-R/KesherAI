@@ -5,3 +5,4 @@ pub mod chats;
 pub mod history;
 pub mod owner;
 pub mod summaries;
+pub(crate) mod undo_files;
