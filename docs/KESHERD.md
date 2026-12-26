@@ -1267,7 +1267,7 @@ The TLS set was the only approval the port really needed.
 | K130 | 1 | TLS (downloads) | - |
 | K131 | 1 | TLS (downloads, cloud words) | Kokoro stays in the app |
 | K133 | 1 | TLS (downloads) | - |
-| K136 | 1 | TLS (downloads) | built as a library (`engines/router.rs`, `engines/jobs.rs`, golden tests); left: the route that gathers the facts and posts a tap into kesherd's list |
+| K136 | 1 | TLS (downloads) | built as a library (`engines/router.rs`, `engines/jobs.rs`, golden tests); the route is done (26.12): `POST /v1/model-jobs` (`endpoints/model_jobs.rs`) takes the facts `routes/model-jobs.ts` gathers and answers jobs and plan; the app picks itself when kesherd is off (identity: `kesherd-port-model-jobs.test.ts`, with `KESHERD_BIN`); a tap still posts the job's own setup route, so downloads stay in the list kesherd owns |
 | K137 | 1.5 | - | which editors run is read by kesherd on Windows; asking Unity and the queue's sync (running Unity, D5) and the live window. The graph operations, saved copies and the queue with Unity closed (`games/vs_ops.rs`, `games/unity_graphs.rs`) are now `POST /v1/unity-graphs` (`endpoints/unity_graphs.rs`, ops graph, check, queue, enqueue, undo, redo; a refused change is a 409 `{error}`); `unity-cli.ts` asks it through `kesherd-unity.ts` while kesherd is on and does it itself otherwise (24.12: not run on Windows with a real Unity) |
 | K139 | 1 | - | unity-fast.ts's warm editor and link: a running program (D5). The app asks kesherd for the Unity editors and their templates (25.12; the fast path's new project and editor start, the tool diagnostics; it looks itself when kesherd is off or declines). The check that offers the Unity tools to a chat stays local (it cannot wait). The other parts (`games/unity_fast.rs`, the rest of `games/unity_hub.rs`) are built, not yet used by the app |
 | K141 | 0.5 | - | play: the headless test run is in kesherd (24.12, "Game engines"). The page's changes with the editor closed (queue, undo, redo) are built in `games/unreal_pages.rs`, not yet used by the app |
@@ -1517,7 +1517,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K133 | ComfyUI flows and edit graphs (part built) | M | 5 | GhostCLI/Codex | engines/comfy_flows.rs | comfy-flows.ts, comfy-edit.ts | golden: same graph JSON | K29 |
 | K134 | ComfyUI jobs and manager (built) | M | 5 | Claude | engines/comfy_jobs.rs | comfy-jobs.ts, comfy-manager.ts | fake ComfyUI: same calls | K29, K35 |
 | K135 | local vision service and grounding (built) | M | 4 | GhostCLI/Codex | engines/vision.rs | vision-service.ts, vision-local.ts, vision-ground.ts | fake server: same requests and answers | K29, K35 |
-| K136 | model download jobs and model router (built, 25.12; library only) | M | 4 | GhostCLI/Codex | engines/jobs.rs | model-jobs.ts, model-router.ts, model-gone.ts | golden: same states and choice | K29 |
+| K136 | model download jobs and model router (built, 25.12; route `POST /v1/model-jobs`, 26.12) | M | 4 | GhostCLI/Codex | engines/jobs.rs | model-jobs.ts, model-router.ts, model-gone.ts | golden: same states and choice | K29 |
 
 #### Game engines
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
