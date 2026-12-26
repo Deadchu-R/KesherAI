@@ -145,6 +145,9 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("POST", "/api/skills", &[Body("roots.*")]),
     // The scoring of the model suggestion: names, sizes and numbers the app sends; nothing is opened.
     ("POST", "/api/models/suggest", &[]),
+    // The "one list" report and drafts: the work list and the tasks the app sends; nothing is opened.
+    ("POST", "/api/task-inbox/one-list/report", &[]),
+    ("POST", "/api/task-inbox/one-list/drafts", &[]),
     ("POST", "/api/pc-health/sizes", &[Body("dirs.*.path")]),
     ("POST", "/api/storage/clean/sizes", &[Body("dirs.*.path")]),
     // Only compared with what a kept scan saved.

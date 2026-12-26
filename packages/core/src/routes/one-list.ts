@@ -3,6 +3,8 @@ import { heldDrafts, openWorkItems, oneListReport, workListDrafts, type InboxTas
 import type { TaskInbox } from "../inbox-runner.js";
 import { isLocalRequest } from "../auth.js";
 import { oneListItemsOf, oneListTasksOf, rollupTasksOf } from "../one-list-inputs.js";
+import { draftsFromKesherd, reportFromKesherd } from "../kesherd-one-list.js";
+import type { KesherdServices } from "../kesherd-port.js";
 
 /** The most tasks one sync call makes (each new task may start to run at once). */
 export const MAX_SYNC_TASKS = 5;
@@ -27,17 +29,22 @@ export const MAX_HELD_OPEN = 200;
  *
  * @param app - Fastify instance.
  * @param inbox - The inbox.
+ * @param s - The services, to ask kesherd for the report and drafts (none: never).
  */
-export async function oneListRoutes(app: FastifyInstance, inbox: TaskInbox): Promise<void> {
+export async function oneListRoutes(app: FastifyInstance, inbox: TaskInbox, s?: KesherdServices): Promise<void> {
   app.get("/api/task-inbox/one-list", async (): Promise<{ workList: boolean; report: OneListReport }> => {
     const text = await inbox.workList().catch(() => undefined);
     const tasks = oneListTasksOf(await inbox.list());
-    return { workList: text !== undefined, report: oneListReport(text === undefined ? [] : oneListItemsOf(text), tasks, text) };
+    // Without a list there is nothing to match, so the app answers at once.
+    const moved = s && text !== undefined ? await reportFromKesherd(s, text, tasks) : undefined;
+    return { workList: text !== undefined, report: moved ?? oneListReport(text === undefined ? [] : oneListItemsOf(text), tasks, text) };
   });
 
   const drafts = async (): Promise<WorkListDraft[]> => {
     const text = await inbox.workList().catch(() => undefined);
-    return text === undefined ? [] : workListDrafts(text, await inbox.list());
+    if (text === undefined) return [];
+    const tasks = await inbox.list();
+    return (s && (await draftsFromKesherd(s, text, tasks))) ?? workListDrafts(text, tasks);
   };
   app.get("/api/task-inbox/one-list/drafts", async () => ({ drafts: await drafts() }));
 
