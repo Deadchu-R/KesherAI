@@ -279,3 +279,19 @@ fn leaves_to_the_app_what_it_would_read_otherwise() {
     assert_eq!(export(Some(&title), None, None, None, &|_| String::new()), None);
     assert!(chat.pushed.is_empty());
 }
+
+#[test]
+fn a_goal_is_saved_in_its_chat_and_read_back() {
+    let saved = Value::parse(r#"{"id":"c","goal":{"goal":"sorted","rounds":2},"title":"a"}"#).unwrap();
+    let mut goals = super::Goals::default();
+    goals.restore("c", &saved);
+    let Value::Obj(mut members) = saved.clone() else { panic!() };
+    goals.mark("c", &mut members);
+    assert_eq!(Value::Obj(members.clone()), saved);
+    goals.0.clear();
+    goals.mark("c", &mut members);
+    assert_eq!(Value::Obj(members.clone()).write(), r#"{"id":"c","title":"a"}"#);
+    goals.0.insert("c".into(), ("new".into(), 0));
+    goals.mark("c", &mut members);
+    assert_eq!(Value::Obj(members).write(), r#"{"id":"c","title":"a","goal":{"goal":"new","rounds":0}}"#);
+}

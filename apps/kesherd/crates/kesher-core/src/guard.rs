@@ -153,6 +153,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("POST", "/store/chat/:id", &[]),
     ("PUT", "/store/chat/:id", &[]),
     ("DELETE", "/store/chat/:id", &[]),
+    ("POST", "/store/chat-patch/:id", &[]),
     ("GET", "/store/canvas/:id", &[]),
     ("POST", "/store/canvas/:id", &[]),
     ("DELETE", "/store/canvas/:id", &[]),
