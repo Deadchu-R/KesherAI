@@ -86,6 +86,27 @@ export async function askKesherdUnityRequest(folder: string, cmd: string, args: 
   return body && typeof body === "object" && "value" in body ? { value: body.value } : undefined;
 }
 
+/**
+ * When something last changed in the open Unity editor, asked through kesherd (`POST /v1/unity-changed`): the same
+ * argv and answer as `UnityCli.changedAt`.
+ *
+ * @param folder - The project folder.
+ * @param dataDir - The app's data folder (not its `unity` folder).
+ * @param o - Whether and where kesherd runs; undefined while it is off.
+ * @returns The time (0 when it cannot say); undefined when the app must ask itself (kesherd off, away or declined).
+ */
+export async function askKesherdUnityChanged(folder: string, dataDir: string, o: KesherdPortOptions | undefined): Promise<number | undefined> {
+  if (!o) return undefined;
+  const answer = await askKesherdStore("POST", "/v1/unity-changed", { folder }, dataDir, o).catch(() => undefined);
+  if (!answer || answer.status !== 200) return undefined;
+  try {
+    const at = (JSON.parse(answer.body) as { changedAt?: unknown } | null)?.changedAt;
+    return typeof at === "number" && Number.isFinite(at) ? at : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 /**

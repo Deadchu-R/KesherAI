@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { askKesherdUnityGraphs, askKesherdUnityRequest,isKesherdEnqueued, isKesherdOfflineGraph, isKesherdSavedCheck } from "./kesherd-unity.js";
+import { askKesherdUnityChanged, askKesherdUnityGraphs, askKesherdUnityRequest, isKesherdEnqueued, isKesherdOfflineGraph, isKesherdSavedCheck } from "./kesherd-unity.js";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 
 const options = (status: number, body: string, seen: { url?: string; body?: string; data?: string } = {}): KesherdPortOptions => ({
@@ -40,6 +40,17 @@ test("a Unity request goes to kesherd with the folder, command, arguments and ti
   assert.equal(await askKesherdUnityRequest("/p", "list", {}, 1000, "/d", undefined), undefined);
   assert.equal(await askKesherdUnityRequest("/p", "list", {}, 1000, "/d", options(400, '{"error":"no"}')), undefined);
   assert.equal(await askKesherdUnityRequest("/p", "list", {}, 1000, "/d", options(200, "[]")), undefined);
+});
+
+test("the editor's change time comes from kesherd; off, declined or odd answers are undefined", async () => {
+  const seen: { url?: string; body?: string } = {};
+  assert.equal(await askKesherdUnityChanged("/p", "/data", options(200, '{"changedAt":42}', seen)), 42);
+  assert.match(seen.url ?? "", /\/v1\/unity-changed$/);
+  assert.deepEqual(JSON.parse(seen.body ?? ""), { folder: "/p" });
+  assert.equal(await askKesherdUnityChanged("/p", "/d", options(200, '{"changedAt":0}')), 0);
+  assert.equal(await askKesherdUnityChanged("/p", "/d", undefined), undefined);
+  assert.equal(await askKesherdUnityChanged("/p", "/d", options(400, '{"error":"no"}')), undefined);
+  assert.equal(await askKesherdUnityChanged("/p", "/d", options(200, "[]")), undefined);
 });
 
 test("odd shapes are not taken", () => {

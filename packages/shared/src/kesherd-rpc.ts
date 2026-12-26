@@ -567,6 +567,14 @@ export type KesherdUnityGraphs = Record<string, never>;
  */
 export type KesherdUnityRequest = Record<string, never>;
 
+/**
+ * `POST /v1/unity-changed`. When something last changed in the open Unity editor, as unity-cli.ts's changedAt does (unity
+ * command kesher_changed, never a batch editor). The body is JSON, {"folder": project}; folder must be a Unity project
+ * folder (it holds ProjectSettings). 200 {"changedAt": number}, 0 when the editor is closed, the package is older or the
+ * CLI is missing. A bad body is a 400 and the app asks itself.
+ */
+export type KesherdUnityChanged = Record<string, never>;
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -630,6 +638,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
   { id: "unity-graphs", method: "POST", path: "/v1/unity-graphs", response: {  } },
   { id: "unity-request", method: "POST", path: "/v1/unity-request", response: {  } },
+  { id: "unity-changed", method: "POST", path: "/v1/unity-changed", response: {  } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -968,5 +977,15 @@ export function isKesherdUnityGraphs(v: unknown): v is KesherdUnityGraphs {
  * @returns True for a well-formed answer.
  */
 export function isKesherdUnityRequest(v: unknown): v is KesherdUnityRequest {
+  return hasShape(v, {  });
+}
+
+/**
+ * Whether a parsed `POST /v1/unity-changed` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdUnityChanged(v: unknown): v is KesherdUnityChanged {
   return hasShape(v, {  });
 }

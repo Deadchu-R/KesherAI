@@ -7,7 +7,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { batchFiles, engineChangedAt, nodeSig, sortForSync, unityAssetFile, type ClashChoice, type SyncBatch, type SyncReport } from "./game-sync.js";
 import type { BlueprintJson, QueuedEdit } from "./unreal-bridge.js";
-import { askKesherdUnityGraphs, askKesherdUnityRequest,isKesherdEnqueued, isKesherdOfflineGraph, isKesherdSavedCheck, type KesherdUnityAsk, type KesherdUnityOp } from "./kesherd-unity.js";
+import { askKesherdUnityChanged, askKesherdUnityGraphs, askKesherdUnityRequest, isKesherdEnqueued, isKesherdOfflineGraph, isKesherdSavedCheck, type KesherdUnityAsk, type KesherdUnityOp } from "./kesherd-unity.js";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 import { applyVsOps, COMMON_UNITS, diffVsGraphs, searchUnits, type VsDiff, type VsDoc, type VsOp, type VsResult, type VsUnit } from "@kesher/shared";
 
@@ -470,6 +470,9 @@ export class UnityCli {
   async changedAt(): Promise<number> {
     const path = this.path;
     if (!path) return 0;
+    const o = this.kesherd?.();
+    const asked = this.dataDir && o ? await askKesherdUnityChanged(path, dirname(this.dataDir), o) : undefined;
+    if (asked !== undefined) return asked;
     // One process: `unity command` answers only from an open editor (it fails at once otherwise, never starting a
     // batch Unity), so asking `unity status` first would only double the processes every 5 s (scan 52).
     const run = await this.run(["command", "kesher_changed", "--project-path", path, "--result-only", "--timeout", "8"], 12_000);

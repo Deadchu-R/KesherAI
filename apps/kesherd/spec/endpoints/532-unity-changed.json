@@ -1,0 +1,7 @@
+{
+  "id": "unity-changed",
+  "method": "POST",
+  "path": "/v1/unity-changed",
+  "doc": "When something last changed in the open Unity editor, as unity-cli.ts's changedAt does (unity command kesher_changed, never a batch editor). The body is JSON, {\"folder\": project}; folder must be a Unity project folder (it holds ProjectSettings). 200 {\"changedAt\": number}, 0 when the editor is closed, the package is older or the CLI is missing. A bad body is a 400 and the app asks itself.",
+  "response": {}
+}
