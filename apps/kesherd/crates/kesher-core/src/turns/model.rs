@@ -3,13 +3,17 @@
 
 use std::collections::hash_map::RandomState;
 use std::hash::{BuildHasher, Hasher};
+use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use super::cloud::connection;
 use crate::agent::api::{ModelReply, ModelRequest, ModelTurn};
+use crate::json::Value;
 use crate::net::loopback::{Limits, Loopback};
 use crate::providers::api::ToolChatRequest;
+use crate::providers::local::parse_engine_url;
 use crate::providers::openai_request::{constrained, tool_body, LlamaCpp};
 use crate::providers::openai_stream::ToolTurn;
 use crate::providers::stream::SseReader;
@@ -32,6 +36,8 @@ pub struct LocalModel<'a> {
     pub port: u16,
     /// Reached as `localhost`.
     pub localhost: bool,
+    /// A server on the home network instead ([`home_of`]).
+    pub home: Option<String>,
     /// The engine's key, when it has one.
     pub key: Option<String>,
     /// Set by the app before each step.
@@ -68,6 +74,26 @@ pub(super) fn new_id() -> String {
         .collect()
 }
 
+/// The address of the connection `id` in the app's settings, when it is a model server on the home network: plain
+/// `http` to a private IPv4 literal, ending in `/v1`, with no headers of its own, not marked as cloud. An external
+/// local engine's address is read as local-engine.ts saves it. `None` for anything else, and the app runs the turn.
+pub fn home_of(app: &Path, id: &str) -> Option<String> {
+    let entry = connection(app, id)?;
+    if entry.get("options").and_then(|o| o.get("headers")).is_some() || entry.get("location").and_then(Value::as_str) == Some("cloud") {
+        return None;
+    }
+    let written = entry.get("baseUrl").and_then(Value::as_str)?;
+    let base = match entry.get("type").and_then(Value::as_str)? {
+        "local-engine" => parse_engine_url(written).ok()?.url,
+        "openai-compatible" => {
+            let base = written.trim_end_matches('/');
+            (parse_engine_url(base).ok()?.url == base).then(|| base.to_string())?
+        }
+        _ => return None,
+    };
+    Loopback::home(&base).is_ok().then_some(base)
+}
+
 /// A model that reads a long prompt is silent for minutes, and a long answer takes many.
 const LIMITS: Limits = Limits { timeout: Duration::from_secs(3600), max: 64 * 1024 * 1024 };
 
@@ -78,7 +104,10 @@ impl ModelTurn for LocalModel<'_> {
         let body = tool_body(&asked, llama);
         let held = constrained(&asked, llama.is_some()).then(|| asked.json_schema.as_ref().map(|s| s.name.clone())).flatten();
         let host = if self.localhost { "localhost" } else { "127.0.0.1" };
-        let server = Loopback::parse(&format!("http://{host}:{}", self.port))?;
+        let (server, path) = match &self.home {
+            Some(base) => (Loopback::home(base)?, "/chat/completions"),
+            None => (Loopback::parse(&format!("http://{host}:{}", self.port))?, "/v1/chat/completions"),
+        };
         let auth = self.key.as_ref().map(|k| format!("Bearer {k}"));
         let mut headers = vec![("Content-Type", "application/json")];
         if let Some(auth) = &auth {
@@ -92,7 +121,7 @@ impl ModelTurn for LocalModel<'_> {
             on_text(t);
         };
         let (mut failed, mut done, mut start) = (None, false, Vec::new());
-        let response = server.stream_until("POST", "/v1/chat/completions", &headers, body.as_bytes(), LIMITS, stop, &mut |piece| {
+        let response = server.stream_until("POST", path, &headers, body.as_bytes(), LIMITS, stop, &mut |piece| {
             if start.len() < 500 {
                 start.extend_from_slice(&piece[..piece.len().min(500 - start.len())]);
             }

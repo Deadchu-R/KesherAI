@@ -89,6 +89,19 @@ export class OpenAICompatibleProvider implements Provider {
   }
 
   /**
+   * As {@link localEndpoint}, for a model server on the home network: `http://` to a private IPv4 literal, ending in
+   * `/v1`. kesherd gets no address from this: it reads it from the settings and checks it itself.
+   */
+  homeEndpoint(): { url: string; apiKey?: string; llama?: { slots: number; parallelChats: number } } | undefined {
+    const home = /^http:\/\/(10(\.\d{1,3}){3}|172\.(1[6-9]|2\d|3[01])(\.\d{1,3}){2}|(192\.168|169\.254)(\.\d{1,3}){2})(:\d{1,5})?(\/[\w.~-]+)*\/v1$/i;
+    const { authorization, "content-type": _type, ...others } = this.headers;
+    if (this.location === "cloud" || !home.test(this.baseUrl) || Object.keys(others).length || (authorization && !authorization.startsWith("Bearer "))) return undefined;
+    const apiKey = authorization?.slice("Bearer ".length);
+    const llama = this.llamaCpp ? { slots: this.llamaCpp.slots?.() ?? 0, parallelChats: this.llamaCpp.parallelChats?.() ?? 1 } : undefined;
+    return { url: this.baseUrl, ...(apiKey ? { apiKey } : {}), ...(llama ? { llama } : {}) };
+  }
+
+  /**
    * @param config - Needs `baseUrl` ending in `/v1` (or the API's equivalent).
    * @throws Error if `baseUrl` is missing.
    */
