@@ -92,6 +92,7 @@ export function setupRemoteAccess(app: FastifyInstance, p: { paths: DataPaths; c
   if (features.remote) {
     registerRemoteAuth(app, () => config.remote.token, { verify: (k) => apiKeys.verify(k), requireLocally: () => config.apiAuth.requireKeyLocally }, (r) => accessLog.note(r), {
       find: (k) => deviceKeys.find(k),
+      guest: (id) => config.remote.devices.some((d) => d.id === id && !!d.scope?.startsWith("project:")),
       seen: (d, a) => deviceKeys.seen(d as DeviceKey, a),
       devicesOnly: () => config.remote.anywhereDevicesOnly,
       idleDays: () => config.remote.anywhereIdleDays,

@@ -227,6 +227,7 @@ import { remoteDeviceRoutes } from "./routes/remote-devices.js";
 import { watchPairingRoutes } from "./routes/watch-pairing.js";
 import { watchChatRoutes, type WatchMessage } from "./routes/watch-chats.js";
 import { guestRoutes } from "./routes/guests.js";
+import { GUEST_ERROR, publicError } from "./guests.js";
 import { CanvasStore } from "./canvas.js";
 import { GitHubAuth } from "./github.js";
 import { Runtimes } from "./runtimes.js";
@@ -1924,9 +1925,14 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   });
   // A feature that needs an optional package that is not installed: 424 with what the page needs for its Install card
   // (the id, both languages). Every other error goes on the way it always did.
-  app.setErrorHandler((err, _req, reply) => {
+  app.setErrorHandler((err, req, reply) => {
     if (err instanceof MissingDependencyError) {
       return reply.code(424).send({ error: err.message, errorHe: err.messageHe, code: err.code, installId: err.installId, pkg: err.pkg });
+    }
+    // Routes open to guests or to people not signed in: no folder names in an error.
+    if (/^\/api\/(guest|join|pair|hello|watch\/redeem|quick-)/.test(req.routeOptions?.url ?? "")) {
+      const status = (err as { statusCode?: number }).statusCode ?? 500;
+      return reply.code(status).send({ error: status >= 500 ? GUEST_ERROR : publicError((err as Error).message) });
     }
     return reply.send(err);
   });

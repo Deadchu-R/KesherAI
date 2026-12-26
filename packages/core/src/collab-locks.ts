@@ -20,6 +20,8 @@ export interface Lock {
   owner: string;
   /** A short colour index (0-7) the screen maps to a colour, so the same person keeps the same chip colour. */
   color: number;
+  /** Who holds it, when that is not the label itself (a guest's device id). Never sent to other people. */
+  holder?: string;
   takenAt: number;
   expiresAt: number;
 }
@@ -41,6 +43,8 @@ export function lockKeyProblem(key: string): string | undefined {
 
 /** A stable colour index for an owner, so the chip keeps its colour between sessions. */
 export const ownerColor = (owner: string): number => [...owner].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7) % 8;
+
+const holderOf = (l: Lock): string => l.holder ?? l.owner;
 
 /** The set of live locks. */
 export class LockBook {
@@ -65,26 +69,26 @@ export class LockBook {
    * @param ttlMs - Time to live; clamped to 1 s .. {@link LOCK_LIMITS.maxTtlMs}.
    * @param override - True only for the project's owner: takes the lock over from anyone.
    */
-  take(key: string, owner: string, ttlMs: number = LOCK_LIMITS.ttlMs, override = false): TakeResult {
+  take(key: string, owner: string, ttlMs: number = LOCK_LIMITS.ttlMs, override = false, holder = owner): TakeResult {
     const problem = lockKeyProblem(key) ?? (!OWNER.test(owner) || PERSONAL.test(owner) ? "the owner is not a plain label" : undefined);
     if (problem) return { ok: false, reason: "invalid", problem };
     this.sweep();
     const held = this.locks.get(key);
-    if (held && held.owner !== owner && !override) return { ok: false, reason: "taken", heldBy: held.owner, expiresAt: held.expiresAt };
+    if (held && holderOf(held) !== holder && !override) return { ok: false, reason: "taken", heldBy: held.owner, expiresAt: held.expiresAt };
     if (!held && this.locks.size >= LOCK_LIMITS.locks) return { ok: false, reason: "invalid", problem: "too many locks are held" };
     const t = this.now();
     const ttl = Math.min(LOCK_LIMITS.maxTtlMs, Math.max(1000, Number.isFinite(ttlMs) ? Math.floor(ttlMs) : LOCK_LIMITS.ttlMs));
-    const renewed = held?.owner === owner;
-    const lock: Lock = { key, owner, color: ownerColor(owner), takenAt: renewed ? held.takenAt : t, expiresAt: t + ttl };
+    const renewed = !!held && holderOf(held) === holder;
+    const lock: Lock = { key, owner, color: ownerColor(owner), ...(holder !== owner ? { holder } : {}), takenAt: renewed ? held.takenAt : t, expiresAt: t + ttl };
     this.locks.set(key, lock);
     return { ok: true, lock, renewed };
   }
 
   /** Releases a lock; only its owner (or an override) may. Returns whether one was released. */
-  release(key: string, owner: string, override = false): boolean {
+  release(key: string, holder: string, override = false): boolean {
     this.sweep();
     const held = this.locks.get(key);
-    if (!held || (held.owner !== owner && !override)) return false;
+    if (!held || (holderOf(held) !== holder && !override)) return false;
     return this.locks.delete(key);
   }
 
@@ -95,12 +99,19 @@ export class LockBook {
     return keys;
   }
 
+  /** Drops every lock one holder has, whatever its label, and returns the keys dropped. */
+  releaseHolder(holder: string): string[] {
+    const keys = [...this.locks.values()].filter((l) => holderOf(l) === holder).map((l) => l.key);
+    for (const k of keys) this.locks.delete(k);
+    return keys;
+  }
+
   /** Whether `owner` may write to `key` now: no lock, or their own. A write under a scene lock also checks the scene. */
   canWrite(key: string, owner: string): { ok: true } | { ok: false; heldBy: string } {
     this.sweep();
     for (const k of [key, key.split("#")[0] ?? key]) {
       const held = this.locks.get(k);
-      if (held && held.owner !== owner) return { ok: false, heldBy: held.owner };
+      if (held && holderOf(held) !== owner) return { ok: false, heldBy: held.owner };
     }
     return { ok: true };
   }
@@ -128,7 +139,7 @@ export class LockBook {
       const l = raw as Partial<Lock>;
       if (typeof l?.key !== "string" || typeof l.owner !== "string" || typeof l.takenAt !== "number" || typeof l.expiresAt !== "number") continue;
       if (lockKeyProblem(l.key) || !OWNER.test(l.owner) || l.expiresAt <= t || l.expiresAt - t > LOCK_LIMITS.maxTtlMs) continue;
-      this.locks.set(l.key, { key: l.key, owner: l.owner, color: ownerColor(l.owner), takenAt: l.takenAt, expiresAt: l.expiresAt });
+      this.locks.set(l.key, { key: l.key, owner: l.owner, color: ownerColor(l.owner), ...(typeof l.holder === "string" ? { holder: l.holder } : {}), takenAt: l.takenAt, expiresAt: l.expiresAt });
     }
     return this.locks.size;
   }

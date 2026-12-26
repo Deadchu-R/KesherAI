@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { watchScopeAllows } from "./watch-tokens.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -12,6 +12,12 @@ export { isLocalRequest, isLoopback, localHost, pairedDeviceIdOf, pairedDeviceOf
  * nothing but plugins' files, so a plugin page that reads its address learns nothing that opens the rest.
  */
 export const PLUGIN_FILES_KEY = randomBytes(24).toString("base64url");
+
+const GUEST_FILES_SECRET = randomBytes(32);
+const guestFilesMac = (id: string) => createHmac("sha256", GUEST_FILES_SECRET).update(id).digest("base64url");
+
+/** A guest's own key for plugin page files: it opens only the 3D editor's, and only while the guest has access. */
+export const guestFilesKey = (deviceId: string): string => `g.${deviceId}.${guestFilesMac(deviceId)}`;
 
 /** Where sign-ins come back to (each checks its own one-time state). */
 const OAUTH_CALLBACK = /^\/api\/(google|copilot|onedrive|mcp)\/callback$/;
@@ -150,6 +156,12 @@ export function registerRemoteAuth(
     // A plugin's own files with the plugin files key: it opens only those (security review, scan 147: a page that
     // had the real token in its own address could have sent it away through a popup).
     if (inPath && request.method === "GET" && safeEqual(inPath, PLUGIN_FILES_KEY)) return;
+    // A guest's file key, checked on the router's own reading of the address.
+    if (inPath && request.method === "GET" && request.routeOptions?.url === "/api/plugin-files/:token/:id/*") {
+      const { token: key, id } = request.params as { token: string; id: string };
+      const guest = /^g\.([\w-]+)\.([\w-]+)$/.exec(key);
+      if (guest && id === "model-editor" && safeEqual(guest[2]!, guestFilesMac(guest[1]!)) && devices?.guest?.(guest[1]!)) return;
+    }
     const given = header ?? query ?? inPath;
     // The kind of key, for the access log (never the value): a device key starts with kd_ (even one
     // no longer paired, so the user sees "an old phone code" instead of a stranger), the shared token
@@ -271,6 +283,8 @@ export function registerRemoteAuth(
 export interface DeviceAuth {
   find(key: string | undefined): { id?: string; name: string; lastSeen?: string } | undefined;
   seen(device: { name: string; lastSeen?: string }, address: string): void;
+  /** Whether a guest with this device id still has access. */
+  guest?(id: string): boolean;
   /** Through the internet link, only device keys (not the shared token). */
   devicesOnly(): boolean;
   /** Through the internet link, a device key unused this many days stops working (0 = never). */

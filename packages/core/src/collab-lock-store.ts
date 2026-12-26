@@ -46,6 +46,14 @@ export class LockStore {
     return n;
   }
 
+  /** Drops every lock one device holds in every project and saves. */
+  async releaseHolder(holder: string): Promise<number> {
+    let n = 0;
+    for (const b of this.books.values()) n += b.releaseHolder(holder).length;
+    if (n > 0) await this.save();
+    return n;
+  }
+
   /** Writes the live locks; writes made while one is running follow it in order. */
   save(): Promise<void> {
     if (!this.file) return Promise.resolve();
