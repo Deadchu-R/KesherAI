@@ -35,7 +35,7 @@ type Item = Omit<DelegatedItem, "ask"> & { ask?: { kind: string; messages?: Agen
  */
 function delegateFor(c: SingleCall): ReturnType<typeof kesherdTurns> {
   const { config, registry, kesherd } = c.services;
-  if (config.kesherd?.enabled !== true) return undefined;
+  if (config?.kesherd?.enabled !== true) return undefined;
   const direct = c.kind === "chat";
   return kesherdTurns({
     enabled: true,
