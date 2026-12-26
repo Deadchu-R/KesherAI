@@ -2470,7 +2470,11 @@ export class TaskInbox {
     await this.opencodeRun;
     await this.ghostcliRun;
     await this.geminiCodeRun;
-    await this.claudeRun;
+    // A run's end starts the next pump, which may start the same task's next try: wait for both.
+    while (this.claudeRun || this.claudePumps.size) {
+      await Promise.allSettled(this.claudePumps);
+      await this.claudeRun;
+    }
     await this.codexPumping;
     while (this.codexRuns.size) {
       await Promise.all(this.codexRuns.values());
@@ -4763,7 +4767,16 @@ export class TaskInbox {
    *
    * @returns Resolves when no task is left to start now.
    */
-  async pumpClaude(): Promise<void> {
+  pumpClaude(): Promise<void> {
+    const pump = this.pumpClaudeOnce().finally(() => this.claudePumps.delete(pump));
+    this.claudePumps.add(pump);
+    return pump;
+  }
+
+  /** The pumps going on now ({@link idle} waits for them). */
+  private readonly claudePumps = new Set<Promise<unknown>>();
+
+  private async pumpClaudeOnce(): Promise<void> {
     await this.load();
     await this.reread();
     const s = this.s;

@@ -226,8 +226,10 @@ export async function createSessionWorktree(folder: string, name: string, git: G
   let repo: string;
   try {
     repo = resolve((await git(folder, ["rev-parse", "--show-toplevel"])).trim());
-  } catch {
-    throw new Error("This folder is not a git project, so it cannot have a worktree. Start the session without one, or run `git init` there first.");
+  } catch (e) {
+    const why = (e instanceof Error ? e.message : String(e)).trim().split(/\r?\n/)[0]!.slice(0, 200);
+    if (!/not a git repository/i.test(why)) throw new Error(`git could not open the project folder: ${why}`);
+    throw new Error(`This folder is not a git project (git: ${why}), so it cannot have a worktree. Start the session without one, or run \`git init\` there first.`);
   }
   const base = (await git(repo, ["rev-parse", "--verify", `${opts.base ?? "HEAD"}^{commit}`]).catch(() => "")).trim();
   if (!base) throw new Error(opts.base ? `There is no commit ${opts.base} in this project.` : "The git project has no commit yet: commit once, then start a session in a worktree.");
@@ -482,7 +484,7 @@ export async function removeWorktree(git: Git, repo: string, path: string, o: { 
   if (!common || realLower(dirname(gitdir)) !== realLower(join(resolve(repo, common), "worktrees"))) return no("it is not a worktree of this project");
   if (existsSync(join(gitdir, "locked"))) return no("the worktree is locked");
   if (!o.force) {
-    const status = await git(path, ["-c", "core.longpaths=true", "status", "--porcelain"]).catch(() => undefined);
+    const status = await git(path, ["-c", "core.longpaths=true", "status", "--porcelain", "--untracked-files=normal"]).catch(() => undefined);
     if (status === undefined || status.trim()) return no("it has changed or untracked files");
   }
   const gone = await removeTaskFolder(path, { ...(o.force ? { force: true } : {}), ...(o.onError ? { onError: o.onError } : {}) });
@@ -643,7 +645,7 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
       const closed = !basename(path).startsWith("pool-") && o.isClosed?.(path) === true;
       if (!closed && now - touched < (await waitFor(path))) continue;
       // Uncommitted work keeps the folder, closed or not. Lines that are only deletions (a half-removed folder) hold nothing.
-      const status = (await git(path, ["-c", "core.longpaths=true", "status", "--porcelain"]).catch(() => "x")).split(/\r?\n/).filter((l) => l.trim());
+      const status = (await git(path, ["-c", "core.longpaths=true", "status", "--porcelain", "--untracked-files=normal"]).catch(() => "x")).split(/\r?\n/).filter((l) => l.trim());
       if (status.some((l) => !/^( D|D ) /.test(l))) continue;
       // So does a HEAD that nothing else holds: a closed task's branch keeps its commits after the folder goes.
       if (!onRemote && !(closed && branch)) continue;
