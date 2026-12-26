@@ -1,0 +1,193 @@
+{
+ "group": "קנבס · Canvas",
+ "now": "2026-12-26T09:00:00Z",
+ "boards": [
+  {
+   "id": "CanvasListHe",
+   "title": "קנבס: רשימת הקנבסים בלי לטעון את העורך — שם, מספר צורות, ״משיחה״, מחיקה; כפתור ״קנבס חדש״",
+   "titleEn": "Canvas: the canvas list without loading the editor — name, shape count, \"from a chat\", delete; a \"New canvas\" button",
+   "route": "#/canvas",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".canvas-list"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/canvases",
+     "method": "GET",
+     "json": {
+      "canvases": [
+       {
+        "id": "cv1",
+        "title": "ארכיטקטורת השרת",
+        "convId": "c21",
+        "shapes": 14,
+        "updatedAt": {
+         "$ago": "2h"
+        }
+       },
+       {
+        "id": "cv2",
+        "title": "זרימת ההרשמה",
+        "shapes": 6,
+        "updatedAt": {
+         "$ago": "1d"
+        }
+       },
+       {
+        "id": "cv3",
+        "title": "תרשים מחלקות",
+        "convId": "c22",
+        "shapes": 23,
+        "updatedAt": {
+         "$ago": "3d"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "CanvasListEn",
+   "title": "Canvas: the canvas list without loading the editor — name, shape count, \"from a chat\", delete; a \"New canvas\" button",
+   "titleEn": "Canvas: the canvas list without loading the editor — name, shape count, \"from a chat\", delete; a \"New canvas\" button",
+   "route": "#/canvas",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".canvas-list"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/canvases",
+     "method": "GET",
+     "json": {
+      "canvases": [
+       {
+        "id": "cv1",
+        "title": "Server architecture",
+        "convId": "c21",
+        "shapes": 14,
+        "updatedAt": {
+         "$ago": "2h"
+        }
+       },
+       {
+        "id": "cv2",
+        "title": "Sign-up flow",
+        "shapes": 6,
+        "updatedAt": {
+         "$ago": "1d"
+        }
+       },
+       {
+        "id": "cv3",
+        "title": "Department diagram",
+        "convId": "c22",
+        "shapes": 23,
+        "updatedAt": {
+         "$ago": "3d"
+        }
+       }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "CanvasEmptyHe",
+   "title": "קנבס: אין עדיין קנבסים — מצב ריק עם כפתור ״קנבס חדש״",
+   "titleEn": "Canvas: no canvases yet — empty state with a \"New canvas\" button",
+   "route": "#/canvas",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".state-empty"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/canvases",
+     "method": "GET",
+     "json": {
+      "canvases": []
+     }
+    }
+   ]
+  },
+  {
+   "id": "CanvasInChatHe",
+   "title": "קנבס: העורך נפתח מהכותרת בצ'אט — לוח ציור משותף עם המודל, בלי לטעון את הרשימה",
+   "titleEn": "Canvas: the editor opens from the chat header — a drawing board shared with the model, without loading the list",
+   "route": "#/canvas/cv1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "waitMs": 2000
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/canvases/cv1",
+     "method": "GET",
+     "json": {
+      "id": "cv1",
+      "title": "ארכיטקטורת השרת",
+      "convId": "c21",
+      "elements": [],
+      "pending": [],
+      "rev": 1,
+      "updatedAt": {
+       "$ago": "2h"
+      }
+     }
+    }
+   ]
+  }
+ ]
+}
