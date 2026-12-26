@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TaskInbox, PullBackoff, GHOSTCLI_PULL_MAX_WAIT_MS, cleanProviderError, isProviderTransientError, ghostcliBusyWait, ghostcliErrorClass, ghostcliLanes, isConcurrencyError, isTaskOwnError, RUST_CHECK, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
+import { rmRetry } from "./test-util.js";
 
 /** GhostCLI's parallel lanes: the lane count, the one-at-a-time fallback after a "too many at once" answer, and no double start. */
 
@@ -169,7 +170,7 @@ test("ghostcli parallel: at most N tasks run at once, each task starts once, all
     assert.equal(inbox.ghostcliRuns().length, 4, "one log row per run");
     assert.ok(inbox.ghostcliRuns().every((r) => r.model && r.endedAt >= r.startedAt && r.lanes === 2));
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -189,7 +190,7 @@ test("ghostcli parallel: a too-many-at-once answer drops to one lane and the tas
     assert.ok(state.starts.filter((i) => i === IDS[0]).length === 2);
     assert.ok(rows.filter((r) => r.startedAt > hit.endedAt).every((r) => r.lanes === 1), "later runs are one at a time");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -228,7 +229,7 @@ test("ghostcli: refusals in a row rest the whole provider longer each time, and 
     await pass();
     for (const id of IDS.slice(0, 2)) assert.equal((await inbox.task(id)).status, "done", id);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -280,7 +281,7 @@ test("ghostcli parallel: a task's own failure keeps the other lanes; an unknown 
       const later = rows.filter((r) => r.startedAt > hit.endedAt);
       assert.ok(later.length && later.every((r) => r.lanes === lanes), `${text}: ${JSON.stringify(later.map((r) => r.lanes))}`);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      await rmRetry(root);
     }
   }
 });
@@ -312,7 +313,7 @@ test("a task that changes kesherd is checked with cargo test, only when the owne
       assert.equal(ran.includes(RUST_CHECK), allowed);
       assert.equal((await inbox.task(id)).status, "done");
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      await rmRetry(root);
     }
   }
 });

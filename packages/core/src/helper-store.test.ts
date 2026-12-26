@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AgentSession, type AgentTool, type ModelTurn } from "@kesher/agent";
@@ -9,6 +9,7 @@ import { ChatHelpers, type ChatHelpersHost } from "./chat-helpers.js";
 import { helperToolsFor, resumeHelperRun, RESUME_NOTE } from "./delegate.js";
 import { HelperRuns } from "./helper-runs.js";
 import { HelperStore } from "./helper-store.js";
+import { rmRetry } from "./test-util.js";
 
 const readFile: AgentTool = { risk: "read", spec: { name: "read_file", description: "read", inputSchema: { type: "object", properties: {} } }, run: async () => ({ output: "line 1: hello" }) };
 const ctx = { signal: new AbortController().signal, recordChange: () => undefined };
@@ -57,7 +58,7 @@ test("a background helper is saved on each step and continues after a restart fr
     assert.ok(seen.at(-1)?.content.replace(/^\[KesherAI\] Now: [^\n]*\n\n/, "").startsWith(RESUME_NOTE), "the date line leads, then the note");
     assert.equal(runs2.pending(id), true, "its report still has to reach the chat's model");
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rmRetry(dir);
   }
 });
 
@@ -150,6 +151,6 @@ test("a build run's whole diff survives a restart in its own file and is removed
     await new HelperStore(dir, new HelperRuns({ limit: () => 2 })).write("c");
     assert.deepEqual(await readdir(join(dir, "diffs")), []);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rmRetry(dir);
   }
 });

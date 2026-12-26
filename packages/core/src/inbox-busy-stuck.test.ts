@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
 import { TASK, fakeCoder, inboxFor, setup, syncAndRun } from "./inbox-test-kit.js";
+import { rmRetry } from "./test-util.js";
 
 /**
  * A run that throws before its own cleanup (work-folder installs, a save) must not leave the task "running" with the
@@ -23,7 +23,7 @@ test("opencode: a start that throws after 'running' fails the task and frees the
     assert.equal(priv.geminiCodeStop, undefined);
     assert.equal(priv.ghostcliStops.size, 0);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -56,7 +56,7 @@ test("the night release frees a stop entry with no running task and leaves a liv
     assert.match(freed[0]!, /OpenCode was stuck as busy on c-20261220-02/);
     assert.equal(priv.opencodeStop, undefined);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -95,7 +95,7 @@ test("the night release frees an orphaned Antigravity slot, not a live one", asy
     await done;
     assert.equal(ended, true);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -133,7 +133,7 @@ test("the hang watchdog aborts a running task with no progress, frees the execut
     assert.equal(entry.why, "stall");
     assert.equal(t.status, "failed");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -158,7 +158,7 @@ test("the hang watchdog frees a run that ignores its abort, by force, and the ni
     assert.equal(t.note, "No progress for 10 minutes: stopped.");
     assert.equal(priv.opencodeStop, undefined);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -181,6 +181,6 @@ test("the hang watchdog is off at 0, and judges a local-model task the same", as
     assert.equal(t.status, "failed");
     assert.equal(t.boardState, undefined);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });

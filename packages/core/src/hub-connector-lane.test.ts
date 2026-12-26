@@ -7,55 +7,71 @@ import { waitFor } from "./test-util.js";
 const row = { id: "t-1", title: "Tidy", executor: "local", runBy: "local", status: "waiting", risk: "medium", base: "origin/main", allowedPaths: [], forbiddenPaths: [], check: "", maxMinutes: 30, maxFiles: 15, goal: "g", from: "claude" } as unknown as InboxTaskView;
 const LANE = { softMs: 40, hardMs: 150, staleMs: 60_000 };
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/** Work that ends only when the test says so: a reply that comes while it is held did not wait for it, on any machine. */
+function held() {
+  let release!: () => void;
+  const done = new Promise<void>((r) => {
+    // The desk's limit timers do not keep Node running, so the held work does: it ends by itself after 30 s at the latest.
+    const alive = setTimeout(() => release(), 30_000);
+    release = () => (clearTimeout(alive), r());
+  });
+  return { done, release };
+}
 
 function desk(deps: ConnectorDeps) {
   return new ConnectorDesk(deps, () => 10_000, { home: "/home/someone", username: "someone" }, LANE);
 }
 
 test("fast lane: a slow handler does not delay the replies of other ops", async () => {
-  let slow = true;
+  const read = held();
+  let finished = false;
   const d = desk({
     inboxTasks: async () => {
-      if (slow) await wait(2_000);
+      await read.done;
+      finished = true;
       return [row];
     },
     quotas: async () => [],
   });
   // The slow read is running; quotas still answers at once.
   const slowCall = d.answer({ queryId: "q1", op: "tasks" }, true);
-  const t0 = Date.now();
+  let slowAnswered = false;
+  void slowCall.then(() => (slowAnswered = true));
   const quotas = await d.answer({ queryId: "q2", op: "quotas" }, true);
   assert.equal(quotas.ok, true);
-  assert.ok(Date.now() - t0 < 100, `quotas waited ${Date.now() - t0} ms behind the slow read`);
+  assert.equal(slowAnswered, false, "quotas did not wait behind the slow read");
   // The slow read is answered "busy:" within the hard limit (never a silent wait), and says what is slow.
   const busy = await slowCall;
   assert.equal(busy.ok, false);
   assert.match(busy.text!, /^busy: tasks is still running/);
-  assert.ok(Date.now() - t0 < 600);
-  slow = false;
+  assert.equal(finished, false, "answered by the limit, not by the read ending");
+  read.release();
 });
 
 test("fast lane: a read slower than the soft limit is answered from its last good answer, and a slow write is answered Received, not cancelled", async () => {
   let slow = false;
   let wrote = 0;
+  const read = held();
+  const write = held();
   const d = desk({
     inboxTasks: async () => {
-      if (slow) await wait(1_000);
+      if (slow) await read.done;
       return [row];
     },
   });
   assert.equal((await d.answer({ queryId: "q1", op: "tasks" }, true)).tasks!.length, 1);
   slow = true;
-  const t0 = Date.now();
   const again = await d.answer({ queryId: "q2", op: "tasks" }, true);
   assert.equal(again.ok, true, "served from the last good answer");
-  assert.equal(again.tasks!.length, 1);
-  assert.ok(Date.now() - t0 < 200, `waited ${Date.now() - t0} ms`);
+  assert.equal(again.tasks!.length, 1); // the read is still held, so this came from the last good answer
   // A write that takes longer than the soft limit is answered "Received" at once (and still finishes behind the scenes).
-  const tight = new ConnectorDesk({ addTask: async (t) => (await wait(300), (wrote++, { ...row, id: "t-4", title: t.title } as InboxTaskView)) }, () => 10_000, { home: "/h", username: "someone" }, { softMs: 20, hardMs: 60, staleMs: 1000 });
+  const tight = new ConnectorDesk({ addTask: async (t) => (await write.done, (wrote++, { ...row, id: "t-4", title: t.title } as InboxTaskView)) }, () => 10_000, { home: "/h", username: "someone" }, { softMs: 20, hardMs: 60, staleMs: 1000 });
   const b = await tight.answer({ queryId: "q4", op: "add", title: "x", goal: "y" }, true);
   assert.equal(b.ok, true);
   assert.match(b.text!, /^Received: add is being done on this PC.*does not do it again/);
+  assert.equal(wrote, 0, "answered before the write finished");
+  write.release();
+  read.release();
   await waitFor(() => wrote === 1);
   assert.equal(wrote, 1, "the received write still finished");
 });
@@ -63,9 +79,10 @@ test("fast lane: a read slower than the soft limit is answered from its last goo
 test("writes (18.12): 20 in a row are each answered within the soft limit, and a repeated call is not done twice", async () => {
   const added: string[] = [];
   const commands: string[] = [];
+  const writes = held();
   const d = new ConnectorDesk(
     {
-      addTask: async (t) => (await wait(400), added.push(t.title), { ...row, id: `t-${added.length}`, title: t.title } as InboxTaskView),
+      addTask: async (t) => (await writes.done, added.push(t.title), { ...row, id: `t-${added.length}`, title: t.title } as InboxTaskView),
       inboxTasks: async () => [row],
       inboxCommand: async (action, id) => (await wait(400), commands.push(`${action} ${id}`), { ok: true, text: "Done." }),
     },
@@ -74,13 +91,13 @@ test("writes (18.12): 20 in a row are each answered within the soft limit, and a
     { softMs: 50, hardMs: 150, staleMs: 1000 },
   );
   for (let i = 0; i < 20; i++) {
-    const t0 = Date.now();
     const a = await d.answer({ queryId: `q${i}`, op: "add", title: `Task ${i % 10}`, goal: "g" }, true);
     assert.equal(a.ok, true, a.text);
-    assert.ok(Date.now() - t0 < 300, `call ${i} waited ${Date.now() - t0} ms`);
+    assert.equal(added.length, 0, `call ${i} was answered without waiting for a write`);
   }
+  writes.release();
   await waitFor(() => added.length === 10);
-  await wait(50);
+  await wait(50); // flake-scan-ok: absence
   assert.equal(added.length, 10, "ten different titles, each sent twice: each added once");
   // Once done, the same call gets the first answer, said as such.
   const again = await d.answer({ queryId: "qa", op: "add", title: "Task 3", goal: "g" }, true);
@@ -121,23 +138,26 @@ test("fast lane: equal reads running at once share one run", async () => {
 test("fast lane: replies stay on time while the server does heavy async work (perf)", async () => {
   // A busy planner that works in slices and yields between them, as well-behaved heavy work does, and a stream of cheap ops.
   let stop = false;
+  let slices = 0;
   const heavy = (async () => {
     while (!stop) {
       const end = Date.now() + 3;
       while (Date.now() < end) { /* a slice of work */ }
+      slices++;
       await new Promise<void>((r) => setImmediate(r));
     }
   })();
   const d = desk({ quotas: async () => [], inboxTasks: async () => [row] });
-  const times: number[] = [];
+  // Counted in the planner's slices, not in milliseconds: how long a slice takes is the machine's load, not the desk.
+  const waited: number[] = [];
   for (let i = 0; i < 20; i++) {
-    const t0 = Date.now();
+    const from = slices;
     assert.equal((await d.answer({ queryId: `q${i}`, op: i % 2 ? "quotas" : "tasks" }, true)).ok, true);
-    times.push(Date.now() - t0);
+    waited.push(slices - from);
   }
   stop = true;
   await heavy;
-  assert.ok(Math.max(...times) < 100, `slowest reply ${Math.max(...times)} ms`);
+  assert.ok(Math.max(...waited) <= 33, `a reply waited for ${Math.max(...waited)} slices`); // 33 slices of 3 ms: the old 100 ms
 });
 
 test("kesher_add_research on the desk: the same topic twice gives the same number", async () => {

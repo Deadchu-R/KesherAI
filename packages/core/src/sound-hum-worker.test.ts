@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createHum } from "../../../plugins/sound-editor/ui/hum-client.js";
 // @ts-expect-error plain page module
 import { serve } from "../../../plugins/sound-editor/ui/hum-worker.js";
+import { waitFor } from "./test-util.js";
 
 type Msg = { data: unknown };
 type Run = (s: Float32Array, rate: number, o: { guard: () => Promise<string>; onProgress: (p: number) => void }) => Promise<unknown>;
@@ -52,8 +53,7 @@ test("hum in a worker: the idle worker is ended, and the next press starts a new
   const f = fakeWorker(async () => []);
   const hum = createHum({ start: f.start, inline: never, idleMs: 5 });
   await hum(new Float32Array(1), 8000);
-  await new Promise((r) => setTimeout(r, 30));
-  assert.equal(f.log.ended, 1);
+  await waitFor(() => f.log.ended === 1);
   await hum(new Float32Array(1), 8000);
   assert.equal(f.log.started, 2);
 });

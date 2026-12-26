@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,12 +10,13 @@ import { askKesherdInboxLines } from "./kesherd-inbox.js";
 import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
 import { inboxRunLines, LogReader } from "./log-reader.js";
 import { kesherdData } from "./test-utils.js";
+import { rmRetry } from "./test-util.js";
 
 const TOKEN = "test-token-0123456789";
 
 async function folder(t: TestContext) {
   const dir = await mkdtemp(join(tmpdir(), "kesherd inbox "));
-  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 5 }));
+  t.after(() => rmRetry(dir));
   return dir;
 }
 

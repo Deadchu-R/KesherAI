@@ -3,6 +3,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { TASK, fakeCoder, inboxFor, setup } from "./inbox-test-kit.js";
+import { rmRetry } from "./test-util.js";
 
 /** Starts are decided on the queue file, under its lock (docs/KESHERD.md, "The task inbox"). */
 
@@ -10,7 +11,7 @@ const ID = "c-20261224-01";
 
 async function project(t: TestContext) {
   const { root, repo } = await setup({ [ID]: TASK(ID, "opencode", "size: S\n") });
-  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+  t.after(() => rmRetry(root));
   return { root, repo, file: join(root, "inbox.json") };
 }
 

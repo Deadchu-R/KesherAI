@@ -59,7 +59,7 @@ test("another fetcher takes a new download; what it cannot do is done here", asy
   const paused = ended(dm);
   dm.enqueue({ url, dest: join(dir, "g") });
   assert.equal((await paused).status, "paused");
-  await new Promise((r) => setTimeout(r, 100));
+  await new Promise((r) => setTimeout(r, 100)); // flake-scan-ok: absence (nothing is fetched here after the pause)
   assert.equal(stopped, true);
   assert.equal(dm.list()[0]!.received, 0);
 });

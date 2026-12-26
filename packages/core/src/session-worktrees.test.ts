@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runIn } from "./run-in.js";
 import { createSessionWorktree, dropDeps, includedFiles, removeFolder, runBaseCommit, removeSessionWorktree, resolveWorktreesDir, setWorktreesRoot, sweepWorktrees, worktreeName, worktreeWork, type Git } from "./session-worktrees.js";
+import { rmRetry } from "./test-util.js";
 
 const git: Git = async (cwd, args) => {
   const r = await runIn(cwd, "git", args, false);
@@ -77,7 +78,7 @@ test("a branch left by an earlier run: reused with its own commits, reset withou
   await git(repo, ["commit", "-qm", "first"]);
   // (c) The earlier run's folder is gone but git still has the worktree: pruned, then (b) reset to the base.
   const gone = await createSessionWorktree(repo, "agy-t-1", git, { branch: "agy/t" });
-  await rm(gone.path, { recursive: true, force: true });
+  await rmRetry(gone.path);
   await writeFile(join(repo, "b.txt"), "b\n");
   await git(repo, ["add", "."]);
   await git(repo, ["commit", "-qm", "second"]);

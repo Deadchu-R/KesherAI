@@ -15,12 +15,24 @@ const worker = (name: string, ms: number, fail = false): SplitWorker => ({
 
 test("parts run on every computer at once, keep their order, and a failed part moves to another computer", async () => {
   const parts = Array.from({ length: 6 }, (_, i) => ({ title: `p${i}`, task: `do ${i}` }));
-  const started = Date.now();
-  const r = await runSplit(parts, [worker("pc", 20), worker("laptop", 20)], { signal: new AbortController().signal });
+  let now = 0;
+  let most = 0;
+  const counted = (w: ReturnType<typeof worker>): ReturnType<typeof worker> => ({
+    ...w,
+    turn: async (req) => {
+      most = Math.max(most, ++now);
+      try {
+        return await w.turn(req);
+      } finally {
+        now--;
+      }
+    },
+  });
+  const r = await runSplit(parts, [counted(worker("pc", 20)), counted(worker("laptop", 20))], { signal: new AbortController().signal });
   assert.equal(r.length, 6);
   assert.deepEqual(r.map((x) => x.text.split(": ")[1]), parts.map((p) => p.task));
   assert.ok(new Set(r.map((x) => x.computer)).size === 2, "both computers worked");
-  assert.ok(Date.now() - started < 6 * 20, "in parallel");
+  assert.equal(most, 2, "in parallel: one part on each computer at once");
 
   const r2 = await runSplit(parts.slice(0, 2), [worker("dead", 1, true), worker("pc", 5)], { signal: new AbortController().signal });
   assert.ok(r2.every((x) => x.ok && x.computer === "pc"));

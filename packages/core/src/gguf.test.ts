@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, open, stat, writeFile, type FileHandle } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { activeFractionFrom, mtpLayers, readGgufHeader } from "./gguf.js";
@@ -59,16 +59,23 @@ test("mixture-of-experts: the share read per token comes from the expert counts"
   assert.equal(activeFractionFrom(new Map([["x.expert_count", 8], ["x.expert_used_count", 8]])), undefined);
 });
 
-test("a big tokenizer is read quickly, and reading can stop before it", async () => {
+test("a big tokenizer is read quickly, and reading can stop before it", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "gguf-"));
   const big = join(dir, "big.gguf");
   const tokens = Array.from({ length: 150_000 }, (_, i) => `tok${i}`);
   await writeFile(big, gguf([["general.architecture", "str", "qwen3moe"], ["qwen3moe.expert_count", "u32", 128], ["tokenizer.ggml.tokens", "strs", tokens], ["qwen3moe.after", "u32", 7]]));
-  const t0 = Date.now();
+  // "Quickly" is a few big disk reads, not one per value (150,000 strings): counted, so the machine's load cannot matter.
+  const probe = await open(big, "r");
+  const handles = Object.getPrototypeOf(probe) as FileHandle;
+  await probe.close();
+  const reads = t.mock.method(handles, "read");
   const h = await readGgufHeader(big);
   assert.equal(h?.get("qwen3moe.after"), 7, "values after the tokenizer are read right");
-  assert.ok(Date.now() - t0 < 3000, `read in ${Date.now() - t0} ms`);
+  const most = Math.ceil((await stat(big)).size / (1024 * 1024)) + 1;
+  assert.ok(reads.mock.callCount() >= 1 && reads.mock.callCount() <= most, `${reads.mock.callCount()} disk reads, at most ${most}`);
+  reads.mock.resetCalls();
   const early = await readGgufHeader(big, 4 * 1024 ** 2, (k) => k.startsWith("tokenizer."));
   assert.equal(early?.get("qwen3moe.expert_count"), 128);
   assert.equal(early?.has("qwen3moe.after"), false);
+  assert.equal(reads.mock.callCount(), 1, "stopping before the tokenizer reads only the first piece");
 });

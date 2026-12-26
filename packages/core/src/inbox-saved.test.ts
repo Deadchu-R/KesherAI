@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { inboxFor } from "./inbox-test-kit.js";
 import { restoredSaved } from "./inbox-saved.js";
+import { rmRetry } from "./test-util.js";
 
 /** The runner's private queue state. */
 interface Priv {
@@ -61,7 +62,7 @@ const everything = (): Record<string, unknown> => ({
 
 async function folder(t: TestContext) {
   const root = await mkdtemp(join(tmpdir(), "kesher-saved-"));
-  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+  t.after(() => rmRetry(root));
   const open = async () => {
     const inbox = inboxFor(root, root, undefined, {}, () => NOW).inbox as unknown as Priv;
     await inbox.load();

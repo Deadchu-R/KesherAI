@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WINDOW_NOTE } from "@kesher/shared";
 import { TaskInbox, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
-import { waitFor } from "./test-util.js";
+import { waitFor, rmRetry } from "./test-util.js";
 
 /**
  * The autonomous work hours (Roee, 11.12): tasks may run at any hour; only the local model (this PC's own compute)
@@ -131,7 +131,7 @@ test("night window: closed, a queued OpenCode Go or GhostCLI task still starts a
       assert.notEqual(t.note, WINDOW_NOTE);
       assert.equal(runs.length, 1, executor);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      await rmRetry(root);
     }
   }
 });
@@ -150,7 +150,7 @@ test("night window: closed, a queued local-model task waits in its line with the
     assert.equal(t.note, WINDOW_NOTE);
     assert.notEqual(t.boardState, "open", "not handed to self-work");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -175,7 +175,7 @@ test("night window: closing leaves a task written for the local model alone when
     await inbox.idle();
   } finally {
     release?.();
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -198,7 +198,7 @@ test("night window: closing leaves a running cloud task alone; it finishes", asy
     await inbox.idle();
   } finally {
     release?.();
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -214,7 +214,7 @@ test("research loop: a local model that is off gets nothing, and the item stays 
     assert.deepEqual(inner.lines.ids("local"), []);
     assert.equal(inner.saved.research.backlog.length, 1);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -231,6 +231,6 @@ test("research loop: closed, it still runs; the local task it adds only waits fo
     assert.deepEqual([t.runBy, t.status, t.startedAt], ["local", "queued", undefined]);
     assert.equal(await inbox.busyNow(), true, "closed: self-work is not restarted for it");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });

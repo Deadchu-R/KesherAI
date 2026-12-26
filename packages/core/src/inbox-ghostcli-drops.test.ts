@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rmSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SERVER_DROPS_BEFORE_MOVE, serverDropNote } from "@kesher/shared";
 import type { TaskInboxDeps } from "./inbox-runner.js";
 import { PRIVACY_ERROR } from "./privacy-guard.js";
 import { TASK, inboxFor, setup } from "./inbox-test-kit.js";
+import { rmRetry } from "./test-util.js";
 
 /**
  * GhostCLI's server cuts a run ("The model provider did not complete the request", 11.12): the work so far is kept on
@@ -74,7 +75,7 @@ test("ghostcli: a cut answer keeps the work and the next run continues it; the t
     assert.match(last?.prompt ?? "", /<handoff>\nThe model server cut the previous run of this task \(3 times in a row\)/);
     assert.match(last?.prompt ?? "", /-partial, already in this folder/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -109,7 +110,7 @@ test("ghostcli: with nowhere to move, the cut count survives a restart and the f
     await inbox.idle();
     assert.equal(runs.length, 4, "a stopped task does not run again by itself");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -132,7 +133,7 @@ test("ghostcli: a task marked sensitive at intake is never sent to GhostCLI, so 
     assert.equal(t.movedFrom?.from, "ghostcli", "moved to Claude Code (r-20261220-64), never run on GhostCLI");
     assert.equal(runs.length, 0, "GhostCLI refuses it before any run");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -176,7 +177,7 @@ test("ghostcli: when the privacy guard keeps a file from GhostCLI, the task goes
     assert.match(t.note ?? "", /Moved to .*Claude.*: a file it read holds a secret/);
     assert.deepEqual(runs, ["ghostcli/claude-fable-5-2"]);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -202,7 +203,7 @@ test("ghostcli: a heavy OpenCode Go task whose model the user picked is not hand
       await inbox.idle();
       assert.equal((await inbox.task(id)).runBy, model ? "opencode" : "ghostcli", JSON.stringify([model, runs.map((r) => r.model)]));
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      await rmRetry(root);
     }
   }
 });
