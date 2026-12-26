@@ -6,20 +6,13 @@
 //! What stays in the app: running a test and its live state, the test list (it also reports the editor link), Keep
 //! (a checkpoint and a write), Test, translate and Verse (a model).
 
-use std::fs;
-use std::path::PathBuf;
-
 use crate::api::{Host, Json, Request, Response};
-use crate::store_files::read_text;
+use crate::unreal_plan::{self, member, slug, Kept, OPS};
 
-use super::project_facts::normal;
+use super::unreal_files::project;
 use super::Route;
 
 pub(super) static ROUTES: &[Route] = &[Route { method: "GET", pattern: "/api/unreal/play-tests/stub", handle: |req, host| stub(req, host).unwrap_or_else(Response::declined) }];
-
-const MAX_STEPS: usize = 40;
-const MAX_PLAN_BYTES: u64 = 400_000;
-const OPS: [&str; 9] = ["==", "!=", ">", "<", ">=", "<=", "contains", "exists", "near"];
 
 /// A value of a condition or an input, kept as the TypeScript would print it with `JSON.stringify`.
 #[derive(Clone)]
@@ -67,37 +60,9 @@ struct Plan {
     timeout: i64,
 }
 
-/// `testSlug`: letters, digits, `-` and `_`, at most 64 (the text is ASCII here).
-fn slug(name: &str) -> String {
-    let mut out = String::new();
-    let mut gap = false;
-    for c in name.trim().chars() {
-        if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
-            if gap && !out.is_empty() {
-                out.push('_');
-            }
-            gap = false;
-            out.push(c);
-        } else {
-            gap = true;
-        }
-    }
-    let out: String = out.trim_matches('_').chars().take(64).collect();
-    if out.is_empty() {
-        "PlayTest".into()
-    } else {
-        out
-    }
-}
-
-/// `short`: trimmed, at most `max` characters; only ASCII is handled here.
-fn short(v: Option<&Json>, max: usize) -> Option<String> {
-    let text = match v {
-        None => String::new(),
-        Some(Json::Str(s)) => s.trim().to_string(),
-        Some(_) => return None,
-    };
-    (text.is_ascii() && text.len() <= max).then_some(text)
+/// A string the stub can print as the TypeScript would: ASCII, trimmed, and short enough that nothing is cut.
+fn exact(v: Option<&Json>, max: usize) -> Option<String> {
+    unreal_plan::short(v, max + 1).filter(|t| t.is_ascii() && t.len() <= max)
 }
 
 /// A whole number, or `None` (the TypeScript's own clean-up of other numbers is left to it).
@@ -124,25 +89,12 @@ fn vec(v: Option<&Json>, dflt: &[i64]) -> Option<Vec<i64>> {
     Some(dflt.to_vec())
 }
 
-fn asset(path: &str) -> bool {
-    let Some(rest) = ["/Game/", "/Script/", "/Engine/"].iter().find_map(|p| path.strip_prefix(p)) else { return false };
-    (1..=200).contains(&rest.len()) && rest.chars().all(|c| c.is_ascii_alphanumeric() || "_./-".contains(c))
-}
-
-fn key_name(key: &str) -> bool {
-    let mut chars = key.chars();
-    chars.next().is_some_and(|c| c.is_ascii_alphabetic()) && key.len() <= 41 && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
-}
-
+/// A condition of a plan [`unreal_plan::valid`] accepted.
 fn condition(raw: &Json) -> Option<Cond> {
-    let actor = short(raw.get("actor"), 120).filter(|a| !a.is_empty())?;
-    let property = short(raw.get("property"), 120).filter(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.'))?;
-    let op = match raw.get("op") {
-        Some(Json::Str(s)) if OPS.contains(&s.as_str()) => s.clone(),
-        Some(Json::Str(_)) | Some(Json::Num(_)) | Some(Json::Bool(_)) | Some(Json::Arr(_)) | Some(Json::Obj(_)) => return None,
-        _ => "==".into(),
-    };
-    let value = match raw.get("value") {
+    let actor = exact(member(raw, "actor"), 120)?;
+    let property = exact(member(raw, "property"), 120)?;
+    let op = member(raw, "op").and_then(Json::as_str).filter(|o| OPS.contains(o)).unwrap_or("==").to_string();
+    let value = match member(raw, "value") {
         Some(Json::Str(s)) if s.is_ascii() && s.len() <= 200 => Some(Val::Str(s.clone())),
         Some(Json::Str(_)) => return None,
         Some(Json::Bool(b)) => Some(Val::Bool(*b)),
@@ -150,29 +102,19 @@ fn condition(raw: &Json) -> Option<Cond> {
         Some(a @ Json::Arr(_)) => Some(Val::List(vec(Some(a), &[])?)),
         _ => None,
     };
-    if op != "exists" && value.is_none() {
-        return None;
-    }
-    // A tolerance is not part of the stub, but the TypeScript cleans it: only a plain number or none.
-    match raw.get("tolerance") {
-        None | Some(Json::Num(_)) => {}
-        Some(_) => return None,
-    }
     Some(Cond { actor, property, op, value })
 }
 
+/// A step of a plan [`unreal_plan::valid`] accepted.
 fn step(s: &Json) -> Option<Step> {
-    let frames = num(s.get("frames"), 1, 600, 10)?;
-    let kind = s.get("do").and_then(Json::as_str)?;
+    let frames = num(member(s, "frames"), 1, 600, 10)?;
+    let kind = member(s, "do").and_then(Json::as_str)?;
     Some(match kind {
-        "spawn" => {
-            let class = short(s.get("class"), 200).filter(|c| asset(c))?;
-            Step::Spawn { class, offset: vec(s.get("offset"), &[400, 0, 0])?, possess: matches!(s.get("possess"), Some(Json::Bool(true))) }
-        }
-        "possess" => Step::Possess(short(s.get("actor"), 120).filter(|a| !a.is_empty())?),
+        "spawn" => Step::Spawn { class: exact(member(s, "class"), 200)?, offset: vec(member(s, "offset"), &[400, 0, 0])?, possess: matches!(member(s, "possess"), Some(Json::Bool(true))) },
+        "possess" => Step::Possess(exact(member(s, "actor"), 120)?),
         "input" => {
-            let action = short(s.get("action"), 200).filter(|a| asset(a))?;
-            let value = match s.get("value") {
+            let action = exact(member(s, "action"), 200)?;
+            let value = match member(s, "value") {
                 Some(Json::Bool(b)) => Val::Bool(*b),
                 Some(n @ Json::Num(_)) => Val::Int(num(Some(n), -1000, 1000, 1)?),
                 Some(a @ Json::Arr(_)) => Val::List(vec(Some(a), &[1, 0])?),
@@ -180,18 +122,16 @@ fn step(s: &Json) -> Option<Step> {
             };
             Step::Input { action, value, frames }
         }
-        "key" => Step::Key { key: short(s.get("key"), 200).filter(|k| key_name(k))?, frames },
-        "axis" => Step::Axis { key: short(s.get("key"), 200).filter(|k| key_name(k))?, value: num(s.get("value"), -1000, 1000, 1)?, frames },
-        "wait" => match s.get("until") {
-            Some(u @ Json::Obj(_)) => Step::WaitUntil(condition(u)?, num(s.get("timeout"), 1, 60, 5)?),
-            Some(Json::Null) | None | Some(Json::Bool(false)) => match s.get("seconds") {
-                Some(Json::Num(_)) => Step::WaitFor(num(s.get("seconds"), 0, 60, 1)?),
-                _ => return None,
-            },
+        "key" => Step::Key { key: exact(member(s, "key"), 200)?, frames },
+        "axis" => Step::Axis { key: exact(member(s, "key"), 200)?, value: num(member(s, "value"), -1000, 1000, 1)?, frames },
+        "wait" => match member(s, "until") {
+            // The app keeps a limit under one second (down to 0.1); this file prints whole seconds only.
+            Some(u @ Json::Obj(_)) if member(s, "timeout").and_then(Json::as_f64).is_none_or(|t| t >= 1.0) => Step::WaitUntil(condition(u)?, num(member(s, "timeout"), 1, 60, 5)?),
+            Some(Json::Null) | None | Some(Json::Bool(false)) => Step::WaitFor(num(member(s, "seconds"), 0, 60, 1)?),
             _ => return None,
         },
         "assert" => Step::Assert(condition(s)?),
-        "screenshot" => Step::Shot(match s.get("name") {
+        "screenshot" => Step::Shot(match member(s, "name") {
             None | Some(Json::Null) => None,
             Some(Json::Str(n)) if n.is_empty() => None,
             Some(Json::Str(n)) if n.is_ascii() => Some(slug(n)),
@@ -201,27 +141,17 @@ fn step(s: &Json) -> Option<Step> {
     })
 }
 
-/// `parsePlan` for a plan read from a file; `None` when the TypeScript would throw or clean it in a way not copied here.
+/// The plan of a kept file's text; `None` when it is not a plan, or holds something the stub would print differently.
 fn parse(text: &str) -> Option<Plan> {
     let o = Json::parse(text)?;
-    let list = match o.get("steps") {
-        Some(Json::Arr(items)) => items,
-        _ => return None,
-    };
-    if list.is_empty() || list.len() > MAX_STEPS {
+    if !unreal_plan::valid(&o)? {
         return None;
     }
-    let map = short(o.get("map"), 200).filter(|m| !m.is_empty());
-    if map.as_deref().is_some_and(|m| !asset(m)) {
-        return None;
-    }
-    // Only the keys the stub uses are read, but a wrong type of one the TypeScript reads is left to it.
-    if !matches!(o.get("description"), None | Some(Json::Str(_))) {
-        return None;
-    }
+    let Some(Json::Arr(list)) = member(&o, "steps") else { return None };
     let steps = list.iter().map(step).collect::<Option<Vec<_>>>()?;
-    let name = slug(&short(o.get("name"), 80)?);
-    Some(Plan { name, map, steps, timeout: num(o.get("timeout"), 5, 300, 60)? })
+    let name = slug(&exact(member(&o, "name"), 80)?);
+    let map = exact(member(&o, "map"), 200)?;
+    Some(Plan { name, map: (!map.is_empty()).then_some(map), steps, timeout: num(member(&o, "timeout"), 5, 300, 60)? })
 }
 
 fn leaf(p: &str) -> String {
@@ -330,34 +260,14 @@ fn stub_text(plan: &Plan, blueprint: bool) -> String {
     out.join("\n")
 }
 
-/// The project: a full path to a folder that holds a `.uproject` (as the other Unreal reads).
-fn project(req: &Request<'_>) -> Option<PathBuf> {
-    let dir = PathBuf::from(normal(&req.query("project").ok()??)?);
-    if !dir.is_absolute() {
-        return None;
-    }
-    let has = crate::store_files::list_folder(&dir)?.iter().any(|(name, kind)| kind.is_file() && name.to_ascii_lowercase().ends_with(".uproject"));
-    has.then_some(dir)
-}
-
 fn stub(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
-    let dir = project(req)?;
+    let (_, dir) = project(req)?;
     let name = req.query("name").ok()??;
     if !name.is_ascii() {
         return None;
     }
-    let tests = dir.join("Content").join("KesherTests");
-    let file = tests.join(format!("{}.json", slug(&name)));
-    // The folder and the file must really be inside the project (not a link out of it).
-    let real_dir = fs::canonicalize(&dir).ok()?;
-    let real = fs::canonicalize(&file).ok()?;
-    if !real.starts_with(&real_dir) || !fs::canonicalize(&tests).ok()?.starts_with(&real_dir) || crate::guard::secret(&real) {
-        return None;
-    }
-    if fs::metadata(&real).ok()?.len() > MAX_PLAN_BYTES {
-        return None;
-    }
-    let plan = parse(&read_text(&real, MAX_PLAN_BYTES)?)?;
+    let Kept::Text(text) = unreal_plan::read(&dir, &name) else { return None };
+    let plan = parse(&text)?;
     let blueprint = req.query("kind").ok()?.as_deref() == Some("blueprint");
     Some(Response::ok(&Json::Obj(vec![("text".into(), Json::Str(stub_text(&plan, blueprint)))])))
 }
@@ -405,5 +315,7 @@ mod tests {
         assert!(parse(r#"{"name":"x","steps":[{"do":"fly"}]}"#).is_none());
         assert!(parse(r#"{"name":"x","steps":[{"do":"key","key":"Space Bar"}]}"#).is_none());
         assert!(parse(r#"{"name":"x","steps":[{"do":"wait","seconds":1.5}]}"#).is_none());
+        // The app says "≤ 0.1 s" here, not "≤ 1 s".
+        assert!(parse(r#"{"name":"x","steps":[{"do":"wait","until":{"actor":"a","property":"p","op":"exists"},"timeout":0}]}"#).is_none());
     }
 }

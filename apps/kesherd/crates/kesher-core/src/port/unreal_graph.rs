@@ -5,11 +5,11 @@
 //! judge the way JavaScript does (not plain ASCII, a value of another type, a file over 1 MB) leaves the whole list to
 //! the app.
 
-use std::fs;
 use std::path::Path;
 
 use crate::api::{Host, Json, Request, Response};
 use crate::store_files::list_folder;
+use crate::unreal_plan::{self, member, short, slug, Kept};
 
 use super::unreal_files::project;
 use super::Route;
@@ -20,18 +20,7 @@ pub(super) static ROUTES: &[Route] = &[Route {
     handle: |req, host| tests(req, host).unwrap_or_else(Response::declined),
 }];
 
-const MAX_STEPS: usize = 40;
 const MAX_LISTED: usize = 200;
-const MAX_PLAN: u64 = 1024 * 1024;
-const OPS: [&str; 9] = ["==", "!=", ">", "<", ">=", "<=", "contains", "exists", "near"];
-
-/// What reading one plan found.
-enum Plan {
-    /// `parsePlan` throws: the list leaves it out.
-    Invalid,
-    /// A valid plan: name, description (empty: none), step count and map (empty: none).
-    Valid(String, String, usize, String),
-}
 
 fn tests(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
     let (_, dir) = project(req)?;
@@ -52,83 +41,35 @@ fn list(dir: &Path) -> Option<Json> {
     }
     let mut out = Vec::new();
     for name in names.iter().take(MAX_LISTED) {
-        // `loadPlan` goes by the slug of the name, not the file's own name.
-        let file = folder.join(format!("{}.json", slug(&name[..name.len() - 5])));
-        let Ok(meta) = fs::metadata(&file) else { continue };
-        if !meta.is_file() {
-            continue;
-        }
-        if meta.len() > MAX_PLAN {
-            return None;
-        }
-        let real = fs::canonicalize(&file).ok()?;
-        if !real.starts_with(fs::canonicalize(dir).ok()?) || crate::guard::secret(&real) {
-            return None;
-        }
-        let bytes = fs::read(&real).ok()?;
-        if !bytes.is_ascii() {
-            return None;
-        }
-        if let Plan::Valid(name, description, steps, map) = parse(std::str::from_utf8(&bytes).ok()?)? {
-            let mut one = vec![("name".to_string(), Json::text(name))];
-            if !description.is_empty() {
-                one.push(("description".into(), Json::text(description)));
-            }
-            one.push(("steps".into(), Json::number(steps as f64)));
-            if !map.is_empty() {
-                one.push(("map".into(), Json::text(map)));
-            }
-            out.push(Json::Obj(one));
+        let text = match unreal_plan::read(dir, &name[..name.len() - 5]) {
+            Kept::Missing => continue,
+            Kept::Unsure => return None,
+            Kept::Text(text) => text,
+        };
+        let Some(plan) = Json::parse(&text) else { continue };
+        if unreal_plan::valid(&plan)? {
+            out.push(summary(&plan)?);
         }
     }
     Some(Json::Obj(vec![("tests".into(), Json::Arr(out))]))
 }
 
-fn word(c: char) -> bool {
-    c.is_ascii_alphanumeric() || c == '_'
-}
-
-/// `testSlug`: letters, digits, `-` and `_`, at most 64.
-fn slug(name: &str) -> String {
-    let mut out = String::new();
-    let mut gap = false;
-    for c in name.trim_matches(js_space).chars() {
-        if word(c) || c == '-' {
-            if gap {
-                out.push('_');
-                gap = false;
-            }
-            out.push(c);
-        } else {
-            gap = true;
+/// A valid plan's line in the list: name, description (if any), step count and map (if any).
+fn summary(plan: &Json) -> Option<Json> {
+    let mut one = vec![("name".to_string(), Json::text(slug(&short(member(plan, "name"), 80)?)))];
+    if truthy(member(plan, "description")) {
+        let description = short(member(plan, "description"), 400)?;
+        if !description.is_empty() {
+            one.push(("description".into(), Json::text(description)));
         }
     }
-    if gap {
-        out.push('_');
+    let Some(Json::Arr(steps)) = member(plan, "steps") else { return None };
+    one.push(("steps".into(), Json::number(steps.len() as f64)));
+    let map = short(member(plan, "map"), 200)?;
+    if !map.is_empty() {
+        one.push(("map".into(), Json::text(map)));
     }
-    let trimmed: String = out.trim_matches('_').chars().take(64).collect();
-    if trimmed.is_empty() { "PlayTest".into() } else { trimmed }
-}
-
-fn js_space(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{b}' | '\u{c}')
-}
-
-/// The last member of that name (as `JSON.parse` keeps a repeated key).
-fn member<'a>(o: &'a Json, key: &str) -> Option<&'a Json> {
-    match o {
-        Json::Obj(members) => members.iter().rev().find(|(k, _)| k == key).map(|(_, v)| v),
-        _ => None,
-    }
-}
-
-/// `short`: a string trimmed and cut to `max`. `None` for a value that is not a string, a missing one being "".
-fn short(v: Option<&Json>, max: usize) -> Option<String> {
-    match v {
-        None | Some(Json::Null) => Some(String::new()),
-        Some(Json::Str(s)) => Some(s.trim_matches(js_space).chars().take(max).collect()),
-        Some(_) => None,
-    }
+    Some(Json::Obj(one))
 }
 
 fn truthy(v: Option<&Json>) -> bool {
@@ -140,73 +81,10 @@ fn truthy(v: Option<&Json>) -> bool {
     }
 }
 
-/// `ASSET`: `/Game|Script|Engine/` and 1 to 200 of letters, digits, `_`, `.`, `/` and `-`.
-fn asset(s: &str) -> bool {
-    ["/Game/", "/Script/", "/Engine/"].iter().any(|p| s.strip_prefix(p).is_some_and(|r| (1..=200).contains(&r.len()) && r.chars().all(|c| word(c) || "./-".contains(c))))
-}
-
-/// `KEY`: a letter, then up to 40 letters, digits or `_`.
-fn key(s: &str) -> bool {
-    let mut chars = s.chars();
-    chars.next().is_some_and(|c| c.is_ascii_alphabetic()) && s.len() <= 41 && chars.all(word)
-}
-
-/// `condition`: whether it is valid; `None` for a value this cannot judge.
-fn condition(raw: &Json) -> Option<bool> {
-    let actor = short(member(raw, "actor"), 120)?;
-    let property = short(member(raw, "property"), 120)?;
-    let op = member(raw, "op").and_then(Json::as_str).filter(|o| OPS.contains(o)).unwrap_or("==");
-    if actor.is_empty() || property.is_empty() || !property.chars().all(|c| word(c) || c == '.') {
-        return Some(false);
-    }
-    let has_value = matches!(member(raw, "value"), Some(Json::Str(_) | Json::Num(_) | Json::Bool(_) | Json::Arr(_)));
-    Some(op == "exists" || has_value)
-}
-
-/// One step; `Some(false)` when `parsePlan` throws on it.
-fn step(s: &Json) -> Option<bool> {
-    if !matches!(s, Json::Obj(_)) {
-        return Some(false);
-    }
-    let Some(Json::Str(what)) = member(s, "do") else { return Some(false) };
-    Some(match what.as_str() {
-        "spawn" => asset(&short(member(s, "class"), 200)?),
-        "possess" => !short(member(s, "actor"), 120)?.is_empty(),
-        "input" => asset(&short(member(s, "action"), 200)?),
-        "key" | "axis" => key(&short(member(s, "key"), 200)?),
-        "wait" => match member(s, "until") {
-            Some(until @ (Json::Obj(_) | Json::Arr(_))) => condition(until)?,
-            _ => matches!(member(s, "seconds"), Some(Json::Num(_))),
-        },
-        "assert" => condition(s)?,
-        "screenshot" => true,
-        _ => false,
-    })
-}
-
-/// `parsePlan` on a file's text; `None` for what this cannot judge.
-fn parse(text: &str) -> Option<Plan> {
-    let Some(o @ Json::Obj(_)) = Json::parse(text) else { return Some(Plan::Invalid) };
-    let steps = match member(&o, "steps") {
-        Some(Json::Arr(list)) if !list.is_empty() && list.len() <= MAX_STEPS => list,
-        _ => return Some(Plan::Invalid),
-    };
-    let map = short(member(&o, "map"), 200)?;
-    if !map.is_empty() && !asset(&map) {
-        return Some(Plan::Invalid);
-    }
-    for s in steps {
-        if !step(s)? {
-            return Some(Plan::Invalid);
-        }
-    }
-    let name = short(member(&o, "name"), 80)?;
-    let description = if truthy(member(&o, "description")) { short(member(&o, "description"), 400)? } else { String::new() };
-    Some(Plan::Valid(slug(&name), description, steps.len(), map))
-}
-
 #[cfg(test)]
 mod tests {
+    use std::fs;
+
     use super::*;
 
     fn kept(files: &[(&str, &str)]) -> String {
