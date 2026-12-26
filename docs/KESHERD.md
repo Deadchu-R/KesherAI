@@ -669,9 +669,9 @@ app answers when kesherd does not, and a slice never adds a second writer of a c
 | 3.4 | The other answers that need only the list: import counts, "remove this import", test cleanup (`conversationList`, `chatsToRemove`) | built |
 | 3.5 | Delete and PATCH of a chat with no session as kesherd commands; the app's memory takes the answer | built: delete since step 2; PATCH (`/store/chat-patch/:id`) and hand-added files 26.12 (below) |
 | 3.6 | Create, import and branch written by kesherd | since step 2 (they save through `Library`); the record is built in the app until 3.7 |
-| 3.7 | Sessions: open, resume, activity, delete and PATCH of an open chat; runs, checkpoints, worktrees | |
-| 3.8 | Goal, run diff and undo, checkpoint restore | |
-| 3.9 | The app drops its summaries (`Library.summary` is synchronous and widely used: it needs a pushed copy) | |
+| 3.7 | Sessions: open, resume, activity, delete and PATCH of an open chat; runs, checkpoints, worktrees | open (below); their file writes and deletes are kesherd's since step 2 |
+| 3.8 | Goal, run diff and undo, checkpoint restore | goal: saved in the chat 26.12; the rest waits for 3.7 |
+| 3.9 | The app drops its summaries (`Library.summary` is synchronous and widely used: it needs a pushed copy) | open (below) |
 
 How 3.2 and 3.3 keep chats safe:
 - The app's memory still says which chats there are (a new `<id>.json` in the folder is added to it at each list, and
@@ -700,6 +700,21 @@ How 3.2 and 3.3 keep chats safe:
   next list, with or without kesherd. A file removed or edited by hand is still seen only at the next start.
 - Tests: `kesherd-chats.test.ts` (with `KESHERD_BIN`: both sides' files compared), `library_replay_tests.rs` (the app's
   real `PATCH` requests, over the file's text), `store/summaries.rs`.
+
+**Slice 3.8, the goal, built (26.12).** `goal` (`{ goal, rounds }`, `ChatGoal`) is a member of the chat, written with
+the chat whether the app or kesherd is the writer (`chat-goals.ts`). It is taken off when the goal is met or removed, and
+also when the app gives up on it (7 rounds, or a failed check). After a restart `GET …/goal` shows it and nothing is sent;
+the next time the agent stops in that chat it is checked, as before. A branch gets no goal. The Rust `Goals` reads and
+writes the same member. Test: `chat-goals.test.ts`.
+
+**What is left of step 3 (26.12).**
+- 3.7: a session is the agent's memory, tools, permissions and model, all in the app. Moving it is the design's "ToolRunner
+  and Approver answer over `/v1/turns`' ask-and-answer" with the K38 and K39 routes, one owner at once: a copy of the
+  session's state in kesherd beside the app's would be two writers. No smaller part of it writes anything kesherd does not
+  write already.
+- 3.8's run diff and undo and checkpoint restore go through the open session's change store, so they move with 3.7.
+- 3.9: the app's summaries answer `Library.summary` at once in many places, and stay the fallback while kesherd is off. They
+  can go only after 3.7, when the callers that need them are kesherd's.
 
 **Decided by the owner (26.12):**
 - **3.5: a chat file added by hand to the library folder appears immediately.** No separate list of ids: once the app

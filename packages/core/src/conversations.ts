@@ -25,7 +25,7 @@ import { kesherdTarget } from "./kesherd-probe.js";
 import { kesherdTurns } from "./kesherd-turns.js";
 import { kesherdCodeIntel, kesherdCodeSearch, withFastSearch } from "./kesherd-search.js";
 import { detectHardwareCached } from "@kesher/downloads";
-import { type WaitingCard, stuckMinutes, stuckResumePrompt, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type RerouteReason, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
+import { type WaitingCard, stuckMinutes, stuckResumePrompt, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type RerouteReason, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice, type ChatGoal } from "@kesher/shared";
 import { heavyGate } from "./heavy-gate.js";
 import { localRuns } from "./local-runs.js";
 import { UNITY_TOOL_NAMES } from "./unity-tools.js";
@@ -74,6 +74,7 @@ import { READER_NOTE } from "./gemini-reader.js";
 import { USAGE_NOTE } from "./provider-usage-tool.js";
 import { DISK_NOTE } from "./disk-tools.js";
 import { PAST_CHATS_NOTE } from "./past-chat-tools.js";
+import { ChatGoals } from "./chat-goals.js";
 
 export { modelTurnFor, onModelSettings, onModelSpeed } from "./model-turn.js";
 export { ruleAllows } from "./approval-rules.js";
@@ -159,15 +160,15 @@ function steerImagesToEngine(tool: AgentTool): AgentTool {
 /** How long a chat stays open in memory after it was last watched or used. */
 export const IDLE_SESSION_MS = 30 * 60_000;
 
+/** The members of a chat's patch that change only its file (the others need the session or the model registry). */
+const FILE_ONLY: ReadonlySet<string> = new Set(["title", "projectId", "web", "bar", "toolsOff", "thinking", "debate", "runOn", "archived", "test", "pinned"]);
+
 /**
  * Owns the live agent sessions behind conversations: creates them, loads
  * saved ones on first use, gives them the right tools (file and terminal
  * tools in code conversations, a tool per active media model, plugin
  * tools) and saves them as they change.
  */
-/** The members of a chat's patch that change only its file (the others need the session or the model registry). */
-const FILE_ONLY: ReadonlySet<string> = new Set(["title", "projectId", "web", "bar", "toolsOff", "thinking", "debate", "runOn", "archived", "test", "pinned"]);
-
 export class ConversationManager {
   /**
    * Claude Code plugins' sub-agents and hooks (set by the server once the plugin store exists). The hooks are the user's
@@ -215,7 +216,9 @@ export class ConversationManager {
   /** Whether an installable (installables.ts) is installed; set by its routes (routes/installables.ts). */
   installReady?: (id: string) => Promise<boolean>;
   /** "Keep going until done": a conversation's goal, and how many times it was sent back to work. */
-  private readonly goals = new Map<string, { goal: string; rounds: number; checking?: boolean }>();
+  private readonly goals = new ChatGoals();
+  /** Set by {@link closeAll}: no goal is checked then, and each stays in its chat. */
+  private closing = false;
   private readonly saveTimers = new Map<string, NodeJS.Timeout>();
   /** The write in progress per chat ({@link saveNow}), and the chats asked to save again once it ends. */
   private readonly saving = new Map<string, Promise<void>>();
@@ -1196,6 +1199,7 @@ export class ConversationManager {
     this.groupCache.set(id, conversation.group ?? []);
     const live = this.sessions.get(id);
     if (live) return { session: live, conversation };
+    this.goals.restore(conversation);
     const { tools, notes } = this.toolsFor(conversation.kind, conversation.id);
     const workspace = this.workspaceOf(conversation);
     if (workspace && conversation.kind !== "code") await mkdir(workspace, { recursive: true });
@@ -1468,23 +1472,31 @@ export class ConversationManager {
     const g = goal.trim();
     if (!g) {
       if (this.goals.delete(id)) opened.session.note("Goal stopped.");
+      await this.saveGoal(id);
       return;
     }
-    this.goals.set(id, { goal: g.slice(0, 2000), rounds: 0 });
+    this.goals.set(id, g.slice(0, 2000));
     opened.session.note(`Goal: ${g.slice(0, 300)} (KesherAI checks it each time the agent stops, and sends it back until it is done.)`);
+    await this.saveGoal(id);
     await this.send(id, `Goal: ${g}\n\nWork until this goal is fully met. When you think it is done, say what you did and how you checked it.`);
   }
 
+  /** The goal as it is now goes into the chat; a save that fails is written by the chat's next one. */
+  private async saveGoal(id: string): Promise<void> {
+    await this.saveNow(id).catch((e) => console.warn(`[goal] not saved yet: ${(e as Error).message}`));
+  }
+
   /** @returns The conversation's goal, if one is set. */
-  goalOf(id: string): { goal: string; rounds: number } | undefined {
-    const g = this.goals.get(id);
+  goalOf(id: string): ChatGoal | undefined {
+    // A chat with no session since the start has its goal in its file only.
+    const g = this.goals.get(id) ?? (this.sessions.has(id) ? undefined : this.deps.library.summary(id)?.goal);
     return g ? { goal: g.goal, rounds: g.rounds } : undefined;
   }
 
   private async checkGoal(id: string): Promise<void> {
     const g = this.goals.get(id);
     const opened = await this.open(id);
-    if (!g || g.checking || !opened) return;
+    if (!g || g.checking || !opened || this.closing) return;
     const { session, conversation } = opened;
     g.checking = true;
     try {
@@ -1510,19 +1522,26 @@ export class ConversationManager {
       if (verdict.done) {
         this.goals.delete(id);
         session.note(`Goal reached ✓ (checked after ${g.rounds + 1} ${g.rounds ? "rounds" : "round"}).`);
+        await this.saveGoal(id);
         return;
       }
       if (++g.rounds > 6) {
         this.goals.delete(id);
         session.note(`Stopped after 7 rounds; the goal is not met yet${verdict.missing ? `: ${verdict.missing}` : "."} Say how to go on.`);
+        await this.saveGoal(id);
         return;
       }
       const missing = String(verdict.missing ?? "").slice(0, 500) || "the check did not find it done";
       session.note(`Goal check ${g.rounds}: not done yet. ${missing}`);
+      await this.saveGoal(id);
       await this.send(id, `[KesherAI goal check] The goal is not met yet: ${missing}\nKeep going until it is: ${g.goal}`);
     } catch (err) {
       session.note(`The goal check failed (${(err as Error).message}); stopped the goal.`);
-      this.goals.delete(id);
+      // A check cut off because the app is closing keeps the goal for the next start.
+      if (!this.closing) {
+        this.goals.delete(id);
+        await this.saveGoal(id);
+      }
     } finally {
       g.checking = false;
     }
@@ -2256,14 +2275,14 @@ export class ConversationManager {
     }
     if (patch.modelId && patch.modelId !== session.modelId) session.setModel(patch.modelId, modelTurnFor(this.deps.registry, patch.modelId, undefined, "main", { thinking: () => this.deps.library.summary(id)?.thinking, ...this.freeOpts(id) }));
     if (patch.mode) session.setMode(patch.mode);
-    const saved = await this.deps.library.saveConversation({
+    const saved = await this.deps.library.saveConversation(this.goals.mark({
       ...next,
       modelId: session.modelId,
       mode: session.mode,
       messages: session.messages,
       events: session.events,
       ...(this.agentSessions.has(id) ? { agentSession: this.agentSessions.get(id)! } : {}),
-    });
+    }));
     // Tools switched on or off in the + menu: the next message has (or lacks) them.
     if (patch.toolsOff) await this.refreshTools(id);
     return saved;
@@ -2314,7 +2333,7 @@ export class ConversationManager {
       }
     }
     const now = new Date().toISOString();
-    const { messages: _m, events: _e, branchOf: _b, ...rest } = conversation;
+    const { messages: _m, events: _e, branchOf: _b, goal: _g, ...rest } = conversation;
     const created = await this.deps.library.saveConversation({
       ...rest,
       id: randomUUID(),
@@ -2592,6 +2611,7 @@ export class ConversationManager {
     const c = this.deps.library.summary(id);
     this.sessions.get(id)?.stop();
     this.sessions.delete(id);
+    this.goals.delete(id);
     this.touchedAt.delete(id);
     this.helpers.runs.stopAll(id);
     // Its background commands are killed (with their children) and their files removed.
@@ -2667,14 +2687,14 @@ export class ConversationManager {
     const session = this.sessions.get(id);
     const conversation = this.deps.library.summary(id);
     if (!session || !conversation) return undefined;
-    return {
+    return this.goals.mark({
       ...conversation,
       modelId: session.modelId,
       mode: session.mode,
       messages: session.messages,
       events: session.events,
       ...(this.agentSessions.has(id) ? { agentSession: this.agentSessions.get(id)! } : {}),
-    };
+    });
   }
 
   /**
@@ -2921,6 +2941,7 @@ export class ConversationManager {
 
   /** Saves every session and stops running ones; call on shutdown. Chats that were working are remembered, so they can continue. */
   async closeAll(): Promise<void> {
+    this.closing = true;
     clearInterval(this.releaseTimer);
     const working = [...this.sessions].filter(([, s]) => {
       const st = s.info().status;

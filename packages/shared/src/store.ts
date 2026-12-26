@@ -64,6 +64,12 @@ export interface ProjectEnvironment {
 /** Which kind of conversation: plain chat, or a coding agent in a folder. */
 export type ConversationKind = "chat" | "code";
 
+/** "Keep going until done": what must be true at the end, and how often the agent was sent back to finish it. */
+export interface ChatGoal {
+  goal: string;
+  rounds: number;
+}
+
 /** A saved conversation, with everything needed to resume it. */
 export interface Conversation {
   id: string;
@@ -93,6 +99,8 @@ export interface Conversation {
   incognito?: boolean;
   /** Watching the session's pull request: fix failing checks and/or merge when all checks pass (like Claude Code). */
   prWatch?: { autoFix: boolean; autoMerge: boolean; fixedSha?: string };
+  /** The chat's goal, until it is met or removed; a restart keeps it and sends nothing by itself (chat-goals.ts). */
+  goal?: ChatGoal;
   /** A named environment picked when the session started (see namedEnvironments); else the folder's. */
   envId?: string;
   /** The folder the session was started in (its environment is that folder's; with a worktree, not the worktree). */
