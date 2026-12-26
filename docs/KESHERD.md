@@ -790,7 +790,14 @@ Read-only, asked only while `kesherd.enabled` is on; the app walks whatever is n
   file not written as `JSON.stringify` writes it (half written included) is declined. Identity test:
   `packages/core/src/kesherd-disk-rules.test.ts`.
 
-Stage 7, looked at again (25.12): no other part moves without the live state, a program run or a delete. The Noctalia
+Stage 7, looked at again (25.12): no other part moves without the live state, a program run or a delete.
+K80's remaining read routes (26.12), each kept in the app and why: `drives` (runs a program, `statfs`, scan state in
+memory), `index`/`live` (the scan's progress and the change-journal follower live in the app's memory),
+`browse`/`recs`/`vhdx` (the index is held in memory; the risk rules, the dev-artifact probe and the imported rules are
+the app's, and a copy of that engine would have two owners), `auto` (the last run is in memory), `dupes` (the running
+search and its progress are in memory), `win-tasks` (a constant list with the app's own platform: a copy would only
+duplicate the Hebrew and English text). No route was added, so no identity test was either; the delete and write routes
+are untouched. The Noctalia
 status (K81) is a few file checks against the app's own environment: asking over HTTP would cost more than it saves.
 
 ## Work moved into kesherd: plain settings and the saved places (25.12)
@@ -1153,7 +1160,7 @@ The TLS set was the only approval the port really needed.
 | K78 | 2.5 | - | built: the prep (`media-prep`), the export render (`media-export`), the card encoders' test (`encoder-test`) and one encoder's benchmark (`encoder-bench`) run in kesherd (`media_export.rs`, `kesherd-media-export.ts`); vision is live state and stays in the app. Unix fake-FFmpeg tests not yet run on Windows |
 | K79 | 2 | image codecs | part built: the web picture's fetch; editing needs codecs, background removal a program |
 | K101 | 1.5 | - | the `chat-train` run built (`train_runs.rs`); left in the app: setting the trainer up, putting the model with the chat models |
-| K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison and the reads of the fix ledger and the imported rules are moved; the other routes and everything that deletes or writes remain |
+| K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison and the reads of the fix ledger and the imported rules are moved; the other routes and everything that deletes or writes remain; the remaining reads were checked one by one (26.12) and stay: see "Stage 7, looked at again" |
 | K81 | 3 | - | part built: the walks of the health reading, the cleaner, the data drive and the Xbox games; the data drive's setting moved (D3); what is left runs programs or deletes |
 | K82 | 4.5 | - | the internet link's settings moved (D3); restart the app |
 | K83 | 6 | - | capture and input stay in the app (D4) |
