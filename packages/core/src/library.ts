@@ -104,6 +104,8 @@ export class Library {
   private readonly writes = new Map<string, Promise<void>>();
   /** The chats with a side file in `unsaved/`, each with its change's place in call order. */
   private readonly unsaved = new Map<string, number>();
+  /** The chats whose delete is not confirmed (a `.deleted` marker on disk): nothing but a later save brings one back. */
+  private readonly doomed = new Set<string>();
   private order = 0;
   private replayed?: Promise<void>;
 
@@ -143,6 +145,7 @@ export class Library {
       await mkdir(join(this.dir, UNSAVED), { recursive: true });
       await writeJsonAtomic(this.unsavedPath(id), value);
       this.unsaved.set(id, at);
+      await this.spare(id);
     });
   }
 
@@ -154,6 +157,11 @@ export class Library {
       await rm(this.unsavedPath(id), { force: true });
       this.unsaved.delete(id);
     });
+  }
+
+  /** A change newer than a chat's unconfirmed delete takes its place. */
+  private async spare(id: string): Promise<void> {
+    if (this.doomed.delete(id)) await rm(this.unsavedPath(id, "deleted"), { force: true });
   }
 
   /**
@@ -177,18 +185,34 @@ export class Library {
         try {
           const path = this.path("conversations", id);
           if (end === "deleted") {
+            this.doomed.add(id);
             await rm(path, { force: true });
             if (root) await rm(this.path("conversations", id, root), { force: true }).catch(() => undefined);
           } else {
             const kept = await readJson<Conversation>(join(this.dir, UNSAVED, file));
-            if (kept?.id !== id) continue;
+            if (kept?.id !== id) {
+              // Set aside, so a later start cannot put it over a newer chat.
+              await rename(join(this.dir, UNSAVED, file), join(this.dir, UNSAVED, `${id}.unreadable.json`));
+              continue;
+            }
+            // Read from here until it is in place; a later save or delete of the chat drops it.
+            this.unsaved.set(id, 0);
             // A file that looks newer (a late write, another version of the app) is kept beside it, not lost.
             const there = await readJson<Conversation>(path);
+            // Another computer's later change in the sync folder wins, as at any start; ours is kept beside it.
+            const remote = root ? await readJson<Conversation>(this.path("conversations", id, root)) : undefined;
+            if (remote && remote.updatedAt > kept.updatedAt && remote.updatedAt > (there?.updatedAt ?? "")) {
+              await rename(join(this.dir, UNSAVED, file), this.unsavedPath(id, "replaced.json"));
+              this.unsaved.delete(id);
+              continue;
+            }
             await mkdir(join(this.dir, "conversations"), { recursive: true });
             if (there && there.updatedAt > kept.updatedAt) await copyFile(path, this.unsavedPath(id, "replaced.json"));
             await this.persistHere("conversations", id, kept);
           }
           await rm(join(this.dir, UNSAVED, file), { force: true });
+          if (end === "deleted") this.doomed.delete(id);
+          else this.unsaved.delete(id);
         } catch (err) {
           console.warn(`[library] could not restore an unsaved chat: ${(err as Error).message}`);
         }
@@ -202,8 +226,8 @@ export class Library {
     for (const kind of ["projects", "conversations"] as const) {
       await mkdir(join(this.dir, kind), { recursive: true });
       for (const file of await readdir(join(this.dir, kind))) {
-        if (!file.endsWith(".json")) continue;
-        const item = await readJson<Project | Conversation>(join(this.dir, kind, file));
+        if (!file.endsWith(".json") || this.gone(kind, file)) continue;
+        const item = await readJson<Project | Conversation>(this.fileOf(kind, file));
         if (!item?.id) continue;
         if (kind === "projects") this.projects.set(item.id, item as Project);
         else this.summaries.set(item.id, summarize(item as Conversation));
@@ -226,12 +250,22 @@ export class Library {
       await mkdir(join(this.dir, kind), { recursive: true });
       const files = await readdir(join(root, kind)).catch(() => []);
       for (const file of files) {
-        if (!file.endsWith(".json")) continue;
+        if (!file.endsWith(".json") || this.gone(kind, file)) continue;
         const remote = await readJson<{ id: string; updatedAt: string }>(join(root, kind, file));
         if (!remote?.id) continue;
-        const local = await readJson<{ updatedAt: string }>(join(this.dir, kind, file));
+        const local = await readJson<{ updatedAt: string }>(this.fileOf(kind, file));
         if (!local || local.updatedAt < remote.updatedAt) {
-          await copyFile(join(root, kind, file), join(this.dir, kind, file));
+          // While the owner writes the chat files, the app does not copy over one.
+          // (A file under another name, such as a sync conflict's copy, is not a chat's own file.)
+          if (kind === "conversations" && this.owner?.holds() && file === `${remote.id}.json`) {
+            try {
+              await this.applyRemote(kind, remote as Conversation);
+            } catch (e) {
+              if (!(e instanceof ChatSaveError)) throw e;
+              console.warn(`[library] ${e.message}`);
+              continue;
+            }
+          } else await copyFile(join(root, kind, file), join(this.dir, kind, file));
           imported++;
         }
       }
@@ -251,8 +285,8 @@ export class Library {
     for (const kind of ["projects", "conversations"] as const) {
       await mkdir(join(root, kind), { recursive: true });
       for (const file of await readdir(join(this.dir, kind)).catch(() => [])) {
-        if (!file.endsWith(".json")) continue;
-        await copyFile(join(this.dir, kind, file), join(root, kind, file));
+        if (!file.endsWith(".json") || this.gone(kind, file)) continue;
+        await copyFile(this.fileOf(kind, file), join(root, kind, file));
         count++;
       }
     }
@@ -297,6 +331,17 @@ export class Library {
     return this.unsaved.has(id);
   }
 
+  /** A library file of a chat that was deleted, with the delete still unconfirmed. */
+  private gone(kind: Kind, file: string): boolean {
+    return kind === "conversations" && this.doomed.has(file.slice(0, -5));
+  }
+
+  /** Where the newest content of a file of the library folder is, whatever its name. */
+  private fileOf(kind: Kind, file: string): string {
+    const id = file.slice(0, -5);
+    return kind === "conversations" && this.unsaved.has(id) ? this.unsavedPath(id) : join(this.dir, kind, file);
+  }
+
   /** Where an item's newest content is. */
   private current(kind: Kind, id: string): string {
     return kind === "conversations" && this.unsaved.has(id) ? this.unsavedPath(id) : this.path(kind, id);
@@ -311,7 +356,7 @@ export class Library {
    * @param value - The item.
    */
   async applyRemote(kind: Kind, value: Project | Conversation): Promise<void> {
-    if (!value?.id) return;
+    if (!value?.id || (kind === "conversations" && this.doomed.has(value.id))) return;
     const at = ++this.order;
     if (kind === "conversations" && this.owner) await this.inOrder(kind, value.id, () => this.applyNow(kind, value).then(() => this.settled(value.id, at)));
     else await this.applyNow(kind, value);
@@ -322,7 +367,7 @@ export class Library {
   private async applyNow(kind: Kind, value: Project | Conversation): Promise<void> {
     const path = this.path(kind, value.id);
     if (kind === "conversations" && this.owner) {
-      const done = await this.owner.save(value.id, (await stringifyInSlices(value)) ?? "null", false);
+      const done = await this.owner.save(value.id, async () => (await stringifyInSlices(value)) ?? "null", false);
       if (done !== "local") return;
     }
     await mkdir(join(this.dir, kind), { recursive: true });
@@ -355,7 +400,10 @@ export class Library {
 
   private async persistNow(kind: Kind, id: string, value: unknown, at: number): Promise<void> {
     if (!(await this.persistByOwner(kind, id, value, at))) await this.persistHere(kind, id, value);
-    if (kind === "conversations") await this.settled(id, at);
+    if (kind === "conversations") {
+      await this.settled(id, at);
+      await this.spare(id);
+    }
     this.listeners.forEach((l) => l({ kind, id, deleted: false, value: value as { updatedAt: string } }));
   }
 
@@ -363,7 +411,7 @@ export class Library {
   private async persistByOwner(kind: Kind, id: string, value: unknown, at: number): Promise<boolean> {
     if (kind !== "conversations" || !this.owner) return false;
     const path = this.path(kind, id);
-    const done = await this.owner.save(id, (await stringifyInSlices(value)) ?? "null", true, () => this.keepAt(id, at, value));
+    const done = await this.owner.save(id, async () => (await stringifyInSlices(value)) ?? "null", true, () => this.keepAt(id, at, value));
     if (done === "local") return false;
     if (done.updatedAt) (value as { updatedAt: string }).updatedAt = done.updatedAt;
     if (done.copyError) console.warn(`[library] could not write to the sync folder: ${done.copyError}`);
@@ -405,16 +453,23 @@ export class Library {
     const path = this.path(kind, id);
     let marked = false;
     const mark = async () => {
-      // The deleted chat's side file must not bring it back.
-      await this.settled(id, at);
+      this.doomed.add(id);
       await mkdir(join(this.dir, UNSAVED), { recursive: true });
       await writeFile(this.unsavedPath(id, "deleted"), "");
       marked = true;
     };
+    // The deleted chat's side file must not bring it back.
     if (kind === "conversations") await this.settled(id, at);
-    const done = kind === "conversations" && this.owner ? await this.owner.remove(id, mark) : "local";
-    if (marked) await rm(this.unsavedPath(id, "deleted"), { force: true });
+    let done: Awaited<ReturnType<ChatOwnerClient["remove"]>>;
+    try {
+      done = kind === "conversations" && this.owner ? await this.owner.remove(id, mark) : "local";
+    } catch (e) {
+      // The next start deletes it; the other copies are told now, or a later sync would download it again.
+      if (marked) this.listeners.forEach((l) => l({ kind, id, deleted: true }));
+      throw e;
+    }
     if (done === "local") await rm(path, { force: true });
+    if (kind === "conversations") await this.spare(id);
     const root = this.syncRoot();
     if (root && (done === "local" || done.sync !== this.syncFolder())) await rm(this.path(kind, id, root), { force: true }).catch(() => undefined);
     this.listeners.forEach((l) => l({ kind, id, deleted: true }));
