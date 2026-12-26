@@ -6,9 +6,11 @@
 //! `POST /v1/turns` starts one and answers `{"turn", "key"}`. `POST /v1/turns/next` with them takes the answer to the
 //! last question and waits for the next items, in order: `delta`, `event`, `message`, `reply`, `load`, then one `ask`
 //! (`step`, `again`, `send` or `tools`) or `end`. `POST /v1/turns/cancel` stops it.
+//! A start with `single` is one call for a model route, without the loop ([`single`]).
 
 pub mod cloud;
 pub mod model;
+pub mod single;
 
 use std::collections::hash_map::RandomState;
 use std::collections::VecDeque;
@@ -28,7 +30,7 @@ use crate::providers::openai_request::LlamaCpp;
 use cloud::{CloudModel, Upstream};
 use model::{LocalModel, Template};
 
-/// The most turns held at once.
+/// The most chat turns at work at once; single calls have a count of their own, so suggestions never keep a chat out.
 pub const MAX_TURNS: usize = 8;
 /// A turn the app does not come back to for this long is stopped: a tool may wait hours for an approval.
 const FORGOTTEN: Duration = Duration::from_secs(24 * 3600);
@@ -58,6 +60,8 @@ pub struct Start {
     pub many_steps: bool,
     /// The names of the app's tools: the nudges ask what exists.
     pub tools: Vec<String>,
+    /// One call for a model route instead of a chat's turn.
+    pub single: Option<single::Kind>,
 }
 
 /// The body of `POST /v1/turns`; anything unknown in it is ignored, and nothing in it is a path or a command.
@@ -70,7 +74,12 @@ pub fn parse_start(body: &Value) -> Result<Start, &'static str> {
     if key.as_ref().is_some_and(|k| !k.bytes().all(|b| (0x20..=0x7e).contains(&b))) {
         return Err("bad apiKey");
     }
+    let single = match body.get("single") {
+        None => None,
+        Some(v) => Some(v.as_str().and_then(single::Kind::parse).ok_or("unknown single")?),
+    };
     Ok(Start {
+        single,
         port,
         cloud,
         upstream: None,
@@ -102,6 +111,7 @@ pub struct Turn {
     inner: Mutex<Inner>,
     changed: Condvar,
     stop: AtomicBool,
+    single: bool,
     seen: Mutex<Instant>,
 }
 
@@ -187,11 +197,12 @@ fn secret() -> String {
 impl Turns {
     /// Starts a turn; `None` when too many are at work.
     pub fn start(&self, start: Start) -> Option<(u64, String)> {
-        let turn = Arc::new(Turn { key: secret(), inner: Mutex::default(), changed: Condvar::new(), stop: AtomicBool::new(false), seen: Mutex::new(Instant::now()) });
+        let single = start.single.is_some();
+        let turn = Arc::new(Turn { single, key: secret(), inner: Mutex::default(), changed: Condvar::new(), stop: AtomicBool::new(false), seen: Mutex::new(Instant::now()) });
         let id = {
             let mut held = lock(&self.held);
             held.retain(|(_, t)| !lock(&t.inner).ended || lock(&t.seen).elapsed() < Duration::from_secs(60));
-            if held.iter().filter(|(_, t)| !lock(&t.inner).ended).count() >= MAX_TURNS {
+            if held.iter().filter(|(_, t)| t.single == single && !lock(&t.inner).ended).count() >= MAX_TURNS {
                 return None;
             }
             let id = self.last.fetch_add(1, Ordering::Relaxed) + 1;
@@ -292,6 +303,15 @@ fn list<T: Wire>(value: &Value, key: &str) -> Result<Vec<T>, String> {
     items.iter().map(|v| T::from_value(v).ok_or_else(|| format!("a bad item in {key}"))).collect()
 }
 
+/// The app's request in its answer to `step`.
+fn template_of(answer: &Value) -> Result<Template, String> {
+    let request = answer.get("request").and_then(ToolChatRequest::from_value).ok_or("the answer has no request")?;
+    let number = |key: &str| answer.get("llama").and_then(|l| l.get(key)).and_then(Value::as_f64);
+    let llama = number("slots").map(|slots| LlamaCpp { slots: slots as u64, parallel_chats: number("parallelChats").map_or(1, |n| n as u64) });
+    let bare = answer.get("bare").and_then(ToolChatRequest::from_value);
+    Ok(Template { request, bare, llama })
+}
+
 impl Host for App<'_> {
     fn step(&mut self, chat: &mut Chat, last: bool) -> Result<Vec<AgentMessage>, String> {
         self.sync(chat);
@@ -299,13 +319,10 @@ impl Host for App<'_> {
         chat.messages = list(&answer, "messages")?;
         chat.events = list(&answer, "events")?;
         self.sent = chat.messages.len();
-        let request = answer.get("request").and_then(ToolChatRequest::from_value).ok_or("the answer has no request")?;
-        let number = |key: &str| answer.get("llama").and_then(|l| l.get(key)).and_then(Value::as_f64);
-        let llama = number("slots").map(|slots| LlamaCpp { slots: slots as u64, parallel_chats: number("parallelChats").map_or(1, |n| n as u64) });
-        let (conversation, specs) = (request.messages.clone(), request.tools.clone());
+        let template = template_of(&answer)?;
+        let (conversation, specs) = (template.request.messages.clone(), template.request.tools.clone());
         *lock(&self.specs) = specs;
-        let bare = answer.get("bare").and_then(ToolChatRequest::from_value);
-        *lock(&self.template) = Some(Template { request, bare, llama });
+        *lock(&self.template) = Some(template);
         Ok(conversation)
     }
 
@@ -341,11 +358,19 @@ impl Host for App<'_> {
 fn work(turn: &Turn, start: Start) -> Result<(), String> {
     let template = Arc::new(Mutex::new(None));
     let specs = Arc::new(Mutex::new(Vec::new()));
-    let delta = |text: &str| turn.put(item("delta", Value::text(text)));
+    // A single call hands its text over as `out` items, shaped for its route.
+    let delta = |text: &str| {
+        if start.single.is_none() {
+            turn.put(item("delta", Value::text(text)));
+        }
+    };
     let mut model: Box<dyn ModelTurn + '_> = match &start.upstream {
-        Some(upstream) => Box::new(CloudModel { turn, upstream: upstream.clone(), template: template.clone() }),
+        Some(upstream) => Box::new(CloudModel { turn, upstream: upstream.clone(), template: template.clone(), delta: &delta }),
         None => Box::new(LocalModel { port: start.port, localhost: start.localhost, key: start.key.clone(), template: template.clone(), delta: &delta }),
     };
+    if let Some(kind) = start.single {
+        return single::run(turn, kind, &template, &mut *model);
+    }
     let mut app = App { turn, template, specs: specs.clone(), sent: 0, many_steps: start.many_steps };
     let error = Mutex::new(None);
     let mut out = Out { turn, error: &error };
@@ -379,6 +404,22 @@ mod tests {
         assert_eq!((start.port, start.max_steps, start.tools.len(), start.short_answers), (8080, 60, 1, None));
         for bad in ["{}", r#"{"port":0,"maxSteps":1}"#, r#"{"port":70000,"maxSteps":1}"#, r#"{"port":"80","maxSteps":1}"#, r#"{"port":80}"#, "{\"port\":80,\"maxSteps\":1,\"apiKey\":\"a\\r\\nb\"}"] {
             assert!(parsed(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn single_calls_are_named_and_counted_apart_from_chats() {
+        assert!(parsed(r#"{"port":9,"maxSteps":1,"single":"shell"}"#).is_err());
+        let turns = Turns::default();
+        let one = parsed(r#"{"port":9,"maxSteps":1,"single":"inline"}"#).unwrap();
+        assert_eq!(one.single, Some(single::Kind::Inline));
+        for _ in 0..MAX_TURNS {
+            turns.start(one.clone()).unwrap();
+        }
+        assert!(turns.start(one).is_none());
+        assert!(turns.start(parsed(r#"{"port":9,"maxSteps":1}"#).unwrap()).is_some(), "a chat still starts");
+        for (_, t) in lock(&turns.held).iter() {
+            t.cancel();
         }
     }
 

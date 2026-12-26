@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { cleanSpanAnswer, cleanSpanPartial, spanEditPrompt, stripContextEcho, withoutFenceLines } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
+import { kesherdSingle } from "../kesherd-single.js";
 import { startSSE } from "../sse.js";
 
 /**
@@ -22,15 +23,16 @@ export function spanEditRoutes(app: FastifyInstance, s: KesherServices): void {
     if (!selected.trim() || !instruction) return reply.code(400).send({ error: "Select some text and say what to change." });
     const before = String(b.before ?? "").slice(-3000);
     const after = String(b.after ?? "").slice(0, 3000);
-    const prompt = spanEditPrompt({
-      kind: b.kind === "code" ? "code" : "doc",
+    const parts = {
+      kind: b.kind === "code" ? ("code" as const) : ("doc" as const),
       language: String(b.language ?? "").slice(0, 40),
       title: String(b.title ?? "").slice(0, 120),
       before,
       selected,
       after,
       instruction,
-    });
+    };
+    const prompt = spanEditPrompt(parts);
     /** The answer as the span's text: tags and fences cleaned, the neighbours not repeated, no fence lines inside a document's code block. */
     const finish = (raw: string) => {
       const t = stripContextEcho(cleanSpanAnswer(raw), before, after);
@@ -42,6 +44,25 @@ export function spanEditRoutes(app: FastifyInstance, s: KesherServices): void {
     if (sse) sse.closed.addEventListener("abort", () => stop.abort());
     else reply.raw.on("close", () => !reply.raw.writableFinished && stop.abort());
     try {
+      let shown = false;
+      const there = await kesherdSingle({
+        services: s,
+        modelId: model,
+        kind: "spanEdit",
+        input: { ...parts, fenced: !!b.fenced, stream: !!sse },
+        signal: stop.signal,
+        onOut: (text) => {
+          shown = true;
+          sse?.send({ type: "delta", text });
+        },
+      });
+      if (there) {
+        if (!sse) return { text: there.text, model };
+        sse.send({ type: "done", text: there.text, model });
+        return;
+      }
+      // Stopped, or lost after the page showed a part: not asked a second time.
+      if (stop.signal.aborted || shown) throw new Error("The model's answer was cut off.");
       let soFar = "";
       const r = await modelTurnFor(s.registry, model)({ messages: [{ role: "user", content: prompt }], tools: [] }, stop.signal, (t) => {
         if (!sse) return;

@@ -1,7 +1,7 @@
 //! K47, the helpers of the model routes (code-complete.ts, next-edit.ts, shared/span-edit.ts): what the model is asked
-//! and what is kept of its answer, as a library. The routes run a model turn, so they stay in TypeScript until model
-//! turns are kesherd's; the app does not ask for anything here yet.
-#![allow(dead_code)] // the app does not call it yet
+//! and what is kept of its answer, used by a model route's single call
+//! (`turns/single.rs`). The routes themselves stay in the app.
+#![allow(dead_code)] // the model choice and the gate stay the app's
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -81,7 +81,7 @@ impl Drop for Entered<'_> {
 }
 
 /// What the model is asked for an inline suggestion.
-pub(super) fn inline_prompt(language: &str, path: &str, prefix: &str, suffix: &str) -> String {
+pub(crate) fn inline_prompt(language: &str, path: &str, prefix: &str, suffix: &str) -> String {
     let path = if path.is_empty() { "this file" } else { path };
     format!(
         "Complete the code at <CURSOR> in {path} ({language}).\nAnswer with ONLY the text to insert at <CURSOR>: no explanations, no code fences, no repeating the code before it. Usually the rest of the line, or a few lines when a block clearly starts. Answer with nothing if nothing fits.\n\n{prefix}<CURSOR>{suffix}"
@@ -89,7 +89,7 @@ pub(super) fn inline_prompt(language: &str, path: &str, prefix: &str, suffix: &s
 }
 
 /// Whether a streamed suggestion is long enough to stop the model.
-pub(super) fn enough(streamed: &str) -> bool {
+pub(crate) fn enough(streamed: &str) -> bool {
     streamed.split('\n').count() > 16 || units(streamed) > 1500
 }
 
@@ -121,7 +121,7 @@ fn first_fence(text: &str) -> Option<&str> {
 }
 
 /// The model's answer made safe to insert.
-pub(super) fn clean_inline(answer: &str, prefix: &str, suffix: &str) -> String {
+pub(crate) fn clean_inline(answer: &str, prefix: &str, suffix: &str) -> String {
     let thought = without_think(answer);
     let t = first_fence(&thought).unwrap_or(&thought).replace("<CURSOR>", "");
     let mut t = trim_end(t.trim_start_matches('\n'));
@@ -164,7 +164,7 @@ fn label(text: &str) -> String {
 }
 
 /// What the model is asked for the next edit.
-pub(super) fn next_edit_prompt(language: &str, path: &str, text: &str, cursor_line: usize) -> String {
+pub(crate) fn next_edit_prompt(language: &str, path: &str, text: &str, cursor_line: usize) -> String {
     let (language, path) = (label(language), label(path));
     let path = if path.is_empty() { "this file" } else { &path };
     let window = edit_window(text, cursor_line).0;
@@ -175,10 +175,10 @@ pub(super) fn next_edit_prompt(language: &str, path: &str, text: &str, cursor_li
 
 /// Lines `start_line..=end_line` (1-based) become `text`; `end_line = start_line - 1` inserts.
 #[derive(Debug, PartialEq)]
-pub(super) struct NextEdit {
-    pub start_line: usize,
-    pub end_line: usize,
-    pub text: String,
+pub(crate) struct NextEdit {
+    pub(crate) start_line: usize,
+    pub(crate) end_line: usize,
+    pub(crate) text: String,
 }
 
 /// `"12| "` in front of a line.
@@ -189,7 +189,7 @@ fn unnumbered(line: &str) -> Option<&str> {
 }
 
 /// The model's answer as a safe edit of `doc`.
-pub(super) fn parse_next_edit(answer: &str, doc: &str) -> Option<NextEdit> {
+pub(crate) fn parse_next_edit(answer: &str, doc: &str) -> Option<NextEdit> {
     let t = without_think(answer);
     let object = Value::parse(t.get(t.find('{')?..=t.rfind('}')?)?)?;
     let Value::Obj(members) = &object else { return None };
@@ -222,18 +222,18 @@ pub(super) fn parse_next_edit(answer: &str, doc: &str) -> Option<NextEdit> {
 }
 
 /// What a span edit is about.
-pub(super) struct SpanEdit<'a> {
-    pub code: bool,
-    pub language: &'a str,
-    pub title: &'a str,
-    pub before: &'a str,
-    pub selected: &'a str,
-    pub after: &'a str,
-    pub instruction: &'a str,
+pub(crate) struct SpanEdit<'a> {
+    pub(crate) code: bool,
+    pub(crate) language: &'a str,
+    pub(crate) title: &'a str,
+    pub(crate) before: &'a str,
+    pub(crate) selected: &'a str,
+    pub(crate) after: &'a str,
+    pub(crate) instruction: &'a str,
 }
 
 /// What the model is asked for a span edit.
-pub(super) fn span_edit_prompt(o: &SpanEdit<'_>) -> String {
+pub(crate) fn span_edit_prompt(o: &SpanEdit<'_>) -> String {
     let language = if o.language.is_empty() { "text" } else { o.language };
     let what = if o.code { format!("code ({language})") } else { "a document written in markdown".to_string() };
     let title = if o.title.is_empty() { String::new() } else { format!(" titled \"{}\"", head(o.title, 120)) };
@@ -254,7 +254,7 @@ fn whole_fence(text: &str) -> Option<&str> {
 }
 
 /// The model's whole answer as the span's text.
-pub(super) fn clean_span_answer(answer: &str) -> String {
+pub(crate) fn clean_span_answer(answer: &str) -> String {
     let mut t = without_think(answer);
     if let Some((_, rest)) = t.split_once("<SELECTED>") {
         if let Some((inside, _)) = rest.split_once("</SELECTED>") {
@@ -266,7 +266,7 @@ pub(super) fn clean_span_answer(answer: &str) -> String {
 }
 
 /// The answer so far, readable while it streams.
-pub(super) fn clean_span_partial(partial: &str) -> String {
+pub(crate) fn clean_span_partial(partial: &str) -> String {
     let mut t = without_think(partial);
     if let Some(open) = t.find("<think>") {
         t.truncate(open);
@@ -299,12 +299,12 @@ fn fence_line(line: &str) -> bool {
 }
 
 /// An answer inside a document's code block can neither close it nor open another.
-pub(super) fn without_fence_lines(answer: &str) -> String {
+pub(crate) fn without_fence_lines(answer: &str) -> String {
     answer.split('\n').filter(|l| !fence_line(l)).collect::<Vec<_>>().join("\n")
 }
 
 /// Removes a neighbouring line the model repeated (12 units or more).
-pub(super) fn strip_context_echo(answer: &str, before: &str, after: &str) -> String {
+pub(crate) fn strip_context_echo(answer: &str, before: &str, after: &str) -> String {
     let mut t = answer.to_string();
     let last = trim(trim_end(before).rsplit('\n').next().unwrap_or(""));
     let first = trim(trim_start(after).split('\n').next().unwrap_or(""));

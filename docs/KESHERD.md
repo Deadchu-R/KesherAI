@@ -621,10 +621,10 @@ The goal's own check after each stop (`checkGoal`) is a model turn and is not bu
 Parts of K36 to K48 and K93 that need no live state, each in `port/` with no routes: the app does not call them, so there
 is no switch and nothing changes. Each is replayed against the TypeScript (`cargo test`, fixtures from
 `tools/identity/fixtures/`).
-- **K48** (`port/compat_api.rs`): the OpenAI and Anthropic request shapes, answers, stream events and model lists. Left:
-  the routes, which run a model turn and check app keys.
-- **K47** (`port/generate.rs`): inline completion, next edit and span edit (prompts, answer cleanup, limits). Left: the
-  model turns and `POST /api/chat`, which streams from the app's providers.
+- **K48** (`port/compat_api.rs`): the OpenAI and Anthropic request shapes, answers, stream events and model lists. Used
+  by "Model routes" below; the routes, their app keys, plain chat and the model list stay in the app.
+- **K47** (`port/generate.rs`): inline completion, next edit and span edit (prompts, answer cleanup, limits). Used by
+  "Model routes" below; `POST /api/chat`, which streams from the app's providers, is left.
 - **K44** (`port/collab.rs`): the lock book and its file, the reply rules and limit of a shared chat, a guest's label. Left:
   the routes over locks, rooms and replies (live state) and the shared page; the share list is read already.
 - **K45** (`port/guests.rs`): invites and their file, guest names and scopes, the daily quota, the watch, private files and
@@ -1119,8 +1119,8 @@ The TLS set was the only approval the port really needed.
 | K44 | 3 | - | live rooms and locks (D5) |
 | K45 | 4.5 | randomness (avoidable) | guest sessions (D5) |
 | K46 | 2 | - | the coach's profile is written by kesherd; running helpers and commands (D5) |
-| K47 | 3 | TLS for cloud models | model turn (D5) |
-| K48 | 4 | TLS for cloud models | model turn (D5) |
+| K47 | 3 | TLS for cloud models | part built: inline, next edit and span edit ("Model routes"); plain chat streaming (D5) |
+| K48 | 4 | TLS for cloud models | part built: `/v1/messages` and tool calls of `/v1/chat/completions` ("Model routes"); plain chat, model list (D5) |
 | K49 | 0.5 | - | built: the reads and writes of docs, sheets, decks and pages (D2); export, the writing requests and imports stay |
 | K50 | 0 | - | built: canvas writes and design records (D2); the Design page's writes and publishing stay |
 | K51 | 1.5 | - | PowerPoint and Excel reading of `/api/import` built; Word and PDF need JavaScript libraries |
@@ -1749,6 +1749,24 @@ run in kesherd (`turns/`, `agent/run.rs`), behind `kesherd.enabled` (off by defa
 - **Identity:** `kesherd-turns.test.ts` (with `KESHERD_BIN`): the same session against a scripted engine, with and
   without kesherd: events, messages, request bodies, tools run, gate waits and approval cards are equal. For a cloud
   connection also with secrets in the chat: what kesherd sends is what the app would, and the secret never leaves.
+
+## Model routes (K47, K48; 26.12): one model call in kesherd
+
+With `kesherd.enabled` on, these routes have their model call made by kesherd (`turns/single.rs`), over the same
+connections and with the same checks before a cloud call as a chat turn: `POST /api/code/complete`,
+`/api/code/next-edit`, `/api/span-edit`, `/v1/messages`, and `/v1/chat/completions` when it has tools.
+
+- **kesherd** builds the prompt or messages, asks the model and shapes the answer (`port/generate.rs`,
+  `port/compat_api.rs`). A start with `single` runs no agent loop and no tool.
+- **The app** (`kesherd-single.ts`) keeps the routes, access keys, size limits, the model choice, the gate, the time
+  limits and the streaming to the client. It makes the call itself when kesherd is off, unreachable or unable, and when
+  the call fails before anything was streamed on. A refused call is therefore asked twice.
+- **Stays in the app:** `/v1/chat/completions` without tools and `POST /api/chat` (the providers' plain chat, which
+  kesherd has no request builder for), every other kind of connection (Gemini, plugins, other computers' models),
+  `/v1/models`, `/v1/messages/count_tokens` and `/v1/ask`.
+- **Different:** `message_start` goes out with the first piece of the answer, not before the model is asked.
+- **Identity:** `kesherd-single.test.ts` (with `KESHERD_BIN`): the routes against a scripted model server, with and
+  without kesherd: answers and request bodies are equal, and a key in the text never leaves.
 
 ## The download list (K74, D5; 24.12)
 With `kesherd.enabled` on, kesherd owns the app's download list (`kesher-core::queue`, `POST /v1/downloads`): the order,

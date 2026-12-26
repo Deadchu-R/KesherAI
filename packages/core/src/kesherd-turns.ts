@@ -8,7 +8,7 @@
  */
 import type { DelegatedItem, DelegatedLink, TurnDelegate } from "@kesher/agent";
 import { AnthropicProvider, OpenAICompatibleProvider, type ProviderRegistry, type ProviderToolChatRequest, type ProviderToolChatResult } from "@kesher/providers";
-import type { AgentMessage, RerouteReason, ThinkingLevel } from "@kesher/shared";
+import type { AgentMessage, ModelLocation, RerouteReason, ThinkingLevel, ToolSpec } from "@kesher/shared";
 import { isLoopbackUrl, pickKesherd, type KesherdLink, type KesherdTarget } from "./kesherd-probe.js";
 import { noteWritingSpeed, toolRequestFor } from "./model-turn.js";
 import type { PersonaParams } from "./personas.js";
@@ -36,6 +36,8 @@ export interface KesherdTurnOptions {
     /** The chat is private (incognito): it runs in the app, whose rules decide. */
     incognito(): boolean;
   };
+  /** The request of a call that is not a chat's step (kesherd-single.ts). Unset: a chat's. */
+  request?: (providerId: string, providerModelId: string, location: ModelLocation, messages: AgentMessage[], tools: ToolSpec[]) => ProviderToolChatRequest;
 }
 
 /** Each wait for the turn's next items, inside the request's limit. */
@@ -200,7 +202,8 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
       const now = await enter(signal);
       if (!now) return undefined;
       const level = o.thinking?.();
-      const at = (list: typeof tools): ProviderToolChatRequest => toolRequestFor(provider.id, providerModelId, provider.location, { messages, tools: list }, o.params, "main", level);
+      const at = (list: typeof tools): ProviderToolChatRequest =>
+        o.request ? o.request(provider.id, providerModelId, provider.location, messages, list) : toolRequestFor(provider.id, providerModelId, provider.location, { messages, tools: list }, o.params, "main", level);
       request = at(tools);
       return { request, ...(tools.length ? { bare: { ...at([]), messages: [] } } : {}), ...(now.llama ? { llama: now.llama } : {}) };
     },

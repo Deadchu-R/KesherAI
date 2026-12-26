@@ -1,7 +1,7 @@
 //! K48, the OpenAI and Anthropic compatible API (routes/openai.ts, routes/anthropic.ts): the request and answer shapes,
-//! as a library. The routes run a model turn and check the app's keys, so they stay in TypeScript until the live owner
-//! and the model registry are kesherd's; the app does not ask for anything here yet.
-#![allow(dead_code)] // the app does not call it yet
+//! used by a model route's single call
+//! (`turns/single.rs`). The routes and their access keys stay in the app.
+#![allow(dead_code)] // the model list and plain chat stay the app's
 
 use crate::agent::api::{AgentMessage, Image, ModelReply, Role, ToolCall, ToolSpec, Usage};
 use crate::agent_rules::js_space;
@@ -72,7 +72,7 @@ fn message(role: Role, content: String) -> AgentMessage {
 }
 
 /// `fromOpenAIMessages`. `None` when a role is not one of the four (the app then answers).
-pub(super) fn from_openai_messages(messages: &[Value]) -> Option<Vec<AgentMessage>> {
+pub(crate) fn from_openai_messages(messages: &[Value]) -> Option<Vec<AgentMessage>> {
     messages
         .iter()
         .map(|m| {
@@ -129,7 +129,7 @@ fn spec(name: &str, description: Option<&str>, schema: Option<&Value>) -> ToolSp
 }
 
 /// `toolSpecs` of routes/openai.ts.
-pub(super) fn openai_tools(tools: Option<&Value>) -> Vec<ToolSpec> {
+pub(crate) fn openai_tools(tools: Option<&Value>) -> Vec<ToolSpec> {
     items(tools)
         .iter()
         .filter_map(|t| {
@@ -141,7 +141,7 @@ pub(super) fn openai_tools(tools: Option<&Value>) -> Vec<ToolSpec> {
 }
 
 /// `toolsOf` of routes/anthropic.ts: the web search tools of the API are left out.
-pub(super) fn anthropic_tools(tools: Option<&Value>) -> Vec<ToolSpec> {
+pub(crate) fn anthropic_tools(tools: Option<&Value>) -> Vec<ToolSpec> {
     items(tools)
         .iter()
         .filter(|t| !text_member(t, "type").is_some_and(|k| k.starts_with("web_search")))
@@ -153,7 +153,7 @@ pub(super) fn anthropic_tools(tools: Option<&Value>) -> Vec<ToolSpec> {
 }
 
 /// `toAgentMessages`: an Anthropic request's `system` and `messages`. `None` for a role that is not one of the four.
-pub(super) fn to_agent_messages(body: &Value) -> Option<Vec<AgentMessage>> {
+pub(crate) fn to_agent_messages(body: &Value) -> Option<Vec<AgentMessage>> {
     let mut out = Vec::new();
     let system = match body.get("system") {
         Some(Value::Str(t)) => t.clone(),
@@ -214,7 +214,7 @@ pub(super) fn to_agent_messages(body: &Value) -> Option<Vec<AgentMessage>> {
 }
 
 /// The rough token count of `count_tokens`: a quarter of the characters, 6000 for each picture.
-pub(super) fn estimate(messages: &[AgentMessage], tools: &[ToolSpec]) -> f64 {
+pub(crate) fn estimate(messages: &[AgentMessage], tools: &[ToolSpec]) -> f64 {
     let said: usize = messages.iter().map(|m| units(&m.content) + m.images.as_ref().map_or(0, Vec::len) * 6000).sum();
     let tools = Value::Arr(tools.iter().map(Wire::to_value).collect()).write();
     ((said + units(&tools)) as f64 / 4.0).ceil()
@@ -246,7 +246,7 @@ fn stop_reason(calls: &[ToolCall]) -> Value {
 }
 
 /// The answer of `/v1/messages` without streaming. `input` is [`estimate`]'s, for a model that reports no usage.
-pub(super) fn anthropic_message(id: &str, model: &str, reply: &ModelReply, input: f64) -> Value {
+pub(crate) fn anthropic_message(id: &str, model: &str, reply: &ModelReply, input: f64) -> Value {
     let text = without_think(&reply.text);
     let mut content = Vec::new();
     if !text.is_empty() {
@@ -288,7 +288,7 @@ fn event(name: &str, data: Vec<(&str, Value)>) -> String {
 /// The server-sent events of one streamed `/v1/messages` answer: [`Self::start`], [`Self::text`] for every piece, then
 /// [`Self::finish`] or [`Self::fail`]. A `<think>` part at the start is left out.
 #[derive(Default)]
-pub(super) struct AnthropicStream {
+pub(crate) struct AnthropicStream {
     raw: String,
     /// UTF-16 units of the visible text already sent, as the TypeScript counts them.
     shown: usize,
@@ -298,7 +298,7 @@ pub(super) struct AnthropicStream {
 }
 
 impl AnthropicStream {
-    pub(super) fn start(id: &str, model: &str, input: f64) -> (Self, String) {
+    pub(crate) fn start(id: &str, model: &str, input: f64) -> (Self, String) {
         let message = obj(vec![
             ("id", s(id)),
             ("type", s("message")),
@@ -312,7 +312,7 @@ impl AnthropicStream {
         (Self { index: -1, ..Self::default() }, event("message_start", vec![("message", message)]))
     }
 
-    pub(super) fn text(&mut self, piece: &str) -> String {
+    pub(crate) fn text(&mut self, piece: &str) -> String {
         self.raw.push_str(piece);
         self.flush()
     }
@@ -341,7 +341,7 @@ impl AnthropicStream {
         sent
     }
 
-    pub(super) fn finish(mut self, reply: &ModelReply) -> String {
+    pub(crate) fn finish(mut self, reply: &ModelReply) -> String {
         let mut sent = String::new();
         if self.raw.is_empty() && !reply.text.is_empty() {
             sent = self.text(&reply.text);
@@ -365,18 +365,18 @@ impl AnthropicStream {
         sent
     }
 
-    pub(super) fn fail(self, text: &str) -> String {
+    pub(crate) fn fail(self, text: &str) -> String {
         event("error", vec![("error", obj(vec![("type", s("api_error")), ("message", s(text))]))])
     }
 }
 
 /// One `data:` line of an OpenAI stream.
-pub(super) fn openai_event(data: &Value) -> String {
+pub(crate) fn openai_event(data: &Value) -> String {
     format!("data: {}\n\n", data.write())
 }
 
 /// The end of an OpenAI stream.
-pub(super) const OPENAI_DONE: &str = "data: [DONE]\n\n";
+pub(crate) const OPENAI_DONE: &str = "data: [DONE]\n\n";
 
 fn openai_usage(usage: Option<&Usage>) -> Value {
     let input = usage.and_then(|u| u.input_tokens).unwrap_or(0.0);
@@ -398,10 +398,10 @@ fn openai_calls(calls: &[ToolCall]) -> Value {
 }
 
 /// What every chunk and answer of one chat completion carries.
-pub(super) struct Completion<'a> {
-    pub id: &'a str,
-    pub created: f64,
-    pub model: &'a str,
+pub(crate) struct Completion<'a> {
+    pub(crate) id: &'a str,
+    pub(crate) created: f64,
+    pub(crate) model: &'a str,
 }
 
 impl Completion<'_> {
@@ -410,7 +410,7 @@ impl Completion<'_> {
     }
 
     /// One `chat.completion.chunk`; `usage` goes on the last one of a turn with tools.
-    pub(super) fn chunk(&self, delta: Value, finish: Option<&str>, usage: Option<&Usage>) -> Value {
+    pub(crate) fn chunk(&self, delta: Value, finish: Option<&str>, usage: Option<&Usage>) -> Value {
         let choice = obj(vec![("index", n(0.0)), ("delta", delta), ("finish_reason", finish.map_or(Value::Null, s))]);
         let mut members = self.head("chat.completion.chunk", choice);
         if let Some(u) = usage {
@@ -420,12 +420,12 @@ impl Completion<'_> {
     }
 
     /// The chunk that carries a turn's tool calls.
-    pub(super) fn calls_chunk(&self, calls: &[ToolCall]) -> Value {
+    pub(crate) fn calls_chunk(&self, calls: &[ToolCall]) -> Value {
         self.chunk(obj(vec![("tool_calls", openai_calls(calls))]), None, None)
     }
 
     /// The whole answer of a turn with tools.
-    pub(super) fn tool_answer(&self, reply: &ModelReply) -> Value {
+    pub(crate) fn tool_answer(&self, reply: &ModelReply) -> Value {
         let mut said = vec![("role", s("assistant")), ("content", if reply.text.is_empty() { Value::Null } else { s(&reply.text) })];
         if !reply.tool_calls.is_empty() {
             said.push(("tool_calls", openai_calls(&reply.tool_calls)));
