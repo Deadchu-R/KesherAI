@@ -1,13 +1,17 @@
-//! The task inbox's queue file, `task-inbox.json`, read only (docs/KESHERD.md, "The task inbox: reads only", K97):
-//! `GET /store/task-inbox/tasks`, `/store/task-inbox/tasks/:id` and `/store/task-inbox/log-lines`. No route writes it:
-//! the app's runner is its one writer today (`tasks/queue_file.rs` can write it under the lock, unused). A missing file is an empty queue; anything JavaScript could read otherwise is declined.
+//! The task inbox's queue file, `task-inbox.json` (docs/KESHERD.md, "The task inbox: reads only", K97): the reads
+//! `GET /store/task-inbox/tasks`, `/store/task-inbox/tasks/:id` and `/store/task-inbox/log-lines`, and two field edits,
+//! `POST /store/task-inbox/tasks/:id/category` and `/only-this`, written under the file's lock (`tasks/queue_file.rs`)
+//! as inbox-runner.ts's `setCategory` and `setOnlyThis` write them. A missing file is an empty queue; anything JavaScript
+//! could read otherwise is declined.
 
 use std::io::ErrorKind;
 
 use crate::agent_rules::js_space;
 use crate::api::{Host, Json, Request, Response};
 use crate::games::unreal_bridge::iso;
+use crate::line_order::CATEGORIES;
 use crate::store_files::{as_javascript, read_text};
+use crate::tasks::queue_file::QueueFile;
 
 use super::Route;
 
@@ -15,6 +19,8 @@ pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/store/task-inbox/tasks", handle: |_, host| list(host) },
     Route { method: "GET", pattern: "/store/task-inbox/tasks/:id", handle: one },
     Route { method: "GET", pattern: "/store/task-inbox/log-lines", handle: |_, host| log_lines(host) },
+    Route { method: "POST", pattern: "/store/task-inbox/tasks/:id/category", handle: category },
+    Route { method: "POST", pattern: "/store/task-inbox/tasks/:id/only-this", handle: only_this },
 ];
 
 /// The largest queue file read (300 tasks with their diffs and reports are several MB).
@@ -60,6 +66,40 @@ fn one(request: &Request<'_>, host: &dyn Host) -> Response {
     let id = request.param("id");
     let found = tasks(host).and_then(|all| all.into_iter().find(|t| t.get("id").and_then(Json::as_str) == id));
     found.map_or_else(Response::declined, |task| answer("task", task))
+}
+
+/// JavaScript's `task[key] = value`: a member that is there keeps its place, a new one goes to the end.
+fn set(task: &mut Vec<(String, Json)>, key: &str, value: Json) {
+    match task.iter_mut().find(|(k, _)| k == key) {
+        Some(member) => member.1 = value,
+        None => task.push((key.to_string(), value)),
+    }
+}
+
+/// Writes one task's edit. Declined (nothing written) without such a task or a file that can be changed: the app then
+/// does it, and says why it cannot.
+fn update(request: &Request<'_>, host: &dyn Host, change: impl FnOnce(&mut Vec<(String, Json)>)) -> Response {
+    let written = host.data_dir().filter(|d| d.is_dir()).zip(request.param("id")).and_then(|(data, id)| QueueFile::in_folder(data).update(id, change).ok()?);
+    written.map_or_else(Response::declined, |task| answer("task", task))
+}
+
+/// `{"category": one of the categories}`. Clearing it (`""`, back to the keyword guess) is the app's.
+fn category(request: &Request<'_>, host: &dyn Host) -> Response {
+    let body = request.json();
+    let asked = body.as_ref().and_then(|b| b.get("category")).and_then(Json::as_str);
+    let Some(category) = asked.filter(|c| CATEGORIES.contains(c)) else { return Response::declined() };
+    update(request, host, |task| {
+        set(task, "category", Json::text(category));
+        set(task, "categoryManual", Json::Bool(true));
+    })
+}
+
+/// `{"on": true}`. Off is the app's: it then looks for tasks to move.
+fn only_this(request: &Request<'_>, host: &dyn Host) -> Response {
+    if request.json().as_ref().and_then(|b| b.get("on")) != Some(&Json::Bool(true)) {
+        return Response::declined();
+    }
+    update(request, host, |task| set(task, "onlyThis", Json::Bool(true)))
 }
 
 /// `str` of log-reader.ts: a string with its spaces folded, cut to `max` UTF-16 units; anything else is empty. `None` when
@@ -144,6 +184,42 @@ fn log_lines(host: &dyn Host) -> Response {
 mod tests {
     use super::*;
     use crate::api::FakeHost;
+    use crate::protocol;
+
+    #[test]
+    fn a_field_edit_changes_only_that_task_and_only_when_it_can() {
+        let dir = std::env::temp_dir().join(format!("kesherd-task-edit-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let host = FakeHost { data: Some(dir.clone()), ..FakeHost::default() };
+        let post = |handle: fn(&Request<'_>, &dyn Host) -> Response, id: &str, body: &str| {
+            let head = protocol::parse_request(b"POST / HTTP/1.1").unwrap();
+            handle(&Request { head: &head, params: vec![("id", id.to_string())], body: body.into() }, &host)
+        };
+        let file = dir.join("task-inbox.json");
+        assert_eq!(post(only_this, "a", r#"{"on":true}"#).status, 503);
+        assert!(!file.exists());
+        let saved = r#"{"tasks":[{"id":"a","category":"1","t":"שלום 😀"},{"id":"b"}],"today":{"used":1}}"#;
+        std::fs::write(&file, saved).unwrap();
+        let done = post(category, "a", r#"{"category":"redesign"}"#);
+        let task = r#"{"id":"a","category":"redesign","t":"שלום 😀","categoryManual":true}"#;
+        assert_eq!(done.body, format!(r#"{{"task":{task}}}"#));
+        assert_eq!(post(only_this, "b", r#"{"on":true}"#).body, r#"{"task":{"id":"b","onlyThis":true}}"#);
+        let now = format!(r#"{{"tasks":[{task},{{"id":"b","onlyThis":true}}],"today":{{"used":1}}}}"#);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), now);
+        for declined in [
+            post(category, "a", r#"{"category":""}"#),
+            post(category, "a", r#"{"category":"other"}"#),
+            post(only_this, "a", r#"{"on":false}"#),
+            post(only_this, "c", r#"{"on":true}"#),
+        ] {
+            assert_eq!(declined.status, 503);
+        }
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), now);
+        std::fs::write(&file, "{\"tasks\":[").unwrap();
+        assert_eq!(post(only_this, "a", r#"{"on":true}"#).status, 503);
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "{\"tasks\":[", "a damaged file is never written over");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     #[test]
     fn the_queue_is_read_and_never_taken_for_empty_when_damaged() {

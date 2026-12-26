@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { inboxFor } from "./inbox-test-kit.js";
-import { askKesherdInboxLines } from "./kesherd-inbox.js";
-import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
+import { askKesherdInboxEdit, askKesherdInboxLines } from "./kesherd-inbox.js";
+import { askKesherdRoute, type KesherdPortOptions, type KesherdServices } from "./kesherd-port.js";
 import { inboxRunLines, LogReader } from "./log-reader.js";
 import { kesherdData } from "./test-utils.js";
 import { rmRetry } from "./test-util.js";
@@ -130,4 +130,47 @@ test("a queue file the runner wrote reads the same from kesherd", { skip: !proce
   assert.equal(tasks.length, 2);
   assert.equal(await askKesherdRoute("/store/task-inbox/tasks", dir, o), JSON.stringify({ tasks }), "byte for byte");
   assert.deepEqual(await askKesherdInboxLines(dir, o), inboxRunLines({ tasks }));
+});
+
+test("a field edit by kesherd leaves the file and answers as the runner does", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const dir = await folder(t);
+  const { target } = await kesherd(t, dir);
+  const before = process.env.KESHERD_TOKEN;
+  process.env.KESHERD_TOKEN = TOKEN;
+  t.after(() => void (before === undefined ? delete process.env.KESHERD_TOKEN : (process.env.KESHERD_TOKEN = before)));
+  const services = { config: { kesherd: { enabled: true, url: target!.url } }, paths: { root: dir } } as unknown as KesherdServices;
+  const file = join(dir, "task-inbox.json");
+  const runner = await folder(t);
+  const written = join(runner, "task-inbox.json");
+  const { inbox } = inboxFor(runner, runner, undefined, {}, undefined, { file: written });
+  const { id } = await inbox.add({ title: "1. Add a button", goal: "add it — שלום 😀", priority: "high" });
+  // Adding starts the runner's own saves (its pumps), and its first line order fills in the day's counters: one edit
+  // first, then wait until the file stays as it is.
+  await inbox.setCategory(id, "1");
+  for (let last = "", now = await readFile(written, "utf8"); last !== now; now = await readFile(written, "utf8")) {
+    last = now;
+    await new Promise((done) => setTimeout(done, 500));
+  }
+  const edits: Array<[{ category: string } | { on: boolean }, () => Promise<unknown>]> = [
+    [{ category: "study" }, () => inbox.setCategory(id, "study")],
+    [{ on: true }, () => inbox.setOnlyThis(id, true)],
+    [{ category: "0a" }, () => inbox.setCategory(id, "0a")],
+  ];
+  for (const [edit, inApp] of edits) {
+    // A copy from just before: the runner may save again by itself.
+    await inbox.list();
+    await writeFile(file, await readFile(written, "utf8"));
+    const answered = await inApp();
+    const byKesherd = await askKesherdInboxEdit(id, edit, services);
+    assert.equal(JSON.stringify(byKesherd), JSON.stringify(answered), "the same answer");
+    assert.equal(await readFile(file, "utf8"), await readFile(written, "utf8"), "byte for byte");
+  }
+
+  // What the app keeps: no such task, an unknown or cleared category, "only this" off, kesherd off.
+  const left = await readFile(file, "utf8");
+  assert.equal(await askKesherdInboxEdit("c-nothing", { on: true }, services), undefined);
+  for (const edit of [{ category: "" }, { category: "nothing" }, { on: false }]) assert.equal(await askKesherdInboxEdit(id, edit, services), undefined);
+  const off = { ...services, config: { ...services.config, kesherd: { enabled: false } } } as unknown as KesherdServices;
+  assert.equal(await askKesherdInboxEdit(id, { on: true }, off), undefined);
+  assert.equal(await readFile(file, "utf8"), left);
 });
