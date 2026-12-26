@@ -53,6 +53,13 @@ impl QueueFile {
         lock.replace(Value::Obj(members).write().as_bytes()).map_err(|e| e.to_string())?;
         Ok(true)
     }
+
+    /// Changes one task as it is in the file now, under the lock: what a run's claim and its later writes need, so no
+    /// other writer's change between a read and a save is lost. False when the task is gone or `change` refused
+    /// (nothing is written).
+    pub fn change(&self, id: &str, change: impl FnOnce(&mut Value) -> bool) -> Result<bool, String> {
+        self.edit(|tasks| tasks.iter_mut().find(|t| is(t, id)).is_some_and(change))
+    }
 }
 
 fn is(task: &Value, id: &str) -> bool {
