@@ -1171,7 +1171,7 @@ Hours are the open hours of the table below, corrected on 25.12 for what was bui
 | 1 | Base (launcher, CI, checks) | mostly built | - | 0 |
 | 2 | Reads and searches | mostly built | - | 0 |
 | 3 | Saves and settings | mostly built | - | 0 |
-| 4 | Chats | K24 built, K93's reads moved; the rest waits for the live-chat owner | K24, K36-K41, K44-K48, K93 | 40 |
+| 4 | Chats | K24 built (home-network chat turns too), K93's reads moved; the rest waits for the live-chat owner | K24, K36-K41, K44-K48, K93 | 39 |
 | 5 | Task inbox | after the K10 Windows hang is explained | K10, K90, K97-K99, K104 | 22.5 |
 | 6 | Engines and programs | open | K20, K42, K61-K68, K70-K73, K75-K78, K101, K129, K131, K136, K137, K139, K141 | 63 |
 | 6b | Tools out of the core: shared base crate, core traits, tools in their own crate (S.O.L.I.D; Roee 25.12: after stage 6) | after stage 6 | - | 12-20 (rough) |
@@ -1179,7 +1179,7 @@ Hours are the open hours of the table below, corrected on 25.12 for what was bui
 | 8 | Documents and study | open | K49, K51-K54, K58-K60, K79, K96 | 20 |
 | - | Stays in the app or not worth moving (not decided by Roee) | open | K43, K69, K74, K83, K85-K87, K91, K100 | 26 |
 
-K130 and K133 (built, 0 h) are in no stage. Stages 1 to 3 have no open row of their own: the reads and plain saves still in TypeScript belong to rows of later stages. All open rows: 204.5 h, without 6b.
+K130 and K133 (built, 0 h) are in no stage. Stages 1 to 3 have no open row of their own: the reads and plain saves still in TypeScript belong to rows of later stages. All open rows: 203.5 h, without 6b.
 
 **What would unblock the most hours** (24.12; sums of the table below; a row that waits for two things is counted
 in both, so the sums overlap). In order:
@@ -1251,7 +1251,7 @@ The TLS set was the only approval the port really needed.
 | K10 | 3 | - | the runner stops holding its own copy ("The task inbox: reads only") |
 | K20 | 2 | - | - |
 | K23 | 4 | TLS+crypto | part built: the envelopes (`hub.rs`); the hub connection and body checks (D5) |
-| K24 | 1 | TLS | part built: the transport, used by kesherd's cloud turns; left: home-network servers |
+| K24 | 0 | TLS | built: the transport (cloud turns); home-network chat turns ("Chat turns") |
 | K36 | 5 | - | settings (D3), live chats (D5) |
 | K37 | 5 | - | live chats (D5) |
 | K38 | 3 | - | part built: the turn loop for local, OpenAI-style and Anthropic models ("Chat turns"); the routes' rules as a library (`port/library_turns.rs`), not registered until the live-chat owner |
@@ -1380,7 +1380,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K21 | Engines | supervision of the local model servers with the launcher (built) | M | 6 | Claude | K29 |
 | K22 | Hub links | list the new crates the port needs (TLS, crypto, randomness, zip, images, WebSocket client) (built) | S | 2 | Claude | - |
 | K23 | Hub links | hub client framing and end-to-end encryption (waits for crates) | M | 6 | Claude | K22, K3 |
-| K24 | Hub links | provider streaming over HTTPS (keys stay protected) (built: providers/transport.rs, used by cloud turns; home-network servers and the hub connection stay in the app) | M | 6 | Claude | K22, K33 |
+| K24 | Hub links | provider streaming over HTTPS (keys stay protected) (built: providers/transport.rs, used by cloud turns; chat turns of home-network servers over plain http; the hub connection stays in the app) | M | 6 | Claude | K22, K33 |
 | K25 | Server | the next measured hot spot (read-only search and scan) into kesherd (built) | M | 5 | Claude | - |
 | K26 | Other crates | tests and clippy hardening of disk-scan, the Companion tray and remote capture (built) | M | 4 | Claude | - |
 | K27 | Other crates | review the disk scanner's unsafe Windows calls and MFT parsing of bad input (built: reviewed 23.12; the calls in `win.rs` and the record, run, boot sector and journal parsing; no defect found) | S | 3 | Claude | K26 |
@@ -1618,7 +1618,8 @@ JSON is written by hand in std (K30); `serde_json` would shorten many items but 
 
 **TLS set added (24.12):** `net::https` and, on it, `providers/transport.rs` (K24): the providers' `Transport` for
 public `https` servers and for `http` on this computer only, with `fetchFollow`'s redirect and key rules (stricter: a
-public server never redirects to this computer). A home-network server is refused, so the app keeps that call.
+public server never redirects to this computer). The transport refuses a home-network server; such a chat turn goes
+through `net/loopback.rs` instead ("Chat turns").
 `hub.rs` (K23) seals and opens the hub's envelopes as hub-crypto.ts does (shared vectors, both directions); the hub
 connection and the body checks stay in the app.
 
@@ -1856,7 +1857,7 @@ Behind `kesherd.enabled`; on anything but an answer the app does the work itself
 ## Chat turns (D5 stage D, 24.12): the loop in kesherd, everything else in the app
 
 **The owner approved all of D5 on 24.12.** The first slice of the running chats: a turn with a model server on this
-computer (llama.cpp, LM Studio, Ollama and the like), or with an OpenAI-compatible or Anthropic connection, may have its loop
+computer or on the home network (llama.cpp, LM Studio, Ollama and the like), or with an OpenAI-compatible or Anthropic connection, may have its loop
 run in kesherd (`turns/`, `agent/run.rs`), behind `kesherd.enabled` (off by default).
 
 - **kesherd:** asks the server on `127.0.0.1:<port>` (or `localhost`) at `/v1/chat/completions`, and decides what
@@ -1868,6 +1869,11 @@ run in kesherd (`turns/`, `agent/run.rs`), behind `kesherd.enabled` (off by defa
   and a request to it carries no path and no command (so there is nothing for `allowed_path` to check).
 - **Which local servers:** an OpenAI-compatible connection that is not `cloud`, at
   `http://127.0.0.1|localhost:<port>/v1`, with no headers besides the key.
+- **Which home-network servers** (K24): a connection that is not `cloud` (an external local engine, or
+  OpenAI-compatible), with no headers of its own, at `http://<private IPv4>[:port]/…/v1` (10.x, 172.16-31.x,
+  192.168.x, 169.254.x, as local-engine.ts). The app sends only the connection's id; kesherd reads the address from
+  `config.json` and checks it (`net/loopback.rs` `Loopback::home`). No name lookup, proxy or redirect. A name,
+  `https`, IPv6 or any other address stays in the app's loop.
 - **Which cloud connections** (`turns/cloud.rs`): OpenAI-compatible (`cloud`, no headers of its own) or Anthropic, at `https` (or
   `http` on this computer, a gateway). The app sends the connection's id; kesherd reads its address from the app's
   `config.json` (409 and the app's own loop otherwise), sends through `providers/transport.rs`, and does not look the

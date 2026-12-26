@@ -44,6 +44,10 @@ pub struct Start {
     pub cloud: Option<String>,
     /// That connection's address and kind, which kesherd reads from the settings; never from the request.
     pub upstream: Option<Upstream>,
+    /// The id of a home-network connection (instead of a port).
+    pub server: Option<String>,
+    /// Its address, from the app's settings.
+    pub home: Option<String>,
     /// The app reaches it as `localhost` (127.0.0.1, then ::1), not as 127.0.0.1.
     pub localhost: bool,
     /// Its key.
@@ -69,7 +73,11 @@ pub fn parse_start(body: &Value) -> Result<Start, &'static str> {
     let whole = |key: &str, max: f64| body.get(key).and_then(Value::as_f64).filter(|n| n.fract() == 0.0 && *n >= 1.0 && *n <= max);
     let flag = |key: &str| matches!(body.get(key), Some(Value::Bool(true)));
     let cloud = body.get("cloud").and_then(Value::as_str).map(str::to_string);
-    let port = if cloud.is_some() { 0 } else { whole("port", 65535.0).ok_or("a port is required")? as u16 };
+    let server = body.get("server").and_then(Value::as_str).map(str::to_string);
+    if cloud.is_some() && server.is_some() {
+        return Err("cloud or server, not both");
+    }
+    let port = if cloud.is_some() || server.is_some() { 0 } else { whole("port", 65535.0).ok_or("a port is required")? as u16 };
     let key = body.get("apiKey").and_then(Value::as_str).map(str::to_string);
     if key.as_ref().is_some_and(|k| !k.bytes().all(|b| (0x20..=0x7e).contains(&b))) {
         return Err("bad apiKey");
@@ -83,6 +91,8 @@ pub fn parse_start(body: &Value) -> Result<Start, &'static str> {
         port,
         cloud,
         upstream: None,
+        server,
+        home: None,
         localhost: flag("localhost"),
         key,
         max_steps: whole("maxSteps", 1000.0).ok_or("maxSteps is required")? as usize,
@@ -366,7 +376,7 @@ fn work(turn: &Turn, start: Start) -> Result<(), String> {
     };
     let mut model: Box<dyn ModelTurn + '_> = match &start.upstream {
         Some(upstream) => Box::new(CloudModel { turn, upstream: upstream.clone(), template: template.clone(), delta: &delta }),
-        None => Box::new(LocalModel { port: start.port, localhost: start.localhost, key: start.key.clone(), template: template.clone(), delta: &delta }),
+        None => Box::new(LocalModel { port: start.port, localhost: start.localhost, home: start.home.clone(), key: start.key.clone(), template: template.clone(), delta: &delta }),
     };
     if let Some(kind) = start.single {
         return single::run(turn, kind, &template, &mut *model);

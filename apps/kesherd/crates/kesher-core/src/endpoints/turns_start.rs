@@ -5,7 +5,7 @@ use std::path::Path;
 use crate::json::Value;
 use crate::protocol::{error_body, Request};
 use crate::routing::{error_json, Endpoint, Reply};
-use crate::turns::{cloud::upstream_of, parse_start, TURNS};
+use crate::turns::{cloud::upstream_of, model::home_of, parse_start, TURNS};
 
 pub(super) static ENDPOINT: Endpoint = Endpoint::post("/v1/turns", accept);
 
@@ -28,6 +28,12 @@ fn start(body: &[u8], app: Option<&Path>) -> (u16, String) {
     if let Some(id) = &start.cloud {
         match app.and_then(|app| upstream_of(app, id)) {
             Some(upstream) => start.upstream = Some(upstream),
+            None => return (409, error_body("this connection is not one kesherd can ask")),
+        }
+    }
+    if let Some(id) = &start.server {
+        match app.and_then(|app| home_of(app, id)) {
+            Some(base) => start.home = Some(base),
             None => return (409, error_body("this connection is not one kesherd can ask")),
         }
     }

@@ -1,8 +1,8 @@
 /**
  * A chat's turn run by kesherd with a local model (design D5 stage D, docs/KESHERD.md "Chat turns"): kesherd asks the
  * engine and decides what happens next; the session keeps the chat and runs every tool itself (agent
- * delegated-turn.ts). Only behind `kesherd.enabled`, for a model server on this computer (llama.cpp, LM Studio,
- * Ollama and the like), or an OpenAI-compatible or Anthropic cloud connection. A cloud call leaves kesherd only after the app has
+ * delegated-turn.ts). Only behind `kesherd.enabled`, for a model server on this computer or the home network
+ * (llama.cpp, LM Studio, Ollama and the like), or an OpenAI-compatible or Anthropic cloud connection. A cloud call leaves kesherd only after the app has
  * seen its messages and passed them through the privacy guard. Anything it cannot use is undefined, and the session
  * runs the turn itself.
  */
@@ -85,8 +85,11 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
   const { provider, providerModelId } = found;
   const local = () => (provider instanceof OpenAICompatibleProvider ? provider.localEndpoint() : undefined);
   const engine = local();
-  const cloud = !engine && o.cloud && !o.cloud.incognito() && (provider instanceof AnthropicProvider || provider.cloudEndpoint()) ? o.cloud : undefined;
-  if (!engine && !cloud) return undefined;
+  // A server on the home network: kesherd gets the connection's id and reads the address from the settings.
+  const homeNow = () => (provider instanceof OpenAICompatibleProvider ? provider.homeEndpoint() : undefined);
+  const home = engine ? undefined : homeNow();
+  const cloud = !engine && !home && o.cloud && !o.cloud.incognito() && (provider instanceof AnthropicProvider || provider.cloudEndpoint()) ? o.cloud : undefined;
+  if (!engine && !home && !cloud) return undefined;
   // Still the same connection, allowed by business mode, and the chat not made private since.
   const stillCloud = () => {
     try {
@@ -133,6 +136,11 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
     // The silence counts from here, the wait for the engine included, as around the app's own call.
     watch = o.offer ? watchFirstWord(o.offer, o.slowMs) : undefined;
     held = await o.registry.enter(provider.id, signal);
+    if (home) {
+      const now = homeNow();
+      // The address changed since the turn started: the app's own loop takes it from here.
+      return now?.url === home.url ? now : undefined;
+    }
     if (!engine) return stillCloud() ? { llama: undefined } : undefined;
     const now = local();
     // The engine moved (restarted on another port) since the turn started: the app's own loop takes it from here.
@@ -155,8 +163,8 @@ export function kesherdTurns(o: KesherdTurnOptions): TurnDelegate | undefined {
       return !!(await enter(signal));
     },
     async start(spec) {
-      // For the cloud only the connection's id: kesherd reads its address from the settings.
-      const where = engine ? { port: engine.port, ...(engine.localhost ? { localhost: true } : {}), ...(engine.apiKey ? { apiKey: engine.apiKey } : {}) } : { cloud: provider.id };
+      // For the home network and the cloud only the connection's id: kesherd reads its address from the settings.
+      const where = engine ? { port: engine.port, ...(engine.localhost ? { localhost: true } : {}), ...(engine.apiKey ? { apiKey: engine.apiKey } : {}) } : home ? { server: provider.id, ...(home.apiKey ? { apiKey: home.apiKey } : {}) } : { cloud: provider.id };
       const started = await post(o, "/v1/turns", { ...spec, ...where });
       if (typeof started?.turn !== "number" || typeof started.key !== "string") return undefined;
       const at = { turn: started.turn, key: started.key };
