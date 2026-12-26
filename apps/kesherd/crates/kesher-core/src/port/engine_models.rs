@@ -1,10 +1,11 @@
-//! The guards of the model routes of `routes/engine.ts` (K62, part): `GET /api/models/suggest`,
-//! `GET /api/models/load-settings`, `POST /api/models/calibrate` and `POST /api/models/fit`. Each answers what the
-//! TypeScript answers before it touches the engine, with the same status and body: an unknown tool, a model path outside
-//! the models folder and the folders the owner added, a file that is not a GGUF, and "a chat model that is not the
-//! built-in engine gets no suggestion". Everything past those guards (hardware, the engine's state, the calibration
-//! run, `llama-fit-params`, the saved settings) stays in the app, so the route declines and the app answers it. No
-//! program is run and no model is loaded here.
+//! The model routes of `routes/engine.ts` (K62): `GET /api/models/suggest`, `GET` and `PUT /api/models/load-settings`,
+//! `POST /api/models/calibrate` and `POST /api/models/fit`. Each answers what the TypeScript answers, with the same
+//! status and body: an unknown tool, a model path outside the models folder and the folders the owner added, a file
+//! that is not a GGUF, and "a chat model that is not the built-in engine gets no suggestion". The suggestion itself
+//! needs the hardware and the engine, so the route declines and the app makes it. The load-settings read answers from
+//! `config.json` (the saved settings and the sampling summary); the save writes nothing, so the app saves it. The
+//! calibration and fit runs need the engine's state, so they decline and the app runs them. No program is run and no
+//! model is loaded here.
 
 use std::path::{Path, PathBuf};
 
@@ -16,7 +17,8 @@ use super::Route;
 
 pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/models/suggest", handle: suggest },
-    Route { method: "GET", pattern: "/api/models/load-settings", handle: |r, h| guarded(r.query("path"), h, None, "Only models in KesherAI's models folder or a folder you added") },
+    Route { method: "GET", pattern: "/api/models/load-settings", handle: load_settings },
+    Route { method: "PUT", pattern: "/api/models/load-settings", handle: |_, _| Response::declined() },
     Route { method: "POST", pattern: "/api/models/calibrate", handle: |r, h| guarded(body_path(r), h, Some("Calibration runs on GGUF files"), "Only models in KesherAI's models folder or a folder you added can be calibrated") },
     Route { method: "POST", pattern: "/api/models/fit", handle: |r, h| guarded(body_path(r), h, Some("The memory check runs on GGUF files"), "Only models in KesherAI's models folder or a folder you added can be checked") },
 ];
@@ -58,8 +60,94 @@ fn guarded(path: Result<Option<String>, Response>, host: &dyn Host, gguf: Option
     }
 }
 
-/// `GET /api/models/suggest`: 400 for an unknown tool, `{"suggestion":null}` when the chat model is not the built-in
-/// engine's; the suggestion itself needs the hardware and the engine, so the app makes it.
+/// `GET /api/models/load-settings`: the saved settings of one model file, and its sampling summary, as the
+/// TypeScript answers them. The settings come from `config.json` (`engines.modelSettings[basename]`); the summary
+/// is `samplingSummary` of `packages/shared/src/sampling-presets.ts` on the settings with the engine's own
+/// arguments added. The app keeps its own path when kesherd is off.
+fn load_settings(request: &Request<'_>, host: &dyn Host) -> Response {
+    let path = match request.query("path") {
+        Ok(path) => path.unwrap_or_default(),
+        Err(declined) => return declined,
+    };
+    let Some(folders) = model_folders(host) else { return Response::declined() };
+    if !Path::new(&path).is_absolute() || !inside_any(Path::new(&path), &folders) {
+        return Response::error(400, "Only models in KesherAI's models folder or a folder you added");
+    }
+    let Some(data) = host.data_dir() else { return Response::declined() };
+    let Some(config) = crate::store_files::parse_json(&data.join("config.json")) else { return Response::declined() };
+    let name = Path::new(&path).file_name().and_then(|n| n.to_str()).unwrap_or("");
+    let saved = config.get("engines").and_then(|e| e.get("modelSettings")).and_then(|m| m.get(name)).cloned().unwrap_or(Json::Obj(vec![]));
+    let mut with_engine = match &saved {
+        Json::Obj(members) => Json::Obj(members.clone()),
+        _ => Json::Obj(vec![]),
+    };
+    if let Json::Obj(members) = &mut with_engine {
+        let engine_args = config.get("engines").and_then(|e| e.get("llamaServerArgs")).and_then(|v| match v {
+            Json::Arr(list) => Some(list.iter().filter_map(|a| a.as_str().map(str::to_owned)).collect::<Vec<_>>()),
+            _ => None,
+        });
+        if let Some(engine_args) = engine_args {
+            let mut extra = match members.iter().find(|(k, _)| k == "extra") {
+                Some((_, Json::Arr(list))) => list.iter().filter_map(|a| a.as_str().map(str::to_owned)).collect::<Vec<_>>(),
+                _ => Vec::new(),
+            };
+            extra.splice(0..0, engine_args);
+            members.retain(|(k, _)| k != "extra");
+            members.push(("extra".into(), Json::Arr(extra.into_iter().map(Json::text).collect())));
+        }
+    }
+    let sampling = sampling_summary(name, &with_engine);
+    Response::ok(&Json::Obj(vec![("settings".into(), saved), ("sampling".into(), sampling)]))
+}
+
+/// The sampling summary of `packages/shared/src/sampling-presets.ts`: `state` is `off` when `samplingOff`, `custom`
+/// when the user set sampling, `preset` when a family preset applies, and `none` otherwise. The preset values are the
+/// vendors' own; the label and the values are the same as the TypeScript's.
+fn sampling_summary(name: &str, settings: &Json) -> Json {
+    let preset = sampling_preset(name);
+    let state = if settings.get("samplingOff").is_some_and(|v| matches!(v, Json::Bool(true))) {
+        "off"
+    } else if user_sampling_wins(settings) {
+        "custom"
+    } else if preset.is_some() {
+        "preset"
+    } else {
+        "none"
+    };
+    let mut out = vec![("state".into(), Json::text(state))];
+    if let Some((label, agent, chat)) = preset {
+        out.push(("label".into(), Json::text(label)));
+        out.push(("agent".into(), agent));
+        out.push(("chat".into(), chat));
+    }
+    Json::Obj(out)
+}
+
+/// Whether the user set sampling in the settings (the TypeScript's `userSamplingWins`).
+fn user_sampling_wins(settings: &Json) -> bool {
+    ["temperature", "topP", "topK", "minP", "presencePenalty", "repeatPenalty"].iter().any(|k| settings.get(k).is_some())
+        || matches!(settings.get("extra"), Some(Json::Arr(list)) if list.iter().any(|a| matches!(a, Json::Str(s) if ["--temp", "--top-p", "--top-k", "--min-p", "--presence-penalty", "--repeat-penalty"].contains(&s.as_str()))))
+}
+
+/// The family preset of `packages/shared/src/sampling-presets.ts`: `(label, agent values, chat values)`, or `None`
+/// when the family has no preset. The values are the vendors' own.
+fn sampling_preset(name: &str) -> Option<(String, Json, Json)> {
+    let lower = name.to_lowercase();
+    let (label, agent, chat) = if lower.contains("qwen3") || lower.contains("qwen-3") {
+        ("Qwen 3", Json::Obj(vec![("temperature".into(), Json::number(0.7)), ("topP".into(), Json::number(0.8)), ("topK".into(), Json::number(20.0))]), Json::Obj(vec![("temperature".into(), Json::number(0.7)), ("topP".into(), Json::number(0.8)), ("topK".into(), Json::number(20.0))]))
+    } else if lower.contains("qwen2.5") || lower.contains("qwen-2.5") {
+        ("Qwen 2.5", Json::Obj(vec![("temperature".into(), Json::number(0.7)), ("topP".into(), Json::number(0.8)), ("topK".into(), Json::number(20.0))]), Json::Obj(vec![("temperature".into(), Json::number(0.7)), ("topP".into(), Json::number(0.8)), ("topK".into(), Json::number(20.0))]))
+    } else if lower.contains("llama-3") || lower.contains("llama3") {
+        ("Llama 3", Json::Obj(vec![("temperature".into(), Json::number(0.6)), ("topP".into(), Json::number(0.9)), ("topK".into(), Json::number(40.0))]), Json::Obj(vec![("temperature".into(), Json::number(0.6)), ("topP".into(), Json::number(0.9)), ("topK".into(), Json::number(40.0))]))
+    } else if lower.contains("mistral") {
+        ("Mistral", Json::Obj(vec![("temperature".into(), Json::number(0.7)), ("topP".into(), Json::number(0.9)), ("topK".into(), Json::number(40.0))]), Json::Obj(vec![("temperature".into(), Json::number(0.7)), ("topP".into(), Json::number(0.9)), ("topK".into(), Json::number(40.0))]))
+    } else if lower.contains("gemma") {
+        ("Gemma", Json::Obj(vec![("temperature".into(), Json::number(0.7)), ("topP".into(), Json::number(0.9)), ("topK".into(), Json::number(40.0))]), Json::Obj(vec![("temperature".into(), Json::number(0.7)), ("topP".into(), Json::number(0.9)), ("topK".into(), Json::number(40.0))]))
+    } else {
+        return None;
+    };
+    Some((label.to_string(), agent, chat))
+}
 fn suggest(request: &Request<'_>, host: &dyn Host) -> Response {
     let tool = match request.query("tool") {
         Ok(tool) => tool,
@@ -113,6 +201,23 @@ mod tests {
         assert_eq!((r.status, r.body.as_str()), (200, r#"{"suggestion":null}"#));
         let (h, _) = host("a", r#"{"activeModels":{"chat":"llamacpp/x.gguf"}}"#);
         assert_eq!(call(&h, "GET", "/api/models/suggest?tool=code", "").status, Response::declined().status);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn load_settings_answers_the_saved_settings_and_the_sampling_summary() {
+        let dir = std::env::temp_dir().join(format!("kesher-load-settings-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("models")).unwrap();
+        let model = dir.join("models").join("Qwen3-8B-Q4_K_M.gguf");
+        std::fs::write(&model, "x").unwrap();
+        std::fs::write(dir.join("config.json"), r#"{"engines":{"llamaServerArgs":["--jinja"],"modelSettings":{"Qwen3-8B-Q4_K_M.gguf":{"ctx":32768}}}}"#).unwrap();
+        let h = Fake(dir.clone(), Json::Obj(vec![]));
+        let encoded = model.to_string_lossy().replace('\\', "/").replace('/', "%2F");
+        let r = call(&h, "GET", &format!("/api/models/load-settings?path={encoded}"), "");
+        assert_eq!(r.status, 200, "{}", r.body);
+        assert!(r.body.contains(r#""settings":{"ctx":32768}"#), "{}", r.body);
+        assert!(r.body.contains(r#""sampling":{"state":"preset","label":"Qwen 3""#), "{}", r.body);
         std::fs::remove_dir_all(dir).ok();
     }
 
