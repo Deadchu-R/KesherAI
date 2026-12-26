@@ -1,0 +1,213 @@
+{
+ "group": "תיבת דואר · Inbox",
+ "now": "2026-12-25T02:00:00Z",
+ "boards": [
+  {
+   "id": "InboxWaiting",
+   "title": "תיבת דואר: מחכה לך — אישורים מהצ'אט ומהעבודה העצמית, עם אישור ודחייה במקום",
+   "titleEn": "Inbox: Waiting for you — approvals from chats and self-work, answered in place",
+   "route": "#/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1150
+   },
+   "mocks": [
+    {
+     "url": "**/api/inbox",
+     "json": {
+      "approvals": [
+       {
+        "requestId": "r-1",
+        "kind": "chat",
+        "conversationId": "c-1",
+        "title": "תיקון באג בהורדות",
+        "tool": "run_command",
+        "preview": "pnpm -s test",
+        "purpose": "הרצת בדיקות ההורדות",
+        "reason": "הפקודה תריץ את כל בדיקות ההורדות לפני השמירה.",
+        "at": {
+         "$agoMs": "2m"
+        }
+       },
+       {
+        "requestId": "r-2",
+        "kind": "self-work",
+        "conversationId": "",
+        "title": "עבודה עצמית",
+        "tool": "edit_file",
+        "preview": "tools/design/scenarios/inbox-page.json",
+        "purpose": "עדכון הלוח של תיבת הדואר",
+        "reason": "השינוי נוגע רק לקבצי הלוח.",
+        "at": {
+         "$agoMs": "5m"
+        }
+       }
+      ],
+      "notes": [
+       {
+        "title": "ההורדה הסתיימה",
+        "body": "הורדת המודל הסתיימה בהצלחה.",
+        "path": "#/downloads",
+        "at": {
+         "$agoMs": "10m"
+        },
+        "channels": [
+         "phone"
+        ]
+       },
+       {
+        "title": "העבודה הארוכה נגמרה",
+        "body": "הרצת הבדיקות הסתיימה.",
+        "path": "#/runs",
+        "at": {
+         "$agoMs": "30m"
+        },
+        "channels": [
+         "phone",
+         "computer"
+        ],
+        "resolved": "finished"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".inbox-approval"
+    }
+   ]
+  },
+  {
+   "id": "InboxNotes",
+   "title": "תיבת דואר: הודעות — התראות אחרונות, סמן הכל כנקרא, וקישור להגדרות",
+   "titleEn": "Inbox: Notifications — latest notes, mark all read, and a link to settings",
+   "route": "#/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1150
+   },
+   "mocks": [
+    {
+     "url": "**/api/inbox",
+     "json": {
+      "approvals": [],
+      "notes": [
+       {
+        "title": "ההורדה הסתיימה",
+        "body": "הורדת המודל הסתיימה בהצלחה.",
+        "path": "#/downloads",
+        "at": {
+         "$agoMs": "10m"
+        },
+        "channels": [
+         "phone"
+        ]
+       },
+       {
+        "title": "העבודה הארוכה נגמרה",
+        "body": "הרצת הבדיקות הסתיימה.",
+        "path": "#/runs",
+        "at": {
+         "$agoMs": "30m"
+        },
+        "channels": [
+         "phone",
+         "computer"
+        ],
+        "resolved": "finished"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "click": "[role=tab]:has-text(\"הודעות\")"
+    },
+    {
+     "wait": ".inbox-notes"
+    }
+   ]
+  },
+  {
+   "id": "InboxWaitingEn",
+   "title": "Inbox: Waiting for you — approvals from chats and self-work, answered in place (English)",
+   "titleEn": "Inbox: Waiting for you — approvals from chats and self-work, answered in place (English)",
+   "route": "#/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1150
+   },
+   "mocks": [
+    {
+     "url": "**/api/inbox",
+     "json": {
+      "approvals": [
+       {
+        "requestId": "r-1",
+        "kind": "chat",
+        "conversationId": "c-1",
+        "title": "Fix a download bug",
+        "tool": "run_command",
+        "preview": "pnpm -s test",
+        "purpose": "Run the download tests",
+        "reason": "The command runs all download tests before saving.",
+        "at": {
+         "$agoMs": "2m"
+        }
+       }
+      ],
+      "notes": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".inbox-approval"
+    }
+   ],
+   "locale": "en"
+  },
+  {
+   "id": "InboxEmpty",
+   "title": "תיבת דואר: ריק — אין מה לאשר ואין התראות עדיין",
+   "titleEn": "Inbox: empty — nothing to approve and no notifications yet",
+   "route": "#/inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/inbox",
+     "json": {
+      "approvals": [],
+      "notes": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".page.inbox"
+    }
+   ]
+  }
+ ]
+}
