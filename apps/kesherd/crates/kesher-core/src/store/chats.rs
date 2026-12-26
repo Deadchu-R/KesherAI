@@ -84,7 +84,7 @@ pub(crate) fn patiently<T>(mut call: impl FnMut() -> std::io::Result<T>) -> std:
 }
 
 /// Writes beside `path` and renames over it, so a reader sees the old file or the new one.
-fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let time = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos());
     let mut name = path.as_os_str().to_owned();
