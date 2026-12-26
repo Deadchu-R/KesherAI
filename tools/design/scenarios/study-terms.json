@@ -1,0 +1,96 @@
+{
+  "group": "לימודים · Study",
+  "now": "2026-12-24T18:55:30Z",
+  "mocks": [
+    {
+      "url": "**/api/study/courses/c1",
+      "method": "GET",
+      "json": {
+        "course": {
+          "id": "c1",
+          "name": "אנטומיה",
+          "createdAt": 1,
+          "field": "medicine",
+          "fieldChosen": true
+        },
+        "lectures": [
+          {
+            "id": "l1",
+            "title": "מערכת הדם",
+            "date": "2026-12-01",
+            "terms": [
+              { "term": "לב", "en": "Heart", "explain": "האיבר שמשאב דם לכל הגוף." },
+              { "term": "עורק", "en": "Artery", "explain": "כלי דם שמנקז דם מהלב אל האיברים." },
+              { "term": "לחץ דם", "en": "Blood pressure", "explain": "הכוח שהדם מפעיל על דופן העורק." }
+            ],
+            "chars": 1200,
+            "summarized": true,
+            "cards": 4
+          },
+          {
+            "id": "l2",
+            "title": "מערכת השרירים",
+            "date": "2026-12-02",
+            "terms": [
+              { "term": "שריר", "en": "Muscle", "explain": "רקמה שמתכווצת ומזיזה את הגוף." },
+              { "term": "גיד", "en": "Tendon", "explain": "קשר סיבי שמחבר שריר לעצם." }
+            ],
+            "chars": 900,
+            "summarized": true,
+            "cards": 3
+          }
+        ],
+        "cards": 7,
+        "due": 2,
+        "drugs": [],
+        "quizzes": [],
+        "plan": null
+      }
+    },
+    {
+      "url": "**/api/study/prefs",
+      "method": "GET",
+      "json": { "simple": false, "welcomed": true, "easyRead": false, "path": false }
+    },
+    {
+      "url": "**/api/study/goal",
+      "method": "GET",
+      "json": { "on": false, "targets": {} }
+    },
+    {
+      "url": "**/api/study/recordings",
+      "method": "GET",
+      "json": { "keep": true, "deleteAfter": "semester", "asked": true }
+    }
+  ],
+  "boards": [
+    {
+      "id": "StudyTerms",
+      "title": "מונחים: מילון הקורס עם חיפוש, ומונחי ההרצאה עם «איפה מופיע»",
+      "titleEn": "Terms: the course glossary with search, and lecture terms with where they appear",
+      "route": "#/study/c1/terms",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 700, "phone": 900 },
+      "locale": "he",
+      "steps": [
+        { "wait": ".study-glossary" },
+        { "click": ".study-glossary .study-terms > div:first-child .ghost" },
+        { "wait": ".study-where" }
+      ]
+    },
+    {
+      "id": "StudyTermsEn",
+      "title": "Terms: the course glossary with search, and lecture terms with where they appear",
+      "titleEn": "Terms: the course glossary with search, and lecture terms with where they appear",
+      "route": "#/study/c1/terms",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 700, "phone": 900 },
+      "locale": "en",
+      "steps": [
+        { "wait": ".study-glossary" },
+        { "click": ".study-glossary .study-terms > div:first-child .ghost" },
+        { "wait": ".study-where" }
+      ]
+    }
+  ]
+}
