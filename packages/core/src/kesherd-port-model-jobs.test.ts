@@ -59,7 +59,7 @@ test("models per job: the same card with kesherd picking the rows", { skip }, as
         const res = await server.app.inject({ method: "GET", url: `/api/models/jobs?lang=${lang}` });
         assert.equal(res.statusCode, 200, res.body);
         assert.equal(answered - before, enabled ? 1 : 0, `from kesherd: ${i} ${lang}`);
-        const { freeGb, ...body } = res.json() as Record<string, unknown>;
+        const { freeGb: _free, ...body } = res.json() as Record<string, unknown>;
         bodies.push(body);
       }
       assert.deepEqual(bodies[1], bodies[0], `${i} ${lang}`);
