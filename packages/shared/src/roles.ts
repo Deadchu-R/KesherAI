@@ -32,7 +32,7 @@ export const ROLES: RoleDefinition[] = [
     id: "artist",
     icon: "🎨",
     title: { en: "Artist or designer", he: "אמן/ית או מעצב/ת" },
-    description: { en: "Pictures, the image editor, ComfyUI nodes and video", he: "תמונות, עורך התמונות, הנודים של ComfyUI ווידאו" },
+    description: { en: "Pictures, the image editor, ComfyUI nodes and video", he: "תמונות, עורך התמונות, הצמתים של ComfyUI ווידאו" },
     parts: ["images", "video", "image-editor", "video-editor", "sound-editor", "model-editor", "nodes", "pages", "voice", "community"],
     ideas: {
       en: ["Paint a lighthouse at sunset, oil painting", "Make five logo ideas for a coffee shop", "Remove the background from my picture", "A short clip of waves on rocks"],
