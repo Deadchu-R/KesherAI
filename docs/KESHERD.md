@@ -989,7 +989,7 @@ The TLS set was the only approval the port really needed.
 | K74 | 1 | - | list and transfer built ("The download list"); left: ranged Repair, a check on Windows |
 | K75 | 4 | - | install jobs (D5) |
 | K76 | 3 | - | built: the chip's live read (`/api/comfy/live`, port/comfy.rs); left: status and settings (the app's state) and jobs (D5) |
-| K77 | 1.5 | - (cloud STT stays TS) | part built: the voice runs; left: the workers that stay running, cloud speech and translation |
+| K77 | 1.5 | - (cloud STT stays TS) | part built: the voice runs (`engines/speech.rs`, `hebrew_tts.rs`: library only); 26.12 check: there is no `port/speech.rs` and no kesherd endpoint for the speech, voice, voice clone or translate routes, so the app's side asks nothing yet. Left: `port/speech.rs` and its endpoints (new `500-` spec files), then `askKesherdFor` first in `routes/speech.ts`, `voice.ts`, `voice-clone.ts`, `translate.ts` (same status, body and argv; own path when kesherd is off or declines), then the workers that stay running, cloud speech and translation |
 | K78 | 2.5 | - | part built: the prep is the `media-prep` run; it waits for the path check. The export render, the encoder test; vision is live state |
 | K79 | 2 | image codecs | part built: the web picture's fetch; editing needs codecs, background removal a program |
 | K101 | 1.5 | - | the `chat-train` run built (`train_runs.rs`); left in the app: setting the trainer up, putting the model with the chat models |
