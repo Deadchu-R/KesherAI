@@ -338,6 +338,10 @@ const RUNS: &[(&str, &[&str])] = &[
     ("download", &[]),
     ("calibrate-bench", &["model"]),
     ("media-prep", &["source"]),
+    // The export reads its inputs and writes one new file into `folder`; the test and the benchmark take no path.
+    ("media-export", &["inputs.*", "folder"]),
+    ("encoder-test", &[]),
+    ("encoder-bench", &[]),
     // `model_files` holds them to the app's models folder and the folders `config.json` lists.
     ("models-delete", &["path"]),
     ("models-move", &["from"]),
