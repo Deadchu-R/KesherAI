@@ -629,8 +629,8 @@ is no switch and nothing changes. Each is replayed against the TypeScript (`carg
   the routes over locks, rooms and replies (live state) and the shared page; the share list is read already.
 - **K45** (`port/guests.rs`): invites and their file, guest names and scopes, the daily quota, the watch, private files and
   the engine projects a guest may open. Left: the routes (guest sessions; they need their own security review first).
-- **K46** (`port/chat_side.rs`): the coach's answer, the profile's notes, the helper runs' files. Left: the routes over live
-  helpers, checks and background commands, and the profile's routes (they also write settings).
+- **K46** (`port/chat_side.rs`): the coach's answer, the profile's notes, the helper runs' files. The routes that read
+  files only are wired ("K46: the chat side views"); the rest is listed there with what holds it.
 - **K36** (`port/library_projects.rs`): a project's new and patched record, code environments' cleaning and changes. Left: the
   routes (the project list is in the app's memory; a code environment holds variables).
 - **K93** (`port/git.rs`): the check that guards a new file's diff. Left: the commit, review and pull request texts (model
@@ -724,6 +724,24 @@ answers on anything but a 200. What only the app knows goes in the request (D4).
   package header was read in time.
 - **The chat reports' lists** (K46, `GET /api/chat-reports`, `port/chat_reports.rs`): one row for each `report.json`;
   the app makes the list of reports and of uploaded chats from the rows. Reports, their writing and resuming stay.
+- **K46: the chat side views** (26.12), each only after the app's own checks:
+  - `POST /api/chat-reports/peek` with `fromReport` (`port/chat_reports.rs`): who is in a stored chat and how much. The
+    one with a gain: the app parsed and counted the whole chat on its loop. Declined: a time the chat readers do not write.
+  - `GET /api/chat-reports/:id` of a finished or failed report (same file). One being written is the app's.
+  - `GET /api/coach/profile` (`port/chat_side.rs`): `coach.json`; the app sends the two settings.
+  - `GET /api/conversations/:id/commands/:cid/output` (`port/background_output.rs`): the app finds the command and asks
+    only for a log of 1 MB or more.
+  - Test: `kesherd-chat-views.test.ts` (with `KESHERD_BIN`). No measured gain for the report and the profile.
+  - **Live state, stays:** chat checks' list, run and stop (the runner's memory is newer than its file); background
+    commands' list, stop and "run in background" (running processes); a chat's helpers: list, one run, stop, stop all,
+    note, review, label, answer, starting the outside agent; deleting a report (stops its writing).
+  - **Model turns, stays:** asking the coach; a new report, its full report, retry, follow-up, adding to it, import;
+    continuing a helper; a chat check run.
+  - **Writes with state, stays:** the profile's add, change and delete (the app learns into the same file after a coach
+    turn); the coach's and helpers' settings (the app's settings object; the coach's already goes through kesherd);
+    `GET /api/helpers/settings` (model list, personas, projects); saving and deleting a helper's agent file (projects
+    are in the app's memory and it rereads the folder). A new upload's peek is up to 300 MB, over kesherd's 1 MB body.
+  - `GET /api/conversations/:id/usage` is not part of this change.
 - **The journal's search of the days** (K52, `POST /api/journal/search/days`, `port/journal_days.rs`): screen text,
   observations, actions and meetings of every day, newest first. The app searches its entities and merges.
 - **The checkpoints' size** (K92, `POST /api/checkpoints`, `port/folder_size.rs`): every file of every checkpoint store
@@ -1118,7 +1136,7 @@ The TLS set was the only approval the port really needed.
 | K43 | 2 | - (zip avoidable) | writes: one owner (D2); zip and pictures stay TS |
 | K44 | 3 | - | live rooms and locks (D5) |
 | K45 | 4.5 | randomness (avoidable) | guest sessions (D5) |
-| K46 | 2 | - | the coach's profile is written by kesherd; running helpers and commands (D5) |
+| K46 | 2 | - | file-only reads built; running helpers, commands and checks and model turns (D5) |
 | K47 | 3 | TLS for cloud models | model turn (D5) |
 | K48 | 4 | TLS for cloud models | model turn (D5) |
 | K49 | 0.5 | - | built: the reads and writes of docs, sheets, decks and pages (D2); export, the writing requests and imports stay |
@@ -1293,7 +1311,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K43 | files of a chat: list, read and write routes (part built: the list, downloads and previews; left: uploads and writes (one owner, D2); ZIP, PDF, Word and folder previews and media work stay in TypeScript) | M | 4 | Claude | port/files.rs | routes/files.ts, routes/editor-upload.ts; editor-upload.ts | HTTP replay: status, body, files; images and zip stay in TypeScript | K30 |
 | K44 | shared chats, shares, rooms and collaboration lock routes (part built: the owner's share list and a chat's share) | M | 4 | Claude | port/shared_chat.rs | routes/shared-chat.ts, routes/shares.ts, routes/rooms.ts, routes/collab-locks.ts; collab-lock-store.ts | HTTP replay: status, body, files | K30 |
 | K45 | project invites and guest routes | M | 5 | Claude | port/guests.rs | routes/guests.ts; guest-scenes.ts | HTTP replay: status, body, files; refused requests compared too | K30 |
-| K46 | chat side reports: coach, chat checks, chat reports, background commands, helpers (part built: the coach's profile file) | M | 4 | GhostCLI/Codex | port/chat_reports.rs | routes/chat-checks.ts, routes/coach.ts, routes/chat-reports.ts, routes/background.ts, routes/helpers.ts | HTTP replay: status, body, files | K30 |
+| K46 | chat side reports: coach, chat checks, chat reports, background commands, helpers (part built: the coach's profile file and the file-only reads) | M | 4 | GhostCLI/Codex | port/chat_reports.rs | routes/chat-checks.ts, routes/coach.ts, routes/chat-reports.ts, routes/background.ts, routes/helpers.ts | HTTP replay: status, body, files | K30 |
 | K47 | model streaming routes: chat generate, span edit, code complete | S | 3 | GhostCLI/Codex | port/generate.rs | routes/generate.ts, routes/span-edit.ts, routes/code.ts; code-complete.ts, next-edit.ts | HTTP replay with a recorded model: same SSE events | K30, K33 |
 | K48 | OpenAI and Anthropic compatible API routes | M | 4 | Claude | port/compat_api.rs | routes/openai.ts, routes/anthropic.ts | HTTP replay with a recorded model: same SSE events, key refusals | K30, K33 |
 

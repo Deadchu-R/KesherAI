@@ -231,7 +231,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await gameRoutes(app, services);
   await textHelperRoutes(app, services);
   await timerRoutes(app, chatTimers, (id) => library.summary(id)?.title);
-  await backgroundRoutes(app, background);
+  await backgroundRoutes(app, background, services);
   // kesherd answers the read routes of the file-backed stores when it is on (docs/KESHERD.md, "A moved route").
   const kesherdStore = () => ({ enabled: services.config.kesherd.enabled === true, target: kesherdTarget(services.config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) });
   const kesherdRead: KesherdRead = (url) => askKesherdRoute(url, paths.root, kesherdStore());

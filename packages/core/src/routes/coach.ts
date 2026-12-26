@@ -89,7 +89,12 @@ export async function coachRoutes(app: FastifyInstance, s: KesherServices): Prom
   });
 
   /** What the coach has learned about how the user works. */
-  app.get("/api/coach/profile", async () => ({ ...(await s.coach.profile()), learn: s.config.coach.learn, modelId: s.config.coach.modelId ?? null }));
+  app.get("/api/coach/profile", async (_req, reply) => {
+    const { learn, modelId } = s.config.coach;
+    const fast = await askKesherdFor("/api/coach/profile", s, { "x-kesher-learn": String(learn), ...(typeof modelId === "string" ? { "x-kesher-model": modelId } : {}) });
+    if (fast !== undefined) return reply.type("application/json; charset=utf-8").send(fast);
+    return { ...(await s.coach.profile()), learn, modelId: modelId ?? null };
+  });
 
   /** Coach settings: `{ learn?, modelId? }` (`modelId: null` = use each conversation's model). */
   app.put<{ Body: { learn?: boolean; modelId?: string | null } }>("/api/coach/settings", async (req) => {

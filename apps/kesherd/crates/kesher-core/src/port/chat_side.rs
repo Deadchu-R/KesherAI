@@ -1,19 +1,45 @@
-//! K46, what a chat keeps beside itself (coach.ts, routes/coach.ts, helper-store.ts), as a library. Helpers, checks and
-//! background commands run in the app, and the profile's changes also write settings, so the routes stay in TypeScript;
-//! nothing here is asked for yet. The usage totals and the report list are answered already (`usage.rs`,
-//! `chat_reports.rs`).
-#![allow(dead_code)] // the app does not call it yet
+//! K46, what a chat keeps beside itself (coach.ts, routes/coach.ts, helper-store.ts). One route: `GET /api/coach/profile`,
+//! `coach.json` with the two settings the app names in `x-kesher-learn` and `x-kesher-model`. The rest is a library that
+//! nothing asks for yet: helpers, checks and background commands run in the app, and the app is the profile's one writer
+//! (it learns after a coach's model turn). The usage totals, the reports and a command's output are answered in
+//! `usage.rs`, `chat_reports.rs` and `background_output.rs`.
+#![allow(dead_code)] // most of it the app does not call yet
 
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
 use crate::agent_rules::js_space;
+use crate::api::{Host, Request, Response};
 use crate::json::Value;
+use crate::store_files::{as_javascript, read_text};
 
 use super::Route;
 
-pub(super) static ROUTES: &[Route] = &[];
+pub(super) static ROUTES: &[Route] = &[Route { method: "GET", pattern: "/api/coach/profile", handle: |req, host| profile(req, host).unwrap_or_else(Response::declined) }];
+
+/// The most of `coach.json` that is read here (60 notes of 300 characters are far less).
+const MAX_PROFILE: u64 = 1024 * 1024;
+
+fn profile(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
+    let learn = match super::header_text(req.head, "x-kesher-learn")?.as_str() {
+        "true" => true,
+        "false" => false,
+        _ => return None,
+    };
+    let model = super::header_text(req.head, "x-kesher-model").map_or(Value::Null, Value::Str);
+    let file = host.data_dir()?.join("coach.json");
+    let saved = if fs::metadata(&file).is_err_and(|e| e.kind() == io::ErrorKind::NotFound) {
+        Profile::default()
+    } else {
+        Profile::saved(&read_text(&file, MAX_PROFILE)?)?
+    };
+    let Value::Obj(mut members) = saved.value() else { return None };
+    members.push(("learn".into(), Value::Bool(learn)));
+    members.push(("modelId".into(), model));
+    let out = Value::Obj(members);
+    as_javascript(&out).then(|| Response::ok(&out))
+}
 
 fn units(text: &str) -> usize {
     text.encode_utf16().count()
@@ -90,6 +116,14 @@ impl Profile {
         let analysed = v.get("analysed").and_then(Value::as_f64).unwrap_or(0.0);
         let updated_at = v.get("updatedAt").and_then(Value::as_str).filter(|t| !t.is_empty()).map(str::to_string);
         Self { notes, analysed, updated_at }
+    }
+
+    /// [`Profile::parse`], only for a file whose members the app's `Number` and `?:` read as they are.
+    fn saved(text: &str) -> Option<Self> {
+        let v = Value::parse(text).filter(|v| matches!(v, Value::Obj(_)))?;
+        let analysed = matches!(v.get("analysed"), None | Some(Value::Null | Value::Num(_)));
+        let updated = matches!(v.get("updatedAt"), None | Some(Value::Null | Value::Str(_)));
+        (analysed && updated).then(|| Self::parse(text))
     }
 
     pub(super) fn value(&self) -> Value {
