@@ -190,6 +190,8 @@ export interface SessionHooks {
 /** How a session is set up. */
 export interface AgentSessionOptions {
   id: string;
+  /** What the session of this chat that was let go from memory handed over ({@link AgentSession.carry}). */
+  carried?: SessionCarry;
   /** How many read-only tool calls of one model step may run at once (3 on a computer without a graphics card, else 6). Default 3. */
   parallelReads?: () => number;
   /** Gets one line per finished turn: steps, tool calls, parallel steps, seconds (to compare before and after). */
@@ -498,6 +500,27 @@ export interface ContextView {
 type NewEvent = DistributiveOmit<AgentEvent, "seq" | "at">;
 
 /**
+ * The state of a chat that lives only in memory and is not in its saved events and messages. It is small (the chat's
+ * history is not in it), so a resting session can be let go and built again later with nothing lost.
+ */
+export interface SessionCarry {
+  /** Undo's stack: each changed file as it was before. */
+  changes: Array<{ path: string; before: string | null }>;
+  settledApprovals: Map<string, ApprovalDecision>;
+  nudgedCommands: Set<string>;
+  readMemo: ReadMemo;
+  pathRules: PathRules | undefined;
+  loadedTools: Set<string>;
+  toolRank: Map<string, number>;
+  rankTick: number;
+  taint: Taint;
+  toolsUnsupported: boolean;
+  lastSaid: string;
+  /** Kept so a hook that runs once per chat does not run again. */
+  hooks: SessionHooks | undefined;
+}
+
+/**
  * An agent conversation: runs the model, executes the tools it asks for,
  * stops to ask the user for approval or answers, and keeps the full history.
  *
@@ -769,6 +792,36 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.savedTokens = this.events.reduce((n, e) => (e.type === "usage" && e.pruned ? n + e.pruned : n), 0);
     this.expireUnanswered();
     this.restoreTaint();
+    if (opts.carried) this.takeCarried(opts.carried);
+  }
+
+  /**
+   * @returns What to hand the session built again from the saved chat, when this one is let go while
+   * {@link releasable}. It holds nothing of the chat's events or messages.
+   */
+  carry(): SessionCarry {
+    const { changes, settledApprovals, nudgedCommands, readMemo, pathRules, loadedTools, toolRank, rankTick, toolsUnsupported, lastSaid, hooks } = this;
+    return { changes, settledApprovals, nudgedCommands, readMemo, pathRules, loadedTools, toolRank, rankTick, taint: this.taintValue, toolsUnsupported, lastSaid, hooks };
+  }
+
+  private takeCarried(c: SessionCarry): void {
+    this.changes = c.changes;
+    for (const [id, decision] of c.settledApprovals) this.settledApprovals.set(id, decision);
+    for (const command of c.nudgedCommands) this.nudgedCommands.add(command);
+    this.readMemo = c.readMemo;
+    if (c.pathRules) this.pathRules = c.pathRules;
+    for (const name of c.loadedTools) this.loadedTools.add(name);
+    for (const [name, rank] of c.toolRank) this.toolRank.set(name, rank);
+    this.rankTick = c.rankTick;
+    this.taintValue = joinTaint(this.taintValue, c.taint);
+    this.toolsUnsupported = c.toolsUnsupported;
+    this.lastSaid = c.lastSaid;
+    this.hooks = c.hooks;
+  }
+
+  /** Whether it holds Undo steps or answered approvals: kept across a release only through {@link carry}. */
+  get hasCarriedAnswers(): boolean {
+    return this.changes.length > 0 || this.settledApprovals.size > 0;
   }
 
   /** What a restored chat already read stays read: the taint guard is not reset by a restart or an update. */
@@ -784,9 +837,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   }
 
   /**
-   * Whether building this session again from its saved events and messages gives the same session: it is at rest and
-   * holds nothing that lives only in memory (an open request, a queued or steering message, an "allow for this chat"
-   * answer, changes Undo can take back, an outside agent's process).
+   * Whether building this session again from its saved events and messages, plus {@link carry}, gives the same session:
+   * it is at rest and holds nothing else that lives only in memory (an open request, a queued or steering message, an
+   * "allow for this chat" answer, an outside agent's process).
    */
   get releasable(): boolean {
     return (
@@ -795,14 +848,12 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       !this.external &&
       !this.unattended &&
       !this.approvals.size &&
-      !this.settledApprovals.size &&
       !this.questions.size &&
       !this.editChecks.size &&
       !this.alwaysAllowed.size &&
       !this.queued.length &&
       !this.queuePaused &&
       !this.inbox.length &&
-      !this.changes.length &&
       (!this.runs.size || !!this.undoStore) &&
       !this.pendingImages &&
       !this.held &&

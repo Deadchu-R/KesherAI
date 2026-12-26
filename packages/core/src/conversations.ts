@@ -20,7 +20,7 @@ import { basename, dirname, isAbsolute, join, parse as parsePath, resolve as res
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { LightJobs, worthRewriting } from "./light-model.js";
-import { AgentSession, STOP_LEFT_BEHIND_NOTE, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember, type TurnDelegate } from "@kesher/agent";
+import { AgentSession, STOP_LEFT_BEHIND_NOTE, CODE_TOOLS, EffortCalibrator, effortTurn, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type SessionCarry, type TeamMember, type TurnDelegate } from "@kesher/agent";
 import { kesherdTarget } from "./kesherd-probe.js";
 import { kesherdTurns } from "./kesherd-turns.js";
 import { kesherdCodeIntel, kesherdCodeSearch, withFastSearch } from "./kesherd-search.js";
@@ -187,6 +187,8 @@ export class ConversationManager {
   /** Outside agents' session ids, saved with the chat. */
   private readonly agentSessions = new Map<string, string>();
   private readonly sessions = new Map<string, AgentSession>();
+  /** What each released session holds that the saved chat does not (Undo, answered approvals), until it is opened again. */
+  private readonly carried = new Map<string, SessionCarry>();
   private hostedChats?: HostedChats;
   /** The chats kesherd's SessionHost owns (none unless `deps.sessionHost` gives one): no file of theirs is written here. */
   private get hosted(): HostedChats {
@@ -1257,6 +1259,7 @@ export class ConversationManager {
       const unityHere = this.unityInChat(id);
       return [...CORE_TOOLS, ...(unityHere ? UNITY_TOOL_NAMES : this.deps.unity?.activeProject ? ["unity_status", "unity_create_project"] : this.deps.unity ? ["unity_create_project"] : []), ...(this.unrealState.project || unityHere ? ["android_run_on_phone"] : []), ...(this.unrealState.project ? UNREAL_TOOL_NAMES : this.unrealEngines ? ["unreal_status", "unreal_create_project", "unreal_use_project"] : []), ...(this.deps.unreal?.available ? UNREAL_GRAPH_TOOLS : [])];
     };
+    const carried = this.carried.get(id);
     const session = new AgentSession({
       id,
       modelId: conversation.modelId,
@@ -1268,6 +1271,7 @@ export class ConversationManager {
       systemPrompt: await this.promptFor(conversation, notes),
       messages: conversation.messages,
       events: conversation.events,
+      ...(carried ? { carried } : {}),
       onChange: () => this.scheduleSave(id),
       // Behind kesherd.enabled: a local model's turn may run its loop in kesherd (kesherd-turns.ts).
       delegate: () => this.kesherdDelegate(id, conversation.modelId, this.deps.personas?.get(conversation.personaId)?.params),
@@ -1372,7 +1376,8 @@ export class ConversationManager {
         if (addSite(this.deps.config, site, Date.now())) void Promise.resolve(this.deps.saveConfig?.()).catch(() => undefined);
       },
     });
-    session.setHooks(this.plugins?.hooks.forSession({ sessionId: id, ...(workspace ? { cwd: workspace } : {}) }));
+    if (!carried?.hooks) session.setHooks(this.plugins?.hooks.forSession({ sessionId: id, ...(workspace ? { cwd: workspace } : {}) }));
+    this.carried.delete(id);
     // Guests' messages (shared-chat.ts) go marked as untrusted, with their speaker, into summaries and the reviewer's brief.
     session.untrustedUser = guestUntrusted;
     this.sessions.set(id, session);
@@ -1480,7 +1485,7 @@ export class ConversationManager {
 
   /**
    * Lets go of the sessions (each holds its chat's whole history) that nobody has watched or used for half an hour and
-   * that are the same when built again from the saved chat. The next open reads the chat, as after a start.
+   * that are the same when built again from the saved chat and what they hand over (`carry`). The next open reads the chat.
    *
    * @param now - The clock (tests).
    * @returns The ids let go.
@@ -1494,6 +1499,9 @@ export class ConversationManager {
       if (this.opening.has(id) || this.goals.has(id) || this.outside.has(id) || this.saveTimers.has(id) || this.saving.has(id)) continue;
       if (this.helpers.runs.list(id).some((r) => r.state !== "done" && r.state !== "failed" && r.state !== "stopped")) continue;
       if (this.deps.background?.list?.(id).some((c) => c.state === "running")) continue;
+      // Asked by name (before chat files are copied over): a chat with Undo or answers to lose stays held, as before.
+      if (only && session.hasCarriedAnswers) continue;
+      this.carried.set(id, session.carry());
       this.sessions.delete(id);
       void this.hosted.release(id).catch((e) => console.warn(`[session-host] ${id}: ${(e as Error).message}`));
       // Built again with the session's tools, which they hold.
@@ -2728,6 +2736,7 @@ export class ConversationManager {
     const c = this.deps.library.summary(id);
     this.sessions.get(id)?.stop();
     this.sessions.delete(id);
+    this.carried.delete(id);
     await this.hosted.release(id, true);
     this.goals.delete(id);
     this.touchedAt.delete(id);
