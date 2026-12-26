@@ -1173,7 +1173,7 @@ The TLS set was the only approval the port really needed.
 | K62 | 3 | TLS for downloads | part built: llama-bench, llama-fit-params, the model scan and calibrate runs; `POST /api/models/suggest` (`port/engine_models.rs`: the scoring of `GET /api/models/suggest`, pure, no model loaded; the app sends hardware numbers, files and the "Start here" list, and answers itself on anything but 200; tests: unit + guard). Left: `/api/models/fit`, `calibrate`, `benchmark`, `harness`, `load-settings`, `setup/*`, `picks`, `recommended` stay in TypeScript (they start llama programs or write settings: need a fake-program replay test first); no HTTP-replay identity test of the suggest route against the TypeScript yet |
 | K63 | 3.5 | TLS | part built: rpc-server runs in kesherd; the routes stay |
 | K64 | 5 | - | moved: engine finding, headless runs, kept play-test list (`port/unreal_graph.rs`); checked 26.12: every other route (blueprints, graph, graph/check, edit, apply, vars, translate, widget*) reads the app's kept graphs or queue or asks the editor link, so it stays for D5 |
-| K65 | 3 | - | part built: headless play tests; left: the editor link (D5) |
+| K65 | 3 | - | part built: headless play tests; moved: the Functional Test stub (`GET /api/unreal/play-tests/stub`, port/unreal_tests.rs); stays: run, test, list, keep, translate, Verse, the editor link (D5) |
 | K66 | 5 | - | programs and install jobs (D5) |
 | K67 | 4.5 | - | running games (D5) |
 | K68 | 3 | - | build jobs (D5) |
@@ -1752,6 +1752,7 @@ Behind `kesherd.enabled`; on anything but an answer the app does the work itself
   the app's saved copy, its queue and `connected`; `blueprints` and `graph` read the kept list and the editor; `edit`,
   `translate`, `widget/edit` call a model; `apply`, `vars`, `widget/apply` write through the bridge. No route is left
   that kesherd could answer alone with the same body, so none was ported. Not moved: play-test stub (needs `functionalTestStub`) and save (writes).
+- **Play test stub** (`GET /api/unreal/play-tests/stub?project=&name=&kind=`, `port/unreal_tests.rs`): the app asks after finding the project; kesherd reads the kept test and answers `{text}`, and declines (the app answers) for a missing, odd or non-ASCII test. Stays in the app: play-test run, live state and stop, the list (it reports the editor link), Keep (checkpoint and write), Test, translate and Verse (a model).
 - **Still in the app:** godot_new_project and godot_capture (they write files the request would have to name), Unity's
   warm batch editor and Play Mode test (a program that stays running), Unreal Python, builds and packaging.
 
