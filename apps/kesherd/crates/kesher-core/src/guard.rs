@@ -120,6 +120,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("POST", "/api/checkpoints", &[Body("dir")]),
     ("POST", "/api/ideas", &[Body("dir")]),
     ("POST", "/api/skills", &[Body("roots.*")]),
+    // The scoring of the model suggestion: names, sizes and numbers the app sends; nothing is opened.
+    ("POST", "/api/models/suggest", &[]),
     ("POST", "/api/pc-health/sizes", &[Body("dirs.*.path")]),
     ("POST", "/api/storage/clean/sizes", &[Body("dirs.*.path")]),
     // Only compared with what a kept scan saved.
