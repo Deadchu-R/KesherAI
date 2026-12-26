@@ -1761,8 +1761,8 @@
    "titleEn": "An action already answered in English: a done line with a green side stripe, \"type into the search box · shop.example.com · allowed · edited first\"",
    "route": "#/c/en2",
    "height": {
-    "desktop": 1000,
-    "phone": 1500
+    "desktop": 800,
+    "phone": 900
    },
    "mocks": [
     {
