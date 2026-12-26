@@ -1148,7 +1148,7 @@ The TLS set was the only approval the port really needed.
 | K73 | 2 | - | processor and light switches moved (D3); the MoE measuring run already runs as the `bench` program (`engine_proc.rs`, identity test with a fake llama-bench, unix only). Left in the app on purpose: pool unload, Hebrew check, CPU bench (live models) |
 | K74 | 1 | - | list and transfer built ("The download list"); left: ranged Repair, a check on Windows |
 | K75 | 4 | - | built: `GET /api/figma` and the parts engine's split ("The part split run"); left in the app: the installables' live state, package and engine installs (downloads and pip), the parts switch, updating in parts |
-| K76 | 3 | - | built: the chip's live read (`/api/comfy/live`, port/comfy.rs); left: status and settings (the app's state) and jobs (D5) |
+| K76 | 3 | - | built: the chip's live read (`/api/comfy/live`, port/comfy.rs); left: status and settings (the app's state) and jobs (D5). Looked at again 26.12, nothing more moves (see the stage C note) |
 | K77 | 2.5 | - (cloud STT and Kokoro stay TS) | part built: the voice runs; and (`port/speech.rs`) the refusals that need only the request and `config.json`: `POST /api/speech/tts` (no text; the Hebrew voice when another is chosen, 409 `off`), `PUT /api/speech/tts/hebrew` (400 unknown, 409 Zonos), `POST /api/speech/transcribe` (under 1000 bytes), `POST /api/voice/:id/turn` and `/summary` (nothing said), `POST /api/translate` (blank, too long); everything else is declined, no program starts; each route is in `guard::RULES` (no path named). Left: the app's side (each route asking `askKesherdRoute`; not wired yet, so the app answers all of it), the status reads (`/api/speech/stt`, `/tts/hebrew`, `/api/translate`, `/api/voice/:id/status`; live state of whisper, the worker, the translator), the Hebrew voice's `speak` through `hebrew_tts::ask_worker` and the whisper run (voice programs, D5), voice clone (`/api/voice-clone…`; the cloner's state) and the translation download |
 | K78 | 2.5 | - | built: the prep (`media-prep`), the export render (`media-export`), the card encoders' test (`encoder-test`) and one encoder's benchmark (`encoder-bench`) run in kesherd (`media_export.rs`, `kesherd-media-export.ts`); vision is live state and stays in the app. Unix fake-FFmpeg tests not yet run on Windows |
 | K79 | 2 | image codecs | part built: the web picture's fetch; editing needs codecs, background removal a program |
@@ -1341,7 +1341,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K73 | speculative decoding, CPU pool and light profile routes (part built) | S | 3 | Claude | port/moe_tune.rs | routes/moe-tune.ts, routes/cpu-pool.ts, routes/light-profile.ts, routes/cpu-temp.ts; moe-bench.ts, hebrew-check.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K74 | download list, queue and file routes (the HTTPS transfer stays in TypeScript) | M | 5 | Claude | port/downloads.rs | routes/downloads.ts, routes/hf-token.ts | HTTP replay: status, body, files; token never in an answer | K30 |
 | K75 | installables and parts routes | M | 4 | Claude | port/installables.rs | routes/installables.ts, routes/parts.ts, routes/parts-update.ts, routes/part-seg.ts; dep-install.ts | HTTP replay with a fake program: argv, env, stdin, answer; downloads stay in TypeScript | K30 |
-| K76 | ComfyUI routes (part built) | S | 3 | Claude | port/comfy.rs | routes/comfy.ts, routes/comfy-ui.ts; comfy-live.ts, comfy-smoke.ts | HTTP replay: status and body against a fake ComfyUI | K30, K35 |
+| K76 | ComfyUI routes (part built; rest stays in the app, 26.12) | S | 3 | Claude | port/comfy.rs | routes/comfy.ts, routes/comfy-ui.ts; comfy-live.ts, comfy-smoke.ts | HTTP replay: status and body against a fake ComfyUI | K30, K35 |
 | K77 | speech, voice, voice clone and translate routes | S | 3 | Claude | port/speech.rs | routes/speech.ts, routes/voice.ts, routes/voice-clone.ts, routes/translate.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K78 | media preparation and vision routes | M | 4 | Claude | port/media_prep.rs | routes/media-prep.ts, routes/vision.ts; encoder-bench.ts, media-export.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K79 | image edit, background removal and web image routes (image library) (waits for a crate) | S | 2 | GhostCLI/Codex | port/image_edit.rs | routes/image-edit.ts, routes/bg-remove.ts, routes/web-image.ts | HTTP replay: status and body, same pixels | K30 |
@@ -1679,7 +1679,15 @@ the same arguments as the app (`media-export.ts`, `video-encoder.ts`, the bench 
 - K67 (games): the routes take project folders outside kesherd's data folder, and drive live editor links.
 - K71 (conversion, C# server): project folders too; the C# server is a live relay held by the app.
 - K76 (ComfyUI): the routes answer from the running ComfyUI and its install job, which the app owns. Moving them
-  means moving its supervision first, or two owners.
+  means moving its supervision first, or two owners. Only `/api/comfy/live` moved (port/comfy.rs).
+  Looked at again (26.12), what stays and why: `GET /api/comfy` and the install, start and stop posts answer from
+  `s.comfy.status()` and the job, which the app owns. `PUT /api/comfy` has three refusals that need only the request
+  and config: 403 (a folder or port from a non-local request; kesherd cannot tell who the caller is), 400 (no `main.py`
+  in the folder) and 400 (port outside 1024-65535). The port carries a 200 only (`ask()` in `kesherd-port.ts`; any
+  other status means the app answers), so a refusal cannot keep its status and body from kesherd. A 200 for a refusal
+  would differ from the TypeScript, so those stay in `routes/comfy.ts`; the success path writes the app's config. The
+  `comfy-ui.ts` routes (session, flows) read the running ComfyUI's session and flows, `comfy-smoke.ts` starts it.
+  If the port ever carries refusal statuses, the port check is the one to move first (pure: integer, 1024-65535).
 - K42 (updates): the update check needs TLS, and the update's verification stays with the app.
 ## The C# language server (K71, part; D5 stage C, 24.12)
 With `kesherd.enabled`, csharp-ls of the script editor runs in kesherd (`lsp.rs`, `/v1/lsp/open`, `send`, `messages`,
