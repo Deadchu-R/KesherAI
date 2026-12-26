@@ -1,13 +1,14 @@
 //! K44, the rules of shared projects and chats (collab-locks.ts, collab-lock-store.ts, shared-chat.ts), as a library.
-//! The locks, rooms and reply counts are live state of the app, so the routes stay in TypeScript until the live owner
-//! moves; nothing here is asked for yet. The clock is an argument of every call.
-#![allow(dead_code)] // the app does not call it yet
+//! The lock book is kept in its file and written by `scene_locks.rs`. Rooms and reply counts are live state of the
+//! app, so those routes stay in TypeScript. The clock is an argument of every call.
+#![allow(dead_code)] // the lock book is used (scene_locks.rs); the reply rules are not yet
 
 use std::fs;
 use std::path::Path;
 
 use crate::agent::tools_write::sha256;
 use crate::agent_rules::js_space;
+use crate::chat_search::is_letter;
 use crate::games::unreal_bridge::iso;
 use crate::json::{Value, Wire};
 use crate::sessions_usage::iso_ms;
@@ -81,10 +82,9 @@ pub(super) fn lock_key_problem(key: &str) -> Option<&'static str> {
     path_problem(path)
 }
 
-/// Letters and digits (not the combining marks of Hebrew or Latin), space, `.`, `_`, `-`.
+/// `[\p{L}\p{N} ._-]`.
 pub(super) fn label_char(c: char) -> bool {
-    let mark = matches!(c, '\u{300}'..='\u{36f}' | '\u{591}'..='\u{5c7}');
-    (c.is_alphanumeric() && !mark) || " ._-".contains(c)
+    is_letter(c) || " ._-".contains(c)
 }
 
 fn plain_label(owner: &str) -> bool {
@@ -104,17 +104,33 @@ pub(super) struct Lock {
     pub owner: String,
     pub taken_at: f64,
     pub expires_at: f64,
+    /// Who holds it (a device id), when that is not the label.
+    pub holder: Option<String>,
 }
 
 impl Lock {
+    /// Who the lock belongs to.
+    fn holder(&self) -> &str {
+        self.holder.as_deref().unwrap_or(&self.owner)
+    }
+
     pub(super) fn value(&self) -> Value {
-        obj(vec![
+        let mut value = obj(vec![
             ("key", s(&self.key)),
             ("owner", s(&self.owner)),
             ("color", Value::number(owner_color(&self.owner).into())),
             ("takenAt", Value::number(self.taken_at)),
             ("expiresAt", Value::number(self.expires_at)),
-        ])
+        ]);
+        if let (Value::Obj(members), Some(holder)) = (&mut value, &self.holder) {
+            members.push(("holder".to_string(), s(holder)));
+        }
+        value
+    }
+
+    /// The lock as everyone sees it: without the holder's id.
+    pub(super) fn shown(&self) -> Value {
+        Lock { holder: None, ..self.clone() }.value()
     }
 }
 
@@ -143,14 +159,14 @@ impl LockBook {
     }
 
     /// Takes or renews a lock; `takeover` is the project owner's.
-    pub(super) fn take(&mut self, key: &str, owner: &str, ttl_ms: Option<f64>, takeover: bool, now: f64) -> Take {
+    pub(super) fn take(&mut self, key: &str, owner: &str, holder: &str, ttl_ms: Option<f64>, takeover: bool, now: f64) -> Take {
         if let Some(problem) = lock_key_problem(key).or_else(|| (!plain_label(owner)).then_some("the owner is not a plain label")) {
             return Take::Invalid(problem);
         }
         self.sweep(now);
         let at = self.at(key);
         let held = at.map(|i| &self.locks[i]);
-        if let Some(h) = held.filter(|h| h.owner != owner && !takeover) {
+        if let Some(h) = held.filter(|h| h.holder() != holder && !takeover) {
             return Take::Taken { held_by: h.owner.clone(), expires_at: h.expires_at };
         }
         if held.is_none() && self.locks.len() >= MAX_LOCKS {
@@ -158,8 +174,8 @@ impl LockBook {
         }
         let ttl = ttl_ms.unwrap_or(TTL_MS);
         let ttl = if ttl.is_finite() { ttl.floor() } else { TTL_MS };
-        let kept = held.filter(|h| h.owner == owner).map(|h| h.taken_at);
-        let lock = Lock { key: key.to_string(), owner: owner.to_string(), taken_at: kept.unwrap_or(now), expires_at: now + ttl.clamp(1000.0, MAX_TTL_MS) };
+        let kept = held.filter(|h| h.holder() == holder).map(|h| h.taken_at);
+        let lock = Lock { key: key.to_string(), owner: owner.to_string(), taken_at: kept.unwrap_or(now), expires_at: now + ttl.clamp(1000.0, MAX_TTL_MS), holder: (holder != owner).then(|| holder.to_string()) };
         match at {
             Some(i) => self.locks[i] = lock.clone(),
             None => self.locks.push(lock.clone()),
@@ -167,26 +183,26 @@ impl LockBook {
         Take::Ok { lock, renewed: kept.is_some() }
     }
 
-    /// Releases a lock of `owner`, or anyone's with `takeover`.
-    pub(super) fn release(&mut self, key: &str, owner: &str, takeover: bool, now: f64) -> bool {
+    /// Releases a lock of `holder`, or anyone's with `takeover`.
+    pub(super) fn release(&mut self, key: &str, holder: &str, takeover: bool, now: f64) -> bool {
         self.sweep(now);
-        let Some(i) = self.at(key).filter(|&i| takeover || self.locks[i].owner == owner) else { return false };
+        let Some(i) = self.at(key).filter(|&i| takeover || self.locks[i].holder() == holder) else { return false };
         self.locks.remove(i);
         true
     }
 
-    /// Drops every lock of one owner and returns their keys.
-    pub(super) fn release_all(&mut self, owner: &str) -> Vec<String> {
-        let keys: Vec<String> = self.locks.iter().filter(|l| l.owner == owner).map(|l| l.key.clone()).collect();
-        self.locks.retain(|l| l.owner != owner);
+    /// Drops every lock of one holder and returns their keys.
+    pub(super) fn release_all(&mut self, holder: &str) -> Vec<String> {
+        let keys: Vec<String> = self.locks.iter().filter(|l| l.holder() == holder).map(|l| l.key.clone()).collect();
+        self.locks.retain(|l| l.holder() != holder);
         keys
     }
 
     /// Who keeps `owner` from writing to `key`: the holder of the object's or the scene's lock.
-    pub(super) fn held_by_another(&mut self, key: &str, owner: &str, now: f64) -> Option<String> {
+    pub(super) fn held_by_another(&mut self, key: &str, holder: &str, now: f64) -> Option<String> {
         self.sweep(now);
         let scene = key.split('#').next().unwrap_or(key);
-        [key, scene].iter().find_map(|k| self.at(k).map(|i| &self.locks[i]).filter(|l| l.owner != owner).map(|l| l.owner.clone()))
+        [key, scene].iter().find_map(|k| self.at(k).map(|i| &self.locks[i]).filter(|l| l.holder() != holder).map(|l| l.owner.clone()))
     }
 
     /// Every live lock, oldest first. Locks of one moment are in code point order (the app uses the locale's).
@@ -212,7 +228,8 @@ impl LockBook {
             if lock_key_problem(key).is_some() || !plain_label(owner) || expires_at <= now || expires_at - now > MAX_TTL_MS {
                 continue;
             }
-            let lock = Lock { key: key.to_string(), owner: owner.to_string(), taken_at, expires_at };
+            let holder = text("holder").filter(|h| *h != owner && units(h) <= 100).map(str::to_string);
+            let lock = Lock { key: key.to_string(), owner: owner.to_string(), taken_at, expires_at, holder };
             match self.at(key) {
                 Some(i) => self.locks[i] = lock,
                 None => self.locks.push(lock),
@@ -231,9 +248,14 @@ pub(super) struct LockStore {
 impl LockStore {
     /// Reads the file; a missing or damaged one means no locks.
     pub(super) fn load(file: &Path, now: f64) -> Self {
-        let mut store = Self::default();
         let data = fs::read_to_string(file).ok().and_then(|t| Value::parse(&t));
-        if let Some(Value::Obj(projects)) = data.as_ref().and_then(|d| d.get("projects")) {
+        Self::from_value(data.as_ref(), now)
+    }
+
+    /// The books of the file's JSON; anything else means no locks.
+    pub(super) fn from_value(data: Option<&Value>, now: f64) -> Self {
+        let mut store = Self::default();
+        if let Some(Value::Obj(projects)) = data.and_then(|d| d.get("projects")) {
             for (id, snapshot) in projects.iter().take(200) {
                 let mut book = LockBook::default();
                 if book.restore(snapshot, now) > 0 {
@@ -250,6 +272,11 @@ impl LockStore {
             self.books.len() - 1
         });
         &mut self.books[at].1
+    }
+
+    /// Drops every lock of one holder in every project, and says how many.
+    pub(super) fn release_all(&mut self, holder: &str) -> usize {
+        self.books.iter_mut().map(|(_, book)| book.release_all(holder).len()).sum()
     }
 
     /// The file's text: live locks only.
@@ -479,7 +506,7 @@ mod tests {
                     let now = step.get("now").and_then(Value::as_f64).expect("now");
                     let takeover = step.get("override") == Some(&Value::Bool(true));
                     match t("op") {
-                        "take" => match book.take(t("key"), t("owner"), step.get("ttl").and_then(Value::as_f64), takeover, now) {
+                        "take" => match book.take(t("key"), t("owner"), t("owner"), step.get("ttl").and_then(Value::as_f64), takeover, now) {
                             Take::Ok { lock, renewed } => obj(vec![("ok", Value::Bool(true)), ("lock", lock.value()), ("renewed", Value::Bool(renewed))]),
                             Take::Taken { held_by, expires_at } => obj(vec![("ok", Value::Bool(false)), ("reason", s("taken")), ("heldBy", s(held_by)), ("expiresAt", Value::number(expires_at))]),
                             Take::Invalid(problem) => obj(vec![("ok", Value::Bool(false)), ("reason", s("invalid")), ("problem", s(problem))]),
@@ -516,6 +543,13 @@ mod tests {
     }
 
     #[test]
+    fn a_label_is_letters_and_numbers_only() {
+        // Also marks that std counts as alphabetic, which `\p{L}` and `\p{N}` do not hold.
+        assert!(['a', 'ש', '7', 'Ⅻ', ' ', '.', '_', '-'].into_iter().all(label_char));
+        assert!(!['\u{93e}', '\u{345}', '\u{5b4}', '@', '/', '\u{24b6}'].into_iter().any(label_char));
+    }
+
+    #[test]
     fn the_rules_are_those_of_the_typescript() {
         let mut count = 0;
         for (function, input, out, line) in super::super::golden(include_str!("../../tests/fixtures/collab.jsonl")) {
@@ -530,7 +564,7 @@ mod tests {
     fn the_store_keeps_live_locks() {
         let file = std::env::temp_dir().join(format!("kesherd-locks-{}.json", std::process::id()));
         let mut store = LockStore::default();
-        store.book("p").take("a.tscn", "Dana", None, false, 1000.0);
+        store.book("p").take("a.tscn", "Dana", "Dana", None, false, 1000.0);
         store.book("empty");
         fs::write(&file, store.text(1000.0)).expect("a file");
         let mut read = LockStore::load(&file, 2000.0);

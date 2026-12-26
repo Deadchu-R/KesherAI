@@ -238,6 +238,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/pc/gpu-list", &[]),
     ("GET", "/api/pc/gpu-counters", &[]),
     ("GET", "/api/shares", &[]),
+    ("POST", "/store/locks", &[]),
     ("GET", "/api/conversations/:id/share", &[]),
     ("GET", "/store/file/:name", &[]),
     ("POST", "/store/file/:name", &[]),
