@@ -123,6 +123,15 @@ impl State {
         self.members.iter().find(|(k, _)| k == key).map(|(_, v)| v)
     }
 
+    /// Sets a member to `null`, which [`Self::set`] takes as a removal.
+    pub(super) fn set_null(&mut self, key: &str) {
+        match self.members.iter_mut().find(|(k, _)| k == key) {
+            Some((_, value)) => *value = Value::Null,
+            None => self.members.push((key.to_string(), Value::Null)),
+        }
+        self.touch_file();
+    }
+
     /// Sets a member, or takes it off with `Null`.
     pub(super) fn set(&mut self, key: &str, value: Value) {
         let at = self.members.iter().position(|(k, _)| k == key);

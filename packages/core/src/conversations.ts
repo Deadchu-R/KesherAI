@@ -1100,6 +1100,8 @@ export class ConversationManager {
       session?.setUnattended(false);
       return this.deps.library.saveConversation(base);
     }
+    // A held chat's events are the host's to change only by adding: given back first, so the log really goes.
+    if (patch.logDeletedAt !== undefined) await this.hosted.release(id);
     // Clear the live log too so a later session save cannot restore archived steps.
     if (patch.logDeletedAt !== undefined) base.events.length = 0;
     return this.deps.library.saveConversation({ ...base, run: { ...run, ...patch } });
@@ -1439,6 +1441,8 @@ export class ConversationManager {
   private hostedActions(id: string, session: AgentSession): Omit<HostedActions, "saved" | "saveFailed"> {
     return {
       run: async (run) => {
+        // The app is closing: nothing new starts.
+        if (this.closing) return;
         if (run.again) return this.answerAgain(id);
         // A new worktree's setup finishes before the model starts working in it.
         await this.setups.get(id)?.done;
@@ -1473,9 +1477,10 @@ export class ConversationManager {
    * @param now - The clock (tests).
    * @returns The ids let go.
    */
-  releaseIdle(now = Date.now()): string[] {
+  releaseIdle(now = Date.now(), only?: ReadonlySet<string>): string[] {
     const gone: string[] = [];
     for (const [id, session] of this.sessions) {
+      if (only && !only.has(id)) continue;
       const use = this.inUse.get(session);
       if (!use || now - use.at < IDLE_SESSION_MS || !session.releasable || session.listenerCount("event") > use.listeners) continue;
       if (this.opening.has(id) || this.goals.has(id) || this.outside.has(id) || this.saveTimers.has(id) || this.saving.has(id)) continue;
@@ -1488,6 +1493,25 @@ export class ConversationManager {
       gone.push(id);
     }
     return gone;
+  }
+
+  /**
+   * Gives back the hosted chats nobody watches or uses, before the app copies chat files from the sync folder: a held
+   * chat is left out of an import.
+   */
+  async releaseHostedIdle(): Promise<void> {
+    const ids = this.releaseIdle(Infinity, new Set(this.hosted.ids()));
+    await Promise.all(ids.map((id) => this.hosted.release(id).catch((e: Error) => console.warn(`[session-host] ${id}: ${e.message}`))));
+  }
+
+  /**
+   * kesherd is being turned off: every hosted chat is given back before it stops, and the app writes them from here on.
+   * None is given to it again until the app starts anew.
+   */
+  async endHosting(): Promise<void> {
+    const ids = this.hosted.ids();
+    await this.hosted.end();
+    for (const id of ids) if (this.sessions.has(id)) this.scheduleSave(id);
   }
 
   /**
@@ -1645,7 +1669,9 @@ export class ConversationManager {
     await this.setups.get(id)?.done;
     const { session } = opened;
     if (this.hosted.has(id)) {
-      // The host holds the queue: it asks for the run, now or when it is free (`hostedActions`).
+      // The host holds the queue: it asks for the run, now or when it is free (`hostedActions`). A run the app started
+      // itself is told first, or the host would take the chat for free.
+      void this.hosted.flush(id);
       const { web, voice, voiceCut, steer, ...options } = opts;
       const body = { text, ...(web ? { web } : {}), ...(voice ? { voice } : {}), ...(voiceCut ? { voiceCut } : {}), ...(steer && session.canSteer && !opts.guest && opts.bigFor === undefined ? { steer } : {}) };
       const answer = await this.hosted.command(id, { cmd: "send", body, options });
@@ -2759,7 +2785,8 @@ export class ConversationManager {
    * @param id - Conversation id.
    */
   private async writeSession(id: string): Promise<void> {
-    if (this.hosted.has(id)) return this.hosted.flush(id);
+    // A hosted chat's events and messages go as they are added; this sends the rest (its model, mode, goal) as a `set`.
+    if (this.hosted.has(id)) await this.hosted.flush(id);
     const chat = this.liveChat(id);
     if (chat) await this.deps.library.saveConversation(chat);
   }
@@ -2768,7 +2795,7 @@ export class ConversationManager {
   private liveChat(id: string): Conversation | undefined {
     const session = this.sessions.get(id);
     const conversation = this.deps.library.summary(id);
-    if (!session || !conversation || this.hosted.has(id)) return undefined;
+    if (!session || !conversation) return undefined;
     return this.goals.mark({
       ...conversation,
       modelId: session.modelId,
@@ -2779,13 +2806,16 @@ export class ConversationManager {
     });
   }
 
-  /** An open chat as its readers see it: the pushed copy of a hosted chat, else its session. */
+  /**
+   * An open chat as its readers see it. A hosted chat's session has everything its pushed copy has, and has it first: a
+   * card reaches the readers (and the phone's notice) at once, not when the host has confirmed it.
+   */
   private live(id: string): LiveView | undefined {
-    return this.hosted.view(id) ?? this.sessions.get(id);
+    return this.sessions.get(id) ?? this.hosted.view(id);
   }
 
   private *liveViews(): Iterable<[string, LiveView]> {
-    for (const [id, session] of this.sessions) yield [id, this.hosted.view(id) ?? session];
+    for (const [id, session] of this.sessions) yield [id, session];
   }
 
   /**
@@ -3060,7 +3090,7 @@ export class ConversationManager {
         break;
       }
     }
-    // The host writes what it holds and drops it.
+    // The host writes what it holds and drops it. One that does not confirm it is put aside.
     await Promise.all(this.hosted.ids().map((id) => this.hosted.release(id).catch((e) => console.warn(`[session-host] ${id}: ${(e as Error).message}`))));
     // Outside agents' CLIs (Antigravity) end with KesherAI; their session ids are saved above.
     for (const a of this.outside.values()) a.close();

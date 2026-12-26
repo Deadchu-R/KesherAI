@@ -45,6 +45,11 @@ export class HostedChat implements LiveView {
     this.since = now();
   }
 
+  /** The highest item number applied: the host may forget everything up to it. */
+  get seen(): number {
+    return this.applied;
+  }
+
   /** Whether an item is missing before one that came (a command's answer and `next` can arrive out of order). */
   get gap(): boolean {
     return this.early.size > 0;

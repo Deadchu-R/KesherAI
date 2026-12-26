@@ -547,7 +547,12 @@ export const KesherConfigSchema = z.object({
    * `url` must be a loopback address (unset: KESHERD_URL, else http://127.0.0.1:7429); the token is only read from the
    * KESHERD_TOKEN environment variable.
    */
-  kesherd: z.object({ enabled: z.boolean().default(false), url: z.string().max(200).optional() }).prefault({}),
+  kesherd: z.object({
+    enabled: z.boolean().default(false),
+    url: z.string().max(200).optional(),
+    /** Open chats are owned by kesherd's SessionHost (session-host-switch.ts); read once, when the app starts. */
+    sessions: z.boolean().default(false),
+  }).prefault({}),
   /** CivitAI: the user's own key, for LoRAs that need one to download (Images → Find LoRAs); never sent to a page. */
   civitai: z.object({ token: z.string().max(200).optional() }).prefault({}),
   /** Figma: the user's personal access token (Settings → Appearance → Figma); never sent to a page. */

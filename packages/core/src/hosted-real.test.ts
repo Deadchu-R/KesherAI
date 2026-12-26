@@ -1,0 +1,218 @@
+/**
+ * The switch against a built kesherd: KESHERD_BIN=<path to the program> (skipped without it). The same scenario with
+ * `kesherd.sessions` off and on leaves the same chat, and with it on kesherd is the file's one writer.
+ */
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test, type TestContext } from "node:test";
+import { gunzipSync } from "node:zlib";
+import type { ProviderFactory } from "@kesher/providers";
+import type { AgentMessage, Conversation } from "@kesher/shared";
+import { createKesherServer } from "./server.js";
+import { rmRetry } from "./test-util.js";
+import { kesherdData } from "./test-utils.js";
+
+process.env.KESHER_CHECKPOINTS_MIN_FREE_GB = "0";
+
+const skip = !process.env.KESHERD_BIN;
+const TOKEN = "test-token-0123456789";
+
+const factory: ProviderFactory = {
+  type: "scripted",
+  displayName: "Scripted",
+  categories: ["chat"],
+  create: (config) => ({
+    id: config.id,
+    name: "Scripted",
+    location: "local",
+    capabilities: { chat: true, tools: true },
+    checkHealth: async () => true,
+    listModels: async () => [{ id: `${config.id}/m`, providerId: config.id, providerModelId: "m", name: "m", category: "chat", location: "local" }],
+    chatWithTools: async (req, _signal, onText) => {
+      const last = req.messages.at(-1) as AgentMessage;
+      if (last.role === "user" && /write\s*$/.test(last.content) && req.tools.some((t) => t.name === "write_file")) {
+        return { text: "I'll write the file.", toolCalls: [{ id: "w1", name: "write_file", arguments: { path: "out.txt", content: "x" } }] };
+      }
+      const text = `answer ${/zulu\s*$/.test(last.content) ? "zulu" : "kilo"} שלום 😀`;
+      onText?.(text);
+      return { text, toolCalls: [] };
+    },
+  }),
+};
+
+async function until(check: () => Promise<boolean> | boolean, what: string): Promise<void> {
+  const end = Date.now() + 20_000;
+  while (!(await check())) {
+    assert.ok(Date.now() < end, `timed out: ${what}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
+async function freePort(): Promise<number> {
+  return new Promise((resolve) => {
+    const s = createServer().listen(0, "127.0.0.1", () => {
+      const { port } = s.address() as { port: number };
+      s.close(() => resolve(port));
+    });
+  });
+}
+
+/** A kesherd for this data folder; `restart` kills it and starts another at the same address. */
+async function kesherd(dataDir: string) {
+  const port = await freePort();
+  const env = { ...process.env, KESHERD_TOKEN: TOKEN, ...(await kesherdData(dataDir)) };
+  const url = `http://127.0.0.1:${port}`;
+  let child: ReturnType<typeof spawn> | undefined;
+  const stop = async () => {
+    const c = child;
+    child = undefined;
+    if (!c || c.exitCode !== null) return;
+    const gone = new Promise((done) => c.once("exit", done));
+    c.kill("SIGKILL");
+    await gone;
+  };
+  const start = async () => {
+    child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env, stdio: "ignore" });
+    await until(() => fetch(`${url}/v1/health`, { headers: { authorization: `Bearer ${TOKEN}` } }).then((r) => r.ok, () => false), "kesherd to start");
+  };
+  await start();
+  return { link: { target: async () => ({ url, token: TOKEN }), stop: () => undefined }, stop, restart: async () => (await stop(), start()) };
+}
+
+/** A server with the settings as given, on a data folder of its own, with a real kesherd. */
+async function app(t: TestContext, sessions: boolean) {
+  const dataDir = await mkdtemp(join(tmpdir(), "kesher-switch-"));
+  await writeFile(join(dataDir, "config.json"), JSON.stringify({ kesherd: { enabled: true, sessions } }));
+  const host = await kesherd(dataDir);
+  const calls: string[] = [];
+  /** Answers to lose, once each: the command's name, or `next` for the first one with items. */
+  const lose = new Set<string>();
+  const real = globalThis.fetch;
+  globalThis.fetch = async (input, init) => {
+    const path = String(input);
+    if (!path.includes("/v1/sessions")) return real(input, init);
+    calls.push(`${init?.method ?? "GET"} ${new URL(path).pathname}`);
+    const answer = await real(input, init);
+    const cmd = path.endsWith("/command") ? String((JSON.parse(String(init?.body)) as { cmd: string }).cmd) : "";
+    if (cmd && lose.delete(cmd)) throw new TypeError("the answer was lost");
+    if (path.endsWith("/next") && lose.has("next") && ((await answer.clone().json()) as { items?: unknown[] }).items?.length) {
+      lose.delete("next");
+      throw new TypeError("the answer was lost");
+    }
+    return answer;
+  };
+  const start = async () => {
+    const server = await createKesherServer({ dataDir, autodetect: false, pluginRoots: [], kesherd: host.link });
+    server.services.registry.registerFactory(factory);
+    // Added by each start: the factory is not there when the settings are read.
+    await server.app.inject({ method: "POST", url: "/api/providers", payload: { id: "fake", type: "scripted" } });
+    return server;
+  };
+  let server = await start();
+  await server.app.inject({ method: "PUT", url: "/api/settings", payload: { activeModels: { chat: "fake/m" } } });
+  t.after(async () => {
+    globalThis.fetch = real;
+    // The server first: it writes what is left through kesherd.
+    await server.close();
+    await host.stop();
+    await rmRetry(dataDir);
+  });
+  const create = async (body: Record<string, unknown> = { kind: "chat" }) => ((await server.app.inject({ method: "POST", url: "/api/conversations", payload: body })).json() as { id: string }).id;
+  const file = async (id: string) => {
+    const bytes = await readFile(join(dataDir, "library", "conversations", `${id}.json`));
+    return JSON.parse((bytes[0] === 0x1f ? gunzipSync(bytes) : bytes).toString("utf8")) as Conversation;
+  };
+  return { dataDir, host, calls, lose, create, file, get server() { return server; }, restartApp: async () => (await server.close(), (server = await start())) };
+}
+
+/** The file without what differs from run to run. */
+function bare(c: Conversation): unknown {
+  const { id: _id, createdAt: _c, updatedAt: _u, events, ...rest } = c;
+  return { ...rest, events: events.filter((e) => e.type !== "status").map(({ seq: _s, at: _a, ...e }) => JSON.parse(JSON.stringify(e, (k, v: unknown) => (/At$|^ms$|Ms$|^at$/.test(k) ? undefined : v))) as unknown) };
+}
+
+const answers = (c: Conversation) => c.events.filter((e) => e.type === "assistant").map((e) => e.text);
+
+async function talk(a: Awaited<ReturnType<typeof app>>, id: string): Promise<Conversation> {
+  const { conversations } = a.server.services;
+  await conversations.send(id, "kilo");
+  await conversations.send(id, "zulu");
+  await until(async () => answers(await a.file(id)).length === 2 && !conversations.activity()[id], "both answers in the file");
+  return a.file(id);
+}
+
+test("the switch leaves the same chat as the app alone", { skip }, async (t) => {
+  const off = await app(t, false);
+  const alone = await talk(off, await off.create());
+  assert.deepEqual(off.calls, [], "off: the sessions are never asked for");
+  const on = await app(t, true);
+  const id = await on.create();
+  const told: string[] = [];
+  on.server.services.library.onChange((c) => told.push(c.id));
+  // Lost answers: the command goes again under its id, and `next` gives the items again.
+  for (const name of ["send", "append", "done", "next"]) on.lose.add(name);
+  const hosted = await talk(on, id);
+  assert.ok(!on.lose.has("send") && !on.lose.has("append") && !on.lose.has("done"), "answers were lost");
+  assert.ok(on.calls.includes(`POST /v1/sessions/${id}/command`), "on: kesherd took the chat");
+  assert.ok(on.server.services.library.isHeld(id));
+  assert.deepEqual(bare(hosted), bare(alone));
+  assert.deepEqual(hosted.events.map((e) => e.seq), hosted.events.map((_e, i) => i + 1));
+  await until(() => told.includes(id), "Drive and the history are told of the host's writes");
+  // A member that is null in the chat stays a member.
+  const library = on.server.services.library;
+  await library.saveConversation({ ...(await library.getConversation(id))!, projectId: null, title: "renamed" });
+  await until(async () => (await on.file(id)).title === "renamed", "the new title");
+  assert.equal((await on.file(id)).projectId, null);
+});
+
+test("hosted: a card, a mode change, kesherd restarting and the app restarting lose nothing", { skip }, async (t) => {
+  const a = await app(t, true);
+  const id = await a.create({ kind: "code", workspace: await mkdtemp(join(tmpdir(), "kesher-ws-")) });
+  const { conversations } = a.server.services;
+  await conversations.send(id, "please write");
+  await until(() => conversations.pendingApprovals().length === 1, "the card");
+  const [card] = conversations.pendingApprovals();
+  assert.ok((await conversations.open(id))!.session.approve(card!.requestId, "deny"));
+  await until(async () => (await a.file(id)).events.some((e) => e.type === "approval_result") && !conversations.activity()[id], "the answer");
+  assert.equal((await a.server.app.inject({ method: "PATCH", url: `/api/conversations/${id}`, payload: { mode: "auto-edit" } })).statusCode, 200);
+  await until(async () => (await a.file(id)).mode === "auto-edit", "the mode");
+
+  await a.host.restart();
+  await conversations.send(id, "zulu");
+  await until(async () => answers(await a.file(id)).some((t) => t.includes("zulu")), "the answer after kesherd restarted");
+  const before = await a.file(id);
+  assert.deepEqual(before.events.map((e) => e.seq), before.events.map((_e, i) => i + 1));
+  assert.equal(before.events.filter((e) => e.type === "approval_result").length, 1);
+  assert.equal(before.events.filter((e) => e.type === "user").length, 2);
+
+  const server = await a.restartApp();
+  assert.deepEqual(bare(await a.file(id)), bare(before));
+  await server.services.conversations.send(id, "kilo");
+  await until(async () => answers(await a.file(id)).length === answers(before).length + 1, "the answer after the app restarted");
+});
+
+test("hosted: kesherd turned off gives the chats back, and another writer's file is never written over", { skip }, async (t) => {
+  const a = await app(t, true);
+  const id = await a.create();
+  await talk(a, id);
+  const { conversations, library } = a.server.services;
+  assert.equal((await a.server.app.inject({ method: "PUT", url: "/api/kesherd", payload: { enabled: false } })).statusCode, 200);
+  assert.equal(library.isHeld(id), false);
+  await conversations.send(id, "kilo");
+  await until(async () => answers(await a.file(id)).length === 3, "the app writes it now");
+
+  const b = await app(t, true);
+  const other = await b.create();
+  await talk(b, other);
+  // Someone else writes the file while kesherd holds the chat.
+  const path = join(b.dataDir, "library", "conversations", `${other}.json`);
+  const theirs = JSON.stringify({ ...(await b.file(other)), title: "theirs", updatedAt: "2030-01-01T00:00:00.000Z" });
+  await writeFile(path, theirs);
+  await b.server.services.conversations.send(other, "kilo");
+  await until(async () => answers(await b.file(other)).length === 3, "the run goes on over the newer file");
+  assert.equal((await b.file(other)).events.filter((e) => e.type === "user").length, 3);
+});

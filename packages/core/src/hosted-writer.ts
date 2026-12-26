@@ -6,7 +6,16 @@
 import type { AgentSession } from "@kesher/agent";
 import type { AgentEvent, AgentMessage } from "@kesher/shared";
 import type { HostedLink } from "./hosted-link.js";
-import type { HostedAnswer, HostedQueued, HostedRun, HostItem } from "./kesherd-session-host.js";
+import type { HostedAnswer, HostedQueued, HostedRun, HostItem, HostOpened } from "./kesherd-session-host.js";
+
+/** A message as it was sent: its parts too, since a session changes some in place. */
+type Sent = readonly [AgentMessage, unknown, unknown];
+
+const sentAs = (m: AgentMessage): Sent => [m, m.content, (m as { images?: unknown }).images];
+const same = (a: Sent, m: AgentMessage | undefined): boolean => !!m && a[0] === m && a[1] === m.content && a[2] === (m as { images?: unknown }).images;
+
+/** An event without what the host gives it, to find it in the host's record. */
+const bareKey = ({ seq: _seq, at: _at, ...e }: AgentEvent): string => JSON.stringify(e);
 
 /** What the writer needs of the chat's session. */
 export type HostedSession = Pick<AgentSession, "events" | "messages" | "busy" | "queued" | "queuePaused" | "queueChanged" | "canSteer" | "emit" | "on" | "off">;
@@ -26,7 +35,7 @@ export interface HostedActions {
 /** Sends one hosted chat's session to the host. */
 export class HostedWriter {
   private readonly known: WeakSet<AgentEvent>;
-  private sent: AgentMessage[];
+  private sent: Sent[];
   /** The host has a run of this chat under way. */
   private running: boolean;
   /** A `run` item is being prepared: the session is not busy yet. */
@@ -51,10 +60,11 @@ export class HostedWriter {
   ) {
     // The session was built from the copy: same items. What it added while being built (cards it expired) is sent.
     this.known = new WeakSet(link.chat.events);
-    this.sent = [...link.chat.messages];
+    this.sent = link.chat.messages.map(sentAs);
     this.running = false;
     session.on("event", this.changed);
     link.onItem((item) => this.act(item));
+    link.onReopen((opened) => this.resync(opened));
   }
 
   /**
@@ -104,16 +114,15 @@ export class HostedWriter {
     // The host adds `regenerated` itself before it asks to answer again.
     events = events.filter((e) => e.type !== "regenerated");
     let messages: AgentMessage[] = [];
-    if (this.sent.some((m, i) => session.messages[i] !== m)) {
-      // Compaction or "another answer" took messages away.
+    if (this.sent.some((m, i) => !same(m, session.messages[i]))) {
+      // Compaction or "another answer" took messages away, or one already sent was changed.
       const all = [...session.messages];
       link.chat.messages = all;
       this.ask({ cmd: "replace", messages: all });
     } else messages = session.messages.slice(this.sent.length);
-    this.sent = [...session.messages];
+    this.sent = session.messages.map(sentAs);
     if (!events.length && !messages.length) return;
     const bare = events.map(({ seq: _seq, at: _at, ...e }) => e);
-    // Not sent again without an answer: the host may have added it, and a second copy would be in the chat for good.
     void this.ask({ cmd: "append", events: bare, messages }).then((a) => {
       if (!a || a.status >= 400) return;
       const stamped = (a.body as { events?: AgentEvent[] } | undefined)?.events ?? [];
@@ -125,6 +134,27 @@ export class HostedWriter {
     });
   }
 
+  /** A host that opened the chat again has its file: what it had not written yet goes to it once more. */
+  private resync(opened: HostOpened): Promise<void> {
+    const { session } = this;
+    // The new host knows of no run and no queue: a run under way is told first, so what waited queues behind it.
+    if (this.running) this.ask({ cmd: "begin", steerable: session.canSteer });
+    const waiting = this.running || !session.queuePaused ? session.queued.filter((q) => !q.steer) : [];
+    for (const q of waiting) this.ask({ cmd: "send", body: { text: q.text }, prepared: q.text, ...(q.data ? { options: q.data } : {}) });
+    const have = new Map<string, number>();
+    for (const e of opened.record.events ?? []) have.set(bareKey(e), (have.get(bareKey(e)) ?? 0) + 1);
+    const lost = session.events.filter((e) => {
+      if (e.seq <= 0 || !this.known.has(e) || e.type === "regenerated") return false;
+      const n = have.get(bareKey(e)) ?? 0;
+      have.set(bareKey(e), n - 1);
+      return n <= 0;
+    });
+    for (const e of lost) this.known.delete(e);
+    if (JSON.stringify(opened.record.messages ?? []) !== JSON.stringify(session.messages)) this.sent = [sentAs({ role: "user", content: "" })];
+    this.append();
+    return this.last.then(() => undefined);
+  }
+
   private act(item: HostItem): void {
     const { session } = this;
     if (item.event) {
@@ -134,7 +164,7 @@ export class HostedWriter {
     }
     if (item.message) {
       (session.messages as AgentMessage[]).push(item.message);
-      this.sent.push(item.message);
+      this.sent.push(sentAs(item.message));
     }
     if (item.run) this.start(item.run);
     if (item.stop) {
@@ -152,7 +182,11 @@ export class HostedWriter {
     this.starting = true;
     void this.actions
       .run(run)
-      .catch((e: Error) => console.warn(`[session-host] ${this.link.id}: the run did not start: ${e.message}`))
+      .catch((e: Error) => {
+        console.warn(`[session-host] ${this.link.id}: the run did not start: ${e.message}`);
+        // The app started a run of its own just then: the message goes back to wait its turn.
+        if (this.session.busy && !run.again) void this.ask({ cmd: "send", body: { text: run.text }, prepared: run.text, ...(run.options ? { options: run.options } : {}) });
+      })
       .finally(() => {
         this.starting = false;
         void this.flush();

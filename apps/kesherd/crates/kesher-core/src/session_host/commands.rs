@@ -106,11 +106,16 @@ impl SessionHost {
             }
             "set" => {
                 let Some(Value::Obj(members)) = command.get("members") else { return error(400, "members is required") };
-                if members.iter().any(|(k, _)| KEPT.contains(&k.as_str())) {
+                let nulls = list(command, "nulls");
+                let nulls: Vec<&str> = nulls.iter().filter_map(Value::as_str).collect();
+                if members.iter().map(|(k, _)| k.as_str()).chain(nulls.iter().copied()).any(|k| KEPT.contains(&k)) {
                     return error(400, "a member kesherd keeps");
                 }
                 for (key, value) in members {
                     held.state_mut().set(key, value.clone());
+                }
+                for key in nulls {
+                    held.state_mut().set_null(key);
                 }
                 ok()
             }

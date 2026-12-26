@@ -1,7 +1,7 @@
 /**
  * The app's side of kesherd's `SessionHost` on the wire (docs/KESHERD.md, "3.7.4 part 1: the `SessionHost`
  * interface"): open, command, next, close. Only the transport; what the app does with the items is hosted-chat.ts.
- * Nothing switches it on yet.
+ * session-host-switch.ts decides at start whether it is used.
  */
 import type { AgentEvent, AgentMessage, ApprovalDecision, Conversation, QueuedMessage } from "@kesher/shared";
 import type { KesherdPortOptions } from "./kesherd-port.js";
@@ -63,14 +63,19 @@ export interface HostAnswer {
 /** `not-open`: the host does not hold the chat (404). `keep`: the app keeps the chat (503). */
 export type HostRefusal = "not-open" | "keep";
 
-/** The four calls of the interface. Undefined: no answer (kesherd off or not reached), so nothing is known. */
+/** The calls of the interface. Undefined: no answer (kesherd off or not reached), so nothing is known. */
 export interface SessionHostClient {
+  /** Whether this kesherd serves hosted chats for this data folder. */
+  ready(): Promise<boolean>;
   /** `not-open` here means there is no such chat. */
   open(chat: string): Promise<HostOpened | HostRefusal | undefined>;
   command(chat: string, command: { cmd: string } & Record<string, unknown>): Promise<HostAnswer | "not-open" | undefined>;
-  /** Waits up to `wait` seconds for items. */
-  next(chat: string, wait?: number, stop?: AbortSignal): Promise<HostItem[] | "not-open" | undefined>;
-  /** Writes what is left and drops the chat; `discard` (a deleted chat) writes nothing. */
+  /**
+   * Waits up to `wait` seconds for items. `after` is the highest `n` applied: everything above it comes, again if an
+   * answer that carried it was lost.
+   */
+  next(chat: string, wait?: number, stop?: AbortSignal, after?: number): Promise<HostItem[] | "not-open" | undefined>;
+  /** Writes what is left and drops the chat; `discard` (a deleted chat) writes nothing. True: the host holds it no more. */
   close(chat: string, discard?: boolean): Promise<boolean>;
 }
 
@@ -86,7 +91,7 @@ const TIMEOUT_MS = 30_000;
  * @returns The client.
  */
 export function kesherdSessionHost(dataDir: string, source: () => KesherdPortOptions | undefined): SessionHostClient {
-  async function ask(method: "POST" | "DELETE", path: string, body: unknown, stop?: AbortSignal): Promise<{ status: number; json?: Record<string, unknown> } | undefined> {
+  async function ask(method: "GET" | "POST" | "DELETE", path: string, body: unknown, stop?: AbortSignal): Promise<{ status: number; json?: Record<string, unknown> } | undefined> {
     const o = source();
     if (!o?.enabled) return undefined;
     try {
@@ -110,6 +115,9 @@ export function kesherdSessionHost(dataDir: string, source: () => KesherdPortOpt
   const at = (chat: string, rest = "") => `/v1/sessions/${encodeURIComponent(chat)}${rest}`;
   const items = (v: unknown): HostItem[] => (Array.isArray(v) ? (v as HostItem[]) : []);
   return {
+    async ready() {
+      return (await ask("GET", "/v1/sessions", undefined))?.json?.sessions === true;
+    },
     async open(chat) {
       const r = await ask("POST", at(chat), {});
       if (r?.status === 404) return "not-open";
@@ -122,13 +130,14 @@ export function kesherdSessionHost(dataDir: string, source: () => KesherdPortOpt
       if (!r?.json || typeof r.json.status !== "number") return undefined;
       return { status: r.json.status, body: r.json.body, items: items(r.json.items) };
     },
-    async next(chat, wait = WAIT_SECONDS, stop) {
-      const r = await ask("POST", at(chat, "/next"), { wait }, stop);
+    async next(chat, wait = WAIT_SECONDS, stop, after) {
+      const r = await ask("POST", at(chat, "/next"), { wait, ...(after === undefined ? {} : { after }) }, stop);
       if (r?.status === 404) return "not-open";
       return r?.json ? items(r.json.items) : undefined;
     },
     async close(chat, discard = false) {
-      return (await ask("DELETE", at(chat), { discard }))?.status === 200;
+      const status = (await ask("DELETE", at(chat), { discard }))?.status;
+      return status === 200 || status === 404;
     },
   };
 }

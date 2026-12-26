@@ -104,6 +104,7 @@ export class FakeHost {
         c.record.messages = body.messages as AgentMessage[];
         return { status: 200, body: {} };
       case "set":
+        for (const k of (body.nulls as string[] | undefined) ?? []) (c.record as unknown as Record<string, unknown>)[k] = null;
         for (const [k, v] of Object.entries(body.members as Record<string, unknown>)) {
           if (v === null) delete (c.record as unknown as Record<string, unknown>)[k];
           else (c.record as unknown as Record<string, unknown>)[k] = v;
