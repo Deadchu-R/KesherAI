@@ -1278,6 +1278,394 @@
      "top": ".health-items"
     }
    ]
+  },
+  {
+   "id": "HealthPageTaskSpacePaused",
+   "title": "בריאות המחשב: תיקיות המשימות — הניקוי בהשהיה אחרי תקלה בכונן, ויחזור לבד",
+   "titleEn": "PC Health: task work folders — cleanup paused after a drive error, resumes by itself",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/pc-health*",
+     "json": {
+      "reading": {
+       "at": "2026-12-10T09:55:00Z",
+       "drives": [
+        {
+         "name": "C:",
+         "freeBytes": 229780750336,
+         "totalBytes": 1099511627776
+        },
+        {
+         "name": "D:",
+         "freeBytes": 103079215104,
+         "totalBytes": 2199023255552
+        },
+        {
+         "name": "E:",
+         "freeBytes": 32212254720,
+         "totalBytes": 1099511627776
+        }
+       ],
+       "kesher": [
+        {
+         "name": "models",
+         "bytes": 199715979264
+        },
+        {
+         "name": "data",
+         "bytes": 13314398617.6
+        },
+        {
+         "name": "checkpoints",
+         "bytes": 3328599654.4,
+         "partial": true
+        }
+       ],
+       "temp": {
+        "bytes": 15247133900.8
+       },
+       "janitor": {
+        "lastAt": "2026-12-10T04:00:00Z",
+        "lastBytes": 2791728742.4,
+        "totalBytes": 44023414784,
+        "stuck": 2,
+        "agentsPaused": false
+       },
+       "windowsOld": true,
+       "restartPending": true,
+       "startup": [
+        "Steam",
+        "Discord",
+        "OneDrive",
+        "NVIDIA Broadcast",
+        "Logitech G HUB"
+       ],
+       "ram": {
+        "usedBytes": 40802189312,
+        "totalBytes": 103079215104
+       },
+       "cpu": {
+        "percent": 34,
+        "temp": 71
+       },
+       "gpus": [
+        {
+         "name": "NVIDIA GeForce RTX 3090",
+         "temp": 79,
+         "memUsedBytes": 20401094656,
+         "memTotalBytes": 25769803776
+        }
+       ],
+       "uptimeHours": 14
+      },
+      "items": [
+       {
+        "level": "bad",
+        "title": "כונן E: כמעט מלא (3% פנוי)",
+        "fix": "\"אחסון ותוכנות\" מראה מה תופס מקום. מנהל הדיסק מציע מה בטוח לנקות."
+       },
+       {
+        "level": "warn",
+        "title": "עדכון Windows מחכה להפעלה מחדש",
+        "fix": "הפעל מחדש כשנוח לך; העבודות של KesherAI ימשיכו מאיפה שעצרו."
+       },
+       {
+        "level": "warn",
+        "title": "כרטיס המסך חם (79°C)",
+        "fix": "בדוק שהמאווררים נקיים ושיש זרימת אוויר מאחורי המחשב."
+       },
+       {
+        "level": "ok",
+        "title": "זיכרון: 38 מתוך 96 GB בשימוש",
+        "fix": "יש מקום למודל גדול נוסף."
+       }
+      ],
+      "live": {
+       "model": "qwen3-14b-q4.gguf",
+       "gpuApps": [
+        {
+         "pid": 4120,
+         "name": "llama-server.exe",
+         "bytes": 9663676416,
+         "own": true
+        },
+        {
+         "pid": 5120,
+         "name": "ollama.exe",
+         "bytes": 6442450944,
+         "own": false
+        },
+        {
+         "pid": 988,
+         "name": "chrome.exe",
+         "bytes": 629145600,
+         "own": false
+        }
+       ]
+      },
+      "shutdown": {
+       "line": {
+        "he": "הריצה הקודמת נסגרה כרגיל (עדכון של KesherAI).",
+        "en": "The last run closed normally (a KesherAI update)."
+       },
+       "windows": [
+        {
+         "id": 41,
+         "at": "2026-12-08T22:14:00Z",
+         "meaning": {
+          "he": "המחשב כבה בלי כיבוי מסודר (הפסקת חשמל או לחיצה ארוכה)",
+          "en": "The PC turned off without a clean shutdown (power cut or long press)"
+         }
+        }
+       ]
+      },
+      "heavy": {
+       "running": {
+        "he": "יצירת תמונה",
+        "en": "Making an image",
+        "since": 0
+       },
+       "waiting": [
+        {
+         "he": "תמלול הקלטה",
+         "en": "Transcribing a recording"
+        }
+       ]
+      },
+      "running": {
+       "downloads": 1,
+       "tasks": [
+        "תיקון סטטוס ההאב"
+       ],
+       "selfWork": true
+      },
+      "taskSpace": {
+       "freeBytes": 32212254720,
+       "freedBytes": 13421772800,
+       "lastBytes": 4500000000,
+       "lastAt": "2026-12-10T09:00:00Z",
+       "waiting": true,
+       "cleanupPaused": true
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".health-score"
+    },
+    {
+     "wait": "[data-testid=\"task-space\"]"
+    },
+    {
+     "top": "[data-testid=\"task-space\"]"
+    }
+   ],
+   "replaces": "HealthPageOverview"
+  },
+  {
+   "id": "HealthPageTaskSpacePausedEn",
+   "title": "בריאות המחשב באנגלית: תיקיות המשימות — הניקוי בהשהיה אחרי תקלה בכונן, ויחזור לבד",
+   "titleEn": "PC Health in English: task work folders — cleanup paused after a drive error, resumes by itself",
+   "route": "#/health",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/pc-health*",
+     "json": {
+      "reading": {
+       "at": "2026-12-10T09:55:00Z",
+       "drives": [
+        {
+         "name": "C:",
+         "freeBytes": 229780750336,
+         "totalBytes": 1099511627776
+        },
+        {
+         "name": "D:",
+         "freeBytes": 103079215104,
+         "totalBytes": 2199023255552
+        },
+        {
+         "name": "E:",
+         "freeBytes": 32212254720,
+         "totalBytes": 1099511627776
+        }
+       ],
+       "kesher": [
+        {
+         "name": "models",
+         "bytes": 199715979264
+        },
+        {
+         "name": "data",
+         "bytes": 13314398617.6
+        },
+        {
+         "name": "checkpoints",
+         "bytes": 3328599654.4,
+         "partial": true
+        }
+       ],
+       "temp": {
+        "bytes": 15247133900.8
+       },
+       "janitor": {
+        "lastAt": "2026-12-10T04:00:00Z",
+        "lastBytes": 2791728742.4,
+        "totalBytes": 44023414784,
+        "stuck": 2,
+        "agentsPaused": false
+       },
+       "windowsOld": true,
+       "restartPending": true,
+       "startup": [
+        "Steam",
+        "Discord",
+        "OneDrive",
+        "NVIDIA Broadcast",
+        "Logitech G HUB"
+       ],
+       "ram": {
+        "usedBytes": 40802189312,
+        "totalBytes": 103079215104
+       },
+       "cpu": {
+        "percent": 34,
+        "temp": 71
+       },
+       "gpus": [
+        {
+         "name": "NVIDIA GeForce RTX 3090",
+         "temp": 79,
+         "memUsedBytes": 20401094656,
+         "memTotalBytes": 25769803776
+        }
+       ],
+       "uptimeHours": 14
+      },
+      "items": [
+       {
+        "level": "bad",
+        "title": "כונן E: כמעט מלא (3% פנוי)",
+        "fix": "\"אחסון ותוכנות\" מראה מה תופס מקום. מנהל הדיסק מציע מה בטוח לנקות."
+       },
+       {
+        "level": "warn",
+        "title": "עדכון Windows מחכה להפעלה מחדש",
+        "fix": "הפעל מחדש כשנוח לך; העבודות של KesherAI ימשיכו מאיפה שעצרו."
+       },
+       {
+        "level": "warn",
+        "title": "כרטיס המסך חם (79°C)",
+        "fix": "בדוק שהמאווררים נקיים ושיש זרימת אוויר מאחורי המחשב."
+       },
+       {
+        "level": "ok",
+        "title": "זיכרון: 38 מתוך 96 GB בשימוש",
+        "fix": "יש מקום למודל גדול נוסף."
+       }
+      ],
+      "live": {
+       "model": "qwen3-14b-q4.gguf",
+       "gpuApps": [
+        {
+         "pid": 4120,
+         "name": "llama-server.exe",
+         "bytes": 9663676416,
+         "own": true
+        },
+        {
+         "pid": 5120,
+         "name": "ollama.exe",
+         "bytes": 6442450944,
+         "own": false
+        },
+        {
+         "pid": 988,
+         "name": "chrome.exe",
+         "bytes": 629145600,
+         "own": false
+        }
+       ]
+      },
+      "shutdown": {
+       "line": {
+        "he": "הריצה הקודמת נסגרה כרגיל (עדכון של KesherAI).",
+        "en": "The last run closed normally (a KesherAI update)."
+       },
+       "windows": [
+        {
+         "id": 41,
+         "at": "2026-12-08T22:14:00Z",
+         "meaning": {
+          "he": "המחשב כבה בלי כיבוי מסודר (הפסקת חשמל או לחיצה ארוכה)",
+          "en": "The PC turned off without a clean shutdown (power cut or long press)"
+         }
+        }
+       ]
+      },
+      "heavy": {
+       "running": {
+        "he": "יצירת תמונה",
+        "en": "Making an image",
+        "since": 0
+       },
+       "waiting": [
+        {
+         "he": "תמלול הקלטה",
+         "en": "Transcribing a recording"
+        }
+       ]
+      },
+      "running": {
+       "downloads": 1,
+       "tasks": [
+        "תיקון סטטוס ההאב"
+       ],
+       "selfWork": true
+      },
+      "taskSpace": {
+       "freeBytes": 32212254720,
+       "freedBytes": 13421772800,
+       "lastBytes": 4500000000,
+       "lastAt": "2026-12-10T09:00:00Z",
+       "waiting": true,
+       "cleanupPaused": true
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".health-score"
+    },
+    {
+     "wait": "[data-testid=\"task-space\"]"
+    },
+    {
+     "top": "[data-testid=\"task-space\"]"
+    }
+   ],
+   "replaces": "HealthPageOverview"
   }
  ]
 }
