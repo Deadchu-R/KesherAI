@@ -1,0 +1,7 @@
+{
+  "id": "unreal-undo",
+  "method": "POST",
+  "path": "/v1/unreal-undo",
+  "doc": "Undo, or redo with \"redo\": true, of the Blueprint's last waiting change with the Unreal editor closed, as routes/unreal.ts /undo and /redo answer it. The body is JSON, {\"path\": the Blueprint's object path, \"redo\"?}. 409 with {\"error\"} when there is nothing to undo or redo. The redo stacks are kept in kesherd's memory. Content-Length up to 16 KiB.",
+  "response": { "ok": "boolean", "queued": "boolean" }
+}

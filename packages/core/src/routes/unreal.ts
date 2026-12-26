@@ -35,6 +35,7 @@ import { readFile as readFileFs } from "node:fs/promises";
 import { unrealLogRoute } from "./unreal-log.js";
 import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
 import { findGameProjectsFor } from "../kesherd-projects.js";
+import { unrealEditInKesherd, unrealUndoInKesherd } from "../kesherd-unreal.js";
 
 /** The plugin and package versions that edit variables. */
 const VARS_UNREAL = "0.1.9";
@@ -323,7 +324,10 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
       // The change shows at once on the saved copy; operations Unreal would refuse answer with the error, not queued.
       const ub = b as UnrealBridge;
       try {
-        const r = await ub.enqueueEdit(path, graph, ops.slice(0, 500) as Array<Record<string, unknown>>);
+        // kesherd makes the change when it is on; the app's own path stays for when it is off or does not answer.
+        const asked = await unrealEditInKesherd(s, path, graph, ops);
+        if (asked?.status === 409) return reply.code(409).send(asked.body);
+        const r = (asked?.body as Awaited<ReturnType<UnrealBridge["enqueueEdit"]>> | undefined) ?? (await ub.enqueueEdit(path, graph, ops.slice(0, 500) as Array<Record<string, unknown>>));
         // Without a headless editor (the engine not found) the queue waits for Unreal to open.
         if (r.queued && ub.available) ub.scheduleSync();
         return r;
@@ -540,6 +544,8 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
           // Unreal closed: the Blueprint's last waiting change is taken back (or put back).
           const path = String(req.body?.path ?? "");
           if (path && !unreal.connected) {
+            const asked = await unrealUndoInKesherd(s, path, cmd === "redo");
+            if (asked) return reply.code(asked.status).send(asked.body);
             if (await unreal.undoQueued(path, cmd === "redo")) return { ok: true, queued: true };
             return reply.code(409).send({ error: cmd === "undo" ? "Nothing waiting to undo for this Blueprint." : "Nothing to redo." });
           }

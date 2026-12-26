@@ -545,6 +545,30 @@ export interface KesherdEngineStop {
   stopped: boolean;
 }
 
+/**
+ * `POST /v1/unreal-edit`. A change made on the Blueprint page with the Unreal editor closed, as routes/unreal.ts
+ * /apply answers it: the body is JSON, {"path": the Blueprint's object path, "graph": the graph in it, "ops": the
+ * operations (the first 500)}. It is tried on the saved copy shown (with what already waits) and the operations that
+ * work are queued in the app's unreal folder; one result per operation. 409 with {"error"} when the project or the
+ * Blueprint is not known yet. Starts no program and never talks to an editor. Content-Length up to 1 MiB.
+ */
+export interface KesherdUnrealEdit {
+  queued: boolean;
+  results: Array<{ ok: boolean }>;
+  failed: number;
+}
+
+/**
+ * `POST /v1/unreal-undo`. Undo, or redo with "redo": true, of the Blueprint's last waiting change with the Unreal
+ * editor closed, as routes/unreal.ts /undo and /redo answer it. The body is JSON, {"path": the Blueprint's object
+ * path, "redo"?}. 409 with {"error"} when there is nothing to undo or redo. The redo stacks are kept in kesherd's
+ * memory. Content-Length up to 16 KiB.
+ */
+export interface KesherdUnrealUndo {
+  ok: boolean;
+  queued: boolean;
+}
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -606,6 +630,8 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "engine", method: "GET", path: "/v1/engine", query: { id: "string", after: "string", wait: "string" }, response: { state: "string", code: "number", chunks: [{ err: "boolean", text: "string" }], next: "number" } },
   { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
+  { id: "unreal-edit", method: "POST", path: "/v1/unreal-edit", response: { queued: "boolean", results: [{ ok: "boolean" }], failed: "number" } },
+  { id: "unreal-undo", method: "POST", path: "/v1/unreal-undo", response: { ok: "boolean", queued: "boolean" } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -925,4 +951,24 @@ export function isKesherdEngineStart(v: unknown): v is KesherdEngineStart {
  */
 export function isKesherdEngineStop(v: unknown): v is KesherdEngineStop {
   return hasShape(v, { stopped: "boolean" });
+}
+
+/**
+ * Whether a parsed `POST /v1/unreal-edit` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdUnrealEdit(v: unknown): v is KesherdUnrealEdit {
+  return hasShape(v, { queued: "boolean", results: [{ ok: "boolean" }], failed: "number" });
+}
+
+/**
+ * Whether a parsed `POST /v1/unreal-undo` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdUnrealUndo(v: unknown): v is KesherdUnrealUndo {
+  return hasShape(v, { ok: "boolean", queued: "boolean" });
 }
