@@ -4,7 +4,7 @@
 //!
 //! No route here yet, and nothing calls it: saving chats is the live-chat owner's (D5, docs/KESHERD.md), who also
 //! keeps what is not in the file (the list in memory, the sync folder's copy, the listeners) and does the removals.
-//! The readers of the export files (chat-import.ts, import-stream.ts) stay in the app.
+//! The readers of the export files are [`super::library_readers`].
 //!
 //! An import never writes over a chat: one that is there is skipped, one that cannot be read stops the whole import
 //! before anything is written.
