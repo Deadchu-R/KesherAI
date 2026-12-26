@@ -56,10 +56,13 @@ async function until(ok: () => Promise<boolean> | boolean) {
 
 test("goal: saved in the chat, kept over a restart without sending, cleared when met or removed", async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), "kesher-goal-"));
-  t.after(() => rmRetry(dataDir));
   const { model, factory } = scripted();
   let server = await start(dataDir, factory);
-  t.after(() => server.app.close());
+  // Close first: Windows does not remove a folder whose history.db is still open.
+  t.after(async () => {
+    await server.app.close();
+    await rmRetry(dataDir);
+  });
   const id = ((await server.app.inject({ method: "POST", url: "/api/conversations", payload: { kind: "chat" } })).json() as { id: string }).id;
   const url = `/api/conversations/${id}/goal`;
   const post = async (goal: string) => (await server.app.inject({ method: "POST", url, payload: { goal } })).json() as object;
