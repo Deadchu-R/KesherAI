@@ -11,6 +11,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::store::api::ChatFiles;
 use crate::store::chats::encode_checked;
+use crate::store::summaries::string_end;
 
 /// The time a save is stamped with.
 pub trait Clock {
@@ -105,19 +106,6 @@ impl<C: Clock> ChatOwner<C> {
         })?;
         Ok(done.is_some())
     }
-}
-
-/// The end (past the closing quote) of the string that starts at `from`.
-fn string_end(b: &[u8], from: usize) -> Option<usize> {
-    let mut at = from + 1;
-    while at < b.len() {
-        match b[at] {
-            b'\\' => at += 2,
-            b'"' => return Some(at + 1),
-            _ => at += 1,
-        }
-    }
-    None
 }
 
 /// Where the value of the top-level `updatedAt` is (quotes included), when `text` is one whole JSON object, as
