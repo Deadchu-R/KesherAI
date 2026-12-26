@@ -213,7 +213,12 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
     });
     app.post<{ Body: { name?: string; kind?: string } }>(`${base}/play-tests/stub`, async (req, reply) => {
       try {
-        return { text: functionalTestStub(await loadPlan(dir(), String(req.body?.name ?? "")), req.body?.kind === "blueprint" ? "blueprint" : "cpp") };
+        const d = dir();
+        const asked = String(req.body?.name ?? "");
+        const as = req.body?.kind === "blueprint" ? "blueprint" : "cpp";
+        // kesherd writes the same text from the kept file when it is on; a missing or odd test is left to the lines below.
+        if (await sendFromKesherd((url) => askKesherdFor(url, s), `/api/unreal/play-tests/stub?project=${encodeURIComponent(d)}&name=${encodeURIComponent(asked)}&kind=${as}`, reply)) return reply;
+        return { text: functionalTestStub(await loadPlan(d, asked), as) };
       } catch (err) {
         return fail(reply, err);
       }

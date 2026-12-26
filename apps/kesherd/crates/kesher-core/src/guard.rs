@@ -114,6 +114,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/unreal/source/files", &[PROJECT]),
     ("GET", "/api/unreal/source/file", &[PROJECT]),
     ("GET", "/api/unreal/levels", &[PROJECT]),
+    ("GET", "/api/unreal/play-tests/stub", &[PROJECT]),
     ("POST", "/api/bank/records", &[Body("dir")]),
     ("POST", "/api/bank", &[Body("folders.*")]),
     ("POST", "/api/design-proposals", &[Body("dir")]),

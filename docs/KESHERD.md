@@ -977,7 +977,7 @@ The TLS set was the only approval the port really needed.
 | K62 | 3 | TLS for downloads | part built: llama-bench, llama-fit-params, the model scan and calibrate runs; the routes stay |
 | K63 | 3.5 | TLS | part built: rpc-server runs in kesherd; the routes stay |
 | K64 | 5 | - | part built: engine finding and headless runs; left: editor link and queue (D5) |
-| K65 | 3 | - | part built: headless play tests; left: the editor link (D5) |
+| K65 | 3 | - | part built: headless play tests; moved: the Functional Test stub (`GET /api/unreal/play-tests/stub`, port/unreal_tests.rs); stays: run, test, list, keep, translate, Verse, the editor link (D5) |
 | K66 | 5 | - | programs and install jobs (D5) |
 | K67 | 4.5 | - | running games (D5) |
 | K68 | 3 | - | build jobs (D5) |
@@ -1527,6 +1527,7 @@ Behind `kesherd.enabled`; on anything but an answer the app does the work itself
   allowed folder; kesherd finds the editor and builds the command line, with no shell and without its token. The app
   runs it itself only when kesherd says nothing was started; a run that was lost is a failed one, never run twice.
   Unreal runs were not tried against a real engine (no Windows here): the commands are tested on made-up trees.
+- **Play test stub** (`GET /api/unreal/play-tests/stub?project=&name=&kind=`, `port/unreal_tests.rs`): the app asks after finding the project; kesherd reads the kept test and answers `{text}`, and declines (the app answers) for a missing, odd or non-ASCII test. Stays in the app: play-test run, live state and stop, the list (it reports the editor link), Keep (checkpoint and write), Test, translate and Verse (a model).
 - **Still in the app:** godot_new_project and godot_capture (they write files the request would have to name), Unity's
   warm batch editor and Play Mode test (a program that stays running), Unreal Python, builds and packaging.
 
