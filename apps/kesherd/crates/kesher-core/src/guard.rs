@@ -245,6 +245,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/pc/smi", &[]),
     ("GET", "/api/pc/drives", &[]),
     ("GET", "/api/pc/agent-clis", &[]),
+    ("POST", "/api/lsp/csharp/install", &[]),
     ("GET", "/api/pc/power", &[]),
     ("GET", "/api/pc/gpu-list", &[]),
     ("GET", "/api/pc/gpu-counters", &[]),

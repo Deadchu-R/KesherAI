@@ -1,4 +1,4 @@
-//! `POST /api/engine-plugins/converted/revert` and `GET /api/lsp/dotnet` (K71), as `revertConvertedCopy` of
+//! `POST /api/engine-plugins/converted/revert`, `GET /api/lsp/dotnet` and `POST /api/lsp/csharp/install` (K71), as `revertConvertedCopy` of
 //! packages/core/src/engine-conversion.ts and the `dotnet --list-sdks` check of packages/core/src/routes/lsp.ts do them.
 //! Change both sides together. The app has already checked the caller, that the project is one it found and that Unreal is
 //! closed; it names the project in `x-kesher-folder` and the engine in the body. Only a 200 is an answer: "no converted
@@ -18,12 +18,16 @@ use super::Route;
 pub(super) static ROUTES: &[Route] = &[
     Route { method: "POST", pattern: "/api/engine-plugins/converted/revert", handle: |req, host| revert(req, host).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/lsp/dotnet", handle: |_, _| dotnet_check("dotnet", CHECK_TIME) },
+    // Fixed command line, nothing from the request; asked only for a request of this computer (the app's `isLocalRequest`).
+    Route { method: "POST", pattern: "/api/lsp/csharp/install", handle: |req, _| if req.head.header("x-kesher-local") == Some("1") { install("dotnet") } else { Response::declined() } },
 ];
 
 /// The file beside an installed AI-converted copy (`MARKER_FILE` of engine-conversion.ts).
 const MARKER_FILE: &str = ".kesher-converted.json";
 /// How long `dotnet --list-sdks` may take (the app's 20 s).
 const CHECK_TIME: Duration = Duration::from_secs(20);
+/// Installing may download.
+const INSTALL_TIME: Duration = Duration::from_secs(600);
 /// How much of a program's output is kept: the end of it.
 const KEEP_CHARS: usize = 4000;
 
@@ -89,7 +93,7 @@ struct Ran {
 /// stderr together as they arrive; killed after `limit`. A program that cannot start gives code -1 and the reason.
 fn run_program(program: &str, args: &[&str], limit: Duration) -> Ran {
     let mut command = Command::new(program);
-    command.args(args).env("DOTNET_CLI_TELEMETRY_OPTOUT", "1").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+    command.args(args).env("DOTNET_CLI_TELEMETRY_OPTOUT", "1").env_remove("KESHERD_TOKEN").stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
     #[cfg(windows)]
     std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000); // CREATE_NO_WINDOW
     let mut child = match command.spawn() {
@@ -141,9 +145,33 @@ fn dotnet_check(program: &str, limit: Duration) -> Response {
     Response::ok(&Json::Obj(vec![("dotnet".into(), Json::Bool(listed && has_version(&ran.out))), ("sdks".into(), Json::Arr(sdks))]))
 }
 
+/// `dotnet tool install --global csharp-ls`, for this user: `{ok, out}`, or 400 when the .NET SDK was not found.
+fn install(program: &str) -> Response {
+    let ran = run_program(program, &["tool", "install", "--global", "csharp-ls"], INSTALL_TIME);
+    installed(ran.code, &ran.out)
+}
+
+fn installed(code: i32, out: &str) -> Response {
+    let ok = code == 0 || out.to_lowercase().contains("already installed");
+    if !ok && code == -1 {
+        let body = Json::Obj(vec![("error".into(), Json::text(".NET SDK was not found. Install the .NET SDK (8 or newer) from dot.net first.")), ("out".into(), Json::text(out))]);
+        return Response { status: 400, body: body.write(), file: None, bytes: None };
+    }
+    Response::ok(&Json::Obj(vec![("ok".into(), Json::Bool(ok)), ("out".into(), Json::text(out))]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_install_already_there_counts_and_a_missing_sdk_is_told() {
+        let missing = install("kesher-no-such-program-k71");
+        assert_eq!(missing.status, 400);
+        assert!(missing.body.contains("dot.net"));
+        assert!(installed(1, "Tool 'csharp-ls' is Already Installed.").body.starts_with(r#"{"ok":true"#));
+        assert!(installed(1, "boom").body.starts_with(r#"{"ok":false"#));
+    }
 
     #[test]
     fn a_version_is_digits_a_dot_digits() {
