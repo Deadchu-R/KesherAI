@@ -150,6 +150,11 @@ Built 24.12 (not released; typecheck, lint and budgets pass; no live or screen c
 
 ## After Rust (Roee 23.12; every Rust item in category 16 comes first)
 
+- ⬜ 26.12 [M] Antigravity starts by itself, without the Run tap (after Rust stage 4; to confirm with Roee before building). Kept: only the official unmodified `agy` (ACP or headless), its sign-in tokens used nowhere else, one task at a time, no security-sensitive or private tasks, `agy/*` branches only; out of quota, tasks go to GhostCLI. Changes the rule in docs/INBOX.md, docs/HANDOFF.md and chat-helpers.ts. Google's terms (section 6) allow headless, ACP and subagent use and say nothing on unattended use.
+- ⬜ 26.12 [S] Research (no code): can an Antigravity Remote Agent's scheduled Cloud Automation take a task from the kesher-inbox branch, claim it there, and push an `agy/*` branch with the PC off? (antigravity.google/docs/remote-agents.md)
+- ⬜ 26.12 [S] Read Antigravity's quota from `agy usage` or ACP's live usage; today's antigravity-quota.ts as fallback.
+- ⬜ 26.12 [S] Bugs, after stage 4: a new design task gets Antigravity by default (should be GhostCLI); a task taken out of the queue still started (r-20261226-27).
+
 - ⬜ 26.12 [M] Shared claim list for PC and cloud work (Roee): no item is taken twice or worked on in parallel. After stage 4; spec, not built.
   - Lives in the hub (one Durable Object, so a claim is atomic). Entry: item id (K row or WORK_LIST id), title, state, holder, branch, expiry.
   - Claim before starting, renew while running, release or done at the end; an expired claim is free again.
