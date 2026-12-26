@@ -18,6 +18,7 @@ include!(concat!(env!("OUT_DIR"), "/port.rs"));
 
 /// The prompts and answer shapes a model route's single call uses ([`crate::turns::single`]).
 pub(crate) use compat_api::{anthropic_message, anthropic_tools, estimate, from_openai_messages, openai_event, openai_tools, to_agent_messages, AnthropicStream, Completion, OPENAI_DONE};
+pub(crate) use git::{commit_answer, commit_asked, pr_answer, pr_asked, review_answer, review_asked};
 pub(crate) use generate::{clean_inline, clean_span_answer, clean_span_partial, enough, inline_prompt, next_edit_prompt, parse_next_edit, span_edit_prompt, strip_context_echo, without_fence_lines, SpanEdit};
 
 /// The largest request body.
