@@ -111,13 +111,15 @@ export class Library {
   private readonly unsaved = new Map<string, number>();
   /** The chats whose delete is not confirmed (a `.deleted` marker on disk): nothing but a later save brings one back. */
   private readonly doomed = new Set<string>();
+  /** The place in call order of each item's last delete (`kind/id`). */
+  private readonly removedAt = new Map<string, number>();
   private order = 0;
   /** Goes up with every change of a chat in this run. */
   private changes = 0;
   /** A new one whenever the app writes chat files itself, for kesherd's list. */
   private files: string = randomUUID();
   /**
-   * Chats deleted in this run, confirmed or not: reading the library again never lists one. {@link doomed} is the part
+   * Chats and projects deleted in this run, confirmed or not: reading the library again never lists one. {@link doomed} is the part
    * whose files may still hold the chat; this one also covers a delete still on its way.
    */
   private readonly deleted = new Set<string>();
@@ -243,9 +245,10 @@ export class Library {
         if (!file.endsWith(".json") || this.gone(kind, file)) continue;
         const item = await readJson<Project | Conversation>(this.fileOf(kind, file));
         if (!item?.id) continue;
-        if (kind === "projects") this.projects.set(item.id, item as Project);
         // Memory is newer than a delete on its way, and than the side file of a change it already holds.
-        else if (!this.deleted.has(item.id) && !(this.unsaved.has(item.id) && this.summaries.has(item.id))) this.summaries.set(item.id, summarize(item as Conversation));
+        if (this.deleted.has(item.id)) continue;
+        if (kind === "projects") this.projects.set(item.id, item as Project);
+        else if (!(this.unsaved.has(item.id) && this.summaries.has(item.id))) this.summaries.set(item.id, summarize(item as Conversation));
       }
     }
   }
@@ -269,24 +272,50 @@ export class Library {
         const remote = await readJson<{ id: string; updatedAt: string }>(join(root, kind, file));
         if (!remote?.id) continue;
         const local = await readJson<{ updatedAt: string }>(this.fileOf(kind, file));
-        if (!local || local.updatedAt < remote.updatedAt) {
-          // While the owner writes the chat files, the app does not copy over one.
-          // (A file under another name, such as a sync conflict's copy, is not a chat's own file.)
-          if (kind === "conversations" && this.owner?.holds() && file === `${remote.id}.json`) {
-            try {
-              await this.applyRemote(kind, remote as Conversation);
-            } catch (e) {
-              if (!(e instanceof ChatSaveError)) throw e;
-              console.warn(`[library] ${e.message}`);
-              continue;
-            }
-          } else await copyFile(join(root, kind, file), join(this.dir, kind, file));
-          imported++;
-          this.files = randomUUID();
-        }
+        if (local && local.updatedAt >= remote.updatedAt) continue;
+        if (await this.importOne(kind, root, file, remote.id)) imported++;
       }
     }
     return imported;
+  }
+
+  /**
+   * Copies one item from the sync folder, in its turn among its writes: after a delete on its way (which also removes
+   * the folder's copy), so both files are read again here.
+   */
+  private async importOne(kind: Kind, root: string, file: string, id: string): Promise<boolean> {
+    const at = ++this.order;
+    let done = false;
+    await this.inOrder(kind, id, async () => {
+      // A delete asked for meanwhile runs after this: nothing to copy.
+      if (this.gone(kind, file) || this.deletedSince(kind, id, at)) return;
+      const remote = await readJson<{ id: string; updatedAt: string }>(join(root, kind, file));
+      if (remote?.id !== id) return;
+      const local = await readJson<{ updatedAt: string }>(this.fileOf(kind, file));
+      if (local && local.updatedAt >= remote.updatedAt) return;
+      // While the owner writes the chat files, the app does not copy over one.
+      // (A file under another name, such as a sync conflict's copy, is not a chat's own file.)
+      if (kind === "conversations" && this.owner?.holds() && file === `${id}.json`) {
+        try {
+          this.changes++;
+          this.deleted.delete(id);
+          await this.applyNow(kind, remote as Conversation);
+          await this.settled(id, at);
+          if (!this.deletedSince(kind, id, at)) this.summaries.set(id, summarize(remote as Conversation));
+        } catch (e) {
+          if (!(e instanceof ChatSaveError)) throw e;
+          console.warn(`[library] ${e.message}`);
+          return;
+        }
+      } else await copyFile(join(root, kind, file), join(this.dir, kind, file));
+      done = true;
+      this.files = randomUUID();
+    });
+    return done;
+  }
+
+  private deletedSince(kind: Kind, id: string, at: number): boolean {
+    return (this.removedAt.get(`${kind}/${id}`) ?? 0) > at;
   }
 
   /**
@@ -302,8 +331,16 @@ export class Library {
       await mkdir(join(root, kind), { recursive: true });
       for (const file of await readdir(join(this.dir, kind)).catch(() => [])) {
         if (!file.endsWith(".json") || this.gone(kind, file)) continue;
-        await copyFile(this.fileOf(kind, file), join(root, kind, file));
-        count++;
+        // In its turn among the item's writes: a delete on its way removes the folder's copy before this looks.
+        await this.inOrder(kind, file.slice(0, -5), async () => {
+          if (this.gone(kind, file)) return;
+          try {
+            await copyFile(this.fileOf(kind, file), join(root, kind, file));
+            count++;
+          } catch (e) {
+            if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+          }
+        });
       }
     }
     return count;
@@ -373,13 +410,16 @@ export class Library {
    */
   async applyRemote(kind: Kind, value: Project | Conversation): Promise<void> {
     if (!value?.id || (kind === "conversations" && this.doomed.has(value.id))) return;
+    // A copy fetched while its delete is still on its way must not put it back.
+    if (this.deleted.has(value.id) && this.writes.has(`${kind}/${value.id}`)) return;
     const at = ++this.order;
-    if (kind === "conversations") {
-      this.changes++;
-      this.deleted.delete(value.id);
-    }
-    if (kind === "conversations" && this.owner) await this.inOrder(kind, value.id, () => this.applyNow(kind, value).then(() => this.settled(value.id, at)));
-    else await this.applyNow(kind, value);
+    if (kind === "conversations") this.changes++;
+    this.deleted.delete(value.id);
+    await this.inOrder(kind, value.id, async () => {
+      await this.applyNow(kind, value);
+      if (kind === "conversations") await this.settled(value.id, at);
+    });
+    if (this.deletedSince(kind, value.id, at)) return;
     if (kind === "projects") this.projects.set(value.id, value as Project);
     else this.summaries.set(value.id, summarize(value as Conversation));
   }
@@ -468,6 +508,7 @@ export class Library {
 
   private remove(kind: Kind, id: string): Promise<void> {
     const at = ++this.order;
+    this.removedAt.set(`${kind}/${id}`, at);
     return this.inOrder(kind, id, () => this.removeNow(kind, id, at));
   }
 
@@ -522,6 +563,7 @@ export class Library {
   async saveProject(p: Project): Promise<Project> {
     const saved = { ...p, updatedAt: new Date().toISOString() };
     this.projects.set(saved.id, saved);
+    this.deleted.delete(saved.id);
     await this.persist("projects", saved.id, saved);
     return saved;
   }
@@ -532,6 +574,7 @@ export class Library {
    * @param id - Project id.
    */
   async deleteProject(id: string): Promise<void> {
+    this.deleted.add(id);
     this.projects.delete(id);
     await this.remove("projects", id);
     for (const s of this.summaries.values()) {

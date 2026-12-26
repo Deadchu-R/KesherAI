@@ -185,6 +185,62 @@ test("chats: a delete kesherd did not confirm stays deleted when the files are r
   assert.equal(library.summary("a"), undefined);
 });
 
+for (const [name, run] of [["import", (l: Library) => l.importFromSync()], ["export", (l: Library) => l.exportToSync()]] as const) {
+  test(`chats: a sync folder ${name} during a delete on its way does not copy the chat back`, async (t) => {
+    const [dir, sync] = [await folder(t), await folder(t)];
+    const root = join(dir, "library");
+    const at = (top: string) => join(top, "conversations", "a.json");
+    const copy = at(join(sync, "KesherAI"));
+    const before = new Library(root, () => sync);
+    await before.load();
+    await before.saveConversation(chat("a"));
+    // The owner as kesherd deletes: the chat's file first, the sync folder's copy a moment later.
+    let release = () => {};
+    let removed = () => {};
+    const gate = new Promise<void>((r) => (release = r));
+    const half = new Promise<void>((r) => (removed = r));
+    const owner: ChatOwnerClient = {
+      save: async (id, text) => (await writeFile(at(root), await text()), {}),
+      remove: async () => {
+        await rm(at(root));
+        removed();
+        await gate;
+        await rm(copy);
+        return { sync };
+      },
+      summaries: async () => undefined,
+      holds: () => true,
+    };
+    const library = new Library(root, () => sync, owner);
+    await library.load();
+    const gone = library.deleteConversation("a");
+    await half;
+    const synced = run(library);
+    // The sync has its turns while the delete is still on its way.
+    await new Promise((r) => setTimeout(r, 100));
+    release();
+    await Promise.all([gone, synced]);
+    await assert.rejects(readFile(at(root)), /ENOENT/, "no copy in the library");
+    await assert.rejects(readFile(copy), /ENOENT/, "no copy in the sync folder");
+    await library.load();
+    assert.equal(library.summary("a"), undefined);
+  });
+}
+
+test("chats: a sync folder import during a project's delete does not bring the project back", async (t) => {
+  const [dir, sync] = [await folder(t), await folder(t)];
+  const root = join(dir, "library");
+  for (let i = 0; i < 20; i++) {
+    const library = new Library(root, () => sync);
+    await library.load();
+    await library.saveProject({ id: "p", name: "n", updatedAt: "" } as never);
+    await Promise.all([library.deleteProject("p"), library.importFromSync()]);
+    await library.load();
+    assert.equal(library.getProject("p"), undefined);
+    await assert.rejects(readFile(join(root, "projects", "p.json")), /ENOENT/);
+  }
+});
+
 test("chats: kesherd's files are the ones the app writes", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const [theirs, ours, sync, ourSync] = [await folder(t), await folder(t), await folder(t), await folder(t)];
   await writeFile(join(theirs, "config.json"), JSON.stringify({ syncFolder: sync }));

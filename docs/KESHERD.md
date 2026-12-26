@@ -681,8 +681,11 @@ How 3.2 and 3.3 keep chats safe:
 - 3.5: once the app drops its memory, a chat file is the truth. A chat file put into the library by hand or by another
   program while running would then appear (today: at the next start). Accept, or keep a list of ids beside the files?
 - 3.8: a goal lives only in the app's memory and a restart drops it. Save it in the chat?
-- Already true since step 2, to fix before 3.7: the sync folder's import copies chat files itself, past kesherd's lanes.
-  It takes only a file with a newer stamp, but a save landing at the same moment could be overwritten.
+
+**Fixed (26.12): the sync folder and a delete on its way.** The folder's import copied chat files outside the chats'
+write lanes: during a delete that had not finished it copied the chat (or project) back, and a save at the same moment
+could be overwritten. Each import and export copy now waits its turn among that item's writes and reads the files again
+(`Library.importOne`); a Drive download of an item whose delete is on its way is dropped. Test: `kesherd-chats.test.ts`.
 
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
