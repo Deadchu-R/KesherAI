@@ -1,6 +1,9 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { realpath } from "node:fs/promises";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 import { OwnedCommands } from "./owned-commands.js";
+import { cleanForShare } from "./shares.js";
 import { writeDurable } from "./store-lock.js";
 
 /**
@@ -222,6 +225,32 @@ export class GuestQuota {
   }
 }
 
+/** At most `max` actions in any `ms` for each guest, kept in memory. */
+export class GuestRate {
+  private readonly times = new Map<string, number[]>();
+
+  /**
+   * @param max - Actions allowed in the window.
+   * @param ms - The window.
+   */
+  constructor(private readonly max: number, private readonly ms: number) {}
+
+  /**
+   * Counts one action.
+   *
+   * @param id - The guest's device id.
+   * @param now - The time (for tests).
+   * @returns False when the window is full.
+   */
+  allow(id: string, now = Date.now()): boolean {
+    const times = (this.times.get(id) ?? []).filter((t) => now - t < this.ms);
+    this.times.set(id, times);
+    if (times.length >= this.max) return false;
+    times.push(now);
+    return true;
+  }
+}
+
 /** What the owner is told about a guest (stage 2 of docs/COLLABORATION.md). */
 export type GuestAlert = "outside" | "new-address" | "busy" | "night";
 
@@ -277,6 +306,40 @@ export class GuestWatch {
  */
 export const GUEST_SECRET = /(^|[\\/])(\.env(\.[\w.-]*)?|[^\\/]*\.(pem|key|p12|pfx|keystore|jks|kdbx)|id_(rsa|ed25519|ecdsa|dsa)(\.pub)?|\.npmrc|\.pypirc|\.netrc|credentials(\.json)?|secrets?(\.[\w-]+)?\.(json|ya?ml|toml|env)|\.git([\\/].*)?|\.ssh([\\/].*)?)$/i;
 
+/** A name as the file system opens it: Windows drops trailing dots and spaces, and ":…" names a stream of the file. */
+const asOpened = (path: string) =>
+  path
+    .split(/[\\/]/)
+    .map((part) => {
+      const name = part.replace(/:.*$/s, "");
+      return name === "." || name === ".." ? name : name.replace(/(?<![. ])[. ]+$/, "");
+    })
+    .join("/");
+
+/** Whether a path names a file a guest never sees (GUEST_SECRET), in any spelling of it. */
+export const guestSecret = (path: string): boolean => GUEST_SECRET.test(path) || GUEST_SECRET.test(asOpened(path));
+
+/**
+ * Whether a path, after following links, is a private file or is outside the folder. A missing file is neither.
+ *
+ * @param root - The folder the path starts in.
+ * @param path - As asked, relative to it or absolute.
+ */
+export async function guestRealPrivate(root: string, path: string): Promise<boolean> {
+  const file = await realpath(resolve(root, path)).catch(() => undefined);
+  if (!file) return false;
+  const rel = relative(await realpath(root).catch(() => resolve(root)), file);
+  return isAbsolute(rel) || rel.split(sep).includes("..") || guestSecret(rel);
+}
+
+/** A folder or file address inside an error message. */
+const LOCAL_PATH = /[A-Za-z]:[\\/]|\\\\|(^|[\s'"`(=])~?\/[^\s/]/;
+/** What a guest or someone not signed in is told instead of an error that is not for them. */
+export const GUEST_ERROR = "Something went wrong on the owner's computer.";
+
+/** An error message safe to send to a guest: the generic one when it names a folder, else cleaned. */
+export const publicError = (message: string): string => (LOCAL_PATH.test(message) ? GUEST_ERROR : cleanForShare(message));
+
 /**
  * A guest's tools in a shared project (stage 3, read only): list, read and search the project's files, with secret
  * files left out of every answer and refused when asked for by name. Nothing writes, runs or reaches the network.
@@ -285,15 +348,23 @@ export const GUEST_SECRET = /(^|[\\/])(\.env(\.[\w.-]*)?|[^\\/]*\.(pem|key|p12|p
  * @returns The guest's tools.
  */
 export function guestFileTools<T extends { spec: { name: string }; run(input: Record<string, unknown>, ctx: never): Promise<unknown> }>(tools: readonly T[]): T[] {
-  const pathOf = (line: string) => line.split(/:\d+[:-]/)[0]!.trim();
-  const clean = (out: unknown) => (typeof out === "string" ? out.split("\n").filter((l) => !GUEST_SECRET.test(pathOf(l))).join("\n") : out);
+  const pathOf = (line: string) => line.split(/:\d+[:-]/)[0]!.split("  (")[0]!.trim();
+  const clean = (out: unknown): unknown => {
+    if (typeof out === "string") return out.split("\n").filter((l) => !guestSecret(pathOf(l))).join("\n");
+    const o = out as { output?: unknown } | null;
+    return o && typeof o.output === "string" ? { ...o, output: clean(o.output) } : out;
+  };
+  const PRIVATE = "This file is private to the project's owner.";
   return tools
     .filter((t) => t.spec.name === "list_files" || t.spec.name === "read_file" || t.spec.name === "search")
     .map((t) => ({
       ...t,
       async run(input: Record<string, unknown>, ctx: never) {
-        if (t.spec.name === "read_file" && GUEST_SECRET.test(String(input.path ?? "").trim())) return "This file is private to the project's owner.";
-        return clean(await t.run(input, ctx));
+        const c = ctx as unknown as { workspace?: string } | undefined;
+        const path = String(input.path ?? "").trim();
+        if (path && (guestSecret(path) || (c?.workspace && (await guestRealPrivate(c.workspace, path))))) return PRIVATE;
+        // Only the project's own folder: no folder opened to the chat some other way.
+        return clean(await t.run(input, (c ? { ...c, extraRoots: [] } : c) as never));
       },
     }));
 }
