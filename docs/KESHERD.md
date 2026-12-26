@@ -1144,7 +1144,7 @@ The TLS set was the only approval the port really needed.
 | K68 | 3 | - | build jobs (D5) |
 | K69 | 1 | - | queued moves (D2) |
 | K70 | 1.5 | - | editor link (D5): a level, its meshes, live Godot; scene writes (D2) |
-| K71 | 1.5 | - | the C# server runs in kesherd (above). Left: the plugin conversion routes, `dotnet` check and install |
+| K71 | 1.5 | - | the C# server runs in kesherd (above). Done 25.12 (`port/engine_conversion.rs`): `POST /api/engine-plugins/converted/revert` (the app checks the project and Unreal first; kesherd removes only a marked copy, never through a link) and `GET /api/lsp/dotnet` (`dotnet --list-sdks`, `DOTNET_CLI_TELEMETRY_OPTOUT=1`, 20 s). Tests: fake `dotnet` script (argv, env, timeout; unix only) and an HTTP replay on a made-up project. Left in the app: the list, install and unity-compile routes (task inbox, git, live editor) and the .NET / csharp-ls install (D5) |
 | K72 | 1.5 | - | move and delete built ("Model files"), and the own model folders' scan of the list; left: the list and folder routes (live state) |
 | K73 | 2 | - | processor and light switches moved (D3); the MoE measuring run already runs as the `bench` program (`engine_proc.rs`, identity test with a fake llama-bench, unix only). Left in the app on purpose: pool unload, Hebrew check, CPU bench (live models) |
 | K74 | 1 | - | list and transfer built ("The download list"); left: ranged Repair, a check on Windows |
@@ -1331,7 +1331,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K68 | game source, web build and night build routes | M | 4 | Claude | port/game_source.rs | routes/game-source.ts, routes/game-web.ts, routes/night-builds.ts; game-backups.ts, night-build-runners.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K69 | Unity scene routes (part built: the scene list, one scene and assets; left: moves) | M | 5 | Claude | port/unity_scene.rs | routes/unity-scene.ts; unity-prefabs.ts | HTTP replay: status, body, files | K30, K-G6 |
 | K70 | Godot scene, Unreal level, log and source routes (part built: the Godot scene list, scene and assets, the Unreal log and source reads, the level list from files) | M | 4 | Claude | port/godot_scene.rs | routes/godot-scene.ts, routes/godot.ts, routes/unreal-level.ts, routes/unreal-log.ts, routes/unreal-source.ts; tscn.ts | HTTP replay: status, body, files | K30 |
-| K71 | engine plugin conversion and C# language server routes | S | 3 | Claude | port/engine_conversion.rs | routes/engine-conversion.ts, routes/lsp.ts; lsp.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
+| K71 | engine plugin conversion and C# language server routes (part built: revert of a converted copy, the dotnet check, the C# server relay; left in the app: unity-compile, converted list and install, csharp-ls install, the WebSocket) | S | 3 | Claude | port/engine_conversion.rs | routes/engine-conversion.ts, routes/lsp.ts; lsp.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 
 #### Routes: models
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
