@@ -30,7 +30,7 @@ import { libraryStoreRoutes } from "../routes/library-store.js";
 import { comfyRoutes } from "../routes/comfy.js";
 import { installableRoutes } from "../routes/installables.js";
 import { diagnosticsRoutes } from "../routes/diagnostics.js";
-import { askKesherdFor, kesherdSender } from "../kesherd-port.js";
+import { askKesherdFor, kesherdSender, kesherdStoreSource } from "../kesherd-port.js";
 import { phoneLogRoutes } from "../routes/phone-log.js";
 import { pipelineRoutes } from "../routes/pipelines.js";
 import { notificationRoutes } from "../routes/notifications.js";
@@ -270,7 +270,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await lensRoutes(app, services);
   await importRoutes(app, { docs: docStoreFor(join(paths.root, "docs")), decks: deckStoreFor(join(paths.root, "decks")), sheets: sheetStoreFor(join(paths.root, "sheets")) }, services);
   // Share links: a chat as a read-only page at /s/<token> (never an incognito chat).
-  const shares = new ShareStore(join(paths.root, "shares.json"));
+  const shares = new ShareStore(join(paths.root, "shares.json"), kesherdStoreSource(services));
   await shareRoutes(app, shares, async (convId) => {
     const summary = library.summary(convId);
     if (!summary || summary.incognito) return undefined;

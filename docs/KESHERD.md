@@ -625,10 +625,10 @@ is no switch and nothing changes. Each is replayed against the TypeScript (`carg
   the routes, which run a model turn and check app keys.
 - **K47** (`port/generate.rs`): inline completion, next edit and span edit (prompts, answer cleanup, limits). Left: the
   model turns and `POST /api/chat`, which streams from the app's providers.
-- **K44** (`port/collab.rs`): the lock book and its file, the reply rules and limit of a shared chat, a guest's label. Left:
-  the routes over locks, rooms and replies (live state) and the shared page; the share list is read already.
-- **K45** (`port/guests.rs`): invites and their file, guest names and scopes, the daily quota, the watch, private files and
-  the engine projects a guest may open. Left: the routes (guest sessions; they need their own security review first).
+- **K44** (`port/collab.rs`): the lock book and its file (used since step 4), the reply rules and limit of a shared chat,
+  a guest's label. Left: rooms and replies (live state) and the shared page.
+- **K45** (`port/guests.rs`): invites and their file (used since step 4), guest names and scopes, the daily quota, the
+  watch, private files and the engine projects a guest may open. Left: the guest routes (see step 4).
 - **K46** (`port/chat_side.rs`): the coach's answer, the profile's notes, the helper runs' files. Left: the routes over live
   helpers, checks and background commands, and the profile's routes (they also write settings).
 - **K36** (`port/library_projects.rs`): a project's new and patched record, code environments' cleaning and changes. Left: the
@@ -701,6 +701,32 @@ How 3.2 and 3.3 keep chats safe:
 write lanes: during a delete that had not finished it copied the chat (or project) back, and a save at the same moment
 could be overwritten. Each import and export copy now waits its turn among that item's writes and reads the files again
 (`Library.importOne`); a Drive download of an item whose delete is on its way is dropped. Test: `kesherd-chats.test.ts`.
+
+### Step 4: the files of shared projects (26.12)
+Written order: side reports (K46, not covered here), shares, rooms, guests. These slices need no session and no model
+turn. Each is off unless `kesherd.enabled`; the app makes the change itself when kesherd did not.
+
+| Slice | What | State |
+|---|---|---|
+| 4.1 | Scene locks, `collab-locks.json`: take, release, a removed guest's (`POST /store/locks`, `port/scene_locks.rs`) | built |
+| 4.2 | Invites, `guest-invites.json`: add, use once, cancel (`POST /store/invites`, `port/invite_writes.rs`) | built |
+| 4.3 | Shares, `shares.json`: share, reply settings, revoke, views (`POST /store/shares`, `port/share_writes.rs`) | built |
+| 4.4 | Rooms of an open scene (`scene-rooms.ts`, `scene-edits.ts`) | waits: live state, one holder for owner and guests; not ported |
+| 4.5 | Guests' replies in a shared chat, its live view and typing; guest chats | waits: sessions (step 3, 3.7) and model turns |
+| 4.6 | Guests' scene reads (`/api/guest/scene…`) by kesherd's readers | waits: see below |
+
+- **The app keeps** who may ask (its auth hook and routes), the making of records (tokens stay in the app; kesherd gets
+  an invite's hash), and every guest route. kesherd's `/store` routes take only kesherd's own token.
+- **One writer at a time:** both sides read, change and write under `<file>.lock` (`owned-commands.ts`, `owned.rs`).
+  Reads stay in the app, from the file (the share list too, checked against the file at each use).
+- **Lock holders:** a lock belongs to a device id (`holder` in the file, never sent to a client), shown by its label.
+  The owner's devices are one holder.
+- **Unknown outcome** (kesherd did not answer in time): the app shows an error and does not write too. For an invite
+  this can spend it without giving a key: the owner makes a new one.
+- **Before 4.6 is wired:** its routes in the access matrix, each query value read once, the private-file rule on the
+  resolved path, and room keys equal on Windows (Node's `realpath`, lower case; without `canonicalize`'s prefix).
+- Test: `kesherd-collab.test.ts` (with `KESHERD_BIN`): the same steps with and without kesherd, both writing one file at
+  once, and who may reach each route. Rust: `scene_locks.rs`, `share_writes.rs`, `guests.rs`.
 
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
