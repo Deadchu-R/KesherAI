@@ -548,6 +548,16 @@ export interface KesherdEngineStop {
   stopped: boolean;
 }
 
+/**
+ * `POST /v1/unity-graphs`. The Visual Scripting page with Unity closed: the saved copy of a graph with the waiting
+ * changes on top, whether Unity saved its file since, the queue, a change made on the page and its undo and redo. The
+ * body is JSON, {"op": "graph"|"check"|"queue"|"enqueue"|"undo"|"redo", "folder": project, "path": graph, "graph": tab,
+ * "ops": [..]}; folder must be one the app allows. graph answers null when there is no usable copy (the app reads it
+ * itself). An error of enqueue or undo is a 409 {"error": text}. Asking a running Unity and the queue's sync stay in
+ * the app.
+ */
+export type KesherdUnityGraphs = Record<string, never>;
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -609,6 +619,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "engine", method: "GET", path: "/v1/engine", query: { id: "string", after: "string", wait: "string" }, response: { state: "string", code: "number", chunks: [{ err: "boolean", text: "string" }], next: "number" } },
   { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
+  { id: "unity-graphs", method: "POST", path: "/v1/unity-graphs", response: {  } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -928,4 +939,14 @@ export function isKesherdEngineStart(v: unknown): v is KesherdEngineStart {
  */
 export function isKesherdEngineStop(v: unknown): v is KesherdEngineStop {
   return hasShape(v, { stopped: "boolean" });
+}
+
+/**
+ * Whether a parsed `POST /v1/unity-graphs` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdUnityGraphs(v: unknown): v is KesherdUnityGraphs {
+  return hasShape(v, {  });
 }

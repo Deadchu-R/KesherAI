@@ -67,6 +67,9 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("POST", "/v1/lsp/send", &[]),
     ("GET", "/v1/lsp/messages", &[]),
     ("POST", "/v1/lsp/close", &[]),
+    // The Visual Scripting page with Unity closed (K137): the project folder; the graph path is inside it and is only
+    // ever joined under `Assets/` without `..`.
+    ("POST", "/v1/unity-graphs", &[Body("folder")]),
     // A chat turn's loop: a port on this computer, limits and tool names. No path is taken or read.
     ("POST", "/v1/turns", &[]),
     ("POST", "/v1/turns/next", &[]),
