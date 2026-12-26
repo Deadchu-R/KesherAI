@@ -1680,7 +1680,7 @@ the same arguments as the app (`media-export.ts`, `video-encoder.ts`, the bench 
 - K71 (conversion, C# server): project folders too; the C# server is a live relay held by the app.
 - K76 (ComfyUI): the routes answer from the running ComfyUI and its install job, which the app owns. Moving them
   means moving its supervision first, or two owners.
-- K42 (updates): the update check needs TLS, and the update's verification stays with the app.
+- K42 (updates): the update check needs TLS, and the update's verification stays with the app. Moved to kesherd: `GET /api/updates/progress` (the script's status file) and `GET /api/version` for a folder without `.git` (`package.json` in `x-kesher-root`, else `x-kesher-packaged-version`), both through `askKesherdFor`, with the app's own answer when kesherd is off or declines. Stays in the app: `/api/version` of a git checkout (`git rev-parse`; kesherd starts no program), `/api/updates` (git fetch or the release check), `/api/updates/history`, `/api/jobs` (live job state, D5), feed, quick-install, apply and every start.
 ## The C# language server (K71, part; D5 stage C, 24.12)
 With `kesherd.enabled`, csharp-ls of the script editor runs in kesherd (`lsp.rs`, `/v1/lsp/open`, `send`, `messages`,
 `close`), which also does the LSP framing. The page still talks to the app, and the app keeps what is shared between

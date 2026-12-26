@@ -757,6 +757,16 @@ export class Updater {
     return { "x-kesher-update-status": this.statusFile, "x-kesher-from-source": import.meta.url.endsWith(".ts") ? "1" : "0" };
   }
 
+  /**
+   * What kesherd needs to answer `/api/version` itself (port/library_updates.rs): only for a folder without `.git`.
+   *
+   * @returns The headers, or undefined when the app answers (a git checkout asks git for the commit).
+   */
+  versionAsk(): Record<string, string> | undefined {
+    if (existsSync(join(this.root, ".git"))) return undefined;
+    return { "x-kesher-root": this.root, ...(this.packaged?.version ? { "x-kesher-packaged-version": this.packaged.version } : {}) };
+  }
+
   /** @returns The progress of the current or last update. */
   status(): UpdateProgress {
     if (this.packaged && !existsSync(join(this.root, ".git"))) return this.packagedProgress;

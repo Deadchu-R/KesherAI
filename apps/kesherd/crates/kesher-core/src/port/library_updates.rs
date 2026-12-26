@@ -3,7 +3,8 @@
 //! The app names the file in `x-kesher-update-status` (kesherd reads it only inside the folders the app allows) and says
 //! in `x-kesher-from-source` (`1` or `0`) what its own `fromSource` is. Anything the app would answer another way is
 //! declined: a missing, half-written or odd file, a packaged install (its progress lives in the app's memory).
-//! Left to the app: `/api/version` (it asks git for the commit), `/api/updates` (git fetch or the release check),
+//! `GET /api/version` is answered here only for a folder without `.git` (a packaged install); with `.git` the app asks git.
+//! Left to the app: `/api/version` of a git checkout (the commit), `/api/updates` (git fetch or the release check),
 //! `/api/updates/history` (the network), `/api/jobs` (live job state, D5), and quick-install, apply and every start.
 
 use std::fs;
@@ -12,8 +13,30 @@ use crate::api::{Host, Json, Request, Response};
 
 use super::Route;
 
-pub(super) static ROUTES: &[Route] =
-    &[Route { method: "GET", pattern: "/api/updates/progress", handle: |req, host| progress(req, host).unwrap_or_else(Response::declined) }];
+pub(super) static ROUTES: &[Route] = &[
+    Route { method: "GET", pattern: "/api/updates/progress", handle: |req, host| progress(req, host).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/version", handle: |req, host| version(req, host).unwrap_or_else(Response::declined) },
+];
+
+/// `GET /api/version` for a copy that is not a git checkout: `Updater.version()` reads `package.json` in the app's root
+/// (named in `x-kesher-root`) and falls back to the packaged version (`x-kesher-packaged-version`). A folder with `.git`
+/// needs `git rev-parse`, so it is declined (kesherd starts no program).
+fn version(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
+    let root = super::header_path(req.head, "x-kesher-root")?;
+    if root.join(".git").exists() {
+        return None;
+    }
+    let fallback = super::header_text(req.head, "x-kesher-packaged-version").unwrap_or_else(|| "0.0.0".into());
+    let found = fs::metadata(root.join("package.json")).ok().filter(|m| m.len() <= MAX_STATUS).and_then(|_| fs::read(root.join("package.json")).ok());
+    let version = match found {
+        None => fallback,
+        Some(raw) => match Json::parse(&String::from_utf8(raw).ok()?)? {
+            Json::Obj(fields) => fields.iter().find(|(k, _)| k == "version").map(|(_, v)| v)?.as_str()?.to_string(),
+            _ => return None,
+        },
+    };
+    Some(Response::ok(&Json::Obj(vec![("version".into(), Json::Str(version)), ("install".into(), Json::Str("package".into()))])))
+}
 
 /// `p.log.slice(-200)`.
 const LOG_LINES: usize = 200;
@@ -111,6 +134,27 @@ mod tests {
         for odd in [r#"{"running":false,"step":"Done","log":[]"#, "[]", r#"{"running":false}"#, r#"{"running":"no","log":[]}"#, r#"{"running":false,"log":[1]}"#, r#"{"running":false,"log":[],"log":[]}"#, r#"{"running":false,"log":[],"n":1}"#] {
             assert!(said(odd, false).is_none(), "{odd}");
         }
+    }
+
+    #[test]
+    fn the_version_of_a_package_install_is_read_from_package_json() {
+        let dir = std::env::temp_dir().join(format!("kesher-updver-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let enc = |s: &str| -> String { s.bytes().map(|b| if b.is_ascii_alphanumeric() { char::from(b).to_string() } else { format!("%{b:02X}") }).collect() };
+        let ask = |extra: &str| {
+            let head = crate::protocol::parse_request(format!("GET /api/version HTTP/1.1\r\nx-kesher-root: {}\r\n{extra}", enc(&dir.to_string_lossy())).as_bytes()).unwrap();
+            let req = Request { head: &head, params: Vec::new(), body: Vec::new() };
+            version(&req, &crate::api::FakeHost::default()).map(|r| r.body)
+        };
+        assert_eq!(ask("x-kesher-packaged-version: 1.2.3").unwrap(), r#"{"version":"1.2.3","install":"package"}"#);
+        assert_eq!(ask("").unwrap(), r#"{"version":"0.0.0","install":"package"}"#);
+        fs::write(dir.join("package.json"), r#"{"name":"x","version":"0.6.690"}"#).unwrap();
+        assert_eq!(ask("x-kesher-packaged-version: 1.2.3").unwrap(), r#"{"version":"0.6.690","install":"package"}"#);
+        fs::write(dir.join("package.json"), r#"{"name":"x"}"#).unwrap();
+        assert!(ask("").is_none());
+        fs::create_dir_all(dir.join(".git")).unwrap();
+        assert!(ask("").is_none());
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

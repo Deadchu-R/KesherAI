@@ -1389,7 +1389,12 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   });
 
   // ---------- Updates ----------
-  app.get("/api/version", async () => s.updater.version());
+  // kesherd answers for a folder without .git (port/library_updates.rs); a git checkout, or kesherd off: the app does.
+  app.get("/api/version", async (req) => {
+    const ask = s.updater.versionAsk();
+    const asked = ask ? await askKesherdFor(req.url, s, ask, undefined, 5_000) : undefined;
+    return asked !== undefined ? (JSON.parse(asked) as Awaited<ReturnType<typeof s.updater.version>>) : s.updater.version();
+  });
   app.get("/api/updates", async (_req, reply) => {
     try {
       return { ...(await s.updater.check()), lastAttempts: s.updater.lastAttempts() };
