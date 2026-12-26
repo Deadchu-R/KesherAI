@@ -840,6 +840,30 @@ write lanes: during a delete that had not finished it copied the chat (or projec
 could be overwritten. Each import and export copy now waits its turn among that item's writes and reads the files again
 (`Library.importOne`); a Drive download of an item whose delete is on its way is dropped. Test: `kesherd-chats.test.ts`.
 
+### 3.7.4 part 2: the app as the host's client (26.12)
+**Behind `ConversationDeps.sessionHost`, which nothing sets**: the app works as before until the switch (part 3).
+`packages/core/src/`: `kesherd-session-host.ts` (the wire), `hosted-chat.ts` (the pushed copy), `hosted-link.ts` (one
+command lane and a `next` loop for each chat), `hosted-writer.ts` (the app's own run as `begin`, `append`, `replace`,
+`steer.take`, `done`), `hosted-chats.ts` (which chats are held). Tests: `hosted-chat.test.ts` and
+`hosted-manager.test.ts`, over the fake host in `hosted-test-kit.ts`.
+
+The wire where part 1 does not say: `DELETE` sends `{discard}`, `next` sends `{wait}`; a 404 to a command means not open
+(the app opens and sends once more); `append`'s `body.events` are the whole stamped events, in order; `steer.take`
+answers `body.messages`. `open` of an open chat keeps counting `n`, so a copy that misses a number skips it and reads
+`open` again. `run.options` is the route's `{web, voice?, voiceCut?}` with the send's `options`.
+
+While a chat is held, `Library` reads it from the copy, turns a save into `set`, and writes no file of it.
+
+Left for the switch (part 3):
+- Setting `sessionHost`, and the guard lines and routes on the Rust side.
+- The approval, answer and number-match routes still resolve in the app's session (the host hears it as the appended
+  result); they do not send `approval`, `answer` or `approval.number`, so grants and rules stay the app's.
+- `turn` (the loop in kesherd) is not used by a hosted chat; `ask`, `delta`, `reply`, `turnEvent` are ignored.
+- An `append` with no answer is not sent again (no way to tell whether it was done).
+- A card shows in the readers after the host confirms its event, a moment after the session's own `event`.
+- A change to a message already sent (an old picture dropped from it) does not reach the host.
+- The Drive upload is not told of a hosted chat's saves.
+
 ### Step 4: the files of shared projects (26.12)
 Written order: side reports (K46, not covered here), shares, rooms, guests. These slices need no session and no model
 turn. Each is off unless `kesherd.enabled`; the app makes the change itself when kesherd did not.

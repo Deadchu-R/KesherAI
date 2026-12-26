@@ -2,6 +2,7 @@
  * What the conversation manager, and the tools it gives chats, need from the rest of KesherAI. One named type,
  * so the tool builders that moved out of conversations.ts (t7) take the same services the manager has.
  */
+import type { SessionHostClient } from "./kesherd-session-host.js";
 import type { MemoryStore } from "./memory-store.js";
 import type { Checkpoints } from "./checkpoints.js";
 import { type Personas } from "./personas.js";
@@ -22,6 +23,11 @@ import type { FreeCloudPool } from "./free-cloud.js";
 
 /** Services the conversation manager needs. */
 export interface ConversationDeps {
+  /**
+   * kesherd's owner of open chats (docs/KESHERD.md "3.7.4 part 1"), asked at each open; unset (as now, everywhere but
+   * tests) and the app owns its chats. Set by the later switch, never mid-run.
+   */
+  sessionHost?: () => SessionHostClient | undefined;
   registry: ProviderRegistry;
   /** Free cloud helpers: a chat's fallback when its local model is off, if the user allowed it (free-cloud.ts). */
   freeCloud?: FreeCloudPool;
