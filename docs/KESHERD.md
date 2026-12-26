@@ -1137,7 +1137,7 @@ The TLS set was the only approval the port really needed.
 | K62 | 3 | TLS for downloads | part built: llama-bench, llama-fit-params, the model scan and calibrate runs; `POST /api/models/suggest` (`port/engine_models.rs`: the scoring of `GET /api/models/suggest`, pure, no model loaded; the app sends hardware numbers, files and the "Start here" list, and answers itself on anything but 200; tests: unit + guard). Left: `/api/models/fit`, `calibrate`, `benchmark`, `harness`, `load-settings`, `setup/*`, `picks`, `recommended` stay in TypeScript (they start llama programs or write settings: need a fake-program replay test first); no HTTP-replay identity test of the suggest route against the TypeScript yet |
 | K63 | 3.5 | TLS | part built: rpc-server runs in kesherd; the routes stay |
 | K64 | 5 | - | part built: engine finding and headless runs; left: editor link and queue (D5) |
-| K65 | 3 | - | part built: headless play tests; the kept-tests list (GET /api/unreal/play-tests, port/unreal_tests.rs); left: the editor link itself (D5) |
+| K65 | 3 | - | part built: headless play tests; the kept-tests list (GET /api/unreal/play-tests, port/unreal_tests.rs); left: the editor link itself (D5): test, play, play-tests run/stop/stub, translate and verse stay in the app, because kesherd holds neither the editor socket (the bridge's WebSocket, the open graph, the pictures) nor the app's model registry and asset store; a port would answer nothing without them, so none was started (26.12) |
 | K66 | 5 | - | programs and install jobs (D5) |
 | K67 | 4.5 | - | running games (D5) |
 | K68 | 3 | - | build jobs (D5) |
