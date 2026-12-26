@@ -3,8 +3,10 @@
  * `<file>.lock`, reads the file again and, when another writer changed it, puts those changes into the caller's copy
  * before writing (inbox-queue-merge.ts). Alone, it writes exactly the caller's copy. A start of a task is decided there
  * too: between the merge and the write, under the one lock. All of that only while the file is shared (`kesherd.enabled`);
- * otherwise the app is its one writer and it is written as before, without the lock or a read.
+ * otherwise the app is its one writer and it is written as before, without the lock or a read (but the first write after
+ * sharing is turned off still reads, so the other writer's last save is kept).
  */
+import { statSync, type Stats } from "node:fs";
 import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { mergeQueue, type QueueMerge } from "./inbox-queue-merge.js";
@@ -21,6 +23,9 @@ function queueOf(text: string | undefined): object | undefined {
   }
 }
 
+/** What tells one saved file from another without reading it. */
+const stampOf = (s: Stats) => `${s.mtimeMs}:${s.size}:${s.ino}`;
+
 /** One writer's view of the queue file. */
 export class InboxQueueStore {
   /** The file's text as this writer last read or wrote it: what its copy was made from. */
@@ -28,6 +33,12 @@ export class InboxQueueStore {
 
   /** The file's time, size and number when it had that text, so {@link changed} need not read it. */
   private at: string | undefined;
+
+  /** The file was shared at the last read or write: another writer may have saved since, so the next write still reads. */
+  private wasShared = false;
+
+  /** This writer is writing what it merged: the file on disk is changing, and by nobody else. */
+  private writing = false;
 
   /**
    * @param file - The queue file.
@@ -45,17 +56,28 @@ export class InboxQueueStore {
   async read(): Promise<string> {
     // Before the read: a save that lands in between is then seen as a change.
     this.at = await this.stamp();
+    if (this.shared()) this.wasShared = true;
     const text = await readFile(this.file, "utf8");
     this.seen = text;
     return text;
   }
 
   /**
-   * @returns Whether another writer may have saved since this one last read or wrote the file (a stat, no read);
-   *   false while the file is not shared.
+   * Answers at once (a stat, no read and no wait): a second press that comes while a task starts must find it as it
+   * was before the check, not after whatever ran during a wait.
+   *
+   * @returns Whether another writer may have saved since this one last read or wrote the file; false while the file is
+   *   not shared, and while this one writes (it holds the lock and has their changes already).
    */
-  async changed(): Promise<boolean> {
-    return this.shared() && (await this.stamp()) !== this.at;
+  changed(): boolean {
+    if (!this.shared() || this.writing) return false;
+    let now: string | undefined;
+    try {
+      now = stampOf(statSync(this.file));
+    } catch {
+      now = undefined;
+    }
+    return now !== this.at;
   }
 
   /**
@@ -67,6 +89,7 @@ export class InboxQueueStore {
    */
   async refresh(live: object): Promise<QueueMerge | undefined> {
     if (!this.shared()) return undefined;
+    this.wasShared = true;
     await mkdir(dirname(this.file), { recursive: true });
     return withFileLock(this.file, async () => {
       const at = await this.stamp();
@@ -89,7 +112,9 @@ export class InboxQueueStore {
    * @throws Error when the lock stays taken or the file cannot be read or written.
    */
   async write(live: object, decide?: (merged: QueueMerge | undefined) => void): Promise<QueueMerge | undefined> {
-    if (!this.shared()) {
+    const shared = this.shared();
+    // Just turned off: one more write under the lock, so what the other writer last saved is not written over.
+    if (!shared && !this.wasShared) {
       decide?.(undefined);
       const body = JSON.stringify(live);
       await mkdir(dirname(this.file), { recursive: true });
@@ -110,19 +135,22 @@ export class InboxQueueStore {
       decide?.(merged);
       // No indent: the file is read by code only, and the indent made it ~15% bigger to build and write (06.12).
       const body = JSON.stringify(live);
-      await writeDurable(this.file, body);
-      this.seen = body;
-      this.at = await this.stamp();
+      this.writing = true;
+      try {
+        await writeDurable(this.file, body);
+        this.seen = body;
+        this.at = await this.stamp();
+      } finally {
+        this.writing = false;
+      }
+      this.wasShared = shared;
       return merged;
     });
   }
 
   /** The file's time, size and number now; undefined when it is not there. */
   private stamp(): Promise<string | undefined> {
-    return stat(this.file).then(
-      (s) => `${s.mtimeMs}:${s.size}:${s.ino}`,
-      () => undefined,
-    );
+    return stat(this.file).then(stampOf, () => undefined);
   }
 
   /** The file's text now, or undefined when it is not there. */

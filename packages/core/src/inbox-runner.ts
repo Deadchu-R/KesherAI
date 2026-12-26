@@ -1744,7 +1744,7 @@ export class TaskInbox {
    * @returns The moves, newest first, at most 40.
    */
   async quotaMoves(): Promise<Array<{ from: InboxTaskView["runBy"]; to: InboxTaskView["runBy"] }>> {
-    await this.load();
+    await this.current();
     return this.saved.tasks
       .filter((t) => t.movedFrom && !isEnded(t.status))
       .sort((a, b) => b.movedFrom!.at - a.movedFrom!.at)
@@ -2111,10 +2111,13 @@ export class TaskInbox {
     return next;
   }
 
-  /** The queue with another writer's saves in it, before it is shown or one task is edited; a stat when none came. */
+  /**
+   * The queue with another writer's saves in it, before anything is shown or decided; a stat when none came. The runner
+   * keeps no queue of its own beside the file: {@link saved} is the file as last read, checked here by every entry.
+   */
   private async current(): Promise<void> {
     await this.load();
-    if (await this.store.changed()) await this.reread();
+    if (this.store.changed()) await this.reread();
   }
 
   /** Takes another writer's changes of the queue file now, before a decision about what to start. */
@@ -2184,7 +2187,26 @@ export class TaskInbox {
       if (isEnded(t.status) && t.startedAt !== undefined) this.runSeen.set(t.id, t.startedAt);
       if (t.queuedByUser) this.byHand.add(t.id);
     }
+    this.forgetGone();
+    this.noteClosedAsks();
     for (const cb of this.listeners) cb();
+  }
+
+  /**
+   * After another writer's changes: a task that is gone, may not start any more or changed executor leaves its line, and
+   * nothing is kept about a removed one.
+   */
+  private forgetGone(): void {
+    const by = new Map(this.saved.tasks.map((t) => [t.id, t]));
+    for (const ex of QUEUE_EXECUTORS) {
+      for (const id of this.lines.ids(ex)) {
+        const t = by.get(id);
+        if (!t || t.runBy !== ex || t.unqueued || !RUNNABLE.has(t.status)) this.lines.remove(id);
+      }
+    }
+    for (const kept of [this.changeSig, this.runSeen, this.orderCache, this.byHand]) {
+      for (const id of kept.keys()) if (!by.has(id)) kept.delete(id);
+    }
   }
 
   /** The write that has not started yet (later saves join it), or undefined. */
@@ -2236,7 +2258,7 @@ export class TaskInbox {
    * @param days - The window in days (7 or 30).
    */
   async failures(days: number): Promise<FailureSummary> {
-    await this.load();
+    await this.current();
     return summarizeFailures(this.saved.tasks, days, this.now());
   }
 
@@ -2260,7 +2282,7 @@ export class TaskInbox {
    * @param id - The task's id.
    */
   async dispatchPreview(id: string): Promise<DispatchRanking> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     const fo: FailoverSettings = { ...FAILOVER_DEFAULTS, ...this.s.failover };
     return scoreExecutors({ ...this.failoverTask(t), cls: taskClassOf(t) }, await this.dispatchStats(), this.failoverRooms(t), fo, { explore: this.dc.exploration });
@@ -2422,7 +2444,7 @@ export class TaskInbox {
    * @returns Whether anything changed (false without batch adapters).
    */
   async batchTick(): Promise<boolean> {
-    await this.load();
+    await this.current();
     return (await this.batchRunner()?.tick()) ?? false;
   }
 
@@ -2551,7 +2573,7 @@ export class TaskInbox {
 
   /** Queues the tasks whose start failed on a left-over branch (once; a task that cannot be queued now stays waiting). */
   private async requeueBranchOnce(): Promise<void> {
-    await this.load();
+    await this.current();
     const ids = this.branchRequeue.splice(0);
     for (const id of ids) await this.queueAdd(id, "KesherAI (one-time repair)").catch(() => undefined);
     await this.requeueKeyRefused().catch(() => undefined);
@@ -2565,7 +2587,7 @@ export class TaskInbox {
    * @returns How many tasks went back.
    */
   async requeueKeyRefused(): Promise<number> {
-    await this.load();
+    await this.current();
     if (!this.d.coder?.free?.ghostcli?.ready()) return 0;
     const day = new Date(this.now()).toISOString().slice(0, 10);
     const hits = this.saved.tasks.filter((t) => t.runBy === "ghostcli" && t.status === "failed" && !!t.endedAt && new Date(t.endedAt).toISOString().slice(0, 10) === day && KEY_REFUSED.test(`${t.note ?? ""} ${t.summary ?? ""}`));
@@ -2688,7 +2710,7 @@ export class TaskInbox {
    * other `agy` runs. A queued line goes first ({@link pump}); a task that already ran waits for the user's tap.
    */
   private async pumpAntigravity(): Promise<void> {
-    await this.load();
+    await this.current();
     const s = this.s;
     if (!this.d.agyByItself || !s.enabled || s.paused || !s.repo || this.d.draining?.()) return;
     if (this.active || runningAgents("agy") > 0 || this.lines.size("antigravity") || this.antigravityOut()) return;
@@ -2748,7 +2770,7 @@ export class TaskInbox {
    * @returns The text of each file that exists and is under {@link DOC_MAX_BYTES}.
    */
   async docFiles(names: readonly string[]): Promise<Record<string, string>> {
-    await this.load();
+    await this.current();
     let repo: string;
     try {
       repo = this.repo();
@@ -2810,7 +2832,7 @@ export class TaskInbox {
   }
 
   private async doSync(): Promise<void> {
-    await this.load();
+    await this.current();
     const s = this.s;
     if (!s.enabled) return;
     const repo = this.repo();
@@ -2997,6 +3019,7 @@ export class TaskInbox {
 
   /** A task file that could not be read: shown as declined, with why. */
   private declined(id: string, note: string): void {
+    if (this.saved.tasks.some((t) => t.id === id)) return;
     this.saved.tasks.push({ id, title: id, executor: "auto", risk: "high", from: "claude", base: "", allowedPaths: [], forbiddenPaths: [], check: "", maxMinutes: 0, maxFiles: 0, goal: "", status: "declined", runBy: "opus", branch: "", note, resultWritten: false });
   }
 
@@ -3020,7 +3043,11 @@ export class TaskInbox {
       ...(runBy === "claude" ? { note: this.claudeNote() } : runBy === "codex" ? { note: CODEX_NOTE } : runBy === "opus" ? { note: OPUS_WAIT_NOTE } : runBy === "local" ? { note: "Self-work takes it from the task board." } : runBy === "gemini" ? { note: "Runs by itself with the free Gemini key." } : runBy === "opencode" ? { note: opencodeNote(spec, this.oc, spec.executor === "auto") } : runBy === "gemini-code" ? { note: GEMINI_CODE_NOTE } : runBy === "ghostcli" ? { note: spec.kind === "research" ? "GhostCLI writes this research by itself (no sensitive content)." : "Runs on GhostCLI (its models, no sensitive content)." } : {}),
     };
     if (noAg) t.note = noAg;
+    // Another writer may have added this id while this one was being made: one id is one task.
+    const had = () => this.saved.tasks.find((x) => x.id === t.id);
     if (held) {
+      const there = had();
+      if (there) return there;
       t.held = true;
       t.status = "held";
       t.note = HELD_NOTE;
@@ -3030,6 +3057,8 @@ export class TaskInbox {
     }
     if (boardId) t.boardId = boardId;
     else await this.addToBoard(t, spec, runBy);
+    const there = had();
+    if (there) return there;
     this.saved.tasks.push(t);
     this.trimTasks();
     this.tellNew(t, quiet);
@@ -3071,7 +3100,7 @@ export class TaskInbox {
    * @param id - The task.
    */
   async release(id: string): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (t.status !== "held") throw fail("The task is not held.", 409);
     delete t.held;
@@ -3122,7 +3151,7 @@ export class TaskInbox {
    * @param boardId - The board item hub-client.ts made for it.
    */
   async fromHub(t: { taskId: string; title: string; spec: string }, boardId: string | undefined): Promise<void> {
-    await this.load();
+    await this.current();
     const id = `h-${slugOf(t.taskId).slice(0, 40)}`;
     if (!validTaskId(id) || this.saved.tasks.some((x) => x.id === id)) return;
     const s = this.s;
@@ -3141,7 +3170,7 @@ export class TaskInbox {
    * @returns Whether it was added.
    */
   async fromDrive(t: { id: string; title: string; goal: string; executor: string }): Promise<boolean> {
-    await this.load();
+    await this.current();
     if (!validTaskId(t.id) || this.saved.tasks.some((x) => x.id === t.id)) return false;
     const s = this.s;
     const executor: InboxTaskSpec["executor"] = t.executor === "claude" || t.executor === "opus" ? "opus" : "antigravity";
@@ -3163,7 +3192,7 @@ export class TaskInbox {
    *   inside Settings' allowed paths, or the task is refused.
    */
   async add(input: { title: string; goal: string; executor?: string; risk?: string; check?: string; acceptance?: string; extraPaths?: string[]; paths?: string[]; maxFiles?: number; size?: string; kind?: string; source?: string; priority?: string; category?: string; held?: boolean; quiet?: boolean }): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const s = this.s;
     const title = String(input.title ?? "").trim().slice(0, 200);
     const goal = String(input.goal ?? "").trim().slice(0, 6000);
@@ -3179,7 +3208,7 @@ export class TaskInbox {
       if (same && "task" in same) return same.task;
       if (same) throw fail(`A design proposal for this screen waits for review (${same.proposal}, Designs tab), so no new design task was made.`, 409);
     }
-    const id = this.newTaskId();
+    const id = await this.newTaskId();
     const wanted = input.executor === "claude-code" ? "claude" : input.executor;
     const executor = ["auto", "antigravity", "local", "opus", "opencode", "ghostcli", "gemini-code", "claude", "codex", "gemini"].includes(String(wanted)) ? (wanted as InboxTaskSpec["executor"]) : "auto";
     const size = ["S", "M", "L"].includes(String(input.size)) ? (input.size as InboxTaskSpec["size"]) : undefined;
@@ -3316,8 +3345,8 @@ export class TaskInbox {
    * @returns The new done task.
    */
   async recordResearch(input: { title: string; summary: string; source?: string }): Promise<InboxTaskView> {
-    await this.load();
-    const id = this.newTaskId();
+    await this.current();
+    const id = await this.newTaskId();
     const summary = String(input.summary ?? "").trim().slice(0, 2000);
     const t: InboxTaskView = {
       id, title: String(input.title ?? "").trim().slice(0, 200) || id, executor: "gemini", kind: "research", size: "S", risk: "low", from: "self-work", base: "origin/main",
@@ -3343,7 +3372,7 @@ export class TaskInbox {
    * @returns The new tasks, in order (a task the checks refuse is left out).
    */
   async addResearchTasks(items: ReadonlyArray<{ title: string; goal: string; check: string; size: "S" | "M" | "L"; kind: "code" | "research"; executor: "local" | "antigravity" | "auto" }>, source?: string, category?: TaskCategory): Promise<InboxTaskView[]> {
-    await this.load();
+    await this.current();
     const s = this.s;
     const out: InboxTaskView[] = [];
     const files: Array<[string, string]> = [];
@@ -3375,7 +3404,7 @@ export class TaskInbox {
       for (const it of fresh.slice(0, 8)) {
         made.push(`${source ?? ""}#${titleKey(it.title)}`);
         const spec: InboxTaskSpec = {
-          id: this.newTaskId(), title: it.title.trim().slice(0, 200), executor: it.executor, risk: it.size === "S" ? "low" : "medium", from: "self-work", base: "origin/main",
+          id: await this.newTaskId(), title: it.title.trim().slice(0, 200), executor: it.executor, risk: it.size === "S" ? "low" : "medium", from: "self-work", base: "origin/main",
           allowedPaths: [...s.allowedPaths], forbiddenPaths: [...s.forbiddenPaths], check: "", maxMinutes: s.maxMinutes, maxFiles: it.size === "S" ? 3 : it.size === "M" ? 15 : 30,
           goal: it.goal.trim().slice(0, 6000), size: it.size, ...(it.kind === "research" ? { kind: "research" as const } : {}), ...(it.check.trim() ? { acceptance: it.check.trim().slice(0, 3000) } : {}), ...src,
           // The report's topic category (research-refill.ts / task-category.ts): its tasks go in the same place in the order.
@@ -3401,14 +3430,24 @@ export class TaskInbox {
 
   /**
    * A new task id, unique and rising within the day (inbox-ids.ts): above the saved counter and every id still known
-   * (the list and the closed-ids ledger). Raises the counter; the caller saves the state with the new task.
+   * (the list and the closed-ids ledger). Raises the counter; while another writer may write the queue file, the counter
+   * is written under its lock at once. The caller saves the state with the new task.
    *
    * @returns The id (`r-YYYYMMDD-NN`).
    */
-  private newTaskId(): string {
-    const known = [...this.saved.tasks.map((t) => t.id), ...(this.saved.closedIds ?? [])];
-    const { id, seq } = nextTaskId(this.saved.idSeq, this.now(), known);
-    this.saved.idSeq = seq;
+  private async newTaskId(): Promise<string> {
+    let id = "";
+    const take = () => {
+      const known = [...this.saved.tasks.map((t) => t.id), ...(this.saved.closedIds ?? [])];
+      const next = nextTaskId(this.saved.idSeq, this.now(), known);
+      this.saved.idSeq = next.seq;
+      id = next.id;
+    };
+    if (!this.d.sharedQueue || this.d.sharedQueue()) {
+      // The task is made only after a few waits: its number is written first, so another writer cannot take it too.
+      await this.underLock(take).catch((e: unknown) => console.warn(`[task-inbox] a new task's number could not be written first: ${(e as Error).message.slice(0, 200)}`));
+    }
+    if (!id) take();
     return id;
   }
 
@@ -3421,7 +3460,7 @@ export class TaskInbox {
    * @returns How many items were removed.
    */
   async dropResearch(sources: readonly string[]): Promise<number> {
-    await this.load();
+    await this.current();
     const gone = new Set(sources);
     const before = this.saved.tasks.length;
     // An item without a source (files in KesherAI's data folder) names its file in the summary: "<title>: saved to <file>; …".
@@ -3531,7 +3570,7 @@ export class TaskInbox {
   }
 
   private async doGemini(): Promise<void> {
-    await this.load();
+    await this.current();
     const s = this.s;
     if (!s.enabled || s.paused) return;
     for (;;) {
@@ -3696,7 +3735,7 @@ export class TaskInbox {
   }
 
   private async doOpencode(): Promise<void> {
-    await this.load();
+    await this.current();
     const s = this.s;
     if (!s.enabled || s.paused || !s.repo) return;
     // A task goes again after a 429 (the next model), but a few tries per pass at most: one that stays waiting (its quota
@@ -3811,7 +3850,7 @@ export class TaskInbox {
   }
 
   private async doGeminiCode(): Promise<void> {
-    await this.load();
+    await this.current();
     const s = this.s;
     if (!s.enabled || s.paused || !s.repo) return;
     const tried = new TryCounter(MAX_TRIES_PER_PASS);
@@ -3867,7 +3906,7 @@ export class TaskInbox {
   }
 
   private async doGhostcli(): Promise<void> {
-    await this.load();
+    await this.current();
     const s = this.s;
     if (!s.enabled || s.paused || !s.repo) return;
     const tried = new TryCounter(MAX_TRIES_PER_PASS); // a few tries per task per pass (see doOpencode)
@@ -4008,7 +4047,7 @@ export class TaskInbox {
    * @param force - Clean even when a cleanup just ran.
    */
   async cleanForSpace(force = false): Promise<void> {
-    await this.load();
+    await this.current();
     if (!this.s.repo || (!force && this.now() - this.spaceCleanedAt < SPACE_CLEAN_GAP_MS)) return;
     this.spaceCleanedAt = this.now();
     await this.sweepWorktreesOnce().catch(() => undefined);
@@ -4016,7 +4055,7 @@ export class TaskInbox {
 
   /** The free space of the work folders' drive and what the cleanups freed since the app started (PC Health). */
   async spaceStatus(): Promise<{ freeBytes?: number; freedBytes: number; lastBytes?: number; lastAt?: string; waiting: boolean; cleanupPaused?: boolean }> {
-    await this.load();
+    await this.current();
     const free = await this.workFree();
     return { ...(free !== undefined ? { freeBytes: free } : {}), freedBytes: this.freedTotal, ...(this.freedLast ? { lastBytes: this.freedLast.bytes, lastAt: new Date(this.freedLast.at).toISOString() } : {}), waiting: this.waitingForSpace, ...(driveStopped() ? { cleanupPaused: true } : {}) };
   }
@@ -4775,7 +4814,7 @@ export class TaskInbox {
    */
   async claudeCheckNow(): Promise<ClaudeState | undefined> {
     if (!this.d.claude) return undefined;
-    await this.load();
+    await this.current();
     await this.refreshClaude(true);
     return this.claudeState();
   }
@@ -4916,7 +4955,7 @@ export class TaskInbox {
    * Whether Claude Code is idle: on, nothing of its own running or waiting for an approval, every guard open (the night self-check asks).
    */
   async claudeIdle(): Promise<boolean> {
-    await this.load();
+    await this.current();
     if (this.claudeRun) return false;
     // What Claude Code is doing now, not what waits in its line: old waiting tasks must not keep it "busy" for ever.
     const busy = new Set<InboxStatus>(["needs-approval", "running"]);
@@ -4963,7 +5002,7 @@ export class TaskInbox {
    * @returns One short line per task stopped (the night self-check's report mentions them).
    */
   async releaseHung(): Promise<string[]> {
-    await this.load();
+    await this.current();
     const min = this.s.hangMinutes ?? 45;
     if (!min) return [];
     const now = this.now();
@@ -5332,7 +5371,7 @@ export class TaskInbox {
    * @returns The runner and model, or why not.
    */
   async codexQuick(used: number): Promise<{ ask: NonNullable<NonNullable<TaskInboxDeps["codex"]>["ask"]>; model: string; effort: "low" | "medium" | "high" } | { error: string }> {
-    await this.load();
+    await this.current();
     const c = this.d.codex;
     if (!c?.ask) return { error: "Codex is not available in this KesherAI." };
     if (!this.cx.enabled) return { error: "Codex is off (Settings › Task inbox › Codex)." };
@@ -5377,7 +5416,7 @@ export class TaskInbox {
    */
   async codexCheckNow(): Promise<CodexState | undefined> {
     if (!this.d.codex) return undefined;
-    await this.load();
+    await this.current();
     await this.refreshCodex(true);
     return this.codexState();
   }
@@ -5412,7 +5451,7 @@ export class TaskInbox {
 
   /** Starts Codex tasks until every lane is taken or nothing may start. */
   private async fillCodexLanes(): Promise<void> {
-    await this.load();
+    await this.current();
     for (;;) {
       await this.reread();
       const s = this.s;
@@ -6010,7 +6049,7 @@ export class TaskInbox {
    * @returns The task with its new ask.
    */
   async askRun(id: string): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     const no = this.cannotRun(t);
     if (no) throw fail(no.msg, no.code);
@@ -6087,7 +6126,7 @@ export class TaskInbox {
       return false;
     }
     if (decision === "allow") {
-      await this.load();
+      await this.current();
       // The limit may have been reached since it was asked.
       if (this.today().used >= this.s.dailyCap) {
         m.done("deny");
@@ -6112,7 +6151,7 @@ export class TaskInbox {
    * @returns The task, or undefined when no such ask is open.
    */
   async answerRun(requestId: string, decision: "allow" | "deny" | "skip" | "clear", by: string): Promise<InboxTaskView | undefined> {
-    await this.load();
+    await this.current();
     this.expireAsks();
     const t = this.saved.tasks.find((x) => x.runAsk?.requestId === requestId);
     if (!t || !by) return undefined;
@@ -6153,7 +6192,7 @@ export class TaskInbox {
    * @param how - `here`: the press came from this computer itself; `approvedBy`: the verified device that answered the ask.
    */
   async run(id: string, how: { here: boolean } | { approvedBy: string; byItself?: boolean }): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     // Google's terms for a personal plan: every message to Antigravity comes from the user's own press.
     if ("here" in how ? !how.here : !how.approvedBy) throw fail("On the phone, Run answers the PC's ask: tap Run on its card.", 403);
@@ -6491,7 +6530,7 @@ export class TaskInbox {
    * @returns How many tasks changed, and the totals now.
    */
   async recheckSensitivity(): Promise<{ changed: number; sensitive: number; clean: number }> {
-    await this.load();
+    await this.current();
     let changed = 0;
     for (const t of this.saved.tasks) if (this.refreshSensitivity(t)) changed++;
     if (changed) await this.save();
@@ -6528,7 +6567,7 @@ export class TaskInbox {
    * @param paths - 1 to 20 plain relative paths or globs.
    */
   async setAllowedPaths(id: string, paths: unknown): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     const fail = (message: string, statusCode: number) => Object.assign(new Error(message), { statusCode });
     const going = this.active?.id === id || this.claudeStop?.id === id || this.opencodeStop?.id === id || this.geminiCodeStop?.id === id || this.ghostcliActive.has(id) || this.codexRuns.has(id);
@@ -6717,7 +6756,7 @@ export class TaskInbox {
    *   Blocked tier, see step-tiers.ts) when it has one.
    */
   async answer(id: string, requestId: string, decision: "allow" | "deny" | "allow-always" | "deny-always"): Promise<boolean> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (!this.active || this.active.id !== id || t.pending?.requestId !== requestId || !this.active.answer) return false;
     const key = t.pending.ruleKey;
@@ -6739,7 +6778,7 @@ export class TaskInbox {
    * @returns `ok`, or why not with an HTTP code (410 no longer waiting, 400 not editable or bad text, 409 refused).
    */
   async editStep(id: string, requestId: string, raw: unknown): Promise<{ ok: true } | { ok: false; code: number; error: string }> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     const a = this.active;
     if (!a || a.id !== id || t.pending?.requestId !== requestId || !a.answer || !a.asked) return { ok: false, code: 410, error: "That step is no longer waiting." };
@@ -6760,7 +6799,7 @@ export class TaskInbox {
 
   /** The owner's remembered tiers for kinds of steps. */
   async stepRules(): Promise<StepRule[]> {
-    await this.load();
+    await this.current();
     return [...(this.saved.stepRules ?? [])];
   }
 
@@ -6771,7 +6810,7 @@ export class TaskInbox {
    * @returns Whether there was such a rule.
    */
   async removeStepRule(key: string): Promise<boolean> {
-    await this.load();
+    await this.current();
     const before = this.saved.stepRules?.length ?? 0;
     this.saved.stepRules = (this.saved.stepRules ?? []).filter((r) => r.key !== key);
     if (!this.saved.stepRules.length) delete this.saved.stepRules;
@@ -6782,7 +6821,7 @@ export class TaskInbox {
 
   /** Stops a running task: the agent's turn is cancelled, the work so far is kept as a `-partial` branch. */
   async stop(id: string): Promise<boolean> {
-    await this.load();
+    await this.current();
     const task = this.saved.tasks.find((x) => x.id === id);
     // A user's stop is final for this attempt: the end of the run does not send it back to the queue (retryLater).
     if (task && (task.status === "running" || task.status === "needs-approval")) this.userStops.add(id);
@@ -6873,7 +6912,7 @@ export class TaskInbox {
    * @returns The task with its note and place.
    */
   async queueAdd(id: string, by: string): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (!by) throw fail("Only your paired phone or this computer can queue a task.", 403);
     const held = t.unqueued;
@@ -6923,7 +6962,7 @@ export class TaskInbox {
    * @returns The task.
    */
   async queueRemove(id: string): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     const wasQueued = this.lines.remove(id);
     // Also an executor that takes waiting tasks by itself (no line): it must not start this one.
@@ -6976,7 +7015,7 @@ export class TaskInbox {
 
   /** How many tasks wait for the local model (self-work takes them from the board). */
   async localQueuedCount(): Promise<number> {
-    await this.load();
+    await this.current();
     return this.saved.tasks.filter((t) => t.runBy === "local" && t.status === "queued").length;
   }
 
@@ -6989,7 +7028,7 @@ export class TaskInbox {
    * @returns How many tasks moved.
    */
   async releaseLocalQueue(why: string): Promise<number> {
-    await this.load();
+    await this.current();
     let moved = 0;
     for (const t of this.saved.tasks.filter((x) => x.runBy === "local" && x.status === "queued")) {
       const task = this.failoverTask(t);
@@ -7135,11 +7174,11 @@ export class TaskInbox {
     if (plan === "withdraw") {
       const gone = copies.filter((c) => c.status === "waiting");
       if (!gone.length) return;
-      this.saved.tasks = tasks.filter((t) => !gone.includes(t));
+      this.saved.tasks = this.saved.tasks.filter((t) => !gone.includes(t));
       await this.save();
     } else if (plan === "create" && tpl) {
       const id = standingId(this.now(), copies.length + 1);
-      if (!validTaskId(id) || tasks.some((t) => t.id === id)) return;
+      if (!validTaskId(id) || this.saved.tasks.some((t) => t.id === id)) return;
       const { diff: _d, runAsk: _a, ...spec } = tpl;
       const copy: InboxTaskView = { ...spec, id, standing: true, from: "self-work", status: "waiting", runBy: "antigravity", executor: "antigravity", branch: branchFor({ id, title: tpl.title }, "antigravity"), note: "Standing task: what to research next. Run starts it." };
       for (const k of ["startedAt", "endedAt", "summary", "plan", "steps", "decisions", "checks", "files", "headSha", "pushed", "boardId", "boardState", "resultWritten", "modelUsed", "modelFallback", "researchReport", "retryAt", "autoRetried", "pending"] as const) delete (copy as unknown as Record<string, unknown>)[k];
@@ -7344,7 +7383,7 @@ export class TaskInbox {
           a.keys[p.key] = "task" in same ? same.task.id : `proposal:${same.proposal}`;
           continue;
         }
-        const spec: InboxTaskSpec = { id: this.newTaskId(), title: p.title, executor: "ghostcli", onlyThis: true, kind: "design", size: "S", risk: "low", from: "self-work", base: "origin/main", allowedPaths: [`${DESIGN_TASK_PATH}**`], forbiddenPaths: [...s.forbiddenPaths], check: "", maxMinutes: s.maxMinutes, maxFiles: 6, goal: p.goal };
+        const spec: InboxTaskSpec = { id: await this.newTaskId(), title: p.title, executor: "ghostcli", onlyThis: true, kind: "design", size: "S", risk: "low", from: "self-work", base: "origin/main", allowedPaths: [`${DESIGN_TASK_PATH}**`], forbiddenPaths: [...s.forbiddenPaths], check: "", maxMinutes: s.maxMinutes, maxFiles: 6, goal: p.goal };
         const parsed = parseTaskFile(taskFileText(spec), spec.id, s);
         if ("error" in parsed) continue;
         made.push(await this.enqueue(parsed.spec));
@@ -7484,7 +7523,7 @@ export class TaskInbox {
   loopTick(): Promise<void> {
     return this.exclusive(async () => {
       try {
-        await this.load();
+        await this.current();
         await this.closeWindow().catch(() => undefined);
         await this.loopWork();
         await this.quotaFailover().catch(() => undefined);
@@ -7800,7 +7839,7 @@ export class TaskInbox {
    * @throws 409 when it runs or has already ended.
    */
   async markBuilt(id: string, note?: string): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (t.status === "running" || t.status === "needs-approval") throw fail("Stop it first.", 409);
     if (t.status === "done" || t.status === "declined" || t.status === "skipped") throw fail("It has already ended.", 409);
@@ -7828,7 +7867,7 @@ export class TaskInbox {
    * @param note - What the task shows (default: skipped by the user; a replaced task names its replacement).
    */
   async skip(id: string, note = "Skipped by you."): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (t.status === "running" || t.status === "needs-approval") throw fail("Stop it first.", 409);
     if (isEnded(t.status) && t.status !== "deferred-quota" && t.status !== "failed") throw fail("It has already ended.", 409);
@@ -8275,7 +8314,7 @@ export class TaskInbox {
    * @returns The items and the shared rules.
    */
   async chatCodeQueue(o: { done: readonly string[]; leaks: (text: string) => boolean }): Promise<{ codes: AgentPromptItem[]; ending: string }> {
-    await this.load();
+    await this.current();
     const none = { codes: [], ending: "" };
     const repo = this.repoFolder();
     if (!repo || this.geminiChatBlocked()) return none;
@@ -8309,7 +8348,7 @@ export class TaskInbox {
    * @param events - The code queue's events (checked by the caller).
    */
   async chatCodeLeases(events: readonly LeaseEvent[]): Promise<void> {
-    await this.load();
+    await this.current();
     let changed = false;
     for (const e of events) {
       if (e.queue === "code" && /^[A-H]$/.test(e.agent)) {
@@ -8536,7 +8575,7 @@ export class TaskInbox {
    * @returns The view.
    */
   async chatCodeView(): Promise<ChatCodeView> {
-    await this.load();
+    await this.current();
     return buildChatCodeView({ tasks: this.saved.tasks, seen: this.saved.chatAgents ?? {}, ...(this.geminiChatBlocked() ? { blocked: this.geminiChatBlocked()! } : {}), on: this.gchat.enabled, used: this.geminiChatToday().used, dailyCap: this.gchat.dailyCap, now: this.now() });
   }
 
@@ -8546,7 +8585,7 @@ export class TaskInbox {
    * @param f - The form's fields.
    */
   async chatCodeCheck(f: ChatCodeFields): Promise<ChatCodeCheck> {
-    await this.load();
+    await this.current();
     return checkChatCodeFields(f, this.s.forbiddenPaths);
   }
 
@@ -8570,7 +8609,7 @@ export class TaskInbox {
    * @param id - The task.
    */
   async chatCodeRelease(id: string): Promise<void> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (t.runBy !== "gemini-chat" || t.status !== "waiting" || !t.chat?.agent) throw fail("This task is not reserved for a Gemini chat agent.", 409);
     this.chatRelease(t);
@@ -8586,7 +8625,7 @@ export class TaskInbox {
    * @param id - The task.
    */
   async chatCodeReoffer(id: string): Promise<void> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (t.status !== "failed" || !t.chat || t.chat.tries < 1) throw fail("Only a task a Gemini chat agent failed can be offered again.", 409);
     const was = this.chatWas(t);
@@ -8611,7 +8650,7 @@ export class TaskInbox {
    * @returns The task, waiting or queued again.
    */
   async ciFix(id: string, note: string): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (t.status !== "done" || !t.pushed) throw fail("Only a finished, pushed task goes back for a CI fix.", 409);
     return this.sendBack(t, `CI failed on the pull request. Fix only what the log shows, then run the check again.\n${note.slice(0, 4000)}`, (to) => `CI failed on its pull request: back to ${EXECUTOR_NAMES[to]} once to fix it (from ${t.branch}).`);
@@ -8669,7 +8708,7 @@ export class TaskInbox {
    * @param openPr - The number of its open pull request, when the caller knows one.
    */
   async review(id: string, openPr?: number): Promise<import("@kesher/shared").TaskReview> {
-    await this.load();
+    await this.current();
     return readReview(this.d.git, this.repoFolder(), this.find(id), this.d.me, openPr);
   }
 
@@ -8688,7 +8727,7 @@ export class TaskInbox {
    * @param o.prNumber - The pull request that was merged or closed.
    */
   async reviewDecide(id: string, decision: "approved" | "rejected" | "changes", by: string, o: { note?: unknown; prNumber?: number } = {}): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     const why = decisionRefusal(t, decision);
     if (why) throw fail(why, 409);
@@ -8715,7 +8754,7 @@ export class TaskInbox {
    * @param o.again - Run a finished task again with the new executor (the user confirmed).
    */
   async reassign(id: string, to: "local" | "opus" | "antigravity" | "gemini" | "opencode" | "ghostcli" | "gemini-code" | "claude" | "codex", o: { again?: boolean } = {}): Promise<InboxTaskView> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (t.status === "running" || t.status === "needs-approval") throw fail("Stop it first.", 409);
     if (t.status === "held") throw fail(HELD_FIRST, 409);
@@ -8793,7 +8832,7 @@ export class TaskInbox {
    * @throws 409 when it runs or changed meanwhile; what `open` throws.
    */
   async handToChat(id: string, who: string, open: () => Promise<string>): Promise<string> {
-    await this.load();
+    await this.current();
     const t = this.find(id);
     if (t.status === "running" || t.status === "needs-approval") throw fail("Stop it first.", 409);
     const { status, startedAt } = t;
