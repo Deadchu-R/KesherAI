@@ -1169,7 +1169,7 @@ The TLS set was the only approval the port really needed.
 | K93 | 1.5 | -; GitHub calls stay TS | model turn and the chat list in memory (D5) |
 | K94 | 3.5 | - | the repository list is read through kesherd (`web-read`); sign-ins and Google/OneDrive: OAuth state (D5) |
 | K95 | 3 | TLS | bots and hub links (D5) |
-| K96 | 1.5 | - | part built: the CivitAI search and pictures, the posters, the saved places' list and the search engine's choice. Left: travel (watches and rates in memory), the CivitAI download (download list, D5), the search check (its result is kept in memory) and the Stremio taste store (D2) |
+| K96 | 1.5 | - | part built: the CivitAI search and pictures, the posters, the saved places' list and the search engine's choice. Left: travel (watches and rates in memory), the CivitAI download (download list, D5), and the search check (its result is kept in memory). The Stremio taste store (D2) is done: `stremio/stremio.json` goes through kesherd (`port/store_file.rs`, `StremioTaste` in `stremio.ts`, wired in `routes/stremio.ts`) and the app keeps its own path when kesherd is off (`stremio.test.ts`, `stremio-history.test.ts`; identity: `kesherd-stremio.test.ts`) |
 | K97 | 4 | - | writes and the app's routes: the task inbox owner (D2) |
 | K98 | 5 | - | dispatcher (D5) |
 | K99 | 2.5 | - | self work, one list (D2, D5) |
