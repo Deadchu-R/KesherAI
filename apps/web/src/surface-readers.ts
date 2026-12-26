@@ -120,6 +120,7 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   "notify-categories": { fromResult: (tool, ok, _output, extra) => categoriesFromResult(tool, ok, extra) },
   "connector-tools": { fromResult: (tool, ok, _output, extra) => connectorToolsFromResult(tool, ok, extra) },
   "watch-notify-test": { fromResult: (tool, ok, _output, extra) => watchTestFromResult(tool, ok, extra) },
+  "my-screen": { fromResult: (tool, ok, _output, extra) => statusFromResult("my-screen", tool, ok, extra) },
   "app-updates": { fromResult: (tool, ok, _output, extra) => statusFromResult("app-updates", tool, ok, extra) },
   "autonomy-budget": { fromResult: (tool, ok, _output, extra) => statusFromResult("autonomy-budget", tool, ok, extra) },
   "light-jobs": { fromResult: (tool, ok, _output, extra) => statusFromResult("light-jobs", tool, ok, extra) },

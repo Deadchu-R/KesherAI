@@ -1,27 +1,27 @@
 /**
  * The Home screen's live half (design boards DesktopRedesignHome and PersonalHome): what waits for you, today's
- * schedule, what runs now and, on wide screens, how the computer is doing. Its own chunk; nothing here needs a model.
+ * schedule, what runs now, the tools' blocks and, on wide screens, how the computer is doing; the user chooses and
+ * orders them (edit mode). Its own chunk; nothing here needs a model.
  */
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { InboxEta, InboxTaskView, WaitItem } from "@kesher/shared";
+import type { InboxEta, InboxTaskView } from "@kesher/shared";
 import { api, isRemote } from "./api";
 import { startPolling } from "./poll";
-import { getLocale } from "./i18n";
 import { toast, useLibrary } from "./library";
 import { ACTIVE, eta, useDownloads } from "./Downloads";
-import { answerApproval, L, type InboxApproval } from "./pages/InboxBell";
+import { L } from "./pages/InboxBell";
 import type { PcStatus } from "./ComputerHub";
-import { waitedWords, waitKindWords } from "./who-waits-view";
+import { useParts } from "./parts";
+import { HomeNeeds, useNeeds } from "./HomeNeeds";
+import { TOOL_BLOCKS } from "./HomeToolBlocks";
+import { loadLayout, moved, PRESETS, saveLayout, sorted, started, type HomeLayout } from "./home-layout";
 import { Card, SectionHeading } from "./ui/Look";
-import { byNeed } from "./home-today";
 import { HomeToday, useToday } from "./HomeToday";
 
 interface Live {
   pc?: PcStatus;
   name?: string;
-  approvals: InboxApproval[];
-  questions: WaitItem[];
   activity: Record<string, { status: string; since: number }>;
   selfWork?: { status?: string; startedAt?: number; until?: number; items?: unknown[] } | undefined;
   tasks: InboxTaskView[];
@@ -29,7 +29,7 @@ interface Live {
 }
 
 function useHomeLive(): [Live, () => void] {
-  const [live, setLive] = useState<Live>({ approvals: [], questions: [], activity: {}, tasks: [] });
+  const [live, setLive] = useState<Live>({ activity: {}, tasks: [] });
   const [n, setN] = useState(0);
   useEffect(() => {
     let alive = true;
@@ -39,9 +39,6 @@ function useHomeLive(): [Live, () => void] {
     void read<{ name?: string }>("/api/remote/links", (r) => (r?.name ? { name: r.name } : {}));
     const stop = startPolling(() => Promise.all([
       read<PcStatus>("/api/pc-status", (pc) => ({ pc: pc?.cards ? pc : undefined })),
-      read<InboxApproval[]>("/api/approvals", (a) => ({ approvals: Array.isArray(a) ? a : [] })),
-      // Approvals have their own cards, with Allow and Deny.
-      read<WaitItem[]>("/api/inbox/waits", (w) => ({ questions: Array.isArray(w) ? w.filter((x) => x.who === "roee" && x.what !== "approval") : [] })),
       read<Live["activity"]>("/api/conversations/activity?since=1", (activity) => ({ activity: activity ?? {} })),
       read<{ run?: Live["selfWork"] }>("/api/self-work", (r) => ({ selfWork: r?.run ?? undefined })),
       read<{ tasks?: InboxTaskView[]; eta?: InboxEta }>("/api/task-inbox?fields=summary", (r) => ({ tasks: r?.tasks?.filter((x) => x.status === "running") ?? [], eta: r?.eta?.tasks })),
@@ -98,57 +95,76 @@ function Running({ name, note, href, pct, onStop }: { name: string; note: string
   );
 }
 
+/** One block of the screen: `column` when wide; `count` is what it holds now (empty ones sink until a layout is saved). */
+interface Block {
+  id: string;
+  title: [string, string];
+  column: "main" | "side";
+  count: number;
+  node: ReactNode;
+}
+
+/** A block in edit mode: its name, up, down and hide, over the block itself. */
+function Editing({ block, first, last, onMove, onHide }: { block: Block; first: boolean; last: boolean; onMove: (by: -1 | 1) => void; onHide: () => void }) {
+  const name = L(...block.title);
+  return (
+    <div className="hm-edit">
+      <div className="hm-row">
+        <b className="hm-grow">{name}</b>
+        <button type="button" aria-label={`${L("למעלה", "Move up")}: ${name}`} disabled={first} onClick={() => onMove(-1)}>↑</button>
+        <button type="button" aria-label={`${L("למטה", "Move down")}: ${name}`} disabled={last} onClick={() => onMove(1)}>↓</button>
+        <button type="button" onClick={onHide} aria-label={`${L("הסתר", "Hide")}: ${name}`}>{L("הסתר", "Hide")}</button>
+      </div>
+      <div className="hm-edit-body" inert>{block.node}</div>
+    </div>
+  );
+}
+
+/** A new user's first screen: pick what it is for, or leave it empty. Shown until answered. */
+function EmptyStart({ calendar, onPick, onSkip }: { calendar: boolean; onPick: (layout: HomeLayout) => void; onSkip: () => void }) {
+  const [picked, setPicked] = useState<string>();
+  const preset = PRESETS.find((p) => p.id === picked);
+  return (
+    <Card className="hm-start">
+      <b className="hm-title">{L("למה המסך הזה ישמש אותך?", "What do you need here?")}</b>
+      <p className="hm-muted">{L("אפשר לשנות בכל רגע. שום דבר לא זז בלי שאמרת.", "You can change this any time. Nothing moves without your yes.")}</p>
+      <div className="hm-chips">
+        {PRESETS.map((p) => <button key={p.id} type="button" className="hm-chip" aria-pressed={picked === p.id} onClick={() => setPicked(p.id)}>{L(...p.title)}</button>)}
+      </div>
+      <div className="hm-row">
+        <button type="button" className="primary" disabled={!preset} onClick={() => preset && onPick(preset.layout)}>{L("בנה לי מסך", "Build my screen")}</button>
+        <button type="button" onClick={onSkip}>{L("דלג, להתחיל ריק", "Skip, start empty")}</button>
+        {!calendar && <a className="hm-muted" href="#/settings">{L("חיבור יומן", "Connect a calendar")}</a>}
+      </div>
+    </Card>
+  );
+}
+
 /**
- * The personal blocks under the Home's message box (what waits for you, today's schedule, what runs), ordered by what
- * has something in it. Wide: two columns, with the computer's state; narrow: one column without it.
+ * The personal blocks under the Home's message box (what waits for you, today's schedule, what runs, the tools'
+ * blocks), in the user's saved order, else by what has something in it. Wide: two columns, with the computer's state; narrow: one column without it.
  *
  * @param props - `pill`, the header's place for the connection pill, `children`, shown under the computer's card, and
  *   `narrow` (the phone).
  */
 export function HomeLive({ pill, children, narrow }: { pill?: HTMLElement | null; children?: ReactNode; narrow?: boolean }) {
   const [live, refresh] = useHomeLive();
+  const { needs, refresh: refreshNeeds } = useNeeds();
+  const { on } = useParts();
+  const [layout, setLayout] = useState(loadLayout);
+  // Edit mode's copy: nothing is saved until Done. `order: []` stays "by need".
+  const [draft, setDraft] = useState<HomeLayout | null>(null);
+  const [asked, setAsked] = useState(started);
   const schedule = useToday();
   const { conversations } = useLibrary();
   const downloads = useDownloads().filter((j) => ACTIVE.has(j.status));
-  const he = getLocale() === "he";
   const post = (path: string) => api(path, { method: "POST", body: {} }).then(refresh);
   const chats = Object.keys(live.activity).filter((id) => live.activity[id]!.status === "running");
   const selfWork = live.selfWork?.status === "running" ? live.selfWork : undefined;
   const now = Date.now();
   const running = chats.length + downloads.length + live.tasks.length + (selfWork ? 1 : 0);
-  const waiting = live.approvals.length + live.questions.length;
   const card = live.pc?.cards[0];
-  const answer = (a: InboxApproval, decision: "allow" | "deny") => void answerApproval(a, decision).then(refresh);
-  const reply = (ask: NonNullable<WaitItem["ask"]>, text: string) =>
-    void api(`/api/conversations/${ask.conversationId}/answers/${ask.questionId}`, { method: "POST", body: { text } }).then(refresh, (e: Error) => toast(e.message));
-  const needs = { id: "needs", count: waiting, node: (
-    <Fragment key="needs">
-      <SectionHeading>{L("מחכה לך", "Waiting for you")}{waiting ? ` · ${waiting}` : ""}</SectionHeading>
-      {!waiting && <Card><p className="hm-muted">{L("אין כרגע מה לאשר או לענות.", "Nothing to approve or answer right now.")}</p></Card>}
-      {live.approvals.map((a) => (
-        <Card key={a.requestId} tone="warn">
-          <b className="hm-title" dir="auto">{L("אישור", "Approve")}: {a.purpose || a.reason || a.tool}</b>
-          <a className="hm-muted" href={a.kind === "chat" ? `#/c/${a.conversationId}` : "#/self-work"} dir="auto">{a.title || L("שיחה", "Chat")} · {waitedWords(Date.parse(a.at) || 0, Date.now(), he)}</a>
-          {a.preview && <pre className="hm-pre" dir="ltr" tabIndex={0}>{a.preview}</pre>}
-          <div className="hm-row">
-            <button type="button" className="primary" onClick={() => answer(a, "allow")}>{L("אשר", "Allow")}</button>
-            <button type="button" onClick={() => answer(a, "deny")}>{L("דחה", "Deny")}</button>
-          </div>
-        </Card>
-      ))}
-      {live.questions.map((q) => (
-        <Card key={q.ask?.questionId ?? `${q.link}-${q.since}`} className="hm-accent">
-          <b className="hm-title" dir="auto">{waitKindWords(q.what, he)}: {q.ask?.question ?? q.title}</b>
-          <a className="hm-muted" href={q.link}>{q.ask && <><bdi>{q.title || L("שיחה", "Chat")}</bdi> · </>}{waitedWords(q.since, now, he)}</a>
-          <div className="hm-row">
-            {q.ask?.options?.map((o) => <button key={o} type="button" dir="auto" onClick={() => reply(q.ask!, o)}>{o}</button>)}
-            <a className="hm-open" href={q.link}>{q.what === "question" ? L("ענה", "Answer") : L("פתח", "Open")}</a>
-          </div>
-        </Card>
-      ))}
-    </Fragment>
-  ) };
-  const run = { id: "running", count: running, node: (
+  const run: Block = { id: "running", title: ["רץ עכשיו", "Running now"], column: "main", count: running, node: (
     <Fragment key="running">
       <SectionHeading>{L("רץ עכשיו", "Running now")}{running ? ` · ${running}` : ""}</SectionHeading>
       {!running && <Card><p className="hm-muted">{L("שום דבר לא רץ.", "Nothing is running.")}</p></Card>}
@@ -166,9 +182,8 @@ export function HomeLive({ pill, children, narrow }: { pill?: HTMLElement | null
       ))}
     </Fragment>
   ) };
-  const today = { id: "today", count: schedule?.today.length ?? 0, node: <HomeToday key="today" schedule={schedule} /> };
-  const computer = (
-    <>
+  const computerNode = (
+    <Fragment key="computer">
       <SectionHeading>{L("מצב המחשב", "Computer state")}</SectionHeading>
       <Card tone={live.pc ? "good" : "idle"}>
         <div className="hm-row">
@@ -179,16 +194,65 @@ export function HomeLive({ pill, children, narrow }: { pill?: HTMLElement | null
         {card && <Meter label={L("זיכרון וידאו", "Video memory")} value={`${gib(card.memUsed)} / ${gib(card.memTotal)} GB`} pct={(card.memUsed / card.memTotal) * 100} />}
         {live.pc && <p className="hm-muted">{live.pc.model ? <><bdi>{live.pc.model}</bdi> · {L("טעון", "loaded")}</> : L("אין מודל טעון", "No model loaded")}</p>}
       </Card>
-    </>
+    </Fragment>
   );
-  if (narrow) return <div className="home-cols home-narrow"><section>{byNeed([needs, today, run]).map((b) => b.node)}</section></div>;
+  const blocks: Block[] = [
+    { id: "needs", title: ["מחכה לך", "Waiting for you"], column: "main", count: needs.length, node: <HomeNeeds key="needs" needs={needs} refresh={() => { refreshNeeds(); refresh(); }} /> },
+    { id: "today", title: ["היום", "Today"], column: narrow ? "main" : "side", count: schedule?.today.length ?? 0, node: <HomeToday key="today" schedule={schedule} /> },
+    run,
+    ...TOOL_BLOCKS.filter((t) => !t.part || on(t.part)).map((t): Block => ({ id: t.id, title: t.title, column: t.column, count: 1, node: <t.Block key={t.id} /> })),
+    // The phone has no computer card.
+    ...(narrow ? [] : [{ id: "computer", title: ["מצב המחשב", "Computer state"] as [string, string], column: "side" as const, count: 1, node: computerNode }]),
+  ];
+  const current = draft ?? layout;
+  const all = sorted(blocks, current?.order.length ? current : null);
+  const hidden = current?.hidden ?? [];
+  const shown = all.filter((b) => !hidden.includes(b.id));
+  // Wide: two columns, so a block moves among its column's blocks; narrow: one.
+  const peers = (b: Block) => shown.filter((x) => narrow || x.column === b.column).map((x) => x.id);
+  const show = (b: Block) => {
+    if (!draft) return b.node;
+    const p = peers(b);
+    return (
+      <Editing key={b.id} block={b} first={p[0] === b.id} last={p.at(-1) === b.id}
+        onMove={(by) => setDraft({ ...draft, order: moved(all.map((x) => x.id), p, b.id, by) })}
+        onHide={() => setDraft({ ...draft, hidden: [...draft.hidden, b.id] })} />
+    );
+  };
+  const save = (next: HomeLayout | null) => {
+    saveLayout(next);
+    setLayout(next);
+    setDraft(null);
+    setAsked(true);
+  };
+  const fresh = !asked && !layout && !!schedule && !schedule.today.length && !needs.length && !running && !conversations.length;
+  const bar = (
+    <div className="hm-bar">
+      {draft ? (
+        <>
+          <span className="hm-muted hm-grow">{L("מסדרים ומסתירים בלוקים. שום דבר לא נשמר עד סיום.", "Order and hide blocks. Nothing is saved until Done.")}</span>
+          <button type="button" onClick={() => setDraft({ order: [], hidden: [] })}>{L("איפוס", "Reset")}</button>
+          <button type="button" onClick={() => setDraft(null)}>{L("ביטול", "Cancel")}</button>
+          <button type="button" className="primary" onClick={() => save(draft.order.length || draft.hidden.length ? draft : null)}>{L("סיום", "Done")}</button>
+          {hidden.map((id) => {
+            const b = all.find((x) => x.id === id);
+            return b && <button key={id} type="button" className="hm-chip" onClick={() => setDraft({ ...draft, hidden: hidden.filter((x) => x !== id) })}>{L("להציג", "Show")}: {L(...b.title)}</button>;
+          })}
+        </>
+      ) : (
+        <button type="button" className="hm-chip hm-edit-open" onClick={() => setDraft(layout ?? { order: [], hidden: [] })}>{L("עריכת מסך", "Edit screen")}</button>
+      )}
+    </div>
+  );
+  const start = fresh && !draft && <EmptyStart calendar={schedule.calendar} onPick={save} onSkip={() => { saveLayout(null); setAsked(true); }} />;
+  if (narrow) return <div className="home-cols home-narrow">{bar}<section>{start}{shown.map(show)}</section></div>;
   return (
     <div className="home-cols">
       {pill && live.pc && createPortal(<span className="pill good">● {L("מחובר", "Connected")}{isRemote() ? "" : ` · ${L("המחשב הזה", "this computer")}`}</span>, pill)}
-      <section>{byNeed([needs, run]).map((b) => b.node)}</section>
+      {bar}
+      <section>{start}{shown.filter((b) => b.column === "main").map(show)}</section>
       <section>
-        {today.node}
-        {computer}
+        {shown.filter((b) => b.column === "side").map(show)}
         {children}
       </section>
     </div>

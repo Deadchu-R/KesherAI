@@ -74,6 +74,7 @@
 {"fn":"tool","in":"transcribe_audio","out":["tool-output","private"]}
 {"fn":"tool","in":"companion_status","out":["tool-output","private"]}
 {"fn":"tool","in":"remote_capture_measure","out":["tool-output","private"]}
+{"fn":"tool","in":"my_screen","out":["trusted","private"]}
 {"fn":"tool","in":"app_update_status","out":["trusted","private"]}
 {"fn":"tool","in":"paired_devices_status","out":["trusted","private"]}
 {"fn":"tool","in":"autonomy_status","out":["trusted","private"]}

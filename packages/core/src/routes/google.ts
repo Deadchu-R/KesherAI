@@ -83,6 +83,24 @@ export async function googleRoutes(app: FastifyInstance, s: KesherServices): Pro
     }
   });
 
+  /**
+   * The next week's events of the connected Google Calendar, for the Home's "Today". Read only, with the permission
+   * the connection already has; nothing is kept on disk.
+   */
+  app.get("/api/google/events", async () => {
+    if (!s.google.has("calendar")) return { connected: false, events: [] };
+    const from = new Date();
+    const q = new URLSearchParams({ timeMin: from.toISOString(), timeMax: new Date(from.getTime() + 7 * 86_400_000).toISOString(), singleEvents: "true", orderBy: "startTime", maxResults: "50" });
+    type Time = { dateTime?: string; date?: string };
+    try {
+      const r = await s.google.api<{ items?: Array<{ id: string; summary?: string; htmlLink?: string; start?: Time; end?: Time }> }>(`${s.google.base("calendar")}/calendars/primary/events?${q}`);
+      const events = (r.items ?? []).map((e) => ({ id: e.id, title: e.summary ?? "", start: e.start?.dateTime ?? e.start?.date ?? "", end: e.end?.dateTime ?? e.end?.date ?? "", link: e.htmlLink ?? "" }));
+      return { connected: true, events };
+    } catch (err) {
+      return { connected: true, events: [], error: (err as Error).message };
+    }
+  });
+
   app.post("/api/google/sync", async (_req, reply) => {
     if (!s.google.connected) return reply.code(409).send({ error: "Not connected to Google Drive" });
     try {
