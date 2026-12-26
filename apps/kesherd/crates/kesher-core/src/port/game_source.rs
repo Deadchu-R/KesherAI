@@ -7,7 +7,7 @@ use std::fs;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use crate::agent::code_intel::{list_assets, symbols_with_lines};
+use crate::agent::code_intel::list_assets;
 use crate::api::{Host, Json, Request, Response};
 use crate::games::index::{definitions_of, game_files, search, Asset, HIT_KINDS};
 use crate::games::unreal_assets::with_unreal_kinds;
@@ -17,7 +17,6 @@ use super::Route;
 
 pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/games/source/files", handle: |req, host| files(req, host).unwrap_or_else(Response::declined) },
-    Route { method: "GET", pattern: "/api/games/source/file", handle: |req, host| read_file(req, host).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/games/search", handle: |req, host| search_project(req, host).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/games/source/definition", handle: |req, host| definition(req, host).unwrap_or_else(Response::declined) },
 ];
@@ -136,54 +135,6 @@ fn search_project(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
     });
     let counts = HIT_KINDS.iter().zip(found.counts).map(|(kind, count)| (kind.to_string(), n(count))).collect();
     Some(Response::ok(&Json::Obj(vec![("hits".into(), Json::Arr(hits.collect())), ("counts".into(), Json::Obj(counts)), ("files".into(), n(found.files)), ("assets".into(), n(found.assets))])))
-}
-
-/// `MAX` of game-source.ts: a file over it is not opened in the editor.
-const MAX_READ: u64 = 400_000;
-
-/// `GET /api/games/source/file`: one code file's text, time and outline. The app has checked the project and the path
-/// (`sourcePath`: code folders, code files, no hidden or cache folder) and sends the relative path in `path`; it adds
-/// `path` and `lang` itself. Declined when the file is over 400 KB or not UTF-8 (the app reads it then). Saving stays.
-fn read_file(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
-    let root = super::folder(req)?;
-    let rel = req.query("path").ok()??;
-    Some(Response::ok(&read_code(&root, &rel)?))
-}
-
-/// The answer of [`read_file`] for the file at `rel` under `root`.
-fn read_code(root: &Path, rel: &str) -> Option<Json> {
-    let (abs, meta) = super::inside_file(root, rel)?;
-    if meta.len() > MAX_READ {
-        return None;
-    }
-    let text = String::from_utf8(fs::read(&abs).ok()?).ok()?;
-    let mtime = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?.as_secs_f64() * 1000.0;
-    // The extension with its dot, as `extname` gives it.
-    let ext = rel.rfind('.').map_or("", |at| &rel[at..]);
-    let outline = symbols_with_lines(&text, ext, 40)
-        .into_iter()
-        .map(|(symbol, line)| Json::Obj(vec![("symbol".into(), Json::text(symbol)), ("line".into(), Json::number(line as f64))]))
-        .collect();
-    Some(Json::Obj(vec![("text".into(), Json::text(text)), ("mtime".into(), Json::number(mtime)), ("outline".into(), Json::Arr(outline))]))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_code_file_is_read_with_its_outline_and_big_or_outside_ones_are_declined() {
-        let dir = std::env::temp_dir().join(format!("kesher-game-source-{}", std::process::id()));
-        fs::create_dir_all(dir.join("Assets")).unwrap();
-        fs::write(dir.join("Assets/Player.cs"), "public class Player {\n  void Jump() {}\n}\n").unwrap();
-        fs::write(dir.join("Assets/Big.cs"), "a".repeat(MAX_READ as usize + 1)).unwrap();
-        let got = read_code(&dir, "Assets/Player.cs").unwrap().write();
-        assert!(got.contains("\"text\":\"public class Player") && got.contains("\"mtime\":") && got.contains("\"symbol\""), "{got}");
-        assert!(read_code(&dir, "Assets/Big.cs").is_none());
-        assert!(read_code(&dir, "../x.cs").is_none());
-        assert!(read_code(&dir, "Assets/Missing.cs").is_none());
-        let _ = fs::remove_dir_all(&dir);
-    }
 }
 
 fn definition(req: &Request<'_>, _: &dyn Host) -> Option<Response> {

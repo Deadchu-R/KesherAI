@@ -181,7 +181,7 @@ mod tests {
     fn the_check_runs_the_program_with_the_app_argv_and_env() {
         let dir = std::env::temp_dir().join(format!("kesher dotnet fake {}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
-        let program = fake(&dir, "echo \"args:$*\" >&2; echo \"8.0.100 [/x]\"; echo \"telemetry:$DOTNET_CLI_TELEMETRY_OPTOUT\"; for i in 1 2 3 4 5 6 7; do echo \"line $i\"; done");
+        let program = fake(&dir, "echo \"args:$*\"; echo \"8.0.100 [/x]\"; echo \"telemetry:$DOTNET_CLI_TELEMETRY_OPTOUT\"; for i in 1 2 3 4 5 6 7; do echo \"line $i\"; done");
         let answer = dotnet_check(&program, Duration::from_secs(5));
         assert_eq!(answer.status, 200);
         let body = Json::parse(&answer.body).unwrap();
