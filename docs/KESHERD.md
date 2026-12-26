@@ -1379,6 +1379,9 @@ value the app would refuse or rewrite, is handled whole by the app. Identity tes
   run slot, the lines, the pending asks, the abort handles and the agents are `TaskInbox`'s memory. A second process
   that decides or starts would be a second runner, and a check answered over HTTP before the claim would let two presses
   pass. They move with the runner itself, not before.
+  K104's `tasks/run.rs` (5C) does one Codex run but no route starts it, and it asks the app for the work folder, git,
+  the check commands' allowlist, the run guard, the owner's hold and the reviewer: wiring the run button to it would
+  make two runners.
 - **Events** (`/api/lead-chat/live`, the two chat streams). They forward what the app's memory and its small model
   produce; kesherd has no source of its own for them.
 - **Dispatcher stats, log and measure.** The stats and log come from the app's run store; measuring starts the engine.

@@ -1,7 +1,8 @@
 //! The process runner of the task executors (K13): the real [`ProcessRunner`]. A program gets its arguments as given
 //! (never a shell), its own process group, and not the service's token. Output is read on threads into a bounded queue,
 //! so a program that prints more than is taken waits instead of filling memory. Stopping a run, or dropping the runner,
-//! kills the program with what it started. Nothing in the service starts one yet.
+//! kills the program with what it started. A runner made by [`SystemRunner::given_environment_only`] passes on none of the
+//! service's variables. Nothing in the service starts one yet.
 
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
@@ -33,6 +34,17 @@ struct Run {
 pub struct SystemRunner {
     runs: BTreeMap<u64, Run>,
     next: u64,
+    given_env_only: bool,
+}
+
+impl SystemRunner {
+    /// A runner whose programs get exactly the variables of their [`RunSpec`], for one that must not see the service's
+    /// own (a coder CLI that would use an API key left there; `codexEnv` of codex-exec.ts).
+    pub fn given_environment_only() -> Self {
+        let mut runner = Self::default();
+        runner.given_env_only = true;
+        runner
+    }
 }
 
 /// The bytes that are whole characters, as text; what is left begins an unfinished one.
@@ -87,6 +99,9 @@ fn pump(mut from: impl Read + Send + 'static, to: SyncSender<RunEvent>, event: f
 impl ProcessRunner for SystemRunner {
     fn start(&mut self, spec: &RunSpec) -> Result<u64, String> {
         let mut command = Command::new(&spec.program);
+        if self.given_env_only {
+            command.env_clear();
+        }
         command
             .args(&spec.args)
             .current_dir(&spec.cwd)
@@ -208,6 +223,13 @@ mod tests {
         let run = runner.start(&sh(script, &["a b", "$HOME;x"], Some("שלום"))).unwrap();
         assert_eq!(finish(&mut runner, run), ("[a b][$HOME;x]/\nyes no-token\nשלום".to_string(), "oops\n".to_string(), Some(3)));
         assert!(runner.poll(run).is_empty());
+    }
+
+    #[test]
+    fn a_runner_of_the_given_environment_passes_nothing_else_on() {
+        let mut runner = SystemRunner::given_environment_only();
+        let run = runner.start(&sh(r#"echo "$GIVEN ${HOME:-none} ${KESHERD_TOKEN:-none}""#, &[], None)).unwrap();
+        assert_eq!(finish(&mut runner, run).0, "yes none none\n");
     }
 
     #[test]
