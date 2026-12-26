@@ -27,6 +27,7 @@ import { SensitivityChip, SensitivityFilterRow } from "../SensitivityChip";
 import { ChipRow } from "../ui/ChipRow";
 import { statusTone } from "../task-status-tone";
 import { RunUndoButton } from "./RunUndoButton";
+import { CleanupPausedNote } from "../settings/WorktreeCleanupButtons";
 import { StepApprovalCard, TierChip } from "./StepTiers";
 import { stepRuleText } from "./step-rule-text";
 import { AgentBoardStrip } from "./AgentBoardStrip";
@@ -485,6 +486,7 @@ export function TaskInboxPage({ id, initial }: { id?: string; initial?: unknown 
       <AgentBoardStrip />
       <DispatchBar s={s} put={put} onChat={() => setChat(true)} />
       <PausedStrip s={s} put={put} />
+      {s.cleanupPaused && <CleanupPausedNote />}
       {s.tasks.some((x) => x.failure) && <WhyTasksFail />}
 
       <div className="row wrap small tinbox-status">

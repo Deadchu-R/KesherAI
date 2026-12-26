@@ -25,8 +25,9 @@ import { DispatchAsk, measureDispatch, type DispatchMeasure } from "./dispatch-a
 import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import type { AskJson } from "./tool-router.js";
 import type { RunNoteKind } from "./run-notify.js";
+import { driveStopped } from "./remove-folder.js";
 import { cleanupWorktrees, recoverWorktree, type CleanupResult, type RecoverResult, type ListedWorktree } from "./worktree-cleanup.js";
-import { createSessionWorktree, excludeWorktrees, getWorktreesRoot, removeWorktree, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git, type SweptWorktree } from "./session-worktrees.js";
+import { createSessionWorktree, dropRebuildable, excludeWorktrees, getWorktreesRoot, removeWorktree, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git, type SweptWorktree } from "./session-worktrees.js";
 import { isOwnWorktree, type GitText } from "./worktree-guard.js";
 import { WorktreePool, worktreePerfLine } from "./worktree-pool.js";
 import { heavyGate } from "./heavy-gate.js";
@@ -2379,6 +2380,7 @@ export class TaskInbox {
       ...(await this.freeStates()),
       loop: this.loopNow(),
       ...this.windowState(),
+      ...(driveStopped() ? { cleanupPaused: true } : {}),
       ...(this.saved.cleanup ? { cleanup: this.saved.cleanup } : {}),
       ...(this.batchRunner() && (this.s.batchApi || this.saved.batch?.open.length || this.saved.batch?.batchTokens) ? { batch: this.batchRunner()!.view() } : {}),
     };
@@ -2509,26 +2511,32 @@ export class TaskInbox {
     if (this.spaceTimer) clearInterval(this.spaceTimer);
     this.spaceTimer = undefined;
     const s = this.s;
-    if (!s.enabled || s.paused || !s.repo) return;
-    this.timer = setInterval(() => void this.sync().catch(() => undefined), Math.max(1, s.fetchMinutes) * 60_000);
-    this.timer.unref?.();
+    if (!s.repo) return;
+    // The cleanup has no switch: it runs whenever a project is set, also while the inbox is paused or off.
     this.spaceTimer = setInterval(() => void this.spaceTick().catch(() => undefined), SPACE_TICK_MS);
     this.spaceTimer.unref?.();
+    // Once after each start (an update restarts the app): clear finished worktrees, after the queue has loaded.
+    if (!this.sweptAtStart) {
+      this.sweptAtStart = true;
+      setTimeout(() => void this.sweepWorktreesOnce().catch(() => undefined), 60_000).unref?.();
+    }
+    if (!s.enabled || s.paused) return;
+    this.timer = setInterval(() => void this.sync().catch(() => undefined), Math.max(1, s.fetchMinutes) * 60_000);
+    this.timer.unref?.();
     // The work loop looks every 5 minutes even when fetching is slower (Settings › Task inbox › Look for new tasks).
     if (s.loop !== false) {
       this.loopTimer = setInterval(() => void this.loopTick().catch(() => undefined), LOOP_TICK_MS);
       this.loopTimer.unref?.();
     }
     void this.sync().catch(() => undefined);
-    // Once after each start (an update restarts the app): clear finished worktrees, after the queue has loaded.
-    if (!this.sweptAtStart) {
-      this.sweptAtStart = true;
-      setTimeout(() => void this.sweepWorktreesOnce().catch(() => undefined), 60_000).unref?.();
+    if (!this.requeuedAtStart) {
+      this.requeuedAtStart = true;
       void this.requeueBranchOnce().catch(() => undefined);
     }
   }
 
   private sweptAtStart = false;
+  private requeuedAtStart = false;
 
   /** Tasks {@link requeueBranchFailures} put back when the queue loaded; queued once the inbox has started. */
   private branchRequeue: string[] = [];
@@ -3943,10 +3951,10 @@ export class TaskInbox {
   }
 
   /** The free space of the work folders' drive and what the cleanups freed since the app started (PC Health). */
-  async spaceStatus(): Promise<{ freeBytes?: number; freedBytes: number; lastBytes?: number; lastAt?: string; waiting: boolean }> {
+  async spaceStatus(): Promise<{ freeBytes?: number; freedBytes: number; lastBytes?: number; lastAt?: string; waiting: boolean; cleanupPaused?: boolean }> {
     await this.load();
     const free = await this.workFree();
-    return { ...(free !== undefined ? { freeBytes: free } : {}), freedBytes: this.freedTotal, ...(this.freedLast ? { lastBytes: this.freedLast.bytes, lastAt: new Date(this.freedLast.at).toISOString() } : {}), waiting: this.waitingForSpace };
+    return { ...(free !== undefined ? { freeBytes: free } : {}), freedBytes: this.freedTotal, ...(this.freedLast ? { lastBytes: this.freedLast.bytes, lastAt: new Date(this.freedLast.at).toISOString() } : {}), waiting: this.waitingForSpace, ...(driveStopped() ? { cleanupPaused: true } : {}) };
   }
 
   /**
@@ -4000,11 +4008,21 @@ export class TaskInbox {
   async spaceTick(): Promise<void> {
     const free = await this.workFree();
     if ((free !== undefined && free < TASK_CLEAN_BELOW) || this.now() - this.sweptAt >= SWEEP_EVERY_MS) await this.cleanForSpace();
-    if (!this.waitingForSpace || this.d.lowSpace?.() === true) return;
+    this.tellCleanupPause();
+    if (!this.waitingForSpace || !this.s.enabled || this.s.paused || this.d.lowSpace?.() === true) return;
     const now = await this.workFree();
     if (now !== undefined && now < TASK_MIN_FREE) return;
     this.waitingForSpace = false;
     this.wakePumps();
+  }
+
+  private cleanupPauseTold = false;
+
+  /** The cleanup paused itself after drive errors (remove-folder.ts): says so once per pause; it resumes by itself. */
+  private tellCleanupPause(): void {
+    const paused = !!driveStopped();
+    if (paused && !this.cleanupPauseTold) this.d.notify("הניקוי בהשהיה: תקלה בכונן / Cleanup paused: drive error", CLEANUP_PAUSED_NOTE, { path: "#/task-inbox", phone: true, category: "bigTasks" });
+    this.cleanupPauseTold = paused;
   }
 
   /**
@@ -7389,19 +7407,20 @@ export class TaskInbox {
           this.freedTotal += after - before;
         }
         this.sweeping = undefined;
+        this.tellCleanupPause();
       }
     })());
   }
 
   /**
    * Removes merged, empty and exact-duplicate task worktrees and their branches (worktree-cleanup.ts), also while tasks
-   * run (their folders are left alone), not during a game, and when Settings › Task inbox › worktreeCleanup is not off. The plan is listed first,
+   * run (their folders are left alone) and not during a game. The plan is listed first,
    * then each removal is logged to the usage log; the result is kept for the page and the phone.
    *
    * @param ids - The `-<task id>-` markers of tasks still open (their folders are never touched).
    */
   private async cleanupOnce(ids: string[]): Promise<void> {
-    if (this.s.worktreeCleanup === false || this.d.gameActive?.() === true) return;
+    if (this.d.gameActive?.() === true) return;
     const git = async (cwd: string, args: string[]) => {
       const r = await this.d.git(cwd, args);
       if (r.code) throw new Error(r.out.trim());
@@ -7489,8 +7508,6 @@ export class TaskInbox {
   }
 
   private async sweepNow(): Promise<string[]> {
-    // Settings › Task inbox › worktreeCleanup off: neither sweep touches the drive (the manual cleanup button still works).
-    if (this.s.worktreeCleanup === false) return [];
     const open = new Set<InboxStatus>(["running", "needs-approval", "waiting", "queued", "deferred-quota"]);
     const ids = this.openMarks();
     // Closed (Roee 14.12: "once the task is merged or closed"): merged, skipped or declined, or dropped from the list.
@@ -7510,7 +7527,7 @@ export class TaskInbox {
       const r = await this.d.git(cwd, args);
       if (r.code) throw new Error(r.out.trim());
       return r.out;
-    }, { isBusy: (p) => named(p, this.openMarks()) || this.pool.isBusy(p), isActive: (p) => named(p, this.openMarks(true)) || this.pool.isBusy(p), isClosed: (p) => named(p, closed), onRemoved: log, onFail: (p, e) => this.logRemovalFailure(p, e), ...(this.d.freeBytes ? { freeBytes: this.d.freeBytes } : {}) });
+    }, { isBusy: (p) => named(p, this.openMarks()) || this.pool.isBusy(p), isActive: (p) => named(p, this.openMarks(true)) || this.pool.isBusy(p), isClosed: (p) => named(p, closed), onRemoved: log, onFail: (p, e) => this.logRemovalFailure(p, e), minFreeGB: TASK_CLEAN_BELOW / GB, ...(this.d.freeBytes ? { freeBytes: this.d.freeBytes } : {}) });
     await tidyWorktreesRoot();
     await this.cleanupOnce(ids).catch(() => undefined);
     return gone.map((w) => w.path);
@@ -7966,7 +7983,11 @@ export class TaskInbox {
         console.info(worktreePerfLine("remove", Date.now() - t0, t.runBy));
         await tidyWorktreesRoot();
       }
-    } else this.pool.keep(worktree);
+    } else {
+      this.pool.keep(worktree);
+      // The work is only here: the folder stays, but its packages and build output (the big part) go at once.
+      await dropRebuildable(repo, worktree, this.gitStrict, (p, e) => this.logRemovalFailure(p, e)).catch(() => false);
+    }
     await this.save();
     if (t.boardId && this.d.board) {
       const line = `${status}${t.pushed ? `: branch ${t.branch} (${(t.headSha ?? "").slice(0, 7)})` : ""}${t.note ? ` — ${t.note}` : ""}`.slice(0, 1000);
@@ -8737,8 +8758,11 @@ const modelLabel = (model: string): string => `${relayProviderOf(model)?.name ??
 /** How often the work loop runs the worktree sweep (session-worktrees.ts `sweepWorktrees`). */
 const SWEEP_EVERY_MS = 3 * 3_600_000;
 const GB = 1024 ** 3;
-/** Under this much free on the work folders' drive a cleanup runs before the next task. */
-export const TASK_CLEAN_BELOW = 30 * GB;
+/**
+ * Under this much free on the work folders' drive a cleanup starts (every few minutes and before a task), and idle
+ * folders lose their packages: well before full, since parallel tasks each take several GB.
+ */
+export const TASK_CLEAN_BELOW = 60 * GB;
 /** Under this much (after the cleanup) a task waits: a checkout, its packages and a build need it. */
 export const TASK_MIN_FREE = 10 * GB;
 const SPACE_CLEAN_GAP_MS = 10 * 60_000;
@@ -8746,9 +8770,13 @@ const SPACE_TICK_MS = 5 * 60_000;
 /** A failure caused by a full drive (git, npm, cargo, Windows). */
 const NO_SPACE = /ENOSPC|No space left on device|not enough space on the disk|\(os error 112\)/i;
 
+/** Said while the cleanup is paused after drive errors. */
+const CLEANUP_PAUSED_NOTE = "Cleanup paused after a drive error; it resumes by itself. Check the drive. / הניקוי בהשהיה אחרי תקלה בכונן, ויחזור לבד. כדאי לבדוק את הכונן.";
+
 /** The note of a task waiting for room on the work folders' drive. */
 function taskSpaceNote(free: number): string {
   const gb = Math.floor(free / GB);
+  if (driveStopped()) return `Waiting for disk space: ${gb} GB free on the work folders' drive, ${TASK_MIN_FREE / GB} GB needed. ${CLEANUP_PAUSED_NOTE}`;
   return `Waiting for disk space: ${gb} GB free on the work folders' drive, ${TASK_MIN_FREE / GB} GB needed. KesherAI cleaned what it safely could; it starts by itself. / ממתינה למקום בדיסק: ${gb} GB פנויים בכונן של תיקיות העבודה, צריך ${TASK_MIN_FREE / GB} GB. KesherAI ניקה מה שאפשר בבטחה; המשימה תתחיל לבד.`;
 }
 

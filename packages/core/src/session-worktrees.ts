@@ -373,11 +373,19 @@ const OUTPUT_DIRS = new Set(["target", "dist", "build", "out", ".next", ".turbo"
  */
 async function outputFolders(path: string, git: Git): Promise<string[]> {
   if (!existsSync(join(path, ".git"))) return [];
-  const dirs = async (args: string[]) => (await git(path, ["ls-files", "-z", "--others", "--directory", ...args]).catch(() => "")).split("\0").filter((e) => e.endsWith("/")).map((e) => e.trim().slice(0, -1));
-  const found = new Set((await dirs(["--ignored", "--exclude-standard"])).filter((d) => OUTPUT_DIRS.has(d.split("/").pop()!)));
-  for (const d of await dirs([])) if (d.split("/").pop() === "target" && existsSync(join(path, d, "CACHEDIR.TAG"))) found.add(d);
-  return [...found].map((d) => join(path, ...d.split("/")));
+  const found = new Set((await untrackedDirs(path, git, ["--ignored", "--exclude-standard"])).filter((d) => OUTPUT_DIRS.has(d.split("/").pop()!)));
+  for (const d of await untrackedDirs(path, git, [])) if (d.split("/").pop() === "target" && existsSync(join(path, d, "CACHEDIR.TAG"))) found.add(d);
+  return ownFolders(path, [...found]);
 }
+
+/** Folders git lists as one line: nothing in them is tracked. Empty when git cannot answer (nothing is removed then). */
+async function untrackedDirs(path: string, git: Git, args: string[]): Promise<string[]> {
+  const out = await git(path, ["-c", "core.longpaths=true", "ls-files", "-z", "--others", "--directory", ...args]).catch(() => "");
+  return out.split("\0").filter((e) => e.endsWith("/")).map((e) => e.slice(0, -1));
+}
+
+/** Full paths of checkout-relative folders, without one that is a repository of its own (its work is not git's to judge). */
+const ownFolders = (path: string, dirs: string[]): string[] => dirs.map((d) => join(path, ...d.split("/"))).filter((d) => !existsSync(join(d, ".git")));
 
 /** Whether a folder's parent really is inside the checkout: a linked package folder leads elsewhere and is left alone. */
 function within(checkout: string, dir: string): boolean {
@@ -400,11 +408,11 @@ export async function dropOutputs(path: string, git: Git, onError?: (path: strin
   return any;
 }
 
-/** The package folders of a checkout: `node_modules` at its root and in each workspace package (packages, apps, tools). */
-async function depsFolders(path: string): Promise<string[]> {
-  const out = [join(path, "node_modules")];
-  for (const group of ["packages", "apps", "tools"]) for (const d of await readdir(join(path, group)).catch(() => [])) out.push(join(path, group, d, "node_modules"));
-  return out.filter((p) => existsSync(p) && within(path, p));
+/** The package folders of a checkout: every `node_modules` git ignores (never one with a tracked file in it). */
+async function depsFolders(path: string, git: Git): Promise<string[]> {
+  if (!existsSync(join(path, ".git"))) return [];
+  const ignored = await untrackedDirs(path, git, ["--ignored", "--exclude-standard"]);
+  return ownFolders(path, ignored.filter((d) => d.split("/").pop() === "node_modules")).filter((p) => within(path, p));
 }
 
 /**
@@ -527,10 +535,31 @@ async function resumeRemovals(root: string, git: Git, o: SweepOptions, gone: (w:
  * @param onError - Told of each folder that could not be removed.
  * @returns Whether any were removed.
  */
-export async function dropDeps(path: string, onError?: (path: string, error: string) => void): Promise<boolean> {
+export async function dropDeps(path: string, git: Git, onError?: (path: string, error: string) => void): Promise<boolean> {
   let any = false;
-  for (const d of await depsFolders(path)) if (!driveStopped() && (await removeFolder(d, onError && ((e) => onError(d, e))))) any = true;
+  for (const d of await depsFolders(path, git)) {
+    if (driveStopped()) break;
+    // The install stamp goes first: a removal cut off half way must not read as "installed". Never through a link.
+    if (!(await lstat(d).then((st) => st.isSymbolicLink(), () => true))) await rm(join(d, ".kesher-lock"), { force: true }).catch(() => undefined);
+    if (await removeFolder(d, onError && ((e) => onError(d, e)))) any = true;
+  }
   return any;
+}
+
+/**
+ * When a task ends and its folder stays (unmerged or unpushed work): removes only what the next run makes again,
+ * the ignored packages and build output. Source, commits and uncommitted files are never touched. Only a linked
+ * worktree under KesherAI's worktree folders: never the user's own checkout.
+ *
+ * @param repo - The project.
+ * @param path - The ended task's worktree.
+ * @returns Whether anything was removed.
+ */
+export async function dropRebuildable(repo: string, path: string, git: Git, onError?: (path: string, error: string) => void): Promise<boolean> {
+  if (!isInsideAnyRoot(realLower(path), worktreesDirs(repo).map(realLower), true)) return false;
+  if (!(await lstat(join(path, ".git")).then((st) => st.isFile(), () => false))) return false;
+  const outputs = await dropOutputs(path, git, onError);
+  return (await dropDeps(path, git, onError)) || outputs;
 }
 
 /**
@@ -675,7 +704,7 @@ export async function sweepWorktrees(repo: string, git: Git, o: SweepOptions = {
     for (const [i, w] of withDeps.entries()) {
       if (driveStopped()) return removed;
       if (!low && i < keep && now - w.touched < depsAfter) continue;
-      if (await dropDeps(w.path, o.onFail)) done({ path: w.path, deps: true });
+      if (await dropDeps(w.path, git, o.onFail)) done({ path: w.path, deps: true });
     }
   }
   return removed;

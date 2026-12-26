@@ -96,8 +96,10 @@ test("dropDeps does not go through a linked package folder", async () => {
   await writeFile(join(outside, "node_modules", "x"), "x");
   const checkout = join(root, "co");
   await mkdir(join(checkout, "packages"), { recursive: true });
+  await git(checkout, ["init", "-q"]);
+  await writeFile(join(checkout, ".gitignore"), "node_modules/\n");
   await symlink(outside, join(checkout, "packages", "linked"), "junction");
-  assert.equal(await dropDeps(checkout), false);
+  await dropDeps(checkout, git);
   assert.equal(existsSync(join(outside, "node_modules", "x")), true);
 });
 

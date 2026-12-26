@@ -12,7 +12,7 @@ const DAY = 24 * 3600_000;
 test("checkpoint cleanup: daily across restarts, not while paused or with drive trouble", async (t) => {
   const dir = await mkdtemp(join(tmpdir(), "kesher-tidy-"));
   let now = 100 * DAY;
-  const settings = { paused: true, worktreeCleanup: true };
+  const settings = { paused: true };
   const repacks: boolean[] = [];
   // A new object each time, as after a restart: only the stamp file remembers.
   const look = () => tidyCheckpointsIfDue({ stamp: join(dir, "stamp"), settings: () => settings, now: () => now, cleanup: async (repack) => void repacks.push(repack()) });
@@ -34,9 +34,8 @@ test("checkpoint cleanup: daily across restarts, not while paused or with drive 
   now += DAY - 1;
   assert.equal(await look(), false, "ran less than a day ago");
   now += 1;
-  settings.worktreeCleanup = false;
   assert.equal(await look(), true);
-  assert.deepEqual(repacks, [true, false]);
+  assert.deepEqual(repacks, [true, true]);
 });
 
 test("checkpoint cleanup: nothing runs right after a start", (t) => {

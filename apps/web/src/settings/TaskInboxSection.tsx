@@ -16,7 +16,7 @@ import { inboxSummaryPath } from "../inbox-delta";
 import { keepIfSame } from "../poll";
 import { WeeklyScheduleEditor } from "../WeeklyScheduleEditor";
 import { StuckStopRow } from "./StuckStopRow";
-import { WorktreeCleanupButtons } from "./WorktreeCleanupButtons";
+import { CleanupPausedNote, WorktreeCleanupButtons } from "./WorktreeCleanupButtons";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -569,15 +569,12 @@ export function TaskInboxSection() {
           <span className="muted">{L("כל 5 דק׳, כשל-Codex, ל-GhostCLI או ל-Claude Code יש מקום, נוספת להם משימה מ-docs/READY_TASKS.md או מ-docs/WORK_LIST.md, והם מתחילים אותה לבד (עד 200 ביום). בלי Antigravity ובלי מודלים מקומיים; נושאי אבטחה ומידע פרטי רק ל-Claude Code. פועל רק כשלולאת העבודה פועלת.", "Every 5 min, when Codex, GhostCLI or Claude Code has room, it gets a task from docs/READY_TASKS.md or docs/WORK_LIST.md and starts it by itself (up to 200 a day). No Antigravity and no local models; security and private data go only to Claude Code. Works only while the work loop is on.")}</span>
         </span>
       </label>
-      <label className="row small">
-        <input type="checkbox" checked={c.worktreeCleanup !== false} onChange={(e) => put({ worktreeCleanup: e.target.checked })} />
-        <span>
-          <b>{L("ניקוי אוטומטי של worktrees וענפים", "Clean up worktrees and branches automatically")}</b>
-          <br />
-          <span className="muted">{L("כשהמחשב פנוי (בלי משימה רצה ובלי משחק): מסיר עותקי עבודה שכבר מוזגו ל-main, ריצות ריקות וכפילויות זהות. אף פעם לא עבודה שלא מוזגה ולא משימה שרצה.", "While the PC is idle (no task running, no game): removes work folders already merged into main, empty runs and exact duplicates. Never unmerged work, never a running task.")}</span>
-          {s.cleanup ? <span className="muted"> {L(`ניקוי אחרון: ${s.cleanup.removed} הוסרו (מוזגו ${s.cleanup.merged}, ריקות ${s.cleanup.empty}, כפילויות ${s.cleanup.duplicate}), ${s.cleanup.kept} נשארו, ${new Date(s.cleanup.at).toLocaleString()}.`, `Last cleanup: ${s.cleanup.removed} removed (merged ${s.cleanup.merged}, empty ${s.cleanup.empty}, duplicate ${s.cleanup.duplicate}), ${s.cleanup.kept} kept, ${new Date(s.cleanup.at).toLocaleString()}.`)}</span> : null}
-        </span>
-      </label>
+      <p className="small">
+        <b>{L("ניקוי אוטומטי של worktrees וענפים (פועל תמיד)", "Worktrees and branches are cleaned up automatically (always on)")}</b>
+        <span className="muted"> {L("כשהמחשב פנוי (בלי משימה רצה ובלי משחק): מסיר עותקי עבודה שכבר מוזגו ל-main, ריצות ריקות וכפילויות זהות. עבודה שכבר נמצאת בענף העבודה הנוכחי נחשבת ממוזגת. כשמשימה נגמרת, או כשהמקום אוזל, נמחקות רק תיקיות שנבנות מחדש (node_modules, תוצרי בנייה). אף פעם לא קוד, עבודה שלא נשמרה או תיקייה של משימה שרצה.", "While the PC is idle (no task running, no game): removes work folders already merged into main or the current work branch, empty runs and exact duplicates. When a task ends, or space runs low, only rebuildable folders (node_modules, build output) go. Never source, unsaved work or a running task's folder.")}</span>
+        {s.cleanup ? <span className="muted"> {L(`ניקוי אחרון: ${s.cleanup.removed} הוסרו (מוזגו ${s.cleanup.merged}, ריקות ${s.cleanup.empty}, כפילויות ${s.cleanup.duplicate}), ${s.cleanup.kept} נשארו, ${new Date(s.cleanup.at).toLocaleString()}.`, `Last cleanup: ${s.cleanup.removed} removed (merged ${s.cleanup.merged}, empty ${s.cleanup.empty}, duplicate ${s.cleanup.duplicate}), ${s.cleanup.kept} kept, ${new Date(s.cleanup.at).toLocaleString()}.`)}</span> : null}
+      </p>
+      {s.cleanupPaused ? <CleanupPausedNote /> : null}
       <WorktreeCleanupButtons />
       <label className="row small">
         <input type="checkbox" checked={c.batchApi === true} onChange={(e) => put({ batchApi: e.target.checked })} />

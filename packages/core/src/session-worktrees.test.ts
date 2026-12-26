@@ -211,6 +211,7 @@ test("the sweep: a closed task's worktree goes at once, idle task runs lose only
     const idle = await createSessionWorktree(repo, "codex-r-20261214-63-1", git);
     const busy = await createSessionWorktree(repo, "gcli-r-20261214-70-1", git);
     const chat = await createSessionWorktree(repo, "fix-login", git);
+    await wf(join(repo, ".git", "info", "exclude"), "node_modules/\n");
     // Closed with uncommitted work: kept until it is clean.
     const unsaved = await createSessionWorktree(repo, "gcli-r-20261208-36-3", git);
     await wf(join(unsaved.path, "scratch.txt"), "x");
@@ -246,7 +247,9 @@ test("removeFolder and dropDeps remove nested folders and leave the rest", async
   await mkdir(join(d, "w", "node_modules", "a", "b"), { recursive: true });
   await mkdir(join(d, "w", "apps", "web", "node_modules", "c"), { recursive: true });
   await wf(join(d, "w", "keep.ts"), "x");
-  assert.equal(await dropDeps(join(d, "w")), true);
+  await git(join(d, "w"), ["init", "-q"]);
+  await wf(join(d, "w", ".gitignore"), "node_modules/\n");
+  assert.equal(await dropDeps(join(d, "w"), git), true);
   assert.equal(existsSync(join(d, "w", "keep.ts")), true);
   assert.equal(existsSync(join(d, "w", "node_modules")), false);
   assert.equal(existsSync(join(d, "w", "apps", "web", "node_modules")), false);
