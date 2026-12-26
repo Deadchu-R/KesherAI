@@ -1414,6 +1414,157 @@
      "wait": ".tinbox-check"
     }
    ]
-  }
- ]
-}
+   },
+   {
+   "id": "TinboxPageListDesktopNew",
+   "replaces": "TinboxPageList",
+   "title": "תיבת משימות במחשב: כרטיסים עם פס מצב, שורת לשוניות ותג מצב ליד הכותרת",
+   "titleEn": "Task inbox on the computer: cards with a status stripe, a tab bar and a state pill by the title",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-views"
+    },
+    {
+     "wait": ".tinbox-state"
+    },
+    {
+     "wait": ".tinbox-row:has(.tinbox-title)"
+    }
+   ]
+   },
+   {
+   "id": "TinboxPageListDesktopNewEn",
+   "replaces": "TinboxPageListEn",
+   "title": "Task inbox on the computer: cards with a status stripe, a tab bar and a state pill by the title",
+   "titleEn": "Task inbox on the computer: cards with a status stripe, a tab bar and a state pill by the title",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1100
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-views"
+    },
+    {
+     "wait": ".tinbox-state"
+    },
+    {
+     "wait": ".tinbox-row:has(.tinbox-title)"
+    }
+   ]
+   },
+   {
+   "id": "TinboxPageFilterFolded",
+   "title": "תיבת משימות במחשב: סינון מקופל מאחורי כפתור אחד",
+   "titleEn": "Task inbox on the computer: filters folded behind one button",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-fold"
+    },
+    {
+     "wait": ".tinbox-find.folded"
+    },
+    {
+     "wait": ".tinbox-row:has(.tinbox-title)"
+    }
+   ]
+   },
+   {
+   "id": "TinboxPageFilterFoldedEn",
+   "title": "Task inbox on the computer: filters folded behind one button",
+   "titleEn": "Task inbox on the computer: filters folded behind one button",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1100
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-fold"
+    },
+    {
+     "wait": ".tinbox-find.folded"
+    },
+    {
+     "wait": ".tinbox-row:has(.tinbox-title)"
+    }
+   ]
+   },
+   {
+   "id": "TinboxPageTaskRunningDesktopNew",
+   "replaces": "TinboxPageTaskRunning",
+   "title": "משימה שרצה במחשב: כותרת ומצב מעל הפעולות",
+   "titleEn": "A running task on the computer: title and state above the actions",
+   "route": "#/task-inbox/t-0517",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "he",
+   "fullPage": true,
+   "height": {
+    "desktop": 1400
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-task"
+    },
+    {
+     "wait": ".tinbox-task-head"
+    },
+    {
+     "wait": ".tinbox-st"
+    }
+   ]
+   },
+   {
+   "id": "TinboxPageTaskRunningDesktopNewEn",
+   "replaces": "TinboxPageTaskRunningEn",
+   "title": "A running task on the computer: title and state above the actions",
+   "titleEn": "A running task on the computer: title and state above the actions",
+   "route": "#/task-inbox/t-0517",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "en",
+   "fullPage": true,
+   "height": {
+    "desktop": 1400
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-task"
+    },
+    {
+     "wait": ".tinbox-task-head"
+    },
+    {
+     "wait": ".tinbox-st"
+    }
+   ]
+   }
+   ]
+   }
+
