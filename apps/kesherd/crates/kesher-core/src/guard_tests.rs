@@ -376,13 +376,14 @@ fn a_new_path_from_a_request_is_noticed() {
     assert_eq!(counts, expected, "a path is taken somewhere new: check guard::RULES covers it, then update EXPECTED");
 }
 
+// guests.rs takes no path from a request: it only drops Windows' prefix from a canonical one.
 // library_history_ops.rs mounts no route yet (K39's `access`): its rule comes with the route.
 // library_readers.rs mounts no route either: the session file it reads must lie under the home it is given; a route needs a
 // rule for that home.
 const EXPECTED: &[(&str, usize)] = &[
     ("asset_records.rs", 1), ("bank.rs", 2), ("chat_owner.rs", 1), ("design_proposals.rs", 1), ("engine_conversion.rs", 1),
     ("files.rs", 5), ("folder_size.rs", 1), ("folder_sizes.rs", 4), ("game_checkpoints.rs", 1), ("game_source.rs", 3),
-    ("games.rs", 1), ("godot_scene.rs", 1), ("idea_list.rs", 1), ("library_history_ops.rs", 1), ("library_import.rs", 1),
+    ("games.rs", 1), ("godot_scene.rs", 1), ("guests.rs", 2), ("idea_list.rs", 1), ("library_history_ops.rs", 1), ("library_import.rs", 1),
     ("library_readers.rs", 1), ("lsp_open.rs", 1), ("mod.rs", 3), ("night_builds.rs", 1), ("project_assets.rs", 1),
     ("scenes.rs", 1), ("skills_list.rs", 1), ("smi.rs", 2), ("unity_projects.rs", 2), ("unity_scene.rs", 2),
     ("unreal_files.rs", 2),

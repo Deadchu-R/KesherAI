@@ -7,6 +7,7 @@ import { pairedDeviceIdOf } from "../request-origin.js";
 import { cleanForShare } from "../shares.js";
 import { BeatLimit, roomKey, SceneRooms } from "../scene-rooms.js";
 import { guestEngineProjects, guestPathPrivate, guestProjectFolder, type GuestEngine } from "../guest-scenes.js";
+import { kesherdStoreSource } from "../kesherd-port.js";
 import { collabLockRoutes } from "./collab-locks.js";
 import { sceneKeyOf, splitByLocks } from "../collab-locks.js";
 import { godotAssetOf, godotSceneOf, godotScenes } from "./godot-scene.js";
@@ -24,7 +25,7 @@ import { changeFromKesherd } from "../kesherd-settings.js";
  *   others' colours and cameras, follow them, and with "edit" select), read only: no route here writes a scene.
  */
 export async function guestRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
-  const invites = new GuestInvites(join(s.paths.root, "guest-invites.json"));
+  const invites = new GuestInvites(join(s.paths.root, "guest-invites.json"), kesherdStoreSource(s));
   const quota = (s.guestQuota ??= new GuestQuota());
   const limit = () => s.config.remote.guestDailyLimit;
   const devices = () => s.config.remote.devices;
