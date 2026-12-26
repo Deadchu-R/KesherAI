@@ -1,5 +1,5 @@
 /**
- * A chat that is not open, read by kesherd (port/closed_chat.rs) so a big file is not parsed on the app's event loop.
+ * A saved chat (one that is not open, or an export), read by kesherd (port/closed_chat.rs) so a big file is not parsed on the app's event loop.
  * Only for big files: kesherd's answer takes longer than the app's own parse (measured 24.12, 10 MB of chat: 225 ms
  * against a 75 ms stall; 2.5 MB: 87 ms against 12 ms), so for a small chat there is nothing to gain.
  */
@@ -12,17 +12,19 @@ import type { KesherServices } from "./services.js";
 export const CLOSED_CHAT_MIN_BYTES = 1024 * 1024;
 
 /**
- * kesherd's answer about a saved chat. Call it only after the app's own checks, and only when the chat has no events in
- * memory.
+ * kesherd's answer about a saved chat. Call it only after the app's own checks, and only when the app would answer from
+ * the chat's file (no events in memory, or an export).
  *
  * @param path - The moved route's path.
  * @param id - The chat.
  * @param s - The services.
  * @param ask - How to ask (a fake in tests).
+ * @param headers - What only the app knows.
  * @returns The JSON text; undefined when the app must read the chat itself.
  */
-export async function askClosedChat(path: string, id: string, s: Pick<KesherServices, "config" | "paths" | "kesherd">, ask: typeof askKesherdFor = askKesherdFor): Promise<string | undefined> {
-  if (s.config?.kesherd?.enabled !== true || !/^[\w-]+$/.test(id)) return undefined;
+export async function askClosedChat(path: string, id: string, s: Pick<KesherServices, "config" | "paths" | "kesherd"> & { library?: Pick<KesherServices["library"], "hasUnsaved"> }, ask: typeof askKesherdFor = askKesherdFor, headers?: Record<string, string>): Promise<string | undefined> {
+  // A change kesherd did not confirm is in a side file only the app reads.
+  if (s.config?.kesherd?.enabled !== true || !/^[\w-]+$/.test(id) || s.library?.hasUnsaved(id)) return undefined;
   const size = await stat(join(s.paths.library, "conversations", `${id}.json`)).then((f) => f.size, () => 0);
-  return size < CLOSED_CHAT_MIN_BYTES ? undefined : ask(path, s);
+  return size < CLOSED_CHAT_MIN_BYTES ? undefined : ask(path, s, headers);
 }

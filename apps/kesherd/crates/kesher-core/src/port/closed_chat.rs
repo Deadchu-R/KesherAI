@@ -2,7 +2,8 @@
 //! only; the app adds the title and whether it works), `GET /api/runs/:id/transcript` (K90),
 //! `GET /api/conversations/:id/peek` and `/handoff` (K37; the app adds the handoff's title), as `watchChatMessages`
 //! (packages/core/src/routes/watch-chats.ts), `transcriptOf` / `runActivity` (packages/core/src/runs.ts),
-//! `peekMessages` and `handoffMessages` (routes/library.ts) answer them from `library/conversations/<id>.json`. Read-only: the app stays the one writer. Change both sides together. The app asks
+//! `peekMessages` and `handoffMessages` (routes/library.ts) answer them from `library/conversations/<id>.json`, and
+//! `GET /api/conversations/:id/export` (K39; the app writes the date, in both languages, and the headers). Read-only: the app stays the one writer. Change both sides together. The app asks
 //! only when the chat has no events in memory, so no approval of it is waiting. A multi-MB chat is then parsed here and
 //! not on the app's event loop. Anything JavaScript could answer otherwise is declined.
 //!
@@ -11,23 +12,25 @@
 use std::io::Read;
 
 use crate::api::{Host, Json, Request, Response};
+use crate::chat_export;
 use crate::guard;
 use crate::store_files::{as_javascript, is_id};
 
-use super::Route;
+use super::{header_text, Route};
 
 pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/watch/chats/:id", handle: |req, host| watch(req, host).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/runs/:id/transcript", handle: |req, host| transcript(req, host).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/conversations/:id/peek", handle: |req, host| peek(req, host).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/conversations/:id/handoff", handle: |req, host| handoff(req, host).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/conversations/:id/export", handle: |req, host| export(req, host).unwrap_or_else(Response::declined) },
 ];
 
 /// The most a chat file may be, packed and unpacked.
 const MAX_CHAT: usize = 256 * 1024 * 1024;
 
-/// The events of a saved chat (gzip or plain, as `readJson` of library.ts reads it).
-fn events(req: &Request<'_>, host: &dyn Host) -> Option<Vec<Json>> {
+/// A saved chat (gzip or plain, as `readJson` of library.ts reads it).
+fn chat(req: &Request<'_>, host: &dyn Host) -> Option<Vec<(String, Json)>> {
     let id = req.param("id").filter(|id| is_id(id, 100))?;
     let data = host.data_dir()?;
     let file = data.join("library").join("conversations").join(format!("{id}.json"));
@@ -42,8 +45,15 @@ fn events(req: &Request<'_>, host: &dyn Host) -> Option<Vec<Json>> {
     if bytes.starts_with(&[0x1f, 0x8b]) {
         bytes = crate::gzip::gunzip(&bytes, MAX_CHAT)?;
     }
-    let Json::Obj(members) = Json::parse(std::str::from_utf8(&bytes).ok()?)? else { return None };
-    match members.into_iter().find(|(k, _)| k == "events")?.1 {
+    match Json::parse(std::str::from_utf8(&bytes).ok()?)? {
+        Json::Obj(members) => Some(members),
+        _ => None,
+    }
+}
+
+/// The events of a saved chat.
+fn events(req: &Request<'_>, host: &dyn Host) -> Option<Vec<Json>> {
+    match chat(req, host)?.into_iter().find(|(k, _)| k == "events")?.1 {
         Json::Arr(events) if events.iter().all(|e| matches!(e, Json::Obj(_))) => Some(events),
         _ => None,
     }
@@ -287,6 +297,23 @@ fn handoff(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
 fn transcript(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     let events = events(req, host)?;
     answer(vec![("lines", Json::Arr(transcript_lines(&events)?)), ("activity", activity(&events)?)])
+}
+
+/// The chat as Markdown or a page, as chat-export.ts writes it. The body only: the app sends its own headers.
+fn export(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
+    let en = header_text(req.head, "x-kesher-date-en")?;
+    let he = header_text(req.head, "x-kesher-date-he")?;
+    let format = req.query("format").ok()?;
+    let print = req.query("print").ok()?;
+    let chat = Json::Obj(chat(req, host)?);
+    // The app writes a title or events of another kind its own way.
+    if chat.get("title").and_then(Json::as_str).is_none() || !matches!(chat.get("events"), Some(Json::Arr(_))) {
+        return None;
+    }
+    let date = |hebrew| if hebrew { he.clone() } else { en.clone() };
+    let body = if format.as_deref() == Some("html") { chat_export::html(&chat, print.is_some_and(|p| !p.is_empty()), &date) } else { chat_export::markdown(&chat, &date) };
+    // U+FFFD may stand for half a surrogate pair.
+    (!body.contains('\u{fffd}')).then(|| Response::bytes("text/plain; charset=utf-8", body.into_bytes()))
 }
 
 #[cfg(test)]

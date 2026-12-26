@@ -1,6 +1,6 @@
 //! A chat as Markdown or a print-ready page, as packages/core/src/chat-export.ts writes it, byte for byte. The
 //! patterns of the TypeScript are fixed scans here. The date is the caller's: it is written as this computer's locale
-//! writes it. Change both sides together. Nothing calls it yet (K39 waits for the chat owner).
+//! writes it. Change both sides together. `port/closed_chat.rs` answers the export route with it.
 
 #![allow(dead_code)]
 
