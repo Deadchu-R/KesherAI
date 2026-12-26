@@ -27,7 +27,7 @@ import { SensitivityChip, SensitivityFilterRow } from "../SensitivityChip";
 import { ChipRow } from "../ui/ChipRow";
 import { statusTone } from "../task-status-tone";
 import { RunUndoButton } from "./RunUndoButton";
-import { StepApprovalCard, TierChip } from "./StepTiers";
+import { StepApprovalCard, stepRuleText, TierChip } from "./StepTiers";
 import { AgentBoardStrip } from "./AgentBoardStrip";
 import { OneListSync } from "./OneListSync";
 import { categoryChips } from "../category-chips";
@@ -306,30 +306,6 @@ function ago(ms: number): string {
 }
 
 const clock = (at: number) => new Date(at).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" });
-
-/** The rules KesherAI's policy names, in Hebrew. */
-function ruleText(rule: string): string {
-  const he: Record<string, string> = {
-    "on the command list": "ברשימת הפקודות",
-    "not on the command list": "לא ברשימה המותרת",
-    "edited by you": "נערך על ידך",
-    "only KesherAI commits and pushes": "רק KesherAI מבצע קומיט ודוחף",
-    "git history and branches are KesherAI's": "היסטוריה וענפים של git רק דרך KesherAI",
-    "no installs": "בלי התקנות",
-    "no network": "בלי רשת",
-    "secret files": "קבצי סודות",
-    "outside the worktree": "מחוץ לתיקיית העבודה",
-    "reading inside the project": "קריאה בתוך הפרויקט",
-    "inside the allowed paths": "בתוך הנתיבים המותרים",
-    "outside the allowed paths": "מחוץ לנתיבים המותרים",
-    "a forbidden path": "נתיב אסור",
-    "an unknown kind of step": "סוג צעד לא מוכר",
-    "not allowed in a task": "לא מותר במשימה",
-    "your rule: always allow this kind": "הכלל שלך: מאושר תמיד לסוג הזה",
-    "your rule: blocked this kind": "הכלל שלך: הסוג הזה חסום",
-  };
-  return getLocale() === "he" ? he$(he[rule] ?? rule) : rule;
-}
 
 /** What to paste to Claude for its review. */
 function forClaude(t: InboxTaskSummary): string {
@@ -1107,7 +1083,7 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
       )}
 
       {t.pending && (
-        <StepApprovalCard pending={t.pending} ruleText={ruleText(t.pending.rule)} left={ago(Date.now() - t.pending.until)} busy={busy} onAnswer={(decision, edited) => void act(`/api/task-inbox/tasks/${t.id}/answer`, { requestId: t.pending!.requestId, decision, ...(edited ? { edited } : {}) })} />
+        <StepApprovalCard pending={t.pending} ruleText={stepRuleText(t.pending.rule)} left={ago(Date.now() - t.pending.until)} busy={busy} onAnswer={(decision, edited) => void act(`/api/task-inbox/tasks/${t.id}/answer`, { requestId: t.pending!.requestId, decision, ...(edited ? { edited } : {}) })} />
       )}
 
       <div className="tinbox-cols">
@@ -1127,7 +1103,7 @@ export function TaskPage({ id, state, act, busy, run, initial }: { id: string; s
           {t.plan?.length ? <ul className="tinbox-plan">{t.plan.map((p, i) => <li key={i} className={p.status}>{p.status === "completed" ? "✓" : p.status === "in_progress" ? "▸" : "○"} {p.content}</li>)}</ul> : <p className="small muted">{L("עוד אין תוכנית.", "No plan yet.")}</p>}
           <b className="small">{L("אישורים בדרך", "Approvals on the way")}</b>
           <p className="small">{L(`אוטומטי · ${auto} צעדים לפי כלל`, `Automatic · ${auto} steps by rule`)}</p>
-          {denied.slice(-6).map((d, i) => <p key={i} className="small"><span className="tinbox-st bad">{L("נדחה לפי כלל", "Denied by rule")}</span> <code dir="ltr">{d.what}</code> <span className="muted">({ruleText(d.rule)})</span></p>)}
+          {denied.slice(-6).map((d, i) => <p key={i} className="small"><span className="tinbox-st bad">{L("נדחה לפי כלל", "Denied by rule")}</span> <code dir="ltr">{d.what}</code> <span className="muted">({stepRuleText(d.rule)})</span></p>)}
           {t.review && (
             <div className="stack">
               <b className="small">{L("סקירה של מודל שני", "Second model's review")}</b>

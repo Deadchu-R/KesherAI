@@ -1,13 +1,15 @@
 /**
  * The follow card under a chat message that named an agent (the MentionAgentChat board): queued, running, review,
  * done, with a link to the task, and says why when the task waits for the person. The task is found by the message itself (its text without the `@name` is the task's
- * goal), so the card is the same on the computer and on the phone and nothing extra is stored.
+ * goal), so the card is the same on the computer and on the phone and nothing extra is stored. A step the task asks
+ * about is answered on the card itself, with the task page's approval card and route.
  */
 import { useEffect, useState } from "react";
 import { attentionLine, parseAgentMentions, type InboxMember, type InboxTaskView } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { FOLLOW_STEPS, followStep, sameGoal } from "./who-waits-view";
+import { StepApprovalCard, stepRuleText, type StepAnswer } from "./pages/StepTiers";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -19,6 +21,10 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 export function MentionFollow({ text }: { text: string }) {
   const [found, setFound] = useState<{ task: InboxTaskView; member: InboxMember } | null>(null);
   const ended = found ? followStep(found.task.status).step === 3 : false;
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  // Raised after an answer, so the card is read again at once.
+  const [answers, setAnswers] = useState(0);
   useEffect(() => {
     let on = true;
     let timer: ReturnType<typeof setTimeout>;
@@ -32,8 +38,8 @@ export function MentionFollow({ text }: { text: string }) {
         const task = [...tasks].reverse().find((t) => sameGoal(t.goal, goal) && (t.executor === mention.agent || t.runBy === mention.agent));
         const member = members.find((m) => m.id === mention.agent);
         if (on && task && member) setFound({ task, member });
-        // Ended (or waiting for review): the agent's own report is only in the whole task, not in the list.
-        if (on && task && member && followStep(task.status).step >= 2) {
+        // Ended, waiting for review or asking about a step: the report and the whole ask are only in the whole task.
+        if (on && task && member && (followStep(task.status).step >= 2 || task.status === "needs-approval")) {
           const whole = await api<InboxTaskView>(`/api/task-inbox/tasks/${task.id}`);
           if (on) setFound({ task: whole, member });
         }
@@ -48,14 +54,28 @@ export function MentionFollow({ text }: { text: string }) {
       on = false;
       clearTimeout(timer);
     };
-  }, [text, ended]);
+  }, [text, ended, answers]);
   if (!found) return null;
   const he = getLocale() === "he";
   const { step, failed } = followStep(found.task.status);
   const waits = attentionLine(found.task, he);
   const words = { queued: L("בתור", "Queued"), running: L("רץ", "Running"), review: L("מחכה לסקירה", "For review"), done: failed ? L("לא הצליח", "Failed") : L("הסתיים", "Done") };
+  const { pending } = found.task;
+  const answer = async (decision: StepAnswer, edited?: string) => {
+    if (!pending) return;
+    setBusy(true);
+    setProblem("");
+    try {
+      await api(`/api/task-inbox/tasks/${found.task.id}/answer`, { method: "POST", body: { requestId: pending.requestId, decision, ...(edited ? { edited } : {}) } });
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : String(e));
+    }
+    setBusy(false);
+    setAnswers((n) => n + 1);
+  };
+  const minutes = pending ? Math.max(0, Math.round((pending.until - Date.now()) / 60_000)) : 0;
   return (
-    <a className="card stack mention-follow" href={`#/task-inbox/${found.task.id}`} data-testid="mention-follow">
+    <div className="card stack mention-follow" data-testid="mention-follow">
       <strong dir="auto">{L(`${found.member.name.he} קיבל משימה`, `${found.member.name.en} got a task`)}</strong>
       <span className="muted small" dir="ltr">{found.task.id}</span>
       {waits && <span className="small" dir="auto" data-testid="mention-follow-waits"><span className="pill warn">{L("מחכה לך", "Waiting for you")}</span> {waits}</span>}
@@ -65,6 +85,9 @@ export function MentionFollow({ text }: { text: string }) {
       </span>
       {/* Why it has not started yet (waits for Run, its hours, its quota): the task's own note. */}
       {step === 0 && found.task.note && <span className="muted small" dir="auto">{found.task.note}</span>}
-    </a>
+      {pending?.requestId && <StepApprovalCard key={pending.requestId} pending={pending} ruleText={stepRuleText(pending.rule)} left={L(`בעוד ${minutes} דק׳`, `in ${minutes} min`)} busy={busy} onAnswer={(d, edited) => void answer(d, edited)} />}
+      {problem && <span className="small" dir="auto" role="alert">{problem}</span>}
+      <a className="small" href={`#/task-inbox/${found.task.id}`}>{L("פתח את המשימה", "Open the task")}</a>
+    </div>
   );
 }
