@@ -1,0 +1,294 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-26T13:48:00.000Z",
+ "boards": [
+  {
+   "id": "MentionFollowStepApproval",
+   "title": "כרטיס המעקב של סוכן בצ׳אט: אישור צעד מהכרטיס, בלי לעבור לדף המשימה",
+   "titleEn": "Follow card under a chat message: answer a step from the card, without opening the task page",
+   "route": "#/c/mention-follow",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/inbox/members",
+     "method": "GET",
+     "json": [
+      {
+       "id": "ghostcli",
+       "aliases": [
+        "ghostcli",
+        "ghost-cli"
+       ],
+       "name": {
+        "he": "GhostCLI",
+        "en": "GhostCLI"
+       },
+       "hue": 265,
+       "state": "waits-on-you",
+       "queued": 0
+      }
+     ]
+    },
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "dailyCap": 10
+      },
+      "today": {
+       "date": "2026-12-26",
+       "used": 2
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "tasks": [
+       {
+        "id": "t-0521",
+        "title": "לתקן את גלילת רשימת ההורדות",
+        "goal": "לתקן את גלילת רשימת ההורדות",
+        "kind": "code",
+        "status": "needs-approval",
+        "executor": "ghostcli",
+        "runBy": "ghostcli",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "branch": "gcli/t-0521",
+        "pending": {
+         "requestId": "ask-1",
+         "what": "pnpm -s test",
+         "why": "להריץ את הטסטים אחרי התיקון",
+         "where": "gcli/t-0521",
+         "rule": "command not on the allowed list",
+         "until": {
+          "$inMs": "29m"
+         },
+         "ruleKey": "cmd:pnpm -s test",
+         "editable": true
+        }
+       }
+      ],
+      "models": [
+       {
+        "id": "sonnet",
+        "name": "Claude Sonnet 4.6 (Thinking)",
+        "available": true
+       }
+      ]
+    }
+   },
+    {
+     "url": "**/api/conversations/mention-follow",
+     "method": "GET",
+     "json": {
+      "id": "mention-follow",
+      "projectId": null,
+      "title": "MentionFollow",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 1,
+      "session": {
+       "id": "mention-follow",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "@ghostcli לתקן את גלילת רשימת ההורדות"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".mention-follow"
+    },
+    {
+     "wait": ".mention-follow .step-approval"
+    }
+   ]
+  },
+  {
+   "id": "MentionFollowStepApprovalEn",
+   "title": "Follow card under a chat message: answer a step from the card, without opening the task page",
+   "titleEn": "Follow card under a chat message: answer a step from the card, without opening the task page",
+   "route": "#/c/mention-follow",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/inbox/members",
+     "method": "GET",
+     "json": [
+      {
+       "id": "ghostcli",
+       "aliases": [
+        "ghostcli",
+        "ghost-cli"
+       ],
+       "name": {
+        "he": "GhostCLI",
+        "en": "GhostCLI"
+       },
+       "hue": 265,
+       "state": "waits-on-you",
+       "queued": 0
+      }
+     ]
+    },
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "dailyCap": 10
+      },
+      "today": {
+       "date": "2026-12-26",
+       "used": 2
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "tasks": [
+       {
+        "id": "t-0521",
+        "title": "Fix the downloads list scroll",
+        "goal": "Fix the downloads list scroll",
+        "kind": "code",
+        "status": "needs-approval",
+        "executor": "ghostcli",
+        "runBy": "ghostcli",
+        "base": "main",
+        "allowedPaths": [
+         "apps/web/"
+        ],
+        "forbiddenPaths": [],
+        "check": "pnpm -s typecheck",
+        "maxMinutes": 30,
+        "maxFiles": 6,
+        "from": "claude",
+        "branch": "gcli/t-0521",
+        "pending": {
+         "requestId": "ask-1",
+         "what": "pnpm -s test",
+         "why": "Run the tests after the fix",
+         "where": "gcli/t-0521",
+         "rule": "command not on the allowed list",
+         "until": {
+          "$inMs": "29m"
+         },
+         "ruleKey": "cmd:pnpm -s test",
+         "editable": true
+        }
+       }
+      ],
+      "models": [
+       {
+        "id": "sonnet",
+        "name": "Claude Sonnet 4.6 (Thinking)",
+        "available": true
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/mention-follow",
+     "method": "GET",
+     "json": {
+      "id": "mention-follow",
+      "projectId": null,
+      "title": "MentionFollow",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 1,
+      "session": {
+       "id": "mention-follow",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "@ghostcli Fix the downloads list scroll"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".mention-follow"
+    },
+    {
+     "wait": ".mention-follow .step-approval"
+    }
+   ]
+  }
+ ]
+}
