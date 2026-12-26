@@ -1601,6 +1601,301 @@
      "top": ".cc-card"
     }
    ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ControlApprovalAllowedEditedNew",
+   "title": "פעולה שכבר אושרה, במראה החדש: שורת סיום עם פס ירוק בצד, \"להקליד ב תיבת החיפוש · shop.example.com · אושר · נערך לפני האישור\"",
+   "titleEn": "An action already answered, in the new look: a done line with a green side stripe, \"type into the search box · shop.example.com · allowed · edited first\"",
+   "route": "#/c/he11",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/he11",
+     "json": {
+      "id": "he11",
+      "projectId": null,
+      "title": "חיפוש באתר",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "he11",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תמצא לי אוזניות עם ביטול רעשים עד 400 ש\"ח"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "אני מחפש באתר. לפני ההקלדה צריך את האישור שלך."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "approval_request",
+        "requestId": "r1",
+        "callId": "b1",
+        "name": "browser_type",
+        "input": {
+         "ref": "e7",
+         "text": "אוזניות אלחוטיות עם ביטול רעשים"
+        },
+        "preview": "type תיבת החיפוש",
+        "reason": "Manual mode: every browser action is asked.",
+        "purpose": "לחפש אוזניות עם ביטול רעשים בחנות",
+        "scope": "site:shop.example.com",
+        "control": {
+         "kind": "browser",
+         "verb": "type",
+         "site": "shop.example.com",
+         "target": "תיבת החיפוש",
+         "crop": "crop-search",
+         "why": [
+          "manual"
+         ],
+         "expiresAt": {
+          "$in": "252s"
+         },
+         "editField": "text"
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "30s"
+        },
+        "type": "approval_result",
+        "requestId": "r1",
+        "decision": "allow",
+        "edited": "text: אוזניות סוני"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/he11/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/he11/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/conversations/he11/approvals/r1/match",
+     "json": {
+      "required": false
+     }
+    },
+    {
+     "url": "**/api/control/seen",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    },
+    {
+     "url": "**/api/assets/crop-search*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='120'><rect width='320' height='120' fill='#f4f4f6'/><rect x='30' y='40' width='260' height='40' rx='6' fill='#fff' stroke='#999'/><text x='44' y='66' font-size='16' fill='#666' font-family='sans-serif'>Search</text></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".approval-done"
+    }
+   ],
+   "replaces": "ControlApprovalAllowedEdited"
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ControlApprovalAllowedEditedEn",
+   "title": "פעולה שכבר אושרה באנגלית: שורת סיום עם פס ירוק בצד, \"type into the search box · shop.example.com · allowed · edited first\"",
+   "titleEn": "An action already answered in English: a done line with a green side stripe, \"type into the search box · shop.example.com · allowed · edited first\"",
+   "route": "#/c/en2",
+   "height": {
+    "desktop": 800,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/en2",
+     "json": {
+      "id": "en2",
+      "projectId": null,
+      "title": "Site search",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "en2",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "Find me noise cancelling headphones under $100"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "Searching the shop. I need your yes before typing."
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "approval_request",
+        "requestId": "r1",
+        "callId": "b1",
+        "name": "browser_type",
+        "input": {
+         "ref": "e7",
+         "text": "wireless noise cancelling headphones"
+        },
+        "preview": "type the search box",
+        "reason": "Manual mode: every browser action is asked.",
+        "purpose": "Search the shop for noise cancelling headphones",
+        "scope": "site:shop.example.com",
+        "control": {
+         "kind": "browser",
+         "verb": "type",
+         "site": "shop.example.com",
+         "target": "the search box",
+         "crop": "crop-search",
+         "why": [
+          "manual"
+         ],
+         "expiresAt": {
+          "$in": "252s"
+         },
+         "editField": "text"
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "30s"
+        },
+        "type": "approval_result",
+        "requestId": "r1",
+        "decision": "allow",
+        "edited": "text: Sony headphones"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/en2/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/en2/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/conversations/en2/approvals/r1/match",
+     "json": {
+      "required": false
+     }
+    },
+    {
+     "url": "**/api/control/seen",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    },
+    {
+     "url": "**/api/assets/crop-search*",
+     "body": "<svg xmlns='http://www.w3.org/2000/svg' width='320' height='120'><rect width='320' height='120' fill='#f4f4f6'/><rect x='30' y='40' width='260' height='40' rx='6' fill='#fff' stroke='#999'/><text x='44' y='66' font-size='16' fill='#666' font-family='sans-serif'>Search</text></svg>",
+     "contentType": "image/svg+xml"
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".approval-done"
+    }
+   ]
   }
  ]
 }

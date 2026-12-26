@@ -1,0 +1,259 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-25T13:12:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "ArchivedPage",
+   "title": "הארכיון: צ'אטים מאורכנים לפי יום, עם החזרה ומחיקה לצמיתות",
+   "titleEn": "Archived page: chats grouped by day, with Restore and Delete for good",
+   "route": "#/archived",
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "replaces": "ArchivedChats",
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "json": []
+    },
+    {
+     "url": "**/api/conversations",
+     "json": [
+      {
+       "id": "a1",
+       "projectId": null,
+       "title": "ניסוי ישן עם Godot",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "1h"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       },
+       "messageCount": 0,
+       "archived": true
+      },
+      {
+       "id": "a2",
+       "projectId": null,
+       "title": "רשימת קניות למשחק",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "1h"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       },
+       "messageCount": 0,
+       "archived": true
+      },
+      {
+       "id": "a3",
+       "projectId": null,
+       "title": "תיקון באג ב-Unity",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "3d"
+       },
+       "updatedAt": {
+        "$ago": "3d"
+       },
+       "messageCount": 0,
+       "archived": true
+      },
+      {
+       "id": "a4",
+       "projectId": null,
+       "title": "תרגיל בוקר",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "3d"
+       },
+       "updatedAt": {
+        "$ago": "3d"
+       },
+       "messageCount": 0,
+       "archived": true
+      },
+      {
+       "id": "a5",
+       "projectId": null,
+       "title": "שאלות על מזג אוויר",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "9d"
+       },
+       "updatedAt": {
+        "$ago": "9d"
+       },
+       "messageCount": 0,
+       "archived": true
+      },
+      {
+       "id": "a6",
+       "projectId": null,
+       "title": "תכנון טיול",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "9d"
+       },
+       "updatedAt": {
+        "$ago": "9d"
+       },
+       "messageCount": 0,
+       "archived": true
+      },
+      {
+       "id": "a7",
+       "projectId": null,
+       "title": "סיכום קריאה",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "40d"
+       },
+       "updatedAt": {
+        "$ago": "40d"
+       },
+       "messageCount": 0,
+       "archived": true
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".archived-row"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".archived-row"
+    }
+   ]
+  },
+  {
+   "id": "ArchivedPageEn",
+   "title": "Archived page in English (LTR): day groups, Restore and Delete for good",
+   "titleEn": "Archived page in English (LTR): day groups, Restore and Delete for good",
+   "route": "#/archived",
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "json": []
+    },
+    {
+     "url": "**/api/conversations",
+     "json": [
+      {
+       "id": "a1",
+       "projectId": null,
+       "title": "Old Godot experiment",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "1h"
+       },
+       "updatedAt": {
+        "$ago": "1h"
+       },
+       "messageCount": 0,
+       "archived": true
+      },
+      {
+       "id": "a2",
+       "projectId": null,
+       "title": "Unity bug fix",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "3d"
+       },
+       "updatedAt": {
+        "$ago": "3d"
+       },
+       "messageCount": 0,
+       "archived": true
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".archived-row"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".archived-row"
+    }
+   ]
+  },
+  {
+   "id": "ArchivedPageEmpty",
+   "title": "הארכיון ריק: \"אין צ'אטים בארכיון\" בלי כפתור",
+   "titleEn": "Empty archive: \"No archived chats\" with no button",
+   "route": "#/archived",
+   "height": {
+    "desktop": 700,
+    "phone": 800
+   },
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/projects",
+     "json": []
+    },
+    {
+     "url": "**/api/conversations",
+     "json": []
+    }
+   ],
+   "steps": [
+    {
+     "wait": "[data-testid=\"empty-state\"]"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": "[data-testid=\"empty-state\"]"
+    }
+   ]
+  }
+ ]
+}

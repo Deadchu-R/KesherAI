@@ -352,6 +352,34 @@
     { "url": "**/api/computer/support", "method": "GET", "json": { "platform": "linux", "session": "wayland", "ok": false, "problems": ["wayland"] } }
    ],
    "steps": [{ "wait": ".cc-unavailable" }, { "scroll": ".computer" }]
-  }
- ]
-}
+   },
+   {
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "id": "ComputerSectionHiddenPause",
+   "title": "שליטה במחשב כשהחלון מוסתר: הרענון כל 4 שניות נעצר, ובחזרה רענון אחד מיד — בלי בקשות רקע",
+   "titleEn": "Computer control while the window is hidden: the 4-second refresh stops, one refresh on return — no background requests",
+   "route": "#/settings/privacy",
+   "height": { "desktop": 1100, "phone": 1600 },
+   "mocks": [
+    { "url": "**/api/computer/status", "method": "GET", "json": { "enabled": true, "active": false, "app": "", "log": [], "uia": "idle" } }
+   ],
+   "steps": [{ "wait": ".computer" }, { "scroll": ".computer" }, { "waitMs": 400 }],
+   "notes": "השינוי ב-243e31d: במקום setInterval רגיל, startVisiblePoll (visible-poll.ts) דילג על טיקים כשהמסמך מוסתר (document.hidden) ומרענן פעם אחת ב-visibilitychange בחזרה. אין שינוי במראה; הלוח מתעד את ההתנהגות בלבד."
+   },
+   {
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "id": "ComputerSectionHiddenPauseEn",
+   "title": "Computer control while the window is hidden: the 4-second refresh stops, one refresh on return — no background requests",
+   "titleEn": "Computer control while the window is hidden: the 4-second refresh stops, one refresh on return — no background requests",
+   "route": "#/settings/privacy",
+   "height": { "desktop": 1100, "phone": 1600 },
+   "mocks": [
+    { "url": "**/api/computer/status", "method": "GET", "json": { "enabled": true, "active": false, "app": "", "log": [], "uia": "idle" } }
+   ],
+   "steps": [{ "wait": ".computer" }, { "scroll": ".computer" }, { "waitMs": 400 }],
+   "notes": "Commit 243e31d: instead of a plain setInterval, startVisiblePoll (visible-poll.ts) skips ticks while the document is hidden (document.hidden) and refreshes once on visibilitychange when it returns. No visual change; this board records the behaviour only."
+   }
+   ]
+   }

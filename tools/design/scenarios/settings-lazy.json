@@ -1,0 +1,137 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-25T12:17:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "SettingsLazyCategories",
+   "title": "הגדרות: כל קטגוריה נטענת רק כשפותחים אותה (lazy), עם ריקון טעינה קצר; סרגל צד דביק, חיפוש וכל הקטגוריות",
+   "titleEn": "Settings: each category loads only when opened (lazy), with a brief loading placeholder; sticky side nav, search and all categories",
+   "route": "#/settings/general",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".settings-cats"
+    },
+    {
+     "wait": ".settings-body"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "SettingsLazyCategoriesEn",
+   "title": "Settings in English: each category loads only when opened (lazy), with a brief loading placeholder; sticky side nav, search and all categories",
+   "titleEn": "Settings in English: each category loads only when opened (lazy), with a brief loading placeholder; sticky side nav, search and all categories",
+   "route": "#/settings/general",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".settings-cats"
+    },
+    {
+     "wait": ".settings-body"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "SettingsLazyLoading",
+   "title": "הגדרות: רגע הטעינה של קטגוריה חדשה (Suspense, aria-busy) לפני שהתוכן מופיע",
+   "titleEn": "Settings: the loading moment of a new category (Suspense, aria-busy) before its content appears",
+   "route": "#/settings/appearance",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".settings-cats"
+    },
+    {
+     "wait": ".settings-body"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "SettingsLazyLoadingEn",
+   "title": "Settings: the loading moment of a new category (Suspense, aria-busy) before its content appears",
+   "titleEn": "Settings: the loading moment of a new category (Suspense, aria-busy) before its content appears",
+   "route": "#/settings/appearance",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".settings-cats"
+    },
+    {
+     "wait": ".settings-body"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "SettingsLazyInChat",
+   "title": "הגדרות בצ׳אט: פאנל צד עם קטגוריה אחת, טעינה עצלה כמו בעמוד המלא",
+   "titleEn": "Settings in chat: a side panel with one category, lazy loading just like the full page",
+   "route": "#/settings/general",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".settings-cats"
+    },
+    {
+     "wait": ".settings-body"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  }
+ ]
+}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
+import { startVisiblePoll } from "./visible-poll";
 import { getLocale, he$ } from "./i18n";
 import { desktop, toast } from "./library";
 import { COMPUTERS_EVENT } from "./computers";
@@ -30,11 +31,11 @@ export function ComputerTabs({ host }: { host: string }) {
       ]);
     };
     void load();
-    const id = setInterval(load, 60_000);
+    const stopPoll = startVisiblePoll(load, 60_000);
     addEventListener(COMPUTERS_EVENT, load);
     return () => {
       alive = false;
-      clearInterval(id);
+      stopPoll();
       removeEventListener(COMPUTERS_EVENT, load);
     };
   }, []);

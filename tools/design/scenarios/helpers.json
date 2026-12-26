@@ -66,7 +66,73 @@
       }
     },
     {
-      "url": "**/api/conversations/helpers-review/events*",
+      "url": "**/api/conversations/helpers-clock",
+      "method": "GET",
+      "json": {
+        "id": "helpers-clock",
+        "projectId": null,
+        "title": "שעון הסוכן",
+        "kind": "code",
+        "modelId": "qwen3-coder",
+        "mode": "ask",
+        "createdAt": { "$ago": "5m" },
+        "updatedAt": { "$ago": "1m" },
+        "messageCount": 2,
+        "session": {
+          "id": "helpers-clock",
+          "status": "idle",
+          "modelId": "qwen3-coder",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          { "seq": 1, "at": { "$ago": "5m" }, "type": "user", "text": "תקן את שעון הסוכן" },
+          { "seq": 2, "at": { "$ago": "4m" }, "type": "assistant", "turn": 1, "text": "הסוכן רץ; השעון מתקדם כל שנייה כשהעמוד גלוי." }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/helpers-clock/helpers",
+      "method": "GET",
+      "json": {
+        "runs": [
+          {
+            "id": "h-clock",
+            "kind": "build",
+            "model": "Qwen3-Coder-30B",
+            "state": "running",
+            "queuedAt": { "$agoMs": "5m" },
+            "startedAt": { "$agoMs": "280s" },
+            "step": 6,
+            "maxSteps": 30,
+            "background": true,
+            "steps": ["read_file: apps/web/src/Helpers.tsx"],
+            "title": "לתקן את שעון הסוכן"
+          },
+          {
+            "id": "h-done",
+            "kind": "build",
+            "model": "Qwen3-Coder-30B",
+            "state": "done",
+            "queuedAt": { "$agoMs": "3m" },
+            "startedAt": { "$agoMs": "2m" },
+            "endedAt": { "$agoMs": "1m" },
+            "step": 2,
+            "maxSteps": 8,
+            "steps": [],
+            "title": "formatCount",
+            "report": "`formatCount()`"
+          }
+        ],
+        "agents": []
+      }
+    },
+    {
+      "url": "**/api/conversations/helpers-clock/events*",
       "contentType": "text/event-stream",
       "body": ": ready\n\n"
     }
@@ -144,6 +210,74 @@
         { "click": ".hsheet .hrev-hunk .hrev-row button.primary" },
         { "wait": ".hsheet .hrev-top button[title]:enabled" },
         { "wait": ".hsheet .hrev-row .bad" }
+      ]
+    },
+    {
+      "id": "HelpersClockRunning",
+      "title": "סוכני משנה · שעון השניות רץ רק כשהעבודה פעילה והעמוד גלוי",
+      "titleEn": "Helpers · the second clock runs only while work is active and the page is visible",
+      "route": "#/c/helpers-clock",
+      "height": { "desktop": 1000, "phone": 1300 },
+      "steps": [
+        { "wait": ".hcard" },
+        { "waitMs": 1500 },
+        { "wait": ".hcard .htag .mono" }
+      ],
+      "phoneSteps": [
+        { "wait": ".hchip" },
+        { "waitMs": 1500 },
+        { "wait": ".hchip .mono" }
+      ]
+    },
+    {
+      "id": "HelpersClockRunningEn",
+      "title": "Helpers · the second clock runs only while work is active and the page is visible",
+      "locale": "en",
+      "route": "#/c/helpers-clock",
+      "height": { "desktop": 1000, "phone": 1300 },
+      "steps": [
+        { "wait": ".hcard" },
+        { "waitMs": 1500 },
+        { "wait": ".hcard .htag .mono" }
+      ],
+      "phoneSteps": [
+        { "wait": ".hchip" },
+        { "waitMs": 1500 },
+        { "wait": ".hchip .mono" }
+      ]
+    },
+    {
+      "id": "HelpersClockDone",
+      "title": "סוכני משנה · כשהעבודה מסתיימת השעון עוצר על הזמן הסופי",
+      "titleEn": "Helpers · when the work ends the clock stops on the final time",
+      "route": "#/c/helpers-clock",
+      "height": { "desktop": 1000, "phone": 1300 },
+      "steps": [
+        { "wait": ".hcard" },
+        { "waitMs": 1500 },
+        { "wait": ".hcard .htag .mono" }
+      ],
+      "phoneSteps": [
+        { "wait": ".hchip" },
+        { "waitMs": 1500 },
+        { "wait": ".hchip .mono" }
+      ]
+    },
+    {
+      "id": "HelpersClockDoneEn",
+      "title": "Helpers · when the work ends the clock stops on the final time",
+      "locale": "en",
+      "route": "#/c/helpers-clock",
+      "height": { "desktop": 1000, "phone": 1300 },
+      "steps": [
+        { "wait": ".hcard" },
+        { "waitMs": 1500 },
+        { "wait": ".hcard .htag .mono" }
+      ],
+      "phoneSteps": [
+        { "wait": ".hchip" },
+        { "waitMs": 1500 },
+        { "wait": ".hchip .mono" }
       ]
     }
   ]

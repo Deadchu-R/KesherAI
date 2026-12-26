@@ -304,3 +304,48 @@ pub fn undo_hunk(before: &str, now: &str, index: usize) -> Option<String> {
     out.extend_from_slice(&lines[at.min(lines.len())..]);
     Some(out.join("\n"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identical_files_have_no_hunks() {
+        let diff = make_diff("f.txt", Some("a\nb\n"), "a\nb\n");
+        assert_eq!(diff, "--- a/f.txt\n+++ b/f.txt\n");
+    }
+
+    #[test]
+    fn new_file_diff_uses_dev_null() {
+        let diff = make_diff("new.txt", None, "hello\n");
+        assert!(diff.starts_with("--- /dev/null\n+++ b/new.txt\n"));
+        assert!(diff.contains("@@ -0,0 +1,1 @@\n+hello\n"));
+    }
+
+    #[test]
+    fn changed_line_shows_removal_and_addition() {
+        let diff = make_diff("f.txt", Some("one\ntwo\nthree\n"), "one\nTWO\nthree\n");
+        assert!(diff.contains("-two\n"));
+        assert!(diff.contains("+TWO\n"));
+        assert!(diff.contains("@@ -1,3 +1,3 @@"));
+    }
+
+    #[test]
+    fn undo_hunk_restores_the_before_text() {
+        let before = "one\ntwo\nthree\n";
+        let now = "one\nTWO\nthree\n";
+        assert_eq!(undo_hunk(before, now, 0).as_deref(), Some(before));
+    }
+
+    #[test]
+    fn undo_hunk_out_of_range_is_none() {
+        assert_eq!(undo_hunk("a\n", "b\n", 5), None);
+    }
+
+    #[test]
+    fn quoted_escapes_non_ascii_names() {
+        assert_eq!(quoted("plain.txt"), "plain.txt");
+        assert_eq!(quoted("a\"b"), "\"a\\\"b\"");
+        assert!(quoted("héllo").starts_with('"'));
+    }
+}

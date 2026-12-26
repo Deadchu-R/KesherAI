@@ -2,6 +2,7 @@ import { SwitchRow } from "./ui/Rows";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { startPolling } from "./poll";
+import { startVisiblePoll } from "./visible-poll";
 import { getLocale, he$, t } from "./i18n";
 import type { ComputerSupport } from "@kesher/shared";
 import { ComputerProblems } from "./ComputerProblems";
@@ -28,8 +29,7 @@ export function ComputerSection() {
   useEffect(probe, []);
   useEffect(() => {
     void load();
-    const id = setInterval(load, 4000);
-    return () => clearInterval(id);
+    return startVisiblePoll(load, 4000);
   }, []);
   if (!s) return null;
   const mac = /Mac/i.test(navigator.platform);

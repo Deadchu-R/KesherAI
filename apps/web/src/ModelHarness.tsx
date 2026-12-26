@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { startVisiblePoll } from "./visible-poll";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { harnessRows, type HarnessResultView } from "./harness-view";
@@ -27,11 +28,11 @@ export function HarnessButton({ path, name }: { path: string; name: string }) {
   // While the dialog is open and a test runs, ask for its state every 3 s.
   useEffect(() => {
     if (!open) return;
-    let stop = false;
-    const tick = () => void api<State>(`/api/models/harness?path=${encodeURIComponent(path)}`).then((s) => !stop && setSt(s), () => undefined);
+    let stopped = false;
+    const tick = () => void api<State>(`/api/models/harness?path=${encodeURIComponent(path)}`).then((s) => !stopped && setSt(s), () => undefined);
     tick();
-    const id = setInterval(tick, 3000);
-    return () => { stop = true; clearInterval(id); };
+    const stopPoll = startVisiblePoll(tick, 3000);
+    return () => { stopped = true; stopPoll(); };
   }, [open, path]);
   const start = () => {
     setSt({ state: "running", since: Date.now() });

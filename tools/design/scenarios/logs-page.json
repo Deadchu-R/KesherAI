@@ -1018,6 +1018,3976 @@
      "waitMs": 500
     }
    ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "route": "#/logs",
+   "height": {
+    "desktop": 1100,
+    "phone": 2000
+   },
+   "mocks": [
+    {
+     "url": "**/api/logs/patterns?*",
+     "method": "GET",
+     "json": {
+      "total": 18342,
+      "readTruncated": false,
+      "patterns": [
+       {
+        "id": "p1",
+        "template": "pattern 0: <num> events in <str>",
+        "level": "error",
+        "count": 100,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 0: 42 events in test",
+        "sampleLine": 1000
+       },
+       {
+        "id": "p2",
+        "template": "pattern 1: <num> events in <str>",
+        "level": "info",
+        "count": 101,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 1: 42 events in test",
+        "sampleLine": 1001
+       },
+       {
+        "id": "p3",
+        "template": "pattern 2: <num> events in <str>",
+        "level": "info",
+        "count": 102,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 2: 42 events in test",
+        "sampleLine": 1002
+       },
+       {
+        "id": "p4",
+        "template": "pattern 3: <num> events in <str>",
+        "level": "error",
+        "count": 103,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 3: 42 events in test",
+        "sampleLine": 1003
+       },
+       {
+        "id": "p5",
+        "template": "pattern 4: <num> events in <str>",
+        "level": "info",
+        "count": 104,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 4: 42 events in test",
+        "sampleLine": 1004
+       },
+       {
+        "id": "p6",
+        "template": "pattern 5: <num> events in <str>",
+        "level": "info",
+        "count": 105,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 5: 42 events in test",
+        "sampleLine": 1005
+       },
+       {
+        "id": "p7",
+        "template": "pattern 6: <num> events in <str>",
+        "level": "error",
+        "count": 106,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 6: 42 events in test",
+        "sampleLine": 1006
+       },
+       {
+        "id": "p8",
+        "template": "pattern 7: <num> events in <str>",
+        "level": "info",
+        "count": 107,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 7: 42 events in test",
+        "sampleLine": 1007
+       },
+       {
+        "id": "p9",
+        "template": "pattern 8: <num> events in <str>",
+        "level": "info",
+        "count": 108,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 8: 42 events in test",
+        "sampleLine": 1008
+       },
+       {
+        "id": "p10",
+        "template": "pattern 9: <num> events in <str>",
+        "level": "error",
+        "count": 109,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 9: 42 events in test",
+        "sampleLine": 1009
+       },
+       {
+        "id": "p11",
+        "template": "pattern 10: <num> events in <str>",
+        "level": "info",
+        "count": 110,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 10: 42 events in test",
+        "sampleLine": 1010
+       },
+       {
+        "id": "p12",
+        "template": "pattern 11: <num> events in <str>",
+        "level": "info",
+        "count": 111,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 11: 42 events in test",
+        "sampleLine": 1011
+       },
+       {
+        "id": "p13",
+        "template": "pattern 12: <num> events in <str>",
+        "level": "error",
+        "count": 112,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 12: 42 events in test",
+        "sampleLine": 1012
+       },
+       {
+        "id": "p14",
+        "template": "pattern 13: <num> events in <str>",
+        "level": "info",
+        "count": 113,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 13: 42 events in test",
+        "sampleLine": 1013
+       },
+       {
+        "id": "p15",
+        "template": "pattern 14: <num> events in <str>",
+        "level": "info",
+        "count": 114,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 14: 42 events in test",
+        "sampleLine": 1014
+       },
+       {
+        "id": "p16",
+        "template": "pattern 15: <num> events in <str>",
+        "level": "error",
+        "count": 115,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 15: 42 events in test",
+        "sampleLine": 1015
+       },
+       {
+        "id": "p17",
+        "template": "pattern 16: <num> events in <str>",
+        "level": "info",
+        "count": 116,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 16: 42 events in test",
+        "sampleLine": 1016
+       },
+       {
+        "id": "p18",
+        "template": "pattern 17: <num> events in <str>",
+        "level": "info",
+        "count": 117,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 17: 42 events in test",
+        "sampleLine": 1017
+       },
+       {
+        "id": "p19",
+        "template": "pattern 18: <num> events in <str>",
+        "level": "error",
+        "count": 118,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 18: 42 events in test",
+        "sampleLine": 1018
+       },
+       {
+        "id": "p20",
+        "template": "pattern 19: <num> events in <str>",
+        "level": "info",
+        "count": 119,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 19: 42 events in test",
+        "sampleLine": 1019
+       },
+       {
+        "id": "p21",
+        "template": "pattern 20: <num> events in <str>",
+        "level": "info",
+        "count": 120,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 20: 42 events in test",
+        "sampleLine": 1020
+       },
+       {
+        "id": "p22",
+        "template": "pattern 21: <num> events in <str>",
+        "level": "error",
+        "count": 121,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 21: 42 events in test",
+        "sampleLine": 1021
+       },
+       {
+        "id": "p23",
+        "template": "pattern 22: <num> events in <str>",
+        "level": "info",
+        "count": 122,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 22: 42 events in test",
+        "sampleLine": 1022
+       },
+       {
+        "id": "p24",
+        "template": "pattern 23: <num> events in <str>",
+        "level": "info",
+        "count": 123,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 23: 42 events in test",
+        "sampleLine": 1023
+       },
+       {
+        "id": "p25",
+        "template": "pattern 24: <num> events in <str>",
+        "level": "error",
+        "count": 124,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 24: 42 events in test",
+        "sampleLine": 1024
+       },
+       {
+        "id": "p26",
+        "template": "pattern 25: <num> events in <str>",
+        "level": "info",
+        "count": 125,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 25: 42 events in test",
+        "sampleLine": 1025
+       },
+       {
+        "id": "p27",
+        "template": "pattern 26: <num> events in <str>",
+        "level": "info",
+        "count": 126,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 26: 42 events in test",
+        "sampleLine": 1026
+       },
+       {
+        "id": "p28",
+        "template": "pattern 27: <num> events in <str>",
+        "level": "error",
+        "count": 127,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 27: 42 events in test",
+        "sampleLine": 1027
+       },
+       {
+        "id": "p29",
+        "template": "pattern 28: <num> events in <str>",
+        "level": "info",
+        "count": 128,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 28: 42 events in test",
+        "sampleLine": 1028
+       },
+       {
+        "id": "p30",
+        "template": "pattern 29: <num> events in <str>",
+        "level": "info",
+        "count": 129,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 29: 42 events in test",
+        "sampleLine": 1029
+       },
+       {
+        "id": "p31",
+        "template": "pattern 30: <num> events in <str>",
+        "level": "error",
+        "count": 130,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 30: 42 events in test",
+        "sampleLine": 1030
+       },
+       {
+        "id": "p32",
+        "template": "pattern 31: <num> events in <str>",
+        "level": "info",
+        "count": 131,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 31: 42 events in test",
+        "sampleLine": 1031
+       },
+       {
+        "id": "p33",
+        "template": "pattern 32: <num> events in <str>",
+        "level": "info",
+        "count": 132,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 32: 42 events in test",
+        "sampleLine": 1032
+       },
+       {
+        "id": "p34",
+        "template": "pattern 33: <num> events in <str>",
+        "level": "error",
+        "count": 133,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 33: 42 events in test",
+        "sampleLine": 1033
+       },
+       {
+        "id": "p35",
+        "template": "pattern 34: <num> events in <str>",
+        "level": "info",
+        "count": 134,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 34: 42 events in test",
+        "sampleLine": 1034
+       },
+       {
+        "id": "p36",
+        "template": "pattern 35: <num> events in <str>",
+        "level": "info",
+        "count": 135,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 35: 42 events in test",
+        "sampleLine": 1035
+       },
+       {
+        "id": "p37",
+        "template": "pattern 36: <num> events in <str>",
+        "level": "error",
+        "count": 136,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 36: 42 events in test",
+        "sampleLine": 1036
+       },
+       {
+        "id": "p38",
+        "template": "pattern 37: <num> events in <str>",
+        "level": "info",
+        "count": 137,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 37: 42 events in test",
+        "sampleLine": 1037
+       },
+       {
+        "id": "p39",
+        "template": "pattern 38: <num> events in <str>",
+        "level": "info",
+        "count": 138,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 38: 42 events in test",
+        "sampleLine": 1038
+       },
+       {
+        "id": "p40",
+        "template": "pattern 39: <num> events in <str>",
+        "level": "error",
+        "count": 139,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 39: 42 events in test",
+        "sampleLine": 1039
+       },
+       {
+        "id": "p41",
+        "template": "pattern 40: <num> events in <str>",
+        "level": "info",
+        "count": 140,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 40: 42 events in test",
+        "sampleLine": 1040
+       },
+       {
+        "id": "p42",
+        "template": "pattern 41: <num> events in <str>",
+        "level": "info",
+        "count": 141,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 41: 42 events in test",
+        "sampleLine": 1041
+       },
+       {
+        "id": "p43",
+        "template": "pattern 42: <num> events in <str>",
+        "level": "error",
+        "count": 142,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 42: 42 events in test",
+        "sampleLine": 1042
+       },
+       {
+        "id": "p44",
+        "template": "pattern 43: <num> events in <str>",
+        "level": "info",
+        "count": 143,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 43: 42 events in test",
+        "sampleLine": 1043
+       },
+       {
+        "id": "p45",
+        "template": "pattern 44: <num> events in <str>",
+        "level": "info",
+        "count": 144,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 44: 42 events in test",
+        "sampleLine": 1044
+       },
+       {
+        "id": "p46",
+        "template": "pattern 45: <num> events in <str>",
+        "level": "error",
+        "count": 145,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 45: 42 events in test",
+        "sampleLine": 1045
+       },
+       {
+        "id": "p47",
+        "template": "pattern 46: <num> events in <str>",
+        "level": "info",
+        "count": 146,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 46: 42 events in test",
+        "sampleLine": 1046
+       },
+       {
+        "id": "p48",
+        "template": "pattern 47: <num> events in <str>",
+        "level": "info",
+        "count": 147,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 47: 42 events in test",
+        "sampleLine": 1047
+       },
+       {
+        "id": "p49",
+        "template": "pattern 48: <num> events in <str>",
+        "level": "error",
+        "count": 148,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 48: 42 events in test",
+        "sampleLine": 1048
+       },
+       {
+        "id": "p50",
+        "template": "pattern 49: <num> events in <str>",
+        "level": "info",
+        "count": 149,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 49: 42 events in test",
+        "sampleLine": 1049
+       },
+       {
+        "id": "p51",
+        "template": "pattern 50: <num> events in <str>",
+        "level": "info",
+        "count": 150,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 50: 42 events in test",
+        "sampleLine": 1050
+       },
+       {
+        "id": "p52",
+        "template": "pattern 51: <num> events in <str>",
+        "level": "error",
+        "count": 151,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 51: 42 events in test",
+        "sampleLine": 1051
+       },
+       {
+        "id": "p53",
+        "template": "pattern 52: <num> events in <str>",
+        "level": "info",
+        "count": 152,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 52: 42 events in test",
+        "sampleLine": 1052
+       },
+       {
+        "id": "p54",
+        "template": "pattern 53: <num> events in <str>",
+        "level": "info",
+        "count": 153,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 53: 42 events in test",
+        "sampleLine": 1053
+       },
+       {
+        "id": "p55",
+        "template": "pattern 54: <num> events in <str>",
+        "level": "error",
+        "count": 154,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 54: 42 events in test",
+        "sampleLine": 1054
+       },
+       {
+        "id": "p56",
+        "template": "pattern 55: <num> events in <str>",
+        "level": "info",
+        "count": 155,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 55: 42 events in test",
+        "sampleLine": 1055
+       },
+       {
+        "id": "p57",
+        "template": "pattern 56: <num> events in <str>",
+        "level": "info",
+        "count": 156,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 56: 42 events in test",
+        "sampleLine": 1056
+       },
+       {
+        "id": "p58",
+        "template": "pattern 57: <num> events in <str>",
+        "level": "error",
+        "count": 157,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 57: 42 events in test",
+        "sampleLine": 1057
+       },
+       {
+        "id": "p59",
+        "template": "pattern 58: <num> events in <str>",
+        "level": "info",
+        "count": 158,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 58: 42 events in test",
+        "sampleLine": 1058
+       },
+       {
+        "id": "p60",
+        "template": "pattern 59: <num> events in <str>",
+        "level": "info",
+        "count": 159,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 59: 42 events in test",
+        "sampleLine": 1059
+       },
+       {
+        "id": "p61",
+        "template": "pattern 60: <num> events in <str>",
+        "level": "error",
+        "count": 160,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 60: 42 events in test",
+        "sampleLine": 1060
+       },
+       {
+        "id": "p62",
+        "template": "pattern 61: <num> events in <str>",
+        "level": "info",
+        "count": 161,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 61: 42 events in test",
+        "sampleLine": 1061
+       },
+       {
+        "id": "p63",
+        "template": "pattern 62: <num> events in <str>",
+        "level": "info",
+        "count": 162,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 62: 42 events in test",
+        "sampleLine": 1062
+       },
+       {
+        "id": "p64",
+        "template": "pattern 63: <num> events in <str>",
+        "level": "error",
+        "count": 163,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 63: 42 events in test",
+        "sampleLine": 1063
+       },
+       {
+        "id": "p65",
+        "template": "pattern 64: <num> events in <str>",
+        "level": "info",
+        "count": 164,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 64: 42 events in test",
+        "sampleLine": 1064
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".log-pattern"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "locale": "he",
+   "id": "LogsPageShowMore",
+   "title": "יומנים עם יותר מ־60 תבניות: 60 הראשונות מוצגות ובסוף הרשימה כפתור \"הצג עוד (5 נוספים)\"",
+   "titleEn": "Logs with more than 60 patterns: the first 60 show, and at the end of the list a \"Show more (5 more)\" button"
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "route": "#/logs",
+   "height": {
+    "desktop": 1100,
+    "phone": 2000
+   },
+   "mocks": [
+    {
+     "url": "**/api/logs/patterns?*",
+     "method": "GET",
+     "json": {
+      "total": 18342,
+      "readTruncated": false,
+      "patterns": [
+       {
+        "id": "p1",
+        "template": "pattern 0: <num> events in <str>",
+        "level": "error",
+        "count": 100,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 0: 42 events in test",
+        "sampleLine": 1000
+       },
+       {
+        "id": "p2",
+        "template": "pattern 1: <num> events in <str>",
+        "level": "info",
+        "count": 101,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 1: 42 events in test",
+        "sampleLine": 1001
+       },
+       {
+        "id": "p3",
+        "template": "pattern 2: <num> events in <str>",
+        "level": "info",
+        "count": 102,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 2: 42 events in test",
+        "sampleLine": 1002
+       },
+       {
+        "id": "p4",
+        "template": "pattern 3: <num> events in <str>",
+        "level": "error",
+        "count": 103,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 3: 42 events in test",
+        "sampleLine": 1003
+       },
+       {
+        "id": "p5",
+        "template": "pattern 4: <num> events in <str>",
+        "level": "info",
+        "count": 104,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 4: 42 events in test",
+        "sampleLine": 1004
+       },
+       {
+        "id": "p6",
+        "template": "pattern 5: <num> events in <str>",
+        "level": "info",
+        "count": 105,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 5: 42 events in test",
+        "sampleLine": 1005
+       },
+       {
+        "id": "p7",
+        "template": "pattern 6: <num> events in <str>",
+        "level": "error",
+        "count": 106,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 6: 42 events in test",
+        "sampleLine": 1006
+       },
+       {
+        "id": "p8",
+        "template": "pattern 7: <num> events in <str>",
+        "level": "info",
+        "count": 107,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 7: 42 events in test",
+        "sampleLine": 1007
+       },
+       {
+        "id": "p9",
+        "template": "pattern 8: <num> events in <str>",
+        "level": "info",
+        "count": 108,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 8: 42 events in test",
+        "sampleLine": 1008
+       },
+       {
+        "id": "p10",
+        "template": "pattern 9: <num> events in <str>",
+        "level": "error",
+        "count": 109,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 9: 42 events in test",
+        "sampleLine": 1009
+       },
+       {
+        "id": "p11",
+        "template": "pattern 10: <num> events in <str>",
+        "level": "info",
+        "count": 110,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 10: 42 events in test",
+        "sampleLine": 1010
+       },
+       {
+        "id": "p12",
+        "template": "pattern 11: <num> events in <str>",
+        "level": "info",
+        "count": 111,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 11: 42 events in test",
+        "sampleLine": 1011
+       },
+       {
+        "id": "p13",
+        "template": "pattern 12: <num> events in <str>",
+        "level": "error",
+        "count": 112,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 12: 42 events in test",
+        "sampleLine": 1012
+       },
+       {
+        "id": "p14",
+        "template": "pattern 13: <num> events in <str>",
+        "level": "info",
+        "count": 113,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 13: 42 events in test",
+        "sampleLine": 1013
+       },
+       {
+        "id": "p15",
+        "template": "pattern 14: <num> events in <str>",
+        "level": "info",
+        "count": 114,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 14: 42 events in test",
+        "sampleLine": 1014
+       },
+       {
+        "id": "p16",
+        "template": "pattern 15: <num> events in <str>",
+        "level": "error",
+        "count": 115,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 15: 42 events in test",
+        "sampleLine": 1015
+       },
+       {
+        "id": "p17",
+        "template": "pattern 16: <num> events in <str>",
+        "level": "info",
+        "count": 116,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 16: 42 events in test",
+        "sampleLine": 1016
+       },
+       {
+        "id": "p18",
+        "template": "pattern 17: <num> events in <str>",
+        "level": "info",
+        "count": 117,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 17: 42 events in test",
+        "sampleLine": 1017
+       },
+       {
+        "id": "p19",
+        "template": "pattern 18: <num> events in <str>",
+        "level": "error",
+        "count": 118,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 18: 42 events in test",
+        "sampleLine": 1018
+       },
+       {
+        "id": "p20",
+        "template": "pattern 19: <num> events in <str>",
+        "level": "info",
+        "count": 119,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 19: 42 events in test",
+        "sampleLine": 1019
+       },
+       {
+        "id": "p21",
+        "template": "pattern 20: <num> events in <str>",
+        "level": "info",
+        "count": 120,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 20: 42 events in test",
+        "sampleLine": 1020
+       },
+       {
+        "id": "p22",
+        "template": "pattern 21: <num> events in <str>",
+        "level": "error",
+        "count": 121,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 21: 42 events in test",
+        "sampleLine": 1021
+       },
+       {
+        "id": "p23",
+        "template": "pattern 22: <num> events in <str>",
+        "level": "info",
+        "count": 122,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 22: 42 events in test",
+        "sampleLine": 1022
+       },
+       {
+        "id": "p24",
+        "template": "pattern 23: <num> events in <str>",
+        "level": "info",
+        "count": 123,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 23: 42 events in test",
+        "sampleLine": 1023
+       },
+       {
+        "id": "p25",
+        "template": "pattern 24: <num> events in <str>",
+        "level": "error",
+        "count": 124,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 24: 42 events in test",
+        "sampleLine": 1024
+       },
+       {
+        "id": "p26",
+        "template": "pattern 25: <num> events in <str>",
+        "level": "info",
+        "count": 125,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 25: 42 events in test",
+        "sampleLine": 1025
+       },
+       {
+        "id": "p27",
+        "template": "pattern 26: <num> events in <str>",
+        "level": "info",
+        "count": 126,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 26: 42 events in test",
+        "sampleLine": 1026
+       },
+       {
+        "id": "p28",
+        "template": "pattern 27: <num> events in <str>",
+        "level": "error",
+        "count": 127,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 27: 42 events in test",
+        "sampleLine": 1027
+       },
+       {
+        "id": "p29",
+        "template": "pattern 28: <num> events in <str>",
+        "level": "info",
+        "count": 128,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 28: 42 events in test",
+        "sampleLine": 1028
+       },
+       {
+        "id": "p30",
+        "template": "pattern 29: <num> events in <str>",
+        "level": "info",
+        "count": 129,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 29: 42 events in test",
+        "sampleLine": 1029
+       },
+       {
+        "id": "p31",
+        "template": "pattern 30: <num> events in <str>",
+        "level": "error",
+        "count": 130,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 30: 42 events in test",
+        "sampleLine": 1030
+       },
+       {
+        "id": "p32",
+        "template": "pattern 31: <num> events in <str>",
+        "level": "info",
+        "count": 131,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 31: 42 events in test",
+        "sampleLine": 1031
+       },
+       {
+        "id": "p33",
+        "template": "pattern 32: <num> events in <str>",
+        "level": "info",
+        "count": 132,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 32: 42 events in test",
+        "sampleLine": 1032
+       },
+       {
+        "id": "p34",
+        "template": "pattern 33: <num> events in <str>",
+        "level": "error",
+        "count": 133,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 33: 42 events in test",
+        "sampleLine": 1033
+       },
+       {
+        "id": "p35",
+        "template": "pattern 34: <num> events in <str>",
+        "level": "info",
+        "count": 134,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 34: 42 events in test",
+        "sampleLine": 1034
+       },
+       {
+        "id": "p36",
+        "template": "pattern 35: <num> events in <str>",
+        "level": "info",
+        "count": 135,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 35: 42 events in test",
+        "sampleLine": 1035
+       },
+       {
+        "id": "p37",
+        "template": "pattern 36: <num> events in <str>",
+        "level": "error",
+        "count": 136,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 36: 42 events in test",
+        "sampleLine": 1036
+       },
+       {
+        "id": "p38",
+        "template": "pattern 37: <num> events in <str>",
+        "level": "info",
+        "count": 137,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 37: 42 events in test",
+        "sampleLine": 1037
+       },
+       {
+        "id": "p39",
+        "template": "pattern 38: <num> events in <str>",
+        "level": "info",
+        "count": 138,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 38: 42 events in test",
+        "sampleLine": 1038
+       },
+       {
+        "id": "p40",
+        "template": "pattern 39: <num> events in <str>",
+        "level": "error",
+        "count": 139,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 39: 42 events in test",
+        "sampleLine": 1039
+       },
+       {
+        "id": "p41",
+        "template": "pattern 40: <num> events in <str>",
+        "level": "info",
+        "count": 140,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 40: 42 events in test",
+        "sampleLine": 1040
+       },
+       {
+        "id": "p42",
+        "template": "pattern 41: <num> events in <str>",
+        "level": "info",
+        "count": 141,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 41: 42 events in test",
+        "sampleLine": 1041
+       },
+       {
+        "id": "p43",
+        "template": "pattern 42: <num> events in <str>",
+        "level": "error",
+        "count": 142,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 42: 42 events in test",
+        "sampleLine": 1042
+       },
+       {
+        "id": "p44",
+        "template": "pattern 43: <num> events in <str>",
+        "level": "info",
+        "count": 143,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 43: 42 events in test",
+        "sampleLine": 1043
+       },
+       {
+        "id": "p45",
+        "template": "pattern 44: <num> events in <str>",
+        "level": "info",
+        "count": 144,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 44: 42 events in test",
+        "sampleLine": 1044
+       },
+       {
+        "id": "p46",
+        "template": "pattern 45: <num> events in <str>",
+        "level": "error",
+        "count": 145,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 45: 42 events in test",
+        "sampleLine": 1045
+       },
+       {
+        "id": "p47",
+        "template": "pattern 46: <num> events in <str>",
+        "level": "info",
+        "count": 146,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 46: 42 events in test",
+        "sampleLine": 1046
+       },
+       {
+        "id": "p48",
+        "template": "pattern 47: <num> events in <str>",
+        "level": "info",
+        "count": 147,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 47: 42 events in test",
+        "sampleLine": 1047
+       },
+       {
+        "id": "p49",
+        "template": "pattern 48: <num> events in <str>",
+        "level": "error",
+        "count": 148,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 48: 42 events in test",
+        "sampleLine": 1048
+       },
+       {
+        "id": "p50",
+        "template": "pattern 49: <num> events in <str>",
+        "level": "info",
+        "count": 149,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 49: 42 events in test",
+        "sampleLine": 1049
+       },
+       {
+        "id": "p51",
+        "template": "pattern 50: <num> events in <str>",
+        "level": "info",
+        "count": 150,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 50: 42 events in test",
+        "sampleLine": 1050
+       },
+       {
+        "id": "p52",
+        "template": "pattern 51: <num> events in <str>",
+        "level": "error",
+        "count": 151,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 51: 42 events in test",
+        "sampleLine": 1051
+       },
+       {
+        "id": "p53",
+        "template": "pattern 52: <num> events in <str>",
+        "level": "info",
+        "count": 152,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 52: 42 events in test",
+        "sampleLine": 1052
+       },
+       {
+        "id": "p54",
+        "template": "pattern 53: <num> events in <str>",
+        "level": "info",
+        "count": 153,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 53: 42 events in test",
+        "sampleLine": 1053
+       },
+       {
+        "id": "p55",
+        "template": "pattern 54: <num> events in <str>",
+        "level": "error",
+        "count": 154,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 54: 42 events in test",
+        "sampleLine": 1054
+       },
+       {
+        "id": "p56",
+        "template": "pattern 55: <num> events in <str>",
+        "level": "info",
+        "count": 155,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 55: 42 events in test",
+        "sampleLine": 1055
+       },
+       {
+        "id": "p57",
+        "template": "pattern 56: <num> events in <str>",
+        "level": "info",
+        "count": 156,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 56: 42 events in test",
+        "sampleLine": 1056
+       },
+       {
+        "id": "p58",
+        "template": "pattern 57: <num> events in <str>",
+        "level": "error",
+        "count": 157,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 57: 42 events in test",
+        "sampleLine": 1057
+       },
+       {
+        "id": "p59",
+        "template": "pattern 58: <num> events in <str>",
+        "level": "info",
+        "count": 158,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 58: 42 events in test",
+        "sampleLine": 1058
+       },
+       {
+        "id": "p60",
+        "template": "pattern 59: <num> events in <str>",
+        "level": "info",
+        "count": 159,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 59: 42 events in test",
+        "sampleLine": 1059
+       },
+       {
+        "id": "p61",
+        "template": "pattern 60: <num> events in <str>",
+        "level": "error",
+        "count": 160,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 60: 42 events in test",
+        "sampleLine": 1060
+       },
+       {
+        "id": "p62",
+        "template": "pattern 61: <num> events in <str>",
+        "level": "info",
+        "count": 161,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 61: 42 events in test",
+        "sampleLine": 1061
+       },
+       {
+        "id": "p63",
+        "template": "pattern 62: <num> events in <str>",
+        "level": "info",
+        "count": 162,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 62: 42 events in test",
+        "sampleLine": 1062
+       },
+       {
+        "id": "p64",
+        "template": "pattern 63: <num> events in <str>",
+        "level": "error",
+        "count": 163,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 63: 42 events in test",
+        "sampleLine": 1063
+       },
+       {
+        "id": "p65",
+        "template": "pattern 64: <num> events in <str>",
+        "level": "info",
+        "count": 164,
+        "first": {
+         "$agoMs": "1d"
+        },
+        "last": {
+         "$agoMs": "2m"
+        },
+        "trend": [
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1,
+         1
+        ],
+        "rising": false,
+        "sample": "pattern 64: 42 events in test",
+        "sampleLine": 1064
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".log-pattern"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "locale": "en",
+   "id": "LogsPageShowMoreEn",
+   "title": "Logs with more than 60 patterns: the first 60 show, and at the end of the list a \"Show more (5 more)\" button",
+   "titleEn": "Logs with more than 60 patterns: the first 60 show, and at the end of the list a \"Show more (5 more)\" button"
   }
  ]
 }

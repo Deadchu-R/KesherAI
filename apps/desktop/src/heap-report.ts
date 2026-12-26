@@ -1,6 +1,7 @@
 /**
  * Memory lines for main.log, from V8's sampling heap profile (no Electron here, so it is tested under plain Node).
  */
+import { getHeapStatistics } from "node:v8";
 
 /** A node of V8's sampling heap profile. */
 export interface HeapNode {
@@ -42,3 +43,42 @@ export function memLine(m: { rss: number; heapUsed: number; external: number; ar
 
 /** How often the `[perf] mem` line is written. */
 export const MEM_LINE_EVERY_MS = 5 * 60_000;
+
+/** The last-alive file's pace when the heap is under the fast threshold. */
+export const ALIVE_EVERY_MS = 5_000;
+
+/** The last-alive file's pace while the heap is above the fast threshold. */
+export const ALIVE_FAST_MS = 1_000;
+
+/** The heap share of its limit above which the last-alive file is written every second. */
+export const ALIVE_FAST_RATIO = 0.7;
+
+/**
+ * The next last-alive write's delay: 1 s while the heap is above 70% of its limit (so a crash report still shows
+ * the last numbers), 5 s otherwise.
+ *
+ * @param heapUsed - The heap used (bytes).
+ * @param heapLimit - The heap's limit (bytes).
+ * @returns The delay in milliseconds.
+ */
+export function aliveDelayMs(heapUsed: number, heapLimit: number): number {
+  return heapLimit > 0 && heapUsed / heapLimit > ALIVE_FAST_RATIO ? ALIVE_FAST_MS : ALIVE_EVERY_MS;
+}
+
+/** One memory sample, shared by the last-alive file and the heap threshold check. */
+export interface MemorySample {
+  /** `process.memoryUsage()` at the sample. */
+  usage: NodeJS.MemoryUsage;
+  /** The heap's limit (bytes) at the sample. */
+  heapLimit: number;
+}
+
+/**
+ * Takes one memory sample: `process.memoryUsage()` and the heap's limit, for both the last-alive file and the heap
+ * threshold check, so the two never read the heap separately.
+ *
+ * @returns The sample.
+ */
+export function sampleMemory(): MemorySample {
+  return { usage: process.memoryUsage(), heapLimit: getHeapStatistics().heap_size_limit };
+}

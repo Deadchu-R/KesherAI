@@ -474,6 +474,50 @@
      "waitMs": 500
     }
    ]
-  }
- ]
-}
+   },
+   {
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "he",
+   "id": "ComposerBarHomeWide",
+   "replaces": "ComposerBarHome",
+   "title": "שורת הכתיבה במסך הפתיחה במחשב: כפתורים בשמם, מהיר, בלי זיכרון ו-שליחה במילה",
+   "titleEn": "The composer row on the start screen on the computer: labelled buttons, Fast, incognito and a Send word",
+   "route": "#/",
+   "height": {
+    "desktop": 800
+   },
+   "steps": [
+    {
+     "wait": ".home-composer .box-bar"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+   },
+   {
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "en",
+   "id": "ComposerBarHomeWideEn",
+   "replaces": "ComposerBarEn",
+   "title": "The composer row on the start screen on the computer: labelled buttons, Fast, incognito and a Send word",
+   "titleEn": "The composer row on the start screen on the computer: labelled buttons, Fast, incognito and a Send word",
+   "route": "#/",
+   "height": {
+    "desktop": 800
+   },
+   "steps": [
+    {
+     "wait": ".home-composer .box-bar"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+   }
+   ]
+   }

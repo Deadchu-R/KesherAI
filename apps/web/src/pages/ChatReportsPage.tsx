@@ -1,4 +1,5 @@
 import { originalSections } from "../chat-report-text";
+import { WindowedRows } from "../ShowMoreRows";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { ModelSuggest } from "../ModelSuggest";
 import { api } from "../api";
@@ -56,12 +57,12 @@ export function ChatReportsPage() {
       <aside className="card stack cr-list">
         <h2>{L("אנליזת מערכות יחסים", "Relationship analysis")}</h2>
         <button type="button" className="primary" onClick={() => setOpen("new")}>{L("+ דוח חדש", "+ New report")}</button>
-        {items.map((it) => (
+        <WindowedRows items={items} resetKey={open} keep={(it) => it.id === open} render={(it) => (
           <button key={it.id} type="button" className={`cr-item${open === it.id ? " active" : ""}`} onClick={() => setOpen(it.id)}>
             <span dir="auto">{it.title}</span>
             <small className="muted">{kindName(it.kind)} · {it.messages.toLocaleString()} {L("הודעות", "messages")}{it.status !== "done" ? ` · ${it.status === "error" ? L("נכשל", "failed") : L("נכתב…", "writing…")}` : ""}</small>
           </button>
-        ))}
+        )} />
         <p className="muted small">{L("הכל נקרא על המחשב הזה. שום הודעה לא יוצאת ממנו.", "Everything is read on this computer. No message leaves it.")}</p>
       </aside>
       <main className="cr-main">
