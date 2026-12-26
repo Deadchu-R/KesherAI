@@ -99,6 +99,10 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/conversations/:id/files", &[FOLDER]),
     ("GET", "/api/conversations/:id/files/download", &[FOLDER]),
     ("GET", "/api/conversations/:id/files/preview", &[FOLDER]),
+    // K36: the session's worktree folder; the two reads of code environments look `folder` up in `config.json` only.
+    ("GET", "/api/conversations/:id/worktree", &[FOLDER]),
+    ("GET", "/api/code-environments", &[]),
+    ("GET", "/api/code-environment", &[]),
     ("GET", "/api/games/checkpoints", &[FOLDER]),
     ("GET", "/api/games/source/files", &[FOLDER]),
     ("GET", "/api/games/search", &[FOLDER]),
