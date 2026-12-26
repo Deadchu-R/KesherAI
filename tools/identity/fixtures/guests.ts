@@ -1,5 +1,5 @@
 /** Golden fixtures of guests.ts and guest-scenes.ts for port/guests.rs (K45). Made up. */
-import { GUEST_SECRET, guestFileTools, guestName, guestOf, GuestWatch, reservedGuestName } from "../../../packages/core/src/guests.js";
+import { guestFileTools, guestName, guestOf, guestSecret, GuestWatch, reservedGuestName } from "../../../packages/core/src/guests.js";
 import { guestPathPrivate } from "../../../packages/core/src/guest-scenes.js";
 import { writeGolden } from "../golden.mjs";
 
@@ -11,10 +11,10 @@ for (const name of ["", "Dana", "  Dana \t  Cohen  ", "a\nb", "<b>O'Neil</b>_-."
 for (const scope of ["", "project:abc-1:read", "project:a:edit", "project:a:own", "project::read", "project:a b:read", "project:a:b:read", "owner", `project:${"p".repeat(81)}:read`]) add("scope", { scope }, guestOf(scope));
 const paths = [
   "", "a.txt", ".env", "x/.ENV.local", ".env.a.b", ".env.", ".envrc", "a.env", "k.pem", "d/K.KEY", "a.keystore", "a.keys", "id_rsa", "id_ed25519.pub", "id_rsa.bak", "my_id_rsa", ".npmrc", "credentials", "Credentials.JSON", "credentials.yml",
-  "secret.json", "secrets.prod.yaml", "secrets.yml", "secret.toml", "secrets.env", "secrets.a.b.json", "secretsauce.json", "secret..json", ".git", ".git/config", "a/.ssh/x", ".gitignore", "a\\.git\\y", "res://scenes/a.tscn", "res://../x", "a\\..\\b", "Assets/x.unity", "..", "pem", ".pem",
+  "secret.json", "secrets.prod.yaml", "secrets.yml", "secret.toml", "secrets.env", "secrets.a.b.json", "secretsauce.json", "secret..json", ".git", ".git/config", "a/.ssh/x", ".gitignore", "a\\.git\\y", "res://scenes/a.tscn", "res://../x", "a\\..\\b", "Assets/x.unity", "..", "pem", ".pem", ".env ", ".env::$DATA", "game/server.pem::$DATA", ".git./config", "a.pem. .", "x:y/z", "./a/../b",
 ];
-for (const path of paths) add("secret", { path }, [GUEST_SECRET.test(path), guestPathPrivate(path)]);
-const output = [".env", "src/a.ts:12: const x", "  k.pem  ", "cfg/secrets.json:3-", "a.ts:x:.env", "notes: .env is here", ".git/config:1:url", "b.key:12", ""].join("\n");
+for (const path of paths) add("secret", { path }, [guestSecret(path), guestPathPrivate(path)]);
+const output = [".env", "src/a.ts:12: const x", "  k.pem  ", "cfg/secrets.json:3-", "a.ts:x:.env", "notes: .env is here", ".git/config:1:url", "b.key:12", ".npmrc  (12 bytes)", "src/a.ts  (3 bytes)", ""].join("\n");
 const [tool] = guestFileTools([{ spec: { name: "search" }, run: async () => output }]);
 add("clean", { output }, await tool!.run({}, undefined as never));
 

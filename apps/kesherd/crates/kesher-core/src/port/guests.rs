@@ -350,8 +350,22 @@ impl Watch {
     }
 }
 
-/// A file a guest never sees: environment files, keys, credentials and anything under `.git` or `.ssh`.
+/// A name as the file system opens it: Windows drops trailing dots and spaces, and ":…" names a stream of the file.
+fn as_opened(path: &str) -> String {
+    let parts = path.split(['/', '\\']).map(|part| {
+        let name = part.split(':').next().unwrap_or("");
+        if matches!(name, "." | "..") { name } else { name.trim_end_matches(['.', ' ']) }
+    });
+    parts.collect::<Vec<_>>().join("/")
+}
+
+/// Whether a path names a file a guest never sees, in any spelling of it (guests.ts `guestSecret`).
 pub(super) fn guest_secret(path: &str) -> bool {
+    private_name(path) || private_name(&as_opened(path))
+}
+
+/// A file a guest never sees: environment files, keys, credentials and anything under `.git` or `.ssh`.
+fn private_name(path: &str) -> bool {
     let low = path.to_ascii_lowercase();
     let parts: Vec<&str> = low.split(['/', '\\']).collect();
     if parts.iter().any(|p| matches!(*p, ".git" | ".ssh")) {
@@ -377,7 +391,8 @@ pub(super) fn guest_clean_output(output: &str) -> String {
             let after = rest.trim_start_matches(|c: char| c.is_ascii_digit());
             after.len() < rest.len() && after.starts_with([':', '-'])
         });
-        line[..cut.map_or(line.len(), |(i, _)| i)].trim_matches(js_space).to_string()
+        let path = &line[..cut.map_or(line.len(), |(i, _)| i)];
+        path.split("  (").next().unwrap_or("").trim_matches(js_space).to_string()
     };
     output.split('\n').filter(|l| !guest_secret(&path_of(l))).collect::<Vec<_>>().join("\n")
 }
@@ -527,6 +542,15 @@ mod tests {
 
     fn random_of(byte: u8) -> Random {
         Random { token: [byte; 32], id: [byte; 16] }
+    }
+
+    #[test]
+    fn a_private_file_is_private_in_any_spelling() {
+        for path in [".env.", ".env ", ".env::$DATA", "game/server.pem::$DATA", ".git./config"] {
+            assert!(guest_secret(path), "{path}");
+        }
+        assert!(!guest_secret("src/env.ts") && !guest_secret("./a/../b.txt"));
+        assert_eq!(guest_clean_output("a.txt\n.env  (12 bytes)\n.npmrc:3: x"), "a.txt");
     }
 
     #[test]

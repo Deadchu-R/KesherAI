@@ -489,8 +489,8 @@ async function runCapped(id: string, claude: TaskInboxDeps["claude"], claudeSett
     }
     return await inbox.task(id);
   } finally {
-    // The status is final before the run has cleaned up (its worktree, the next pump, the inbox branch): wait for that
-    // before the repository goes, or it works on in a deleted folder during the next test.
+    // The status is final before the run has cleaned up (its worktree, the next pump and its retries, the inbox branch):
+    // wait for that before the repository goes, or a later try runs in a half-deleted folder and rewrites the task.
     step(`${id}: waiting for the inbox`);
     await inbox.idle();
     await inbox.flushCommits();
@@ -505,6 +505,7 @@ test("claude: a run past the token cap is aborted and the task ends with the tok
   const { claude, fed } = cappedClaude([usage(1), usage(2), usage(3), usage(4), usage(5)]);
   const t = await runCapped("c-20261220-01", claude, { maxTokens: 1000 });
   assert.equal(fed[0], 3, "the run is aborted at the event that crossed the cap; later events are not fed");
+  assert.equal(fed.length, 3, "both retries ran before the repository was removed");
   assert.notEqual(t.status, "done");
   assert.match(t.note ?? "", /Stopped at the token cap \(1,200 of 1,000 tokens/);
   assert.match(t.note ?? "", /raise the cap in Settings/);

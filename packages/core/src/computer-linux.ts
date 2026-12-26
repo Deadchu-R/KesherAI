@@ -60,6 +60,9 @@ export function refusedCombo(combo: string): string | undefined {
   if (has("l") && (has("super") || (has("ctrl") && has("alt")))) return "Locking the computer is never pressed by KesherAI.";
   if (has("ctrl") && has("alt") && (has("backspace") || [...keys].some((k) => /^f\d{1,2}$/.test(k)))) return "Switching consoles or restarting the display is never pressed by KesherAI.";
   if (has("alt") && has("f2")) return "Alt+F2 opens the desktop's run-a-command box; use run_command instead.";
+  if ([...keys].some((k) => k.startsWith("xf86switch_vt"))) return "Switching consoles or restarting the display is never pressed by KesherAI.";
+  // A key given by its number ("67", "0xffbf") would pass the names above.
+  if ([...keys].some((k) => /^(0x[0-9a-f]+|u[0-9a-f]{4,}|\d{2,})$/.test(k))) return "A key is pressed by its name, not by its number.";
   return undefined;
 }
 

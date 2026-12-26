@@ -92,6 +92,8 @@ export interface NewConversation {
   /** `telegram`: written from Telegram (fewer tools, always asks). */
   /** `guest`: a guest's chat in a shared project (no tools, no memory; guests.ts). */
   source?: "telegram" | "routine" | "guest";
+  /** A guest's chat: who started it. */
+  guestId?: string;
   /** A code session in its own git worktree and branch (see session-worktrees.ts). */
   worktree?: boolean;
   /** No memory read or filed, left out of search. */
@@ -1050,6 +1052,7 @@ export class ConversationManager {
       title: opts.title ?? (opts.kind === "code" ? "New code session" : "New chat"),
       ...(persona ? { personaId: persona.id } : {}),
       ...(opts.source ? { source: opts.source } : {}),
+      ...(opts.guestId ? { guestId: opts.guestId } : {}),
       kind: opts.kind,
       modelId,
       // A chat writes only into its own outputs folder, so file edits need no approval there; commands still ask.
@@ -1829,12 +1832,15 @@ export class ConversationManager {
       this.guestTurns.set(id, opts.guest);
       opts = { guest: opts.guest };
     } else this.guestTurns.delete(id);
+    // Text a guest wrote (a shared chat, or a guest's own chat) is only text: it opens nothing and changes nothing.
+    const guestOwn = this.deps.library.summary(id)?.source === "guest";
+    const outsider = guestOwn || !!opts.guest;
     // "[Unreal project: Name, UE 5.8 — C:\path; …]" (Unreal page → Open in chat): the Unreal tools work on that project.
-    const unrealHeader = /^\s*\[Unreal project: [^\]\n]*? — ([^;\]\n]+)[;\]]/.exec(text);
+    const unrealHeader = outsider ? undefined : /^\s*\[Unreal project: [^\]\n]*? — ([^;\]\n]+)[;\]]/.exec(text);
     let unrealDir = unrealHeader ? await readProject(unrealHeader[1]!.trim()).then((p) => p.dir, () => undefined) : undefined;
     // "[Unreal project: Name — the editor is connected]": the project the connected editor has open, or one of that name
     // in the usual folders (before 0.5.97 the header had no path, so the chat got no project and the small model stalled).
-    const unrealName = /^\s*\[Unreal project: ([\w-]+)/.exec(text)?.[1];
+    const unrealName = outsider ? undefined : /^\s*\[Unreal project: ([\w-]+)/.exec(text)?.[1];
     if (!unrealDir && unrealName) {
       const home = homedir();
       for (const c of [this.deps.unreal?.projectFile, join(home, "Documents", "Unreal Projects", unrealName), join(home, "Unreal Projects", unrealName)]) {
@@ -1862,7 +1868,7 @@ export class ConversationManager {
     let context: string | undefined;
     let note: string | undefined;
     // "@name" (the composer's helper mention): the user chose that helper for this, so the model is told to hand it over.
-    const named = /(?:^|\s)@([\p{L}\p{N}_.-]{2,60})/u.exec(text)?.[1];
+    const named = outsider ? undefined : /(?:^|\s)@([\p{L}\p{N}_.-]{2,60})/u.exec(text)?.[1];
     const helper = named ? this.helperAgents(id).find((a) => a.name.toLowerCase() === named.toLowerCase()) ?? (["lookup", "research", "build"].includes(named.toLowerCase()) ? { name: named.toLowerCase() } : undefined) : undefined;
     // A voice turn with no small voice model (voice mode reads this answer aloud as it is written): short and speakable.
     // After a barge-in, the line the user cut off goes with it (voiceCutNote), so the answer follows what was heard.
@@ -1870,11 +1876,11 @@ export class ConversationManager {
     if (helper) context = `${context ? `${context}\n\n` : ""}(The user named the helper "${helper.name}": hand this task to it with delegate${["lookup", "research", "build"].includes(helper.name) ? `, type "${helper.name}"` : `, agent "${helper.name}"`}, giving it everything it needs.)`;
     // "[Unity project: Name — C:\path]" (Unity page → Open in chat): that project, already on the user's list, is opened
     // to the chat's file tools too, so list_files/read_file see it like the unity_* tools do.
-    const unityHeader = /^\s*\[Unity project: [^\]\n]*? — ([^\]\n]+)\]/.exec(text);
+    const unityHeader = outsider ? undefined : /^\s*\[Unity project: [^\]\n]*? — ([^\]\n]+)\]/.exec(text);
     if (unityHeader && this.deps.unity?.hasProject(unityHeader[1]!.trim())) await session.grant(unityHeader[1]!.trim()).catch(() => undefined);
     // A chat about the active Unity project gets its folder too (WORK_LIST E3): write_file goes straight into Assets/,
     // with no cmd/PowerShell copy and its quoting trouble.
-    else if (this.deps.unity?.activeProject && this.unityInChat(id)) await session.grant(this.deps.unity.activeProject).catch(() => undefined);
+    else if (!outsider && this.deps.unity?.activeProject && this.unityInChat(id)) await session.grant(this.deps.unity.activeProject).catch(() => undefined);
     // A message about a project the user attached ("[Unity project: …]"): no search first — it fills a local
     // model's context with unrelated pages; the model can still search with its web_search tool when it needs to.
     const aboutProject = /^\s*\[[^\]\n]{0,40}project:/i.test(text);
@@ -1884,7 +1890,7 @@ export class ConversationManager {
     // No search first when the message asks to open an address (the page is the source) or is a long instruction
     // rather than search words: the search refused it and left "The web search failed" on every such turn (27.11
     // test on the PC). The model still has web_search and writes its own short query when it needs one.
-    const preSearch = opts.web && !aboutProject && !asksToBrowse(typed) && isSearchQuery(typed.slice(0, 200));
+    const preSearch = !outsider && opts.web && !aboutProject && !asksToBrowse(typed) && isSearchQuery(typed.slice(0, 200));
     if (preSearch) {
       // The key words, not the whole sentence (28.11: the sentence found pages about another town and the model searched
       // again): rules first, the small model beside the main one when it answers within 1.5 s.
@@ -1924,7 +1930,7 @@ export class ConversationManager {
     // A new turn: the engine files its tools write go into one game checkpoint (chat-tools-games.ts withCheckpoints).
     this.gameTurns.set(id, { id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, label: text.slice(0, 200) });
     // Save the folders first (a coding session's folder, and a chat's Unity/Unreal projects), so this point can be restored with one click.
-    if (this.deps.checkpoints && !session.busy) {
+    if (this.deps.checkpoints && !guestOwn && !session.busy) {
       let first: { id: string; files: number } | undefined;
       for (const t of this.checkpointFolders(conversation, session.grants)) {
         const cp = await this.deps.checkpoints.snapshot(t.key, t.folder, text).catch(() => undefined);
@@ -1935,7 +1941,7 @@ export class ConversationManager {
     }
     // Attached files, read now: pictures to the model as pictures, documents as their text (not just a path).
     const roots = [this.workspaceOf(conversation), ...session.grants].filter((x): x is string => !!x);
-    const att = await readAttachments(text, roots, this.deps.readMedia ? (path) => this.deps.readMedia!(path) : undefined).catch(() => ({ images: [] as Array<{ mimeType: string; data: string }> }) as ReadAttachments);
+    const att = outsider ? ({ images: [] } as ReadAttachments) : await readAttachments(text, roots, this.deps.readMedia ? (path) => this.deps.readMedia!(path) : undefined).catch(() => ({ images: [] as Array<{ mimeType: string; data: string }> }) as ReadAttachments);
     if (att.context) context = context ? `${context}\n\n${att.context}` : att.context;
     // A guest's turn: the model gets only the chat's visible thread before it (shared-chat.ts guestThread), not the
     // owner's earlier tool results, attached files' text or web results.
@@ -1968,7 +1974,7 @@ export class ConversationManager {
     const force = !!this.deps.library.summary(id)?.gate || light;
     if (!g?.on(force) || !session) return undefined;
     const kind = this.deps.library.summary(id)?.kind ?? "chat";
-    if (kind !== "chat" || this.guestTurns.has(id)) {
+    if (kind !== "chat" || this.guestTurns.has(id) || this.deps.library.summary(id)?.source === "guest") {
       g.note("big", text.length, kind !== "chat" ? "code chat" : "guest");
       return undefined;
     }
