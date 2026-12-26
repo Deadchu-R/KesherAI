@@ -1,5 +1,5 @@
 //! One model call for a model route (K47: inline suggestion, next edit, span edit; K48: the OpenAI and Anthropic
-//! shaped API; K93: the git panel's commit message, review and pull request texts). No agent loop and no tools run here. kesherd builds the prompt and shapes the answer
+//! shaped API; K93: the git panel's commit message, review and pull request texts; K38: a chat's side question). No agent loop and no tools run here. kesherd builds the prompt and shapes the answer
 //! (`port/generate.rs`, `port/compat_api.rs`, `port/git.rs`); the app keeps the route, its limits, the model choice and the access keys.
 //!
 //! The turn asks `job` (the route's input, which may be larger than a start request) and `step` (the app's request for
@@ -36,6 +36,8 @@ pub enum Kind {
     Review,
     /// `POST /api/conversations/:id/git/pr-text`.
     PrText,
+    /// `POST /api/conversations/:id/side` (K38's side chat); the app keeps the thread.
+    Side,
 }
 
 impl Kind {
@@ -50,6 +52,7 @@ impl Kind {
             "commit" => Kind::Commit,
             "review" => Kind::Review,
             "prText" => Kind::PrText,
+            "side" => Kind::Side,
             _ => return None,
         })
     }
@@ -170,6 +173,19 @@ pub(super) fn run(turn: &Turn, kind: Kind, template: &Arc<Mutex<Option<Template>
         Kind::PrText => {
             let asked = said(port::pr_asked(&input).ok_or(BAD)?);
             port::pr_answer(&call(turn, template, model, &asked, &mut |_| {})?.text)
+        }
+        Kind::Side => {
+            let list = |key| match input.get(key) {
+                Some(Value::Arr(items)) => items.as_slice(),
+                _ => &[],
+            };
+            let thread: Vec<(Role, String)> = list("thread")
+                .iter()
+                .map(|t| (if member(t, "role") == "assistant" { Role::Assistant } else { Role::User }, member(t, "text").to_string()))
+                .collect();
+            let asked = port::side_messages(list("events"), &thread, member(&input, "question")).ok_or(BAD)?;
+            let reply = call(turn, template, model, &request(asked, Vec::new()), &mut |_| {})?;
+            result(vec![("answer", Value::Str(port::side_answer(&reply.text)))])
         }
         Kind::Messages => return messages(turn, &input, stream, template, model),
         Kind::Chat => return chat(turn, &input, stream, template, model),

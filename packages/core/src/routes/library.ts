@@ -41,7 +41,8 @@ import { compareVersions } from "../updates.js";
 import { GAME_RULE, allowThroughFirewall, type FirewallResult } from "../firewall.js";
 import { readProject } from "../unreal-install.js";
 import { findGameProjects, findScripts } from "../game-projects.js";
-import { SideChats } from "../side-chat.js";
+import { SideChats, type SideQuestion } from "../side-chat.js";
+import { kesherdSingle } from "../kesherd-single.js";
 import { modelTurnFor } from "../model-turn.js";
 import { freeStateOf, readUpdateFacts, readUpdateWaits } from "../update-waits.js";
 import { ignoreQuickBody } from "./quick-body.js";
@@ -698,7 +699,13 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     const modelId = c.modelId || s.config.activeModels.chat;
     if (!modelId || modelId.startsWith("agent/")) return reply.code(400).send({ error: "This chat has no model that can answer a side question." });
     try {
-      const answer = await side.ask(c.id, c.events, text, modelTurnFor(s.registry, modelId), AbortSignal.timeout(180_000));
+      const signal = AbortSignal.timeout(180_000);
+      // With kesherd on it makes the call (kesherd-single.ts); the thread stays here.
+      const first = async (input: SideQuestion) => {
+        const r = await kesherdSingle({ services: s, modelId, kind: "side", input: { ...input }, signal });
+        return typeof r?.answer === "string" ? r.answer : undefined;
+      };
+      const answer = await side.ask(c.id, c.events, text, modelTurnFor(s.registry, modelId), signal, first);
       return { answer, thread: side.thread(c.id) };
     } catch (err) {
       return reply.code(502).send({ error: (err as Error).message });

@@ -1,6 +1,6 @@
 /**
  * One model call of a route run by kesherd (K47: inline suggestion, next edit, span edit; K48: `/v1/messages` and
- * `/v1/chat/completions` with tools; K93: the git panel's commit message, review and pull request texts),
+ * `/v1/chat/completions` with tools; K93: the git panel's commit message, review and pull request texts; K38: a chat's side question),
  * docs/KESHERD.md "Model routes": kesherd builds the prompt, asks the model and
  * shapes the answer; the route keeps its checks, limits and model choice. Which connections, and what is checked
  * before a cloud call, are a chat turn's (kesherd-turns.ts). Anything kesherd cannot do is undefined, and the route
@@ -18,7 +18,7 @@ import type { KesherServices } from "./services.js";
 export interface SingleCall {
   services: Pick<KesherServices, "config" | "registry" | "kesherd">;
   modelId: string;
-  kind: "inline" | "nextEdit" | "spanEdit" | "messages" | "chat" | "commit" | "review" | "prText";
+  kind: "inline" | "nextEdit" | "spanEdit" | "messages" | "chat" | "commit" | "review" | "prText" | "side";
   /** What kesherd makes the request from. */
   input: Record<string, unknown>;
   signal: AbortSignal;
