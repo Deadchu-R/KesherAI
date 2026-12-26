@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { askKesherdUnityGraphs, isKesherdEnqueued, isKesherdOfflineGraph, isKesherdSavedCheck } from "./kesherd-unity.js";
+import { askKesherdUnityGraphs, askKesherdUnityRead,isKesherdEnqueued, isKesherdOfflineGraph, isKesherdSavedCheck } from "./kesherd-unity.js";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 
 const options = (status: number, body: string, seen: { url?: string; body?: string; data?: string } = {}): KesherdPortOptions => ({
@@ -28,6 +28,17 @@ test("null means no copy; a 409 throws the same text; off or declined answers un
   await assert.rejects(askKesherdUnityGraphs("enqueue", { folder: "/p" }, "/d", options(409, '{"error":"Open this graph once"}')), /Open this graph once/);
   assert.equal(await askKesherdUnityGraphs("queue", { folder: "/p" }, "/d", undefined), undefined);
   assert.equal(await askKesherdUnityGraphs("queue", { folder: "/p" }, "/d", options(503, '{"error":"no"}')), undefined);
+});
+
+test("the read tools: the output comes back, a 409 throws the text, off or declined answers undefined", async () => {
+  const seen: { url?: string; body?: string } = {};
+  assert.equal(await askKesherdUnityRead("read_script", "/p", { path: "Assets/A.cs" }, "/d", options(200, '{"output":"class A {}"}', seen)), "class A {}");
+  assert.match(seen.url ?? "", /\/v1\/unity-read$/);
+  assert.deepEqual(JSON.parse(seen.body ?? ""), { tool: "read_script", project: "/p", input: { path: "Assets/A.cs" } });
+  await assert.rejects(askKesherdUnityRead("read_script", "/p", { path: "../x" }, "/d", options(409, '{"error":"Give a path inside the Unity project"}')), /inside the Unity project/);
+  assert.equal(await askKesherdUnityRead("vfx_read", "/p", {}, "/d", undefined), undefined);
+  assert.equal(await askKesherdUnityRead("vfx_read", "/p", {}, "/d", options(503, '{"error":"no"}')), undefined);
+  assert.equal(await askKesherdUnityRead("vfx_read", "/p", {}, "/d", options(200, "not json")), undefined);
 });
 
 test("odd shapes are not taken", () => {

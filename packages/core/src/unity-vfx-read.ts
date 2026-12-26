@@ -182,8 +182,9 @@ async function listVfx(project: string): Promise<string[]> {
  *
  * @param project - The active Unity project folder.
  * @param need - Throws the "pick a project first" message when there is none.
+ * @param viaKesherd - Asks kesherd to answer; undefined while it is off or declines (the app then reads the file itself).
  */
-export function unityVfxReadTools(project: () => string | undefined, need: () => void): AgentTool[] {
+export function unityVfxReadTools(project: () => string | undefined, need: () => void, viaKesherd?: (input: Record<string, unknown>) => Promise<string | undefined>): AgentTool[] {
   return [
     {
       risk: "read",
@@ -194,6 +195,8 @@ export function unityVfxReadTools(project: () => string | undefined, need: () =>
       },
       run: async (input) => {
         need();
+        const answered = await viaKesherd?.(input);
+        if (answered !== undefined) return { output: answered };
         const root = project()!;
         const file = typeof input.file === "string" ? input.file : "";
         if (!file.trim()) {

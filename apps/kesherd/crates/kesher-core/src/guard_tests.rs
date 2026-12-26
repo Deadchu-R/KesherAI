@@ -384,6 +384,6 @@ const EXPECTED: &[(&str, usize)] = &[
     ("files.rs", 5), ("folder_size.rs", 1), ("folder_sizes.rs", 4), ("game_checkpoints.rs", 1), ("game_source.rs", 3),
     ("games.rs", 1), ("godot_scene.rs", 1), ("idea_list.rs", 1), ("library_history_ops.rs", 1), ("library_import.rs", 1),
     ("library_readers.rs", 1), ("lsp_open.rs", 1), ("mod.rs", 3), ("night_builds.rs", 1), ("project_assets.rs", 1),
-    ("scenes.rs", 1), ("skills_list.rs", 1), ("smi.rs", 2), ("unity_projects.rs", 2), ("unity_scene.rs", 2),
+    ("scenes.rs", 1), ("skills_list.rs", 1), ("smi.rs", 2), ("unity_projects.rs", 2), ("unity_read.rs", 1),("unity_scene.rs", 2),
     ("unreal_files.rs", 2),
 ];

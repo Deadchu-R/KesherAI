@@ -558,6 +558,14 @@ export interface KesherdEngineStop {
  */
 export type KesherdUnityGraphs = Record<string, never>;
 
+/**
+ * `POST /v1/unity-read`. Unity's read tools that need only the project's files: unity_list_scripts, unity_read_script
+ * and unity_vfx_read. The body is JSON, {"tool": "list_scripts"|"read_script"|"vfx_read", "project": folder, "input":
+ * the tool's input}; project must be one the app allows. The answer is {"output": text}, the text the tool gives the
+ * chat; a refused path is a 409 {"error": text}, as the app throws it.
+ */
+export type KesherdUnityRead = Record<string, never>;
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -620,6 +628,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
   { id: "unity-graphs", method: "POST", path: "/v1/unity-graphs", response: {  } },
+  { id: "unity-read", method: "POST", path: "/v1/unity-read", response: {  } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -948,5 +957,15 @@ export function isKesherdEngineStop(v: unknown): v is KesherdEngineStop {
  * @returns True for a well-formed answer.
  */
 export function isKesherdUnityGraphs(v: unknown): v is KesherdUnityGraphs {
+  return hasShape(v, {  });
+}
+
+/**
+ * Whether a parsed `POST /v1/unity-read` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdUnityRead(v: unknown): v is KesherdUnityRead {
   return hasShape(v, {  });
 }

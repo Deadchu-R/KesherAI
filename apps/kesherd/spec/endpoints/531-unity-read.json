@@ -1,0 +1,7 @@
+{
+  "id": "unity-read",
+  "method": "POST",
+  "path": "/v1/unity-read",
+  "doc": "Unity's read tools that need only the project's files: unity_list_scripts, unity_read_script and unity_vfx_read. The body is JSON, {\"tool\": \"list_scripts\"|\"read_script\"|\"vfx_read\", \"project\": folder, \"input\": the tool's input}; project must be one the app allows. The answer is {\"output\": text}, the text the tool gives the chat; a refused path is a 409 {\"error\": text}, as the app throws it.",
+  "response": {}
+}

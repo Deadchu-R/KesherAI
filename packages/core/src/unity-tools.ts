@@ -183,6 +183,8 @@ export function unityTools(unity: UnityCli, outputsDir: string, saveAsset: (data
       },
       run: async (input) => {
         need();
+        const viaKesherd = await unity.readViaKesherd?.("list_scripts", input);
+        if (viaKesherd !== undefined) return { output: viaKesherd };
         const { abs, rel } = projectPath(project()!, String(input.folder ?? "Assets") || "Assets", ["Assets"]);
         const out: string[] = [];
         const walk = async (dir: string, depth: number): Promise<void> => {
@@ -209,6 +211,8 @@ export function unityTools(unity: UnityCli, outputsDir: string, saveAsset: (data
       },
       run: async (input) => {
         need();
+        const viaKesherd = await unity.readViaKesherd?.("read_script", input);
+        if (viaKesherd !== undefined) return { output: viaKesherd };
         const { abs, rel } = projectPath(project()!, String(input.path ?? ""), READ_ROOTS);
         if (/\.(unity|prefab|asset)$/i.test(rel)) return { output: "Scenes, prefabs and assets are not read as text: use unity_scene (hierarchy) or the Editor's commands." };
         const s = await stat(abs).catch(() => undefined);
@@ -587,7 +591,7 @@ return "Changed " + PathOf(go.transform) + report + " (not saved yet: unity_scen
     ...unityBuildTools({ project, need, evalCs: async (code) => cut(await evalCs(code)) }),
     ...unityProBuilderTools({ project, need, evalCs: async (code) => cut(await evalCs(code)) }),
     // A VFX Graph asset read from its file, Unity closed or open (unity-vfx-read.ts).
-    ...unityVfxReadTools(project, need),
+    ...unityVfxReadTools(project, need, (input) => unity.readViaKesherd?.("vfx_read", input)),
     // References to deleted or moved assets in scenes and prefabs, Unity closed or open (unity-project-check.ts).
     ...unityProjectCheckTools(project, need),
     // Assets without a .meta, left-over .meta files and duplicate GUIDs (unity-meta-check.ts).

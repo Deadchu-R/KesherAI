@@ -7,7 +7,7 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { batchFiles, engineChangedAt, nodeSig, sortForSync, unityAssetFile, type ClashChoice, type SyncBatch, type SyncReport } from "./game-sync.js";
 import type { BlueprintJson, QueuedEdit } from "./unreal-bridge.js";
-import { askKesherdUnityGraphs, isKesherdEnqueued, isKesherdOfflineGraph, isKesherdSavedCheck, type KesherdUnityAsk, type KesherdUnityOp } from "./kesherd-unity.js";
+import { askKesherdUnityGraphs, askKesherdUnityRead, isKesherdEnqueued, isKesherdOfflineGraph, isKesherdSavedCheck, type KesherdUnityAsk, type KesherdUnityOp, type KesherdUnityReadTool } from "./kesherd-unity.js";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 import { applyVsOps, COMMON_UNITS, diffVsGraphs, searchUnits, type VsDiff, type VsDoc, type VsOp, type VsResult, type VsUnit } from "@kesher/shared";
 
@@ -291,6 +291,18 @@ export class UnityCli {
 
   /** Where kesherd is, asked at each use; undefined while it is off (docs/KESHERD.md, K137). */
   kesherd?: () => KesherdPortOptions | undefined;
+
+  /**
+   * One of the read tools on the project's files, asked of kesherd (K139).
+   *
+   * @param tool - Which tool.
+   * @param input - The tool's input.
+   * @returns The text for the chat; undefined while kesherd is off or declines (the tool then reads the files itself).
+   */
+  async readViaKesherd(tool: KesherdUnityReadTool, input: Record<string, unknown>): Promise<string | undefined> {
+    const o = this.kesherd?.();
+    return this.dataDir && this.activeProject && o ? askKesherdUnityRead(tool, this.activeProject, input, dirname(this.dataDir), o) : undefined;
+  }
 
   /** One request to kesherd's Unity graphs (Unity closed); undefined when this app must do it itself. */
   private async viaKesherd(op: KesherdUnityOp, ask: KesherdUnityAsk): Promise<{ value: unknown } | undefined> {

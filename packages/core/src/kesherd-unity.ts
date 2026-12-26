@@ -55,6 +55,35 @@ export async function askKesherdUnityGraphs(op: KesherdUnityOp, ask: KesherdUnit
   return { value };
 }
 
+/** The read tools of `POST /v1/unity-read` (K139): they need only the project's files. */
+export type KesherdUnityReadTool = "list_scripts" | "read_script" | "vfx_read";
+
+/**
+ * One of the Unity read tools, answered by kesherd from the project's files.
+ *
+ * @param tool - Which tool.
+ * @param project - The Unity project folder (the app has checked it is the chosen one).
+ * @param input - The tool's input, as the chat gave it.
+ * @param dataDir - The app's data folder (not its `unity` folder).
+ * @param o - Whether and where kesherd runs; undefined while it is off.
+ * @returns The text the tool gives the chat; undefined when the app must answer itself.
+ * @throws Error with kesherd's text when a path is refused (the same text the app throws).
+ */
+export async function askKesherdUnityRead(tool: KesherdUnityReadTool, project: string, input: Record<string, unknown>, dataDir: string, o: KesherdPortOptions | undefined): Promise<string | undefined> {
+  if (!o) return undefined;
+  const answer = await askKesherdStore("POST", "/v1/unity-read", { tool, project, input }, dataDir, o).catch(() => undefined);
+  if (!answer) return undefined;
+  let value: unknown;
+  try {
+    value = JSON.parse(answer.body);
+  } catch {
+    return undefined;
+  }
+  if (!isObject(value)) return undefined;
+  if (answer.status === 409 && typeof value.error === "string") throw new Error(value.error);
+  return answer.status === 200 && typeof value.output === "string" ? value.output : undefined;
+}
+
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 
 /**
