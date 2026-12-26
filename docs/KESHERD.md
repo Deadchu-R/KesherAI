@@ -174,9 +174,13 @@ ahead/behind, changed files with their line counts, origin and the last commit.
   files and its branch list, through `gitDiffFast` and `gitBranchesFast`, with the same git arguments, for a plain
   repository only; any git failure is the app's to answer. Identity test: `kesherd-git.test.ts` (with `KESHERD_BIN`).
   The gain is small (git was already a child process).
-- **Still in TypeScript:** a new file's diff and the check before it (`git diff --no-index` reads any path), the commit
-  message, review and pull request texts (model turn), and every git write (a fallback after half a commit or push could
-  do it twice).
+- **The model texts** (K93; `turns/single.rs` with `port/git.rs`): the commit message, review and pull request texts
+  are asked by kesherd while `kesherd.enabled` is on, as a model route's single call ("Model routes"): the same
+  connections, thinking off and the privacy guard before a cloud call. The app keeps the route, its checks, the model
+  choice, the time limit and the git reads, and makes the call itself when kesherd gives no result. Identity test:
+  `kesherd-git-texts.test.ts` (with `KESHERD_BIN`).
+- **Still in TypeScript:** a new file's diff and the check before it (`git diff --no-index` reads any path), and every
+  git write (a fallback after half a commit or push could do it twice).
 - **Read-only:** no optional locks (so, unlike the TypeScript's `status`, it does not write the refreshed index) and
   no fsmonitor. It answers file names and counts, never file contents.
 
@@ -633,8 +637,8 @@ is no switch and nothing changes. Each is replayed against the TypeScript (`carg
   files only are wired ("K46: the chat side views"); the rest is listed there with what holds it.
 - **K36** (`port/library_projects.rs`): a project's new and patched record, code environments' cleaning and changes. Three
   reads are wired (26.12), see "K36: what moved"; the other routes are left in the app.
-- **K93** (`port/git.rs`): the check that guards a new file's diff. Left: the commit, review and pull request texts (model
-  turn) and every git write (a fallback after half a commit or push could do it twice).
+- **K93** (`port/git.rs`): the check that guards a new file's diff, and the commit, review and pull request texts
+  (wired, see "Diff and branches too"). Left: every git write (a fallback after half a commit or push could do it twice).
 - **K43** (`port/editor_upload.rs`): a file that comes in pieces. Left: the route (the chat's folder has the app as its
   writer) and the media work, ZIP, PDF and Word, which stay in TypeScript.
 

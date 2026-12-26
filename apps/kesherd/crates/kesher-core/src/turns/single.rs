@@ -1,6 +1,6 @@
 //! One model call for a model route (K47: inline suggestion, next edit, span edit; K48: the OpenAI and Anthropic
-//! shaped API). No agent loop and no tools run here. kesherd builds the prompt and shapes the answer
-//! (`port/generate.rs`, `port/compat_api.rs`); the app keeps the route, its limits, the model choice and the access keys.
+//! shaped API; K93: the git panel's commit message, review and pull request texts). No agent loop and no tools run here. kesherd builds the prompt and shapes the answer
+//! (`port/generate.rs`, `port/compat_api.rs`, `port/git.rs`); the app keeps the route, its limits, the model choice and the access keys.
 //!
 //! The turn asks `job` (the route's input, which may be larger than a start request) and `step` (the app's request for
 //! these messages), then hands over `out` (what the route may stream on), `reply` (for the app's usage records) and
@@ -30,6 +30,12 @@ pub enum Kind {
     Messages,
     /// `POST /v1/chat/completions` with tools.
     Chat,
+    /// `POST /api/conversations/:id/git/message`.
+    Commit,
+    /// `POST /api/conversations/:id/git/review`.
+    Review,
+    /// `POST /api/conversations/:id/git/pr-text`.
+    PrText,
 }
 
 impl Kind {
@@ -41,6 +47,9 @@ impl Kind {
             "spanEdit" => Kind::SpanEdit,
             "messages" => Kind::Messages,
             "chat" => Kind::Chat,
+            "commit" => Kind::Commit,
+            "review" => Kind::Review,
+            "prText" => Kind::PrText,
             _ => return None,
         })
     }
@@ -149,6 +158,18 @@ pub(super) fn run(turn: &Turn, kind: Kind, template: &Arc<Mutex<Option<Template>
                 text = port::without_fence_lines(&text);
             }
             result(vec![("text", Value::Str(text))])
+        }
+        Kind::Commit => {
+            let asked = said(port::commit_asked(&input).ok_or(BAD)?);
+            port::commit_answer(&call(turn, template, model, &asked, &mut |_| {})?.text)
+        }
+        Kind::Review => {
+            let (prompt, files) = port::review_asked(&input).ok_or(BAD)?;
+            port::review_answer(&call(turn, template, model, &said(prompt), &mut |_| {})?.text, &files)
+        }
+        Kind::PrText => {
+            let asked = said(port::pr_asked(&input).ok_or(BAD)?);
+            port::pr_answer(&call(turn, template, model, &asked, &mut |_| {})?.text)
         }
         Kind::Messages => return messages(turn, &input, stream, template, model),
         Kind::Chat => return chat(turn, &input, stream, template, model),
