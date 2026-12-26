@@ -285,6 +285,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("PUT", "/api/remote/anywhere-mode", &[]),
     ("PUT", "/api/remote/allow-funnel", &[]),
     ("PUT", "/api/checkpoints", &[]),
+    ("PUT", "/api/engines/load-rules", &[]),
+    ("PUT", "/api/engines/auto-setup", &[]),
     ("PUT", "/api/claude-plugins/sandbox", &[]),
     ("PUT", "/api/claude-plugins/auto-update", &[]),
     ("PUT", "/api/plugins/:id", &[]),
