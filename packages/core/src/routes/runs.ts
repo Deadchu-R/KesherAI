@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { askClosedChat } from "../kesherd-closed-chat.js";
+import { askClosedChat, askRunSteps } from "../kesherd-closed-chat.js";
 import type { KesherServices } from "../services.js";
 import { listRuns, parseRunStates, runActivity, runStepsReader, transcriptOf, type RunSources } from "../runs.js";
 
@@ -15,7 +15,7 @@ export async function runsRoutes(app: FastifyInstance, s: KesherServices): Promi
     library: s.library,
     approvals: () => new Set(s.conversations.pendingApprovals().map((a) => a.conversationId)),
     tasks: async () => (s.taskInbox ? s.taskInbox.list() : []),
-    steps: runStepsReader(s.library, (id) => s.conversations.liveEvents(id)),
+    steps: runStepsReader(s.library, (id) => s.conversations.liveEvents(id), (id) => askRunSteps(id, s)),
   };
   const one = async (id: string) => (await listRuns(src, { limit: 200 })).find((r) => r.id === id) ?? (await listRuns(src, { limit: 200, archived: true })).find((r) => r.id === id);
 

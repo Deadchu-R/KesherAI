@@ -505,6 +505,25 @@ but a 200. Identity test: `packages/core/src/kesherd-port-reads.test.ts` (with `
 - Unreal log and source (K70): `GET /api/unreal/log` and `/api/unreal/source/files`, `/file` (`port/unreal_files.rs`). The app first checks the project against the ones found on this computer; kesherd also wants a `.uproject` and reads nothing that leads out of the folder. The level list of a project without the KesherAI plugin (`GET /api/unreal/levels`, from its files) comes the same way; a level itself, and the list of a project with the plugin, ask the editor and stay.
 - Study goal and recording settings (K57): `GET /api/study/goal` and `/recordings` (`port/study_plan.rs`), with the same rule as the other study files. Week, next, progress and search depend on the clock and every course, and stay.
 
+## Work moved into kesherd: a closed run's step count (26.12, K90, stage 5 part 5F)
+`GET /api/runs/:id/steps` (`port/companion.rs`; kesherd's own path, not a route of the app): the step count the Runs list
+shows for the newest run of a task. With `kesherd.enabled` on, `runStepsReader` asks it for a chat that is not open and
+whose file is big (`askRunSteps`, on the transcript's terms), so that file is not parsed on the app's event loop; else
+the app reads it, as before. Identity test: `packages/core/src/kesherd-run-steps.test.ts` (with `KESHERD_BIN`). The
+speed-up is not measured. A run's transcript was moved before.
+
+**Stays in TypeScript** (live state: memory is newer than any file):
+- `GET /api/schedules/:use`: the settings in the app's memory (a save that failed leaves `config.json` behind) and
+  whether the schedule is on now, by the PC's local clock, which kesherd cannot read. Too small to gain.
+- `GET /api/runs` and `/:id`: the chat summaries and the waiting approvals in memory, and the inbox's tasks (the runner's,
+  until 5C); an open run's transcript and steps come from its session.
+- `GET /api/mcp`: the servers' running programs, statuses, tool lists and sign-ins in the MCP manager. Its server entries
+  and sign-ins may hold secrets, so no second process reads them.
+- `GET /api/mcp/found`: other apps' settings files in the home folder, outside what `guard.rs` allows, holding their
+  keys; "added already" is the manager's memory.
+- `GET /api/mcp/servers/:id/ui` asks the running server; `GET /api/runtimes` has the running installs and their errors.
+- Every change: it writes the app's settings, starts programs or talks to them.
+
 ## Work moved into kesherd: the journal's meetings and open actions (25.12, K52, part)
 `GET /api/journal/meetings/:day` and `/api/journal/actions` (`port/journal_reads.rs`), asked while `kesherd.enabled` is
 on, after the app's check of who asks; the app answers on anything but a 200 (a file it would skip over, too). Identity
@@ -1807,7 +1826,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K87 | API key routes (no new keys made) | S | 3 | Claude | port/api_keys.rs | routes/api-keys.ts, routes/reset.ts | HTTP replay: status, body, files; keys never in an answer | K30 |
 | K88 | pairing, device and watch pairing routes (make tokens: OS randomness) (waits for a crate) (part built: the phone log reads) | M | 4 | Claude | port/pair.rs | routes/pair.ts, routes/devices.ts, routes/remote-devices.ts, routes/watch-pairing.ts, routes/phones.ts, routes/phone-log.ts | HTTP replay: status, body, files; refusals compared | K30 |
 | K89 | notification, approval inbox, watch chat and privacy routes (part built: a closed chat for the watch) | S | 3 | Claude | port/notifications.rs | routes/notifications.ts, routes/inbox.ts, routes/watch-chats.ts, routes/privacy.ts | HTTP replay: status, body, files; push sending stays in TypeScript | K30 |
-| K90 | companion, MCP client, connector tool and schedule routes (part built: the pipeline reads and delete, a closed run's transcript) | S | 3 | Claude | port/companion.rs | routes/companion.ts, routes/mcp.ts, routes/connector-tools.ts, routes/schedules.ts, routes/pipelines.ts, routes/runs.ts, routes/resume.ts | HTTP replay: status, body, files | K30 |
+| K90 | companion, MCP client, connector tool and schedule routes (part built: the pipeline reads and delete, a closed run's transcript and step count) | S | 3 | Claude | port/companion.rs | routes/companion.ts, routes/mcp.ts, routes/connector-tools.ts, routes/schedules.ts, routes/pipelines.ts, routes/runs.ts, routes/resume.ts | HTTP replay: status, body, files | K30 |
 | K91 | MCP server routes | M | 4 | Claude | port/mcp_server.rs | routes/mcp-server.ts; claude-extension.ts (zip part stays), mcp-travel-tools.ts | same JSON-RPC lines and tool list | K30 |
 | K92 | extension and plugin routes (zip and HTTPS stay in TypeScript) (part built: project facts, plugin development folders and a plugin page's saved value; left: lists from the plugin and extension registries, checkpoint sizes (running state)) | M | 4 | Claude | port/extensions.rs | routes/extensions.ts, routes/plugins.ts, routes/checkpoints.ts, routes/project-facts.ts; claude-import.ts, claude-settings-hooks.ts | HTTP replay: status, body, files | K30 |
 | K93 | git panel and code review routes (rest of what /v1/git-state does not cover) (part built: git's steps and the texts; the state, tracked diff and branches reads; the rest needs the model turn or writes) | M | 4 | Claude | port/git.rs | routes/git.ts; code-review.ts | HTTP replay with a fake program: argv, env, stdin, answer on a made-up repository | K30 |

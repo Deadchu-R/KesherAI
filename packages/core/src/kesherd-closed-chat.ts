@@ -5,6 +5,7 @@
  */
 import { stat } from "node:fs/promises";
 import { join } from "node:path";
+import type { RunSteps } from "@kesher/shared";
 import { askKesherdFor } from "./kesherd-port.js";
 import type { KesherServices } from "./services.js";
 
@@ -27,4 +28,22 @@ export async function askClosedChat(path: string, id: string, s: Pick<KesherServ
   if (s.config?.kesherd?.enabled !== true || !/^[\w-]+$/.test(id) || s.library?.hasUnsaved(id)) return undefined;
   const size = await stat(join(s.paths.library, "conversations", `${id}.json`)).then((f) => f.size, () => 0);
   return size < CLOSED_CHAT_MIN_BYTES ? undefined : ask(path, s, headers);
+}
+
+/**
+ * A closed run chat's step count from kesherd (port/companion.rs), on {@link askClosedChat}'s terms.
+ *
+ * @param id - The run's chat.
+ * @param s - The services.
+ * @param ask - How to ask (a fake in tests).
+ * @returns The count (no `steps`: the agent wrote no list); undefined when the app must read the chat itself.
+ */
+export async function askRunSteps(id: string, s: Parameters<typeof askClosedChat>[2], ask: typeof askKesherdFor = askKesherdFor): Promise<{ steps?: RunSteps } | undefined> {
+  const text = await askClosedChat(`/api/runs/${encodeURIComponent(id)}/steps`, id, s, ask);
+  if (text === undefined) return undefined;
+  try {
+    return JSON.parse(text) as { steps?: RunSteps };
+  } catch {
+    return undefined;
+  }
 }
