@@ -247,3 +247,7 @@ pub(super) fn phone_chat(body: &Value, now: &str) -> Result<Value, Refusal> {
 #[cfg(test)]
 #[path = "../library_replay_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "../library_import_tests.rs"]
+mod import_tests;

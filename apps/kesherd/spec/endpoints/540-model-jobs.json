@@ -1,0 +1,7 @@
+{
+  "id": "model-jobs",
+  "method": "POST",
+  "path": "/v1/model-jobs",
+  "doc": "The Models per job card (K136) from facts the app gathered: {facts, models, router, image: {name, sizeGb}} gives {jobs, plan: {ids, totalGb}}, as model-jobs.ts. Reads and writes nothing; a tap posts the job's own setup route.",
+  "response": {}
+}

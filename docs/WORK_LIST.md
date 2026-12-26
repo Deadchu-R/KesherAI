@@ -394,7 +394,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ✅ 23.12 cat 16 [M] K133: ComfyUI flows and edit graphs. ~5 h, GhostCLI/Codex. After: K29. Files and identity test: docs/KESHERD.md, row K133. 24.12: nothing needed TLS; a flow's files go through the app's download list, which already asks kesherd's download run.
 - ⬜ 23.12 cat 16 [M] K134: ComfyUI jobs and manager. ~5 h, Claude. After: K29, K35. Files and identity test: docs/KESHERD.md, row K134.
 - ⬜ 23.12 cat 16 [M] K135: local vision service and grounding. ~4 h, GhostCLI/Codex. After: K29, K35. Files and identity test: docs/KESHERD.md, row K135.
-- ✅ 25.12 cat 16 [M] K136: model download jobs and model router. Library only; the route that gathers the facts stays in the app. ~4 h, GhostCLI/Codex. After: K29. Files and identity test: docs/KESHERD.md, row K136.
+- ✅ 25.12 cat 16 [M] K136: model download jobs and model router. The facts are gathered in the app; kesherd picks the rows (`POST /v1/model-jobs`, 26.12). ~4 h, GhostCLI/Codex. After: K29. Files and identity test: docs/KESHERD.md, row K136.
 - ⬜ 23.12 cat 16 [M] K137: Unity command line: build, run and test. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K137.
 - ⬜ 23.12 cat 16 [M] K138: Unity edit tools (write project files). ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K138.
 - ⬜ 23.12 cat 16 [M] K139: Unity read tools. ~5 h, GhostCLI/Codex. After: K30, K-G6. Files and identity test: docs/KESHERD.md, row K139.
