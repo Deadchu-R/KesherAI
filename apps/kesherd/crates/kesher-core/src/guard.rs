@@ -61,6 +61,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/v1/pty", &[]),
     ("GET", "/v1/line-order", &[]),
     ("POST", "/v1/line-order", &[]),
+    ("POST", "/v1/uasset-summary", &[]),
     ("GET", "/v1/runs", &[]),
     // The C# language server (`lsp.rs`): only its start names a path, and it is the folder the server runs in.
     ("POST", "/v1/lsp/open", &[Body("project")]),

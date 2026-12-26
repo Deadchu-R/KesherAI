@@ -1105,7 +1105,7 @@ The TLS set was the only approval the port really needed.
 | Item | Hours left | Crate | Needs |
 |---|---|---|---|
 | K10 | 3 | - | the runner stops holding its own copy ("The task inbox: reads only") |
-| K20 | 2 | - | - |
+| K20 | 0 | - | built (the callers stay on their parsed header) |
 | K23 | 4 | TLS+crypto | part built: the envelopes (`hub.rs`); the hub connection and body checks (D5) |
 | K24 | 1 | TLS | part built: the transport, used by kesherd's cloud turns; left: home-network servers |
 | K36 | 5 | - | settings (D3), live chats (D5) |
@@ -1232,7 +1232,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K17 | Agent | command parsing and permission rules (command-parse.ts, permissions.ts, desktop-risk.ts) (built) | M | 6 | Claude | - |
 | K18 | Agent | run_command through kesherd's terminal host (built) | M | 6 | Claude | K31 |
 | K19 | Engines | log pattern grouping (log-reader.ts) as a kesher-core module (built) | M | 4 | GhostCLI | K-G7 |
-| K20 | Engines | endpoints and TypeScript fallback for the Rust parsers (part built: the log patterns endpoint and its fallback) | S | 3 | GhostCLI | K30, K-G5, K-G6, K-G7 |
+| K20 | Engines | endpoints and TypeScript fallback for the Rust parsers (built: `GET /v1/log-patterns` and `POST /v1/uasset-summary` (the header bytes in, the summary out), each with its TypeScript fallback (`kesherd-log-patterns.ts`, `kesherd-uasset.ts`; the fallback answers when kesherd is off, declines or is odd). The Unity scene parser already runs behind `/api/unity/scene` (K69), so it gets no second endpoint. Stays: the callers of `uassetSummary` hold a parsed header they also need for uses, so they are not switched to the endpoint; the measured parsers (above) do not need it) | S | 3 | GhostCLI | K30, K-G5, K-G6, K-G7 |
 | K21 | Engines | supervision of the local model servers with the launcher (built) | M | 6 | Claude | K29 |
 | K22 | Hub links | list the new crates the port needs (TLS, crypto, randomness, zip, images, WebSocket client) (built) | S | 2 | Claude | - |
 | K23 | Hub links | hub client framing and end-to-end encryption (waits for crates) | M | 6 | Claude | K22, K3 |

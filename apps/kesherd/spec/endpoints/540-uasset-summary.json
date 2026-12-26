@@ -1,0 +1,8 @@
+{
+  "id": "uasset-summary",
+  "method": "POST",
+  "path": "/v1/uasset-summary",
+  "doc": "What an Unreal package is, from the start of its .uasset or .umap file (the body: the raw bytes, up to 4 MiB, Content-Length required; the query name is the file's name without extension, optional). Each text is empty when unknown: name (the main asset), className, kind (a kind word for the index) and parent (a Blueprint's parent class). Nothing is read from disk.",
+  "query": { "name": "string" },
+  "response": { "name": "string", "className": "string", "kind": "string", "parent": "string" }
+}

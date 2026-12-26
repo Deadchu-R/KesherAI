@@ -558,6 +558,24 @@ export interface KesherdEngineStop {
  */
 export type KesherdUnityGraphs = Record<string, never>;
 
+/** The query string of `POST /v1/uasset-summary`. */
+export interface KesherdUassetSummaryQuery {
+  name: string;
+}
+
+/**
+ * `POST /v1/uasset-summary`. What an Unreal package is, from the start of its .uasset or .umap file (the body: the raw
+ * bytes, up to 4 MiB, Content-Length required; the query name is the file's name without extension, optional). Each
+ * text is empty when unknown: name (the main asset), className, kind (a kind word for the index) and parent (a
+ * Blueprint's parent class). Nothing is read from disk.
+ */
+export interface KesherdUassetSummary {
+  name: string;
+  className: string;
+  kind: string;
+  parent: string;
+}
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -620,6 +638,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
   { id: "unity-graphs", method: "POST", path: "/v1/unity-graphs", response: {  } },
+  { id: "uasset-summary", method: "POST", path: "/v1/uasset-summary", query: { name: "string" }, response: { name: "string", className: "string", kind: "string", parent: "string" } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -949,4 +968,14 @@ export function isKesherdEngineStop(v: unknown): v is KesherdEngineStop {
  */
 export function isKesherdUnityGraphs(v: unknown): v is KesherdUnityGraphs {
   return hasShape(v, {  });
+}
+
+/**
+ * Whether a parsed `POST /v1/uasset-summary` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdUassetSummary(v: unknown): v is KesherdUassetSummary {
+  return hasShape(v, { name: "string", className: "string", kind: "string", parent: "string" });
 }
