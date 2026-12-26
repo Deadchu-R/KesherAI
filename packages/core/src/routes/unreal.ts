@@ -27,8 +27,7 @@ import { mkdir, stat, writeFile } from "node:fs/promises";
 import { figmaToWidgetOps, type FigmaNode } from "../figma-umg.js";
 import { BridgeInstaller, editorExe, enableUnrealMcp, findEngines, installUnityPackage } from "../unreal-install.js";
 import { convertTask, isConvertedCopy, pluginAtLeast, readUnityVersion, unitySupport, unrealSupport, type ConvertRequest } from "../engine-support.js";
-import { projectFileInFolder } from "../project-path.js";
-import { engineConversionRoutes } from "./engine-conversion.js";
+import { projectFileInFolder } from "../project-path.js";import { engineConversionRoutes } from "./engine-conversion.js";
 import { MCP_PRESETS } from "../mcp.js";
 import { findGameProjects, listUnityScripts, unityProjectMenu } from "../game-projects.js";
 import { readFile as readFileFs } from "node:fs/promises";
@@ -171,7 +170,11 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
     let stopRun: AbortController | undefined;
     app.get(`${base}/play-tests`, async (_req, reply) => {
       try {
-        return { tests: await listPlans(dir()), connected: unreal.connected, headless: unreal.canPlayHeadless };
+        const d = dir();
+        // kesherd reads the kept tests when it is on (it says `tests` only); on anything else the app lists them itself.
+        const asked = await askKesherdFor(`/api/unreal/play-tests?project=${encodeURIComponent(d)}`, s);
+        const theirs = asked === undefined ? undefined : (JSON.parse(asked) as { tests?: Awaited<ReturnType<typeof listPlans>> }).tests;
+        return { tests: Array.isArray(theirs) ? theirs : await listPlans(d), connected: unreal.connected, headless: unreal.canPlayHeadless };
       } catch (err) {
         return fail(reply, err);
       }

@@ -976,7 +976,7 @@ The TLS set was the only approval the port really needed.
 | K61 | 3 | TLS for downloads | part built: the engine's programs run in kesherd ("The engine's programs"); the routes stay |
 | K62 | 3 | TLS for downloads | part built: llama-bench, llama-fit-params, the model scan and calibrate runs; the routes stay |
 | K63 | 3.5 | TLS | part built: rpc-server runs in kesherd; the routes stay |
-| K64 | 5 | - | part built: engine finding and headless runs; left: editor link and queue (D5) |
+| K64 | 5 | - | part built: engine finding, headless runs, kept play-test list (`port/unreal_graph.rs`); left: editor link and queue (D5) |
 | K65 | 3 | - | part built: headless play tests; left: the editor link (D5) |
 | K66 | 5 | - | programs and install jobs (D5) |
 | K67 | 4.5 | - | running games (D5) |
@@ -1527,6 +1527,13 @@ Behind `kesherd.enabled`; on anything but an answer the app does the work itself
   allowed folder; kesherd finds the editor and builds the command line, with no shell and without its token. The app
   runs it itself only when kesherd says nothing was started; a run that was lost is a failed one, never run twice.
   Unreal runs were not tried against a real engine (no Windows here): the commands are tested on made-up trees.
+- **Kept play tests** (`GET /api/unreal/play-tests?project=`, `port/unreal_graph.rs`, `routes/unreal.ts`): the list of
+  `Content/KesherTests/*.json`, with `parsePlan`'s checks ported. kesherd answers `{tests}` only; the app adds
+  `connected` and `headless` and lists them itself on anything but a 200 (kesherd off, a plan with non-ASCII text or a
+  value of another type, a file over 1 MB). Checked on hand-made plan files (unit tests in the module).
+- **Still in the app (K64):** blueprints, graph, graph/check, edit, apply, vars, translate/verse, actions, widget*
+  (`widget-edit.ts`, `figma-umg.ts`), play-test run/stop, save and stub, changed, sync, queue and close: they ask the
+  editor link or keep state in the app (D5). Not moved: play-test stub (needs `functionalTestStub`) and save (writes).
 - **Still in the app:** godot_new_project and godot_capture (they write files the request would have to name), Unity's
   warm batch editor and Play Mode test (a program that stays running), Unreal Python, builds and packaging.
 
