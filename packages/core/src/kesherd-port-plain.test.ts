@@ -142,13 +142,18 @@ test("plain settings and the saved places: the same answers and settings with ke
   const url = `http://127.0.0.1:${port}`;
   const real = globalThis.fetch;
   const answered: string[] = [];
+  // Answers to the routes themselves: a route may also start a run (the encoder test), counted apart.
+  let routed = 0;
   for (let i = 0; i < 100; i++) {
     if (await real(`${url}/v1/health`, { headers: { authorization: `Bearer ${TOKEN}` } }).then((r) => r.ok, () => false)) break;
     await new Promise((r) => setTimeout(r, 50));
   }
   globalThis.fetch = (async (input, init) => {
     const response = await real(input, init);
-    if (response.status === 200) answered.push(await response.clone().text());
+    if (response.status === 200) {
+      answered.push(await response.clone().text());
+      if (!String(input).includes("/v1/runs")) routed++;
+    }
     return response;
   }) as typeof fetch;
   t.after(async () => {
@@ -163,11 +168,11 @@ test("plain settings and the saved places: the same answers and settings with ke
     for (const s of [services(dir), services(dir, url)]) {
       const app = Fastify();
       await routes(app, s);
-      const before = answered.length;
+      const before = routed;
       const res = await app.inject({ method, url: path, ...(body === undefined ? {} : { payload: body as object }) });
       const { kesherd: _on, ...config } = s.config;
       answers.push({ status: res.statusCode, body: res.body, config: JSON.stringify(config) });
-      assert.equal(answered.length - before, s.config.kesherd.enabled && fromKesherd ? 1 : 0, `from kesherd: ${method} ${path} ${JSON.stringify(body)}`);
+      assert.equal(routed - before, s.config.kesherd.enabled && fromKesherd ? 1 : 0, `from kesherd: ${method} ${path} ${JSON.stringify(body)}`);
       await app.close();
     }
     assert.deepEqual(answers[1], answers[0], `${method} ${path} ${JSON.stringify(body)}`);

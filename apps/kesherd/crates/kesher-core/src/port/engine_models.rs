@@ -53,14 +53,16 @@ struct Need {
     tools: bool,
     min_context: f64,
     uses_local_by_self: bool,
+    /// `TOOL_IDS`: the keys of the recommended models marked `goodForCode`.
+    tool_ids: Vec<String>,
 }
 
 /// `toolNeed`; `None` for a tool it does not know (a 400).
 fn tool_need(tool: &str, hebrew: bool) -> Option<Need> {
     Some(match tool {
-        "study" => Need { hebrew, tools: false, min_context: 16_384.0, uses_local_by_self: true },
-        "chat-report" => Need { hebrew, tools: false, min_context: 65_536.0, uses_local_by_self: false },
-        "code" => Need { hebrew: false, tools: true, min_context: 32_768.0, uses_local_by_self: false },
+        "study" => Need { hebrew, tools: false, min_context: 16_384.0, uses_local_by_self: true, tool_ids: Vec::new() },
+        "chat-report" => Need { hebrew, tools: false, min_context: 65_536.0, uses_local_by_self: false, tool_ids: Vec::new() },
+        "code" => Need { hebrew: false, tools: true, min_context: 32_768.0, uses_local_by_self: false, tool_ids: Vec::new() },
         _ => return None,
     })
 }
@@ -178,7 +180,7 @@ fn tool_fit(name: &str, need: &Need) -> f64 {
         let qwen_new = k.match_indices("qwen3").any(|(i, _)| k.as_bytes().get(i + 5).is_some_and(|c| (b'5'..=b'9').contains(c)));
         points = if has(&["coder", "devstral", "gptoss"]) {
             35.0
-        } else if k.contains("gemma4") || qwen_new {
+        } else if k.contains("gemma4") || qwen_new || need.tool_ids.iter().any(|id| k.contains(id.as_str())) {
             26.0
         } else {
             8.0
@@ -334,7 +336,7 @@ fn list<'a>(body: &'a Json, name: &str) -> Option<&'a [Json]> {
 fn suggest(req: &Request<'_>) -> Option<Response> {
     let body = req.json()?;
     let hebrew = matches!(body.get("hebrew"), Some(Json::Bool(true)));
-    let Some(need) = tool_need(body.get("tool")?.as_str()?, hebrew) else { return Some(Response::error(400, "Unknown tool.")) };
+    let Some(mut need) = tool_need(body.get("tool")?.as_str()?, hebrew) else { return Some(Response::error(400, "Unknown tool.")) };
     let hw = body.get("hw")?;
     let hardware = Hardware { card: number(hw, "card")??, ram: number(hw, "ram")??, unified: matches!(hw.get("unified"), Some(Json::Bool(true))), gpu_bw: number(hw, "gpuBw")?? };
     let loaded = body.get("loaded")?;
@@ -350,6 +352,7 @@ fn suggest(req: &Request<'_>) -> Option<Response> {
         .iter()
         .map(|r| Some(Recommended { id: r.get("id")?.as_str()?.to_string(), name: r.get("name")?.as_str()?.to_string(), size_gb: number(r, "sizeGb")??.max(f64::MIN_POSITIVE), active_fraction: number(r, "activeFraction")? }))
         .collect::<Option<Vec<_>>>()?;
+    need.tool_ids = list(&body, "recommended")?.iter().filter(|r| matches!(r.get("goodForCode"), Some(Json::Bool(true)))).filter_map(|r| r.get("id")?.as_str().map(key)).collect();
     // A name whose lower case differs between the two languages, or a file of no size, is left to the app.
     let names = files.iter().map(|m| m.name.as_str()).chain(recommended.iter().flat_map(|r| [r.id.as_str(), r.name.as_str()])).chain(name);
     if names.into_iter().any(odd_case) || list(&body, "local")?.iter().any(|m| number(m, "size").flatten().is_none_or(|s| s <= 0.0)) {
@@ -394,6 +397,9 @@ mod tests {
     fn the_tool_fit_follows_the_tool() {
         assert_eq!(tool_fit("Qwen2.5-Coder-7B", &code()), 35.0);
         assert_eq!(tool_fit("qwen3.6-27b", &code()), 26.0);
+        let mut listed = code();
+        listed.tool_ids.push(key("qwen3-14b"));
+        assert_eq!(tool_fit("qwen3-14b-Q4_K_M.gguf", &listed), 26.0, "a recommended code model");
         assert_eq!(tool_fit("DictaLM-3.0-12B", &tool_need("chat-report", true).unwrap()), 35.0);
         assert_eq!(tool_fit("llama", &tool_need("study", false).unwrap()), 20.0);
     }
