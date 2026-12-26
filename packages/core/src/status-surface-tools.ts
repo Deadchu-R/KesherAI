@@ -199,11 +199,18 @@ export function reviewText(r: TaskReview): string {
  * The tools.
  *
  * @param d - Where the state comes from.
- * @returns `app_update_status`, `autonomy_status`, `stale_move_status`, `limit_fallback_status`, `dispatcher_status`, `agent_board_status`, `logs_status`, `own_network_status`, `processor_status`, `device_target_status` and `schedule_status` (all read only).
+ * @returns `my_screen`, `app_update_status`, `autonomy_status`, `stale_move_status`, `limit_fallback_status`, `dispatcher_status`, `agent_board_status`, `logs_status`, `own_network_status`, `processor_status`, `device_target_status` and `schedule_status` (all read only).
  */
 export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
   const now = () => (d.now ?? Date.now)();
   return [
+    {
+      risk: "read",
+      spec: { name: "my_screen", description: "Opens the user's own screen in the chat: what waits for them (approvals, questions, reviews), answered right there, and today's schedule. Read only.", inputSchema: { type: "object", properties: {} } },
+      async run() {
+        return { output: "The card with what waits for the user is open; they answer in it.", surface: { kind: "my-screen", data: { at: now() } } };
+      },
+    },
     {
       risk: "read",
       spec: { name: "app_update_status", description: "Shows KesherAI's installed version, whether an update waits for a free moment, and the last rollback. The card has Install when free / Stop waiting.", inputSchema: { type: "object", properties: {} } },

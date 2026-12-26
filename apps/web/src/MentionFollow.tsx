@@ -9,7 +9,8 @@ import { attentionLine, parseAgentMentions, type InboxMember, type InboxTaskView
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { FOLLOW_STEPS, followStep, sameGoal } from "./who-waits-view";
-import { StepApprovalCard, stepRuleText, type StepAnswer } from "./pages/StepTiers";
+import { StepApprovalCard, type StepAnswer } from "./pages/StepTiers";
+import { stepRuleText } from "./pages/step-rule-text";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 

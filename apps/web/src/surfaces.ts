@@ -487,6 +487,12 @@ export const BUILT_IN: readonly ChatSurface[] = [
     phone: "edit",
     versions: "none",
   },
+  // The Home inside the chat (my_screen): what waits, shorter in the card, with today in the panel (MyScreenSurface.tsx).
+  viewSurface({
+    ...named("my-screen", "המסך שלי", "My screen", "my_screen"),
+    card: () => import("./MyScreenSurface").then((m) => ({ default: m.MyScreenCard })),
+    panel: () => import("./MyScreenSurface").then((m) => ({ default: m.MyScreenPanel })),
+  }),
   // The Updates page (app_update_status): installed version, the wait for a free moment, the last rollback (AppUpdatesSurface.tsx).
   viewSurface({
     ...named("app-updates", "עדכונים", "Updates", "app_update_status"),
