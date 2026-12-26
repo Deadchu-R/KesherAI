@@ -667,7 +667,7 @@ app answers when kesherd does not, and a slice never adds a second writer of a c
 | 3.2 | kesherd holds the summaries (`store/summaries.rs`), kept inside each chat's write lane; `GET /store/chat-summaries/:token` | built |
 | 3.3 | `GET /api/conversations` asks it (`Library.conversationList`) | built |
 | 3.4 | The other answers that need only the list: import counts, "remove this import", test cleanup (`conversationList`, `chatsToRemove`) | built |
-| 3.5 | Delete and PATCH of a chat with no session as kesherd commands; the app's memory takes the answer | delete: since step 2. PATCH: waits (below) |
+| 3.5 | Delete and PATCH of a chat with no session as kesherd commands; the app's memory takes the answer | delete: since step 2. PATCH: open (decided 26.12, below) |
 | 3.6 | Create, import and branch written by kesherd | since step 2 (they save through `Library`); the record is built in the app until 3.7 |
 | 3.7 | Sessions: open, resume, activity, delete and PATCH of an open chat; runs, checkpoints, worktrees | |
 | 3.8 | Goal, run diff and undo, checkpoint restore | |
@@ -687,15 +687,12 @@ How 3.2 and 3.3 keep chats safe:
 - 3.4's two removals take a chat only when both lists pick it, so kesherd's can only make a removal smaller.
 - Test: `kesherd-chats.test.ts` (with `KESHERD_BIN`), `store/summaries.rs`.
 
-**For the owner, when a slice gets there:**
-- 3.5: once the app drops its memory, a chat file is the truth. A chat file put into the library by hand or by another
-  program while running would then appear (today: at the next start). Accept, or keep a list of ids beside the files?
-  Proposed: accept; a second list is one more thing to lose step with the files. Until the answer, PATCH stays in the
-  app: it opens a session to change a closed chat, and a kesherd write beside that could be undone by the session's
-  next save, for no gain while the app holds its list.
-- 3.7 (sessions) and 3.9 come after that answer: they are what make the files the truth.
-- 3.8: a goal lives only in the app's memory and a restart drops it. Save it in the chat? Proposed: yes, as one field of
-  the chat, cleared when the goal is met or removed; a restart then shows it and does not send a message by itself.
+**Decided by the owner (26.12):**
+- **3.5: a chat file added by hand to the library folder appears immediately.** No separate list of ids: once the app
+  drops its memory, a chat file is the truth, so a file put there by the user or another program while the app runs is
+  listed at once (today: at the next start).
+- **3.8: a chat's goal is saved inside the chat**, as one field of the chat file, cleared when the goal is met or
+  removed. A restart then shows it and sends no message by itself.
 
 **Fixed (26.12): the sync folder and a delete on its way.** The folder's import copied chat files outside the chats'
 write lanes: during a delete that had not finished it copied the chat (or project) back, and a save at the same moment
