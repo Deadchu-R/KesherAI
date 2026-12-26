@@ -1,5 +1,6 @@
 import { realpath } from "node:fs/promises";
 import { join, posix, relative, resolve, sep } from "node:path";
+import { finished } from "node:stream";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { KesherServices } from "../services.js";
 import { GUEST_ERROR, GuestInvites, GuestQuota, GuestRate, GuestWatch, googlePoll, googleStart, guestName, guestOf, guestRealPrivate, oneAtATime, publicError, reservedGuestName, guestScope, type GuestAlert, type GuestRole } from "../guests.js";
@@ -8,6 +9,7 @@ import { pairedDeviceIdOf } from "../request-origin.js";
 import { cleanForShare } from "../shares.js";
 import { SceneHolder } from "../scene-holder.js";
 import { BeatLimit, roomKey } from "../scene-rooms.js";
+import { DownloadSlots } from "../download-slots.js";
 import { guestEngineProjects, guestPathPrivate, guestProjectFolder, type GuestEngine } from "../guest-scenes.js";
 import { askKesherdFor, kesherdOr, kesherdSender, kesherdStoreSource, sendFromKesherd } from "../kesherd-port.js";
 import { collabLockRoutes } from "./collab-locks.js";
@@ -318,6 +320,21 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     if (values.some(Array.isArray)) throw Object.assign(new Error("Say each thing once."), { statusCode: 400 });
   };
   const sendKesherd = kesherdSender(s);
+  /** Files passed on from kesherd at once, leaving it room for the rest of the app; the app reads the others itself. */
+  const passing = new DownloadSlots(4, 8);
+  /** {@link sendKesherd} in one of those, held until the answer has gone out; false when the route must answer itself. */
+  const passKesherd = async (who: string, url: string, reply: FastifyReply): Promise<boolean> => {
+    const done = passing.take(who);
+    if (!done) return false;
+    let sent = false;
+    try {
+      sent = await sendKesherd(url, reply);
+    } finally {
+      if (!sent || reply.raw.destroyed) done();
+      else finished(reply.raw, done);
+    }
+    return sent;
+  };
   /** kesherd's guest reader (port/guest_scenes.rs), with the folder and the name as they were checked here. */
   const theirs = (engine: GuestEngine, what: "scene" | "asset", dir: string, file: string) =>
     `/store/guest/${engine}/${what}?${new URLSearchParams({ project: dir, [what === "scene" ? "scene" : "path"]: file.replace(/^res:\/\//, "") })}`;
@@ -394,7 +411,7 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
       once(req.query.path);
       const path = String(req.query.path ?? "");
       if (guestPathPrivate(path) || (await guestRealPrivate(sc.dir, path.replace(/^res:\/\//, "")))) return reply.code(403).send({ error: "That is not inside the shared project." });
-      if (await sendKesherd(theirs(sc.engine, "asset", sc.dir, path), reply)) return reply;
+      if (await passKesherd(g.id, theirs(sc.engine, "asset", sc.dir, path), reply)) return reply;
       if (sc.engine === "godot") {
         const a = await godotAssetOf(sc.dir, path);
         return reply.type(a.type).header("content-disposition", "attachment").send(a.bytes);

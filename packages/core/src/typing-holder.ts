@@ -20,6 +20,10 @@ export class TypingHolder {
   /** True once the app holds them; it then does so until it restarts. */
   private here = false;
   private turn: Promise<unknown> = Promise.resolve();
+  /** Who has a beat on its way. */
+  private readonly beating = new Set<string>();
+  /** When each one's last beat in each chat was taken. */
+  private readonly beats = new Map<string, number>();
 
   /**
    * @param dataDir - The app's data folder.
@@ -32,9 +36,19 @@ export class TypingHolder {
     private readonly kesherd?: () => KesherdPortOptions | undefined,
   ) {}
 
-  /** {@link ChatLive.beat}. */
-  beat(chat: string, who: string, name: string): Promise<boolean> {
-    return this.run({ op: "beat", chat, who, name }, (a) => a.ok === true, () => this.live.beat(chat, who, name));
+  /** {@link ChatLive.beat}; false at once while their last one is on its way, or within a second of it in this chat. */
+  async beat(chat: string, who: string, name: string): Promise<boolean> {
+    const key = `${chat}|${who}`;
+    const now = Date.now();
+    if (this.beating.has(who) || now - (this.beats.get(key) ?? -Infinity) < 1000) return false;
+    if (this.beats.size > 500) for (const [k, at] of this.beats) if (now - at >= 1000) this.beats.delete(k);
+    this.beats.set(key, now);
+    this.beating.add(who);
+    try {
+      return await this.run({ op: "beat", chat, who, name }, (a) => a.ok === true, () => this.live.beat(chat, who, name));
+    } finally {
+      this.beating.delete(who);
+    }
   }
 
   /** {@link ChatLive.stop}. */
