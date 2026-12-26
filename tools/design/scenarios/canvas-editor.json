@@ -1,0 +1,132 @@
+{
+ "group": "קנבס · Canvas",
+ "now": "2026-12-26T10:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "CanvasEditorHe",
+   "title": "עורך קנבס: כותרת עם חזרה לקנבסים, שינוי שם וייצוא (PNG, SVG, Excalidraw), והציור בתצוגה מלאה; נטען רק כשפותחים קנבס",
+   "titleEn": "Canvas editor: a header with back to Canvases, rename and Export (PNG, SVG, Excalidraw), and the drawing fit to view; loaded only when a canvas opens",
+   "route": "#/canvas/cv1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/canvases/cv1/events*",
+     "body": "",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/canvases/cv1",
+     "json": {
+      "id": "cv1",
+      "title": "תרשים זרימה: הרשמה",
+      "elements": [],
+      "pending": [
+       { "id": "a1", "type": "rectangle", "x": 0, "y": 0, "width": 180, "height": 70, "label": { "text": "הרשמה" } },
+       { "id": "a2", "type": "rectangle", "x": 0, "y": 160, "width": 180, "height": 70, "label": { "text": "אימות מייל" } },
+       { "id": "a3", "type": "arrow", "x": 90, "y": 70, "width": 0, "height": 90, "start": { "id": "a1" }, "end": { "id": "a2" } }
+      ],
+      "rev": 1
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".canvas-head" },
+    { "wait": ".canvas-board .excalidraw" },
+    { "waitMs": 800 }
+   ]
+  },
+  {
+   "id": "CanvasEditorEn",
+   "title": "עורך קנבס באנגלית: כותרת עם \"← Canvases\", שינוי שם וייצוא, והציור בתצוגה מלאה",
+   "titleEn": "Canvas editor in English: a header with \"← Canvases\", rename and Export, and the drawing fit to view",
+   "route": "#/canvas/cv1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/canvases/cv1/events*",
+     "body": "",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/canvases/cv1",
+     "json": {
+      "id": "cv1",
+      "title": "Sign-up flow",
+      "elements": [],
+      "pending": [
+       { "id": "a1", "type": "rectangle", "x": 0, "y": 0, "width": 180, "height": 70, "label": { "text": "Sign up" } },
+       { "id": "a2", "type": "rectangle", "x": 0, "y": 160, "width": 180, "height": 70, "label": { "text": "Verify email" } },
+       { "id": "a3", "type": "arrow", "x": 90, "y": 70, "width": 0, "height": 90, "start": { "id": "a1" }, "end": { "id": "a2" } }
+      ],
+      "rev": 1
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".canvas-head" },
+    { "wait": ".canvas-board .excalidraw" },
+    { "waitMs": 800 }
+   ]
+  },
+  {
+   "id": "CanvasEditorFromChat",
+   "title": "עורך קנבס שנפתח משיחה: הקישור בכותרת הופך ל\"→ לשיחה\" והייצוא פתוח עם שלוש האפשרויות",
+   "titleEn": "Canvas editor opened from a chat: the header link becomes \"← Chat\" and the Export menu is open with its three options",
+   "route": "#/canvas/cv2",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/canvases/cv2/events*",
+     "body": "",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/canvases/cv2",
+     "json": {
+      "id": "cv2",
+      "title": "מפת אתר",
+      "convId": "c207",
+      "elements": [],
+      "pending": [
+       { "id": "b1", "type": "rectangle", "x": 0, "y": 0, "width": 160, "height": 60, "label": { "text": "בית" } },
+       { "id": "b2", "type": "rectangle", "x": 220, "y": 0, "width": 160, "height": 60, "label": { "text": "מוצרים" } }
+      ],
+      "rev": 1
+     }
+    }
+   ],
+   "steps": [
+    { "wait": ".canvas-head a[href=\"#/c/c207\"]" },
+    { "wait": ".canvas-board .excalidraw" },
+    { "click": ".canvas-head .chip:has-text(\"ייצוא\")" },
+    { "wait": ".bar-pop" },
+    { "waitMs": 600 }
+   ]
+  }
+ ]
+}
