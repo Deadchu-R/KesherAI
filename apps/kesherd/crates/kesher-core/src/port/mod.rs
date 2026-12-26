@@ -16,6 +16,10 @@ use crate::routing::Reply;
 
 include!(concat!(env!("OUT_DIR"), "/port.rs"));
 
+/// The prompts and answer shapes a model route's single call uses ([`crate::turns::single`]).
+pub(crate) use compat_api::{anthropic_message, anthropic_tools, estimate, from_openai_messages, openai_event, openai_tools, to_agent_messages, AnthropicStream, Completion, OPENAI_DONE};
+pub(crate) use generate::{clean_inline, clean_span_answer, clean_span_partial, enough, inline_prompt, next_edit_prompt, parse_next_edit, span_edit_prompt, strip_context_echo, without_fence_lines, SpanEdit};
+
 /// The largest request body.
 pub const MAX_BODY: usize = 1024 * 1024;
 

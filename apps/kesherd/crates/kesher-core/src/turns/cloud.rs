@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::model::{asked, new_id, Template};
-use super::{item, list, Turn};
+use super::{list, Turn};
 use crate::agent::api::{AgentMessage, ModelReply, ModelRequest, ModelTurn};
 use crate::json::{Value, Wire};
 use crate::net::loopback::Loopback;
@@ -60,6 +60,8 @@ pub struct CloudModel<'a> {
     pub upstream: Upstream,
     /// Set by the app before each step.
     pub template: std::sync::Arc<std::sync::Mutex<Option<Template>>>,
+    /// Hands over the answer's text as it comes.
+    pub delta: &'a dyn Fn(&str),
 }
 
 impl CloudModel<'_> {
@@ -147,9 +149,9 @@ impl ModelTurn for CloudModel<'_> {
         let mut asked = asked(&self.template, request)?;
         let (messages, answer) = self.allowed(&asked)?;
         asked.messages = messages;
-        let turn = self.turn;
+        let delta = self.delta;
         let mut say = |t: &str| {
-            turn.put(item("delta", Value::text(t)));
+            delta(t);
             on_text(t);
         };
         if self.upstream.anthropic {

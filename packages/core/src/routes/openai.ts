@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { AgentMessage, ChatMessage, ToolSpec } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { startSSE } from "../sse.js";
+import { clientGone, kesherdSingle } from "../kesherd-single.js";
 import { parseAsk } from "../quick-ask.js";
 
 /** The subset of an OpenAI chat completion request KesherAI understands. */
@@ -137,6 +138,29 @@ export async function openAIRoutes(app: FastifyInstance, s: KesherServices): Pro
         ...(body.temperature !== undefined ? { temperature: body.temperature } : {}),
         ...(body.max_tokens !== undefined ? { maxTokens: body.max_tokens } : {}),
       };
+      // In kesherd when it can; nothing is written before its first piece, so the call below can still make the answer.
+      {
+        const gone = clientGone(reply.raw);
+        let sse: ReturnType<typeof startSSE> | undefined;
+        const there = await kesherdSingle({
+          services: s,
+          modelId: body.model,
+          kind: "chat",
+          input: { body, id, created, stream: !!body.stream },
+          signal: gone,
+          onOut: (events) => {
+            sse ??= startSSE(req, reply);
+            if (!reply.raw.writableEnded) reply.raw.write(events);
+          },
+        });
+        if (sse) {
+          if (!there) sse.send({ error: { message: "The model's answer was cut off." } });
+          sse.end();
+          return reply;
+        }
+        if (there?.answer) return there.answer;
+        if (gone.aborted) return reply;
+      }
       const callsOut = (calls: Array<{ id: string; name: string; arguments: Record<string, unknown> }>) =>
         calls.map((c, index) => ({ index, id: c.id, type: "function", function: { name: c.name, arguments: JSON.stringify(c.arguments) } }));
       if (body.stream) {

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
+import { clientGone, kesherdSingle } from "../kesherd-single.js";
 import { cleanInline, concurrencyGate, inlinePrompt, pickCodeModel } from "../code-complete.js";
 import { nextEditPrompt, parseNextEdit } from "../next-edit.js";
 
@@ -24,10 +25,17 @@ export function codeRoutes(app: FastifyInstance, s: KesherServices): void {
     if (!leave) return reply.code(429).send({ error: "Too many suggestions at once; try again in a moment." });
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), 20_000);
-    req.raw.on("close", () => stop.abort());
+    clientGone(reply.raw).addEventListener("abort", () => stop.abort());
     let streamed = "";
+    const language = String(req.body?.language ?? "code").slice(0, 40);
+    const path = String(req.body?.path ?? "").slice(0, 300);
     try {
-      const r = await modelTurnFor(s.registry, model)({ messages: [{ role: "user", content: inlinePrompt({ language: String(req.body?.language ?? "code").slice(0, 40), path: String(req.body?.path ?? "").slice(0, 300), prefix, suffix }) }], tools: [] }, stop.signal, (t) => {
+      // kesherd stops a long suggestion itself; what it streamed is kept for the time limit.
+      const there = await kesherdSingle({ services: s, modelId: model, kind: "inline", input: { language, path, prefix, suffix }, signal: stop.signal, onOut: (t) => void (streamed += t) });
+      if (there) return { text: there.text, model };
+      if (stop.signal.aborted) return streamed ? { text: cleanInline(streamed, prefix, suffix), model } : { text: "" };
+      streamed = "";
+      const r = await modelTurnFor(s.registry, model)({ messages: [{ role: "user", content: inlinePrompt({ language, path, prefix, suffix }) }], tools: [] }, stop.signal, (t) => {
         streamed += t;
         // A suggestion is short: stop the model once it has written enough.
         if (streamed.split("\n").length > 16 || streamed.length > 1500) stop.abort();
@@ -56,9 +64,14 @@ export function codeRoutes(app: FastifyInstance, s: KesherServices): void {
     if (!leave) return reply.code(429).send({ error: "Too many suggestions at once; try again in a moment." });
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), 25_000);
-    req.raw.on("close", () => stop.abort());
+    clientGone(reply.raw).addEventListener("abort", () => stop.abort());
+    const language = String(req.body?.language ?? "code").slice(0, 40);
+    const path = String(req.body?.path ?? "").slice(0, 300);
     try {
-      const r = await modelTurnFor(s.registry, model)({ messages: [{ role: "user", content: nextEditPrompt({ language: String(req.body?.language ?? "code").slice(0, 40), path: String(req.body?.path ?? "").slice(0, 300), text, cursorLine: line }) }], tools: [] }, stop.signal, () => undefined);
+      const there = await kesherdSingle({ services: s, modelId: model, kind: "nextEdit", input: { language, path, text, cursorLine: line }, signal: stop.signal });
+      if (there) return { edit: there.edit, model };
+      if (stop.signal.aborted) return { edit: null };
+      const r = await modelTurnFor(s.registry, model)({ messages: [{ role: "user", content: nextEditPrompt({ language, path, text, cursorLine: line }) }], tools: [] }, stop.signal, () => undefined);
       return { edit: parseNextEdit(r.text, text), model };
     } catch (err) {
       if (stop.signal.aborted) return { edit: null };
