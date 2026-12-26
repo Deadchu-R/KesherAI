@@ -14,6 +14,9 @@ import { rmRetry } from "./test-util.js";
  * A provider whose model writes a file when asked to, then summarises.
  * It decides from the conversation, like a real model would.
  */
+/** The messages of every request the scripted model got, for tests that compare them. */
+const asked: AgentMessage[][] = [];
+
 const scriptedFactory: ProviderFactory = {
   type: "scripted",
   displayName: "Scripted",
@@ -26,6 +29,7 @@ const scriptedFactory: ProviderFactory = {
     checkHealth: async () => true,
     listModels: async () => [{ id: `${config.id}/m`, providerId: config.id, providerModelId: "m", name: "m", category: "chat", location: "local" }],
     chatWithTools: async (req, _signal, onText) => {
+      asked.push(structuredClone(req.messages));
       const last = req.messages.at(-1) as AgentMessage;
       // The memory filing pass after a turn.
       if (last.role === "user" && last.content.startsWith("You keep a memory about the user")) {
@@ -783,6 +787,49 @@ test("idle open chats are let go from memory; one that is watched, has a queue o
     assert.deepEqual(is, was);
     assert.deepEqual(after.events, before.events);
     assert.equal(library.summary(plain)?.id, plain);
+  } finally {
+    await server.close();
+    await rmRetry(dataDir);
+  }
+});
+
+test("a finished task that edited a file and asked for approval is let go from memory; Undo, the chat and the model's history stay", async () => {
+  const { server, dataDir } = await setup();
+  const app = server.app;
+  const { conversations } = server.services;
+  try {
+    await app.inject({ method: "PUT", url: "/api/settings", payload: { activeModels: { chat: "fake/m" } } });
+    /** Runs one task (an approved file write) and then a second message, letting the chat go in between when asked. */
+    const run = async (release: boolean) => {
+      const ws = await mkdtemp(join(tmpdir(), "kesher-conv-ws-"));
+      await writeFile(join(ws, "out.txt"), "before", "utf8");
+      const id = (await app.inject({ method: "POST", url: "/api/conversations", payload: { kind: "code", workspace: ws, mode: "ask" } })).json().id as string;
+      await app.inject({ method: "POST", url: `/api/conversations/${id}/messages`, payload: { text: "please write the file" } });
+      const requestId = await until(async () => conversations.liveSession(id)?.info().pendingApprovals[0]);
+      conversations.liveSession(id)!.approve(requestId, "allow");
+      await until(async () => (conversations.liveSession(id)?.events.some((e) => e.type === "receipt") && !conversations.liveSession(id)?.busy ? true : undefined));
+      const shown = (await app.inject({ method: "GET", url: `/api/conversations/${id}` })).json();
+      if (release) {
+        await until(async () => (conversations.releaseIdle(Date.now() + 31 * 60_000).includes(id) ? true : undefined));
+        assert.equal(conversations.liveSession(id), undefined);
+      }
+      const again = (await app.inject({ method: "GET", url: `/api/conversations/${id}` })).json();
+      assert.deepEqual(again.events, shown.events);
+      assert.equal(again.session.canUndo, true);
+      const session = (await conversations.open(id))!.session;
+      assert.equal(session.approvalOutcome(requestId), "allow");
+      const from = asked.length;
+      await app.inject({ method: "POST", url: `/api/conversations/${id}/messages`, payload: { text: "thanks" } });
+      await until(async () => (asked.length > from && !session.busy ? true : undefined));
+      // The two tasks differ only in their folder and the clock.
+      const sent = JSON.stringify(asked[from]).replaceAll(JSON.stringify(ws).slice(1, -1), "WS").replace(/\d\d:\d\d/g, "TIME");
+      assert.equal((await app.inject({ method: "POST", url: `/api/conversations/${id}/undo` })).statusCode, 200);
+      assert.equal(await readFile(join(ws, "out.txt"), "utf8"), "before");
+      await rmRetry(ws);
+      return sent;
+    };
+    const kept = await run(false);
+    assert.equal(await run(true), kept);
   } finally {
     await server.close();
     await rmRetry(dataDir);
