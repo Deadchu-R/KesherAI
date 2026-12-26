@@ -581,6 +581,8 @@ deleted project. Proposed: the first two in `ChatOwner`, the last two stay in th
 changes to the file. `port/library_import.rs`: saving chats read from another app (never over one that is there), the
 counts, which chats "remove this import" takes, and a phone chat. Identity: `library_replay_tests.rs` replays real
 HTTP requests and the files they changed (`tools/identity/fixtures/library-crud-replay.ts`).
+`library_import_tests.rs` replays `fixtures/chat-import.jsonl` (`tools/identity/fixtures/chat-import.ts`): branches,
+coding folders, cuts, skipped chats, phone chats, counts and removal.
 - No route is wired: the app answers these from memory (a disk read could be older) or writes chats.
 - Waits for the owner: create, open, delete, resume, activity; `updatedAt`, the open session's model, prompt and
   tools; deleting runs, checkpoints and worktrees; attached files of an import.
