@@ -65,7 +65,7 @@ export async function kesherdOr<T>(handled: Promise<boolean>, reply: FastifyRepl
 }
 
 /** Asks kesherd; a 200 with its body still to be read, else undefined. `done` ends the time limit. */
-async function ask(path: string, dataDir: string, o: KesherdPortOptions, headers: Record<string, string>, send?: KesherdRequest): Promise<{ response: Response; done: () => void } | undefined> {
+async function ask(path: string, dataDir: string, o: KesherdPortOptions, headers: Record<string, string>, send?: KesherdRequest, accept: readonly number[] = [200]): Promise<{ response: Response; done: () => void } | undefined> {
   if (!o.enabled) return undefined;
   const limit = new AbortController();
   const timer = setTimeout(() => limit.abort(), o.timeoutMs ?? 5000);
@@ -79,7 +79,7 @@ async function ask(path: string, dataDir: string, o: KesherdPortOptions, headers
     const named = Object.fromEntries(Object.entries(headers).map(([k, v]) => [k, encodeURIComponent(v)]));
     const sent = { ...named, authorization: `Bearer ${target.token}`, "x-kesher-data": encodeURIComponent(dataDir), ...(send ? { "content-type": "application/json" } : {}) };
     const response = await (o.fetch ?? fetch)(url, { headers: sent, ...(send ? { method: send.method, body: JSON.stringify(send.body) } : {}), signal: limit.signal });
-    if (response.status !== 200) {
+    if (!accept.includes(response.status)) {
       await response.body?.cancel();
       return void done();
     }
@@ -115,6 +115,28 @@ export async function askKesherdRoute(path: string, dataDir: string, o: KesherdP
   if (!a) return undefined;
   try {
     return await a.response.text();
+  } catch {
+    return undefined;
+  } finally {
+    a.done();
+  }
+}
+
+/**
+ * {@link askKesherdRoute} for a route whose refusal is part of its answer: a 200 or a 400 is passed on with its status.
+ * The caller checks the body is one it knows (a 400 of kesherd's own protocol is not the route's refusal).
+ *
+ * @param path - The request's path and query, as it arrived.
+ * @param dataDir - The app's data folder.
+ * @param o - Whether and where kesherd runs.
+ * @param send - The method and body.
+ * @returns The status and JSON text; undefined when the app must answer itself.
+ */
+export async function askKesherdAnswer(path: string, dataDir: string, o: KesherdPortOptions, send: KesherdRequest): Promise<{ status: number; body: string } | undefined> {
+  const a = await ask(path, dataDir, o, {}, send, [200, 400]);
+  if (!a) return undefined;
+  try {
+    return { status: a.response.status, body: await a.response.text() };
   } catch {
     return undefined;
   } finally {
@@ -197,6 +219,19 @@ export function kesherdSender(s: KesherdServices): KesherdSend {
 export async function askKesherdFor(path: string, s: KesherdServices, headers?: Record<string, string>, send?: KesherdRequest, timeoutMs?: number): Promise<string | undefined> {
   if (s.config?.kesherd?.enabled !== true) return undefined;
   return askKesherdRoute(path, s.paths.root, { ...options(s), ...(timeoutMs ? { timeoutMs } : {}) }, headers, send);
+}
+
+/**
+ * {@link askKesherdAnswer} with the app's own settings, for a POST.
+ *
+ * @param path - The request's path.
+ * @param s - The services.
+ * @param body - The request's JSON body.
+ * @returns The status and JSON text; undefined while kesherd is off or declines.
+ */
+export async function askKesherdAnswerFor(path: string, s: KesherdServices, body: unknown): Promise<{ status: number; body: string } | undefined> {
+  if (s.config?.kesherd?.enabled !== true) return undefined;
+  return askKesherdAnswer(path, s.paths.root, options(s), { method: "POST", body });
 }
 
 /** What kesherd said to a store request: its answer (200 done, 409 refused), or that nothing was written. */

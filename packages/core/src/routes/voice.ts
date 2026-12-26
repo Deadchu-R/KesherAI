@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { parseVoiceReply, shortSpoken, voiceSummaryPrompt, voiceTurnPrompt, VOICE_CUT_MAX, type AgentEvent } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
+import { refusalFromKesherd } from "../kesherd-speech.js";
 import { guestUntrusted } from "../shared-chat.js";
 
 /**
@@ -31,6 +32,8 @@ export function voiceRoutes(app: FastifyInstance, s: KesherServices): void {
 
   // One quick turn: what to say, and the task for the main model when it hands off.
   app.post<{ Params: { id: string }; Body: { text?: string; working?: boolean; he?: boolean; cutOff?: string } }>("/api/voice/:id/turn", { bodyLimit: 32 * 1024 }, async (req, reply) => {
+    // kesherd (when on) answers "nothing said"; the app does when it is off or declines.
+    if (await refusalFromKesherd(`/api/voice/${encodeURIComponent(req.params.id)}/turn`, s, req.body, reply)) return reply;
     const text = String(req.body?.text ?? "").trim().slice(0, 2000);
     if (!text) return reply.code(400).send({ error: "Say something first." });
     // An open chat's events come from memory; only a closed one is read from its file.
@@ -55,6 +58,7 @@ export function voiceRoutes(app: FastifyInstance, s: KesherServices): void {
 
   // A finished main answer said in one or two sentences (the full answer stays on screen).
   app.post<{ Params: { id: string }; Body: { text?: string; he?: boolean } }>("/api/voice/:id/summary", { bodyLimit: 256 * 1024 }, async (req, reply) => {
+    if (await refusalFromKesherd(`/api/voice/${encodeURIComponent(req.params.id)}/summary`, s, req.body, reply)) return reply;
     const text = String(req.body?.text ?? "").slice(0, 20_000);
     const he = req.body?.he === true;
     if (!text.trim()) return { say: "" };
