@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
-import { replaceFile, uniqueTmp } from "./replace-file.js";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { OwnedCommands } from "./owned-commands.js";
+import { writeDurable } from "./store-lock.js";
 
 /**
  * Working together on one project (docs/COLLABORATION.md, approved by Roee 2026-11-18), stage 1: a one-time invite
@@ -64,14 +64,22 @@ export const guestName = (name: string): string => name.replace(/[^\p{L}\p{N} ._
  */
 export const reservedGuestName = (name: string): boolean => /^(the )?(owner|kesher ?ai|kesher|ai|you|me|admin|system)$|^(ה?בעלים|אתה|את|קשר|קשר ?AI)$/iu.test(name.trim());
 
-/** The invites, in one JSON file. */
+/** The invites, in one JSON file. Changes are made under its lock, by kesherd when it is on (port/invite_writes.rs). */
 export class GuestInvites {
-  /** @param file - guest-invites.json in KesherAI's data folder. */
-  constructor(private readonly file: string) {}
+  private readonly owned: OwnedCommands;
+
+  /**
+   * @param file - guest-invites.json in KesherAI's data folder.
+   * @param kesherd - Whether and where kesherd runs.
+   */
+  constructor(file: string, kesherd?: () => KesherdPortOptions | undefined) {
+    this.owned = new OwnedCommands(file, "/store/invites", kesherd);
+  }
 
   private async read(): Promise<GuestInvite[]> {
+    const text = await this.owned.text();
     try {
-      const v = JSON.parse(await readFile(this.file, "utf8")) as unknown;
+      const v = JSON.parse(text ?? "[]") as unknown;
       return Array.isArray(v) ? (v as GuestInvite[]) : [];
     } catch {
       return [];
@@ -79,12 +87,9 @@ export class GuestInvites {
   }
 
   private async write(list: GuestInvite[]): Promise<void> {
-    await mkdir(dirname(this.file), { recursive: true });
-    const tmp = uniqueTmp(this.file);
     // Invites that ended over a week ago are dropped.
     const keep = list.filter((i) => Date.parse(i.expiresAt) > Date.now() - 7 * 86_400_000 || i.usedAt);
-    await writeFile(tmp, JSON.stringify(keep, null, 1), { mode: 0o600 });
-    await replaceFile(tmp, this.file);
+    await writeDurable(this.owned.file, JSON.stringify(keep, null, 1), 0o600);
   }
 
   /**
@@ -106,9 +111,10 @@ export class GuestInvites {
     if (!(h >= 1 && h <= (mail ? 8760 : 168))) throw new Error(mail ? "An email invite can work 1 hour to a year." : "The link can work 1 hour to 7 days.");
     const token = randomBytes(32).toString("base64url");
     const invite: GuestInvite = { id: randomUUID(), hash: hashOf(token), projectId, role, createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + h * 3_600_000).toISOString(), ...(mail ? { email: mail } : {}) };
-    const list = await this.read();
-    list.push(invite);
-    await this.write(list);
+    await this.owned.one(async () => {
+      if (await this.owned.send({ op: "add", invite })) return;
+      await this.owned.locked(async () => this.write([...(await this.read()), invite]));
+    });
     return { token, invite };
   }
 
@@ -135,13 +141,20 @@ export class GuestInvites {
   async use(token: string, name: string): Promise<GuestInvite | undefined> {
     if (!TOKEN.test(token)) return undefined;
     const h = hashOf(token);
-    const list = await this.read();
-    const i = list.find((x) => x.hash === h);
-    if (!i || i.usedAt || Date.parse(i.expiresAt) <= Date.now()) return undefined;
-    i.usedAt = new Date().toISOString();
-    i.usedBy = guestName(name) || "Guest";
-    await this.write(list);
-    return i;
+    const by = guestName(name) || "Guest";
+    return this.owned.one(async () => {
+      const theirs = await this.owned.send({ op: "use", hash: h, name: by });
+      if (theirs) return (theirs.invite as GuestInvite | null) ?? undefined;
+      return this.owned.locked(async () => {
+        const list = await this.read();
+        const i = list.find((x) => x.hash === h);
+        if (!i || i.usedAt || Date.parse(i.expiresAt) <= Date.now()) return undefined;
+        i.usedAt = new Date().toISOString();
+        i.usedBy = by;
+        await this.write(list);
+        return i;
+      });
+    });
   }
 
   /**
@@ -163,12 +176,17 @@ export class GuestInvites {
    * @returns Whether one was cancelled.
    */
   async cancel(id: string): Promise<boolean> {
-    const list = await this.read();
-    const n = list.length;
-    const left = list.filter((i) => i.id !== id || i.usedAt);
-    if (left.length === n) return false;
-    await this.write(left);
-    return true;
+    return this.owned.one(async () => {
+      const theirs = await this.owned.send({ op: "cancel", id });
+      if (theirs) return theirs.cancelled === true;
+      return this.owned.locked(async () => {
+        const list = await this.read();
+        const left = list.filter((i) => i.id !== id || i.usedAt);
+        if (left.length === list.length) return false;
+        await this.write(left);
+        return true;
+      });
+    });
   }
 }
 
