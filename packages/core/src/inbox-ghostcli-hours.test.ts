@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { relayHourBand, type RelayHourBand } from "@kesher/shared";
 import { TaskInbox, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
+import { rmRetry } from "./test-util.js";
 
 /**
  * GhostCLI's good hours (Roee, 29.11): in a band the stats call weak its tasks wait with a note (or move elsewhere
@@ -148,7 +149,7 @@ test("good hours: in a weak band a hand-picked 'only this executor' GhostCLI tas
     assert.equal(h?.allowed[BAND], false);
     assert.ok(h?.waitingUntil && h.waitingUntil > Date.now());
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -166,7 +167,7 @@ test("good hours: a hand-picked GhostCLI task without 'only this executor' moves
     assert.deepEqual([t.runBy, t.movedFrom?.from], ["opencode", "ghostcli"]);
     assert.ok(runs.every((r) => !r.model.startsWith("ghostcli/")));
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -183,7 +184,7 @@ test("good hours: a good (or unknown) band runs GhostCLI as before; the setting 
       assert.equal((await inbox.task("c-20261129-03")).status, "done", name);
       assert.ok(runs.some((r) => r.model.startsWith("ghostcli/")), name);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      await rmRetry(root);
     }
   }
 });
@@ -200,7 +201,7 @@ test("good hours: the manual list overrides the learned bands (a good band outsi
     assert.equal((await inbox.task("c-20261129-04")).status, "waiting");
     assert.equal(runs.length, 0);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -214,7 +215,7 @@ test("good hours: auto routing keeps research off GhostCLI in a weak band, and t
       await inbox.sync();
       assert.equal((await inbox.task("c-20261129-05")).runBy, want);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      await rmRetry(root);
     }
   }
 });
@@ -233,6 +234,6 @@ test("good hours: the first load builds the durable bands once from the relay lo
     const saved = JSON.parse((await import("node:fs")).readFileSync(join(root, "inbox.json"), "utf8")).relayHours.bands[BAND];
     assert.deepEqual([saved.probes, saved.probesOk, saved.runs, saved.ok], [1, 1, 2, 1]);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });

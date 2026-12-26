@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { InboxStatus, InboxTaskView } from "@kesher/shared";
 import { KEEP_FAILED_MS, capTasks, restorableAge } from "./inbox-closed.js";
 import { TASK, fakeCoder, inboxFor, setup, sh } from "./inbox-test-kit.js";
 import { ownerHold } from "./task-inbox.js";
+import { rmRetry } from "./test-util.js";
 
 const day = (ago: number) => new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10).replace(/-/g, "");
 const view = (id: string, status: InboxStatus, endedAt: number) => ({ id, status, endedAt }) as InboxTaskView;
@@ -61,7 +62,7 @@ test("restore: a failed or partial task the cap dropped (id in the ledger) comes
     assert.equal(priv.saved.tasks.filter((t) => t.id === ids.fail).length, 1);
     assert.equal(priv.saved.tasks.length, 3);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -84,7 +85,7 @@ test("failed run: retried once on another provider, then it stays on the board a
     assert.equal(t.runBy, "ghostcli");
     assert.ok((await inbox.list()).some((x) => x.id === "c-20261221-01"));
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -106,7 +107,7 @@ test("a task that needs an install or the network waits for the owner with the r
     assert.equal(t.failure?.code, "needs-owner");
     assert.equal(runs.length, 1);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 

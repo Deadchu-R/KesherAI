@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { lineOrder, TASK_CATEGORIES, type LineInput } from "@kesher/shared";
 import { inboxFor, setup, TASK } from "./inbox-test-kit.js";
 import { askKesherdLineOrder } from "./kesherd-line.js";
-import { waitFor } from "./test-util.js";
+import { waitFor, rmRetry } from "./test-util.js";
 
 const TOKEN = "test-token-0123456789";
 const target = { url: "http://127.0.0.1:7429", token: TOKEN };
@@ -111,6 +111,6 @@ test("a running kesherd orders like lineOrder and keeps the line over a restart"
     assert.deepEqual(saved.order.map((t) => t.id), lineOrder(line).map((t) => t.id));
   } finally {
     await stop(child);
-    await rm(data, { recursive: true, force: true });
+    await rmRetry(data);
   }
 });

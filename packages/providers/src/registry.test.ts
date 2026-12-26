@@ -81,8 +81,8 @@ test("another computer's models show at once from the last list; a computer that
       ...echoFactory.create(config),
       location: "server",
       listModels: async () => {
-        asked++;
-        await new Promise((r) => setTimeout(r, 50));
+        // A second question to the computer is never answered: a list that waited on it would not come back.
+        if (++asked > 1) await new Promise(() => undefined);
         return [{ id: `${config.id}/big`, providerId: config.id, providerModelId: "big", name: "big", category: "chat", location: "server" }];
       },
     }),
@@ -90,9 +90,7 @@ test("another computer's models show at once from the last list; a computer that
   reg.add({ id: "pc", type: "slow-server" });
   assert.deepEqual((await reg.listAllModels()).models.map((m) => m.id), ["pc/big"]);
   assert.equal(asked, 1);
-  const t0 = Date.now();
-  assert.deepEqual((await reg.listAllModels()).models.map((m) => m.id), ["pc/big"]);
-  assert.ok(Date.now() - t0 < 40, "served from the last list without waiting");
+  assert.deepEqual((await reg.listAllModels()).models.map((m) => m.id), ["pc/big"], "served from the last list without waiting");
   assert.equal(asked, 1);
   reg.setAway("pc", "PC went to sleep");
   const away = await reg.listAllModels();

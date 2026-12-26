@@ -1,15 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rename, rm } from "node:fs/promises";
+import { rename } from "node:fs/promises";
 import { join } from "node:path";
 import { inboxFor, setup } from "./inbox-test-kit.js";
 import { DRIVE_NOTE } from "./inbox-runner.js";
+import { rmRetry } from "./test-util.js";
 
 /** While the drive that holds the project is not connected, no waiting task starts; back, it starts by itself. */
 
 test("no task starts while the project's folder cannot be reached", async (t) => {
   const { root, repo } = await setup({});
-  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 5 }));
+  t.after(() => rmRetry(root));
   let runs = 0;
   const coder = {
     ready: () => true,

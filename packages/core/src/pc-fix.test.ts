@@ -1,14 +1,15 @@
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, utimesSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fixActions, liveUse, runFixes, type FixContext } from "./pc-fix.js";
+import { rmRetry } from "./test-util.js";
 
 // Each setup writes ~150 MB of model files: all removed at the end (they filled the disk before).
 const roots: string[] = [];
-after(() => {
-  for (const r of roots) rmSync(r, { recursive: true, force: true });
+after(async () => {
+  for (const r of roots) await rmRetry(r);
 });
 
 function setup() {
