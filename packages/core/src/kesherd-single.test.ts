@@ -14,6 +14,10 @@ import { openAIRoutes } from "./routes/openai.js";
 import { spanEditRoutes } from "./routes/span-edit.js";
 import { setPrivacyGuard } from "./privacy-guard.js";
 import type { KesherServices } from "./services.js";
+import { kesherdSingle } from "./kesherd-single.js";
+import { modelTurnFor } from "./model-turn.js";
+import { SideChats, type SideQuestion } from "./side-chat.js";
+import type { AgentEvent } from "@kesher/shared";
 
 const TOKEN = "test-token-0123456789";
 const KEY = "engine-key";
@@ -191,4 +195,35 @@ test("the model routes through kesherd answer as the app's own, and ask the mode
     assert.deepEqual(theirs.byApp, APP_CALLS[mine.name] ?? [false], mine.name);
     if (mine.name === "cloud, a secret hidden") assert.ok(JSON.stringify(theirs.asked).includes("[key hidden]") && !JSON.stringify(theirs.asked).includes("Zx81Qm"), "the secret never leaves");
   }
+});
+
+test("a side question through kesherd asks the model the same and keeps the same thread", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const model = await modelServer(t);
+  const dir = await mkdtemp(join(tmpdir(), "kesher-side-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const registry = new ProviderRegistry();
+  registry.registerFactory(openAICompatibleFactory);
+  registry.add({ id: "studio", type: "openai-compatible", location: "local", apiKey: KEY, baseUrl: model.url });
+  const services = { config: { kesherd: { enabled: true, url: await kesherd(t, dir) } }, registry } as unknown as KesherServices;
+  const event = (type: "user" | "assistant", text: string) => ({ type, text, seq: 0, at: "" }) as unknown as AgentEvent;
+  // Long enough to be cut, with an empty answer and an emoji inside the kept part.
+  const main = [event("user", "old ".repeat(4000)), event("assistant", " "), event("user", `שלום 😀 ${"new ".repeat(2000)}`), event("assistant", "fine")];
+  const ask = async (through: boolean) => {
+    const side = new SideChats();
+    const first = async (q: SideQuestion) => {
+      const r = await kesherdSingle({ services, modelId: "studio/m", kind: "side", input: { ...q }, signal: AbortSignal.timeout(20_000) });
+      return r?.answer as string | undefined;
+    };
+    model.state.seen = [];
+    const answers: string[] = [];
+    for (const [question, text] of [["what now?", "<think>hm</think>\n Done. "], ["and then?", "Then this."]] as const) {
+      model.state.next = { text };
+      answers.push(await side.ask("c1", main, question, modelTurnFor(registry, "studio/m"), AbortSignal.timeout(20_000), through ? first : undefined));
+    }
+    return { answers, thread: side.thread("c1"), asked: model.state.seen.map((s) => s.body), byApp: model.state.seen.map((s) => s.byApp) };
+  };
+  const own = await ask(false);
+  const there = await ask(true);
+  assert.deepEqual(there.byApp, [false, false], "kesherd made both calls");
+  assert.deepEqual({ ...there, byApp: undefined }, { ...own, byApp: undefined });
 });

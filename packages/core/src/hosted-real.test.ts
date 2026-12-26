@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { gunzipSync } from "node:zlib";
 import type { ProviderFactory } from "@kesher/providers";
@@ -34,6 +34,9 @@ const factory: ProviderFactory = {
     listModels: async () => [{ id: `${config.id}/m`, providerId: config.id, providerModelId: "m", name: "m", category: "chat", location: "local" }],
     chatWithTools: async (req, _signal, onText) => {
       const last = req.messages.at(-1) as AgentMessage;
+      const asked = req.messages[0]?.content ?? "";
+      if (/check whether a goal/.test(asked)) return { text: '{"done": true}', toolCalls: [] };
+      if (req.tools.length === 0 && /summar/i.test(asked)) return { text: "The earlier part, in short.", toolCalls: [] };
       if (last.role === "user" && /write\s*$/.test(last.content) && req.tools.some((t) => t.name === "write_file")) {
         return { text: "I'll write the file.", toolCalls: [{ id: "w1", name: "write_file", arguments: { path: "out.txt", content: "x" } }] };
       }
@@ -215,4 +218,100 @@ test("hosted: kesherd turned off gives the chats back, and another writer's file
   await b.server.services.conversations.send(other, "kilo");
   await until(async () => answers(await b.file(other)).length === 3, "the run goes on over the newer file");
   assert.equal((await b.file(other)).events.filter((e) => e.type === "user").length, 3);
+});
+
+/** Every K39 operation on a code chat: what the routes answered, the files on disk and the chats as saved. */
+async function historyOps(a: Awaited<ReturnType<typeof app>>) {
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-ws-"));
+  const extra = await mkdtemp(join(tmpdir(), "kesher-extra-"));
+  const id = await a.create({ kind: "code", workspace });
+  const { conversations } = a.server.services;
+  const call = async (method: "GET" | "POST" | "PATCH", rest: string, payload?: Record<string, unknown>) => {
+    const r = await a.server.app.inject({ method, url: `/api/conversations/${id}${rest}`, ...(payload ? { payload } : {}) });
+    return { rest, status: r.statusCode, body: r.json() as Record<string, unknown> };
+  };
+  const out: unknown[] = [];
+  const written = () => readFile(join(workspace, "out.txt"), "utf8").catch(() => "(none)");
+  /** The run over and everything the session added in the file. */
+  const settled = async () => {
+    const { session } = (await conversations.open(id))!;
+    await until(async () => !conversations.activity()[id] && (await a.file(id)).events.length === session.events.filter((e) => e.seq > 0).length, "the events in the file");
+  };
+  const write = async () => {
+    const before = (await a.file(id)).events.filter((e) => e.type === "assistant").length;
+    await conversations.send(id, "please write");
+    await until(async () => (await a.file(id)).events.filter((e) => e.type === "assistant").length >= before + 2, "the written file's answer");
+    await settled();
+  };
+  out.push(await call("PATCH", "", { mode: "auto-edit" }));
+
+  await write();
+  const run = [...(await a.file(id)).events].reverse().flatMap((e) => ("run" in e && typeof e.run === "string" ? [e.run] : []))[0]!;
+  assert.ok(run, "the run has a record");
+  out.push(await call("GET", `/runs/${run}/diff`), await call("POST", `/runs/${run}/undo`, {}), await written());
+  await settled();
+
+  // Before the next turn, which compacts by itself in so small a window.
+  const compacted = await call("POST", "/compact");
+  assert.equal(compacted.status, 200, JSON.stringify(compacted.body));
+  await settled();
+  out.push(compacted);
+
+  await write();
+  out.push(await call("POST", "/undo"), await written());
+  await settled();
+
+  await write();
+  const checkpoint = [...(await a.file(id)).events].reverse().flatMap((e) => (e.type === "checkpoint" ? [e.id] : []))[0];
+  assert.ok(checkpoint, "a checkpoint was taken");
+  out.push(await call("POST", `/checkpoints/${checkpoint}/restore`), await written());
+  await settled();
+
+  const context = await call("GET", "/context");
+  out.push({ status: context.status, messages: (context.body.messages as unknown[]).length, summary: context.body.summary });
+  out.push(await call("POST", "/access", { path: extra }));
+  await settled();
+
+  const seq = (await a.file(id)).events.find((e) => e.type === "assistant")!.seq;
+  const branch = await call("POST", "/branch", { seq });
+  assert.equal(branch.status, 200, JSON.stringify(branch.body));
+  const made = bare(await a.file(branch.body.id as string));
+
+  out.push(await call("POST", "/goal", { goal: "be done" }));
+  await until(async () => (await a.file(id)).events.some((e) => e.type === "note" && e.text.startsWith("Goal reached")), "the goal check");
+  await settled();
+  out.push(await call("GET", "/goal"));
+
+  const same = (v: unknown) =>
+    JSON.parse(
+      JSON.stringify(v)
+        .replaceAll(workspace, "WS")
+        .replaceAll(extra, "EXTRA")
+        .replaceAll(basename(workspace), "WS")
+        .replaceAll(basename(extra), "EXTRA")
+        .replaceAll(id, "CHAT")
+        .replaceAll(run, "RUN")
+        .replace(/"(callId|run|toolCallId)":"[\w-]+"/g, '"$1":"ID"')
+        .replace(/"id":"[\w-]+","name"/g, '"id":"ID","name"')
+        .replace(/\[KesherAI\] Now: [^"\\]*/g, "NOW")
+        .replace(/[0-9a-f]{40}/g, "COMMIT")
+        .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, "UUID")
+        .replace(/\d{4}-\d\d-\d\dT[\d:.]+Z/g, "TIME"),
+    ) as unknown;
+  return { answers: same(out), chat: same(bare(await a.file(id))), branch: same(made) };
+}
+
+test("hosted: undo, run undo, checkpoint restore, compact, context, access, branch and goal leave what the app alone leaves", { skip }, async (t) => {
+  const off = await app(t, false);
+  const alone = await historyOps(off);
+  assert.deepEqual(off.calls, []);
+  const on = await app(t, true);
+  const hosted = await historyOps(on);
+  assert.ok(on.calls.some((c) => c.endsWith("/command")), "on: kesherd took the chat");
+  // Each one did its work: two matching refusals would prove nothing.
+  const statuses = (alone.answers as unknown[]).flatMap((a) => (typeof a === "object" ? [(a as { status: number }).status] : []));
+  assert.deepEqual(statuses, statuses.map(() => 200));
+  assert.deepEqual(hosted.answers, alone.answers);
+  assert.deepEqual(hosted.chat, alone.chat);
+  assert.deepEqual(hosted.branch, alone.branch);
 });
