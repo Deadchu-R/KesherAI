@@ -1,14 +1,58 @@
-//! K36, projects and code environments (routes/library.ts): what each change makes of the records, as a library. The
-//! project list lives in the app's memory and a code environment holds variables, so the app stays the one writer until
-//! the live owner moves; nothing here is asked for yet.
-#![allow(dead_code)] // the app does not call it yet
+//! K36, projects and code environments (routes/library.ts). kesherd answers the two reads of code environments from
+//! `config.json`, and only while none of them holds variables: a variable's value never leaves kesherd, the app answers
+//! those itself. The rest is a library nothing asks for: the project list lives in the app's memory and the app is the
+//! one writer of the settings file.
+#![allow(dead_code)] // the library part: the app does not call it yet
 
 use crate::agent_rules::js_space;
+use crate::api::{Host, Request, Response};
 use crate::json::Value;
+use crate::store_files::parse_json;
 
 use super::Route;
 
-pub(super) static ROUTES: &[Route] = &[];
+pub(super) static ROUTES: &[Route] = &[
+    Route { method: "GET", pattern: "/api/code-environments", handle: |_, host| named_list(host).unwrap_or_else(Response::declined) },
+    Route { method: "GET", pattern: "/api/code-environment", handle: |req, host| of_folder(req, host).unwrap_or_else(Response::declined) },
+];
+
+/// One section of the settings file; never the file.
+fn section(host: &dyn Host, key: &str) -> Option<Value> {
+    parse_json(&host.data_dir()?.join("config.json"))?.get(key).cloned()
+}
+
+/// Whether an environment may be answered: only the members `cleanEnvironment` writes, each of its kind, and no `env`.
+/// `named` also allows the `id` and `name` of the named list.
+fn may_leave(environment: &Value, named: bool) -> bool {
+    let Value::Obj(members) = environment else { return false };
+    let action = |a: &Value| matches!(a, Value::Obj(m) if m.iter().all(|(k, v)| matches!(k.as_str(), "name" | "command") && v.as_str().is_some()));
+    members.iter().all(|(key, value)| match key.as_str() {
+        "setup" | "setupWindows" => value.as_str().is_some(),
+        "id" | "name" => named && value.as_str().is_some(),
+        "actions" => matches!(value, Value::Arr(list) if list.iter().all(action)),
+        _ => false,
+    })
+}
+
+/// `GET /api/code-environments`.
+fn named_list(host: &dyn Host) -> Option<Response> {
+    let list = section(host, "namedEnvironments")?;
+    matches!(&list, Value::Arr(items) if items.iter().all(|e| may_leave(e, true))).then(|| Response::ok(&list))
+}
+
+/// `GET /api/code-environment?folder=`. A folder with none is `{}`; a name that is no path is the app's to look up
+/// (JavaScript also finds what every object has).
+fn of_folder(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
+    let folder = req.query("folder").ok()?.unwrap_or_default();
+    let all = section(host, "codeEnvironments")?;
+    if !matches!(all, Value::Obj(_)) || !(folder.is_empty() || folder.contains(['/', '\\'])) {
+        return None;
+    }
+    match all.get(&folder) {
+        Some(environment) => may_leave(environment, false).then(|| Response::ok(environment)),
+        None => Some(Response::ok(&Value::Obj(Vec::new()))),
+    }
+}
 
 fn units(text: &str) -> usize {
     text.encode_utf16().count()
@@ -166,6 +210,16 @@ pub(super) fn patched_project(project: &Value, body: &Value, now: &str) -> Value
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_environment_with_variables_is_never_answered() {
+        let may = |json: &str, named: bool| may_leave(&Value::parse(json).expect("json"), named);
+        assert!(may(r#"{"setup":"a","setupWindows":"b","actions":[{"name":"n","command":"c"}]}"#, false));
+        assert!(may(r#"{"id":"env-1","name":"n","setup":"a"}"#, true));
+        for held in [r#"{"env":{"A":"1"}}"#, r#"{"setup":"a","env":{}}"#, r#"{"other":1}"#, r#"{"actions":[{"env":"x"}]}"#, r#"{"setup":{"env":1}}"#, r#"{"id":"x"}"#, "[]"] {
+            assert!(!may(held, false), "{held}");
+        }
+    }
 
     #[test]
     fn the_records_are_those_of_the_typescript() {

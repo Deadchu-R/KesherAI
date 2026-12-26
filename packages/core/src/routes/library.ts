@@ -391,7 +391,8 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   app.get<{ Querystring: { since?: string } }>("/api/conversations/activity", async (req) => (req.query.since === "1" ? s.conversations.activitySince() : s.conversations.activity()));
 
   /** Named code environments (any folder), picked when a code session starts. */
-  app.get("/api/code-environments", async () => s.config.namedEnvironments ?? []);
+  // kesherd answers this read and the folder's when it is on and no environment holds variables.
+  app.get("/api/code-environments", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/code-environments", reply), reply, () => s.config.namedEnvironments ?? []));
   /** Saves one (id "new" makes one); a name is needed. */
   app.put<{ Params: { id: string }; Body: Record<string, unknown> }>("/api/code-environments/:id", async (req, reply) => {
     // A setup command runs by itself when a session starts: only set on this computer (scan 53).
@@ -415,7 +416,9 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   });
 
   /** A folder's code environment (setup command, actions, variables), for the Code page. */
-  app.get<{ Querystring: { folder?: string } }>("/api/code-environment", async (req) => (s.config.codeEnvironments?.[String(req.query.folder ?? "")] as Project["environment"]) ?? {});
+  app.get<{ Querystring: { folder?: string } }>("/api/code-environment", async (req, reply) =>
+    kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), req.url, reply), reply, () => (s.config.codeEnvironments?.[String(req.query.folder ?? "")] as Project["environment"]) ?? {}),
+  );
   app.put<{ Querystring: { folder?: string }; Body: unknown }>("/api/code-environment", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Environments are edited on the computer that runs KesherAI." });
     const folder = String(req.query.folder ?? "");
@@ -446,7 +449,12 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   /** A session's setup command (a new worktree's `npm install`): running, done or failed, with its output. */
   app.get<{ Params: { id: string } }>("/api/conversations/:id/setup", async (req) => s.conversations.setupCommandOf(req.params.id) ?? { status: "none", log: "" });
   /** A session's worktree: its branch and what deleting the session would lose there. */
-  app.get<{ Params: { id: string } }>("/api/conversations/:id/worktree", async (req) => (await s.conversations.worktreeWorkOf(req.params.id)) ?? null);
+  app.get<{ Params: { id: string } }>("/api/conversations/:id/worktree", async (req, reply) => {
+    const wt = s.library.summary(req.params.id)?.worktree;
+    // kesherd runs git there when it is on.
+    if (wt && (await sendFromKesherd((u) => askKesherdFor(u, s, { "x-kesher-folder": wt.path, "x-kesher-branch": wt.branch, "x-kesher-base": wt.base }, undefined, 25_000), req.url, reply))) return reply;
+    return (await s.conversations.worktreeWorkOf(req.params.id)) ?? null;
+  });
 
   app.post<{ Body: { projectId?: string | null; kind?: ConversationKind; modelId?: string; mode?: PermissionMode; workspace?: string; personaId?: string; worktree?: boolean; incognito?: boolean; environment?: string; auto?: boolean; gate?: boolean; test?: boolean; title?: string } }>(
     "/api/conversations",

@@ -631,12 +631,30 @@ is no switch and nothing changes. Each is replayed against the TypeScript (`carg
   the engine projects a guest may open. Left: the routes (guest sessions; they need their own security review first).
 - **K46** (`port/chat_side.rs`): the coach's answer, the profile's notes, the helper runs' files. The routes that read
   files only are wired ("K46: the chat side views"); the rest is listed there with what holds it.
-- **K36** (`port/library_projects.rs`): a project's new and patched record, code environments' cleaning and changes. Left: the
-  routes (the project list is in the app's memory; a code environment holds variables).
+- **K36** (`port/library_projects.rs`): a project's new and patched record, code environments' cleaning and changes. Three
+  reads are wired (26.12), see "K36: what moved"; the other routes are left in the app.
 - **K93** (`port/git.rs`): the check that guards a new file's diff. Left: the commit, review and pull request texts (model
   turn) and every git write (a fallback after half a commit or push could do it twice).
 - **K43** (`port/editor_upload.rs`): a file that comes in pieces. Left: the route (the chat's folder has the app as its
   writer) and the media work, ZIP, PDF and Word, which stay in TypeScript.
+
+**K36: what moved (26.12).** Read-only, asked while `kesherd.enabled` is on; the app answers on anything but a 200.
+Test: `packages/core/src/kesherd-port-code-env.test.ts` (with `KESHERD_BIN`).
+- `GET /api/code-environments` and `GET /api/code-environment?folder=` (from `config.json`), only while the answer holds
+  no variables. A list or folder with `env`, or with a field `cleanEnvironment` does not write, is declined, so a value
+  never leaves kesherd (D3's rule on secrets). Setup and action commands are answered as written.
+- `GET /api/conversations/:id/worktree` (`port/session_worktree.rs`): the app names the folder, branch and starting
+  commit; kesherd runs `git status` and `rev-list` without writing the index. A folder that is gone, a repository that
+  is not plain and a failing git command are declined. Guard: the folder must be under the roots.
+
+Left in the app:
+- `GET /api/projects`: answered from the app's memory, which is newer than the files.
+- `POST`, `PATCH` and `DELETE /api/projects…`: the app is the one writer of the project records, and a delete also moves
+  chats out of the project. They move with the summaries (`ChatOwner`).
+- `PUT` and `DELETE` of code environments: the app is the one writer of `config.json`, and D3 keeps saves that carry
+  variables in the app.
+- `GET /api/conversations/:id/environment` and `/setup`: the running setup command and the chat's summary are in the
+  app's memory.
 
 **K39 export, wired (25.12).** `GET /api/conversations/:id/export` is answered by kesherd (`port/closed_chat.rs`)
 when `kesherd.enabled` is on and the chat file is 1 MB or more. It is read-only: the app's handler reads that file also
