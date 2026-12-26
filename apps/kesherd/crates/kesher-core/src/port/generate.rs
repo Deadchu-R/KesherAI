@@ -70,7 +70,7 @@ impl Gate {
 
     pub(super) fn enter(&self) -> Option<Entered<'_>> {
         let free = |n| (n < self.max).then_some(n + 1);
-        self.running.fetch_update(Ordering::SeqCst, Ordering::SeqCst, free).ok().map(|_| Entered(self))
+        self.running.try_update(Ordering::SeqCst, Ordering::SeqCst, free).ok().map(|_| Entered(self))
     }
 }
 
