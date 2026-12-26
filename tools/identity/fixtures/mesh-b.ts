@@ -1,5 +1,6 @@
 /** Golden fixtures of the mesh tools, second half, for tests/games_mesh_b.rs (K148): made-up GLBs, run through the TypeScript. */
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { applyBoneOps, loadSkin, skinGlb } from "../../../packages/core/src/model-bones-tool.js";
 import { subdivideGlb } from "../../../packages/core/src/model-subdivide-tool.js";
 import { solidifyGlb } from "../../../packages/core/src/model-solidify-tool.js";
@@ -9,7 +10,7 @@ import { CUBE_I, CUBE_P, meshGlb } from "../../../packages/core/src/model-fixtur
 import { writeGolden } from "../golden.mjs";
 
 const ui = (f: string) => join(import.meta.dirname, "../../../plugins/model-editor/ui", f);
-const load = async (f: string) => (await import(ui(f))) as never;
+const load = async (f: string) => (await import(pathToFileURL(ui(f)).href)) as never;
 const skin = await loadSkin(ui("skin.js"));
 const [sub, solid, col, origin] = [await load("subdivide.js"), await load("solidify.js"), await load("collision.js"), await load("origin.js")];
 

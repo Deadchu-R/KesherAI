@@ -197,7 +197,7 @@ for (const lines of sessionTexts) {
       return [];
     }
   });
-  const file = "/home/made-up/.claude/projects/p/session-1.JSONL";
+  const file = "/home/user/.claude/projects/p/session-1.JSONL";
   cases.push({ kind: "session", text: lines.join("\r\n"), file, out: JSON.stringify(sessionToChat(parsed as never, file) ?? null) });
 }
 await rm(dir, { recursive: true, force: true });

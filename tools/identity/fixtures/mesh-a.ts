@@ -2,6 +2,7 @@
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { loadSkin } from "../../../packages/core/src/model-bones-tool.js";
 import { modelCleanTool } from "../../../packages/core/src/model-clean-tool.js";
 import { modelLodTool } from "../../../packages/core/src/model-lod-tool.js";
@@ -12,7 +13,7 @@ import { CUBE_I, CUBE_P } from "../../../packages/core/src/model-fixture.js";
 import { writeGolden } from "../golden.mjs";
 
 const ui = (f: string) => join(import.meta.dirname, "../../../plugins/model-editor/ui", f);
-const load = async (f: string) => (await import(ui(f))) as never;
+const load = async (f: string) => (await import(pathToFileURL(ui(f)).href)) as never;
 const glb = await loadSkin(ui("skin.js"));
 const tools = {
   model_clean: modelCleanTool({ load: async () => ({ clean: await load("mesh-clean.js"), glb }) }),

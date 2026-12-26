@@ -551,10 +551,10 @@ export interface KesherdEngineStop {
 /**
  * `POST /v1/unity-graphs`. The Visual Scripting page with Unity closed: the saved copy of a graph with the waiting
  * changes on top, whether Unity saved its file since, the queue, a change made on the page and its undo and redo. The
- * body is JSON, {"op": "graph"|"check"|"queue"|"enqueue"|"undo"|"redo", "folder": project, "path": graph, "graph": tab,
- * "ops": [..]}; folder must be one the app allows. graph answers null when there is no usable copy (the app reads it
- * itself). An error of enqueue or undo is a 409 {"error": text}. Asking a running Unity and the queue's sync stay in
- * the app.
+ * body is JSON, {"op": "graph"|"check"|"queue"|"enqueue"|"undo"|"redo", "folder": project, "path": graph, "graph":
+ * tab, "ops": [..]}; folder must be one the app allows. graph answers null when there is no usable copy (the app reads
+ * it itself). An error of enqueue or undo is a 409 {"error": text}. Asking a running Unity and the queue's sync stay
+ * in the app.
  */
 export type KesherdUnityGraphs = Record<string, never>;
 
