@@ -79,13 +79,7 @@ pub(super) fn read_at(file: &Path) -> Response {
     }
 }
 
-/// The app starts chat turns from these, so only the app writes them.
-const APP_WRITES: [&str; 2] = ["timers", "scheduled-runs"];
-
 fn write(request: &Request<'_>, host: &dyn Host) -> Response {
-    if request.param("name").is_some_and(|name| APP_WRITES.contains(&name)) {
-        return Response::declined();
-    }
     let Some((file, private)) = store(request, host) else { return Response::declined() };
     write_at(request, &file, private)
 }
@@ -131,18 +125,19 @@ mod tests {
     }
 
     #[test]
-    fn what_starts_a_chat_turn_is_read_and_never_written() {
-        let dir = std::env::temp_dir().join(format!("kesherd-store-app-{}", std::process::id()));
+    fn the_timers_files_are_written_like_any_other_store() {
+        let dir = std::env::temp_dir().join(format!("kesherd-store-timers-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let host = FakeHost { data: Some(dir.clone()), ..FakeHost::default() };
-        for name in APP_WRITES {
+        for name in ["timers", "scheduled-runs"] {
             let file = dir.join(format!("{name}.json"));
-            assert_eq!(call(&host, "POST", name, &change(None, "[]")).status, 503);
-            assert!(!file.exists(), "{name}");
-            std::fs::write(&file, "[]").unwrap();
-            assert_eq!(call(&host, "POST", name, &change(Some("[]"), "[1]")).status, 503);
-            assert_eq!(std::fs::read_to_string(&file).unwrap(), "[]", "{name}");
-            assert_eq!(call(&host, "GET", name, "").body, r#"{"text":"[]"}"#);
+            assert_eq!(call(&host, "GET", name, "").body, r#"{"text":null}"#);
+            let first = "[\n {\"id\": \"שלום 😀\"}\n]";
+            assert_eq!(call(&host, "POST", name, &change(None, first)).status, 200, "{name}");
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), first, "{name}: byte for byte");
+            assert_eq!(call(&host, "POST", name, &change(None, "[]")).status, 409, "{name}");
+            assert_eq!(call(&host, "POST", name, &change(Some(first), "[1]")).status, 200, "{name}");
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), "[1]", "{name}");
         }
         let _ = std::fs::remove_dir_all(&dir);
     }

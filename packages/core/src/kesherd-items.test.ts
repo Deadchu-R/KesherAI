@@ -153,12 +153,12 @@ async function wholeRun(data: string, options?: () => KesherdPortOptions) {
   return { sent, files };
 }
 
-test("kesherd writes the coach's profile as the app does, and leaves timers and past runs to the app", { skip: !process.env.KESHERD_BIN }, async (t) => {
+test("kesherd writes the coach's profile, the timers and the past runs as the app does", { skip: !process.env.KESHERD_BIN }, async (t) => {
   const [theirs, ours] = [await folder(t), await folder(t)];
   const k = await kesherd(t, theirs);
   const [a, b] = [await wholeRun(theirs, k.options), await wholeRun(ours)];
   assert.deepEqual(a, b);
   assert.deepEqual(Object.keys(a.files), ["coach.json", "scheduled-runs.json", "timers.json"]);
   assert.ok(k.wrote.includes("POST /store/file/coach"), "coach");
-  for (const name of ["timers", "scheduled-runs"]) assert.ok(!k.wrote.includes(`POST /store/file/${name}`), name);
+  for (const name of ["timers", "scheduled-runs"]) assert.ok(k.wrote.includes(`POST /store/file/${name}`), name);
 });

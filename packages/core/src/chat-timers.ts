@@ -153,8 +153,8 @@ export class ChatTimers {
   private readonly runsFile: OwnedFile;
 
   /**
-   * With `kesherd.enabled` on and kesherd running, kesherd writes the two files (docs/KESHERD.md, "D2"); the timers
-   * stay in memory here. Only for the data folder's `timers.json`.
+   * With `kesherd.enabled` on and kesherd running, kesherd writes the two files (docs/KESHERD.md, "D2"), else the app does; the
+   * running timers stay in memory here. Only for the data folder's `timers.json`.
    *
    * @param kesherd - Whether and where kesherd runs, asked at each write.
    */

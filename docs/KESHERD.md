@@ -1304,8 +1304,8 @@ written by the app. The journal has its own state in memory and stays in the app
 
 ### Chat timers and the coach's profile
 Whole-file stores (`/store/file/:name`): `timers.json` and `scheduled-runs.json` (K59, `chat-timers.ts`) and `coach.json`
-(K46, `coach.ts`). The app is still the one that holds the timers and fires them. It sends the coach's new text and
-kesherd writes it; the two timer files kesherd only reads, so the app writes them itself. Test: `kesherd-items.test.ts`.
+(K46, `coach.ts`). The app is still the one that holds the timers and fires them. It sends each new text and kesherd
+writes it (K59: the two timer files too, same bytes as the app's own write, which it keeps when kesherd is off). Test: `kesherd-items.test.ts`.
 
 ### The task inbox: reads only
 `port/task_inbox.rs` reads `task-inbox.json` and never writes it: `GET /store/task-inbox/tasks` (as saved, without
@@ -1474,7 +1474,7 @@ The TLS set was the only approval the port really needed.
 | K56 | 0 | - | the same store as K55; model turns, reading of files and pictures stay |
 | K57 | 0 | - | plan files and the courses that sync changes are written through kesherd; week, next, progress, search stay in the app (see "Study courses") |
 | K58 | 4 | - | one owner (D2), programs (D5) |
-| K59 | 3.5 | - | study plans' file written through kesherd; the timers' files are read by it and written by the app; live quiz and running timers in memory |
+| K59 | 3.5 | - | study plans' and timers' files written through kesherd (the app writes when it is off); live quiz and running timers in memory |
 | K60 | 2 | - | Moodle is read through the app's browser (D5), not over HTTPS by the app; settings (D3) |
 | K61 | 3 | TLS for downloads | part built: the engine's programs run in kesherd ("The engine's programs"); the routes stay |
 | K62 | 3 | TLS for downloads | part built: llama-bench, llama-fit-params, the model scan and calibrate runs; `POST /api/models/suggest` (`port/engine_models.rs`: the scoring of `GET /api/models/suggest`, pure, no model loaded; the app sends hardware numbers, files and the "Start here" list, and answers itself on anything but 200; tests: unit + guard). Left: `/api/models/fit`, `calibrate`, `benchmark`, `harness`, `load-settings`, `setup/*`, `picks`, `recommended` stay in TypeScript (they start llama programs or write settings: need a fake-program replay test first); no HTTP-replay identity test of the suggest route against the TypeScript yet |
