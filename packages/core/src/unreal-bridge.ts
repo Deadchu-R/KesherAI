@@ -6,6 +6,8 @@ import { basename, dirname, join } from "node:path";
 import type WebSocket from "ws";
 import { batchFiles, engineChangedAt, nodeSig, sortForSync, unrealAssetFile, unrealLevelFile, type ClashChoice, type SyncBatch, type SyncReport } from "./game-sync.js";
 import { mergeEdits, withTempIds } from "./unity-cli.js";
+import { askKesherdUnrealPages, isKesherdUnrealEnqueued, type KesherdUnrealAsk, type KesherdUnrealOp } from "./kesherd-unreal.js";
+import type { KesherdPortOptions } from "./kesherd-port.js";
 import { applyBpOps, bpNodeTemplate, COMMON_BP_ACTIONS, diffBpGraphs, mapCompileMessages, searchBpActions, type BpAction, type BpCompileMessage, type BpDiff, type BpDoc, type BpOp, type BpResult } from "@kesher/shared";
 
 /**
@@ -237,6 +239,17 @@ export class UnrealBridge {
     private readonly dir: string,
     private readonly editor = "Unreal Editor",
   ) {}
+
+  /** Where kesherd is, asked at each use; undefined while it is off (docs/KESHERD.md, K141). */
+  kesherd?: () => KesherdPortOptions | undefined;
+
+  /** One request to kesherd's Blueprint page changes (editor closed); undefined when this app must do it itself. */
+  private async viaKesherd(op: KesherdUnrealOp, ask: KesherdUnrealAsk): Promise<{ value: unknown } | undefined> {
+    const o = this.kesherd?.();
+    // Only the Unreal bridge keeps its files where kesherd looks (`<data>/unreal`); the live editor stays in the app.
+    if (!o || this.connected || this.editor !== "Unreal Editor" || basename(this.dir) !== "unreal") return undefined;
+    return askKesherdUnrealPages(op, ask, dirname(this.dir), o);
+  }
 
   /** @returns The connected editor's project file, when the plugin said it. */
   get projectFile(): string | undefined {
@@ -809,6 +822,14 @@ export class UnrealBridge {
    * @returns One result per operation, and whether any was queued.
    */
   async enqueueEdit(path: string, graph: string, ops: BpOp[]): Promise<{ queued: boolean; results: BpResult[]; failed: number }> {
+    const k = await this.viaKesherd("enqueue", { path, graph, ops });
+    if (k && isKesherdUnrealEnqueued(k.value)) {
+      if (k.value.queued) {
+        const project = await this.project();
+        if (project) this.redoStack.delete(`${project}|${path}`);
+      }
+      return k.value as { queued: boolean; results: BpResult[]; failed: number };
+    }
     const project = await this.project();
     if (!project) throw new Error("Open the project in Unreal once (with the KesherAI Bridge plugin) so KesherAI knows it; after that it works with Unreal closed.");
     const saved = (await this.readJson<{ graph: BlueprintJson; savedAt: string }>(join(this.projectDir(project), "graphs", fileFor(path)))) ?? (await this.starterCopy(project, path));
@@ -840,6 +861,9 @@ export class UnrealBridge {
    * @returns Whether there was one.
    */
   async undoQueued(path: string, redo = false): Promise<boolean> {
+    const asked = await this.viaKesherd(redo ? "redo" : "undo", { path });
+    const done = (asked?.value as { done?: unknown } | null)?.done;
+    if (typeof done === "boolean") return done;
     const project = await this.project();
     if (!project) return false;
     const k = `${project}|${path}`;

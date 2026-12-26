@@ -1,7 +1,7 @@
 //! What the Blueprint page asks of the bridge (K141), as `list`, `graph`, `savedGraph`, `createBlueprint` and
 //! `closeEditor` of unreal-bridge.ts: change them together. `tests/games_unreal_pages.rs` replays what the TypeScript
 //! writes. Changes made with the editor closed are put on the saved copy ([`super::bp_ops`]), kept in the queue and
-//! taken back with undo and redo, as `enqueueEdit` and `undoQueued` do. Library only, no endpoint.
+//! taken back with undo and redo, as `enqueueEdit` and `undoQueued` do (queue, undo and redo are `POST /v1/unreal-pages`).
 
 use super::bp_ops::apply_bp_ops;
 use super::unreal_bridge::{file_for, slug, UnrealBridge};

@@ -952,6 +952,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   personas.useKesherd(kesherdStore);
   study.kesherd = kesherdStore;
   unityCli.kesherd = () => (config.kesherd.enabled === true ? kesherdStore() : undefined);
+  unrealBridge.kesherd = () => (config.kesherd.enabled === true ? kesherdStore() : undefined);
   canvases.useKesherd(kesherdStore);
   chatTimers.useKesherd(kesherdStore);
   coach.useKesherd(kesherdStore);

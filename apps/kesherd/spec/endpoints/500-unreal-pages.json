@@ -1,0 +1,7 @@
+{
+  "id": "unreal-pages",
+  "method": "POST",
+  "path": "/v1/unreal-pages",
+  "doc": "The Blueprint page's changes with Unreal closed: a change made on the page and its undo and redo. The body is JSON, {\"op\": \"enqueue\"|\"undo\"|\"redo\", \"path\": Blueprint, \"graph\": tab, \"ops\": [..]}. An error of enqueue or undo is a 409 {\"error\": text}. The live editor link stays in the app.",
+  "response": {}
+}

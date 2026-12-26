@@ -558,6 +558,13 @@ export interface KesherdEngineStop {
  */
 export type KesherdUnityGraphs = Record<string, never>;
 
+/**
+ * `POST /v1/unreal-pages`. The Blueprint page's changes with Unreal closed: a change made on the page and its undo
+ * and redo. The body is JSON, {"op": "enqueue"|"undo"|"redo", "path": Blueprint, "graph": tab, "ops": [..]}. An error
+ * of enqueue or undo is a 409 {"error": text}. The live editor link stays in the app.
+ */
+export type KesherdUnrealPages = Record<string, never>;
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -620,6 +627,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
   { id: "unity-graphs", method: "POST", path: "/v1/unity-graphs", response: {  } },
+  { id: "unreal-pages", method: "POST", path: "/v1/unreal-pages", response: {  } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -948,5 +956,15 @@ export function isKesherdEngineStop(v: unknown): v is KesherdEngineStop {
  * @returns True for a well-formed answer.
  */
 export function isKesherdUnityGraphs(v: unknown): v is KesherdUnityGraphs {
+  return hasShape(v, {  });
+}
+
+/**
+ * Whether a parsed `POST /v1/unreal-pages` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdUnrealPages(v: unknown): v is KesherdUnrealPages {
   return hasShape(v, {  });
 }
