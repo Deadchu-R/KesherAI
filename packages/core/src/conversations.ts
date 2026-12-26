@@ -8,7 +8,7 @@ import { localControlReviewer } from "./control-reviewer.js";
 import { guestFileTools } from "./guests.js";
 import { GUEST_TEXT_RULE, guestLabelOf, guestThread, guestTurnNote, guestTurnTools, guestUntrusted, REMOVED, speakerLine } from "./shared-chat.js";
 import { readAttachments, type ReadAttachments } from "./attachments.js";
-import { fileUndoStore } from "./undo-store.js";
+import { kesherdRunRecords, type RunRecords } from "./kesherd-undo.js";
 import { outsideAgent, type OutsideAgent } from "./acp-chat.js";
 import type { AcpOption } from "./acp.js";
 import { personaPrompt, type PersonaParams } from "./personas.js";
@@ -374,6 +374,9 @@ export class ConversationManager {
     };
   }
 
+  /** The runs' earlier files: written by kesherd or the app, chosen once (kesherd-undo.ts). */
+  private readonly runRecords?: RunRecords;
+
   /** @param deps - Services the manager needs. */
   constructor(
     private readonly deps: ConversationDeps,
@@ -392,6 +395,8 @@ export class ConversationManager {
         return !!o && resumeHelperRun(o, saved);
       },
     });
+    const kesherd = () => (deps.config.kesherd?.enabled === true ? { enabled: true, target: kesherdTarget(deps.config.kesherd, process.env), ...(deps.kesherd ? { link: deps.kesherd } : {}) } : undefined);
+    if (deps.undoDir) this.runRecords = kesherdRunRecords(deps.undoDir, kesherd);
     // Know at start whether Unreal is installed, so the first chat already has the Unreal tools.
     this.checkUnreal();
   }
@@ -1251,7 +1256,7 @@ export class ConversationManager {
       // Behind kesherd.enabled: a local model's turn may run its loop in kesherd (kesherd-turns.ts).
       delegate: () => this.kesherdDelegate(id, conversation.modelId, this.deps.personas?.get(conversation.personaId)?.params),
       // Each run's earlier files, for "Undo all" on its receipt (after a restart too).
-      ...(this.deps.undoDir ? { undoStore: fileUndoStore(this.deps.undoDir, id) } : {}),
+      ...(this.runRecords ? { undoStore: this.runRecords.storeFor(id), runUndo: this.runRecords.undoFor(id) } : {}),
       // Cloud models read far more than a 16k-context local model.
       contextTokens: this.contextFor(conversation.modelId),
       // Read on every request, so adding or removing a teammate applies to the next message.

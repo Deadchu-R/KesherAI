@@ -250,6 +250,12 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/pc/gpu-list", &[]),
     ("GET", "/api/pc/gpu-counters", &[]),
     ("GET", "/api/shares", &[]),
+    // Run records: the ids are plain names, checked by the route.
+    ("GET", "/store/run-record", &[]),
+    ("POST", "/store/run-record/:chat/:run", &[]),
+    ("DELETE", "/store/run-record/:chat/:run", &[]),
+    // A run's undo: every file it may write is named, so it must be under the roots and no secret.
+    ("POST", "/store/run-undo/:chat/:run", &[Body("paths.*")]),
     ("POST", "/store/locks", &[]),
     ("POST", "/store/invites", &[]),
     ("POST", "/store/shares", &[]),
