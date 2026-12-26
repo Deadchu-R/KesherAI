@@ -948,6 +948,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   memory.useKesherd(kesherdStore);
   personas.useKesherd(kesherdStore);
   study.kesherd = kesherdStore;
+  unityCli.kesherd = () => (config.kesherd.enabled === true ? kesherdStore() : undefined);
   canvases.useKesherd(kesherdStore);
   chatTimers.useKesherd(kesherdStore);
   coach.useKesherd(kesherdStore);
