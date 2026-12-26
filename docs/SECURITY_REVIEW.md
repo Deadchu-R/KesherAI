@@ -2351,3 +2351,27 @@ packages/shared, taint.ts, takeover.ts, the Android and watch apps and the Rust 
 - **Fixed (low):** disconnect sends the token to Google's revoke address in the body, not in the URL.
 - Open, for the owner: the optional "Gmail and Drive files" connection asks for `drive.readonly` (the whole Drive), and
   `drive_upload_file` can send any file of this computer to the owner's Drive after the approval card.
+
+## Scan (2026-12-26): release 0.6.690 (25b5fa682..98cc977da)
+
+Scope: 1810 files, about 176,000 added lines outside tests and docs, much of it new Rust in kesherd. Checklist:
+docs/audits/audit-0.6.690.md. Read by hand, the parts that take outside input, delete, spend or run things, not every
+line.
+
+- **Read, kesherd:** the listener (loopback only, bearer token compared in constant time, checked before a body is read),
+  the path guard (unlisted routes are declined), ids that become file names in the store routes, the public-only and
+  listed-address outbound reads, the app's side of the port (Node's checks run before a request is passed on; a settings
+  patch may only change the route's listed keys). No launcher in the repository starts it with `--allow-pty`.
+- **Read, app and hub:** the hub check, plugin agent hooks, folder removal, the work feeder, the usage stop (a raise needs
+  an approval card), place finding and geocoding, the video export's paths, the delegated agent turn (its tool calls run
+  through the same approvals), the hub's frame limits and widget code.
+- **Fixed (low): Linux computer control** refused some shortcuts by key name only; a key given by number, and the XF86
+  console switch keys, are refused now (test in computer-linux.test.ts).
+- **Automated:** typecheck, lint, flaky-test scan and core dependency scan clean; `pnpm scan:diff` 38 pattern findings,
+  the security ones looked at, none real; `pnpm audit --prod` shows the two known moderate `glob` notices (see "Release 5
+  scan") and one ignored one; bundle within budget (largest chunk 7.05 of 7.75 MB, total 29.1 of 31.7 MB).
+- **UI:** `ui-check.mjs` and `overflow-check.mjs` passed. `ui-overflow-check.mjs` and `phone-app-check.mjs` did not finish
+  (the machine was overloaded): run them before the next release.
+- **Not done:** no full test run and no Rust build or tests in this scan; no `cargo audit` (not installed); no timing
+  measurements of the `[perf]` lines. Not read line by line: most of the Rust crate, apps/web, inbox-runner.ts, study.ts,
+  the Android app and tools/.
