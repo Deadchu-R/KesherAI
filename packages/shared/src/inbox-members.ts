@@ -3,6 +3,7 @@
  * for the who-waits view and the `@` suggestions. Nothing is stored: the state is worked out from the tasks.
  */
 import { agentAttentionOf, type AgentTaskLike } from "./agent-board.js";
+import { partialReviewer } from "./inbox-waits.js";
 import type { MentionMember } from "./agent-mention.js";
 import { EXECUTOR_NAMES } from "./quota-failover.js";
 import type { InboxExecutor } from "./task-inbox.js";
@@ -55,7 +56,7 @@ const MEMBERS: Readonly<Record<MemberId, { aliases: readonly string[]; he: strin
 export function inboxMembers(tasks: readonly MemberTaskLike[], limits: readonly { provider: string; until: number }[] = [], now = Date.now()): InboxMember[] {
   return (Object.keys(MEMBERS) as MemberId[]).map((id) => {
     const own = tasks.filter((t) => t.runBy === id);
-    const waits = own.some((t) => !(t.status === "partial" && t.merged) && agentAttentionOf(t, now).state === "needs-you");
+    const waits = own.some((t) => (t.status === "partial" ? partialReviewer(t) === "roee" : agentAttentionOf(t, now).state === "needs-you"));
     const running = own.find((t) => t.status === "running");
     const limit = limits.find((l) => l.provider === id && l.until > now);
     const queued = own.filter((t) => t.status === "waiting" || t.status === "queued").length;

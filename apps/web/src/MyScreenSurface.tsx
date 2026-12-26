@@ -26,13 +26,13 @@ export function MyScreenCard(_: SurfaceCardProps) {
 
 /** The panel: everything that waits, and today. */
 export function MyScreenPanel({ full, onFull }: SurfacePanelProps) {
-  const { needs, refresh } = useNeeds();
+  const { needs, withClaude, refresh } = useNeeds();
   const schedule = useToday();
   return (
     <StatusPanel icon="🏠" title={L("המסך שלי", "My screen")} full={full} onFull={onFull} className="my-screen-panel">
       <div className="home-cols home-narrow">
         <section>
-          <HomeNeeds needs={needs} refresh={refresh} />
+          <HomeNeeds needs={needs} withClaude={withClaude} refresh={refresh} />
           <HomeToday schedule={schedule} />
           {open()}
         </section>

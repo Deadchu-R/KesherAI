@@ -408,6 +408,9 @@ button.on { border-color: var(--accent); }
 .home-cols .hm-card a.hm-event { display: flex; min-height: 44px; flex-wrap: nowrap; }
 .hm-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; justify-content: flex-end; }
 .hm-bar > button, .hm-edit button { min-height: 44px; min-width: 44px; }
+.hm-need { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); align-items: center; width: 100%; min-height: 44px; margin-block-end: var(--sp-1); padding: var(--sp-1) var(--sp-3); border: 1px solid var(--border); border-radius: calc(10px * var(--r-scale, 1)); background: var(--panel); text-align: start; }
+.hm-need-title { display: flex; gap: var(--sp-1); flex: 1 1 240px; min-width: 0; white-space: nowrap; }
+.hm-need-title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .hm-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-block-end: var(--sp-2); }
 .hm-chip { min-height: 44px; padding: 0 var(--sp-3); border-radius: var(--r-pill); border: 1px solid var(--border-strong); background: var(--panel); font-size: var(--fs-2); }
 .hm-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--raised); }
@@ -5340,9 +5343,18 @@ details.tinbox-timeleft > summary { cursor: pointer; display: block; }
   .composer .box-bar .box-more-btn { display: inline-flex; align-items: center; position: relative; }
   .composer .box-more:has(.web-chip.on, .ctx-compact) > .box-more-btn::after { content: ""; position: absolute; top: 6px; inset-inline-end: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
   .composer .box-more-items { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); position: absolute; bottom: calc(100% + var(--sp-2)); inset-inline-start: 0; z-index: 20; width: min(260px, 100%); padding: 6px; background: var(--panel-2); border: 1px solid var(--border-strong); border-radius: calc(12px * var(--r-scale, 1)); box-shadow: var(--shadow-1); visibility: hidden; }
-  .composer .box-more.open > .box-more-items, .composer .box-more-items :is(.mic.recording, .mic.working, .mic-detected, .dialog-backdrop) { visibility: visible; }
+  .composer .box-more.open > .box-more-items, .composer .box-more-items .dialog-backdrop { visibility: visible; }
   .composer .box-more-items > button, .composer .box-more-items > * > button { width: 100%; justify-content: flex-start; gap: var(--sp-2); font-size: var(--fs-2); }
-  .composer .box-more-items :is(.mic, .voice-chip)::after { content: attr(aria-label); }
+  .composer .box-more-items .voice-chip::after { content: attr(aria-label); }
+  /* Rows: one width, no frame each; a toggle shows a switch. The start screen's box is high up, so it opens downward. */
+  .composer .box-bar .box-more-items > button, .composer .box-bar .box-more-items > * > button { display: flex; align-items: center; width: 100%; max-width: none; justify-content: flex-start; padding-inline: var(--sp-3); border: 0; background: transparent; }
+  .composer .box-more { position: relative; }
+  .composer .box-bar .box-more-items { inset-inline: auto 0; width: 260px; }
+  .composer .box-bar .box-more-items > button:hover, .composer .box-bar .box-more-items > * > button:hover { background: var(--panel); }
+  .composer .box-bar .box-more-items > button[aria-pressed]::after { content: ""; flex: none; width: 30px; height: 18px; margin-inline-start: auto; border-radius: var(--r-pill); background: radial-gradient(circle at 9px 9px, var(--text) 6px, transparent 7px) var(--border-strong); }
+  .composer .box-bar .box-more-items > button[aria-pressed="true"]::after { background: radial-gradient(circle at 21px 9px, var(--bg) 6px, transparent 7px) var(--accent); }
+  [dir="rtl"] .composer .box-bar .box-more-items > button[aria-pressed]::after { transform: scaleX(-1); }
+  .home-composer .box-more-items { top: calc(100% + var(--sp-2)); bottom: auto !important; }
   .conv-tools > button, .conv-tools > * > button { border-radius: var(--r-pill); }
 }
 

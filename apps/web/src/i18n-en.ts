@@ -263,7 +263,7 @@ export const en = {
   voiceHint: "Talk normally; it sends when you pause. Esc ends.",
   voiceEnd: "End conversation",
   voiceNeedsStt: "Set up speech to text first: tap the microphone button once.",
-  micStart: "Talk (speech to text)",
+  micStart: "Dictate (speech to text)",
   micStop: "Stop and turn into text",
   micNothing: "No speech was heard.",
   micDenied: "Microphone access was refused. Allow it for KesherAI and try again.",

@@ -149,7 +149,7 @@ function EmptyStart({ calendar, onPick, onSkip }: { calendar: boolean; onPick: (
  */
 export function HomeLive({ pill, children, narrow }: { pill?: HTMLElement | null; children?: ReactNode; narrow?: boolean }) {
   const [live, refresh] = useHomeLive();
-  const { needs, refresh: refreshNeeds } = useNeeds();
+  const { needs, withClaude, refresh: refreshNeeds } = useNeeds();
   const { on } = useParts();
   const [layout, setLayout] = useState(loadLayout);
   // Edit mode's copy: nothing is saved until Done. `order: []` stays "by need".
@@ -197,7 +197,7 @@ export function HomeLive({ pill, children, narrow }: { pill?: HTMLElement | null
     </Fragment>
   );
   const blocks: Block[] = [
-    { id: "needs", title: ["מחכה לך", "Waiting for you"], column: "main", count: needs.length, node: <HomeNeeds key="needs" needs={needs} refresh={() => { refreshNeeds(); refresh(); }} /> },
+    { id: "needs", title: ["מחכה לך", "Waiting for you"], column: "main", count: needs.length, node: <HomeNeeds key="needs" needs={needs} withClaude={withClaude} refresh={() => { refreshNeeds(); refresh(); }} /> },
     { id: "today", title: ["היום", "Today"], column: narrow ? "main" : "side", count: schedule?.today.length ?? 0, node: <HomeToday key="today" schedule={schedule} /> },
     run,
     ...TOOL_BLOCKS.filter((t) => !t.part || on(t.part)).map((t): Block => ({ id: t.id, title: t.title, column: t.column, count: 1, node: <t.Block key={t.id} /> })),

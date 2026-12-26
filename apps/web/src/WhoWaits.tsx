@@ -68,7 +68,9 @@ export function WhoWaits({ children, mine }: { children?: ReactNode; mine?: numb
   const waits = data?.waits ?? [];
   // The page's approval cards already show the approvals.
   const forYou = waits.filter((w) => w.who === "roee" && !(children !== undefined && w.what === "approval"));
-  const forAgents = waits.filter((w) => w.who !== "roee").length;
+  const others = waits.filter((w) => w.who !== "roee");
+  const forAgents = others.length;
+  const reviews = others.filter((w) => w.what === "review");
   return (
     <section className="stack">
       <Segmented<"you" | "agents">
@@ -86,7 +88,10 @@ export function WhoWaits({ children, mine }: { children?: ReactNode; mine?: numb
           {forYou.map((w) => <WaitCard key={`${w.link}-${w.what}-${w.since}`} w={w} />)}
         </>
       ) : (
-        <Agents members={data?.members ?? []} />
+        <>
+          {(active(data?.members ?? []).length > 0 || !reviews.length) && <Agents members={data?.members ?? []} />}
+          {reviews.map((w) => <WaitCard key={`${w.link}-${w.since}`} w={w} />)}
+        </>
       )}
     </section>
   );
