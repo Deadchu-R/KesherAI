@@ -772,8 +772,19 @@ host the app writes nothing of it (no `/store/chat` write, no `PATCH` of the fil
 | `next(chat, wait)` | `POST /v1/sessions/:id/next` | `{items}`; waits up to `wait` s (default 4, at most 10) while there is none |
 | `close(chat, discard)` | `DELETE /v1/sessions/:id` | writes what is left; `discard` (a deleted chat) writes nothing |
 
+**On the wire.** The same headers as the other kesherd calls (the bearer token and `x-kesher-data`). `next` takes the
+body `{wait}` (seconds) and `close` the body `{discard}` (boolean). `open` gives `record` (the chat object with its
+`messages` and `events`) and `queue` (the same shape as the `queue` item: `{list: [{id, text, steer, data}], paused}`).
+A command answers HTTP 200 with `{status, body, items}`, where `status` and `body` are the command's own result; HTTP 404
+means the chat is not open. A refused `turn` is `status` 409 inside that. `body.events` of `append` holds one stamped
+event for each one sent, in order (`persist: false`: `seq` 0, not stored), and none of them comes again as an `event`
+item. `body.messages` of `steer.take` holds what was taken. kesherd adds no event or message for `send` or a queued run:
+the app's run appends the user's event and message itself. A `run`'s `text` is `prepared` when `send` had it, else the
+typed text trimmed (for a queued one, the queued text as last edited); its `options` are the route's `{web, voice?,
+voiceCut?}` from the `send` body, plus the members of the command's `options`.
+
 **Items** (kesherd to app), one ordered stream, each handed out once, by a command's answer or by `next`. Each is
-`{"n": <number from 1>, "<kind>": value}`; apply in `n` order.
+`{"n": <number>, "<kind>": value}`; `n` counts from 1 for each open (it restarts after a `close`); apply in `n` order.
 
 | Kind | Value | The app |
 |---|---|---|
@@ -781,11 +792,12 @@ host the app writes nothing of it (no `/store/chat` write, no `PATCH` of the fil
 | `stop` | `{}` | aborts the run and its helpers, appends what that leaves, sends `done` |
 | `queue` | `{list: [{id, text, steer, data}], paused}` | shows it |
 | `answered` | `{requestId, decision, feedback?, edit?}` or `{questionId, text}` | resolves the card it waits on |
-| `event` | an event with `seq` and `at` | adds it to its copy. Only events the app did not append itself (turn, cards, `regenerated`) |
+| `event` | an event with `seq` and `at` | adds it to its copy. Only events kesherd added itself (`regenerated`; K39's, once mounted) |
 | `message` | an `AgentMessage` | the same, for messages the turn added |
+| `turnEvent` | a turn's `note` or `assistant` event, not kept | finishes it as `delegated-turn.ts` does, then `append`s it |
 | `ask`, `delta`, `reply`, `load`, `end` | as `/v1/turns/next` gives them | answers an `ask` with `reply` |
 | `touched` | `true` | the stuck-run guard's clock |
-| `saved` / `saveFailed` | `{updatedAt}` / `{error}` | updates the summary / tells the user; the host tries again |
+| `saved` / `saveFailed` | `{updatedAt, copyError?}` / `{error}` | updates the summary / tells the user once; the host tries again every 5 s |
 
 **Commands** (app to kesherd), `{"cmd": name, …}`. The K38 ones carry the route's own `body` and answer with the route's
 status and body (`port/library_turns.rs`):
@@ -824,6 +836,15 @@ Approvals and questions need no command of their own: an appended `approval_requ
 `approval_result` or `answer` closes it, and the user's answer comes back as `answered`. A tool step is the turn's
 `tools` ask, run by the app with its own rules (the app is the `ToolRunner` until stage 6b). A `step` ask is answered as
 today; its `messages` change nothing in the host (compaction is `replace`).
+
+**For part 2 to handle** (the host cannot see them):
+- A restarted app `close`s a chat before it opens it: kesherd may still hold the old run.
+- The app closes a chat before it writes its file itself (a sync folder import, the setting turned off), and `close`s
+  with `discard` before it deletes one.
+- Changes not yet written live in kesherd only (300 ms; longer while saves fail). The app's copy of the items is what it
+  has if kesherd dies, as `library/unsaved/` is today.
+- `open` closes the cards a restart left (`expired`), as building a session does.
+- A queued message goes when the chat stops being busy: at `done`, or when the last card closes with no run going.
 
 The host also implements `OpenChat` (`port/library_history_ops.rs`), so K39's rules run on a hosted chat; their commands
 come with their slices.

@@ -20,6 +20,10 @@ include!(concat!(env!("OUT_DIR"), "/port.rs"));
 pub(crate) use compat_api::{anthropic_message, anthropic_tools, estimate, from_openai_messages, openai_event, openai_tools, to_agent_messages, AnthropicStream, Completion, OPENAI_DONE};
 pub(crate) use generate::{clean_inline, clean_span_answer, clean_span_partial, enough, inline_prompt, next_edit_prompt, parse_next_edit, span_edit_prompt, strip_context_echo, without_fence_lines, SpanEdit};
 
+/// The K38 and K39 rules a hosted chat runs through ([`crate::session_host`]).
+pub(crate) use library_history_ops::OpenChat;
+pub(crate) use library_turns::{answer as answer_question, approval, clear as clear_queue, edit as edit_queued, move_to as move_queued, number as match_number, regenerate, resume as resume_queue, retry, send as send_message, send_queued_now, stop as stop_chat, unqueue, EditRefused, Gate, LiveChat, NumberMatch, Queued, Waiting};
+
 /// The largest request body.
 pub const MAX_BODY: usize = 1024 * 1024;
 

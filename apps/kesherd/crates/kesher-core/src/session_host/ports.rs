@@ -16,23 +16,35 @@ use crate::turns::{parse_start, Turn, TURNS};
 pub(crate) trait SessionStore: Send + Sync {
     /// A chat file's text; `None` for no file.
     fn load(&self, chat: &str) -> Result<Option<String>, String>;
-    /// Writes a chat and returns the `updatedAt` it was stamped with.
-    fn save(&self, chat: &str, text: &str) -> Result<String, String>;
+    /// Writes a chat, and its copy in the sync folder.
+    fn save(&self, chat: &str, text: &str) -> Result<Stamped, String>;
 }
+
+/// What a write gave.
+pub(crate) struct Stamped {
+    /// The new `updatedAt`.
+    pub updated_at: String,
+    /// Why the sync folder's copy was not written.
+    pub copy_error: Option<String>,
+}
+
+/// The sync folder's chats, asked at each write as the setting may change.
+pub(crate) type CopyTo = Box<dyn Fn() -> Option<Box<dyn ChatFiles>> + Send + Sync>;
 
 /// [`SessionStore`] over [`ChatOwner`], so a hosted chat is written in the same lane as the app's writes.
 pub(crate) struct OwnedStore<C: Clock, F: ChatFiles> {
     owner: Arc<ChatOwner<C>>,
     reader: FileChatStore,
     files: F,
+    copy: CopyTo,
     writer: String,
     seq: AtomicU64,
 }
 
 impl<C: Clock, F: ChatFiles> OwnedStore<C, F> {
     /// `files` writes what `reader` reads; `writer` names this run of the host.
-    pub(crate) fn new(owner: Arc<ChatOwner<C>>, reader: FileChatStore, files: F, writer: String) -> Self {
-        OwnedStore { owner, reader, files, writer, seq: AtomicU64::new(0) }
+    pub(crate) fn new(owner: Arc<ChatOwner<C>>, reader: FileChatStore, files: F, copy: CopyTo, writer: String) -> Self {
+        OwnedStore { owner, reader, files, copy, writer, seq: AtomicU64::new(0) }
     }
 }
 
@@ -41,10 +53,11 @@ impl<C: Clock + Send + Sync, F: ChatFiles + Send + Sync> SessionStore for OwnedS
         self.reader.text(chat)
     }
 
-    fn save(&self, chat: &str, text: &str) -> Result<String, String> {
+    fn save(&self, chat: &str, text: &str) -> Result<Stamped, String> {
+        let copy = (self.copy)();
         let order = Order { writer: &self.writer, seq: self.seq.fetch_add(1, Ordering::Relaxed) + 1 };
-        match self.owner.save(&self.files, None, chat, order, text, true)? {
-            Saved::Done { updated_at: Some(at), .. } => Ok(at),
+        match self.owner.save(&self.files, copy.as_deref(), chat, order, text, true)? {
+            Saved::Done { updated_at: Some(updated_at), copy_error } => Ok(Stamped { updated_at, copy_error }),
             _ => Err("a later write of this chat was done first".to_string()),
         }
     }
