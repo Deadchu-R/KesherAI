@@ -70,6 +70,9 @@ const RULES: &[(&str, &str, &[Src])] = &[
     // The Visual Scripting page with Unity closed (K137): the project folder; the graph path is inside it and is only
     // ever joined under `Assets/` without `..`.
     ("POST", "/v1/unity-graphs", &[Body("folder")]),
+    // The Blueprint page with Unreal closed (K141): `path` is an asset path (`/Game/..`) that only becomes a slugged
+    // file name under the bridge's own data folder; no request path is opened.
+    ("POST", "/v1/unreal-pages", &[]),
     // A chat turn's loop: a port on this computer, limits and tool names. No path is taken or read.
     ("POST", "/v1/turns", &[]),
     ("POST", "/v1/turns/next", &[]),
