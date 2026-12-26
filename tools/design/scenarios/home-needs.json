@@ -1,0 +1,286 @@
+{
+ "group": "הבית · Home",
+ "now": "2026-12-26T13:38:00Z",
+ "boards": [
+  {
+   "id": "HomeNeeds",
+   "title": "מחכה לך: אישורים, שאלות וסקירות עם סינון לפי קטגוריה ו\"יש לי 5 דקות\"",
+   "titleEn": "Waiting for you: approvals, questions and reviews with a category filter and \"I have 5 minutes\"",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "locale": "he",
+   "steps": [
+    {
+     "wait": ".hm-chips"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/approvals",
+     "method": "GET",
+     "json": [
+      {
+       "at": "2026-12-26T13:30:00Z",
+       "conversationId": "c1",
+       "kind": "chat",
+       "preview": "rm Downloads/old-*.tmp",
+       "purpose": "למחוק 14 קבצים ישנים מתיקיית ההורדות",
+       "reason": "",
+       "requestId": "a1",
+       "title": "תיקון הבדיקה שנכשלה",
+       "tool": "run_command"
+      },
+      {
+       "at": "2026-12-26T13:20:00Z",
+       "conversationId": "",
+       "kind": "self-work",
+       "preview": "",
+       "purpose": "להתקין את חבילת ה-design",
+       "reason": "",
+       "requestId": "a2",
+       "title": "עבודה עצמית",
+       "tool": "install_tool"
+      }
+     ]
+    },
+    {
+     "url": "**/api/inbox/waits",
+     "method": "GET",
+     "json": [
+      {
+       "ask": {
+        "conversationId": "c1",
+        "options": [
+         "ענף הבית",
+         "ענף ההגדרות"
+        ],
+        "question": "איזה ענף לבדוק קודם?",
+        "questionId": "q1"
+       },
+       "link": "#/c/c1",
+       "since": "2026-12-26T13:10:00Z",
+       "title": "צ׳אט הראשי",
+       "what": "question",
+       "who": "roee"
+      },
+      {
+       "link": "#/design",
+       "since": "2026-12-26T12:30:00Z",
+       "title": "סקירת עיצוב",
+       "what": "review",
+       "who": "roee"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "HomeNeedsEn",
+   "title": "Waiting for you, in English: approvals, questions and reviews with a category filter and \"I have 5 minutes\"",
+   "titleEn": "Waiting for you, in English: approvals, questions and reviews with a category filter and \"I have 5 minutes\"",
+   "route": "#/",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "locale": "en",
+   "steps": [
+    {
+     "wait": ".hm-chips"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/approvals",
+     "method": "GET",
+     "json": [
+      {
+       "at": "2026-12-26T13:30:00Z",
+       "conversationId": "c1",
+       "kind": "chat",
+       "preview": "rm Downloads/old-*.tmp",
+       "purpose": "Delete 14 old files from the Downloads folder",
+       "reason": "",
+       "requestId": "a1",
+       "title": "Fix the failing test",
+       "tool": "run_command"
+      },
+      {
+       "at": "2026-12-26T13:20:00Z",
+       "conversationId": "",
+       "kind": "self-work",
+       "preview": "",
+       "purpose": "Install the design package",
+       "reason": "",
+       "requestId": "a2",
+       "title": "Self-work",
+       "tool": "install_tool"
+      }
+     ]
+    },
+    {
+     "url": "**/api/inbox/waits",
+     "method": "GET",
+     "json": [
+      {
+       "ask": {
+        "conversationId": "c1",
+        "options": [
+         "Home branch",
+         "Settings branch"
+        ],
+        "question": "Which branch to check first?",
+        "questionId": "q1"
+       },
+       "link": "#/c/c1",
+       "since": "2026-12-26T13:10:00Z",
+       "title": "Main chat",
+       "what": "question",
+       "who": "roee"
+      },
+      {
+       "link": "#/design",
+       "since": "2026-12-26T12:30:00Z",
+       "title": "Design review",
+       "what": "review",
+       "who": "roee"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "HomeNeedsChatCard",
+   "locale": "he",
+   "title": "כרטיס הצ׳אט של המסך שלי: שלושת הראשונים, ואז \"פתח את המסך שלי\"",
+   "titleEn": "The chat card of My screen: the first three, then \"Open my screen\"",
+   "route": "#/c/c1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "[data-surface=\"my-screen\"]"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/approvals",
+     "method": "GET",
+     "json": [
+      {
+       "at": "2026-12-26T13:30:00Z",
+       "conversationId": "c1",
+       "kind": "chat",
+       "preview": "",
+       "purpose": "למחוק 14 קבצים ישנים מתיקיית ההורדות",
+       "reason": "",
+       "requestId": "a1",
+       "title": "תיקון הבדיקה שנכשלה",
+       "tool": "run_command"
+      }
+     ]
+    },
+    {
+     "url": "**/api/inbox/waits",
+     "method": "GET",
+     "json": [
+      {
+       "ask": {
+        "conversationId": "c1",
+        "options": [
+         "ענף הבית",
+         "ענף ההגדרות"
+        ],
+        "question": "איזה ענף לבדוק קודם?",
+        "questionId": "q1"
+       },
+       "link": "#/c/c1",
+       "since": "2026-12-26T13:10:00Z",
+       "title": "צ׳אט הראשי",
+       "what": "question",
+       "who": "roee"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "HomeNeedsChatCardEn",
+   "locale": "en",
+   "title": "The chat card of My screen, in English: the first three, then \"Open my screen\"",
+   "titleEn": "The chat card of My screen, in English: the first three, then \"Open my screen\"",
+   "route": "#/c/c1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "[data-surface=\"my-screen\"]"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/approvals",
+     "method": "GET",
+     "json": [
+      {
+       "at": "2026-12-26T13:30:00Z",
+       "conversationId": "c1",
+       "kind": "chat",
+       "preview": "",
+       "purpose": "Delete 14 old files from the Downloads folder",
+       "reason": "",
+       "requestId": "a1",
+       "title": "Fix the failing test",
+       "tool": "run_command"
+      }
+     ]
+    },
+    {
+     "url": "**/api/inbox/waits",
+     "method": "GET",
+     "json": [
+      {
+       "ask": {
+        "conversationId": "c1",
+        "options": [
+         "Home branch",
+         "Settings branch"
+        ],
+        "question": "Which branch to check first?",
+        "questionId": "q1"
+       },
+       "link": "#/c/c1",
+       "since": "2026-12-26T13:10:00Z",
+       "title": "Main chat",
+       "what": "question",
+       "who": "roee"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
