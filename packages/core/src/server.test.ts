@@ -323,6 +323,74 @@ test("a scene together for guests: only where the owner is, read only, opaque, l
   }
 });
 
+/** A shared project with a Godot scene, and one guest who may edit. */
+async function sharedProject(server: Awaited<ReturnType<typeof makeServer>>) {
+  assert.equal((await server.app.inject({ method: "POST", url: "/api/providers", payload: { id: "echo", type: "echo" } })).statusCode, 200);
+  server.services.config.activeModels.chat = "echo/echo-1";
+  server.services.notifier.send = (async () => undefined) as unknown as typeof server.services.notifier.send;
+  const ws = await mkdtemp(join(tmpdir(), "kesher-guest-ws-"));
+  const game = join(ws, "game");
+  await mkdir(join(game, "levels"), { recursive: true });
+  await writeFile(join(game, "project.godot"), "config_version=5\n");
+  await writeFile(join(game, "levels", "a.tscn"), `[gd_scene format=3]\n\n[node name="Level" type="Node3D"]\n`);
+  const project = (await server.app.inject({ method: "POST", url: "/api/projects", payload: { name: "Game", workspace: ws } })).json() as { id: string };
+  const away = { remoteAddress: "203.0.113.10", headers: { host: "kesher.example" } };
+  const inv = (await server.app.inject({ method: "POST", url: `/api/projects/${project.id}/invites`, payload: { role: "edit", hours: 1 } })).json() as { token: string };
+  const key = ((await server.app.inject({ method: "POST", url: `/api/join/${inv.token}`, payload: { name: "Noa" }, ...away })).json() as { key: string }).key;
+  const as = { remoteAddress: away.remoteAddress, headers: { host: "kesher.example", authorization: `Bearer ${key}` } };
+  const id = ((await server.app.inject({ url: `/api/projects/${project.id}/guests` })).json() as { people: Array<{ id: string }> }).people[0]!.id;
+  return { project: project.id, game, as, id };
+}
+
+test("a guest's scene: every spelling of the project and scene names one lock", async () => {
+  const server = await makeServer();
+  try {
+    const { project, game, as } = await sharedProject(server);
+    assert.equal((await server.app.inject({ method: "POST", url: `/api/projects/${project}/locks/take`, payload: { key: "game/levels/a.tscn#Crate" } })).statusCode, 200);
+    assert.equal((await server.app.inject({ method: "POST", url: "/api/rooms/beat", payload: { room: `godot|${join(game, "project.godot")}|res://levels/a.tscn`, tab: "pc1" } })).statusCode, 200);
+    const spellings = [
+      ["./game/", "res://levels/a.tscn"],
+      ["game", "res://./levels//a.tscn"],
+    ];
+    for (const [i, [folder, scene]] of spellings.entries()) {
+      const r = await server.app.inject({ method: "POST", url: "/api/guest/rooms/beat", payload: { engine: "godot", project: folder, scene, tab: `t${i}`, selection: ["Crate"] }, ...as });
+      assert.equal(r.statusCode, 200, r.body);
+      assert.deepEqual((r.json() as { refused?: Array<{ id: string }> }).refused?.map((x) => x.id), ["Crate"], `${folder} ${scene}`);
+    }
+  } finally {
+    await server.close();
+  }
+});
+
+test("a guest's chat cap holds for requests sent together", async () => {
+  const server = await makeServer();
+  try {
+    const { project, as, id } = await sharedProject(server);
+    for (let i = 0; i < 29; i++) await server.services.conversations.create({ kind: "chat", projectId: project, source: "guest", guestId: id, incognito: true });
+    const all = await Promise.all(Array.from({ length: 5 }, () => server.app.inject({ method: "POST", url: "/api/guest/chats", ...as })));
+    assert.deepEqual(all.map((r) => r.statusCode).sort(), [200, 429, 429, 429, 429]);
+    assert.equal(server.services.library.listConversations(project).filter((c) => c.guestId === id).length, 30);
+  } finally {
+    await server.close();
+  }
+});
+
+test("a guest's waiting-message cap holds for requests sent together", async () => {
+  const server = await makeServer();
+  try {
+    const { as } = await sharedProject(server);
+    const chat = (await server.app.inject({ method: "POST", url: "/api/guest/chats", ...as })).json() as { id: string };
+    const { session } = (await server.services.conversations.open(chat.id))!;
+    // An answer in progress: every new message waits.
+    Object.defineProperty(session, "busy", { get: () => true });
+    const all = await Promise.all(Array.from({ length: 8 }, (_, i) => server.app.inject({ method: "POST", url: `/api/guest/chats/${chat.id}/messages`, payload: { text: `m${i}` }, ...as })));
+    assert.deepEqual(all.map((r) => r.statusCode).sort(), [200, 200, 200, 429, 429, 429, 429, 429]);
+    assert.equal(session.queued.length, 3);
+  } finally {
+    await server.close();
+  }
+});
+
 test("an email invite: only that Google account joins; the wrong account and a banned one cannot", async () => {
   const server = await makeServer();
   const realFetch = globalThis.fetch;
