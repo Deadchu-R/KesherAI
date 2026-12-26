@@ -6,6 +6,7 @@ import { signInConnector } from "./chat/ConnectorSignInCard";
 import { McpSignInCard } from "./chat/McpSignInCard";
 import { asleepBadge, checkConnectorUrl, connectorId, signInLine, type SignInInfo } from "./chat/connector-sign-in";
 import { clipboardWrite } from "./clipboard";
+import { startVisiblePoll } from "./visible-poll";
 import { startPolling } from "./poll";
 import "./mcp-section.page.css";
 
@@ -417,12 +418,11 @@ function InstallRuntime({ tool, onDone }: { tool: "node" | "uv"; onDone: () => v
   const name = tool === "node" ? "Node.js" : "uv";
   useEffect(() => {
     if (!busy) return;
-    const id = setInterval(() => void api<Record<string, { installed: boolean; busy: boolean; error?: string }>>("/api/runtimes").then((st) => {
+    return startVisiblePoll(() => void api<Record<string, { installed: boolean; busy: boolean; error?: string }>>("/api/runtimes").then((st) => {
       const r = st[tool];
       if (r?.error) { setBusy(false); setError(r.error); }
       else if (r?.installed && !r.busy) { setBusy(false); onDone(); }
     }), 2000);
-    return () => clearInterval(id);
   }, [busy]);
   return (
     <div className="row small">
