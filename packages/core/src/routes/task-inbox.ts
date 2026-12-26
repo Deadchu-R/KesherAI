@@ -18,6 +18,7 @@ import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
 import { usageLogFromKesherd } from "../kesherd-usage-log.js";
+import { inboxSettingsFromKesherd } from "../kesherd-inbox-settings.js";
 import { agentBoardOf, codexSettingsOf, CLAUDE_EFFORTS, CODEX_EFFORTS, isCodexModel, type CodexEffort, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 import { workLineReader } from "../one-list-inputs.js";
 import { promptOnlyRows, researchNumbers, type PromptInfo } from "../research-prompt-rows.js";
@@ -507,6 +508,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
       cur[k] = v;
     };
     try {
+      // Limits, times and models alone may come back from kesherd as a patch, already applied (K98).
+      if (!(await inboxSettingsFromKesherd(b, s))) {
       bool("enabled");
       bool("paused");
       bool("notWhileGame");
@@ -818,6 +821,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         if (r && (!isAbsolute(r) || !existsSync(join(r, ".git")))) throw new Error("That folder is not a git project.");
         if (r) cur.repo = r;
         else delete cur.repo;
+      }
       }
     } catch (e) {
       return reply.code(400).send({ error: (e as Error).message });

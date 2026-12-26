@@ -312,6 +312,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("PUT", "/api/model-team", &[]),
     ("GET", "/api/settings", &[]),
     ("PUT", "/api/settings", &[]),
+    // Its body's `repo` is never answered: a body that names it is left to the app (`port/task_inbox_run.rs`).
+    ("PUT", "/api/task-inbox/settings", &[]),
     ("GET", "/api/pins", &[]),
     ("PUT", "/api/pins", &[]),
     ("GET", "/api/shortcuts", &[]),

@@ -1356,6 +1356,33 @@ declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHER
   memory (the line order, asks, the board, pumps), so such a route stays in TypeScript until the runner does not hold
   its own copy. A second *app* on one file is not supported: a load takes `running` for a run a restart cut off.
 
+## Task inbox: run, stop, settings and events (26.12, K98, stage 5D)
+**Moved: part of the settings.** `PUT /api/task-inbox/settings` (`port/task_inbox_run.rs`,
+`kesherd-inbox-settings.ts`), for the fields that only set a limit, a time or a model: fetch, run and stall minutes, the
+request and GPU limits, hang minutes, the wait before a stale task moves, the local model's thinking and label, the
+minutes of "Stop what is stuck", and the daily caps, models, thinking, parallel count, hour bands and Claude Code limits
+of the executors' cards. kesherd only checks the request and answers it as a patch (D3); the app stays the only writer of
+`config.json` and then does what it did before (save, stop all when off, start, pumps, the state it answers). A patch may
+name only listed fields that the request itself named. Off unless `kesherd.enabled`; a body with anything else, or a
+value the app would refuse or rewrite, is handled whole by the app. Identity test:
+`packages/core/src/kesherd-inbox-settings.test.ts` (with `KESHERD_BIN`).
+
+**Stays in TypeScript, with the reason:**
+- **The other settings.** The switches that let tasks start (`enabled`, `paused`, `loop`, `feeder`, the executors'
+  `enabled`, `useFree`, `useRelay`, `takeHeavy`, hours), ask first (`askBeforeNext`, `claude.askRun`,
+  `pullUnstarted`), say what a run may touch (`allowedPaths`, `forbiddenPaths`, `commands`, `branch`, `repo`, which is
+  also checked on disk and only from this computer), say where work may go (`freeTrainingOk`, `failover`, `batchApi`),
+  or create work (`autoDesign`, `handoff`, `staleChain`, the lead's settings). Also the sections the app rebuilds through
+  its own cleaners (`codex`, `dispatch`, `autonomousHours`, `leadAlerts`, `leadMorning`), where a patch would not give
+  the same result.
+- **Run, stop, queue, ask and answers** (`/run`, `/stop`, `/queue`, `/unqueue`, `/ask`, `/run-answer`, `/answer`). The
+  run slot, the lines, the pending asks, the abort handles and the agents are `TaskInbox`'s memory. A second process
+  that decides or starts would be a second runner, and a check answered over HTTP before the claim would let two presses
+  pass. They move with the runner itself, not before.
+- **Events** (`/api/lead-chat/live`, the two chat streams). They forward what the app's memory and its small model
+  produce; kesherd has no source of its own for them.
+- **Dispatcher stats, log and measure.** The stats and log come from the app's run store; measuring starts the engine.
+
 ## What is left and what it needs
 Audit of 23.12 against the code: a row's mark now says it all. "(built)" and "(part built)" as below; **no mark: not
 built.** "Built" is mostly a library in `kesher-core` with its identity test, not yet used by the app. Open: 79
