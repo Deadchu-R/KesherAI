@@ -26,7 +26,7 @@ const MAX_SOURCE: u64 = 400_000;
 const MAX_FILES: usize = 2000;
 
 /// The `project` query: a full path to a folder that holds a `.uproject`.
-fn project(req: &Request<'_>) -> Option<(String, PathBuf)> {
+pub(super) fn project(req:&Request<'_>) -> Option<(String, PathBuf)> {
     let asked = req.query("project").ok()??;
     let dir = PathBuf::from(normal(&asked)?);
     if !dir.is_absolute() {

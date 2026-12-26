@@ -15,7 +15,7 @@ import { modelTurnFor } from "../conversations.js";
 import { blueprintToCode, codeText, type CodeNode } from "@kesher/shared";
 import { describeRun, judgeRun, runBlueprintTest } from "../blueprint-test.js";
 import { runUnityTest } from "../unity-test.js";
-import { describePlayTest, functionalTestStub, listPlans, loadPlan, parsePlan, runPlayTest, savePlan, stepLine, type PlayStepResult } from "../play-test.js";
+import { describePlayTest, functionalTestStub, loadPlan, parsePlan, runPlayTest, savePlan, stepLine, type PlayStepResult } from "../play-test.js";
 import { projectPath } from "../unity-tools.js";
 import { connectUnityAssistant } from "../unity-assistant.js";
 import { applyCodeAnswer, codeEditPrompt, parseCodeErrors, type CodeError } from "../code-errors.js";
@@ -35,6 +35,7 @@ import { readFile as readFileFs } from "node:fs/promises";
 import { unrealLogRoute } from "./unreal-log.js";
 import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
 import { findGameProjectsFor } from "../kesherd-projects.js";
+import { keptPlayTests } from "./unreal-play-tests.js";
 
 /** The plugin and package versions that edit variables. */
 const VARS_UNREAL = "0.1.9";
@@ -171,7 +172,7 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
     let stopRun: AbortController | undefined;
     app.get(`${base}/play-tests`, async (_req, reply) => {
       try {
-        return { tests: await listPlans(dir()), connected: unreal.connected, headless: unreal.canPlayHeadless };
+        return { tests: await keptPlayTests(dir(), (url) => askKesherdFor(url, s)), connected: unreal.connected, headless: unreal.canPlayHeadless };
       } catch (err) {
         return fail(reply, err);
       }

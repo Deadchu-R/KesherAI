@@ -59,7 +59,7 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 978 source files; folders: chat-checks/ (5), gate/ (9), routes/ (159), server/ (19), travel/ (27)
+- `src/`: 979 source files; folders: chat-checks/ (5), gate/ (9), routes/ (160), server/ (19), travel/ (27)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
 - name groups: kesherd* (35), unity* (21), chat* (20), model* (18), inbox* (17), disk* (16), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), comfy* (6), control* (6), cpu* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
@@ -217,6 +217,7 @@ The local KesherAI server: model registry, chat and image routes, downloads, plu
 - `unity-scene.ts`: A Unity scene without Unity (SceneStandIn board): its scenes listed, one read for the stand-in, and…
 - `unreal-level.ts`: An Unreal level without Unreal (SceneStandIn board): its levels, a level's actors and its meshes'…
 - `unreal-log.ts`: GET /api/unreal/log: the end of a project's Unreal Editor log…
+- `unreal-play-tests.ts`: A kept test as the page lists it.
 - `unreal-source.ts`: What the page edits: C++ and build files under Source/, settings under Config/.
 - `unreal.ts`: The plugin and package versions that edit variables.
 - `vision.ts`: What Settings shows about one vision model.
