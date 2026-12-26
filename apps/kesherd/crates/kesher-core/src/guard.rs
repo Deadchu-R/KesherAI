@@ -74,6 +74,12 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("POST", "/v1/turns", &[]),
     ("POST", "/v1/turns/next", &[]),
     ("POST", "/v1/turns/cancel", &[]),
+    // The hosted chats (`port/sessions.rs`): a chat id, never a path; the files are the app's own data folder's.
+    ("GET", "/v1/sessions", &[]),
+    ("POST", "/v1/sessions/:id", &[]),
+    ("POST", "/v1/sessions/:id/command", &[]),
+    ("POST", "/v1/sessions/:id/next", &[]),
+    ("DELETE", "/v1/sessions/:id", &[]),
     ("POST", "/v1/runs", &[Run]),
     ("POST", "/v1/runs/cancel", &[]),
     // The engine's programs: the paths are inside `args`, and `engine_proc` asks `readable` for each.

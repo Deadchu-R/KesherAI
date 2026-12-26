@@ -784,6 +784,104 @@ surrogate pair, and a cut through one. Test: `kesherd-run-changes.test.ts` (with
    watch, hub, guard, goals, helpers, background commands) reads a pushed copy.
 3. The switch. No per-request fallback (two writers), as in step 2. Checkpoint restore and 3.9 follow it.
 
+### 3.7.4 part 1: the `SessionHost` interface (26.12)
+`apps/kesherd/crates/kesher-core/src/session_host/`. **A library: no route is mounted and nothing calls it**, so the app
+works as before. The app's `ConversationManager` becomes its client in part 2; this section is the contract.
+
+**What the host owns** for an open chat: the chat file (`messages`, `events`, the other members; written through
+`ChatOwner`), the queue, the waiting approval cards and questions, and whether it is busy. While a chat is open in the
+host the app writes nothing of it (no `/store/chat` write, no `PATCH` of the file): two writers otherwise.
+**What stays the app's:** the model, the prompt, tools, permission rules, grants, hooks, helpers and `config.json`.
+
+**Calls** (the paths part 2 mounts, each with its `guard::RULES` line; the library methods have the same names):
+
+| Call | Path | Answer |
+|---|---|---|
+| `open(chat)` | `POST /v1/sessions/:id` | `{record, queue, busy}`; 404 no such chat; 503 the file cannot be kept byte for byte (the app keeps the chat) |
+| `command(chat, body)` | `POST /v1/sessions/:id/command` | `{status, body, items}`; 404 not open |
+| `next(chat, wait)` | `POST /v1/sessions/:id/next` | `{items}`; waits up to `wait` s (default 4, at most 10) while there is none |
+| `close(chat, discard)` | `DELETE /v1/sessions/:id` | writes what is left; `discard` (a deleted chat) writes nothing |
+| `ready()` | `GET /v1/sessions` | `{sessions: true}`; asked once, when the app starts |
+
+**On the wire.** The same headers as the other kesherd calls (the bearer token and `x-kesher-data`). `next` takes the
+body `{wait, after?}` (seconds; the highest `n` applied) and `close` the body `{discard}` (boolean). With `after`, `next`
+gives everything above it again, so a lost answer loses nothing. A command may carry `commandId`: one sent again with
+the same id is done once and answered the same (the last 32 are kept). `open` gives `record` (the chat object with its
+`messages` and `events`) and `queue` (the same shape as the `queue` item: `{list: [{id, text, steer, data}], paused}`).
+A command answers HTTP 200 with `{status, body, items}`, where `status` and `body` are the command's own result; HTTP 404
+means the chat is not open. A refused `turn` is `status` 409 inside that. `body.events` of `append` holds one stamped
+event for each one sent, in order (`persist: false`: `seq` 0, not stored), and none of them comes again as an `event`
+item. `body.messages` of `steer.take` holds what was taken. kesherd adds no event or message for `send` or a queued run:
+the app's run appends the user's event and message itself. A `run`'s `text` is `prepared` when `send` had it, else the
+typed text trimmed (for a queued one, the queued text as last edited); its `options` are the route's `{web, voice?,
+voiceCut?}` from the `send` body, plus the members of the command's `options`.
+
+**Items** (kesherd to app), one ordered stream, each handed out once, by a command's answer or by `next`. Each is
+`{"n": <number>, "<kind>": value}`; `n` counts from 1 for each open (it restarts after a `close`); apply in `n` order.
+
+| Kind | Value | The app |
+|---|---|---|
+| `run` | `{text, options}`, or `{again: true, ofUser}` | runs the model for it: sends `turn`, or runs its own loop and `append`s; ends with `done` |
+| `stop` | `{}` | aborts the run and its helpers, appends what that leaves, sends `done` |
+| `queue` | `{list: [{id, text, steer, data}], paused}` | shows it |
+| `answered` | `{requestId, decision, feedback?, edit?}` or `{questionId, text}` | resolves the card it waits on |
+| `event` | an event with `seq` and `at` | adds it to its copy. Only events kesherd added itself (`regenerated`; K39's, once mounted) |
+| `message` | an `AgentMessage` | the same, for messages the turn added |
+| `turnEvent` | a turn's `note` or `assistant` event, not kept | finishes it as `delegated-turn.ts` does, then `append`s it |
+| `ask`, `delta`, `reply`, `load`, `end` | as `/v1/turns/next` gives them | answers an `ask` with `reply` |
+| `touched` | `true` | the stuck-run guard's clock |
+| `saved` / `saveFailed` | `{updatedAt, copyError?}` / `{error}` | updates the summary / tells the user once; the host tries again every 5 s |
+
+**Commands** (app to kesherd), `{"cmd": name, …}`. The K38 ones carry the route's own `body` and answer with the route's
+status and body (`port/library_turns.rs`):
+
+| `cmd` | Members | Route or use |
+|---|---|---|
+| `send` | `body`, `prepared?` (the message as sent), `options?` (kept with it: `guest`, `bigFor`) | `POST /messages` |
+| `queue.resume`, `queue.clear` | | `POST /queue/resume`, `DELETE /queue` |
+| `queue.edit`, `queue.move` | `id`, `body` | `PATCH /queue/:qid`, `…/move` |
+| `queue.now`, `queue.remove` | `id` | `…/now`, `DELETE /queue/:qid` |
+| `stop` | `body` | `POST /stop` |
+| `regenerate`, `retry` | | the same routes (`retry` waits up to 15 s for `done`, so keep polling `next`) |
+| `approval` | `request`, `body`, `local`, `facts` | `POST /approvals/:requestId`; the answer's `keep` is what the app saves |
+| `approval.number` | `request`, `local`, `ttlMs`, `facts` | `GET /approvals/:requestId/match` |
+| `answer` | `question`, `body` | `POST /answers/:questionId` |
+
+`facts` is what only the app knows about an ask, told with the command so kesherd never asks back from inside one:
+`{numberMatch, highRisk, phoneBlocked}` (booleans), and for a body with `edit`, `edit: {ok: true}` or
+`{refused: "gone"|"invalid"|"blocked", error}` (the app's policy checked the edit first). `keep` is a list of
+`{grant: {choice, tool, command}}` and `{rule: {…}}`: kesherd never writes `config.json`.
+
+The app's own run uses these:
+
+| `cmd` | Members | Meaning |
+|---|---|---|
+| `begin` | `steerable?` (default true) | a run the app starts itself (goal, helper wake, resume) |
+| `append` | `events?: [{type, …, persist?}]`, `messages?: [AgentMessage]` | kesherd numbers and dates the events; answer `{events}` with `seq` and `at` |
+| `replace` | `messages` | the model's history after compaction |
+| `set` | `members: {title, modelId, mode, …}`, `nulls?: [name]` | changes members of the chat; `null` in `members` removes, `nulls` names members that are `null` in the chat (`projectId`). Not `id`, `messages`, `events`, `updatedAt` |
+| `steer.take` | | takes the queued steering messages: `{messages: [{id, text, data}]}` |
+| `turn` | `start` (the body of `POST /v1/turns`) | the loop runs in kesherd over this chat; 409: the app runs it itself |
+| `reply` | `answer` | answers the turn's open `ask` |
+| `done` | | the run ended; the next queued message starts |
+
+Approvals and questions need no command of their own: an appended `approval_request` or `question` makes the card wait,
+`approval_result` or `answer` closes it, and the user's answer comes back as `answered`. A tool step is the turn's
+`tools` ask, run by the app with its own rules (the app is the `ToolRunner` until stage 6b). A `step` ask is answered as
+today; its `messages` change nothing in the host (compaction is `replace`).
+
+**For part 2 to handle** (the host cannot see them):
+- A restarted app `close`s a chat before it opens it: kesherd may still hold the old run.
+- The app closes a chat before it writes its file itself (a sync folder import, the setting turned off), and `close`s
+  with `discard` before it deletes one.
+- Changes not yet written live in kesherd only (300 ms; longer while saves fail). The app's copy of the items is what it
+  has if kesherd dies, as `library/unsaved/` is today.
+- `open` closes the cards a restart left (`expired`), as building a session does.
+- A queued message goes when the chat stops being busy: at `done`, or when the last card closes with no run going.
+
+The host also implements `OpenChat` (`port/library_history_ops.rs`), so K39's rules run on a hosted chat; their commands
+come with their slices.
+
 **Decided by the owner (26.12):**
 - **3.5: a chat file added by hand to the library folder appears immediately.** No separate list of ids: once the app
   drops its memory, a chat file is the truth, so a file put there by the user or another program while the app runs is
@@ -795,6 +893,48 @@ surrogate pair, and a cut through one. Test: `kesherd-run-changes.test.ts` (with
 write lanes: during a delete that had not finished it copied the chat (or project) back, and a save at the same moment
 could be overwritten. Each import and export copy now waits its turn among that item's writes and reads the files again
 (`Library.importOne`); a Drive download of an item whose delete is on its way is dropped. Test: `kesherd-chats.test.ts`.
+
+### 3.7.4 part 2: the app as the host's client (26.12)
+**Behind `ConversationDeps.sessionHost`**, which only the switch (part 3) sets.
+`packages/core/src/`: `kesherd-session-host.ts` (the wire), `hosted-chat.ts` (the pushed copy), `hosted-link.ts` (one
+command lane and a `next` loop for each chat), `hosted-writer.ts` (the app's own run as `begin`, `append`, `replace`,
+`steer.take`, `done`), `hosted-chats.ts` (which chats are held). Tests: `hosted-chat.test.ts` and
+`hosted-manager.test.ts`, over the fake host in `hosted-test-kit.ts`.
+
+Before its first open of a chat the app sends `close`, so a restarted app does not meet the old run. A copy that misses
+an item number skips it and reads `open` again (items are handed out once).
+
+While a chat is held, `Library` reads it from the copy, turns a save into `set`, and writes no file of it.
+
+### 3.7.4 part 3: the switch (26.12)
+`kesherd.sessions` in `config.json`, **off by default**, and only with `kesherd.enabled`. `session-host-switch.ts` reads
+both when the app starts; if kesherd does not answer when the first chat opens, the app keeps the chats for the whole
+run. After that no failed request moves a chat: one kesherd does not answer for is an error to try again. A chat kesherd
+cannot keep byte for byte (503), or whose last change is not saved yet, stays the app's for the run.
+
+**One writer for each chat.**
+- kesherd: `/v1/sessions` writes through the same `ChatOwner` lanes as `/store/chat`, and only over a file whose
+  `updatedAt` is the one it last saw. A file another writer changed or deleted is never written: the host drops the chat,
+  and the app opens it again from the file and sends what was not there.
+- App: a chat is handed over between its writes (`Library.handOver`): earlier ones are on disk before the host reads the
+  file, later ones wait and go to the host.
+
+**What part 2 left.**
+- Resend: every command has a `commandId`; `next` is acknowledged by `after`.
+- A kesherd restart: the app opens the chat again and sends the lost events, messages, run and queue.
+- Cards reach readers from the app's session, at once. A message changed after it was sent is sent again (`replace`).
+- Drive and the history are told of the host's writes.
+- Before a sync folder import, held chats nobody watches are given back; a watched or busy one is left out of it.
+- kesherd turned off (`/api/kesherd`): every chat is given back before it stops.
+- `next` never holds a connection (kesherd takes 32 at once).
+
+**Kept in the app on purpose.** The approval, answer and number-match routes resolve in the app's session, which is what
+waits on the card; the host records the result. Sending `approval` to the host as well would make two places decide one
+card. Model turns (local and cloud) are the app's loop; `turn` is not used.
+
+**Limits.** While kesherd is down, a hosted chat cannot be opened or sent to; what was not written is put aside in
+`library/unsaved/` when the app closes. A kesherd restart drops a queue that was paused. Changing `kesherd.sessions`
+applies at the next start. Tried against a built kesherd on Linux only (`hosted-real.test.ts`, `KESHERD_BIN`).
 
 ### Step 4: the files of shared projects (26.12)
 Written order: side reports (K46, not covered here), shares, rooms, guests. These slices need no session and no model

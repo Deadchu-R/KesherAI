@@ -75,6 +75,9 @@ import { USAGE_NOTE } from "./provider-usage-tool.js";
 import { DISK_NOTE } from "./disk-tools.js";
 import { PAST_CHATS_NOTE } from "./past-chat-tools.js";
 import { ChatGoals } from "./chat-goals.js";
+import { HostedChats } from "./hosted-chats.js";
+import type { LiveView } from "./hosted-chat.js";
+import type { HostedActions } from "./hosted-writer.js";
 
 export { modelTurnFor, onModelSettings, onModelSpeed } from "./model-turn.js";
 export { ruleAllows } from "./approval-rules.js";
@@ -184,6 +187,11 @@ export class ConversationManager {
   /** Outside agents' session ids, saved with the chat. */
   private readonly agentSessions = new Map<string, string>();
   private readonly sessions = new Map<string, AgentSession>();
+  private hostedChats?: HostedChats;
+  /** The chats kesherd's SessionHost owns (none unless `deps.sessionHost` gives one): no file of theirs is written here. */
+  private get hosted(): HostedChats {
+    return (this.hostedChats ??= new HostedChats(() => this.deps.sessionHost?.(), this.deps.library));
+  }
   /** When each open session was last asked for or said something, and how many listeners the app itself put on it. */
   private readonly inUse = new WeakMap<AgentSession, { at: number; listeners: number }>();
   private releaseTimer?: ReturnType<typeof setInterval>;
@@ -1100,6 +1108,8 @@ export class ConversationManager {
       session?.setUnattended(false);
       return this.deps.library.saveConversation(base);
     }
+    // A held chat's events are the host's to change only by adding: given back first, so the log really goes.
+    if (patch.logDeletedAt !== undefined) await this.hosted.release(id);
     // Clear the live log too so a later session save cannot restore archived steps.
     if (patch.logDeletedAt !== undefined) base.events.length = 0;
     return this.deps.library.saveConversation({ ...base, run: { ...run, ...patch } });
@@ -1207,6 +1217,9 @@ export class ConversationManager {
     this.groupCache.set(id, conversation.group ?? []);
     const live = this.sessions.get(id);
     if (live) return { session: live, conversation };
+    // A chat the host takes is built from its record (the file may be behind it).
+    const held = await this.hosted.open(id);
+    if (held) Object.assign(conversation, held);
     this.goals.restore(conversation);
     const { tools, notes } = this.toolsFor(conversation.kind, conversation.id);
     const workspace = this.workspaceOf(conversation);
@@ -1363,6 +1376,7 @@ export class ConversationManager {
     // Guests' messages (shared-chat.ts) go marked as untrusted, with their speaker, into summaries and the reviewer's brief.
     session.untrustedUser = guestUntrusted;
     this.sessions.set(id, session);
+    if (this.hosted.has(id)) this.hosted.attach(id, session, this.hostedActions(id, session));
     if (this.deps.onEvent) {
       const title = () => this.deps.library.summary(id)?.title ?? conversation.title;
       const lastAnswer = () => [...session.events].reverse().find((e): e is Extract<AgentEvent, { type: "assistant" }> => e.type === "assistant")?.text;
@@ -1431,6 +1445,28 @@ export class ConversationManager {
     return { session, conversation };
   }
 
+  /** What the host asks of a hosted chat's session (a method of its own, as `releaseIdle`). */
+  private hostedActions(id: string, session: AgentSession): Omit<HostedActions, "saved" | "saveFailed"> {
+    return {
+      run: async (run) => {
+        // The app is closing: nothing new starts.
+        if (this.closing) return;
+        if (run.again) return this.answerAgain(id);
+        // A new worktree's setup finishes before the model starts working in it.
+        await this.setups.get(id)?.done;
+        await this.sendNow(id, run.text, (run.options ?? {}) as Parameters<ConversationManager["sendNow"]>[2]);
+      },
+      stop: () => {
+        session.stop();
+        this.helpers.runs.stopAll(id);
+      },
+      answered: (a) => {
+        if ("questionId" in a) session.answer(a.questionId, a.text);
+        else if (a.decision !== "expired") session.approve(a.requestId, a.decision, a.feedback);
+      },
+    };
+  }
+
   /** A method of its own: a timer's function made inside openNow would keep that first chat's variables for good. */
   private armRelease(): void {
     this.releaseTimer ??= setInterval(() => this.releaseIdle(), 5 * 60_000);
@@ -1449,20 +1485,41 @@ export class ConversationManager {
    * @param now - The clock (tests).
    * @returns The ids let go.
    */
-  releaseIdle(now = Date.now()): string[] {
+  releaseIdle(now = Date.now(), only?: ReadonlySet<string>): string[] {
     const gone: string[] = [];
     for (const [id, session] of this.sessions) {
+      if (only && !only.has(id)) continue;
       const use = this.inUse.get(session);
       if (!use || now - use.at < IDLE_SESSION_MS || !session.releasable || session.listenerCount("event") > use.listeners) continue;
       if (this.opening.has(id) || this.goals.has(id) || this.outside.has(id) || this.saveTimers.has(id) || this.saving.has(id)) continue;
       if (this.helpers.runs.list(id).some((r) => r.state !== "done" && r.state !== "failed" && r.state !== "stopped")) continue;
       if (this.deps.background?.list?.(id).some((c) => c.state === "running")) continue;
       this.sessions.delete(id);
+      void this.hosted.release(id).catch((e) => console.warn(`[session-host] ${id}: ${(e as Error).message}`));
       // Built again with the session's tools, which they hold.
       this.delegateOptions.delete(id);
       gone.push(id);
     }
     return gone;
+  }
+
+  /**
+   * Gives back the hosted chats nobody watches or uses, before the app copies chat files from the sync folder: a held
+   * chat is left out of an import.
+   */
+  async releaseHostedIdle(): Promise<void> {
+    const ids = this.releaseIdle(Infinity, new Set(this.hosted.ids()));
+    await Promise.all(ids.map((id) => this.hosted.release(id).catch((e: Error) => console.warn(`[session-host] ${id}: ${e.message}`))));
+  }
+
+  /**
+   * kesherd is being turned off: every hosted chat is given back before it stops, and the app writes them from here on.
+   * None is given to it again until the app starts anew.
+   */
+  async endHosting(): Promise<void> {
+    const ids = this.hosted.ids();
+    await this.hosted.end();
+    for (const id of ids) if (this.sessions.has(id)) this.scheduleSave(id);
   }
 
   /**
@@ -1619,6 +1676,17 @@ export class ConversationManager {
     // A new worktree's setup (npm install…) finishes before the model starts working in it.
     await this.setups.get(id)?.done;
     const { session } = opened;
+    if (this.hosted.has(id)) {
+      // The host holds the queue: it asks for the run, now or when it is free (`hostedActions`). A run the app started
+      // itself is told first, or the host would take the chat for free.
+      void this.hosted.flush(id);
+      const { web, voice, voiceCut, steer, ...options } = opts;
+      const body = { text, ...(web ? { web } : {}), ...(voice ? { voice } : {}), ...(voiceCut ? { voiceCut } : {}), ...(steer && session.canSteer && !opts.guest && opts.bigFor === undefined ? { steer } : {}) };
+      const answer = await this.hosted.command(id, { cmd: "send", body, options });
+      if (!answer || answer.status >= 400) throw new Error("kesherd did not take the message. Send it again in a moment.");
+      const { queued } = (answer.body ?? {}) as { queued?: number };
+      return queued ? { queued } : {};
+    }
     // Busy: the message waits in the queue and goes as soon as the agent is free, like in Claude.
     if (session.busy || session.queued.length) {
       // Steer mode (chat-queue.ts): it joins the running turn at its next step instead of waiting for the answer.
@@ -1674,7 +1742,8 @@ export class ConversationManager {
   /** Sends the next queued message, if the agent is free and the queue is not paused. */
   private async drain(id: string): Promise<void> {
     const session = this.sessions.get(id);
-    if (!session || session.queuePaused || !session.queued.length) return;
+    // A hosted chat's queue is the host's: it asks for the next run itself.
+    if (!session || this.hosted.has(id) || session.queuePaused || !session.queued.length) return;
     if (session.busy) {
       setTimeout(() => void this.drain(id), 250);
       return;
@@ -1695,6 +1764,7 @@ export class ConversationManager {
    * @param id - Conversation.
    */
   async resumeQueue(id: string): Promise<void> {
+    if (this.hosted.has(id)) return void (await this.hosted.command(id, { cmd: "queue.resume" }));
     const session = this.sessions.get(id);
     if (!session) return;
     session.queuePaused = false;
@@ -1711,6 +1781,7 @@ export class ConversationManager {
    * @returns Whether it was changed.
    */
   editQueued(id: string, queuedId: string, text: string): boolean {
+    if (this.hosted.has(id)) return this.queueCommand(id, queuedId, { cmd: "queue.edit", body: { text } });
     const session = this.sessions.get(id);
     const next = session ? editQueued(session.queued, queuedId, text) : undefined;
     if (!session || !next) return false;
@@ -1728,6 +1799,7 @@ export class ConversationManager {
    * @returns Whether it was there.
    */
   async sendQueuedNow(id: string, queuedId: string): Promise<boolean> {
+    if (this.hosted.has(id)) return this.queueCommand(id, queuedId, { cmd: "queue.now" });
     const session = this.sessions.get(id);
     const next = session ? sendNowQueued(session.queued, queuedId) : undefined;
     if (!session || !next) return false;
@@ -1751,11 +1823,19 @@ export class ConversationManager {
    * @returns Whether it moved.
    */
   moveQueued(id: string, queuedId: string, to: number): boolean {
+    if (this.hosted.has(id)) return this.queueCommand(id, queuedId, { cmd: "queue.move", body: { to } });
     const session = this.sessions.get(id);
     const next = session ? moveQueued(session.queued, queuedId, to) : undefined;
     if (!session || !next) return false;
     session.queued = next;
     session.queueChanged();
+    return true;
+  }
+
+  /** A queue command of a hosted chat, sent when the pushed queue has the message. */
+  private queueCommand(id: string, queuedId: string, command: { cmd: string; body?: Record<string, unknown> }): boolean {
+    if (!this.hosted.queue(id).some((q) => q.id === queuedId)) return false;
+    void this.hosted.command(id, { ...command, id: queuedId });
     return true;
   }
 
@@ -1766,6 +1846,11 @@ export class ConversationManager {
    * @returns How many messages were removed.
    */
   clearQueue(id: string): number {
+    if (this.hosted.has(id)) {
+      const n = this.hosted.queue(id).length;
+      if (n) void this.hosted.command(id, { cmd: "queue.clear" });
+      return n;
+    }
     const session = this.sessions.get(id);
     if (!session?.queued.length) return 0;
     const n = session.queued.length;
@@ -1783,6 +1868,7 @@ export class ConversationManager {
    * @returns Whether it was there.
    */
   unqueue(id: string, queuedId: string): boolean {
+    if (this.hosted.has(id)) return this.queueCommand(id, queuedId, { cmd: "queue.remove" });
     const session = this.sessions.get(id);
     if (!session) return false;
     const before = session.queued.length;
@@ -2474,6 +2560,18 @@ export class ConversationManager {
    * @param id - Conversation.
    */
   async regenerate(id: string): Promise<void> {
+    if ((await this.open(id)) && this.hosted.has(id)) return this.hostedRoute(id, "regenerate");
+    await this.answerAgain(id);
+  }
+
+  /** A route of a hosted chat that ends in a `run` item. */
+  private async hostedRoute(id: string, cmd: "regenerate" | "retry"): Promise<void> {
+    const answer = await this.hosted.command(id, { cmd });
+    if (!answer || answer.status >= 400) throw new Error((answer?.body as { error?: string } | undefined)?.error ?? "kesherd did not answer. Try again in a moment.");
+  }
+
+  /** Writes the last answer again in this chat's session. */
+  private async answerAgain(id: string): Promise<void> {
     const opened = await this.open(id);
     if (!opened) throw new Error("Conversation not found");
     const { session, conversation } = opened;
@@ -2515,6 +2613,7 @@ export class ConversationManager {
   async retry(id: string): Promise<void> {
     const opened = await this.open(id);
     if (!opened) throw new Error("Conversation not found");
+    if (this.hosted.has(id)) return this.hostedRoute(id, "retry");
     if (opened.session.busy) {
       this.stop(id);
       const until = Date.now() + 15_000;
@@ -2562,6 +2661,13 @@ export class ConversationManager {
   stop(id: string, after?: StopAfter): void {
     const s = this.sessions.get(id);
     if (!s) return;
+    if (this.hosted.has(id)) {
+      void this.hosted.command(id, { cmd: "stop", body: after ? { after } : {} }).then((answer) => {
+        // The host's `stop` item stops the run; with no answer it is stopped here all the same.
+        if (!answer) this.hostedActions(id, s).stop();
+      });
+      return;
+    }
     if (after === "clear") this.clearQueue(id);
     const goOn = after === "next" && s.queued.length > 0;
     if (goOn) {
@@ -2622,6 +2728,7 @@ export class ConversationManager {
     const c = this.deps.library.summary(id);
     this.sessions.get(id)?.stop();
     this.sessions.delete(id);
+    await this.hosted.release(id, true);
     this.goals.delete(id);
     this.touchedAt.delete(id);
     this.helpers.runs.stopAll(id);
@@ -2689,6 +2796,8 @@ export class ConversationManager {
    * @param id - Conversation id.
    */
   private async writeSession(id: string): Promise<void> {
+    // A hosted chat's events and messages go as they are added; this sends the rest (its model, mode, goal) as a `set`.
+    if (this.hosted.has(id)) await this.hosted.flush(id);
     const chat = this.liveChat(id);
     if (chat) await this.deps.library.saveConversation(chat);
   }
@@ -2709,6 +2818,18 @@ export class ConversationManager {
   }
 
   /**
+   * An open chat as its readers see it. A hosted chat's session has everything its pushed copy has, and has it first: a
+   * card reaches the readers (and the phone's notice) at once, not when the host has confirmed it.
+   */
+  private live(id: string): LiveView | undefined {
+    return this.sessions.get(id) ?? this.hosted.view(id);
+  }
+
+  private *liveViews(): Iterable<[string, LiveView]> {
+    for (const [id, session] of this.sessions) yield [id, session];
+  }
+
+  /**
    * Everything waiting for the user's approval, in every open conversation
    * (the phone's "watch and approve" view).
    *
@@ -2717,7 +2838,7 @@ export class ConversationManager {
   pendingApprovals(): Array<{ conversationId: string; title: string; requestId: string; tool: string; preview: string; reason: string; purpose?: string; helper?: string; why?: string[]; editField?: string; at: string }> {
     const out: Array<{ conversationId: string; title: string; requestId: string; tool: string; preview: string; reason: string; purpose?: string; helper?: string; why?: string[]; editField?: string; at: string }> = [];
     const titles = new Map(this.deps.library.listConversations().map((c) => [c.id, c.title]));
-    for (const [id, s] of this.sessions) {
+    for (const [id, s] of this.liveViews()) {
       const pending = new Set(s.info().pendingApprovals);
       if (!pending.size) continue;
       for (const e of s.events) {
@@ -2736,7 +2857,7 @@ export class ConversationManager {
   pendingQuestions(): WaitingCard[] {
     const titles = new Map(this.deps.library.listConversations().map((c) => [c.id, c.title]));
     const out: Array<WaitingCard & { at: string }> = [];
-    for (const [id, s] of this.sessions) {
+    for (const [id, s] of this.liveViews()) {
       const pending = new Set(s.info().pendingQuestions);
       if (!pending.size) continue;
       for (const e of s.events) {
@@ -2757,7 +2878,7 @@ export class ConversationManager {
   pendingControl(): Array<{ conversationId: string; title: string; ev: Extract<AgentEvent, { type: "approval_request" }> }> {
     const out: Array<{ conversationId: string; title: string; ev: Extract<AgentEvent, { type: "approval_request" }> }> = [];
     const titles = new Map(this.deps.library.listConversations().map((c) => [c.id, c.title]));
-    for (const [id, s] of this.sessions) {
+    for (const [id, s] of this.liveViews()) {
       const pending = new Set(s.info().pendingApprovals);
       if (!pending.size) continue;
       for (const e of s.events) if (e.type === "approval_request" && e.control && pending.has(e.requestId)) out.push({ conversationId: id, title: titles.get(id) ?? "", ev: e });
@@ -2773,7 +2894,7 @@ export class ConversationManager {
   /** @returns Which conversations are working or waiting. */
   activity(): Record<string, "running" | "waiting"> {
     const out: Record<string, "running" | "waiting"> = {};
-    for (const [id, s] of this.sessions) {
+    for (const [id, s] of this.liveViews()) {
       const st = s.info().status;
       if (st === "running" || st === "waiting") out[id] = st;
     }
@@ -2788,7 +2909,7 @@ export class ConversationManager {
    */
   activitySince(): Record<string, { status: "running" | "waiting"; since: number; model?: string }> {
     const out: Record<string, { status: "running" | "waiting"; since: number; model?: string }> = {};
-    for (const [id, s] of this.sessions) {
+    for (const [id, s] of this.liveViews()) {
       const i = s.info();
       if (i.status === "running" || i.status === "waiting") out[id] = { status: i.status, since: i.statusSince ?? Date.now(), ...(i.modelId ? { model: i.modelId } : {}) };
     }
@@ -2804,7 +2925,7 @@ export class ConversationManager {
    * @returns The live events (do not change them), or undefined when the chat is not open.
    */
   liveEvents(id: string): readonly AgentEvent[] | undefined {
-    return this.opening.has(id) ? undefined : this.sessions.get(id)?.events;
+    return this.opening.has(id) ? undefined : this.live(id)?.events;
   }
 
   /**
@@ -2814,7 +2935,7 @@ export class ConversationManager {
    * @returns true while its session is busy.
    */
   isBusy(id: string): boolean {
-    return this.sessions.get(id)?.busy === true;
+    return this.live(id)?.busy === true;
   }
 
   /**
@@ -2825,7 +2946,7 @@ export class ConversationManager {
    * @returns The tool's name, or undefined when the model is writing (or the chat is not open).
    */
   runningTool(id: string): string | undefined {
-    const events = this.sessions.get(id)?.events ?? [];
+    const events = this.live(id)?.events ?? [];
     const done = new Set<string>();
     for (let i = events.length - 1; i >= 0 && i >= events.length - 400; i--) {
       const e = events[i]!;
@@ -2980,6 +3101,8 @@ export class ConversationManager {
         break;
       }
     }
+    // The host writes what it holds and drops it. One that does not confirm it is put aside.
+    await Promise.all(this.hosted.ids().map((id) => this.hosted.release(id).catch((e) => console.warn(`[session-host] ${id}: ${(e as Error).message}`))));
     // Outside agents' CLIs (Antigravity) end with KesherAI; their session ids are saved above.
     for (const a of this.outside.values()) a.close();
     this.outside.clear();

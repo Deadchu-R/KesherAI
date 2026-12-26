@@ -91,12 +91,13 @@ export async function archiveOldRuns(library: Pick<Library, "listConversations">
  * @param now - The time (ms).
  * @returns The ids of the runs whose log was deleted.
  */
-export async function deleteArchivedRunLogs(library: Pick<Library, "listConversations" | "getConversation" | "saveConversation">, now = Date.now()): Promise<string[]> {
+export async function deleteArchivedRunLogs(library: Pick<Library, "listConversations" | "getConversation" | "saveConversation"> & Partial<Pick<Library, "isHeld">>, now = Date.now()): Promise<string[]> {
   const limit = now - RUN_LOG_DAYS * 86_400_000;
   const ids: string[] = [];
   for (const s of library.listConversations()) {
     const r = s.run;
-    if (!r?.archivedAt || r.logDeletedAt || r.archivedAt > limit) continue;
+    // A chat kesherd holds (it is open) keeps its log until a later round.
+    if (!r?.archivedAt || r.logDeletedAt || r.archivedAt > limit || library.isHeld?.(s.id)) continue;
     const c = await library.getConversation(s.id);
     if (!c?.run) continue;
     await library.saveConversation({ ...c, events: [], run: { ...c.run, logDeletedAt: now } });

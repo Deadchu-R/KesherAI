@@ -128,6 +128,12 @@ impl<C: Clock> ChatOwner<C> {
     }
 }
 
+/// The top-level `updatedAt` of chat `id`'s text, as [`ChatOwner`] would find it.
+pub(crate) fn updated_at_in<'a>(text: &'a str, id: &str) -> Option<&'a str> {
+    let at = updated_at_of(text, id)?;
+    text.get(at.start + 1..at.end - 1)
+}
+
 /// Where the value of the top-level `updatedAt` is (quotes included), when `text` is one whole JSON object, as
 /// `JSON.stringify` writes it, whose `id` is `id`. A scan, not a parse: no limit on depth, no character changed.
 fn updated_at_of(text: &str, id: &str) -> Option<Range<usize>> {

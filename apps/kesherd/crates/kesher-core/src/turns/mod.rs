@@ -182,6 +182,17 @@ impl Turn {
         (items, inner.ended)
     }
 
+    /// Answers the open question without taking items, for a reader that waits on [`next`](Self::next) elsewhere.
+    pub fn answer(&self, answer: Value) {
+        *lock(&self.seen) = Instant::now();
+        let mut inner = lock(&self.inner);
+        if inner.asking {
+            inner.asking = false;
+            inner.answer = Some(answer);
+            self.changed.notify_all();
+        }
+    }
+
     /// Stops it: the model call ends at its next piece, and an open question is given up.
     pub fn cancel(&self) {
         self.stop.store(true, Ordering::Relaxed);

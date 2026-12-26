@@ -1388,6 +1388,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     if (b.syncFolder !== undefined) {
       if (b.syncFolder) {
         s.config.syncFolder = b.syncFolder;
+        await s.conversations.releaseHostedIdle();
         await s.library.importFromSync();
         await s.library.load();
         synced = await s.library.exportToSync();
