@@ -847,10 +847,8 @@ command lane and a `next` loop for each chat), `hosted-writer.ts` (the app's own
 `steer.take`, `done`), `hosted-chats.ts` (which chats are held). Tests: `hosted-chat.test.ts` and
 `hosted-manager.test.ts`, over the fake host in `hosted-test-kit.ts`.
 
-The wire where part 1 does not say: `DELETE` sends `{discard}`, `next` sends `{wait}`; a 404 to a command means not open
-(the app opens and sends once more); `append`'s `body.events` are the whole stamped events, in order; `steer.take`
-answers `body.messages`. `open` of an open chat keeps counting `n`, so a copy that misses a number skips it and reads
-`open` again. `run.options` is the route's `{web, voice?, voiceCut?}` with the send's `options`.
+Before its first open of a chat the app sends `close`, so a restarted app does not meet the old run. A copy that misses
+an item number skips it and reads `open` again (items are handed out once).
 
 While a chat is held, `Library` reads it from the copy, turns a save into `set`, and writes no file of it.
 

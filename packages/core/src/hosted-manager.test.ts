@@ -78,6 +78,7 @@ test("a hosted chat: the turn goes to the host, and the app writes no file of it
     await conversations.send(id, "zulu");
     await until(() => host.commands(id).filter((c) => c === "done").length === 2);
 
+    assert.deepEqual(host.calls.slice(0, 2).map((c) => c.method), ["DELETE", "POST"], "closed before it is opened");
     const hosted = host.chat(id).record;
     assert.deepEqual(hosted.events.filter((e) => e.type === "assistant").map((e) => e.text), ["answer kilo", "answer zulu"]);
     assert.equal(hosted.messages.filter((m) => m.role === "user").length, 2);

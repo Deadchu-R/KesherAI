@@ -69,6 +69,8 @@ export class HostedChats {
     const client = this.host?.();
     if (!client) return undefined;
     if (!this.chats.has(id)) {
+      // A restarted app closes first: kesherd may still hold the run of the app before it.
+      await client.close(id);
       const opened = await client.open(id);
       if (typeof opened !== "object") return undefined;
       const link = new HostedLink(id, new HostedChat(opened), client, this.times);
