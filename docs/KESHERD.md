@@ -1888,9 +1888,7 @@ With `kesherd.enabled` on, the delete and the move of model files run in kesherd
 `models-delete` and `models-move`), after the app's own checks and the user's confirmation. kesherd takes only a model
 file inside the app's models folder, or one of the folders `config.json` lists; it never writes over a different file
 (the app's move did on one drive) and leaves a key or password file where it is. Refused: the app does it as before.
-Once a move started it is not run again by the app. `GET /api/models/folders` is moved too (`port/models.rs`: the
-download folder, its default and the extra folders, read from `config.json`; another shape declines). The list
-(`/api/models`, `/local`, `/jobs`) and the folder changes stay in TypeScript (live registry state).
+Once a move started it is not run again by the app. The list and the other folders' routes stay in TypeScript.
 
 ## K74, K43, K69, K100: what is left was looked at, not moved (24.12)
 The category 16 rows that wait for neither TLS nor more of D5 than downloads. Nothing was built.
