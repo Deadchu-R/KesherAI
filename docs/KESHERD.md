@@ -593,7 +593,7 @@ HTTP requests and the files they changed (`tools/identity/fixtures/library-crud-
   `library_readers_tests.rs` replays `fixtures/chat-readers.jsonl` (`tools/identity/fixtures/chat-readers.ts`).
 - Still TypeScript: zip files (the crate's zip reader works in memory, an export is several GB), `commit` (the owner's),
   and, per file, what JavaScript reads another way (an unusual date, half an emoji, very deep JSON).
-**K38 as a library (25.12; no route registered, so the app answers all of them):** `port/library_turns.rs` has the queue,
+**K38 as a library (25.12; no route registered; the side chat's prompt is used since 26.12, "Model routes"):** `port/library_turns.rs` has the queue,
 message, side chat, approval, number-match, answer, regenerate, retry and stop rules over `LiveChat` and `Gate`, and it
 writes no file. Identity: it replays `fixtures/chat-turns.jsonl`, which `tools/identity/fixtures/chat-turns.ts` records from
 the app with a scripted model. **The owner still has to:** implement the two traits (session, queue drain, guest tools and
@@ -692,7 +692,7 @@ app answers when kesherd does not, and a slice never adds a second writer of a c
 | 3.5 | Delete and PATCH of a chat with no session as kesherd commands; the app's memory takes the answer | built: delete since step 2; PATCH (`/store/chat-patch/:id`) and hand-added files 26.12 (below) |
 | 3.6 | Create, import and branch written by kesherd | since step 2 (they save through `Library`); the record is built in the app until 3.7 |
 | 3.7 | Sessions: open, resume, activity, delete and PATCH of an open chat; runs, checkpoints, worktrees | open (below); their file writes and deletes are kesherd's since step 2 |
-| 3.8 | Goal, run diff and undo, checkpoint restore | goal: saved in the chat 26.12; the rest waits for 3.7 |
+| 3.8 | Goal, run diff and undo, checkpoint restore | goal, run diff and run undo built 26.12; checkpoint restore stays the app's (below) |
 | 3.9 | The app drops its summaries (`Library.summary` is synchronous and widely used: it needs a pushed copy) | open (below) |
 
 How 3.2 and 3.3 keep chats safe:
@@ -748,7 +748,7 @@ interface moves: then each kind of file has one writer, and no live state is cop
 | 3.7.1 | Run diff: `GET /api/conversations/:id/runs/:run/diff` | read only; from the run's record on disk, the same one the session reads | built (below) |
 | 3.7.2 | The run records, `undo/<chat>/<run>.json` (`UndoStore`) | kesherd writes them for the whole app, or the app does; never both after a write of unknown outcome | built (26.12) |
 | 3.7.3 | A run's undo, whole, one file or one change (3.8's run undo) | kesherd puts the files back and rewrites the record (needs 3.7.2); the session still adds the event and the note to the chat | built (26.12) |
-| 3.7.4 | The session itself: queue, approvals, answers, turns, open and resume, checkpoints, `Undo` of the last write; K38 and K39's routes | one switch for all of it, chosen at start (below) | not built |
+| 3.7.4 | The session itself: queue, approvals, answers, turns, open and resume, checkpoints, `Undo` of the last write; K38 and K39's routes | one switch for all of it, chosen at start (below) | the chat file, queue and cards built behind `kesherd.sessions`; the session stays the app's |
 
 **3.7.1, built (26.12).** `port/run_changes.rs` reads `undo/<chat>/<run>.json` through `store/undo_files.rs` (read
 only) and the files as they are now; the app asks with the chat's folder and does not open the chat for it. Left to the
@@ -935,6 +935,28 @@ card. Model turns (local and cloud) are the app's loop; `turn` is not used.
 **Limits.** While kesherd is down, a hosted chat cannot be opened or sent to; what was not written is put aside in
 `library/unsaved/` when the app closes. A kesherd restart drops a queue that was paused. Changing `kesherd.sessions`
 applies at the next start. Tried against a built kesherd on Linux only (`hosted-real.test.ts`, `KESHERD_BIN`).
+
+### 3.7.4: K39 on a hosted chat, checkpoint restore and 3.9 (looked at 26.12)
+With `kesherd.sessions` on, the app's session still holds the undo log, the model, the prompt, the grants and the goal's
+check, and every K39 route runs in the app. What each one adds to the chat reaches the file through the host (`append`,
+`set`), so kesherd stays its one writer. Test: `hosted-real.test.ts` (with `KESHERD_BIN`: run diff and undo, last-write
+undo, checkpoint restore, compact, context, access, branch and goal, with the switch off and on). No host command was
+added for them: each would need the app's live state sent along, or a second holder of it.
+
+| K39 route | Why the app runs it |
+|---|---|
+| `undo` (last write) | the log of writes is only in the session's memory |
+| `runs/:run/diff`, `…/undo` | already kesherd's files (3.7.1, 3.7.3); the session adds the event and the note |
+| `checkpoints/:cp/restore` | both checkpoint stores are written by the app before turns and engine writes, and a restore writes them too (it saves the present state first): in kesherd it would be a second writer. It can move only with the whole store (`checkpoints.ts`, `game-checkpoints.ts`), as the run records did in 3.7.2 |
+| `compact`, `context` | the model, the prompt, the tools and the window are the app's |
+| `goal` | saved in the chat already; the check after each stop is a model turn of the app, so a host copy would be a second holder |
+| `access` | the grants are part of the session's permissions |
+| `branch` | a new chat, saved through `Library` (which kesherd writes since step 2); made by the host, `Library` would not know of it |
+
+**3.9 is not safe yet, so the app keeps its summaries.** `Library.summary` and `listConversations` answer at once in
+about 140 places, and the app's memory is still the answer while kesherd is off, does not answer, or a change waits in
+`library/unsaved/`. A pushed copy would be the same memory under another name, with a new way to be behind. It can go when
+kesherd is always on and owns the sessions.
 
 ### Step 4: the files of shared projects (26.12)
 Written order: side reports (K46, not covered here), shares, rooms, guests. These slices need no session and no model
@@ -2044,7 +2066,10 @@ run in kesherd (`turns/`, `agent/run.rs`), behind `kesherd.enabled` (off by defa
 
 With `kesherd.enabled` on, these routes have their model call made by kesherd (`turns/single.rs`), over the same
 connections and with the same checks before a cloud call as a chat turn: `POST /api/code/complete`,
-`/api/code/next-edit`, `/api/span-edit`, `/v1/messages`, and `/v1/chat/completions` when it has tools.
+`/api/code/next-edit`, `/api/span-edit`, `/v1/messages`, and `/v1/chat/completions` when it has tools. So is a chat's
+side question (K38, `POST /api/conversations/:id/side`, start `single: "side"`, built 26.12): kesherd builds the prompt
+(`side_messages`), the app keeps the thread, in its memory as before, and sends the chat's newest messages with the
+question, so a hosted chat's unwritten ones are seen. A chat with a guest's message in that part is asked by the app.
 
 - **kesherd** builds the prompt or messages, asks the model and shapes the answer (`port/generate.rs`,
   `port/compat_api.rs`). A start with `single` runs no agent loop and no tool.
