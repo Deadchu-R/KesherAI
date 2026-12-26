@@ -146,7 +146,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     if (limit !== undefined && (typeof rawLimit !== "string" || !/^\d+$/.test(rawLimit) || limit < 1 || limit > 500)) {
       return reply.code(400).send({ error: "limit must be a whole number from 1 to 500." });
     }
-    const all = s.library.listConversations(q === undefined ? undefined : q === "none" ? null : q);
+    const all = await s.library.conversationList(q === undefined ? undefined : q === "none" ? null : q);
     const listed = onlyRuns ? all.filter((c) => c.run && !c.archived) : req.query.runs === "1" ? all : all.filter((c) => !c.run);
     const matching = req.query.test === "1" ? listed.filter((c) => c.test === true) : listed;
     return limit === undefined ? matching : matching.slice(0, limit);

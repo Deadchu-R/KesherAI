@@ -136,6 +136,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/canvases/:id", &[]),
     // The chats' writes: an id, and the app's own data folder.
     ("GET", "/store/chat", &[]),
+    // A token the app made up; the chats are the app's own data folder's.
+    ("GET", "/store/chat-summaries/:token", &[]),
     ("POST", "/store/chat/:id", &[]),
     ("PUT", "/store/chat/:id", &[]),
     ("DELETE", "/store/chat/:id", &[]),

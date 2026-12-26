@@ -1,19 +1,24 @@
 //! The chats' writes, `/store/chat/:id`, over [`ChatOwner`] (packages/core/src/kesherd-chats.ts). The body of a write is
 //! the chat's JSON text. The files are `<data>/library/conversations`; the sync folder is the one in the app's
 //! `config.json`, never one a request names. Every answer but 200 and 409 means nothing was written.
+//! `GET /store/chat-summaries/:token` is the chat list held in memory ([`SummaryIndex`]); the app sends another token
+//! once it wrote chat files itself.
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::api::{Host, Json, Request, Response};
 use crate::store::chats::FileChatStore;
 use crate::store::owner::{ChatOwner, Order, Saved, SystemClock};
+use crate::store::summaries::{Indexed, SummaryIndex};
 
 use super::{header_text, Route};
 
 pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/store/chat", handle: here },
+    Route { method: "GET", pattern: "/store/chat-summaries/:token", handle: summaries },
     Route { method: "POST", pattern: "/store/chat/:id", handle: save },
     Route { method: "PUT", pattern: "/store/chat/:id", handle: put },
     Route { method: "DELETE", pattern: "/store/chat/:id", handle: delete },
@@ -27,9 +32,16 @@ fn owner() -> &'static ChatOwner<SystemClock> {
     OWNER.get_or_init(|| ChatOwner::new(SystemClock))
 }
 
+/// The summaries of one data folder's chats.
+fn index(data: &Path) -> Option<Arc<SummaryIndex>> {
+    static INDEXES: OnceLock<Mutex<HashMap<PathBuf, Arc<SummaryIndex>>>> = OnceLock::new();
+    Some(Arc::clone(INDEXES.get_or_init(Mutex::default).lock().ok()?.entry(data.to_path_buf()).or_default()))
+}
+
 /// The app's data folder, its chats, and the sync folder with its copy of them.
 struct Stores {
     files: FileChatStore,
+    index: Arc<SummaryIndex>,
     sync: Option<(String, FileChatStore)>,
 }
 
@@ -40,7 +52,7 @@ fn stores(host: &dyn Host) -> Option<Stores> {
         let store = FileChatStore::new(&PathBuf::from(&folder).join("KesherAI"));
         (folder, store)
     });
-    Some(Stores { files: FileChatStore::new(&data.join("library")), sync })
+    Some(Stores { files: FileChatStore::new(&data.join("library")), index: index(data)?, sync })
 }
 
 fn sync_folder(data: &Path) -> Option<Option<String>> {
@@ -63,6 +75,17 @@ fn here(_: &Request<'_>, host: &dyn Host) -> Response {
     }
 }
 
+fn summaries(request: &Request<'_>, host: &dyn Host) -> Response {
+    let (Some(data), Some(token)) = (host.data_dir().filter(|d| d.is_dir()), request.param("token")) else {
+        return Response::declined();
+    };
+    let folder = data.join("library").join("conversations");
+    match index(data).and_then(|index| index.list(token, &folder)) {
+        Some(body) => Response { status: 200, body, file: None, bytes: None },
+        None => Response::declined(),
+    }
+}
+
 fn save(request: &Request<'_>, host: &dyn Host) -> Response {
     write(request, host, true)
 }
@@ -78,7 +101,8 @@ fn write(request: &Request<'_>, host: &dyn Host, stamp: bool) -> Response {
         return Response::declined();
     };
     let sync = stores.sync.as_ref().filter(|_| stamp);
-    match owner().save(&stores.files, sync.map(|(_, store)| store as _), id, order, text, stamp) {
+    let files = Indexed { files: &stores.files, index: &stores.index };
+    match owner().save(&files, sync.map(|(_, store)| store as _), id, order, text, stamp) {
         Ok(Saved::Done { updated_at, copy_error }) => Response::ok(&Json::Obj(vec![
             ("updatedAt".into(), updated_at.map_or(Json::Null, |t| Json::text(&t))),
             ("sync".into(), sync.map_or(Json::Null, |(folder, _)| Json::text(folder))),
@@ -93,7 +117,8 @@ fn delete(request: &Request<'_>, host: &dyn Host) -> Response {
     let writer = header_text(request.head, "x-kesher-writer").unwrap_or_default();
     let (Some(stores), Some((id, order))) = (stores(host), command(request, &writer)) else { return Response::declined() };
     let sync = stores.sync.as_ref();
-    match owner().delete(&stores.files, sync.map(|(_, store)| store as _), id, order) {
+    let files = Indexed { files: &stores.files, index: &stores.index };
+    match owner().delete(&files, sync.map(|(_, store)| store as _), id, order) {
         Ok(true) => Response::ok(&Json::Obj(vec![("sync".into(), sync.map_or(Json::Null, |(folder, _)| Json::text(folder)))])),
         Ok(false) => crate::api::Response { status: 409, ..Response::declined() },
         Err(_) => Response::declined(),
