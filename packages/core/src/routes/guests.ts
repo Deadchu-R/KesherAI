@@ -1,5 +1,6 @@
 import { realpath } from "node:fs/promises";
 import { join, posix, relative, resolve, sep } from "node:path";
+import { finished } from "node:stream";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { KesherServices } from "../services.js";
 import { GUEST_ERROR, GuestInvites, GuestQuota, GuestRate, GuestWatch, googlePoll, googleStart, guestName, guestOf, guestRealPrivate, oneAtATime, publicError, reservedGuestName, guestScope, type GuestAlert, type GuestRole } from "../guests.js";
@@ -8,8 +9,9 @@ import { pairedDeviceIdOf } from "../request-origin.js";
 import { cleanForShare } from "../shares.js";
 import { SceneHolder } from "../scene-holder.js";
 import { BeatLimit, roomKey } from "../scene-rooms.js";
+import { DownloadSlots } from "../download-slots.js";
 import { guestEngineProjects, guestPathPrivate, guestProjectFolder, type GuestEngine } from "../guest-scenes.js";
-import { kesherdStoreSource } from "../kesherd-port.js";
+import { askKesherdFor, kesherdOr, kesherdSender, kesherdStoreSource, sendFromKesherd } from "../kesherd-port.js";
 import { collabLockRoutes } from "./collab-locks.js";
 import { sceneKeyOf, splitByLocks } from "../collab-locks.js";
 import { godotAssetOf, godotSceneOf, godotScenes } from "./godot-scene.js";
@@ -313,11 +315,41 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     const status = (e as { statusCode?: number }).statusCode;
     return reply.code(status ?? 500).send({ error: status ? publicError((e as Error).message) : GUEST_ERROR });
   };
+  /** Each value is read once: one given twice is refused. */
+  const once = (...values: unknown[]) => {
+    if (values.some(Array.isArray)) throw Object.assign(new Error("Say each thing once."), { statusCode: 400 });
+  };
+  const sendKesherd = kesherdSender(s);
+  /** Files passed on from kesherd at once, leaving it room for the rest of the app; the app reads the others itself. */
+  const passing = new DownloadSlots(4, 8);
+  /** {@link sendKesherd} in one of those, held until the answer has gone out; false when the route must answer itself. */
+  const passKesherd = async (who: string, url: string, reply: FastifyReply): Promise<boolean> => {
+    const done = passing.take(who);
+    if (!done) return false;
+    let sent = false;
+    try {
+      sent = await sendKesherd(url, reply);
+    } finally {
+      if (!sent || reply.raw.destroyed) done();
+      else finished(reply.raw, done);
+    }
+    return sent;
+  };
+  /** kesherd's guest reader (port/guest_scenes.rs), with the folder and the name as they were checked here. */
+  const theirs = (engine: GuestEngine, what: "scene" | "asset", dir: string, file: string) =>
+    `/store/guest/${engine}/${what}?${new URLSearchParams({ project: dir, [what === "scene" ? "scene" : "path"]: file.replace(/^res:\/\//, "") })}`;
+  /** A project's scenes, by kesherd's walk when it gives them. */
+  const listed = async (engine: GuestEngine, dir: string): Promise<string[]> => {
+    const answer = await askKesherdFor(`/api/${engine}/scenes?${new URLSearchParams({ project: dir })}`, s);
+    if (answer !== undefined) return (JSON.parse(answer) as { scenes: string[] }).scenes;
+    return (engine === "godot" ? godotScenes(dir) : unityScenes(dir)).catch(() => []);
+  };
   /**
    * The guest's scene, checked: a known engine, a scene of its kind that is not private, and the engine project's real
    * folder inside the shared folder. Throws with a statusCode (403 for anything outside).
    */
   const sceneOf = async (g: { projectId: string }, q: { engine?: unknown; project?: unknown; scene?: unknown }) => {
+    once(q.engine, q.project, q.scene);
     const engine = engineOf(q.engine);
     const asked = String(q.scene ?? "");
     if (!engine || !SCENE[engine].test(asked)) throw Object.assign(new Error("Say which engine and which scene."), { statusCode: 400 });
@@ -345,7 +377,7 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     for (const p of await guestEngineProjects(workspace)) {
       const dir = await guestProjectFolder(workspace, p.project).catch(() => undefined);
       if (!dir) continue;
-      for (const scene of await (p.engine === "godot" ? godotScenes(dir) : unityScenes(dir)).catch(() => [] as string[])) {
+      for (const scene of await listed(p.engine, dir)) {
         if (found.length >= 300 || guestPathPrivate(scene) || scene.includes("|")) continue;
         found.push({ engine: p.engine, project: p.project, scene, room: await roomKey(`${p.engine}|${dir}|${scene}`) });
       }
@@ -362,7 +394,9 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     if (!g) return refuse(reply);
     try {
       const sc = await sceneOf(g, req.query);
-      return sc.engine === "godot" ? await godotSceneOf(sc.dir, sc.scene) : await unitySceneOf(sc.dir, sc.scene);
+      const ask = (url: string) => askKesherdFor(url, s, undefined, undefined, 30_000);
+      const own = (): Promise<unknown> => (sc.engine === "godot" ? godotSceneOf(sc.dir, sc.scene) : unitySceneOf(sc.dir, sc.scene));
+      return await kesherdOr(sendFromKesherd(ask, theirs(sc.engine, "scene", sc.dir, sc.scene), reply), reply, own);
     } catch (e) {
       return failed(reply, e);
     }
@@ -374,12 +408,15 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     if (!g) return refuse(reply);
     try {
       const sc = await sceneOf(g, req.query);
-      if (guestPathPrivate(req.query.path) || (await guestRealPrivate(sc.dir, String(req.query.path ?? "").replace(/^res:\/\//, "")))) return reply.code(403).send({ error: "That is not inside the shared project." });
+      once(req.query.path);
+      const path = String(req.query.path ?? "");
+      if (guestPathPrivate(path) || (await guestRealPrivate(sc.dir, path.replace(/^res:\/\//, "")))) return reply.code(403).send({ error: "That is not inside the shared project." });
+      if (await passKesherd(g.id, theirs(sc.engine, "asset", sc.dir, path), reply)) return reply;
       if (sc.engine === "godot") {
-        const a = await godotAssetOf(sc.dir, req.query.path);
+        const a = await godotAssetOf(sc.dir, path);
         return reply.type(a.type).header("content-disposition", "attachment").send(a.bytes);
       }
-      const bytes = await unityAssetOf(sc.dir, req.query.path);
+      const bytes = await unityAssetOf(sc.dir, path);
       return reply.type("application/octet-stream").header("content-disposition", "attachment").send(bytes);
     } catch (e) {
       return failed(reply, e);

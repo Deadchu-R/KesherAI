@@ -16,6 +16,7 @@ import { shownLock } from "./collab-locks.js";
 import { GuestInvites } from "./guests.js";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 import { guestRoutes } from "./routes/guests.js";
+import { sharedChatRoutes } from "./routes/shared-chat.js";
 import { roomRoutes } from "./routes/rooms.js";
 import { shareRoutes } from "./routes/shares.js";
 import { SceneHolder } from "./scene-holder.js";
@@ -184,13 +185,16 @@ async function matrixApp(dir: string, k?: { url: string }) {
   const s = {
     paths: { root: dir },
     config: { remote: { devices: DEVICES, guestDailyLimit: 5, guestNightAlert: false, guestBanned: [] }, ...(k ? { kesherd: { enabled: true, url: k.url, token: TOKEN } } : {}) },
-    library: { getProject: (id: string) => (id === "p1" || id === "p2" ? { id, name: id } : undefined) },
+    library: { getProject: (id: string) => (id === "p1" || id === "p2" ? { id, name: id } : undefined), summary: () => undefined },
+    conversations: {},
     notifier: { send: async () => undefined },
     plugins: { ui: () => ({ pages: [] }) },
   } as unknown as KesherServices;
   await guestRoutes(app, s);
   await roomRoutes(app, s.sceneRooms!);
-  await shareRoutes(app, new ShareStore(join(dir, "shares.json")), async () => undefined);
+  const shares = new ShareStore(join(dir, "shares.json"));
+  await shareRoutes(app, shares, async () => undefined);
+  await sharedChatRoutes(app, s, shares);
   await app.ready();
   return app;
 }
@@ -218,21 +222,39 @@ const MATRIX: Array<[method: "GET" | "POST" | "DELETE", url: string, statuses: n
   // No project here shares a folder, so a guest has no scene to beat in.
   ["POST", "/api/guest/rooms/beat", [401, 404, 404, 404, 403], { tab: "1", engine: "godot", project: ".", scene: "res://a.tscn" }],
   ["POST", "/api/guest/rooms/leave", [401, 200, 200, 200, 403], { tab: "1" }],
+  // A guest's scene reads (none here shares a folder), however the path is written.
+  ["GET", "/api/guest/scenes", [401, 200, 200, 200, 403]],
+  ["GET", "/api/guest/scene?engine=godot&project=.&scene=res://a.tscn", [401, 404, 404, 404, 403]],
+  ["GET", "/api/%67uest/scene/asset?engine=godot&project=.&scene=res://a.tscn&path=a.png", [401, 404, 404, 404, 403]],
+  ["GET", "/api/guest/scene?engine=godot&project=.&project=.&scene=res://a.tscn", [401, 400, 400, 400, 403]],
+  // A shared chat's live view, typing and reply (no such chat here), and the owner's side of typing.
+  ["GET", "/api/guest/chats/c1/live", [401, 404, 404, 404, 403]],
+  ["POST", "/api/guest/chats/c1/typing", [401, 404, 404, 404, 403], {}],
+  ["POST", "/api/guest/chats/c1/reply", [401, 404, 404, 404, 403], { text: "hi" }],
+  ["POST", "/api/conversations/c1/typing", [401, 403, 403, 403, 404]],
+  ["GET", "/api/guest/../conversations/c1/share/room", [401, 403, 403, 403, 404]],
   // kesherd's own routes are not the app's: no key opens them here.
   ["POST", "/store/rooms", [404, 404, 404, 404, 404], { op: "kick", device: "d1" }],
   ["POST", "/store/locks", [404, 404, 404, 404, 404], { op: "releaseAll", owner: "Owner" }],
   ["POST", "/store/invites", [404, 404, 404, 404, 404], { op: "cancel", id: "x" }],
   ["POST", "/store/shares", [404, 404, 404, 404, 404], { op: "revoke", id: "x" }],
+  ["POST", "/store/typing", [404, 404, 404, 404, 404], { op: "read", chat: "c1" }],
+  ["GET", "/store/guest/godot/scene?project=/&scene=a.tscn", [404, 404, 404, 404, 404]],
+  ["GET", "/store/guest/godot/asset?project=/&path=a.png", [404, 404, 404, 404, 404]],
+  ["GET", "/store/guest/unity/scene?project=/&scene=a.unity", [404, 404, 404, 404, 404]],
+  ["GET", "/store/guest/unity/asset?project=/&path=a.png", [404, 404, 404, 404, 404]],
 ];
 
 /** `net` gives each run its own addresses: the auth hook counts wrong keys for an address across apps. */
 async function matrix(dir: string, net: number, k?: { url: string }) {
   const app = await matrixApp(dir, k);
+  // A new address each time: the hook stops one address that keeps coming without a key.
+  let strangers = 0;
   const call = (who: (typeof WHO)[number], method: "GET" | "POST" | "DELETE", url: string, body?: object) =>
     app.inject({
       method,
       url,
-      ...(who === "owner" ? { headers: { host: "127.0.0.1:7420" } } : { remoteAddress: `203.0.${net}.${who === "stranger" ? 1 : 9}`, headers: { host: "kesher.example", ...(who === "stranger" ? {} : { authorization: `Bearer kd_${who}` }) } }),
+      ...(who === "owner" ? { headers: { host: "127.0.0.1:7420" } } : { remoteAddress: `203.0.${net}.${who === "stranger" ? 100 + (strangers++ % 100) : 9}`, headers: { host: "kesher.example", ...(who === "stranger" ? {} : { authorization: `Bearer kd_${who}` }) } }),
       ...(body ? { payload: body } : {}),
     });
   for (const [method, url, statuses, body] of MATRIX) {
@@ -260,11 +282,18 @@ test("who may reach the routes over the shared files", async (t) => {
 test("the same with kesherd making the changes, which no guest key opens", { skip: !BIN }, async (t) => {
   const dir = await folder(t);
   const k = await kesherd(t, dir);
+  // The routes take the token from the environment: without it they would never ask kesherd.
+  const before = process.env.KESHERD_TOKEN;
+  process.env.KESHERD_TOKEN = TOKEN;
+  t.after(() => {
+    if (before === undefined) delete process.env.KESHERD_TOKEN;
+    else process.env.KESHERD_TOKEN = before;
+  });
   await matrix(dir, 120, k);
   assert.match(await readFile(join(dir, "collab-locks.json"), "utf8"), /c\.tscn/);
-  for (const path of ["/store/locks", "/store/invites", "/store/shares", "/store/rooms"]) {
+  for (const path of ["/store/locks", "/store/invites", "/store/shares", "/store/rooms", "/store/typing", "/store/guest/godot/scene", "/store/guest/unity/asset"]) {
     for (const authorization of ["", "Bearer kd_editor", "Bearer secret-token-123"]) {
-      const r = await fetch(`${k.url}${path}`, { method: "POST", headers: { authorization, "x-kesher-data": encodeURIComponent(dir), "content-type": "application/json" }, body: "{}" });
+      const r = await fetch(`${k.url}${path}`, { method: path.startsWith("/store/guest/") ? "GET" : "POST", headers: { authorization, "x-kesher-data": encodeURIComponent(dir), "content-type": "application/json" }, ...(path.startsWith("/store/guest/") ? {} : { body: "{}" }) });
       assert.equal(r.status, 401, `${path} ${authorization}`);
     }
   }
