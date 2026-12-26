@@ -707,6 +707,1430 @@
      "wait": ".persona-card"
     }
    ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "route": "#/prompts",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [
+       {
+        "id": "p1",
+        "command": "prompt1",
+        "title": "פרומפט 1",
+        "text": "טקסט קבוע מספר 1"
+       },
+       {
+        "id": "p2",
+        "command": "prompt2",
+        "title": "פרומפט 2",
+        "text": "טקסט קבוע מספר 2"
+       },
+       {
+        "id": "p3",
+        "command": "prompt3",
+        "title": "פרומפט 3",
+        "text": "טקסט קבוע מספר 3"
+       },
+       {
+        "id": "p4",
+        "command": "prompt4",
+        "title": "פרומפט 4",
+        "text": "טקסט קבוע מספר 4"
+       },
+       {
+        "id": "p5",
+        "command": "prompt5",
+        "title": "פרומפט 5",
+        "text": "טקסט קבוע מספר 5"
+       },
+       {
+        "id": "p6",
+        "command": "prompt6",
+        "title": "פרומפט 6",
+        "text": "טקסט קבוע מספר 6"
+       },
+       {
+        "id": "p7",
+        "command": "prompt7",
+        "title": "פרומפט 7",
+        "text": "טקסט קבוע מספר 7"
+       },
+       {
+        "id": "p8",
+        "command": "prompt8",
+        "title": "פרומפט 8",
+        "text": "טקסט קבוע מספר 8"
+       },
+       {
+        "id": "p9",
+        "command": "prompt9",
+        "title": "פרומפט 9",
+        "text": "טקסט קבוע מספר 9"
+       },
+       {
+        "id": "p10",
+        "command": "prompt10",
+        "title": "פרומפט 10",
+        "text": "טקסט קבוע מספר 10"
+       },
+       {
+        "id": "p11",
+        "command": "prompt11",
+        "title": "פרומפט 11",
+        "text": "טקסט קבוע מספר 11"
+       },
+       {
+        "id": "p12",
+        "command": "prompt12",
+        "title": "פרומפט 12",
+        "text": "טקסט קבוע מספר 12"
+       },
+       {
+        "id": "p13",
+        "command": "prompt13",
+        "title": "פרומפט 13",
+        "text": "טקסט קבוע מספר 13"
+       },
+       {
+        "id": "p14",
+        "command": "prompt14",
+        "title": "פרומפט 14",
+        "text": "טקסט קבוע מספר 14"
+       },
+       {
+        "id": "p15",
+        "command": "prompt15",
+        "title": "פרומפט 15",
+        "text": "טקסט קבוע מספר 15"
+       },
+       {
+        "id": "p16",
+        "command": "prompt16",
+        "title": "פרומפט 16",
+        "text": "טקסט קבוע מספר 16"
+       },
+       {
+        "id": "p17",
+        "command": "prompt17",
+        "title": "פרומפט 17",
+        "text": "טקסט קבוע מספר 17"
+       },
+       {
+        "id": "p18",
+        "command": "prompt18",
+        "title": "פרומפט 18",
+        "text": "טקסט קבוע מספר 18"
+       },
+       {
+        "id": "p19",
+        "command": "prompt19",
+        "title": "פרומפט 19",
+        "text": "טקסט קבוע מספר 19"
+       },
+       {
+        "id": "p20",
+        "command": "prompt20",
+        "title": "פרומפט 20",
+        "text": "טקסט קבוע מספר 20"
+       },
+       {
+        "id": "p21",
+        "command": "prompt21",
+        "title": "פרומפט 21",
+        "text": "טקסט קבוע מספר 21"
+       },
+       {
+        "id": "p22",
+        "command": "prompt22",
+        "title": "פרומפט 22",
+        "text": "טקסט קבוע מספר 22"
+       },
+       {
+        "id": "p23",
+        "command": "prompt23",
+        "title": "פרומפט 23",
+        "text": "טקסט קבוע מספר 23"
+       },
+       {
+        "id": "p24",
+        "command": "prompt24",
+        "title": "פרומפט 24",
+        "text": "טקסט קבוע מספר 24"
+       },
+       {
+        "id": "p25",
+        "command": "prompt25",
+        "title": "פרומפט 25",
+        "text": "טקסט קבוע מספר 25"
+       },
+       {
+        "id": "p26",
+        "command": "prompt26",
+        "title": "פרומפט 26",
+        "text": "טקסט קבוע מספר 26"
+       },
+       {
+        "id": "p27",
+        "command": "prompt27",
+        "title": "פרומפט 27",
+        "text": "טקסט קבוע מספר 27"
+       },
+       {
+        "id": "p28",
+        "command": "prompt28",
+        "title": "פרומפט 28",
+        "text": "טקסט קבוע מספר 28"
+       },
+       {
+        "id": "p29",
+        "command": "prompt29",
+        "title": "פרומפט 29",
+        "text": "טקסט קבוע מספר 29"
+       },
+       {
+        "id": "p30",
+        "command": "prompt30",
+        "title": "פרומפט 30",
+        "text": "טקסט קבוע מספר 30"
+       },
+       {
+        "id": "p31",
+        "command": "prompt31",
+        "title": "פרומפט 31",
+        "text": "טקסט קבוע מספר 31"
+       },
+       {
+        "id": "p32",
+        "command": "prompt32",
+        "title": "פרומפט 32",
+        "text": "טקסט קבוע מספר 32"
+       },
+       {
+        "id": "p33",
+        "command": "prompt33",
+        "title": "פרומפט 33",
+        "text": "טקסט קבוע מספר 33"
+       },
+       {
+        "id": "p34",
+        "command": "prompt34",
+        "title": "פרומפט 34",
+        "text": "טקסט קבוע מספר 34"
+       },
+       {
+        "id": "p35",
+        "command": "prompt35",
+        "title": "פרומפט 35",
+        "text": "טקסט קבוע מספר 35"
+       },
+       {
+        "id": "p36",
+        "command": "prompt36",
+        "title": "פרומפט 36",
+        "text": "טקסט קבוע מספר 36"
+       },
+       {
+        "id": "p37",
+        "command": "prompt37",
+        "title": "פרומפט 37",
+        "text": "טקסט קבוע מספר 37"
+       },
+       {
+        "id": "p38",
+        "command": "prompt38",
+        "title": "פרומפט 38",
+        "text": "טקסט קבוע מספר 38"
+       },
+       {
+        "id": "p39",
+        "command": "prompt39",
+        "title": "פרומפט 39",
+        "text": "טקסט קבוע מספר 39"
+       },
+       {
+        "id": "p40",
+        "command": "prompt40",
+        "title": "פרומפט 40",
+        "text": "טקסט קבוע מספר 40"
+       },
+       {
+        "id": "p41",
+        "command": "prompt41",
+        "title": "פרומפט 41",
+        "text": "טקסט קבוע מספר 41"
+       },
+       {
+        "id": "p42",
+        "command": "prompt42",
+        "title": "פרומפט 42",
+        "text": "טקסט קבוע מספר 42"
+       },
+       {
+        "id": "p43",
+        "command": "prompt43",
+        "title": "פרומפט 43",
+        "text": "טקסט קבוע מספר 43"
+       },
+       {
+        "id": "p44",
+        "command": "prompt44",
+        "title": "פרומפט 44",
+        "text": "טקסט קבוע מספר 44"
+       },
+       {
+        "id": "p45",
+        "command": "prompt45",
+        "title": "פרומפט 45",
+        "text": "טקסט קבוע מספר 45"
+       }
+      ],
+      "templates": [
+       {
+        "id": "t1",
+        "command": "summarize",
+        "title": "סיכום",
+        "text": "סכם ב-5 נקודות קצרות:\n\n{{input}}"
+       },
+       {
+        "id": "t2",
+        "command": "translate",
+        "title": "תרגום (עברית ⇄ אנגלית)",
+        "text": "תרגם בין עברית לאנגלית, שמור על הטון:\n\n{{input}}"
+       },
+       {
+        "id": "t3",
+        "command": "fix",
+        "title": "תיקון באג",
+        "text": "מצא את הבאג ותקן אותו, הסבר בשורה אחת:\n\n{{input}}"
+       },
+       {
+        "id": "t4",
+        "command": "explain",
+        "title": "הסבר פשוט",
+        "text": "הסבר פשוט, כאילו לילד בן 12:\n\n{{input}}"
+       },
+       {
+        "id": "t5",
+        "command": "email",
+        "title": "כתיבת מייל",
+        "text": "כתוב מייל קצר ואדיב: {{input}}"
+       },
+       {
+        "id": "t6",
+        "command": "review",
+        "title": "סקירת קוד",
+        "text": "סקור את הקוד הזה לבאגים וקריאות: {{input}}"
+       }
+      ]
+     }
+    }
+   ],
+   "id": "PromptsPageMany",
+   "title": "45 פרומפטים שמורים: רק 40 הראשונים מוצגים ו\"הצג עוד (5 נוספים)\" בסוף הרשימה, לפני \"להוסיף בלחיצה\"",
+   "titleEn": "45 saved prompts: only the first 40 show, with \"Show more (5 more)\" at the end of the list, before \"Add with one click\"",
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.prompts"
+    },
+    {
+     "wait": ".persona-card"
+    },
+    {
+     "wait": ".show-more-rows"
+    },
+    {
+     "scroll": ".show-more-rows"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "route": "#/prompts",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [
+       {
+        "id": "p1",
+        "command": "prompt1",
+        "title": "פרומפט 1",
+        "text": "טקסט קבוע מספר 1"
+       },
+       {
+        "id": "p2",
+        "command": "prompt2",
+        "title": "פרומפט 2",
+        "text": "טקסט קבוע מספר 2"
+       },
+       {
+        "id": "p3",
+        "command": "prompt3",
+        "title": "פרומפט 3",
+        "text": "טקסט קבוע מספר 3"
+       },
+       {
+        "id": "p4",
+        "command": "prompt4",
+        "title": "פרומפט 4",
+        "text": "טקסט קבוע מספר 4"
+       },
+       {
+        "id": "p5",
+        "command": "prompt5",
+        "title": "פרומפט 5",
+        "text": "טקסט קבוע מספר 5"
+       },
+       {
+        "id": "p6",
+        "command": "prompt6",
+        "title": "פרומפט 6",
+        "text": "טקסט קבוע מספר 6"
+       },
+       {
+        "id": "p7",
+        "command": "prompt7",
+        "title": "פרומפט 7",
+        "text": "טקסט קבוע מספר 7"
+       },
+       {
+        "id": "p8",
+        "command": "prompt8",
+        "title": "פרומפט 8",
+        "text": "טקסט קבוע מספר 8"
+       },
+       {
+        "id": "p9",
+        "command": "prompt9",
+        "title": "פרומפט 9",
+        "text": "טקסט קבוע מספר 9"
+       },
+       {
+        "id": "p10",
+        "command": "prompt10",
+        "title": "פרומפט 10",
+        "text": "טקסט קבוע מספר 10"
+       },
+       {
+        "id": "p11",
+        "command": "prompt11",
+        "title": "פרומפט 11",
+        "text": "טקסט קבוע מספר 11"
+       },
+       {
+        "id": "p12",
+        "command": "prompt12",
+        "title": "פרומפט 12",
+        "text": "טקסט קבוע מספר 12"
+       },
+       {
+        "id": "p13",
+        "command": "prompt13",
+        "title": "פרומפט 13",
+        "text": "טקסט קבוע מספר 13"
+       },
+       {
+        "id": "p14",
+        "command": "prompt14",
+        "title": "פרומפט 14",
+        "text": "טקסט קבוע מספר 14"
+       },
+       {
+        "id": "p15",
+        "command": "prompt15",
+        "title": "פרומפט 15",
+        "text": "טקסט קבוע מספר 15"
+       },
+       {
+        "id": "p16",
+        "command": "prompt16",
+        "title": "פרומפט 16",
+        "text": "טקסט קבוע מספר 16"
+       },
+       {
+        "id": "p17",
+        "command": "prompt17",
+        "title": "פרומפט 17",
+        "text": "טקסט קבוע מספר 17"
+       },
+       {
+        "id": "p18",
+        "command": "prompt18",
+        "title": "פרומפט 18",
+        "text": "טקסט קבוע מספר 18"
+       },
+       {
+        "id": "p19",
+        "command": "prompt19",
+        "title": "פרומפט 19",
+        "text": "טקסט קבוע מספר 19"
+       },
+       {
+        "id": "p20",
+        "command": "prompt20",
+        "title": "פרומפט 20",
+        "text": "טקסט קבוע מספר 20"
+       },
+       {
+        "id": "p21",
+        "command": "prompt21",
+        "title": "פרומפט 21",
+        "text": "טקסט קבוע מספר 21"
+       },
+       {
+        "id": "p22",
+        "command": "prompt22",
+        "title": "פרומפט 22",
+        "text": "טקסט קבוע מספר 22"
+       },
+       {
+        "id": "p23",
+        "command": "prompt23",
+        "title": "פרומפט 23",
+        "text": "טקסט קבוע מספר 23"
+       },
+       {
+        "id": "p24",
+        "command": "prompt24",
+        "title": "פרומפט 24",
+        "text": "טקסט קבוע מספר 24"
+       },
+       {
+        "id": "p25",
+        "command": "prompt25",
+        "title": "פרומפט 25",
+        "text": "טקסט קבוע מספר 25"
+       },
+       {
+        "id": "p26",
+        "command": "prompt26",
+        "title": "פרומפט 26",
+        "text": "טקסט קבוע מספר 26"
+       },
+       {
+        "id": "p27",
+        "command": "prompt27",
+        "title": "פרומפט 27",
+        "text": "טקסט קבוע מספר 27"
+       },
+       {
+        "id": "p28",
+        "command": "prompt28",
+        "title": "פרומפט 28",
+        "text": "טקסט קבוע מספר 28"
+       },
+       {
+        "id": "p29",
+        "command": "prompt29",
+        "title": "פרומפט 29",
+        "text": "טקסט קבוע מספר 29"
+       },
+       {
+        "id": "p30",
+        "command": "prompt30",
+        "title": "פרומפט 30",
+        "text": "טקסט קבוע מספר 30"
+       },
+       {
+        "id": "p31",
+        "command": "prompt31",
+        "title": "פרומפט 31",
+        "text": "טקסט קבוע מספר 31"
+       },
+       {
+        "id": "p32",
+        "command": "prompt32",
+        "title": "פרומפט 32",
+        "text": "טקסט קבוע מספר 32"
+       },
+       {
+        "id": "p33",
+        "command": "prompt33",
+        "title": "פרומפט 33",
+        "text": "טקסט קבוע מספר 33"
+       },
+       {
+        "id": "p34",
+        "command": "prompt34",
+        "title": "פרומפט 34",
+        "text": "טקסט קבוע מספר 34"
+       },
+       {
+        "id": "p35",
+        "command": "prompt35",
+        "title": "פרומפט 35",
+        "text": "טקסט קבוע מספר 35"
+       },
+       {
+        "id": "p36",
+        "command": "prompt36",
+        "title": "פרומפט 36",
+        "text": "טקסט קבוע מספר 36"
+       },
+       {
+        "id": "p37",
+        "command": "prompt37",
+        "title": "פרומפט 37",
+        "text": "טקסט קבוע מספר 37"
+       },
+       {
+        "id": "p38",
+        "command": "prompt38",
+        "title": "פרומפט 38",
+        "text": "טקסט קבוע מספר 38"
+       },
+       {
+        "id": "p39",
+        "command": "prompt39",
+        "title": "פרומפט 39",
+        "text": "טקסט קבוע מספר 39"
+       },
+       {
+        "id": "p40",
+        "command": "prompt40",
+        "title": "פרומפט 40",
+        "text": "טקסט קבוע מספר 40"
+       },
+       {
+        "id": "p41",
+        "command": "prompt41",
+        "title": "פרומפט 41",
+        "text": "טקסט קבוע מספר 41"
+       },
+       {
+        "id": "p42",
+        "command": "prompt42",
+        "title": "פרומפט 42",
+        "text": "טקסט קבוע מספר 42"
+       },
+       {
+        "id": "p43",
+        "command": "prompt43",
+        "title": "פרומפט 43",
+        "text": "טקסט קבוע מספר 43"
+       },
+       {
+        "id": "p44",
+        "command": "prompt44",
+        "title": "פרומפט 44",
+        "text": "טקסט קבוע מספר 44"
+       },
+       {
+        "id": "p45",
+        "command": "prompt45",
+        "title": "פרומפט 45",
+        "text": "טקסט קבוע מספר 45"
+       }
+      ],
+      "templates": [
+       {
+        "id": "t1",
+        "command": "summarize",
+        "title": "סיכום",
+        "text": "סכם ב-5 נקודות קצרות:\n\n{{input}}"
+       },
+       {
+        "id": "t2",
+        "command": "translate",
+        "title": "תרגום (עברית ⇄ אנגלית)",
+        "text": "תרגם בין עברית לאנגלית, שמור על הטון:\n\n{{input}}"
+       },
+       {
+        "id": "t3",
+        "command": "fix",
+        "title": "תיקון באג",
+        "text": "מצא את הבאג ותקן אותו, הסבר בשורה אחת:\n\n{{input}}"
+       },
+       {
+        "id": "t4",
+        "command": "explain",
+        "title": "הסבר פשוט",
+        "text": "הסבר פשוט, כאילו לילד בן 12:\n\n{{input}}"
+       },
+       {
+        "id": "t5",
+        "command": "email",
+        "title": "כתיבת מייל",
+        "text": "כתוב מייל קצר ואדיב: {{input}}"
+       },
+       {
+        "id": "t6",
+        "command": "review",
+        "title": "סקירת קוד",
+        "text": "סקור את הקוד הזה לבאגים וקריאות: {{input}}"
+       }
+      ]
+     }
+    }
+   ],
+   "id": "PromptsPageManyEn",
+   "title": "45 saved prompts: only the first 40 show, with \"Show more (5 more)\" at the end of the list, before \"Add with one click\"",
+   "titleEn": "45 פרומפטים שמורים: רק 40 הראשונים מוצגים ו\"הצג עוד (5 נוספים)\" בסוף הרשימה, לפני \"להוסיף בלחיצה\"",
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.prompts"
+    },
+    {
+     "wait": ".persona-card"
+    },
+    {
+     "wait": ".show-more-rows"
+    },
+    {
+     "scroll": ".show-more-rows"
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "route": "#/prompts",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [
+       {
+        "id": "p1",
+        "command": "prompt1",
+        "title": "פרומפט 1",
+        "text": "טקסט קבוע מספר 1"
+       },
+       {
+        "id": "p2",
+        "command": "prompt2",
+        "title": "פרומפט 2",
+        "text": "טקסט קבוע מספר 2"
+       },
+       {
+        "id": "p3",
+        "command": "prompt3",
+        "title": "פרומפט 3",
+        "text": "טקסט קבוע מספר 3"
+       },
+       {
+        "id": "p4",
+        "command": "prompt4",
+        "title": "פרומפט 4",
+        "text": "טקסט קבוע מספר 4"
+       },
+       {
+        "id": "p5",
+        "command": "prompt5",
+        "title": "פרומפט 5",
+        "text": "טקסט קבוע מספר 5"
+       },
+       {
+        "id": "p6",
+        "command": "prompt6",
+        "title": "פרומפט 6",
+        "text": "טקסט קבוע מספר 6"
+       },
+       {
+        "id": "p7",
+        "command": "prompt7",
+        "title": "פרומפט 7",
+        "text": "טקסט קבוע מספר 7"
+       },
+       {
+        "id": "p8",
+        "command": "prompt8",
+        "title": "פרומפט 8",
+        "text": "טקסט קבוע מספר 8"
+       },
+       {
+        "id": "p9",
+        "command": "prompt9",
+        "title": "פרומפט 9",
+        "text": "טקסט קבוע מספר 9"
+       },
+       {
+        "id": "p10",
+        "command": "prompt10",
+        "title": "פרומפט 10",
+        "text": "טקסט קבוע מספר 10"
+       },
+       {
+        "id": "p11",
+        "command": "prompt11",
+        "title": "פרומפט 11",
+        "text": "טקסט קבוע מספר 11"
+       },
+       {
+        "id": "p12",
+        "command": "prompt12",
+        "title": "פרומפט 12",
+        "text": "טקסט קבוע מספר 12"
+       },
+       {
+        "id": "p13",
+        "command": "prompt13",
+        "title": "פרומפט 13",
+        "text": "טקסט קבוע מספר 13"
+       },
+       {
+        "id": "p14",
+        "command": "prompt14",
+        "title": "פרומפט 14",
+        "text": "טקסט קבוע מספר 14"
+       },
+       {
+        "id": "p15",
+        "command": "prompt15",
+        "title": "פרומפט 15",
+        "text": "טקסט קבוע מספר 15"
+       },
+       {
+        "id": "p16",
+        "command": "prompt16",
+        "title": "פרומפט 16",
+        "text": "טקסט קבוע מספר 16"
+       },
+       {
+        "id": "p17",
+        "command": "prompt17",
+        "title": "פרומפט 17",
+        "text": "טקסט קבוע מספר 17"
+       },
+       {
+        "id": "p18",
+        "command": "prompt18",
+        "title": "פרומפט 18",
+        "text": "טקסט קבוע מספר 18"
+       },
+       {
+        "id": "p19",
+        "command": "prompt19",
+        "title": "פרומפט 19",
+        "text": "טקסט קבוע מספר 19"
+       },
+       {
+        "id": "p20",
+        "command": "prompt20",
+        "title": "פרומפט 20",
+        "text": "טקסט קבוע מספר 20"
+       },
+       {
+        "id": "p21",
+        "command": "prompt21",
+        "title": "פרומפט 21",
+        "text": "טקסט קבוע מספר 21"
+       },
+       {
+        "id": "p22",
+        "command": "prompt22",
+        "title": "פרומפט 22",
+        "text": "טקסט קבוע מספר 22"
+       },
+       {
+        "id": "p23",
+        "command": "prompt23",
+        "title": "פרומפט 23",
+        "text": "טקסט קבוע מספר 23"
+       },
+       {
+        "id": "p24",
+        "command": "prompt24",
+        "title": "פרומפט 24",
+        "text": "טקסט קבוע מספר 24"
+       },
+       {
+        "id": "p25",
+        "command": "prompt25",
+        "title": "פרומפט 25",
+        "text": "טקסט קבוע מספר 25"
+       },
+       {
+        "id": "p26",
+        "command": "prompt26",
+        "title": "פרומפט 26",
+        "text": "טקסט קבוע מספר 26"
+       },
+       {
+        "id": "p27",
+        "command": "prompt27",
+        "title": "פרומפט 27",
+        "text": "טקסט קבוע מספר 27"
+       },
+       {
+        "id": "p28",
+        "command": "prompt28",
+        "title": "פרומפט 28",
+        "text": "טקסט קבוע מספר 28"
+       },
+       {
+        "id": "p29",
+        "command": "prompt29",
+        "title": "פרומפט 29",
+        "text": "טקסט קבוע מספר 29"
+       },
+       {
+        "id": "p30",
+        "command": "prompt30",
+        "title": "פרומפט 30",
+        "text": "טקסט קבוע מספר 30"
+       },
+       {
+        "id": "p31",
+        "command": "prompt31",
+        "title": "פרומפט 31",
+        "text": "טקסט קבוע מספר 31"
+       },
+       {
+        "id": "p32",
+        "command": "prompt32",
+        "title": "פרומפט 32",
+        "text": "טקסט קבוע מספר 32"
+       },
+       {
+        "id": "p33",
+        "command": "prompt33",
+        "title": "פרומפט 33",
+        "text": "טקסט קבוע מספר 33"
+       },
+       {
+        "id": "p34",
+        "command": "prompt34",
+        "title": "פרומפט 34",
+        "text": "טקסט קבוע מספר 34"
+       },
+       {
+        "id": "p35",
+        "command": "prompt35",
+        "title": "פרומפט 35",
+        "text": "טקסט קבוע מספר 35"
+       },
+       {
+        "id": "p36",
+        "command": "prompt36",
+        "title": "פרומפט 36",
+        "text": "טקסט קבוע מספר 36"
+       },
+       {
+        "id": "p37",
+        "command": "prompt37",
+        "title": "פרומפט 37",
+        "text": "טקסט קבוע מספר 37"
+       },
+       {
+        "id": "p38",
+        "command": "prompt38",
+        "title": "פרומפט 38",
+        "text": "טקסט קבוע מספר 38"
+       },
+       {
+        "id": "p39",
+        "command": "prompt39",
+        "title": "פרומפט 39",
+        "text": "טקסט קבוע מספר 39"
+       },
+       {
+        "id": "p40",
+        "command": "prompt40",
+        "title": "פרומפט 40",
+        "text": "טקסט קבוע מספר 40"
+       },
+       {
+        "id": "p41",
+        "command": "prompt41",
+        "title": "פרומפט 41",
+        "text": "טקסט קבוע מספר 41"
+       },
+       {
+        "id": "p42",
+        "command": "prompt42",
+        "title": "פרומפט 42",
+        "text": "טקסט קבוע מספר 42"
+       },
+       {
+        "id": "p43",
+        "command": "prompt43",
+        "title": "פרומפט 43",
+        "text": "טקסט קבוע מספר 43"
+       },
+       {
+        "id": "p44",
+        "command": "prompt44",
+        "title": "פרומפט 44",
+        "text": "טקסט קבוע מספר 44"
+       },
+       {
+        "id": "p45",
+        "command": "prompt45",
+        "title": "פרומפט 45",
+        "text": "טקסט קבוע מספר 45"
+       }
+      ],
+      "templates": [
+       {
+        "id": "t1",
+        "command": "summarize",
+        "title": "סיכום",
+        "text": "סכם ב-5 נקודות קצרות:\n\n{{input}}"
+       },
+       {
+        "id": "t2",
+        "command": "translate",
+        "title": "תרגום (עברית ⇄ אנגלית)",
+        "text": "תרגם בין עברית לאנגלית, שמור על הטון:\n\n{{input}}"
+       },
+       {
+        "id": "t3",
+        "command": "fix",
+        "title": "תיקון באג",
+        "text": "מצא את הבאג ותקן אותו, הסבר בשורה אחת:\n\n{{input}}"
+       },
+       {
+        "id": "t4",
+        "command": "explain",
+        "title": "הסבר פשוט",
+        "text": "הסבר פשוט, כאילו לילד בן 12:\n\n{{input}}"
+       },
+       {
+        "id": "t5",
+        "command": "email",
+        "title": "כתיבת מייל",
+        "text": "כתוב מייל קצר ואדיב: {{input}}"
+       },
+       {
+        "id": "t6",
+        "command": "review",
+        "title": "סקירת קוד",
+        "text": "סקור את הקוד הזה לבאגים וקריאות: {{input}}"
+       }
+      ]
+     }
+    }
+   ],
+   "id": "PromptsPageManyAfter",
+   "title": "אחרי \"הצג עוד\": כל 45 הפרומפטים מוצגים והכפתור נעלם",
+   "titleEn": "After \"Show more\": all 45 prompts show and the button is gone",
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.prompts"
+    },
+    {
+     "wait": ".persona-card"
+    },
+    {
+     "wait": ".show-more-rows"
+    },
+    {
+     "scroll": ".show-more-rows"
+    },
+    {
+     "click": ".show-more-rows"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "route": "#/prompts",
+   "height": {
+    "desktop": 1100,
+    "phone": 1900
+   },
+   "mocks": [
+    {
+     "url": "**/api/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [
+       {
+        "id": "p1",
+        "command": "prompt1",
+        "title": "פרומפט 1",
+        "text": "טקסט קבוע מספר 1"
+       },
+       {
+        "id": "p2",
+        "command": "prompt2",
+        "title": "פרומפט 2",
+        "text": "טקסט קבוע מספר 2"
+       },
+       {
+        "id": "p3",
+        "command": "prompt3",
+        "title": "פרומפט 3",
+        "text": "טקסט קבוע מספר 3"
+       },
+       {
+        "id": "p4",
+        "command": "prompt4",
+        "title": "פרומפט 4",
+        "text": "טקסט קבוע מספר 4"
+       },
+       {
+        "id": "p5",
+        "command": "prompt5",
+        "title": "פרומפט 5",
+        "text": "טקסט קבוע מספר 5"
+       },
+       {
+        "id": "p6",
+        "command": "prompt6",
+        "title": "פרומפט 6",
+        "text": "טקסט קבוע מספר 6"
+       },
+       {
+        "id": "p7",
+        "command": "prompt7",
+        "title": "פרומפט 7",
+        "text": "טקסט קבוע מספר 7"
+       },
+       {
+        "id": "p8",
+        "command": "prompt8",
+        "title": "פרומפט 8",
+        "text": "טקסט קבוע מספר 8"
+       },
+       {
+        "id": "p9",
+        "command": "prompt9",
+        "title": "פרומפט 9",
+        "text": "טקסט קבוע מספר 9"
+       },
+       {
+        "id": "p10",
+        "command": "prompt10",
+        "title": "פרומפט 10",
+        "text": "טקסט קבוע מספר 10"
+       },
+       {
+        "id": "p11",
+        "command": "prompt11",
+        "title": "פרומפט 11",
+        "text": "טקסט קבוע מספר 11"
+       },
+       {
+        "id": "p12",
+        "command": "prompt12",
+        "title": "פרומפט 12",
+        "text": "טקסט קבוע מספר 12"
+       },
+       {
+        "id": "p13",
+        "command": "prompt13",
+        "title": "פרומפט 13",
+        "text": "טקסט קבוע מספר 13"
+       },
+       {
+        "id": "p14",
+        "command": "prompt14",
+        "title": "פרומפט 14",
+        "text": "טקסט קבוע מספר 14"
+       },
+       {
+        "id": "p15",
+        "command": "prompt15",
+        "title": "פרומפט 15",
+        "text": "טקסט קבוע מספר 15"
+       },
+       {
+        "id": "p16",
+        "command": "prompt16",
+        "title": "פרומפט 16",
+        "text": "טקסט קבוע מספר 16"
+       },
+       {
+        "id": "p17",
+        "command": "prompt17",
+        "title": "פרומפט 17",
+        "text": "טקסט קבוע מספר 17"
+       },
+       {
+        "id": "p18",
+        "command": "prompt18",
+        "title": "פרומפט 18",
+        "text": "טקסט קבוע מספר 18"
+       },
+       {
+        "id": "p19",
+        "command": "prompt19",
+        "title": "פרומפט 19",
+        "text": "טקסט קבוע מספר 19"
+       },
+       {
+        "id": "p20",
+        "command": "prompt20",
+        "title": "פרומפט 20",
+        "text": "טקסט קבוע מספר 20"
+       },
+       {
+        "id": "p21",
+        "command": "prompt21",
+        "title": "פרומפט 21",
+        "text": "טקסט קבוע מספר 21"
+       },
+       {
+        "id": "p22",
+        "command": "prompt22",
+        "title": "פרומפט 22",
+        "text": "טקסט קבוע מספר 22"
+       },
+       {
+        "id": "p23",
+        "command": "prompt23",
+        "title": "פרומפט 23",
+        "text": "טקסט קבוע מספר 23"
+       },
+       {
+        "id": "p24",
+        "command": "prompt24",
+        "title": "פרומפט 24",
+        "text": "טקסט קבוע מספר 24"
+       },
+       {
+        "id": "p25",
+        "command": "prompt25",
+        "title": "פרומפט 25",
+        "text": "טקסט קבוע מספר 25"
+       },
+       {
+        "id": "p26",
+        "command": "prompt26",
+        "title": "פרומפט 26",
+        "text": "טקסט קבוע מספר 26"
+       },
+       {
+        "id": "p27",
+        "command": "prompt27",
+        "title": "פרומפט 27",
+        "text": "טקסט קבוע מספר 27"
+       },
+       {
+        "id": "p28",
+        "command": "prompt28",
+        "title": "פרומפט 28",
+        "text": "טקסט קבוע מספר 28"
+       },
+       {
+        "id": "p29",
+        "command": "prompt29",
+        "title": "פרומפט 29",
+        "text": "טקסט קבוע מספר 29"
+       },
+       {
+        "id": "p30",
+        "command": "prompt30",
+        "title": "פרומפט 30",
+        "text": "טקסט קבוע מספר 30"
+       },
+       {
+        "id": "p31",
+        "command": "prompt31",
+        "title": "פרומפט 31",
+        "text": "טקסט קבוע מספר 31"
+       },
+       {
+        "id": "p32",
+        "command": "prompt32",
+        "title": "פרומפט 32",
+        "text": "טקסט קבוע מספר 32"
+       },
+       {
+        "id": "p33",
+        "command": "prompt33",
+        "title": "פרומפט 33",
+        "text": "טקסט קבוע מספר 33"
+       },
+       {
+        "id": "p34",
+        "command": "prompt34",
+        "title": "פרומפט 34",
+        "text": "טקסט קבוע מספר 34"
+       },
+       {
+        "id": "p35",
+        "command": "prompt35",
+        "title": "פרומפט 35",
+        "text": "טקסט קבוע מספר 35"
+       },
+       {
+        "id": "p36",
+        "command": "prompt36",
+        "title": "פרומפט 36",
+        "text": "טקסט קבוע מספר 36"
+       },
+       {
+        "id": "p37",
+        "command": "prompt37",
+        "title": "פרומפט 37",
+        "text": "טקסט קבוע מספר 37"
+       },
+       {
+        "id": "p38",
+        "command": "prompt38",
+        "title": "פרומפט 38",
+        "text": "טקסט קבוע מספר 38"
+       },
+       {
+        "id": "p39",
+        "command": "prompt39",
+        "title": "פרומפט 39",
+        "text": "טקסט קבוע מספר 39"
+       },
+       {
+        "id": "p40",
+        "command": "prompt40",
+        "title": "פרומפט 40",
+        "text": "טקסט קבוע מספר 40"
+       },
+       {
+        "id": "p41",
+        "command": "prompt41",
+        "title": "פרומפט 41",
+        "text": "טקסט קבוע מספר 41"
+       },
+       {
+        "id": "p42",
+        "command": "prompt42",
+        "title": "פרומפט 42",
+        "text": "טקסט קבוע מספר 42"
+       },
+       {
+        "id": "p43",
+        "command": "prompt43",
+        "title": "פרומפט 43",
+        "text": "טקסט קבוע מספר 43"
+       },
+       {
+        "id": "p44",
+        "command": "prompt44",
+        "title": "פרומפט 44",
+        "text": "טקסט קבוע מספר 44"
+       },
+       {
+        "id": "p45",
+        "command": "prompt45",
+        "title": "פרומפט 45",
+        "text": "טקסט קבוע מספר 45"
+       }
+      ],
+      "templates": [
+       {
+        "id": "t1",
+        "command": "summarize",
+        "title": "סיכום",
+        "text": "סכם ב-5 נקודות קצרות:\n\n{{input}}"
+       },
+       {
+        "id": "t2",
+        "command": "translate",
+        "title": "תרגום (עברית ⇄ אנגלית)",
+        "text": "תרגם בין עברית לאנגלית, שמור על הטון:\n\n{{input}}"
+       },
+       {
+        "id": "t3",
+        "command": "fix",
+        "title": "תיקון באג",
+        "text": "מצא את הבאג ותקן אותו, הסבר בשורה אחת:\n\n{{input}}"
+       },
+       {
+        "id": "t4",
+        "command": "explain",
+        "title": "הסבר פשוט",
+        "text": "הסבר פשוט, כאילו לילד בן 12:\n\n{{input}}"
+       },
+       {
+        "id": "t5",
+        "command": "email",
+        "title": "כתיבת מייל",
+        "text": "כתוב מייל קצר ואדיב: {{input}}"
+       },
+       {
+        "id": "t6",
+        "command": "review",
+        "title": "סקירת קוד",
+        "text": "סקור את הקוד הזה לבאגים וקריאות: {{input}}"
+       }
+      ]
+     }
+    }
+   ],
+   "id": "PromptsPageManyAfterEn",
+   "title": "After \"Show more\": all 45 prompts show and the button is gone",
+   "titleEn": "אחרי \"הצג עוד\": כל 45 הפרומפטים מוצגים והכפתור נעלם",
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".page.prompts"
+    },
+    {
+     "wait": ".persona-card"
+    },
+    {
+     "wait": ".show-more-rows"
+    },
+    {
+     "scroll": ".show-more-rows"
+    },
+    {
+     "click": ".show-more-rows"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
   }
  ]
 }
