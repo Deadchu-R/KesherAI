@@ -122,6 +122,36 @@ export async function askKesherdRoute(path: string, dataDir: string, o: KesherdP
   }
 }
 
+/** Like {@link askKesherdRoute}, but a 409 is an answer too: the write was refused, not left to the app. */
+export async function askKesherdWrite(path: string, dataDir: string, o: KesherdPortOptions, headers: Record<string, string> = {}, send?: KesherdRequest): Promise<{ status: 200 | 409; body: string } | undefined> {
+  const a = await ask(path, dataDir, o, headers, send);
+  if (!a) return undefined;
+  try {
+    const status = a.response.status;
+    if (status !== 200 && status !== 409) return undefined;
+    return { status, body: await a.response.text() };
+  } catch {
+    return undefined;
+  } finally {
+    a.done();
+  }
+}
+
+/** Like {@link askKesherdRoute}, but a 409 is an answer too: the write was refused, not left to the app. */
+export async function askKesherdWrite(path: string, dataDir: string, o: KesherdPortOptions, headers: Record<string, string> = {}, send?: KesherdRequest): Promise<{ status: 200 | 409; body: string } | undefined> {
+  const a = await ask(path, dataDir, o, headers, send);
+  if (!a) return undefined;
+  try {
+    const status = a.response.status;
+    if (status !== 200 && status !== 409) return undefined;
+    return { status, body: await a.response.text() };
+  } catch {
+    return undefined;
+  } finally {
+    a.done();
+  }
+}
+
 /** An answer of kesherd as bytes. */
 export interface KesherdBytes {
   type: string;
@@ -197,6 +227,33 @@ export function kesherdSender(s: KesherdServices): KesherdSend {
 export async function askKesherdFor(path: string, s: KesherdServices, headers?: Record<string, string>, send?: KesherdRequest, timeoutMs?: number): Promise<string | undefined> {
   if (s.config?.kesherd?.enabled !== true) return undefined;
   return askKesherdRoute(path, s.paths.root, { ...options(s), ...(timeoutMs ? { timeoutMs } : {}) }, headers, send);
+}
+
+/**
+ * Like {@link askKesherdFor}, but a 409 is an answer too: the write was refused, not left to the app.
+ * For a save that must not be written twice (the source file save, K68).
+ *
+ * @param path - The request's path and query, as it arrived.
+ * @param s - The services (settings, data folder, the desktop app's kesherd).
+ * @param headers - What the route sends with it.
+ * @param send - The method and body.
+ * @param timeoutMs - How long to wait for kesherd.
+ * @returns The JSON text of a 200 or 409; undefined when the app must answer itself.
+ */
+export async function askKesherdWrite(path: string, s: KesherdServices, headers?: Record<string, string>, send?: KesherdRequest, timeoutMs?: number): Promise<{ status: 200 | 409; body: string } | undefined> {
+  if (s.config?.kesherd?.enabled !== true) return undefined;
+  const o = { ...options(s), ...(timeoutMs ? { timeoutMs } : {}) };
+  const a = await ask(path, s.paths.root, o, headers ?? {}, send);
+  if (!a) return undefined;
+  try {
+    const status = a.response.status;
+    if (status !== 200 && status !== 409) return undefined;
+    return { status, body: await a.response.text() };
+  } catch {
+    return undefined;
+  } finally {
+    a.done();
+  }
 }
 
 /** What kesherd said to a store request: its answer (200 done, 409 refused), or that nothing was written. */

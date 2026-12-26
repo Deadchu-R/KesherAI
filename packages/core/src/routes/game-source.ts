@@ -143,6 +143,10 @@ export function gameSourceRoutes(app: FastifyInstance, s: KesherServices, findOn
   app.put<{ Body: { engine?: string; project?: string; path?: string; text?: string; mtime?: number } }>("/api/games/source/file", async (req, reply) => {
     try {
       const p = await known(req.body?.engine, req.body?.project);
+      // kesherd saves when it is on (docs/KESHERD.md, K68): same checks, same answer; the app keeps its own path
+      // (checkpoint, lint, Unity recompile) on anything but a 200.
+      const text = await askKesherdFor(req.url, s, { "x-kesher-folder": p.path }, { method: "PUT", body: req.body }, 10_000);
+      if (text !== undefined) return reply.type("application/json; charset=utf-8").send(text);
       const { abs, rel } = sourcePath(p, String(req.body?.path ?? ""));
       const text = String(req.body?.text ?? "");
       if (!text.trim() || text.length > MAX) return reply.code(400).send({ error: "Send the file's text, under 400 KB." });

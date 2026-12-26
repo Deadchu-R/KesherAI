@@ -2,10 +2,13 @@
 //! them, as packages/core/src/routes/game-source.ts (`listSource`) and `definitionsOf` of game-index.ts answer them;
 //! read-only. Change both sides together. The app has found the project before it asks and names its folder in
 //! `x-kesher-folder`; it orders the file list by name itself. A list cut at its cap is declined.
+//! `PUT /api/games/source/file` (K68): the save, with the same checks as the app's own: a code file inside the
+//! project, text under 400 KB, and an existing file only with the mtime it had when opened (409 otherwise).
+//! The old text is kept in the app's `game-backups/<engine>/` first; the app prunes and checkpoints itself.
 
 use std::fs;
-use std::path::Path;
-use std::time::{Duration, Instant};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::agent::code_intel::list_assets;
 use crate::api::{Host, Json, Request, Response};
@@ -19,6 +22,7 @@ pub(super) static ROUTES: &[Route] = &[
     Route { method: "GET", pattern: "/api/games/source/files", handle: |req, host| files(req, host).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/games/search", handle: |req, host| search_project(req, host).unwrap_or_else(Response::declined) },
     Route { method: "GET", pattern: "/api/games/source/definition", handle: |req, host| definition(req, host).unwrap_or_else(Response::declined) },
+    Route { method: "PUT", pattern: "/api/games/source/file", handle: |req, host| save(req, host).unwrap_or_else(Response::declined) },
 ];
 
 /// `MAX_FILES` of game-source.ts.
@@ -149,4 +153,45 @@ fn definition(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
         .map(|(path, line, symbol)| Json::Obj(vec![("path".into(), Json::text(path)), ("line".into(), Json::number(line as f64)), ("symbol".into(), Json::text(symbol))]))
         .collect();
     Some(Response::ok(&Json::Obj(vec![("definitions".into(), Json::Arr(found))])))
+}
+
+/// `PUT /api/games/source/file` (K68): save a code file, as the app's own save does. The app has found the
+/// project and names its folder in `x-kesher-folder`; the body is `{"path", "text", "mtime"}`. The file must
+/// be a code file inside the project, the text under 400 KB, and an existing file only with the mtime it had
+/// when opened (409 otherwise). The old text is kept in `game-backups/<engine>/` first; the app prunes and
+/// checkpoints itself. Answers `{"path", "mtime"}` with the new mtime, as the app does.
+fn save(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
+    let root = super::folder(req)?;
+    let body = req.json()?;
+    let Json::Obj(fields) = &body else { return None };
+    let get = |key: &str| fields.iter().find(|(k, _)| k == key).map(|(_, v)| v);
+    let path = get("path").and_then(Json::as_str)?;
+    let text = get("text").and_then(Json::as_str)?;
+    let mtime = get("mtime").and_then(Json::as_f64);
+    if text.len() > 400 * 1024 {
+        return Some(Response::error(400, "The file is too big to edit here."));
+    }
+    let rel = path.replace('\\', "/");
+    let Some((abs, meta)) = super::inside_file(&root, &rel) else { return None };
+    let ext = rel.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+    if !["cs", "gd", "h", "cpp", "c", "hpp", "verse", "tscn", "json", "txt", "md"].contains(&ext.as_str()) {
+        return None;
+    }
+    if let Some(want) = mtime {
+        let now = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs_f64() * 1000.0)?;
+        if (now - want).abs() > 1.0 {
+            return Some(Response::error(409, "The file changed on disk since you opened it. Reload it and try again."));
+        }
+    }
+    let old = fs::read_to_string(&abs).ok()?;
+    let engine = root.file_name().and_then(|n| n.to_str()).unwrap_or("game");
+    let backup_dir = root.join("game-backups").join(engine);
+    let _ = fs::create_dir_all(&backup_dir);
+    let stamp = SystemTime::now().duration_since(UNIX_EPOCH).ok()?.as_millis();
+    let backup = backup_dir.join(format!("{stamp}-{}.bak", rel.replace('/', "-")));
+    let _ = fs::write(&backup, &old);
+    fs::write(&abs, text).ok()?;
+    let new_meta = fs::metadata(&abs).ok()?;
+    let new_mtime = new_meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs_f64() * 1000.0)?;
+    Some(Response::ok(&Json::Obj(vec![("path".into(), Json::text(rel)), ("mtime".into(), Json::number(new_mtime))])))
 }
