@@ -975,7 +975,7 @@ The TLS set was the only approval the port really needed.
 | K60 | 2 | - | Moodle is read through the app's browser (D5), not over HTTPS by the app; settings (D3) |
 | K61 | 3 | TLS for downloads | part built: the engine's programs run in kesherd ("The engine's programs"); the routes stay |
 | K62 | 3 | TLS for downloads | part built: llama-bench, llama-fit-params, the model scan and calibrate runs; the routes stay |
-| K63 | 3.5 | TLS | part built: rpc-server runs in kesherd; the routes stay |
+| K63 | 3.5 | TLS | part built: rpc-server runs in kesherd; the routes stay (26.12: checked, none moved: `/api/cluster/status`, `/api/cluster/rpc*` and `/api/model-router/router*` decide from app state (`devices.share`, the paired peers and their tokens, `engines.llamaVersion`, the side engine, downloads, the chat's `runOn`), and the rpc gate's token and allowed addresses are the app's; kesherd has none of these and gets no new endpoint. Left for a later step: the gate's TCP relay, if kesherd is to own it) |
 | K64 | 5 | - | part built: engine finding and headless runs; left: editor link and queue (D5) |
 | K65 | 3 | - | part built: headless play tests; left: the editor link (D5) |
 | K66 | 5 | - | programs and install jobs (D5) |
