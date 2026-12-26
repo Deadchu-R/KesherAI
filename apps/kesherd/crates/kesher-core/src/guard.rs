@@ -291,6 +291,9 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/store/task-inbox/tasks", &[]),
     ("GET", "/store/task-inbox/tasks/:id", &[]),
     ("GET", "/store/task-inbox/log-lines", &[]),
+    // One field of a queued task, by its id, in the app's own queue file.
+    ("POST", "/store/task-inbox/tasks/:id/category", &[]),
+    ("POST", "/store/task-inbox/tasks/:id/only-this", &[]),
     ("GET", "/api/training/datasets", &[]),
     ("POST", "/api/usage", &[]),
     // Settings: read from the data folder, or a patch the app applies itself.

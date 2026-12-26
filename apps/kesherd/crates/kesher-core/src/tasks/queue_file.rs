@@ -1,8 +1,8 @@
 //! The queue file, `task-inbox.json`, as a [`TaskStore`] that can write (docs/KESHERD.md, "The task inbox", K97): every
 //! change takes `<file>.lock` (`owned.rs`, the app's `store-lock.ts`), reads the file again, changes one task and writes
-//! the whole file as `JSON.stringify` would, so the app takes it at its next look. No route uses it yet: starts, lines,
-//! asks and the board are the runner's (inbox-runner.ts). A damaged file, or one JavaScript would write otherwise, is
-//! neither read for a change nor written over.
+//! the whole file as `JSON.stringify` would, so the app takes it at its next look. `port/task_inbox.rs` edits one field
+//! of a task with it; starts, lines, asks and the board are the runner's (inbox-runner.ts). A damaged file, or one
+//! JavaScript would write otherwise, is neither read for a change nor written over.
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -52,6 +52,20 @@ impl QueueFile {
         }
         lock.replace(Value::Obj(members).write().as_bytes()).map_err(|e| e.to_string())?;
         Ok(true)
+    }
+
+    /// Lets `change` edit one task's members, keeping their order. The task as written; `None` (nothing written) when it
+    /// is not there.
+    pub fn update(&self, id: &str, change: impl FnOnce(&mut Vec<(String, Value)>)) -> Result<Option<Value>, String> {
+        let mut written = None;
+        self.edit(|tasks| {
+            let Some(task) = tasks.iter_mut().find(|t| is(t, id)) else { return false };
+            let Value::Obj(members) = task else { return false };
+            change(members);
+            written = Some(task.clone());
+            true
+        })?;
+        Ok(written)
     }
 }
 
