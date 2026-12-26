@@ -301,10 +301,10 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
   - Built 26.12 (branch wip/rust-step3-rest; not released, not checked on the PC): slice 3.5 (PATCH of a closed chat by kesherd; hand-added chat files listed at once) and the goal of slice 3.8. Open: slice 3.7 (sessions), 3.8's run diff and undo and checkpoint restore, slice 3.9 (the app's summaries); why: docs/KESHERD.md "Step 3: the slices".
 - ⬜ 23.12 cat 16 [M] K38: chat queue, messages, side chat and approvals routes (part built 24.12: a local model server's turn loop runs in kesherd (llama.cpp, LM Studio, Ollama), tools and approvals stay in the app; docs/KESHERD.md "Chat turns"; the routes are not moved). ~6 h, Claude. After: K30, K31, K32. Files and identity test: docs/KESHERD.md, row K38.
 - ⬜ 23.12 cat 16 [M] K39: chat undo, checkpoints, branch, context, goal and access routes. ~5 h, Claude. After: K30, K31. Files and identity test: docs/KESHERD.md, row K39.
-- ⬜ 23.12 cat 16 [M] K40: chat search and chat import routes. ~5 h, Claude. After: K30, K31. Files and identity test: docs/KESHERD.md, row K40.
+- ⬜ 23.12 cat 16 [M] K40: chat search and chat import routes. ~5 h, Claude. After: K30, K31. Files and identity test: docs/KESHERD.md, row K40. Taken: the PC (its tests are next, 26.12).
 - ⬜ 23.12 cat 16 [M] K41: permissions, web filter, model team, router and effort settings routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K41.
 - ⬜ 23.12 cat 16 [M] K42: update and version routes. ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K42.
-- ⬜ 23.12 cat 16 [M] K43: files of a chat: list, read and write routes (part built: list and download). ~2.5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K43.
+- ⬜ 23.12 cat 16 [M] K43: files of a chat: list, read and write routes (part built: list and download). ~2.5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K43. Taken: the PC (next, 26.12).
 - ⬜ 23.12 cat 16 [M] K44: shared chats, shares, rooms and collaboration lock routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K44.
 - ⬜ 23.12 cat 16 [M] K45: project invites and guest routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K45.
   - 26.12: Roee approved ("כן, לאשר הזמנות") that kesherd writes the guests' invite and share files when `kesherd.enabled` is on. Only those files; off by default. Separately reviewed.
