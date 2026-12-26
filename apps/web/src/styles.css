@@ -408,6 +408,9 @@ button.on { border-color: var(--accent); }
 .home-cols .hm-card a.hm-event { display: flex; min-height: 44px; flex-wrap: nowrap; }
 .hm-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; justify-content: flex-end; }
 .hm-bar > button, .hm-edit button { min-height: 44px; min-width: 44px; }
+.hm-need { display: flex; flex-wrap: wrap; gap: 0 var(--sp-3); align-items: center; width: 100%; min-height: 44px; margin-block-end: var(--sp-1); padding: var(--sp-1) var(--sp-3); border: 1px solid var(--border); border-radius: calc(10px * var(--r-scale, 1)); background: var(--panel); text-align: start; }
+.hm-need-title { display: flex; gap: var(--sp-1); flex: 1 1 240px; min-width: 0; white-space: nowrap; }
+.hm-need-title > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .hm-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-block-end: var(--sp-2); }
 .hm-chip { min-height: 44px; padding: 0 var(--sp-3); border-radius: var(--r-pill); border: 1px solid var(--border-strong); background: var(--panel); font-size: var(--fs-2); }
 .hm-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--raised); }

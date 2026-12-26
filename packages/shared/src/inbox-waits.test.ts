@@ -37,3 +37,14 @@ test("a plain question keeps its words and choices, so it can be answered where 
   const [q] = groupWaits({ questions: [{ conversationId: "c1", title: "Chat", at: "2026-12-25T09:00:00Z", ask: { questionId: "q1", question: "Which branch?", options: ["main", "release"] } }] });
   assert.deepEqual(q?.ask, { conversationId: "c1", questionId: "q1", question: "Which branch?", options: ["main", "release"] });
 });
+
+test("partial work Claude ordered or ran is in its line; held, rule-stopped and the owner's own stay the owner's", () => {
+  const who = (extra: Partial<WaitTaskLike>, runBy = "codex") => groupWaits({ tasks: [task("t", "partial", runBy, extra)] })[0]?.who;
+  assert.equal(who({ from: "claude" }), "claude");
+  assert.equal(who({ from: "roee" }, "claude"), "claude");
+  assert.equal(who({ from: "roee" }), "roee");
+  assert.equal(who({ from: "claude", note: "Held for you: needs an install" }), "roee");
+  assert.equal(who({ from: "claude", note: "Fix first: x. privacy guard stopped it" }), "roee");
+  assert.equal(who({ from: "claude", note: "Not committed or pushed: paths." }), "roee");
+  assert.equal(who({ from: "claude", ownerReview: { decision: "rejected", at: 2, by: "pc" }, endedAt: 1 }), undefined);
+});

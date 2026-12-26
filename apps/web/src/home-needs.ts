@@ -40,3 +40,14 @@ export function needsOf(approvals: readonly InboxApproval[], waits: readonly Wai
 export function filterNeeds(needs: readonly Need[], f: { kind?: WaitKind | undefined; quick?: boolean }): Need[] {
   return needs.filter((n) => (!f.kind || n.kind === f.kind) && (!f.quick || n.minutes <= QUICK_MINUTES));
 }
+
+/** How many waiting items show before "N more". */
+export const TOP_NEEDS = 3;
+
+// What holds an agent up comes before work to read through.
+const RANK: Record<WaitKind, number> = { approval: 0, question: 1, task: 2, review: 3 };
+
+/** @returns The list with the most important first; within a kind the order stays (oldest first). */
+export function byImportance(needs: readonly Need[]): Need[] {
+  return [...needs].sort((a, b) => RANK[a.kind] - RANK[b.kind]);
+}

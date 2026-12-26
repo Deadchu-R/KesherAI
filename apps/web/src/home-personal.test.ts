@@ -1,7 +1,7 @@
 /** "Needs me" (categories, the 5-minute filter) and edit mode's layout: home-needs.ts and home-layout.ts. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filterNeeds, needsOf } from "./home-needs.js";
+import { filterNeeds, needsOf, byImportance, type Need } from "./home-needs.js";
 import { loadLayout, moved, saveLayout, sorted, started } from "./home-layout.js";
 
 const approval = { kind: "chat" as const, conversationId: "c", title: "", requestId: "a1", tool: "run", preview: "", reason: "", at: "" };
@@ -46,4 +46,10 @@ test("the layout is kept on the device; broken or missing storage means by need"
   } finally {
     g.localStorage = before;
   }
+});
+
+test("the most important come first: approvals, questions, tasks, then reviews, oldest first within each", () => {
+  const need = (key: string, kind: Need["kind"]) => ({ key, kind }) as Need;
+  const list = [need("r1", "review"), need("t1", "task"), need("q1", "question"), need("q2", "question"), need("a1", "approval")];
+  assert.deepEqual(byImportance(list).map((n) => n.key), ["a1", "q1", "q2", "t1", "r1"]);
 });
