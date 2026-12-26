@@ -619,6 +619,19 @@ export class Library {
     return this.listConversations(projectId);
   }
 
+  /**
+   * The chats to remove: those `pick` takes from {@link conversationList}, and only if it takes them from this memory
+   * too, so kesherd's list can make a removal smaller, never bigger.
+   *
+   * @param pick - The ids to remove, from a list of chats.
+   * @returns The ids both lists give.
+   */
+  async chatsToRemove(pick: (chats: ConversationSummary[]) => string[]): Promise<string[]> {
+    const theirs = pick(await this.conversationList());
+    const mine = new Set(pick(this.listConversations()));
+    return theirs.filter((id) => mine.has(id));
+  }
+
   private sameChats(theirs: ConversationSummary[]): boolean {
     return (
       theirs.length === this.summaries.size &&

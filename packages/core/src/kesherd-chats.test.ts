@@ -161,6 +161,10 @@ test("chats: kesherd's list is used only when it agrees with the app's memory", 
     list = bad;
     assert.deepEqual(await library.conversationList(), own, JSON.stringify(bad));
   }
+  // A removal takes only what both lists give, whatever kesherd's says of a chat.
+  list = own.map((c) => ({ ...c, test: true }));
+  assert.deepEqual(await library.chatsToRemove((chats) => chats.filter((c) => c.test).map((c) => c.id)), []);
+  assert.deepEqual(await library.chatsToRemove((chats) => chats.map((c) => c.id)), own.map((c) => c.id));
   // While a change waits to be saved, kesherd is not asked.
   posts = 503;
   await assert.rejects(library.saveConversation(chat("a", { title: "unsaved" })), ChatSaveError);
@@ -294,6 +298,8 @@ test("chats: kesherd's files are the ones the app writes", { skip: !process.env.
   await same("save");
   for (const id of ["t-b", "t"]) await library.applyRemote("conversations", chat(id));
   await same("equal times");
+  const pick = (chats: { id: string }[]) => chats.map((c) => c.id);
+  assert.deepEqual(await library.chatsToRemove(pick), pick(library.listConversations()));
   await library.deleteConversation("big");
   await same("delete");
   assert.ok(!(await library.conversationList()).some((c) => c.id === "big"));

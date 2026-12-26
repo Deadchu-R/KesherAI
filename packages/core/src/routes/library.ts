@@ -159,7 +159,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   app.post<{ Body: { olderThanHours?: unknown } }>("/api/conversations/cleanup-tests", async (req, reply) => {
     const hours = cleanupHours(req.body?.olderThanHours);
     if (hours === undefined) return reply.code(400).send({ error: "olderThanHours is a number of hours (0 or more)." });
-    const ids = testChatsToClean(s.library.listConversations(), hours);
+    const ids = await s.library.chatsToRemove((chats) => testChatsToClean(chats, hours));
     let removed = 0;
     for (const id of ids) await s.conversations.delete(id).then(() => removed++, () => undefined);
     return { removed };
@@ -192,13 +192,13 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     const source = String(req.query.source ?? "");
     if (!(EXPORT_SOURCES as readonly string[]).includes(source)) return reply.code(400).send({ error: "Which import?" });
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Only on the computer that runs KesherAI." });
-    const ids = s.library.listConversations().filter((c) => c.importedFrom === source).map((c) => c.id);
+    const ids = await s.library.chatsToRemove((chats) => chats.filter((c) => c.importedFrom === source).map((c) => c.id));
     for (const id of ids) await s.conversations.delete(id).catch(() => undefined);
     return { removed: ids.length };
   });
   app.get("/api/import/chats/counts", async () => {
     const counts: Record<string, number> = {};
-    for (const c of s.library.listConversations()) if (c.importedFrom) counts[c.importedFrom] = (counts[c.importedFrom] ?? 0) + 1;
+    for (const c of await s.library.conversationList()) if (c.importedFrom) counts[c.importedFrom] = (counts[c.importedFrom] ?? 0) + 1;
     return { counts };
   });
 
