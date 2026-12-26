@@ -2,6 +2,7 @@
 //! runs in kesherd and asks the app (`/v1/turns`' ask-and-answer, [`crate::turns`]). Each has its real implementation
 //! here; the tests put fakes beside them.
 
+use std::borrow::Cow;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -9,16 +10,20 @@ use std::time::Duration;
 use crate::json::Value;
 use crate::store::api::ChatFiles;
 use crate::store::chats::FileChatStore;
-use crate::store::owner::{ChatOwner, Clock, Order, Saved};
+use crate::store::owner::{updated_at_in, ChatOwner, Clock, Order, Saved};
 use crate::turns::{parse_start, Turn, TURNS};
 
 /// The chats' files as the host sees them.
 pub(crate) trait SessionStore: Send + Sync {
     /// A chat file's text; `None` for no file.
     fn load(&self, chat: &str) -> Result<Option<String>, String>;
-    /// Writes a chat, and its copy in the sync folder.
-    fn save(&self, chat: &str, text: &str) -> Result<Stamped, String>;
+    /// Writes a chat, and its copy in the sync folder. `was` is the `updatedAt` the file has when this host is still its
+    /// writer: with another one, or no file, nothing is written and the error is [`CONFLICT`].
+    fn save(&self, chat: &str, text: &str, was: &str) -> Result<Stamped, String>;
 }
+
+/// Another writer wrote or deleted the chat's file: what the host holds is old and is never written.
+pub(crate) const CONFLICT: &str = "another writer changed this chat's file";
 
 /// What a write gave.
 pub(crate) struct Stamped {
@@ -53,10 +58,19 @@ impl<C: Clock + Send + Sync, F: ChatFiles + Send + Sync> SessionStore for OwnedS
         self.reader.text(chat)
     }
 
-    fn save(&self, chat: &str, text: &str) -> Result<Stamped, String> {
+    fn save(&self, chat: &str, text: &str, was: &str) -> Result<Stamped, String> {
         let copy = (self.copy)();
         let order = Order { writer: &self.writer, seq: self.seq.fetch_add(1, Ordering::Relaxed) + 1 };
-        match self.owner.save(&self.files, copy.as_deref(), chat, order, text, true)? {
+        // Looked at inside the chat's lane, so no write of the owner can come between the look and the write.
+        let unchanged = || {
+            let file = self.reader.text(chat)?;
+            let now = file.as_deref().and_then(|file| updated_at_in(file, chat));
+            if now != Some(was) {
+                return Err(CONFLICT.to_string());
+            }
+            Ok(Cow::Borrowed(text))
+        };
+        match self.owner.change(&self.files, copy.as_deref(), chat, order, true, unchanged)? {
             Saved::Done { updated_at: Some(updated_at), copy_error } => Ok(Stamped { updated_at, copy_error }),
             _ => Err("a later write of this chat was done first".to_string()),
         }

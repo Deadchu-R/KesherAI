@@ -39,6 +39,11 @@ impl SessionHost {
         if held.state().closed {
             return error(404, "not open");
         }
+        let command_id = text(command, "commandId");
+        // Sent again after a lost answer: done once, answered the same.
+        if let Some(answer) = held.state().answered_before(command_id) {
+            return (200, answer);
+        }
         let was_busy = held.state().busy();
         let (status, body) = self.dispatch(&mut held, command);
         // The last card closed, or the run ended: the next queued message may go.
@@ -46,10 +51,19 @@ impl SessionHost {
             LiveChat::drain(&mut held);
         }
         let _ = held.state_mut().flush(id, &self.given, false);
-        let items = held.state_mut().take_items();
+        if held.state().stale {
+            drop(held);
+            self.forget(id, &chat);
+            return error(404, "not open");
+        }
+        let items = held.state_mut().fresh_items();
+        let answer = object(vec![("status", Value::number(f64::from(status))), ("body", body), ("items", Value::Arr(items))]);
+        if !command_id.is_empty() {
+            held.state_mut().remember(command_id, answer.clone());
+        }
         drop(held);
         chat.changed.notify_all();
-        (200, object(vec![("status", Value::number(f64::from(status))), ("body", body), ("items", Value::Arr(items))]))
+        (200, answer)
     }
 
     fn dispatch(&self, held: &mut Held<'_>, command: &Value) -> Answer {

@@ -11,12 +11,14 @@ use crate::json::{Value, Wire};
 use crate::port::{EditRefused, LiveChat, OpenChat, Queued, Waiting};
 use crate::store::owner::Clock;
 
-use super::ports::{SessionStore, Stamped, TurnRun};
+use super::ports::{SessionStore, Stamped, TurnRun, CONFLICT};
 
 /// How long changes may wait before the file is written, as the app's `scheduleSave`.
 pub(super) const SAVE_AFTER: Duration = Duration::from_millis(300);
 /// The wait after a write that failed.
 const RETRY_AFTER: Duration = Duration::from_secs(5);
+/// How many answers are kept for commands sent again.
+const KEPT_ANSWERS: usize = 32;
 
 /// What every hosted chat is given.
 pub(super) struct Given {
@@ -42,8 +44,15 @@ pub(super) struct State {
     pub(super) steerable: bool,
     pub(super) turn: Option<Arc<dyn TurnRun>>,
     pub(super) closed: bool,
-    out: VecDeque<Value>,
+    /// Another writer changed the file: the chat is dropped, unwritten.
+    pub(super) stale: bool,
+    /// Items the app has not said it has, each with its `n`.
+    out: VecDeque<(u64, Value)>,
     items: u64,
+    /// The highest `n` given in an answer.
+    handed: u64,
+    /// The last commands with an id and their answers, for one that is sent again.
+    done: VecDeque<(String, Value)>,
     dirty: Option<Instant>,
     /// The last write failed, and the app was told.
     failing: bool,
@@ -136,16 +145,42 @@ impl State {
     pub(super) fn put(&mut self, kind: &str, value: Value) {
         self.items += 1;
         let item = object(vec![("n", Value::number(self.items as f64)), (kind, value)]);
-        self.out.push_back(item);
+        self.out.push_back((self.items, item));
     }
 
-    /// The items not yet handed out.
-    pub(super) fn take_items(&mut self) -> Vec<Value> {
-        self.out.drain(..).collect()
+    /// The items not yet in any answer, for a command's. They stay until the app says it has them.
+    pub(super) fn fresh_items(&mut self) -> Vec<Value> {
+        let handed = std::mem::replace(&mut self.handed, self.items);
+        self.out.iter().filter(|(n, _)| *n > handed).map(|(_, item)| item.clone()).collect()
     }
 
-    pub(super) fn has_items(&self) -> bool {
-        !self.out.is_empty()
+    /// `next`'s items. With `after` (the highest `n` the app applied) everything above it, again if need be; without,
+    /// what no answer had yet, once.
+    pub(super) fn take_items(&mut self, after: Option<u64>) -> Vec<Value> {
+        let Some(after) = after else {
+            let items = self.fresh_items();
+            self.out.clear();
+            return items;
+        };
+        self.out.retain(|(n, _)| *n > after);
+        self.handed = self.items;
+        self.out.iter().map(|(_, item)| item.clone()).collect()
+    }
+
+    pub(super) fn has_items(&self, after: Option<u64>) -> bool {
+        self.items > after.unwrap_or(self.handed)
+    }
+
+    /// The answer this command id had.
+    pub(super) fn answered_before(&self, id: &str) -> Option<Value> {
+        self.done.iter().find(|(done, _)| done == id).map(|(_, answer)| answer.clone())
+    }
+
+    pub(super) fn remember(&mut self, id: &str, answer: Value) {
+        if self.done.len() >= KEPT_ANSWERS {
+            self.done.pop_front();
+        }
+        self.done.push_back((id.to_string(), answer));
     }
 
     pub(super) fn busy(&self) -> bool {
@@ -228,7 +263,8 @@ impl State {
         if !now && since.elapsed() < SAVE_AFTER {
             return Ok(());
         }
-        match given.store.save(id, &self.record().write()) {
+        let was = self.member("updatedAt").and_then(Value::as_str).unwrap_or_default();
+        match given.store.save(id, &self.record().write(), was) {
             Ok(Stamped { updated_at, copy_error }) => {
                 (self.dirty, self.failing) = (None, false);
                 if let Some((_, value)) = self.members.iter_mut().find(|(k, _)| k == "updatedAt") {
@@ -238,6 +274,11 @@ impl State {
                 saved.extend(copy_error.map(|e| ("copyError", Value::text(e))));
                 self.put("saved", object(saved));
                 Ok(())
+            }
+            Err(error) if error == CONFLICT => {
+                self.let_go();
+                self.stale = true;
+                Err(error)
             }
             Err(error) => {
                 // A time ahead counts as no time passed until it comes.

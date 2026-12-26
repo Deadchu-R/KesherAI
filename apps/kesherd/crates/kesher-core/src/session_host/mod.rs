@@ -1,9 +1,6 @@
-//! The owner of open chats (slice 3.7.4, docs/KESHERD.md "the `SessionHost` interface"): a library nothing calls yet.
+//! The owner of open chats (slice 3.7.4, docs/KESHERD.md "the `SessionHost` interface"), mounted by `port/sessions.rs`.
 //! It holds each open chat ([`chat`]), runs the K38 rules on the app's commands, and pumps a turn's items into the chat.
 //! The app stays the one that knows models, prompts, tools and permissions.
-
-// Nothing calls it until the app is its client (part 2).
-#![cfg_attr(not(test), allow(dead_code, unused_imports))]
 
 mod chat;
 mod commands;
@@ -20,8 +17,9 @@ use crate::port::NumberMatch;
 use crate::store::owner::Clock;
 
 use chat::{Chat, Given, State};
-#[allow(unused_imports)]
-pub(crate) use ports::{CopyTo, LocalTurns, OwnedStore, SessionStore, Stamped, TurnRun, TurnStarter};
+pub(crate) use ports::{LocalTurns, OwnedStore, SessionStore, TurnStarter};
+#[cfg(test)]
+pub(crate) use ports::{Stamped, TurnRun, CONFLICT};
 
 /// An answer to a call: the status and the body.
 pub(crate) type Answer = (u16, Value);
@@ -85,21 +83,36 @@ impl SessionHost {
         (200, object(vec![("record", state.record()), ("queue", state.queue()), ("busy", Value::Bool(state.busy()))]))
     }
 
-    /// The items not yet handed out, waiting up to `wait` for the first one.
-    pub(crate) fn next(&self, id: &str, wait: Duration) -> Answer {
+    /// Forgets a chat another writer took over.
+    fn forget(&self, id: &str, chat: &Arc<Chat>) {
+        let mut chats = locked(&self.chats);
+        if chats.get(id).is_some_and(|c| Arc::ptr_eq(c, chat)) {
+            chats.remove(id);
+        }
+        drop(chats);
+        chat.changed.notify_all();
+    }
+
+    /// The items for the app ([`chat::State::take_items`]), waiting up to `wait` for the first one.
+    pub(crate) fn next(&self, id: &str, wait: Duration, after: Option<u64>) -> Answer {
         let Some(chat) = self.get(id) else { return error(404, "not open") };
         let deadline = Instant::now() + wait;
         let mut state = chat.lock();
         loop {
             let _ = state.flush(id, &self.given, false);
             let left = deadline.saturating_duration_since(Instant::now());
-            if state.has_items() || state.closed || left.is_zero() {
+            if state.has_items(after) || state.closed || left.is_zero() {
                 break;
             }
             // Woken to write what waits, too.
             state = chat.changed.wait_timeout(state, left.min(chat::SAVE_AFTER)).unwrap_or_else(PoisonError::into_inner).0;
         }
-        (200, object(vec![("items", Value::Arr(state.take_items()))]))
+        if state.stale {
+            drop(state);
+            self.forget(id, &chat);
+            return error(404, "not open");
+        }
+        (200, object(vec![("items", Value::Arr(state.take_items(after)))]))
     }
 
     /// Lets a chat go, writing what is left unless `discard` (a deleted chat). A chat that cannot be written stays.
@@ -112,7 +125,10 @@ impl SessionHost {
             }
             if !discard {
                 if let Err(e) = state.flush(id, &self.given, true) {
-                    return error(500, &e);
+                    // A chat another writer changed is dropped, or it would be kept for ever.
+                    if !state.stale {
+                        return error(500, &e);
+                    }
                 }
             }
             state.let_go();

@@ -20,13 +20,19 @@ impl Clock for At {
 struct Files {
     text: Mutex<BTreeMap<String, String>>,
     fails: AtomicBool,
+    /// Another writer has the file.
+    taken: AtomicBool,
 }
 
 impl SessionStore for Arc<Files> {
     fn load(&self, chat: &str) -> Result<Option<String>, String> {
         Ok(locked(&self.text).get(chat).cloned())
     }
-    fn save(&self, chat: &str, text: &str) -> Result<Stamped, String> {
+    fn save(&self, chat: &str, text: &str, was: &str) -> Result<Stamped, String> {
+        let _ = was;
+        if self.taken.load(Ordering::Relaxed) {
+            return Err(CONFLICT.to_string());
+        }
         if self.fails.load(Ordering::Relaxed) {
             return Err("the disk is full".to_string());
         }
@@ -109,7 +115,7 @@ fn of(items: &[Value], kind: &str) -> Vec<String> {
 }
 
 fn next_items(host: &SessionHost) -> Vec<Value> {
-    let (status, answer) = host.next("c", Duration::from_secs(2));
+    let (status, answer) = host.next("c", Duration::from_secs(2), None);
     let Some(Value::Arr(items)) = answer.get("items") else { panic!("{status}") };
     items.clone()
 }
@@ -474,4 +480,54 @@ fn answers_the_apps_recorded_steps_as_the_app_does() {
         }
     }
     assert_eq!(steps, 48);
+}
+
+#[test]
+fn a_command_sent_again_is_done_once() {
+    let (host, _) = opened(EMPTY);
+    let command = parse(r#"{"cmd":"append","commandId":"a1","events":[{"type":"user","text":"hi"}]}"#);
+    let first = host.command("c", &command).1.write();
+    assert_eq!(host.command("c", &command).1.write(), first);
+    let record = host.open("c").1.get("record").map(Value::write).unwrap();
+    assert_eq!(record.matches(r#""text":"hi""#).count(), 1);
+}
+
+#[test]
+fn items_stay_until_the_app_says_it_has_them() {
+    let (host, _) = opened(EMPTY);
+    // The answer that carried the run is lost: `next` gives it again.
+    run(&host, r#"{"cmd":"send","body":{"text":"hi"}}"#);
+    let items = |after| match host.next("c", Duration::ZERO, after).1.get("items") {
+        Some(Value::Arr(items)) => of(items, "run").len(),
+        _ => panic!("items"),
+    };
+    assert_eq!((items(Some(0)), items(Some(0))), (1, 1));
+    // Said to be had: not given again.
+    assert_eq!((items(Some(1000)), items(Some(0))), (0, 0));
+}
+
+#[test]
+fn a_chat_another_writer_changed_is_dropped_and_never_written() {
+    let (host, files) = opened(EMPTY);
+    files.taken.store(true, Ordering::Relaxed);
+    run(&host, r#"{"cmd":"append","events":[{"type":"user","text":"old"}]}"#);
+    assert_eq!(host.close("c", false).0, 200);
+    assert_eq!(locked(&files.text)["c"], EMPTY);
+    assert_eq!(host.command("c", &parse(r#"{"cmd":"done"}"#)).0, 404);
+}
+
+#[test]
+fn the_real_store_writes_only_the_file_it_still_owns() {
+    let dir = std::env::temp_dir().join(format!("kesher-fence-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("conversations")).unwrap();
+    let path = dir.join("conversations").join("c.json");
+    std::fs::write(&path, EMPTY).unwrap();
+    let store = OwnedStore::new(Arc::new(ChatOwner::new(At)), FileChatStore::new(&dir), FileChatStore::new(&dir), Box::new(|| None), "host".into());
+    assert!(store.save("c", EMPTY, "old").is_ok());
+    let kept = std::fs::read_to_string(&path).unwrap();
+    assert_eq!(store.save("c", EMPTY, "old").err().as_deref(), Some(CONFLICT));
+    std::fs::remove_file(&path).unwrap();
+    assert_eq!(store.save("c", EMPTY, "old").err().as_deref(), Some(CONFLICT), "a deleted chat does not come back");
+    assert!(!path.exists() && !kept.is_empty());
+    std::fs::remove_dir_all(&dir).unwrap();
 }
