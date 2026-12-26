@@ -6224,3 +6224,7 @@ https://github.com/block/goose/blob/main/Cargo.toml , https://github.com/zed-ind
 ## 2026-12-25 — Providers working on the repo while the PC is off
 
 See `docs/design/cloud-providers.md`: a GhostCLI workflow (not to be used before GhostCLI allows it in writing), Codex cloud tasks as the official route on the current plan, nothing for Gemini or Antigravity.
+
+## 2026-12-26 — GhostCLI cloud worker on the owner's own server
+
+See `docs/design/cloud-worker.md`. Oracle Always Free limits there come from search summaries only (docs.oracle.com was blocked).
