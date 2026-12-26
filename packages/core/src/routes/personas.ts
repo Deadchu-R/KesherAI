@@ -7,15 +7,36 @@ import { isLocalRequest } from "../auth.js";
 import { searchWeb, webFetchTool, type ToolContext } from "@kesher/agent";
 import { applyWebNotes, mergeSources, parseFacts, researchPersona, WEB_NOTES_HEADING } from "../persona-research.js";
 import { withFilter } from "../conversations.js";
+import type { KesherdRead } from "../kesherd-port.js";
+
+/**
+ * The personas kesherd read from the file, sorted by name as `Personas.list` does.
+ *
+ * @param kesherd - How to ask (none: never).
+ * @param url - The request's path and query.
+ * @returns undefined when kesherd cannot answer or answered oddly: the app then reads them itself.
+ */
+export async function personasFromKesherd(kesherd: KesherdRead | undefined, url: string): Promise<Persona[] | undefined> {
+  const text = await kesherd?.(url);
+  if (text === undefined) return undefined;
+  try {
+    const answer = JSON.parse(text) as { personas?: unknown };
+    if (!Array.isArray(answer.personas) || !answer.personas.every((p) => p && typeof p === "object" && typeof (p as Persona).name === "string")) return undefined;
+    return [...(answer.personas as Persona[])].sort((a, b) => a.name.localeCompare(b.name));
+  } catch {
+    return undefined;
+  }
+}
 
 /**
  * Personas: list (with ready-made templates), save and delete.
  *
  * @param app - Fastify instance.
  * @param s - Services.
+ * @param kesherd - With it, kesherd reads the personas file when it is on and answers (kesherd-port.ts); the app sorts them and adds the templates.
  */
-export async function personaRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
-  app.get("/api/personas", async () => ({ personas: await s.personas.list(), templates: PERSONA_TEMPLATES }));
+export async function personaRoutes(app: FastifyInstance, s: KesherServices, kesherd?: KesherdRead): Promise<void> {
+  app.get("/api/personas", async (req) => ({ personas: (await personasFromKesherd(kesherd, req.url)) ?? (await s.personas.list()), templates: PERSONA_TEMPLATES }));
 
   // Personas other apps on this computer have (LM Studio presets, Ollama Modelfiles): listed, then added in one click.
   // Their files are only read, and only on this computer; adding reads them again (the page only names them).
