@@ -21,7 +21,7 @@ use crate::store::api::{ChatFiles, ChatRecord, ChatStore};
 /// `COMPRESS_ABOVE`.
 const COMPRESS_ABOVE: usize = 64 * 1024;
 /// The most a chat file may unpack to.
-const MAX_CHAT: usize = 256 * 1024 * 1024;
+pub(crate) const MAX_CHAT: usize = 256 * 1024 * 1024;
 
 /// The chats of one data folder.
 #[derive(Debug, Clone)]
@@ -157,8 +157,8 @@ impl ChatFiles for FileChatStore {
 }
 
 impl ChatStore for FileChatStore {
-    /// `listConversations` after `load`: every chat without its `messages` and `events`, newest first, equal times in
-    /// file name order. `project` is the list's filter: `Some(None)` keeps the chats whose `projectId` is `null`.
+    /// `listConversations` after `load`: every chat without its `messages` and `events`, newest first, equal times by
+    /// id. `project` is the list's filter: `Some(None)` keeps the chats whose `projectId` is `null`.
     /// A file that cannot be read leaves the whole list to the TypeScript, so no chat goes missing without a word.
     fn summaries(&self, project: Option<Option<&str>>) -> Result<Vec<Value>, String> {
         let entries = match fs::read_dir(&self.folder) {
@@ -192,7 +192,8 @@ impl ChatStore for FileChatStore {
             Some(None) => chat.get("projectId") == Some(&Value::Null),
             Some(Some(id)) => chat.get("projectId").and_then(Value::as_str) == Some(id),
         });
-        chats.sort_by(|a, b| b.0.cmp(&a.0));
+        let id = |chat: &Value| chat.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+        chats.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| id(&a.1).cmp(&id(&b.1))));
         Ok(chats.into_iter().map(|(_, chat)| chat).collect())
     }
 
@@ -208,7 +209,7 @@ impl ChatStore for FileChatStore {
             .filter(|p| p.extension().is_some_and(|x| x == "json"))
             .filter_map(|p| Self::read(&p).ok().flatten())
             .collect();
-        chats.sort_by(|a, b| b.updated_at().cmp(a.updated_at()));
+        chats.sort_by(|a, b| b.updated_at().cmp(a.updated_at()).then_with(|| a.id().cmp(b.id())));
         Ok(chats)
     }
 

@@ -80,6 +80,11 @@ function summarize(c: Conversation): ConversationSummary {
   return summary;
 }
 
+/** By code units, as kesherd compares them: not the computer's locale. */
+function compare(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
 /** Chat changes the chats' owner has not confirmed: `<id>.json`, or `<id>.deleted`. Only the app writes here. */
 const UNSAVED = "unsaved";
 
@@ -468,12 +473,12 @@ export class Library {
 
   /**
    * @param projectId - Only this project's (`null` = conversations without a project); omit for all.
-   * @returns Conversation summaries, newest first.
+   * @returns Conversation summaries, newest first; equal times by id (kesherd sorts the same way).
    */
   listConversations(projectId?: string | null): ConversationSummary[] {
     return [...this.summaries.values()]
       .filter((s) => projectId === undefined || s.projectId === projectId)
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      .sort((a, b) => compare(b.updatedAt, a.updatedAt) || compare(a.id, b.id));
   }
 
   /**

@@ -53,6 +53,9 @@ const chat = (id: string, projectId: string | null, day: number, text: string) =
 await save(chat("a", "p1", 1, "hi"));
 await save(chat("b", null, 2, "a\tb\u2028\\"));
 await save(chat("big", "p1", 3, FILL.repeat(COUNT)));
+// Equal times: by id, whatever order they were saved or their file names sort in.
+await save(chat("t-b", null, 3, "same time"));
+await save(chat("t", null, 3, "same time"));
 await save(chat("a", null, 4, "moved out of the project, with more said"));
 await save(chat("big", "p1", 5, "small again"));
 await remove("b");
