@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { agent } from "@agentclientprotocol/sdk";
@@ -14,7 +14,7 @@ import { TaskBoard } from "./task-board.js";
 import { Notifier, inboxAskButtons } from "./notify.js";
 import { inboxRunAnswer } from "./ask-note.js";
 import { KesherConfigSchema } from "./config.js";
-import { waitFor } from "./test-util.js";
+import { waitFor, rmRetry } from "./test-util.js";
 
 /** Notification settings as a fresh config has them. */
 const NOTE_SETTINGS = KesherConfigSchema.parse({}).notifications;
@@ -188,7 +188,7 @@ test("inbox run: Run on the PC, the policy, KesherAI's checks, one agy branch an
     assert.equal(item?.status, "done");
     assert.equal((await inbox.state(true)).today.used, 1);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -219,7 +219,7 @@ test("inbox run: from the phone, Run is the answer to the PC's ask — one answe
     await settle(inbox, "c-20261119-03");
     assert.equal(seen.prompts, 1);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -243,7 +243,7 @@ test("inbox run: Run from the hub drops the PC's own ask at once and the phone's
     await settle(inbox, "c-20261121-01");
     assert.equal(seen.prompts, 1, "one Run is one run");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -261,7 +261,7 @@ test("inbox run: a second Run on a task that is already starting is a quiet no-o
     await settle(inbox, "c-20261121-02");
     assert.equal(seen.prompts, 1);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -294,7 +294,7 @@ test("inbox queue: after a finish it stops and asks \"Next in line — Start?\";
     assert.equal(notes.filter((n) => n.startsWith("✦ Next in line")).length, 0, "no second note for the ask");
     assert.equal(inbox.openAsks().length, 1);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -312,7 +312,7 @@ test("inbox queue: Start runs the asked task (and the next one is asked after it
     assert.equal(third.status, "waiting");
     assert.equal(third.runAsk?.next?.more, 0);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -330,7 +330,7 @@ test("inbox queue: Skip leaves the task waiting and asks about the one after; Sk
     assert.equal(inbox.openAsks().length, 0);
     assert.equal(seen.prompts, 1, "nothing ran");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -348,7 +348,7 @@ test("inbox queue: Clear empties the line, its tasks go back to waiting for Run,
     assert.equal((await inbox.run(ids[2]!, { here: true })).status, "running");
     await inbox.idle();
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -360,7 +360,7 @@ test("inbox queue: an ask nobody answers expires and clears the line (nothing st
     assert.equal(inbox.openAsks().length, 0);
     assert.match((await inbox.task(ids[2]!)).note ?? "", /queue was cleared/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -386,7 +386,7 @@ test("inbox: a new task's replaces list skips the old ones that have not started
     assert.deepEqual(f.replaces, ["c-20261122-10", "c-20261122-99"], "only valid ids are kept");
     assert.equal(inbox.openAsks().some((a) => a.title === o.title && a.ask.requestId === o.runAsk?.requestId), false);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -417,7 +417,7 @@ test("inbox run: a research report's personal paths are redacted (~ and <user>) 
     const scan = u.checks?.find((c) => c.name === "secrets and privacy");
     assert.ok(scan && !scan.ok && /email address in docs\/research/.test(scan.note) && /personal path in apps\/p\.ts/.test(scan.note), scan?.note);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -438,7 +438,7 @@ test("inbox run: work outside the allowed paths or with a secret is never commit
     assert.equal((await inbox.state(true)).lastError, undefined);
     assert.match(await sh(origin, "show", "kesher-inbox:results/c-20261119-04.md"), /status: failed/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -470,7 +470,7 @@ test("inbox: a declined task file, the daily cap, and the quota", async () => {
     assert.equal(quotaUntil("quota exceeded, retry in 1h35m", 0).until, 95 * 60_000);
     assert.equal(quotaUntil("quota", 0).estimated, true);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -488,7 +488,7 @@ test("inbox: Who does it — a task goes back in the queue for the new executor,
     assert.equal(t.status, "skipped");
     assert.match(t.note ?? "", /^Moved: to a build agent/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -514,7 +514,7 @@ test("0b approval cards: a step waiting at a Needs-approval gate is listed for t
     await again.state(true);
     assert.deepEqual(again.openSteps(), [], "after a restart the step no longer waits, so the phone never answers it");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -547,7 +547,7 @@ test("inbox: a chat agent's message ask — one answer, one message, counted aga
     assert.throws(() => inbox.askMessage({ title: "t", text: "x", where: "p" }), /limit of 2/);
     assert.equal(inbox.openAsks().length, 0);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -592,7 +592,7 @@ test("inbox: a pushed screen change opens one design task per screen a day; main
     assert.deepEqual(designs.map((x) => x.title).sort(), ["עיצוב: Day", "עיצוב: Week"]);
     assert.match(designs.find((x) => x.title === "עיצוב: Week")!.goal, /branch main, commit [0-9a-f]{7}\): Day and week screens/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -619,7 +619,7 @@ test("inbox: Claude's work list is read from origin/main through git, and missin
     const again = await inboxFor(repo, root, {}, { prompts: 0 });
     assert.equal((await again.inbox.workList())?.length, big.length);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -637,7 +637,7 @@ test("inbox: git missing (Windows without Git) shows as such, not as \"no inbox 
     assert.deepEqual(s.tasks, []);
     assert.equal(await inbox.workList(), undefined);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -689,7 +689,7 @@ test("inbox: free-Gemini research runs by itself, one at a time, and waits with 
     assert.match(asked[0]!, /How do others sync notes\n\nHow do Obsidian/);
     assert.match(await sh(repo, "show", "origin/kesher-inbox:results/r-20261121-01.md").catch(async () => (await sh(repo, "fetch", "-q", "origin", "kesher-inbox"), sh(repo, "show", "FETCH_HEAD:results/r-20261121-01.md"))), /status: done[\s\S]*## Research report\n# Sync/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -727,7 +727,7 @@ test("inbox: a Gemini limit or billing error defers the task to the reset; one a
     await inbox.pumpGemini();
     assert.equal(calls, 2, "no loop: a second stop waits for the user");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -770,7 +770,7 @@ test("inbox: a research whose web search found nothing waits and tries again wit
     await inbox.pumpGemini();
     assert.equal(calls, 4, "the tries are used: no further retry");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -807,7 +807,7 @@ test("inbox: a blocked web search never moves the research to Antigravity by its
     await inbox.loopTick();
     assert.notEqual((await inbox.task("r-20261128-06")).runBy, "antigravity");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -844,7 +844,7 @@ test("inbox: a task gets a category from its words, a hand-set one wins and is s
     await again.skip("r-20261201-01");
     assert.equal((await again.unskip("r-20261201-01")).status, "waiting");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -904,7 +904,7 @@ test("inbox: Gemini busy (503 overloaded) waits 15 minutes and tries once more, 
     t = await inbox.task("r-20261121-03");
     assert.deepEqual([t.status, calls], ["done", 2]);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -927,7 +927,7 @@ test("inbox queue: even with the ask setting off, Antigravity's next queued task
     assert.equal((await inbox.task(ids[1]!)).runAsk?.next?.done !== undefined, true, "the ask is for the first in line");
     assert.equal(notes.filter((n) => n.startsWith("🟢 אנטיגרוויטי:") && n.includes("התחילה")).length, 0, "no \"started\" note");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -940,7 +940,7 @@ test("inbox queue: a slow machine (a sync that takes longer than the ask's life)
       skew += 1000;
       assert.equal(inbox.openAsks().length, want, `approvalMs ${approvalMs}`);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      await rmRetry(root);
     }
   }
 });
@@ -962,7 +962,7 @@ test("inbox queue: a heavy job holds the next queued task back until it is over"
     assert.equal(inbox.openAsks().length, 1);
   } finally {
     heavyNow = undefined;
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -984,7 +984,7 @@ test("inbox run: Run while another task runs is refused (409) with the PC's word
     assert.deepEqual(h.inbox.queues().antigravity, []);
     await h.inbox.idle();
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -1003,7 +1003,7 @@ test("inbox queue: an Antigravity task that ends with another one waiting gets a
     assert.equal(h.notes.filter((n) => n.startsWith("🟢 אנטיגרוויטי פנוי")).length, 1, "one note per freed slot");
     assert.equal(h.notes.filter((n) => /^[✓✕◐⏸] c-2026/.test(n)).length, 0, "the plain end note is replaced");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -1027,7 +1027,7 @@ test("inbox queue: the next queued task is the oldest created, not the first tap
     const [b, c] = await Promise.all([h.inbox.task(ids[1]!), h.inbox.task(ids[2]!)]);
     assert.ok((b.startedAt ?? 0) <= (c.startedAt ?? 0), "oldest started first");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -1054,7 +1054,7 @@ test("standing task: a fresh copy of the template appears when Antigravity is id
     assert.equal(copies.length, 1, "at most one at a time");
     assert.equal(seen.prompts, 1, "only the template ran");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -1094,7 +1094,7 @@ test("inbox queue: the freed-slot note's Run button goes through answerRun once;
     assert.ok(shown.some((m) => m.t === "clear" && m.id === "ref-1"), "and its notification is cleared on the phone");
   } finally {
     notifier.close();
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -1134,7 +1134,7 @@ test("inbox models: the default for its kind (Opus for code with a check), Opus 
     assert.equal((await inbox.setModel("c-20261122-40", "GPT-OSS 120B (Medium)")).model, "GPT-OSS 120B (Medium)");
     assert.equal((await inbox.setModel("c-20261122-40", "")).model, undefined, "empty: back to the default");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -1270,7 +1270,7 @@ test("inbox: an ended run adds one row to the dispatcher's run results, and the 
     assert.equal(p.cls, "research");
     assert.ok(p.excluded.some((e) => e.executor === "claude"));
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -1320,7 +1320,7 @@ test("dispatcher on: an auto task goes to the top pick, waiting rows get their r
     assert.ok(rows.every((r) => r.executor === "ghostcli" && r.excluded.some((e) => e.executor === "claude")));
   } finally {
     await inbox.idle();
-    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    await rmRetry(root);
   }
 });
 
@@ -1336,7 +1336,7 @@ test("dispatcher: the hard rules hold (a sensitive task goes only to Claude, nev
     assert.deepEqual(await log.newest(), []);
   } finally {
     await inbox.idle();
-    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    await rmRetry(root);
   }
   const off = await dispatchInbox({ "r-20261128-94": DISPATCH_TASK("r-20261128-94"), "r-20261128-95": DISPATCH_TASK("r-20261128-95", "low", "high") }, { on: false });
   try {
@@ -1349,7 +1349,7 @@ test("dispatcher: the hard rules hold (a sensitive task goes only to Claude, nev
     assert.deepEqual(st.settings.dispatch, { on: false, exploration: 0.3, threads: 4 });
   } finally {
     await off.inbox.idle();
-    rmSync(off.root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    await rmRetry(off.root);
   }
 });
 
@@ -1379,7 +1379,7 @@ test("dispatcher model (D3): a near-tie goes to the model's pick among the allow
     assert.deepEqual([row.reason, row.reasonHe], ["faster here", "מהיר יותר כאן"]);
     assert.deepEqual([fake.seen.models, fake.seen.threads], [["Qwen3.5-2B-Q4_K_M.gguf"], [6]]);
   } finally {
-    rmSync(on.root, { recursive: true, force: true });
+    await rmRetry(on.root);
   }
   // The same data with no model set: the model is never asked and the log row has no Hebrew reason from it.
   const quiet = fakeDispatchModel(() => "{}");
@@ -1389,7 +1389,7 @@ test("dispatcher model (D3): a near-tie goes to the model's pick among the allow
     assert.equal(quiet.seen.asks, 0);
     assert.equal((await off.log.newest())[0]!.reasonHe, undefined);
   } finally {
-    rmSync(off.root, { recursive: true, force: true });
+    await rmRetry(off.root);
   }
 });
 
@@ -1403,7 +1403,7 @@ test("dispatcher model (D3): a game (busy PC) pauses it, a model that names a fo
     assert.notEqual(ghostcli, "claude");
     assert.ok(evil.seen.asks >= 1);
   } finally {
-    rmSync(base.root, { recursive: true, force: true });
+    await rmRetry(base.root);
   }
   const game = fakeDispatchModel(() => JSON.stringify({ pick: "gemini", he: "x", en: "x" }));
   const busy = await dispatchInbox({ "r-20261128-99": DISPATCH_TASK("r-20261128-99") }, { model: "m.gguf" }, { dispatchModel: game.dep, busy: async () => ({ free: false, reasons: ["game"], games: 1 }) }, true);
@@ -1413,7 +1413,7 @@ test("dispatcher model (D3): a game (busy PC) pauses it, a model that names a fo
     assert.equal((await busy.inbox.task("r-20261128-99")).runBy, ghostcli, "the plain scorer decides");
     await assert.rejects(busy.inbox.dispatchMeasure("m.gguf"), /busy/);
   } finally {
-    rmSync(busy.root, { recursive: true, force: true });
+    await rmRetry(busy.root);
   }
 });
 
@@ -1431,13 +1431,13 @@ test("dispatcher model (D3): the measure route's result has the documented shape
     assert.deepEqual([m.value.model, m.value.threads, m.value.samples, m.value.peakRssMb, m.value.parsed === m.value.calls], ["Gemma-3-1B.gguf", 3, 10, 1800, true]);
     assert.deepEqual(Object.keys(m.value.ms), ["p50", "p95"]);
   } finally {
-    rmSync(t.root, { recursive: true, force: true });
+    await rmRetry(t.root);
   }
   const none = await dispatchInbox({ "r-20261128-82": DISPATCH_TASK("r-20261128-82") }, undefined);
   try {
     await assert.rejects(none.inbox.dispatchMeasure("x.gguf"), /engine/);
   } finally {
-    rmSync(none.root, { recursive: true, force: true });
+    await rmRetry(none.root);
   }
 });
 
@@ -1452,7 +1452,7 @@ test("inbox: the Gemini reader's research items go by their file, also when the 
     assert.equal(await inbox.dropResearch(["docs/research/gemini-a.md", "gemini-b.md"]), 2);
     assert.deepEqual((await inbox.state(true)).tasks.map((t) => t.title), ["Gemini research: c"]);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -1475,7 +1475,7 @@ test("inbox: new ids never repeat after tasks leave the list (03.12: r-20261203-
     assert.equal(new Set(ids).size, ids.length, ids.join(", "));
     assert.deepEqual(ids.map((id) => Number(id.slice(-2))), [1, 2, 3, 4, 5, 6, 7]);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -1495,7 +1495,7 @@ test("task inbox: a report's tasks become runnable work by size (S → self-work
     assert.equal(made[1]!.acceptance, "opens");
     assert.equal(notes.length, 1, "one notification for the set, no ask per task");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -1517,7 +1517,7 @@ test("task inbox: a report never adds the same task twice; a duplicate of an ope
     await inbox.skip(first[1]!.id);
     assert.equal((await inbox.addResearchTasks([item("Voice mode screen")], "docs/research/c.md")).length, 0);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -1595,7 +1595,7 @@ test("inbox: a fresh sync (Refresh now) reads Antigravity's quota again after 20
     assert.equal(reads, 2, "taps within 20 s do not read again");
     await inbox.idle();
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -1614,7 +1614,7 @@ test("inbox tiers: remembered rules load, show in the state and can be taken bac
     assert.equal(await inbox.removeStepRule("edit:docs/"), true);
     assert.equal((await inbox.state(true)).stepRules, undefined, "no rules: the field is absent");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -1669,22 +1669,19 @@ test("inbox run: generated files are rebuilt outside the task's paths, and a lin
     assert.ok(t.chain?.length);
     assert.match(JSON.stringify([t.note, t.handoff?.note]), /lint: \.\/apps\/a\.ts/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
-test("worktree cleanup off: the sweep runs no git at all", async () => {
+test("an old worktreeCleanup=false no longer keeps the sweep off", async () => {
   const root = mkdtempSync(join(tmpdir(), "kesher-inbox-"));
   mkdirSync(join(root, ".git"));
   const calls: string[][] = [];
   const spy = async (_cwd: string, args: string[]) => (calls.push(args), { code: 0, out: "" });
   const settings = { repo: root, worktreeCleanup: false };
   const inbox = new TaskInbox({ settings: () => settings, file: join(root, "inbox.json"), git: spy, run: spy, startAgent: () => Promise.reject(new Error("no")), notify: () => undefined, busy: async () => ({ free: true, reasons: [] }) });
-  assert.deepEqual(await inbox.sweepWorktreesOnce(), []);
-  assert.deepEqual(calls, []);
-  settings.worktreeCleanup = true;
   await inbox.sweepWorktreesOnce();
-  assert.ok(calls.length > 0, "on: the sweep asks git");
+  assert.ok(calls.length > 0, "the sweep asks git");
 });
 
 test("a damaged queue file is copied aside before anything writes over it", async () => {
@@ -1699,6 +1696,6 @@ test("a damaged queue file is copied aside before anything writes over it", asyn
     assert.equal(aside.length, 1);
     assert.equal(readFileSync(join(root, aside[0]!), "utf8"), "{ half");
   } finally {
-    rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+    await rmRetry(root);
   }
 });

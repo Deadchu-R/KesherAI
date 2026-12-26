@@ -1,0 +1,611 @@
+{
+ "group": "תפריט · More menu",
+ "now": "2026-12-12T01:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "he",
+   "id": "MoreMenuWide",
+   "title": "תפריט ״עוד״ במסך רחב: שלוש עמודות של כרטיסים בקבוצות — התחלה, כלים נעוצים, קיצורי דרך, תצוגה ושפה — ועמודת המחשב עם כרטיס מצב",
+   "titleEn": "More menu on a wide screen: three columns of grouped cards (Start, Pinned tools, Shortcuts, View and language) and the computer column with its status card",
+   "route": "#/",
+   "height": {
+    "desktop": 1000,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/images",
+       "#/docs",
+       "#/knowledge",
+       "#/models"
+      ]
+     }
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": [
+       {
+        "id": "s1",
+        "label": "Gmail",
+        "icon": "✉",
+        "href": "https://mail.google.com"
+       },
+       {
+        "id": "s2",
+        "label": "פרויקט KesherAI",
+        "icon": "💻",
+        "href": "#/c/s2"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/pc-status",
+     "method": "GET",
+     "json": {
+      "cards": [
+       {
+        "temp": 62,
+        "util": 34
+       }
+      ],
+      "model": "qwen3-8b"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".appbar-menu .bar-btn"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop .more-group"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "en",
+   "id": "MoreMenuWideEn",
+   "title": "״עוד״ במסך רחב באנגלית (LTR): הקבוצות Start, Pinned tools, Shortcuts, View and language, ועמודת The computer עם Health ו-Updates",
+   "titleEn": "More menu on a wide screen in English (LTR): Start, Pinned tools, Shortcuts, View and language, and The computer column with Health and Updates",
+   "route": "#/",
+   "height": {
+    "desktop": 1000,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/images",
+       "#/docs",
+       "#/knowledge",
+       "#/models"
+      ]
+     }
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": [
+       {
+        "id": "s1",
+        "label": "Gmail",
+        "icon": "✉",
+        "href": "https://mail.google.com"
+       },
+       {
+        "id": "s2",
+        "label": "KesherAI project",
+        "icon": "💻",
+        "href": "#/c/s2"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/pc-status",
+     "method": "GET",
+     "json": {
+      "cards": [
+       {
+        "temp": 62,
+        "util": 34
+       }
+      ],
+      "model": "qwen3-8b"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".appbar-menu .bar-btn"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop .more-group"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "he",
+   "id": "MoreMenuWideInChat",
+   "title": "״עוד״ במסך רחב מתוך צ'אט פתוח: אותן קבוצות וכרטיס המחשב מעל הצ'אט, בלי לאבד את מקום השיחה",
+   "titleEn": "More menu on a wide screen from an open chat: the same groups and computer card over the chat, the conversation keeps its place",
+   "route": "#/c/mm1",
+   "height": {
+    "desktop": 1000,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/images",
+       "#/docs",
+       "#/knowledge",
+       "#/models"
+      ]
+     }
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": [
+       {
+        "id": "s1",
+        "label": "Gmail",
+        "icon": "✉",
+        "href": "https://mail.google.com"
+       },
+       {
+        "id": "s2",
+        "label": "פרויקט KesherAI",
+        "icon": "💻",
+        "href": "#/c/s2"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/pc-status",
+     "method": "GET",
+     "json": {
+      "cards": [
+       {
+        "temp": 62,
+        "util": 34
+       }
+      ],
+      "model": "qwen3-8b"
+     }
+    },
+    {
+     "url": "**/api/conversations/mm1",
+     "json": {
+      "id": "mm1",
+      "projectId": null,
+      "title": "תכנון הטיול ליוון",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "1h"
+      },
+      "updatedAt": {
+       "$ago": "5m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "mm1",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "1h"
+        },
+        "type": "user",
+        "text": "תציע מסלול של שבוע בכרתים"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "59m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "יום 1–2: חאניה. יום 3: בלוס. יום 4–5: רתימנו."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/mm1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/mm1/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".appbar-menu .bar-btn"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop .more-group"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "phone"
+   ],
+   "locale": "he",
+   "id": "MoreMenuPhone",
+   "title": "״עוד״ ב-390 פיקסלים: הרשימה הפשוטה הישנה נשארת — פעולות, כלים נעוצים, קיצורי דרך, עריכה, הגדרות, שפה ומחשב — בלי קבוצות ובלי כרטיס מצב",
+   "titleEn": "More menu at 390 px: the old plain list stays — actions, pinned tools, shortcuts, edit, settings, language and computer — no groups, no status card",
+   "route": "#/",
+   "height": {
+    "desktop": 1000,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/images",
+       "#/docs",
+       "#/knowledge",
+       "#/models"
+      ]
+     }
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": [
+       {
+        "id": "s1",
+        "label": "Gmail",
+        "icon": "✉",
+        "href": "https://mail.google.com"
+       },
+       {
+        "id": "s2",
+        "label": "פרויקט KesherAI",
+        "icon": "💻",
+        "href": "#/c/s2"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/pc-status",
+     "method": "GET",
+     "json": {
+      "cards": [
+       {
+        "temp": 62,
+        "util": 34
+       }
+      ],
+      "model": "qwen3-8b"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".appbar-menu .bar-btn"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop .kmenu-part"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "phone"
+   ],
+   "locale": "en",
+   "id": "MoreMenuPhoneEn",
+   "title": "״עוד״ ב-390 פיקסלים באנגלית (LTR): הרשימה הפשוטה עם Edit the menu, Settings, Language ו-Computers",
+   "titleEn": "More menu at 390 px in English (LTR): the plain list with Edit the menu, Settings, Language and Computers",
+   "route": "#/",
+   "height": {
+    "desktop": 1000,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/images",
+       "#/docs",
+       "#/knowledge",
+       "#/models"
+      ]
+     }
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": [
+       {
+        "id": "s1",
+        "label": "Gmail",
+        "icon": "✉",
+        "href": "https://mail.google.com"
+       },
+       {
+        "id": "s2",
+        "label": "KesherAI project",
+        "icon": "💻",
+        "href": "#/c/s2"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/pc-status",
+     "method": "GET",
+     "json": {
+      "cards": [
+       {
+        "temp": 62,
+        "util": 34
+       }
+      ],
+      "model": "qwen3-8b"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".appbar-menu .bar-btn"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop .kmenu-part"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "phone"
+   ],
+   "locale": "he",
+   "id": "MoreMenuPhoneInChat",
+   "title": "״עוד״ ב-390 פיקסלים מתוך צ'אט פתוח: הרשימה הפשוטה מעל הצ'אט, באותו סדר כמו בבית",
+   "titleEn": "More menu at 390 px from an open chat: the plain list over the chat, in the same order as on Home",
+   "route": "#/c/mm1",
+   "height": {
+    "desktop": 1000,
+    "phone": 1100
+   },
+   "mocks": [
+    {
+     "url": "**/api/pins",
+     "method": "GET",
+     "json": {
+      "pins": [
+       "#/images",
+       "#/docs",
+       "#/knowledge",
+       "#/models"
+      ]
+     }
+    },
+    {
+     "url": "**/api/shortcuts",
+     "method": "GET",
+     "json": {
+      "shortcuts": [
+       {
+        "id": "s1",
+        "label": "Gmail",
+        "icon": "✉",
+        "href": "https://mail.google.com"
+       },
+       {
+        "id": "s2",
+        "label": "פרויקט KesherAI",
+        "icon": "💻",
+        "href": "#/c/s2"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/pc-status",
+     "method": "GET",
+     "json": {
+      "cards": [
+       {
+        "temp": 62,
+        "util": 34
+       }
+      ],
+      "model": "qwen3-8b"
+     }
+    },
+    {
+     "url": "**/api/conversations/mm1",
+     "json": {
+      "id": "mm1",
+      "projectId": null,
+      "title": "תכנון הטיול ליוון",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "1h"
+      },
+      "updatedAt": {
+       "$ago": "5m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "mm1",
+       "status": "idle",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "1h"
+        },
+        "type": "user",
+        "text": "תציע מסלול של שבוע בכרתים"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "59m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "יום 1–2: חאניה. יום 3: בלוס. יום 4–5: רתימנו."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/mm1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/mm1/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".appbar-menu .bar-btn"
+    },
+    {
+     "click": ".appbar-menu .bar-btn"
+    },
+    {
+     "wait": ".bar-pop .kmenu-part"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

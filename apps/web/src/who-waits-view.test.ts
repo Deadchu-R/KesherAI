@@ -9,6 +9,7 @@ test("who waits: how long, and the follow card's step for each status", () => {
   assert.equal(waitedWords(1, 3 * 3600_000, true), "מחכה 3 שע׳");
   assert.deepEqual(followStep("queued"), { step: 0, failed: false });
   assert.deepEqual(followStep("partial"), { step: 2, failed: false });
+  assert.deepEqual(followStep("needs-approval"), { step: 1, failed: false });
   assert.deepEqual(followStep("failed"), { step: 3, failed: true });
 });
 

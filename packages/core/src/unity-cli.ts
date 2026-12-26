@@ -7,6 +7,8 @@ import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { batchFiles, engineChangedAt, nodeSig, sortForSync, unityAssetFile, type ClashChoice, type SyncBatch, type SyncReport } from "./game-sync.js";
 import type { BlueprintJson, QueuedEdit } from "./unreal-bridge.js";
+import { askKesherdUnityGraphs, isKesherdEnqueued, isKesherdOfflineGraph, isKesherdSavedCheck, type KesherdUnityAsk, type KesherdUnityOp } from "./kesherd-unity.js";
+import type { KesherdPortOptions } from "./kesherd-port.js";
 import { applyVsOps, COMMON_UNITS, diffVsGraphs, searchUnits, type VsDiff, type VsDoc, type VsOp, type VsResult, type VsUnit } from "@kesher/shared";
 
 /** The file a graph's saved copy is kept in. */
@@ -287,6 +289,15 @@ export class UnityCli {
     private readonly dataDir?: string,
   ) {}
 
+  /** Where kesherd is, asked at each use; undefined while it is off (docs/KESHERD.md, K137). */
+  kesherd?: () => KesherdPortOptions | undefined;
+
+  /** One request to kesherd's Unity graphs (Unity closed); undefined when this app must do it itself. */
+  private async viaKesherd(op: KesherdUnityOp, ask: KesherdUnityAsk): Promise<{ value: unknown } | undefined> {
+    const o = this.kesherd?.();
+    return this.dataDir && o ? askKesherdUnityGraphs(op, ask, dirname(this.dataDir), o) : undefined;
+  }
+
   /** The project folder the page shows (for the chat's Unity tools). */
   get activeProject(): string | undefined {
     return this.path;
@@ -502,6 +513,10 @@ export class UnityCli {
     const folder = this.path;
     const file = folder && this.cacheDir(folder) ? join(this.cacheDir(folder)!, "graphs", graphFile(path)) : undefined;
     const warm = await this.editorReady();
+    if (!warm && folder) {
+      const k = await this.viaKesherd("graph", { folder, path });
+      if (k && isKesherdOfflineGraph(k.value)) return k.value as { graph: BlueprintJson; offline: boolean; savedAt?: string; cached?: boolean; pending?: number };
+    }
     if (!warm && file && folder) {
       const saved = readJsonFile<{ graph: BlueprintJson; savedAt: string }>(file);
       const changed = saved ? await engineChangedAt({ baseAt: saved.savedAt } as QueuedEdit, unityAssetFile(folder, path)) : undefined;
@@ -539,6 +554,11 @@ export class UnityCli {
   async enqueueEdit(path: string, graph: string, ops: VsOp[]): Promise<{ queued: boolean; results: VsResult[]; failed: number }> {
     const folder = this.path;
     if (!folder || !this.dataDir) throw new Error("Add a Unity project first.");
+    const k = await this.viaKesherd("enqueue", { folder, path, graph, ops });
+    if (k && isKesherdEnqueued(k.value)) {
+      if (k.value.queued) this.redoStack.delete(`${folder}|${path}`);
+      return k.value as { queued: boolean; results: VsResult[]; failed: number };
+    }
     const saved = readJsonFile<{ graph: BlueprintJson }>(join(this.cacheDir(folder)!, "graphs", graphFile(path)));
     if (!saved) throw new Error("Open this graph once with Unity open (or press Sync now) so KesherAI has a copy to change.");
     const named = withTempIds(ops);
@@ -565,6 +585,9 @@ export class UnityCli {
   async undoQueued(path: string, redo = false): Promise<boolean> {
     const folder = this.path;
     if (!folder) return false;
+    const asked = await this.viaKesherd(redo ? "redo" : "undo", { folder, path });
+    const done = (asked?.value as { done?: unknown } | null)?.done;
+    if (typeof done === "boolean") return done;
     const k = `${folder}|${path}`;
     const stack = this.redoStack.get(k) ?? [];
     const all = await this.queue();
@@ -593,6 +616,10 @@ export class UnityCli {
    */
   async checkSaved(path: string): Promise<{ editor: boolean; same: boolean; stale?: boolean; diff?: VsDiff; savedAt?: string; pending: number }> {
     const folder = this.path;
+    if (folder && this.kesherd?.() && !(await this.editorReady())) {
+      const k = await this.viaKesherd("check", { folder, path });
+      if (k && isKesherdSavedCheck(k.value)) return k.value;
+    }
     const file = folder && this.cacheDir(folder) ? join(this.cacheDir(folder)!, "graphs", graphFile(path)) : undefined;
     const saved = file ? readJsonFile<{ graph: BlueprintJson; savedAt: string }>(file) : undefined;
     const pending = folder ? (await this.queue()).filter((q) => !q.kind && q.path === path && sameFolder(q.project, folder)).length : 0;
@@ -675,6 +702,8 @@ export class UnityCli {
 
   /** @returns Changes waiting for Unity (all projects; `project` is the project folder). */
   async queue(): Promise<QueuedEdit[]> {
+    const k = this.dataDir && this.path ? await this.viaKesherd("queue", { folder: this.path }) : undefined;
+    if (Array.isArray(k?.value)) return k.value as QueuedEdit[];
     return (this.dataDir && readJsonFile<QueuedEdit[]>(join(this.dataDir, "queue.json"))) || [];
   }
 

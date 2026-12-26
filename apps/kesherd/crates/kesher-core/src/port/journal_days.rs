@@ -18,7 +18,7 @@ pub(super) static ROUTES: &[Route] = &[Route { method: "POST", pattern: "/api/jo
 
 const MAX_TIME: Duration = Duration::from_secs(10);
 /// The most read of one day's file.
-const MAX_FILE: u64 = 64 * 1024 * 1024;
+pub(super) const MAX_FILE: u64 = 64 * 1024 * 1024;
 
 struct Query<'a> {
     words: Vec<&'a str>,
@@ -45,7 +45,7 @@ impl Query<'_> {
 }
 
 /// A file's text; `Ok(None)` when it is not there.
-fn text_of(file: &Path) -> Option<Option<String>> {
+pub(super) fn text_of(file: &Path) -> Option<Option<String>> {
     match fs::metadata(file) {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(None),
         Ok(meta) if meta.len() <= MAX_FILE => Some(Some(String::from_utf8_lossy(&fs::read(file).ok()?).into_owned())),
@@ -65,7 +65,7 @@ fn or_empty<'a>(value: &'a Json, key: &str) -> Option<&'a str> {
     }
 }
 
-fn list<'a>(value: &'a Json, key: &str) -> Option<&'a [Json]> {
+pub(super) fn list<'a>(value: &'a Json, key: &str) -> Option<&'a [Json]> {
     match value.get(key) {
         Some(Json::Arr(items)) => Some(items),
         _ => None,
@@ -163,7 +163,7 @@ fn captures(q: &mut Query<'_>, dir: &Path, day: &str, until: Instant) -> Option<
 }
 
 /// `\d{4}-\d{2}-\d{2}`.
-fn is_day(name: &str) -> bool {
+pub(super) fn is_day(name: &str) -> bool {
     name.len() == 10 && name.bytes().zip(b"0000-00-00").all(|(b, p)| if *p == b'0' { b.is_ascii_digit() } else { b == *p })
 }
 

@@ -9,6 +9,7 @@ import type { AccessLog } from "../access-log.js";
 import type { DeviceKeys } from "../device-keys.js";
 import { clientAddress, isLocalRequest } from "../auth.js";
 import type { KesherServices } from "../services.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /**
  * Routes for paired devices.
@@ -90,8 +91,10 @@ export async function remoteDeviceRoutes(app: FastifyInstance, s: KesherServices
   });
   app.put<{ Body: { devicesOnly?: boolean; idleDays?: number } }>("/api/remote/devices", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "This is set on the computer that runs KesherAI." });
-    if (typeof req.body?.devicesOnly === "boolean") s.config.remote.anywhereDevicesOnly = req.body.devicesOnly;
-    if (typeof req.body?.idleDays === "number") s.config.remote.anywhereIdleDays = Math.max(0, Math.min(365, Math.round(req.body.idleDays)));
+    if (!(await changeFromKesherd("/api/remote/devices", req.body, { remote: { anywhereDevicesOnly: true, anywhereIdleDays: true } }, s))) {
+      if (typeof req.body?.devicesOnly === "boolean") s.config.remote.anywhereDevicesOnly = req.body.devicesOnly;
+      if (typeof req.body?.idleDays === "number") s.config.remote.anywhereIdleDays = Math.max(0, Math.min(365, Math.round(req.body.idleDays)));
+    }
     await s.saveConfig();
     return { devices: deviceKeys.devices(), devicesOnly: s.config.remote.anywhereDevicesOnly, idleDays: s.config.remote.anywhereIdleDays };
   });

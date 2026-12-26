@@ -11,6 +11,7 @@ import type { ResultExtra } from "./surfaces";
 /** The surface data kind each read-only chat tool sets (packages/core/src/status-surface-tools.ts), keyed by tool. */
 export const STATUS_TOOL_KIND = {
   app_update_status: "app-updates",
+  my_screen: "my-screen",
   autonomy_status: "autonomy",
   stale_move_status: "stale-move",
   limit_fallback_status: "limit-fallback",
@@ -35,7 +36,7 @@ export const STATUS_TOOL_KIND = {
 export type StatusKind = (typeof STATUS_TOOL_KIND)[keyof typeof STATUS_TOOL_KIND];
 
 /** The English titles of the items (the cards show the owner's language themselves). */
-const TITLE: Record<StatusKind, string> = { "task-sensitivity": "Sensitive tasks", "stuck-stop": "Stop what is stuck", "step-permissions": "Agent approvals and permissions", "autonomy-budget": "Autonomy budget", "light-jobs": "Small-model light jobs", sites: "Sites", "app-updates": "Updates", autonomy: "Code autonomy", "stale-move": "Tasks waiting too long", "limit-fallback": "Limit fallback", dispatcher: "Task dispatcher", "agent-board": "All agents", logs: "Logs", "own-network": "My Tailscale network", processor: "Models in memory", "device-target": "Where heavy work runs", schedule: "Autonomous work hours", "computer-help": "After a Windows update", "question-box": "Question box" };
+const TITLE: Record<StatusKind, string> = { "task-sensitivity": "Sensitive tasks", "stuck-stop": "Stop what is stuck", "step-permissions": "Agent approvals and permissions", "autonomy-budget": "Autonomy budget", "light-jobs": "Small-model light jobs", sites: "Sites", "app-updates": "Updates", autonomy: "Code autonomy", "stale-move": "Tasks waiting too long", "limit-fallback": "Limit fallback", dispatcher: "Task dispatcher", "agent-board": "All agents", logs: "Logs", "own-network": "My Tailscale network", processor: "Models in memory", "device-target": "Where heavy work runs", schedule: "Autonomous work hours", "computer-help": "After a Windows update", "question-box": "Question box", "my-screen": "My screen" };
 
 /**
  * The waiting tasks the dispatcher has placed, in its order (rank 1 first), at most `max` of them.

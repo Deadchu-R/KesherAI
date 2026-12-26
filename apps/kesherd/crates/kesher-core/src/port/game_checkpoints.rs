@@ -71,3 +71,31 @@ fn list(req: &Request<'_>) -> Option<Response> {
         ("bytes".into(), Json::number(blob_bytes(&all))),
     ])))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn entry(text: &str) -> Json {
+        Json::parse(text).expect("the test entry is JSON")
+    }
+
+    #[test]
+    fn written_entry_is_shown() {
+        let c = entry(r#"{"id":"g1","engine":"e","name":"n","project":"p","source":"s","label":"l","at":"2026-01-01T00:00:00Z","chatId":"c1","files":[{"rel":"a.png","size":3,"blob":"abc"}]}"#);
+        let shown = view(&c).expect("a written entry is shown");
+        assert_eq!(shown.write(), r#"{"id":"g1","engine":"e","name":"n","project":"p","source":"s","label":"l","at":"2026-01-01T00:00:00Z","chatId":"c1","files":[{"rel":"a.png","size":3}]}"#);
+    }
+
+    #[test]
+    fn missing_field_is_declined() {
+        let c = entry(r#"{"id":"g1","engine":"e","name":"n","project":"p","source":"s","at":"2026-01-01T00:00:00Z","files":[]}"#);
+        assert!(view(&c).is_none());
+    }
+
+    #[test]
+    fn wrong_type_is_declined() {
+        let c = entry(r#"{"id":"g1","engine":"e","name":"n","project":"p","source":"s","label":"l","at":"2026-01-01T00:00:00Z","files":[{"rel":"a.png","size":"3"}]}"#);
+        assert!(view(&c).is_none());
+    }
+}

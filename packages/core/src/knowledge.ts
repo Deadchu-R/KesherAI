@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { watch, type FSWatcher } from "node:fs";
 import { mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
-import { extname, join, relative } from "node:path";
+import { dirname, extname, join, relative } from "node:path";
 import { documentText, type AgentTool } from "@kesher/agent";
 import {
   emptyManifest,
@@ -20,6 +20,7 @@ import {
   type PassageIn,
   type StoredPassage,
 } from "./knowledge-store.js";
+import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
 
 /**
  * Knowledge bases: folders of documents and web pages that the models can
@@ -281,12 +282,13 @@ export class Knowledge {
    *   `checkpointVectors` sets how many new vectors come between two checkpoints of a reindex (tests; default
    *   {@link CHECKPOINT_VECTORS}). `reindexOnLoad: "first-search"` waits for the first search instead (the app: an
    *   index brought up to date at start embeds new passages, and no model may load before it is used, Roee 18.12).
+   *   `kesherd` says whether kesherd searches by words (docs/KESHERD.md); it must be the data folder's `knowledge`.
    */
   constructor(
     private readonly dir: string,
     private readonly embedder: () => Embedder | undefined = () => undefined,
     private readonly seeing: { describe?: () => Promise<((data: Buffer, mime: string) => Promise<string>) | undefined>; busy?: () => boolean } = {},
-    private readonly options: { reindexOnLoad?: boolean | "first-search"; checkpointVectors?: number } = {},
+    private readonly options: { reindexOnLoad?: boolean | "first-search"; checkpointVectors?: number; kesherd?: () => KesherdPortOptions | undefined } = {},
   ) {}
 
   /** The bases still to bring up to date after a start that waited for the first search. */
@@ -672,6 +674,10 @@ export class Knowledge {
       near = near.sort((x, y) => y.s - x.s).slice(0, want);
     }
     if (!q.length && !qv) return [];
+    if (!qv && bases.length) {
+      const hits = await this.askKesherd(query, bases, k);
+      if (hits) return hits;
+    }
 
     // By words: one pass over the passages for BM25's counts; only the matches' numbers are kept.
     const placeOf = new Map(near.map((n, i) => [`${n.bi}:${n.vi}`, i]));
@@ -765,6 +771,21 @@ export class Knowledge {
       if (p) out.push(hit(f.bi, p, Math.round(f.s * 10_000) / 100));
     }
     return out;
+  }
+
+  /** The search by words from kesherd; undefined when it is off or cannot answer for these indexes. */
+  private async askKesherd(query: string, bases: Array<{ b: KnowledgeBase; m: Manifest }>, k: number): Promise<KnowledgeHit[] | undefined> {
+    const options = this.options.kesherd?.();
+    if (!options?.enabled || !Number.isInteger(k) || k < 1 || k > 50) return undefined;
+    const body = { q: query.trim(), limit: k, bases: bases.map(({ b, m }) => ({ id: b.id, gen: m.gen, files: m.files.size })) };
+    const text = await askKesherdRoute("/store/knowledge-search", dirname(this.dir), { timeoutMs: 11_000, ...options }, {}, { method: "POST", body });
+    if (text === undefined) return undefined;
+    try {
+      const { hits } = JSON.parse(text) as { hits: Array<{ base: number; source: string; page: number; text: string; score: number }> };
+      return hits.map((h) => ({ base: bases[h.base]!.b.name, source: h.source, page: h.page, text: h.text, score: Math.round(h.score * 100) / 100 }));
+    } catch {
+      return undefined;
+    }
   }
 
   /** @returns The bases as loaded now (empty before `load()`). */

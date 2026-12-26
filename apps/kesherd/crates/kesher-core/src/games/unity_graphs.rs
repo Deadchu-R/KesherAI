@@ -35,6 +35,9 @@ fn changed_since(folder: &str, path: &str, saved_at: &str) -> bool {
     at.is_some_and(|at| at.as_secs_f64() * 1000.0 > base + SLACK_MS)
 }
 
+/// Changes taken back with Undo, per `folder|path`: what Redo puts back.
+pub type Redo = Vec<(String, Vec<Value>)>;
+
 /// The saved graphs and the queue of one data folder.
 pub struct UnityGraphs {
     dir: PathBuf,
@@ -43,13 +46,24 @@ pub struct UnityGraphs {
     /// The time now, milliseconds since 1970.
     pub now: Box<dyn Fn() -> f64>,
     /// Changes taken back with Undo, per project and graph.
-    redo: Vec<(String, Vec<Value>)>,
+    redo: Redo,
 }
 
 impl UnityGraphs {
     /// `dir` is `<data>/unity`.
     pub fn new(dir: PathBuf, id: Box<dyn Fn() -> String>, now: Box<dyn Fn() -> f64>) -> Self {
         Self { dir, id, now, redo: Vec::new() }
+    }
+
+    /// Starts with the changes taken back before (an endpoint makes one of these per request and keeps the stack).
+    pub fn with_redo(mut self, redo: Redo) -> Self {
+        self.redo = redo;
+        self
+    }
+
+    /// The changes taken back, to keep for the next request.
+    pub fn into_redo(self) -> Redo {
+        self.redo
     }
 
     /// Where a project's copies are kept. `folder` is its full path.

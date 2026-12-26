@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
+import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 import { askKesherdPatch } from "../kesherd-settings.js";
 import type { KesherServices } from "../services.js";
 import { menuTool, runDesigner } from "../design-assistant.js";
@@ -22,7 +22,7 @@ export { cleanShortcut, type Shortcut } from "../menu-shortcuts.js";
  * @param s - The services.
  */
 export function shortcutRoutes(app: FastifyInstance, s: KesherServices): void {
-  app.get("/api/shortcuts", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/shortcuts", reply)) ?? { shortcuts: s.config.shortcuts });
+  app.get("/api/shortcuts", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/shortcuts", reply), reply, () => ({ shortcuts: s.config.shortcuts })));
   // A web site's own icon for a shortcut (public sites only; a small image).
   app.post<{ Body: { url?: string } }>("/api/shortcuts/site-icon", async (req, reply) => {
     try {
@@ -32,7 +32,7 @@ export function shortcutRoutes(app: FastifyInstance, s: KesherServices): void {
     }
   });
   // The pinned tools: one list for every device (Roee: one menu on the computer and the phone). null = the defaults.
-  app.get("/api/pins", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/pins", reply)) ?? { pins: s.config.pins ?? null });
+  app.get("/api/pins", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/pins", reply), reply, () => ({ pins: s.config.pins ?? null })));
   app.put<{ Body: { pins?: unknown } }>("/api/pins", async (req, reply) => {
     const pins = req.body?.pins;
     if (!Array.isArray(pins) || pins.length > 40 || !pins.every((p) => typeof p === "string" && /^#\/[\w\-/]{1,98}$/.test(p))) return reply.code(400).send({ error: "Pins are app pages (#/…), up to 40." });

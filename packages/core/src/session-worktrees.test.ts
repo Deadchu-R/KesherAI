@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runIn } from "./run-in.js";
 import { createSessionWorktree, dropDeps, includedFiles, removeFolder, runBaseCommit, removeSessionWorktree, resolveWorktreesDir, setWorktreesRoot, sweepWorktrees, worktreeName, worktreeWork, type Git } from "./session-worktrees.js";
+import { rmRetry } from "./test-util.js";
 
 const git: Git = async (cwd, args) => {
   const r = await runIn(cwd, "git", args, false);
@@ -77,7 +78,7 @@ test("a branch left by an earlier run: reused with its own commits, reset withou
   await git(repo, ["commit", "-qm", "first"]);
   // (c) The earlier run's folder is gone but git still has the worktree: pruned, then (b) reset to the base.
   const gone = await createSessionWorktree(repo, "agy-t-1", git, { branch: "agy/t" });
-  await rm(gone.path, { recursive: true, force: true });
+  await rmRetry(gone.path);
   await writeFile(join(repo, "b.txt"), "b\n");
   await git(repo, ["add", "."]);
   await git(repo, ["commit", "-qm", "second"]);
@@ -210,6 +211,7 @@ test("the sweep: a closed task's worktree goes at once, idle task runs lose only
     const idle = await createSessionWorktree(repo, "codex-r-20261214-63-1", git);
     const busy = await createSessionWorktree(repo, "gcli-r-20261214-70-1", git);
     const chat = await createSessionWorktree(repo, "fix-login", git);
+    await wf(join(repo, ".git", "info", "exclude"), "node_modules/\n");
     // Closed with uncommitted work: kept until it is clean.
     const unsaved = await createSessionWorktree(repo, "gcli-r-20261208-36-3", git);
     await wf(join(unsaved.path, "scratch.txt"), "x");
@@ -245,7 +247,9 @@ test("removeFolder and dropDeps remove nested folders and leave the rest", async
   await mkdir(join(d, "w", "node_modules", "a", "b"), { recursive: true });
   await mkdir(join(d, "w", "apps", "web", "node_modules", "c"), { recursive: true });
   await wf(join(d, "w", "keep.ts"), "x");
-  assert.equal(await dropDeps(join(d, "w")), true);
+  await git(join(d, "w"), ["init", "-q"]);
+  await wf(join(d, "w", ".gitignore"), "node_modules/\n");
+  assert.equal(await dropDeps(join(d, "w"), git), true);
   assert.equal(existsSync(join(d, "w", "keep.ts")), true);
   assert.equal(existsSync(join(d, "w", "node_modules")), false);
   assert.equal(existsSync(join(d, "w", "apps", "web", "node_modules")), false);

@@ -41,6 +41,11 @@ export async function bankRoutes(app: FastifyInstance, s: KesherServices): Promi
       const read = text === undefined ? undefined : (JSON.parse(text) as { folders?: Array<Array<{ path: string; size: number; ms: number }>> });
       return read?.folders?.length === folders.length ? read.folders : undefined;
     },
+    // kesherd hashes the files of equal size when it is on.
+    hash: async (file) => {
+      const text = await askKesherdFor("/api/bank/hash", s, undefined, { method: "POST", body: { file } }, 60_000);
+      return text === undefined ? undefined : (JSON.parse(text) as { sha256: string }).sha256;
+    },
   });
 
   app.get<{ Querystring: { kind?: string } }>("/api/bank", async (req) => {

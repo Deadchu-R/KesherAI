@@ -16,12 +16,12 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use crate::gzip::{gunzip, gzip};
 use crate::json::Value;
-use crate::store::api::{ChatRecord, ChatStore};
+use crate::store::api::{ChatFiles, ChatRecord, ChatStore};
 
 /// `COMPRESS_ABOVE`.
 const COMPRESS_ABOVE: usize = 64 * 1024;
 /// The most a chat file may unpack to.
-const MAX_CHAT: usize = 256 * 1024 * 1024;
+pub(crate) const MAX_CHAT: usize = 256 * 1024 * 1024;
 
 /// The chats of one data folder.
 #[derive(Debug, Clone)]
@@ -60,6 +60,15 @@ fn encode(text: String) -> Vec<u8> {
     }
 }
 
+/// [`encode`] for the chat owner, which is the only writer: a compressed text is read back before it may replace a file.
+pub(crate) fn encode_checked(text: &str) -> Result<Vec<u8>, String> {
+    let bytes = encode(text.to_string());
+    if bytes.starts_with(&[0x1f, 0x8b]) && gunzip(&bytes, MAX_CHAT).as_deref() != Some(text.as_bytes()) {
+        return Err("a chat file: the compressed text does not read back".to_string());
+    }
+    Ok(bytes)
+}
+
 /// Windows: a reader or a virus scanner holding the file makes a call fail for a moment; try again.
 pub(crate) fn patiently<T>(mut call: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
     let mut tries = 0;
@@ -85,7 +94,7 @@ fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         .write(true)
         .create_new(true)
         .open(&tmp)
-        .and_then(|mut file| file.write_all(bytes))
+        .and_then(|mut file| file.write_all(bytes).and_then(|()| file.sync_all()))
         .and_then(|()| patiently(|| fs::rename(&tmp, path)));
     if written.is_err() {
         let _ = fs::remove_file(&tmp);
@@ -131,11 +140,27 @@ pub(crate) fn read_loosely(data: &Path, id: &str) -> Option<Value> {
     Value::parse(&String::from_utf8(bytes).ok()?)
 }
 
-impl FileChatStore {
-    /// `listConversations` after `load`: every chat without its `messages` and `events`, newest first, equal times in
-    /// file name order. `project` is the list's filter: `Some(None)` keeps the chats whose `projectId` is `null`.
+impl ChatFiles for FileChatStore {
+    fn write(&self, id: &str, bytes: &[u8]) -> Result<(), String> {
+        let path = self.path(id)?;
+        fs::create_dir_all(&self.folder).and_then(|()| write_atomic(&path, bytes)).map_err(|e| format!("a chat file: {e}"))
+    }
+
+    fn remove(&self, id: &str) -> Result<bool, String> {
+        let path = self.path(id)?;
+        match patiently(|| fs::remove_file(&path)) {
+            Ok(()) => Ok(true),
+            Err(e) if e.kind() == ErrorKind::NotFound => Ok(false),
+            Err(e) => Err(format!("a chat file: {e}")),
+        }
+    }
+}
+
+impl ChatStore for FileChatStore {
+    /// `listConversations` after `load`: every chat without its `messages` and `events`, newest first, equal times by
+    /// id. `project` is the list's filter: `Some(None)` keeps the chats whose `projectId` is `null`.
     /// A file that cannot be read leaves the whole list to the TypeScript, so no chat goes missing without a word.
-    pub fn summaries(&self, project: Option<Option<&str>>) -> Result<Vec<Value>, String> {
+    fn summaries(&self, project: Option<Option<&str>>) -> Result<Vec<Value>, String> {
         let entries = match fs::read_dir(&self.folder) {
             Ok(entries) => entries,
             Err(e) if e.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
@@ -167,12 +192,11 @@ impl FileChatStore {
             Some(None) => chat.get("projectId") == Some(&Value::Null),
             Some(Some(id)) => chat.get("projectId").and_then(Value::as_str) == Some(id),
         });
-        chats.sort_by(|a, b| b.0.cmp(&a.0));
+        let id = |chat: &Value| chat.get("id").and_then(Value::as_str).unwrap_or_default().to_string();
+        chats.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| id(&a.1).cmp(&id(&b.1))));
         Ok(chats.into_iter().map(|(_, chat)| chat).collect())
     }
-}
 
-impl ChatStore for FileChatStore {
     fn list(&self) -> Result<Vec<ChatRecord>, String> {
         let entries = match fs::read_dir(&self.folder) {
             Ok(entries) => entries,
@@ -185,7 +209,7 @@ impl ChatStore for FileChatStore {
             .filter(|p| p.extension().is_some_and(|x| x == "json"))
             .filter_map(|p| Self::read(&p).ok().flatten())
             .collect();
-        chats.sort_by(|a, b| b.updated_at().cmp(a.updated_at()));
+        chats.sort_by(|a, b| b.updated_at().cmp(a.updated_at()).then_with(|| a.id().cmp(b.id())));
         Ok(chats)
     }
 

@@ -21,6 +21,7 @@ import { NEW_CODE_EVENT } from "./AppBar";
 import { usePluginUi } from "./plugins";
 import { pageHidden, simpleHidden } from "@kesher/shared";
 import { useParts } from "./parts";
+import { useNewVersion } from "./new-version";
 import { AccountButton } from "./AccountButton";
 import { RESEARCH_HREF, useResearchWaiting } from "./research-waiting";
 import { Select } from "./ui/Select";
@@ -578,14 +579,8 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
   const tests = notArchived.filter((c) => c.test);
   const byRoutine = listed.filter((c) => !c.projectId && c.source === "routine");
   const loose = listed.filter((c) => !c.projectId && c.source !== "routine");
-  // A newer version next to "Updates" (checked once when the app opens).
-  const [newVersion, setNewVersion] = useState("");
-  useEffect(() => {
-    void api<{ newCommits: unknown[]; latestVersion?: string; version: string }>("/api/updates").then(
-      (c) => setNewVersion(c.newCommits.length && c.latestVersion && c.latestVersion !== c.version ? c.latestVersion : ""),
-      () => undefined,
-    );
-  }, []);
+  // A newer version next to "Updates".
+  const newVersion = useNewVersion();
   const app = useAppMenu();
   const [pinned] = usePins();
   // Pinned tools in the user's own order (long press and drag to change it), from the shared menu.
@@ -706,9 +701,9 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
         <button type="button" className="icon-btn foot-btn" title={t("language")} aria-label={t("language")} onClick={() => { void switchLocale(getLocale() === "he" ? "en" : "he").then(onLocale); }}>{getLocale() === "he" ? "EN" : "ע"}</button>
         <a className="icon-btn foot-btn" href="#/settings" title={t("settings")} aria-label={t("settings")} aria-current={hash.startsWith("#/settings") ? "page" : undefined}>⚙</a>
       </div>
-      <div className="brand small-brand">
+      <div className={`brand small-brand${online === false ? " off" : ""}`}>
         <BrandMark size={28} className="knot" />
-        <span>{branding.productName}<small dir="ltr"><span style={{ color: online ? "var(--good)" : "var(--bad)" }}>●</span> {location.host} · {version}</small></span>
+        <span>{branding.productName}<small dir="ltr"><span style={{ color: online ? "var(--good)" : "var(--bad)" }}>●</span> {online !== null && <span className="side-state">{online ? (getLocale() === "he" ? "מחובר · " : "Connected · ") : getLocale() === "he" ? "לא מחובר · " : "Offline · "}</span>}{location.host} · {version}</small></span>
       </div>
 
         {appHome() && (

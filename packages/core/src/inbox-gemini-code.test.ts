@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GEMINI_CODE_DEFAULTS, failoverBlock, safeForTrainingProvider, type ExecutorRoom, type FailoverTask } from "@kesher/shared";
 import { TaskInbox, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
+import { rmRetry } from "./test-util.js";
 
 /**
  * The `gemini-code` executor (the user's free Gemini key running S/M code tasks through the OpenCode Go runner path):
@@ -178,7 +179,7 @@ test("gemini-code: a safe S task runs on the Gemini model on a gcode/* branch, c
     assert.equal(st.geminiCode?.used, 2);
     assert.equal(st.opencode?.used, 0);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -204,7 +205,7 @@ test("gemini-code: a 429 blocks the model until its reset and hands the task to 
     assert.deepEqual([pinned.runBy, pinned.status], ["gemini-code", "deferred-quota"]);
     assert.ok((pinned.retryAt ?? 0) > Date.now());
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -219,7 +220,7 @@ test("gemini-code: off or at its cap, a task waits with a note (nothing is sent)
     assert.equal(runs.length, 0);
     assert.match((await inbox.task("c-20261201-21")).note ?? "", /Gemini connection/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
   const b = await setup({ "c-20261201-22": TASK("c-20261201-22", "gemini-code") });
   const off = fakeCoder();
@@ -231,7 +232,7 @@ test("gemini-code: off or at its cap, a task waits with a note (nothing is sent)
     assert.equal(off.runs.length, 0);
     assert.match((await second.inbox.task("c-20261201-22")).note ?? "", /limit of 0 Gemini code tasks/);
   } finally {
-    rmSync(b.root, { recursive: true, force: true });
+    await rmRetry(b.root);
   }
 });
 
@@ -253,6 +254,6 @@ test("gemini-code: the key is never in the run's options, the prompt, the task n
     assert.ok(!JSON.stringify(await inbox.state(true)).includes(CANARY));
     assert.ok(!allText(root).includes(CANARY), "no file under the test folder holds the key");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });

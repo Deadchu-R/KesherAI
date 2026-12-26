@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
 import type { TaskInboxDeps } from "./inbox-runner.js";
 import { TASK, guardedCoder, inboxFor, setup, sh, syncAndRun } from "./inbox-test-kit.js";
+import { rmRetry } from "./test-util.js";
 
 /** The review pane's three answers on a real task of the inbox (task-review.ts, WORK_LIST 04). */
 
@@ -22,7 +22,7 @@ test("review pane: the diff of the pushed branch, approve marks it, a second ans
     await assert.rejects(inbox.reviewDecide("c-20261209-01", "rejected", "pc"), /already answered/);
     assert.equal((await inbox.review("c-20261209-01")).decision?.decision, "approved");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -52,6 +52,6 @@ test("review pane: reject declines the task and keeps its branch; ask for change
     assert.equal(await sh(repo, "rev-parse", `${t.branch}~1`), before, "it continued from its own commit");
     assert.equal((await inbox.review("c-20261209-03")).decision, undefined, "the old answer no longer counts for the new run");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });

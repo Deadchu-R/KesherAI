@@ -167,6 +167,15 @@ fn send(stream: &mut TcpStream, response: &Response, events: &[(String, Json)]) 
     }
 }
 
+/// The largest body a route takes: a chat is bigger than anything else sent.
+fn max_body(route: &Route) -> usize {
+    if route.pattern.starts_with("/store/chat/") {
+        chat_owner::MAX_CHAT_BODY
+    } else {
+        MAX_BODY
+    }
+}
+
 /// The answer of a moved route; `None` when no route has this path. The caller has checked the browser and the token.
 pub(crate) fn reply(head: &protocol::Request) -> Option<Reply> {
     let routes = ROUTES.iter().flat_map(|module| module.iter());
@@ -181,7 +190,7 @@ pub(crate) fn reply(head: &protocol::Request) -> Option<Reply> {
     }
     let length = match head.header("content-length").map(str::parse::<usize>) {
         None => 0,
-        Some(Ok(length)) if length <= MAX_BODY => length,
+        Some(Ok(length)) if length <= max_body(route) => length,
         _ => return Some(crate::routing::error_json(400, "the body is too long")),
     };
     let host = RequestHost { data: header_path(head, DATA_HEADER), events: Mutex::default() };
@@ -194,6 +203,30 @@ pub(crate) fn reply(head: &protocol::Request) -> Option<Reply> {
             send(stream, &response, &events);
         }),
     ))
+}
+
+/// The lines of a golden fixture (`include_str!`d by a library's own test), each as (function, `in`, `out`, line).
+#[cfg(test)]
+pub(super) fn golden(text: &'static str) -> impl Iterator<Item = (String, Json, Json, &'static str)> {
+    text.lines().map(|line| {
+        let case = Json::parse(line).expect("a JSON line");
+        let take = |k: &str| case.get(k).cloned().unwrap_or(Json::Null);
+        (take("fn").as_str().expect("fn").to_string(), take("in"), take("out"), line)
+    })
+}
+
+/// A value with every object's members in name order, for comparisons where the order is never sent.
+#[cfg(test)]
+pub(super) fn sorted(value: &Json) -> Json {
+    match value {
+        Json::Arr(a) => Json::Arr(a.iter().map(sorted).collect()),
+        Json::Obj(members) => {
+            let mut members: Vec<(String, Json)> = members.iter().map(|(k, v)| (k.clone(), sorted(v))).collect();
+            members.sort_by(|a, b| a.0.cmp(&b.0));
+            Json::Obj(members)
+        }
+        other => other.clone(),
+    }
 }
 
 #[cfg(test)]

@@ -2,7 +2,7 @@ import { PrSection } from "./PrSection";
 import { useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
-import { Diff } from "../ChatCards";
+import { Diff } from "../chat/Diff";
 import { toast } from "../library";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);

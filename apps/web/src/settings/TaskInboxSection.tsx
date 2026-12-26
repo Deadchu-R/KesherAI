@@ -16,7 +16,7 @@ import { inboxSummaryPath } from "../inbox-delta";
 import { keepIfSame } from "../poll";
 import { WeeklyScheduleEditor } from "../WeeklyScheduleEditor";
 import { StuckStopRow } from "./StuckStopRow";
-import { WorktreeCleanupButtons } from "./WorktreeCleanupButtons";
+import { CleanupPausedNote, WorktreeCleanupButtons } from "./WorktreeCleanupButtons";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -547,11 +547,11 @@ export function TaskInboxSection() {
       </label>
 
       <h3>{L("התיבה", "The inbox")}</h3>
-      <div className="row wrap small"><span className="grow">{L("בדיקת משימות חדשות", "Look for new tasks")}</span>{num("fetchMinutes", c.fetchMinutes, [1, 5, 10, 15, 30, 60], L("דק׳", "min"))}</div>
-      <div className="row wrap small"><span className="grow">{L(`סף יומי ל-Antigravity (היום ${s.today.used})`, `Daily limit for Antigravity (today ${s.today.used})`)}</span>{num("dailyCap", c.dailyCap, [3, 5, 10, 15, 20, 30], "")}</div>
-      <div className="row wrap small"><span className="grow">{L("לעצור כשכלום לא משתנה במשך", "Stop when nothing changes for")}</span>{num("stallMinutes", c.stallMinutes ?? 10, [3, 5, 10, 15, 20, 30, 60], L("דק׳", "min"))}</div>
-      <div className="row wrap small"><span className="grow">{L("תקציב בקשות למשימה", "Request budget per task")}</span>{num("maxRequests", c.maxRequests ?? 80, [20, 40, 80, 120, 200, 400], "")}</div>
-      <div className="row wrap small"><span className="grow">{L("לעצור משימה תקועה אחרי (0 = כבוי)", "Stop a hung task after (0 = off)")}</span>{num("hangMinutes", c.hangMinutes ?? 45, [0, 15, 30, 45, 60, 120, 240], L("דק׳", "min"))}</div>
+      <label className="row wrap small"><span className="grow">{L("בדיקת משימות חדשות", "Look for new tasks")}</span>{num("fetchMinutes", c.fetchMinutes, [1, 5, 10, 15, 30, 60], L("דק׳", "min"))}</label>
+      <label className="row wrap small"><span className="grow">{L(`סף יומי ל-Antigravity (היום ${s.today.used})`, `Daily limit for Antigravity (today ${s.today.used})`)}</span>{num("dailyCap", c.dailyCap, [3, 5, 10, 15, 20, 30], "")}</label>
+      <label className="row wrap small"><span className="grow">{L("לעצור כשכלום לא משתנה במשך", "Stop when nothing changes for")}</span>{num("stallMinutes", c.stallMinutes ?? 10, [3, 5, 10, 15, 20, 30, 60], L("דק׳", "min"))}</label>
+      <label className="row wrap small"><span className="grow">{L("תקציב בקשות למשימה", "Request budget per task")}</span>{num("maxRequests", c.maxRequests ?? 80, [20, 40, 80, 120, 200, 400], "")}</label>
+      <label className="row wrap small"><span className="grow">{L("לעצור משימה תקועה אחרי (0 = כבוי)", "Stop a hung task after (0 = off)")}</span>{num("hangMinutes", c.hangMinutes ?? 45, [0, 15, 30, 45, 60, 120, 240], L("דק׳", "min"))}</label>
       <p className="small muted">{L(`משימה ממשיכה כל עוד יש התקדמות (קובץ ששונה או צעד חדש). תקרת בטיחות: ${Math.max(c.maxMinutes, 120)} דק׳. עצירה בלי התקדמות שומרת את העבודה כענף חלקי, והניסיון הבא ממשיך ממנו.`, `A task keeps going while it makes progress (a changed file or a new step). Safety limit: ${Math.max(c.maxMinutes, 120)} min. A stop keeps the work as a partial branch, and the next attempt continues from it.`)}</p>
       <label className="row small">
         <input type="checkbox" checked={c.loop !== false} onChange={(e) => put({ loop: e.target.checked })} />
@@ -569,22 +569,19 @@ export function TaskInboxSection() {
           <span className="muted">{L("כל 5 דק׳, כשל-Codex, ל-GhostCLI או ל-Claude Code יש מקום, נוספת להם משימה מ-docs/READY_TASKS.md או מ-docs/WORK_LIST.md, והם מתחילים אותה לבד (עד 200 ביום). בלי Antigravity ובלי מודלים מקומיים; נושאי אבטחה ומידע פרטי רק ל-Claude Code. פועל רק כשלולאת העבודה פועלת.", "Every 5 min, when Codex, GhostCLI or Claude Code has room, it gets a task from docs/READY_TASKS.md or docs/WORK_LIST.md and starts it by itself (up to 200 a day). No Antigravity and no local models; security and private data go only to Claude Code. Works only while the work loop is on.")}</span>
         </span>
       </label>
-      <label className="row small">
-        <input type="checkbox" checked={c.worktreeCleanup !== false} onChange={(e) => put({ worktreeCleanup: e.target.checked })} />
-        <span>
-          <b>{L("ניקוי אוטומטי של worktrees וענפים", "Clean up worktrees and branches automatically")}</b>
-          <br />
-          <span className="muted">{L("כשהמחשב פנוי (בלי משימה רצה ובלי משחק): מסיר עותקי עבודה שכבר מוזגו ל-main, ריצות ריקות וכפילויות זהות. אף פעם לא עבודה שלא מוזגה ולא משימה שרצה.", "While the PC is idle (no task running, no game): removes work folders already merged into main, empty runs and exact duplicates. Never unmerged work, never a running task.")}</span>
-          {s.cleanup ? <span className="muted"> {L(`ניקוי אחרון: ${s.cleanup.removed} הוסרו (מוזגו ${s.cleanup.merged}, ריקות ${s.cleanup.empty}, כפילויות ${s.cleanup.duplicate}), ${s.cleanup.kept} נשארו, ${new Date(s.cleanup.at).toLocaleString()}.`, `Last cleanup: ${s.cleanup.removed} removed (merged ${s.cleanup.merged}, empty ${s.cleanup.empty}, duplicate ${s.cleanup.duplicate}), ${s.cleanup.kept} kept, ${new Date(s.cleanup.at).toLocaleString()}.`)}</span> : null}
-        </span>
-      </label>
+      <p className="small">
+        <b>{L("ניקוי אוטומטי של worktrees וענפים (פועל תמיד)", "Worktrees and branches are cleaned up automatically (always on)")}</b>
+        <span className="muted"> {L("כשהמחשב פנוי (בלי משימה רצה ובלי משחק): מסיר עותקי עבודה שכבר מוזגו ל-main, ריצות ריקות וכפילויות זהות. עבודה שכבר נמצאת בענף העבודה הנוכחי נחשבת ממוזגת. כשמשימה נגמרת, או כשהמקום אוזל, נמחקות רק תיקיות שנבנות מחדש (node_modules, תוצרי בנייה). אף פעם לא קוד, עבודה שלא נשמרה או תיקייה של משימה שרצה.", "While the PC is idle (no task running, no game): removes work folders already merged into main or the current work branch, empty runs and exact duplicates. When a task ends, or space runs low, only rebuildable folders (node_modules, build output) go. Never source, unsaved work or a running task's folder.")}</span>
+        {s.cleanup ? <span className="muted"> {L(`ניקוי אחרון: ${s.cleanup.removed} הוסרו (מוזגו ${s.cleanup.merged}, ריקות ${s.cleanup.empty}, כפילויות ${s.cleanup.duplicate}), ${s.cleanup.kept} נשארו, ${new Date(s.cleanup.at).toLocaleString()}.`, `Last cleanup: ${s.cleanup.removed} removed (merged ${s.cleanup.merged}, empty ${s.cleanup.empty}, duplicate ${s.cleanup.duplicate}), ${s.cleanup.kept} kept, ${new Date(s.cleanup.at).toLocaleString()}.`)}</span> : null}
+      </p>
+      {s.cleanupPaused ? <CleanupPausedNote /> : null}
       <WorktreeCleanupButtons />
       <label className="row small">
         <input type="checkbox" checked={c.batchApi === true} onChange={(e) => put({ batchApi: e.target.checked })} />
         <span>
           <b>{L("מחקר לילי דרך Batch API (חצי מחיר)", "Night research through the Batch API (half price)")}</b>
           <br />
-          <span className="muted">{L("בשעות העבודה העצמאית: משימות מחקר בלי תוכן רגיש נשלחות יחד ל-Batch של Anthropic או Gemini, והתשובות נאספות בתוך יום. עולה כסף ב-API וצריך מפתח בתשלום בחיבור. כבוי כברירת מחדל.", "In the autonomous hours: research tasks without sensitive content go together to the Anthropic or Gemini batch, answers are collected within a day. Spends API money and needs a paid key in that connection. Off by default.")}</span>
+          <span className="muted">{L("משימות מחקר בלי תוכן רגיש נשלחות יחד ל-Batch של Anthropic או Gemini, והתשובות נאספות בתוך יום. עולה כסף ב-API וצריך מפתח בתשלום בחיבור. כבוי כברירת מחדל.", "Research tasks without sensitive content go together to the Anthropic or Gemini batch, answers are collected within a day. Spends API money and needs a paid key in that connection. Off by default.")}</span>
           {s.batch ? <span className="muted"> {L(`פתוחים: ${s.batch.open} (${s.batch.tasks} משימות) · נחסך כ-$${s.batch.batchSavedUsd.toFixed(2)}`, `Open: ${s.batch.open} (${s.batch.tasks} tasks) · saved about $${s.batch.batchSavedUsd.toFixed(2)}`)}</span> : null}
         </span>
       </label>
@@ -663,7 +660,7 @@ export function TaskInboxSection() {
         {L("לא כשכרטיס המסך מעל", "Not while the graphics card is above")} {c.gpuBusyPercent > 0 ? num("gpuBusyPercent", c.gpuBusyPercent, [20, 30, 40, 50, 60, 80], "%") : "40%"} {L("במשך 2 דק׳", "for 2 min")}
       </label>
       <h3>{L("שעות עבודה אוטונומית", "Autonomous work hours")}</h3>
-      <p className="small muted">{L("משימות שרצות לבד (OpenCode, GhostCLI, Gemini, מודל מקומי, לולאת המחקר, שחרור עצמי) מתחילות רק בחלון הזה, לפי שעון המחשב. משימה שאתה מריץ ידנית תמיד מותרת.", "Tasks that run by themselves (OpenCode, GhostCLI, Gemini, the local model, the research loop, self-release) start only in this window, by the PC's clock. A task you run by hand is always allowed.")}</p>
+      <p className="small muted">{L("השעות הן למודלים שרצים על המחשב הזה (כרטיס מסך או מעבד): לבדם הם מתחילים רק בחלון הזה, לפי שעון המחשב. מבצעים בענן (Claude Code, Codex, GhostCLI, Gemini), מזין המשימות ולולאת המחקר מתחילים בכל שעה. פתיחת PR, מיזוג ושחרור עצמי עדיין רק בחלון. משימה שאתה מריץ ידנית תמיד מותרת.", "The hours are for models that run on this computer (GPU or CPU): by themselves they start only in this window, by the PC's clock. Cloud executors (Claude Code, Codex, GhostCLI, Gemini), the work feeder and the research loop start at any hour. Opening PRs, merging and self-release still happen only in the window. A task you run by hand is always allowed.")}</p>
       <WeeklyScheduleEditor value={c.autonomousHours} masterLabel={L("רק בשעות האלה", "Only in these hours")} onChange={(next) => put({ autonomousHours: next })} />
       <StuckStopRow value={c.stuckStop} save={put} />
       <p className={`small ${s.busy.free ? "" : "tinbox-err"}`}>● {s.busy.free ? L("עכשיו: פנוי.", "Now: free.") : L("עכשיו: עסוק.", "Now: busy.")} {s.busy.reasons.join(", ")}{s.busy.gpu !== undefined ? ` GPU ${s.busy.gpu}%` : ""}</p>

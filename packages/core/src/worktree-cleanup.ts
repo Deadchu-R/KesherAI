@@ -1,7 +1,8 @@
 /**
  * Automatic cleanup of the task inbox's worktrees and branches (r-20261220-62), on top of the finished-worktree sweep
  * (session-worktrees.ts `sweepWorktrees`). It removes only what loses nothing:
- * - `merged`: the branch is already in main (every commit of it is), so the work is safe there.
+ * - `merged`: the branch is already in main, or in the work branch the project's checkout is on (every commit of it is),
+ *   so the work is safe there. A branch that only a local work branch holds is kept; only its folder goes.
  * - `empty`: a failed or stopped run with no commit of its own (the branch is main or behind it) and a clean folder.
  * - `duplicate`: the same task run twice, with exactly the same commit as another run of it (only one is kept).
  * A worktree with uncommitted files, a branch with commits main does not have (and no exact twin), a busy task's
@@ -10,7 +11,7 @@
  * The preview's listing and status may come from kesherd (kesherd-worktrees.ts); a removal always asks git here.
  */
 import { existsSync, realpathSync } from "node:fs";
-import { basename, resolve, sep } from "node:path";
+import { basename, join, resolve, sep } from "node:path";
 import { driveStopped } from "./remove-folder.js";
 import { gitRetry, removeTaskFolder, worktreesDirs, type Git } from "./session-worktrees.js";
 
@@ -90,6 +91,18 @@ async function mergedInto(repo: string, git: Git, main: string): Promise<string>
   return main;
 }
 
+/**
+ * The work branch the project's checkout is on (and its copy on `origin`): work it contains counts as merged too.
+ * None when detached or on main.
+ */
+async function workRefs(repo: string, git: Git, main: string): Promise<string[]> {
+  const name = (await git(repo, ["symbolic-ref", "-q", "HEAD"]).catch(() => "")).trim().replace(/^refs\/heads\//, "");
+  if (!name || name === main) return [];
+  const refs: string[] = [];
+  for (const ref of [`refs/heads/${name}`, `refs/remotes/origin/${name}`]) if ((await git(repo, ["rev-parse", "--verify", "-q", ref]).catch(() => "")).trim()) refs.push(ref);
+  return refs;
+}
+
 /** `main`, or `master` when there is no main. */
 async function mainRef(repo: string, git: Git): Promise<string | undefined> {
   for (const b of ["main", "master"]) if ((await git(repo, ["rev-parse", "--verify", "-q", `refs/heads/${b}`]).catch(() => "")).trim()) return b;
@@ -110,9 +123,10 @@ export async function cleanupWorktrees(repo: string, git: Git, o: CleanupOptions
   const main = await mainRef(repo, git);
   if (!main) return result;
   const target = await mergedInto(repo, git, main);
+  const work = await workRefs(repo, git, main);
   // A branch exactly on one of these has not started: the local main may be far behind origin's.
   const tips = new Set<string>();
-  for (const ref of [main, target, "HEAD"]) tips.add((await git(repo, ["rev-parse", ref]).catch(() => "")).trim());
+  for (const ref of [main, target, ...work, "HEAD"]) tips.add((await git(repo, ["rev-parse", ref]).catch(() => "")).trim());
   const roots = worktreesDirs(repo).map(real);
   const here = real(process.cwd());
   const fast = o.dryRun ? await o.list?.(worktreesDirs(repo)) : undefined;
@@ -133,14 +147,15 @@ export async function cleanupWorktrees(repo: string, git: Git, o: CleanupOptions
     found.push({ path, head, ...(branch ? { branch } : {}), clean: gone || changed === 0 });
   }
   const gone = new Set<string>();
-  const mark = async (w: (typeof found)[number], reason: CleanupReason) => {
+  const holds = (ref: string, head: string) => git(repo, ["merge-base", "--is-ancestor", head, ref]).then(() => true, () => false);
+  const mark = async (w: (typeof found)[number], reason: CleanupReason, keepBranch = false) => {
     const item: CleanupItem = { path: w.path, ...(w.branch ? { branch: w.branch } : {}), reason };
     if (!o.dryRun) {
       // Drive trouble: the rest waits for a later run.
       if (driveStopped()) return;
       if (existsSync(w.path) && !(await removeTaskFolder(w.path, { onError: (e) => o.onFail?.(w.path, e) }))) return;
       await git(repo, ["worktree", "prune"]).catch(() => "");
-      if (w.branch && w.branch !== main) await git(repo, ["branch", "-D", w.branch]).catch(() => "");
+      if (w.branch && w.branch !== main && !keepBranch) await git(repo, ["branch", "-D", w.branch]).catch(() => "");
       o.onRemove?.(item);
     }
     gone.add(w.path);
@@ -149,22 +164,28 @@ export async function cleanupWorktrees(repo: string, git: Git, o: CleanupOptions
   const safe: typeof found = [];
   for (const w of found) {
     const here1 = here === real(w.path) || here.startsWith(`${real(w.path)}${sep}`);
-    const clean = w.clean ?? (existsSync(w.path) ? !(await git(w.path, ["-c", "core.longpaths=true", "status", "--porcelain"]).catch(() => "x")).trim() : true);
+    // Without its own `.git`, git would answer for a parent checkout: such a folder is not known to be clean.
+    const clean = w.clean ?? (existsSync(w.path) ? existsSync(join(w.path, ".git")) && !(await git(w.path, ["-c", "core.longpaths=true", "status", "--porcelain"]).catch(() => "x")).trim() : true);
     if (here1 || o.isBusy?.(resolve(w.path)) || !clean) {
       result.kept++;
       continue;
     }
-    // Everything in the branch is already in main: merged (or, with no commit of its own, an empty run).
-    const inMain = (await git(repo, ["merge-base", "--is-ancestor", w.head, target]).then(() => true, () => false));
-    if (inMain) {
-      const own = Number((await git(repo, ["rev-list", "--count", `${target}..${w.head}`]).catch(() => "1")).trim());
+    // Everything in the branch is already in main or the work branch: merged (or, with no commit of its own, an empty run).
+    const inMain = await holds(target, w.head);
+    // A code chat's folder (`kesher/…`) that has not committed yet is "in" the work branch while the chat still uses it.
+    let into = inMain ? target : undefined;
+    if (!into && (runTaskId(basename(w.path)) || !w.branch?.startsWith("kesher/"))) for (const ref of work) if (await holds(ref, w.head)) { into = ref; break; }
+    if (into) {
+      const own = Number((await git(repo, ["rev-list", "--count", `${into}..${w.head}`]).catch(() => "1")).trim());
       const atMain = tips.has(w.head);
       // A branch exactly at main is a fresh run that has not started (or a chat's new folder): the age rules of the sweep handle those.
       if (!own && atMain && !runTaskId(basename(w.path))) {
         result.kept++;
         continue;
       }
-      await mark(w, atMain || !w.branch ? "empty" : "merged");
+      // The branch costs no room: it goes only when main or a remote branch also holds its commits.
+      const keepBranch = !inMain && !(await git(repo, ["branch", "-r", "--contains", w.head]).catch(() => "")).trim();
+      await mark(w, atMain || !w.branch ? "empty" : "merged", keepBranch);
       continue;
     }
     safe.push(w);

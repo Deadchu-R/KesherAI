@@ -1,13 +1,47 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { PermissionMode } from "@kesher/shared";
 import { AddMenu, type AddMenuProps } from "./AddMenu";
-import { t } from "./i18n";
+import { getLocale, t } from "./i18n";
 import { Mic } from "./Mic";
 import { ModelMenu } from "./ModelMenu";
 import { AgentChip } from "./AgentChip";
 import { PersonaChip, type Persona } from "./Personas";
 import { WebToggle } from "./WebToggle";
 import { Select } from "./ui/Select";
+
+/**
+ * The "⋯" group. Its chips stay mounted while closed (hidden by CSS), so the gamepad and a notification can
+ * still start the microphone, and a recording one stays in sight.
+ */
+function More({ children }: { children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const label = getLocale() === "he" ? "עוד: חיפוש ברשת, מיקרופון, דמות, מודל ואישורים" : "More: web search, microphone, persona, model and approvals";
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => {
+      const at = e.target as Element;
+      if (e instanceof KeyboardEvent) {
+        // Escape closes an inner menu first.
+        if (e.key !== "Escape" || root.current?.querySelector('.box-more-items [aria-expanded="true"]')) return;
+        if (root.current?.contains(at)) root.current.querySelector("button")?.focus();
+      } else if (root.current?.contains(at) || at.closest(".ksel-menu")) return;
+      setOpen(false);
+    };
+    addEventListener("pointerdown", close);
+    addEventListener("keydown", close);
+    return () => {
+      removeEventListener("pointerdown", close);
+      removeEventListener("keydown", close);
+    };
+  }, [open]);
+  return (
+    <div className={`box-more${open ? " open" : ""}`} ref={root}>
+      <button type="button" className="chip box-more-btn" aria-expanded={open} aria-label={label} title={label} onClick={() => setOpen(!open)}>⋯</button>
+      <div className="box-more-items">{children}</div>
+    </div>
+  );
+}
 
 /**
  * The row under every chat box (start screen, chat, code start), one
@@ -31,6 +65,10 @@ export function ComposerBar(p: {
   /** The approvals mode in the + menu instead of a chip (a plain chat: Claude shows it only in code). */
   modeInMenu?: boolean;
   extra?: ReactNode;
+  /** Page-only chips after the model. */
+  after?: ReactNode;
+  /** Words next to the icons (the computer's start screen). */
+  labels?: boolean;
   /** The send button(s); default: one ↑ that is off while empty or busy. */
   send?: ReactNode;
   canSend?: boolean;
@@ -39,12 +77,15 @@ export function ComposerBar(p: {
     <div className="box-bar">
       {/* The approvals mode is in one place: a chip in code chats (always in sight), the + menu in plain chats. */}
       <AddMenu {...p.attach} onInsert={p.onInsert} web={p.web} onWeb={p.onWeb} {...(p.mode && p.modeInMenu ? { mode: p.mode.value, onMode: p.mode.onChange } : {})} />
+      {/* The chat on a wide screen folds these into "⋯" (board DesktopRedesignChat); elsewhere they are in the row. */}
+      <More>
       <WebToggle on={p.web} onChange={p.onWeb} />
       {p.extra}
-      {p.onDictate && <Mic onText={p.onDictate} />}
+      {p.onDictate && <Mic onText={p.onDictate} {...(p.labels ? { label: getLocale() === "he" ? "הכתבה" : "Dictate" } : {})} />}
       {p.persona && <PersonaChip value={p.persona.value} onChange={p.persona.onChange} />}
       {/* A chat answered by an outside agent (Antigravity) keeps it: it is not a model to switch. */}
       {p.model && (p.model.value.startsWith("agent/") ? <AgentChip modelId={p.model.value} {...(p.attach.convId ? { convId: p.attach.convId } : {})} /> : <ModelMenu models={p.model.models} value={p.model.value} onChange={p.model.onChange} {...(p.model.thinking ? { thinking: p.model.thinking } : {})} {...(p.model.auto ? { auto: p.model.auto } : {})} {...(p.model.gate ? { gate: p.model.gate } : {})} {...(p.model.debate ? { debate: p.model.debate } : {})} {...(p.model.runOn ? { runOn: p.model.runOn } : {})} />)}
+      {p.after}
       {p.mode && !p.modeInMenu && (
         <Select className="model-chip" value={p.mode.value} onChange={(e) => p.mode!.onChange(e.target.value as PermissionMode)} aria-label={t("mode")}>
           <option value="plan">{t("modePlan")}</option>
@@ -53,6 +94,7 @@ export function ComposerBar(p: {
           <option value="auto">{t("modeAuto")}</option>
         </Select>
       )}
+      </More>
       <span className="grow" />
       {p.send ?? <button type="submit" className="primary send" disabled={!p.canSend} aria-label={t("send")}>↑</button>}
     </div>

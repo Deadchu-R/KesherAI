@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { categoryLabel, ROUGH_MARK, ROUGH_WORK, TASK_CATEGORY_NAMES, sumRows, planForDeadline, WORK_SIZES, type InboxEta, type PlanData, type SizePace, type TaskCategory, type WorkRow } from "@kesher/shared";
+import { categoryLabel, ROUGH_MARK, ROUGH_WORK, TASK_CATEGORY_NAMES, sumRows, planForDeadline, WORK_SIZES, type InboxEta, type NeedEntry, type NeedReason, type PlanData, type SizePace, type TaskCategory, type WorkRow } from "@kesher/shared";
 import { getLocale, he$ } from "../i18n";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -23,8 +23,22 @@ export function etaText(estMinutes: number, etaAt: number): string {
   return L(`נשאר ${minutes(estMinutes)} · סיום ${finish(etaAt)}`, `${minutes(estMinutes)} left · done ${finish(etaAt)}`);
 }
 
+const WHY: Record<NeedReason, [string, string]> = { decision: ["החלטה", "a decision"], login: ["התחברות", "a sign-in"], pc: ["בדיקה במכשיר אמיתי", "a check on the real device"], approval: ["אישור", "approval"] };
+
+/** A count that opens into its list: category (when several), name and why. */
+function Entries({ title, list, name, className }: { title: string; list: readonly NeedEntry[]; name?: (c: string) => string; className: string }) {
+  return (
+    <details>
+      <summary className={className}>{title}</summary>
+      <ul>
+        {list.map((e) => <li key={e.id}>{name && <><bdi>{name(e.category)}</bdi> · </>}<bdi>{e.name}</bdi>{e.why && <span className="muted"> · {L(...WHY[e.why])}</span>}</li>)}
+      </ul>
+    </details>
+  );
+}
+
 /** One category's (or the total) row: the time, its measured and by-size parts, and what waits for the owner. */
-function Row({ r, label, pick }: { r: WorkRow; label: string; pick?: { on: boolean; flip: () => void } }) {
+function Row({ r, label, pick, waits = [], name }: { r: WorkRow; label: string; pick?: { on: boolean; flip: () => void }; waits?: readonly NeedEntry[]; name?: (c: string) => string }) {
   const n = r.items.S + r.items.M + r.items.L;
   return (
     <div className="tinbox-eta-row">
@@ -34,7 +48,7 @@ function Row({ r, label, pick }: { r: WorkRow; label: string; pick?: { on: boole
       </label>
       {r.tasks > 0 && <div className="muted">{L(`נמדד: ${r.tasks} משימות בלוח · ${minutes(r.taskMinutes)}`, `Measured: ${r.tasks} board tasks · ${minutes(r.taskMinutes)}`)}</div>}
       {n > 0 && <div className="muted">{L(`לפי גודל: ${n} פריטים בלי משימה · ${minutes(r.itemMinutes)}`, `By size: ${n} items with no task · ${minutes(r.itemMinutes)}`)} <bdi>({WORK_SIZES.filter((s) => r.items[s]).map((s) => `${s} ${r.items[s]}`).join(", ")})</bdi></div>}
-      {r.waiting > 0 && <div className="warn">{L(`מחכים לך: ${r.waiting} פריטים (לא בזמן)`, `Waiting for you: ${r.waiting} items (not in the time)`)}</div>}
+      {r.waiting > 0 && <Entries className="warn" list={waits} name={name} title={L(`מחכים לך: ${r.waiting} פריטים (לא בזמן)`, `Waiting for you: ${r.waiting} items (not in the time)`)} />}
     </div>
   );
 }
@@ -101,12 +115,13 @@ export function TimeLeftCard({ eta, ids }: { eta: InboxEta; ids: readonly string
       </summary>
       {roll ? (
         <>
-          <Row r={roll.total} label={L("סך הכול", "Total")} />
+          <Row r={roll.total} label={L("סך הכול", "Total")} waits={roll.needs?.needsYou} name={name} />
+          {roll.needs?.built.length ? <Entries className="muted" list={roll.needs.built} name={name} title={L(`נבנו, נשאר רק לסמן ✅: ${roll.needs.built.length}`, `Built, only to be marked done: ${roll.needs.built.length}`)} /> : null}
           {set.length > 0
-            ? <div className="tinbox-eta-set" role="status"><Row r={sumRows(set, Date.now())} label={L(`נבחרו ${set.length}: ${set.map((c) => name(c.category)).join(" + ")}`, `${set.length} selected: ${set.map((c) => name(c.category)).join(" + ")}`)} /><button type="button" className="link" onClick={() => setPicked([])}>{L("נקה בחירה", "Clear selection")}</button></div>
+            ? <div className="tinbox-eta-set" role="status"><Row r={sumRows(set, Date.now())} waits={roll.needs?.needsYou.filter((e) => set.some((c) => c.category === e.category))} name={name} label={L(`נבחרו ${set.length}: ${set.map((c) => name(c.category)).join(" + ")}`, `${set.length} selected: ${set.map((c) => name(c.category)).join(" + ")}`)} /><button type="button" className="link" onClick={() => setPicked([])}>{L("נקה בחירה", "Clear selection")}</button></div>
             : <div className="muted">{L("סמן קטגוריות כדי לראות סכום של כמה יחד.", "Tick categories to see several summed together.")}</div>}
           {eta.plan && <Deadline data={eta.plan} categories={set.map((c) => c.category)} label={set.length ? set.map((c) => name(c.category)).join(" + ") : L("כל הקטגוריות", "all categories")} />}
-          {roll.categories.map((c) => <Row key={c.category} r={c} label={name(c.category)} pick={{ on: picked.includes(c.category), flip: () => flip(c.category) }} />)}
+          {roll.categories.map((c) => <Row key={c.category} r={c} waits={roll.needs?.needsYou.filter((e) => e.category === c.category)} label={name(c.category)} pick={{ on: picked.includes(c.category), flip: () => flip(c.category) }} />)}
           <div className="muted">{L("זמן עבודה של סוכן, משימה אחת בכל פעם. ", "Agent time, one task at a time. ")}{!roll.listRead && L("רשימת העבודה עוד לא נקראה: רק משימות בלוח.", "The work list is not read yet: board tasks only.")}</div>
           <div className="muted">{L("הטווח לפי הזמנים בפועל של משימות שהסתיימו, ומחושב מחדש בכל רענון.", "The range comes from the actual times of finished tasks and is recalculated on every refresh.")}{roll.accuracy && L(` תיקון לפי הערכה מול בפועל: ×${roll.accuracy.factor.toFixed(2)} (${roll.accuracy.runs} ריצות).`, ` Corrected by estimate against actual: ×${roll.accuracy.factor.toFixed(2)} (${roll.accuracy.runs} runs).`)}</div>
           {roll.listRead && <div className="muted">{L("זמן לפריט לפי גודל: ", "Time per item by size: ")}{WORK_SIZES.map((s) => <div key={s}><bdi>{s}</bdi>: <bdi>{paceText(roll.pace[s])}</bdi> · <bdi>{paceBasis(roll.pace[s])}</bdi></div>)}{Object.entries(roll.providers ?? {}).map(([p, sizes]) => <div key={p}><bdi dir="ltr">{p}</bdi>: {WORK_SIZES.filter((s) => sizes[s]).map((s) => `${s} ${paceText(sizes[s]!)}`).join(" · ")}</div>)}{L(`פריטים בלי סימון גודל נספרים כ-M (${roll.unmarked}); מה שנשאר מפריט שנבנה (🟨) כ-S.`, `Items with no size mark count as M (${roll.unmarked}); what is left of a built (🟨) item as S.`)}</div>}

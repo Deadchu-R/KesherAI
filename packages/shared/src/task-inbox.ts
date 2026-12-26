@@ -1114,8 +1114,6 @@ export interface InboxSettings {
    * on an idle Claude Code, moves stuck ones and keeps a short night summary (absent: on).
    */
   nightSelfCheck?: boolean;
-  /** Clean up merged, empty and exact-duplicate task worktrees and branches while idle (worktree-cleanup.ts; absent: on). */
-  worktreeCleanup?: boolean;
   /** Busy rules: Run waits while a game, an editor, or a busy graphics card is on. */
   notWhileGame: boolean;
   notWhileEditor: boolean;
@@ -1590,6 +1588,8 @@ export interface InboxState {
   batch?: InboxBatchView;
   /** The last worktree cleanup (worktree-cleanup.ts): when, how many went and why; the phone shows it too. */
   cleanup?: { at: number; removed: number; merged: number; empty: number; duplicate: number; kept: number };
+  /** The automatic cleanup has paused itself after drive errors; it resumes by itself. */
+  cleanupPaused?: boolean;
 }
 
 /** The task fields the summary list leaves out that {@link InboxTaskView} otherwise always has (core inbox-light.ts `SUMMARY_DROP`). */

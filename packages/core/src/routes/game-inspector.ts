@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { projectFileInFolder } from "../project-path.js";
+import { askKesherdFor } from "../kesherd-port.js";
 import { existsSync } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -197,6 +198,9 @@ export function gameInspectorRoutes(app: FastifyInstance, s: KesherServices, fin
         const list = assets.filter((a) => /\.(uasset|umap)$/i.test(a.path)).sort((a, b) => a.path.localeCompare(b.path));
         return { files: list.slice(0, 5000).map((a) => ({ path: a.path, size: 0, kind: a.kind, ...(a.parent ? { parent: a.parent } : {}) })), readOnly: true, ...(list.length > 5000 ? { truncated: true } : {}) };
       }
+      // kesherd walks the project when it is on (docs/KESHERD.md, K67); the order is the app's.
+      const text = await askKesherdFor(req.url, s, { "x-kesher-folder": p.path }, undefined, 10_000);
+      if (text !== undefined) return { files: (JSON.parse(text) as { files: Array<{ path: string; size: number }> }).files.sort((a, b) => a.path.localeCompare(b.path)), readOnly: false };
       return { files: await inspectableFiles(p), readOnly: false };
     } catch (err) {
       return fail(reply, err);

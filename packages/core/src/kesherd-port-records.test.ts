@@ -144,9 +144,13 @@ test("the saved ideas: kesherd's sessions give the app's list", { skip }, async 
   const there = app();
   await ideasRoutes(here, services(false));
   await ideasRoutes(there, services(true));
-  await same(here, there, "/api/ideas", "/api/ideas?q=world");
-  const ask = () => askKesherdFor("/api/ideas", services(true), undefined, { method: "POST", body: { dir: root } });
+  // Niqqud, quote marks, capitals and a word of an idea are searched as the app searches them; the last two find nothing.
+  const searches = ["world", "שָׁלוֹם World", "LONG prompt", '"wor', "ב", "absent", "world absent"];
+  await same(here, there, "/api/ideas", ...searches.map((q) => `/api/ideas?q=${encodeURIComponent(q)}`));
+  const ask = (q?: string) => askKesherdFor("/api/ideas", services(true), undefined, { method: "POST", body: { dir: root, ...(q ? { q } : {}) } });
   assert.ok(await ask(), "kesherd reads the sessions");
+  const found = JSON.parse((await ask("שלום"))!) as { sessions: Array<{ id: string }>; searched: boolean };
+  assert.deepEqual([found.sessions.map((s) => s.id), found.searched], [["one"], true], "kesherd searched");
   await writeFile(join(root, "broken.json"), "{");
   assert.equal(await ask(), undefined);
   await same(here, there, "/api/ideas");

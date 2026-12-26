@@ -174,7 +174,7 @@ export const TOOL_TAINT_LIST: ReadonlyArray<readonly [string, ToolTaint]> = [
   ]),
   // KesherAI's own reports about its state and the owner's setup.
   ...group(OWN, [], [
-    "app_update_status", "paired_devices_status", "autonomy_status", "autonomy_budget_status", "stale_move_status", "limit_fallback_status",
+    "my_screen", "app_update_status", "paired_devices_status", "autonomy_status", "autonomy_budget_status", "stale_move_status", "limit_fallback_status",
     "dispatcher_status", "agent_board_status", "task_sensitivity_status", "task_review_status", "logs_status",
     "own_network_status", "processor_status", "device_target_status", "schedule_status", "computer_help_status",
     "step_permissions_status", "stuck_stop_status", "remote_capture_status", "remote_control_status", "phone_model_status",

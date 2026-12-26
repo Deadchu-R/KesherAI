@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { runsOnPc, type AgentOverlayFrame, type OverlayRunFrame } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /**
  * The agent overlay's data and its two buttons (view model: packages/shared/src/agent-overlay.ts). GET gives what runs
@@ -35,17 +36,20 @@ export async function agentOverlayRoutes(app: FastifyInstance, s: KesherServices
   app.put<{ Body: { on?: unknown; autoMinSec?: unknown; pcMin?: unknown } }>("/api/agent-overlay/settings", async (req) => {
     const b = req.body ?? {};
     let changed = false;
-    if (typeof b.on === "boolean") {
-      s.config.agentOverlay = b.on;
-      changed = true;
-    }
-    if (typeof b.autoMinSec === "number" && Number.isFinite(b.autoMinSec)) {
-      s.config.agentOverlayAutoMin = Math.max(0, Math.min(3600, Math.round(b.autoMinSec)));
-      changed = true;
-    }
-    if (typeof b.pcMin === "boolean") {
-      s.config.agentOverlayPcMin = b.pcMin;
-      changed = true;
+    if (await changeFromKesherd("/api/agent-overlay/settings", req.body, { agentOverlay: true, agentOverlayAutoMin: true, agentOverlayPcMin: true }, s)) changed = true;
+    else {
+      if (typeof b.on === "boolean") {
+        s.config.agentOverlay = b.on;
+        changed = true;
+      }
+      if (typeof b.autoMinSec === "number" && Number.isFinite(b.autoMinSec)) {
+        s.config.agentOverlayAutoMin = Math.max(0, Math.min(3600, Math.round(b.autoMinSec)));
+        changed = true;
+      }
+      if (typeof b.pcMin === "boolean") {
+        s.config.agentOverlayPcMin = b.pcMin;
+        changed = true;
+      }
     }
     if (changed) await s.saveConfig();
     return { enabled: enabled(), autoMinSec: s.config.agentOverlayAutoMin ?? 0, pcMin: !!s.config.agentOverlayPcMin };

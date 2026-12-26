@@ -43,7 +43,7 @@ interface Reading {
   uptimeHours: number;
 }
 /** The task work folders' drive (core: inbox-runner.ts spaceStatus): free now, and what the cleanups freed. */
-interface TaskSpace { freeBytes?: number; freedBytes: number; lastBytes?: number; lastAt?: string; waiting: boolean }
+interface TaskSpace { freeBytes?: number; freedBytes: number; lastBytes?: number; lastAt?: string; waiting: boolean; cleanupPaused?: boolean }
 interface Live { model?: string; gpuApps: Array<{ pid: number; name: string; bytes: number; own: boolean }> }
 interface Bi { he: string; en: string }
 /** How the last run ended (core: shutdown-info.ts) and the heavy-job gate (core: heavy-gate.ts). */
@@ -260,6 +260,7 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
                   ? L(`הניקוי פינה \u2066${gb(data.taskSpace.freedBytes)} GB\u2069 (אחרון: \u2066${gb(data.taskSpace.lastBytes ?? 0)} GB\u2069, \u2066${new Date(data.taskSpace.lastAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" })}\u2069)`, `cleanup freed ${gb(data.taskSpace.freedBytes)} GB (last: ${gb(data.taskSpace.lastBytes ?? 0)} GB, ${new Date(data.taskSpace.lastAt).toLocaleString([], { dateStyle: "short", timeStyle: "short" })})`)
                   : L("הניקוי לא פינה מקום מאז ההפעלה", "the cleanup has freed nothing since the start")}
                 {data.taskSpace.waiting ? L(" · משימות ממתינות למקום", " · tasks are waiting for space") : ""}
+                {data.taskSpace.cleanupPaused ? <strong> {L("· הניקוי בהשהיה אחרי תקלה בכונן, ויחזור לבד", "· cleanup paused after a drive error, resumes by itself")}</strong> : null}
               </p>
             )}
             {r.temp && <p className="muted small">{L(`קבצים זמניים: \u2066${gb(r.temp.bytes)} GB${r.temp.partial ? "+" : ""}\u2069`, `Temporary files: ${gb(r.temp.bytes)} GB${r.temp.partial ? "+" : ""}`)}{r.windowsOld ? L(" · Windows.old קיים", " · Windows.old is there") : ""}</p>}

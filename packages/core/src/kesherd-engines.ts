@@ -6,17 +6,18 @@ import type { GodotInstall } from "./godot-bridge.js";
 import type { GodotExec } from "./godot-fast.js";
 import { kesherdTarget } from "./kesherd-probe.js";
 import { askKesherdFor, askKesherdStore, type KesherdServices } from "./kesherd-port.js";
+import type { UnityEditorInstall } from "./unity-hub.js";
 import type { UnrealEngine } from "./unreal-install.js";
 
 /** A look at every drive can take longer than a page's read. */
 const LOOK_MS = 20_000;
 
-async function list(s: KesherdServices, engine: "godot" | "unreal"): Promise<Array<Record<string, unknown>> | undefined> {
+async function list(s: KesherdServices, engine: "godot" | "unity" | "unreal"): Promise<Array<Record<string, unknown>> | undefined> {
   const text = await askKesherdFor(`/v1/game-engines?engine=${engine}`, s, undefined, undefined, LOOK_MS);
   if (text === undefined) return undefined;
   try {
     const rows = (JSON.parse(text) as Record<string, unknown>)[engine];
-    return Array.isArray(rows) && rows.every((r) => !!r && typeof r.path === "string" && typeof r.version === "string") ? rows : undefined;
+    return Array.isArray(rows) && rows.every((r) => !!r && typeof r[engine === "unity" ? "exePath" : "path"] === "string" && typeof r.version === "string") ? rows : undefined;
   } catch {
     return undefined;
   }
@@ -30,6 +31,18 @@ async function list(s: KesherdServices, engine: "godot" | "unreal"): Promise<Arr
  */
 export async function godotEditorsInKesherd(s: KesherdServices): Promise<GodotInstall[] | undefined> {
   return (await list(s, "godot")) as GodotInstall[] | undefined;
+}
+
+/**
+ * {@link import("./unity-hub.js").findUnityEditors}, asked of kesherd.
+ *
+ * @param s - The services.
+ * @returns The editors with their templates; undefined when the app must look itself.
+ */
+export async function unityEditorsInKesherd(s: KesherdServices): Promise<UnityEditorInstall[] | undefined> {
+  const rows = await list(s, "unity");
+  // An older kesherd names no templates: those rows are not enough.
+  return rows?.every((r) => Array.isArray(r.templates)) ? (rows as unknown as UnityEditorInstall[]) : undefined;
 }
 
 /**

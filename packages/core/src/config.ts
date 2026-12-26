@@ -510,8 +510,6 @@ export const KesherConfigSchema = z.object({
       leadAutoResume: z.boolean().optional(),
       // The night self-check (night-self-check.ts): every 20 min, 23:00-08:00, no model; on unless false.
       nightSelfCheck: z.boolean().optional(),
-      // Automatic cleanup of merged, empty and duplicate task worktrees (worktree-cleanup.ts): on unless false.
-      worktreeCleanup: z.boolean().optional(),
       // Research → tasks loop (research-tasks.ts): on unless turned off.
       loop: z.boolean().optional(),
       // The work feeder (work-feeder.ts): next tasks for Codex, GhostCLI and Claude Code; off unless the owner turns it on.

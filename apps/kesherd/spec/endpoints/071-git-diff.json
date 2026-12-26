@@ -1,0 +1,8 @@
+{
+  "id": "git-diff",
+  "method": "GET",
+  "path": "/v1/git-diff",
+  "doc": "The Changes panel's diff against HEAD, of everything or of one tracked path; read-only. repo is a full path. diff is git's output, cut at 400 Ki characters (cut says so). 404 when the app should ask git itself.",
+  "query": { "repo": "string", "path": "string" },
+  "response": { "diff": "string", "cut": "boolean" }
+}

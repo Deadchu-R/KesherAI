@@ -210,7 +210,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
         return heavyGate.run({ en: "Places in a screenshot (local vision model)", he: "מקומות מצילום מסך (מודל ראייה מקומי)" }, () => v.plan({ system: q.system, user: q.user, image: q.image, maxTokens: 800, signal: q.signal }), q.signal);
       },
     };
-  });
+  }, (u) => askKesherdFor(u, services));
   // The Travel page's searches run the chat's own travel tools (same rules, same providers).
   travelPageRoutes(app, () => travelTools({ ...travel, ask: () => (services.worker ? undefined : engineAsk({ baseUrl: () => services.engine.baseUrl, apiKey: services.engine.apiKey, ready: () => services.engine.status().running && !!services.engine.status().modelPath, slots: () => services.engine.slots(), parallelChats: () => services.engine.parallelChats(), maxTokens: 1500 })) }), () => travel.flights, () => travel.weather, () => travel.geocoder);
   if (services.geminiReader) await geminiReaderRoutes(app, services.geminiReader, () => services.hub, ((ti) => (ti ? () => ti.list() : undefined))(services.taskInbox));
@@ -243,7 +243,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await appLinkRoutes(app);
   await projectRoutes(app, services.study);
   await moodleRoutes(app, services);
-  await webImageRoutes(app);
+  await webImageRoutes(app, kesherdSender(services));
   await studyPlanRoutes(app, services);
   await ideasRoutes(app, services);
   await designRoutes(app, services);
@@ -268,7 +268,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   }
   await sheetRoutes(app, sheetStoreFor(join(paths.root, "sheets")), kesherdRead);
   await lensRoutes(app, services);
-  await importRoutes(app, { docs: docStoreFor(join(paths.root, "docs")), decks: deckStoreFor(join(paths.root, "decks")), sheets: sheetStoreFor(join(paths.root, "sheets")) });
+  await importRoutes(app, { docs: docStoreFor(join(paths.root, "docs")), decks: deckStoreFor(join(paths.root, "decks")), sheets: sheetStoreFor(join(paths.root, "sheets")) }, services);
   // Share links: a chat as a read-only page at /s/<token> (never an incognito chat).
   const shares = new ShareStore(join(paths.root, "shares.json"));
   await shareRoutes(app, shares, async (convId) => {

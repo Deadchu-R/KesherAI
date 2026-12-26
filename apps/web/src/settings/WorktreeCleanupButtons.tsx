@@ -6,6 +6,11 @@ import { cleanupHead, cleanupReason, type WorktreeCleanupView } from "./worktree
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
+/** The automatic cleanup paused itself after drive errors (InboxState.cleanupPaused). */
+export function CleanupPausedNote() {
+  return <p className="small tinbox-err" role="alert">{L("הניקוי האוטומטי בהשהיה אחרי תקלה בכונן, ויחזור לבד. כדאי לבדוק את הכונן.", "Automatic cleanup paused after a drive error; it resumes by itself. Check the drive.")}</p>;
+}
+
 /**
  * Cleanup on request, with no chat and no model: "Check now" lists what would go; "Remove" appears only after it.
  * The rules are the automatic cleanup's (never unmerged work, never a running task).

@@ -6,6 +6,7 @@ import { isLocalRequest } from "../auth.js";
 import { ConvertedCopies, readConvertedMarker, readyCopies, revertConvertedCopy, type ConvertedMarker, type GitBytes } from "../engine-conversion.js";
 import { majorMinor, readUnityVersion, type PluginEngine } from "../engine-support.js";
 import { findGameProjects } from "../game-projects.js";
+import { askKesherdFor } from "../kesherd-port.js";
 import type { KesherServices } from "../services.js";
 import { unityCompileState } from "../unity-compile.js";
 import type { BridgeInstaller } from "../unreal-install.js";
@@ -153,6 +154,9 @@ export async function engineConversionRoutes(app: FastifyInstance, s: KesherServ
     const project = (await projectsOf(engine)).find((p) => sameDir(p.path, String(req.body?.project ?? "")));
     if (!project) return reply.code(403).send({ error: "Choose one of the projects found on this computer." });
     if (engine === "unreal" && unrealOpen(project.path)) return reply.code(409).send({ error: "Close Unreal first, then revert." });
+    // kesherd removes a marked copy when it is on and may reach the folder; any other answer is the app's own below.
+    const fast = await askKesherdFor("/api/engine-plugins/converted/revert", s, { "x-kesher-folder": project.path }, { method: "POST", body: { engine } });
+    if (fast !== undefined) return reply.type("application/json; charset=utf-8").send(fast);
     try {
       if (!(await revertConvertedCopy(engine, project.path))) return reply.code(404).send({ error: "There is no AI-converted copy installed in that project." });
       return { reverted: true };

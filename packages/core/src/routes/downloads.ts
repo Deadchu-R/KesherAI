@@ -11,6 +11,8 @@ import { showInFolder } from "../open-in-app.js";
 import { forgetFoundModels } from "./engine.js";
 import { RECOMMENDED_MODELS } from "@kesher/shared";
 import { pickStarterModels } from "../starter-models.js";
+import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /** Body of `POST /api/downloads`. */
 interface DownloadBody {
@@ -291,21 +293,21 @@ export async function downloadRoutes(app: FastifyInstance, s: KesherServices): P
   app.get("/api/downloads", async () => s.downloads.list());
 
   /** The download speed limit in MB/s (0: none). */
-  app.get("/api/downloads/limit", async () => ({ mbps: s.config.downloadLimitMBps }));
+  app.get("/api/downloads/limit", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/downloads/limit", reply), reply, () => ({ mbps: s.config.downloadLimitMBps })));
   app.put<{ Body: { mbps?: number } }>("/api/downloads/limit", async (req, reply) => {
     const v = Number(req.body?.mbps);
     if (!Number.isFinite(v) || v < 0 || v > 10_000) return reply.code(400).send({ error: "A number of MB/s, 0 for no limit." });
-    s.config.downloadLimitMBps = v;
+    if (!(await changeFromKesherd("/api/downloads/limit", req.body, { downloadLimitMBps: true }, s))) s.config.downloadLimitMBps = v;
     s.downloads.limit = v * 1024 * 1024;
     await s.saveConfig();
     return { mbps: v };
   });
 
   /** "Notify when big downloads end" (200 MB and up; on the computer and the phone): any device may read or change it. */
-  app.get("/api/downloads/notify", async () => ({ on: s.config.notifications.bigDownloads !== false }));
+  app.get("/api/downloads/notify", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/downloads/notify", reply), reply, () => ({ on: s.config.notifications.bigDownloads !== false })));
   app.put<{ Body: { on?: boolean } }>("/api/downloads/notify", async (req, reply) => {
     if (typeof req.body?.on !== "boolean") return reply.code(400).send({ error: "on: true or false." });
-    s.config.notifications.bigDownloads = req.body.on;
+    if (!(await changeFromKesherd("/api/downloads/notify", req.body, { notifications: { bigDownloads: true } }, s))) s.config.notifications.bigDownloads = req.body.on;
     await s.saveConfig();
     return { on: req.body.on };
   });
@@ -425,35 +427,37 @@ export async function downloadRoutes(app: FastifyInstance, s: KesherServices): P
   });
 
   /** How many downloads run at once (1 to 6); the others wait in the queue. */
-  app.get("/api/downloads/concurrency", async () => ({ max: s.config.maxConcurrentDownloads }));
+  app.get("/api/downloads/concurrency", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/downloads/concurrency", reply), reply, () => ({ max: s.config.maxConcurrentDownloads })));
   app.put<{ Body: { max?: number } }>("/api/downloads/concurrency", async (req, reply) => {
     const v = Number(req.body?.max);
     if (!Number.isInteger(v) || v < 1 || v > 6) return reply.code(400).send({ error: "A whole number from 1 to 6." });
-    s.config.maxConcurrentDownloads = v;
+    if (!(await changeFromKesherd("/api/downloads/concurrency", req.body, { maxConcurrentDownloads: true }, s))) s.config.maxConcurrentDownloads = v;
     s.downloads.setConcurrency(v);
     await s.saveConfig();
     return { max: v };
   });
 
   /** How many parts a big download (1 GB or more) is split into (1 to 8; 1 turns it off). */
-  app.get("/api/downloads/parts", async () => ({ parts: s.config.downloadParts }));
+  app.get("/api/downloads/parts", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/downloads/parts", reply), reply, () => ({ parts: s.config.downloadParts })));
   app.put<{ Body: { parts?: number } }>("/api/downloads/parts", async (req, reply) => {
     const v = Number(req.body?.parts);
     if (!Number.isInteger(v) || v < 1 || v > 8) return reply.code(400).send({ error: "A whole number from 1 to 8." });
-    s.config.downloadParts = v;
+    if (!(await changeFromKesherd("/api/downloads/parts", req.body, { downloadParts: true }, s))) s.config.downloadParts = v;
     s.downloads.parts = v;
     await s.saveConfig();
     return { parts: v };
   });
 
   /** "Slow downloads while the PC is busy" and the share kept while the chat answers (a game in Play always pauses). */
-  app.get("/api/downloads/busy", async () => ({ on: s.config.downloadSlowWhenBusy, share: s.config.downloadBusyShare }));
+  app.get("/api/downloads/busy", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/downloads/busy", reply), reply, () => ({ on: s.config.downloadSlowWhenBusy, share: s.config.downloadBusyShare })));
   app.put<{ Body: { on?: unknown; share?: unknown } }>("/api/downloads/busy", async (req, reply) => {
     const { on, share } = req.body ?? {};
     if (on !== undefined && typeof on !== "boolean") return reply.code(400).send({ error: "on: true or false." });
     if (share !== undefined && !(typeof share === "number" && share >= 0.1 && share <= 1)) return reply.code(400).send({ error: "share: a number from 0.1 to 1." });
-    if (on !== undefined) s.config.downloadSlowWhenBusy = on;
-    if (share !== undefined) s.config.downloadBusyShare = clampShare(share);
+    if (!(await changeFromKesherd("/api/downloads/busy", req.body, { downloadSlowWhenBusy: true, downloadBusyShare: true }, s))) {
+      if (on !== undefined) s.config.downloadSlowWhenBusy = on;
+      if (share !== undefined) s.config.downloadBusyShare = clampShare(share);
+    }
     s.downloads.slowWhenBusy = s.config.downloadSlowWhenBusy;
     s.downloads.busyShare = s.config.downloadBusyShare;
     s.downloads.refreshBusy();
@@ -462,10 +466,10 @@ export async function downloadRoutes(app: FastifyInstance, s: KesherServices): P
   });
 
   /** "Check big files after the download" (files over 1 GB; smaller ones are always checked). */
-  app.get("/api/downloads/verify-auto", async () => ({ on: s.config.downloadVerifyBig }));
+  app.get("/api/downloads/verify-auto", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/downloads/verify-auto", reply), reply, () => ({ on: s.config.downloadVerifyBig })));
   app.put<{ Body: { on?: unknown } }>("/api/downloads/verify-auto", async (req, reply) => {
     if (typeof req.body?.on !== "boolean") return reply.code(400).send({ error: "on: true or false." });
-    s.config.downloadVerifyBig = req.body.on;
+    if (!(await changeFromKesherd("/api/downloads/verify-auto", req.body, { downloadVerifyBig: true }, s))) s.config.downloadVerifyBig = req.body.on;
     s.downloads.verifyBig = req.body.on;
     await s.saveConfig();
     return { on: req.body.on };

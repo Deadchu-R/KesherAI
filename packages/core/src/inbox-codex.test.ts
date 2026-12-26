@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildProviderQuotas, codexSettingsOf, todayTasksText } from "@kesher/shared";
@@ -9,6 +9,7 @@ import { applySetting, currentSetting } from "./chat-tools-settings.js";
 import type { KesherConfig } from "./config.js";
 import { TaskInbox, codingAlternate, codexMayPull, codexMayTake, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
 import type { CodexCheck, CodexRunEnd } from "./codex-exec.js";
+import { rmRetry } from "./test-util.js";
 
 /**
  * The `codex` executor (OpenAI Codex CLI on the PC with Roee's ChatGPT plan, the trial of 14.12): off by default; on,
@@ -164,7 +165,7 @@ test("codex: off by default; on and signed in with ChatGPT it runs by itself on 
     assert.deepEqual([row?.state, row?.bars[0]?.used, row?.bars[0]?.limit, row?.todayByTask?.successPct], ["ok", 1, 20, 100]);
     assert.match(todayTasksText(row!), /today: 1 of 1 tasks done, 100% on its side/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -185,7 +186,7 @@ test("codex: an API-key sign-in holds every task back; the daily cap does too", 
     assert.match((await two.inbox.task(a)).note ?? "", /Today's limit of 0 Codex tasks/);
     assert.equal(capped.runs.length, 0);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -222,7 +223,7 @@ test("codex: a usage limit defers the task until the reset Codex named and marks
     await inbox.pumpCodex();
     assert.equal(runs.length, 1, "nothing starts before the reset");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -252,7 +253,7 @@ test("15.12: a 429 or a limit with no reset named never marks Codex out; the tas
     assert.equal(st.codex?.until, undefined);
     assert.ok(!st.limits?.some((l) => l.provider === "codex"));
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -274,7 +275,7 @@ test("codex: a sign-in problem fails the task for the user (sign in again) and i
     assert.deepEqual(st.codex?.report?.today?.byTask.stopped, 1);
     assert.equal(st.codex?.report?.today?.successPct, undefined);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -304,7 +305,7 @@ test("codex: a sensitive task never reaches Codex (it goes to Claude); a secret 
     const st = await inbox.state(true);
     assert.equal(st.codex?.report?.byTask?.stopped, 1, "a privacy stop is KesherAI's, not counted against Codex");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -324,7 +325,7 @@ test("codex: a server failure waits and goes again (serverDrops), counted as Cod
     const st = await inbox.state(true);
     assert.equal(st.codex?.report?.today?.byTask.server, 1);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -373,7 +374,7 @@ test("codex: with nothing of its own it takes the next allowed task from another
     assert.equal(runs.length, 1);
     assert.equal((await inbox.task(b)).runBy, "ghostcli", "a security task is never taken");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -393,7 +394,7 @@ test("codexQuick: quick answers need Codex on and signed in, stay under their ow
     const none = inboxFor(repo, root, f.codex, { codex: { enabled: true } });
     assert.match(((await none.inbox.codexQuick(0)) as { error: string }).error, /not available/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -414,7 +415,7 @@ test("codex: a task's own model and reasoning (gpt-6.3-astra@high) win over the 
     assert.deepEqual(runs, [{ model: "gpt-6.3-astra", effort: "high" }]);
     assert.equal((await inbox.task(id)).modelUsed, "Codex · gpt-6.3-astra · high");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -436,7 +437,7 @@ test("codex: a run KesherAI stopped itself does not mark Codex signed out, whate
     await inbox.idle();
     assert.equal((await inbox.state(true)).codex?.loggedIn, true);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -462,7 +463,7 @@ test("codex: the signed-out mark holds from the failure (after a long run too) a
     assert.ok("ask" in (await inbox.codexQuick(0)), "a quick answer checks again too");
     assert.equal((await inbox.state(true)).codex?.loggedIn, true);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 

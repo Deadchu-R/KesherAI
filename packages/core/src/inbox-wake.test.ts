@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TaskInbox, TryCounter, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
+import { rmRetry } from "./test-util.js";
 
 /**
  * The inbox keeps waking by itself all night (2026-12-01: no task started from 00:00 to 03:30): a stuck look is let
@@ -129,7 +130,7 @@ test("wake: a sync stuck for over 10 minutes is let go, so the next tick starts 
     const fresh = inbox.loopTick();
     await Promise.race([fresh, sleep(5000).then(() => assert.fail("the fresh look must finish"))]);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -149,7 +150,7 @@ test("wake: a step that throws in a look still wakes the pumps", async () => {
     await inbox.loopTick().catch(() => undefined);
     assert.equal(woke, 2);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -168,7 +169,7 @@ test("wake: a task that stays waiting for quota is tried once per pass and does 
     assert.ok(runs.length <= 2, `each task at most once, got ${runs.length}`);
     for (const id of ["c-20261201-01", "c-20261201-02"]) assert.match((await inbox.task(id)).status, /^(waiting|deferred-quota)$/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 

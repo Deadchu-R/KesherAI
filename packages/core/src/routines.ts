@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join } from "node:path";
 import { validTaskId } from "./task-inbox.js";
 import { NextDue } from "./next-due.js";
-import { inAutonomousWindow } from "@kesher/shared";
+import { heldByHours } from "@kesher/shared";
 
 /**
  * Routines: work that runs by itself on a schedule — a pipeline, or a
@@ -648,9 +648,9 @@ export async function awaitRoutineChat(o: { look: () => Promise<RoutineChatLook 
  * @param now - The time.
  */
 export function routineLocalHeld(registry: { resolve(id: string): { provider: { location?: string } } }, modelId: string | undefined, hours: unknown, now: number): boolean {
-  if (!modelId || inAutonomousWindow(new Date(now), hours)) return false;
+  if (!modelId) return false;
   try {
-    return registry.resolve(modelId).provider.location !== "cloud";
+    return heldByHours(registry.resolve(modelId).provider.location === "cloud" ? "cloud" : "local", new Date(now), hours);
   } catch {
     return false;
   }

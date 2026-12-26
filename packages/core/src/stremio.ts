@@ -1,5 +1,6 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { OwnedFile } from "./owned-file.js";
+import type { KesherdPortOptions } from "./kesherd-port.js";
+import { dirname, join } from "node:path";
 import { STREMIO_KEY, stremioEmail, stremioLibrary, stremioLinkRead, stremioLinkStart, stremioLogin, stremioLogout, traktApp, traktLibrary, traktPoll, traktStart, type TraktApp, type TraktDevice } from "./stremio-history.js";
 
 /**
@@ -179,20 +180,23 @@ export class StremioTaste {
   /**
    * @param dir - KesherAI's folder for it.
    * @param fetcher - fetch (replaceable in tests).
+   * @param kesherd - Where kesherd is, when it owns the file (docs/KESHERD.md, "D2").
    */
   constructor(
-    private readonly dir: string,
+    dir: string,
     private readonly fetcher: typeof fetch = fetch,
-  ) {}
-
-  private file() {
-    return join(this.dir, "stremio.json");
+    kesherd?: () => KesherdPortOptions | undefined,
+  ) {
+    // The data folder is the one above; the file holds the Stremio session, so only its user may read it.
+    this.owned = new OwnedFile(join(dir, "stremio.json"), "stremio", kesherd, dirname(dir), 0o600);
   }
+
+  private readonly owned: OwnedFile;
 
   /** @returns Her ratings and the latest picks. */
   async load(): Promise<Store> {
     try {
-      const j = JSON.parse(await readFile(this.file(), "utf8")) as Partial<Store>;
+      const j = JSON.parse((await this.owned.read()) ?? "") as Partial<Store>;
       return {
         rated: Array.isArray(j.rated) ? j.rated : [],
         picks: { movie: j.picks?.movie ?? [], series: j.picks?.series ?? [], anime: j.picks?.anime ?? [], ...(j.picks?.t ? { t: j.picks.t } : {}) },
@@ -206,8 +210,8 @@ export class StremioTaste {
   }
 
   private async save(s: Store): Promise<void> {
-    await mkdir(this.dir, { recursive: true });
-    await writeFile(this.file(), JSON.stringify(s), { mode: 0o600 });
+    const text = JSON.stringify(s);
+    await this.owned.update(() => ({ text, result: undefined }));
   }
 
   /** Adds a Letterboxd export (films already there are updated, not doubled). */

@@ -14,7 +14,9 @@ import { ensureFfmpeg, findFfmpeg } from "../ffmpeg.js";
 import { checkLook, exportArgs, progressOf } from "../media-export.js";
 import { ENCODER_SETTINGS, encoderArgs, EncoderPicker, encodeWithFallback, type EncoderSetting, type VideoEncoder } from "../video-encoder.js";
 import { prepareInKesherd } from "../kesherd-media-prep.js";
+import { benchInKesherd, exportInKesherd, testEncodersInKesherd } from "../kesherd-media-export.js";
 import { ffmpegExec, ffmpegRunner, isPrepId, mediaKey, parseByteRange, prepare, readDone, type PrepRunner, type PrepStatus } from "../media-prep.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /** Tests put a fake FFmpeg (and a fake encoder picker) here; nothing else touches it. With a fake runner and no picker, x264 is used. */
 export const media: { runner?: PrepRunner; picker?: EncoderPicker } = {};
@@ -50,7 +52,7 @@ export async function mediaPrepRoutes(app: FastifyInstance, s: KesherServices): 
   const ffmpeg = () => ensureFfmpeg({ dir: s.paths.engines, downloads: s.downloads });
   let picker: EncoderPicker | undefined;
   /** The encoder picker (made once, over the real FFmpeg; the test's fake when there is one). */
-  const pickerOf = async (): Promise<EncoderPicker | undefined> => media.picker ?? (media.runner ? undefined : (picker ??= new EncoderPicker(ffmpegExec(await ffmpeg()))));
+  const pickerOf = async (): Promise<EncoderPicker | undefined> => media.picker ?? (media.runner ? undefined : (picker ??= new EncoderPicker(ffmpegExec(await ffmpeg()), process.platform, () => testEncodersInKesherd(s))));
   /** The encoder for the next encode, from the setting. */
   const encoderNow = async (): Promise<{ encoder: VideoEncoder; picker?: EncoderPicker }> => {
     const p = await pickerOf();
@@ -93,6 +95,12 @@ export async function mediaPrepRoutes(app: FastifyInstance, s: KesherServices): 
         const before = cpus().map((c) => c.times);
         const t0 = Date.now();
         try {
+          // kesherd times the encode when it can; else the app runs FFmpeg itself.
+          const took = await benchInKesherd(s, id, seconds);
+          if (took !== undefined) {
+            rows.unshift(benchRow(id, seconds, took, cpuPercent(before, cpus().map((c) => c.times))));
+            continue;
+          }
           await exec(["-hide_banner", "-loglevel", "error", ...a.input, ...benchSource(seconds), "-vf", `format=yuv420p${a.filter}`, ...a.codec, "-f", "null", "-"]);
           rows.unshift(benchRow(id, seconds, Date.now() - t0, cpuPercent(before, cpus().map((c) => c.times))));
         } catch (e) {
@@ -108,7 +116,7 @@ export async function mediaPrepRoutes(app: FastifyInstance, s: KesherServices): 
   app.put<{ Body: { encoder?: string } }>("/api/media/encoders", async (req, reply) => {
     const want = req.body?.encoder as EncoderSetting;
     if (!ENCODER_SETTINGS.includes(want)) return reply.code(400).send({ error: "Unknown encoder." });
-    s.config.videoEncoder = want;
+    if (!(await changeFromKesherd("/api/media/encoders", req.body, { videoEncoder: true }, s))) s.config.videoEncoder = want;
     await s.saveConfig();
     const p = media.picker ?? ((await findFfmpeg(s.paths.engines)) ? await pickerOf().catch(() => undefined) : undefined);
     return p ? p.report(want) : { setting: want, tried: [], picked: "libx264" };
@@ -234,6 +242,13 @@ export async function mediaPrepRoutes(app: FastifyInstance, s: KesherServices): 
         const r = media.runner ?? ffmpegRunner(await ffmpeg());
         const { encoder, picker: p } = graph.video ? await encoderNow() : { encoder: "libx264" as const, picker: undefined };
         const t0 = performance.now();
+        // kesherd renders it when it can (the same arguments); a failed run leaves no file and the app renders itself.
+        const remote = media.runner ? undefined : await exportInKesherd(s, graph, out, checkLook(body), encoder, total, (pr) => exports.set(job, { state: "running", progress: pr }));
+        if (remote) {
+          if (remote.cardFailed) p?.markBroken(encoder);
+          exports.set(job, { state: "done", progress: 1, path: relative(folder, out).split(sep).join("/"), ...(graph.video ? { encoder: remote.encoder ?? "libx264" } : {}), seconds: Math.round(performance.now() - t0) / 1000 });
+          return;
+        }
         // A card encoder that fails falls back to x264 once (the progress starts again from 0).
         const used = await encodeWithFallback(p, encoder, (e) => {
           exports.set(job, { state: "running", progress: 0 });

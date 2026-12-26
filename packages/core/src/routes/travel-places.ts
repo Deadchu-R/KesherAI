@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { findPlaces, findPlacesInImage, type FindPlacesDeps, type PlaceVision } from "../travel/find-places.js";
 import { PLACES_MAX, cleanPlace, type PlaceInput, type SavedPlaces } from "../travel/places.js";
+import { kesherdOr, sendFromKesherd, type KesherdRead } from "../kesherd-port.js";
 
 /**
  * The saved places (travel/places.ts): `GET /api/travel/places`, `POST` `{ places: [...] }`, `PATCH` and `DELETE`
@@ -10,8 +11,9 @@ import { PLACES_MAX, cleanPlace, type PlaceInput, type SavedPlaces } from "../tr
  * @param places - The store.
  * @param finder - The fetch and the local model that find places in a shared text.
  * @param vision - The installed local vision model, for screenshots (read at each call).
+ * @param read - Asks kesherd for the list (docs/KESHERD.md); none, or no answer: the store answers.
  */
-export function travelPlacesRoutes(app: FastifyInstance, places: SavedPlaces, finder?: FindPlacesDeps, vision: () => PlaceVision | undefined = () => undefined): void {
+export function travelPlacesRoutes(app: FastifyInstance, places: SavedPlaces, finder?: FindPlacesDeps, vision: () => PlaceVision | undefined = () => undefined, read?: KesherdRead): void {
   // Finds places in a shared link or caption. It saves nothing: the user ticks what to keep, then POSTs it above.
   app.post<{ Body: { text?: unknown; image?: { data?: unknown; mimeType?: unknown } } | null }>("/api/travel/places/find", async (req, reply) => {
     if (!finder) return reply.code(404).send({ error: "Finding places is not available here." });
@@ -31,7 +33,7 @@ export function travelPlacesRoutes(app: FastifyInstance, places: SavedPlaces, fi
     return findPlaces(text, finder, stop.signal);
   });
 
-  app.get("/api/travel/places", async () => ({ places: await places.all(), max: PLACES_MAX }));
+  app.get("/api/travel/places", async (_req, reply) => kesherdOr(sendFromKesherd(read, "/api/travel/places", reply), reply, async () => ({ places: await places.all(), max: PLACES_MAX })));
 
   app.post<{ Body: { places?: unknown } | null }>("/api/travel/places", async (req, reply) => {
     const raw = req.body?.places;

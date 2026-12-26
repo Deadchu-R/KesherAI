@@ -6,7 +6,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { pageInput } from "../page-input";
 import { usePluginUi } from "../plugins";
-import { PluginFrame } from "../plugin-frame";
+import { PluginFrame } from "../pages/conversation/lazyParts";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { pluginAskMessage, pluginSurfaceId, readCardLive, writeCardLive, type SurfaceFrameEvent } from "../plugin-surfaces";
 

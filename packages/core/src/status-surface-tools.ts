@@ -113,7 +113,7 @@ export function limitFallbackText(s: Partial<InboxSettings>, rows: readonly Limi
 
 /** What each use of the shared schedule says in the model's text. */
 const SCHEDULE_WORDS: Record<ScheduleUse, { name: string; off: string; on: string; note: string }> = {
-  autonomous: { name: "Autonomous work hours", off: "tasks that run by themselves may start at any hour.", on: "work is allowed", note: "Tasks started by hand are always allowed." },
+  autonomous: { name: "Autonomous work hours", off: "models on this computer may start by themselves at any hour.", on: "models on this computer may work", note: "The hours are for models that run on this computer: cloud executors, the work feeder and the research loop start at any hour. PRs, merges and self-release follow the hours too. Tasks started by hand are always allowed." },
   updates: { name: "Update hours", off: "a waiting update installs by itself at any free moment.", on: "automatic install is allowed", note: "\"Stop everything and update now\" works at any hour, and a running game never changes this." },
   quiet: { name: "Quiet hours", off: "the phone and watch get every notification you enabled.", on: "the phone and watch are quiet (approvals still reach them)", note: "Notifications stay in the list on this computer." },
   unload: { name: "Unload hours", off: "idle models unload after their usual idle time.", on: "idle models unload after one minute without use (this never loads a model)", note: "Models stay closed until something needs them; the setting only shortens the idle time." },
@@ -199,11 +199,18 @@ export function reviewText(r: TaskReview): string {
  * The tools.
  *
  * @param d - Where the state comes from.
- * @returns `app_update_status`, `autonomy_status`, `stale_move_status`, `limit_fallback_status`, `dispatcher_status`, `agent_board_status`, `logs_status`, `own_network_status`, `processor_status`, `device_target_status` and `schedule_status` (all read only).
+ * @returns `my_screen`, `app_update_status`, `autonomy_status`, `stale_move_status`, `limit_fallback_status`, `dispatcher_status`, `agent_board_status`, `logs_status`, `own_network_status`, `processor_status`, `device_target_status` and `schedule_status` (all read only).
  */
 export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
   const now = () => (d.now ?? Date.now)();
   return [
+    {
+      risk: "read",
+      spec: { name: "my_screen", description: "Opens the user's own screen in the chat: what waits for them (approvals, questions, reviews), answered right there, and today's schedule. Read only.", inputSchema: { type: "object", properties: {} } },
+      async run() {
+        return { output: "The card with what waits for the user is open; they answer in it.", surface: { kind: "my-screen", data: { at: now() } } };
+      },
+    },
     {
       risk: "read",
       spec: { name: "app_update_status", description: "Shows KesherAI's installed version, whether an update waits for a free moment, and the last rollback. The card has Install when free / Stop waiting.", inputSchema: { type: "object", properties: {} } },
@@ -323,7 +330,7 @@ export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
     },
     {
       risk: "read",
-      spec: { name: "schedule_status", description: "Shows one of the weekly schedules (rows of days and hours, on/off per row): `which` = autonomous (default: when tasks may run by themselves), updates (when a waiting update may install by itself) quiet (when the phone and watch are quiet) or unload (when idle models are unloaded after a minute). Says whether it is active now and when it changes. The card edits the rows, the presets and the switch, without a model turn.", inputSchema: { type: "object", properties: { which: { type: "string", enum: ["autonomous", "updates", "quiet"], description: "Which schedule (default autonomous)." } } } },
+      spec: { name: "schedule_status", description: "Shows one of the weekly schedules (rows of days and hours, on/off per row): `which` = autonomous (default: when models on this computer may run by themselves), updates (when a waiting update may install by itself) quiet (when the phone and watch are quiet) or unload (when idle models are unloaded after a minute). Says whether it is active now and when it changes. The card edits the rows, the presets and the switch, without a model turn.", inputSchema: { type: "object", properties: { which: { type: "string", enum: ["autonomous", "updates", "quiet"], description: "Which schedule (default autonomous)." } } } },
       async run(input) {
         const at = now();
         const raw = (input as { which?: unknown } | undefined)?.which;

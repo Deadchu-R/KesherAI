@@ -1,3 +1,4 @@
+import { ChatSaveError } from "./kesherd-chats.js";
 import type { Checkpoints } from "./checkpoints.js";
 import { cloudNeedsToolSearch } from "./cloud-tool-search.js";
 import { UNTRUSTED_RULE } from "./browser-safety.js";
@@ -24,7 +25,7 @@ import { kesherdTarget } from "./kesherd-probe.js";
 import { kesherdTurns } from "./kesherd-turns.js";
 import { kesherdCodeIntel, kesherdCodeSearch, withFastSearch } from "./kesherd-search.js";
 import { detectHardwareCached } from "@kesher/downloads";
-import { stuckMinutes, stuckResumePrompt, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type RerouteReason, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
+import { type WaitingCard, stuckMinutes, stuckResumePrompt, stuckStopActive, branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, voiceCutNote, thinkingLevels, type ThinkingLevel, type AgentEvent, type RerouteReason, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark, type RunChoice } from "@kesher/shared";
 import { heavyGate } from "./heavy-gate.js";
 import { localRuns } from "./local-runs.js";
 import { UNITY_TOOL_NAMES } from "./unity-tools.js";
@@ -2590,12 +2591,19 @@ export class ConversationManager {
     if (c?.worktree && worktree !== "keep") await removeSessionWorktree(c.worktree, this.git, worktree === "remove").catch(() => false);
   }
 
-  private scheduleSave(id: string): void {
+  private scheduleSave(id: string, delay = 300): void {
     clearTimeout(this.saveTimers.get(id));
     this.saveTimers.set(
       id,
-      setTimeout(() => void this.saveNow(id), 300),
+      setTimeout(() => void this.saveNow(id).catch((e) => this.saveLater(id, e)), delay),
     );
+  }
+
+  /** A save the chats' owner did not confirm is tried again; any other failure is thrown on. */
+  private saveLater(id: string, e: unknown): void {
+    if (!(e instanceof ChatSaveError)) throw e;
+    console.warn(`[library] ${e.message}`);
+    this.scheduleSave(id, 30_000);
   }
 
   /**
@@ -2635,17 +2643,23 @@ export class ConversationManager {
    * @param id - Conversation id.
    */
   private async writeSession(id: string): Promise<void> {
+    const chat = this.liveChat(id);
+    if (chat) await this.deps.library.saveConversation(chat);
+  }
+
+  /** An open chat as it is now, as it would be saved. */
+  private liveChat(id: string): Conversation | undefined {
     const session = this.sessions.get(id);
     const conversation = this.deps.library.summary(id);
-    if (!session || !conversation) return;
-    await this.deps.library.saveConversation({
+    if (!session || !conversation) return undefined;
+    return {
       ...conversation,
       modelId: session.modelId,
       mode: session.mode,
       messages: session.messages,
       events: session.events,
       ...(this.agentSessions.has(id) ? { agentSession: this.agentSessions.get(id)! } : {}),
-    });
+    };
   }
 
   /**
@@ -2673,14 +2687,17 @@ export class ConversationManager {
    *
    * @returns Oldest first.
    */
-  pendingQuestions(): Array<{ conversationId: string; title: string; at: string }> {
+  pendingQuestions(): WaitingCard[] {
     const titles = new Map(this.deps.library.listConversations().map((c) => [c.id, c.title]));
-    const out: Array<{ conversationId: string; title: string; at: string }> = [];
+    const out: Array<WaitingCard & { at: string }> = [];
     for (const [id, s] of this.sessions) {
       const pending = new Set(s.info().pendingQuestions);
       if (!pending.size) continue;
       for (const e of s.events) {
-        if (e.type === "question" && pending.has(e.questionId)) out.push({ conversationId: id, title: titles.get(id) ?? "", at: e.at });
+        if (e.type !== "question" || !pending.has(e.questionId)) continue;
+        // A folder, sign-in or several-questions card is answered in the chat.
+        const ask = e.kind || e.items?.length ? undefined : { questionId: e.questionId, question: e.question, ...(e.options ? { options: e.options } : {}) };
+        out.push({ conversationId: id, title: titles.get(id) ?? "", at: e.at, ...(ask ? { ask } : {}) });
       }
     }
     return out.sort((a, b) => a.at.localeCompare(b.at));
@@ -2898,9 +2915,23 @@ export class ConversationManager {
       const before = (await this.interrupted()).filter((x) => !working.some(([id]) => id === x.id));
       await writeFile(this.interruptedFile, JSON.stringify([...before, ...working.map(([id]) => ({ id, at: new Date().toISOString() }))])).catch(() => undefined);
     }
-    for (const [id, s] of this.sessions) {
-      s.stop();
-      await this.saveNow(id);
+    for (const s of this.sessions.values()) s.stop();
+    // While kesherd writes the chats, each is put aside first: the close is cut off after 10 s, and a dead kesherd
+    // takes longer than that to give up on.
+    await Promise.all(
+      [...this.sessions.keys()].map(async (id) => {
+        const chat = this.liveChat(id);
+        if (chat) await this.deps.library.keep(chat).catch((e) => console.warn(`[library] could not put a chat aside: ${(e as Error).message}`));
+      }),
+    );
+    for (const id of this.sessions.keys()) {
+      try {
+        await this.saveNow(id);
+      } catch (e) {
+        if (!(e instanceof ChatSaveError)) throw e;
+        console.warn(`[library] ${e.message}`);
+        break;
+      }
     }
     // Outside agents' CLIs (Antigravity) end with KesherAI; their session ids are saved above.
     for (const a of this.outside.values()) a.close();

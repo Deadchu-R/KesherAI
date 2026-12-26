@@ -11,6 +11,7 @@ import { collabLockRoutes, guestLockLabel } from "./collab-locks.js";
 import { sceneKeyOf, splitByLocks } from "../collab-locks.js";
 import { godotAssetOf, godotSceneOf, godotScenes } from "./godot-scene.js";
 import { unityAssetOf, unitySceneOf, unityScenes } from "./unity-scene.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 /**
  * Working together on one project (docs/COLLABORATION.md, stage 1). Three kinds of routes:
@@ -93,12 +94,12 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
   /** The guests' daily answers and the quiet-hours alert (for every shared project). */
   app.put<{ Body: { dailyLimit?: number; nightAlert?: boolean } }>("/api/guests/settings", async (req, reply) => {
     const b = req.body ?? {};
-    if (b.dailyLimit !== undefined) {
-      const n = Number(b.dailyLimit);
-      if (!Number.isInteger(n) || n < 1 || n > 10_000) return reply.code(400).send({ error: "Answers a day: 1 to 10,000." });
-      s.config.remote.guestDailyLimit = n;
+    const n = b.dailyLimit === undefined ? undefined : Number(b.dailyLimit);
+    if (n !== undefined && (!Number.isInteger(n) || n < 1 || n > 10_000)) return reply.code(400).send({ error: "Answers a day: 1 to 10,000." });
+    if (!(await changeFromKesherd("/api/guests/settings", req.body, { remote: { guestDailyLimit: true, guestNightAlert: true } }, s))) {
+      if (n !== undefined) s.config.remote.guestDailyLimit = n;
+      if (typeof b.nightAlert === "boolean") s.config.remote.guestNightAlert = b.nightAlert;
     }
-    if (typeof b.nightAlert === "boolean") s.config.remote.guestNightAlert = b.nightAlert;
     await s.saveConfig();
     return { dailyLimit: s.config.remote.guestDailyLimit, nightAlert: s.config.remote.guestNightAlert };
   });

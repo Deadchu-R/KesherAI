@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
 import { isStuckNote } from "@kesher/shared";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { TaskInboxDeps } from "./inbox-runner.js";
 import { TASK, inboxFor, setup, syncAndRun } from "./inbox-test-kit.js";
+import { rmRetry } from "./test-util.js";
 
 /**
  * A coder that edits one file, takes one step and then hangs; while it hangs the test clock jumps `jump` minutes every
@@ -58,7 +58,7 @@ test("stuck stop: no progress puts the task back once, the second time it stays 
     // Each stop is heard once (stuck-stops.ts records it): the first went back to the queue, the second waits.
     assert.deepEqual(heard, ["task:c-20261210-01:5:requeue", "task:c-20261210-01:5:waits"]);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -75,7 +75,7 @@ test("stuck stop: switched off, a stall is stopped by the older limit and never 
     assert.doesNotMatch(t.note ?? "", /back to the queue|Marked failed for your review/);
     assert.notEqual(t.status, "running");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -95,6 +95,6 @@ test("stuck stop: with handoff on, a stuck task is never handed to the next mode
     assert.ok(t.status === "failed" || t.status === "partial", `left for review: ${t.status}`);
     assert.ok(!t.handoff, "not handed on");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });

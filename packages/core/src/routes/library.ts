@@ -20,7 +20,7 @@ import { readClaudeSession } from "../claude-code-import.js";
 import { findClaudeSessionsFast } from "../kesherd-claude-sessions.js";
 import { kesherdTarget } from "../kesherd-probe.js";
 import { askClosedChat } from "../kesherd-closed-chat.js";
-import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
+import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 import { askKesherdApproval, askKesherdPatch, changeFromKesherd } from "../kesherd-settings.js";
 import type { KesherConfig } from "../config.js";
 import { homedir } from "node:os";
@@ -48,6 +48,25 @@ import { cleanupHours, testChatsToClean } from "../test-chats.js";
 import { QUICK_LARGE_MAX_MS } from "../quick-ask.js";
 
 const MODES: PermissionMode[] = ["plan", "ask", "auto-edit", "auto"];
+
+/**
+ * What the phone keeps to continue a chat when the computer drops (kesherd gives the same, port/closed_chat.rs: change both).
+ *
+ * @param events - The chat's step log.
+ * @returns Its last messages, at most 12 of them, 4000 characters each and about 12000 in all.
+ */
+export function handoffMessages(events: readonly AgentEvent[]): Array<{ role: "user" | "assistant"; content: string }> {
+  const turns = events.filter((e): e is Extract<AgentEvent, { type: "user" | "assistant" }> => (e.type === "user" || e.type === "assistant") && !!e.text.trim()).slice(-12);
+  const out: Array<{ role: "user" | "assistant"; content: string }> = [];
+  let room = 12_000;
+  for (const e of [...turns].reverse()) {
+    if (room <= 200) break;
+    const text = e.text.trim().slice(0, Math.min(4000, room));
+    out.unshift({ role: e.type, content: text });
+    room -= text.length;
+  }
+  return out;
+}
 
 /**
  * The sidebar's preview of a chat (kesherd gives the same, port/closed_chat.rs: change both).
@@ -127,7 +146,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     if (limit !== undefined && (typeof rawLimit !== "string" || !/^\d+$/.test(rawLimit) || limit < 1 || limit > 500)) {
       return reply.code(400).send({ error: "limit must be a whole number from 1 to 500." });
     }
-    const all = s.library.listConversations(q === undefined ? undefined : q === "none" ? null : q);
+    const all = await s.library.conversationList(q === undefined ? undefined : q === "none" ? null : q);
     const listed = onlyRuns ? all.filter((c) => c.run && !c.archived) : req.query.runs === "1" ? all : all.filter((c) => !c.run);
     const matching = req.query.test === "1" ? listed.filter((c) => c.test === true) : listed;
     return limit === undefined ? matching : matching.slice(0, limit);
@@ -140,7 +159,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   app.post<{ Body: { olderThanHours?: unknown } }>("/api/conversations/cleanup-tests", async (req, reply) => {
     const hours = cleanupHours(req.body?.olderThanHours);
     if (hours === undefined) return reply.code(400).send({ error: "olderThanHours is a number of hours (0 or more)." });
-    const ids = testChatsToClean(s.library.listConversations(), hours);
+    const ids = await s.library.chatsToRemove((chats) => testChatsToClean(chats, hours));
     let removed = 0;
     for (const id of ids) await s.conversations.delete(id).then(() => removed++, () => undefined);
     return { removed };
@@ -173,13 +192,13 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     const source = String(req.query.source ?? "");
     if (!(EXPORT_SOURCES as readonly string[]).includes(source)) return reply.code(400).send({ error: "Which import?" });
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Only on the computer that runs KesherAI." });
-    const ids = s.library.listConversations().filter((c) => c.importedFrom === source).map((c) => c.id);
+    const ids = await s.library.chatsToRemove((chats) => chats.filter((c) => c.importedFrom === source).map((c) => c.id));
     for (const id of ids) await s.conversations.delete(id).catch(() => undefined);
     return { removed: ids.length };
   });
   app.get("/api/import/chats/counts", async () => {
     const counts: Record<string, number> = {};
-    for (const c of s.library.listConversations()) if (c.importedFrom) counts[c.importedFrom] = (counts[c.importedFrom] ?? 0) + 1;
+    for (const c of await s.library.conversationList()) if (c.importedFrom) counts[c.importedFrom] = (counts[c.importedFrom] ?? 0) + 1;
     return { counts };
   });
 
@@ -368,7 +387,8 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   app.get<{ Querystring: { q?: string; limit?: string } }>("/api/conversations/search", async (req) => s.conversationSearch.search(String(req.query.q ?? ""), Math.min(50, Math.max(1, Number(req.query.limit) || 20))));
 
   /** Which conversations are working right now (`running`) or waiting for an answer (`waiting`). */
-  app.get("/api/conversations/activity", async () => s.conversations.activity());
+  // `?since=1`: each chat's status with when it began (the Home screen shows how long it has been answering).
+  app.get<{ Querystring: { since?: string } }>("/api/conversations/activity", async (req) => (req.query.since === "1" ? s.conversations.activitySince() : s.conversations.activity()));
 
   /** Named code environments (any folder), picked when a code session starts. */
   app.get("/api/code-environments", async () => s.config.namedEnvironments ?? []);
@@ -480,20 +500,19 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     return s.conversations.liveEvents(id) ?? (await s.library.getConversation(id))?.events;
   };
 
+  const handoffTitle = (id: string) => String(s.library.summary(id)?.title ?? "").slice(0, 120);
+
   app.get<{ Params: { id: string } }>("/api/conversations/:id/handoff", async (req, reply) => {
-    // An open chat answers from memory; only a closed one is read from its file.
-    const events = await eventsOf(req.params.id);
-    if (!events) return reply.code(404).send({ error: "Conversation not found" });
-    const turns = events.filter((e): e is Extract<typeof e, { type: "user" | "assistant" }> => (e.type === "user" || e.type === "assistant") && !!e.text.trim()).slice(-12);
-    const out: Array<{ role: "user" | "assistant"; content: string }> = [];
-    let room = 12_000;
-    for (const e of [...turns].reverse()) {
-      if (room <= 200) break;
-      const text = e.text.trim().slice(0, Math.min(4000, room));
-      out.unshift({ role: e.type, content: text });
-      room -= text.length;
+    const { id } = req.params;
+    // An open chat answers from memory; a big closed one is read by kesherd when it is on, as the preview below.
+    if (s.library.summary(id) && !s.conversations.liveEvents(id)) {
+      const fast = await askClosedChat(`/api/conversations/${id}/handoff`, id, s);
+      // kesherd sends `{"messages":[…]}`; the title is the app's.
+      if (fast !== undefined) return reply.type("application/json; charset=utf-8").send(`{"title":${JSON.stringify(handoffTitle(id))},${fast.slice(1)}`);
     }
-    return { title: String(s.library.summary(req.params.id)?.title ?? "").slice(0, 120), messages: out };
+    const events = await eventsOf(id);
+    if (!events) return reply.code(404).send({ error: "Conversation not found" });
+    return { title: handoffTitle(req.params.id), messages: handoffMessages(events) };
   });
 
   // The sidebar's preview on hover: the last three messages as plain text, read from disk (no session is opened).
@@ -843,15 +862,25 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
    * asks the browser to save it.
    */
   app.get<{ Params: { id: string }; Querystring: { format?: string; print?: string; download?: string } }>("/api/conversations/:id/export", async (req, reply) => {
-    const conv = await s.library.getConversation(req.params.id);
-    if (!conv) return reply.code(404).send({ error: "Conversation not found" });
+    const { id } = req.params;
     const html = req.query.format === "html";
-    const name = exportFileName(conv, html ? "html" : "md");
+    // A big chat is read and written out by kesherd when it is on; the date is this computer's locale's, so it goes along.
+    const summary = s.library.summary(id);
+    let fast: string | undefined;
+    if (summary) {
+      const date = (locale: string) => new Date(summary.createdAt).toLocaleString(locale);
+      const query = `${html ? "?format=html" : "?format=md"}${req.query.print ? "&print=1" : ""}`;
+      fast = await askClosedChat(`/api/conversations/${id}/export${query}`, id, s, undefined, { "x-kesher-date-en": date("en-GB"), "x-kesher-date-he": date("he-IL") });
+    }
+    const conv = fast === undefined ? await s.library.getConversation(id) : undefined;
+    const named = conv ?? (fast === undefined ? undefined : summary);
+    if (!named) return reply.code(404).send({ error: "Conversation not found" });
+    const name = exportFileName(named, html ? "html" : "md");
     if (req.query.download) reply.header("content-disposition", `attachment; filename="chat.${html ? "html" : "md"}"; filename*=UTF-8''${encodeURIComponent(name)}`);
     reply.type(html ? "text/html; charset=utf-8" : "text/markdown; charset=utf-8");
     // The printable page: its own styles and pictures only; a script only for the print dialog.
     if (html) reply.header("content-security-policy", `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; script-src ${req.query.print ? "'unsafe-inline'" : "'none'"}; base-uri 'none'; form-action 'none'`);
-    return html ? conversationHtml(conv, !!req.query.print) : conversationMarkdown(conv);
+    return fast ?? (html ? conversationHtml(conv!, !!req.query.print) : conversationMarkdown(conv!));
   });
 
   /** "Keep going until done": `{ goal }` sets it and sends it; an empty goal stops it. */
@@ -1087,9 +1116,9 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   });
 
   // ---------- Permanent approvals ----------
-  app.get("/api/permissions", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/permissions", reply)) ?? s.config.permissions);
+  app.get("/api/permissions", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/permissions", reply), reply, () => s.config.permissions));
   // Smart auto approvals: turned on only from this computer (it lets commands run without asking); off from anywhere.
-  app.get("/api/permissions/auto-review", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/permissions/auto-review", reply)) ?? { on: s.config.autoReview === true });
+  app.get("/api/permissions/auto-review", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/permissions/auto-review", reply), reply, () => ({ on: s.config.autoReview === true })));
   app.put<{ Body: { on?: boolean } }>("/api/permissions/auto-review", async (req, reply) => {
     const on = req.body?.on === true;
     if (on && !isLocalRequest(req)) return reply.code(403).send({ error: "Turn this on from the computer itself." });
@@ -1099,7 +1128,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     return { on: s.config.autoReview };
   });
   // Debate / critic mode (agent/debate.ts): planner, answer, critic with a token budget; off by default, any device may change it.
-  app.get("/api/chat/debate", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/chat/debate", reply)) ?? s.config.debate);
+  app.get("/api/chat/debate", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/chat/debate", reply), reply, () => s.config.debate));
   app.put<{ Body: { on?: boolean; model?: string; tokenBudget?: number; maxRevisions?: number } }>("/api/chat/debate", async (req, reply) => {
     const b = req.body ?? {};
     const model = typeof b.model === "string" ? b.model.slice(0, 200) || "main" : s.config.debate.model;
@@ -1109,7 +1138,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     return s.config.debate;
   });
   // Effort calibration (agent/effort.ts): low effort first, a local check, high effort only when it fails; off by default, any device may change it.
-  app.get("/api/chat/effort", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/chat/effort", reply)) ?? s.config.effortCalibration);
+  app.get("/api/chat/effort", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/chat/effort", reply), reply, () => s.config.effortCalibration));
   app.put<{ Body: { on?: boolean } }>("/api/chat/effort", async (req) => {
     const patch = await askKesherdPatch("/api/chat/effort", req.body, ["effortCalibration"], s);
     s.config.effortCalibration = patch ? patch.effortCalibration : { on: req.body?.on === true };
@@ -1119,7 +1148,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   // The model team (design ModelTeam): which model translates an answer written in another language than the user's.
   // Also the token budget's per-turn tool cap (budget.ts in the agent package) and model size per turn.
   const team = () => teamView(s.config);
-  app.get("/api/model-team", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/model-team", reply)) ?? team());
+  app.get("/api/model-team", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/model-team", reply), reply, () => team()));
   // The small model's light jobs (light-model.ts): chat titles, chat tags and the knowledge query rewrite, each off
   // unless turned on, with one hourly limit. Settings › Model team and the chat card (light_jobs_status) use these.
   const lightView = () => lightJobsView(s.config.light, s.conversations.light.usedThisHour(), s.conversations.light.lastSkip);
@@ -1246,7 +1275,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
 
   // Settings → Web: the user's filter for every chat (safe search, .onion through Tor, blocked sites). Changed only
   // on this computer, since it can loosen what the model may read.
-  app.get("/api/web-filter", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/web-filter", reply)) ?? s.config.webFilter);
+  app.get("/api/web-filter", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/web-filter", reply), reply, () => s.config.webFilter));
   app.put<{ Body: { safeSearch?: string; onion?: boolean; blocked?: unknown } }>("/api/web-filter", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Web filtering is changed on the computer that runs KesherAI." });
     const patch = await askKesherdPatch("/api/web-filter", req.body, ["webFilter"], s);
@@ -1256,7 +1285,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   });
 
   // Settings → Chats: which buttons every chat's bar shows by default (a chat can change its own). Any device.
-  app.get("/api/chat-bar", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/chat-bar", reply)) ?? s.config.chatBar ?? {});
+  app.get("/api/chat-bar", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/chat-bar", reply), reply, () => s.config.chatBar ?? {}));
   app.put<{ Body: unknown }>("/api/chat-bar", async (req) => {
     const patch = await askKesherdPatch("/api/chat-bar", req.body, ["chatBar"], s);
     s.config.chatBar = patch ? patch.chatBar! : (cleanBar(req.body) ?? {});
@@ -1265,7 +1294,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   });
 
   // ---------- Settings ----------
-  app.get("/api/settings", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/settings", reply)) ?? settingsView(s.config));
+  app.get("/api/settings", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/settings", reply), reply, () => settingsView(s.config)));
 
   /** Cloud folders found on this computer (OneDrive, Google Drive, Dropbox, iCloud), to back up to with one click. */
   app.get("/api/sync/suggestions", async () => cloudFolders());

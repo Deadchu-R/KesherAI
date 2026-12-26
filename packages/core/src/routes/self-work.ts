@@ -1,5 +1,5 @@
 import { cleanSteps } from "../steps-tool.js";
-import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
+import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 import { mkdir, readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve, sep } from "node:path";
@@ -114,7 +114,7 @@ export async function selfWorkRoutes(app: FastifyInstance, s: KesherServices): P
   });
 
   // Where self-work makes its copies (e.g. a big second drive). Only from this computer.
-  app.get("/api/self-work/folder", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/self-work/folder", reply)) ?? { folder: s.config.selfWorkDir ?? null });
+  app.get("/api/self-work/folder", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/self-work/folder", reply), reply, () => ({ folder: s.config.selfWorkDir ?? null })));
   app.put<{ Body: { folder?: string | null } }>("/api/self-work/folder", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Choose the folder on the computer that runs KesherAI." });
     const f = req.body?.folder;
@@ -209,7 +209,13 @@ export async function selfWorkRoutes(app: FastifyInstance, s: KesherServices): P
   });
 
   // The shared task board: Roee sees it and can add, reopen or note from KesherAI (and the phone).
-  app.get("/api/self-work/board", async (_req, reply) => (s.board ? s.board.read() : reply.code(503).send({ error: "No board." })));
+  // kesherd reads the same file when it is on; a worker's board is in the main app's folder, so it reads its own.
+  app.get("/api/self-work/board", async (_req, reply) => {
+    if (!s.board) return reply.code(503).send({ error: "No board." });
+    const board = s.board;
+    if (s.worker) return board.read();
+    return kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/self-work/board", reply), reply, () => board.read());
+  });
   // Where the board file is on this computer (the + menu's "the board file itself"), for this computer only.
   app.get("/api/self-work/board/file", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Only on the computer that runs KesherAI." });

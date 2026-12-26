@@ -16,7 +16,7 @@ export interface CheckpointTidyDeps {
   /** Where the time of the last cleanup is kept. */
   stamp: string;
   /** `taskInbox` settings, read at each look. */
-  settings: () => { paused?: boolean; worktreeCleanup?: boolean };
+  settings: () => { paused?: boolean };
   /** The cleanup; `repack` is asked before each repack, so a change during a long run counts. */
   cleanup: (repack: () => boolean) => Promise<unknown>;
   now?: () => number;
@@ -32,7 +32,7 @@ export async function tidyCheckpointsIfDue(d: CheckpointTidyDeps): Promise<boole
   // Written before the run: a run cut off by a crash or a restart does not start again at once.
   await mkdir(dirname(d.stamp), { recursive: true });
   await writeFile(d.stamp, String(now));
-  await d.cleanup(() => d.settings().worktreeCleanup !== false && !d.settings().paused && !driveStopped());
+  await d.cleanup(() => !d.settings().paused && !driveStopped());
   return true;
 }
 

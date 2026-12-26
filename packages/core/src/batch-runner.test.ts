@@ -35,7 +35,6 @@ function setup(o: { tasks: InboxTaskView[]; providers: Record<string, BatchProvi
   let saves = 0;
   const r = new BatchRunner({
     enabled: () => o.enabled ?? true,
-    window: () => undefined,
     provider: (n) => o.providers[n],
     tasks: () => o.tasks,
     saved: () => saved,

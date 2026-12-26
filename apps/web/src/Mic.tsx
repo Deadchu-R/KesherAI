@@ -46,8 +46,9 @@ const native = (): NativeSpeech | undefined => (window as unknown as { Capacitor
  * the Android app.
  *
  * @param props.onText - Receives the recognized text (and about how many seconds were spoken).
+ * @param props.label - A word next to the icon (the computer's start screen).
  */
-export function Mic({ onText }: { onText: (text: string, seconds?: number) => void }) {
+export function Mic({ onText, label }: { onText: (text: string, seconds?: number) => void; label?: string }) {
   const [state, setState] = useState<"idle" | "recording" | "working">("idle");
   const [secs, setSecs] = useState(0);
   const [level, setLevel] = useState(0);
@@ -180,6 +181,7 @@ export function Mic({ onText }: { onText: (text: string, seconds?: number) => vo
         ) : (
           <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5" fill={state === "recording" ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.4" /><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5V15" stroke="currentColor" strokeWidth="1.4" fill="none" strokeLinecap="round" /></svg>
         )}
+        {label && state !== "recording" && <span>{label}</span>}
         {state === "recording" && <span className="mic-time" dir="ltr">{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}</span>}
       </button>
       {detected && last.current && state !== "recording" && (

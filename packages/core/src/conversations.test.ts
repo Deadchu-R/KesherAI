@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -8,6 +8,7 @@ import type { ProviderFactory } from "@kesher/providers";
 import type { AgentMessage } from "@kesher/shared";
 import { createKesherServer } from "./server.js";
 import { debateOn } from "./conversations.js";
+import { rmRetry } from "./test-util.js";
 
 /**
  * A provider whose model writes a file when asked to, then summarises.
@@ -776,6 +777,6 @@ test("idle open chats are let go from memory; one that is watched, has a queue o
     assert.equal(library.summary(plain)?.id, plain);
   } finally {
     await server.close();
-    await rm(dataDir, { recursive: true, force: true });
+    await rmRetry(dataDir);
   }
 });

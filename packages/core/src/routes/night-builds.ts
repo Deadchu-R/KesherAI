@@ -6,6 +6,7 @@ import type { KesherServices } from "../services.js";
 import { findGameProjects, type GameProject } from "../game-projects.js";
 import { suggestHeavyDir } from "../heavy-folder.js";
 import { isLocalRequest } from "../auth.js";
+import { askKesherdFor } from "../kesherd-port.js";
 import { sameFolder } from "../unity-cli.js";
 import { editorOpen, runningUnity } from "../unity-running.js";
 import { buildScorecard, NightBuilds, NightStore, projectKey, projectSlug, readSettings, type NightSettings, type NightPlatform, trimLog } from "../night-build.js";
@@ -87,6 +88,9 @@ export async function nightBuildRoutes(app: FastifyInstance, s: KesherServices):
   app.get<{ Params: { id: string }; Querystring: { full?: string } }>("/api/games/night/:id/log", async (req, reply) => {
     const r = (await store.results()).find((x) => x.id === req.params.id);
     if (!r) return reply.code(404).send({ error: "No such build." });
+    // kesherd trims the log when it is on and may read the file (port/night_builds.rs); any other answer: the app does.
+    const asked = await askKesherdFor(req.url, s, { "x-kesher-log": r.logFile }, undefined, 10_000);
+    if (asked !== undefined) return JSON.parse(asked) as { text: string; errors: boolean };
     const log = await readFile(r.logFile, "utf8").catch(() => "");
     if (req.query.full === "1") return { text: log.split(/\r?\n/).slice(-400).join("\n").slice(-60_000), errors: trimLog(log).errors };
     return trimLog(log);

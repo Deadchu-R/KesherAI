@@ -10,13 +10,15 @@ use crate::download::{self, Curl};
 use crate::dupes;
 use crate::games::engine_run;
 use crate::json::Value;
-use crate::media_prep;
+use crate::{media_export, media_prep};
 use crate::model_files;
 use crate::model_scan::{parse_folders, scan};
+use crate::part_seg;
 use crate::protocol::{error_body, Request};
 use crate::routing::{error_json, Endpoint, Reply};
 use crate::runs::RUNS;
 use crate::storage_walk;
+use crate::train_runs;
 use crate::voice_runs;
 
 pub(super) static ENDPOINT: Endpoint = Endpoint::post("/v1/runs", accept);
@@ -69,6 +71,28 @@ fn start(body: &[u8], app: Option<&Path>) -> (u16, String) {
             },
             Err(message) => return (400, error_body(message)),
         },
+        // The export render, the card encoders' test and one encoder's speed (docs/KESHERD.md, "The media export run").
+        Some("media-export") => match media_export::parse_export(&body, app) {
+            Ok(job) => match media_prep::take_place() {
+                Some(place) => RUNS.start("media-export", move |control| media_export::run_export(&job, place, control)),
+                None => return (429, error_body("a media job is at work")),
+            },
+            Err(message) => return (400, error_body(message)),
+        },
+        Some("encoder-test") => match media_export::parse_test(app) {
+            Ok(job) => match media_prep::take_place() {
+                Some(place) => RUNS.start("encoder-test", move |control| media_export::run_test(&job, place, control)),
+                None => return (429, error_body("a media job is at work")),
+            },
+            Err(message) => return (400, error_body(message)),
+        },
+        Some("encoder-bench") => match media_export::parse_bench(&body, app) {
+            Ok(job) => match media_prep::take_place() {
+                Some(place) => RUNS.start("encoder-bench", move |control| media_export::run_bench(&job, place, control)),
+                None => return (429, error_body("a media job is at work")),
+            },
+            Err(message) => return (400, error_body(message)),
+        },
         // The system's curl (docs/KESHERD.md, "The download run").
         Some("download") => match (download::parse(&body, app), Curl::system()) {
             (Ok(job), Some(curl)) => RUNS.start("download", move |control| download::run(&job, &curl, control)),
@@ -103,6 +127,16 @@ fn start(body: &[u8], app: Option<&Path>) -> (u16, String) {
                 Err(message) => return (400, error_body(message)),
             }
         }
+        // The chat model's training program, by name only (docs/KESHERD.md, "The voice runs", K101).
+        Some("chat-train") => match train_runs::parse(&body, app) {
+            Ok(job) => RUNS.start("chat-train", move |control| job.run(control)),
+            Err((status, message)) => return (status, error_body(message)),
+        },
+        // The parts engine's split of one mesh the app has saved (docs/KESHERD.md, "The part split run", K75).
+        Some("part-seg") => match part_seg::parse(&body, app) {
+            Ok(job) => RUNS.start("part-seg", move |control| job.run(control)),
+            Err((status, message)) => return (status, error_body(message)),
+        },
         // The voice programs and the voice engine's setup (docs/KESHERD.md, "The voice runs").
         Some(named) => {
             let Some(kind) = ["whisper", "voice-say", "system-voice", "voice-install"].into_iter().find(|k| *k == named) else {

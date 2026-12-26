@@ -23,6 +23,19 @@ function fake(answers: { cls?: string; pick?: string; reason?: boolean; raw?: st
   return { ask, calls };
 }
 
+/**
+ * An engine that answers only when the test says so: a result that comes before that did not wait for it, on any machine.
+ * The budget timers do not keep Node running, so the held answer does (it comes by itself after 30 s at the latest).
+ */
+function heldAsk(): { slow: AskJson; answer: (s: string) => void } {
+  let answer!: (s: string) => void;
+  const held = new Promise<string>((r) => {
+    const alive = setTimeout(() => answer("late"), 30_000);
+    answer = (s) => (clearTimeout(alive), r(s));
+  });
+  return { slow: () => held, answer: (s) => answer(s) };
+}
+
 test("no model: the plain scorer's ranking, nothing asked", async () => {
   const d = await new DispatchAsk({ ask: undefined, paused: free }).decide({ title: "t" }, "code", (c) => ranking(c, pick("ghostcli", 1)));
   assert.equal(d.fellBack, "off");
@@ -91,10 +104,10 @@ test("a bad or non-JSON answer falls back to the plain scorer", async () => {
 });
 
 test("a slow answer is dropped at the budget, even from an engine that ignores the signal", async () => {
-  const slow: AskJson = () => new Promise((r) => setTimeout(() => r("{\"pick\":\"opencode\",\"he\":\"א\",\"en\":\"a\"}"), 400).unref?.());
-  const t0 = Date.now();
+  // Never answers until the test ends it: a decision that comes at all was not waiting for the engine.
+  const { slow, answer } = heldAsk();
   const d = await new DispatchAsk({ ask: slow, paused: free, budgetMs: 40 }).decide({ title: "t" }, "fix", (c) => ranking(c, pick("ghostcli", 1), pick("opencode", 1)));
-  assert.ok(Date.now() - t0 < 300);
+  answer("{\"pick\":\"opencode\",\"he\":\"א\",\"en\":\"a\"}");
   assert.equal(d.executor, undefined);
   assert.equal(d.fellBack, "failed");
   assert.equal(ASK_BUDGET_MS, 3000);
@@ -139,10 +152,12 @@ test("measure: 10 samples, p50/p95, parsed count, peak memory", async () => {
 });
 
 test("reasonLater: a clear win is decided at once, its reason comes after within its own budget", async () => {
-  const f = fake({ delayMs: 120 });
-  const t0 = Date.now();
-  const d = await new DispatchAsk({ ask: f.ask, paused: free, reasonLater: true, budgetMs: 40 }).decide({ title: "t" }, "fix", (c) => ranking(c, pick("ghostcli", 1), pick("opencode", 0.5)));
-  assert.ok(Date.now() - t0 < 100, "the decision does not wait for the reason");
+  const f = fake({});
+  const { slow, answer } = heldAsk();
+  const ask: AskJson = async (...a) => (await slow(...a), f.ask(...a));
+  const d = await new DispatchAsk({ ask, paused: free, reasonLater: true, budgetMs: 40 }).decide({ title: "t" }, "fix", (c) => ranking(c, pick("ghostcli", 1), pick("opencode", 0.5)));
+  // The engine is still held here, so the decision did not wait for the reason.
+  answer("");
   assert.equal(d.reason, undefined);
   assert.equal(d.did.reason, false);
   assert.equal(d.fellBack, undefined);
@@ -156,11 +171,10 @@ test("reasonLater: a tie is still broken within the decision; a slow later reaso
   assert.equal(d.executor, "opencode");
   assert.equal(d.later, undefined);
   assert.ok(d.reason);
-  const slow: AskJson = () => new Promise((r) => setTimeout(() => r("{\"he\":\"א\",\"en\":\"a\"}"), 400));
-  const t0 = Date.now();
+  const { slow, answer } = heldAsk();
   const e = await new DispatchAsk({ ask: slow, paused: free, reasonLater: true, laterBudgetMs: 40 }).decide({ title: "t" }, "fix", (c) => ranking(c, pick("ghostcli", 1)));
-  assert.equal(await e.later, undefined);
-  assert.ok(Date.now() - t0 < 300);
+  assert.equal(await e.later, undefined, "ended by its budget: the engine has not answered");
+  answer("{\"he\":\"א\",\"en\":\"a\"}");
   // Paused (a game): nothing is asked, now or later.
   const g = fake({});
   const p = await new DispatchAsk({ ask: g.ask, paused: async () => true, reasonLater: true }).decide({ title: "t" }, "fix", (c) => ranking(c, pick("ghostcli", 1)));

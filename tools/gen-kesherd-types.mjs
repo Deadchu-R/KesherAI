@@ -22,14 +22,14 @@ const key = (k) => (/^[A-Za-z_$][\w$]*\??$/.test(k) ? k : JSON.stringify(k));
 
 /**
  * Checks one `{ key: "type" }` map and returns its entries. With `lists`, a key may also be a list of objects, written
- * as one example (`[{ key: "type" }]`); its type is then an inline `Array<{ … }>`.
+ * as one example (`[{ key: "type" }]`); its type is then an inline `Array<{ … }>`. A list's object may hold lists too.
  */
 function fields(map, where, lists = false) {
   if (!map || typeof map !== "object" || Array.isArray(map)) throw new Error(`${where}: expected an object of key: type`);
   const out = Object.entries(map).map(([k, t]) => {
     if (!lists || !Array.isArray(t)) return [k, t];
     if (t.length !== 1) throw new Error(`${where}.${k}: a list needs exactly one example object`);
-    return [k, `Array<{ ${fields(t[0], `${where}.${k}[0]`).map(([n, type]) => `${key(n)}: ${type}`).join("; ")} }>`, true];
+    return [k, `Array<{ ${fields(t[0], `${where}.${k}[0]`, true).map(([n, type]) => `${key(n)}: ${type}`).join("; ")} }>`, true];
   });
   for (const [k, t, list] of out) if (!list && !JSON_TYPES.has(t)) throw new Error(`${where}.${k}: unknown type ${JSON.stringify(t)}`);
   return out;
@@ -152,6 +152,8 @@ export function buildKesherdTypes(spec) {
   out.push(
     "/** The JSON type of one key. */",
     'export type KesherdJsonType = "string" | "number" | "boolean";',
+    "/** The shape of one response key: its JSON type, or one example object of a list (which may hold lists). */",
+    "export type KesherdShape = KesherdJsonType | readonly [{ readonly [key: string]: KesherdShape }];",
     "",
     "/** One endpoint as the contract lists it: the response keys (or, for a stream, the event names). */",
     "export interface KesherdEndpoint {",
@@ -161,7 +163,7 @@ export function buildKesherdTypes(spec) {
     "  /** Query-string keys and their types. */",
     "  query?: Record<string, KesherdJsonType>;",
     "  /** Response keys and their JSON types (JSON answers); a list of objects is written as one example. */",
-    "  response?: Record<string, KesherdJsonType | readonly [Record<string, KesherdJsonType>]>;",
+    "  response?: Record<string, KesherdShape>;",
     "  /** Event names and their keys (the streams). */",
     "  events?: Record<string, Record<string, KesherdJsonType>>;",
     ...(calls ? ["  /** The calls a WebSocket takes, each with the event that answers it. */", "  calls?: Record<string, string>;"] : []),

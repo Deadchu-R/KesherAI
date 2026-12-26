@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rmSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { KNOWN_MODELS, RELAY_PIN, isFreeOpencodeModel, OPENCODE_DEFAULTS, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder } from "@kesher/shared";
 import { inboxSnapshot } from "./agent-activity.js";
@@ -8,6 +8,7 @@ import { UsageLog } from "./usage-log.js";
 import { OPENCODE_LIMIT_MS, type TaskInboxDeps } from "./inbox-runner.js";
 import { TASK, agyStartCount, fakeCoder, guardedCoder, inboxFor, setup, sh, syncAndRun } from "./inbox-test-kit.js";
 import { taskSize } from "./task-inbox.js";
+import { rmRetry } from "./test-util.js";
 
 /**
  * The `opencode` executor (OpenCode Go, the flat coding plan): routing while Antigravity is out, the model by size,
@@ -54,7 +55,7 @@ test("opencode: an explicit task runs by itself on its size's model, on an ocgo/
     const st = await inbox.state(true);
     assert.deepEqual([st.opencode?.ready, st.opencode?.used, st.opencode?.models.length], [true, 2, 2]);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -69,7 +70,7 @@ test("opencode: auto routing gives S/M code tasks to OpenCode Go only while Anti
       await syncAndRun(inbox);
       assert.equal((await inbox.task("c-20261122-03")).runBy, "opencode", "auto code runs by itself (26.11)");
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      await rmRetry(root);
     }
   }
   // Antigravity's daily cap is spent: the M task goes to OpenCode Go and runs; the L one stays for Antigravity/Claude.
@@ -85,7 +86,7 @@ test("opencode: auto routing gives S/M code tasks to OpenCode Go only while Anti
       assert.equal((await inbox.task("c-20261122-04")).runBy, "ghostcli");
       assert.deepEqual(runs.map((r) => r.model), ["opencode-go/mimo-v2.6-pro"]);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      await rmRetry(root);
     }
   }
   // Antigravity out but OpenCode Go turned off: nothing goes there.
@@ -98,7 +99,7 @@ test("opencode: auto routing gives S/M code tasks to OpenCode Go only while Anti
       assert.equal((await inbox.task("c-20261122-03")).runBy, "ghostcli");
       assert.equal(runs.length, 0);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      await rmRetry(root);
     }
   }
 });
@@ -116,7 +117,7 @@ test("opencode: no key, not used (auto goes to GhostCLI, not Antigravity; an exp
     assert.equal(runs.length, 0);
     assert.equal((await inbox.state(true)).opencode?.ready, false);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -131,7 +132,7 @@ test("opencode: its daily cap holds the rest of the line", async () => {
     assert.equal(second.status, "waiting");
     assert.match(second.note ?? "", /Today's limit of 1 OpenCode Go tasks/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -167,7 +168,7 @@ test("opencode: a 429 marks it out until Retry-After (else 5 hours) and stops fe
     assert.equal((await inbox.task(later.id)).status, "deferred-quota");
     assert.equal((await inbox.state(true)).opencode?.until, now + OPENCODE_LIMIT_MS);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -190,7 +191,7 @@ test("opencode: a 429 blocks only that model; the task goes once more on the nex
     assert.equal(runs[2]?.model, "opencode-go/mimo-v2.6-flash");
     assert.equal((await inbox.task("c-20261122-12")).status, "done");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -225,7 +226,7 @@ test("opencode: the research loop fills the gap while Antigravity is out (M task
     assert.deepEqual(runs.map((r) => r.model), ["opencode-go/mimo-v2.6-pro"]);
     assert.equal(inbox.researchBacklog().lead.length, 1);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -241,7 +242,7 @@ test("opencode: the plan's free models go first and do not count toward the dail
     assert.deepEqual(runs.map((r) => r.model), ["opencode-go/beam-free", "opencode-go/beam-free"]);
     assert.equal((await inbox.state(true)).opencode?.used, 0);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -271,7 +272,7 @@ test("work loop: with a free OpenCode Go model open, Antigravity's line takes 3 
     assert.ok(runs.every((r) => r.model === "opencode-go/beam-free"));
     assert.equal((await inbox.state(true)).loop?.state, "running");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -303,7 +304,7 @@ test("work loop: an empty backlog offers the standing task (once a day, with the
     assert.match(notes.find((n) => n.includes("סיכום יומי")) ?? "", /0 done, 0 failed/);
     assert.equal((await inbox.state(true)).loop?.state, "running");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -331,7 +332,7 @@ test("work loop: research tasks for Antigravity wait; one Run? ask at a time, ne
     await inbox.answerRun(ask.requestId, "allow", "pc").catch(() => undefined);
     assert.equal(agyStartCount.starts, 1, "started only by the answer");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -347,7 +348,7 @@ test("opencode: a free model that changes nothing hands the task to a paid model
     assert.equal(t.status, "done");
     assert.equal((await inbox.state(true)).opencode?.used, 1);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -365,7 +366,7 @@ test("opencode: every free option failed and the paid cap is reached: the task w
     assert.equal(t.status, "deferred-quota");
     assert.match(t.note ?? "", /limit.*reached/); // the pump then holds it with its own note until a free model is open or tomorrow
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -393,7 +394,7 @@ test("free services: Z.ai, then OpenRouter (402 = out until tomorrow), then Mist
     assert.equal(or?.limit, 50);
     assert.ok((or?.used ?? 0) >= 1 && or?.until && or.until > Date.now()); // the failed attempt counted; out until tomorrow
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -412,7 +413,7 @@ test("free services: a medium-risk task, an M task, or the setting off never rea
       await syncAndRun(inbox);
       assert.ok(runs.length >= 1 && runs.every((r) => r.model.startsWith("opencode-go/")), `${id}: ${runs.map((r) => r.model).join()}`);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      await rmRetry(root);
     }
   }
 });
@@ -427,7 +428,7 @@ test("free services: a task about security stays off services that may train, bu
     await syncAndRun(inbox);
     assert.deepEqual(runs.map((r) => r.model), ["zai/glm-4.7-flash", "opencode-go/mimo-v2.6-flash"]);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -448,7 +449,7 @@ test("privacy guard: a file the task read holds a secret, so the task leaves the
     assert.equal(t.status, "done");
     assert.equal(t.mayTrain, undefined);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -465,7 +466,7 @@ test("opencode: queuing a waiting task moves it to the front", async () => {
     await syncAndRun(inbox);
     assert.match(runs[0]?.title ?? "", /c-20261122-32/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -503,7 +504,7 @@ test("run guard: the request budget ends a run with changes as partial (committe
     assert.notEqual(b.branch, partial);
     assert.equal(await sh(repo, "rev-parse", `${b.branch}~1`), partialSha);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -527,7 +528,7 @@ test("run guard: the same step 4 times stops the run; without changes it fails w
     assert.equal(a.status, "failed");
     assert.match(a.note ?? "", /Stopped: the same step repeated 4 times\./);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -577,7 +578,7 @@ test("run guard: a stall (fake clock) is rescued once by a second model, the hin
     assert.equal(a.review?.verdict, "ok");
     assert.equal(asked[0]!.canTrain, false); // a medium-risk task never goes to a service that may train
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -599,7 +600,7 @@ test("run guard: the reviewer's reject turns a finished task into partial with a
     assert.deepEqual(seen, [false]); // the task is medium risk: no training service
     assert.match(a.branch, /-partial$/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -622,7 +623,7 @@ test("handoff: a partial run is handed on with a note and continues from its bra
     assert.equal(a.handoff, undefined);
     assert.match(a.branch, /-partial$/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -648,7 +649,7 @@ test("run guard: the safety ceiling is never below 120 minutes (an old 15-minute
     await syncAndRun(inbox);
     assert.equal((await inbox.task("c-20261124-05")).status, "done");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -683,7 +684,7 @@ test("ghostcli: a task given to GhostCLI runs on it as its own executor (own cou
     assert.ok(end, "an end note");
     assert.equal(end.kind, undefined, "not held back by the run-finished switch");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -703,7 +704,7 @@ test("model button: an OpenCode task takes a plan/free model; a GhostCLI model m
     await assert.rejects(inbox.setModel("c-20261127-51", "opencode-go/mimo-v2.6-pro"), /GhostCLI does not offer that model/);
     assert.equal((await inbox.setModel("c-20261127-51", "")).model, undefined);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -716,7 +717,7 @@ test("reassign: a model the new executor does not offer is cleared (Antigravity'
     assert.equal((await inbox.setModel("c-20261127-53", KNOWN_MODELS.flash)).model, KNOWN_MODELS.flash);
     assert.equal((await inbox.reassign("c-20261127-53", "opencode")).model, undefined);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -735,7 +736,7 @@ test("opencode: the coder gets the task's allowed and forbidden paths (its write
     const t = await inbox.task("c-20261127-54");
     assert.deepEqual(seen[0], { allowed: t.allowedPaths, forbidden: t.forbiddenPaths });
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -758,7 +759,7 @@ test("ghostcli: an old saved task (opencode + ghostcli/*) and an old task file a
     assert.equal(t.model, undefined);
     assert.match((await inbox.task("c-20261127-56")).note ?? "", /GhostCLI is off/, "GhostCLI's own switch holds it, not OpenCode Go's");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -777,7 +778,7 @@ test("ghostcli: a task's own error (not a limit) moves that task to the next mod
     assert.equal(st.ghostcli?.cooldowns?.["ghostcli/claude-opus-5-5"], undefined);
     assert.equal((await inbox.task("c-20261127-58")).status, "done");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -797,7 +798,7 @@ test("ghostcli: a 429 cools that GhostCLI model only and the next one goes on; O
     assert.equal(st.opencode?.cooldowns, undefined);
     assert.equal((await inbox.task("c-20261127-57")).status, "done");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -831,7 +832,7 @@ test("restart: a run a KesherAI close cut off keeps its changes; the next run co
     assert.match(await sh(repo, "log", "--format=%s", done.branch), /wip: Inbox c-20261214-91 cut off by a KesherAI restart/);
   } finally {
     await old.inbox.stopAll().catch(() => undefined);
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -849,6 +850,6 @@ test("ghostcli: with no model order set, Sonnet runs first and reasoning is low 
     assert.deepEqual(runs.map((r) => r.model), ["ghostcli/claude-sonnet-5"]);
     assert.deepEqual(thinking, ["low"]);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });

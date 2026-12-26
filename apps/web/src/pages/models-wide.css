@@ -1,0 +1,43 @@
+/* Models on a wide screen (design board DesktopRedesignModels): the phone redesign's cards (look.css). Under 761px
+   nothing changes. */
+@media (max-width: 760px) { .models-page .models-wide { display: none !important; } }
+@media (min-width: 761px) {
+  .models-page .models-narrow { display: none; }
+  .models-page .page-head { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: var(--sp-3); }
+  .models-page .page-head h1 { flex: 1; min-width: 0; }
+  .models-page .page-head .hw-line { order: 1; flex-basis: 100%; }
+  .models-page .page-head .gpu-check { order: 2; flex-basis: 100%; }
+
+  /* The categories are one segmented bar; each keeps its colour as a line under the word. */
+  .models-page > .tabs { flex-wrap: wrap; flex-shrink: 0; gap: 2px; padding: 4px; background: var(--panel-2); border-radius: calc(12px * var(--r-scale, 1)); }
+  .models-page > .tabs button.cat-coded { flex: 1 0 auto; justify-content: center; border: 0; border-radius: calc(9px * var(--r-scale, 1)); }
+  .models-page > .tabs button.cat-coded.on { background: var(--raised); box-shadow: inset 0 -3px var(--cat); }
+
+  .models-page .card { border-radius: calc(14px * var(--r-scale, 1)); }
+
+  .models-page .loaded-now-list { flex-shrink: 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--border); border-inline-start: 4px solid var(--accent); border-radius: calc(14px * var(--r-scale, 1)); }
+  .models-page .loaded-now-list h2 { margin: 0; }
+  .models-page .loaded-now { padding: var(--sp-2) 0; background: none; border: 0; }
+  .models-page .models-mem { width: 100%; height: 8px; }
+
+  /* Installed files: a card each, the name on its own line. */
+  .models-page .models-installed { background: none; border: 0; padding: 0; }
+  .models-page .models-installed > h2 { font-size: 13px; font-weight: 500; color: var(--muted); margin: var(--sp-2) 4px 0; }
+  .models-page .model-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: var(--sp-3); }
+  .models-page .model-list > .row { flex-wrap: wrap; align-content: flex-start; min-width: 0; padding: 14px 16px; background: var(--panel); border: 1px solid var(--border); border-radius: calc(14px * var(--r-scale, 1)); }
+  .models-page .model-list > .row.is-loaded { border-inline-start: 4px solid var(--good); }
+  .models-page .model-list > .row > .grow { order: -2; flex: 1 1 60%; font-weight: 600; overflow-wrap: anywhere; text-align: start; }
+  /* The name and its state fill the first line; size and buttons follow. */
+  .models-page .model-list > .row > .model-state { order: -1; margin-inline-start: auto; }
+  .models-page .models-tools { display: contents; }
+  .models-page .model-load { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+  .models-page .model-tool { width: auto; height: auto; min-height: 32px; padding: 0 12px; font-size: 13px; border: 1px solid var(--border-strong); }
+  .models-page .model-tool.delete { color: var(--bad); }
+
+  /* "Recommended for this computer": two cards side by side. */
+  .models-page .models-suggest > h2 { font-size: 13px; font-weight: 500; color: var(--muted); margin: var(--sp-2) 4px; }
+  .models-page .models-suggest-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-3); }
+  .models-page .models-suggest-grid .row { flex-wrap: wrap; }
+  .models-page .models-more > summary { cursor: pointer; color: var(--muted); padding: var(--sp-2) 4px; }
+  .models-page .models-more > .stack { margin-top: var(--sp-2); }
+}

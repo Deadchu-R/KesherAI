@@ -126,7 +126,7 @@ label { font-size: var(--fs-2); color: var(--muted); display: flex; flex-directi
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .grow { flex: 1; min-width: 0; }
 /* In a wrapping row, text keeps a readable width: the buttons beside it move to the next line on a phone. */
-.card .row > span.grow { min-width: min(180px, 100%); }
+.card .row > :is(span, h2).grow { min-width: min(180px, 100%); }
 .muted { color: var(--muted); font-size: 13px; }
 .pill { font-size: 12px; padding: 2px 10px; border-radius: var(--r-pill); border: 1px solid var(--border-strong); color: var(--text-2); }
 .pill.good { color: var(--good); border-color: rgba(111, 211, 165, 0.35); }
@@ -364,6 +364,8 @@ button.on { border-color: var(--accent); }
 .composer .box { flex-direction: column; align-items: stretch; gap: 6px; padding: var(--sp-3) 14px 10px; }
 .composer textarea { min-height: 28px; max-height: 40vh; font-size: var(--fs-4); }
 .box-bar { display: flex; align-items: center; gap: 6px; }
+.box-more, .box-more-items { display: contents; }
+.box-bar .box-more-btn { display: none; }
 .model-chip { height: 32px; border: 0; background: transparent; color: var(--muted); font-size: 13px; padding: 0 var(--sp-2); border-radius: calc(8px * var(--r-scale, 1)); max-width: 46%; }
 .model-chip:hover, .model-chip:focus { background: var(--panel-2); color: var(--text); }
 .chip { height: 32px; width: 32px; padding: 0; border-radius: calc(8px * var(--r-scale, 1)); border: 1px solid var(--border-strong); background: transparent; font-size: var(--fs-5); color: var(--muted); }
@@ -381,6 +383,41 @@ button.on { border-color: var(--accent); }
 .code-recent ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .code-recent a { display: flex; gap: 10px; align-items: baseline; padding: var(--sp-2) 10px; border-radius: 8px; color: inherit; text-decoration: none; }
 .code-recent a:hover { background: var(--panel-2); }
+.home-head { display: contents; }
+/* Wide Home (design board DesktopRedesignHome): greeting and status, the box, idea chips, then two columns. */
+.home.home-wide { align-items: stretch; justify-content: flex-start; gap: var(--sp-3); width: 100%; max-width: 1240px; margin: 0 auto; padding: var(--sp-5) var(--sp-5) 40px; }
+.home-wide .home-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; }
+.home-wide .greeting { font-size: 22px; text-align: start; }
+.home-wide .home-composer, .home-wide .ideas { width: 100%; }
+.home-wide .ideas { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.home-wide .ideas button { min-height: 36px; padding: var(--sp-1) 14px; border-radius: var(--r-pill); font-size: var(--fs-2); }
+.home-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(360px, 100%), 1fr)); gap: var(--sp-4); align-items: start; }
+.home-cols > section { min-width: 0; }
+.home-cols .hm-card a { color: inherit; text-decoration: none; }
+/* Board DesktopRedesignHome: accent stripe, a question's buttons, the header's name chip and the flat message card. */
+.home-cols .hm-card.hm-accent { border-inline-start: 4px solid var(--accent); }
+.home-cols .hm-accent .hm-row > button { min-height: 44px; }
+.home-cols .hm-card a.hm-open { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--sp-4); border-radius: calc(10px * var(--r-scale, 1)); background: var(--accent); color: var(--bg); font-weight: 500; }
+.home-wide .about-ask { margin-inline-start: auto; height: auto; min-height: 36px; padding: var(--sp-1) 14px; border-radius: var(--r-pill); border: 1px solid var(--border-strong); background: var(--panel); font-size: var(--fs-2); }
+.home-wide .home-composer .box textarea { min-height: 52px; border-color: transparent; background: transparent; padding: var(--sp-1) 10px; }
+.home-wide .box-bar .chip, .home-wide .box-bar .model-chip, .home-wide .box-bar .model-menu > button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: auto; height: 44px; min-width: 44px; padding: 0 var(--sp-3); border: 1px solid var(--border-strong); border-radius: calc(10px * var(--r-scale, 1)); background: var(--raised); color: var(--text); font-size: var(--fs-3); }
+.home-wide .box-bar .chip.on, .home-wide .box-bar .model-chip.on { border-color: var(--accent); }
+.home-wide .box-bar .chip.mic.recording { background: #3a1d1d; border-color: #7a3434; color: #ffb4b4; }
+.home-wide .box-bar .send { width: auto; min-width: 72px; height: 44px; padding: 0 var(--sp-4); font-size: var(--fs-3); }
+.home > .home-narrow { width: min(720px, 100%); grid-template-columns: minmax(0, 1fr); }
+.home-cols .hm-card a.hm-event { display: flex; min-height: 44px; flex-wrap: nowrap; }
+.hm-bar { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; justify-content: flex-end; }
+.hm-bar > button, .hm-edit button { min-height: 44px; min-width: 44px; }
+.hm-chips { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-block-end: var(--sp-2); }
+.hm-chip { min-height: 44px; padding: 0 var(--sp-3); border-radius: var(--r-pill); border: 1px solid var(--border-strong); background: var(--panel); font-size: var(--fs-2); }
+.hm-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--raised); }
+.hm-edit { border: 1px dashed var(--border-strong); border-radius: calc(16px * var(--r-scale, 1)); padding: var(--sp-2); margin-block-end: var(--sp-3); }
+.hm-edit-body { opacity: 0.6; }
+.hm-time { flex: none; min-width: 48px; font-size: var(--fs-2); color: var(--text-2); font-variant-numeric: tabular-nums; }
+.home-bar { appearance: none; width: 100%; height: 6px; border: 0; border-radius: 3px; overflow: hidden; background: var(--raised); }
+.home-bar::-webkit-progress-bar { background: var(--raised); }
+.home-bar::-webkit-progress-value { background: var(--accent); }
+.home-bar::-moz-progress-bar { background: var(--accent); }
 /* Ideas under the start screen's box (redesign 2026-11): calm cards in a grid, two per row on a phone. */
 .ideas { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; width: min(720px, 100%); }
 .ideas button { height: auto; min-height: 52px; padding: var(--sp-3) var(--sp-4); border-radius: var(--radius); font-size: var(--fs-3); font-weight: 400; color: var(--text); background: var(--panel); border: 1px solid var(--border-strong); text-align: start; justify-content: flex-start; white-space: normal; line-height: 1.4; }
@@ -1047,6 +1084,14 @@ a.btn.primary { background: var(--accent); color: var(--accent-ink); }
 .pl-files img { width: 120px; height: 120px; object-fit: cover; border-radius: calc(8px * var(--r-scale, 1)); }
 .pl-inputs { margin-top: 10px; }
 .pill.bad { border-color: #b4232a; color: #fca5a5; }
+/* Light looks: the status colours above are made for a dark page and are unreadable on a light one. */
+:root[data-light="1"] { --good: #146c46; --warn: #855000; --bad: #b3261e; --live: #855000; }
+:root[data-light="1"] .pill.bad { color: var(--bad); }
+:root[data-light="1"] .code { background: var(--panel); }
+:root[data-light="1"] :is(.tinbox-from, .tinbox-chain, .tinbox-ex.ocgo, .tinbox-ex.opus) { color: #6b3fb5; }
+:root[data-light="1"] :is(.tinbox-moved, .tinbox-ex.agy) { color: #0b5e94; }
+:root[data-light="1"] .tinbox-ex.gcli { color: #0c6a5e; }
+:root[data-light="1"] .tinbox-ex.claude { color: #9a4a1c; }
 
 /* Conversation search */
 .conv-search { padding: var(--sp-2) var(--sp-3) var(--sp-1); display: flex; flex-direction: column; gap: 6px; }
@@ -1600,7 +1645,13 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .home-pins a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); min-height: 72px; padding: var(--sp-2); border-radius: var(--r-3); background: var(--panel); border: 1px solid var(--border-strong); color: var(--text); text-decoration: none; font-size: var(--fs-2); text-align: center; }
 .home-recent a:hover, .home-pins a:hover { border-color: var(--accent); color: var(--text); }
 /* On a computer with the sidebar showing, the recent chats and pinned tools are right beside Home: not twice. */
-@media (min-width: 761px) { .app:not(.sidebar-hidden) .home-recent, .app:not(.sidebar-hidden) .home-pins { display: none; } }
+.home-wide .home-recent { width: 100%; margin: 0; gap: 0; }
+.home-wide .home-recent a { flex: none; min-height: 40px; padding: 0 var(--sp-3); border-radius: 0; font-size: var(--fs-3); line-height: 40px; display: block; }
+.home-wide .home-recent a:first-of-type { border-radius: var(--r-3) var(--r-3) 0 0; }
+.home-wide .home-recent a:last-of-type { border-radius: 0 0 var(--r-3) var(--r-3); }
+.home-wide .home-recent a + a { border-top: 0; }
+.home-wide .home-pins { display: flex; flex-wrap: wrap; width: 100%; margin: var(--sp-3) 0 0; }
+.home-wide .home-pins a { flex-direction: row; min-height: 40px; padding: var(--sp-1) 14px; border-radius: var(--r-pill); }
 .training .good { color: var(--good); }
 .training .bad { color: var(--bad); }
 .train-catalog .train-jobs li > * { min-width: 0; overflow-wrap: anywhere; }
@@ -1722,7 +1773,7 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 /* Phone: the chat box's buttons wrap onto a second line instead of squeezing over each other. */
 @media (max-width: 600px) {
   .box-bar { flex-wrap: wrap; row-gap: 6px; }
-  .box-bar > * { flex-shrink: 0; }
+  .box-bar > *, .box-more-items > * { flex-shrink: 0; }
   .box-bar .model-chip, .box-bar .model-menu > button { max-width: 46vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .box-bar .web-chip > span { display: none; }
   .box-bar .web-chip { width: 32px; padding: 0; justify-content: center; }
@@ -1965,7 +2016,7 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .bp-menu, .slash-menu, .page-tabs-quick, .dcv-presets { background: color-mix(in srgb, var(--panel-2) 88%, transparent); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); border: 1px solid var(--border-strong); border-radius: calc(12px * var(--r-scale, 1)); box-shadow: var(--shadow-2, 0 12px 40px rgb(0 0 0 / .45)); max-width: calc(100vw - 16px); overflow-wrap: anywhere; }
 .kmenu.model-pop { transform-origin: bottom center; }
 .kmenu.bar-pop { transform-origin: top center; }
-.kmenu .kmenu-item, .kmenu a.kmenu-item, .kmenu button.kmenu-item { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 32px; height: auto; padding: 5px 10px 5px 6px; margin: 0; border: 0; background: transparent; box-shadow: none; border-radius: calc(7px * var(--r-scale, 1)); color: var(--text); font: inherit; font-size: var(--fs-3); line-height: 1.3; text-align: start; text-decoration: none; cursor: default; flex: none; }
+.kmenu .kmenu-item, .kmenu a.kmenu-item, .kmenu button.kmenu-item { position: relative; display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 32px; height: auto; padding: 5px 10px 5px 6px; margin: 0; border: 0; background: transparent; box-shadow: none; border-radius: calc(7px * var(--r-scale, 1)); color: var(--text); font: inherit; font-size: var(--fs-3); line-height: 1.3; text-align: start; text-decoration: none; cursor: default; flex: none; }
 .kmenu .kmenu-item:hover, .kmenu .kmenu-item:focus-visible, .kmenu .kmenu-item.slide-hot { background: var(--accent); color: var(--accent-ink, #fff); outline: none; transform: none; }
 .kmenu .kmenu-item[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 .kmenu .kmenu-item:disabled { opacity: .45; }
@@ -2232,6 +2283,9 @@ main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 }
 .pane-btn { display: inline-flex; align-items: center; gap: 6px; padding-inline: 10px; }
 .pane-btn svg { flex: none; }
+/* The running task's pill (wide screens); a phone keeps the icon and count. */
+.step-run { display: none; }
+@media (min-width: 761px) { .step-run { display: inline-block; max-width: 32ch; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .pane-btn:has(.step-run) > :is(svg, .pane-btn-count) { display: none; } }
 .checkback-chip { display: inline-flex; align-items: center; gap: var(--sp-1); padding: var(--sp-1) 10px; border-radius: 999px; background: var(--surface-2, rgba(127,127,127,.14)); font-size: var(--fs-2); white-space: nowrap; }
 .bgcmd-chip { display: inline-flex; align-items: center; gap: var(--sp-1); padding: var(--sp-1) 10px; border-radius: 999px; background: var(--surface-2, rgba(127,127,127,.14)); font-size: var(--fs-2); white-space: nowrap; max-width: 100%; }
 /* "Update" in the top bar when a newer version is out. */
@@ -4012,9 +4066,10 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .tinbox-ask p { margin: var(--sp-1) 0; }
 .tinbox-goal { white-space: pre-wrap; overflow-wrap: anywhere; margin: 2px 0; }
 .tinbox-table { padding: 0; overflow: hidden; }
-.tinbox-row { display: grid; grid-template-columns: 96px minmax(200px, 2fr) 124px 124px minmax(0, 1fr) minmax(0, 210px); gap: var(--sp-3); align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.tinbox-row { display: grid; gap: var(--sp-3); align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); }
 .tinbox-row:last-child { border-bottom: none; }
-.tinbox-th { background: var(--panel-2); }
+.tinbox-state, .tinbox-fold { display: none; }
+.tinbox-find { display: contents; }
 .tinbox-empty { padding: 14px; margin: 0; }
 .tinbox-id { overflow: hidden; text-overflow: ellipsis; font-family: ui-monospace, monospace; font-size: var(--fs-1); }
 .tinbox-title { min-width: 0; }
@@ -4160,7 +4215,6 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 @media (max-width: 760px) {
   .tinbox .hide-phone { display: none; }
   .tinbox .tinbox-head h1, .tinbox-task h1 { flex-basis: 100%; font-size: var(--fs-6); }
-  .tinbox-th { display: none; }
   .tinbox-row { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title title" "ex st" "branch branch" "act act"; gap: 6px var(--sp-2); padding: var(--sp-3); }
   .tinbox-row .tinbox-id { display: none; }
   .tinbox-row .tinbox-title { grid-area: title; }
@@ -4170,6 +4224,36 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
   .tinbox-row .tinbox-actions { grid-area: act; justify-content: flex-start; }
   .tinbox-cols { grid-template-columns: minmax(0, 1fr); }
   .tinbox-legend { display: grid; gap: 6px; }
+}
+/* Wide screens (boards DesktopRedesignTasks*): the phone redesign's cards with a status stripe, a tab bar, folded
+   filters. Flex rows, so they also wrap in a narrow panel inside the chat. 760px and below is unchanged. */
+@media (min-width: 761px) {
+  .tinbox .tinbox-head h1.grow { flex: 0 1 auto; }
+  .tinbox-state { display: inline-block; margin-inline-end: auto; }
+  .tinbox-views { gap: 3px; padding: 3px; border-radius: 12px; background: var(--panel-2); }
+  .tinbox .tinbox-views .tinbox-tab { flex: 1 1 auto; justify-content: center; min-height: 36px; border-color: transparent; background: transparent; }
+  .tinbox .tinbox-views .tinbox-tab.on { background: var(--panel); border-color: var(--border); }
+  .tinbox-fold { display: inline-block; min-height: 44px; flex: none; }
+  .tinbox-find.folded .tinbox-cats, .tinbox-find.folded .tinbox-filters > :not(:first-child) { display: none; }
+  .tinbox-meter.providers { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--sp-2); }
+  .tinbox-meter.providers > .tinbox-chip { white-space: normal; border-radius: 14px; padding: 8px 14px 12px; background: linear-gradient(var(--accent) 0 0) left 14px bottom 5px / calc(var(--p) * 0.85) 4px no-repeat, var(--panel); }
+  .tinbox-meter.providers > .muted { grid-column: 1 / -1; }
+  .tinbox-dispatch, .tinbox-paused { background-color: var(--panel); }
+  .tinbox .tinbox-approve, .tinbox .tinbox-quota { border-inline-start: 4px solid var(--warn); }
+  .tinbox-ask, .tinbox-add { border-inline-start: 4px solid var(--accent); }
+  .tinbox .tinbox-table { padding: 0; border: 0; background: transparent; overflow: visible; }
+  .tinbox .tinbox-table .tinbox-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px var(--sp-3); margin-bottom: var(--sp-2); padding: 12px 16px; background: var(--panel); border: 1px solid var(--border); border-inline-start: 4px solid var(--stripe, var(--border-strong)); border-radius: calc(14px * var(--r-scale, 1)); }
+  .tinbox-table .tinbox-id { padding-top: 3px; }
+  .tinbox-table .tinbox-title { flex: 1 1 320px; }
+  .tinbox-table .tinbox-actions { max-width: 48%; min-width: min(220px, 100%); }
+  .tinbox-table .tinbox-row::after { content: ""; flex-basis: 100%; order: 1; }
+  .tinbox-table .tinbox-row > span:nth-child(3), .tinbox-table .tinbox-branch { order: 2; }
+  .tinbox-table .tinbox-branch { min-width: 0; max-width: 100%; align-self: center; }
+  .tinbox-empty { border: 1px dashed var(--border-strong); border-radius: calc(14px * var(--r-scale, 1)); }
+  .tinbox-task-head > h1 { order: -3; }
+  .tinbox-task-head > .tinbox-st { order: -2; }
+  .tinbox-task-head::after { content: ""; flex-basis: 100%; order: -1; }
+  .tinbox-cols { align-items: start; }
 }
 .hask-agy { background: var(--accent-soft); border: 1px solid rgb(152 163 255 / 0.4); }
 .hask-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 7.5em; overflow: auto; }
@@ -4326,6 +4410,8 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .cache-chip-text { font-variant-numeric: tabular-nums; }
 /* The status line under a busy answer (chat/TurnStatusLine.tsx). */
 .turn-status { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-height: 24px; }
+/* The state's class name is also the approval card's: keep the line a line, not a dark box. */
+.turn-status.approval { flex-direction: row; background: none; }
 .turn-badge { padding: 1px var(--sp-2); border-radius: 999px; background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); font-weight: 600; }
 .inbox-approval.asked { outline: 2px solid var(--warn); }
 .turn-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: turn-pulse 1.2s ease-in-out infinite; flex: none; }
@@ -5181,6 +5267,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 /* "New work waits" arrives after the first paint: on the start screen it takes no height, so the greeting and the
    message box do not jump (layout shift 0.07 on a busy computer). The screen's top margin is where it shows. */
 .guard-slot:has(+ .home) { height: 0; position: relative; z-index: 1; }
+.guard-slot:has(+ .home-wide) { height: auto; }
 
 /* Faster capture (experimental): the measurement table fits 390 px (fixed columns, text wraps inside its cell) */
 .native-capture { min-width: 0; }
@@ -5223,3 +5310,94 @@ details.tinbox-timeleft > summary { cursor: pointer; display: block; }
 .tinbox-eta-deadline label { display: flex; flex-direction: column; gap: 4px; }
 .tinbox-eta-deadline .warn { color: var(--warn); }
 .tinbox-eta-set { border: 1px solid var(--border-strong); border-radius: 12px; padding: 6px 10px; }
+
+/* The phone redesign's look on wide screens: softer card corners and filled pills (shapes only; nothing moves).
+   The fill is for dark looks only: on a light one the good and warn text loses contrast on it.
+   Cards and rows for new screens: ui/Look.tsx. */
+@media (min-width: 761px) {
+  .card { border-radius: calc(14px * var(--r-scale, 1)); }
+  :root:not([data-light="1"]) .pill:not(.claimed, .blocked) { background: var(--raised); border-color: transparent; }
+  /* The chat and the home box (board DesktopRedesignChat): bubbles, striped approval cards, the message box as a card. */
+  .messages > .msg:not(.user, .editing) { align-self: flex-start; max-width: 92%; background: var(--panel-2); padding: var(--sp-3) var(--sp-4); border-radius: calc(14px * var(--r-scale, 1)); }
+  .messages > .msg:has(pre, table, iframe, svg.mermaid, .mermaid) { align-self: stretch; }
+  .messages > .msg.user { background: var(--accent-soft); border-radius: calc(14px * var(--r-scale, 1)); }
+  .messages .muted.empty { background: var(--panel); border: 1px solid var(--border); border-radius: calc(14px * var(--r-scale, 1)); padding: 28px var(--sp-4); }
+  .messages .tool, .steps { border-radius: calc(14px * var(--r-scale, 1)); }
+  .steps .tool { border-radius: 0; }
+  .card.approval { border-inline-start: 4px solid var(--warn); border-radius: calc(14px * var(--r-scale, 1)); }
+  .approval-done { align-self: stretch; margin: 0; padding: 10px var(--sp-4); background: var(--panel); border: 1px solid var(--border); border-inline-start: 4px solid var(--good); border-radius: calc(14px * var(--r-scale, 1)); }
+  .approval-done[data-no] { border-inline-start-color: var(--bad); }
+  .composer .box textarea, .home-composer .box textarea { border: 1px solid var(--border-strong); background: var(--bg); border-radius: calc(12px * var(--r-scale, 1)); padding: 10px 14px; }
+  .composer .box textarea:focus-visible, .home-composer .box textarea:focus-visible { border-color: var(--accent); }
+  .box-bar { flex-wrap: wrap; gap: var(--sp-2); }
+  .box-bar > .chip, .box-bar > * > .chip, .box-bar > .model-chip, .box-bar > * > .model-chip, .box-bar > .model-menu > button, .box-more-items > .chip, .box-more-items > * > button { height: 40px; min-width: 40px; border-radius: calc(10px * var(--r-scale, 1)); }
+  .box-bar .send { height: 44px; width: 64px; border-radius: calc(10px * var(--r-scale, 1)); }
+  /* The chat's box: "+", "⋯", send. The rest is in the "⋯" panel; its dot says web search is on or Compact is offered. */
+  .composer .box-bar { position: relative; }
+  .composer:has(.box-more.open) { z-index: 40; }
+  .composer .box-more { display: block; }
+  .composer .box-bar > * > .chip:is(.box-more-btn, [aria-haspopup]) { width: 44px; height: 44px; justify-content: center; }
+  .composer .box-bar .box-more-btn { display: inline-flex; align-items: center; position: relative; }
+  .composer .box-more:has(.web-chip.on, .ctx-compact) > .box-more-btn::after { content: ""; position: absolute; top: 6px; inset-inline-end: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .composer .box-more-items { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); position: absolute; bottom: calc(100% + var(--sp-2)); inset-inline-start: 0; z-index: 20; width: min(260px, 100%); padding: 6px; background: var(--panel-2); border: 1px solid var(--border-strong); border-radius: calc(12px * var(--r-scale, 1)); box-shadow: var(--shadow-1); visibility: hidden; }
+  .composer .box-more.open > .box-more-items, .composer .box-more-items :is(.mic.recording, .mic.working, .mic-detected, .dialog-backdrop) { visibility: visible; }
+  .composer .box-more-items > button, .composer .box-more-items > * > button { width: 100%; justify-content: flex-start; gap: var(--sp-2); font-size: var(--fs-2); }
+  .composer .box-more-items :is(.mic, .voice-chip)::after { content: attr(aria-label); }
+  .conv-tools > button, .conv-tools > * > button { border-radius: var(--r-pill); }
+}
+
+/* ---------- The redesign on wide screens: side menu and ☰ (boards DesktopRedesignNav / More). Narrow ones are unchanged. ---------- */
+.side-state { display: none; }
+@media (min-width: 761px) {
+  .app:not(.sidebar-hidden) .appbar-start { flex-basis: max(264px, var(--side-w, 264px)); background: var(--panel); border-inline-end: 1px solid var(--border); }
+  .sidebar { background: var(--panel); padding: var(--sp-3) 10px; gap: var(--sp-1); }
+  .sidebar .sidebar-actions { gap: var(--sp-1); padding: 0; }
+  .sidebar .nav-link { display: flex; align-items: center; gap: 10px; flex: none; min-height: 32px; padding: var(--sp-1) 10px; border-radius: calc(9px * var(--r-scale, 1)); }
+  .sidebar .nav-link[aria-current="page"] { background: var(--accent-soft); padding-inline-start: 10px; }
+  .sidebar .nav-link[aria-current="page"]::before, .sidebar .nav-link[aria-current="page"]::after { content: none; }
+  .sidebar .nav-link .nav-ico, .sidebar .nav-link .plus { margin: 0; flex: none; }
+  .sidebar .nav-link.new-chat { order: -1; justify-content: center; min-height: 44px; margin-bottom: var(--sp-1); border-radius: calc(10px * var(--r-scale, 1)); background: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  .sidebar .nav-link.new-chat .plus { background: transparent; color: inherit; width: auto; }
+  .sidebar .nav-link.new-chat .glyph { color: inherit; }
+  .sidebar .nav-pins { flex: none; margin: 0; padding: var(--sp-1); border: 0; border-inline-start: 4px solid var(--accent); border-radius: calc(14px * var(--r-scale, 1)); background: var(--raised); }
+  .sidebar .nav-pin.cat-coded { border-inline-start: 0; }
+  .sidebar .conv-search { position: relative; padding: 6px 0; }
+  .sidebar .conv-search::before { content: "⌕"; position: absolute; top: 14px; inset-inline-start: 10px; color: var(--muted); pointer-events: none; }
+  .sidebar .conv-search input { height: 36px; padding-inline-start: 30px; background: var(--bg); border: 1px solid var(--border-strong); }
+  .sidebar .section-head { padding: var(--sp-2) 10px 2px; font-size: 12px; font-weight: 500; }
+  .sidebar .sidebar-foot { gap: var(--sp-2); padding: var(--sp-2) 0 0; border-top: 1px solid var(--border); }
+  .sidebar .foot-row .account-btn { width: auto; padding: 0; }
+  .sidebar .foot-row .account-circle { width: 34px; height: 34px; }
+  .sidebar .foot-row .account-text { display: none; }
+  .sidebar .foot-btn { width: auto; min-width: 40px; border: 1px solid var(--border-strong); border-radius: calc(9px * var(--r-scale, 1)); background: var(--raised); color: var(--text); }
+  .sidebar .foot-btn.on { border-color: var(--accent); background: var(--accent-soft); }
+  .sidebar .sidebar-foot .brand.small-brand { margin: 0; padding: var(--sp-2) 10px; border: 1px solid var(--border); border-inline-start: 4px solid var(--good); border-radius: calc(14px * var(--r-scale, 1)); background: var(--raised); color: var(--text); }
+  .sidebar .small-brand.off { border-inline-start-color: var(--bad); }
+  .sidebar .small-brand svg { display: none; }
+  .sidebar .side-state { display: inline; }
+  .sidebar-grip::after { content: ""; position: absolute; top: 45%; inset-inline: 0.5px; height: 64px; border-radius: 3px; background: var(--border-strong); }
+  /* Edit mode takes the list's place: the rows, what can be added, the hint, and Done at the bottom. */
+  .sidebar .sidebar-scroll > .side-edit ~ * { display: none; }
+  .sidebar .side-edit { display: flex; flex-direction: column; padding: 0; }
+  .sidebar .side-edit > .section-head { order: 3; position: sticky; bottom: 0; padding: var(--sp-2) 0 0; background: var(--panel); }
+  .sidebar .side-edit > .section-head > span { display: none; }
+  .sidebar .side-edit > .section-head > button { flex: 1; height: 44px; font-size: var(--fs-3); border-radius: calc(10px * var(--r-scale, 1)); }
+  .sidebar .side-edit > .section-head > button::before { content: "✓ "; }
+  .sidebar .side-edit > .side-edit-reset { order: 1; }
+  .sidebar .side-edit > .section-head + .side-edit-hint { order: 2; padding: var(--sp-2) 10px; }
+  .sidebar .side-edit-list { grid-template-columns: minmax(0, 1fr); padding: 0; gap: var(--sp-1); }
+  .sidebar .side-edit-row { min-width: 0; min-height: 38px; gap: 2px; background: var(--raised); }
+  .sidebar .side-edit-row .icon-btn { flex: none; min-width: 26px; padding: 0 2px; }
+  .sidebar .side-edit-add { flex-direction: column; flex-wrap: nowrap; gap: 0; padding: var(--sp-1) 0 0; }
+  .sidebar .side-edit-add .pill-btn { flex: none; min-height: 32px; border: 0; background: transparent; text-align: start; }
+}
+/* ☰ in three columns of cards (set only on a wide screen, MoreMenu.tsx). */
+.appbar .bar-pop.more-pop { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); align-items: start; width: min(860px, calc(100vw - 16px)); padding: 14px; background: var(--bg); border-radius: calc(14px * var(--r-scale, 1)); }
+.more-col { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.more-pop .hm-h { margin: 0 var(--sp-1) 6px; }
+.more-pop .hm-card { margin: 0; }
+.more-pop .more-computer { gap: var(--sp-1); margin-bottom: var(--sp-2); }
+.more-pop .more-list { gap: 0; padding: var(--sp-1) var(--sp-2); }
+.more-pop .kmenu-item { min-height: 38px; }
+.more-pop .kmenu-item + .kmenu-item { border-top: 1px solid var(--border); border-start-start-radius: 0; border-start-end-radius: 0; }
+.more-pop .kmenu-item.cat-coded { border-inline-start: 0; }

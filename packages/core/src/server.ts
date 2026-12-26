@@ -13,6 +13,7 @@ import { LeadInbox } from "./lead-inbox.js";
 import { ToolExposure, hideLocalDetails } from "./tool-exposure.js";
 import { exposureDirectory } from "./mcp-exposure-tools.js";
 import { connectorToolsTools } from "./connector-tools-tool.js";
+import { usageStop } from "./usage-stop.js";
 import { ClaudeUsageWatch } from "./claude-usage.js";
 import { claudeUsageRoutes } from "./routes/claude-usage.js";
 import { companionRoutes, readCompanionStatus, runCompanionCommand } from "./routes/companion.js";
@@ -26,12 +27,14 @@ import { inboxEta } from "./hub-connector.js";
 import type { SessionsUsage } from "./claude-sessions-usage.js";
 import { kesherdDownloader } from "./kesherd-download.js";
 import { KesherdDownloads } from "./kesherd-downloads.js";
-import { engineRunInKesherd, godotEditorsInKesherd, godotExecInKesherd, unrealEnginesInKesherd } from "./kesherd-engines.js";
+import { engineRunInKesherd, godotEditorsInKesherd, godotExecInKesherd, unityEditorsInKesherd, unrealEnginesInKesherd } from "./kesherd-engines.js";
+import { setUnityFinder } from "./unity-hub.js";
 import { setEngineFinder } from "./unreal-install.js";
 import { execGodot } from "./godot-fast.js";
 import { KesherdVoice } from "./kesherd-voice.js";
 import { askClosedChat } from "./kesherd-closed-chat.js";
-import { askKesherdFor } from "./kesherd-port.js";
+import { askKesherdFor, kesherdStoreSource } from "./kesherd-port.js";
+import { kesherdChats } from "./kesherd-chats.js";
 import { kesherdTarget } from "./kesherd-probe.js";
 import { readSessionsUsageFast } from "./kesherd-sessions.js";
 import Fastify from "fastify";
@@ -45,7 +48,7 @@ import { clearCodeIntelCache } from "@kesher/agent";
 import { lastValue } from "./last-value.js";
 import { ensureMemoryWatchdog, registerCache } from "./memory-watchdog.js";
 import { BUILT_IN_FACTORIES, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
-import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, inAutonomousWindow, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL, taskSensitivity } from "@kesher/shared";
+import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, heldByHours, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL, taskSensitivity } from "@kesher/shared";
 import type { HelperRunInfo, WaitItem } from "@kesher/shared";
 import { privacyContext } from "./privacy-guard.js";
 import { saveConfig } from "./config.js";
@@ -80,6 +83,7 @@ import { VoiceCloner } from "./voice-clone.js";
 import { voiceCloneRoutes } from "./routes/voice-clone.js";
 import { PartSegmenter } from "./part-seg.js";
 import { partSegRoutes } from "./routes/part-seg.js";
+import { partSegInKesherd } from "./kesherd-part-seg.js";
 import { BgRemover } from "./bg-remove.js";
 import { bgRemoveRoutes } from "./routes/bg-remove.js";
 import { localCall } from "./local-call.js";
@@ -340,7 +344,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
 
   const autodetected = await addProviders(registry, config, options.autodetect ?? features.autodetectLocalServers);
 
-  const library = new Library(paths.library, () => config.syncFolder);
+  const library = new Library(paths.library, () => config.syncFolder, kesherdChats(paths.root, kesherdStoreSource({ config, paths, ...(options.kesherd ? { kesherd: options.kesherd } : {}) })));
   try {
     const pulled = await library.importFromSync();
     if (pulled) console.log(`[library] imported ${pulled} file(s) from the sync folder`);
@@ -519,7 +523,11 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
     busy: () => chatsBusy(),
     // No model at start (Roee 18.12): catching up would embed new passages and load the embedding model.
-  }, { reindexOnLoad: "first-search" });
+  }, {
+    reindexOnLoad: "first-search",
+    // Called only at a search, long after `services` exists.
+    kesherd: () => ({ enabled: config.kesherd.enabled === true, target: kesherdTarget(config.kesherd, process.env), ...(services.kesherd ? { link: services.kesherd } : {}) }),
+  });
   void knowledge.load();
   // The library store: documentation downloaded once, searched offline as knowledge bases. Unreal's API comes
   // from the installed engine's own headers (the UObject classes and Core), with no download.
@@ -942,6 +950,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   memory.useKesherd(kesherdStore);
   personas.useKesherd(kesherdStore);
   study.kesherd = kesherdStore;
+  unityCli.kesherd = () => (config.kesherd.enabled === true ? kesherdStore() : undefined);
   canvases.useKesherd(kesherdStore);
   chatTimers.useKesherd(kesherdStore);
   coach.useKesherd(kesherdStore);
@@ -1484,7 +1493,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const quickAsk = new QuickAsk({
     localAllowed: async (id) => {
       const game = (services.gameSignal?.blocksLocal() ?? false) || ((await services.gameSignal?.playing())?.length ?? 0) > 0;
-      const inWindow = inAutonomousWindow(new Date(), config.taskInbox.autonomousHours);
+      const inWindow = !heldByHours("local", new Date(), config.taskInbox.autonomousHours);
       const q = id ? quickParse(id) : undefined;
       if (q) return quickLocalAllowed({ game, inWindow, bytes: quickSizes.get(q.path), daytime: config.quickAsk.daytime, largeNow: (config.quickAsk.largeUntil ?? 0) > Date.now() });
       return !game && inWindow;
@@ -1510,7 +1519,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // prefer "phone" (r-20261220-19): the CPU model, the GPU model only when already loaded, else a provider.
     phone: async () => {
       const game = (services.gameSignal?.blocksLocal() ?? false) || ((await services.gameSignal?.playing())?.length ?? 0) > 0;
-      const inWindow = inAutonomousWindow(new Date(), config.taskInbox.autonomousHours);
+      const inWindow = !heldByHours("local", new Date(), config.taskInbox.autonomousHours);
       const cpuLoaded = quickEngines.loaded("cpu");
       const gpuLoaded = quickEngines.loaded("gpu");
       const want = config.quickAsk.localModel ? await findGguf(config.quickAsk.localModel) : undefined;
@@ -1798,6 +1807,15 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // kesher_ask: one quick answer from a chat model (no task, branch or file).
     ask: (q) => quickAsk.ask(q),
     quickLarge,
+    usageStop: usageStop({
+      current: () => config.taskInbox?.claude,
+      save: async (claude) => {
+        const r = await localCall<{ error?: string }>(config.port, "PUT", "/api/task-inbox/settings", { claude });
+        if (r.status >= 400) throw new Error(r.json.error ?? `error ${r.status}`);
+      },
+      cards: () => services.toolExposure,
+      notify: (text) => void services.notifier.send({ phone: true, title: "מחבר Claude", body: text, path: "#/settings/connector" }).catch(() => undefined),
+    }),
     updates: connectorUpdates(<T,>(method: "GET" | "POST", path: string, body?: unknown) => localCall<T>(config.port, method, path, body)),
     // The connector's approval cards also need "let the connected app answer approval cards" (Settings › MCP server).
     allowApprovals: () => config.mcpServer.allowApprovals === true,
@@ -2001,6 +2019,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
     modelsDir: () => paths.models,
   });
+  chatTrainer.kesherd = new KesherdVoice(() => ({ config, paths, kesherd: services.kesherd }));
   // The generic runner: what each kind needs, and results plugged into their category. The chat trainer is one of its
   // trainers (once set up). The real trainers for embeddings
   // and music need a GPU run to check and are not given yet, so those kinds say "no trainer" until they are.
@@ -2025,7 +2044,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   };
   await voiceCloneRoutes(app, voiceCloner, services.assets);
   // Splitting a 3D model into parts by meaning: P3-SAM in its own Python (part-seg.ts), set up when she asks for it.
-  await partSegRoutes(app, new PartSegmenter(join(paths.engines, "p3sam"), uvPath, freeGpu));
+  await partSegRoutes(app, new PartSegmenter(join(paths.engines, "p3sam"), uvPath, freeGpu, partSegInKesherd(services)));
   // Removing a picture's background (the image editor): rembg + BiRefNet in its own Python (bg-remove.ts).
   const bgRemover = new BgRemover(join(paths.engines, "rembg"), uvPath, freeGpu);
   await bgRemoveRoutes(app, bgRemover);
@@ -2082,6 +2101,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   unrealBridge.engineRun = (project, mode) => engineRunInKesherd(services, { kind: "unreal-headless", project, mode }, 900_000);
   setEngineFinder(() => unrealEnginesInKesherd(services));
   app.addHook("onClose", async () => setEngineFinder(undefined));
+  setUnityFinder(() => unityEditorsInKesherd(services));
+  app.addHook("onClose", async () => setUnityFinder(undefined));
   app.addHook("onClose", async () => stopKesherdRoots());
   app.addHook("onClose", async () => services.cpuModels?.stop());
   app.addHook("onClose", async () => dispatchEngine.stop());

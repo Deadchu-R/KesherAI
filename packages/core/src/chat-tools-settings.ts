@@ -51,6 +51,17 @@ const dailyCap = (about: string, max: number): Settable => ({
 
 /** The settings the chat may change, by key. */
 export const SETTABLE: Record<string, Settable> = {
+  // Settings › Model team (PUT /api/model-team); choosing model files stays there.
+  "shortAnswers": bool("Keep answers short like Claude, on local models (default on). תשובות קצרות."),
+  "shortAnswerLines": int("The most lines of a short answer (default 25). אורך תשובה בשורות.", 10, 100),
+  "smallTurns": bool("Simple messages go to a smaller model beside the main one (default on). מודל קטן להודעות פשוטות."),
+  "toolCap": int("The most tools offered to the model in one turn. כמה כלים מוצעים למודל.", 8, 80),
+  "stopOnLowMemory": bool("Stop a run when this computer's memory is nearly full (default on). לעצור כשהזיכרון נגמר."),
+  "chat.runGuardAdvise": bool("The run guard advises a chat that repeats itself (default on). עצה לצ'אט שנתקע בלולאה."),
+  "chat.outputFilter": {
+    about: "The noise filter for command output in chats: off, light (default), normal or strict. סינון פלט של פקודות.",
+    check: (v) => (v === "off" || v === "light" || v === "normal" || v === "strict" ? { value: v } : { error: "Choose off, light, normal or strict. בחרו off, light, normal או strict." }),
+  },
   "kesherd.enabled": bool("kesherd (the Rust service beside the app): the desktop app starts it when its program is installed, and the health page shows its version."),
   "computer.visionGpu": int("The graphics card (number from 0) the screen-reading (vision) model keeps to on a PC with two cards; -1: the usual choice. Applies from its next picture. כרטיס המסך של מודל הראייה.", -1, 15),
   "engines.noDayLoads": bool("No local model loads on its own between 08:00 and 23:00 unless you acted (off: allowed by day too)."),
@@ -68,7 +79,6 @@ export const SETTABLE: Record<string, Settable> = {
   "taskInbox.batchApi": bool("Batch API: at night, research tasks without sensitive content go to the Anthropic or Gemini batch endpoint (about half price, answers within a day; needs a paid API key in that connection). Off by default. מחקר לילי דרך Batch API בחצי מחיר."),
   "taskInbox.leadAutoResume": bool("Start the lead session again, as a Claude Code run on this PC (uses the Claude plan), when it does not come back after KesherAI restarts."),
   "taskInbox.nightSelfCheck": bool("The night self-check: every 20 minutes between 23:00 and 08:00, without a model, starts waiting tasks on an idle Claude Code, moves stuck tasks and re-runs one that failed on a test approval (on unless false)."),
-  "taskInbox.worktreeCleanup": bool("Clean up merged, empty and duplicate task worktrees and branches by itself while the PC is idle (default on; never unmerged work, never a running task)."),
   "taskInbox.hangMinutes": {
     about: "Stop a running task with no new step for this many minutes as hung and free its executor (10-240, default 45; 0 = off). עצירת משימה תקועה.",
     check: (v) => {
@@ -179,6 +189,7 @@ export async function applySetting(config: KesherConfig, key: string, value: unk
     const group = key.split(".")[1]!;
     if (inbox) target = (inbox[group] ??= {}) as Record<string, unknown>;
   }
+  if (!target && key.startsWith("chat.")) target = (config.chat = {}) as Record<string, unknown>;
   if (!target) return "Not changed: that part of the settings is missing.";
   const before = target[name];
   target[name] = r.value;

@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { WINDOW_NOTE } from "@kesher/shared";
 import { TaskInbox, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
-import { waitFor } from "./test-util.js";
+import { waitFor, rmRetry } from "./test-util.js";
 
 /**
  * The autonomous work hours (Roee, 11.12): tasks may run at any hour; only the local model (this PC's own compute)
@@ -58,7 +58,7 @@ async function setup(tasks: Record<string, string>) {
   mkdirSync(join(claude, "tasks"), { recursive: true });
   for (const [id, text] of Object.entries(tasks)) writeFileSync(join(claude, "tasks", `${id}.md`), text);
   await sh(claude, "add", "-A");
-  await sh(claude, "commit", "-q", "-m", "tasks");
+  await sh(claude, "commit", "-q", "--allow-empty", "-m", "tasks");
   await sh(claude, "push", "-q", "origin", "kesher-inbox");
   return { root, repo };
 }
@@ -90,7 +90,7 @@ const NOON = (() => {
 const HOURS = { autonomousHours: { enabled: true, from: "23:00", to: "08:00" } };
 const EXECUTORS = { opencode: { enabled: true, useFree: false, useRelay: false, dailyCap: 60 }, ghostcli: { enabled: true, takeHeavy: false, goodHoursOnly: false, dailyCap: 30, models: [] } };
 
-function inboxFor(repo: string, root: string, coder: TaskInboxDeps["coder"]) {
+function inboxFor(repo: string, root: string, coder: TaskInboxDeps["coder"], extra: Partial<TaskInboxDeps> = {}) {
   return new TaskInbox({
     settings: () => ({ enabled: true, repo, branch: "kesher-inbox", dailyCap: 10, ...HOURS, ...EXECUTORS }),
     file: join(root, "inbox.json"),
@@ -101,11 +101,20 @@ function inboxFor(repo: string, root: string, coder: TaskInboxDeps["coder"]) {
     busy: async () => ({ free: true, reasons: [] }),
     ...(coder ? { coder } : {}),
     now: () => NOON,
+    ...extra,
   });
 }
 
-/** The inbox's private parts these tests reach into (the local line and the window's close step). */
-type Inner = { lines: { add(ex: "local" | "antigravity", id: string): number }; closeWindow(): Promise<void> };
+/** The inbox's private parts these tests reach into (the local line, the window's close step and the research loop). */
+type Inner = {
+  lines: { add(ex: "local" | "antigravity", id: string): number; ids(ex: "local"): string[] };
+  closeWindow(): Promise<void>;
+  feedFromResearch(): Promise<void>;
+  saved: { research?: { seen: object; made: string[]; backlog: object[] } };
+};
+
+/** A research backlog with one small task for the local model. */
+const backlog = () => ({ seen: {}, made: [], backlog: [{ key: "docs/research/BACKLOG.md#T-1", source: "docs/research/BACKLOG.md", title: "Tidy a note", body: "Tidy one note in docs.", who: "local", size: "S", status: "new" }] });
 
 test("night window: closed, a queued OpenCode Go or GhostCLI task still starts and finishes", async () => {
   for (const [id, executor, pump] of [["c-20261211-01", "opencode", "pumpOpencode"], ["c-20261211-02", "ghostcli", "pumpGhostcli"]] as const) {
@@ -122,7 +131,7 @@ test("night window: closed, a queued OpenCode Go or GhostCLI task still starts a
       assert.notEqual(t.note, WINDOW_NOTE);
       assert.equal(runs.length, 1, executor);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      await rmRetry(root);
     }
   }
 });
@@ -141,7 +150,7 @@ test("night window: closed, a queued local-model task waits in its line with the
     assert.equal(t.note, WINDOW_NOTE);
     assert.notEqual(t.boardState, "open", "not handed to self-work");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -166,7 +175,7 @@ test("night window: closing leaves a task written for the local model alone when
     await inbox.idle();
   } finally {
     release?.();
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -189,6 +198,39 @@ test("night window: closing leaves a running cloud task alone; it finishes", asy
     await inbox.idle();
   } finally {
     release?.();
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
+  }
+});
+
+test("research loop: a local model that is off gets nothing, and the item stays in the backlog", async () => {
+  const { root, repo } = await setup({});
+  const inbox = inboxFor(repo, root, undefined, { selfWorkDown: () => true });
+  try {
+    await inbox.sync();
+    const inner = inbox as unknown as Inner;
+    inner.saved.research = backlog();
+    await inner.feedFromResearch();
+    assert.equal((await inbox.list()).length, 0);
+    assert.deepEqual(inner.lines.ids("local"), []);
+    assert.equal(inner.saved.research.backlog.length, 1);
+  } finally {
+    await rmRetry(root);
+  }
+});
+
+test("research loop: closed, it still runs; the local task it adds only waits for self-work", async () => {
+  const { root, repo } = await setup({});
+  const inbox = inboxFor(repo, root, undefined);
+  try {
+    await inbox.sync();
+    const inner = inbox as unknown as Inner;
+    inner.saved.research = backlog();
+    await inner.feedFromResearch();
+    const [t] = await inbox.list();
+    assert.ok(t);
+    assert.deepEqual([t.runBy, t.status, t.startedAt], ["local", "queued", undefined]);
+    assert.equal(await inbox.busyNow(), true, "closed: self-work is not restarted for it");
+  } finally {
+    await rmRetry(root);
   }
 });

@@ -19,7 +19,7 @@ pub(super) static ROUTES: &[Route] = &[
 ];
 
 /// The stores: name, path in the data folder, and whether only its user may read it. Nothing else can be reached.
-const FILES: [(&str, &str, bool); 14] = [
+const FILES: [(&str, &str, bool); 15] = [
     ("memory", "memory.json", false),
     ("personas", "personas.json", false),
     ("timers", "timers.json", false),
@@ -34,6 +34,7 @@ const FILES: [(&str, &str, bool); 14] = [
     ("study-recordings", "study/_recordings.json", false),
     ("study-removed", "study/_removed.json", false),
     ("study-plans", "study/plans.json", false),
+    ("stremio", "stremio/stremio.json", true),
 ];
 
 fn store(request: &Request<'_>, host: &dyn Host) -> Option<(PathBuf, bool)> {

@@ -125,6 +125,9 @@ impl ChatRecord {
 
 /// The saved chats.
 pub trait ChatStore {
+    /// Every chat without its `messages` and `events`, newest first. `project` filters: `Some(None)` keeps the chats
+    /// whose `projectId` is `null`, `Some(Some(id))` that project's.
+    fn summaries(&self, project: Option<Option<&str>>) -> Result<Vec<Value>, String>;
     /// Every chat, newest first.
     fn list(&self) -> Result<Vec<ChatRecord>, String>;
     /// One chat.
@@ -133,6 +136,31 @@ pub trait ChatStore {
     fn save(&mut self, chat: ChatRecord) -> Result<(), String>;
     /// Deletes a chat; whether it was there.
     fn delete(&mut self, id: &str) -> Result<bool, String>;
+}
+
+/// The writes [`crate::store::owner::ChatOwner`] makes: one chat's file, already encoded.
+pub trait ChatFiles {
+    /// Puts the file in place whole: a failure leaves the old one.
+    fn write(&self, id: &str, bytes: &[u8]) -> Result<(), String>;
+    /// Removes it; whether it was there.
+    fn remove(&self, id: &str) -> Result<bool, String>;
+}
+
+/// Chat files in memory; `.1` makes every write fail.
+#[derive(Debug, Default)]
+pub struct FakeChatFiles(pub std::sync::Mutex<BTreeMap<String, Vec<u8>>>, pub std::sync::atomic::AtomicBool);
+
+impl ChatFiles for FakeChatFiles {
+    fn write(&self, id: &str, bytes: &[u8]) -> Result<(), String> {
+        if self.1.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err("the disk is full".to_string());
+        }
+        self.0.lock().map_err(|_| "poisoned")?.insert(id.to_string(), bytes.to_vec());
+        Ok(())
+    }
+    fn remove(&self, id: &str) -> Result<bool, String> {
+        Ok(self.0.lock().map_err(|_| "poisoned")?.remove(id).is_some())
+    }
 }
 
 /// A history in memory. Its snippet is the start of the text: the passage around searched words is the real store's.
@@ -203,6 +231,21 @@ impl HistoryStore for FakeHistoryStore {
 pub struct FakeChatStore(pub BTreeMap<String, ChatRecord>);
 
 impl ChatStore for FakeChatStore {
+    fn summaries(&self, project: Option<Option<&str>>) -> Result<Vec<Value>, String> {
+        let wanted = |chat: &Value| match project {
+            None => true,
+            Some(None) => chat.get("projectId") == Some(&Value::Null),
+            Some(Some(id)) => chat.get("projectId").and_then(Value::as_str) == Some(id),
+        };
+        let strip = |chat: Value| match chat {
+            Value::Obj(mut members) => {
+                members.retain(|(key, _)| key != "messages" && key != "events");
+                Value::Obj(members)
+            }
+            other => other,
+        };
+        Ok(self.list()?.into_iter().map(|c| strip(c.0)).filter(wanted).collect())
+    }
     fn list(&self) -> Result<Vec<ChatRecord>, String> {
         let mut chats: Vec<ChatRecord> = self.0.values().cloned().collect();
         chats.sort_by(|a, b| b.updated_at().cmp(a.updated_at()));
@@ -260,6 +303,8 @@ mod tests {
         store.save(chat.clone()).unwrap();
         assert_eq!(store.get("c").unwrap(), Some(chat.clone()));
         assert!(chat.incognito());
+        assert_eq!(store.summaries(None).unwrap()[0].write(), r#"{"id":"c","title":"T","updatedAt":"2026","incognito":true}"#);
+        assert!(store.summaries(Some(Some("p"))).unwrap().is_empty());
         assert_eq!((store.list().unwrap().len(), store.delete("c").unwrap(), store.delete("c").unwrap()), (1, true, false));
     }
 }

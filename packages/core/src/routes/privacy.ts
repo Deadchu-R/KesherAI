@@ -5,6 +5,7 @@ import { setOwnTailnet } from "@kesher/providers";
 import type { KesherServices } from "../services.js";
 import { checkText, setPrivacyGuard } from "../privacy-guard.js";
 import { isTsNetUrl } from "../config.js";
+import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 
 /** This computer's user name (empty when the system cannot say). */
 function osUser(): string | undefined {
@@ -44,7 +45,7 @@ export function privacyRoutes(app: FastifyInstance, s: KesherServices): void {
   const home = homedir();
   setPrivacyGuard(() => ({ mode: privacyModeOf(s.config.privacy?.mode), neverSend: s.config.privacy?.neverSend ?? [], ...(user ? { username: user } : {}), home }));
 
-  app.get("/api/privacy", async () => ({ mode: privacyModeOf(s.config.privacy?.mode), neverSend: s.config.privacy?.neverSend ?? [] }));
+  app.get("/api/privacy", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/privacy", reply), reply, () => ({ mode: privacyModeOf(s.config.privacy?.mode), neverSend: s.config.privacy?.neverSend ?? [] })));
   app.put<{ Body: { mode?: unknown; neverSend?: unknown } }>("/api/privacy", async (req) => {
     const b = req.body ?? {};
     const was = s.config.privacy ?? { mode: "ask", neverSend: [] };
@@ -55,7 +56,7 @@ export function privacyRoutes(app: FastifyInstance, s: KesherServices): void {
 
   // Settings › Privacy "My Tailscale network" (also the phone and the `own_network` chat surface): which `*.ts.net`
   // machines are the user's own. Only a valid tailnet name (or empty, to clear) is saved.
-  app.get("/api/own-network", async () => ({ tailnet: s.config.privacy?.ownTailnet ?? "" }));
+  app.get("/api/own-network", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/own-network", reply), reply, () => ({ tailnet: s.config.privacy?.ownTailnet ?? "" })));
   app.put<{ Body: { tailnet?: unknown } }>("/api/own-network", async (req, reply) => {
     const tailnet = typeof req.body?.tailnet === "string" ? parseTailnet(req.body.tailnet) : null;
     if (tailnet === null) return reply.code(400).send({ error: "Not a tailnet name: type it like tail1234 or tail1234.ts.net." });

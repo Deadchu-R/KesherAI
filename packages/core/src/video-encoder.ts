@@ -112,12 +112,15 @@ export class EncoderPicker {
   /**
    * @param exec - Runs FFmpeg.
    * @param platform - `process.platform`.
+   * @param remote - Tests the card encoders somewhere else (kesherd); undefined means it cannot, and the test runs here.
    */
-  constructor(private readonly exec: FfmpegExec, private readonly platform: string = process.platform) {}
+  constructor(private readonly exec: FfmpegExec, private readonly platform: string = process.platform, private readonly remote?: () => Promise<Array<{ id: VideoEncoder; ok: boolean }> | undefined>) {}
 
   /** The card encoders tried, with the result of each (found once, then remembered). */
   tried(): Promise<Array<{ id: VideoEncoder; ok: boolean }>> {
     this.found ??= (async () => {
+      const elsewhere = await this.remote?.().catch(() => undefined);
+      if (elsewhere) return elsewhere;
       let listed: Set<string>;
       try {
         listed = listedEncoders(await this.exec(["-hide_banner", "-encoders"]));

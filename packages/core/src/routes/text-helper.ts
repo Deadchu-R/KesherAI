@@ -5,7 +5,7 @@
  *
  * The selected text is kept here only until its window reads it (a few minutes at most), never on disk.
  */
-import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
+import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 import type { FastifyInstance } from "fastify";
 import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
@@ -96,7 +96,7 @@ export async function textHelperRoutes(app: FastifyInstance, s: KesherServices):
   });
 
   /** The user's own quick actions (as Magic Beacon's custom actions): up to 12, a short name and an instruction. */
-  app.get("/api/text-helper/actions", async (_req, reply) => (await sendFromKesherd((u) => askKesherdFor(u, s), "/api/text-helper/actions", reply)) ?? { actions: s.config.textActions ?? [] });
+  app.get("/api/text-helper/actions", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/text-helper/actions", reply), reply, () => ({ actions: s.config.textActions ?? [] })));
   app.put<{ Body: { actions?: unknown } }>("/api/text-helper/actions", async (req, reply) => {
     const list = Array.isArray(req.body?.actions) ? req.body.actions : null;
     if (!list) return reply.code(400).send({ error: "Send the list of actions." });

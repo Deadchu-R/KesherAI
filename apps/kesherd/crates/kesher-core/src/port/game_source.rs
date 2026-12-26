@@ -150,3 +150,35 @@ fn definition(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
         .collect();
     Some(Response::ok(&Json::Obj(vec![("definitions".into(), Json::Arr(found))])))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rules_of_each_engine() {
+        assert_eq!(rules("unity"), Some((&["Assets"][..], &["cs"][..])));
+        assert_eq!(rules("godot"), Some((&[][..], &["gd", "cs", "gdshader"][..])));
+        assert_eq!(rules("unreal").map(|(dirs, _)| dirs.len()), Some(4));
+    }
+
+    #[test]
+    fn unknown_engine_has_no_rules() {
+        assert_eq!(rules("source"), None);
+        assert_eq!(rules(""), None);
+    }
+
+    #[test]
+    fn language_by_extension() {
+        assert_eq!(language("cs"), "csharp");
+        assert_eq!(language("gd"), "gdscript");
+        assert_eq!(language("gdshader"), "shader");
+        assert_eq!(language("verse"), "verse");
+    }
+
+    #[test]
+    fn unknown_extension_is_cpp() {
+        assert_eq!(language("h"), "cpp");
+        assert_eq!(language("xyz"), "cpp");
+    }
+}

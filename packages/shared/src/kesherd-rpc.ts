@@ -110,6 +110,36 @@ export interface KesherdGitState {
   untracked: Array<{ path: string; added: number }>;
 }
 
+/** The query string of `GET /v1/git-diff`. */
+export interface KesherdGitDiffQuery {
+  repo: string;
+  path: string;
+}
+
+/**
+ * `GET /v1/git-diff`. The Changes panel's diff against HEAD, of everything or of one tracked path; read-only. repo is
+ * a full path. diff is git's output, cut at 400 Ki characters (cut says so). 404 when the app should ask git itself.
+ */
+export interface KesherdGitDiff {
+  diff: string;
+  cut: boolean;
+}
+
+/** The query string of `GET /v1/git-branches`. */
+export interface KesherdGitBranchesQuery {
+  repo: string;
+}
+
+/**
+ * `GET /v1/git-branches`. What the branch list reads from git; read-only. repo is a full path. current is the branch's
+ * name (empty when detached) and refs the full ref names, newest first, both as git printed them. 404 when the app
+ * should ask git itself.
+ */
+export interface KesherdGitBranches {
+  current: string;
+  refs: string;
+}
+
 /** The query string of `GET /v1/code-search`. */
 export interface KesherdCodeSearchQuery {
   root: string;
@@ -339,11 +369,12 @@ export interface KesherdGameEnginesQuery {
 /**
  * `GET /v1/game-engines`. The editors of one engine (godot, unity or unreal) installed on this computer, newest first;
  * read-only, it starts nothing but Windows' reg query. The other two lists are empty. No path is taken: kesherd looks
- * where the app looks. Unreal is looked for on Windows only, without folders the user pointed to.
+ * where the app looks. Unreal is looked for on Windows only, without folders the user pointed to. A Unity template
+ * whose file name has no version has no `version`.
  */
 export interface KesherdGameEngines {
   godot: Array<{ path: string; csharp: boolean; version: string }>;
-  unity: Array<{ version: string; exePath: string }>;
+  unity: Array<{ version: string; exePath: string; templates: Array<{ id: string; version: string; file: string; kind: string }> }>;
   unreal: Array<{ version: string; path: string; kind: string }>;
 }
 
@@ -407,10 +438,12 @@ export interface KesherdRunsCancel {
  * "path"} (a model file in the app's models folder, its split parts and the folders left empty) or {"kind":
  * "models-move", "from"} (one of config.json's model folders into the models folder; a different file is never written
  * over). Or {"kind": "media-prep", "source", "encoder"?} (runs FFmpeg with kesherd's own arguments): the phone
- * editor's prep of a file kesherd may read, encoder one of the app's by name; one at a time (429). Or an engine with
- * no window: {"kind": "godot-script", "project", "script": "res://….gd", "checkOnly"?} or {"kind": "unreal-headless",
- * "project": a .uproject, "mode": "bridge"|"play"}: the project under an allowed folder; kesherd finds the editor and
- * builds the command line. Content-Length up to 256 KiB, at most 256 folders, 4 runs at once (429).
+ * editor's prep of a file kesherd may read, encoder one of the app's by name; one at a time (429). Or {"kind":
+ * "part-seg", "work"}: splits the mesh saved at <app>/engines/p3sam/work/<work>/in.glb with the set-up parts engine;
+ * one at a time (409). Or an engine with no window: {"kind": "godot-script", "project", "script": "res://….gd",
+ * "checkOnly"?} or {"kind": "unreal-headless", "project": a .uproject, "mode": "bridge"|"play"}: the project under an
+ * allowed folder; kesherd finds the editor and builds the command line. Content-Length up to 256 KiB, at most 256
+ * folders, 4 runs at once (429).
  */
 export interface KesherdRunsStart {
   run: number;
@@ -429,7 +462,8 @@ export interface KesherdRunsQuery {
  * what arrived and folders the total (0 unknown); done adds file, {size, sha256}. A done voice run adds voice, {code
  * (null when stopped), and stdout and stderr for whisper, else tail}. A done calibrate-bench adds bench, {code,
  * stdout}. For a media-prep, step is proxy, sprite or peaks, folders the length in ms and bytes 1 for a video; done
- * adds prep, {status, cardFailed}. A done godot-script or unreal-headless adds engine, {started, code, out, timedOut};
+ * adds prep, {status, cardFailed}. A done part-seg adds split, {code (null when stopped), tail}; the faces are in the
+ * work folder's out/parts.json. A done godot-script or unreal-headless adds engine, {started, code, out, timedOut};
  * started false means nothing was run. Runs are kept in memory only: an unknown number is 404.
  */
 export interface KesherdRuns {
@@ -514,6 +548,16 @@ export interface KesherdEngineStop {
   stopped: boolean;
 }
 
+/**
+ * `POST /v1/unity-graphs`. The Visual Scripting page with Unity closed: the saved copy of a graph with the waiting
+ * changes on top, whether Unity saved its file since, the queue, a change made on the page and its undo and redo. The
+ * body is JSON, {"op": "graph"|"check"|"queue"|"enqueue"|"undo"|"redo", "folder": project, "path": graph, "graph":
+ * tab, "ops": [..]}; folder must be one the app allows. graph answers null when there is no usable copy (the app reads
+ * it itself). An error of enqueue or undo is a 409 {"error": text}. Asking a running Unity and the queue's sync stay
+ * in the app.
+ */
+export type KesherdUnityGraphs = Record<string, never>;
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -521,6 +565,8 @@ export interface KesherdError {
 
 /** The JSON type of one key. */
 export type KesherdJsonType = "string" | "number" | "boolean";
+/** The shape of one response key: its JSON type, or one example object of a list (which may hold lists). */
+export type KesherdShape = KesherdJsonType | readonly [{ readonly [key: string]: KesherdShape }];
 
 /** One endpoint as the contract lists it: the response keys (or, for a stream, the event names). */
 export interface KesherdEndpoint {
@@ -530,7 +576,7 @@ export interface KesherdEndpoint {
   /** Query-string keys and their types. */
   query?: Record<string, KesherdJsonType>;
   /** Response keys and their JSON types (JSON answers); a list of objects is written as one example. */
-  response?: Record<string, KesherdJsonType | readonly [Record<string, KesherdJsonType>]>;
+  response?: Record<string, KesherdShape>;
   /** Event names and their keys (the streams). */
   events?: Record<string, Record<string, KesherdJsonType>>;
   /** The calls a WebSocket takes, each with the event that answers it. */
@@ -546,6 +592,8 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "folder-search", method: "GET", path: "/v1/folder-search", query: { root: "string", text: "string", limit: "number" }, response: { hits: [{ path: "string", line: "number", text: "string" }] } },
   { id: "worktrees", method: "GET", path: "/v1/worktrees", query: { repo: "string", roots: "string" }, response: { worktrees: [{ path: "string", head: "string", branch: "string", locked: "boolean", gone: "boolean", changed: "number" }] } },
   { id: "git-state", method: "GET", path: "/v1/git-state", query: { repo: "string" }, response: { status: "string", numstat: "string", remote: "string", head: "string", untracked: [{ path: "string", added: "number" }] } },
+  { id: "git-diff", method: "GET", path: "/v1/git-diff", query: { repo: "string", path: "string" }, response: { diff: "string", cut: "boolean" } },
+  { id: "git-branches", method: "GET", path: "/v1/git-branches", query: { repo: "string" }, response: { current: "string", refs: "string" } },
   { id: "code-search", method: "GET", path: "/v1/code-search", query: { root: "string", pattern: "string", glob: "string", prefix: "string", limit: "number" }, response: { hits: [{ path: "string", line: "number", text: "string" }] } },
   { id: "code-intel", method: "GET", path: "/v1/code-intel", query: { tool: "string", root: "string", under: "string", query: "string" }, response: { output: "string" } },
   { id: "sessions-usage", method: "GET", path: "/v1/sessions-usage", query: { dir: "string", since: "number" }, response: { capped: "boolean", sessions: [{ project: "string", tokens: "number", cacheRead: "number", entrypoint: "string", cwd: "string" }] } },
@@ -556,7 +604,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "line-order-save", method: "POST", path: "/v1/line-order", response: { order: [{ id: "string" }] } },
   { id: "pty", method: "GET", path: "/v1/pty", query: { program: "string", arg: "string", cwd: "string", cols: "number", rows: "number" }, events: { started: { pid: "number" }, output: { text: "string" }, exit: { code: "number" } } },
   { id: "socket", method: "GET", path: "/v1/socket", calls: { ping: "pong", status: "status-reply", watch: "run" }, events: { hello: { service: "string", version: "string", rpc: "string" }, heartbeat: { seq: "number", at: "number" }, pong: { id: "number" }, "status-reply": { id: "number", uptimeSecs: "number", restarts: "number", launcher: "string" }, refused: { id: "number", error: "string" }, run: { id: "number", run: "number", state: "string", folders: "number", bytes: "number" } } },
-  { id: "game-engines", method: "GET", path: "/v1/game-engines", query: { engine: "string" }, response: { godot: [{ path: "string", csharp: "boolean", version: "string" }], unity: [{ version: "string", exePath: "string" }], unreal: [{ version: "string", path: "string", kind: "string" }] } },
+  { id: "game-engines", method: "GET", path: "/v1/game-engines", query: { engine: "string" }, response: { godot: [{ path: "string", csharp: "boolean", version: "string" }], unity: [{ version: "string", exePath: "string", templates: [{ id: "string", version: "string", file: "string", kind: "string" }] }], unreal: [{ version: "string", path: "string", kind: "string" }] } },
   { id: "lsp-close", method: "POST", path: "/v1/lsp/close", response: { closed: "boolean" } },
   { id: "lsp-messages", method: "GET", path: "/v1/lsp/messages", query: { session: "string", wait: "string" }, response: { messages: [{ json: "string" }], open: "boolean" } },
   { id: "lsp-open", method: "POST", path: "/v1/lsp/open", response: { session: "number" } },
@@ -571,6 +619,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "engine", method: "GET", path: "/v1/engine", query: { id: "string", after: "string", wait: "string" }, response: { state: "string", code: "number", chunks: [{ err: "boolean", text: "string" }], next: "number" } },
   { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
+  { id: "unity-graphs", method: "POST", path: "/v1/unity-graphs", response: {  } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -640,6 +689,26 @@ export function isKesherdWorktrees(v: unknown): v is KesherdWorktrees {
  */
 export function isKesherdGitState(v: unknown): v is KesherdGitState {
   return hasShape(v, { status: "string", numstat: "string", remote: "string", head: "string", untracked: [{ path: "string", added: "number" }] });
+}
+
+/**
+ * Whether a parsed `GET /v1/git-diff` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdGitDiff(v: unknown): v is KesherdGitDiff {
+  return hasShape(v, { diff: "string", cut: "boolean" });
+}
+
+/**
+ * Whether a parsed `GET /v1/git-branches` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdGitBranches(v: unknown): v is KesherdGitBranches {
+  return hasShape(v, { current: "string", refs: "string" });
 }
 
 /**
@@ -729,7 +798,7 @@ export function isKesherdLineOrderSave(v: unknown): v is KesherdLineOrderSave {
  * @returns True for a well-formed answer.
  */
 export function isKesherdGameEngines(v: unknown): v is KesherdGameEngines {
-  return hasShape(v, { godot: [{ path: "string", csharp: "boolean", version: "string" }], unity: [{ version: "string", exePath: "string" }], unreal: [{ version: "string", path: "string", kind: "string" }] });
+  return hasShape(v, { godot: [{ path: "string", csharp: "boolean", version: "string" }], unity: [{ version: "string", exePath: "string", templates: [{ id: "string", version: "string", file: "string", kind: "string" }] }], unreal: [{ version: "string", path: "string", kind: "string" }] });
 }
 
 /**
@@ -870,4 +939,14 @@ export function isKesherdEngineStart(v: unknown): v is KesherdEngineStart {
  */
 export function isKesherdEngineStop(v: unknown): v is KesherdEngineStop {
   return hasShape(v, { stopped: "boolean" });
+}
+
+/**
+ * Whether a parsed `POST /v1/unity-graphs` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdUnityGraphs(v: unknown): v is KesherdUnityGraphs {
+  return hasShape(v, {  });
 }

@@ -1,10 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rmSync } from "node:fs";
 import { join } from "node:path";
 import { UsageLog } from "./usage-log.js";
 import type { TaskInboxDeps } from "./inbox-runner.js";
 import { TASK, fakeCoder, guardedCoder, inboxFor, setup, sh, syncAndRun } from "./inbox-test-kit.js";
+import { rmRetry } from "./test-util.js";
 
 /** Quota failover between GhostCLI, OpenCode Go and Antigravity, the CI-fix return trip and the stale Run (split from inbox-opencode.test.ts). */
 
@@ -30,7 +30,7 @@ test("quota failover: hand-picked GhostCLI tasks while every GhostCLI model cool
     assert.equal(notes.filter((n) => n.includes("moved to")).length, 0, "a move is not announced (Roee, 2026-11-30)");
     assert.ok(runs.every((r) => !r.title.includes("c-20261128-03") || r.model.startsWith("ghostcli/")));
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -56,7 +56,7 @@ test("ghostcli research: runs like Gemini's on GhostCLI's model (report kept, no
     assert.equal((await inbox.state(true)).ghostcli?.used, 2);
     assert.equal((await inbox.task("c-20261127-60")).status === "done", false, "a sensitive research task never reaches GhostCLI");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -84,7 +84,7 @@ test("quota failover: OpenCode Go at its cap moves a waiting task to GhostCLI (n
     assert.equal(s.movedFrom, undefined);
     assert.deepEqual(await inbox.quotaMoves(), [], "the moved task ended, so nothing is listed as moved now");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
   // "Move my tasks too" off: a hand-picked task is not moved; the PC asks once.
   const two = await setup({ "c-20261127-53": TASK("c-20261127-53", "opencode") });
@@ -98,7 +98,7 @@ test("quota failover: OpenCode Go at its cap moves a waiting task to GhostCLI (n
     assert.ok(t.quotaAskAt, "asked (the row shows it; the note is its executor's own wait line)");
     assert.equal(notes.filter((n) => n.startsWith("↪ OpenCode Go is out of quota")).length, 1, notes.join("\n"));
   } finally {
-    rmSync(two.root, { recursive: true, force: true });
+    await rmRetry(two.root);
   }
 });
 
@@ -129,7 +129,7 @@ test("CI fix (autonomy.ts): a done, pushed task goes back once to its executor w
     // Only done, pushed tasks; and not Claude Code's.
     await assert.rejects(inbox.ciFix("nope", "x"));
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -166,7 +166,7 @@ test("stale Run: an Antigravity task that waits over 12 h for the Run tap moves 
       }
       assert.equal(notes.filter((n) => /moved/i.test(n)).length, 0, `${c.name}: no notice for a move`);
     } finally {
-      rmSync(root, { recursive: true, force: true });
+      await rmRetry(root);
     }
   }
 });
@@ -196,7 +196,7 @@ test("stale Run chain: a security task that no agent may take goes once to Claud
     assert.deepEqual(sent.map((m) => m.kind), ["waited-too-long"], "one message, for the security task only");
     assert.match(sent[0]!.text, /c-20261206-02/);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -218,6 +218,6 @@ test("ask first (provider-rescue.ts): OpenCode Go at its cap and the lead chat i
     assert.match(asks[0]!.text, /to GhostCLI/);
     assert.ok(!asks[0]!.text.split("Left where")[0]!.includes("c-20261220-12"), "the sensitive task is not in the moves");
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });

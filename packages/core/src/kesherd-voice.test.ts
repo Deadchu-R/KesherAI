@@ -83,3 +83,20 @@ test("speech comes back from kesherd's folder, and a setup that started is never
   code = 1;
   await assert.rejects(voice.install(), /no space left/);
 });
+
+test("training goes to kesherd by plain names with the app's script and base models; a failed training is never run twice (K101)", async (t) => {
+  const { CHAT_BASES, SCRIPT } = await import("./chat-trainer.js");
+  const rust = (await readFile(new URL("../../../apps/kesherd/crates/kesher-core/src/train_runs.rs", import.meta.url), "utf8")).replace(/\r\n/g, "\n");
+  const saved = await readFile(new URL("../../../apps/kesherd/crates/kesher-core/src/engines/unsloth_train.py", import.meta.url), "utf8");
+  assert.equal(saved.replace(/\r\n/g, "\n"), SCRIPT);
+  assert.ok(rust.includes(`pub const BASES: &[&str] = &[${CHAT_BASES.map((b) => JSON.stringify(b.id)).join(", ")}];`), "the base models are the app's");
+  let code = 0;
+  const f = await fake(t, () => ({ code, tail: "CUDA error: out of memory", gguf: "m-q4_k_m.gguf" }));
+  const ask = { name: "my-model", dataset: "my-texts", base: CHAT_BASES[0]!.id, steps: 50 };
+  assert.equal(await f.voice(false).train(ask), "not-started");
+  assert.equal(f.asked.length, 0, "off: not asked");
+  assert.equal(await f.voice(true).train(ask), join(f.root, "kesherd", "train", "my-model", "gguf", "m-q4_k_m.gguf"));
+  assert.deepEqual(f.asked[0], { kind: "chat-train", ...ask });
+  code = 1;
+  await assert.rejects(f.voice(true).train(ask), /out of memory/);
+});

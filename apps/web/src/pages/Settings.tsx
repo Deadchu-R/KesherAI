@@ -8,7 +8,7 @@ import { categoryStyle } from "../category-hue";
 import { HelpersSection } from "../settings/HelpersSection";
 import { ClaudeWorkSection } from "../settings/ClaudeWorkSection";
 import { ActiveModels } from "../settings/ActiveModels";
-import { ModelJobsSection } from "../settings/ModelJobsSection";
+import { ModelJobsSection, useMissingModel } from "../settings/ModelJobsSection";
 import { AutoModelSection } from "../settings/AutoModelSection";
 import { GoogleDriveSection } from "../settings/GoogleDriveSection";
 import { ImportChats } from "../ImportChats";
@@ -77,6 +77,7 @@ import { useEffect, useState } from "react";
 import { isRemote } from "../api";
 import { getLocale, t } from "../i18n";
 import { ChatsAtOnce } from "../ChatsAtOnce";
+import "./settings.page.css";
 
 
 /**
@@ -126,6 +127,7 @@ export function SettingsPage({ section }: { section?: string }) {
   };
   const [cat, setCat] = useState(fromHash);
   const [q, setQ] = useState("");
+  const missingModel = useMissingModel();
   useEffect(() => {
     if (section) return;
     const on = () => setCat(fromHash());
@@ -138,7 +140,7 @@ export function SettingsPage({ section }: { section?: string }) {
   const found = terms.length ? SETTINGS_CATS.filter((c) => terms.every((w) => `${c.he} ${c.en} ${c.words}`.toLowerCase().includes(w))) : [];
   return (
     <div className="page settings-page">
-      <div className="row"><h1 className="grow">{t("settings")}</h1><button type="button" onClick={openWelcome}>{he ? "הצג את מסך הפתיחה שוב" : "Show the welcome again"}</button></div>
+      <div className="row"><h1>{t("settings")}</h1>{missingModel && <span className="pill warn settings-wide">{missingModel}</span>}<span className="grow" /><button type="button" onClick={openWelcome}>{he ? "הצג את מסך הפתיחה שוב" : "Show the welcome again"}</button></div>
       <div className="settings-search">
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={he ? "חיפוש בהגדרות (למשל: פריקה, התראות, טלפון)" : "Search settings (e.g. unload, notifications, phone)"} aria-label={he ? "חיפוש בהגדרות" : "Search settings"} />
         {terms.length > 0 && (

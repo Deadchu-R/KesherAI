@@ -46,6 +46,9 @@ interface RunAnswer {
   walk?: unknown;
   drives?: unknown;
   prep?: unknown;
+  export?: unknown;
+  encoders?: unknown;
+  timing?: unknown;
 }
 
 /**

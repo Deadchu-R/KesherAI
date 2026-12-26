@@ -7,7 +7,7 @@ import type { KesherServices } from "../services.js";
 import { PIPELINE_TEMPLATES, type Pipeline } from "../pipelines.js";
 import type { Routine } from "../routines.js";
 import { localCall } from "../local-call.js";
-import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
+import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 
 /**
  * Pipelines: list (with templates), save, delete, run, follow a run, stop
@@ -24,7 +24,7 @@ export async function pipelineRoutes(app: FastifyInstance, s: KesherServices): P
     return { pipelines, templates: PIPELINE_TEMPLATES };
   });
   app.get<{ Params: { id: string } }>("/api/pipelines/:id", async (req, reply) =>
-    (await sendFromKesherd((url) => askKesherdFor(url, s), req.url, reply)) ?? (await s.pipelines.get(req.params.id)) ?? reply.code(404).send({ error: "No such pipeline." }));
+    kesherdOr(sendFromKesherd((url) => askKesherdFor(url, s), req.url, reply), reply, async () => (await s.pipelines.get(req.params.id)) ?? reply.code(404).send({ error: "No such pipeline." })));
   app.post<{ Body: Partial<Pipeline> }>("/api/pipelines", async (req, reply) => {
     try {
       return await s.pipelines.save({ ...(req.body ?? {}), name: req.body?.name ?? "", steps: req.body?.steps ?? [] });
@@ -33,7 +33,8 @@ export async function pipelineRoutes(app: FastifyInstance, s: KesherServices): P
     }
   });
   app.delete<{ Params: { id: string } }>("/api/pipelines/:id", async (req) => {
-    await s.pipelines.remove(req.params.id);
+    const gone = await askKesherdFor(req.url, s, undefined, { method: "DELETE", body: {} });
+    if (gone === undefined) await s.pipelines.remove(req.params.id);
     return { ok: true };
   });
   app.post<{ Params: { id: string }; Body: { inputs?: Record<string, string> } }>("/api/pipelines/:id/run", async (req, reply) => {

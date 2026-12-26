@@ -63,6 +63,8 @@ test("a query string, and a list of objects in an answer", () => {
   assert.match(ts, /export interface KesherdFindQuery \{\n {2}q: string;\n\}/);
   assert.match(ts, /export interface KesherdFind \{\n {2}hits: Array<\{ path: string; line: number \}>;\n\}/);
   assert.match(ts, /query: \{ q: "string" \}, response: \{ hits: \[\{ path: "string", line: "number" \}\] \} \},/);
+  const nested = buildKesherdTypes({ ...base, endpoints: [{ ...find, response: { hits: [{ spans: [{ at: "number" }] }] } }] });
+  assert.match(nested, /hits: Array<\{ spans: Array<\{ at: number \}> \}>;/);
   const bad = (change) => () => buildKesherdTypes({ ...base, endpoints: [{ ...find, ...change }] });
   assert.throws(bad({ response: { hits: [] } }), /endpoints\[0\]\.response\.hits/);
   assert.throws(bad({ response: { hits: [{ at: "date" }] } }), /endpoints\[0\]\.response\.hits\[0\]\.at/);

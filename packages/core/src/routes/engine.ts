@@ -3,11 +3,13 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { heavyGate } from "../heavy-gate.js";
 import { advise, parseBench, type CalAdvice, type CalRow } from "../calibrate.js";
 import { LostBench, benchWithKesherd } from "../kesherd-bench.js";
+import { askKesherdFor } from "../kesherd-port.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 import type { FastifyInstance } from "fastify";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { autoSetupView, normalizeConsentGb, cleanRunChoice, RECOMMENDED_MODELS, ROUTER_MODEL, PICK_MODELS, PICK_TASKS, clusterStatus, mergePickModels, parseCuratedUpdate, planPick, rankForTask, recommendPerTask, type PickTask, checkLoadSettings, samplingSummary, suggestModel, type ModelLoadSettings, toolNeed, type ModelTool, type RecommendedModel } from "@kesher/shared";
-import { budgetOf, detectHardware, detectHardwareCached, estimatePerformance, listHubFiles } from "@kesher/downloads";
+import { budgetOf, detectHardware, detectHardwareCached, estimatePerformance, gpuBandwidth, listHubFiles } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { LlamaEngine, enginePlatform, findLlamaRelease, vulkanIcds, waitForDownload, type LoadKind, type LoadReason } from "../llamacpp.js";
 import { insideAny, looksLikeGguf, matchRecommended, scanComputer, scanFolder, type FoundModel } from "../model-scan.js";
@@ -260,7 +262,12 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     const name = st.modelPath ? basename(st.modelPath) : active ? active.slice("llamacpp/".length) : undefined;
     const size = local.find((m) => m.path === st.modelPath)?.size;
     const loaded = { ...(name ? { name } : {}), ...(size ? { size } : {}), ...(st.slotTokens ? { slotTokens: st.slotTokens } : {}) };
-    const suggestion = suggestModel(toolNeed(tool as ModelTool, req.query.lang === "he"), loaded, local, speed) ?? null;
+    // kesherd scores the same models (port/engine_models.rs) when it is on; any other answer leaves it to the app.
+    const hebrew = req.query.lang === "he";
+    const card = Math.max(0, ...hw.gpus.map((g) => g.vramTotal));
+    const scored = await askKesherdFor("/api/models/suggest", s, undefined, { method: "POST", body: { tool, hebrew, loaded, local, recommended: RECOMMENDED_MODELS, hw: { card, ram: hw.ramTotal, unified: hw.unifiedMemory, gpuBw: gpuBandwidth(hw) } } }, 5_000);
+    if (scored) return reply.type("application/json; charset=utf-8").send(scored);
+    const suggestion = suggestModel(toolNeed(tool as ModelTool, hebrew), loaded, local, speed) ?? null;
     return { suggestion, loaded: loaded.name ?? null };
   });
 
@@ -391,7 +398,7 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
   app.get("/api/engines/load-rules", async () => loadRulesNow());
   app.put<{ Body: { noDayLoads?: boolean } }>("/api/engines/load-rules", async (req, reply) => {
     if (typeof req.body?.noDayLoads !== "boolean") return reply.code(400).send({ error: "No loads by day: on or off." });
-    s.config.engines.noDayLoads = req.body.noDayLoads;
+    if (!(await changeFromKesherd("/api/engines/load-rules", req.body, { engines: { noDayLoads: true } }, s))) s.config.engines.noDayLoads = req.body.noDayLoads;
     await s.saveConfig();
     return loadRulesNow();
   });
@@ -400,10 +407,12 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     if (b.autoInstall !== undefined && typeof b.autoInstall !== "boolean") return reply.code(400).send({ error: "Install the engine by itself: on or off." });
     const gb = b.autoModelGb === undefined ? undefined : normalizeConsentGb(b.autoModelGb);
     if (b.autoModelGb !== undefined && gb === null) return reply.code(400).send({ error: "Starter model size: a number from 0 to 200 GB." });
-    if (b.autoInstall !== undefined) s.config.engines.autoInstall = b.autoInstall;
-    if (gb !== undefined && gb !== null) {
+    if (!(await changeFromKesherd("/api/engines/auto-setup", req.body, { engines: { autoInstall: true, autoModelGb: true } }, s))) {
+      if (b.autoInstall !== undefined) s.config.engines.autoInstall = b.autoInstall;
       if (gb === 0) delete s.config.engines.autoModelGb;
-      else s.config.engines.autoModelGb = gb;
+      else if (gb !== undefined && gb !== null) s.config.engines.autoModelGb = gb;
+    }
+    if (gb !== undefined && gb !== null) {
       quietModelFailed = false; // a new choice is a new try
     }
     await s.saveConfig();

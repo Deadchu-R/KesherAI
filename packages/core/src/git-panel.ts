@@ -251,15 +251,32 @@ export function gitPull(repo: string): Promise<GitResult> {
  *
  * @param repo - The project folder.
  */
-export async function gitBranches(repo: string): Promise<{ current?: string; local: string[]; remote: string[] }> {
+export async function gitBranches(repo: string): Promise<GitBranches> {
   const [cur, refs] = await Promise.all([git(repo, ["branch", "--show-current"]), git(repo, ["for-each-ref", "--sort=-committerdate", "--format=%(refname)", "refs/heads", "refs/remotes"])]);
+  return branchesFromGit(cur.ok ? cur.out : "", refs.out);
+}
+
+/** The branches of a project. */
+export interface GitBranches {
+  current?: string;
+  local: string[];
+  remote: string[];
+}
+
+/**
+ * The branches from git's output.
+ *
+ * @param current - `branch --show-current`; empty when detached or when it failed.
+ * @param refs - `for-each-ref --format=%(refname)`, newest first.
+ */
+export function branchesFromGit(current: string, refs: string): GitBranches {
   const local: string[] = [];
   const remote: string[] = [];
-  for (const r of refs.out.split(/\r?\n/)) {
+  for (const r of refs.split(/\r?\n/)) {
     if (r.startsWith("refs/heads/")) local.push(r.slice(11));
     else if (r.startsWith("refs/remotes/") && !r.endsWith("/HEAD")) remote.push(r.slice(13));
   }
-  return { ...(cur.ok && cur.out.trim() ? { current: cur.out.trim() } : {}), local: local.slice(0, 100), remote: remote.slice(0, 100) };
+  return { ...(current.trim() ? { current: current.trim() } : {}), local: local.slice(0, 100), remote: remote.slice(0, 100) };
 }
 
 /** A branch name git accepts (and nothing that looks like an option). */

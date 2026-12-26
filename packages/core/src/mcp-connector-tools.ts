@@ -5,7 +5,7 @@
  * With the opt-in off every tool says so, as the hub's do. Nothing here reaches approvals (the server's own
  * `kesher_approve` does that, behind its own switch), settings or files.
  */
-import { agentsText, askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, codeArgsFault, parseConnectorQuery, quotasText, taskBatchQueries, taskBatchText, TASK_BATCH_TOOL, taskText, taskShapedText, tasksShapedText, fieldsFault, FIELDS_SCHEMA, SINCE_SCHEMA, sinceFault, TASK_LIST_FIELDS, TASK_DETAIL_FIELDS, updateText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
+import { agentsText, askArgsFault, askQuery, ASK_TOOL, QUICK_LARGE_TOOL, quickLargeQuery, USAGE_STOP_TOOL, usageStopQuery, codeArgsFault, parseConnectorQuery, quotasText, taskBatchQueries, taskBatchText, TASK_BATCH_TOOL, taskText, taskShapedText, tasksShapedText, fieldsFault, FIELDS_SCHEMA, SINCE_SCHEMA, sinceFault, TASK_LIST_FIELDS, TASK_DETAIL_FIELDS, updateText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
 import { randomUUID } from "node:crypto";
 import { designTaskGoal } from "@kesher/shared";
 import type { LeadInbox } from "./lead-inbox.js";
@@ -103,7 +103,7 @@ function leadTools(lead: LeadChannel | undefined): ConnectorTool[] {
  * The connector's tools for the local MCP server.
  *
  * @param ask - The PC's connector desk.
- * @returns kesher_tasks, kesher_task, kesher_add_task, kesher_add_design, kesher_batch_items, kesher_batch_plan, kesher_add_research, kesher_research_move, kesher_cancel, kesher_add_code, kesher_task_action, kesher_task_batch, kesher_quotas, kesher_agents, kesher_updates, kesher_quick_large, kesher_ask.
+ * @returns kesher_tasks, kesher_task, kesher_add_task, kesher_add_design, kesher_batch_items, kesher_batch_plan, kesher_add_research, kesher_research_move, kesher_cancel, kesher_add_code, kesher_task_action, kesher_task_batch, kesher_quotas, kesher_usage_stop, kesher_agents, kesher_updates, kesher_quick_large, kesher_ask.
  */
 export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel): ConnectorTool[] {
   return [
@@ -269,6 +269,17 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       annotations: READ_ONLY,
       run: () => viaDesk(ask, { op: "quotas" }, (a) => quotasText(a.quotas ?? [])),
+    },
+    {
+      name: USAGE_STOP_TOOL.name,
+      description: USAGE_STOP_TOOL.description,
+      inputSchema: USAGE_STOP_TOOL.inputSchema,
+      annotations: { readOnlyHint: false, destructiveHint: false },
+      run: async (args) => {
+        const q = usageStopQuery(args);
+        if ("fault" in q) throw new Error(q.fault);
+        return viaDesk(ask, q, (a) => a.text ?? "Done.");
+      },
     },
     {
       name: "kesher_agents",

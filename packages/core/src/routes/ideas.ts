@@ -6,11 +6,12 @@ import { join } from "node:path";
 import { Ideas } from "../ideas.js";
 import { IdeaAudio, type AudioPolicy } from "../ideas-audio.js";
 import { modelTurnFor } from "../model-turn.js";
-import { askKesherdFor, kesherdStoreSource } from "../kesherd-port.js";
+import { askKesherdFor, kesherdStoreSource, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 import type { IdeaSession } from "@kesher/shared";
 import { toWav, transcribeWith } from "../speech-tools.js";
 import { ensureFfmpeg } from "../ffmpeg.js";
 import type { KesherServices } from "../services.js";
+import { changeFromKesherd } from "../kesherd-settings.js";
 
 type S = { Params: { id: string } };
 
@@ -28,9 +29,12 @@ export async function ideasRoutes(app: FastifyInstance, s: KesherServices): Prom
   const policy = (): AudioPolicy => ({ mode: s.config.ideas.keepAudio, days: s.config.ideas.keepAudioDays, capBytes: Math.round(s.config.ideas.audioCapGb * 1024 ** 3) });
   const ideas = new Ideas(root, {
     // kesherd reads the sessions for the list when it is on (docs/KESHERD.md, "The record lists").
-    rows: async (dir) => {
-      const text = await askKesherdFor("/api/ideas", s, undefined, { method: "POST", body: { dir } });
-      return text === undefined ? undefined : (JSON.parse(text) as { sessions: IdeaSession[] }).sessions;
+    rows: async (dir, q) => {
+      const text = await askKesherdFor("/api/ideas", s, undefined, { method: "POST", body: { dir, ...(q ? { q } : {}) } });
+      if (text === undefined) return undefined;
+      const answer = JSON.parse(text) as { sessions: IdeaSession[]; searched?: boolean };
+      // An older kesherd does not know the search and sends every session: then the app searches.
+      return q && !answer.searched ? undefined : answer.sessions;
     },
     audio,
     audioPolicy: policy,
@@ -97,15 +101,17 @@ export async function ideasRoutes(app: FastifyInstance, s: KesherServices): Prom
 
   /** How long recordings are kept for "Transcribe again": `{ keepAudio, keepAudioDays, audioCapGb }`. */
   const audioSettings = () => ({ keepAudio: s.config.ideas.keepAudio, keepAudioDays: s.config.ideas.keepAudioDays, audioCapGb: s.config.ideas.audioCapGb });
-  app.get("/api/ideas/audio-settings", async () => audioSettings());
+  app.get("/api/ideas/audio-settings", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/ideas/audio-settings", reply), reply, () => audioSettings()));
   app.put<{ Body: { keepAudio?: unknown; keepAudioDays?: unknown; audioCapGb?: unknown } }>("/api/ideas/audio-settings", async (req, reply) => {
     const b = req.body ?? {};
     if (b.keepAudio !== undefined && b.keepAudio !== "days" && b.keepAudio !== "forever" && b.keepAudio !== "off") return reply.code(400).send({ error: "Keep recordings: days, forever or off." });
     if (b.keepAudioDays !== undefined && !(Number.isInteger(b.keepAudioDays) && (b.keepAudioDays as number) >= 1 && (b.keepAudioDays as number) <= 3650)) return reply.code(400).send({ error: "Keep recordings 1 to 3650 days." });
     if (b.audioCapGb !== undefined && !(typeof b.audioCapGb === "number" && b.audioCapGb >= 0.1 && b.audioCapGb <= 2000)) return reply.code(400).send({ error: "The size limit is 0.1 to 2000 GB." });
-    if (b.keepAudio !== undefined) s.config.ideas.keepAudio = b.keepAudio;
-    if (b.keepAudioDays !== undefined) s.config.ideas.keepAudioDays = b.keepAudioDays as number;
-    if (b.audioCapGb !== undefined) s.config.ideas.audioCapGb = b.audioCapGb as number;
+    if (!(await changeFromKesherd("/api/ideas/audio-settings", req.body, { ideas: { keepAudio: true, keepAudioDays: true, audioCapGb: true } }, s))) {
+      if (b.keepAudio !== undefined) s.config.ideas.keepAudio = b.keepAudio;
+      if (b.keepAudioDays !== undefined) s.config.ideas.keepAudioDays = b.keepAudioDays as number;
+      if (b.audioCapGb !== undefined) s.config.ideas.audioCapGb = b.audioCapGb as number;
+    }
     await s.saveConfig();
     // A shorter time or a smaller limit takes effect now.
     await ideas.cleanupAudio().catch(() => undefined);

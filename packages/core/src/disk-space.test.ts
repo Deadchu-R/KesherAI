@@ -1,14 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { existsSync, rmSync } from "node:fs";
-import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { createSessionWorktree, setWorktreesRoot, sweepWorktrees, type Git } from "./session-worktrees.js";
 import { WorktreePool } from "./worktree-pool.js";
 import { TASK, fakeCoder, inboxFor, setup, syncAndRun } from "./inbox-test-kit.js";
+import { rmRetry } from "./test-util.js";
 
 const run = promisify(execFile);
 const git: Git = async (cwd, args) => (await run("git", ["-c", "user.name=t", "-c", "user.email=t@example.invalid", ...args], { cwd })).stdout;
@@ -70,7 +71,7 @@ test("a nearly full drive while a task runs: other folders lose their build outp
     assert.equal(existsSync(finished.path), false, "finished, clean and pushed: the folder goes");
   } finally {
     setWorktreesRoot(undefined);
-    await rm(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -85,7 +86,7 @@ test("with room, a finished task folder loses its build output at once and keeps
     assert.deepEqual(built(finished.path), ["node_modules"]);
   } finally {
     setWorktreesRoot(undefined);
-    await rm(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -110,7 +111,7 @@ test("with room, a pool slot loses its build output only when its branch's task 
     assert.equal(built(busy.path).length, 4, "a slot in use keeps everything");
   } finally {
     setWorktreesRoot(undefined);
-    await rm(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -131,7 +132,7 @@ test("by default only the newest 5 idle folders keep their packages", async () =
     assert.deepEqual(made.map((p) => existsSync(join(p, "node_modules"))), [false, false, true, true, true, true, true]);
   } finally {
     setWorktreesRoot(undefined);
-    await rm(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -148,7 +149,7 @@ test("a failed worktree list removes nothing (every folder would look forgotten)
     assert.equal(existsSync(w.path), true);
   } finally {
     setWorktreesRoot(undefined);
-    await rm(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -163,7 +164,7 @@ test("a pool slot in use is busy also by the path git prints", async () => {
     if (process.platform === "win32") assert.equal(pool.isBusy(wt.path.replace(/\\/g, "/")), true);
   } finally {
     setWorktreesRoot(undefined);
-    await rm(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -196,6 +197,6 @@ test("the inbox waits for room with a clear note, then starts by itself; a full-
     t = await inbox.task("c-20261223-01");
     assert.equal(t.status, "done", t.note);
   } finally {
-    rmSync(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
