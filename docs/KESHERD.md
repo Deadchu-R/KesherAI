@@ -1144,7 +1144,7 @@ The TLS set was the only approval the port really needed.
 | K69 | 1 | - | queued moves (D2) |
 | K70 | 1.5 | - | editor link (D5): a level, its meshes, live Godot; scene writes (D2) |
 | K71 | 1.5 | - | the C# server runs in kesherd (above). Done 25.12 (`port/engine_conversion.rs`): `POST /api/engine-plugins/converted/revert` (the app checks the project and Unreal first; kesherd removes only a marked copy, never through a link) and `GET /api/lsp/dotnet` (`dotnet --list-sdks`, `DOTNET_CLI_TELEMETRY_OPTOUT=1`, 20 s). Tests: fake `dotnet` script (argv, env, timeout; unix only) and an HTTP replay on a made-up project. Left in the app: the list, install and unity-compile routes (task inbox, git, live editor) and the .NET / csharp-ls install (D5) |
-| K72 | 1.5 | - | move and delete built ("Model files"), and the own model folders' scan of the list; left: the list and folder routes (live state) |
+| K72 | 1.5 | - | move and delete built ("Model files"), and the own model folders' scan of the list; `GET /api/models/folders` built (`port/models.rs`, from `config.json`); left: `GET /api/models` and `/api/models/local` (the provider registry, hardware and speed estimates are live state of the app) |
 | K73 | 2 | - | processor and light switches moved (D3); the MoE measuring run already runs as the `bench` program (`engine_proc.rs`, identity test with a fake llama-bench, unix only). Left in the app on purpose: pool unload, Hebrew check, CPU bench (live models) |
 | K74 | 1 | - | list and transfer built ("The download list"); left: ranged Repair, a check on Windows |
 | K75 | 4 | - | built: `GET /api/figma` and the parts engine's split ("The part split run"); left in the app: the installables' live state, package and engine installs (downloads and pip), the parts switch, updating in parts |
@@ -1771,7 +1771,10 @@ With `kesherd.enabled` on, the delete and the move of model files run in kesherd
 `models-delete` and `models-move`), after the app's own checks and the user's confirmation. kesherd takes only a model
 file inside the app's models folder, or one of the folders `config.json` lists; it never writes over a different file
 (the app's move did on one drive) and leaves a key or password file where it is. Refused: the app does it as before.
-Once a move started it is not run again by the app. The list and the other folders' routes stay in TypeScript.
+Once a move started it is not run again by the app. `GET /api/models/folders` is answered by kesherd (`port/models.rs`:
+the folder, its default and the listed folders, from `config.json`; a setting of another shape is left to the app;
+`kesherd-models-folders.test.ts` with `KESHERD_BIN`). The list (`/api/models`, `/api/models/local`) and the changing
+routes stay in TypeScript.
 
 ## K74, K43, K69, K100: what is left was looked at, not moved (24.12)
 The category 16 rows that wait for neither TLS nor more of D5 than downloads. Nothing was built.

@@ -13,6 +13,7 @@ import { forgetFoundModels } from "./engine.js";
 import { findMmproj } from "../llamacpp.js";
 import { isLocalRequest } from "../auth.js";
 import { assertWritableFolder } from "../library.js";
+import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 import { KesherdModelsMove, deleteInKesherd } from "../kesherd-models.js";
 import { EDITOR, HEAVY_FOLDERS, HeavyFolder, enginesRunning, stopProcesses, suggestHeavyDir, type HeavyName } from "../heavy-folder.js";
 import { engineRoutes } from "./engine.js";
@@ -329,11 +330,11 @@ export async function modelRoutes(app: FastifyInstance, s: KesherServices): Prom
   });
 
   /** The download folder and the extra folders KesherAI reads models from. */
-  app.get("/api/models/folders", async () => ({
+  app.get("/api/models/folders", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/models/folders", reply), reply, () => ({
     modelsDir: s.paths.models,
     defaultDir: join(s.paths.root, "models"),
     folders: s.config.modelFolders,
-  }));
+  })));
 
   /**
    * Changes the download folder and/or the extra folders. Only from this
