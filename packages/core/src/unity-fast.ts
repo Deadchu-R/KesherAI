@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { addToManifest, argPath, compareVersions, createProjectArgs, findUnityEditors, lookUpUnityEditors, parseCompilerMessages, parsePackageRef, pickTemplate, projectEditorVersion, warmEditorArgs, type CompilerMessage, type UnityEditorInstall } from "./unity-hub.js";
 import { ENDPOINT_FILE, UnityLink, projectKey, type ReadyResult } from "./unity-link.js";
 import { projectPath } from "./unity-tools.js";
+import { isCheckedScripts, isPlannedProject, type PlannedProject, type UnityFastAsk } from "./kesherd-unity-fast.js";
 
 /**
  * Unity's fast path (WORK_LIST "Engine agents on a real Unity project" E1–E4; docs/RESEARCH_LOG.md "30.11 Unity fast
@@ -42,6 +43,8 @@ export interface FastDeps {
   bridgeSource: () => Promise<string>;
   /** Whether KesherAI may work in this project folder (the user's Unity projects). */
   allowed: (project: string) => boolean;
+  /** kesherd's checks (K139); undefined or an undefined answer: this class checks itself. */
+  ask?: UnityFastAsk;
 }
 
 /** One action of the scene setup. */
@@ -122,6 +125,25 @@ export class UnityFast {
    */
   async createProject(opts: { name: string; parent?: string; template?: string; editor?: string }): Promise<{ path: string; version: string; template: string; seconds: number }> {
     const started = Date.now();
+    const { path, exe, args, version, template } = (await this.planViaKesherd(opts)) ?? (await this.planProject(opts));
+    const code = await exitOf(this.deps.spawn(exe, args), 10 * 60_000);
+    if (code !== 0 || !existsSync(join(path, "Assets"))) {
+      const log = await readFile(join(path, "Logs", "init.log"), "utf8").catch(() => "");
+      const tail = log.split(/\r?\n/).filter((l) => /error|fail|exception/i.test(l)).slice(-6).join("\n");
+      throw new Error(`Unity could not make the project (exit ${code ?? "timeout"}).${tail ? `\n${tail}` : ""}`);
+    }
+    await this.installLink(path);
+    return { path, version, template, seconds: Math.round((Date.now() - started) / 100) / 10 };
+  }
+
+  /** What kesherd planned for a new project; undefined when it is off or declines. @throws Error with its refusal. */
+  private async planViaKesherd(opts: { name: string; parent?: string; template?: string; editor?: string }): Promise<PlannedProject | undefined> {
+    const k = await this.deps.ask?.("new-project", { name: String(opts.name ?? ""), parent: String(opts.parent ?? ""), template: String(opts.template ?? ""), editor: String(opts.editor ?? "") });
+    return k && isPlannedProject(k.value) ? k.value : undefined;
+  }
+
+  /** The app's own checks of a new project, before Unity is started. @throws Error in plain words. */
+  private async planProject(opts: { name: string; parent?: string; template?: string; editor?: string }): Promise<PlannedProject> {
     const name = String(opts.name ?? "").trim();
     if (!NAME.test(name)) throw new Error("Use a name with letters, numbers, spaces, - or _ (up to 60).");
     const given = String(opts.parent ?? "").trim() || join(homedir(), "Unity Projects");
@@ -135,14 +157,25 @@ export class UnityFast {
     if (!editor) throw new Error(editors.length ? `Unity ${opts.editor} is not installed; installed: ${editors.map((e) => e.version).join(", ")}.` : "No Unity editor was found (Unity Hub's editor folders). Install one with Unity Hub.");
     const template = pickTemplate(editor.templates, opts.template || "urp");
     if (!template) throw new Error(`Unity ${editor.version} has no ${opts.template || "URP"} template; it has: ${[...new Set(editor.templates.map((t) => t.id))].join(", ") || "none"}.`);
-    const code = await exitOf(this.deps.spawn(editor.exePath, createProjectArgs(path, template.file)), 10 * 60_000);
-    if (code !== 0 || !existsSync(join(path, "Assets"))) {
-      const log = await readFile(join(path, "Logs", "init.log"), "utf8").catch(() => "");
-      const tail = log.split(/\r?\n/).filter((l) => /error|fail|exception/i.test(l)).slice(-6).join("\n");
-      throw new Error(`Unity could not make the project (exit ${code ?? "timeout"}).${tail ? `\n${tail}` : ""}`);
-    }
-    await this.installLink(path);
-    return { path, version: editor.version, template: template.id, seconds: Math.round((Date.now() - started) / 100) / 10 };
+    return { path, exe: editor.exePath, args: createProjectArgs(path, template.file), version: editor.version, template: template.id };
+  }
+
+  /**
+   * Checks the scene actions a model sent: kesherd first, else {@link sceneActions}.
+   *
+   * @param list - The model's list (undefined is none).
+   * @returns The checked actions.
+   * @throws Error in plain words.
+   */
+  async checkedSceneActions(list: unknown): Promise<SceneAction[]> {
+    const k = list === undefined ? undefined : await this.deps.ask?.("scene-actions", { list });
+    return k && Array.isArray(k.value) ? (k.value as SceneAction[]) : sceneActions(list);
+  }
+
+  /** The files of `scripts` as kesherd checked them (path, name in the project); undefined when the app must check. */
+  private async checkViaKesherd(project: string, scripts: Array<{ path: string; code: string }>): Promise<Array<{ abs: string; rel: string; code: string }> | undefined> {
+    const k = scripts.length ? await this.deps.ask?.("scripts", { project, scripts }) : undefined;
+    return k && isCheckedScripts(k.value, scripts.length) ? k.value.map((f, i) => ({ ...f, code: scripts[i]!.code })) : undefined;
   }
 
   private checkProject(project: string): string {
@@ -266,7 +299,7 @@ export class UnityFast {
     const p = this.checkProject(opts.project);
     const steps: string[] = [];
     // Check every file before writing any.
-    const files = (opts.scripts ?? []).map((s) => {
+    const files = (await this.checkViaKesherd(p, opts.scripts ?? [])) ?? (opts.scripts ?? []).map((s) => {
       const { abs, rel } = projectPath(p, s.path, ["Assets"]);
       if (!CODE_EXT.test(rel)) throw new Error(`${rel}: only code files (.cs, .shader, .uss, .uxml, .asmdef…) can be written here.`);
       if (typeof s.code !== "string" || s.code.length > MAX_SCRIPT) throw new Error(`${rel}: give the whole file as text (up to ${MAX_SCRIPT} characters).`);
@@ -351,6 +384,16 @@ export function sceneActions(list: unknown): SceneAction[] {
 }
 
 let shared: { fast: UnityFast; link: UnityLink } | undefined;
+let asker: UnityFastAsk | undefined;
+
+/**
+ * Lets kesherd do the checks ({@link import("./kesherd-unity-fast.js").unityFastAsker}).
+ *
+ * @param ask - Answers undefined when the app must check; undefined removes it.
+ */
+export function setUnityFastAsker(ask: UnityFastAsk | undefined): void {
+  asker = ask;
+}
 
 /** @returns How many Unity editors linked to this KesherAI are compiling now (0 before the link started). */
 export function unityCompilingCount(): number {
@@ -380,6 +423,7 @@ export function sharedUnityFast(allowed: (project: string) => boolean): UnityFas
       return readFile(file, "utf8");
     },
     allowed: (p) => allowed(p),
+    ask: (op, a) => asker?.(op, a) ?? Promise.resolve(undefined),
   });
   shared = { fast, link };
   return fast;

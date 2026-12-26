@@ -29,6 +29,8 @@ import { kesherdDownloader } from "./kesherd-download.js";
 import { KesherdDownloads } from "./kesherd-downloads.js";
 import { engineRunInKesherd, godotEditorsInKesherd, godotExecInKesherd, unityEditorsInKesherd, unrealEnginesInKesherd } from "./kesherd-engines.js";
 import { setUnityFinder } from "./unity-hub.js";
+import { setUnityFastAsker } from "./unity-fast.js";
+import { unityFastAsker } from "./kesherd-unity-fast.js";
 import { setEngineFinder } from "./unreal-install.js";
 import { execGodot } from "./godot-fast.js";
 import { KesherdVoice } from "./kesherd-voice.js";
@@ -2109,6 +2111,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   app.addHook("onClose", async () => setEngineFinder(undefined));
   setUnityFinder(() => unityEditorsInKesherd(services));
   app.addHook("onClose", async () => setUnityFinder(undefined));
+  setUnityFastAsker(unityFastAsker(services));
+  app.addHook("onClose", async () => setUnityFastAsker(undefined));
   app.addHook("onClose", async () => stopKesherdRoots());
   app.addHook("onClose", async () => services.cpuModels?.stop());
   app.addHook("onClose", async () => dispatchEngine.stop());

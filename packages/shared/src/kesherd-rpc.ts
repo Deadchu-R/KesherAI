@@ -558,6 +558,15 @@ export interface KesherdEngineStop {
  */
 export type KesherdUnityGraphs = Record<string, never>;
 
+/**
+ * `POST /v1/unity-fast`. The checks of Unity's fast path that need no running editor. The body is JSON, {"op":
+ * "new-project"|"scripts"|"scene-actions", ..}: new-project (name, parent, template, editor) answers {path, exe, args,
+ * version, template} and the app starts the program; scripts (project, scripts: [{path, code}]) answers [{abs, rel}]
+ * and the app writes the files; scene-actions (list) answers the checked actions. A refusal is a 409 {"error": text},
+ * the text the app throws. The warm editor and its link stay in the app.
+ */
+export type KesherdUnityFast = Record<string, never>;
+
 /** The body of every error answer. */
 export interface KesherdError {
   error: string;
@@ -620,6 +629,7 @@ export const KESHERD_ENDPOINTS: readonly KesherdEndpoint[] = [
   { id: "engine-start", method: "POST", path: "/v1/engine", response: { id: "number", pid: "number" } },
   { id: "engine-stop", method: "POST", path: "/v1/engine/stop", response: { stopped: "boolean" } },
   { id: "unity-graphs", method: "POST", path: "/v1/unity-graphs", response: {  } },
+  { id: "unity-fast", method: "POST", path: "/v1/unity-fast", response: {  } },
 ];
 
 function hasShape(v: unknown, shape: NonNullable<KesherdEndpoint["response"]>): boolean {
@@ -948,5 +958,15 @@ export function isKesherdEngineStop(v: unknown): v is KesherdEngineStop {
  * @returns True for a well-formed answer.
  */
 export function isKesherdUnityGraphs(v: unknown): v is KesherdUnityGraphs {
+  return hasShape(v, {  });
+}
+
+/**
+ * Whether a parsed `POST /v1/unity-fast` answer has the contract's shape.
+ *
+ * @param v - The parsed JSON.
+ * @returns True for a well-formed answer.
+ */
+export function isKesherdUnityFast(v: unknown): v is KesherdUnityFast {
   return hasShape(v, {  });
 }

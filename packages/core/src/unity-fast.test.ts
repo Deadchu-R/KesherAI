@@ -125,3 +125,42 @@ test("add package: manifest edit with no editor connected", async () => {
   assert.equal((JSON.parse(await readFile(join(project, "Packages", "manifest.json"), "utf8")) as { dependencies: Record<string, string> }).dependencies["com.unity.cinemachine"], "3.1.2");
   await assert.rejects(fast.addPackage(project, "bad id;"), /not a package/);
 });
+
+test("kesherd plans a new project and checks scripts and scene actions; a refusal throws its text; declined falls back", async () => {
+  const project = await mkdtemp(join(tmpdir(), "kesher-proj-"));
+  await mkdir(join(project, "Assets"), { recursive: true });
+  const f = fakeLink();
+  const spawns: Array<{ exe: string; args: string[] }> = [];
+  const asked: string[] = [];
+  let answer: (op: string, ask: Record<string, unknown>) => { value: unknown } | undefined = () => undefined;
+  const fast = new UnityFast({
+    link: f.link,
+    editors: () => [],
+    spawn: (exe, args) => (spawns.push({ exe, args }), f.connect(), exited(0, async () => void (await mkdir(join(args[4] ?? project, "Assets"), { recursive: true })))),
+    bridgeSource: async () => "KesherLink",
+    allowed: (p) => p === project,
+    ask: async (op, ask) => (asked.push(op), answer(op, ask)),
+  });
+  // Declined: the app's own checks run (no editor installed here).
+  await assert.rejects(fast.createProject({ name: "G", parent: tmpdir() }), /No Unity editor/);
+  assert.deepEqual(sceneActions([{ type: "save_scene" }]), await fast.checkedSceneActions([{ type: "save_scene" }]));
+  // kesherd's plan is started as given.
+  const target = join(await mkdtemp(join(tmpdir(), "kesher-fast-")), "K");
+  answer = () => ({ value: { path: target, exe: "/k/Unity", args: ["a", "b", "c", "d", target], version: "1.0", template: "t" } });
+  const made = await fast.createProject({ name: "K" });
+  assert.deepEqual({ path: made.path, version: made.version, template: made.template }, { path: target, version: "1.0", template: "t" });
+  assert.deepEqual(spawns[0], { exe: "/k/Unity", args: ["a", "b", "c", "d", target] });
+  // Scripts: kesherd's paths are used with the code the model sent.
+  answer = () => ({ value: [{ abs: join(project, "Assets", "K.cs"), rel: "Assets/K.cs" }] });
+  const r = await fast.buildAndPreview({ project, scripts: [{ path: "Assets/K.cs", code: "class K {}" }], screenshot: false });
+  assert.match(r.steps[0]!, /Wrote Assets\/K\.cs/);
+  assert.equal(await readFile(join(project, "Assets", "K.cs"), "utf8"), "class K {}");
+  // An odd answer is not taken; a refusal's text is thrown.
+  answer = () => ({ value: [] });
+  await assert.rejects(fast.buildAndPreview({ project, scripts: [{ path: "Assets/a.exe", code: "" }] }), /code files/);
+  answer = () => {
+    throw new Error("Action 1: nope");
+  };
+  await assert.rejects(fast.checkedSceneActions([{ type: "x" }]), /Action 1: nope/);
+  assert.ok(asked.includes("scene-actions") && asked.includes("scripts") && asked.includes("new-project"));
+});

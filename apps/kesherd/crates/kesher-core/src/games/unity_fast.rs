@@ -1,7 +1,8 @@
 //! The parts of Unity's fast path that need no running editor (K139), as unity-fast.ts and unity-fast-tools.ts do
 //! them: change them together (`tests/games_unity_fast.rs`). What a new project needs before Unity is started, the
 //! checks of the scripts and scene actions a model sends, and the words of the answers. The warm editor and its link
-//! are a running program the app holds (D5 in docs/KESHERD.md). Library only, no endpoint.
+//! are a running program the app holds (D5 in docs/KESHERD.md). Asked through `POST /v1/unity-fast`
+//! (`endpoints/unity_fast.rs`): a new project, the scripts and the scene actions.
 
 use std::path::{Path, PathBuf};
 

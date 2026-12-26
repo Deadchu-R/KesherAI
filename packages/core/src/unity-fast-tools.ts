@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
-import { formatErrors, sceneActions, type UnityFast } from "./unity-fast.js";
+import { formatErrors, type UnityFast } from "./unity-fast.js";
 
 /**
  * The chat's tools for Unity's fast path (unity-fast.ts): make a project, wait for the editor, add a package, and
@@ -113,7 +113,7 @@ export function unityFastTools(d: FastToolDeps): AgentTool[] {
       run: async (input) => {
         const p = projectOf(input);
         const scripts = Array.isArray(input.scripts) ? (input.scripts as Array<Record<string, unknown>>).map((s) => ({ path: String(s?.path ?? ""), code: String(s?.code ?? "") })) : [];
-        const r = await d.fast.buildAndPreview({ project: p, scripts, scene: sceneActions(input.sceneSetup), screenshot: input.screenshot !== false });
+        const r = await d.fast.buildAndPreview({ project: p, scripts, scene: await d.fast.checkedSceneActions(input.sceneSetup), screenshot: input.screenshot !== false });
         const text = [`${r.success ? "Success" : "Failed"} in ${r.seconds} s.`, ...r.steps.map((s) => `- ${s}`), ...(r.errors.length ? ["Compile errors (fix and call again):", formatErrors(r.errors)] : [])].join("\n");
         if (!r.screenshot) return { output: text };
         await mkdir(d.outputsDir, { recursive: true });
