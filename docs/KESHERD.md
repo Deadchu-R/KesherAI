@@ -575,8 +575,11 @@ HTTP requests and the files they changed (`tools/identity/fixtures/library-crud-
 - No route is wired: the app answers these from memory (a disk read could be older) or writes chats.
 - Waits for the owner: create, open, delete, resume, activity; `updatedAt`, the open session's model, prompt and
   tools; deleting runs, checkpoints and worktrees; attached files of an import.
-- Still TypeScript, not waiting for the owner: the export readers (`chat-import.ts`, `import-stream.ts`, the upload and
-  preview of `import-session.ts`), Jan's and Claude Code's chats.
+- `port/library_readers.rs` (25.12; library, no route): the export readers (`chat-import.ts`, `import-stream.ts`), the
+  upload and preview of `import-session.ts`, Jan's chats and one Claude Code session's import. Identity:
+  `library_readers_tests.rs` replays `fixtures/chat-readers.jsonl` (`tools/identity/fixtures/chat-readers.ts`).
+- Still TypeScript: zip files (the crate's zip reader works in memory, an export is several GB), `commit` (the owner's),
+  and, per file, what JavaScript reads another way (an unusual date, half an emoji, very deep JSON).
 **K38 as a library (25.12; no route registered, so the app answers all of them):** `port/library_turns.rs` has the queue,
 message, side chat, approval, number-match, answer, regenerate, retry and stop rules over `LiveChat` and `Gate`, and it
 writes no file. Identity: it replays `fixtures/chat-turns.jsonl`, which `tools/identity/fixtures/chat-turns.ts` records from
