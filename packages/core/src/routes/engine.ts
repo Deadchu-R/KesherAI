@@ -3,11 +3,12 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { heavyGate } from "../heavy-gate.js";
 import { advise, parseBench, type CalAdvice, type CalRow } from "../calibrate.js";
 import { LostBench, benchWithKesherd } from "../kesherd-bench.js";
+import { askKesherdFor } from "../kesherd-port.js";
 import type { FastifyInstance } from "fastify";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { autoSetupView, normalizeConsentGb, cleanRunChoice, RECOMMENDED_MODELS, ROUTER_MODEL, PICK_MODELS, PICK_TASKS, clusterStatus, mergePickModels, parseCuratedUpdate, planPick, rankForTask, recommendPerTask, type PickTask, checkLoadSettings, samplingSummary, suggestModel, type ModelLoadSettings, toolNeed, type ModelTool, type RecommendedModel } from "@kesher/shared";
-import { budgetOf, detectHardware, detectHardwareCached, estimatePerformance, listHubFiles } from "@kesher/downloads";
+import { budgetOf, detectHardware, detectHardwareCached, estimatePerformance, gpuBandwidth, listHubFiles } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { LlamaEngine, enginePlatform, findLlamaRelease, vulkanIcds, waitForDownload, type LoadKind, type LoadReason } from "../llamacpp.js";
 import { insideAny, looksLikeGguf, matchRecommended, scanComputer, scanFolder, type FoundModel } from "../model-scan.js";
@@ -260,7 +261,12 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     const name = st.modelPath ? basename(st.modelPath) : active ? active.slice("llamacpp/".length) : undefined;
     const size = local.find((m) => m.path === st.modelPath)?.size;
     const loaded = { ...(name ? { name } : {}), ...(size ? { size } : {}), ...(st.slotTokens ? { slotTokens: st.slotTokens } : {}) };
-    const suggestion = suggestModel(toolNeed(tool as ModelTool, req.query.lang === "he"), loaded, local, speed) ?? null;
+    // kesherd scores the same models (port/engine_models.rs) when it is on; any other answer leaves it to the app.
+    const hebrew = req.query.lang === "he";
+    const card = Math.max(0, ...hw.gpus.map((g) => g.vramTotal));
+    const scored = await askKesherdFor("/api/models/suggest", s, undefined, { method: "POST", body: { tool, hebrew, loaded, local, recommended: RECOMMENDED_MODELS, hw: { card, ram: hw.ramTotal, unified: hw.unifiedMemory, gpuBw: gpuBandwidth(hw) } } }, 5_000);
+    if (scored) return reply.type("application/json; charset=utf-8").send(scored);
+    const suggestion = suggestModel(toolNeed(tool as ModelTool, hebrew), loaded, local, speed) ?? null;
     return { suggestion, loaded: loaded.name ?? null };
   });
 
