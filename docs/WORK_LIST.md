@@ -149,6 +149,14 @@ Built 24.12 (not released; typecheck, lint and budgets pass; no live or screen c
 - ⬜ cat 16 – עיצוב מחדש Trial: a small KesherAI without Electron (Tauri / WebView2, the same interface), measuring memory at rest and opening time against the current app (Roee 24.12). Starts after the next release; installing any library needs his approval. [M]
 
 ## After Rust (Roee 23.12; every Rust item in category 16 comes first)
+
+- ⬜ 26.12 [M] Shared claim list for PC and cloud work (Roee): no item is taken twice or worked on in parallel. After stage 4; spec, not built.
+  - Lives in the hub (one Durable Object, so a claim is atomic). Entry: item id (K row or WORK_LIST id), title, state, holder, branch, expiry.
+  - Claim before starting, renew while running, release or done at the end; an expired claim is free again.
+  - KesherAI's feeder and queue and the cloud sessions all claim first. Only ids and titles; only the owner's account writes.
+  - Hub unreachable: a new item is not started automatically; running work continues; a manual start warns.
+  - מה נחשב גמור: two claimers of one item, one wins (test); expiry frees it (test); PC and a cloud session both see the same list.
+  - A hub deploy and a release need the owner's yes. About 4–6 agent hours (estimate).
 - ⬜ After Rust, cat 12 – מודלים (Roee 25.12: keep for later) Heretic (heretic-project.org): changes how a local model behaves without training. AGPL-3.0, so only as a separate optional tool, none of its code in KesherAI; its GitHub repository is archived (28.11.2026). First small step if taken up: try one ready model from Hugging Face, never letting such a model run agents or commands.
 - ⬜ GhostCLI code tasks with the PC off: sent from the hub or the connector; the hub only sends, the agent loop runs in GitHub Actions of this repo and the result comes back as a branch. Manual or hub trigger only (never a pull request); no key or private content in logs; commands the model runs see neither the key nor a write token; Roee adds the key as a GitHub secret himself; at most 3 GhostCLI tasks in total with the PC; no sensitive tasks. About 4–6 agent-hours.
 - ⬜ A chat in the phone app, like the lead chat, running on the phone and talking to the hub without opening the cloud screen (what runs, add a task, run it, PC off). Reuse the hub task chat's fixed actions; a change is shown and confirmed by a tap; needs its own pairing or a narrow bridge (do not weaken encryption or the hub address check); design board first. After the GhostCLI item above.
