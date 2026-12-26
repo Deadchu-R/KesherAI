@@ -960,6 +960,31 @@ about 140 places, and the app's memory is still the answer while kesherd is off,
 `library/unsaved/`. A pushed copy would be the same memory under another name, with a new way to be behind. It can go when
 kesherd is always on and owns the sessions.
 
+### K36, K37 and K41 after the session host (26.12)
+Looked at again now that `session_host` exists. Nothing more moves: every route left either needs live state of the app
+or would gain a second writer. Added: the identity test of these routes over a hosted chat, in `hosted-real.test.ts`
+(with `KESHERD_BIN`: project create, patch and delete, chat reads, `PATCH`, delete, lists and the test cleanup, with
+`kesherd.sessions` off and on).
+
+**Built** (all off unless `kesherd.enabled`):
+- K36: the code environments' two reads and the worktree read ("K36: what moved").
+- K37: the list, test cleanup and import removal (3.1-3.4); delete and `PATCH` (3.5); create, import and branch files
+  (3.6, through `Library`); preview and handoff of a big closed chat (stage E). With `kesherd.sessions` on, a hosted
+  chat's saves, `PATCH` and delete reach its file through the host.
+
+| Stays in the app | Why |
+|---|---|
+| `POST`, `PATCH`, `DELETE /api/projects…` | The host owns chats, not projects. `Library`'s care for a write kesherd does not confirm (`unsaved/`, the delete marker, the sync folder's import) is for chats only: projects would need a second copy of it, to save writing about 1 KB. A delete's chat moves already go to each chat's writer |
+| `GET /api/projects` | the app's memory is newer than the files |
+| `PUT`, `DELETE` of code environments | the app is the one writer of `config.json`; saves with variables stay (D3) |
+| `GET …/environment`, `…/setup` | the setup command is a process the app runs, its log in memory |
+| `GET /api/conversations/:id` | opens the chat's session and answers its status, model and cards, ahead of kesherd's copy |
+| `GET …/activity` | running turns and waiting cards are in the app's memory (for a hosted chat, its pushed copy) |
+| `POST …/resume` | starts a model turn, the app's loop |
+| `GET /api/light-jobs`, `/api/model-router` (K41) | the hour's count, the last skip and the models with their load state are the app's memory; kesherd would only echo them back |
+
+The K36 and K37 routes can move further with the app's `ConversationManager` and `Library` (stage 6b, and 3.9).
+
 ### Step 4: the files of shared projects (26.12)
 Written order: side reports (K46, not covered here), shares, rooms, guests. These slices need no session and no model
 turn. Each is off unless `kesherd.enabled`; the app makes the change itself when kesherd did not.
@@ -1345,7 +1370,7 @@ Hours are the open hours of the table below, corrected on 25.12 for what was bui
 | 1 | Base (launcher, CI, checks) | mostly built | - | 0 |
 | 2 | Reads and searches | mostly built | - | 0 |
 | 3 | Saves and settings | mostly built | - | 0 |
-| 4 | Chats | K24 built (home-network chat turns too), K93's reads moved; the rest waits for the live-chat owner | K24, K36-K41, K44-K48, K93 | 39 |
+| 4 | Chats | K24 built (home-network chat turns too), K93's reads moved; the rest is built or stays with the app's session (K36, K37: "after the session host") | K24, K36-K41, K44-K48, K93 | 39 |
 | 5 | Task inbox | after the K10 Windows hang is explained | K10, K90, K97-K99, K104 | 22.5 |
 | 6 | Engines and programs | open | K20, K42, K61-K68, K70-K73, K75-K78, K101, K129, K131, K136, K137, K139, K141 | 63 |
 | 6b | Tools out of the core: shared base crate, core traits, tools in their own crate (S.O.L.I.D; Roee 25.12: after stage 6) | after stage 6 | - | 12-20 (rough) |
@@ -1426,12 +1451,12 @@ The TLS set was the only approval the port really needed.
 | K20 | 2 | - | - |
 | K23 | 4 | TLS+crypto | part built: the envelopes (`hub.rs`); the hub connection and body checks (D5) |
 | K24 | 0 | TLS | built: the transport (cloud turns); home-network chat turns ("Chat turns") |
-| K36 | 5 | - | settings (D3), live chats (D5) |
-| K37 | 5 | - | live chats (D5) |
+| K36 | 5 | - | part built: three reads; the rest is the app's ("K36, K37 and K41 after the session host") |
+| K37 | 5 | - | part built: list, cleanup, create, delete, `PATCH`, closed reads; open, activity and resume are the app's session |
 | K38 | 3 | - | part built: the turn loop for local, OpenAI-style and Anthropic models ("Chat turns"); the routes' rules as a library (`port/library_turns.rs`), not registered until the live-chat owner |
 | K39 | 5 | - | live chats (D5) |
 | K40 | 2.5 | - | import: live chats (D5) |
-| K41 | 0.5 | - | changes moved (D3); two reads need the running models |
+| K41 | 0.5 | - | changes moved (D3); the two reads stay: app memory |
 | K42 | 6 | - | the update check's release list is read through kesherd (`web-read`); jobs (D5) |
 | K43 | 2 | - (zip avoidable) | writes: one owner (D2); zip and pictures stay TS |
 | K44 | 3 | - | live rooms and locks (D5) |
@@ -1601,12 +1626,12 @@ in its own place (a file and its fixtures) and no shared file.
 #### Routes: chats
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K36 | projects and code environments routes | M | 5 | Claude | port/library_projects.rs | routes/library.ts (/api/projects*, /api/code-environment*, conversation environment, setup, worktree) | HTTP replay: status, body, files | K30 |
-| K37 | chat create, read, update, delete and cleanup routes (part built: the preview and the handoff of a big closed chat; library: list, test cleanup, PATCH) | M | 6 | Claude | port/library_chats.rs | routes/library.ts (/api/conversations, /api/conversations/:id, cleanup, activity, peek, resume) | HTTP replay: status, body, files | K30, K31 |
+| K36 | projects and code environments routes (part built: the code environments' and worktree reads; the rest stays, see "K36, K37 and K41 after the session host") | M | 5 | Claude | port/library_projects.rs | routes/library.ts (/api/projects*, /api/code-environment*, conversation environment, setup, worktree) | HTTP replay: status, body, files | K30 |
+| K37 | chat create, read, update, delete and cleanup routes (part built: list, test cleanup, create's file, delete, PATCH, the preview and handoff of a big closed chat; open, activity and resume stay) | M | 6 | Claude | port/library_chats.rs | routes/library.ts (/api/conversations, /api/conversations/:id, cleanup, activity, peek, resume) | HTTP replay: status, body, files | K30, K31 |
 | K38 | chat queue, messages, side chat and approvals routes | M | 6 | Claude | port/library_turns.rs | routes/library.ts (queue, messages, side, approvals, answers, regenerate, retry, stop) | HTTP replay with a recorded model: same SSE events | K30, K31, K32 |
 | K39 | chat undo, checkpoints, branch, context, goal and access routes | M | 5 | Claude | port/library_history_ops.rs | routes/library.ts (undo, runs/:run, checkpoints, branch, compact, context, goal, access, export) | HTTP replay: status, body, files | K30, K31 |
 | K40 | chat search and chat import routes (part built: the search across chats; library: saving imported chats, counts, removal) | M | 5 | Claude | port/library_import.rs | routes/library.ts (/api/search, /api/import/*); import-session.ts | HTTP replay: status, body, files | K30, K31 |
-| K41 | permissions, web filter, model team, router and effort settings routes (part built: the settings' reads and the changes that replace a value, design D3; the changes of the permissions, model team, router, light jobs, debate and general settings moved 24.12; left: the model router and light jobs reads, which need the running models) | M | 5 | Claude | port/library_prefs.rs | routes/library.ts (/api/permissions*, web-filter, model-team, model-router, light-jobs, debate, effort, chat-bar, settings) | HTTP replay: status, body, files | K30 |
+| K41 | permissions, web filter, model team, router and effort settings routes (part built: the settings' reads and the changes that replace a value, design D3; the changes of the permissions, model team, router, light jobs, debate and general settings moved 24.12; the model router and light jobs reads stay in the app: its memory) | M | 5 | Claude | port/library_prefs.rs | routes/library.ts (/api/permissions*, web-filter, model-team, model-router, light-jobs, debate, effort, chat-bar, settings) | HTTP replay: status, body, files | K30 |
 | K42 | update and version routes | M | 6 | Claude | port/library_updates.rs | routes/library.ts (/api/version, /api/updates*, /api/jobs, quick-install) | HTTP replay: status, body, files | K30 |
 | K43 | files of a chat: list, read and write routes (part built: the list, downloads and previews; left: uploads and writes (one owner, D2); ZIP, PDF, Word and folder previews and media work stay in TypeScript) | M | 4 | Claude | port/files.rs | routes/files.ts, routes/editor-upload.ts; editor-upload.ts | HTTP replay: status, body, files; images and zip stay in TypeScript | K30 |
 | K44 | shared chats, shares, rooms and collaboration lock routes (part built: the owner's share list and a chat's share) | M | 4 | Claude | port/shared_chat.rs | routes/shared-chat.ts, routes/shares.ts, routes/rooms.ts, routes/collab-locks.ts; collab-lock-store.ts | HTTP replay: status, body, files | K30 |
