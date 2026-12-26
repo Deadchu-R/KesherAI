@@ -223,7 +223,7 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
     const f = await loadImported();
     return f ? { imported: true, at: f.at, name: f.name, total: f.total, count: f.rules.length, skipped: f.skipped.length, skippedList: f.skipped.slice(0, 50), rules: f.rules.slice(0, 100).map((r) => ({ id: r.id, name: r.name, source: r.source, targets: r.targets.length })), maxBytes: MAX_RULES_BYTES } : { imported: false, maxBytes: MAX_RULES_BYTES };
   };
-  app.get("/api/pc-health/disk/rules", async () => rulesView());
+  app.get("/api/pc-health/disk/rules", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/pc-health/disk/rules", reply), reply, async () => rulesView()));
   app.post<{ Body: { text?: unknown; name?: unknown } }>("/api/pc-health/disk/rules", { bodyLimit: MAX_RULES_BYTES + 4096 }, async (req, reply) => {
     const text = typeof req.body?.text === "string" ? req.body.text : "";
     if (!text) return reply.code(400).send({ error: "Send the file's text." });

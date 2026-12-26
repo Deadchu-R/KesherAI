@@ -633,6 +633,10 @@ Read-only, asked only while `kesherd.enabled` is on; the app walks whatever is n
   `JSON.stringify` writes it (damaged included) declines the answer. Identity test:
   `packages/core/src/kesherd-disk-ledger.test.ts`.
 
+- **The imported rules' view** (K80, `GET /api/pc-health/disk/rules`, `port/disk_rules.rs`): the first 100 rules and 50
+  skipped lines of `disk-imported-rules.json`; read-only, the app still imports and clears. A file of another shape
+  declines the answer. Identity test: `packages/core/src/kesherd-disk-rules.test.ts`.
+
 ## Work moved into kesherd: plain settings and the saved places (25.12)
 Asked only while `kesherd.enabled` is on, after the app's own checks; the app answers on anything but a 200. A new
 setting is one line in a table. Identity test: `packages/core/src/kesherd-port-plain.test.ts` (with `KESHERD_BIN`).
