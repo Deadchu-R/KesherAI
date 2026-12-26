@@ -504,6 +504,9 @@ type NewEvent = DistributiveOmit<AgentEvent, "seq" | "at">;
  * history is not in it), so a resting session can be let go and built again later with nothing lost.
  */
 export interface SessionCarry {
+  /** The run's file and tool-call limits: a chat let go keeps them. */
+  writeGuard: ((path: string) => string | undefined) | undefined;
+  callGate: ((call: { name: string; risk: string; path?: string }) => string | undefined) | undefined;
   /** Undo's stack: each changed file as it was before. */
   changes: Array<{ path: string; before: string | null }>;
   settledApprovals: Map<string, ApprovalDecision>;
@@ -800,11 +803,13 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    * {@link releasable}. It holds nothing of the chat's events or messages.
    */
   carry(): SessionCarry {
-    const { changes, settledApprovals, nudgedCommands, readMemo, pathRules, loadedTools, toolRank, rankTick, toolsUnsupported, lastSaid, hooks } = this;
-    return { changes, settledApprovals, nudgedCommands, readMemo, pathRules, loadedTools, toolRank, rankTick, taint: this.taintValue, toolsUnsupported, lastSaid, hooks };
+    const { changes, settledApprovals, nudgedCommands, readMemo, pathRules, loadedTools, toolRank, rankTick, toolsUnsupported, lastSaid, hooks, writeGuard, callGate } = this;
+    return { writeGuard, callGate, changes, settledApprovals, nudgedCommands, readMemo, pathRules, loadedTools, toolRank, rankTick, taint: this.taintValue, toolsUnsupported, lastSaid, hooks };
   }
 
   private takeCarried(c: SessionCarry): void {
+    this.writeGuard = c.writeGuard;
+    this.callGate = c.callGate;
     this.changes = c.changes;
     for (const [id, decision] of c.settledApprovals) this.settledApprovals.set(id, decision);
     for (const command of c.nudgedCommands) this.nudgedCommands.add(command);
