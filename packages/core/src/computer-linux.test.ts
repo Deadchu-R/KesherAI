@@ -94,11 +94,11 @@ test("Linux process names (cut at 15 characters) are tiered", () => {
 
 test("shortcuts that lock, log out, switch consoles or open the run box are never pressed", async () => {
   const f = fake();
-  for (const combo of ["ctrl+alt+Delete", "Control_L+Alt_L+del", "super+l", "win+L", "Super_L+l", "ctrl+alt+l", "ctrl+alt+F3", "ctrl+alt+backspace", "alt+F2"])
-    await assert.rejects(f.be.key(combo), /never pressed|run_command/, combo);
+  for (const combo of ["ctrl+alt+Delete", "Control_L+Alt_L+del", "super+l", "win+L", "Super_L+l", "ctrl+alt+l", "ctrl+alt+F3", "ctrl+alt+backspace", "alt+F2", "XF86Switch_VT_1", "alt+68", "alt+0xffbf", "ctrl+alt+U0046"])
+    await assert.rejects(f.be.key(combo), /never pressed|run_command|not by its number/, combo);
   assert.deepEqual(f.inputs(), []);
-  for (const combo of ["ctrl+l", "alt+F4", "F2", "shift+Delete", "ctrl+alt+t"]) await f.be.key(combo);
-  assert.equal(f.inputs().length, 5);
+  for (const combo of ["ctrl+l", "alt+F4", "F2", "shift+Delete", "ctrl+alt+t", "ctrl+1"]) await f.be.key(combo);
+  assert.equal(f.inputs().length, 6);
 });
 
 test("Linux process names (cut to 15 letters): more terminals, launchers, browsers and password prompts are held back", () => {

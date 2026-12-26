@@ -217,7 +217,10 @@ test("hub push: kept per phone, pushed when the count grows on a closed page, at
   assert.deepEqual(await hub.pushSubscribe(phone.token, sub), { ok: true });
   hub.revoke(phone.id);
   assert.equal(store.getSetting(`push:${phone.id}`), undefined);
-  assert.ok(!store.auditList(50).some((a) => JSON.stringify(a).includes("fcm")), "no address in the audit");
+  // Device ids are random base64url and can spell "fcm" by chance: blank the two known ones before looking.
+  const audit = JSON.stringify(store.auditList(50)).replaceAll(pc.id, "<pc>").replaceAll(phone.id, "<phone>");
+  assert.ok(audit.includes("push-on"), "the push lines are in the audit");
+  for (const part of ["fcm", "send/abc123", b.p256dh, b.auth]) assert.ok(!audit.includes(part), "no address in the audit");
 });
 
 test("hub push: off when the hub has no VAPID keys", async () => {

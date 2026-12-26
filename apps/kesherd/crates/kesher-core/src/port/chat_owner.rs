@@ -31,13 +31,14 @@ pub(super) static ROUTES: &[Route] = &[
 /// The largest chat text: as much as a chat file may unpack to.
 pub(super) const MAX_CHAT_BODY: usize = 256 * 1024 * 1024;
 
-fn owner() -> &'static ChatOwner<SystemClock> {
-    static OWNER: OnceLock<ChatOwner<SystemClock>> = OnceLock::new();
-    OWNER.get_or_init(|| ChatOwner::new(SystemClock))
+/// The one lane per chat: `/store/chat` and the hosted chats (`port/sessions.rs`) write through it.
+pub(super) fn owner() -> &'static Arc<ChatOwner<SystemClock>> {
+    static OWNER: OnceLock<Arc<ChatOwner<SystemClock>>> = OnceLock::new();
+    OWNER.get_or_init(|| Arc::new(ChatOwner::new(SystemClock)))
 }
 
 /// The summaries of one data folder's chats.
-fn index(data: &Path) -> Option<Arc<SummaryIndex>> {
+pub(super) fn index(data: &Path) -> Option<Arc<SummaryIndex>> {
     static INDEXES: OnceLock<Mutex<HashMap<PathBuf, Arc<SummaryIndex>>>> = OnceLock::new();
     Some(Arc::clone(INDEXES.get_or_init(Mutex::default).lock().ok()?.entry(data.to_path_buf()).or_default()))
 }
@@ -59,7 +60,7 @@ fn stores(host: &dyn Host) -> Option<Stores> {
     Some(Stores { files: FileChatStore::new(&data.join("library")), index: index(data)?, sync })
 }
 
-fn sync_folder(data: &Path) -> Option<Option<String>> {
+pub(super) fn sync_folder(data: &Path) -> Option<Option<String>> {
     match fs::read_to_string(data.join("config.json")) {
         Ok(text) => Some(Json::parse(&text)?.get("syncFolder").and_then(Json::as_str).filter(|f| !f.is_empty()).map(str::to_string)),
         Err(e) => (e.kind() == std::io::ErrorKind::NotFound).then_some(None),

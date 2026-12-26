@@ -151,6 +151,11 @@ Built 24.12 (not released; typecheck, lint and budgets pass; no live or screen c
 
 ## After Rust (Roee 23.12; every Rust item in category 16 comes first)
 
+- ⬜ 26.12 [M] Antigravity starts by itself, without the Run tap (approved by Roee 26.12; build after Rust stage 4). Kept: only the official unmodified `agy` (ACP or headless), its sign-in tokens used nowhere else, one task at a time, no security-sensitive or private tasks, `agy/*` branches only; out of quota, tasks go to GhostCLI. Changes the rule in docs/INBOX.md, docs/HANDOFF.md and chat-helpers.ts. Google's terms (section 6) allow headless, ACP and subagent use and say nothing on unattended use.
+- ⬜ 26.12 [S] Research (no code): can an Antigravity Remote Agent's scheduled Cloud Automation take a task from the kesher-inbox branch, claim it there, and push an `agy/*` branch with the PC off? (antigravity.google/docs/remote-agents.md)
+- ⬜ 26.12 [S] Read Antigravity's quota from `agy usage` or ACP's live usage; today's antigravity-quota.ts as fallback.
+- ⬜ 26.12 [S] Bugs, after stage 4: a new design task gets Antigravity by default (should be GhostCLI); a task taken out of the queue still started (r-20261226-27).
+
 - ⬜ 26.12 [M] Shared claim list for PC and cloud work (Roee): no item is taken twice or worked on in parallel. After stage 4; spec, not built.
   - Lives in the hub (one Durable Object, so a claim is atomic). Entry: item id (K row or WORK_LIST id), title, state, holder, branch, expiry.
   - Claim before starting, renew while running, release or done at the end; an expired claim is free again.
@@ -268,7 +273,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ✅ 23.12 cat 16 [M] K21: supervision of the local model servers with the launcher. ~6 h, Claude. After: K29. Starts and stops programs. Done, checked 26.12: apps/kesherd/crates/kesher-core/src/engines/supervise.rs (commit 18ef358f0).
 - ✅ 23.12 cat 16 [S] K22: list the new crates the port needs (TLS, crypto, randomness, zip, images, WebSocket client). ~2 h, Claude. The list goes to Roee; no code. Done, checked 26.12: the crate list in docs/KESHERD.md (commit 7fdbd154a).
 - ⬜ 24.12 cat 16 [M] K23: hub client framing and end-to-end encryption. Built: `hub.rs`, the sealed envelopes (same as hub-crypto.ts, tested both ways). Left, ~2 h: the device frames and the socket to the hub over TLS, when the hub connection moves (D5).
-- ✅ 24.12 cat 16 [M] K24: provider streaming over HTTPS: `providers/transport.rs` (the `Transport` over verified TLS, or http to this computer only; redirects and keys as `fetchFollow`). Library only; a server on the home network stays in the app.
+- ✅ 24.12 cat 16 [M] K24: provider streaming over HTTPS: `providers/transport.rs` (the `Transport` over verified TLS, or http to this computer only; redirects and keys as `fetchFollow`). Library only. 26.12: chat turns of a server on the home network (plain http, private IPv4, address read from the settings) run in kesherd too.
 - 🔨 23.12 cat 16 [M] K25: the next measured hot spot (read-only search and scan) into kesherd. ~5 h, Claude. A cloud agent is building it (23.12).
 - 🔨 23.12 cat 16 [M] K26: tests and clippy hardening of disk-scan, the Companion tray and remote capture. ~4 h, Claude. A cloud agent is building it (23.12).
 - ✅ 23.12 cat 16 [S] K27: review the disk scanner's unsafe Windows calls and MFT parsing of bad input. ~3 h, Claude. After: K26. Tools/kesher-disk-scan. Done, checked 26.12: reviewed, no defect found (docs/KESHERD.md, "What is left").

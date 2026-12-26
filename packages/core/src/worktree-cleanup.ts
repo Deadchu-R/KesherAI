@@ -165,7 +165,7 @@ export async function cleanupWorktrees(repo: string, git: Git, o: CleanupOptions
   for (const w of found) {
     const here1 = here === real(w.path) || here.startsWith(`${real(w.path)}${sep}`);
     // Without its own `.git`, git would answer for a parent checkout: such a folder is not known to be clean.
-    const clean = w.clean ?? (existsSync(w.path) ? existsSync(join(w.path, ".git")) && !(await git(w.path, ["-c", "core.longpaths=true", "status", "--porcelain"]).catch(() => "x")).trim() : true);
+    const clean = w.clean ?? (existsSync(w.path) ? existsSync(join(w.path, ".git")) && !(await git(w.path, ["-c", "core.longpaths=true", "status", "--porcelain", "--untracked-files=normal"]).catch(() => "x")).trim() : true);
     if (here1 || o.isBusy?.(resolve(w.path)) || !clean) {
       result.kept++;
       continue;

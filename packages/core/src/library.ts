@@ -97,7 +97,19 @@ const UNSAVED = "unsaved";
  * `<syncFolder>/KesherAI/`, and {@link importFromSync} brings in what other
  * computers saved there. The newer `updatedAt` wins.
  */
+/** A chat someone else owns for now (kesherd's `SessionHost`): the app reads their copy and never writes its file. */
+export interface ChatElsewhere {
+  /** The chat as the owner's copy has it. */
+  read(): Conversation;
+  /** Sends the changed members to the owner; its events and messages reach it another way. */
+  write(c: Conversation): Promise<void>;
+}
+
+/** Holds the chats another owner writes. */
 export class Library {
+  private readonly elsewhere = new Map<string, ChatElsewhere>();
+  /** The chats being handed to another owner: a write of one waits, then goes where the chat is. */
+  private readonly handing = new Map<string, Promise<void>>();
   private readonly projects = new Map<string, Project>();
   private readonly summaries = new Map<string, ConversationSummary>();
   private readonly listeners = new Set<LibraryListener>();
@@ -191,7 +203,7 @@ export class Library {
    * @param c - The chat as it is.
    */
   async keep(c: Conversation): Promise<void> {
-    if (this.owner?.holds()) await this.keepAt(c.id, ++this.order, { ...c, updatedAt: new Date().toISOString() });
+    if (this.owner?.holds() && !this.elsewhere.has(c.id)) await this.keepAt(c.id, ++this.order, { ...c, updatedAt: new Date().toISOString() });
   }
 
   /** Writes what an earlier run could not get its chats' owner to confirm. Before anything else writes this run. */
@@ -292,7 +304,7 @@ export class Library {
     let done = false;
     await this.inOrder(kind, id, async () => {
       // A delete asked for meanwhile runs after this: nothing to copy.
-      if (this.gone(kind, file) || this.deletedSince(kind, id, at)) return;
+      if (this.gone(kind, file) || this.deletedSince(kind, id, at) || (kind === "conversations" && this.elsewhere.has(id))) return;
       const remote = await readJson<{ id: string; updatedAt: string }>(join(root, kind, file));
       if (remote?.id !== id) return;
       const local = await readJson<{ updatedAt: string }>(this.fileOf(kind, file));
@@ -413,7 +425,8 @@ export class Library {
    * @param value - The item.
    */
   async applyRemote(kind: Kind, value: Project | Conversation): Promise<void> {
-    if (!value?.id || (kind === "conversations" && this.doomed.has(value.id))) return;
+    if (value?.id && kind === "conversations") await this.handing.get(value.id);
+    if (!value?.id || (kind === "conversations" && (this.doomed.has(value.id) || this.elsewhere.has(value.id)))) return;
     // A copy fetched while its delete is still on its way must not put it back.
     if (this.deleted.has(value.id) && this.writes.has(`${kind}/${value.id}`)) return;
     const at = ++this.order;
@@ -681,6 +694,8 @@ export class Library {
    * @returns The full conversation, or `undefined`.
    */
   async getConversation(id: string): Promise<Conversation | undefined> {
+    const held = this.elsewhere.get(id);
+    if (held) return held.read();
     await this.patching.get(id);
     if (!this.summaries.has(id)) return undefined;
     return readJson<Conversation>(this.current("conversations", id));
@@ -693,6 +708,14 @@ export class Library {
    * @returns The saved conversation.
    */
   async saveConversation(c: Conversation): Promise<Conversation> {
+    const handing = this.handing.get(c.id);
+    if (handing) await handing;
+    const held = this.elsewhere.get(c.id);
+    if (held) {
+      await held.write(c);
+      this.noteElsewhere(held.read());
+      return c;
+    }
     const saved = { ...c, updatedAt: new Date().toISOString() };
     const summary = summarize(saved);
     this.changes++;
@@ -705,6 +728,90 @@ export class Library {
   }
 
   /**
+   * Hands a chat to another owner, or (without one) takes it back. While it is held, a save goes to the owner and
+   * nothing here writes the file.
+   *
+   * @param id - Conversation id.
+   * @param holder - The owner's copy; none to take the chat back.
+   */
+  holdElsewhere(id: string, holder?: ChatElsewhere): void {
+    if (holder) this.elsewhere.set(id, holder);
+    else this.elsewhere.delete(id);
+  }
+
+  /**
+   * Gives a chat to another owner, between its writes: the ones asked before are on disk when `take` starts, and the
+   * ones asked meanwhile wait for it.
+   *
+   * @param id - Conversation id.
+   * @param take - Takes the chat ({@link holdElsewhere}).
+   * @returns False, with `take` not called: the chat has a change that is not in its file yet.
+   */
+  async handOver(id: string, take: () => Promise<void>): Promise<boolean> {
+    let done!: () => void;
+    this.handing.set(id, new Promise<void>((resolve) => (done = resolve)));
+    try {
+      let handed = false;
+      await this.inOrder("conversations", id, async () => {
+        await this.patching.get(id);
+        if (this.unsaved.has(id)) return;
+        await take();
+        handed = true;
+      });
+      return handed;
+    } finally {
+      this.handing.delete(id);
+      done();
+    }
+  }
+
+  /** @returns True while another owner writes the chat. */
+  isHeld(id: string): boolean {
+    return this.elsewhere.has(id);
+  }
+
+  /**
+   * A held chat its owner wrote to disk: listed as it is, and told to what follows the saves (sync, history).
+   *
+   * @param c - The chat.
+   */
+  savedElsewhere(c: Conversation): void {
+    this.noteElsewhere(c);
+    this.listeners.forEach((l) => l({ kind: "conversations", id: c.id, deleted: false, value: c }));
+  }
+
+  /**
+   * A chat its owner gave back: read from its file again, and told as saved (its last write may be news).
+   *
+   * @param id - Conversation id.
+   */
+  async takeBack(id: string): Promise<void> {
+    const c = this.summaries.has(id) ? await readJson<Conversation>(this.current("conversations", id)) : undefined;
+    if (!c || this.elsewhere.has(id)) return;
+    this.files = randomUUID();
+    this.savedElsewhere(c);
+  }
+
+  /**
+   * Keeps a chat on disk beside its file, for the next start (its owner did not confirm it wrote it).
+   *
+   * @param c - The chat as the app has it.
+   */
+  async keepAside(c: Conversation): Promise<void> {
+    await this.keepAt(c.id, ++this.order, { ...c, updatedAt: new Date().toISOString() });
+  }
+
+  /**
+   * Lists a held chat as its owner now has it; nothing is written.
+   *
+   * @param c - The chat.
+   */
+  noteElsewhere(c: Conversation): void {
+    this.changes++;
+    this.summaries.set(c.id, summarize(c));
+  }
+
+  /**
    * A `PATCH` of a chat that has no open session, applied to its file by the chats' owner.
    *
    * @param id - Conversation id.
@@ -712,9 +819,11 @@ export class Library {
    * @returns The new summary, or `undefined`: nothing was written, and the app makes the change itself.
    */
   async patchConversation(id: string, changes: Record<string, unknown>): Promise<ConversationSummary | undefined> {
+    const handing = this.handing.get(id);
+    if (handing) await handing;
     const owner = this.owner;
     const before = this.summaries.get(id);
-    if (!owner || !before || this.unsaved.has(id)) return undefined;
+    if (!owner || !before || this.unsaved.has(id) || this.elsewhere.has(id)) return undefined;
     this.changes++;
     const at = ++this.order;
     let patched: ConversationSummary | undefined;

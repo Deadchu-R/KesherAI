@@ -80,6 +80,11 @@ impl<C: Clock> ChatOwner<C> {
         Ok(Some(stamp))
     }
 
+    /// Runs any other command of one thing in its own lane, by the same rules; `false` when a later one was already done.
+    pub fn in_order(&self, id: &str, order: Order<'_>, job: impl FnOnce() -> Result<(), String>) -> Result<bool, String> {
+        Ok(self.in_lane(id, order, || job().map(|()| None))?.is_some())
+    }
+
     /// Writes a chat. With `stamp`, `updatedAt` becomes now; without it (a chat from another computer) the text stays.
     /// `copy` is the sync folder's store: its failure is told, not an error, as in the app.
     pub fn save(&self, files: &dyn ChatFiles, copy: Option<&dyn ChatFiles>, id: &str, order: Order<'_>, text: &str, stamp: bool) -> Result<Saved, String> {
@@ -121,6 +126,12 @@ impl<C: Clock> ChatOwner<C> {
         })?;
         Ok(done.is_some())
     }
+}
+
+/// The top-level `updatedAt` of chat `id`'s text, as [`ChatOwner`] would find it.
+pub(crate) fn updated_at_in<'a>(text: &'a str, id: &str) -> Option<&'a str> {
+    let at = updated_at_of(text, id)?;
+    text.get(at.start + 1..at.end - 1)
 }
 
 /// Where the value of the top-level `updatedAt` is (quotes included), when `text` is one whole JSON object, as

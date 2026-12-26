@@ -267,7 +267,7 @@ export interface KesherServices {
   /** Paired devices' own keys (set once the server is built). */
   deviceKeys?: import("./device-keys.js").DeviceKeys;
   /** Who has which engine scene open (scene-rooms.ts), one set shared by the owner's and the guests' routes. */
-  sceneRooms?: import("./scene-rooms.js").SceneRooms;
+  sceneRooms?: import("./scene-holder.js").RoomHolder;
   /** Guests' answers per day (guests.ts), one count for their own chats and their replies in shared chats. */
   guestQuota?: import("./guests.js").GuestQuota;
   /** Search across conversations. */

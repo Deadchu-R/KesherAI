@@ -31,15 +31,20 @@ pub struct Upstream {
     pub anthropic: bool,
 }
 
-/// The connection `id` in the app's settings: an OpenAI-compatible one with no headers of its own, or an Anthropic one,
-/// over `https` (or `http` on this computer). `None` for anything else, and the app runs the turn itself.
-pub fn upstream_of(app: &Path, id: &str) -> Option<Upstream> {
+/// The entry of the connection `id` in the app's `config.json`.
+pub(super) fn connection(app: &Path, id: &str) -> Option<Value> {
     if !valid_id(id) {
         return None;
     }
     let config = Value::parse(&std::fs::read_to_string(app.join("config.json")).ok()?)?;
     let Some(Value::Arr(providers)) = config.get("providers") else { return None };
-    let entry = providers.iter().find(|p| p.get("id").and_then(Value::as_str) == Some(id))?;
+    providers.iter().find(|p| p.get("id").and_then(Value::as_str) == Some(id)).cloned()
+}
+
+/// The connection `id` in the app's settings: an OpenAI-compatible one with no headers of its own, or an Anthropic one,
+/// over `https` (or `http` on this computer). `None` for anything else, and the app runs the turn itself.
+pub fn upstream_of(app: &Path, id: &str) -> Option<Upstream> {
+    let entry = connection(app, id)?;
     let written = entry.get("baseUrl").and_then(Value::as_str);
     let (anthropic, base) = match entry.get("type").and_then(Value::as_str)? {
         "openai-compatible" if entry.get("options").and_then(|o| o.get("headers")).is_none() => (false, written?),

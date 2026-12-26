@@ -4,6 +4,7 @@
  * timers, memory), and what a chat reports back (notifications, Telegram). Built once by createKesherServer from the
  * services made before it; the body is the same as when it stood in server.ts.
  */
+import { sessionHostSwitch } from "../session-host-switch.js";
 import { flowRunKind, localRuns } from "../local-runs.js";
 import type { FreeCloudPool } from "../free-cloud.js";
 import { shotSaver, withShotAssets } from "../shot-store.js";
@@ -269,6 +270,8 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     // only for the call, else the model already beside the main one. Not in a self-work worker (not its engine).
     ...(p.gameRunning ? { gameRunning: p.gameRunning } : {}),
     ...(p.kesherd ? { kesherd: p.kesherd } : {}),
+    // Who owns the open chats, settled here for the whole run (`kesherd.sessions`, off unless set).
+    ...sessionHostSwitch({ config, dataDir: paths.root, worker: !!worker, ...(p.kesherd ? { link: p.kesherd } : {}) }),
     ...(worker ? {} : { distillAsk: distillAsk({ file: () => config.distill?.model, beside: () => sideEngineOf(registry, () => new SideEngine({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs, gpuPlan: async (modelPath) => planGpus(await nvidiaGpus(), config.engines.gpus, await modelSize(modelPath)), registry })).endpoint(), engine: () => llamaOnDemand({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs }) }) }),
     tor,
     faults,

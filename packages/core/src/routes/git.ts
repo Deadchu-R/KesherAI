@@ -4,6 +4,7 @@ import { modelTurnFor } from "../conversations.js";
 import { cleanMessage, commitPrompt, git, gitCommit, gitDiff, gitPull, gitPush, gitState, gitSwitch, recentMessages } from "../git-panel.js";
 import { gitBranchesFast, gitDiffFast, gitStateFast } from "../kesherd-git.js";
 import { kesherdTarget } from "../kesherd-probe.js";
+import { kesherdSingle, type SingleCall } from "../kesherd-single.js";
 import { compareUrl, GitHubApi, parsePrText, prPrompt } from "../github-pr.js";
 import { parseReview, reviewPrompt } from "../code-review.js";
 
@@ -42,6 +43,14 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
 
   const kesherd = () => ({ enabled: s.config.kesherd.enabled === true, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) });
 
+  // The panel's model texts (K93): kesherd's call when it is on, with the same guards; undefined: the route asks itself.
+  const moved = async (kind: SingleCall["kind"], modelId: string, input: Record<string, unknown>, signal: AbortSignal) => {
+    const result = await kesherdSingle({ services: s, modelId, kind, input, signal });
+    // Out of time or the page left: no second call.
+    signal.throwIfAborted();
+    return result;
+  };
+
   app.get<{ Params: { id: string } }>("/api/conversations/:id/git", async (req, reply) => {
     const r = await repoOf(req.params.id, reply);
     if (!r) return;
@@ -76,8 +85,12 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
     const timer = setTimeout(() => stop.abort(), 120_000);
     req.raw.on("close", () => stop.abort());
     try {
-      const res = await modelTurnFor(s.registry, model)({ messages: [{ role: "user", content: commitPrompt([diff, ...untracked].join("\n"), recent) }], tools: [] }, stop.signal, () => undefined);
-      const message = cleanMessage(res.text);
+      const changes = [diff, ...untracked].join("\n");
+      const done = await moved("commit", model, { diff: changes, recent }, stop.signal);
+      const message =
+        typeof done?.message === "string"
+          ? done.message
+          : cleanMessage((await modelTurnFor(s.registry, model)({ messages: [{ role: "user", content: commitPrompt(changes, recent) }], tools: [] }, stop.signal, () => undefined)).text);
       return message ? { message, model } : reply.code(502).send({ error: "The model wrote no message." });
     } catch (err) {
       return reply.code(502).send({ error: stop.signal.aborted ? "The model took too long." : (err as Error).message });
@@ -133,8 +146,11 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
     const timer = setTimeout(() => stop.abort(), 240_000);
     req.raw.on("close", () => stop.abort());
     try {
+      const files = state.files.map((f) => f.path);
+      const done = await moved("review", model, { diff: all, files }, stop.signal);
+      if (Array.isArray(done?.findings)) return { findings: done.findings, model };
       const res = await modelTurnFor(s.registry, model)({ messages: [{ role: "user", content: reviewPrompt(all) }], tools: [] }, stop.signal, () => undefined);
-      return { findings: parseReview(res.text, state.files.map((f) => f.path)), model };
+      return { findings: parseReview(res.text, files), model };
     } catch (err) {
       return reply.code(502).send({ error: stop.signal.aborted ? "The model took too long." : (err as Error).message });
     } finally {
@@ -184,8 +200,11 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), 120_000);
     try {
-      const res = await modelTurnFor(s.registry, model)({ messages: [{ role: "user", content: prPrompt(log.out, stat.out) }], tools: [] }, stop.signal, () => undefined);
-      const text = parsePrText(res.text);
+      const done = await moved("prText", model, { log: log.out, stat: stat.out }, stop.signal);
+      const text =
+        typeof done?.title === "string" && typeof done.body === "string"
+          ? { title: done.title, body: done.body }
+          : parsePrText((await modelTurnFor(s.registry, model)({ messages: [{ role: "user", content: prPrompt(log.out, stat.out) }], tools: [] }, stop.signal, () => undefined)).text);
       return text.title ? text : reply.code(502).send({ error: "The model wrote no title." });
     } catch (err) {
       return reply.code(502).send({ error: stop.signal.aborted ? "The model took too long." : (err as Error).message });

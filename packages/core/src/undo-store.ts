@@ -11,6 +11,12 @@ const RUN = /^[a-f0-9-]{1,40}$/;
 const KEEP = 30;
 const MAX_BYTES = 20 * 1024 * 1024;
 
+/** A conversation's folder of runs, by name. */
+export const undoFolderName = (conversation: string): string => conversation.replace(/[^\w-]/g, "_");
+
+/** A run too big to keep on disk. */
+export const tooBigToKeep = (files: RunFiles): boolean => files.files.reduce((n, f) => n + (f.before?.length ?? 0), 0) > MAX_BYTES;
+
 /**
  * The undo store of one conversation.
  *
@@ -18,15 +24,14 @@ const MAX_BYTES = 20 * 1024 * 1024;
  * @param conversation - The conversation's id.
  */
 export function fileUndoStore(root: string, conversation: string): UndoStore {
-  const dir = join(root, conversation.replace(/[^\w-]/g, "_"));
+  const dir = join(root, undoFolderName(conversation));
   const file = (run: string) => {
     if (!RUN.test(run)) throw new Error("Not a run id.");
     return join(dir, `${run}.json`);
   };
   return {
     async save(run, files) {
-      const size = files.files.reduce((n, f) => n + (f.before?.length ?? 0), 0);
-      if (size > MAX_BYTES) return;
+      if (tooBigToKeep(files)) return;
       await mkdir(dir, { recursive: true });
       await writeFile(file(run), JSON.stringify(files), "utf8");
       // The oldest beyond the newest 30 go.

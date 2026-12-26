@@ -74,6 +74,12 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("POST", "/v1/turns", &[]),
     ("POST", "/v1/turns/next", &[]),
     ("POST", "/v1/turns/cancel", &[]),
+    // The hosted chats (`port/sessions.rs`): a chat id, never a path; the files are the app's own data folder's.
+    ("GET", "/v1/sessions", &[]),
+    ("POST", "/v1/sessions/:id", &[]),
+    ("POST", "/v1/sessions/:id/command", &[]),
+    ("POST", "/v1/sessions/:id/next", &[]),
+    ("DELETE", "/v1/sessions/:id", &[]),
     ("POST", "/v1/runs", &[Run]),
     ("POST", "/v1/runs/cancel", &[]),
     // The engine's programs: the paths are inside `args`, and `engine_proc` asks `readable` for each.
@@ -101,6 +107,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/conversations/:id/files/preview", &[FOLDER]),
     // K36: the session's worktree folder; the two reads of code environments look `folder` up in `config.json` only.
     ("GET", "/api/conversations/:id/worktree", &[FOLDER]),
+    // A run's diff: the chat's folder; the run's files are asked of `readable` one by one.
+    ("GET", "/api/conversations/:id/runs/:run/diff", &[FOLDER]),
     ("GET", "/api/code-environments", &[]),
     ("GET", "/api/code-environment", &[]),
     ("GET", "/api/games/checkpoints", &[FOLDER]),
@@ -251,7 +259,14 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/pc/gpu-list", &[]),
     ("GET", "/api/pc/gpu-counters", &[]),
     ("GET", "/api/shares", &[]),
+    // Run records: the ids are plain names, checked by the route.
+    ("GET", "/store/run-record", &[]),
+    ("POST", "/store/run-record/:chat/:run", &[]),
+    ("DELETE", "/store/run-record/:chat/:run", &[]),
+    // A run's undo: every file it may write is named, so it must be under the roots and no secret.
+    ("POST", "/store/run-undo/:chat/:run", &[Body("paths.*")]),
     ("POST", "/store/locks", &[]),
+    ("POST", "/store/rooms", &[]),
     ("POST", "/store/invites", &[]),
     ("POST", "/store/shares", &[]),
     ("GET", "/api/conversations/:id/share", &[]),

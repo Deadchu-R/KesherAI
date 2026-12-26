@@ -82,6 +82,7 @@ pub mod routing;
 pub mod runs;
 pub mod search;
 pub mod server;
+mod session_host;
 pub mod sessions_usage;
 pub mod chat_search;
 pub mod gzip;

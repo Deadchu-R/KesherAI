@@ -18,6 +18,7 @@ import { ImportSessions } from "../import-session.js";
 import { chatSlug, parseInstagram, parseWhatsApp, writePeopleChat } from "../people-chats.js";
 import { readClaudeSession } from "../claude-code-import.js";
 import { findClaudeSessionsFast } from "../kesherd-claude-sessions.js";
+import { askRunDiff } from "../kesherd-run-changes.js";
 import { kesherdTarget } from "../kesherd-probe.js";
 import { askClosedChat } from "../kesherd-closed-chat.js";
 import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
@@ -1102,9 +1103,13 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     }
   });
 
-  // "Undo all" on a run's receipt: every file the run changed, as before it. A file changed since is named first
-  // (conflicts) and changed only when the user says so (force).
+  // A run's "Review": each file's diff.
   app.get<{ Params: { id: string; run: string } }>("/api/conversations/:id/runs/:run/diff", async (req, reply) => {
+    const { id, run } = req.params;
+    const chat = s.library.summary(id);
+    // From the run's record on disk (kesherd-run-changes.ts), so the chat is not opened for it.
+    const fromKesherd = chat && (await askRunDiff(id, run, s.conversations.liveSession(id)?.info().workspace ?? s.conversations.workspaceOf(chat), s));
+    if (fromKesherd !== undefined) return reply.type("application/json; charset=utf-8").send(fromKesherd);
     const opened = await s.conversations.open(req.params.id);
     if (!opened) return reply.code(404).send({ error: "Conversation not found" });
     try {
@@ -1113,6 +1118,8 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       return reply.code(409).send({ error: (err as Error).message });
     }
   });
+  // "Undo all" on a run's receipt: every file the run changed, as before it. A file changed since is named first
+  // (conflicts) and changed only when the user says so (force).
   app.post<{ Params: { id: string; run: string }; Body: { force?: boolean; path?: string; hunk?: number } }>("/api/conversations/:id/runs/:run/undo", async (req, reply) => {
     const opened = await s.conversations.open(req.params.id);
     if (!opened) return reply.code(404).send({ error: "Conversation not found" });
@@ -1381,6 +1388,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     if (b.syncFolder !== undefined) {
       if (b.syncFolder) {
         s.config.syncFolder = b.syncFolder;
+        await s.conversations.releaseHostedIdle();
         await s.library.importFromSync();
         await s.library.load();
         synced = await s.library.exportToSync();
