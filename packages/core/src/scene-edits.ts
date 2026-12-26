@@ -89,6 +89,15 @@ export class SceneEdits {
   constructor(private readonly now: () => number = Date.now) {}
 
   /**
+   * Goes on from another holder's revisions, so a page that saw those misses no later write.
+   *
+   * @param rev - The highest it answered.
+   */
+  startAt(rev: number): void {
+    this.rev = Math.max(this.rev, rev);
+  }
+
+  /**
    * Applies a member's writes: each property's latest accepted write wins; writes to an object someone else drags
    * are refused as clashes. With `drag`, the member takes (or renews) the drag lock on every object they wrote.
    *

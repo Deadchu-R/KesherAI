@@ -1,13 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import Fastify from "fastify";
-import { SceneRooms } from "../scene-rooms.js";
+import { SceneHolder } from "../scene-holder.js";
 import { roomRoutes } from "./rooms.js";
 
 test("two tabs co-edit one scene: last writer wins per property, a drag locks the object for the other tab", async () => {
   const app = Fastify();
-  const rooms = new SceneRooms();
-  await roomRoutes(app, rooms);
+  await roomRoutes(app, new SceneHolder(""));
   const room = "godot|/nowhere/game|res://a.tscn";
   const post = async (url: string, payload: Record<string, unknown>) => {
     const r = await app.inject({ method: "POST", url, payload: { room, ...payload } });

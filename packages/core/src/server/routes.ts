@@ -4,7 +4,7 @@
  */
 import { bankRoutes } from "../routes/bank.js";
 import { roomRoutes } from "../routes/rooms.js";
-import { SceneRooms } from "../scene-rooms.js";
+import { SceneHolder } from "../scene-holder.js";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import { features } from "@kesher/shared";
@@ -315,7 +315,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await mediaPrepRoutes(app, services);
   await imageEditRoutes(app, services);
   await bankRoutes(app, services);
-  await roomRoutes(app, (services.sceneRooms ??= new SceneRooms()));
+  await roomRoutes(app, (services.sceneRooms ??= new SceneHolder(paths.root, kesherdStoreSource(services))));
   await googleRoutes(app, services);
   await onedriveRoutes(app, services);
   await guardRoutes(app, services);
