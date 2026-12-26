@@ -1288,6 +1288,106 @@ Visual Scripting page moves (as D2), so `enqueueEdit` cannot move without undo, 
 - K-G6: on a scene with Windows line ends the TypeScript loses object names (`yamlScalar` does not match a line that
   ends in `\r`), and Rust keeps them.
 
+### Parts per stage (26.12, one agent per part)
+Checked against this branch and the pushed branches. Hours are the open hours of the item table below (rough), plus
+rough wiring and 6b splits. **Who:** C = Claude only (security, guests, keys, deleting, starting programs); G =
+GhostCLI, Codex or a PC task is fine, Claude reviews; W = the last check needs the Windows PC.
+
+**Taken (PC):** K136 (in work), then K43 and K40's tests. No part below touches them.
+
+**One writer.** A part edits only its files, its own new tests and nothing shared. The shared files (`guard.rs`,
+`guard_tests.rs`, `rpc-v1.json`, `kesherd-port.ts`, this file, and `routes/*.ts` named by two parts) belong to the
+stage's **wiring** part, which merges the parts one by one. A part hands it the rule and the call lines it needs.
+
+**Done, for every part:** each route or decision it names is either answered by kesherd with a TypeScript fallback and an
+identity test on the same input, or listed under "stays in TypeScript" with the reason; `cargo test` of its tests,
+`cargo clippy`, `pnpm -s typecheck && pnpm -s test && pnpm -s lint` pass.
+
+**Unmerged work to start from** ("salvage" below; `origin/claude/r-2026…`, `origin/gcli/r-2026…`, marked partial). The
+code is not in this branch; take it, do not write it again. Windows' full run (`origin/gcli/r-20261226-22-…`) had 606
+passing, 1 failing (`tests/games_engine_find.rs` sees the PC's real Unreal installs) and no hang; that failure may be why
+some branches say "cargo test failed" (not checked per branch).
+
+**Before any guest code:** `origin/main` has stricter guest checks (`guests.ts`, `collab-locks.ts`) that this branch
+does not; merge main first.
+
+**Part 0, now (G, W, 0.5 h):** fix `tests/games_engine_find.rs` so it ignores real installs.
+
+#### Stage 5: task inbox (23.5 h; max 3 agents; about 15 h)
+| Part | Rows, h | Files (paths under `packages/core/src` or `kesher-core/src`) | Waits for | Done also means | Who |
+|---|---|---|---|---|---|
+| 5.0 | K10, 1 | CI only; `inbox-queue-store.test.ts` | - | Windows CI ran the locked save, no hang | C W |
+| 5A | K10, 3 | `inbox-runner.ts`, `inbox-queue-store.ts`, `inbox-queue-merge.ts` | 5.0 | the runner holds no own copy of the queue | C |
+| 5B | K97, 4 | `port/task_inbox.rs`, `tasks/queue_file.rs`, `routes/task-inbox.ts` | 5A | list, create, update, delete; one writer of the queue file | C |
+| 5C | K104, 6 | `tasks/run.rs` (new), `tasks/runner.rs`, `inbox-runner.ts` (after 5A) | 5A | one fixture task: same states, events, files | C |
+| 5D | K98, 5 | `port/task_inbox_run.rs`, `routes/task-inbox.ts` (after 5B) | 5B, 5C | run, stop, settings; same SSE events | C |
+| 5E | K99, 2.5 | `port/one_list.rs`; `routes/one-list.ts`, `lens.ts`, `tasks-sync.ts` | inbox routes: 5B | the rest of the row | G |
+| 5F | K90, 2 | `port/companion.rs`; `routes/schedules.ts`, `runs.ts`, `mcp.ts` | schedules, runs: 5C | reads moved, live state listed | C |
+
+#### Stage 6: engines and programs (about 70 h; max 8 agents; about 14 h)
+| Part | Rows, h | Files | Waits for | Done also means; salvage | Who |
+|---|---|---|---|---|---|
+| 6A | K61-K63, 9.5 | `port/engine_run.rs`, `engine_models.rs`, `engine_cluster.rs`, `routes/engine.ts` | - | fake llama programs: same argv; `20261225-45` (gcli r4 or claude r3) | C |
+| 6B | K64, 5 | `port/unreal_graph.rs`, `games/bp_ops.rs` | - | `20261226-14` r2 | C |
+| 6C | K65, 3 | `port/unreal_tests.rs` | - | `20261226-15` | C |
+| 6D | K66, K141, 5.5 | `port/unreal_projects.rs`, `games/unreal_pages.rs`, `unreal_bridge.rs` | - | `20261225-55`, `20261225-58` r2 | C |
+| 6E | K137, K139, 2.5 | `games/unity_cli.rs`, `unity_fast.rs`, `unity_hub.rs`; `unity-cli.ts`, `unity-fast.ts`, `kesherd-unity.ts` | - | real Unity run; `20261225-59` r2 | C W |
+| 6F | K67, K68, 7.5 | `port/games.rs`, `game_source.rs`, `night_builds.rs`, `games/web_builds.rs` | - | a build starts from kesherd; gcli `20261226-16` r2 | C |
+| 6G | K70, K69, 2.5 | `port/godot_scene.rs`, `port/scenes.rs` | editor link: stays | reads on a made-up project | G |
+| 6H | K72-K74, 4.5 | `port/models.rs`, `port/moe_tune.rs`, `queue/` | 6A for `moe_tune`; K136 merged | Repair checked on Windows; `20261225-47` r2, `20261226-08` | C (K72 deletes), W |
+| 6I | K75, 4 | `port/installables.rs`, `routes/installables.ts`, `parts.ts` | - | `20261225-53` r2 | C |
+| 6J | K42, 6 | `port/library_updates.rs` | - | `20261225-48` | C |
+| 6K | K101, K129, 3.5 | `port/training.rs`, `engines/heavy*.rs` | - | same order and decisions | C |
+| 6L | K76, 3 | `port/comfy.rs`, `engines/comfy_jobs.rs` | - | fake ComfyUI: same calls | G |
+| 6M | K77, K131, 3.5 | `port/speech.rs`, `engines/speech.rs`, `routes/speech.ts`, `voice.ts`, `translate.ts` | - | the app asks kesherd | G W |
+| 6N | K78, K71, 4 | `media_export.rs`, `media_prep.rs`, `port/engine_conversion.rs`; `kesherd-media-*.ts` | - | fake FFmpeg on Windows; `20261225-54` r2, `20261225-42` r2, `20261226-07` | G W |
+| 6W | wiring, 6 | shared files, `routes/unreal.ts`, `games.ts`, `models.ts` | each part as it ends | all of stage 6 green together | C |
+
+#### Stage 6b: tools out of the core (about 19 h; max 1 agent, 2 during T2/T3 prep; about 19 h)
+It moves files across the tree: no other Rust writer in `kesher-core` while it runs. Done: `kesher-core`'s manifest does
+not name the tools crates (the compiler enforces it), the same tests pass, no behaviour change.
+| Part | h | Files | Waits for | Done also means | Who |
+|---|---|---|---|---|---|
+| T0 | 4 | new `crates/kesher-base`: `json.rs`, `v8_math.rs`, `owned.rs`, `agent/js.rs`, `agent_rules.rs` | stage 6 merged | base depends on nothing of ours | C |
+| T1 | 3 | `agent/api.rs` (traits) into the core; the helpers `net`, `queue`, `appauth`, `providers` take from `agent::{safety,system_tools,tools_write}` | T0 | those modules name no tool | C |
+| T2 | 5 | new `crates/kesher-tools`: `agent/` tools (`tools_write`, `system_tools`, `code_intel`, `documents`, `web_parse`, `unreal_check`, `scan`) | T1 | | G |
+| T3 | 4 | new game tools crate from `games/` (uses `tools_write`, `code_intel`) | T2 | `store` no longer names `games::unreal_bridge` | G |
+| T4 | 3 | `port/`, `endpoints/`, `guard.rs`, `Cargo.toml`s, CI | T2, T3 | the core never names a tool | C |
+
+#### Stage 7: computer and remote connection (about 36 h; max 8 agents; about 9 h)
+| Part | Rows, h | Files | Waits for | Done also means; salvage | Who |
+|---|---|---|---|---|---|
+| 7A | K80, K81, 6 | `port/disk_*.rs`, `port/health.rs`, `routes/disk-manager.ts`, `health.ts`, `storage.ts` | - | deletes compared on a made-up tree; `20261226-11` r2 | C W |
+| 7B | K82, 4.5 | `port/system.rs`, `routes/system.ts` | - | `20261226-18` | C W |
+| 7C | K84, 5 | `port/browser.rs` | owner question 3 | fake browser | C |
+| 7D | K88, 3 | `port/pair.rs` | owner question 3 | OS randomness, refusals compared | C |
+| 7E | K89, 3 | `port/notifications.rs` | owner question 3 | push stays in TypeScript | C |
+| 7F | K92, 1 | `port/extensions.rs` | - | registry lists | G |
+| 7G | K94, 3.5 | `port/github.rs` | - (TLS is in) | recorded server | C |
+| 7H | K95, 3 | `port/telegram.rs` | - (TLS is in) | no key in any answer | C |
+| 7I | K23, 4 | `hub.rs` and its connection | - | hub body checks; security review | C |
+| 7W | wiring, 3 | shared files | each part | green together | C |
+
+#### Stage 8: documents and study (about 22 h; max 6 agents; about 6 h)
+| Part | Rows, h | Files | Waits for | Done also means | Who |
+|---|---|---|---|---|---|
+| 8A | K49, K51, 2 | `port/docs.rs`, `port/import_read.rs` | - | Word and PDF listed as staying | G |
+| 8B | K52-K54, 5 | `port/journal*.rs`, `personas.rs`, `knowledge_search.rs` | indexing jobs stay | file-only routes moved | G |
+| 8C | K58, 4 | `port/study_avatar.rs` | - | fake programs | G |
+| 8D | K59, K60, 5.5 | `port/live_quiz.rs`, `port/moodle.rs` | main merged (guests) | live quiz answers guests the same, refusals too | C |
+| 8E | K79, 2 | `port/image_edit.rs` | owner question 1 | same pixels | G |
+| 8F | K96, 1.5 | `port/travel.rs` | - | recorded server | G |
+| 8W | wiring, 2 | shared files | each part | green together | C |
+
+**Ready now:** Part 0, 5.0; 5E and 5F (not their waiting routes); 6A-6G, 6I-6N; 7A, 7B, 7F-7I; 8A-8D, 8F. 7 and 8 do not
+wait for 6 or 6b, but must be merged before T0 or wait until T4.
+
+**Owner questions:**
+1. K79: may kesherd take the `image` crate, or does image editing stay in TypeScript?
+2. The rows that "stay in the app or not worth moving" (K43's zip and pictures, K69, K74, K83, K85-K87, K91, K100): drop them from the Rust plan?
+3. K84, K88, K89 (and K90, K98) answer from live sessions in the app: move each whole owner into kesherd, or leave them in TypeScript?
+4. 6b before 7 and 8 (they wait about 19 h), or after them?
+
 ### Older notes on what is left
 1. More in the saved state, as areas move into kesherd (now the launcher's totals and the task line). The executors'
    "Queue" lines stay in memory on purpose: a restart empties them, so nothing starts without a fresh tap.
