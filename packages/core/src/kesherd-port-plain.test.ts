@@ -102,6 +102,7 @@ const CASES: Case[] = [
   ["GET", "/api/user", undefined, true],
   ["GET", "/api/privacy", undefined, true],
   ["GET", "/api/own-network", undefined, true],
+  ["GET", "/api/models/folders", undefined, true],
   ["GET", "/api/travel/places", undefined, true],
   ["PUT", "/api/downloads/busy", { on: false, share: 0.25 }, true],
   ["PUT", "/api/downloads/busy", { share: 2 }, false],
