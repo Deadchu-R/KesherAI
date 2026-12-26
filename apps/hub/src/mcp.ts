@@ -166,14 +166,14 @@ export const MCP_TOOLS = [
   {
     name: "kesher_add_design",
     title: "Add a design task",
-    description: "Adds a design task to the PC's Designs tab: a board for one screen, made by another model (default antigravity, which waits for Run) and only reviewed and published by Claude.",
+    description: "Adds a design task to the PC's Designs tab: a board for one screen, made by another model (default ghostcli) and only reviewed and published by Claude.",
     inputSchema: {
       type: "object",
       properties: {
         screen: { type: "string", description: "The screen, e.g. ModelMenu.", maxLength: 120 },
         change: { type: "string", description: "What to change or design.", maxLength: 1500 },
         refs: { type: "string", description: "Optional reference boards, comma separated.", maxLength: 600 },
-        executor: { type: "string", enum: [...CONNECTOR_EXECUTORS], description: "Who does it (default antigravity)." },
+        executor: { type: "string", enum: [...CONNECTOR_EXECUTORS], description: "Who does it (default ghostcli)." },
         device: DEVICE_ARG,
       },
       required: ["screen", "change"],
@@ -512,7 +512,7 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
       return viaPc(hub, grantId, args, { op: "add", title: args.title, goal: args.goal, executor: args.executor, urgent: args.urgent }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added." }));
     case "kesher_add_design": {
       const screen = String(args.screen ?? "").slice(0, 120);
-      return viaPc(hub, grantId, args, { op: "add", title: `עיצוב: ${screen}`.slice(0, 200), goal: designTaskGoal({ screen, change: String(args.change ?? ""), refs: String(args.refs ?? "") }), executor: args.executor ?? "antigravity", kind: "design" }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.text ?? "Added." }));
+      return viaPc(hub, grantId, args, { op: "add", title: `עיצוב: ${screen}`.slice(0, 200), goal: designTaskGoal({ screen, change: String(args.change ?? ""), refs: String(args.refs ?? "") }), executor: args.executor ?? "ghostcli", kind: "design" }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.text ?? "Added." }));
     }
     case "kesher_batch_items":
       return viaPc(hub, grantId, args, { op: "batch-items", scope: args.scope, category: args.category, kinds: args.kinds, ids: args.ids }, (a, pc) => ({ data: { pc, items: a.tasks ?? [], ...(a.text ? { text: a.text } : {}) }, text: a.tasks?.length ? a.tasks.map((t) => `${t.taskId}  ${t.state}  ${t.title}`).join("\n") : a.text ?? "Nothing waits for Gemini." }));

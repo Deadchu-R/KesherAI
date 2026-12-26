@@ -563,7 +563,7 @@ test("inbox: a pushed screen change opens one design task per screen a day; main
     let designs = (await inbox.state(true)).tasks.filter((x) => x.kind === "design");
     assert.deepEqual(designs.map((d) => d.title), ["עיצוב: Day"], "one task for the screen; the logic file opens none");
     const d = designs[0]!;
-    assert.equal(d.runBy, "antigravity", "never Claude");
+    assert.equal(d.runBy, "ghostcli", "GhostCLI by default, never Claude");
     assert.equal(d.onlyThis, true, "a quota failover never moves it");
     assert.deepEqual(d.allowedPaths, ["tools/design/scenarios/**"]);
     assert.match(d.goal, /Design the screen "Day"/);

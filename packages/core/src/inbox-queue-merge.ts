@@ -17,7 +17,7 @@ export interface QueueMerge {
 }
 
 /** A task's fields that say where its run stands: they change together, so they are never mixed from two writers. */
-const RUN_STATE = ["status", "note", "startedAt", "endedAt", "runAsk", "pending", "resultWritten", "queuedByUser", "cutOff", "runBy", "branch", "summary", "diff", "checks"];
+const RUN_STATE = ["status", "note", "startedAt", "endedAt", "runAsk", "pending", "resultWritten", "queuedByUser", "unqueued", "byItself", "cutOff", "runBy", "branch", "summary", "diff", "checks"];
 
 /** Counts of a day: what both writers added is added up. */
 const COUNTS = new Set(["used", "tokens", "cacheRead"]);

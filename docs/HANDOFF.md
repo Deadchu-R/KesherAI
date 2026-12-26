@@ -15,7 +15,7 @@ so a new chat starts from a few small files.
 - Design look (Roee 9.12): every screen follows docs/DESIGN_RULES.md (tokens, spacing, type, radii, states, RTL); Gemini's boards are the reference and the brief for a new board starts with "follow docs/DESIGN_RULES.md".
 - Cloud tasks any hour; local-model work only 23:00-08:00 and no local model loaded from 08:00; a game always wins.
 - Everything through the connector: a task added through it is started through it (see Connector rule).
-- Antigravity needs Roee's OK per run: send its tasks to GhostCLI (Roee 12.12) unless security-sensitive.
+- Antigravity starts clean inbox tasks by itself (Roee 26.12; rule in docs/INBOX.md); chat messages to it and sensitive or private tasks still need Roee's OK per run. Send work to GhostCLI (Roee 12.12) rather than waiting on a tap.
 - Outside projects (Bootkeh, game launcher…) stay separate from KesherAI's code (Roee 12.12).
 - Claude helper agents: at most 2 at once; other agents (providers) unlimited (Roee 11.12 evening).
 - Every provider has a model picker and a reasoning-level choice, with an explicit cheap default (Roee 14.12: "עד עכשיו בנינו בצורה הזאת"). Never leave a provider on its own default model: on 14.12 Codex's empty model meant Codex's default, gpt-6.3-astra, and 24 runs used the ChatGPT Plus 5-hour window in about 2 hours. A new provider ships with both choices and a written cheap default in the same change; an existing one without them is a bug (WORK_LIST 12-MP lists them).
@@ -179,7 +179,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Use his Chrome / the built-in browser for his own accounts when he asks (Cloudflare, Google Cloud, claude.ai): no
   passwords, no purchases, he enters keys/tokens himself; close the tabs opened.
 - Create/edit scheduled tasks on his Claude account for KesherAI (the hub's cloud task exists).
-- KesherAI may push only agy/* and kesher-inbox. Antigravity only on his own Run tap (PC or phone), one task at a time,
+- KesherAI may push only agy/* and kesher-inbox. Antigravity without his Run tap only for an inbox task that is surely not sensitive or private (26.12, docs/INBOX.md), one task at a time,
   10 a day by default, Gemini's default model.
 - Downloads only with his yes; permanent deletes only with his yes. Nothing in git may show his email, Windows user
   name or personal paths.

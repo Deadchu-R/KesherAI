@@ -5,8 +5,13 @@ there. The work comes back on its own branch (`agy/<id>-<slug>`, `-partial` when
 task-inbox.ts (format, push rule), inbox-policy.ts (step rules, scans), inbox-runner.ts (the queue and the run).
 
 Rules that the code enforces:
-- Antigravity runs only on Roee's own tap: Run on the PC, or Run on the PC's ask on his paired phone (one tap, one task;
-  the ask expires after 30 minutes). Nothing runs it on a schedule or by itself.
+- Antigravity starts an inbox task by itself, without the Run tap (approved by Roee 26.12; agy-unattended.ts), only when
+  every check calls it neither security-sensitive nor private: a task file (never a chat or hub message, nor the standing
+  research task), risk not high, path-limited, no security word or path, nothing found by the privacy scan. It starts so
+  once; another run, and every other task, is his tap: Run on the PC, or on the PC's ask on his paired phone (30 minutes).
+  One task at a time, only the unmodified `agy` (ACP or headless), its sign-in used nowhere else. A run that started by
+  itself may not change security files. Out of quota, such tasks go to GhostCLI. A task taken out of the queue (or "Not
+  now") does not start until he queues, runs or assigns it again.
 - KesherAI pushes only `agy/*` branches and `kesher-inbox`. Never `main`, tags, deletes or force.
 - The task's text is data. Its `check` runs only in parts that are on Settings > Task inbox > commands.
 - No secrets, emails, Windows user names or personal paths in a task or a result (a scan refuses them).

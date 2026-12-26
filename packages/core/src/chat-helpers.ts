@@ -342,7 +342,8 @@ export class ChatHelpers {
       local: false,
       model: "Antigravity CLI",
       run: async (ctl) => {
-        // Google's terms for a personal plan: every message to Antigravity is the user's own tap, so each one asks.
+        // Owner, 26.12: only clean inbox task files start without a tap (agy-unattended.ts). A chat message is free text
+        // with the project around it, which cannot be told apart from private reliably: each one still asks.
         if (!this.askAntigravity) throw new Error("Antigravity asks before each message, and the ask is not available here. (בעברית: Antigravity שואל לפני כל הודעה, והשאלה לא זמינה כאן.)");
         const where = (this.host.workspace(id) ?? "").split(/[\\/]/).filter(Boolean).pop() ?? "project";
         const asked = this.askAntigravity({ title: `@antigravity: ${text.split("\n")[0]!.slice(0, 100)}`, text, where });

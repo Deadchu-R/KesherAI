@@ -64,7 +64,7 @@ test("Antigravity tasks go to GhostCLI after the wait, never to anything else, a
   assert.equal(planRescue([task({ runBy: "antigravity", waitedMs: 60_000 })], rooms(), day).proposals.length, 0);
   const noGhost = rooms({ ghostcli: { open: false, relay: true } });
   assert.equal(planRescue([t], noGhost, day).proposals.length, 0);
-  assert.match(rescueBlock(task(), "antigravity", open, day) ?? "", /OK for every run/);
+  assert.match(rescueBlock(task(), "antigravity", open, day) ?? "", /nothing moves to Antigravity/);
 });
 
 test("a provider whose runs keep failing is stuck, and a failing provider is never a target", () => {

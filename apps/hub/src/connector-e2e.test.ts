@@ -114,6 +114,7 @@ test("kesher_add_task, kesher_add_design, kesher_add_code: the PC's words and th
     assert.deepEqual(got.data.task, DETAIL, name);
     assert.equal(got.data.text, "Added to the task inbox as r-1.", name);
     if ("urgent" in args) assert.equal(got.asked[0]!.urgent, true, name);
+    if (name === "kesher_add_design") assert.equal(got.asked[0]!.executor, "ghostcli", "a design task goes to GhostCLI by default");
     if (name === "kesher_add_code") assert.deepEqual([got.asked[0]!.paths, got.asked[0]!.check, got.asked[0]!.maxFiles, got.asked[0]!.risk], [["a.ts"], "tests pass", 2, "low"]);
   }
 });

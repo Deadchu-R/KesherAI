@@ -902,9 +902,9 @@ function QueuePanel({ state, put }: { state: InboxSummaryState; put: (body: Reco
           <div key={ex} className="row wrap small">
             <b>{ex === "antigravity" ? "✦ Antigravity" : L("◆ מודל מקומי", "◆ Local model")}</b>
             <span className="tinbox-chip">{line.length ? L(`${line.length} בתור · הבאה: ${line[0]!.title}`, `${line.length} queued · next: ${line[0]!.title}`) : L("התור ריק", "Queue empty")}</span>
-            {/* Antigravity always asks before the next task (Roee's rule: it runs only on his tap), so no switch there. */}
+            {/* Antigravity has no switch: a clean task starts by itself, any other one asks (Roee 26.12). */}
             {ex === "antigravity" ? (
-              <span className="small muted">{L("תמיד שואל לפני המשימה הבאה", "Always asks before the next task")}</span>
+              <span className="small muted">{L("משימה נקייה מתחילה לבד, אחרת שואל", "A clean task starts by itself, otherwise asks")}</span>
             ) : (
               <label className="row small">
                 <input type="checkbox" role="switch" checked={ask} onChange={(e) => put({ askBeforeNext: { [ex]: e.target.checked } })} /> {L("לשאול לפני המשימה הבאה", "Ask before the next task")}
