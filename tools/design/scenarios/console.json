@@ -180,42 +180,6 @@
      "waitMs": 400
     }
    ]
-  },
-  {
-   "id": "ConsoleSetting",
-   "title": "הגדרות: כרטיס מצב קונסולה (מקלדת ועוזרים)",
-   "titleEn": "Settings: console mode card (keyboard and helpers)",
-   "route": "#/settings/keyboard",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "steps": [
-    {
-     "wait": ".console-offer"
-    },
-    {
-     "top": ".console-offer"
-    }
-   ]
-  },
-  {
-   "id": "ConsoleSettingEn",
-   "title": "הגדרות: כרטיס מצב קונסולה באנגלית",
-   "titleEn": "Settings: console mode card in English",
-   "route": "#/settings/keyboard",
-   "locale": "en",
-   "viewports": [
-    "desktop"
-   ],
-   "steps": [
-    {
-     "wait": ".console-offer"
-    },
-    {
-     "top": ".console-offer"
-    }
-   ]
   }
   ]
   }

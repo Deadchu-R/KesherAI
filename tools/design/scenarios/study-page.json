@@ -132,16 +132,6 @@
       "steps": [{ "wait": ".study-list" }]
     },
     {
-      "id": "StudyPageLazyAvatarHe",
-      "title": "מצלמת אווטאר נטענת רק כשהדף נפתח: קודם '…' קצר, ואז המצלמה עם האזהרה",
-      "titleEn": "Avatar camera loads only when the page opens: a brief '…' first, then the camera with its warning",
-      "route": "#/study/avatar",
-      "viewports": ["desktop", "phone"],
-      "height": { "desktop": 700, "phone": 900 },
-      "locale": "he",
-      "steps": [{ "wait": ".study-avatar-warn[role=alert]" }]
-    },
-    {
       "id": "StudyPageInChatHe",
       "title": "הקורס בתוך הצ'אט: כרטיס בצד שפותח את דף הקורס, בלי לעזוב את השיחה",
       "titleEn": "Course inside the chat: a side card that opens the course page without leaving the conversation",

@@ -266,34 +266,6 @@
      "wait": ".page-panel-body"
     }
    ]
-   },
-   {
-   "id": "ChatPageCardPcOnly",
-   "title": "עמוד של המחשב בצ'אט: במחשב נפתח העמוד (משחקים), בטלפון כרטיס קטן עם הודעה קצרה ו\"פתח במחשב\"",
-   "titleEn": "A PC page in chat: the page itself on the PC (Games), a small card on the phone with a short notice and \"Open on the PC\"",
-   "route": "#/c/c24",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "height": {
-    "desktop": 820,
-    "phone": 844
-   },
-   "steps": [
-    {
-     "wait": ".item-card"
-    },
-    {
-     "click": ".item-card"
-    },
-    {
-     "wait": ".page-panel-body"
-    },
-    {
-     "wait": ".page-panel-body .card:has-text(\"העמוד עובד רק במחשב\")"
-    }
-   ]
-  }
+   }
  ]
 }
