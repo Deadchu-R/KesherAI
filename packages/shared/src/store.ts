@@ -132,6 +132,8 @@ export interface Conversation {
   branchOf?: { id: string; seq: number; title: string };
   /** Where the chat is from: `telegram` chats ask before every change and get no computer or browser control; `routine` chats were started by a routine (the sidebar keeps them in their own group). */
   source?: "telegram" | "routine" | "guest";
+  /** A guest's own chat: the device id of the guest who started it (guests.ts). */
+  guestId?: string;
   /** For a chat imported from another assistant: which one. */
   importedFrom?: "chatgpt" | "claude" | "gemini" | "openwebui" | "lmstudio" | "jan" | "claude-code" | "phone";
   /** A code chat on an outside agent (Antigravity): its own session id, resumed after a restart. */

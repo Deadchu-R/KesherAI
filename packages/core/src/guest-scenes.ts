@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { readdir, realpath } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
-import { GUEST_SECRET } from "./guests.js";
+import { GUEST_SECRET, guestSecret } from "./guests.js";
 
 /**
  * The engine scenes a guest of a shared project may open (RESEARCH_LOG "A scene together, for guests through share
@@ -68,7 +68,7 @@ export async function guestProjectFolder(workspace: string, project: unknown): P
   const rel = String(project ?? "").replace(/\\/g, "/");
   if (!rel || rel.length > 400 || rel.includes("\0") || isAbsolute(rel) || /^[a-z]:/i.test(rel) || rel.startsWith("/")) throw outside();
   const parts = rel.split("/").filter((p) => p && p !== ".");
-  if (parts.includes("..") || parts.some((p) => p.startsWith(".") || GUEST_SECRET.test(p))) throw outside();
+  if (parts.includes("..") || parts.some((p) => p.startsWith(".") || guestSecret(p))) throw outside();
   const root = await realpath(resolve(workspace)).catch(() => {
     throw Object.assign(new Error("The shared project's folder is not there."), { statusCode: 404 });
   });
@@ -76,7 +76,7 @@ export async function guestProjectFolder(workspace: string, project: unknown): P
     throw Object.assign(new Error("No such project in the shared folder."), { statusCode: 404 });
   });
   const back = relative(root, dir);
-  if (isAbsolute(back) || back.split(sep).includes("..")) throw outside();
+  if (isAbsolute(back) || back.split(sep).includes("..") || guestSecret(back)) throw outside();
   return dir;
 }
 
@@ -88,5 +88,5 @@ export async function guestProjectFolder(workspace: string, project: unknown): P
  */
 export function guestPathPrivate(path: unknown): boolean {
   const rel = String(path ?? "").replace(/^res:\/\//, "").replace(/\\/g, "/");
-  return GUEST_SECRET.test(rel) || rel.split("/").includes("..");
+  return guestSecret(rel) || rel.split("/").includes("..");
 }
