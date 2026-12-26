@@ -1,0 +1,187 @@
+{
+ "group": "מחברים · Connectors",
+ "now": "2026-12-25T14:21:00Z",
+ "boards": [
+  {
+   "id": "ConnectorSignInHe",
+   "replaces": "ChatConnectorSignIn",
+   "title": "צ׳אט: כרטיס התחברות למחבר (OAuth) — במחשב \"התחבר\" פותח את הדפדפן; בטלפון \"פתח את הדפדפן של המחשב\"",
+   "titleEn": "Chat: connector sign-in card (OAuth) — on the PC \"Sign in\" opens the browser; on the phone \"Open the PC's browser\"",
+   "locale": "he",
+   "route": "#/c/cs1",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/cs1",
+     "json": {
+      "id": "cs1",
+      "projectId": null,
+      "title": "משימות להיום",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 1,
+      "session": {
+       "id": "cs1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "מה פתוח אצלי ב-Notion היום?"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/cs1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/cs1/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/mcp",
+     "json": {
+      "servers": [
+       {
+        "id": "notion",
+        "name": "Notion",
+        "preset": "notion",
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "needs-sign-in",
+         "tools": []
+        }
+       }
+      ],
+      "presets": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".connector-signin"
+    }
+   ]
+  },
+  {
+   "id": "ConnectorSignInEn",
+   "title": "Chat: connector sign-in card (OAuth) — on the PC \"Sign in\" opens the browser; on the phone \"Open the PC's browser\"",
+   "titleEn": "Chat: connector sign-in card (OAuth) — on the PC \"Sign in\" opens the browser; on the phone \"Open the PC's browser\"",
+   "locale": "en",
+   "route": "#/c/cs2",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/cs2",
+     "json": {
+      "id": "cs2",
+      "projectId": null,
+      "title": "Tasks for today",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 1,
+      "session": {
+       "id": "cs2",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "What is open in my Notion today?"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/cs2/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/cs2/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/mcp",
+     "json": {
+      "servers": [
+       {
+        "id": "notion",
+        "name": "Notion",
+        "preset": "notion",
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "needs-sign-in",
+         "tools": []
+        }
+       }
+      ],
+      "presets": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".connector-signin"
+    }
+   ]
+  }
+ ]
+}
