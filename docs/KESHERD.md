@@ -1341,7 +1341,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K73 | speculative decoding, CPU pool and light profile routes (part built) | S | 3 | Claude | port/moe_tune.rs | routes/moe-tune.ts, routes/cpu-pool.ts, routes/light-profile.ts, routes/cpu-temp.ts; moe-bench.ts, hebrew-check.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K74 | download list, queue and file routes (the HTTPS transfer stays in TypeScript) | M | 5 | Claude | port/downloads.rs | routes/downloads.ts, routes/hf-token.ts | HTTP replay: status, body, files; token never in an answer | K30 |
 | K75 | installables and parts routes | M | 4 | Claude | port/installables.rs | routes/installables.ts, routes/parts.ts, routes/parts-update.ts, routes/part-seg.ts; dep-install.ts | HTTP replay with a fake program: argv, env, stdin, answer; downloads stay in TypeScript | K30 |
-| K76 | ComfyUI routes (live read, status, settings built) | S | 3 | Claude | port/comfy.rs, port/comfy_state.rs | routes/comfy.ts, routes/comfy-ui.ts; comfy-live.ts, comfy-smoke.ts | HTTP replay: status and body against a fake ComfyUI | K30, K35 |
+| K76 | ComfyUI routes (live read, status, settings built; jobs are K134, no HTTP route; install, start, stop, smoke and comfy-ui stay in the app) | S | 3 | Claude | port/comfy.rs, port/comfy_state.rs | routes/comfy.ts, routes/comfy-ui.ts; comfy-live.ts, comfy-smoke.ts | HTTP replay: status and body against a fake ComfyUI | K30, K35 |
 | K77 | speech, voice, voice clone and translate routes | S | 3 | Claude | port/speech.rs | routes/speech.ts, routes/voice.ts, routes/voice-clone.ts, routes/translate.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K78 | media preparation and vision routes | M | 4 | Claude | port/media_prep.rs | routes/media-prep.ts, routes/vision.ts; encoder-bench.ts, media-export.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K79 | image edit, background removal and web image routes (image library) (waits for a crate) | S | 2 | GhostCLI/Codex | port/image_edit.rs | routes/image-edit.ts, routes/bg-remove.ts, routes/web-image.ts | HTTP replay: status and body, same pixels | K30 |
@@ -1680,7 +1680,10 @@ the same arguments as the app (`media-export.ts`, `video-encoder.ts`, the bench 
 - K71 (conversion, C# server): project folders too; the C# server is a live relay held by the app.
 - K76 (ComfyUI): the routes answer from the running ComfyUI and its install job, which the app owns. Moving them
   means moving its supervision first, or two owners. (26.12: the status and the settings are now words and checks over
-  what the app sends, so they moved; install, start and stop did not.)
+  what the app sends, so they moved; install, start and stop did not.) Checked 26.12: the jobs (list, cancel, retry) have
+  no HTTP route, only the hub connector reads them in the app (`server.ts`), and their Rust side is K134
+  (`engines/comfy_jobs.rs`). `comfy-smoke.ts` starts real models, so it stays in the app; the `comfy-ui` routes are
+  flows and sessions over the app's assets (K133). Nothing else of K76 is left to port as a route.
 - K42 (updates): the update check needs TLS, and the update's verification stays with the app.
 ## The C# language server (K71, part; D5 stage C, 24.12)
 With `kesherd.enabled`, csharp-ls of the script editor runs in kesherd (`lsp.rs`, `/v1/lsp/open`, `send`, `messages`,
