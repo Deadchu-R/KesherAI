@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use crate::api::{Host, Json, Request, Response};
-use crate::games::projects::{find_game_projects, list_unity_scripts, unusual_lists, Known};
+use crate::games::projects::{find_game_projects, GameProject, list_unity_scripts, unusual_lists, Known};
 use crate::protocol;
 
 use super::Route;
@@ -47,6 +47,20 @@ fn fulls(known: &Json, key: &str) -> Option<Vec<PathBuf>> {
 }
 
 fn found(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
+    let (list, _) = known_projects(req)?;
+    let projects = list.into_iter().map(|p| {
+        let mut out = vec![("kind".to_string(), Json::text(p.kind)), ("name".to_string(), Json::text(p.name)), ("path".to_string(), Json::text(p.path.to_str()?))];
+        if let Some(engine) = p.engine {
+            out.push(("engine".into(), Json::text(engine)));
+        }
+        Some(Json::Obj(out))
+    });
+    Some(Response::ok(&Json::Obj(vec![("projects".into(), Json::Arr(projects.collect::<Option<_>>()?))])))
+}
+
+/// The projects of the app's search as `x-kesher-projects` asks for it, with what the app already knew. `None` when the
+/// header is not in a form kesherd answers.
+pub(super) fn known_projects(req: &Request<'_>) -> Option<(Vec<GameProject>, Known)> {
     let text = protocol::form_decode(&req.head.header(KNOWN_HEADER)?.replace('+', "%2B"))?;
     let sent = Json::parse(&text)?;
     let home = full(sent.get("home")?)?;
@@ -62,12 +76,6 @@ fn found(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
         Some(value) => Some(full(value)?),
     };
     let known = Known { unity: fulls(&sent, "unity")?, unreal_file, godot: fulls(&sent, "godot")? };
-    let projects = find_game_projects(&known, &home, app_data.as_deref()).into_iter().map(|p| {
-        let mut out = vec![("kind".to_string(), Json::text(p.kind)), ("name".to_string(), Json::text(p.name)), ("path".to_string(), Json::text(p.path.to_str()?))];
-        if let Some(engine) = p.engine {
-            out.push(("engine".into(), Json::text(engine)));
-        }
-        Some(Json::Obj(out))
-    });
-    Some(Response::ok(&Json::Obj(vec![("projects".into(), Json::Arr(projects.collect::<Option<_>>()?))])))
+    let list = find_game_projects(&known, &home, app_data.as_deref());
+    Some((list, known))
 }

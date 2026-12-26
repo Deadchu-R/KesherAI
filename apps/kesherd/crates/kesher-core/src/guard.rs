@@ -101,6 +101,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/games/search", &[FOLDER]),
     ("GET", "/api/games/source/definition", &[FOLDER]),
     ("GET", "/api/games/found", &[Found]),
+    ("GET", "/api/unreal/projects", &[Found]),
     ("GET", "/api/unity/scripts", &[FOLDER]),
     ("GET", "/api/project-assets/list", &[FOLDER]),
     ("GET", "/api/project-assets/prefab", &[FOLDER, Inside("", "path")]),
