@@ -285,7 +285,7 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
     return { ...next, last: auto.lastRun() ?? null };
   });
   // Windows' own cleaning tools from a fixed list (disk-win-tasks.ts): the request carries only an id and the confirmation.
-  app.get("/api/pc-health/disk/win-tasks", async () => ({ available: e.plat === "win32", tasks: winTaskCards() }));
+  app.get("/api/pc-health/disk/win-tasks", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/pc-health/disk/win-tasks", reply), reply, async () => ({ available: e.plat === "win32", tasks: winTaskCards() })));
   app.post<{ Body: { id?: unknown; confirm?: unknown } }>("/api/pc-health/disk/win-task", async (req, reply) => {
     if (fixing) return reply.code(409).send({ error: "Already fixing." });
     fixing = true;

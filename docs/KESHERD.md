@@ -637,6 +637,10 @@ Read-only, asked only while `kesherd.enabled` is on; the app walks whatever is n
   skipped lines of `disk-imported-rules.json`; read-only, the app still imports and clears. A file of another shape
   declines the answer. Identity test: `packages/core/src/kesherd-disk-rules.test.ts`.
 
+- **Windows' cleaning tool cards** (K80, `GET /api/pc-health/disk/win-tasks`, `port/disk_win_tasks.rs`): the fixed list
+  without its scripts, and `available` from the build's platform; running a task stays in the app. The texts are copied
+  from `disk-win-tasks.ts`: change both together. Tested in Rust on the key order; no TypeScript identity test yet.
+
 ## Work moved into kesherd: plain settings and the saved places (25.12)
 Asked only while `kesherd.enabled` is on, after the app's own checks; the app answers on anything but a 200. A new
 setting is one line in a table. Identity test: `packages/core/src/kesherd-port-plain.test.ts` (with `KESHERD_BIN`).
