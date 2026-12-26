@@ -260,6 +260,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("PUT", "/api/claude-plugins/sandbox", &[]),
     ("PUT", "/api/claude-plugins/auto-update", &[]),
     ("PUT", "/api/plugins/:id", &[]),
+    ("POST", "/api/system/screens-off", &[]),
     ("GET", "/api/downloads/busy", &[]),
     ("GET", "/api/downloads/concurrency", &[]),
     ("GET", "/api/downloads/limit", &[]),
