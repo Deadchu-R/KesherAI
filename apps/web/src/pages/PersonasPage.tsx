@@ -85,10 +85,10 @@ export function PersonasPage() {
   const chat = async (p: Persona) => {
     const id = await createConversation({ kind: "chat", personaId: p.id, ...(p.modelId ? { modelId: p.modelId } : {}) }).catch((e: Error) => (toast(e.message), ""));
     if (id) void refreshLibrary().catch(() => undefined);
-    };
-    const filtered = kind === "all" ? personas : personas.filter((p) => personaKind(p) === kind);
-    const win = useRowWindow(filtered, { step: 40, resetKey: kind, keep: (p) => draft?.id === p.id });
-    return (
+  };
+  const filtered = kind === "all" ? personas : personas.filter((p) => personaKind(p) === kind);
+  const win = useRowWindow(filtered, { step: 40, resetKey: kind, keep: (p) => draft?.id === p.id });
+  return (
     <div className="page personas">
       <div className="page-head">
         <h1>{L("פרסונות", "Personas")}</h1>
@@ -197,9 +197,9 @@ export function PersonasPage() {
             </section>
           ))}
         </section>
-        ))}
-        <ShowMoreRows hidden={win.hidden} onMore={win.more} />
-        {!draft && <FoundPersonas />}
+      ))}
+      <ShowMoreRows hidden={win.hidden} onMore={win.more} />
+      {!draft && <FoundPersonas />}
       {!draft && <PersonaFile />}
       {!draft && (
         <section className="card">

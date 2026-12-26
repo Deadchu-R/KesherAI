@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { startVisiblePoll } from "./visible-poll";
 import { FileChips, MadeMedia, MediaView, fileUrl } from "./MediaView";
 import { SentFileCard } from "./chat/SentFileCard";
 import { MemoryChip } from "./chat/MemoryChip";
@@ -124,8 +125,7 @@ function FoldHeader({ steps, live, current, kind, shots }: { steps: Step[]; live
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!live) return;
-    const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(tick);
+    return startVisiblePoll(() => setNow(Date.now()), 1000);
   }, [live]);
   const ms = turnDuration(steps, now);
   return <span className="activity-sum" dir="auto">{foldHeader({ steps: steps.length, ms, running: live, current: current ? stepLabel(current) : undefined, kind, shots }, getLocale() === "he")}</span>;
@@ -391,10 +391,10 @@ function ImageProgressLine() {
         }
       }, () => undefined);
     void tick();
-    const id = setInterval(tick, 1000);
+    const stopPoll = startVisiblePoll(() => void tick(), 1000);
     return () => {
       alive = false;
-      clearInterval(id);
+      stopPoll();
     };
   }, []);
   if (!p.phase) return null;

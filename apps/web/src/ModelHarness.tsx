@@ -28,9 +28,11 @@ export function HarnessButton({ path, name }: { path: string; name: string }) {
   // While the dialog is open and a test runs, ask for its state every 3 s.
   useEffect(() => {
     if (!open) return;
-    const tick = () => void api<State>(`/api/models/harness?path=${encodeURIComponent(path)}`).then((s) => setSt(s), () => undefined);
+    let stopped = false;
+    const tick = () => void api<State>(`/api/models/harness?path=${encodeURIComponent(path)}`).then((s) => !stopped && setSt(s), () => undefined);
     tick();
-    return startVisiblePoll(tick, 3000);
+    const stopPoll = startVisiblePoll(tick, 3000);
+    return () => { stopped = true; stopPoll(); };
   }, [open, path]);
   const start = () => {
     setSt({ state: "running", since: Date.now() });

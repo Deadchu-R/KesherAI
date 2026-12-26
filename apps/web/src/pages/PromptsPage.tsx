@@ -86,9 +86,9 @@ export function PromptsPage() {
             </section>
           ))}
         </section>
-        ))}
-        <ShowMoreRows hidden={win.hidden} onMore={win.more} />
-        {!draft && templates.some((tp) => !have.has(tp.command)) && (
+      ))}
+      <ShowMoreRows hidden={win.hidden} onMore={win.more} />
+      {!draft && templates.some((tp) => !have.has(tp.command)) && (
         <section className="card">
           <h3>{L("להוסיף בלחיצה", "Add with one click")}</h3>
           <div className="persona-templates">

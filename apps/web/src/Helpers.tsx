@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { startVisiblePoll } from "./visible-poll";
 import { agentDoing, isSpecialist, parseDiff, SPECIALISTS, stepTool, type AgentLabel, type DiffFile, type HelperRunInfo, type LabelWords } from "@kesher/shared";
 import { AgentLabelEditor, AgentLabelLines, words } from "./AgentLabel";
 import { api } from "./api";
@@ -90,8 +91,7 @@ export function useNow(active: boolean): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!active) return;
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
+    return startVisiblePoll(() => setNow(Date.now()), 1000);
   }, [active]);
   return active ? now : Date.now();
 }
