@@ -747,6 +747,16 @@ export class Updater {
     return existsSync(join(this.root, ".git")) ? join(this.root, ".kesher-update.json") : join(tmpdir(), `kesher-update-${createHash("sha1").update(this.root).digest("hex").slice(0, 10)}.json`);
   }
 
+  /**
+   * What kesherd needs to read {@link status} from the script's file (port/library_updates.rs).
+   *
+   * @returns The headers; undefined for a packaged install (its progress is in memory).
+   */
+  statusAsk(): Record<string, string> | undefined {
+    if (this.packaged && !existsSync(join(this.root, ".git"))) return undefined;
+    return { "x-kesher-update-status": this.statusFile, "x-kesher-from-source": import.meta.url.endsWith(".ts") ? "1" : "0" };
+  }
+
   /** @returns The progress of the current or last update. */
   status(): UpdateProgress {
     if (this.packaged && !existsSync(join(this.root, ".git"))) return this.packagedProgress;

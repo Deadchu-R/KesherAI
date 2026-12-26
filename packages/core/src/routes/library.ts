@@ -1397,7 +1397,12 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       return reply.code(503).send({ error: (err as Error).message });
     }
   });
-  app.get("/api/updates/progress", async () => s.updater.status());
+  // kesherd reads the script's status file when it is on and may read it (port/library_updates.rs); any other answer: the app does.
+  app.get("/api/updates/progress", async (req) => {
+    const ask = s.updater.statusAsk();
+    const asked = ask ? await askKesherdFor(req.url, s, ask, undefined, 5_000) : undefined;
+    return asked !== undefined ? (JSON.parse(asked) as ReturnType<typeof s.updater.status>) : s.updater.status();
+  });
   /** What's new: the last releases and their notes (the updates screen's list). */
   app.get("/api/updates/history", async () => ({ releases: await s.updater.history() }));
   /** Long builds running now (they keep going through an update; the chat joins them again after the restart). */

@@ -1114,7 +1114,7 @@ The TLS set was the only approval the port really needed.
 | K39 | 5 | - | live chats (D5) |
 | K40 | 2.5 | - | import: live chats (D5) |
 | K41 | 0.5 | - | changes moved (D3); two reads need the running models |
-| K42 | 6 | - | the update check's release list is read through kesherd (`web-read`); jobs (D5) |
+| K42 | 6 | - | the update check's release list is read through kesherd (`web-read`); `GET /api/updates/progress` for a git install (`port/library_updates.rs`: the update script's status file, named by the app, same body as `Updater.status()`; anything odd is declined, and a packaged install answers from memory in the app). Stays in the app: `/api/version` (asks git for the commit), `/api/updates` (git fetch, release check), `/api/updates/history` (network), `/api/jobs` (live job state, D5), quick-install, apply, build-folder and the feed |
 | K43 | 2 | - (zip avoidable) | writes: one owner (D2); zip and pictures stay TS |
 | K44 | 3 | - | live rooms and locks (D5) |
 | K45 | 4.5 | randomness (avoidable) | guest sessions (D5) |
