@@ -28,10 +28,10 @@ export type ChatOwnerAnswer = ChatOwnerDone | "local";
 /** The app's side of kesherd's `ChatOwner`. */
 export interface ChatOwnerClient {
   /**
-   * Writes a chat's JSON text; with `stamp`, kesherd sets `updatedAt` and copies it to the sync folder. `unconfirmed`
+   * Writes a chat's JSON text (built only when kesherd is the writer); with `stamp`, kesherd sets `updatedAt` and copies it to the sync folder. `unconfirmed`
    * runs once, after the first try kesherd did not confirm.
    */
-  save(id: string, text: string, stamp: boolean, unconfirmed?: () => Promise<void>): Promise<ChatOwnerAnswer>;
+  save(id: string, text: () => Promise<string>, stamp: boolean, unconfirmed?: () => Promise<void>): Promise<ChatOwnerAnswer>;
   /** Deletes a chat and its copy in the sync folder. */
   remove(id: string, unconfirmed?: () => Promise<void>): Promise<ChatOwnerAnswer>;
   /**
@@ -96,10 +96,11 @@ export function kesherdChats(dataDir: string, source: () => KesherdPortOptions |
     }
   }
 
-  async function send(method: string, id: string, text?: string, unconfirmed?: () => Promise<void>): Promise<ChatOwnerAnswer> {
+  async function send(method: string, id: string, build?: () => Promise<string>, unconfirmed?: () => Promise<void>): Promise<ChatOwnerAnswer> {
     // Numbered when asked, so the order is the caller's.
     const at = ++seq;
     if (!(await (owns ??= probe().then((yes) => (chosen = yes))))) return "local";
+    const text = await build?.();
     for (let i = 0; ; i++) {
       const o = source();
       if (!o) {
@@ -108,7 +109,8 @@ export function kesherdChats(dataDir: string, source: () => KesherdPortOptions |
       }
       const done = await attempt(o, method, id, at, text);
       if (done) return done;
-      if (i === 0) await unconfirmed?.();
+      // A side file that cannot be written (a full disk) does not end the tries.
+      if (i === 0) await unconfirmed?.().catch((e) => console.warn(`[library] could not put a chat aside: ${(e as Error).message}`));
       if (i >= waits.length) throw new ChatSaveError();
       await new Promise((r) => setTimeout(r, waits[i]));
     }
