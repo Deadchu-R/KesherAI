@@ -1,0 +1,96 @@
+{
+ "group": "הגדרות · Settings",
+ "now": "2026-12-26T10:54:00Z",
+ "boards": [
+  {
+   "id": "KeyboardSectionHe",
+   "title": "הגדרות › מקלדת: כל הקיצורים עם המקשים, שינוי וכיבוי, והתגית \"התנגשות\" רק במסכים רחבים",
+   "titleEn": "Settings › Keyboard: every shortcut with its keys, Change and Off; the conflict pill only on wide screens",
+   "route": "#/settings/keyboard",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1400,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/settings/keyboard",
+     "method": "GET",
+     "json": {
+      "shortcuts": {},
+      "off": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "KeyboardSectionEn",
+   "title": "Keyboard in English: every shortcut with its keys, Change and Off; the conflict pill only on wide screens",
+   "titleEn": "Keyboard in English: every shortcut with its keys, Change and Off; the conflict pill only on wide screens",
+   "route": "#/settings/keyboard",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1400,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/settings/keyboard",
+     "method": "GET",
+     "json": {
+      "shortcuts": {},
+      "off": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "KeyboardSectionConflict",
+   "title": "הגדרות › מקלדת עם התנגשות: שני קיצורים על אותם מקשים, תגית \"התנגשות אחת\" בכותרת (רק במסכים רחבים)",
+   "titleEn": "Settings › Keyboard with a conflict: two shortcuts on the same keys, a \"1 conflict\" pill in the heading (wide screens only)",
+   "route": "#/settings/keyboard",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1400,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/settings/keyboard",
+     "method": "GET",
+     "json": {
+      "shortcuts": {
+       "dictate": "Ctrl+K",
+       "palette": "Ctrl+K"
+      },
+      "off": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "waitMs": 500
+    }
+   ]
+  }
+ ]
+}
