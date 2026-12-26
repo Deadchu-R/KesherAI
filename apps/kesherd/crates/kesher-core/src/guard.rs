@@ -191,6 +191,13 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/journal/actions", &[]),
     ("GET", "/api/mini-apps", &[]),
     ("GET", "/api/mini-apps/:id/versions", &[]),
+    // Speech, voice and translate (`port/speech.rs`): text and audio in the body; no path is named.
+    ("POST", "/api/speech/tts", &[]),
+    ("PUT", "/api/speech/tts/hebrew", &[]),
+    ("POST", "/api/speech/transcribe", &[]),
+    ("POST", "/api/voice/:id/turn", &[]),
+    ("POST", "/api/voice/:id/summary", &[]),
+    ("POST", "/api/translate", &[]),
     ("GET", "/api/phone/logs", &[]),
     ("GET", "/api/phone/logs/:name", &[]),
     // Conversion (`port/engine_conversion.rs`): the project is the folder a converted plugin is removed from; `dotnet` is
