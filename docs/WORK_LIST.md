@@ -2092,3 +2092,4 @@ The 29.11 scan already covered 9c04349..6b276393; this one read 6b276393..origin
 ## Proposals (not urgent)
 
 - [ ] 23.12 cat 0a (low, M, not urgent) KesherAI reports to Claude by itself: when a task ends or fails, or the board empties, wake the lead session on the computer (lead-session.ts wake, lead-inbox.ts). A cloud session cannot be woken from outside; a claude.ai scheduled task API trigger starts a new session each time and needs a token. Do not build before Roee says so.
+- ⬜ X-28 UI text fixes (26.12): the Hebrew string "כלי תמונות בכמות" is no longer in apps/ or packages/ (searched), so that typo is already fixed. The 72 suggested strings live in `ui-texts-review.md`, which exists only on an agy branch and is not in this tree, so the per-file fixes and the 12 long labels (390 px, Playwright screenshots) are NOT done. Left: bring that file in, apply it per file group with an i18n test.
