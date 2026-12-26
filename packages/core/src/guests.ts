@@ -251,6 +251,22 @@ export class GuestRate {
   }
 }
 
+/**
+ * A queue for each key: a task starts after the earlier ones of its key ended, so a cap that is checked and then used
+ * holds for requests that arrive together.
+ */
+export function oneAtATime(): <T>(key: string, task: () => Promise<T>) => Promise<T> {
+  const tails = new Map<string, Promise<unknown>>();
+  return <T>(key: string, task: () => Promise<T>): Promise<T> => {
+    const run = (tails.get(key) ?? Promise.resolve()).then(task);
+    const tail: Promise<unknown> = run.catch(() => undefined).then(() => {
+      if (tails.get(key) === tail) tails.delete(key);
+    });
+    tails.set(key, tail);
+    return run;
+  };
+}
+
 /** What the owner is told about a guest (stage 2 of docs/COLLABORATION.md). */
 export type GuestAlert = "outside" | "new-address" | "busy" | "night";
 
@@ -302,9 +318,10 @@ export class GuestWatch {
 
 /**
  * Files a guest never sees in a shared project's folder: environment files, keys and certificates, credentials,
- * and anything under .git or .ssh.
+ * sign-ins and browser profile files, and anything under .git, .ssh and the other key folders (the names of
+ * kesherd's guard.rs).
  */
-export const GUEST_SECRET = /(^|[\\/])(\.env(\.[\w.-]*)?|[^\\/]*\.(pem|key|p12|pfx|keystore|jks|kdbx)|id_(rsa|ed25519|ecdsa|dsa)(\.pub)?|\.npmrc|\.pypirc|\.netrc|credentials(\.json)?|secrets?(\.[\w-]+)?\.(json|ya?ml|toml|env)|\.git([\\/].*)?|\.ssh([\\/].*)?)$/i;
+export const GUEST_SECRET = /(^|[\\/])(\.env(\.[\w.-]*)?|[^\\/]*\.(pem|key|p12|pfx|ppk|keystore|jks|kdbx|env)|id_(rsa|ed25519|ecdsa|dsa)(\.pub)?|\.npmrc|\.pypirc|[._]netrc|\.git-credentials|\.dockercfg|\.?credentials(\.json)?|(\.claude|\.?mcp|mcp-auth|google-client|watch-tokens|free-cloud)\.json|hub-secret\.txt|server-key\.sealed(\.old)?|secrets?(\.[\w-]+)?\.(json|ya?ml|toml|env)|login data|cookies(\.sqlite|\.txt)?|logins\.json|key4\.db|local state|web data|\.config[\\/]gh([\\/].*)?|\.(git|ssh|gnupg|aws|azure|kube|docker|password-store|mozilla|thunderbird)([\\/].*)?)$/i;
 
 /** A name as the file system opens it: Windows drops trailing dots and spaces, and ":…" names a stream of the file. */
 const asOpened = (path: string) =>

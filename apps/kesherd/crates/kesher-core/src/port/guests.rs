@@ -364,19 +364,26 @@ pub(super) fn guest_secret(path: &str) -> bool {
     private_name(path) || private_name(&as_opened(path))
 }
 
-/// A file a guest never sees: environment files, keys, credentials and anything under `.git` or `.ssh`.
+/// A file a guest never sees: environment files, keys, credentials, sign-ins, browser profile files and anything under
+/// `.git`, `.ssh` and the other key folders.
 fn private_name(path: &str) -> bool {
     let low = path.to_ascii_lowercase();
     let parts: Vec<&str> = low.split(['/', '\\']).collect();
-    if parts.iter().any(|p| matches!(*p, ".git" | ".ssh")) {
+    let key_folder = |p: &&str| matches!(*p, ".git" | ".ssh" | ".gnupg" | ".aws" | ".azure" | ".kube" | ".docker" | ".password-store" | ".mozilla" | ".thunderbird");
+    if parts.iter().any(key_folder) || parts.windows(2).any(|w| w == [".config", "gh"]) {
         return true;
     }
     let name = parts.last().copied().unwrap_or("");
     let word = |t: &str| t.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
     let env = name.strip_prefix(".env").is_some_and(|r| r.is_empty() || r.strip_prefix('.').is_some_and(|r| word(&r.replace('.', ""))));
-    let ext = name.rsplit_once('.').is_some_and(|(_, e)| matches!(e, "pem" | "key" | "p12" | "pfx" | "keystore" | "jks" | "kdbx"));
+    let ext = name.rsplit_once('.').is_some_and(|(_, e)| matches!(e, "pem" | "key" | "p12" | "pfx" | "ppk" | "keystore" | "jks" | "kdbx" | "env"));
     let id = name.strip_prefix("id_").is_some_and(|r| matches!(r.strip_suffix(".pub").unwrap_or(r), "rsa" | "ed25519" | "ecdsa" | "dsa"));
-    let named = matches!(name, ".npmrc" | ".pypirc" | ".netrc" | "credentials" | "credentials.json");
+    let named = matches!(
+        name,
+        ".npmrc" | ".pypirc" | ".netrc" | "_netrc" | ".git-credentials" | ".dockercfg" | "credentials" | ".credentials" | "credentials.json" | ".credentials.json"
+            | ".claude.json" | "mcp.json" | ".mcp.json" | "mcp-auth.json" | "google-client.json" | "watch-tokens.json" | "free-cloud.json" | "hub-secret.txt"
+            | "server-key.sealed" | "server-key.sealed.old" | "login data" | "cookies" | "cookies.sqlite" | "cookies.txt" | "logins.json" | "key4.db" | "local state" | "web data"
+    );
     let secrets = name.strip_prefix("secret").map(|r| r.strip_prefix('s').unwrap_or(r)).and_then(|r| r.rsplit_once('.')).is_some_and(|(mid, e)| {
         matches!(e, "json" | "yaml" | "yml" | "toml" | "env") && (mid.is_empty() || mid.strip_prefix('.').is_some_and(|m| !m.is_empty() && word(m)))
     });
