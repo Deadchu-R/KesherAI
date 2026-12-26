@@ -34,8 +34,9 @@ export async function personasFromKesherd(kesherd: KesherdRead | undefined, url:
  * @param app - Fastify instance.
  * @param s - Services.
  * @param kesherd - With it, kesherd reads the personas file when it is on and answers (kesherd-port.ts); the app sorts them and adds the templates.
+ * @param kesherdDelete - With it, kesherd removes a persona from the file when it is on; it answers undefined when the app must do it.
  */
-export async function personaRoutes(app: FastifyInstance, s: KesherServices, kesherd?: KesherdRead): Promise<void> {
+export async function personaRoutes(app: FastifyInstance, s: KesherServices, kesherd?: KesherdRead, kesherdDelete?: KesherdRead): Promise<void> {
   app.get("/api/personas", async (req) => ({ personas: (await personasFromKesherd(kesherd, req.url)) ?? (await s.personas.list()), templates: PERSONA_TEMPLATES }));
 
   // Personas other apps on this computer have (LM Studio presets, Ollama Modelfiles): listed, then added in one click.
@@ -178,7 +179,7 @@ ${research.notes}
   });
 
   app.delete<{ Params: { id: string } }>("/api/personas/:id", async (req) => {
-    await s.personas.remove(req.params.id);
+    if ((await kesherdDelete?.(req.url)) === undefined) await s.personas.remove(req.params.id);
     return { ok: true };
   });
 }

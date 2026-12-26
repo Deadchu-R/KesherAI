@@ -88,6 +88,40 @@ impl Value {
         out
     }
 
+    /// The JSON text, as `JSON.stringify(value, null, 2)` writes it.
+    pub fn write_pretty(&self) -> String {
+        let mut out = String::new();
+        self.write_indented(&mut out, 0);
+        out
+    }
+
+    fn write_indented(&self, out: &mut String, depth: usize) {
+        let (open, close, len) = match self {
+            Value::Arr(items) => ('[', ']', items.len()),
+            Value::Obj(members) => ('{', '}', members.len()),
+            _ => return self.write_to(out),
+        };
+        out.push(open);
+        for i in 0..len {
+            out.push_str(if i > 0 { ",\n" } else { "\n" });
+            out.push_str(&"  ".repeat(depth + 1));
+            match self {
+                Value::Arr(items) => items[i].write_indented(out, depth + 1),
+                Value::Obj(members) => {
+                    write_string(&members[i].0, out);
+                    out.push_str(": ");
+                    members[i].1.write_indented(out, depth + 1);
+                }
+                _ => {}
+            }
+        }
+        if len > 0 {
+            out.push('\n');
+            out.push_str(&"  ".repeat(depth));
+        }
+        out.push(close);
+    }
+
     fn write_to(&self, out: &mut String) {
         match self {
             Value::Null => out.push_str("null"),
@@ -576,5 +610,12 @@ mod tests {
         assert_eq!(Value::number(1e-7).write(), "1e-7");
         assert_eq!(Value::number(1e21).write(), "1e+21");
         assert!(Value::parse("{\"a\":1,}").is_none() && Value::parse("1 2").is_none());
+    }
+
+    #[test]
+    fn writes_as_json_stringify_with_two_spaces() {
+        let text = "[\n  {\n    \"a\": [],\n    \"b\": {},\n    \"c\": [\n      1,\n      null\n    ]\n  }\n]";
+        assert_eq!(Value::parse(text).unwrap().write_pretty(), text);
+        assert_eq!(Value::parse("[]").unwrap().write_pretty(), "[]");
     }
 }

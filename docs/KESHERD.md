@@ -1126,7 +1126,7 @@ The TLS set was the only approval the port really needed.
 | K51 | 1.5 | - | PowerPoint and Excel reading of `/api/import` built; Word and PDF need JavaScript libraries |
 | K52 | 2 | - | idea session writes built (D2), the ideas' search moved; live analyses, capture timers and journal state in memory (D5); speech is a program |
 | K53 | 0.5 | - | saved prompts and memory done; knowledge: indexing jobs (D5); routes answered by the app |
-| K54 | 2.5 | -; catalog stays TS | the personas file done; `GET /api/personas` answered by kesherd (`port/personas.rs`: the file's entries; the app sorts and adds the templates; saves and deletes go through `/store/file/personas`); libraries (indexing jobs, D5), import, builder and research stay in TypeScript |
+| K54 | 2.5 | -; catalog stays TS | the personas file done; `GET /api/personas` and `DELETE /api/personas/:id` answered by kesherd (`port/personas.rs`: the file's entries, the app sorts and adds the templates; the delete writes the file in the app's 2-space JSON format, the app removes it itself when kesherd declines; a save goes through `/store/file/personas`, its field cleaning stays in `Personas.save`); libraries (indexing jobs, D5), import, builder and research stay in TypeScript |
 | K55 | 0 | - | courses are written through kesherd; model turns stay in the app |
 | K56 | 0 | - | the same store as K55; model turns, reading of files and pictures stay |
 | K57 | 0 | - | plan files and the courses that sync changes are written through kesherd; week, next, progress, search stay in the app (see "Study courses") |

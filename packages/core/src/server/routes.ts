@@ -281,7 +281,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await sharedChatRoutes(app, services, shares);
   await knowledgeRoutes(app, services);
   await librariesRoutes(app, services);
-  await personaRoutes(app, services, kesherdRead);
+  await personaRoutes(app, services, kesherdRead, (url) => askKesherdRoute(url, paths.root, kesherdStore(), {}, { method: "DELETE", body: {} }));
   if (features.images && features.downloads) await civitaiRoutes(app, services);
   await promptRoutes(app, services);
   await skillRoutes(app, services);
