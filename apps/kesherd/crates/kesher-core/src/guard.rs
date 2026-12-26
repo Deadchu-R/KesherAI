@@ -252,6 +252,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/store/run-record", &[]),
     ("POST", "/store/run-record/:chat/:run", &[]),
     ("DELETE", "/store/run-record/:chat/:run", &[]),
+    // A run's undo: every file it may write is named, so it must be under the roots and no secret.
+    ("POST", "/store/run-undo/:chat/:run", &[Body("paths.*")]),
     ("POST", "/store/locks", &[]),
     ("POST", "/store/invites", &[]),
     ("POST", "/store/shares", &[]),

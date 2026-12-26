@@ -322,6 +322,33 @@ export interface AgentSessionOptions {
    * kept in memory only.
    */
   undoStore?: UndoStore;
+  /** Puts a run's files back in place of the session, when it can; it must write the same records as {@link undoStore}. */
+  runUndo?: RunUndoer;
+}
+
+/** What a run's undo asks for: full paths (all of the run's, or one), and for one change of one file its number. */
+export interface RunUndo {
+  paths: string[];
+  force: boolean;
+  hunk?: number;
+}
+
+/** What the undo elsewhere did. */
+export interface RunUndone {
+  /** Full paths changed since the run; without `force`, nothing was touched. */
+  conflicts: string[];
+  /** After one change: the file's fingerprint now, absent when it is as it was before the run. */
+  after?: string;
+}
+
+/** Puts a run's files back and rewrites its record. */
+export interface RunUndoer {
+  /**
+   * @param kept - The run's record as the session holds it.
+   * @returns What was done; undefined when the session must do it itself (nothing was written).
+   * @throws Error when it failed, or it is not known whether it was done.
+   */
+  undo(run: string, kept: RunFiles, what: RunUndo): Promise<RunUndone | undefined>;
 }
 
 /** A run's files as they were before it, and a fingerprint of each as the run left it. */
@@ -555,6 +582,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private readonly contextAtStart: number;
   private changes: Array<{ path: string; before: string | null }> = [];
   private readonly undoStore?: UndoStore;
+  private readonly runUndo?: RunUndoer;
   /** The runs' receipts this session made (kept in memory too, for a store that fails). */
   private readonly runs = new Map<string, RunFiles>();
   private toolsUnsupported = false;
@@ -730,6 +758,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.timeZone = opts.timeZone;
     this.team = opts.team;
     if (opts.undoStore) this.undoStore = opts.undoStore;
+    if (opts.runUndo) this.runUndo = opts.runUndo;
     this.toolSearch = opts.toolSearch;
     this.stablePrefix = opts.stablePrefix;
     this.toolCap = opts.toolCap;
@@ -2554,12 +2583,15 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     // One file of the run (its receipt's "undo" on that file, like Cursor's per-file reject), or all of them.
     const chosen = only === undefined ? kept.files : kept.files.filter((f) => show(f.path) === only);
     if (only !== undefined && !chosen.length) throw new Error("That file is not part of this run.");
-    const conflicts: string[] = [];
-    for (const f of chosen) if (print(await readFile(f.path, "utf8").catch(() => null)) !== f.after) conflicts.push(show(f.path));
+    const there = await this.undoElsewhere(run, kept, { paths: chosen.map((f) => f.path), force });
+    const conflicts: string[] = there ? there.conflicts.map(show) : [];
+    if (!there) for (const f of chosen) if (print(await readFile(f.path, "utf8").catch(() => null)) !== f.after) conflicts.push(show(f.path));
     if (conflicts.length && !force) return { files: [], conflicts };
-    for (const f of chosen) {
-      if (f.before === null) await rm(f.path, { force: true });
-      else await writeFile(f.path, f.before, "utf8");
+    if (!there) {
+      for (const f of chosen) {
+        if (f.before === null) await rm(f.path, { force: true });
+        else await writeFile(f.path, f.before, "utf8");
+      }
     }
     const paths = new Set(chosen.map((f) => f.path));
     this.changes = this.changes.filter((c) => !paths.has(c.path));
@@ -2567,10 +2599,10 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     if (left.length) {
       const rest = { ...kept, files: left };
       this.runs.set(run, rest);
-      await this.undoStore?.save(run, rest).catch(() => undefined);
+      if (!there) await this.undoStore?.save(run, rest).catch(() => undefined);
     } else {
       this.runs.delete(run);
-      await this.undoStore?.remove(run).catch(() => undefined);
+      if (!there) await this.undoStore?.remove(run).catch(() => undefined);
     }
     const files = chosen.map((f) => show(f.path));
     this.push({ type: "undo_run", run, files });
@@ -2592,19 +2624,25 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const f = kept.files.find((x) => show(x.path) === only);
     if (!f) throw new Error("That file is not part of this run.");
     if (f.before === null) throw new Error("This file is new in this run; put back the whole file instead.");
-    const now = await readFile(f.path, "utf8").catch(() => "");
-    const next = undoHunk(f.before, now, hunk);
-    if (next === undefined) throw new Error("That change no longer fits the file. Open the review again.");
-    await writeFile(f.path, next, "utf8");
-    const back = next === f.before;
-    const files = back ? kept.files.filter((x) => x !== f) : kept.files.map((x) => (x === f ? { ...x, after: print(next) } : x));
+    const there = await this.undoElsewhere(run, kept, { paths: [f.path], force: false, hunk });
+    // The file's fingerprint now; undefined when it is as it was before the run.
+    let after = there?.after;
+    if (!there) {
+      const now = await readFile(f.path, "utf8").catch(() => "");
+      const next = undoHunk(f.before, now, hunk);
+      if (next === undefined) throw new Error("That change no longer fits the file. Open the review again.");
+      await writeFile(f.path, next, "utf8");
+      after = next === f.before ? undefined : print(next);
+    }
+    const back = after === undefined;
+    const files = after === undefined ? kept.files.filter((x) => x !== f) : kept.files.map((x) => (x === f ? { ...x, after } : x));
     if (files.length) {
       const rest = { ...kept, files };
       this.runs.set(run, rest);
-      await this.undoStore?.save(run, rest).catch(() => undefined);
+      if (!there) await this.undoStore?.save(run, rest).catch(() => undefined);
     } else {
       this.runs.delete(run);
-      await this.undoStore?.remove(run).catch(() => undefined);
+      if (!there) await this.undoStore?.remove(run).catch(() => undefined);
     }
     if (back) {
       this.changes = this.changes.filter((c) => c.path !== f.path);
@@ -2612,6 +2650,16 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     }
     this.messages.push({ role: "user", content: `(The user undid one of your changes to ${only} from one run. Read the file again before changing it.)` });
     return { files: back ? [only] : [] };
+  }
+
+  /** {@link RunUndoer.undo}, when there is one. After an error the record on disk is read again next time. */
+  private async undoElsewhere(run: string, kept: RunFiles, what: RunUndo): Promise<RunUndone | undefined> {
+    try {
+      return await this.runUndo?.undo(run, kept, what);
+    } catch (e) {
+      this.runs.delete(run);
+      throw e;
+    }
   }
 
   /**

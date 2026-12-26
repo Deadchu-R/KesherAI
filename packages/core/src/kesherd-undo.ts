@@ -1,13 +1,14 @@
 /**
- * The run records (`undo/<chat>/<run>.json`) written by kesherd (docs/KESHERD.md, slice 3.7.2). The writer is chosen
+ * The run records (`undo/<chat>/<run>.json`) written by kesherd, and a run's undo done by it (docs/KESHERD.md, slices
+ * 3.7.2 and 3.7.3). The writer is chosen
  * once for the whole app, at the first write: kesherd when `kesherd.enabled` is on and it answers, else the app, for the
  * rest of the run. With kesherd chosen, the app writes a record itself only when kesherd answered that it wrote nothing
  * and no earlier command of that record was left without an answer. The setting turned off (which stops kesherd) gives
  * the writes back to the app. Reads stay in the app, from the file.
  */
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { dirname } from "node:path";
-import type { RunFiles, UndoStore } from "@kesher/agent";
+import type { RunFiles, RunUndoer, RunUndone, UndoStore } from "@kesher/agent";
 import { askKesherdStore, type KesherdPortOptions } from "./kesherd-port.js";
 import { isLoopbackUrl, pickKesherd } from "./kesherd-probe.js";
 import { fileUndoStore, tooBigToKeep, undoFolderName } from "./undo-store.js";
@@ -16,6 +17,8 @@ import { fileUndoStore, tooBigToKeep, undoFolderName } from "./undo-store.js";
 export interface RunRecords {
   /** One conversation's records. */
   storeFor(conversation: string): UndoStore;
+  /** One conversation's run undo: kesherd's while it writes the records, else it leaves the work to the session. */
+  undoFor(conversation: string): RunUndoer;
 }
 
 /** kesherd did not answer: the record may or may not be written, so the app does not write it. */
@@ -26,6 +29,9 @@ export class RunRecordError extends Error {
     this.name = "RunRecordError";
   }
 }
+
+/** kesherd's largest request body for an undo. */
+const MAX_SENT = 1_000_000;
 
 /** kesherd's 200 with its JSON, `late` (a later command was done), or `declined` (nothing was written). */
 type Answer = Record<string, unknown> | "late" | "declined";
@@ -59,7 +65,7 @@ export function kesherdRunRecords(root: string, source: () => KesherdPortOptions
   }
 
   /** One try. @throws RunRecordError when there was no answer. */
-  async function ask(o: KesherdPortOptions, key: string, method: string, path: string, at: number, body?: string): Promise<Answer> {
+  async function ask(o: KesherdPortOptions, key: string, method: string, path: string, at: number, body?: string, wait = 10_000): Promise<Answer> {
     try {
       const { target } = await pickKesherd(o.target, o.link);
       // Nothing was sent.
@@ -68,7 +74,7 @@ export function kesherdRunRecords(root: string, source: () => KesherdPortOptions
         method,
         headers: { authorization: `Bearer ${target.token}`, "x-kesher-data": encodeURIComponent(dataDir), "x-kesher-writer": writer, "x-kesher-seq": String(at), ...(body === undefined ? {} : { "content-type": "application/json" }) },
         ...(body === undefined ? {} : { body }),
-        signal: AbortSignal.timeout(o.timeoutMs ?? 10_000),
+        signal: AbortSignal.timeout(o.timeoutMs ?? wait),
       });
       if (r.status === 200) return (await r.json()) as Record<string, unknown>;
       await r.body?.cancel();
@@ -96,6 +102,28 @@ export function kesherdRunRecords(root: string, source: () => KesherdPortOptions
   }
 
   return {
+    undoFor(conversation) {
+      const chat = undoFolderName(conversation);
+      return {
+        async undo(run, kept, what): Promise<RunUndone | undefined> {
+          const at = ++seq;
+          const o = await held();
+          if (!o) return undefined;
+          const key = `${chat}/${run}`;
+          const body = JSON.stringify({ record: createHash("sha1").update(JSON.stringify(kept)).digest("hex"), ...what });
+          // kesherd reads no bigger request: the session does it.
+          const done = Buffer.byteLength(body) > MAX_SENT ? "declined" : await ask(o, key, "POST", `/store/run-undo/${chat}/${encodeURIComponent(run)}`, at, body, 30_000);
+          if (done === "declined") {
+            if (doubtful.has(key)) throw new RunRecordError();
+            return undefined;
+          }
+          if (done === "late") throw new RunRecordError();
+          if (typeof done.error === "string") throw new Error(done.error);
+          const conflicts = Array.isArray(done.conflicts) ? (done.conflicts as string[]) : [];
+          return { conflicts, ...(typeof done.after === "string" ? { after: done.after } : {}) };
+        },
+      };
+    },
     storeFor(conversation) {
       const files = fileUndoStore(root, conversation);
       const chat = undoFolderName(conversation);

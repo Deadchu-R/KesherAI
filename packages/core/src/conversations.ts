@@ -1256,7 +1256,7 @@ export class ConversationManager {
       // Behind kesherd.enabled: a local model's turn may run its loop in kesherd (kesherd-turns.ts).
       delegate: () => this.kesherdDelegate(id, conversation.modelId, this.deps.personas?.get(conversation.personaId)?.params),
       // Each run's earlier files, for "Undo all" on its receipt (after a restart too).
-      ...(this.runRecords ? { undoStore: this.runRecords.storeFor(id) } : {}),
+      ...(this.runRecords ? { undoStore: this.runRecords.storeFor(id), runUndo: this.runRecords.undoFor(id) } : {}),
       // Cloud models read far more than a 16k-context local model.
       contextTokens: this.contextFor(conversation.modelId),
       // Read on every request, so adding or removing a teammate applies to the next message.
