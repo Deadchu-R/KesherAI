@@ -1,6 +1,6 @@
 /**
- * The files of shared projects (docs/KESHERD.md, "Step 4"): scene locks, invites and shares, each changed by the app
- * alone and by kesherd (with KESHERD_BIN), and who may reach the routes over them.
+ * Shared projects (docs/KESHERD.md, "Step 4"): scene locks, invites, shares and the live rooms of open scenes, each kept
+ * by the app alone and by kesherd (with KESHERD_BIN), and who may reach the routes over them.
  */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -16,7 +16,9 @@ import { shownLock } from "./collab-locks.js";
 import { GuestInvites } from "./guests.js";
 import type { KesherdPortOptions } from "./kesherd-port.js";
 import { guestRoutes } from "./routes/guests.js";
+import { roomRoutes } from "./routes/rooms.js";
 import { shareRoutes } from "./routes/shares.js";
+import { SceneHolder } from "./scene-holder.js";
 import type { KesherServices } from "./services.js";
 import { ShareStore } from "./shares.js";
 import { kesherdData } from "./test-utils.js";
@@ -117,6 +119,50 @@ test("a saved list that cannot be read is said without naming a folder", async (
   }
 });
 
+/** What one run of the rooms answers, without the times and the opaque ids. */
+async function roomScript(holder: SceneHolder) {
+  const out: unknown[] = [];
+  const room = "0123456789abcdef0123456789abcdef";
+  const beat = async (member: string, extra: { guest?: "read" | "edit"; camera?: unknown; selection?: unknown; since?: number } = {}) => {
+    const { guest, since, ...data } = extra;
+    out.push(await holder.beat({ room, member, name: `${member} 😀 ${"n".repeat(70)}`, data, guest, since }));
+  };
+  const edit = async (member: string, ask: { grab?: string; ops?: unknown; drag?: boolean; release?: true | string[] }) => out.push(await holder.edit(room, member, { drag: false, ...ask }));
+  await beat("g:1", { guest: "edit" });
+  out.push(await holder.open([room]));
+  await edit("pc:1", { ops: [] });
+  await beat("pc:1", { camera: { p: [0.1, 2e7, -3], t: [0, 0, 0], fov: 500 }, selection: ["a", 3, "x".repeat(400)] });
+  await beat("g:1", { guest: "read", camera: { p: [1, 2], t: [0, 0, 0], fov: 60 }, selection: ["a"] });
+  await beat("d2:1", { since: 0 });
+  const ops = [{ object: "Crate", property: "position", value: [1.5, -0, 3] }, { object: "Crate", property: "bad name", value: 1 }, { object: "Door", property: "open", value: true }, null, { object: "Door", property: "label", value: "x".repeat(501) }, { object: "Door", property: "deep", value: [[1]] }];
+  await edit("d2:1", { ops, drag: true });
+  await edit("pc:1", { ops });
+  await edit("pc:1", { grab: "Crate" });
+  await edit("pc:1", { grab: "" });
+  await edit("pc:1", { grab: "Lamp" });
+  await edit("g:1", { ops });
+  await edit("d2:1", { release: ["Crate"] });
+  await edit("pc:1", { ops: Array.from({ length: 60 }, (_, i) => ({ object: "Lamp", property: "energy", value: i })), release: true });
+  await edit("pc:1", { ops: "none" });
+  await beat("d2:1", { since: 1 });
+  await holder.leave(room, "d2:1");
+  out.push(await holder.open([room, "f".repeat(32)]));
+  for (let i = 2; i < 9; i++) await beat(`g${i}:1`, { guest: "edit" });
+  for (let i = 3; i < 10; i++) await beat(`pc:${i}`);
+  await holder.kick("g");
+  await holder.kick("pc");
+  await beat("g2:1", { guest: "edit" });
+  return JSON.parse(JSON.stringify(out, (key, v: unknown) => (key === "at" || key === "expiresAt" ? 0 : key === "id" ? "" : v))) as unknown;
+}
+
+test("the app and kesherd hold the rooms of a scene the same way", { skip: !BIN }, async (t) => {
+  const [app, theirs] = [await folder(t), await folder(t)];
+  const k = await kesherd(t, theirs);
+  const mine = await roomScript(new SceneHolder(app));
+  assert.deepEqual(await roomScript(new SceneHolder(theirs, k.options)), mine);
+  assert.ok(k.asked() > 30, `kesherd held the rooms (${k.asked()})`);
+});
+
 /** Who asks: a stranger and three guests from another address, and the owner on this computer. */
 const WHO = ["stranger", "editor", "reader", "elsewhere", "owner"] as const;
 const DEVICES = [
@@ -143,6 +189,7 @@ async function matrixApp(dir: string, k?: { url: string }) {
     plugins: { ui: () => ({ pages: [] }) },
   } as unknown as KesherServices;
   await guestRoutes(app, s);
+  await roomRoutes(app, s.sceneRooms!);
   await shareRoutes(app, new ShareStore(join(dir, "shares.json")), async () => undefined);
   await app.ready();
   return app;
@@ -163,7 +210,16 @@ const MATRIX: Array<[method: "GET" | "POST" | "DELETE", url: string, statuses: n
   ["DELETE", "/api/projects/p1/invites/none", [401, 403, 403, 403, 404]],
   ["GET", "/api/shares", [401, 403, 403, 403, 200]],
   ["DELETE", "/api/shares/none", [401, 403, 403, 403, 404]],
+  // The rooms of an open scene: the owner's routes, and the guests' own.
+  ["POST", "/api/rooms/beat", [401, 403, 403, 403, 200], { room: "r", tab: "1" }],
+  ["POST", "/api/rooms/edit", [401, 403, 403, 403, 200], { room: "r", tab: "1", ops: [] }],
+  ["POST", "/api/rooms/leave", [401, 403, 403, 403, 200], { room: "r", tab: "1" }],
+  ["POST", "/api/%72ooms/beat", [401, 403, 403, 403, 200], { room: "r", tab: "1" }],
+  // No project here shares a folder, so a guest has no scene to beat in.
+  ["POST", "/api/guest/rooms/beat", [401, 404, 404, 404, 403], { tab: "1", engine: "godot", project: ".", scene: "res://a.tscn" }],
+  ["POST", "/api/guest/rooms/leave", [401, 200, 200, 200, 403], { tab: "1" }],
   // kesherd's own routes are not the app's: no key opens them here.
+  ["POST", "/store/rooms", [404, 404, 404, 404, 404], { op: "kick", device: "d1" }],
   ["POST", "/store/locks", [404, 404, 404, 404, 404], { op: "releaseAll", owner: "Owner" }],
   ["POST", "/store/invites", [404, 404, 404, 404, 404], { op: "cancel", id: "x" }],
   ["POST", "/store/shares", [404, 404, 404, 404, 404], { op: "revoke", id: "x" }],
@@ -206,7 +262,7 @@ test("the same with kesherd making the changes, which no guest key opens", { ski
   const k = await kesherd(t, dir);
   await matrix(dir, 120, k);
   assert.match(await readFile(join(dir, "collab-locks.json"), "utf8"), /c\.tscn/);
-  for (const path of ["/store/locks", "/store/invites", "/store/shares"]) {
+  for (const path of ["/store/locks", "/store/invites", "/store/shares", "/store/rooms"]) {
     for (const authorization of ["", "Bearer kd_editor", "Bearer secret-token-123"]) {
       const r = await fetch(`${k.url}${path}`, { method: "POST", headers: { authorization, "x-kesher-data": encodeURIComponent(dir), "content-type": "application/json" }, body: "{}" });
       assert.equal(r.status, 401, `${path} ${authorization}`);

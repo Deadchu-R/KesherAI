@@ -626,7 +626,7 @@ is no switch and nothing changes. Each is replayed against the TypeScript (`carg
 - **K47** (`port/generate.rs`): inline completion, next edit and span edit (prompts, answer cleanup, limits). Used by
   "Model routes" below; `POST /api/chat`, which streams from the app's providers, is left.
 - **K44** (`port/collab.rs`): the lock book and its file (used since step 4), the reply rules and limit of a shared chat,
-  a guest's label. Left: rooms and replies (live state) and the shared page.
+  a guest's label. Rooms: step 4.4. Left: replies (live state) and the shared page.
 - **K45** (`port/guests.rs`): invites and their file (used since step 4), guest names and scopes, the daily quota, the
   watch, private files and the engine projects a guest may open. Left: the guest routes (see step 4).
 - **K46** (`port/chat_side.rs`): the coach's answer, the profile's notes, the helper runs' files. The routes that read
@@ -755,7 +755,7 @@ turn. Each is off unless `kesherd.enabled`; the app makes the change itself when
 | 4.1 | Scene locks, `collab-locks.json`: take, release, a removed guest's (`POST /store/locks`, `port/scene_locks.rs`) | built |
 | 4.2 | Invites, `guest-invites.json`: add, use once, cancel (`POST /store/invites`, `port/invite_writes.rs`) | built |
 | 4.3 | Shares, `shares.json`: share, reply settings, revoke, views (`POST /store/shares`, `port/share_writes.rs`) | built |
-| 4.4 | Rooms of an open scene (`scene-rooms.ts`, `scene-edits.ts`) | waits: live state, one holder for owner and guests; not ported |
+| 4.4 | Rooms of an open scene (`scene-rooms.ts`, `scene-edits.ts`): beat, edit, leave, a removed guest, which scenes are open (`POST /store/rooms`, `port/scene_rooms.rs`) | built |
 | 4.5 | Guests' replies in a shared chat, its live view and typing; guest chats | waits: sessions (step 3, 3.7) and model turns |
 | 4.6 | Guests' scene reads (`/api/guest/scene…`) by kesherd's readers | waits: see below |
 
@@ -765,12 +765,18 @@ turn. Each is off unless `kesherd.enabled`; the app makes the change itself when
   Reads stay in the app, from the file (the share list too, checked against the file at each use).
 - **Lock holders:** a lock belongs to a device id (`holder` in the file, never sent to a client), shown by its label.
   The owner's devices are one holder.
-- **Unknown outcome** (kesherd did not answer in time): the app shows an error and does not write too. For an invite
+- **One holder of the rooms** (`scene-holder.ts`), for the owner's and the guests' routes: kesherd, from the first
+  command, until it is off or does not answer. Then the app holds them until it restarts, so there are never two; the
+  pages' next beats fill them again, drag locks and written values from before are gone, and revisions go on upwards.
+  Turning the setting on again takes effect at the next start. The app keeps the room key's hash (kesherd sees no
+  folder), the guests' beat limit and what a scene lock holds back.
+- **Unknown outcome** of a file (kesherd did not answer in time): the app shows an error and does not write too. For an invite
   this can spend it without giving a key: the owner makes a new one.
 - **Before 4.6 is wired:** its routes in the access matrix, each query value read once, the private-file rule on the
   resolved path, and room keys equal on Windows (Node's `realpath`, lower case; without `canonicalize`'s prefix).
 - Test: `kesherd-collab.test.ts` (with `KESHERD_BIN`): the same steps with and without kesherd, both writing one file at
-  once, and who may reach each route. Rust: `scene_locks.rs`, `share_writes.rs`, `guests.rs`.
+  once, and who may reach each route; the rooms' same steps with and without kesherd. `scene-holder.test.ts`: the switch to the app.
+  Rust: `scene_locks.rs`, `share_writes.rs`, `scene_rooms.rs`, `guests.rs`.
 
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app

@@ -56,6 +56,18 @@ const vec = (v: unknown): [number, number, number] | undefined => {
   return xs.every((x) => x !== undefined) ? (xs as [number, number, number]) : undefined;
 };
 
+/**
+ * A camera as a room keeps it.
+ *
+ * @param raw - As a page sent it.
+ * @returns Its points and field of view within their limits; undefined when one is missing.
+ */
+export function cleanCamera(raw: unknown): RoomCamera | undefined {
+  const cam = raw as { p?: unknown; t?: unknown; fov?: unknown } | null | undefined;
+  const p = vec(cam?.p), t = vec(cam?.t), fov = finite(cam?.fov, 1, 179);
+  return p && t && fov ? { p, t, fov } : undefined;
+}
+
 type Stored = Omit<RoomMember, "guest"> & { seen: number; guest?: RoomGuest };
 
 /** The rooms (one per scene), in memory only. */
@@ -98,14 +110,13 @@ export class SceneRooms {
       if (!lastGuest) return { error: `At most ${MAX_MEMBERS} people in one scene.`, code: "full" };
       r.delete(lastGuest.id);
     }
-    const cam = data.camera as { p?: unknown; t?: unknown; fov?: unknown } | undefined;
-    const p = vec(cam?.p), t = vec(cam?.t), fov = finite(cam?.fov, 1, 179);
+    const camera = cleanCamera(data.camera);
     // A read guest sees and is seen, but does not choose anything for the others to see.
     const selection = guest !== "read" && Array.isArray(data.selection) ? data.selection.filter((s): s is string => typeof s === "string").map((s) => s.slice(0, 300)).slice(0, 50) : [];
     // A colour no one else in the room has, kept while the member stays.
     const taken = new Set([...r.values()].filter((m) => m.id !== member).map((m) => m.colour));
     const colour = r.get(member)?.colour ?? COLOURS.find((c) => !taken.has(c)) ?? COLOURS[r.size % COLOURS.length]!;
-    r.set(member, { id: member, name: name.slice(0, 60), colour, ...(p && t && fov ? { camera: { p, t, fov } } : {}), selection, seen: now, ...(guest ? { guest } : {}) });
+    r.set(member, { id: member, name: name.slice(0, 60), colour, ...(camera ? { camera } : {}), selection, seen: now, ...(guest ? { guest } : {}) });
     const others = [...r.values()].filter((m) => m.id !== member).map(({ seen: _seen, guest: g, id, ...m }) => ({ ...m, id: this.opaque(room, id), ...(g ? { guest: true as const } : {}) }));
     return { others, joined };
   }
