@@ -1,0 +1,199 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-26T10:00:00.000Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "WorktreeCleanupPaused",
+   "title": "הגדרות › תיבת משימות › ניקוי worktrees: אחרי תקלה בכונן מופיעה הודעה אדומה, הניקוי חוזר לבד, ואין מתג כיבוי",
+   "titleEn": "Settings › Task inbox › Worktree cleanup: after a drive error a red note appears, cleanup resumes by itself, and there is no off switch",
+   "route": "#/settings/inbox",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 900, "phone": 1500 },
+   "steps": [{ "wait": ".tinbox-settings" }, { "scroll": ".tinbox-err" }],
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": { "enabled": true, "paused": false, "repo": "D:/Projects/KesherAI", "branch": "kesher-inbox", "fetchMinutes": 10, "dailyCap": 10, "maxMinutes": 30, "model": "", "allowedPaths": ["apps/web/", "packages/shared/"], "forbiddenPaths": ["packages/core/src/secrets/"], "commands": ["pnpm -s typecheck", "pnpm -s test"], "notWhileGame": true, "notWhileEditor": false, "gpuBusyPercent": 0, "stallMinutes": 10, "maxRequests": 80, "loop": true },
+      "today": { "date": "2026-12-26", "used": 3 },
+      "busy": { "free": true, "reasons": [], "games": 14 },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": { "$agoMs": "2m" },
+      "tasks": [],
+      "cleanup": { "at": { "$agoMs": "20m" }, "removed": 4, "merged": 2, "empty": 1, "duplicate": 1, "kept": 9 },
+      "cleanupPaused": true
+     }
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": { "enabled": true, "paused": false, "repo": "D:/Projects/KesherAI", "branch": "kesher-inbox", "fetchMinutes": 10, "dailyCap": 10, "maxMinutes": 30, "model": "", "allowedPaths": ["apps/web/", "packages/shared/"], "forbiddenPaths": ["packages/core/src/secrets/"], "commands": ["pnpm -s typecheck", "pnpm -s test"], "notWhileGame": true, "notWhileEditor": false, "gpuBusyPercent": 0, "stallMinutes": 10, "maxRequests": 80, "loop": true },
+      "today": { "date": "2026-12-26", "used": 3 },
+      "busy": { "free": true, "reasons": [], "games": 14 },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": { "$agoMs": "2m" },
+      "tasks": [],
+      "cleanup": { "at": { "$agoMs": "20m" }, "removed": 4, "merged": 2, "empty": 1, "duplicate": 1, "kept": 9 },
+      "cleanupPaused": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "WorktreeCleanupPausedEn",
+   "title": "הגדרות › תיבת משימות › ניקוי worktrees בהשהיה בגלל כונן, באנגלית",
+   "titleEn": "Settings › Task inbox › Worktree cleanup paused by a drive error, in English",
+   "route": "#/settings/inbox",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "height": { "desktop": 900, "phone": 1500 },
+   "steps": [{ "wait": ".tinbox-settings" }, { "scroll": ".tinbox-err" }],
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": { "enabled": true, "paused": false, "repo": "D:/Projects/KesherAI", "branch": "kesher-inbox", "fetchMinutes": 10, "dailyCap": 10, "maxMinutes": 30, "model": "", "allowedPaths": ["apps/web/", "packages/shared/"], "forbiddenPaths": ["packages/core/src/secrets/"], "commands": ["pnpm -s typecheck", "pnpm -s test"], "notWhileGame": true, "notWhileEditor": false, "gpuBusyPercent": 0, "stallMinutes": 10, "maxRequests": 80, "loop": true },
+      "today": { "date": "2026-12-26", "used": 3 },
+      "busy": { "free": true, "reasons": [], "games": 14 },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": { "$agoMs": "2m" },
+      "tasks": [],
+      "cleanup": { "at": { "$agoMs": "20m" }, "removed": 4, "merged": 2, "empty": 1, "duplicate": 1, "kept": 9 },
+      "cleanupPaused": true
+     }
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": { "enabled": true, "paused": false, "repo": "D:/Projects/KesherAI", "branch": "kesher-inbox", "fetchMinutes": 10, "dailyCap": 10, "maxMinutes": 30, "model": "", "allowedPaths": ["apps/web/", "packages/shared/"], "forbiddenPaths": ["packages/core/src/secrets/"], "commands": ["pnpm -s typecheck", "pnpm -s test"], "notWhileGame": true, "notWhileEditor": false, "gpuBusyPercent": 0, "stallMinutes": 10, "maxRequests": 80, "loop": true },
+      "today": { "date": "2026-12-26", "used": 3 },
+      "busy": { "free": true, "reasons": [], "games": 14 },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": { "$agoMs": "2m" },
+      "tasks": [],
+      "cleanup": { "at": { "$agoMs": "20m" }, "removed": 4, "merged": 2, "empty": 1, "duplicate": 1, "kept": 9 },
+      "cleanupPaused": true
+     }
+    }
+   ]
+  },
+  {
+   "id": "WorktreeCleanupPreview",
+   "title": "הגדרות › תיבת משימות › ניקוי worktrees: \"בדוק מה אפשר לנקות\" מציג 4 להסרה ו-9 נשארים, ואז מופיע \"הסר (4)\"",
+   "titleEn": "Settings › Task inbox › Worktree cleanup: \"Check what can be cleaned\" shows 4 can go and 9 stay, then \"Remove (4)\" appears",
+   "route": "#/settings/inbox",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 900, "phone": 1500 },
+   "steps": [{ "wait": ".tinbox-settings" }, { "click": ".tinbox-settings button:has-text(\"בדוק מה אפשר לנקות\")" }, { "waitMs": 400 }, { "scroll": ".danger-btn" }],
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": { "enabled": true, "paused": false, "repo": "D:/Projects/KesherAI", "branch": "kesher-inbox", "fetchMinutes": 10, "dailyCap": 10, "maxMinutes": 30, "model": "", "allowedPaths": ["apps/web/", "packages/shared/"], "forbiddenPaths": ["packages/core/src/secrets/"], "commands": ["pnpm -s typecheck", "pnpm -s test"], "notWhileGame": true, "notWhileEditor": false, "gpuBusyPercent": 0, "stallMinutes": 10, "maxRequests": 80, "loop": true },
+      "today": { "date": "2026-12-26", "used": 3 },
+      "busy": { "free": true, "reasons": [], "games": 14 },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": { "$agoMs": "2m" },
+      "tasks": [],
+      "cleanup": { "at": { "$agoMs": "20m" }, "removed": 4, "merged": 2, "empty": 1, "duplicate": 1, "kept": 9 }
+     }
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": { "enabled": true, "paused": false, "repo": "D:/Projects/KesherAI", "branch": "kesher-inbox", "fetchMinutes": 10, "dailyCap": 10, "maxMinutes": 30, "model": "", "allowedPaths": ["apps/web/", "packages/shared/"], "forbiddenPaths": ["packages/core/src/secrets/"], "commands": ["pnpm -s typecheck", "pnpm -s test"], "notWhileGame": true, "notWhileEditor": false, "gpuBusyPercent": 0, "stallMinutes": 10, "maxRequests": 80, "loop": true },
+      "today": { "date": "2026-12-26", "used": 3 },
+      "busy": { "free": true, "reasons": [], "games": 14 },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": { "$agoMs": "2m" },
+      "tasks": [],
+      "cleanup": { "at": { "$agoMs": "20m" }, "removed": 4, "merged": 2, "empty": 1, "duplicate": 1, "kept": 9 }
+     }
+    },
+    {
+     "url": "**/api/task-inbox/worktree-cleanup",
+     "method": "POST",
+     "json": {
+      "dryRun": true,
+      "kept": 9,
+      "removed": [
+       { "name": "claude-r-1", "reason": "merged", "branch": "claude/r-1-fixbar" },
+       { "name": "claude-r-2", "reason": "merged", "branch": "claude/r-2-chips" },
+       { "name": "wt-3", "reason": "empty" },
+       { "name": "claude-r-4", "reason": "duplicate", "branch": "claude/r-4-fixbar" }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "WorktreeCleanupPreviewEn",
+   "title": "הגדרות › תיבת משימות › ניקוי worktrees: תצוגה מקדימה והכפתור \"Remove (4)\" באנגלית",
+   "titleEn": "Settings › Task inbox › Worktree cleanup: the preview and the Remove (4) button, in English",
+   "route": "#/settings/inbox",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "height": { "desktop": 900, "phone": 1500 },
+   "steps": [{ "wait": ".tinbox-settings" }, { "click": ".tinbox-settings button:has-text(\"Check what can be cleaned\")" }, { "waitMs": 400 }, { "scroll": ".danger-btn" }],
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "method": "GET",
+     "json": {
+      "settings": { "enabled": true, "paused": false, "repo": "D:/Projects/KesherAI", "branch": "kesher-inbox", "fetchMinutes": 10, "dailyCap": 10, "maxMinutes": 30, "model": "", "allowedPaths": ["apps/web/", "packages/shared/"], "forbiddenPaths": ["packages/core/src/secrets/"], "commands": ["pnpm -s typecheck", "pnpm -s test"], "notWhileGame": true, "notWhileEditor": false, "gpuBusyPercent": 0, "stallMinutes": 10, "maxRequests": 80, "loop": true },
+      "today": { "date": "2026-12-26", "used": 3 },
+      "busy": { "free": true, "reasons": [], "games": 14 },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": { "$agoMs": "2m" },
+      "tasks": [],
+      "cleanup": { "at": { "$agoMs": "20m" }, "removed": 4, "merged": 2, "empty": 1, "duplicate": 1, "kept": 9 }
+     }
+    },
+    {
+     "url": "**/api/task-inbox?*",
+     "method": "GET",
+     "json": {
+      "settings": { "enabled": true, "paused": false, "repo": "D:/Projects/KesherAI", "branch": "kesher-inbox", "fetchMinutes": 10, "dailyCap": 10, "maxMinutes": 30, "model": "", "allowedPaths": ["apps/web/", "packages/shared/"], "forbiddenPaths": ["packages/core/src/secrets/"], "commands": ["pnpm -s typecheck", "pnpm -s test"], "notWhileGame": true, "notWhileEditor": false, "gpuBusyPercent": 0, "stallMinutes": 10, "maxRequests": 80, "loop": true },
+      "today": { "date": "2026-12-26", "used": 3 },
+      "busy": { "free": true, "reasons": [], "games": 14 },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": { "$agoMs": "2m" },
+      "tasks": [],
+      "cleanup": { "at": { "$agoMs": "20m" }, "removed": 4, "merged": 2, "empty": 1, "duplicate": 1, "kept": 9 }
+     }
+    },
+    {
+     "url": "**/api/task-inbox/worktree-cleanup",
+     "method": "POST",
+     "json": {
+      "dryRun": true,
+      "kept": 9,
+      "removed": [
+       { "name": "claude-r-1", "reason": "merged", "branch": "claude/r-1-fixbar" },
+       { "name": "claude-r-2", "reason": "merged", "branch": "claude/r-2-chips" },
+       { "name": "wt-3", "reason": "empty" },
+       { "name": "claude-r-4", "reason": "duplicate", "branch": "claude/r-4-fixbar" }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
