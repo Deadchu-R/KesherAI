@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { downloadTranslationModel, findTranslationFile } from "../server/build-translator.js";
+import { sendJsonRefusal } from "../kesherd-port.js";
 import { TRANSLATE_MAX, TRANSLATION_MODEL, autoTarget, type TranslateTarget } from "../translate.js";
 
 /**
@@ -24,6 +25,7 @@ export async function translateRoutes(app: FastifyInstance, s: KesherServices): 
   });
 
   app.post<{ Body: { text?: unknown; to?: unknown } }>("/api/translate", async (req, reply) => {
+    if (await sendJsonRefusal(s, req, reply)) return reply;
     const text = typeof req.body?.text === "string" ? req.body.text : "";
     if (!text.trim()) return reply.code(400).send({ error: "Nothing to translate." });
     if (text.length > TRANSLATE_MAX) return reply.code(400).send({ error: `The text is too long (at most ${TRANSLATE_MAX} characters).` });

@@ -4,6 +4,7 @@ import type { KesherServices } from "../services.js";
 import { myLanguages } from "../lang-detect.js";
 import { CLOUD_STT, transcribeWith } from "../speech-tools.js";
 import { classifySpeechModels, HEBREW_TTS_ENGINES, type HebrewTtsEngine } from "../hebrew-tts.js";
+import { askKesherdRefusal, sendJsonRefusal, sendRefusal } from "../kesherd-port.js";
 import { scanFolder, type FoundModel } from "../model-scan.js";
 import { modelsOnComputer } from "./engine.js";
 
@@ -85,6 +86,7 @@ export async function speechRoutes(app: FastifyInstance, s: KesherServices): Pro
   });
   /** Chooses the Hebrew voice: `{ engine: "system" | "f5" }` (Zonos is refused until it can run here). */
   app.put<{ Body: { engine?: string } }>("/api/speech/tts/hebrew", async (req, reply) => {
+    if (await sendJsonRefusal(s, req, reply)) return reply;
     const engine = req.body?.engine as HebrewTtsEngine;
     if (!HEBREW_TTS_ENGINES.includes(engine)) return reply.code(400).send({ error: "Unknown engine." });
     if (engine === "zonos") return reply.code(409).send({ error: ZONOS_NOTE.en, code: "unsupported" });
@@ -112,6 +114,7 @@ export async function speechRoutes(app: FastifyInstance, s: KesherServices): Pro
 
   /** Reads text aloud: `{ text, provider: "local", voice }` → WAV (Kokoro), or a cloud voice (OpenAI) → MP3. */
   app.post<{ Body: { text?: string; provider?: string; voice?: string; speed?: number } }>("/api/speech/tts", async (req, reply) => {
+    if (await sendJsonRefusal(s, req, reply)) return reply;
     const text = String(req.body?.text ?? "").slice(0, 4000);
     if (!text) return reply.code(400).send({ error: "No text" });
     // Hebrew with the Hebrew voice chosen in Settings: F5-TTS → WAV. A 409 with `code` tells the page to use the
@@ -190,6 +193,8 @@ export async function speechRoutes(app: FastifyInstance, s: KesherServices): Pro
    */
   app.post<{ Querystring: { lang?: string; partial?: string; app?: string } }>("/api/speech/transcribe", async (req, reply) => {
     const wav = req.body as Buffer;
+    // Only a body too short to be a recording is asked: a bigger one is never refused by kesherd.
+    if (Buffer.isBuffer(wav) && wav.length > 0 && wav.length < 1000 && sendRefusal(await askKesherdRefusal("/api/speech/transcribe", s, { method: "POST", body: wav, contentType: String(req.headers["content-type"] ?? "") }), reply)) return reply;
     if (!Buffer.isBuffer(wav) || wav.length < 1000) return reply.code(400).send({ error: "Send a WAV recording as audio/wav." });
     const lang = req.query.lang ?? s.config.speech.language;
     const local = await s.whisper.status();

@@ -199,6 +199,76 @@ export async function askKesherdFor(path: string, s: KesherdServices, headers?: 
   return askKesherdRoute(path, s.paths.root, { ...options(s), ...(timeoutMs ? { timeoutMs } : {}) }, headers, send);
 }
 
+/** kesherd's own answer to a request it may refuse: the status the app would send, and the JSON text. */
+export interface KesherdRefusal {
+  status: 200 | 400 | 409;
+  body: string;
+}
+
+/** A request for {@link askKesherdRefusal}: the method, the body as sent and its `Content-Type`. */
+export interface KesherdRawRequest {
+  method: "PUT" | "POST";
+  body: string | Buffer;
+  contentType: string;
+}
+
+/**
+ * Asks kesherd for a route whose refusals (400, 409) are answers too (docs/KESHERD.md, K77). Nothing is written or
+ * started by these routes in kesherd. Call it only after the app's own checks of the caller.
+ *
+ * @param path - The request's path.
+ * @param s - The services; kesherd off means no request.
+ * @param send - The request as it came.
+ * @returns kesherd's 200, 400 or 409; undefined (503 "left to the app", any other status, no answer) when the app must answer itself.
+ */
+export async function askKesherdRefusal(path: string, s: KesherdServices, send: KesherdRawRequest): Promise<KesherdRefusal | undefined> {
+  if (s.config?.kesherd?.enabled !== true) return undefined;
+  const o = options(s);
+  const limit = new AbortController();
+  const timer = setTimeout(() => limit.abort(), o.timeoutMs ?? 5000);
+  try {
+    const { target } = await pickKesherd(o.target, o.link);
+    if (!target.token || !isLoopbackUrl(target.url)) return undefined;
+    const url = new URL(`${target.url}${path}`);
+    if (url.pathname !== new URL(target.url).pathname.replace(/\/$/, "") + path) return undefined;
+    const headers = { authorization: `Bearer ${target.token}`, "x-kesher-data": encodeURIComponent(s.paths.root), "content-type": send.contentType };
+    const r = await (o.fetch ?? fetch)(url, { method: send.method, headers, body: typeof send.body === "string" ? send.body : new Uint8Array(send.body), signal: limit.signal });
+    if (r.status === 200 || r.status === 400 || r.status === 409) return { status: r.status, body: await r.text() };
+    await r.body?.cancel();
+    return undefined;
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Sends kesherd's refusal (or answer) when it gave one.
+ *
+ * @param asked - What {@link askKesherdRefusal} said.
+ * @param reply - The request's reply.
+ * @returns True when the reply is sent; false when the route must answer itself.
+ */
+export function sendRefusal(asked: KesherdRefusal | undefined, reply: FastifyReply): boolean {
+  if (!asked) return false;
+  reply.code(asked.status).type("application/json; charset=utf-8").send(asked.body);
+  return true;
+}
+
+/**
+ * A JSON route's kesherd answer, sent when there is one ({@link askKesherdRefusal} with the parsed body as JSON).
+ *
+ * @param s - The services.
+ * @param req - The request (its path and parsed body).
+ * @param reply - The request's reply.
+ * @returns True when the reply is sent; false when the route must answer itself.
+ */
+export async function sendJsonRefusal(s: KesherdServices, req: { url: string; method: string; body?: unknown }, reply: FastifyReply): Promise<boolean> {
+  const path = req.url.split("?")[0] ?? req.url;
+  return sendRefusal(await askKesherdRefusal(path, s, { method: req.method === "PUT" ? "PUT" : "POST", body: JSON.stringify(req.body ?? null), contentType: "application/json" }), reply);
+}
+
 /** What kesherd said to a store request: its answer (200 done, 409 refused), or that nothing was written. */
 export type KesherdStoreAnswer = { status: 200 | 409; body: string } | undefined;
 

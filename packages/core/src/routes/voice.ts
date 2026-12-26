@@ -3,6 +3,7 @@ import { parseVoiceReply, shortSpoken, voiceSummaryPrompt, voiceTurnPrompt, VOIC
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
 import { guestUntrusted } from "../shared-chat.js";
+import { sendJsonRefusal } from "../kesherd-port.js";
 
 /**
  * Voice mode's small local model (shared/voice-handoff.ts): it answers quick turns in one or two spoken sentences and
@@ -31,6 +32,7 @@ export function voiceRoutes(app: FastifyInstance, s: KesherServices): void {
 
   // One quick turn: what to say, and the task for the main model when it hands off.
   app.post<{ Params: { id: string }; Body: { text?: string; working?: boolean; he?: boolean; cutOff?: string } }>("/api/voice/:id/turn", { bodyLimit: 32 * 1024 }, async (req, reply) => {
+    if (await sendJsonRefusal(s, req, reply)) return reply;
     const text = String(req.body?.text ?? "").trim().slice(0, 2000);
     if (!text) return reply.code(400).send({ error: "Say something first." });
     // An open chat's events come from memory; only a closed one is read from its file.
@@ -55,6 +57,7 @@ export function voiceRoutes(app: FastifyInstance, s: KesherServices): void {
 
   // A finished main answer said in one or two sentences (the full answer stays on screen).
   app.post<{ Params: { id: string }; Body: { text?: string; he?: boolean } }>("/api/voice/:id/summary", { bodyLimit: 256 * 1024 }, async (req, reply) => {
+    if (await sendJsonRefusal(s, req, reply)) return reply;
     const text = String(req.body?.text ?? "").slice(0, 20_000);
     const he = req.body?.he === true;
     if (!text.trim()) return { say: "" };
