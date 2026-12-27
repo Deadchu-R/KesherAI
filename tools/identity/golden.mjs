@@ -8,8 +8,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-/** Where the fixtures are kept. */
-export const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), "../../apps/kesherd/crates/kesher-core/tests/fixtures");
+/** Where the fixtures are kept; `KESHER_GOLDEN_DIR` lets a test write them elsewhere and compare. */
+export const FIXTURES = process.env.KESHER_GOLDEN_DIR || join(dirname(fileURLToPath(import.meta.url)), "../../apps/kesherd/crates/kesher-core/tests/fixtures");
 
 /**
  * Writes a fixture file, one case per line.

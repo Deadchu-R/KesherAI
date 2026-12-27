@@ -498,6 +498,19 @@ tests of the module, and `kesherd-port-projects.test.ts` (the route's answer wit
   answer differently.
 - Undo, redo and changes with the editor closed (K141): `unreal/queue.json` is written by the app's sync, edits,
   "create" and level design. A second writer could lose a waiting change, and the redo stacks are in the app's memory.
+
+**6E (27.12): K137 and K139, what kesherd answers and what stays in TypeScript.** No new route in this part.
+- Already answered by kesherd, with the app's own answer as the fallback: the Visual Scripting page with Unity closed
+  (`/v1/unity-graphs`), which editors run (`/api/pc/unity-editors`), and the installed editors with their templates.
+- Unity CLI runs (`unity command`, `unity run`, status, create, build) stay: the app re-reads the user's `PATH` from the
+  registry before it starts `unity`, kesherd's runner does not, and it reports a CLI it cannot start as a failed command,
+  not as "declined". A second starter of the same program could also change a project behind the app's waiting queue.
+- Fast path checks (new project, script paths, scene actions, package line) stay: they run just before the app starts
+  Unity or writes the file, the only slow step (the editor lookup) is in kesherd already, and the script path check
+  belongs to the process that writes. The warm editor and its link are a running program (D5).
+- The Rust twins (`games/unity_cli.rs`, `unity_fast.rs`, `unity_hub.rs`) stay held to the TypeScript by `cargo test` on
+  golden fixtures; `kesherd-unity-goldens.test.ts` fails when the TypeScript no longer writes the committed fixtures.
+- Not run with a real Unity, and not on Windows.
   `games/unreal_pages.rs` stays a library (`tests/games_unreal_pages.rs` checks it against what the TypeScript writes)
   until the whole queue moves.
 
