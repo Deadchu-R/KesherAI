@@ -7,6 +7,7 @@ import { kesherdTarget } from "../kesherd-probe.js";
 import { kesherdSingle, type SingleCall } from "../kesherd-single.js";
 import { compareUrl, GitHubApi, parsePrText, prPrompt } from "../github-pr.js";
 import { parseReview, reviewPrompt } from "../code-review.js";
+import { fromEn } from "../ui-lang.js";
 
 /**
  * The code page's Changes panel: the project's git state, a diff per file, a
@@ -311,7 +312,7 @@ export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promis
         } else if (checks.state === "success" && w.autoMerge) {
           await gh.merge(slug, pr.number);
           await s.conversations.update(c.id, { prWatch: undefined });
-          s.notifier?.send({ title: "✅ PR merged", body: `#${pr.number} ${pr.title}`, path: `#/c/${c.id}` }).catch(() => undefined);
+          s.notifier?.send({ title: fromEn("✅ ה-PR מוזג", "✅ PR merged"), body: `#${pr.number} ${pr.title}`, path: `#/c/${c.id}` }).catch(() => undefined);
         }
       })().catch(() => undefined);
     }

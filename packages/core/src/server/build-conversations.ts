@@ -94,6 +94,7 @@ import type { WhisperEngine } from "../whisper.js";
 import type { DownloadManager } from "@kesher/downloads";
 import type { ProviderRegistry } from "@kesher/providers";
 import { reportClaudeError } from "../cooldown-handoff.js";
+import { bi } from "../ui-lang.js";
 
 
 /** A file's size in bytes, or undefined when it cannot be read (model size per turn compares model files). */
@@ -223,7 +224,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     maxBytes: () => config.checkpoints.maxGb * 1024 ** 3,
     // KESHER_CHECKPOINTS_MIN_FREE_GB: for tests and small drives (default 20).
     minFreeBytes: Number(process.env.KESHER_CHECKPOINTS_MIN_FREE_GB ?? 20) * 1024 ** 3,
-    onLowSpace: () => void notifier.send({ title: "KesherAI", body: "The drive is almost full (under 20 GB free): coding checkpoints are paused until there is space. / הכונן כמעט מלא (פחות מ-20GB פנויים): שמירת נקודות שחזור לצ'אטים של קוד מושהית עד שיתפנה מקום.", phone: true, tags: ["warning"] }).then(() => undefined, () => undefined),
+    onLowSpace: () => void notifier.send({ title: "KesherAI", body: bi("הכונן כמעט מלא (פחות מ-20GB פנויים): שמירת נקודות שחזור לצ'אטים של קוד מושהית עד שיתפנה מקום.", "The drive is almost full (under 20 GB free): coding checkpoints are paused until there is space."), phone: true, tags: ["warning"] }).then(() => undefined, () => undefined),
   });
   // The retention rules apply daily, not right after a start and not while the task inbox is paused (checkpoint-tidy.ts).
   startCheckpointTidy({

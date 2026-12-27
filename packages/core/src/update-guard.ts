@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { compareVersions } from "./updates.js";
+import { bi } from "./ui-lang.js";
 
 /**
  * The update guard (autonomy loop 4/5): after an update restarts KesherAI, a quick self-check runs (the server
@@ -330,8 +331,8 @@ export class UpdateGuard {
   private async tellNotInstalled(running: string, to: string): Promise<void> {
     await Promise.resolve(
       this.d.notify({
-        title: `Update ${to} did not install / העדכון ${to} לא הותקן`,
-        body: `KesherAI is still on ${running}. Try again from Updates. / KesherAI עדיין בגרסה ${running}. נסה שוב מהעדכונים.`,
+        title: bi(`העדכון ${to} לא הותקן`, `Update ${to} did not install`),
+        body: bi(`KesherAI עדיין בגרסה ${running}. נסה שוב מהעדכונים.`, `KesherAI is still on ${running}. Try again from Updates.`),
         path: "#/updates",
       }),
     ).catch(() => undefined);
@@ -350,10 +351,10 @@ export class UpdateGuard {
     this.d.onRollback?.(record);
     await Promise.resolve(
       this.d.notify({
-        title: `Update ${pending.to} rolled back: ${reason} / העדכון ${pending.to} בוטל`,
+        title: bi(`העדכון ${pending.to} בוטל`, `Update ${pending.to} rolled back: ${reason}`),
         body: usable
-          ? `KesherAI goes back to ${pending.from}. The automatic update skips ${pending.to}. / חוזר ל-${pending.from}; העדכון האוטומטי ידלג על ${pending.to}.`
-          : `The previous installer is not on this computer: KesherAI stays on ${pending.to}; reinstall ${pending.from} from Updates. / ההתקנה הקודמת לא נמצאה במחשב.`,
+          ? bi(`חוזר ל-${pending.from}; העדכון האוטומטי ידלג על ${pending.to}.`, `KesherAI goes back to ${pending.from}. The automatic update skips ${pending.to}.`)
+          : bi("ההתקנה הקודמת לא נמצאה במחשב.", `The previous installer is not on this computer: KesherAI stays on ${pending.to}; reinstall ${pending.from} from Updates.`),
         path: "#/updates",
       }),
     ).catch(() => undefined);

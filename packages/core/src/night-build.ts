@@ -3,6 +3,7 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { isFree, type FreeState } from "./install-when-free.js";
+import { chosenLang, fromHe } from "./ui-lang.js";
 
 /**
  * Night builds of game projects with a morning scorecard (RESEARCH_LOG 2026-11-21, deep research c-20261121-38,
@@ -264,7 +265,7 @@ export function sizeText(n: number): string {
 export function scorecardNote(c: Scorecard): { title: string; body: string } {
   const mark = c.failed ? `✕ ${c.failed} · ✓ ${c.passed}` : `✓ ${c.passed}`;
   const lines = c.rows.map((r) => `${r.ok ? "✓" : "✕"} ${r.name} (${r.platform === "android" ? "Android" : "Windows"}) · ${durationText(r.durationMs)}${r.sizeBytes ? ` · ${sizeText(r.sizeBytes)}` : ""} · ⚠ ${r.warnings}${r.smoke ? ` · smoke ${r.smoke.ok ? "✓" : "✕"}` : ""}`);
-  return { title: `בניית לילה · Night build ${mark}`, body: lines.join("\n") };
+  return { title: `${chosenLang() ? fromHe("בניית לילה", "Night build") : "בניית לילה · Night build"} ${mark}`, body: lines.join("\n") };
 }
 
 /** A project's settings and every kept result, in one JSON file in KesherAI's data folder. */

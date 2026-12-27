@@ -8,6 +8,7 @@
  * between roll into the next one. Nothing here runs a task: the per-task Run asks stay in the app (inbox page and
  * approval list); only their phone pushes are merged.
  */
+import { fromHe } from "./ui-lang.js";
 
 /** One new task, as the burst sees it. */
 export interface BurstEvent {
@@ -38,10 +39,10 @@ export interface BurstDigest {
 export function digestOf(events: BurstEvent[]): BurstDigest {
   const ask = events.filter((e) => e.kind === "ask").length;
   const auto = events.length - ask;
-  const counts = [ask ? `${ask} מחכות ל-Antigravity` : "", auto ? `${auto} אוטומטיות` : ""].filter(Boolean).join(" · ");
+  const counts = [ask ? fromHe(`${ask} מחכות ל-Antigravity`, `${ask} waiting for Antigravity`) : "", auto ? fromHe(`${auto} אוטומטיות`, `${auto} automatic`) : ""].filter(Boolean).join(" · ");
   const short = (s: string) => (s.length > 40 ? `${s.slice(0, 39)}…` : s);
   const names = events.slice(0, 2).map((e) => short(e.title)).join("; ");
-  return { title: `📥 ${events.length} משימות חדשות`, body: `${counts}\n${names}${events.length > 2 ? "…" : ""}`, path: "#/task-inbox", ...(ask ? { phone: true } : {}) };
+  return { title: fromHe(`📥 ${events.length} משימות חדשות`, `📥 ${events.length} new tasks`), body: `${counts}\n${names}${events.length > 2 ? "…" : ""}`, path: "#/task-inbox", ...(ask ? { phone: true } : {}) };
 }
 
 /** Collects events and sends one push per burst (see the file comment). */

@@ -48,6 +48,7 @@ import { freeStateOf, readUpdateFacts, readUpdateWaits } from "../update-waits.j
 import { ignoreQuickBody } from "./quick-body.js";
 import { cleanupHours, testChatsToClean } from "../test-chats.js";
 import { QUICK_LARGE_MAX_MS } from "../quick-ask.js";
+import { chosenLang, fromEn, fromHe } from "../ui-lang.js";
 
 const MODES: PermissionMode[] = ["plan", "ask", "auto-edit", "auto"];
 
@@ -1504,10 +1505,10 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
           onLongDrain: async () => {
             const w = await readUpdateWaits(s, waitStart());
             return s.notifier.send({
-              title: "Update waiting for: " + (updateWaitsLine(w, false) || "running work"),
-              body: "עדכון ממתין ל: " + (updateWaitsLine(w, true) || "עבודה שרצה") + ". The update installs when they end; tap to stop them and update now (Continue what was running brings them back).",
+              title: fromEn(`עדכון ממתין ל: ${updateWaitsLine(w, true) || "עבודה שרצה"}`, "Update waiting for: " + (updateWaitsLine(w, false) || "running work")),
+              body: `${chosenLang() ? "" : `עדכון ממתין ל: ${updateWaitsLine(w, true) || "עבודה שרצה"}. `}${fromEn("העדכון יותקן כשהם יסתיימו; הקשה תעצור אותם ותעדכן עכשיו (\"המשך את מה שרץ\" מחזיר אותם).", "The update installs when they end; tap to stop them and update now (Continue what was running brings them back).")}`,
               path: "#/settings",
-              actions: [{ label: `${STOP_AND_UPDATE_LABEL.en} / ${STOP_AND_UPDATE_LABEL.he}`, path: `api/quick-install/${drain.makeCode()}` }],
+              actions: [{ label: chosenLang() ? fromHe(STOP_AND_UPDATE_LABEL.he, STOP_AND_UPDATE_LABEL.en) : `${STOP_AND_UPDATE_LABEL.en} / ${STOP_AND_UPDATE_LABEL.he}`, path: `api/quick-install/${drain.makeCode()}` }],
             });
           },
         }

@@ -11,6 +11,7 @@ import { PluginManifestSchema } from "@kesher/plugin-sdk";
 import { acceptedAll, compareVersions, downloadRelease, loadStoreIndex, unpackVerified, type StoreEntry } from "../plugin-store.js";
 import { changeFromKesherd } from "../kesherd-settings.js";
 import { kesherdWeb } from "../kesherd-web.js";
+import { fromEn } from "../ui-lang.js";
 
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -159,7 +160,7 @@ export async function pluginRoutes(app: FastifyInstance, s: KesherServices): Pro
     if (!entry) return reply.code(404).send({ error: "That plugin is not in the store." });
     try {
       const request = s.pluginInstallRequests.create(entry.id);
-      void s.notifier.send({ title: "Plugin install request", body: `${entry.name.en}: approve at the computer`, path: "#/plugins", tags: ["package"], phone: true }).catch(() => undefined);
+      void s.notifier.send({ title: fromEn("בקשה להתקנת פלאגין", "Plugin install request"), body: fromEn(`${entry.name.he}: אשרו במחשב`, `${entry.name.en}: approve at the computer`), path: "#/plugins", tags: ["package"], phone: true }).catch(() => undefined);
       return { request, waiting: true };
     } catch (err) {
       return reply.code(429).send({ error: (err as Error).message });

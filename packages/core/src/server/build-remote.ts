@@ -27,6 +27,7 @@ import type { DataPaths, KesherConfig } from "../config.js";
 import { Notifier, type Note } from "../notify.js";
 import { Tailscale } from "../tailscale.js";
 import { Tunnel } from "../tunnel.js";
+import { fromEn } from "../ui-lang.js";
 
 /**
  * The "Access from anywhere" link: Tailscale when it runs, else a Cloudflare tunnel (quick or the user's named one).
@@ -68,7 +69,7 @@ export function watchDisk(paths: DataPaths, notifier: Notifier): void {
     const free = await freeSpace(paths.models).catch(() => undefined);
     if (free === undefined || free >= 5 * 1024 ** 3 || Date.now() - diskWarned < 24 * 3_600_000) return;
     diskWarned = Date.now();
-    await notifier.send({ title: "The drive is almost full", body: `Only ${(free / 1024 ** 3).toFixed(1)} GB is free where KesherAI keeps its models. Downloads and self-work will fail; Windows may slow down. Remove models you do not use (Models page) or other large files.`, path: "#/models", tags: ["warning"] }).catch(() => undefined);
+    await notifier.send({ title: fromEn("הכונן כמעט מלא", "The drive is almost full"), body: fromEn(`נשארו רק ${(free / 1024 ** 3).toFixed(1)} GB בכונן של המודלים. הורדות ועבודה עצמית ייכשלו ו-Windows עלול להאט. הסירו מודלים שאינם בשימוש (עמוד המודלים) או קבצים גדולים אחרים.`, `Only ${(free / 1024 ** 3).toFixed(1)} GB is free where KesherAI keeps its models. Downloads and self-work will fail; Windows may slow down. Remove models you do not use (Models page) or other large files.`), path: "#/models", tags: ["warning"] }).catch(() => undefined);
   };
   setTimeout(() => void checkDisk(), 60_000).unref();
   setInterval(() => void checkDisk(), 30 * 60_000).unref();

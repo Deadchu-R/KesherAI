@@ -66,6 +66,7 @@ import { applyDecision, cleanChangeNote, decisionRefusal, readReview } from "./t
 import { detectCodeFolders, detectMainBranch, taskBaseRef } from "./project-layout.js";
 import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, priorityOf, OWNER_HELD, ownerHold, pushInboxHead, pushRef, resultFileText, routeTask, runCheckOf, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
 import { workItemsCache } from "./one-list-inputs.js";
+import { bi, fromEn, fromHe, hebrewOr, oneLanguage } from "./ui-lang.js";
 
 /**
  * The task inbox on the PC (docs/RESEARCH_LOG.md, "A task inbox", plan steps 2, 4 and 6): fetches the `kesher-inbox`
@@ -756,7 +757,7 @@ export function codexMayPull(t: InboxTaskView, busy: ReadonlySet<string>, takeHe
  */
 export function nextInLineTitle(done: string, next: string): string {
   const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
-  return `Done: ${cut(done, 60)}. Next in line: ${cut(next, 60)} — Start?`;
+  return fromEn(`הסתיימה: ${cut(done, 60)}. הבאה בתור: ${cut(next, 60)} — להתחיל?`, `Done: ${cut(done, 60)}. Next in line: ${cut(next, 60)} — Start?`);
 }
 
 /**
@@ -1568,7 +1569,7 @@ export class TaskInbox {
       } else if (d.action === "ask" && (!t.quotaAskAt || this.now() - t.quotaAskAt > 6 * 3_600_000)) {
         t.quotaAskAt = this.now();
         t.note = `${EXECUTOR_NAMES[t.runBy]} is out of quota${d.back ? ` (back at ${hhmmUtc(d.back)})` : ""}; ${EXECUTOR_NAMES[d.to]} has quota: move it with "Who does it" (you picked this executor by hand).`;
-        this.d.notify(`↪ ${EXECUTOR_NAMES[t.runBy]} is out of quota`, `${t.id}: ${t.title} · move it to ${EXECUTOR_NAMES[d.to]}?`, { path: `#/task-inbox/${t.id}`, phone: true, category: "quotas" });
+        this.d.notify(fromEn(`↪ המכסה של ${EXECUTOR_NAMES[t.runBy]} נגמרה`, `↪ ${EXECUTOR_NAMES[t.runBy]} is out of quota`), fromEn(`${t.id}: ${t.title} · להעביר אל ${EXECUTOR_NAMES[d.to]}?`, `${t.id}: ${t.title} · move it to ${EXECUTOR_NAMES[d.to]}?`), { path: `#/task-inbox/${t.id}`, phone: true, category: "quotas" });
         changed = true;
       }
     }
@@ -2535,7 +2536,7 @@ export class TaskInbox {
         Object.assign(t, { status: "done" as InboxStatus, endedAt: this.now(), modelUsed: model, researchReport: text.slice(0, 60_000), summary: text.slice(0, 2000) });
         delete t.note;
         await this.saveToLibrary(t, text);
-        this.d.notify("✓ Batch research done", `${t.id}: ${t.title}`);
+        this.d.notify(fromEn("✓ מחקר באצווה הסתיים", "✓ Batch research done"), `${t.id}: ${t.title}`);
       },
       save: () => this.save(),
       hold: (decide) => this.underLock(decide),
@@ -3196,7 +3197,7 @@ export class TaskInbox {
     if (!this.feeding && !quiet) {
       // Several tasks at once (a research report) are told as one digest push (inbox-burst.ts); the asks stay in the app.
       const asked = runBy === "antigravity" && this.makeAsk(t, undefined, false, true);
-      if (!asked && !(runBy === "claude" && this.cs.askRun && this.makeAsk(t))) this.burst.add({ id: spec.id, title: spec.title, kind: "auto", single: () => this.d.notify("📥 A new task in the inbox", `${spec.id}: ${spec.title}`) });
+      if (!asked && !(runBy === "claude" && this.cs.askRun && this.makeAsk(t))) this.burst.add({ id: spec.id, title: spec.title, kind: "auto", single: () => this.d.notify(fromEn("📥 משימה חדשה בתיבה", "📥 A new task in the inbox"), `${spec.id}: ${spec.title}`) });
     }
     if (runBy === "claude" && !this.cs.askRun) void this.pumpClaude().catch(() => undefined);
     if (runBy === "codex") void this.pumpCodex().catch(() => undefined);
@@ -3529,7 +3530,7 @@ export class TaskInbox {
     if (made.length > 3000) this.saved.researchMade = made.slice(-3000);
     if (!out.length) { await this.save(); return out; }
     await this.save();
-    this.d.notify("📥 New tasks from research", `${out.length} task${out.length === 1 ? "" : "s"}: ${out.map((t) => t.title).join("; ")}`.slice(0, 300));
+    this.d.notify(fromEn("📥 משימות חדשות מהמחקר", "📥 New tasks from research"), `${fromEn(out.length === 1 ? "משימה אחת" : `${out.length} משימות`, `${out.length} task${out.length === 1 ? "" : "s"}`)}: ${out.map((t) => t.title).join("; ")}`.slice(0, 300));
     void this.pumpGemini().catch(() => undefined);
     void this.pumpGhostcli().catch(() => undefined);
     this.mirror(files, `inbox: ${out.length} task${out.length === 1 ? "" : "s"} from research`, "the tasks");
@@ -3727,7 +3728,7 @@ export class TaskInbox {
     });
     if (!claimed) return;
     await this.save();
-    this.d.notify(gh ? "👻 Research started (GhostCLI)" : "✦ Research started (free Gemini)", `${t.id}: ${t.title}`);
+    this.d.notify(gh ? fromEn("👻 המחקר התחיל (GhostCLI)", "👻 Research started (GhostCLI)") : fromEn("✦ המחקר התחיל (Gemini חינמי)", "✦ Research started (free Gemini)"), `${t.id}: ${t.title}`);
     const stop = new AbortController();
     if (gh) this.ghostcliStops.set(t.id, { id: t.id, ctl: stop });
     else this.geminiStop = stop;
@@ -4232,7 +4233,7 @@ export class TaskInbox {
   /** The cleanup paused itself after drive errors (remove-folder.ts): says so once per pause; it resumes by itself. */
   private tellCleanupPause(): void {
     const paused = !!driveStopped();
-    if (paused && !this.cleanupPauseTold) this.d.notify("הניקוי בהשהיה: תקלה בכונן / Cleanup paused: drive error", CLEANUP_PAUSED_NOTE, { path: "#/task-inbox", phone: true, category: "bigTasks" });
+    if (paused && !this.cleanupPauseTold) this.d.notify(bi("הניקוי בהשהיה: תקלה בכונן", "Cleanup paused: drive error"), oneLanguage(CLEANUP_PAUSED_NOTE), { path: "#/task-inbox", phone: true, category: "bigTasks" });
     this.cleanupPauseTold = paused;
   }
 
@@ -4500,7 +4501,7 @@ export class TaskInbox {
     for (const k of ["endedAt", "note", "summary", "headSha", "diff", "modelFallback", "mayTrain", "retryAt", "plan", "decisions", "watchLog", "review"] as const) delete t[k];
     if (resume) t.note = `Continuing from the partial branch ${resume.replace(/^refs\/(heads|remotes\/origin)\//, "")}.`;
     await this.save();
-    this.d.notify(`${icon} ${lane} התחיל משימה`, `${t.title} · ${opencodeModelName(model)}`, { path: `#/task-inbox/${t.id}`, category: "smallTasks", ref: progressRef(t.id) });
+    this.d.notify(fromHe(`${icon} ${lane} התחיל משימה`, `${icon} ${lane} started a task`), `${t.title} · ${opencodeModelName(model)}`, { path: `#/task-inbox/${t.id}`, category: "smallTasks", ref: progressRef(t.id) });
     await this.installDeps(wt.path);
     this.liveTick(t.id);
     const run: { id: string; ctl: AbortController; why?: "stop" | StopReason } = { id: t.id, ctl: new AbortController() };
@@ -4780,7 +4781,7 @@ export class TaskInbox {
       if (s.left <= 0 && s.resetAt && s.resetAt > this.now()) this.saved.quota = { until: s.resetAt, estimated: false, ...(this.saved.quota?.taskId ? { taskId: this.saved.quota.taskId } : {}) };
       else if (s.left > 0 && this.saved.quota && this.saved.quota.until > this.now()) delete this.saved.quota;
       await this.save();
-      if (was !== undefined && was <= 0 && s.left > 0) this.d.notify("✦ Antigravity is back", `Its quota renewed (${Math.round(s.left * 100)}% left).`, { path: "#/task-inbox", category: "quotas" });
+      if (was !== undefined && was <= 0 && s.left > 0) this.d.notify(fromEn("✦ Antigravity חזר", "✦ Antigravity is back"), fromEn(`המכסה התחדשה (נשארו ${Math.round(s.left * 100)}%).`, `Its quota renewed (${Math.round(s.left * 100)}% left).`), { path: "#/task-inbox", category: "quotas" });
     } finally {
       this.agReading = false;
     }
@@ -4840,7 +4841,7 @@ export class TaskInbox {
         if (ok && r.id === "ghostcli") void this.requeueKeyRefused().catch(() => undefined);
         // GhostCLI: the check runs and is logged (the GhostCLI card shows it) but never notifies; Roee gets only its
         // tasks' start and end (29.11).
-        if (r.id !== "ghostcli" && was !== ok && (was !== undefined || ok)) this.d.notify(ok ? `✓ ${r.name} עונה` : `✕ ${r.name} לא עונה`, ok ? `${opencodeModelName(model)} answered in ${Math.round((this.now() - t0) / 1000)} s; heavy tasks go to it again.` : `${note}. No tasks go to it until it answers again (checked every 15 minutes until it answers).`, { path: "#/settings/task-inbox" });
+        if (r.id !== "ghostcli" && was !== ok && (was !== undefined || ok)) this.d.notify(ok ? fromHe(`✓ ${r.name} עונה`, `✓ ${r.name} answers`) : fromHe(`✕ ${r.name} לא עונה`, `✕ ${r.name} does not answer`), ok ? fromEn(`${opencodeModelName(model)} ענה תוך ${Math.round((this.now() - t0) / 1000)} שניות; משימות כבדות חוזרות אליו.`, `${opencodeModelName(model)} answered in ${Math.round((this.now() - t0) / 1000)} s; heavy tasks go to it again.`) : fromEn(`${oneLanguage(String(note))}. לא יישלחו אליו משימות עד שיענה שוב (נבדק כל 15 דקות).`, `${oneLanguage(String(note))}. No tasks go to it until it answers again (checked every 15 minutes until it answers).`), { path: "#/settings/task-inbox" });
       }
     } finally {
       this.probing = false;
@@ -5330,7 +5331,7 @@ export class TaskInbox {
     // A started task counts in today's tally (a failed one too: it used the limits).
     this.claudeToday().used++;
     await this.save();
-    this.d.notify("✳ Claude Code התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks", ref: progressRef(t.id) });
+    this.d.notify(fromHe("✳ Claude Code התחיל משימה", "✳ Claude Code started a task"), t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks", ref: progressRef(t.id) });
     await this.installDeps(wt.path);
     this.liveTick(t.id);
     const prompt = this.promptFor(t, wt.branch);
@@ -5708,7 +5709,7 @@ export class TaskInbox {
     this.codexToday().used++;
     this.codexUncounted.delete(t.id);
     await this.save();
-    this.d.notify("◎ Codex התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks", ref: progressRef(t.id) });
+    this.d.notify(fromHe("◎ Codex התחיל משימה", "◎ Codex started a task"), t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks", ref: progressRef(t.id) });
     await this.installDeps(wt.path);
     this.liveTick(t.id);
     // No rescue hint: `codex exec` takes no message while it runs.
@@ -6136,17 +6137,17 @@ export class TaskInbox {
     // one (after a task ended) is told by the freed-slot notification instead, with the same buttons.
     const ask = this.askNote(t);
     if (next) {
-      if (!quiet) this.d.notify("✦ Next in line — Start?", nextInLineTitle(next.done, t.title), { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}), phone: true });
+      if (!quiet) this.d.notify(fromEn("✦ הבאה בתור — להתחיל?", "✦ Next in line — Start?"), nextInLineTitle(next.done, t.title), { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}), phone: true });
     }
-    else if (t.runBy === "claude") this.d.notify("✳ Run this task in Claude Code?", `${t.id}: ${t.title} · uses your Claude limits`, { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}), phone: true });
+    else if (t.runBy === "claude") this.d.notify(fromEn("✳ להריץ את המשימה ב-Claude Code?", "✳ Run this task in Claude Code?"), `${t.id}: ${t.title} · ${fromEn("על חשבון המכסה שלך ב-Claude", "uses your Claude limits")}`, { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}), phone: true });
     else if (burst) {
       // A new task: the push joins the burst's digest (or goes alone with its Run buttons when it is the only one).
       this.burst.add({ id: t.id, title: t.title, kind: "ask", single: () => {
         const now = this.askNote(t);
-        if (now && t.runAsk && t.runAsk.until > this.now()) this.d.notify("✦ Run this task in Antigravity?", `${t.id}: ${t.title} · ${t.runAsk.left} left today`, { path: `#/task-inbox/${t.id}`, ask: now });
+        if (now && t.runAsk && t.runAsk.until > this.now()) this.d.notify(fromEn("✦ להריץ את המשימה ב-Antigravity?", "✦ Run this task in Antigravity?"), `${t.id}: ${t.title} · ${fromEn(`נשארו ${t.runAsk.left} להיום`, `${t.runAsk.left} left today`)}`, { path: `#/task-inbox/${t.id}`, ask: now });
       } });
     }
-    else this.d.notify("✦ Run this task in Antigravity?", `${t.id}: ${t.title} · ${t.runAsk.left} left today`, { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}), phone: true });
+    else this.d.notify(fromEn("✦ להריץ את המשימה ב-Antigravity?", "✦ Run this task in Antigravity?"), `${t.id}: ${t.title} · ${fromEn(`נשארו ${t.runAsk.left} להיום`, `${t.runAsk.left} left today`)}`, { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}), phone: true });
     return true;
   }
 
@@ -6217,7 +6218,7 @@ export class TaskInbox {
     };
     this.messageAsks.set(ask.requestId, { ask, info: { title: info.title.slice(0, 200), text: info.text.slice(0, 2000), where: info.where.slice(0, 200) }, done });
     this.openAskIds.add(ask.requestId);
-    this.d.notify("✦ Run this in Antigravity?", `${info.title.slice(0, 120)} · ${ask.left} left today`, { ask: { requestId: ask.requestId, question: info.title, until: ask.until } });
+    this.d.notify(fromEn("✦ להריץ את זה ב-Antigravity?", "✦ Run this in Antigravity?"), `${info.title.slice(0, 120)} · ${fromEn(`נשארו ${ask.left} להיום`, `${ask.left} left today`)}`, { ask: { requestId: ask.requestId, question: info.title, until: ask.until } });
     return { ask, answer, cancel: () => done("deny") };
   }
 
@@ -6407,7 +6408,7 @@ export class TaskInbox {
     delete t.diff;
     today.used++;
     await this.save();
-    if (!active.quiet) this.d.notify("✦ Antigravity started", `${t.id}: ${t.title}`, { path: `#/task-inbox/${t.id}`, ref: progressRef(t.id), phone: true, category: "bigTasks" });
+    if (!active.quiet) this.d.notify(fromEn("✦ Antigravity התחיל", "✦ Antigravity started"), `${t.id}: ${t.title}`, { path: `#/task-inbox/${t.id}`, ref: progressRef(t.id), phone: true, category: "bigTasks" });
     void this.work(t, active, wt.path, baseSha, repo).catch(async (e: unknown) => {
       // A run that threw before its finish (a failed package install, a git error) still ends: the task is marked
       // failed and the inbox is left not busy (r-20261219-83: "busy" with nothing running blocked the queue).
@@ -6837,8 +6838,8 @@ export class TaskInbox {
     t.status = "needs-approval";
     await this.save();
     // One wording for the phone and the watch (shared agent-board.ts): the task, then why it waits for the person.
-    const note = attentionNote(t, true);
-    this.d.notify(note ? `🔔 ${note.title}` : "🔔 Antigravity asks", note ? note.body : `${t.id}: ${v.what}`, { path: `#/task-inbox/${t.id}`, kind: "run-approval", phone: true, category: "approvals" });
+    const note = attentionNote(t, hebrewOr(true));
+    this.d.notify(note ? `🔔 ${note.title}` : fromEn("🔔 Antigravity שואל", "🔔 Antigravity asks"), note ? note.body : `${t.id}: ${v.what}`, { path: `#/task-inbox/${t.id}`, kind: "run-approval", phone: true, category: "approvals" });
     const answer = await new Promise<"allow" | "deny" | "timeout">((resolve) => {
       const timer = setTimeout(() => resolve("timeout"), ms);
       a.answer = (d) => {
@@ -7504,7 +7505,7 @@ export class TaskInbox {
     await this.save();
     if (!made.length) return made;
     void this.pumpGhostcli().catch(() => undefined);
-    this.d.notify(`🎨 ${made.length === 1 ? "A design task opened" : `${made.length} design tasks opened`}`, made.map((t) => `${t.id}: ${t.title}`).join("\n").slice(0, 400), { path: "#/design" });
+    this.d.notify(fromEn(`🎨 ${made.length === 1 ? "נפתחה משימת עיצוב" : `נפתחו ${made.length} משימות עיצוב`}`, `🎨 ${made.length === 1 ? "A design task opened" : `${made.length} design tasks opened`}`), made.map((t) => `${t.id}: ${t.title}`).join("\n").slice(0, 400), { path: "#/design" });
     this.mirror(written, `inbox: ${written.length} design task${written.length === 1 ? "" : "s"} from a screen change`, "the design tasks");
     return made;
   }
@@ -8676,7 +8677,7 @@ export class TaskInbox {
     for (const k of ["endedAt", "note", "summary", "headSha", "diff", "modelFallback", "mayTrain", "retryAt", "plan", "decisions", "watchLog", "review"] as const) delete t[k];
     await this.save();
     this.d.chatCodeChanged?.();
-    this.d.notify("✧ Gemini צ'אט שלח שינוי", `${t.title} · ${wt.branch}`, { path: `#/task-inbox/${t.id}` });
+    this.d.notify(fromHe("✧ Gemini צ'אט שלח שינוי", "✧ Gemini chat sent a change"), `${t.title} · ${wt.branch}`, { path: `#/task-inbox/${t.id}` });
     await this.installDeps(wt.path);
     await this.finish(t, wt.path, baseSha, repo, true, "");
     // Checks that failed: the one more try (with the failing checks as the reason), else it stays failed with them in its note.
@@ -9096,6 +9097,9 @@ export function codingAlternate(t: Pick<InboxTaskView, "codingRuns" | "runBy" | 
 /** An OpenCode Go task's end, in Hebrew, for the notification. */
 const OPENCODE_END_HE: Partial<Record<InboxStatus, string>> = { done: "סיים משימה", partial: "סיים חלקית", failed: "נכשל", "deferred-quota": "הגיע למגבלה" };
 
+/** The same ends in English (ui-lang.ts). */
+const OPENCODE_END_EN: Partial<Record<InboxStatus, string>> = { done: "finished a task", partial: "partly finished", failed: "failed", "deferred-quota": "reached its limit" };
+
 /**
  * A task's request budget: the setting for a small task, half again for a medium one and twice for a large one (found
  * 25.11: medium tasks spent all 80 requests reading before their first edit, so nothing was saved).
@@ -9144,7 +9148,7 @@ const AG_QUOTA_FRESH_MS = 20_000;
  * @param status - How it ended.
  */
 const endWord = (t: { note?: string }, status: InboxStatus): string =>
-  status === "deferred-quota" && !/limit|quota|429|rate|too many/i.test(t.note ?? "") ? "נדחתה" : (OPENCODE_END_HE[status] ?? status);
+  status === "deferred-quota" && !/limit|quota|429|rate|too many/i.test(t.note ?? "") ? fromHe("נדחתה", "was put off") : fromHe(OPENCODE_END_HE[status] ?? status, OPENCODE_END_EN[status] ?? status);
 
 /** How many times a failed task goes back to the queue by itself. */
 const AUTO_RETRIES = 2;
@@ -9408,7 +9412,7 @@ export function backfillFailures(tasks: InboxTaskView[], now: number): number {
  */
 export function endBody(t: { title: string; pushed?: boolean; branch?: string; note?: string }, status: InboxStatus): string {
   const head = `${t.title}${t.pushed ? ` · ${t.branch}` : ""}`;
-  const why = (status !== "done" || t.note?.startsWith("Done with a warning")) && t.note ? t.note.replace(/\s+/g, " ").trim() : "";
+  const why = (status !== "done" || t.note?.startsWith("Done with a warning")) && t.note ? oneLanguage(t.note.replace(/\s+/g, " ").trim()) : "";
   return why ? `${head}\n${why.length > 160 ? `${why.slice(0, 159)}…` : why}` : head;
 }
 

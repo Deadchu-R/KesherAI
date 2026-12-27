@@ -10,6 +10,7 @@ import type { DeviceKeys } from "../device-keys.js";
 import { clientAddress, isLocalRequest } from "../auth.js";
 import type { KesherServices } from "../services.js";
 import { changeFromKesherd } from "../kesherd-settings.js";
+import { fromEn } from "../ui-lang.js";
 
 /**
  * Routes for paired devices.
@@ -53,7 +54,7 @@ export async function remoteDeviceRoutes(app: FastifyInstance, s: KesherServices
     const name = String(req.body?.device ?? "Device").replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 40) || "Device";
     invites.push(Date.now());
     const key = await deviceKeys.issue(name);
-    void s.notifier.send({ title: "A new device key was made", body: `"${name}" can now connect to KesherAI through the internet link${isLocalRequest(req) ? "" : " (made from a connected device)"}. If it was not you, remove it in Settings → Phone.`, path: "#/settings/phone", tags: ["key"], priority: 4, phone: true }).catch(() => undefined);
+    void s.notifier.send({ title: fromEn("נוצר מפתח מכשיר חדש", "A new device key was made"), body: fromEn(`"${name}" יכול עכשיו להתחבר ל-KesherAI דרך הקישור באינטרנט${isLocalRequest(req) ? "" : " (נוצר ממכשיר מחובר)"}. אם זה לא אתם, הסירו אותו בהגדרות ← טלפון.`, `"${name}" can now connect to KesherAI through the internet link${isLocalRequest(req) ? "" : " (made from a connected device)"}. If it was not you, remove it in Settings → Phone.`), path: "#/settings/phone", tags: ["key"], priority: 4, phone: true }).catch(() => undefined);
     return { link: `${url.replace(/\/$/, "")}/?token=${encodeURIComponent(key)}`, name };
   });
   /**
@@ -71,7 +72,7 @@ export async function remoteDeviceRoutes(app: FastifyInstance, s: KesherServices
     const name = `${String(req.body?.name ?? "Claude").replace(/[^\p{L}\p{N} ._()-]/gu, "").slice(0, 30) || "Claude"} (connector)`;
     invites.push(Date.now());
     const key = await deviceKeys.issue(name, "mcp");
-    void s.notifier.send({ title: "A connector key was made", body: `"${name}" can now give KesherAI tasks through the internet link (its key opens only the MCP server)${isLocalRequest(req) ? "" : ", made from a connected device"}. If it was not you, remove it in Settings → Phone.`, path: "#/settings/phone", tags: ["key"], priority: 4, phone: true }).catch(() => undefined);
+    void s.notifier.send({ title: fromEn("נוצר מפתח מחבר", "A connector key was made"), body: fromEn(`"${name}" יכול עכשיו לתת ל-KesherAI משימות דרך הקישור באינטרנט (המפתח פותח רק את שרת ה-MCP)${isLocalRequest(req) ? "" : ", נוצר ממכשיר מחובר"}. אם זה לא אתם, הסירו אותו בהגדרות ← טלפון.`, `"${name}" can now give KesherAI tasks through the internet link (its key opens only the MCP server)${isLocalRequest(req) ? "" : ", made from a connected device"}. If it was not you, remove it in Settings → Phone.`), path: "#/settings/phone", tags: ["key"], priority: 4, phone: true }).catch(() => undefined);
     return { url: `${url.replace(/\/$/, "")}/mcp?token=${encodeURIComponent(key)}`, name };
   });
   app.delete<{ Params: { id: string } }>("/api/remote/devices/:id", async (req, reply) => {
@@ -86,7 +87,7 @@ export async function remoteDeviceRoutes(app: FastifyInstance, s: KesherServices
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Devices are revoked on the computer that runs KesherAI." });
     const r = await deviceKeys.revoke(req.params.id);
     if (!r) return reply.code(404).send({ error: "No such device (it may have been removed already)." });
-    void s.notifier.send({ title: "A device's link was revoked", body: `"${r.name}" was disconnected and blocked. It can come back only if you allow its pairing on the computer.`, path: "#/settings/phone", tags: ["key"], priority: 3, phone: true }).catch(() => undefined);
+    void s.notifier.send({ title: fromEn("הקישור של מכשיר בוטל", "A device's link was revoked"), body: fromEn(`"${r.name}" נותק ונחסם. הוא יכול לחזור רק אם תאשרו את הצימוד שלו במחשב.`, `"${r.name}" was disconnected and blocked. It can come back only if you allow its pairing on the computer.`), path: "#/settings/phone", tags: ["key"], priority: 3, phone: true }).catch(() => undefined);
     return { ok: true, closed: r.closed };
   });
   app.put<{ Body: { devicesOnly?: boolean; idleDays?: number } }>("/api/remote/devices", async (req, reply) => {

@@ -259,6 +259,7 @@ import { buildNotifier, buildTelegram, buildTunnel, setupRemoteAccess, watchDisk
 import { TailscaleWatch } from "./tailscale-watch.js";
 import { openHistoryStore, wireHistory, type HistoryWiring } from "./history-db.js";
 import { historyRoutes } from "./routes/history.js";
+import { bi, fromEn, fromHe, hebrewOr, initUiLang, oneLanguage } from "./ui-lang.js";
 
 export { amdCardOnLinux } from "./server/build-engines.js";
 
@@ -575,7 +576,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const guard = new GpuGuard(
     () => config.guard,
     undefined,
-    (text) => void notifier.send({ title: "Graphics card", body: text, path: "#/settings/computer", tags: ["thermometer"] }).catch(() => undefined),
+    (text) => void notifier.send({ title: fromEn("כרטיס המסך", "Graphics card"), body: text, path: "#/settings/computer", tags: ["thermometer"] }).catch(() => undefined),
     chainedCpuTemp(cpuTemp, realCpuTemp),
   );
   const onedrive = new OneDrive(config.onedrive, persist, options.onedriveEndpoints ?? ONEDRIVE_ENDPOINTS, process.env.KESHER_ONEDRIVE_CLIENT_ID || branding.onedrive.clientId || undefined);
@@ -636,12 +637,14 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   }
   // The phone app's own notifications (live connection, or UnifiedPush through ntfy).
   const phonePush = new PhonePush(() => config.remote.devices, persist);
+  // The interface's language, as the page last said it: notifications come in it (ui-lang.ts).
+  if (!options.worker) initUiLang(join(paths.root, "ui-lang.json"));
   const notifier = buildNotifier({ config, phonePush, watching: (c) => controlWatchers.watching(c), ...(options.notify ? { desktop: options.notify } : {}), tunnel, chats: () => services.conversations, worker, paths });
   // Updates on the phone (a-20261122-04): "KesherAI updated to X" once after an update, and an install that failed.
   updater.onInstallFailed = (error) => {
     // The guard records it and drops the pending install, so the next start does not tell it a second time.
     void services.updateGuard?.installFailedNow().catch(() => undefined);
-    void notifier.send({ phone: true, title: "✕ העדכון של KesherAI נכשל", body: `${error}\nThe update did not install. Open Updates to try again.`, path: "#/updates" }).catch(() => undefined);
+    void notifier.send({ phone: true, title: fromHe("✕ העדכון של KesherAI נכשל", "✕ The KesherAI update failed"), body: `${error}\n${fromEn("העדכון לא הותקן. פתחו את העדכונים כדי לנסות שוב.", "The update did not install. Open Updates to try again.")}`, path: "#/updates" }).catch(() => undefined);
   };
   void updater
     .version()
@@ -650,12 +653,12 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       if (!from) return;
       // The phone app reconnects after the restart first, so the note reaches it rather than only ntfy.
       await new Promise((r) => setTimeout(r, 20_000).unref?.());
-      await notifier.send({ title: `✓ KesherAI עודכן ל-${version}`, body: `KesherAI updated to ${version} (from ${from}).`, path: "#/updates" });
+      await notifier.send({ title: fromHe(`✓ KesherAI עודכן ל-${version}`, `✓ KesherAI updated to ${version}`), body: fromEn(`KesherAI עודכן ל-${version} (מגרסה ${from}).`, `KesherAI updated to ${version} (from ${from}).`), path: "#/updates" });
     })
     .catch(() => undefined);
   // A lecture from the phone that the computer summarized by itself: "the lecture is ready" on the phone.
   study.onLectureReady = (course, lecture) => {
-    const he = /[\u0590-\u05ff]/.test(`${course.name} ${lecture.title}`);
+    const he = hebrewOr(/[\u0590-\u05ff]/.test(`${course.name} ${lecture.title}`));
     void notifier.send({ title: he ? `ההרצאה מוכנה: ${lecture.title}` : `Lecture ready: ${lecture.title}`, body: he ? `${course.name}: סיכום, מונחים ותרשים מחכים לך.` : `${course.name}: the summary, terms and diagram are waiting.`, path: `#/study/${course.id}/l/${lecture.id}`, tags: ["books"] }).catch(() => undefined);
   };
   downloads.on("update", (job) => {
@@ -1000,7 +1003,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       enabled: () => config.taskInbox?.leadAutoResume === true,
       wake: (prompt) => lead.restart(prompt),
       hasFile: (path) => projectFiles(config.taskInbox?.repo)(path),
-      notify: (text) => void services.notifier.send({ phone: true, title: "שיחת הניהול", body: text, path: "#/lead" }).catch(() => undefined),
+      notify: (text) => void services.notifier.send({ phone: true, title: fromHe("שיחת הניהול", "Lead chat"), body: text, path: "#/lead" }).catch(() => undefined),
     });
     services.nightLeadWatchdog.start();
   }
@@ -1162,7 +1165,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     settings: () => (config.taskInbox.enabled ? config.taskInbox.leadMorning : undefined),
     tasks: async () => (await taskInbox.list()).map((t) => ({ id: t.id, title: t.title, goal: t.goal, status: t.status, runBy: t.runBy, ...(t.kind ? { kind: t.kind } : {}), ...(t.size ? { size: t.size } : {}), ...(t.priority ? { priority: t.priority } : {}), ...(t.category ? { category: t.category } : {}), ...(t.addedAt ? { addedAt: t.addedAt } : {}), ...(t.standing ? { standing: true } : {}) })),
     actors: { setPriority: (id, p) => taskInbox.setPriority(id, p), skip: (id, note) => taskInbox.skip(id, note), forClaude: (kind, text) => services.leadInbox?.send(kind, text) },
-    notify: (n) => void notifier.send({ title: `☀ ${n} הצעות מהבוקר / ${n} morning proposals`, body: "שיחת ניהול / Lead chat", path: "#/lead" }).catch(() => undefined),
+    notify: (n) => void notifier.send({ title: `☀ ${bi(`${n} הצעות מהבוקר`, `${n} morning proposals`)}`, body: bi("שיחת ניהול", "Lead chat"), path: "#/lead" }).catch(() => undefined),
   }).load();
   services.leadMorning.start();
   // The autonomy loop's code half (autonomy.ts): PRs for agent work, CI gate, auto-merge of small tasks, self-release.
@@ -1205,7 +1208,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // An entry the lead did not touch for three hours is a session that stopped, not an agent that works.
     busyTitles: async () => ((await services.claudeStatus?.read())?.agents ?? []).filter((a) => a.state === "running" && Date.now() - (a.updatedAt ?? a.startedAt) < 3 * 3_600_000).map((a) => a.title),
     notify: (n) => {
-      void notifier.send({ title: n.title, body: n.body, path: "#/task-inbox", tags: ["robot"] }).catch(() => undefined);
+      // The feeder writes its notes in both languages; only the chosen one goes out.
+      void notifier.send({ title: oneLanguage(n.title), body: oneLanguage(n.body), path: "#/task-inbox", tags: ["robot"] }).catch(() => undefined);
       services.leadInbox?.send("question", `${n.title}: ${n.body}`);
     },
   });
@@ -1818,7 +1822,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
         if (r.status >= 400) throw new Error(r.json.error ?? `error ${r.status}`);
       },
       cards: () => services.toolExposure,
-      notify: (text) => void services.notifier.send({ phone: true, title: "מחבר Claude", body: text, path: "#/settings/connector" }).catch(() => undefined),
+      notify: (text) => void services.notifier.send({ phone: true, title: fromHe("מחבר Claude", "Claude connector"), body: text, path: "#/settings/connector" }).catch(() => undefined),
     }),
     updates: connectorUpdates(<T,>(method: "GET" | "POST", path: string, body?: unknown) => localCall<T>(config.port, method, path, body)),
     // The connector's approval cards also need "let the connected app answer approval cards" (Settings › MCP server).
@@ -2250,7 +2254,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       // old one (link-watch.ts). The main app only.
       if (!options.worker && features.remote) {
         linkWatch = new LinkWatch(join(paths.root, "anywhere-link.json"), () => (config.remote.anywhere ? services.tunnel.status().url : undefined), async (link, address) => {
-          await services.notifier.send({ title: "A new link to your computer", body: `The internet address of KesherAI on this computer changed to ${address}. The full link (with the access key) was sent to your Telegram bot; or open the app and connect with the new address.`, tags: ["link"], priority: 4 }, true).catch(() => undefined);
+          await services.notifier.send({ title: fromEn("קישור חדש למחשב שלך", "A new link to your computer"), body: fromEn(`כתובת האינטרנט של KesherAI במחשב הזה השתנתה ל-${address}. הקישור המלא (עם מפתח הגישה) נשלח לבוט הטלגרם שלך; או פתחו את האפליקציה והתחברו בכתובת החדשה.`, `The internet address of KesherAI on this computer changed to ${address}. The full link (with the access key) was sent to your Telegram bot; or open the app and connect with the new address.`), tags: ["link"], priority: 4 }, true).catch(() => undefined);
           await telegram.broadcast(`🔗 KesherAI: the link to your computer changed. Open this on the phone to connect again (it holds the access key; keep it private):\n${link}`).catch(() => undefined);
         }, () => config.remote.token ?? "");
         void linkWatch.start();

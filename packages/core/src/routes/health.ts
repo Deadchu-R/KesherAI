@@ -23,6 +23,7 @@ import { fixActions, liveUse, parseGpuApps, processParent, runFixes, type FixCon
 import { waitForNoGame } from "../game-signal.js";
 import { kesherdTarget, probeKesherd } from "../kesherd-probe.js";
 import { folderSizesFromKesherd } from "../kesherd-folder-sizes.js";
+import { bi, fromHe } from "../ui-lang.js";
 
 /** What runs on the PC now, for the health screen (the phone shows it): counts, and the running tasks' titles. */
 export interface RunningNow {
@@ -174,8 +175,8 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       lowToldAt.set(drive, Date.now());
       const gbFree = (free / 1024 ** 3).toFixed(1);
       const name = driveName(drive);
-      const body = what === "system" ? "בריאות המחשב מראה מה גדול ומה גדל מהר. / The system drive is almost full: PC Health shows what is big and what grows fast." : "שם נמצאות תיקיות המשימות. KesherAI מפנה עכשיו תיקיות שבטוח למחוק. / The task folders are on this drive: KesherAI is now removing the ones that are safe to remove.";
-      await s.notifier.send({ title: `💽 ${name} כמעט מלא: ${gbFree} GB פנויים`, body, path: DISK_ALERT_PATH, tags: ["computer"], phone: true });
+      const body = what === "system" ? bi("בריאות המחשב מראה מה גדול ומה גדל מהר.", "The system drive is almost full: PC Health shows what is big and what grows fast.") : bi("שם נמצאות תיקיות המשימות. KesherAI מפנה עכשיו תיקיות שבטוח למחוק.", "The task folders are on this drive: KesherAI is now removing the ones that are safe to remove.");
+      await s.notifier.send({ title: fromHe(`💽 ${name} כמעט מלא: ${gbFree} GB פנויים`, `💽 ${name} is almost full: ${gbFree} GB free`), body, path: DISK_ALERT_PATH, tags: ["computer"], phone: true });
       if (what === "system") void scanDisk();
       else void s.taskInbox?.cleanForSpace().catch(() => undefined);
     } catch {

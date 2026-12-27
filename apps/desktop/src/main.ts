@@ -46,6 +46,7 @@ import { isBackgroundStart, isRelaunchStart, relaunchArgs, takeLock } from "./si
 import { confirmParts, startParts, type ActiveParts } from "./parts-active.js";
 import { PARTS_PUBLIC_KEYS } from "./update-keys.js";
 import { updateConfirmBox } from "./update-confirm.js";
+import { nativeNotes, noteInHebrew } from "./native-notes.js";
 import { IPC_CHANNELS } from "./ipc-channels.js";
 import { allowPermission, originOf } from "./app-permissions.js";
 import { appWindow } from "./window-factory.js";
@@ -415,7 +416,7 @@ async function runInstaller(file: string): Promise<void | { exited: Promise<numb
   await noteCompanion();
   // Windows: when the app never comes back, a waiting script says so (install-watch.ts).
   if (process.platform === "win32" && app.isPackaged && noteInstall(file)) {
-    startInstallWatch({ root: kesherDataDir(), resources: process.resourcesPath, he: app.getLocale().startsWith("he"), spawn: (cmd, args) => spawn(cmd, args, { detached: true, stdio: "ignore", windowsHide: false }).on("error", (err) => mainLog?.(`install watch could not start: ${err.message}`)).unref() });
+    startInstallWatch({ root: kesherDataDir(), resources: process.resourcesPath, he: inHebrew(), spawn: (cmd, args) => spawn(cmd, args, { detached: true, stdio: "ignore", windowsHide: false }).on("error", (err) => mainLog?.(`install watch could not start: ${err.message}`)).unref() });
   }
   // NSIS: /S installs without questions, --force-run opens the new version when done.
   const child = spawn(file, process.platform === "win32" ? ["/S", "--force-run"] : [], { detached: true, stdio: "ignore", windowsHide: false });
@@ -478,12 +479,16 @@ async function linuxUpdate(file: string): Promise<void> {
   restart(file);
 }
 
+/** The language chosen in the interface, as the tray's poll last read it from the core. */
+let chosenNoteLang: string | null | undefined;
+const inHebrew = () => noteInHebrew(chosenNoteLang, app.getLocale());
+
 function updateDownloaded(file: string): void {
   readyInstaller = { file, ...(upd.latestSeen ? { version: upd.latestSeen } : {}) };
   refreshTrayMenu();
   if (Notification.isSupported()) {
     const whatsNew = upd.notes.slice(0, 3).map((l) => `• ${l}`).join("\n");
-    const n = new Notification({ title: `${branding.productName} ${upd.latestSeen ? `v${upd.latestSeen} ` : ""}is ready`, body: `${whatsNew ? `${whatsNew}\n` : ""}Click to see what's new and update.` });
+    const n = new Notification(nativeNotes.updateReady(inHebrew(), branding.productName, upd.latestSeen, whatsNew));
     // Show what changed first (Settings → Updates lists it, with an Update button).
     n.on("click", () => {
       showWindow("/#/settings");
@@ -853,7 +858,7 @@ async function createWindow(url: string, route = ""): Promise<void> {
     win.hide();
     if (!toldAboutTray && Notification.isSupported()) {
       toldAboutTray = true;
-      new Notification({ title: branding.productName, body: "Still running in the background: chats and downloads keep going. Quit from the tray icon." }).show();
+      new Notification(nativeNotes.stillRunning(inHebrew(), branding.productName)).show();
     }
   });
 
@@ -1253,7 +1258,7 @@ function setupTray(coreUrl: string): void {
     const file = readyInstaller?.file;
     if (!file) return;
     const waits = await fetch(`${base}/api/updates/waiting`, { signal: AbortSignal.timeout(10_000) }).then((r) => (r.ok ? (r.json() as Promise<UpdateWaits>) : undefined), () => undefined);
-    const box = waits ? updateConfirmBox(waits, app.getLocale().startsWith("he")) : undefined;
+    const box = waits ? updateConfirmBox(waits, inHebrew()) : undefined;
     if (box) {
       const { response } = await dialog.showMessageBox(box);
       if (response !== 1) return post("/api/updates/when-free", { on: true });
@@ -1279,6 +1284,7 @@ function setupTray(coreUrl: string): void {
   /** One pass; true when something is active (so the loop stays fast). */
   const poll = async (): Promise<boolean> => {
     try {
+      chosenNoteLang = await fetch(`${base}/api/ui-lang`).then((r) => (r.ok ? (r.json() as Promise<{ lang: string | null }>).then((j) => j.lang) : chosenNoteLang), () => chosenNoteLang);
       const [activity, jobs, convs] = await Promise.all([
         fetch(`${base}/api/conversations/activity`).then((r) => r.json() as Promise<Record<string, string>>),
         fetch(`${base}/api/downloads`).then((r) => (r.ok ? (r.json() as Promise<Array<{ id: string; status: string; label?: string }>>) : [])),
@@ -1288,20 +1294,19 @@ function setupTray(coreUrl: string): void {
       const hidden = (await core?.refresh())?.notificationsDesktop !== false && !BrowserWindow.getAllWindows().some((w) => w.isVisible() && w.isFocused());
       for (const id of Object.keys(running)) {
         if (!activity[id] && hidden && Notification.isSupported()) {
-          const title = convs.find((c) => c.id === id)?.title ?? "A chat";
-          const n = new Notification({ title: `${title}: done`, body: "The answer is ready." });
+          const n = new Notification(nativeNotes.chatDone(inHebrew(), convs.find((c) => c.id === id)?.title));
           n.on("click", () => showWindow(`/#/c/${id}`));
           n.show();
         }
         if (activity[id] === "waiting" && running[id] !== "waiting" && hidden && Notification.isSupported()) {
-          new Notification({ title: convs.find((c) => c.id === id)?.title ?? "A chat", body: "Waiting for your approval or answer." }).show();
+          new Notification(nativeNotes.chatWaiting(inHebrew(), convs.find((c) => c.id === id)?.title)).show();
         }
       }
       const active = new Set(jobs.filter((j) => /^(queued|downloading|verifying)$/.test(j.status)).map((j) => j.id));
       for (const id of downloading) {
         const job = jobs.find((j) => j.id === id);
         if (!active.has(id) && job && job.status === "done" && hidden && Notification.isSupported()) {
-          new Notification({ title: "Download finished", body: job.label ?? "" }).show();
+          new Notification(nativeNotes.downloadDone(inHebrew(), job.label)).show();
         }
       }
       running = activity;
@@ -1313,7 +1318,7 @@ function setupTray(coreUrl: string): void {
       ]);
       recording = !!day?.settings.enabled && !(day.settings.pausedUntil && day.settings.pausedUntil > Date.now());
       const nowControl = !!rd?.active;
-      if (nowControl && !phoneInControl && Notification.isSupported()) new Notification({ title: branding.productName, body: "Your phone is now controlling this computer. Disconnect from the tray icon." }).show();
+      if (nowControl && !phoneInControl && Notification.isSupported()) new Notification(nativeNotes.phoneControls(inHebrew(), branding.productName)).show();
       phoneInControl = nowControl;
       // Always on top, on the monitor the phone is on (seen even when KesherAI's window is closed).
       controlBar(nowControl, rd?.display, () => {

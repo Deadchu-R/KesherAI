@@ -15,6 +15,7 @@
 import { EVERY_FILE, type HasFile } from "@kesher/shared";
 import type { InboxTaskView } from "@kesher/shared";
 import type { UsageEntry } from "./usage-log.js";
+import { bi, fromEn, fromHe } from "./ui-lang.js";
 
 /** How often the loop looks (one timer; each look is a few in-memory checks unless something is due). */
 export const LOOP_TICK_MS = 5 * 60_000;
@@ -156,10 +157,10 @@ export function dailySummary(i: SummaryInput): { title: string; body: string } {
   const paused = i.state.state === "paused" && i.state.until ? ` · paused until ${clock(i.state.until)}` : "";
   const pausedHe = i.state.state === "paused" && i.state.until ? ` · מושהית עד ${clock(i.state.until)}` : "";
   return {
-    title: `📋 סיכום יומי: ${done} הושלמו · ${failed} נכשלו · ${review} ענפים לבדיקה${pausedHe}`,
+    title: fromHe(`📋 סיכום יומי: ${done} הושלמו · ${failed} נכשלו · ${review} ענפים לבדיקה${pausedHe}`, `📋 Daily summary: ${done} done · ${failed} failed · ${review} branches to review${paused}`),
     body: [
-      `Today: ${done} done, ${failed} failed, ${review} branches to review${paused}.`,
-      next.length ? `הבא בתור / Next: ${next.join(" · ")}` : "אין עוד משימות בתור / Nothing in line.",
+      fromEn(`היום: ${done} הושלמו, ${failed} נכשלו, ${review} ענפים לבדיקה${pausedHe}.`, `Today: ${done} done, ${failed} failed, ${review} branches to review${paused}.`),
+      next.length ? `${bi("הבא בתור", "Next")}: ${next.join(" · ")}` : bi("אין עוד משימות בתור.", "Nothing in line."),
       ...savingsLines(i.savings),
     ].join("\n"),
   };
@@ -181,7 +182,7 @@ export function savingsLines(list: SummaryInput["savings"]): string[] {
   const why = (top?.why ?? "").replace(/\s+/g, " ").trim();
   const cut = why.length > 100 ? `${why.slice(0, 99).trimEnd()}…` : why;
   const about = total > 0 ? ` (~${total} requests)` : "";
-  return [`💡 חיסכון / Savings: ${list.length} ${list.length === 1 ? "suggestion" : "suggestions"}${about}${cut ? `: ${cut}` : ""}`];
+  return [`💡 ${bi("חיסכון", "Savings")}: ${list.length} ${fromEn(list.length === 1 ? "הצעה" : "הצעות", list.length === 1 ? "suggestion" : "suggestions")}${about}${cut ? `: ${cut}` : ""}`];
 }
 
 /** A local time as HH:MM. */

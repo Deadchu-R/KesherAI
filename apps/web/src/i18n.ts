@@ -120,6 +120,14 @@ export function setLocale(locale: Locale): void {
 export async function switchLocale(locale: Locale): Promise<void> {
   await loadStrings(locale);
   setLocale(locale);
+  for (const tell of chosen) tell(locale);
+}
+
+const chosen: Array<(locale: Locale) => void> = [];
+
+/** Calls `tell` whenever the person switches language (main.tsx: the computer writes its notifications in it). */
+export function onLocaleSwitch(tell: (locale: Locale) => void): void {
+  chosen.push(tell);
 }
 
 /**

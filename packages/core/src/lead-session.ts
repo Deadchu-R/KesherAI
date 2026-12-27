@@ -9,6 +9,7 @@
  */
 import { readFile, writeFile, rm } from "node:fs/promises";
 import { leadHoldOf, leadResumeMessage, leadResumeNoteOf, leadResumePrompt, leadResumeStep, type LeadHold, type LeadResumeNote, type LeadResumeStep, type HasFile } from "@kesher/shared";
+import { fromHe } from "./ui-lang.js";
 
 /** What the lead session uses. */
 export interface LeadSessionDeps {
@@ -186,10 +187,10 @@ export class LeadSession {
       this.lastSeen = now;
       await this.d.wake(leadResumePrompt(note, this.d.hasFile));
       this.d.post?.(leadResumeMessage(note, "resume"));
-      this.d.notify?.("שיחת הניהול נקטעה בהפעלה מחדש — KesherAI הפעיל אותה שוב עם התוכנית.");
+      this.d.notify?.(fromHe("שיחת הניהול נקטעה בהפעלה מחדש — KesherAI הפעיל אותה שוב עם התוכנית.", "The restart cut off the lead chat: KesherAI started it again with the plan."));
     } catch (e) {
       delete this.lastSeen;
-      this.d.notify?.(`שיחת הניהול נקטעה בהפעלה מחדש ולא הצלחתי להפעיל אותה שוב: ${String((e as Error).message ?? e).slice(0, 160)}`);
+      this.d.notify?.(fromHe(`שיחת הניהול נקטעה בהפעלה מחדש ולא הצלחתי להפעיל אותה שוב: ${String((e as Error).message ?? e).slice(0, 160)}`, `The restart cut off the lead chat and it could not be started again: ${String((e as Error).message ?? e).slice(0, 160)}`));
     }
     return step;
   }

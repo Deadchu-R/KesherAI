@@ -17,6 +17,7 @@ import { sceneKeyOf, splitByLocks } from "../collab-locks.js";
 import { godotAssetOf, godotSceneOf, godotScenes } from "./godot-scene.js";
 import { unityAssetOf, unitySceneOf, unityScenes } from "./unity-scene.js";
 import { changeFromKesherd } from "../kesherd-settings.js";
+import { fromEn } from "../ui-lang.js";
 
 /**
  * Working together on one project (docs/COLLABORATION.md, stage 1). Three kinds of routes:
@@ -55,16 +56,16 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     const project = s.library.getProject(g.projectId)?.name ?? "";
     const who = d.name.replace(/ \(guest\)$/, "");
     const say: Record<GuestAlert, string> = {
-      outside: `${who} tried to reach something outside the shared project "${project}" (refused).`,
-      "new-address": `${who} came into "${project}" from a new network address.`,
-      busy: `${who} sent very many requests in a minute to "${project}".`,
-      night: `${who} is using "${project}" during your quiet hours (23:00–07:00).`,
+      outside: fromEn(`${who} ניסה להגיע למשהו מחוץ לפרויקט המשותף "${project}" (נדחה).`, `${who} tried to reach something outside the shared project "${project}" (refused).`),
+      "new-address": fromEn(`${who} נכנס אל "${project}" מכתובת רשת חדשה.`, `${who} came into "${project}" from a new network address.`),
+      busy: fromEn(`${who} שלח הרבה מאוד בקשות בדקה אל "${project}".`, `${who} sent very many requests in a minute to "${project}".`),
+      night: fromEn(`${who} משתמש ב-"${project}" בשעות השקט שלך (23:00–07:00).`, `${who} is using "${project}" during your quiet hours (23:00–07:00).`),
     };
     // A scene's beats (about one a second) and the models it shows are limited on their own, apart from "busy".
     // A shared chat's live view and typing beats too (routes/shared-chat.ts limits them).
     const counted = !/^\/api\/guest\/(rooms\/|scene\/asset|chats\/[^/]+\/(live|typing))/.test(req.url);
     for (const a of watch.see(d.id, clientAddress(req), reply.statusCode, Date.now(), s.config.remote.guestNightAlert, counted)) {
-      void s.notifier.send({ title: "KesherAI: a guest", body: say[a], tags: ["warning"], priority: a === "outside" ? 4 : 3 }).catch(() => undefined);
+      void s.notifier.send({ title: fromEn("KesherAI: אורח", "KesherAI: a guest"), body: say[a], tags: ["warning"], priority: a === "outside" ? 4 : 3 }).catch(() => undefined);
     }
   });
 
@@ -190,7 +191,7 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     const p = i && s.library.getProject(i.projectId);
     if (!i || !p || !s.deviceKeys) return reply.code(404).send({ error: "This invite link was used already or has ended. Ask for a new one." });
     const key = await s.deviceKeys.issue(`${freeName(name)} (guest)`, guestScope(i.projectId, i.role));
-    void s.notifier.send({ title: "KesherAI", body: `${name} joined the project "${p.name}" (${i.role === "edit" ? "read and write" : "read"}).`, tags: ["busts_in_silhouette"] }).catch(() => undefined);
+    void s.notifier.send({ title: "KesherAI", body: fromEn(`${name} הצטרף לפרויקט "${p.name}" (${i.role === "edit" ? "קריאה וכתיבה" : "קריאה"}).`, `${name} joined the project "${p.name}" (${i.role === "edit" ? "read and write" : "read"}).`), tags: ["busts_in_silhouette"] }).catch(() => undefined);
     return { key, project: p.name, role: i.role };
   });
 
@@ -224,7 +225,7 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
     if (!used) return reply.code(404).send({ error: "This invite link was used already or has ended. Ask for a new one." });
     const shown = guestName(r.name);
     const key = await s.deviceKeys.issue(`${freeName(shown && !reservedGuestName(shown) ? shown : "Guest")} (guest)`, guestScope(used.projectId, used.role), r.email);
-    void s.notifier.send({ title: "KesherAI", body: `${r.name} (${r.email}) joined the project "${p.name}" (${used.role === "edit" ? "read and write" : "read"}).`, tags: ["busts_in_silhouette"] }).catch(() => undefined);
+    void s.notifier.send({ title: "KesherAI", body: fromEn(`${r.name} (${r.email}) הצטרף לפרויקט "${p.name}" (${used.role === "edit" ? "קריאה וכתיבה" : "קריאה"}).`, `${r.name} (${r.email}) joined the project "${p.name}" (${used.role === "edit" ? "read and write" : "read"}).`), tags: ["busts_in_silhouette"] }).catch(() => undefined);
     return { waiting: false, key, project: p.name, role: used.role };
   });
 
@@ -441,7 +442,7 @@ export async function guestRoutes(app: FastifyInstance, s: KesherServices): Prom
       if (r.joined && Date.now() - (entered.get(g.id) ?? -Infinity) > 600_000) {
         entered.set(g.id, Date.now());
         const project = s.library.getProject(g.projectId)?.name ?? "";
-        void s.notifier.send({ title: "KesherAI: a guest", body: `${who} opened the scene ${sc.scene.split("/").pop()} in "${project}" with you (${g.role === "edit" ? "can select" : "watching"}).`, tags: ["busts_in_silhouette"] }).catch(() => undefined);
+        void s.notifier.send({ title: fromEn("KesherAI: אורח", "KesherAI: a guest"), body: fromEn(`${who} פתח איתך את הסצנה ${sc.scene.split("/").pop()} בפרויקט "${project}" (${g.role === "edit" ? "יכול לבחור" : "צופה"}).`, `${who} opened the scene ${sc.scene.split("/").pop()} in "${project}" with you (${g.role === "edit" ? "can select" : "watching"}).`), tags: ["busts_in_silhouette"] }).catch(() => undefined);
       }
       // Guests see who is dragging what (the chips) too; they never write.
       return { others: r.others, drags: r.drags, ...(refused.length ? { refused } : {}) };

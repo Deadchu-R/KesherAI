@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { api } from "./api";
 import { App } from "./App";
 import { isGuest } from "./guest-key";
-import { getLocale, loadStrings, setLocale } from "./i18n";
+import { getLocale, loadStrings, setLocale, onLocaleSwitch } from "./i18n";
 import { startDesktopView } from "./desktop-view";
 import { afterFirstScreen, holdStartReads } from "./start-gate";
 // The default font (redesign 2026-11): Heebo. Rubik and the others load only when picked in Appearance.
@@ -69,6 +69,12 @@ startDesktopView();
 // The welcome card (and the start screen's ideas) wait for this answer: asked before the page's other ~30 reads,
 // which would otherwise fill the browser's six connections first. Welcome's own call shares it (api-cache.ts).
 if (!isGuest()) void api("/api/onboarding").catch(() => undefined);
+// The computer writes its notifications in the interface's language (core ui-lang.ts).
+if (!isGuest()) {
+  const tell = (lang: string) => void api("/api/ui-lang", { method: "POST", body: { lang } }).catch(() => undefined);
+  onLocaleSwitch(tell);
+  void afterFirstScreen().then(() => tell(getLocale()));
+}
 // The start screen is drawn before the rest of the reads go out (start-gate.ts).
 if (!isGuest() && /^(#\/?)?$/.test(location.hash)) holdStartReads();
 // On the phone: the PC's history is copied here by deltas, to read it when the PC is off (history-cache.ts).

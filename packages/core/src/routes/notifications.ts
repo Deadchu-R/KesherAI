@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest, pairedDeviceIdOf, pairedDeviceOf } from "../auth.js";
 import { Notifier } from "../notify.js";
+import { chosenLang, setUiLang } from "../ui-lang.js";
 import { checkEndpoint } from "../phone-push.js";
 import { randomBytes } from "node:crypto";
 import { TEST_DELAYS, WATCH_TEST_PREFIX, WatchTestTracker, cleanReport } from "../watch-notify-test.js";
@@ -61,6 +62,14 @@ export async function notificationRoutes(app: FastifyInstance, s: KesherServices
       return view();
     },
   );
+  // The interface's language, for this computer's notifications (ui-lang.ts). Only the computer's own page sets it: a
+  // phone's page has its own language (it tells it with phone-push/hello, for the buttons' labels).
+  app.get("/api/ui-lang", { preHandler: local }, async () => ({ lang: chosenLang() ?? null }));
+  app.post<{ Body: { lang?: string } }>("/api/ui-lang", { preHandler: local }, async (req) => {
+    const lang = req.body?.lang;
+    if ((lang === "he" || lang === "en") && isLocalRequest(req)) setUiLang(lang);
+    return { lang: chosenLang() ?? null };
+  });
   app.post("/api/notifications/test", { preHandler: local }, async (_req, reply) => {
     try {
       const channels = await s.notifier.send({ title: "KesherAI", body: "Notifications work. You will get one when long work is done.", path: "#/", tags: ["tada"], test: true }, true);
