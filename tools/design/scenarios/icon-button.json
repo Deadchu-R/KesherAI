@@ -1,0 +1,108 @@
+{
+  "group": "בסיס משותף · Shared base",
+  "now": "2026-12-27T13:19:00Z",
+  "boards": [
+    {
+      "id": "IconButtonBefore",
+      "title": "לפני: כפתור אייקון ישן (icon-btn) — 30×30, בלי יעד מגע 44px, בלי tooltip אוטומטי",
+      "titleEn": "Before: old icon button (icon-btn) — 30x30, no 44px touch target, no automatic tooltip",
+      "route": "#/day",
+      "viewports": ["phone", "desktop"],
+      "height": { "phone": 640, "desktop": 520 },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/journal",
+          "method": "GET",
+          "json": {
+            "settings": { "enabled": true, "intervalSec": 30, "excludeApps": [], "keepFramesDays": 7, "keepTextDays": 90, "allowCloud": false, "phone": true },
+            "status": { "running": true, "lastCapture": { "$agoMs": "1m" }, "ocr": true, "last": { "app": "Code", "title": "Day.tsx — KesherAI" } },
+            "days": ["2026-12-27"],
+            "platform": "win32"
+          }
+        },
+        {
+          "url": "**/api/journal/day/*",
+          "method": "GET",
+          "json": {
+            "day": "2026-12-27",
+            "captures": [],
+            "meetings": [],
+            "insights": { "observations": [], "actions": [], "summarizedTo": 0 },
+            "stats": { "activeMinutes": 0, "apps": [], "switches": 0, "longestFocus": { "app": "", "minutes": 0 }, "meetings": [], "hours": [] },
+            "entities": []
+          }
+        }
+      ],
+      "steps": [{ "wait": ".day-nav .icon-btn" }]
+    },
+    {
+      "id": "IconButtonHe",
+      "title": "IconButton: כפתור אייקון משותף — aria-label חובה, tooltip אוטומטי, 44px במגע, hover ומוקד",
+      "titleEn": "IconButton: shared icon-only button — required aria-label, automatic tooltip, 44px on touch, hover and focus",
+      "route": "#/day",
+      "viewports": ["phone", "desktop"],
+      "height": { "phone": 640, "desktop": 520 },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/journal",
+          "method": "GET",
+          "json": {
+            "settings": { "enabled": true, "intervalSec": 30, "excludeApps": [], "keepFramesDays": 7, "keepTextDays": 90, "allowCloud": false, "phone": true },
+            "status": { "running": true, "lastCapture": { "$agoMs": "1m" }, "ocr": true, "last": { "app": "Code", "title": "Day.tsx — KesherAI" } },
+            "days": ["2026-12-27"],
+            "platform": "win32"
+          }
+        },
+        {
+          "url": "**/api/journal/day/*",
+          "method": "GET",
+          "json": {
+            "day": "2026-12-27",
+            "captures": [],
+            "meetings": [],
+            "insights": { "observations": [], "actions": [], "summarizedTo": 0 },
+            "stats": { "activeMinutes": 0, "apps": [], "switches": 0, "longestFocus": { "app": "", "minutes": 0 }, "meetings": [], "hours": [] },
+            "entities": []
+          }
+        }
+      ],
+      "steps": [{ "wait": ".day-nav .icon-btn" }]
+    },
+    {
+      "id": "IconButtonEn",
+      "title": "IconButton in English: same shared icon-only button, aria-label required, tooltip, 44px touch target",
+      "titleEn": "IconButton in English: same shared icon-only button, aria-label required, tooltip, 44px touch target",
+      "route": "#/day",
+      "viewports": ["phone", "desktop"],
+      "height": { "phone": 640, "desktop": 520 },
+      "locale": "en",
+      "mocks": [
+        {
+          "url": "**/api/journal",
+          "method": "GET",
+          "json": {
+            "settings": { "enabled": true, "intervalSec": 30, "excludeApps": [], "keepFramesDays": 7, "keepTextDays": 90, "allowCloud": false, "phone": true },
+            "status": { "running": true, "lastCapture": { "$agoMs": "1m" }, "ocr": true, "last": { "app": "Code", "title": "Day.tsx — KesherAI" } },
+            "days": ["2026-12-27"],
+            "platform": "win32"
+          }
+        },
+        {
+          "url": "**/api/journal/day/*",
+          "method": "GET",
+          "json": {
+            "day": "2026-12-27",
+            "captures": [],
+            "meetings": [],
+            "insights": { "observations": [], "actions": [], "summarizedTo": 0 },
+            "stats": { "activeMinutes": 0, "apps": [], "switches": 0, "longestFocus": { "app": "", "minutes": 0 }, "meetings": [], "hours": [] },
+            "entities": []
+          }
+        }
+      ],
+      "steps": [{ "wait": ".day-nav .icon-btn" }]
+    }
+  ]
+}
