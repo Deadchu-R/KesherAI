@@ -113,7 +113,7 @@ test("a hook stopped at its timeout takes its child programs with it", { skip: p
     const marker = join(dir, "marker");
     const r = await runHookCommand({ command: `(sleep 2; touch '${marker}') & wait`, cwd: undefined, env: {}, stdin: "{}", timeoutMs: 300 });
     assert.equal(r.timedOut, true);
-    await new Promise((ok) => setTimeout(ok, 2600));
+    await new Promise((ok) => setTimeout(ok, 2600)); // flake-scan-ok: proves absence; the marker would be written at 2 s
     assert.equal(existsSync(marker), false, "the child program kept running");
   } finally {
     await rm(dir, { recursive: true, force: true });

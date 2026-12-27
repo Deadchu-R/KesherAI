@@ -83,7 +83,7 @@ test("goal: saved in the chat, kept over a restart without sending, cleared when
   server = await start(dataDir, factory);
   assert.deepEqual(await get(), goal, "shown after a restart, before the chat is opened");
   await server.app.inject({ method: "GET", url: `/api/conversations/${id}` });
-  await new Promise((r) => setTimeout(r, 300));
+  await new Promise((r) => setTimeout(r, 300)); // flake-scan-ok: proves absence; time for a message to be sent if one would be
   assert.deepEqual({ turns: model.turns, asked: await asked() }, before, "nothing was sent");
   assert.deepEqual(await get(), goal);
 

@@ -19,7 +19,7 @@ async function childIsStopped(body: (marker: string) => Promise<void>): Promise<
   try {
     const marker = join(dir, "marker");
     await body(marker);
-    await sleep(2600);
+    await sleep(2600); // flake-scan-ok: proves absence; the marker would be written at 2 s
     assert.equal(existsSync(marker), false, "the child program kept running");
   } finally {
     await rm(dir, { recursive: true, force: true });
