@@ -2,6 +2,7 @@ import { localDayOf, STUCK_DEFAULT_MINUTES, stuckMinutes, type StuckStopSettings
 import { getLocale } from "../i18n";
 import { SwitchRow } from "../ui/Rows";
 import { StuckStopRecent } from "./StuckStopRecent";
+import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -37,9 +38,9 @@ export function StuckStopRow(p: { value?: StuckStopSettings; save: (body: { stuc
         <>
           <div className="row wrap small">
             <span className="grow">{L("אחרי כמה דקות בלי התקדמות", "After how many minutes without progress")}</span>
-            <select aria-label={L("דקות בלי התקדמות", "Minutes without progress")} value={minutes} onChange={(e) => p.save({ stuckStop: { minutes: Number(e.target.value) } })}>
+            <Select className="ksel-field" aria-label={L("דקות בלי התקדמות", "Minutes without progress")} value={minutes} onChange={(e) => p.save({ stuckStop: { minutes: Number(e.target.value) } })}>
               {[...new Set([...MINUTES, minutes])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n} {L("דק׳", "min")}{n === STUCK_DEFAULT_MINUTES ? L(" (ברירת מחדל)", " (default)") : ""}</option>)}
-            </select>
+            </Select>
           </div>
           <SwitchRow checked={today} defaultChecked={false} onChange={(v) => p.save({ stuckStop: { today: v } })} label={L("גם מחוץ לשעות, להיום בלבד", "Also outside the hours, for today only")} hint={L("נכבה לבד בחצות.", "Turns itself off at midnight.")} />
         </>

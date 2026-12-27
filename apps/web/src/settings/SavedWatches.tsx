@@ -4,6 +4,7 @@ import { debugOffLine, diagnose } from "./wear-diagnose";
 import { cleanAddress, isLocalAddress, problemText, typingAddress, type WearProblem, type WearState } from "./wear-install";
 import { SAVED_COPY, connectSaved, forgetWatch, rememberWatch, seenText, type AttemptResult, type KeyValue, type SavedWatch } from "./wear-saved";
 import "./wear-install.css";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const W = (w: readonly [string, string]) => L(w[0], w[1]);
@@ -115,7 +116,7 @@ export function SavedWatches({ p, s, watches, store, onChange, onGuide }: Props)
   };
 
   return (
-    <div className="card wear-install" dir={he ? "rtl" : "ltr"}>
+    <Card variant="card" className="wear-install" dir={he ? "rtl" : "ltr"}>
       <h3>{watches.length > 1 ? W(SAVED_COPY.titleMany) : W(SAVED_COPY.title)}</h3>
       {watches.map((w) => (
         <div key={w.id} className="wear-saved">
@@ -152,6 +153,6 @@ export function SavedWatches({ p, s, watches, store, onChange, onGuide }: Props)
         </div>
       ))}
       <button className="wear-link" disabled={busy !== null} onClick={() => onGuide()}>{W(SAVED_COPY.another)}</button>
-    </div>
+    </Card>
   );
 }

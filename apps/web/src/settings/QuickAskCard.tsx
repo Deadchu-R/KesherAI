@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -59,15 +62,15 @@ export function QuickAskCard() {
   };
   const chosen = m?.models.find((x) => x.path.toLowerCase() === (q.localModel ?? "").toLowerCase());
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h3>⚡ {L("תשובות מהירות (מודל מקומי)", "Quick answers (local model)")}</h3>
       <p className="small muted">{L("המודל שעונה ל-kesher_ask ול-/v1/ask (למשל הסימולציות של בוטקה). נטען רק בשימוש, נפרק אחרי זמן בלי שימוש, ולא רץ כשמשחק פועל. מודל קטן (עד 8 GB) מותר גם ביום, מודל גדול רק בין 23:00 ל-08:00.", "The model that answers kesher_ask and /v1/ask (e.g. the Bootkeh simulations). Loads only when used, unloads after idle time, never runs while a game plays. A small model (up to 8 GB) may run in the daytime too, a large one only 23:00–08:00.")}</p>
       <label className="row wrap small">
         <span className="grow">{L("מודל", "Model")}</span>
-        <select value={chosen?.path ?? ""} onChange={(e) => put({ localModel: e.target.value || null })} aria-label={L("מודל לתשובות מהירות", "Quick-answer model")} dir="ltr">
+        <Select className="ksel-field" value={chosen?.path ?? ""} onChange={(e) => put({ localModel: e.target.value || null })} aria-label={L("מודל לתשובות מהירות", "Quick-answer model")} dir="ltr">
           <option value="">{L("— ללא (מודל הצ'אט אם הוא מקומי) —", "— none (the chat model when local) —")}</option>
           {m?.models.map((x) => <option key={x.path} value={x.path}>{`${x.name} · ${x.sizeGiB} GB${x.small ? "" : L(" · לילה בלבד", " · night only")}`}</option>)}
-        </select>
+        </Select>
       </label>
       <div className="row wrap small" role="radiogroup" aria-label={L("איפה הוא רץ", "Where it runs")}>
         <span className="grow">{L("איפה הוא רץ", "Where it runs")}</span>
@@ -76,26 +79,23 @@ export function QuickAskCard() {
       </div>
       <label className="row wrap small">
         <span className="grow">{L("קריאות במקביל בכרטיס המסך", "Calls at once on the graphics card")}</span>
-        <select value={q.parallel} onChange={(e) => put({ parallel: Number(e.target.value) })} aria-label={L("קריאות במקביל", "Calls at once")}>
+        <Select className="ksel-field" value={q.parallel} onChange={(e) => put({ parallel: Number(e.target.value) })} aria-label={L("קריאות במקביל", "Calls at once")}>
           {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="row wrap small">
         <span className="grow">{L("לפרוק אחרי (דקות בלי שימוש)", "Unload after (idle minutes)")}</span>
-        <select value={q.idleMinutes} onChange={(e) => put({ idleMinutes: Number(e.target.value) })} aria-label={L("דקות עד פריקה", "Idle minutes")}>
+        <Select className="ksel-field" value={q.idleMinutes} onChange={(e) => put({ idleMinutes: Number(e.target.value) })} aria-label={L("דקות עד פריקה", "Idle minutes")}>
           {[...new Set([5, 10, 15, 30, 60, 120, q.idleMinutes])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="row wrap small">
         <span className="grow">{L("סף יומי לכל ספק ענן שמבקשים בשמו", "Daily limit for each cloud provider asked by name")}</span>
-        <select value={q.providerCap} onChange={(e) => put({ providerCap: Number(e.target.value) })} aria-label={L("סף יומי לתשובות מהירות לכל ספק", "Quick answers daily limit per provider")}>
+        <Select className="ksel-field" value={q.providerCap} onChange={(e) => put({ providerCap: Number(e.target.value) })} aria-label={L("סף יומי לתשובות מהירות לכל ספק", "Quick answers daily limit per provider")}>
           {[...new Set([0, 50, 100, 300, 600, 1000, 2000, q.providerCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n === 0 ? L("0 (כבוי)", "0 (off)") : n}</option>)}
-        </select>
+        </Select>
       </label>
-      <label className="row wrap small">
-        <input type="checkbox" checked={q.daytime} onChange={(e) => put({ daytime: e.target.checked })} />
-        <span className="grow">{L("מודל קטן מותר גם ביום", "A small model may run in the daytime too")}</span>
-      </label>
+      <Switch checked={q.daytime} onChange={(on) => put({ daytime: on })} label={L("מודל קטן מותר גם ביום", "A small model may run in the daytime too")} />
       <div className="row wrap small" role="group" aria-label={L("מודל גדול ביום, חד-פעמי", "Large model in the daytime, one-off")}>
         <span className="grow" dir="auto">{largeOn ? L(`⚠ מודלים גדולים מותרים עכשיו עד ${hhmm(q.largeUntil!)} (נכבה לבד; לא בזמן משחק)`, `⚠ Large models allowed now until ${hhmm(q.largeUntil!)} (turns itself off; never during a game)`) : L("מודל גדול ביום, חד-פעמי (נכבה לבד):", "Large model in the daytime, one-off (turns itself off):")}</span>
         {largeOn ? (
@@ -111,6 +111,6 @@ export function QuickAskCard() {
         <p className="small muted" dir="auto">{L("טעון עכשיו: ", "Loaded now: ")}{m.loaded.map((x) => `${nameOf(x.path)} (${x.device === "gpu" ? L("כרטיס", "card") : L("מעבד", "processor")}, ×${x.slots})`).join(" · ")}</p>
       )}
       <p className="small muted" dir="ltr">POST /v1/ask {"{"} "prompt", "device": "gpu" | "cpu", "model": "{chosen?.name ?? "Qwen3.5-9B-UD-Q4_K_XL"}" {"}"} · GET /v1/ask/models</p>
-    </section>
+    </Card>
   );
 }

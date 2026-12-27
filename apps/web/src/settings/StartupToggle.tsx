@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { desktop } from "../library";
 import { t } from "../i18n";
+import { Switch } from "../ui/Switch";
 
 /** Desktop app: start with the computer, in the background (no window), so the phone and other computers can always reach it. */
 export function StartupToggle() {
@@ -10,9 +11,6 @@ export function StartupToggle() {
   }, []);
   if (on === null || !desktop()?.startup) return null;
   return (
-    <label className="check">
-      <input type="checkbox" checked={on} onChange={(e) => void desktop()!.startup!(e.target.checked).then(setOn)} />
-      {t("startWithComputer")}
-    </label>
+    <Switch checked={on} onChange={(on) => void desktop()!.startup!(on).then(setOn)} label={t("startWithComputer")} />
   );
 }

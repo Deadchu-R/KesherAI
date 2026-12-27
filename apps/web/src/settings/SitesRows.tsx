@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { removeSitePath, SITES_PATH, type SitesInfo } from "./sites-view";
 import { Button } from "../ui/Button";
+import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -57,10 +58,10 @@ export function AllowedSitesRows(p: { info: SitesInfo; apply: (info: SitesInfo) 
         <div className="stack">
           <div className="row" style={{ flexWrap: "wrap", minWidth: 0 }}>
             <input dir="ltr" className="grow" style={{ minWidth: "min(12rem, 100%)" }} value={host} placeholder="example.com  /  *.example.com" aria-label={L("אתר", "Site")} onChange={(e) => setHost(e.target.value)} onKeyDown={(e) => e.key === "Enter" && host.trim() && add()} />
-            <select value={level} style={{ maxWidth: "100%" }} aria-label={L("מה מותר", "What is allowed")} onChange={(e) => setLevel(e.target.value as "open" | "act")}>
+            <Select className="ksel-field" value={level} style={{ maxWidth: "100%" }} aria-label={L("מה מותר", "What is allowed")} onChange={(e) => setLevel(e.target.value as "open" | "act")}>
               <option value="act">{L("פתיחה, לחיצה והקלדה", "Open, click and type")}</option>
               <option value="open">{L("פתיחה וקריאה בלבד", "Open and read only")}</option>
-            </select>
+            </Select>
             <Button type="button" disabled={!host.trim()} onClick={add}>{L("הוסף אתר", "Add site")}</Button>
           </div>
           <p className="muted small" dir="auto">{L("שם האתר בלבד, בלי כתובת או נתיב. \"*.\" בהתחלה כולל גם תת-אתרים.", "Only the site's name, no address or path. A leading \"*.\" also covers its subdomains.")}</p>

@@ -4,6 +4,7 @@ import { api } from "../api";
 import { desktop } from "../library";
 import { t } from "../i18n";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 interface Settings { activeModels: Record<string, string>; syncFolder: string | null }
 
@@ -30,7 +31,7 @@ export function Sync() {
     }
   };
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{t("sync")}</h2>
       <p className="muted">{t("syncHint")}</p>
       {clouds.length > 0 && (
@@ -51,6 +52,6 @@ export function Sync() {
       </div>
       {msg && <p className="pill good" style={{ alignSelf: "flex-start" }}>{msg}</p>}
       {error && <p className="error">{error}</p>}
-    </section>
+    </Card>
   );
 }

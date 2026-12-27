@@ -5,6 +5,7 @@ import { toast } from "../library";
 import { shareBase, untilText, type ShareInfo } from "../chat/ShareDialog";
 import { clipboardWrite } from "../clipboard";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -20,7 +21,7 @@ export function SharesSection() {
   if (!list?.length) return null;
   const stop = (id: string) => void api(`/api/shares/${id}`, { method: "DELETE" }).then(load, (e: Error) => toast(e.message));
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("שיחות ששיתפת", "Shared chats")}</h2>
       <p className="muted small">{L("כל קישור פותח דף לקריאה בלבד. הפסקת שיתוף סוגרת את הקישור מיד.", "Each link opens a read-only page. Stopping a share closes its link at once.")}</p>
       <ul className="stack shares-list">
@@ -33,6 +34,6 @@ export function SharesSection() {
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   );
 }

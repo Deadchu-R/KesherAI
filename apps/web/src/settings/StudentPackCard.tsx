@@ -5,6 +5,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import "./student-pack.css";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -19,7 +20,7 @@ export function StudentPackCard() {
   const pack = useMemo(() => buildStudentPack(lang, note), [lang, note]);
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
   return (
-    <section className="card student-pack">
+    <Card as="section" variant="card" className="student-pack">
       <h2>🎓 {L("לשלוח את KesherAI לסטודנט", "Send KesherAI to a student")}</h2>
       <p className="muted small">{L("הודעה מוכנה עם כל מה שצריך: מה זה, מאיפה להוריד ושלוש הפעולות הראשונות. שום דבר לא נשלח מעצמו.", "A ready message with everything needed: what it is, where to download, and the first three taps. Nothing is sent by itself.")}</p>
       <div className="goal-opts" role="radiogroup" aria-label={L("שפת ההודעה", "Message language")}>
@@ -38,6 +39,6 @@ export function StudentPackCard() {
         <a className="button" href={whatsappLink(pack.message)} target="_blank" rel="noreferrer noopener">WhatsApp</a>
         <a className="button" href={mailtoLink(pack)}>{L("מייל", "E-mail")}</a>
       </div>
-    </section>
+    </Card>
   );
 }

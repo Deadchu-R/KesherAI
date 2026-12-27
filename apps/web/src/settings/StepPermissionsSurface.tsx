@@ -16,6 +16,7 @@ import { L, StateNote, StatusCard, StatusPanel, useLive } from "../StatusSurface
 import { loadState } from "../status-surfaces-view";
 import "../pages/step-tiers.css";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
+import { Card } from "../ui/Look";
 
 /** What the surface reads: the tasks that wait for an answer, and the remembered tiers. */
 interface View {
@@ -91,9 +92,9 @@ export function StepPermissionsSettings() {
   const { data, error, reload } = useLive(read, 0);
   const state = loadState(data, error, false);
   return (
-    <section className="card stack" id="settings-step-permissions">
+    <Card as="section" variant="card" className="stack" id="settings-step-permissions">
       <h2>{L("הרשאות צעדים של סוכנים", "Agent step permissions")}</h2>
       {state !== "done" || !data ? <StateNote state={state} empty="" error={error} retry={reload} /> : <Body data={{ ...data, asks: [] }} reload={reload} />}
-    </section>
+    </Card>
   );
 }

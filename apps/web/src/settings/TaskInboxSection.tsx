@@ -18,6 +18,9 @@ import { WeeklyScheduleEditor } from "../WeeklyScheduleEditor";
 import { StuckStopRow } from "./StuckStopRow";
 import { CleanupPausedNote, WorktreeCleanupButtons } from "./WorktreeCleanupButtons";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -76,9 +79,9 @@ function OpencodeSettings({ s, put }: { s: InboxState; put: (body: Record<string
   const pick = (key: "small" | "strong", he: string, en: string) => (
     <label className="row wrap small">
       <span className="grow">{L(he, en)}</span>
-      <select dir="ltr" value={c[key]} disabled={!c.enabled} onChange={(e) => set({ [key]: e.target.value })} aria-label={L(he, en)}>
+      <Select className="ksel-field" dir="ltr" value={c[key]} disabled={!c.enabled} onChange={(e) => set({ [key]: e.target.value })} aria-label={L(he, en)}>
         {models.map((m) => <option key={m} value={m}>{opencodeModelName(m)}</option>)}
-      </select>
+      </Select>
     </label>
   );
   const cool = st?.cooldowns ?? {};
@@ -89,7 +92,7 @@ function OpencodeSettings({ s, put }: { s: InboxState; put: (body: Record<string
     <div className="stack tinbox-ocgo">
       <div className="row">
         <h3 className="grow">◈ OpenCode Go</h3>
-        <label className="row small"><input type="checkbox" checked={c.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> {L("פעיל", "On")}</label>
+        <Switch checked={c.enabled} onChange={(on) => set({ enabled: on })} showState={false} label={L("פעיל", "On")} />
       </div>
       <p className="small muted">{L("כש-Antigravity נגמר (מכסה או סף יומי), משימות קוד קטנות ובינוניות עוברות לכאן ורצות לבד. משימות גדולות נשארות ל-Claude. העבודה בענף ocgo/*, אף פעם לא ב-main, ומחכה לבדיקה של Claude.", "When Antigravity is out (quota or daily limit), small and medium code tasks come here and run by themselves. Big tasks stay with Claude. The work goes to an ocgo/* branch, never main, and waits for Claude's review.")}</p>
       {!st?.ready && <p className="small tinbox-err">{L("אין חיבור OpenCode Go עם מפתח: הוסף אותו בהגדרות › חיבורים.", "No OpenCode Go connection with a key: add it in Settings › Connections.")}</p>}
@@ -105,10 +108,7 @@ function OpencodeSettings({ s, put }: { s: InboxState; put: (body: Record<string
           <li key={id} className="row wrap"><span className="grow">{opencodeModelName(id)}</span><span className="tinbox-err">⏸ {L(`חסום עד ${hhmm(u)}`, `blocked until ${hhmm(u)}`)}</span></li>
         ))}
       </ul>
-      <label className="row wrap small">
-        <input type="checkbox" checked={c.useFree !== false} disabled={!c.enabled} onChange={(e) => set({ useFree: e.target.checked })} />
-        <span className="grow">{L("קודם המודלים החינמיים (Beam Free): לא נספרים בסף היומי", "Free models first (Beam Free): they don't count toward the daily limit")}</span>
-      </label>
+      <Switch checked={c.useFree !== false} disabled={!c.enabled} onChange={(on) => set({ useFree: on })} label={L("קודם המודלים החינמיים (Beam Free): לא נספרים בסף היומי", "Free models first (Beam Free): they don't count toward the daily limit")} />
       {(s.free ?? []).length > 0 && (
         <ul className="small stack" dir="ltr">
           {(s.free ?? []).map((f) => (
@@ -119,25 +119,22 @@ function OpencodeSettings({ s, put }: { s: InboxState; put: (body: Record<string
           ))}
         </ul>
       )}
-      <label className="row wrap small">
-        <input type="checkbox" checked={c.freeTrainingOk !== false} disabled={!c.enabled} onChange={(e) => set({ freeTrainingOk: e.target.checked })} />
-        <span className="grow">{L("אפשר שירותים חינמיים שעשויים לאמן על הקוד שלי (נשלחות רק משימות בסיכון נמוך ולא-אבטחתיות)", "Allow free services that may train on my code (only low-risk, non-security tasks are sent)")}</span>
-      </label>
+      <Switch checked={c.freeTrainingOk !== false} disabled={!c.enabled} onChange={(on) => set({ freeTrainingOk: on })} label={L("אפשר שירותים חינמיים שעשויים לאמן על הקוד שלי (נשלחות רק משימות בסיכון נמוך ולא-אבטחתיות)", "Allow free services that may train on my code (only low-risk, non-security tasks are sent)")} />
       {pick("small", "מודל למשימות קטנות (S): זול ומהיר", "Model for small tasks (S): cheap and fast")}
       {pick("strong", "מודל למשימות בינוניות וגדולות (M/L): חזק", "Model for medium and large tasks (M/L): strong")}
       <label className="row wrap small">
         <span className="grow">{L("חשיבה", "Reasoning")}</span>
-        <select value={c.thinking ?? "low"} disabled={!c.enabled} onChange={(e) => set({ thinking: e.target.value })} aria-label={L("חשיבה למשימות OpenCode Go", "Reasoning for OpenCode Go tasks")}>
+        <Select className="ksel-field" value={c.thinking ?? "low"} disabled={!c.enabled} onChange={(e) => set({ thinking: e.target.value })} aria-label={L("חשיבה למשימות OpenCode Go", "Reasoning for OpenCode Go tasks")}>
           <option value="low">{L("נמוכה (ברירת מחדל)", "Low (default)")}</option>
           <option value="high">{L("גבוהה", "High")}</option>
           <option value="">{L("של המודל", "The model's own")}</option>
-        </select>
+        </Select>
       </label>
       <label className="row wrap small">
         <span className="grow">{L(`סף יומי למודלים בתשלום (היום ${st?.used ?? 0})`, `Daily limit for paid models (today ${st?.used ?? 0})`)}</span>
-        <select value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-OpenCode Go", "OpenCode Go daily limit")}>
+        <Select className="ksel-field" value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-OpenCode Go", "OpenCode Go daily limit")}>
           {[...new Set([5, 10, 15, 20, 30, 50, c.dailyCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        </Select>
       </label>
     </div>
   );
@@ -165,37 +162,34 @@ function GhostcliSettings({ s, put }: { s: InboxState; put: (body: Record<string
     <div className="stack tinbox-gcli">
       <div className="row">
         <h3 className="grow">👻 GhostCLI</h3>
-        <label className="row small"><input type="checkbox" checked={c.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> {L("פעיל", "On")}</label>
+        <Switch checked={c.enabled} onChange={(on) => set({ enabled: on })} showState={false} label={L("פעיל", "On")} />
       </div>
       <p className="small muted">{L("ריליי בתשלום חודשי: משימות קוד ומחקר בלי מידע רגיש רצות עליו לבד, עם הסף והמונים שלו (לא של OpenCode Go). העבודה בענף gcli/*.", "A monthly-paid relay: code and research tasks without sensitive content run on it by themselves, with its own limit and counters (not OpenCode Go's). Work goes to gcli/* branches.")}</p>
       {!st?.ready && <p className="small tinbox-err">{L("GhostCLI עצר: אין חיבור עם מפתח, או ש-GhostCLI דחה את המפתח (401). בדוק את המפתח והכתובת בחיבורים; המשימות מחכות עד שזה עובד.", "GhostCLI is stopped: no connection with a key, or GhostCLI refused the key (401). Check the key and address in Connections; tasks wait until it works.")}</p>}
       <p className="small"><a href="#/connections">{L("מפתח וכתובת של GhostCLI: לחיבורים", "GhostCLI key and address: Connections")}</a></p>
       {st?.answering !== undefined && <p className={`small ${st.answering ? "" : "tinbox-err"}`}>● {st.answering ? L("עונה", "Answering") : L("לא עונה (נבדק כל 15 דק׳)", "Not answering (checked every 15 min)")}</p>}
       {st?.until && <p className="small tinbox-err">⏸ {L(`כל המודלים חסומים עד ${hhmm(st.until)}`, `Every model is blocked until ${hhmm(st.until)}`)}</p>}
-      <label className="row wrap small">
-        <input type="checkbox" checked={heavy} disabled={!c.enabled} onChange={(e) => set({ takeHeavy: e.target.checked })} />
-        <span className="grow">{L("משימות קוד כבדות (M/L) בלי מידע רגיש עוברות מ-OpenCode Go ל-GhostCLI כשהוא עונה", "Heavy (M/L) code tasks without sensitive content move from OpenCode Go to GhostCLI while it answers")}</span>
-      </label>
+      <Switch checked={heavy} disabled={!c.enabled} onChange={(on) => set({ takeHeavy: on })} label={L("משימות קוד כבדות (M/L) בלי מידע רגיש עוברות מ-OpenCode Go ל-GhostCLI כשהוא עונה", "Heavy (M/L) code tasks without sensitive content move from OpenCode Go to GhostCLI while it answers")} />
       <label className="row wrap small">
         <span className="grow">{L(`סף יומי (היום ${st?.used ?? 0})`, `Daily limit (today ${st?.used ?? 0})`)}</span>
-        <select value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-GhostCLI", "GhostCLI daily limit")}>
+        <Select className="ksel-field" value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-GhostCLI", "GhostCLI daily limit")}>
           {[...new Set([10, 30, 80, 120, 200, 300, 500, 1000, c.dailyCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="row wrap small">
         <span className="grow">{L("משימות במקביל (אחת בכל פעם לשעה אחרי שגיאת עומס)", "Tasks at once (one at a time for an hour after a too-many-requests answer)")}</span>
-        <select value={c.parallel ?? 3} disabled={!c.enabled} onChange={(e) => set({ parallel: Number(e.target.value) })} aria-label={L("משימות GhostCLI במקביל", "GhostCLI tasks at once")}>
+        <Select className="ksel-field" value={c.parallel ?? 3} disabled={!c.enabled} onChange={(e) => set({ parallel: Number(e.target.value) })} aria-label={L("משימות GhostCLI במקביל", "GhostCLI tasks at once")}>
           {Array.from({ length: GHOSTCLI_MAX_PARALLEL }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        </Select>
       </label>
       {(c.parallel ?? 3) > 3 && <p className="small warn">{L("יותר מ-3 במקביל נדחו בעבר (\"יותר מדי בקשות\"), והן גם מעמיסות על המחשב.", "More than 3 at once was refused before (\"too many requests\"), and it also loads this PC.")}</p>}
       <label className="row wrap small">
         <span className="grow">{L("חשיבה", "Reasoning")}</span>
-        <select value={c.thinking ?? "low"} disabled={!c.enabled} onChange={(e) => set({ thinking: e.target.value })} aria-label={L("חשיבה למשימות GhostCLI", "Reasoning for GhostCLI tasks")}>
+        <Select className="ksel-field" value={c.thinking ?? "low"} disabled={!c.enabled} onChange={(e) => set({ thinking: e.target.value })} aria-label={L("חשיבה למשימות GhostCLI", "Reasoning for GhostCLI tasks")}>
           <option value="low">{L("נמוכה (ברירת מחדל)", "Low (default)")}</option>
           <option value="high">{L("גבוהה", "High")}</option>
           <option value="">{L("של המודל", "The model's own")}</option>
-        </select>
+        </Select>
       </label>
       <span className="small muted">{L("סדר המודלים (הקש כדי להעביר לראש הרשימה)", "Model order (tap to move to the front)")}</span>
       <ul className="small stack tinbox-ocmodels" dir="ltr">
@@ -230,16 +224,16 @@ function GeminiCodeSettings({ s, put }: { s: InboxState; put: (body: Record<stri
     <div className="stack tinbox-gcli">
       <div className="row">
         <h3 className="grow">✧ {L("Gemini קוד", "Gemini code")}</h3>
-        <label className="row small"><input type="checkbox" checked={c.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> {L("פעיל", "On")}</label>
+        <Switch checked={c.enabled} onChange={(on) => set({ enabled: on })} showState={false} label={L("פעיל", "On")} />
       </div>
       <p className="small muted">{L("מפתח ה-Gemini החינמי שלך מריץ גם משימות קוד קטנות ובינוניות (S/M) בלי מידע רגיש, כדי לחסוך ב-Claude. המפתח נשאר בחיבורים ולא נכתב לשום קובץ.", "Your free Gemini key also runs small and medium (S/M) code tasks without sensitive content, to save Claude. The key stays in Connections and is never written to a file.")}</p>
       {st && !st.ready && <p className="small tinbox-err">{L("אין חיבור Gemini עם מפתח: הוסף אותו בהגדרות › חיבורים.", "No Gemini connection with a key: add it in Settings › Connections.")}</p>}
       {st?.until && <p className="small tinbox-err">⏸ {L(`המכסה החינמית מלאה עד ${hhmm(st.until)}`, `The free limit is reached until ${hhmm(st.until)}`)}</p>}
       <label className="row wrap small">
         <span className="grow">{L(`סף יומי (היום ${st?.used ?? 0})`, `Daily limit (today ${st?.used ?? 0})`)}</span>
-        <select value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-Gemini קוד", "Gemini code daily limit")}>
+        <Select className="ksel-field" value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-Gemini קוד", "Gemini code daily limit")}>
           {[...new Set([10, 20, 30, 50, 100, c.dailyCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="row wrap small">
         <span className="grow">{L("מודל (Flash)", "Model (Flash)")}</span>
@@ -247,16 +241,13 @@ function GeminiCodeSettings({ s, put }: { s: InboxState; put: (body: Record<stri
       </label>
       <label className="row wrap small">
         <span className="grow">{L("חשיבה", "Reasoning")}</span>
-        <select value={c.thinking ?? "low"} disabled={!c.enabled} onChange={(e) => set({ thinking: e.target.value })} aria-label={L("חשיבה למשימות Gemini קוד", "Reasoning for Gemini code tasks")}>
+        <Select className="ksel-field" value={c.thinking ?? "low"} disabled={!c.enabled} onChange={(e) => set({ thinking: e.target.value })} aria-label={L("חשיבה למשימות Gemini קוד", "Reasoning for Gemini code tasks")}>
           <option value="low">{L("נמוכה (ברירת מחדל)", "Low (default)")}</option>
           <option value="high">{L("גבוהה", "High")}</option>
           <option value="">{L("של המודל", "The model's own")}</option>
-        </select>
+        </Select>
       </label>
-      <label className="row wrap small">
-        <input type="checkbox" checked={c.freeTrainingOk !== false} disabled={!c.enabled} onChange={(e) => set({ freeTrainingOk: e.target.checked })} />
-        <span className="grow">{L("לאפשר שליחה לשכבה החינמית (עלולה לאמן על הבקשות): רק משימות בסיכון נמוך שאינן אבטחה", "Allow the free tier (it may train on prompts): only low-risk, non-security tasks")}</span>
-      </label>
+      <Switch checked={c.freeTrainingOk !== false} disabled={!c.enabled} onChange={(on) => set({ freeTrainingOk: on })} label={L("לאפשר שליחה לשכבה החינמית (עלולה לאמן על הבקשות): רק משימות בסיכון נמוך שאינן אבטחה", "Allow the free tier (it may train on prompts): only low-risk, non-security tasks")} />
     </div>
   );
 }
@@ -277,14 +268,14 @@ function GeminiChatSettings({ s, put }: { s: InboxState; put: (body: Record<stri
     <div className="stack tinbox-gcli">
       <div className="row">
         <h3 className="grow">✧ {L("צ'אט Gemini (קוד)", "Gemini chat (code)")}</h3>
-        <label className="row small"><input type="checkbox" checked={c.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> {L("פעיל", "On")}</label>
+        <Switch checked={c.enabled} onChange={(on) => set({ enabled: on })} showState={false} label={L("פעיל", "On")} />
       </div>
       <p className="small muted">{L("צ'אט של Gemini עם מחבר KesherAI לוקח משימת קוד קטנה אחת בסיכון נמוך (עד 4 קבצים, בלי סודות, מידע פרטי, אבטחה, הצפנה או המחבר) ושולח תיקון אחד. KesherAI בודק אותו, מחיל אותו על ענף gem/* משלו, מריץ את הבדיקות ודוחף את הענף לבדיקה שלך. אף פעם לא ממזג.", "A Gemini chat with the KesherAI connector takes ONE small low-risk code task (up to 4 files, no secrets, private data, security, encryption or the connector) and sends one diff. KesherAI checks it, applies it on its own gem/* branch, runs the checks and pushes the branch for your review. It never merges.")}</p>
       <label className="row wrap small">
         <span className="grow">{L(`סף יומי (היום ${st?.used ?? 0})`, `Daily limit (today ${st?.used ?? 0})`)}</span>
-        <select value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי לצ'אט Gemini", "Gemini chat daily limit")}>
+        <Select className="ksel-field" value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי לצ'אט Gemini", "Gemini chat daily limit")}>
           {[...new Set([5, 10, 20, 40, 60, 100, 200, c.dailyCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        </Select>
       </label>
       {!!st?.offered && <p className="small muted">{L(`${st.offered} משימות שמורות לצ'אט עכשיו`, `${st.offered} task(s) held for a chat now`)}</p>}
     </div>
@@ -305,62 +296,53 @@ function ClaudeSettingsCard({ s, put }: { s: InboxState; put: (body: Record<stri
   const pick = (key: "fiveHourMax" | "weekMax", options: number[], he: string, en: string, suffix = "") => (
     <label className="row wrap small">
       <span className="grow">{L(he, en)}</span>
-      <select value={c[key]} disabled={!c.enabled} onChange={(e) => set({ [key]: Number(e.target.value) })} aria-label={L(he, en)}>
+      <Select className="ksel-field" value={c[key]} disabled={!c.enabled} onChange={(e) => set({ [key]: Number(e.target.value) })} aria-label={L(he, en)}>
         {[...new Set([...options, c[key]])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}{suffix}</option>)}
-      </select>
+      </Select>
     </label>
   );
   return (
     <div className="stack tinbox-claude">
       <div className="row">
         <h3 className="grow">✳ Claude Code</h3>
-        <label className="row small"><input type="checkbox" checked={c.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> {L("פעיל", "On")}</label>
+        <Switch checked={c.enabled} onChange={(on) => set({ enabled: on })} showState={false} label={L("פעיל", "On")} />
       </div>
       <p className="small muted">{L("משימות קוד רצות ב-Claude Code במחשב, עם המנוי שלך: אותן מגבלות Max כמו אפליקציית Claude. העבודה בענף claude/*, אף פעם לא ב-main, ומחכה לבדיקה.", "Code tasks run in Claude Code on this PC with your own subscription: the same Max limits as your Claude app. The work goes to a claude/* branch, never main, and waits for review.")}</p>
       {!st?.installed && <p className="small tinbox-err">{L("Claude Code לא מותקן או לא מחובר: הגדרות › חיבורים › Claude Code.", "Claude Code is not installed or not signed in: Settings › Connections › Claude Code.")} <a href="#/connections">{L("לחיבורים", "Connections")}</a></p>}
       {st && <ClaudeQuotaLine s={st} max={{ fiveHour: c.fiveHourMax, week: c.weekMax }} />}
       {st?.blocked && <p className="small tinbox-err" dir="auto">⏸ {st.blocked.why}{st.blocked.until ? L(` (עד ${claudeWhen(st.blocked.until)})`, ` (until ${claudeWhen(st.blocked.until)})`) : ""}</p>}
-      <label className="row wrap small">
-        <input type="checkbox" checked={c.askRun} disabled={!c.enabled} onChange={(e) => set({ askRun: e.target.checked })} />
-        <span className="grow">{L('כל משימה מחכה ללחיצה שלי על "הפעל" (מומלץ)', "Each task waits for my Run tap (recommended)")}</span>
-      </label>
-      <label className="row wrap small">
-        <input type="checkbox" checked={c.pullUnstarted !== false} disabled={!c.enabled} onChange={(e) => set({ pullUnstarted: e.target.checked })} />
-        <span className="grow">{L("Claude לוקח משימות שלא התחילו מהתורים האחרים", "Claude takes unstarted tasks from the other queues")}</span>
-      </label>
-      <label className="row wrap small">
-        <input type="checkbox" checked={c.cheapSmall !== false} disabled={!c.enabled} onChange={(e) => set({ cheapSmall: e.target.checked })} />
-        <span className="grow">{L("משימות קטנות (מסמכים, עיצוב, קובץ אחד) רצות על מודל Claude קטן ברמת מאמץ נמוכה", "Small tasks (docs, style, one file) run on the small Claude model at low effort")}</span>
-      </label>
+      <Switch checked={c.askRun} disabled={!c.enabled} onChange={(on) => set({ askRun: on })} label={L('כל משימה מחכה ללחיצה שלי על "הפעל" (מומלץ)', "Each task waits for my Run tap (recommended)")} />
+      <Switch checked={c.pullUnstarted !== false} disabled={!c.enabled} onChange={(on) => set({ pullUnstarted: on })} label={L("Claude לוקח משימות שלא התחילו מהתורים האחרים", "Claude takes unstarted tasks from the other queues")} />
+      <Switch checked={c.cheapSmall !== false} disabled={!c.enabled} onChange={(on) => set({ cheapSmall: on })} label={L("משימות קטנות (מסמכים, עיצוב, קובץ אחד) רצות על מודל Claude קטן ברמת מאמץ נמוכה", "Small tasks (docs, style, one file) run on the small Claude model at low effort")} />
       {pick("fiveHourMax", [50, 60, 70, 80, 90, 95, 100], "לא להתחיל משימה כשחלון 5 השעות מעל", "Start no task while the 5-hour window is above", "%")}
       {pick("weekMax", [50, 60, 70, 80, 85, 90, 95, 100], "לא להתחיל משימה כשהחלון השבועי מעל", "Start no task while the weekly window is above", "%")}
       <label className="row wrap small">
         <span className="grow">{L("עצירה אחרי כך וכך סבבים בריצה אחת", "Stop a run after this many turns")}</span>
-        <select value={c.maxTurns} disabled={!c.enabled} onChange={(e) => set({ maxTurns: Number(e.target.value) })} aria-label={L("מקסימום סבבים", "Max turns")}>
+        <Select className="ksel-field" value={c.maxTurns} disabled={!c.enabled} onChange={(e) => set({ maxTurns: Number(e.target.value) })} aria-label={L("מקסימום סבבים", "Max turns")}>
           {[...new Set([20, 40, 60, 80, 120, 200, c.maxTurns])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="row wrap small">
         <span className="grow">{L("עצירה אחרי כך וכך טוקנים בריצה אחת (כולל קריאות מטמון)", "Stop a run after this many tokens (cache reads included)")}</span>
-        <select value={c.maxTokens} disabled={!c.enabled} onChange={(e) => set({ maxTokens: Number(e.target.value) })} aria-label={L("מקסימום טוקנים", "Max tokens")}>
+        <Select className="ksel-field" value={c.maxTokens} disabled={!c.enabled} onChange={(e) => set({ maxTokens: Number(e.target.value) })} aria-label={L("מקסימום טוקנים", "Max tokens")}>
           {[...new Set([0, 5_000_000, 10_000_000, 25_000_000, 50_000_000, 100_000_000, c.maxTokens])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n ? `${n / 1_000_000}M` : L("ללא הגבלה", "No cap")}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="row wrap small">
         <span className="grow">{L("עצירה כשאותה בדיקה נכשלת באותה שגיאה כך וכך פעמים (0: כבוי)", "Stop when the same check fails the same way this many times (0: off)")}</span>
-        <select value={c.sameFailureStop} disabled={!c.enabled} onChange={(e) => set({ sameFailureStop: Number(e.target.value) })} aria-label={L("עצירה על כשל חוזר", "Stop on a repeated failure")}>
+        <Select className="ksel-field" value={c.sameFailureStop} disabled={!c.enabled} onChange={(e) => set({ sameFailureStop: Number(e.target.value) })} aria-label={L("עצירה על כשל חוזר", "Stop on a repeated failure")}>
           {[...new Set([0, 2, 3, 4, c.sameFailureStop])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
+        </Select>
       </label>
       <label className="row wrap small">
         <span className="grow">{L("מודל וחשיבה (ריק: ברירת המחדל של Claude Code)", "Model and reasoning (empty: Claude Code's default)")}</span>
         <input dir="ltr" defaultValue={c.model} placeholder="sonnet / opus" maxLength={80} disabled={!c.enabled} onBlur={(e) => e.target.value.trim() !== c.model && set({ model: e.target.value.trim() })} aria-label={L("מודל ל-Claude Code", "Claude Code model")} />
-        <select value={c.effort ?? ""} disabled={!c.enabled} onChange={(e) => set({ effort: e.target.value })} aria-label={L("חשיבה למשימות Claude Code", "Reasoning for Claude Code tasks")}>
+        <Select className="ksel-field" value={c.effort ?? ""} disabled={!c.enabled} onChange={(e) => set({ effort: e.target.value })} aria-label={L("חשיבה למשימות Claude Code", "Reasoning for Claude Code tasks")}>
           <option value="">{L("ברירת מחדל", "default")}</option>
           <option value="low">{L("נמוכה", "low")}</option>
           <option value="medium">{L("בינונית", "medium")}</option>
           <option value="high">{L("גבוהה (יקר)", "high (costly)")}</option>
-        </select>
+        </Select>
       </label>
     </div>
   );
@@ -392,15 +374,15 @@ function LeadAlertsCard({ s, put }: { s: InboxState; put: (body: Record<string, 
   const a = leadAlertSettings(s.settings.leadAlerts);
   const set = (v: Record<string, unknown>) => put({ leadAlerts: v });
   const pick = (key: "count" | "windowMin", value: number, options: number[], unit: (n: number) => string) => (
-    <select value={value} disabled={!a.on} aria-label={key === "count" ? L("כמות כשלונות", "Number of failures") : L("חלון בדקות", "Window in minutes")} onChange={(e) => set({ [key]: Number(e.target.value) })}>
+    <Select className="ksel-field" value={value} disabled={!a.on} aria-label={key === "count" ? L("כמות כשלונות", "Number of failures") : L("חלון בדקות", "Window in minutes")} onChange={(e) => set({ [key]: Number(e.target.value) })}>
       {[...new Set([...options, value])].sort((x, y) => x - y).map((n) => <option key={n} value={n}>{unit(n)}</option>)}
-    </select>
+    </Select>
   );
   return (
     <div className="stack tinbox-lead-alerts">
       <div className="row">
         <h3 className="grow">🔔 {L("התראות ל-Claude", "Alerts to Claude")}</h3>
-        <label className="row small"><input type="checkbox" role="switch" checked={a.on} onChange={(e) => set({ on: e.target.checked })} /> {L("פעיל", "On")}</label>
+        <Switch checked={a.on} onChange={(on) => set({ on })} showState={false} label={L("פעיל", "On")} />
       </div>
       <p className="small muted" dir="auto">{L("כשמשימות נכשלות שוב ושוב, נשלחת הודעה אחת מסכמת לערוץ המנהל: מזהי המשימות, הספק וסיבת הכישלון האחרון, עם הפרדה בין מגבלה של הספק, שומר הפרטיות שלנו ומודל שלא החזיר כלום. משימה שנכשלה אצל רוב הספקים נשלחת לבד, וגם בנייה או בדיקת אבטחה שנכשלו ב-GitHub (אם חשבון מחובר).", "When tasks keep failing, ONE summary goes to the lead channel: the task ids, the provider and the last failure reason, telling apart a provider's limit, our own privacy guard and a model that returned nothing. A task that failed on most providers is sent alone, and so is a failed release build or security check on GitHub (when an account is connected).")}</p>
       <div className="row small">
@@ -426,7 +408,7 @@ function LeadMorningCard({ s, put }: { s: InboxState; put: (body: Record<string,
     <div className="stack tinbox-lead-morning">
       <div className="row">
         <h3 className="grow">☀ {L("סבב בוקר של המנהל", "Morning pass")}</h3>
-        <label className="row small"><input type="checkbox" role="switch" checked={m.on} onChange={(e) => set({ on: e.target.checked })} /> {L("פעיל", "On")}</label>
+        <Switch checked={m.on} onChange={(on) => set({ on })} showState={false} label={L("פעיל", "On")} />
       </div>
       <p className="small muted" dir="auto">{L("פעם ביום המנהל עובר על הלוח ומציע: לסדר מחדש לפי סדר הקטגוריות, לפצל משימה גדולה, לסגור כפילות או משימה שמחכה שבועות. הכול הצעות בכרטיסי אישור בשיחת הניהול; שום דבר לא קורה בלי אישור שלך, והתשובות (אשר / דחה / אחר כך) נשמרות רק במחשב כדי שלא ישאל שוב אותו דבר.", "Once a day the lead looks at the board and proposes: re-order by the category order, split a big task, close a duplicate or a task that has waited for weeks. They are approval cards in the lead chat; nothing happens without your approval, and your answers (approve / reject / later) are kept only on this PC so the same thing is not asked twice.")}</p>
       <label className="row small">
@@ -471,17 +453,11 @@ function FailoverSettingsCard({ s, put }: { s: InboxState; put: (body: Record<st
     <div className="stack tinbox-failover">
       <div className="row">
         <h3 className="grow">↪ {L("כשנגמרת מכסה", "When a quota runs out")}</h3>
-        <label className="row small"><input type="checkbox" role="switch" checked={f.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> {L("פעיל", "On")}</label>
+        <Switch checked={f.enabled} onChange={(on) => set({ enabled: on })} showState={false} label={L("פעיל", "On")} />
       </div>
       <p className="small muted">{L("משימה שממתינה למבצע שנגמרה לו המכסה (נגמרה, הגיעה לסף, הגבלת קצב, צינון) עוברת למבצע הבא בסדר שיש לו מכסה עכשיו, ורצה שם לפי הכללים הרגילים. משימה שכבר רצה לא זזה. כשהמכסה חוזרת, משימות חדשות הולכות שוב למבצע הראשון.", "A task waiting on an executor that ran out of quota (used up, at its cap, rate-limited, cooling down) moves to the next executor in the order that has quota now, and runs there by the usual rules. A running task never moves. When the quota is back, new tasks go to the first executor again.")}</p>
-      <label className="row wrap small">
-        <input type="checkbox" role="switch" checked={f.moveManual} disabled={!f.enabled} onChange={(e) => set({ moveManual: e.target.checked })} />
-        <span className="grow">{L("להעביר גם משימות שבחרתי להן מבצע (כבוי: המחשב שואל)", "Move my tasks too (ones I gave an executor by hand; off: the PC asks)")}</span>
-      </label>
-      <label className="row wrap small">
-        <input type="checkbox" role="switch" checked={f.askFirst !== false} disabled={!f.enabled} onChange={(e) => set({ askFirst: e.target.checked })} />
-        <span className="grow">{L("לשאול אותי בצ'אט הראשי לפני העברת משימות מספק תקוע (כבוי: מעבירים אוטומטית)", "Ask me in the lead chat before moving tasks off a stuck provider (off: move automatically)")}</span>
-      </label>
+      <Switch checked={f.moveManual} disabled={!f.enabled} onChange={(on) => set({ moveManual: on })} label={L("להעביר גם משימות שבחרתי להן מבצע (כבוי: המחשב שואל)", "Move my tasks too (ones I gave an executor by hand; off: the PC asks)")} />
+      <Switch checked={f.askFirst !== false} disabled={!f.enabled} onChange={(on) => set({ askFirst: on })} label={L("לשאול אותי בצ'אט הראשי לפני העברת משימות מספק תקוע (כבוי: מעבירים אוטומטית)", "Ask me in the lead chat before moving tasks off a stuck provider (off: move automatically)")} />
       {order("code")}
       {order("research")}
       {/* A limit hit in the middle of work (limit-fallback.ts): who waits for a reset, and until when. */}
@@ -504,21 +480,15 @@ function FailoverSettingsCard({ s, put }: { s: InboxState; put: (body: Record<st
       <p className="small muted">{L("אחרי הזמן הזה משימה של Antigravity עוברת לצעד הראשון בשרשרת שיכול לקחת אותה (בלי התראה); אם אף סוכן לא יכול, היא נשלחת פעם אחת ל-Claude בערוץ המנהל. משימות עם מידע פרטי או אבטחה הולכות רק ל-Claude; Antigravity לא מתחיל בלי הלחיצה שלך.", "After this time an Antigravity task moves to the first step in the chain that can take it (no notification); if no agent can, it is sent once to Claude in the lead channel. Private and security tasks go only to Claude; Antigravity never starts without your tap.")}</p>
       <label className="row wrap small tinbox-handoff-set">
         <span className="grow">{L("חשיבה של המודל המקומי בעבודה עצמית", "Local model reasoning in self-work runs")}</span>
-        <select value={s.settings.localThinking ?? "low"} onChange={(e) => put({ localThinking: e.target.value })} aria-label={L("חשיבה של המודל המקומי בעבודה עצמית", "Local model reasoning in self-work runs")}>
+        <Select className="ksel-field" value={s.settings.localThinking ?? "low"} onChange={(e) => put({ localThinking: e.target.value })} aria-label={L("חשיבה של המודל המקומי בעבודה עצמית", "Local model reasoning in self-work runs")}>
           <option value="low">{L("נמוכה (ברירת מחדל)", "Low (default)")}</option>
           <option value="high">{L("גבוהה", "High")}</option>
           <option value="">{L("של המודל", "The model's own")}</option>
-        </select>
+        </Select>
       </label>
-      <label className="row wrap small tinbox-handoff-set">
-        <input type="checkbox" role="switch" checked={s.settings.handoff !== false} onChange={(e) => put({ handoff: e.target.checked })} />
-        <span className="grow">{L("להעביר עבודה חלקית לסוכן הבא", "Hand partial work to the next agent")}</span>
-      </label>
+      <Switch checked={s.settings.handoff !== false} onChange={(on) => put({ handoff: on })} label={L("להעביר עבודה חלקית לסוכן הבא", "Hand partial work to the next agent")} />
       <p className="small muted">{L("ריצה שנעצרה באמצע (או נכשלה אחרי שינויים או דוח מועיל) עוברת לסוכן הבא בסדר עם פתק: מה נעשה, מה נשאר, מה השתבש, ומאיזה ענף להמשיך. שארית קטנה למודל המקומי או ל-OpenCode Go החינמי, גדולה ל-Antigravity או GhostCLI; לא לאותו סוכן אחרי שתי עצירות ברצף.", "A run that stopped part way (or failed after changes or a useful report) goes to the next agent in the order with a note: what was done, what is left, what went wrong and the branch to continue from. A small leftover goes to the local model or free OpenCode Go, a bigger one to Antigravity or GhostCLI; never the same agent after two stops in a row.")}</p>
-      <label className="row wrap small tinbox-handoff-set">
-        <input type="checkbox" role="switch" checked={s.settings.autoDesign !== false} onChange={(e) => put({ autoDesign: e.target.checked })} />
-        <span className="grow">{L("שינוי במסך פותח משימת עיצוב", "A screen change opens a design task")}</span>
-      </label>
+      <Switch checked={s.settings.autoDesign !== false} onChange={(on) => put({ autoDesign: on })} label={L("שינוי במסך פותח משימת עיצוב", "A screen change opens a design task")} />
       <p className="small muted">{L("כשמשימה או קומיט משנים מסך (דפים, רכיבים או CSS), נפתחת משימת עיצוב אחת לכל מסך ביום, לסוכן עיצוב שאינו Claude (Antigravity או סוכן עיצוב של Gemini). שינויים מאחורי הקלעים (בדיקות, לוגיקה, שרת) לא פותחים משימה.", "When a task or a commit changes a screen (pages, components or CSS), one design task a day per screen opens for a design agent that is not Claude (Antigravity or a Gemini design agent). Behind-the-scenes changes (tests, logic, server) open none.")}</p>
     </div>
   );
@@ -546,18 +516,18 @@ export function TaskInboxSection() {
   const c = s.settings;
   const put = (body: Record<string, unknown>) => void api<InboxState>("/api/task-inbox/settings", { method: "PUT", body }).then(setS, (e) => toast((e as Error).message));
   const num = (key: string, value: number, options: number[], suffix: string) => (
-    <select value={value} onChange={(e) => put({ [key]: Number(e.target.value) })}>
+    <Select className="ksel-field" value={value} onChange={(e) => put({ [key]: Number(e.target.value) })}>
       {[...new Set([...options, value])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n} {suffix}</option>)}
-    </select>
+    </Select>
   );
   const check = (key: "notWhileGame" | "notWhileEditor", he: string, en: string) => (
-    <label className="row small"><input type="checkbox" checked={c[key]} onChange={(e) => put({ [key]: e.target.checked })} /> {L(he, en)}</label>
+    <Switch checked={c[key]} onChange={(on) => put({ [key]: on })} label={L(he, en)} />
   );
   return (
-    <section className="card stack tinbox tinbox-settings" id="task-inbox">
+    <Card as="section" variant="card" className="stack tinbox tinbox-settings" id="task-inbox">
       <div className="row">
         <h2 className="grow">📥 {L("תיבת משימות", "Task inbox")}</h2>
-        <label className="row small"><input type="checkbox" checked={c.enabled} onChange={(e) => put({ enabled: e.target.checked })} /> {L("פעילה", "On")}</label>
+        <Switch checked={c.enabled} onChange={(on) => put({ enabled: on })} showState={false} label={L("פעילה", "On")} />
       </div>
       <p className="muted">{L(`Claude כותב משימות לענף ${c.branch}. KesherAI מושך אותן, מריץ, בודק, ומחזיר ענף לבדיקה של Claude.`, `Claude writes tasks to the ${c.branch} branch. KesherAI fetches them, runs them, checks the work, and returns a branch for Claude to review.`)}</p>
 
@@ -578,22 +548,8 @@ export function TaskInboxSection() {
       <label className="row wrap small"><span className="grow">{L("תקציב בקשות למשימה", "Request budget per task")}</span>{num("maxRequests", c.maxRequests ?? 80, [20, 40, 80, 120, 200, 400], "")}</label>
       <label className="row wrap small"><span className="grow">{L("לעצור משימה תקועה אחרי (0 = כבוי)", "Stop a hung task after (0 = off)")}</span>{num("hangMinutes", c.hangMinutes ?? 45, [0, 15, 30, 45, 60, 120, 240], L("דק׳", "min"))}</label>
       <p className="small muted">{L(`משימה ממשיכה כל עוד יש התקדמות (קובץ ששונה או צעד חדש). תקרת בטיחות: ${Math.max(c.maxMinutes, 120)} דק׳. עצירה בלי התקדמות שומרת את העבודה כענף חלקי, והניסיון הבא ממשיך ממנו.`, `A task keeps going while it makes progress (a changed file or a new step). Safety limit: ${Math.max(c.maxMinutes, 120)} min. A stop keeps the work as a partial branch, and the next attempt continues from it.`)}</p>
-      <label className="row small">
-        <input type="checkbox" checked={c.loop !== false} onChange={(e) => put({ loop: e.target.checked })} />
-        <span>
-          <b>{L("להשאיר את לולאת העבודה פועלת", "Keep the work loop running")}</b>
-          <br />
-          <span className="muted">{L("כל 5 דק׳: משימות ממחקרים ומ-docs/research/BACKLOG.md ממלאות את התורים (עד 3 בכל תור), שאלה \"להריץ את מה לחקור הבא?\" כשהרשימה ריקה (פעם ביום), עצירה עד שהמכסה מתאפסת, וסיכום לטלפון ב-21:00. משימות Antigravity ממתינות ללחיצת Run/Start שלך (הטלפון והמחשב שואלים); מחקר במפתח Gemini החינמי ומשימות OpenCode Go ומקומיות רצים מעצמם.", "Every 5 min: tasks from research reports and docs/research/BACKLOG.md fill the lines (up to 3 each), \"Run what to research next?\" when the list is empty (once a day), a pause until the quota resets, and a summary on the phone at 21:00. Antigravity tasks wait for your Run/Start tap (the phone and the PC ask); Gemini-key research and OpenCode Go/local tasks run by themselves.")}</span>
-        </span>
-      </label>
-      <label className="row small">
-        <input type="checkbox" checked={c.feeder === true && c.loop !== false} disabled={c.loop === false} onChange={(e) => put({ feeder: e.target.checked })} />
-        <span>
-          <b>{L("להזין את הסוכנים מרשימת העבודה", "Feed the agents from the work list")}</b>
-          <br />
-          <span className="muted">{L("כל 5 דק׳, כשל-Codex, ל-GhostCLI או ל-Claude Code יש מקום, נוספת להם משימה מ-docs/READY_TASKS.md או מ-docs/WORK_LIST.md, והם מתחילים אותה לבד (עד 200 ביום). בלי Antigravity ובלי מודלים מקומיים; נושאי אבטחה ומידע פרטי רק ל-Claude Code. פועל רק כשלולאת העבודה פועלת.", "Every 5 min, when Codex, GhostCLI or Claude Code has room, it gets a task from docs/READY_TASKS.md or docs/WORK_LIST.md and starts it by itself (up to 200 a day). No Antigravity and no local models; security and private data go only to Claude Code. Works only while the work loop is on.")}</span>
-        </span>
-      </label>
+      <Switch checked={c.loop !== false} onChange={(on) => put({ loop: on })} label={L("להשאיר את לולאת העבודה פועלת", "Keep the work loop running")} hint={L("כל 5 דק׳: משימות ממחקרים ומ-docs/research/BACKLOG.md ממלאות את התורים (עד 3 בכל תור), שאלה \"להריץ את מה לחקור הבא?\" כשהרשימה ריקה (פעם ביום), עצירה עד שהמכסה מתאפסת, וסיכום לטלפון ב-21:00. משימות Antigravity ממתינות ללחיצת Run/Start שלך (הטלפון והמחשב שואלים); מחקר במפתח Gemini החינמי ומשימות OpenCode Go ומקומיות רצים מעצמם.", "Every 5 min: tasks from research reports and docs/research/BACKLOG.md fill the lines (up to 3 each), \"Run what to research next?\" when the list is empty (once a day), a pause until the quota resets, and a summary on the phone at 21:00. Antigravity tasks wait for your Run/Start tap (the phone and the PC ask); Gemini-key research and OpenCode Go/local tasks run by themselves.")} />
+      <Switch checked={c.feeder === true && c.loop !== false} disabled={c.loop === false} onChange={(on) => put({ feeder: on })} label={L("להזין את הסוכנים מרשימת העבודה", "Feed the agents from the work list")} hint={L("כל 5 דק׳, כשל-Codex, ל-GhostCLI או ל-Claude Code יש מקום, נוספת להם משימה מ-docs/READY_TASKS.md או מ-docs/WORK_LIST.md, והם מתחילים אותה לבד (עד 200 ביום). בלי Antigravity ובלי מודלים מקומיים; נושאי אבטחה ומידע פרטי רק ל-Claude Code. פועל רק כשלולאת העבודה פועלת.", "Every 5 min, when Codex, GhostCLI or Claude Code has room, it gets a task from docs/READY_TASKS.md or docs/WORK_LIST.md and starts it by itself (up to 200 a day). No Antigravity and no local models; security and private data go only to Claude Code. Works only while the work loop is on.")} />
       <p className="small">
         <b>{L("ניקוי אוטומטי של worktrees וענפים (פועל תמיד)", "Worktrees and branches are cleaned up automatically (always on)")}</b>
         <span className="muted"> {L("כשהמחשב פנוי (בלי משימה רצה ובלי משחק): מסיר עותקי עבודה שכבר מוזגו ל-main, ריצות ריקות וכפילויות זהות. עבודה שכבר נמצאת בענף העבודה הנוכחי נחשבת ממוזגת. כשמשימה נגמרת, או כשהמקום אוזל, נמחקות רק תיקיות שנבנות מחדש (node_modules, תוצרי בנייה). אף פעם לא קוד, עבודה שלא נשמרה או תיקייה של משימה שרצה.", "While the PC is idle (no task running, no game): removes work folders already merged into main or the current work branch, empty runs and exact duplicates. When a task ends, or space runs low, only rebuildable folders (node_modules, build output) go. Never source, unsaved work or a running task's folder.")}</span>
@@ -601,31 +557,9 @@ export function TaskInboxSection() {
       </p>
       {s.cleanupPaused ? <CleanupPausedNote /> : null}
       <WorktreeCleanupButtons />
-      <label className="row small">
-        <input type="checkbox" checked={c.batchApi === true} onChange={(e) => put({ batchApi: e.target.checked })} />
-        <span>
-          <b>{L("מחקר לילי דרך Batch API (חצי מחיר)", "Night research through the Batch API (half price)")}</b>
-          <br />
-          <span className="muted">{L("משימות מחקר בלי תוכן רגיש נשלחות יחד ל-Batch של Anthropic או Gemini, והתשובות נאספות בתוך יום. עולה כסף ב-API וצריך מפתח בתשלום בחיבור. כבוי כברירת מחדל.", "Research tasks without sensitive content go together to the Anthropic or Gemini batch, answers are collected within a day. Spends API money and needs a paid key in that connection. Off by default.")}</span>
-          {s.batch ? <span className="muted"> {L(`פתוחים: ${s.batch.open} (${s.batch.tasks} משימות) · נחסך כ-$${s.batch.batchSavedUsd.toFixed(2)}`, `Open: ${s.batch.open} (${s.batch.tasks} tasks) · saved about $${s.batch.batchSavedUsd.toFixed(2)}`)}</span> : null}
-        </span>
-      </label>
-      <label className="row small">
-        <input type="checkbox" checked={c.leadAutoResume === true} onChange={(e) => put({ leadAutoResume: e.target.checked })} />
-        <span>
-          <b>{L("להחזיר את שיחת הניהול אחרי הפעלה מחדש", "Bring the lead session back after a restart")}</b>
-          <br />
-          <span className="muted">{L("אם שיחת הניהול עבדה לפני ש-KesherAI הופעל מחדש ולא חזרה תוך 10 דקות, KesherAI מפעיל אותה שוב כריצת Claude Code ברקע, עד שעתיים, על המנוי שלך.", "If the lead session was working before KesherAI restarted and is not back within 10 minutes, KesherAI starts it again as a background Claude Code run, up to two hours, on your plan.")}</span>
-        </span>
-      </label>
-      <label className="row small">
-        <input type="checkbox" checked={c.nightSelfCheck !== false} onChange={(e) => put({ nightSelfCheck: e.target.checked })} />
-        <span>
-          <b>{L("בדיקה עצמית בלילה", "Night self-check")}</b>
-          <br />
-          <span className="muted">{L("בין 23:00 ל-08:00, כל 20 דקות, בלי מודל: מפעיל משימה ממתינה ב-Claude Code פנוי, מעביר משימות תקועות, מריץ שוב משימה שנכשלה על אישור בדיקה ומחזיר משימות שנעלמו. סיכום קצר זמין ל-Claude ב-kesher_night_report.", "Between 23:00 and 08:00, every 20 minutes, no model: starts a waiting task on an idle Claude Code, moves stuck tasks, re-runs a task that failed on a test approval and restores tasks that vanished. A short summary is available to Claude in kesher_night_report.")}</span>
-        </span>
-      </label>
+      <Switch checked={c.batchApi === true} onChange={(on) => put({ batchApi: on })} label={L("מחקר לילי דרך Batch API (חצי מחיר)", "Night research through the Batch API (half price)")} hint={<>{L("משימות מחקר בלי תוכן רגיש נשלחות יחד ל-Batch של Anthropic או Gemini, והתשובות נאספות בתוך יום. עולה כסף ב-API וצריך מפתח בתשלום בחיבור. כבוי כברירת מחדל.", "Research tasks without sensitive content go together to the Anthropic or Gemini batch, answers are collected within a day. Spends API money and needs a paid key in that connection. Off by default.")}{s.batch ? <span className="muted"> {L(`פתוחים: ${s.batch.open} (${s.batch.tasks} משימות) · נחסך כ-$${s.batch.batchSavedUsd.toFixed(2)}`, `Open: ${s.batch.open} (${s.batch.tasks} tasks) · saved about $${s.batch.batchSavedUsd.toFixed(2)}`)}</span> : null}</>} />
+      <Switch checked={c.leadAutoResume === true} onChange={(on) => put({ leadAutoResume: on })} label={L("להחזיר את שיחת הניהול אחרי הפעלה מחדש", "Bring the lead session back after a restart")} hint={L("אם שיחת הניהול עבדה לפני ש-KesherAI הופעל מחדש ולא חזרה תוך 10 דקות, KesherAI מפעיל אותה שוב כריצת Claude Code ברקע, עד שעתיים, על המנוי שלך.", "If the lead session was working before KesherAI restarted and is not back within 10 minutes, KesherAI starts it again as a background Claude Code run, up to two hours, on your plan.")} />
+      <Switch checked={c.nightSelfCheck !== false} onChange={(on) => put({ nightSelfCheck: on })} label={L("בדיקה עצמית בלילה", "Night self-check")} hint={L("בין 23:00 ל-08:00, כל 20 דקות, בלי מודל: מפעיל משימה ממתינה ב-Claude Code פנוי, מעביר משימות תקועות, מריץ שוב משימה שנכשלה על אישור בדיקה ומחזיר משימות שנעלמו. סיכום קצר זמין ל-Claude ב-kesher_night_report.", "Between 23:00 and 08:00, every 20 minutes, no model: starts a waiting task on an idle Claude Code, moves stuck tasks, re-runs a task that failed on a test approval and restores tasks that vanished. A short summary is available to Claude in kesher_night_report.")} />
       <p className="small muted">{L('"כבה" עוצר גם את המשיכה מ-GitHub, מיד.', '"Off" also stops fetching from GitHub, at once.')}</p>
 
       <h3>✦ Antigravity</h3>
@@ -674,21 +608,18 @@ export function TaskInboxSection() {
       <ListBox label={L("אסור", "Forbidden")} value={c.forbiddenPaths} onSave={(v) => put({ forbiddenPaths: v })} />
       <ListBox label={L("פקודות שהסוכן מריץ בלי לשאול (והיחידות ש-KesherAI מריץ כבדיקה)", "Commands the agent runs without asking (and the only ones KesherAI runs as a check)")} value={c.commands} onSave={(v) => put({ commands: v })} />
       <BaseCheckRow value={c.baseCheck} detected={s.detectedCheck ?? ""} save={(v) => put({ baseCheck: v })} />
-      <label className="row small"><input type="checkbox" checked disabled /> {L("סריקת סודות ופרטיות לפני כל קומיט (תמיד)", "Secrets and privacy scan before every commit (always)")}</label>
+      <Switch checked={true} disabled onChange={() => undefined} label={L("סריקת סודות ופרטיות לפני כל קומיט (תמיד)", "Secrets and privacy scan before every commit (always)")} />
 
       <AgentOverlayToggle />
       <h3>{L("לא כשהמחשב עסוק", "Not while the PC is busy")}</h3>
       {check("notWhileGame", `לא בזמן משחק${s.busy.games ? ` (מזהה ${s.busy.games} משחקים מותקנים)` : ""}`, `Not while a game runs${s.busy.games ? ` (${s.busy.games} installed games found)` : ""}`)}
       {check("notWhileEditor", "לא כש-Unreal, Unity, Godot או Blender פתוחים", "Not while Unreal, Unity, Godot or Blender is open")}
-      <label className="row small">
-        <input type="checkbox" checked={c.gpuBusyPercent > 0} onChange={(e) => put({ gpuBusyPercent: e.target.checked ? 40 : 0 })} />
-        {L("לא כשכרטיס המסך מעל", "Not while the graphics card is above")} {c.gpuBusyPercent > 0 ? num("gpuBusyPercent", c.gpuBusyPercent, [20, 30, 40, 50, 60, 80], "%") : "40%"} {L("במשך 2 דק׳", "for 2 min")}
-      </label>
+      <Switch checked={c.gpuBusyPercent > 0} onChange={(on) => put({ gpuBusyPercent: on ? 40 : 0 })} label={<>{L("לא כשכרטיס המסך מעל", "Not while the graphics card is above")}{" "}{c.gpuBusyPercent > 0 ? num("gpuBusyPercent", c.gpuBusyPercent, [20, 30, 40, 50, 60, 80], "%") : "40%"}{" "}{L("במשך 2 דק׳", "for 2 min")}</>} />
       <h3>{L("שעות עבודה אוטונומית", "Autonomous work hours")}</h3>
       <p className="small muted">{L("השעות הן למודלים שרצים על המחשב הזה (כרטיס מסך או מעבד): לבדם הם מתחילים רק בחלון הזה, לפי שעון המחשב. מבצעים בענן (Claude Code, Codex, GhostCLI, Gemini), מזין המשימות ולולאת המחקר מתחילים בכל שעה. פתיחת PR, מיזוג ושחרור עצמי עדיין רק בחלון. משימה שאתה מריץ ידנית תמיד מותרת.", "The hours are for models that run on this computer (GPU or CPU): by themselves they start only in this window, by the PC's clock. Cloud executors (Claude Code, Codex, GhostCLI, Gemini), the work feeder and the research loop start at any hour. Opening PRs, merging and self-release still happen only in the window. A task you run by hand is always allowed.")}</p>
       <WeeklyScheduleEditor value={c.autonomousHours} masterLabel={L("רק בשעות האלה", "Only in these hours")} onChange={(next) => put({ autonomousHours: next })} />
       <StuckStopRow value={c.stuckStop} save={put} />
       <p className={`small ${s.busy.free ? "" : "tinbox-err"}`}>● {s.busy.free ? L("עכשיו: פנוי.", "Now: free.") : L("עכשיו: עסוק.", "Now: busy.")} {s.busy.reasons.join(", ")}{s.busy.gpu !== undefined ? ` GPU ${s.busy.gpu}%` : ""}</p>
-    </section>
+    </Card>
   );
 }
