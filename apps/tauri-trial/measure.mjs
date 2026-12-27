@@ -19,6 +19,9 @@ import { setTimeout as sleep } from "node:timers/promises";
 const root = resolve(import.meta.dirname, "../..");
 const RUNS = Number(process.argv[2] ?? 5);
 const REST_AT = [30, 60];
+// The longest one try at a local port takes: Windows needs seconds to say nothing listens there, which would round every
+// time up to that step.
+const TRY_MS = 250;
 const work = await mkdtemp(join(tmpdir(), "kesher-r5-"));
 
 const APPS = [
@@ -110,15 +113,18 @@ function tree(all, rootPid, since) {
   return all.filter((p) => ids.has(p.pid));
 }
 
-function group(p, rootPid) {
+const isServer = (p) => p.name.toLowerCase() === "node.exe" || p.cmd.includes("node.mojom.NodeService");
+
+function group(p, rootPid, all) {
   if (p.pid === rootPid) return "shell";
-  if (p.name.toLowerCase() === "node.exe" || p.cmd.includes("node.mojom.NodeService")) return "server";
+  // The server and whatever it starts (its helpers are the app's own program again in Electron).
+  for (let q = p, i = 0; q && q.pid !== rootPid && i < 8; q = all.find((x) => x.pid === q.ppid), i++) if (isServer(q)) return "server";
   if (p.name.toLowerCase() === "msedgewebview2.exe" || (p.name === "KesherAI.exe" && p.cmd.includes("--type="))) return "web engine";
   return "other";
 }
 
 /** Short label of a process for the list (no full command lines in the log). */
-const label = (p) => [p.name, /--type=([\w-]+)/.exec(p.cmd)?.[1], /--utility-sub-type=([\w.]+)/.exec(p.cmd)?.[1]].filter(Boolean).join(" ");
+const label = (p) => [p.name, /--type=([\w-]+)/.exec(p.cmd)?.[1], /--utility-sub-type=([\w.]+)/.exec(p.cmd)?.[1], /([\w-]+\.[cm]?js)\b/.exec(p.cmd)?.[1]].filter(Boolean).join(" ");
 
 const MB = (b) => b / 1024 / 1024;
 
@@ -127,7 +133,7 @@ function measure(rootPid, since) {
   const mine = tree(all, rootPid, since);
   const sum = (list, k) => MB(list.reduce((n, p) => n + p[k], 0));
   const out = { privateWs: sum(mine, "privateWs"), ws: sum(mine, "ws"), privateBytes: sum(mine, "privateBytes"), processes: mine.length };
-  for (const g of ["shell", "web engine", "server", "other"]) out[g] = sum(mine.filter((p) => group(p, rootPid) === g), "privateWs");
+  for (const g of ["shell", "web engine", "server", "other"]) out[g] = sum(mine.filter((p) => group(p, rootPid, mine) === g), "privateWs");
   const inTree = new Set(mine.map((p) => p.pid));
   out.strayWebViews = all.filter((p) => p.name.toLowerCase() === "msedgewebview2.exe" && !inTree.has(p.pid) && p.born >= since).length;
   out.list = mine.map((p) => `${label(p)}: ${MB(p.privateWs).toFixed(0)} MB`);
@@ -156,7 +162,7 @@ async function uiReady(app, deadline) {
   try {
     while (Date.now() < deadline) {
       if (!ws) {
-        const targets = await fetch(`http://127.0.0.1:${app.cdp}/json/list`, { signal: AbortSignal.timeout(1000) }).then((r) => r.json(), () => []);
+        const targets = await fetch(`http://127.0.0.1:${app.cdp}/json/list`, { signal: AbortSignal.timeout(TRY_MS) }).then((r) => r.json(), () => []);
         const page = targets.find((t) => t.type === "page" && t.url.startsWith(base));
         if (page) {
           const socket = new WebSocket(page.webSocketDebuggerUrl);
@@ -227,9 +233,9 @@ async function run(app, data, warmUp = false) {
     let healthyAt;
     const health = (async () => {
       while (!healthyAt && Date.now() < started + 90_000) {
-        const ok = await fetch(`http://127.0.0.1:${app.port}/api/health`, { signal: AbortSignal.timeout(1000) }).then((r) => r.ok, () => false);
+        const ok = await fetch(`http://127.0.0.1:${app.port}/api/health`, { signal: AbortSignal.timeout(TRY_MS) }).then((r) => r.ok, () => false);
         if (ok) healthyAt = Date.now();
-        else await sleep(100);
+        else await sleep(50);
       }
     })();
     const usableUi = await uiReady(app, started + 120_000);

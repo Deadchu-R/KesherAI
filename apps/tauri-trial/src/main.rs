@@ -8,7 +8,7 @@
 #![windows_subsystem = "windows"]
 
 use std::io::{Read, Write};
-use std::net::TcpStream;
+use std::net::{SocketAddr, TcpStream};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
@@ -48,7 +48,9 @@ fn start_server(root: &PathBuf, port: u16, data: &str) -> std::io::Result<Child>
 
 /// One `GET /api/health`; true when the server answers 200.
 fn healthy(port: u16) -> bool {
-    let Ok(mut s) = TcpStream::connect(("127.0.0.1", port)) else {
+    // With a short limit: Windows takes about 2 s to report that nothing listens on a local port yet.
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let Ok(mut s) = TcpStream::connect_timeout(&addr, Duration::from_millis(100)) else {
         return false;
     };
     let _ = s.set_read_timeout(Some(Duration::from_secs(3)));
