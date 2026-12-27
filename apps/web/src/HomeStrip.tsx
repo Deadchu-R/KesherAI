@@ -8,6 +8,7 @@ import { L } from "./pages/InboxBell";
 import { HomeToday, type useToday } from "./HomeToday";
 import type { Live } from "./HomeRunning";
 import { Card } from "./ui/Look";
+import { Button } from "./ui/Button";
 
 const gib = (b: number) => (b / 1024 ** 3).toFixed(1);
 const hour = (at: number) => new Date(at).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" });
@@ -46,7 +47,7 @@ export function HomeStrip({ live, schedule, pc, today }: { live: Live; schedule:
   if (!card && !(today && schedule)) return null;
   return (
     <div className="hm-strip">
-      <button type="button" className="hm-line" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Button className="hm-line" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="hm-muted">{card ? L("מחשב", "PC") : L("היום", "Today")}</span>
         <span className="hm-one">
           {card && <>{L("כרטיס מסך", "GPU")} <b dir="ltr">{Math.round(card.util)}%</b> · <span className="hm-wide-only">{L("זיכרון וידאו", "video memory")}</span><span className="hm-narrow-only">VRAM</span> <b dir="ltr">{gib(card.memUsed)}/{Math.round(card.memTotal / 1024 ** 3)} GB</b></>}
@@ -54,7 +55,7 @@ export function HomeStrip({ live, schedule, pc, today }: { live: Live; schedule:
           {nextAt !== undefined && <span className="hm-wide-only"> · {L("הבא", "next")}: <bdi dir="ltr">{hour(nextAt)}</bdi></span>}
         </span>
         <span className="hm-muted hm-note">{open ? L("לסגור", "Close") : L("פרטים", "Details")}</span>
-      </button>
+      </Button>
       {open && pc && live.pc && <ComputerCard live={live} />}
       {open && today && <HomeToday schedule={schedule} />}
     </div>

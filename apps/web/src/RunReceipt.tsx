@@ -9,6 +9,7 @@ import { toast } from "./library";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
 import { Dialog } from "./ui/Dialog";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -77,11 +78,11 @@ export function RunReceipt({ convId, ev, busy, undoneFiles }: { convId: string; 
   return (
     <Card variant="card" className={`receipt ${undone ? " undone" : ""}`}>
       <div className="row receipt-head">
-        <button type="button" className="link-btn grow receipt-sum" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Button variant="link" className="grow receipt-sum" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? "▾" : "▸"} {L(`${ev.files.length} קבצים השתנו`, `${ev.files.length} ${ev.files.length === 1 ? "file" : "files"} changed`)}
           <span className="receipt-plus" dir="ltr">+{added}</span>
           <span className="receipt-minus" dir="ltr">−{removed}</span>
-        </button>
+        </Button>
         {pages.length === 1 && <Button variant="primary" className="small" onClick={() => void openLive(pages[0]!.path)}>{L("פתח חי ▸", "Open live ▸")}</Button>}
         {!undone && <Button className="small" onClick={openReview} title={L("כל השינויים של הריצה במקום אחד", "Every change of this run in one place")}>{L("סקירה", "Review")}</Button>}
         {undone ? (
@@ -102,7 +103,7 @@ export function RunReceipt({ convId, ev, busy, undoneFiles }: { convId: string; 
               <span className="receipt-plus small" dir="ltr">+{f.added}</span>
               <span className="receipt-minus small" dir="ltr">−{f.removed}</span>
               {pages.includes(f) && pages.length > 1 && <Button className="ghost small" onClick={() => void openLive(f.path)}>{L("פתח חי", "Open live")}</Button>}
-              {undoneFiles?.has(f.path) ? <span className="muted small">{L("הוחזר", "Put back")}</span> : !undone && ev.files.length > 1 && <button type="button" className="ghost small" disabled={busy || working} title={L("להחזיר רק את הקובץ הזה", "Put back only this file")} onClick={() => void undo(f.path)}>↶</button>}
+              {undoneFiles?.has(f.path) ? <span className="muted small">{L("הוחזר", "Put back")}</span> : !undone && ev.files.length > 1 && <IconButton aria-label={L("להחזיר רק את הקובץ הזה", "Put back only this file")} className="small" disabled={busy || working} title={L("להחזיר רק את הקובץ הזה", "Put back only this file")} onClick={() => void undo(f.path)}>↶</IconButton>}
             </li>
           ))}
         </ul>
@@ -111,7 +112,7 @@ export function RunReceipt({ convId, ev, busy, undoneFiles }: { convId: string; 
         <Dialog open bare title={L("סקירת השינויים", "Review the changes")} onClose={() => setReview(null)} backdropClassName="dialog-backdrop" className="dialog card run-review" boxProps={{ onClick: (e) => e.stopPropagation() }}>
           <header className="row">
             <strong className="grow">{L(`סקירה: ${review.length} קבצים`, `Review: ${review.length} files`)} <span className="receipt-plus small" dir="ltr">+{added}</span> <span className="receipt-minus small" dir="ltr">−{removed}</span></strong>
-            <button type="button" className="ghost" onClick={() => setReview(null)} aria-label={L("סגירה", "Close")}>✕</button>
+            <IconButton onClick={() => setReview(null)} aria-label={L("סגירה", "Close")}>✕</IconButton>
           </header>
           <div className="run-review-body">
             {review.map((f) => (

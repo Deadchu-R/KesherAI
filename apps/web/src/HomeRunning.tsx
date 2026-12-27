@@ -102,12 +102,12 @@ export function RunningLine({ items }: { items: RunningItem[] }) {
   if (!first) return null;
   return (
     <div className="hm-run">
-      <button type="button" className="hm-line" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Button className="hm-line" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="hm-dot" aria-hidden="true" />
         <span className="hm-one">{L("רץ עכשיו", "Running now")} · <bdi>{first.name}</bdi></span>
         {items.length > 1 && <span className="hm-muted">+{items.length - 1}</span>}
         <span className="hm-muted hm-note">{first.note}</span>
-      </button>
+      </Button>
       {open && items.map((x) => (
         <Card key={x.key} className="hm-accent">
           <div className="hm-row">
