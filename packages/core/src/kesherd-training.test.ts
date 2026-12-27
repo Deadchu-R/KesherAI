@@ -1,7 +1,8 @@
 /** The identity check of the chat model's training (K101): the app's own run and kesherd's, with a script as Python. */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { createServer as createHttpServer } from "node:http";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -84,4 +85,38 @@ test("chat training: kesherd runs the script as the app does, and both end the s
   const full = await run("full-app", CHAT_BASES[2]!.id, false);
   assert.match(full.message ?? "", /ran out of memory/);
   assert.deepEqual(await run("full-kesherd", CHAT_BASES[2]!.id, true), full);
+});
+
+test("chat training: kesherd answers 409 (it is still training), so the app does not train too", async (t) => {
+  const root = await mkdtemp(join(tmpdir(), "kesherd-busy-"));
+  const server = createHttpServer((req, res) => {
+    req.resume();
+    res.writeHead(req.method === "POST" ? 409 : 200, { "content-type": "application/json" }).end(JSON.stringify({ error: "a training is already at work" }));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  const token = process.env.KESHERD_TOKEN;
+  process.env.KESHERD_TOKEN = TOKEN;
+  t.after(async () => {
+    server.closeAllConnections();
+    server.close();
+    if (token === undefined) delete process.env.KESHERD_TOKEN;
+    else process.env.KESHERD_TOKEN = token;
+    await rm(root, { recursive: true, force: true });
+  });
+  const dir = join(root, "engines", "unsloth");
+  for (const python of [join("bin", "python"), join("Scripts", "python.exe")]) {
+    await mkdir(join(dir, "venv", python, ".."), { recursive: true });
+    await writeFile(join(dir, "venv", python), "");
+  }
+  const dataset = join(root, "my-texts.jsonl");
+  await writeFile(dataset, "{}\n");
+  const { port } = server.address() as { port: number };
+  const services = { config: KesherConfigSchema.parse({ kesherd: { enabled: true, url: `http://127.0.0.1:${port}` } }), paths: { root } } as unknown as KesherServices;
+  const trainer = new ChatTrainer(dir, { uv: async () => "uv", modelsDir: () => join(root, "models") });
+  trainer.kesherd = new KesherdVoice(() => services);
+  await trainer.train({ name: "busy", dataset, base: CHAT_BASES[0]!.id });
+  await waitFor(() => !trainer.running());
+  assert.equal(trainer.status().phase, "error");
+  assert.match(trainer.status().message ?? "", /still training/);
+  await assert.rejects(stat(join(dir, "kesher_train.py")), "the app started its own training");
 });

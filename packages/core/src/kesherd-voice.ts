@@ -8,7 +8,7 @@
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { askKesherdFor } from "./kesherd-port.js";
+import { askKesherdFor, askKesherdStore, kesherdStoreSource } from "./kesherd-port.js";
 import type { KesherServices } from "./services.js";
 
 type Services = Pick<KesherServices, "config" | "paths" | "kesherd">;
@@ -64,9 +64,28 @@ export class KesherdVoice {
     }
   }
 
+  /**
+   * Starts a training: its 409 means kesherd is still training, so it is not "not-started".
+   *
+   * @throws Error on a 409, or when it is not known whether the training started.
+   */
+  private async startTraining(body: unknown): Promise<{ run?: unknown } | undefined> {
+    const to = kesherdStoreSource(this.services())();
+    if (!to) return undefined;
+    const answer = await askKesherdStore("POST", "/v1/runs", body, this.services().paths.root, to).catch(() => {
+      throw new Error("The connection to the training was lost. Look at the trainer's state before you train again.");
+    });
+    if (answer?.status === 409) throw new Error("kesherd is still training. Wait for it to finish.");
+    try {
+      return answer && (JSON.parse(answer.body) as { run?: unknown });
+    } catch {
+      return undefined;
+    }
+  }
+
   /** Starts a run and follows it to its end. */
   private async run(body: { kind: string } & Record<string, unknown>, progress?: (done: number, total: number) => void, signal?: AbortSignal, max = MAX_MS): Promise<VoiceRun> {
-    const run = (await this.ask<{ run?: unknown }>("/v1/runs", body))?.run;
+    const run = (await (body.kind === "chat-train" ? this.startTraining(body) : this.ask<{ run?: unknown }>("/v1/runs", body)))?.run;
     if (typeof run !== "number") return "not-started";
     const until = Date.now() + max;
     for (let lost = 0; lost < LOST && Date.now() < until && !signal?.aborted; ) {
@@ -165,7 +184,7 @@ export class KesherdVoice {
    * @param ask - Plain names: the result `name`, a `dataset` in the datasets folder and a `base` from CHAT_BASES.
    * @param signal - Aborted by stop: the run is cancelled.
    * @returns The GGUF it made (undefined when there is none); "not-started" when the app must train itself.
-   * @throws Error when it started and did not end well: it is not run again by itself.
+   * @throws Error when it started and did not end well (it is not run again by itself), or kesherd is still training.
    */
   async train(ask: { name: string; dataset: string; base: string; steps?: number; rank?: number }, signal?: AbortSignal): Promise<string | undefined> {
     if (!this.on) return "not-started";
