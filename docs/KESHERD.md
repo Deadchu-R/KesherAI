@@ -1923,6 +1923,14 @@ through `net/loopback.rs` instead ("Chat turns").
 `hub.rs` (K23) seals and opens the hub's envelopes as hub-crypto.ts does (shared vectors, both directions); the hub
 connection and the body checks stay in the app.
 
+**Stage 7I (K23): nothing more moves.** kesherd has no hub route, so there is no switch or fallback to add.
+- The socket stays in `hub-client.ts`: it goes with the device's private key, the hub's sync state and the approval
+  answers. Moving it would give a second program that key and the power to act on a phone's answers.
+- The body checks (`parseSealedBody` and its cleaners) stay with it: they run on a message the app has just opened, and
+  a second copy would decide commands and approval answers for no gain.
+- Added: `tests/fixtures/hub-envelope-cases.json`, read by both sides (the kinds, their body types and longest ttl, the
+  envelope checks). kesherd now refuses an `agent_event` without its `run` and `n`, as TypeScript does.
+
 **Still not split:** the rest of the domain modules of `packages/core` that no row names (about 219,000 lines without
 tests in the package in all; route items cover the route files and the modules listed with them, and reach the rest
 through the `Host` trait), `packages/agent` and `packages/shared` code not named above, the desktop app and the

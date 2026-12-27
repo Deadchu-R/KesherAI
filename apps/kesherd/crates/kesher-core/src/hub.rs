@@ -13,6 +13,8 @@ use crate::json::Value;
 pub const PROTOCOL: u32 = 1;
 /// `HUB_LIMITS.ctChars`.
 const CT_CHARS: usize = 16 * 1024;
+/// `HUB_LIMITS.agentBatchEvents`.
+const BATCH_EVENTS: f64 = 20.0;
 /// `SEAL_COMPRESS_MIN_BYTES`.
 const COMPRESS_MIN: usize = 512;
 /// `SEAL_PLAIN_MAX_BYTES`.
@@ -169,8 +171,8 @@ fn b64_text(s: &str) -> bool {
 }
 
 impl Envelope {
-    /// `parseEnvelope`'s checks. The extra plain facts of `agent_event` and `approvals` envelopes are not kept: they
-    /// are the hub's, not the recipient's.
+    /// `parseEnvelope`'s checks: an `agent_event` without its `run` and `n` is refused as there. Those facts, and an
+    /// `approvals` envelope's, are not kept: they are the hub's, not the recipient's.
     pub fn parse(value: &Value) -> Option<Envelope> {
         let text = |name: &str| value.get(name).and_then(Value::as_str);
         let envelope = Envelope {
@@ -183,6 +185,10 @@ impl Envelope {
             ct: text("ct").filter(|s| s.len() <= CT_CHARS && b64_text(s))?.into(),
         };
         if value.get("v").and_then(Value::as_f64) != Some(f64::from(PROTOCOL)) {
+            return None;
+        }
+        let events = || value.get("n").and_then(Value::as_f64).filter(|n| n.fract() == 0.0 && (0.0..=BATCH_EVENTS).contains(n));
+        if envelope.kind == "agent_event" && (text("run").filter(|s| hub_id(s)).is_none() || events().is_none()) {
             return None;
         }
         let ttl = ttl_for(&envelope.kind, value.get("ttl").and_then(Value::as_f64));
@@ -313,6 +319,31 @@ mod tests {
                 let iv = from_b64url(&envelope.iv).unwrap().try_into().unwrap();
                 assert_eq!(seal_with(&head, body, &a, &b.public, iv).unwrap(), envelope);
             }
+        }
+    }
+
+    #[test]
+    fn the_kinds_and_the_envelope_checks_are_those_of_typescript() {
+        let v = Value::parse(include_str!("../tests/fixtures/hub-envelope-cases.json")).unwrap();
+        let kinds: Vec<&str> = list(&v, "kinds").iter().map(|k| k.get("kind").and_then(Value::as_str).unwrap()).collect();
+        assert_eq!(kinds, KINDS);
+        for k in list(&v, "kinds") {
+            let text = |name: &str| k.get(name).and_then(Value::as_str).unwrap();
+            assert_eq!(body_type(text("kind")), text("body"));
+            assert_eq!(Some(f64::from(ttl_for(text("kind"), Some(1e9)))), k.get("maxTtl").and_then(Value::as_f64), "{}", text("kind"));
+        }
+        let Some(Value::Obj(base)) = v.get("base") else { panic!("no base") };
+        for case in list(&v, "cases") {
+            let name = case.get("name").and_then(Value::as_str).unwrap();
+            let Some(Value::Obj(set)) = case.get("set") else { panic!("{name}: no set") };
+            let mut members: Vec<_> = base.iter().filter(|(k, _)| !set.iter().any(|(s, _)| s == k)).cloned().collect();
+            members.extend(set.iter().cloned());
+            if let Some(length) = case.get("ctLength").and_then(Value::as_f64) {
+                members.retain(|(k, _)| k != "ct");
+                members.push(("ct".into(), Value::Str("A".repeat(length as usize))));
+            }
+            let parsed = Envelope::parse(&Value::Obj(members)).map(|e| f64::from(e.ttl));
+            assert_eq!(parsed, case.get("ttl").and_then(Value::as_f64), "{name}");
         }
     }
 
