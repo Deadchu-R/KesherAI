@@ -2216,6 +2216,7 @@
   // ---------- live effects: unsharp mask, vignette, film grain, lens blur, tilt-shift (effects.js), as effect layers ----------
   let fxLive = false; // a slider is being dragged: big pictures are worked on at a smaller size until it is let go
   const fxCache = new WeakMap();
+  const fxPending = new WeakMap(); // layer -> cache key of the worker run in flight
   const FX_PREVIEW_PIXELS = 1.5e6;
   /** The picture under an effect layer with the effect on, as a canvas (cached while nothing it depends on changes), or null while effects.js loads. */
   function fxCanvas(l, base, nodes, at) {
@@ -2226,6 +2227,7 @@
     const key = `${styleStamp}|${k}|${JSON.stringify(l.adj.fx)}|${l.mask ? 1 : 0}|${base.width}x${base.height}|${under}`;
     const hit = fxCache.get(l);
     if (hit?.key === key) return hit.canvas;
+    if (fxPending.get(l) === key) return hit?.canvas ?? null; // the worker is still on it
     const w = Math.max(1, Math.round(base.width * k)), h = Math.max(1, Math.round(base.height * k));
     const c = document.createElement("canvas");
     c.width = w;
@@ -2244,17 +2246,31 @@
       map = new Uint8Array(w * h);
       for (let i = 0; i < map.length; i++) map[i] = md[i * 4 + 3];
     }
-    E.applyFx(d.data, w, h, l.adj.fx, { mask: map, scale: k });
-    x.putImageData(d, 0, 0);
-    let out = c;
-    if (k < 1) {
-      out = document.createElement("canvas");
-      out.width = base.width;
-      out.height = base.height;
-      out.getContext("2d").drawImage(c, 0, 0, base.width, base.height);
+    const finish = () => {
+      x.putImageData(d, 0, 0);
+      let out = c;
+      if (k < 1) {
+        out = document.createElement("canvas");
+        out.width = base.width;
+        out.height = base.height;
+        out.getContext("2d").drawImage(c, 0, 0, base.width, base.height);
+      }
+      fxCache.set(l, { key, canvas: out });
+      return out;
+    };
+    if (!E.workerAvailable()) {
+      E.applyFx(d.data, w, h, l.adj.fx, { mask: map, scale: k });
+      return finish();
     }
-    fxCache.set(l, { key, canvas: out });
-    return out;
+    // In a worker (effects-worker.js): a newer run for this layer cancels the older one; the last picture stays up meanwhile.
+    fxPending.set(l, key);
+    E.applyFxAsync(d.data, w, h, l.adj.fx, { mask: map, scale: k, owner: l }).then((ok) => {
+      if (!ok || fxPending.get(l) !== key) return;
+      fxPending.delete(l);
+      finish();
+      draw();
+    });
+    return hit?.canvas ?? null;
   }
   /** One layer as an item for the graphics-card stack (gl-blend.js), or null when only the canvas path can do it. */
   function glItem(l) {

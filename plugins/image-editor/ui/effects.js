@@ -319,3 +319,72 @@ export function applyFx(data, w, h, fx, opts = {}) {
     default: break;
   }
 }
+
+/** Running worker jobs by owner, so a new effect for the same owner cancels the old one. */
+const running = new Map();
+
+/** True when a module Web Worker can be started here. */
+export function workerAvailable() {
+  return typeof globalThis.Worker !== "undefined";
+}
+
+/**
+ * {@link applyFx} in a module Web Worker (effects-worker.js): the pixels go over as a transferable copy and the result is written
+ * back into `data` in place, the same bytes as the main-thread call. Falls back to the main thread when Worker is missing or fails.
+ * A newer call with the same `owner` cancels the older one (its worker is stopped; the older promise resolves `false`).
+ * @param {Uint8ClampedArray} data RGBA bytes, changed in place
+ * @param {number} w width
+ * @param {number} h height
+ * @param {Record<string, number|string>} fx clean settings
+ * @param {{mask?: Uint8Array | Uint8ClampedArray, scale?: number, owner?: unknown}} [opts] as {@link applyFx}, plus `owner`: the thing whose older job a new one cancels
+ * @returns {Promise<boolean>} true when `data` holds the result, false when this job was cancelled
+ */
+export function applyFxAsync(data, w, h, fx, opts = {}) {
+  const owner = opts.owner ?? data;
+  const old = running.get(owner);
+  if (old) old.cancel();
+  const fallback = () => {
+    applyFx(data, w, h, fx, opts);
+    return true;
+  };
+  if (!workerAvailable()) return Promise.resolve(fallback());
+  return new Promise((resolve) => {
+    let worker;
+    try {
+      worker = new globalThis.Worker(new globalThis.URL("./effects-worker.js", import.meta.url), { type: "module" });
+    } catch {
+      resolve(fallback());
+      return;
+    }
+    const job = {
+      cancel() {
+        done();
+        resolve(false);
+      },
+    };
+    function done() {
+      if (running.get(owner) === job) running.delete(owner);
+      worker.terminate();
+    }
+    running.set(owner, job);
+    worker.onmessage = (e) => {
+      done();
+      if (e.data?.ok && e.data.buffer) {
+        data.set(new Uint8ClampedArray(e.data.buffer));
+        resolve(true);
+      } else resolve(fallback());
+    };
+    worker.onerror = () => {
+      done();
+      resolve(fallback());
+    };
+    const copy = data.slice().buffer;
+    const mbuf = opts.mask ? opts.mask.slice().buffer : undefined;
+    try {
+      worker.postMessage({ buffer: copy, w, h, fx, scale: opts.scale ?? 1, mask: mbuf }, mbuf ? [copy, mbuf] : [copy]);
+    } catch {
+      done();
+      resolve(fallback());
+    }
+  });
+}
