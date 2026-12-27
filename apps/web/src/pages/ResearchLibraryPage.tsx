@@ -14,6 +14,7 @@ import { RichText } from "../RichText";
 import { GeminiDesigns } from "./GeminiDesigns";
 import { LoadingRows } from "../ui/StateViews";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -112,14 +113,14 @@ function ReportView({ id }: { id: string }) {
       </div>
       {/* The summary is pinned above the details (tasks, prompt, full report), as the library board shows it. */}
       {!!r.summary && (
-        <div className="card stack research-summary">
+        <Card variant="card" className="stack research-summary">
           <b className="small">{L("תקציר", "Summary")}</b>
           <span dir="auto">{r.summary}</span>
-        </div>
+        </Card>
       )}
-      {(!!r.created?.length || !!r.needsRoee?.length) && <div className="card"><MadeTasks tasks={r.created} needsRoee={r.needsRoee} /></div>}
+      {(!!r.created?.length || !!r.needsRoee?.length) && <Card variant="card"><MadeTasks tasks={r.created} needsRoee={r.needsRoee} /></Card>}
       {!!r.taskList?.length && (
-        <div className="card stack research-tasks">
+        <Card variant="card" className="stack research-tasks">
           <b>{L(`משימות מהדוח (${r.taskList.length})`, `Tasks from the report (${r.taskList.length})`)}</b>
           {r.taskList.map((t, i) => (
             <div key={i} className="stack research-task">
@@ -128,17 +129,17 @@ function ReportView({ id }: { id: string }) {
               <a className={`small chip research-task-${t.state}`} href="#/task-inbox">{inboxLabel(t)}</a>
             </div>
           ))}
-        </div>
+        </Card>
       )}
       {!!r.prompt && (
         <div className="stack">
           <Button className="ghost small" aria-expanded={showPrompt} onClick={() => setShowPrompt((v) => !v)}>
             {showPrompt ? L("הסתר את הבקשה", "Hide the prompt") : L("הצג את הבקשה", "Show the prompt")}
           </Button>
-          {showPrompt && <div className="card muted research-prompt"><RichText text={r.prompt} /></div>}
+          {showPrompt && <Card variant="card" className="muted research-prompt"><RichText text={r.prompt} /></Card>}
         </div>
       )}
-      <div className="card research-body"><RichText text={r.report ?? r.text} /></div>
+      <Card variant="card" className="research-body"><RichText text={r.report ?? r.text} /></Card>
     </div>
   );
 }
@@ -163,7 +164,7 @@ export function ResearchLibraryPage({ id }: { id?: string }) {
           {!items && <LoadingRows what={L("את המחקרים", "the research")} />}
           {items && !items.length && <p className="muted">{L("עוד אין מחקרים שמורים.", "No saved research yet.")}</p>}
           {items && <WindowedRows items={items.filter((e) => entryMatches(e, q))} resetKey={q} render={(e) => (
-            <a key={e.id} className="card stack research-item" href={`#/research/${encodeURIComponent(e.id)}`}>
+            <Card as="a" variant="card" key={e.id} className="stack research-item" href={`#/research/${encodeURIComponent(e.id)}`}>
               <b>{e.title}</b>
               <span className="small muted">
                 {e.date} · {L(...SOURCE[e.source])} · {L(`${e.tasks} משימות`, `${e.tasks} tasks`)}
@@ -171,7 +172,7 @@ export function ResearchLibraryPage({ id }: { id?: string }) {
                 {e.needsRoee ? ` · ${L(`${e.needsRoee} לרועי`, `${e.needsRoee} for Roee`)}` : ""}
               </span>
               {e.summary && <span className="small">{e.summary}</span>}
-            </a>
+            </Card>
           )} />}
         </>
       )}

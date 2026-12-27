@@ -4,6 +4,8 @@ import { getLocale, he$ } from "../i18n";
 import { desktop, toast } from "../library";
 import { Select } from "../ui/Select";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -68,7 +70,7 @@ export function UnityCliPanel({ hasProject, onMade }: { hasProject: boolean; onM
     }, (e: Error) => toast(e.message));
 
   return (
-    <section className="card stack unity-cli">
+    <Card as="section" variant="card" className="stack unity-cli">
       <div className="row">
         <h2 className="grow">{L("Unity CLI", "Unity CLI")}</h2>
         <span className={`pill ${info.cli ? "good" : ""}`}>{info.cli ? `🟢 ${L("מחובר", "Connected")}${info.version ? ` · ${info.version}` : ""}` : `⚪ ${L("לא מותקן", "Not installed")}`}</span>
@@ -140,13 +142,13 @@ export function UnityCliPanel({ hasProject, onMade }: { hasProject: boolean; onM
                   </Select>
                 </label>
               </div>
-              <label className="row small"><input type="checkbox" checked={open} onChange={(e) => setOpen(e.target.checked)} /> {L("פתח ב-Unity כשמוכן", "Open in Unity when ready")}</label>
+              <Switch checked={open} onChange={(on) => setOpen(on)} label={L("פתח ב-Unity כשמוכן", "Open in Unity when ready")} />
               <p className="muted small">{L("נוצר דרך ה-CLI של Unity, בלי קישור ל-Unity Cloud, עם חבילת Pipeline ו-KesherAI Bridge. צריך רישיון Unity פעיל (גם Personal החינמי).", "Made with Unity's CLI, without a Unity Cloud link, with the Pipeline and KesherAI Bridge packages. Needs an active Unity licence (the free Personal one is fine).")}</p>
               <div className="row"><Button variant="primary" disabled={!name.trim()} onClick={create}>{L("צור פרויקט", "Make the project")}</Button></div>
             </div>
           )}
         </>
       )}
-    </section>
+    </Card>
   );
 }

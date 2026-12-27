@@ -10,6 +10,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { EmptyState, ErrorRetry, LoadingRows } from "../ui/StateViews";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -131,7 +132,7 @@ export function OneListSync({ onAdded, here }: { onAdded: () => void; here?: boo
       .finally(() => setBusy(false));
   };
   return (
-    <section className="card stack tinbox-wl">
+    <Card as="section" variant="card" className="stack tinbox-wl">
       <button type="button" className="link row" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <b className="grow">{L("פריטים ברשימת העבודה בלי משימה", "Work list items without a task")}</b>
         <span aria-hidden>{open ? "▴" : "▾"}</span>
@@ -140,6 +141,6 @@ export function OneListSync({ onAdded, here }: { onAdded: () => void; here?: boo
       {open && !failed && !drafts && <LoadingRows what={L("את רשימת העבודה", "the work list")} />}
       {open && !failed && drafts && <OneListDrafts drafts={drafts} busy={busy} armed={armed} onAdd={add} />}
       {open && !failed && here && plan && <HeldSplit plan={plan} busy={busy} armed={heldArmed} onCreate={create} />}
-    </section>
+    </Card>
   );
 }

@@ -30,6 +30,8 @@ import { Segmented } from "../ui/Segmented";
 import { ModelSuggestions, type Suggested } from "./ModelSuggestions";
 import "./models-wide.css";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 /** The catalog with its Download buttons; also the chat's card, so it is its own chunk. */
 const MoeCatalogCard = lazy(() => import("../MoeCatalog").then((m) => ({ default: m.MoeCatalogCard })));
@@ -120,7 +122,7 @@ function StartHere({ onChange, code, wide }: { onChange: () => void; code?: bool
   const everything = (
     <>
     <SetUpForMe models={models} busy={busy} onStarted={(s) => { setEngine(s); setError(""); }} onError={setError} />
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{t("startHere")}</h2>
       <div className="row engine-row">
         <strong>{t("engine")}</strong>
@@ -148,24 +150,10 @@ function StartHere({ onChange, code, wide }: { onChange: () => void; code?: bool
           </label>
         )}
         {engine?.installed && (
-          <label className="row parallel-pick" title={L("השרת מנחש את המילים הבאות מתוך טקסט שכבר הופיע בשיחה והמודל בודק אותן: מהיר יותר בקוד ובטקסט שחוזר על עצמו, בלי זיכרון נוסף. פועל רק במנועים חדשים, ולא כשהמודל כבר מנחש (MTP) או רואה תמונות.", "The server guesses the next words from text that already appeared in the chat and the model checks them: faster on code and repetitive text, no extra memory. Only on newer engines, and not when the model already guesses (MTP) or sees pictures.")}>
-            <input
-              type="checkbox"
-              checked={engine.lookup !== false}
-              onChange={(e) => void api<EngineStatus>("/api/engines/llamacpp/settings", { method: "PUT", body: { lookup: e.target.checked } }).then(setEngine, (err: Error) => setError(err.message))}
-            />
-            <span className="muted small">{L("האץ עם פענוח-חיפוש", "Speed up with lookup decoding")}</span>
-          </label>
+          <Switch checked={engine.lookup !== false} onChange={(on) => void api<EngineStatus>("/api/engines/llamacpp/settings", { method: "PUT", body: { lookup: on } }).then(setEngine, (err: Error) => setError(err.message))} title={L("השרת מנחש את המילים הבאות מתוך טקסט שכבר הופיע בשיחה והמודל בודק אותן: מהיר יותר בקוד ובטקסט שחוזר על עצמו, בלי זיכרון נוסף. פועל רק במנועים חדשים, ולא כשהמודל כבר מנחש (MTP) או רואה תמונות.", "The server guesses the next words from text that already appeared in the chat and the model checks them: faster on code and repetitive text, no extra memory. Only on newer engines, and not when the model already guesses (MTP) or sees pictures.")} label={L("האץ עם פענוח-חיפוש", "Speed up with lookup decoding")} />
         )}
         {engine?.installed && (
-          <label className="row parallel-pick" title={L("ההנחיות של שיחות שעזבו את המנוע (שיחה אחרת, עבודה עצמית, עוזר) נשמרות בזיכרון ה-RAM של המחשב, וכשחוזרים אליהן הן נקראות משם במקום להיקרא מחדש. במחשב עם 64GB ומעלה: עד 20GB. כבוי: בלי מטמון כזה בכלל.", "Prompts of chats that left the engine (another chat, self-work, a helper) are kept in the computer's RAM, so coming back to one reads it from there instead of processing it again. On a computer with 64 GB or more: up to 20 GB. Off: no such cache at all.")}>
-            <input
-              type="checkbox"
-              checked={engine.ramCache !== false}
-              onChange={(e) => void api<EngineStatus>("/api/engines/llamacpp/settings", { method: "PUT", body: { ramCache: e.target.checked } }).then(setEngine, (err: Error) => setError(err.message))}
-            />
-            <span className="muted small">{L("שמור הנחיות של שיחות ב-RAM", "Keep chats' prompts in RAM")}</span>
-          </label>
+          <Switch checked={engine.ramCache !== false} onChange={(on) => void api<EngineStatus>("/api/engines/llamacpp/settings", { method: "PUT", body: { ramCache: on } }).then(setEngine, (err: Error) => setError(err.message))} title={L("ההנחיות של שיחות שעזבו את המנוע (שיחה אחרת, עבודה עצמית, עוזר) נשמרות בזיכרון ה-RAM של המחשב, וכשחוזרים אליהן הן נקראות משם במקום להיקרא מחדש. במחשב עם 64GB ומעלה: עד 20GB. כבוי: בלי מטמון כזה בכלל.", "Prompts of chats that left the engine (another chat, self-work, a helper) are kept in the computer's RAM, so coming back to one reads it from there instead of processing it again. On a computer with 64 GB or more: up to 20 GB. Off: no such cache at all.")} label={L("שמור הנחיות של שיחות ב-RAM", "Keep chats' prompts in RAM")} />
         )}
       </div>
       {engine?.installed && <EngineUpdate onStarted={setEngine} />}
@@ -174,7 +162,7 @@ function StartHere({ onChange, code, wide }: { onChange: () => void; code?: bool
       {!wide && progress}
       <div className="rec-grid">
         {models.filter((m) => !code || m.goodForCode).map((m) => (
-          <div key={m.id} className="card rec">
+          <Card variant="card" key={m.id} className="rec">
             <div className="row">
               <strong className="grow">{m.name}</strong>
               <span className="muted mono" dir="ltr">{m.sizeGb} GB</span>
@@ -186,11 +174,11 @@ function StartHere({ onChange, code, wide }: { onChange: () => void; code?: bool
               {m.downloaded ? t("run") : t("downloadAndRun")}
             </Button>
             {!m.downloaded && <DownloadBar repo={m.repo} />}
-          </div>
+          </Card>
         ))}
       </div>
       <p className="muted">{t("estimateNote")}</p>
-    </section>
+    </Card>
     </>
   );
   if (!wide) return everything;
@@ -268,7 +256,7 @@ function SetUpForMe(props: { models: Recommended[]; busy: boolean; onStarted: (s
     }
   };
   return (
-    <section className="card stack setup">
+    <Card as="section" variant="card" className="stack setup">
       <div className="row">
         <div className="grow">
           <h2>{t("setupTitle")}</h2>
@@ -301,29 +289,14 @@ function SetUpForMe(props: { models: Recommended[]; busy: boolean; onStarted: (s
           </label>
         ))}
         {!shown.length && <p className="muted">{t("setupNothingFits")}</p>}
-        <label className="row check">
-          <input type="checkbox" checked={extras.speech} onChange={(e) => setExtras({ ...extras, speech: e.target.checked })} />
-          <span className="grow"><strong>{t("setupSpeech")}</strong> <span className="muted">· {t("setupSpeechHint")}</span></span>
-        </label>
-        <label className="row check">
-          <input type="checkbox" checked={extras.meaning} onChange={(e) => setExtras({ ...extras, meaning: e.target.checked })} />
-          <span className="grow"><strong>{t("setupMeaning")}</strong> <span className="muted">· {t("setupMeaningHint")}</span></span>
-          <span className="muted mono" dir="ltr">0.64 GB</span>
-        </label>
-        <label className="row check">
-          <input type="checkbox" checked={extras.image} onChange={(e) => setExtras({ ...extras, image: e.target.checked })} />
-          <span className="grow"><strong>{t("setupImage")}</strong> <span className="muted">· {t("setupImageHint")}</span></span>
-          <span className="muted mono" dir="ltr">7–20 GB</span>
-        </label>
-        <label className="row check">
-          <input type="checkbox" checked={extras.video} onChange={(e) => setExtras({ ...extras, video: e.target.checked })} />
-          <span className="grow"><strong>{t("setupVideo")}</strong> <span className="muted">· {t("setupVideoHint")}</span></span>
-          <span className="muted mono" dir="ltr">~10 GB</span>
-        </label>
+        <Switch checked={extras.speech} onChange={(on) => setExtras({ ...extras, speech: on })} label={<><strong>{t("setupSpeech")}</strong> <span className="muted">· {t("setupSpeechHint")}</span></>} />
+        <Switch checked={extras.meaning} onChange={(on) => setExtras({ ...extras, meaning: on })} label={<><strong>{t("setupMeaning")}</strong> <span className="muted">· {t("setupMeaningHint")}</span> <span className="muted mono" dir="ltr">0.64 GB</span></>} />
+        <Switch checked={extras.image} onChange={(on) => setExtras({ ...extras, image: on })} label={<><strong>{t("setupImage")}</strong> <span className="muted">· {t("setupImageHint")}</span> <span className="muted mono" dir="ltr">7–20 GB</span></>} />
+        <Switch checked={extras.video} onChange={(on) => setExtras({ ...extras, video: on })} label={<><strong>{t("setupVideo")}</strong> <span className="muted">· {t("setupVideoHint")}</span> <span className="muted mono" dir="ltr">~10 GB</span></>} />
       </div>
       <p className="muted" dir="auto">{t("setupTotal", { gb: total.toFixed(1) })}</p>
       <p className="muted">{t("setupLater")}</p>
-    </section>
+    </Card>
   );
 }
 
@@ -475,7 +448,7 @@ export function ModelsPage() {
   // "Auto"'s small router model, recommended beside the big one (one click, never by itself).
   const router = <RouterModelCard />;
   const installed = tab === "storage" ? (
-    <section className="card stack models-installed">
+    <Card as="section" variant="card" className="stack models-installed">
       <h2>{t("localFiles")}<span className="models-wide"> · {local.length}</span></h2>
       {disk?.freeGb !== undefined && <p className={`small ${disk.freeGb < 10 ? "error" : "muted"}`}>{L(`פנוי בכונן של המודלים: ${disk.freeGb.toFixed(0)} GB מתוך ${disk.totalGb?.toFixed(0) ?? "?"} GB`, `Free on the models drive: ${disk.freeGb.toFixed(0)} GB of ${disk.totalGb?.toFixed(0) ?? "?"} GB`)}</p>}
       <ModelFolders onChange={refreshLocal} />
@@ -493,9 +466,9 @@ export function ModelsPage() {
         ))}
         {!local.length && <p className="muted">{t("noLocalModels")}</p>}
       </div>
-    </section>
+    </Card>
   ) : tab !== VISION_CATEGORY.id && local.filter(ofTab).length > 0 ? (
-    <section className="card stack models-installed">
+    <Card as="section" variant="card" className="stack models-installed">
       <h2>{t("onThisComputer")}<span className="models-wide"> · {local.filter(ofTab).length}</span></h2>
       <div className="list model-list">
         {local.filter(ofTab).map((f) => (
@@ -518,7 +491,7 @@ export function ModelsPage() {
           </div>
         ))}
       </div>
-    </section>
+    </Card>
   ) : null;
 
   return (
@@ -561,7 +534,7 @@ export function ModelsPage() {
       {(tab === "music" || tab === "3d") && <ComfyOnlyKind kind={tab} />}
       {tab === VISION_CATEGORY.id && <VisionModelsSection compact />}
       {(tab === "video" || tab === "music" || tab === "3d") && <ComfySection />}
-      {current.engine === "soon" && <p className="card muted">{t("engineSoon", { category: current.label })}</p>}
+      {current.engine === "soon" && <Card as="p" variant="card" className="muted">{t("engineSoon", { category: current.label })}</Card>}
 
       {!wide && installed}
       {tab !== "storage" && tab !== VISION_CATEGORY.id && (
@@ -710,14 +683,14 @@ function ImageStartHere() {
   };
   if (!list.length) return null;
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{t("imageStartHere")}</h2>
       <p className="muted">{t("imageStartHint")}</p>
       <div className="rec-grid">
         {list.map((m) => {
           const missing = m.extras.filter((e) => !e.have);
           return (
-            <div key={m.id} className="card rec">
+            <Card variant="card" key={m.id} className="rec">
               <strong>{m.name}</strong>
               <p className="muted">{m.note[getLocale() as "he"] ?? m.note.en}</p>
               {missing.length > 0 && <p className="muted small">{t("imageExtras", { gb: missing.reduce((n, e) => n + e.sizeGb, 0).toFixed(1) })}</p>}
@@ -727,11 +700,11 @@ function ImageStartHere() {
                 <Button variant="primary" type="button" onClick={() => void download(m)}>{t("download")}</Button>
               )}
               {!m.downloaded && <DownloadBar repo={m.repo} file={m.file} />}
-            </div>
+            </Card>
           );
         })}
       </div>
       {msg && <p className="muted">{msg}</p>}
-    </section>
+    </Card>
   );
 }

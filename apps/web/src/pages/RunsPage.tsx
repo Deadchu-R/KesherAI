@@ -21,6 +21,7 @@ import { toast } from "../library";
 import { FailureChip, WhyTasksFail } from "../FailureViews";
 import { mergeById } from "../stable-rows";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -190,7 +191,7 @@ export function RunsPage({ id }: { id?: string }) {
               );
             })}
           </div>
-          {picked && (run ? <RunTranscript key={run.id} run={run} onBack={() => open(undefined)} onContinued={reload} /> : <div className="card runs-side"><p className="muted small" role="status">{L("הריצה לא נמצאה (אולי כבר הועברה לצ'אט).", "Run not found (it may have moved to a chat already).")}</p><Button onClick={() => open(undefined)}>‹ {L("לכל הריצות", "All runs")}</Button></div>)}
+          {picked && (run ? <RunTranscript key={run.id} run={run} onBack={() => open(undefined)} onContinued={reload} /> : <Card variant="card" className="runs-side"><p className="muted small" role="status">{L("הריצה לא נמצאה (אולי כבר הועברה לצ'אט).", "Run not found (it may have moved to a chat already).")}</p><Button onClick={() => open(undefined)}>‹ {L("לכל הריצות", "All runs")}</Button></Card>)}
         </div>
       )}
     </div>
@@ -250,7 +251,7 @@ function RunTranscript({ run, onBack, onContinued }: { run: RunView; onBack: () 
   };
   const st = STATE_TEXT[run.state];
   return (
-    <section className="card stack runs-side" aria-label={L("תמליל הריצה", "Run transcript")}>
+    <Card as="section" variant="card" className="stack runs-side" aria-label={L("תמליל הריצה", "Run transcript")}>
       <div className="row wrap runs-side-head">
         <Button className="ghost runs-back" onClick={onBack}>‹ {L("כל הריצות", "All runs")}</Button>
         <b className="grow" dir="auto">{run.title}</b>
@@ -267,14 +268,14 @@ function RunTranscript({ run, onBack, onContinued }: { run: RunView; onBack: () 
         {activity?.current && <div dir="ltr">{activity.current}</div>}
       </div>}
       {activity && activity.changes.length > 0 && (
-        <details className="card small">
+        <Card as="details" variant="card" className="small">
           <summary>
             {activity.receipt ? L("שינויים", "Changes") : L("עריכות מצטברות", "Cumulative edits")}
             {" · "}{activity.changes.length} {L("קבצים", "files")}{" "}
             <bdi dir="ltr">+{activity.changes.reduce((n, f) => n + f.added, 0)} −{activity.changes.reduce((n, f) => n + f.removed, 0)}</bdi>
           </summary>
           {activity.changes.map((f) => <div key={f.path} dir="ltr" style={{ overflowWrap: "anywhere" }}>{f.path} +{f.added} −{f.removed}</div>)}
-        </details>
+        </Card>
       )}
       {live && !stale && activity?.approvals.map((ev) => ev.control
         ? <ControlApproval key={ev.requestId} convId={run.conversationId} ev={ev} pending />
@@ -290,7 +291,7 @@ function RunTranscript({ run, onBack, onContinued }: { run: RunView; onBack: () 
           </li>
         ))}
       </ol>
-    </section>
+    </Card>
   );
 }
 

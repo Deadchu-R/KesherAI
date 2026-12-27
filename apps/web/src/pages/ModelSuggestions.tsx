@@ -10,6 +10,7 @@ import type { Estimate } from "../Estimate";
 import { getLocale, t, he$ } from "../i18n";
 import { toast } from "../library";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -45,7 +46,7 @@ export function ModelSuggestions({ models, code, busy, onRun }: { models: Sugges
         {shown.map((m) => {
           const job = downloads.find((j) => ACTIVE.has(j.status) && j.url?.includes(`/${m.repo}/resolve/`));
           return (
-            <div key={m.id} className="card stack">
+            <Card variant="card" key={m.id} className="stack">
               <div className="row">
                 <strong className="grow" dir="auto">{m.name}</strong>
                 <span className="muted small" dir="ltr">{m.sizeGb} GB</span>
@@ -68,7 +69,7 @@ export function ModelSuggestions({ models, code, busy, onRun }: { models: Sugges
                 )}
               </div>
               {!job && <DownloadBar repo={m.repo} />}
-            </div>
+            </Card>
           );
         })}
       </div>

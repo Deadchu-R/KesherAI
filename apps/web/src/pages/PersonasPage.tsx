@@ -12,6 +12,8 @@ import { groupByKind, personaKind, PERSONA_KINDS, type PersonaKind } from "../ed
 import { useRowWindow } from "../list-window";
 import { ShowMoreRows } from "../ShowMoreRows";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Draft = Omit<Persona, "id"> & { id?: string };
@@ -96,7 +98,7 @@ export function PersonasPage() {
         <p className="muted">{L("עוזרים שמורים עם הוראות משלהם — ואם תרצו גם מודל ומאגר ידע משלהם. בוחרים פרסונה בתיבת ההודעה, ואפשר להחליף באמצע שיחה.", "Saved assistants with their own instructions, and if you like their own model and knowledge base. Pick one in the message box; you can switch in the middle of a chat.")}</p>
       </div>
       {draft ? (
-        <form className="card kb-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <Card as="form" variant="card" className="kb-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
           {draft.sources?.length ? (
             <details className="small">
               <summary>{L(`נכתב בעזרת ${draft.sources.length} מקורות מהאינטרנט`, `Written with ${draft.sources.length} web sources`)}</summary>
@@ -136,10 +138,7 @@ export function PersonasPage() {
             <span className="muted small">{L("המודל בצ'אט יעביר לו חלק מהעבודה כשזה מתאים, או כשכותבים @השם. הסוכן קורא ומחפש ומחזיר דוח.", "The chat's model hands it part of a job when this fits, or when you write @its name. The agent reads and searches, and reports back.")}</span>
           </label>
           {draft.agentWhen?.trim() && (
-            <label className="check">
-              <input type="checkbox" checked={!!draft.agentWrite} onChange={(e) => setDraft({ ...draft, agentWrite: e.target.checked })} />
-              {L("גם משנה קבצים (בסשן קוד של פרויקט git: בעותק משלו, והשינויים חוזרים כ-diff שהמודל מחליט מה לקחת — באישורך)", "Also changes files (in a code session of a git project: in its own copy; its changes come back as a diff the model takes from, with your approval)")}
-            </label>
+            <Switch checked={!!draft.agentWrite} onChange={(on) => setDraft({ ...draft, agentWrite: on })} label={L("גם משנה קבצים (בסשן קוד של פרויקט git: בעותק משלו, והשינויים חוזרים כ-diff שהמודל מחליט מה לקחת — באישורך)", "Also changes files (in a code session of a git project: in its own copy; its changes come back as a diff the model takes from, with your approval)")} />
           )}
           <details className="persona-more">
             <summary>{L("עוד: איך המודל כותב, והצעות פתיחה", "More: how the model writes, and opening suggestions")}</summary>
@@ -158,18 +157,18 @@ export function PersonasPage() {
             <Button variant="primary" type="submit" disabled={!draft.name.trim() || !draft.instructions.trim()}>{L("שמור", "Save")}</Button>
             <Button type="button" onClick={() => setDraft(null)}>{L("ביטול", "Cancel")}</Button>
           </div>
-        </form>
+        </Card>
       ) : (
         <>
-        <form className="card stack builder" onSubmit={(e) => { e.preventDefault(); void build(); }}>
+        <Card as="form" variant="card" className="stack builder" onSubmit={(e) => { e.preventDefault(); void build(); }}>
           <strong>{L("תאר עוזר במילים", "Describe an assistant in words")}</strong>
           <textarea rows={3} dir="auto" value={describe} onChange={(e) => setDescribe(e.target.value)} placeholder={L("למשל: עוזר שעובר על קוד Unreal C++ שלי, מסביר באגים בעברית ומציע תיקונים קצרים", "e.g. An assistant that reviews my Unreal C++ code, explains bugs simply and suggests short fixes")} />
-          <label className="row small check-row"><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} /><span className="grow">{L("לחפש קודם באינטרנט (סגנון, מונחים, עובדות) ולהשתמש במה שנמצא", "Search the web first (style, terms, facts) and use what it finds")}</span></label>
+          <Switch checked={web} onChange={(on) => setWeb(on)} label={L("לחפש קודם באינטרנט (סגנון, מונחים, עובדות) ולהשתמש במה שנמצא", "Search the web first (style, terms, facts) and use what it finds")} />
           <div className="row">
             <span className="muted small grow">{L("מודל הצ'אט כותב שם, הוראות, טמפרטורה והצעות פתיחה, ובוחר מודל ומאגר ידע מתאימים. תראה הכול ותוכל לשנות לפני שמירה.", "The chat model writes a name, instructions, a temperature and opening suggestions, and picks a fitting model and knowledge base. You see it all and can change it before saving.")}</span>
             <Button variant="primary" type="submit" disabled={building || !describe.trim()}>{building ? (web ? L("מחפש וכותב…", "Searching and writing…") : L("בונה…", "Building…")) : L("בנה עוזר", "Build it")}</Button>
           </div>
-        </form>
+        </Card>
         <div className="row"><Button variant="primary" type="button" onClick={() => setDraft({ name: "", instructions: "" })}>{L("+ פרסונה חדשה", "+ New persona")}</Button></div>
         </>
       )}
@@ -183,7 +182,7 @@ export function PersonasPage() {
         <section key={g.kind} className="stack list-group cat-coded" style={categoryStyle(g.kind, light)}>
           <h2>{L(...KIND_NAME[g.kind])}</h2>
           {g.items.map((p) => (
-            <section key={p.id} className="card persona-card">
+            <Card as="section" variant="card" key={p.id} className="persona-card">
               <div className="row">
                 <span className="persona-mark" aria-hidden>{p.icon || p.name.slice(0, 1)}</span>
                 <strong>{p.name}</strong>
@@ -195,7 +194,7 @@ export function PersonasPage() {
                 <Button type="button" onClick={() => void remove(p)}>{L("מחיקה", "Delete")}</Button>
               </div>
               <p className="muted small persona-text" dir="auto">{p.instructions.length > 220 ? `${p.instructions.slice(0, 220)}…` : p.instructions}</p>
-            </section>
+            </Card>
           ))}
         </section>
       ))}
@@ -203,7 +202,7 @@ export function PersonasPage() {
       {!draft && <FoundPersonas />}
       {!draft && <PersonaFile />}
       {!draft && (
-        <section className="card">
+        <Card as="section" variant="card">
           <h2>{L("להתחיל מתבנית", "Start from a template")}</h2>
           <div className="persona-templates">
             {templates.map((tp) => (
@@ -212,7 +211,7 @@ export function PersonasPage() {
               </button>
             ))}
           </div>
-        </section>
+        </Card>
       )}
     </div>
   );
@@ -250,7 +249,7 @@ function FoundPersonas() {
     }
   };
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("נמצאו באפליקציות אחרות במחשב", "Found in other apps on this computer")}</h2>
       <p className="muted small">{L("presets של LM Studio ומודלים של Ollama שנבנו עם Modelfile. ההוראות, ההגדרות והדוגמאות שלהם עוברים, והקבצים המקוריים רק נקראים.", "LM Studio presets and Ollama models built with a Modelfile. Their instructions, settings and examples come along; the original files are only read.")}</p>
       <ul className="list">
@@ -267,7 +266,7 @@ function FoundPersonas() {
         ))}
       </ul>
       <div className="row"><Button variant="primary" type="button" disabled={!picked.size || busy} onClick={() => void add()}>{L(`הוסף ${picked.size || ""}`, `Add ${picked.size || ""}`)}</Button></div>
-    </section>
+    </Card>
   );
 }
 
@@ -327,10 +326,10 @@ function PersonaFile() {
     }
   };
   return (
-    <section className="card row">
+    <Card as="section" variant="card" className="row">
       <span className="grow muted small">{L("יש לכם סוכן מ-LobeHub, מודלים שייצאתם מ-Open WebUI, או כרטיס דמות (SillyTavern, קובץ PNG או JSON)? ייבאו אותם כפרסונות, עם ההוראות וההגדרות שלהם.", "Have an agent from LobeHub, models you exported from Open WebUI, or a character card (SillyTavern, a PNG or JSON file)? Import them as personas, with their instructions and settings.")}</span>
       <Button type="button" disabled={busy} onClick={() => input.current?.click()}>{busy ? L("מייבא…", "Importing…") : L("ייבוא מקובץ", "Import a file")}</Button>
       <input ref={input} type="file" accept=".json,application/json,.png,image/png" hidden onChange={(e) => e.target.files?.[0] && void pick(e.target.files[0])} />
-    </section>
+    </Card>
   );
 }

@@ -6,6 +6,8 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { ImportFile } from "../ImportFile";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const LAYOUT_NAMES: Record<SlideLayout, [string, string]> = { title: ["כותרת", "Title"], bullets: ["נקודות", "Bullets"], two: ["שתי עמודות", "Two columns"], quote: ["ציטוט", "Quote"], picture: ["תמונה", "Picture"] };
@@ -167,7 +169,7 @@ function DeckList() {
       </header>
       <p className="muted">{L("מצגות שנשמרות ב-KesherAI: עורכים, מציגים ומורידים כ-PDF, בלי PowerPoint. אפשר גם לבקש מהצ'אט \"תכין לי מצגת על…\".", "Decks kept in KesherAI: edit, present and save as PDF, no PowerPoint needed. You can also ask a chat to \"make slides about…\".")}</p>
       {!decks ? <p className="muted">…</p> : !decks.length ? <p className="muted">{L("עוד אין מצגות.", "No decks yet.")}</p> : (
-        <ul className="slides-list">{decks.map((d) => <li key={d.id}><a href={`#/slides/${d.id}`} className="card"><b dir="auto">{d.title}</b><span className="muted small">{L(`${d.slides} שקופיות`, `${d.slides} slides`)} · {new Date(d.updatedAt).toLocaleDateString(getLocale() === "he" ? "he-IL" : "en-GB")}</span></a></li>)}</ul>
+        <ul className="slides-list">{decks.map((d) => <li key={d.id}><Card as="a" variant="card" href={`#/slides/${d.id}`}><b dir="auto">{d.title}</b><span className="muted small">{L(`${d.slides} שקופיות`, `${d.slides} slides`)} · {new Date(d.updatedAt).toLocaleDateString(getLocale() === "he" ? "he-IL" : "en-GB")}</span></Card></li>)}</ul>
       )}
     </div>
   );
@@ -257,15 +259,15 @@ function DeckEditor({ id }: { id: string }) {
         <Editable edit value={deck.title} onChange={(v) => save({ ...deck, title: v || deck.title })} className="slides-name" placeholder={L("שם המצגת", "Deck name")} />
         <span className="muted small">{saving === "saving" ? L("שומר…", "Saving…") : saving === "saved" ? L("נשמר", "Saved") : ""}</span>
         {!!deck.versions?.length && (
-          <select aria-label={L("גרסאות", "Versions")} value="" onChange={(e) => e.target.value && void api<Deck>(`/api/decks/${id}/restore`, { method: "POST", body: { rev: Number(e.target.value) } }).then(setDeck, (er: Error) => toast(er.message))}>
+          <Select className="ksel-field" aria-label={L("גרסאות", "Versions")} value="" onChange={(e) => e.target.value && void api<Deck>(`/api/decks/${id}/restore`, { method: "POST", body: { rev: Number(e.target.value) } }).then(setDeck, (er: Error) => toast(er.message))}>
             <option value="">{`v${deck.ver ?? deck.versions.length + 1}`} ▾</option>
             {[...deck.versions].reverse().map((v) => <option key={v.rev} value={v.rev}>{L("לחזור לגרסה", "Back to version")} v{v.ver ?? v.rev} · {new Date(v.at).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</option>)}
-          </select>
+          </Select>
         )}
         <span className="grow" />
-        <select aria-label={L("ערכה", "Theme")} value={deck.theme} onChange={(e) => save({ ...deck, theme: e.target.value as DeckTheme })}>
+        <Select className="ksel-field" aria-label={L("ערכה", "Theme")} value={deck.theme} onChange={(e) => save({ ...deck, theme: e.target.value as DeckTheme })}>
           {(Object.keys(DECK_THEMES) as DeckTheme[]).map((t) => <option key={t} value={t}>🎨 {L(DECK_THEMES[t].he, DECK_THEMES[t].en)}</option>)}
-        </select>
+        </Select>
         <Button type="button" variant="primary" onClick={() => setPresent(true)}>🖥 {L("להציג", "Present")}</Button>
         <Button type="button" onClick={() => printDeckPdf(deck)}>⬇ PDF</Button>
         <Button type="button" className="link small" onClick={() => downloadPptx(deck)}>PowerPoint</Button>
@@ -284,13 +286,13 @@ function DeckEditor({ id }: { id: string }) {
         {cur && (
           <div className="slides-main">
             <div className="slides-tools row">
-              <select aria-label={L("פריסה", "Layout")} value={cur.layout} onChange={(e) => change({ ...cur, layout: e.target.value as SlideLayout })}>
+              <Select className="ksel-field" aria-label={L("פריסה", "Layout")} value={cur.layout} onChange={(e) => change({ ...cur, layout: e.target.value as SlideLayout })}>
                 {SLIDE_LAYOUTS.map((l) => <option key={l} value={l}>{L(...LAYOUT_NAMES[l])}</option>)}
-              </select>
-              <select aria-label={L("שקופית חדשה", "New slide")} value="" onChange={(e) => e.target.value && add(e.target.value as SlideLayout)}>
+              </Select>
+              <Select className="ksel-field" aria-label={L("שקופית חדשה", "New slide")} value="" onChange={(e) => e.target.value && add(e.target.value as SlideLayout)}>
                 <option value="">＋ {L("שקופית", "Slide")}</option>
                 {SLIDE_LAYOUTS.map((l) => <option key={l} value={l}>{L(...LAYOUT_NAMES[l])}</option>)}
-              </select>
+              </Select>
               <button type="button" className="icon-btn" aria-label={L("להזיז אחורה", "Move back")} disabled={at === 0} onClick={() => move(-1)}>↑</button>
               <button type="button" className="icon-btn" aria-label={L("להזיז קדימה", "Move forward")} disabled={at >= slides.length - 1} onClick={() => move(1)}>↓</button>
               <button type="button" className="icon-btn" aria-label={L("למחוק שקופית", "Delete slide")} disabled={slides.length <= 1} onClick={remove}>🗑</button>

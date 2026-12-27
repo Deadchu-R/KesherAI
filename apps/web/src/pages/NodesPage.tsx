@@ -6,6 +6,7 @@ import { ComfySection } from "../ComfySection";
 import { toast } from "../library";
 import { startPolling } from "../poll";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -266,7 +267,7 @@ export function NodesPage() {
     </form>
   );
   const offerCard = offer && (
-    <div className="nodes-offer card stack" role="dialog" aria-label={L(offer.title.he, offer.title.en)}>
+    <Card variant="card" className="nodes-offer stack" role="dialog" aria-label={L(offer.title.he, offer.title.en)}>
       <strong>{offer.icon} {L(offer.title.he, offer.title.en)}</strong>
       <p className="small">{L(offer.description.he, offer.description.en)}</p>
       <p className="muted small">
@@ -279,7 +280,7 @@ export function NodesPage() {
         {!offer.downloading && <Button variant="primary" type="button" onClick={() => void download(offer)}>⬇ {L("הורד", "Download")}</Button>}
         <Button type="button" onClick={() => setOffer(null)}>{L("סגור", "Close")}</Button>
       </div>
-    </div>
+    </Card>
   );
   return (
     <div className={`nodes-page${full ? " full" : ""}`}>

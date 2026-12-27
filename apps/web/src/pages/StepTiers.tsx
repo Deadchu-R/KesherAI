@@ -10,6 +10,7 @@ import { cleanStepEdit, STEP_EDIT_MAX, type InboxApprovalAsk, type StepRule, typ
 import { getLocale, he$ } from "../i18n";
 import "./step-tiers.css";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -52,7 +53,7 @@ export function StepApprovalCard({ pending, ruleText, left, busy, onAnswer }: { 
   const [draft, setDraft] = useState<string | undefined>(undefined);
   const edited = draft === undefined ? undefined : cleanStepEdit(draft);
   return (
-    <section className="card stack tinbox-approve step-approval" aria-label={L("אישור צעד", "Step approval")}>
+    <Card as="section" variant="card" className="stack tinbox-approve step-approval" aria-label={L("אישור צעד", "Step approval")}>
       <div className="row wrap"><b className="grow" dir="auto">🔔 {L("הסוכן רוצה להריץ צעד שלא ברשימה המותרת", "The agent wants a step that is not on the allowed list")}</b><TierChip tier="ask" /><span className="small muted" dir="auto">{left}</span></div>
       <pre className="tinbox-cmd step-cmd" dir="ltr">$ {pending.what}{"\n"}# {L("ענף", "branch")}: {pending.where}</pre>
       {pending.why && <p className="small" dir="auto"><b>{L("למה הוא מבקש:", "Why it asks:")}</b> “{pending.why}”</p>}
@@ -82,7 +83,7 @@ export function StepApprovalCard({ pending, ruleText, left, busy, onAnswer }: { 
         </div>
       )}
       <p className="small muted" dir="auto">{L("בלי תשובה תוך 30 דקות: נדחה אוטומטית והמשימה ממשיכה בלי הצעד.", "No answer within 30 minutes: denied, and the task goes on without the step.")}</p>
-    </section>
+    </Card>
   );
 }
 

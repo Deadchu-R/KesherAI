@@ -4,6 +4,7 @@ import { api, withToken } from "../api";
 import { toast } from "../library";
 import { L } from "../disk-ui";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 /** One installed app as `GET /api/mini-apps` sends it (routes/mini-apps.ts `MiniAppView`). */
 interface MiniAppView {
@@ -116,7 +117,7 @@ export function MiniAppsPage() {
       {apps?.length === 0 && <p className="muted">{L("עוד אין מיני-אפליקציות מותקנות.", "No mini-apps installed yet.")}</p>}
 
       {ask && (
-        <div className="card" role="alertdialog" aria-label={L("אישור הרשאות", "Approve permissions")}>
+        <Card variant="card" role="alertdialog" aria-label={L("אישור הרשאות", "Approve permissions")}>
           <strong>{L(`${ask.app.manifest.name} גרסה ${ask.version} מבקשת עוד הרשאות:`, `${ask.app.manifest.name} version ${ask.version} asks for more permissions:`)}</strong>
           <ul>
             {ask.changes.map((c, i) => (
@@ -131,11 +132,11 @@ export function MiniAppsPage() {
               {L("לא עכשיו", "Not now")}
             </Button>
           </div>
-        </div>
+        </Card>
       )}
 
       {apps?.map((app) => (
-        <div className="card" key={app.id}>
+        <Card variant="card" key={app.id}>
           <div className="row">
             <strong>{app.manifest.name}</strong>
             <span className="muted">
@@ -195,7 +196,7 @@ export function MiniAppsPage() {
               style={{ width: "100%", height: "60vh", border: "1px solid var(--border, #8884)", borderRadius: 8, background: "#fff" }}
             />
           )}
-        </div>
+        </Card>
       ))}
     </div>
   );

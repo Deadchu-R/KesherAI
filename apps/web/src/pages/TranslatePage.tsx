@@ -5,6 +5,8 @@ import { toast } from "../library";
 import { clipboardWrite } from "../clipboard";
 import { startPolling } from "../poll";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -78,7 +80,7 @@ export function TranslatePage() {
       </div>
 
       {state && !state.which && (
-        <div className="card stack">
+        <Card variant="card" className="stack">
           <strong>{L("אין עכשיו מודל שיכול לתרגם", "No model can translate right now")}</strong>
           <p className="muted small">{L(`אפשר לטעון מודל צ'אט, לחבר את Gemini (מודלים ← חיבורים), או להוריד את ${state.model.name} (${state.model.sizeGb} GB). הוא נטען רק כשצריך לתרגם ויורד מהזיכרון אחרי כמה דקות.`, `Load a chat model, connect Gemini (Models → Connections), or download ${state.model.name} (${state.model.sizeGb} GB). It loads only to translate and leaves memory after a few minutes.`)}</p>
           {state.model.downloading ? (
@@ -86,15 +88,15 @@ export function TranslatePage() {
           ) : (
             <Button variant="primary" onClick={() => void download()}>{L(`הורדת ${state.model.name}`, `Download ${state.model.name}`)}</Button>
           )}
-        </div>
+        </Card>
       )}
 
       <div className="row wrap" style={{ gap: "var(--sp-2)", alignItems: "center" }}>
-        <select value={dir} onChange={(e) => setDir(e.target.value as Direction)} aria-label={L("כיוון", "Direction")}>
+        <Select className="ksel-field" value={dir} onChange={(e) => setDir(e.target.value as Direction)} aria-label={L("כיוון", "Direction")}>
           <option value="auto">{L("זיהוי אוטומטי", "Detect")}</option>
           <option value="en">{L("לאנגלית", "To English")}</option>
           <option value="he">{L("לעברית", "To Hebrew")}</option>
-        </select>
+        </Select>
         <Button variant="primary" disabled={busy || !text.trim()} onClick={() => void translate()}>{busy ? L("מתרגם…", "Translating…") : L("תרגום", "Translate")}</Button>
         {state?.which && <span className="muted small">{L("מתרגם עם", "Translating with")} {viaText(state.which.via)}</span>}
       </div>

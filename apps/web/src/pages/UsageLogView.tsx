@@ -5,6 +5,8 @@ import { toast } from "../library";
 import { ago, RANGES, type LogRange } from "../logs-view";
 import { executorsOf, numbersText, totalsByExecutor, usageQuery, type UsageDay, type UsageEntry, type UsageFilters, type UsageLevel } from "../usage-log-view";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const he = () => getLocale() === "he";
@@ -62,13 +64,13 @@ export function UsageLogView() {
         {(["", "warning", "error", "suggestion", "info"] as const).map((l) => (
           <button key={l || "all"} type="button" className={`chip-text lvl-chip usage-lvl-${l || "all"}${f.level === l ? " on" : ""}`} aria-pressed={f.level === l} onClick={() => setF((x) => ({ ...x, level: l }))}>{L(...LEVEL_TEXT[l])}</button>
         ))}
-        <select value={f.range} onChange={(e) => setF((x) => ({ ...x, range: e.target.value as LogRange }))} aria-label={L("זמן", "Time")}>
+        <Select className="ksel-field" value={f.range} onChange={(e) => setF((x) => ({ ...x, range: e.target.value as LogRange }))} aria-label={L("זמן", "Time")}>
           {(Object.keys(RANGES) as LogRange[]).map((r) => <option key={r} value={r}>{L(...RANGE_TEXT[r])}</option>)}
-        </select>
-        <select value={f.executor} onChange={(e) => setF((x) => ({ ...x, executor: e.target.value }))} aria-label={L("מבצע", "Executor")}>
+        </Select>
+        <Select className="ksel-field" value={f.executor} onChange={(e) => setF((x) => ({ ...x, executor: e.target.value }))} aria-label={L("מבצע", "Executor")}>
           <option value="">{L("כל המבצעים", "All executors")}</option>
           {executors.map((x) => <option key={x} value={x}>{x}</option>)}
-        </select>
+        </Select>
         <input className="usage-task-box" type="search" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={L("משימה (מזהה)", "Task (id)")} aria-label={L("סנן לפי משימה", "Filter by task")} dir="ltr" />
       </div>
 
@@ -77,7 +79,7 @@ export function UsageLogView() {
       {rows.length > 0 && (
         <ul className="usage-totals">
           {rows.map((r) => (
-            <li key={r.executor} className="card usage-total">
+            <Card as="li" variant="card" key={r.executor} className="usage-total">
               <strong dir="ltr">{r.executor}</strong>
               <span className="muted small">{L(`${r.runs} הרצות`, `${r.runs} runs`)} · {numbersText({ requests: r.requests, tokens: r.tokens, minutes: r.minutes }, he())}</span>
               {(r.errors > 0 || r.warnings > 0 || r.suggestions > 0) && (
@@ -87,7 +89,7 @@ export function UsageLogView() {
                   {r.suggestions > 0 && <span className="usage-tip">{L(`${r.suggestions} הצעות`, `${r.suggestions} suggestions`)}</span>}
                 </span>
               )}
-            </li>
+            </Card>
           ))}
         </ul>
       )}

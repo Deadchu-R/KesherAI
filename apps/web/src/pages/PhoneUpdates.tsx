@@ -6,6 +6,7 @@
 import { useEffect, useState } from "react";
 import { getLocale, t } from "../i18n";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 type PhoneUpdater = {
   check(o: { url: string }): Promise<{ available: boolean; currentName: string; latestName: string; apkUrl?: string; changes?: Array<{ subject: string; he?: string }> }>;
@@ -49,7 +50,7 @@ export function PhoneAppUpdates() {
     }
   };
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{t("phoneAppUpdates")}</h2>
       <p className="mono">{info ? `v${info.currentName}` : ""}</p>
       <div className="row">
@@ -60,7 +61,7 @@ export function PhoneAppUpdates() {
       {info?.available && <p>{t("phoneUpdateAvailable", { v: info.latestName })}</p>}
       {pct >= 0 && <div className="bar"><div style={{ width: `${pct}%` }} /></div>}
       {state && <p className="muted">{state}</p>}
-    </section>
+    </Card>
   );
 }
 

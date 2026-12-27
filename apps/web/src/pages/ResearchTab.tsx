@@ -40,6 +40,8 @@ import { ResearchMoveButton, ResearchMoveUndo } from "./ResearchMove";
 import { keepIfSame, startPolling } from "../poll";
 import { safeReaderSettings, safeResearchChats, safeResearchPrompts, type ChatItem, type PromptItem, type PromptStatus, type ReaderSettingsLite } from "../research-safe";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -120,12 +122,12 @@ function DesignSection({ filter }: { filter: "all" | "not-sent" | "sent" | "done
       <h2>🎨 {L("עיצוב", "Design")} ({rows.length})</h2>
       {!rows.length && <EmptyState icon="palette" text={L("אין משימות עיצוב במצב הזה.", "No design tasks in this state.")} />}
       {rows.map((d) => (
-        <div key={`${d.st}-${d.id}`} className={`card row wrap research-design-row stripe-start tone-${researchTone(d.st)}`}>
+        <Card variant="card" key={`${d.st}-${d.id}`} className={`row wrap research-design-row stripe-start tone-${researchTone(d.st)}`}>
           <b className="grow" dir="auto">{d.title}</b>
           <span className={`tinbox-chip research-st-${d.st}`}>{L(...STATUS[d.st])}</span>
           {d.prompt && <Button onClick={() => copy(d.prompt!)}>📋 {L("העתק", "Copy")}</Button>}
           {d.st !== "not-sent" && <a className="button" href="#/task-inbox?design">🎨 {L("לעיצובים", "Designs")}</a>}
-        </div>
+        </Card>
       ))}
     </section>
   );
@@ -171,7 +173,7 @@ function PromptSections({ list, nextId, picked, setPicked, onLoad }: { list: Pro
     if (ok) onBatched?.();
   };
   return (
-    <div className={`card stack research-prompt stripe-start tone-${researchTone(p.status)}${next ? " research-next" : ""}`}>
+    <Card variant="card" className={`stack research-prompt stripe-start tone-${researchTone(p.status)}${next ? " research-next" : ""}`}>
       <div className="row">
         {onPick && <input type="checkbox" checked={!!picked} onChange={(e) => onPick(e.target.checked)} aria-label={L("לצרף לאצווה", "Add to a batch")} title={L("לצרף לאצווה", "Add to a batch")} />}
         <div className="grow research-title">
@@ -200,7 +202,7 @@ function PromptSections({ list, nextId, picked, setPicked, onLoad }: { list: Pro
               </div>}
       {!(p.deep && p.deepSubmit) && <SubmittedChip p={p} />}
       {p.status === "done" && <MadeTasks tasks={p.tasks} needsRoee={p.needsRoee} />}
-    </div>
+    </Card>
   );
 }
 
@@ -215,7 +217,7 @@ function BatchBar({ ids, done }: { ids: number[]; done: () => void }) {
     if (ok) done();
   };
   return (
-    <div className="card row wrap research-batch">
+    <Card variant="card" className="row wrap research-batch">
       <b className="grow">📦 {L(`${ids.length} נבחרו לאצווה`, `${ids.length} picked for a batch`)}</b>
       <Button variant="primary" disabled={busy || ids.length < 2} onClick={() => void make(false)}>📋 {L("העתק כאצווה אחת", "Copy as one batch")}</Button>
       <label className="row small">
@@ -223,7 +225,7 @@ function BatchBar({ ids, done }: { ids: number[]; done: () => void }) {
         <Button disabled={busy || !time || ids.length < 2} onClick={() => void make(true)}>⏰ {L("העתק עם תזמון", "Copy with schedule")}</Button>
       </label>
       {ids.length < 2 && <span className="small muted">{L("בחרו לפחות שתיים", "Pick at least two")}</span>}
-    </div>
+    </Card>
   );
 }
 
@@ -239,12 +241,9 @@ function ResearchSettings({ chats }: { chats: ChatItem[] }) {
   const standing = new Set(s.megaChatIds);
   const shown = chats.filter((c) => c.mark !== "deleted" || standing.has(c.id));
   return (
-    <details className="card stack research-settings">
+    <Card as="details" variant="card" className="stack research-settings">
       <summary>⚙ {L("הגדרות מחקר", "Research settings")}</summary>
-      <label className="row">
-        <input type="checkbox" checked={s.notifyOn} onChange={(e) => put({ notifyOn: e.target.checked })} />
-        <span>🔔 {L("התראות מחקר (מחשב וטלפון): בקשות שמחכות, Gemini סיים, מחקר מתוזמן שלא ענה", "Research notifications (computer and phone): prompts waiting, Gemini finished, a scheduled research that hasn't answered")}</span>
-      </label>
+      <Switch checked={s.notifyOn} onChange={(on) => put({ notifyOn: on })} label={<>🔔 {L("התראות מחקר (מחשב וטלפון): בקשות שמחכות, Gemini סיים, מחקר מתוזמן שלא ענה", "Research notifications (computer and phone): prompts waiting, Gemini finished, a scheduled research that hasn't answered")}</>} />
       <b>{L("צ'אטים קבועים למחקר", "Standing research chats")}</b>
       <p className="small muted">{L("צ'אט Gemini אחד (או כמה) שמדביקים בו הרבה בקשות. KesherAI קורא בו רק את החלקים החדשים. צ'אט שכותרתו מתחילה ב-\"KesherAI hub\" נחשב קבוע גם בלי לבחור.", "One (or more) Gemini chats you paste many prompts into. KesherAI reads only their new parts. A chat titled \"KesherAI hub…\" counts as standing without picking it.")}</p>
       {!shown.length && <p className="small muted">{L("עוד אין צ'אטים מזוהים.", "No recognised chats yet.")}</p>}
@@ -261,7 +260,7 @@ function ResearchSettings({ chats }: { chats: ChatItem[] }) {
         <span>{L("כמה בקשות אחרונות לקרוא בכל פעם", "Last prompts read each time")}</span>
         <input type="number" min={2} max={50} value={s.megaTail} onChange={(e) => put({ megaTail: Number(e.target.value) })} style={{ width: "5em" }} />
       </label>
-    </details>
+    </Card>
   );
 }
 
@@ -360,7 +359,7 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
       <h2>{L("צ'אטים ב-Gemini", "Gemini chats")} ({shown.length})</h2>
       <p className="small muted">{L("רק צ'אטים ש-KesherAI זיהה כשלו. KesherAI לא מוחק ב-Gemini: פתחו ומחקו בעצמכם, ואז סמנו.", "Only chats KesherAI recognised as its own. KesherAI never deletes in Gemini: open, delete it yourself, then mark it.")}</p>
       <WindowedRows items={shown} render={(c) => (
-        <div key={c.id} className={`card stack research-chat stripe-start tone-${researchTone(c.status)}${c.hint && !c.mark ? " research-del" : ""}`}>
+        <Card variant="card" key={c.id} className={`stack research-chat stripe-start tone-${researchTone(c.status)}${c.hint && !c.mark ? " research-del" : ""}`}>
           <CardHead level={3} title={c.title} state={L(...STATUS[c.status])} tone={researchTone(c.status)} />
           <span className="small muted">{new Date(c.at).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB")}{c.mark === "keep" ? ` · ${L("נשמר", "kept")}` : ""}</span>
           {c.hint && !c.mark && <span className="small research-hint">🗑 {L(...HINT[c.hint])}</span>}
@@ -370,7 +369,7 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
             <Button onClick={() => mark(c.id, "deleted")}>✓ {L("מחקתי", "Deleted")}</Button>
             {c.mark !== "keep" && <Button onClick={() => mark(c.id, "keep")}>📌 {L("להשאיר", "Keep")}</Button>}
           </div>
-        </div>
+        </Card>
       )} />
       </>}
     </div>

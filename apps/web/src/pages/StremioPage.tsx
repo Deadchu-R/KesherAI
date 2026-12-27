@@ -5,6 +5,8 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { clipboardWrite } from "../clipboard";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -57,7 +59,7 @@ export function StremioPage() {
     <div className="page stremio-page">
       <h1>{L("סרטים וסדרות בשבילך", "Films and series for you")}</h1>
       <StremioHistory st={st} onChange={load} />
-      <section className="card">
+      <Card as="section" variant="card">
         <strong>{L("הטעם שלך", "Your taste")}</strong>
         <p className="small"><span>{L(`${st.letterboxd} מ-Letterboxd`, `${st.letterboxd} from Letterboxd`)}</span> · <span>{L(`${st.mal ?? 0} אנימה מ-MyAnimeList`, `${st.mal ?? 0} anime from MyAnimeList`)}</span> · <span>{L(`${st.rated - st.letterboxd - (st.mal ?? 0)} דירוגים ב-KesherAI`, `${st.rated - st.letterboxd - (st.mal ?? 0)} ratings in KesherAI`)}</span></p>
         <div className="row wrap stremio-rate">
@@ -69,9 +71,9 @@ export function StremioPage() {
             }} />
           </label>
           <input className="grow" value={title} dir="auto" placeholder={L("לדרג שם של סרט או סדרה…", "Rate a film or series by name…")} aria-label={L("שם", "Title")} onChange={(e) => setTitle(e.target.value)} />
-          <select value={stars} aria-label={L("כוכבים", "Stars")} onChange={(e) => setStars(Number(e.target.value))}>
+          <Select className="ksel-field" value={stars} aria-label={L("כוכבים", "Stars")} onChange={(e) => setStars(Number(e.target.value))}>
             {[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map((n) => <option key={n} value={n}>{`${n}★`}</option>)}
-          </select>
+          </Select>
           <Button type="button" disabled={!title.trim() || !!busy} onClick={() => void run("rate", api("/api/stremio/rate", { method: "POST", body: { title, rating: stars } }).then(() => setTitle("")))}>{L("דירוג", "Rate")}</Button>
         </div>
         <p className="muted small">{L("ב-Letterboxd: הגדרות ← Import & Export ← Export your data, ובקובץ: ratings.csv.", "In Letterboxd: Settings → Import & Export → Export your data; the file ratings.csv.")}</p>
@@ -88,8 +90,8 @@ export function StremioPage() {
           <Button type="button" disabled={!malUser.trim() || (!st.malClient && !malId.trim()) || !!busy} onClick={() => void run("mal", api<{ added: number; total: number }>("/api/stremio/mal", { method: "POST", body: { username: malUser.trim(), ...(malId.trim() ? { clientId: malId.trim() } : {}) } }).then((r) => toast(L(`נוספו ${r.added} כותרי אנימה, סה״כ ${r.total}`, `${r.added} anime added, ${r.total} in all`))))}>{busy === "mal" ? "…" : L("ייבוא לפי שם", "Import by name")}</Button>
         </div>
         <p className="muted small">{L("ב-MyAnimeList: פרופיל ← Export ← My Anime List (קובץ ‎.gz, אפשר להעלות כמו שהוא). לפי שם: הרשימה ציבורית, ו-Client ID פעם אחת מ-myanimelist.net/apiconfig.", "In MyAnimeList: Profile → Export → My Anime List (a .gz file, upload it as it is). By name: a public list, and a Client ID once from myanimelist.net/apiconfig.")}</p>
-      </section>
-      <section className="card">
+      </Card>
+      <Card as="section" variant="card">
         <div className="row wrap">
           <strong className="grow">{L("ההמלצות", "Recommendations")}</strong>
           <Button type="button" variant="primary" disabled={!!busy || !st.rated} onClick={() => void run("refresh", api("/api/stremio/refresh", { method: "POST" }))}>{busy === "refresh" ? L("כותב המלצות…", "Writing recommendations…") : L("המלצות חדשות", "New recommendations")}</Button>
@@ -118,7 +120,7 @@ export function StremioPage() {
         ) : (
           <p className="muted small">{st.rated ? L("לחצו על \"המלצות חדשות\".", "Press \"New recommendations\".") : L("קודם ייבוא מ-Letterboxd או כמה דירוגים.", "First import from Letterboxd or rate a few titles.")}</p>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

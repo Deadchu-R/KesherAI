@@ -14,6 +14,7 @@ import type { UpdateWaits } from "@kesher/shared";
 // The phone app's own updates are in PhoneUpdates.tsx: import them from there (never from this lazy page).
 import { PhoneAppUpdates } from "./PhoneUpdates";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 interface UpdateCheck { version: string; commit?: string; install: string; newCommits: Array<{ hash: string; subject: string }>; latestVersion?: string; localChanges: string[]; building?: string; lastAttempts?: Array<{ at: string; from: string; to: string; exitCode: number | null; ok: boolean; reason: string }> }
 interface UpdateProgress { running: boolean; step?: string; log: string[]; error?: string; restartRequired?: boolean; fromSource?: boolean; finishedAt?: string; installFailed?: boolean }
@@ -24,10 +25,10 @@ export function UpdatesPage() {
     <div className="page">
       <h1>{t("updatesNav")}</h1>
       <Updates />
-      <section className="card stack">
+      <Card as="section" variant="card" className="stack">
         <h2>{USE_TITLE.updates[getLocale() === "he" ? 0 : 1]}</h2>
         <ScheduleSetting use="updates" />
-      </section>
+      </Card>
       <PartsUpdateBox />
       <Components />
       <WhatsNew />
@@ -162,7 +163,7 @@ function Updates() {
   const showReady = !!ready && !progress?.running && (ready.whenFree || (check?.newCommits.length ?? 0) > 0);
 
   return (
-    <section className="card stack has-head">
+    <Card as="section" variant="card" className="stack has-head">
       <CardHead icon="refresh" title={t("version")} state={version ? <bdi className="mono">v{version.version}</bdi> : undefined} />
       {showReady && ready && (
         <div className="update-ready stack">
@@ -297,7 +298,7 @@ function Updates() {
         </>
       )}
       {error && <p className="error">{error}</p>}
-    </section>
+    </Card>
   );
 }
 
@@ -344,7 +345,7 @@ function Components() {
   const state = (p: ComponentsState["plugins"][number]) =>
     p.state === "current" ? (he ? "מעודכן" : "Up to date") : p.state === "older" ? (he ? `יתעדכן ל-${p.latest} ברגע פנוי` : `Updates to ${p.latest} at a free moment`) : he ? "ממתין שהעורך ייסגר" : "Waits for the editor to close";
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{he ? "רכיבים" : "Components"}</h2>
       <p className="small muted">{he ? "התוספים ש-KesherAI התקין בפרויקטים שלך מתעדכנים לבד כשהמחשב פנוי, אף פעם לא כשהעורך פתוח." : "The plugins KesherAI put in your projects update by themselves when the computer is free, never while their editor is open."}</p>
       <ul className="small stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
@@ -364,7 +365,7 @@ function Components() {
           {c.last.failed.length > 0 && <span className="error"> · {he ? `נכשלו ${c.last.failed.length}` : `${c.last.failed.length} failed`}</span>}
         </p>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -379,7 +380,7 @@ function WhatsNew() {
   }, []);
   if (!list?.length) return null;
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{he ? "מה חדש" : "What's new"}</h2>
       <div className="releases">
         {list.map((r) => (
@@ -392,7 +393,7 @@ function WhatsNew() {
           </div>
         ))}
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -419,7 +420,7 @@ function UpdateFeed() {
   };
   if (!st) return null;
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{he ? "עדכונים בלי GitHub" : "Updates without GitHub"}</h2>
       <p className="muted small">{he ? "כשמחשב אחר שלי (ב\"המכשירים שלי\") מחזיק גרסה חדשה יותר מ־GitHub, העדכון מגיע ממנו, ונבדק באותה טביעת sha512." : "When another of my computers (in My devices) has a newer version than GitHub, the update comes from it, checked with the same sha512."}</p>
       <p className="small">
@@ -438,7 +439,7 @@ function UpdateFeed() {
         </div>
       )}
       {msg && <p className="muted small">{msg}</p>}
-    </section>
+    </Card>
   );
 }
 

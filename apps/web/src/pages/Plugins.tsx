@@ -5,6 +5,7 @@ import { getLocale, t } from "../i18n";
 import { toast } from "../library";
 import { PluginStore } from "./PluginStore";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 interface Installed {
   id: string;
@@ -120,7 +121,7 @@ export function PluginsPage() {
       <h1>{t("pluginsTitle")}</h1>
       <p className="muted">{t("pluginsIntro")}</p>
 
-      <section className="card">
+      <Card as="section" variant="card">
         <h2>{t("plInstallTitle")}</h2>
         <form className="row" onSubmit={(e) => { e.preventDefault(); if (source.trim()) void check(source.trim()); }}>
           <input className="grow" dir="ltr" placeholder="owner/repo  ·  https://github.com/owner/repo" value={source} onChange={(e) => setSource(e.target.value)} aria-label={t("plInstallTitle")} />
@@ -150,9 +151,9 @@ export function PluginsPage() {
             </div>
           </div>
         )}
-      </section>
+      </Card>
 
-      <section className="card">
+      <Card as="section" variant="card">
         <h2>{t("plInstalled")}</h2>
         {list.length === 0 && <p className="muted">{t("plNone")}</p>}
         <ul className="plugin-list">
@@ -198,11 +199,11 @@ export function PluginsPage() {
             </li>
           ))}
         </ul>
-      </section>
+      </Card>
 
       <PluginStore />
 
-      <section className="card">
+      <Card as="section" variant="card">
         <h2>{t("plCatalog")}</h2>
         <p className="muted small">{t("plCatalogNote")}</p>
         {catalogError && <p className="muted">{catalogError}</p>}
@@ -224,14 +225,14 @@ export function PluginsPage() {
             </li>
           ))}
         </ul>
-      </section>
+      </Card>
 
-      <section className="card">
+      <Card as="section" variant="card">
         <h2>{t("plMake")}</h2>
         <p className="muted" dir="auto">{t("plMakeText")}</p>
         <a href="https://github.com/Deadchu-R/KesherAI/blob/main/docs/PLUGINS.md" target="_blank" rel="noreferrer">{t("plGuide")}</a>
         <DevFolders onChange={() => void load().then(() => refreshPluginUi())} />
-      </section>
+      </Card>
     </div>
   );
 }

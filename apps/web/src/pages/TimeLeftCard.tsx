@@ -2,6 +2,7 @@ import { useState } from "react";
 import { categoryLabel, ROUGH_MARK, ROUGH_WORK, TASK_CATEGORY_NAMES, sumRows, planForDeadline, WORK_SIZES, type InboxEta, type NeedEntry, type NeedReason, type PlanData, type SizePace, type TaskCategory, type WorkRow } from "@kesher/shared";
 import { getLocale, he$ } from "../i18n";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -109,7 +110,7 @@ export function TimeLeftCard({ eta, ids }: { eta: InboxEta; ids: readonly string
   const last = listed.reduce((a, b) => (b.etaAt > a.etaAt ? b : a), { estMinutes: 0, etaAt: 0 });
   const name = (c: string) => (Object.hasOwn(TASK_CATEGORY_NAMES, c) ? categoryLabel(c as TaskCategory, getLocale() === "he") : c === "other" ? L("אחר", "other") : c);
   return (
-    <details className="card small tinbox-timeleft" open>
+    <Card as="details" variant="card" className="small tinbox-timeleft" open>
       <summary>
         <b>{L("זמן שנותר (הערכה)", "Time left (estimate)")}</b>
         {listed.length > 0 && <span className="muted"> · {L(`פתוחות ברשימה: ${listed.length}`, `listed: ${listed.length} open`)} · {etaText(last.estMinutes, last.etaAt)}</span>}
@@ -136,6 +137,6 @@ export function TimeLeftCard({ eta, ids }: { eta: InboxEta; ids: readonly string
           <div className="muted">{L("בסיס: ", "Basis: ")}{L(w.basis.he, w.basis.en)} ({w.date})</div>
         </div>
       ))}
-    </details>
+    </Card>
   );
 }
