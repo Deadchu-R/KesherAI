@@ -51,8 +51,28 @@ test("a slice of a curve (a split or a trim) looks the same on what is left", ()
   assert.deepEqual(k("slice", [], 1, 2), []);
 });
 
+test("bounce and wave give the same numbers on the page and in the export, and land on the next key", () => {
+  const us = [0, 0.1, 0.3, 0.5, 0.7, 0.9, 1];
+  const bounce = [0, 0.075625, 0.680625, 0.765625, 0.930625, 0.988125, 1];
+  for (const [ease, want] of [["bounce", bounce], ["wave", us.map((u) => 1 - Math.cos(3 * Math.PI * u) * (1 - u) ** 2)]] as const) {
+    const keys: Key[] = [{ t: 2, v: 10, ease }, { t: 4, v: 20 }];
+    us.forEach((u, i) => {
+      const page = at(keys, 2 + 2 * u), core = keyValueAt(cleanKeys(keys, 0, 100), 2 + 2 * u);
+      near(page, 10 + 10 * want[i]!);
+      near(core, page);
+    });
+    assert.deepEqual(cleanKeys(keys, 0, 100)[0], { t: 2, v: 10, ease });
+    assert.deepEqual(K.clean!(keys, 0, 100), cleanKeys(keys, 0, 100));
+  }
+  // wave overshoots the target and settles; bounce never passes it.
+  assert.ok(at([{ t: 0, v: 0, ease: "wave" }, { t: 1, v: 1 }], 0.3) > 1);
+  assert.ok([0.2, 0.5, 0.8, 0.95].every((u) => at([{ t: 0, v: 0, ease: "bounce" }, { t: 1, v: 1 }], u) <= 1));
+  // the old eases did not change
+  near(at([{ t: 0, v: 0, ease: "ease" }, { t: 4, v: 1 }], 1), 0.15625);
+});
+
 test("saved or sent keys are made safe, the same on the page and in the core", () => {
-  const dirty = [{ t: 2, v: 5 }, { t: -1, v: 1 }, { t: 1, v: "1" }, null, { t: 0.5, v: -3, ease: "bounce" }, { t: 1.99, v: 0.4, ease: "hold" }, { t: Infinity, v: 1 }];
+  const dirty = [{ t: 2, v: 5 }, { t: -1, v: 1 }, { t: 1, v: "1" }, null, { t: 0.5, v: -3, ease: "spring" }, { t: 1.99, v: 0.4, ease: "hold" }, { t: Infinity, v: 1 }];
   // 1.99 and 2 are one moment: the later key wins.
   const want = [{ t: 0.5, v: 0 }, { t: 2, v: 1 }];
   assert.deepEqual(K.clean!(dirty), want);

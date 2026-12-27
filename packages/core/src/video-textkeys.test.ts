@@ -35,6 +35,16 @@ test("the page and the export read the same curves", () => {
   for (const r of [0, 0.3, 1, 1.7, 2, 4]) { const x = textKeysAt(a, r), y = P.at(b, r); for (const p of ["o", "s", "x", "y"]) assert.ok(Math.abs(x[p as "o"] - y[p]!) < 1e-9, `${p}@${r}`); }
 });
 
+test("bounce and wave eases are kept by the export's clean and sampled as the page's curve does", () => {
+  const KF = (globalThis as unknown as { KKeyframes: { valueAt(k: unknown, t: number): number } }).KKeyframes;
+  for (const ease of ["bounce", "wave"]) {
+    const k = cleanTextKeys({ x: [{ t: 0, v: -0.3, ease }, { t: 2, v: 0.3 }], o: [{ t: 0, v: 1, ease: "spring" }, { t: 1, v: 0.5 }] }, 4);
+    assert.equal(k.x![0]!.ease, ease);
+    assert.equal(k.o![0]!.ease, undefined); // unknown ease is linear
+    for (const r of [0, 0.3, 0.8, 1.3, 1.9, 2]) assert.ok(Math.abs(textKeysAt(k, r).x - KF.valueAt(k.x, r)) < 1e-9, `${ease}@${r}`);
+  }
+});
+
 test("the page sets, moves and removes keys; a text with no moving key has no keys", () => {
   let k = P.setKey(undefined, "o", 1, 0.5, 4);
   assert.deepEqual(k, { o: [{ t: 1, v: 0.5 }] });

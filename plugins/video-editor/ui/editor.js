@@ -29,7 +29,7 @@
     cropH: "יישור וחיתוך", pCropZ: "גודל חלון החיתוך", pCropX: "חיתוך: לרוחב", pCropY: "חיתוך: לגובה", cropAngle: "זווית", cropS0: "הכול", cropL: "שמאל", cropT: "למעלה", cropR: "ימין", cropB: "למטה", cropFit: "מלא, בלי פינות ריקות", cropDrag: "גרירה על התמונה",
     ovL: "להזיז איתם טקסטים, מוזיקה וסימונים כשמקצרים או גוזרים טווח", trimDragS: "גרור כדי לקצר את ההתחלה", trimDragE: "גרור כדי לקצר את הסוף", rollL: "גלגול: להזיז את החיתוך ולשמור על האורך",
     markName: "שם", markChapters: "לשמור את הסמנים כפרקים בסרטון", markUnnamed: "סמן ללא שם",
-    orientH: "סיבוב והיפוך", orL: "⟲ שמאלה", orR: "⟳ ימינה", orFH: "⇋ מראה", orFV: "⇅ הפוך", orLT: "סיבוב שמאלה", orRT: "סיבוב ימינה", orFHT: "מראה ימין־שמאל", orFVT: "היפוך למעלה־למטה", opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", gradeH: "גלגלי צבע", wLift: "צללים", wGamma: "גוונים בינוניים", wGain: "הארות", wLiftL: "Lift: צללים", wGammaL: "Gamma: גוונים בינוניים", wGainL: "Gain: הארות", lutH: "LUT", lutL: "LUT", lutNone: "בלי LUT", lutAdd: "+ ‎.cube", lutDel: "הסר LUT מהפרויקט", lutNote: "ה-LUT מופיע בנגן ובסרטון המיוצא", lutBad: "קובץ ה-LUT לא תקין (נדרש LUT תלת־ממדי בפורמט cube)", lutFull: "אפשר עד 4 LUT בפרויקט", lutBig: "ה-LUT גדול מדי", pScale: "גודל", colKey: "◆ מפתחות צבע", colUnkey: "הפסק אנימציה", duckKey: "◆ מפתח עומק", duckClear: "נקה מפתחות", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
+    orientH: "סיבוב והיפוך", orL: "⟲ שמאלה", orR: "⟳ ימינה", orFH: "⇋ מראה", orFV: "⇅ הפוך", orLT: "סיבוב שמאלה", orRT: "סיבוב ימינה", orFHT: "מראה ימין־שמאל", orFVT: "היפוך למעלה־למטה", opacityH: "שקיפות", colorH: "צבע", colorReset: "איפוס", colB: "בהירות", colC: "ניגודיות", colS: "רוויה", gradeH: "גלגלי צבע", wLift: "צללים", wGamma: "גוונים בינוניים", wGain: "הארות", wLiftL: "Lift: צללים", wGammaL: "Gamma: גוונים בינוניים", wGainL: "Gain: הארות", lutH: "LUT", lutL: "LUT", lutNone: "בלי LUT", lutAdd: "+ ‎.cube", lutDel: "הסר LUT מהפרויקט", lutNote: "ה-LUT מופיע בנגן ובסרטון המיוצא", lutBad: "קובץ ה-LUT לא תקין (נדרש LUT תלת־ממדי בפורמט cube)", lutFull: "אפשר עד 4 LUT בפרויקט", lutBig: "ה-LUT גדול מדי", pScale: "גודל", colKey: "◆ מפתחות צבע", colUnkey: "הפסק אנימציה", duckKey: "◆ מפתח עומק", duckClear: "נקה מפתחות", pX: "מיקום אופקי", pY: "מיקום אנכי", propL: "מה להנפיש", keyAdd: "◆ מפתח", keyDel: "✕ מפתח", keyEase: "מהמפתח הזה", eLinear: "ישר", eEase: "חלק", eHold: "מחזיק", eBounce: "קפיצה", eWave: "גל", opacityL: "שקיפות", curveL: "מפתחות השקיפות", opacityKeyed: (n) => `${n} מפתחות שקיפות`,
     clip: "קליפ", of: "מתוך", length: "אורך", from: "מ-", cutting: "חותך במחשב… (FFmpeg)", saved: "נשמר בתיקיית הצ'אט:", tooShort: "קצר מדי לפיצול כאן",
     nothing: "אין קליפ מתחת לראש הניגון", summary: (n, len) => `${n} קליפים · ${len}`, loading: "טוען את הווידאו…",
     cutLine: "לחתוך את זה מהווידאו", kPlay: "נגן / עצור", kJkl: "אחורה 5 שנ׳ / עצור / קדימה (פעמיים = מהר)", kFrame: "פריים", kSec: "שנייה", kSplit: "פיצול בראש הניגון", kTrim: "קיצוץ ההתחלה / הסוף עד ראש הניגון", kDel: "מחיקת הקליפ (הרווח נסגר)", kUndo: "ביטול / ביצוע שוב", kZoom: "זום בציר הזמן", kMove: "הזזת הקליפ שמאלה / ימינה",
@@ -2069,6 +2069,12 @@
     void saveEdit();
     render();
   };
+  // Bounce and wave are added here (editor.html lists the first three); the translation pass below reaches them.
+  for (const [value, key, en] of [["bounce", "eBounce", "Bounce"], ["wave", "eWave", "Wave"]]) {
+    const o = document.createElement("option");
+    o.value = value; o.dataset.t = key; o.textContent = en;
+    $("keyEase").append(o);
+  }
   $("keyEase").onchange = () => {
     const { c, keys } = opacityNow();
     if (!c || keySel < 0) return;

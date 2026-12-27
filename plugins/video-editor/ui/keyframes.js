@@ -4,12 +4,13 @@
 //
 // A curve is a list of keys { t, v, ease? }: at `t` seconds into the clip (as played, after its speed) the value is `v`.
 // `ease` shapes the way from this key to the next one: "linear" (default), "ease" (smooth start and end, as After
-// Effects' Easy Ease) or "hold" (stays at `v` until the next key, then jumps, as a stop-motion step). Before the first
+// Effects' Easy Ease), "hold" (stays at `v` until the next key, then jumps, as a stop-motion step), "bounce" (an
+// ease-out bounce that lands on the next key) or "wave" (a damped overshoot that settles on the next key). Before the first
 // key and after the last one the value stays as the first / last key says; no keys at all means "untouched".
 (function () {
   "use strict";
 
-  const EASES = ["linear", "ease", "hold"];
+  const EASES = ["linear", "ease", "hold", "bounce", "wave"];
   /** Two keys closer than this (seconds) are one key: a tap on a diamond must not make a twin beside it. */
   const SAME = 0.04;
   const MAX_KEYS = 64;
@@ -27,7 +28,7 @@
       const t = num(g?.t), v = num(g?.v);
       if (t === null || v === null || t < 0 || t > 86_400) continue;
       const key = { t: round(t), v: round(Math.min(max, Math.max(min, v))) };
-      if (g.ease === "ease" || g.ease === "hold") key.ease = g.ease;
+      if (EASES.includes(g.ease) && g.ease !== "linear") key.ease = g.ease;
       out.push(key);
     }
     out.sort((a, b) => a.t - b.t);
@@ -37,6 +38,23 @@
       else merged.push(k);
     }
     return merged.slice(0, MAX_KEYS);
+  }
+
+  /** Ease-out bounce (the usual four arcs) of u in 0..1: 0 at 0, 1 at 1. */
+  function bounce(u) {
+    if (u < 1 / 2.75) return 7.5625 * u * u;
+    if (u < 2 / 2.75) { u -= 1.5 / 2.75; return 7.5625 * u * u + 0.75; }
+    if (u < 2.5 / 2.75) { u -= 2.25 / 2.75; return 7.5625 * u * u + 0.9375; }
+    u -= 2.625 / 2.75;
+    return 7.5625 * u * u + 0.984375;
+  }
+
+  /** How far along the way to the next key the curve is at fraction u (0..1); "wave" swings past 1 and settles on it. */
+  function shape(ease, u) {
+    if (ease === "ease") return u * u * (3 - 2 * u);
+    if (ease === "bounce") return bounce(u);
+    if (ease === "wave") return 1 - Math.cos(3 * Math.PI * u) * (1 - u) * (1 - u);
+    return u;
   }
 
   /** The value at time t. `fallback` is returned for a curve with no keys. */
@@ -50,8 +68,7 @@
     const a = keys[i], b = keys[i + 1];
     if (a.ease === "hold") return a.v;
     const u = (t - a.t) / (b.t - a.t);
-    const w = a.ease === "ease" ? u * u * (3 - 2 * u) : u;
-    return a.v + (b.v - a.v) * w;
+    return a.v + (b.v - a.v) * shape(a.ease, u);
   }
 
   /**
@@ -79,7 +96,7 @@
     const old = keys.find((k) => Math.abs(k.t - t) < SAME);
     const key = { t, v };
     const e = ease ?? old?.ease;
-    if (e === "ease" || e === "hold") key.ease = e;
+    if (EASES.includes(e) && e !== "linear") key.ease = e;
     return clean([...keys.filter((k) => k !== old), key], min, max);
   }
 
@@ -113,5 +130,5 @@
     return clean([head, ...inner, tail], min, max);
   }
 
-  globalThis.KKeyframes = { EASES, PROPS, clean, valueAt, addKey, moveKey, removeKey, setEase, slice };
+  globalThis.KKeyframes = { EASES, PROPS, clean, valueAt, shape, addKey, moveKey, removeKey, setEase, slice };
 })();
