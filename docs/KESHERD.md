@@ -597,6 +597,14 @@ read their file once, then answer from memory, write it back and (the watches) p
 kept the same way. A kesherd read of the files would be a second reader that can disagree with the app, so these
 wait until the store itself moves (D2). The saved places stay moved. Test: `kesherd-travel.test.ts`.
 
+**What stays in TypeScript, and why (27.12, K96 closed for what can move):**
+- Travel watches, saved trips, shekel rates: state in memory (above); no `port/travel.rs` is built, as it would be a second reader.
+- `POST /api/civitai/download`: it fills the download list (`s.downloads`, running state, D5) and writes the sidecar next to the LoRA.
+- `GET /api/civitai/triggers`: the LoRA list comes from `s.sd.loras()` (the image tool's live state).
+- `GET`/`PUT /api/civitai/key`: the key is a secret in the sealed settings; kesherd is not given them.
+- `GET /api/web/search-check`, `/api/web-keys`, `/api/web-engine`: the check's result is kept in memory and the keys are sealed settings.
+Moved already: CivitAI search and pictures, the posters, the saved places' list, the search engine's choice, the Stremio taste file.
+
 ## The extension and plugin lists stay in the app (K92, part 7F)
 Not moved: `GET /api/extensions`, `/api/extensions/sync`, `/api/connector-compat`, `/api/claude-plugins`,
 `/api/claude-import`, `/api/plugins/ui`, `/store`, `/catalog` and `/preview`.
@@ -1746,7 +1754,7 @@ The TLS set was the only approval the port really needed.
 | K93 | 1.5 | -; GitHub calls stay TS | model turn and the chat list in memory (D5) |
 | K94 | 3.5 | - | the repository list is read through kesherd (`web-read`); sign-ins and Google/OneDrive: OAuth state (D5) |
 | K95 | 3 | TLS | part built: the last Claude usage reading (7H); Telegram, hub, free cloud, Gemini, Tor and "check now" stay (bots, hub links, keys, live state; D5) |
-| K96 | 1.5 | - | part built: the CivitAI search and pictures, the posters, the saved places' list and the search engine's choice. Left: travel (watches and rates in memory), the CivitAI download (download list, D5), the search check (its result is kept in memory) and the Stremio taste store (D2) |
+| K96 | 0 | - | built for what can move: the CivitAI search and pictures, the posters, the saved places' list, the search engine's choice and the Stremio taste file. Stays in TypeScript (see "Travel's state stays in the app"): travel watches and rates (memory), the CivitAI download (download list, D5), triggers (live LoRA list), the key (sealed), the search check (memory) |
 | K97 | 4 | - | part built: category and "only this"; the other writes and the app's routes: the task inbox owner (D2) |
 | K98 | 5 | - | part built: the limit, time and model settings; run, stop and events: dispatcher (D5) |
 | K99 | 2.5 | - | part built: the one list report and drafts; self work and the sync (D2, D5) |
