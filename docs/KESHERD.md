@@ -431,6 +431,25 @@ a 200. Identity test: `packages/core/src/kesherd-port-files.test.ts` (with `KESH
   It stays in the app: the gate, the job queue and the game watch hold its own live state (a second copy would be a
   second owner), another computer's jobs need the app's device keys, and the folder move deletes and runs at start-up,
   before kesherd.
+
+**6K (27.12): K101 and K129, what kesherd answers and what stays in TypeScript.** No new route in this part.
+- Answered by kesherd, the app's own answer as the fallback, identity-tested: `GET /api/training/datasets`
+  (`port/training.rs`, `kesherd-port-files.test.ts`), the `chat-train` run (`train_runs.rs`, `kesherd-training.test.ts`),
+  and for K129 `GET /api/pc/programs`, `/fullscreen`, `/llama-servers` and `/smi` (`port/pc_watch.rs`, `port/smi.rs`).
+- Stays in TypeScript (`routes/training.ts`), each with its reason:
+  - `GET /api/training/catalog`, `GET /api/training` and `GET /api/training/chat`: the answer holds the runners' live
+    jobs and the trainer's state, which live in the app's memory (a copy would be a second owner); `chat` also asks the
+    graphics card's memory.
+  - `POST /api/training/run`, `/chat`, `/chat/install` and `/image-lora`: they start programs (the trainer, its pip
+    install) and share the "one training at a time" check over all three trainers' live state; the image upload is up to
+    300 MB.
+  - `POST /api/training/datasets`: it reads the user's chats and documents from the app's stores to build the file.
+  - `POST /api/training/stop`: it stops the three live trainers.
+- Stays in TypeScript (`routes/models.ts`, the heavy folder): `GET`, `POST` and `DELETE /api/heavy` and
+  `POST /api/heavy/restart`. The copy status and queue are live state; POST writes the config (`heavyDir`,
+  `heavyPending`); the move deletes and runs at start-up, before kesherd; restart stops KesherAI's own engines and the app.
+  The decisions themselves are in `engines/heavy*.rs`, held to the TypeScript by `engine_guard.rs` and `engine_heavy.rs`.
+- Stays in TypeScript: the other computer's routes (TLS; it needs the app's device keys).
 ## Bytes and events through a moved route (design D6)
 A moved route answers JSON, or a file's bytes (`Response::file`: the path it has checked, the type, the disposition).
 The app passes the bytes on as they arrive (`askKesherdBytes`, `kesherdSender`); its time limit is for the answer's
@@ -1729,7 +1748,7 @@ The TLS set was the only approval the port really needed.
 | K77 | 2.5 | - (cloud STT and Kokoro stay TS) | part built: the voice runs; and (`port/speech.rs`) the refusals that need only the request and `config.json`: `POST /api/speech/tts` (no text; the Hebrew voice when another is chosen, 409 `off`), `PUT /api/speech/tts/hebrew` (400 unknown, 409 Zonos), `POST /api/speech/transcribe` (under 1000 bytes), `POST /api/voice/:id/turn` and `/summary` (nothing said), `POST /api/translate` (blank, too long); everything else is declined, no program starts; each route is in `guard::RULES` (no path named). The app's side (6M, `kesherd-speech.ts`): the speech, voice and translate routes ask kesherd for these refusals, only once they refuse and with a stand-in body (no text, audio, key or chat id is sent); kesherd off or declining: the app's own answer. Stays in TypeScript: the short-recording and too-long-text refusals (asking would send audio or text), the status reads (live state of whisper, the worker, the translator), the Hebrew voice's `speak` and the whisper server (one owner of those processes, the app), cloud speech and translation (no second place that uses the key), voice clone (the cloner's state) and the translation download |
 | K78 | 2.5 | - | built: the prep (`media-prep`), the export render (`media-export`), the card encoders' test (`encoder-test`) and one encoder's benchmark (`encoder-bench`) run in kesherd (`media_export.rs`, `kesherd-media-export.ts`); vision is live state and stays in the app. Unix fake-FFmpeg tests not yet run on Windows |
 | K79 | 2 | image codecs | part built: the web picture's fetch and a picture's info; `sharp`'s resize cannot give the same pixels, background removal is a program |
-| K101 | 1.5 | - | the datasets list (`port/training.rs`) and the `chat-train` run (`train_runs.rs`) built; left in the app: setting the trainer up, putting the model with the chat models, the live training routes |
+| K101 | 0 | - | part 6K (27.12): nothing more can move, each route listed under "6K" with its reason. Built: the datasets list (`port/training.rs`) and the `chat-train` run (`train_runs.rs`) built; left in the app: setting the trainer up, putting the model with the chat models, the live training routes |
 | K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison and the reads of the fix ledger and the imported rules are moved; the other routes and everything that deletes or writes remain |
 | K81 | 2.5 | - | part built: the walks of the health reading, the cleaner, the data drive and the Xbox games; the data drive's setting moved (D3); the cleaner's delete of the places with no program to close ("The cleaner's delete"); what is left runs programs or deletes by the app's rules |
 | K82 | 4.5 | - | built: `GET /api/settings/keyboard` and the patches of `PUT /api/remote/anywhere-mode` and `/allow-funnel` (D3); identity tests `kesherd-system.test.ts`, `kesherd-port-changes.test.ts`. Stays in the app: `/api/remote*` otherwise (the token, the tunnel and Tailscale, this-computer-only checks), terminate, restart and screens-off (control of this computer; screens-off is one short program, so a move gains nothing), the quick-answer buttons (approval codes in memory), health, watch and PC status, plugins and tools (live state), `PUT /api/settings/keyboard` (would need a second copy of the shortcut table), categories, hardware and the device model (plugin state, a probe read once) |
@@ -1752,7 +1771,7 @@ The TLS set was the only approval the port really needed.
 | K99 | 2.5 | - | part built: the one list report and drafts; self work and the sync (D2, D5) |
 | K100 | 3 | - | log sources in memory (D4) |
 | K104 | 6 | - | part built: `tasks/run.rs`, a library nothing calls; the runner stays in the app |
-| K129 | 2 | TLS (other computer) | the program list and full-screen readers are built (`port/pc_watch.rs`); the heavy gate, queues and folder move stay in the app (one owner); the other computer's routes (TLS) |
+| K129 | 0 | TLS (other computer) | part 6K (27.12): nothing more can move, see "6K". Built: the program list and full-screen readers are built (`port/pc_watch.rs`); the heavy gate, queues and folder move stay in the app (one owner); the other computer's routes (TLS) |
 | K130 | 1 | TLS (downloads) | - |
 | K131 | 1 | TLS (downloads, cloud words) | Kokoro stays in the app. 6M: nothing more moved. The one-shot whisper and voice programs already run through kesherd (`kesherd-voice.ts`); the whisper server, the Hebrew voice's worker and cloud speech stay in the app, the one owner of those processes and of the key's use |
 | K133 | 1 | TLS (downloads) | - |
@@ -1834,7 +1853,7 @@ stays is in the K75 row), 6K (training end report, heavy folder copy). The other
 | 6H | K72-K74, 4.5 | `port/models.rs`, `port/moe_tune.rs`, `queue/` | 6A for `moe_tune`; K136 merged | Repair checked on Windows; `20261225-47` r2, `20261226-08` | C (K72 deletes), W |
 | 6I | K75, 4 | `port/installables.rs`, `routes/installables.ts`, `parts.ts` | - | `20261225-53` r2 | C |
 | 6J | K42, 6 | `port/library_updates.rs` | - | `20261225-48` | C |
-| 6K | K101, K129, 3.5 | `port/training.rs`, `engines/heavy*.rs` | - | same order and decisions | C |
+| 6K | K101, K129, 0 open (was 3.5; done 27.12, rest stays in TypeScript) | `port/training.rs`, `engines/heavy*.rs` | - | same order and decisions | C |
 | 6L | K76, 3 | `port/comfy.rs`, `engines/comfy_jobs.rs` | - | fake ComfyUI: same calls | G |
 | 6M | K77, K131, 3.5 | `port/speech.rs`, `engines/speech.rs`, `routes/speech.ts`, `voice.ts`, `translate.ts` | - | the app asks kesherd | G W |
 | 6N | K78, K71, 4 | `media_export.rs`, `media_prep.rs`, `port/engine_conversion.rs`; `kesherd-media-*.ts` | - | fake FFmpeg on Windows; `20261225-54` r2, `20261225-42` r2, `20261226-07` | G W |
