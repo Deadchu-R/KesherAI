@@ -88,3 +88,100 @@ fn item(kind: &Kind, req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     let item = read_json(&host.data_dir()?.join(kind.folder).join(format!("{id}.json")))?;
     matches!(item, Json::Obj(_)).then(|| Response::ok(&item))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse(text: &str) -> Json {
+        Json::parse(text).unwrap()
+    }
+
+    fn field<'a>(value: &'a Json, name: &str) -> Option<&'a Json> {
+        value.get(name)
+    }
+
+    #[test]
+    fn summary_keeps_id_title_count_conv_and_updated() {
+        let d = parse(r#"{"id":"a1","title":"Doc","convId":"c9","updatedAt":"2026-01-01"}"#);
+        let out = summary(&d, "words", 3).unwrap();
+        assert_eq!(field(&out, "id").and_then(Json::as_str), Some("a1"));
+        assert_eq!(field(&out, "title").and_then(Json::as_str), Some("Doc"));
+        assert_eq!(field(&out, "words").and_then(Json::as_f64), Some(3.0));
+        assert_eq!(field(&out, "convId").and_then(Json::as_str), Some("c9"));
+        assert_eq!(field(&out, "updatedAt").and_then(Json::as_str), Some("2026-01-01"));
+        if let Json::Obj(members) = &out {
+            let names: Vec<&str> = members.iter().map(|(k, _)| k.as_str()).collect();
+            assert_eq!(names, ["id", "title", "words", "convId", "updatedAt"]);
+        } else {
+            panic!("not an object");
+        }
+    }
+
+    #[test]
+    fn summary_omits_missing_or_empty_conv_id() {
+        let base = r#"{"id":"a1","title":"Doc","updatedAt":"2026-01-01"}"#;
+        assert!(field(&summary(&parse(base), "words", 0).unwrap(), "convId").is_none());
+        let empty = parse(r#"{"id":"a1","title":"Doc","convId":"","updatedAt":"2026-01-01"}"#);
+        assert!(field(&summary(&empty, "words", 0).unwrap(), "convId").is_none());
+    }
+
+    #[test]
+    fn summary_declines_bad_or_missing_fields() {
+        for text in [
+            r#"{"title":"Doc","updatedAt":"2026-01-01"}"#,          // no id
+            r#"{"id":"a1","updatedAt":"2026-01-01"}"#,               // no title
+            r#"{"id":"a1","title":"Doc"}"#,                          // no updatedAt
+            r#"{"id":1,"title":"Doc","updatedAt":"2026-01-01"}"#,   // id not a string
+            r#"{"id":"a1","title":"Doc","updatedAt":1}"#,            // updatedAt not a string
+            r#"{"id":"a1","title":"Doc","convId":1,"updatedAt":"2026-01-01"}"#, // convId not a string
+            r#"{"id":"a1","title":"Doc","convId":null,"updatedAt":"2026-01-01"}"#,
+        ] {
+            assert!(summary(&parse(text), "words", 1).is_none(), "{text}");
+        }
+        // A non-object has no fields at all.
+        assert!(summary(&parse(r#"[1]"#), "words", 1).is_none());
+    }
+
+    #[test]
+    fn summary_keeps_empty_strings_and_zero_count() {
+        let d = parse(r#"{"id":"","title":"","updatedAt":""}"#);
+        let out = summary(&d, "cells", 0).unwrap();
+        assert_eq!(field(&out, "id").and_then(Json::as_str), Some(""));
+        assert_eq!(field(&out, "title").and_then(Json::as_str), Some(""));
+        assert_eq!(field(&out, "cells").and_then(Json::as_f64), Some(0.0));
+        assert_eq!(field(&out, "updatedAt").and_then(Json::as_str), Some(""));
+    }
+
+    #[test]
+    fn page_summary_drops_content_and_counts_words() {
+        let page = parse(r#"{"id":"p1","title":"Page","content":"one two  three","updatedAt":"2026-01-01"}"#);
+        let out = page_summary(&page).unwrap();
+        assert!(field(&out, "content").is_none());
+        assert_eq!(field(&out, "words").and_then(Json::as_f64), Some(3.0));
+        assert_eq!(field(&out, "id").and_then(Json::as_str), Some("p1"));
+        assert_eq!(field(&out, "title").and_then(Json::as_str), Some("Page"));
+        assert_eq!(field(&out, "updatedAt").and_then(Json::as_str), Some("2026-01-01"));
+    }
+
+    #[test]
+    fn page_summary_declines_missing_or_bad_content() {
+        for text in [
+            r#"{"id":"p1"}"#,                       // no content
+            r#"{"id":"p1","content":1}"#,           // content not a string
+            r#"{"id":"p1","content":null}"#,
+            r#"{"id":"p1","content":"x","words":1}"#, // words already there
+        ] {
+            assert!(page_summary(&parse(text)).is_none(), "{text}");
+        }
+        assert!(page_summary(&parse(r#"[1]"#)).is_none(), "not an object");
+    }
+
+    #[test]
+    fn page_summary_counts_empty_content_as_zero() {
+        let page = parse(r#"{"id":"p1","content":""}"#);
+        let out = page_summary(&page).unwrap();
+        assert_eq!(field(&out, "words").and_then(Json::as_f64), Some(0.0));
+        assert_eq!(field(&out, "id").and_then(Json::as_str), Some("p1"));
+    }
+}
