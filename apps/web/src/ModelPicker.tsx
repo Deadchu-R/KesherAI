@@ -3,6 +3,7 @@ import { BUILT_IN_CATEGORIES, type ModelInfo } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, t } from "./i18n";
 import { Select } from "./ui/Select";
+import { Button } from "./ui/Button";
 
 /**
  * "Choose a model" popup. Any screen that needs a model of some category
@@ -93,11 +94,11 @@ export function ModelPickerHost() {
         )}
         {models !== null && list.length === 0 && <p>{t("pickModelNone", { category: label })}</p>}
         <div className="row">
-          <button type="button" onClick={() => go("#/models")}>{t("pickModelDownload")}</button>
-          <button type="button" onClick={() => go("#/connections")}>{t("pickModelConnect")}</button>
+          <Button type="button" onClick={() => go("#/models")}>{t("pickModelDownload")}</Button>
+          <Button type="button" onClick={() => go("#/connections")}>{t("pickModelConnect")}</Button>
           <span className="grow" />
-          <button type="button" onClick={() => close(null)}>{t("cancel")}</button>
-          {list.length > 0 && <button type="button" className="primary" disabled={!choice} onClick={() => void choose(choice)}>{t("useModel")}</button>}
+          <Button type="button" onClick={() => close(null)}>{t("cancel")}</Button>
+          {list.length > 0 && <Button variant="primary" type="button" disabled={!choice} onClick={() => void choose(choice)}>{t("useModel")}</Button>}
         </div>
       </div>
     </div>

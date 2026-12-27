@@ -4,6 +4,7 @@ import { toast } from "./library";
 import { getLocale, t } from "./i18n";
 import { openMic } from "./mic-access";
 import { DetectedLang, type Detected } from "./DetectedLang";
+import { Button } from "./ui/Button";
 
 interface SttInfo {
   choice: string;
@@ -187,7 +188,7 @@ export function Mic({ onText, label }: { onText: (text: string, seconds?: number
       {detected && last.current && state !== "recording" && (
         <div className="mic-detected card row">
           <DetectedLang d={detected} busy={state === "working"} onRedo={(l) => void send(last.current!, l)} />
-          <button type="button" className="link-btn" aria-label={t("cancel")} onClick={() => setDetected(null)}>✕</button>
+          <Button variant="link" type="button" aria-label={t("cancel")} onClick={() => setDetected(null)}>✕</Button>
         </div>
       )}
       {setup && (
@@ -205,9 +206,9 @@ export function Mic({ onText, label }: { onText: (text: string, seconds?: number
             )}
             {setup.clouds.length > 0 && <p className="muted small">{t("micCloudAvailable", { list: setup.clouds.map((c) => c.label).join(", ") })}</p>}
             <div className="row" style={{ justifyContent: "flex-end" }}>
-              <button type="button" onClick={() => setSetup(null)}>{t("cancel")}</button>
-              {setup.clouds.length > 0 && <button type="button" onClick={() => void api("/api/speech/stt", { method: "PUT", body: { stt: setup.clouds[0]!.id } }).then(() => { setSetup(null); toast(t("micCloudChosen")); })}>{t("micUseCloud")}</button>}
-              {setup.local.localPossible && <button type="button" className="primary" disabled={!!setup.local.busy} onClick={() => void prepare()}>{t("micDownload")}</button>}
+              <Button type="button" onClick={() => setSetup(null)}>{t("cancel")}</Button>
+              {setup.clouds.length > 0 && <Button type="button" onClick={() => void api("/api/speech/stt", { method: "PUT", body: { stt: setup.clouds[0]!.id } }).then(() => { setSetup(null); toast(t("micCloudChosen")); })}>{t("micUseCloud")}</Button>}
+              {setup.local.localPossible && <Button variant="primary" type="button" disabled={!!setup.local.busy} onClick={() => void prepare()}>{t("micDownload")}</Button>}
               {!setup.local.localPossible && !setup.clouds.length && <a className="btn primary" href="#/connections">{t("micConnect")}</a>}
             </div>
           </div>

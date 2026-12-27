@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$, t } from "./i18n";
 import { desktop } from "./library";
+import { Button } from "./ui/Button";
 
 const gb = (b: number) => `${(b / 1024 ** 3).toFixed(1)} GB`;
 
@@ -64,7 +65,7 @@ export function ModelFolders({ onChange }: { onChange: () => void }) {
     const next = await save({ folders: [...info.folders, f] });
     if (next && scan) setScan(scan.map((r) => (r.folder === f.folder ? { ...r, added: true } : r)));
   };
-  const pick = (set: (v: string) => void) => desktop() && <button type="button" onClick={() => void desktop()!.pickFolder().then((f) => f && set(f))}>{t("browse")}</button>;
+  const pick = (set: (v: string) => void) => desktop() && <Button type="button" onClick={() => void desktop()!.pickFolder().then((f) => f && set(f))}>{t("browse")}</Button>;
   return (
     <div className="stack folders">
       <label className="stack">
@@ -73,8 +74,8 @@ export function ModelFolders({ onChange }: { onChange: () => void }) {
         <div className="row">
           <input className="grow mono" dir="ltr" value={dir} onChange={(e) => setDir(e.target.value)} />
           {pick(setDir)}
-          <button type="button" className="primary" disabled={dir === info.modelsDir} onClick={() => void save({ modelsDir: dir })}>{t("save")}</button>
-          {info.modelsDir !== info.defaultDir && <button type="button" onClick={() => void save({ modelsDir: null })}>{t("useDefault")}</button>}
+          <Button variant="primary" type="button" disabled={dir === info.modelsDir} onClick={() => void save({ modelsDir: dir })}>{t("save")}</Button>
+          {info.modelsDir !== info.defaultDir && <Button type="button" onClick={() => void save({ modelsDir: null })}>{t("useDefault")}</Button>}
         </div>
       </label>
 
@@ -85,8 +86,8 @@ export function ModelFolders({ onChange }: { onChange: () => void }) {
           <div key={f.folder} className="row">
             <span className="pill">{f.source === "Earlier download folder" ? L("תיקיית ההורדות הקודמת", "Earlier download folder") : f.source}</span>
             <span className="mono grow" dir="ltr">{f.folder}</span>
-            <button type="button" className={f.source === "Earlier download folder" ? "primary" : ""} disabled={!!move?.running} onClick={() => void startMove(f.folder)}>{L("להעביר את המודלים לתיקייה החדשה", "Move the models to the new folder")}</button>
-            <button type="button" onClick={() => void save({ folders: info.folders.filter((x) => x.folder !== f.folder) })}>{t("remove")}</button>
+            <Button type="button" className={f.source === "Earlier download folder" ? "primary" : ""} disabled={!!move?.running} onClick={() => void startMove(f.folder)}>{L("להעביר את המודלים לתיקייה החדשה", "Move the models to the new folder")}</Button>
+            <Button type="button" onClick={() => void save({ folders: info.folders.filter((x) => x.folder !== f.folder) })}>{t("remove")}</Button>
           </div>
         ))}
         {move && (move.running || move.finishedAt) && (
@@ -97,7 +98,7 @@ export function ModelFolders({ onChange }: { onChange: () => void }) {
                 : move.error ? move.error
                 : move.kept.length ? L(`הועבר. ${move.kept.length} קבצים נשארו במקומם (בשימוש עכשיו); נסו שוב אחרי שהמודל נפרק.`, `Moved. ${move.kept.length} files stayed (in use now); try again after the model unloads.`)
                 : L("כל המודלים הועברו לתיקייה החדשה.", "All the models moved to the new folder.")}</span>
-              {move.running && <button type="button" onClick={() => void api("/api/models/move", { method: "DELETE" }).then(pollMove)}>{L("עצירה", "Stop")}</button>}
+              {move.running && <Button type="button" onClick={() => void api("/api/models/move", { method: "DELETE" }).then(pollMove)}>{L("עצירה", "Stop")}</Button>}
             </div>
             {move.running && <progress max={Math.max(1, move.bytes)} value={move.bytesDone} />}
             <small className="muted">{L("כל קובץ נמחק מהמקום הישן רק אחרי שהעותק נבדק. מודל שטעון עכשיו נשאר במקומו ויועבר בפעם הבאה.", "Each file leaves the old place only after its copy is checked. A model loaded now stays and moves next time.")}</small>
@@ -106,8 +107,8 @@ export function ModelFolders({ onChange }: { onChange: () => void }) {
         <div className="row">
           <input className="grow mono" dir="ltr" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="D:\AI\models" aria-label={t("otherFolders")} />
           {pick(setExtra)}
-          <button type="button" disabled={!extra} onClick={() => void add({ folder: extra, source: "Folder" }).then(() => setExtra(""))}>{t("addFolder")}</button>
-          <button type="button" className="primary" disabled={scanning} onClick={() => void runScan()}>{scanning ? t("scanning") : t("scanComputer")}</button>
+          <Button type="button" disabled={!extra} onClick={() => void add({ folder: extra, source: "Folder" }).then(() => setExtra(""))}>{t("addFolder")}</Button>
+          <Button variant="primary" type="button" disabled={scanning} onClick={() => void runScan()}>{scanning ? t("scanning") : t("scanComputer")}</Button>
         </div>
       </div>
       {error && <p className="error">{error}</p>}
@@ -122,7 +123,7 @@ export function ModelFolders({ onChange }: { onChange: () => void }) {
                 <span className="mono grow" dir="ltr">{r.folder}</span>
                 <span className="muted" dir="ltr">{r.models.length} · {gb(r.totalSize)}</span>
                 {r.added ? <span className="pill good">{t("added")}</span> : (
-                  <button type="button" className="primary" onClick={(e) => { e.preventDefault(); void add({ folder: r.folder, source: r.source }); }}>{t("useThese")}</button>
+                  <Button variant="primary" type="button" onClick={(e) => { e.preventDefault(); void add({ folder: r.folder, source: r.source }); }}>{t("useThese")}</Button>
                 )}
               </summary>
               <div className="list">

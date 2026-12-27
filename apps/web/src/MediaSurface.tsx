@@ -12,6 +12,7 @@ import type { SoundOp } from "@kesher/shared";
 import { clockText, cutOps, edgeAt, fadeOps, fraction, gainOps, markRange, muteOps, normalizeOps, SPEED_MAX, SPEED_MIN, speedOps, rangeAsk, rangeMessage, spriteCell, waveColumns, type Marks, type PrepInfo } from "./media-surface";
 import type { SurfaceCardProps, SurfaceItem, SurfacePanelProps } from "./surfaces";
 import "./media-surface.page.css";
+import { Button } from "./ui/Button";
 
 /*
  * The video and sound surfaces' card and panel (design ChatVideoSurface, ChatSoundSurface). Everything is read from the
@@ -483,7 +484,7 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
           </form>
           {phone ? (
             <div className="media-phone-edit">
-              <button type="button" disabled={!info?.ready.proxy} onClick={() => info && setEditing({ info })}>✎ {L("עריכה", "Edit")}</button>
+              <Button type="button" disabled={!info?.ready.proxy} onClick={() => info && setEditing({ info })}>✎ {L("עריכה", "Edit")}</Button>
             </div>
           ) : (
     <>

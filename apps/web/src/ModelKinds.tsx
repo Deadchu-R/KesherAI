@@ -11,6 +11,7 @@ import { DownloadsMatching, useDownloads } from "./Downloads";
 import { toast } from "./library";
 import { Select } from "./ui/Select";
 import { startPolling } from "./poll";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -107,9 +108,9 @@ export function ModelKindCard({ kind }: { kind: keyof Kinds }) {
       {x.error && <p className="error">{x.error}</p>}
       {!x.ready && !x.busy && x.setup && (
         <div className="row">
-          <button type="button" className="primary" disabled={busy} onClick={() => void setup(x.setup!)}>
+          <Button variant="primary" type="button" disabled={busy} onClick={() => void setup(x.setup!)}>
             {L(`התקן בלחיצה (${x.name}, כ-${x.sizeGb.toFixed(1)} GB)`, `Set it up (${x.name}, about ${x.sizeGb.toFixed(1)} GB)`)}
-          </button>
+          </Button>
         </div>
       )}
       {!x.setup && !x.ready && <p className="muted small">{L("אין למנוע הזה גרסה למערכת הזאת; אפשר לחבר שירות ענן בחיבורים.", "This engine has no version for this system; you can connect a cloud service under Connections.")}</p>}
@@ -117,7 +118,7 @@ export function ModelKindCard({ kind }: { kind: keyof Kinds }) {
       {kind === "text-to-speech" && x.ready && x.voices && (
         <div className="row" style={{ flexWrap: "wrap", gap: 6 }}>
           <span className="muted small">{L("שמע קולות:", "Hear the voices:")}</span>
-          {x.voices.map((v) => <button key={v.id} type="button" onClick={() => void play(v.id)}>▶ {v.name}</button>)}
+          {x.voices.map((v) => <Button key={v.id} type="button" onClick={() => void play(v.id)}>▶ {v.name}</Button>)}
         </div>
       )}
       {kind === "video" && <VideoChoice k={x} onChange={load} setup={setup} />}
@@ -146,7 +147,7 @@ function VideoChoice({ k, onChange, setup }: { k: Kind; onChange: () => void; se
       <strong>{L("עם ComfyUI", "With ComfyUI")}</strong>
       <p className="muted small">{L("אותו מודל Wan רץ גם ב-ComfyUI (מהיר יותר בכרטיסי NVIDIA, ואפשר לערוך את הזרימה בעמוד הצמתים). ComfyUI צריך גם מקודד טקסט משלו (כ-6.7 GB).", "The same Wan model also runs in ComfyUI (faster on NVIDIA cards, and you can edit the flow on the Nodes page). ComfyUI needs its own text encoder too (about 6.7 GB).")}</p>
       {k.comfy && !k.comfy.ready && (
-        <div className="row"><button type="button" onClick={() => void setup("/api/models/setup/comfy-video")}>{L(`הכן את Wan ל-ComfyUI (כ-${k.comfy.missingGb.toFixed(1)} GB)`, `Set up Wan in ComfyUI (about ${k.comfy.missingGb.toFixed(1)} GB)`)}</button></div>
+        <div className="row"><Button type="button" onClick={() => void setup("/api/models/setup/comfy-video")}>{L(`הכן את Wan ל-ComfyUI (כ-${k.comfy.missingGb.toFixed(1)} GB)`, `Set up Wan in ComfyUI (about ${k.comfy.missingGb.toFixed(1)} GB)`)}</Button></div>
       )}
       {k.comfy?.ready && !comfyModels.length && <p className="muted small">{L("הקבצים מוכנים. הפעל את ComfyUI למטה, והוא יופיע כאן לבחירה.", "The files are ready. Start ComfyUI below and it shows up here to choose.")}</p>}
       {comfyModels.length > 0 && (
