@@ -1,0 +1,414 @@
+{
+ "group": "טיולים · Travel",
+ "now": "2026-12-27T22:00:00Z",
+ "boards": [
+  {
+   "id": "ToursSurfaceHe",
+   "title": "צ'אט: פאנל הסיורים — כפתורים משותפים (Button ו-IconButton), שטח מגע 44 פיקסלים, סינון מחיר וכרטיסי סיור",
+   "titleEn": "Chat: the tours panel — shared Button and IconButton, 44 px touch targets, price filter and tour cards",
+   "route": "#/c/c1263",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 2300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1263",
+     "method": "GET",
+     "json": {
+      "id": "c1263",
+      "projectId": null,
+      "title": "סיורים ברומא",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "4m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1263",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "50s"
+        },
+        "type": "user",
+        "text": "מה כדאי לעשות ברומא ב-11 במרץ? אוכל והיסטוריה"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "46s"
+        },
+        "type": "tool_call",
+        "turn": 1,
+        "callId": "c1263t",
+        "name": "tour_search",
+        "input": {
+         "city": "Rome",
+         "date": "2027-03-11",
+         "interests": "food, history"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "40s"
+        },
+        "type": "tool_result",
+        "callId": "c1263t",
+        "name": "tour_search",
+        "ok": true,
+        "output": "Tours in Rome (the user sees the card)",
+        "surface": {
+         "kind": "tours",
+         "data": {
+          "query": {
+           "city": "Rome",
+           "date": "2027-03-11",
+           "interests": [
+            "food",
+            "history"
+           ]
+          },
+          "links": [
+           {
+            "site": "getyourguide",
+            "url": "https://www.getyourguide.com/s/?q=Rome"
+           },
+           {
+            "site": "viator",
+            "url": "https://www.viator.com/searchResults/all?text=Rome"
+           }
+          ],
+          "tours": [
+           {
+            "id": "t1",
+            "site": "getyourguide",
+            "name": "Colosseum and Roman Forum skip-the-line",
+            "price": 58,
+            "durationH": 3,
+            "rating": 4.7,
+            "reviews": 970,
+            "meeting": "Via Sacra 1",
+            "freeCancel": true,
+            "url": "https://www.getyourguide.com/rome-l33/t1"
+           },
+           {
+            "id": "t2",
+            "site": "viator",
+            "name": "Trastevere food walk",
+            "price": 72,
+            "durationH": 3.5,
+            "rating": 4.8,
+            "reviews": 1040,
+            "meeting": "Piazza di Santa Maria",
+            "freeCancel": true,
+            "url": "https://www.viator.com/tours/Rome/t2"
+           },
+           {
+            "id": "t3",
+            "site": "getyourguide",
+            "name": "Vatican Museums early entry",
+            "price": 64,
+            "durationH": 3,
+            "rating": 4.6,
+            "reviews": 1110,
+            "meeting": "Viale Vaticano",
+            "freeCancel": true,
+            "url": "https://www.getyourguide.com/rome-l33/t3"
+           }
+          ],
+          "places": [
+           {
+            "name": "Pantheon",
+            "note": "free entry on the first Sunday",
+            "free": true
+           },
+           {
+            "name": "Trevi Fountain",
+            "free": true
+           },
+           {
+            "name": "Aventine Keyhole",
+            "free": true
+           }
+          ],
+          "read": true,
+          "readNote": "",
+          "second": {
+           "currency": "ILS",
+           "rate": 3.62,
+           "date": "2026-11-27",
+           "stale": false
+          },
+          "fetchedAt": 1795965900000
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "38s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "יש סיורי אוכל והיסטוריה עם ביטול חינם, ועוד כמה מקומות בחינם. הכל בפאנל."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1263/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1263/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".fl-sf .artifact-bar"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "replaces": "ChatToursHe"
+  },
+  {
+   "id": "ToursSurfaceEn",
+   "title": "צ'אט באנגלית: פאנל הסיורים — כפתורים משותפים (Button ו-IconButton), שטח מגע 44 פיקסלים, סינון מחיר וכרטיסי סיור",
+   "titleEn": "Chat in English: the tours panel — shared Button and IconButton, 44 px touch targets, price filter and tour cards",
+   "route": "#/c/c1264",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 2300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1264",
+     "method": "GET",
+     "json": {
+      "id": "c1264",
+      "projectId": null,
+      "title": "Tours in Rome",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "4m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1264",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "50s"
+        },
+        "type": "user",
+        "text": "What is worth doing in Rome on 11 March? Food and history"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "46s"
+        },
+        "type": "tool_call",
+        "turn": 1,
+        "callId": "c1264t",
+        "name": "tour_search",
+        "input": {
+         "city": "Rome",
+         "date": "2027-03-11",
+         "interests": "food, history"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "40s"
+        },
+        "type": "tool_result",
+        "callId": "c1264t",
+        "name": "tour_search",
+        "ok": true,
+        "output": "Tours in Rome (the user sees the card)",
+        "surface": {
+         "kind": "tours",
+         "data": {
+          "query": {
+           "city": "Rome",
+           "date": "2027-03-11",
+           "interests": [
+            "food",
+            "history"
+           ]
+          },
+          "links": [
+           {
+            "site": "getyourguide",
+            "url": "https://www.getyourguide.com/s/?q=Rome"
+           },
+           {
+            "site": "viator",
+            "url": "https://www.viator.com/searchResults/all?text=Rome"
+           }
+          ],
+          "tours": [
+           {
+            "id": "t1",
+            "site": "getyourguide",
+            "name": "Colosseum and Roman Forum skip-the-line",
+            "price": 58,
+            "durationH": 3,
+            "rating": 4.7,
+            "reviews": 970,
+            "meeting": "Via Sacra 1",
+            "freeCancel": true,
+            "url": "https://www.getyourguide.com/rome-l33/t1"
+           },
+           {
+            "id": "t2",
+            "site": "viator",
+            "name": "Trastevere food walk",
+            "price": 72,
+            "durationH": 3.5,
+            "rating": 4.8,
+            "reviews": 1040,
+            "meeting": "Piazza di Santa Maria",
+            "freeCancel": true,
+            "url": "https://www.viator.com/tours/Rome/t2"
+           },
+           {
+            "id": "t3",
+            "site": "getyourguide",
+            "name": "Vatican Museums early entry",
+            "price": 64,
+            "durationH": 3,
+            "rating": 4.6,
+            "reviews": 1110,
+            "meeting": "Viale Vaticano",
+            "freeCancel": true,
+            "url": "https://www.getyourguide.com/rome-l33/t3"
+           }
+          ],
+          "places": [
+           {
+            "name": "Pantheon",
+            "note": "free entry on the first Sunday",
+            "free": true
+           },
+           {
+            "name": "Trevi Fountain",
+            "free": true
+           },
+           {
+            "name": "Aventine Keyhole",
+            "free": true
+           }
+          ],
+          "read": true,
+          "readNote": "",
+          "second": {
+           "currency": "ILS",
+           "rate": 3.62,
+           "date": "2026-11-27",
+           "stale": false
+          },
+          "fetchedAt": 1795965900000
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "38s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "There are food and history tours with free cancellation, and a few free places. It is all in the panel."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1264/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1264/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".fl-sf .artifact-bar"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "replaces": "ChatToursEn"
+  }
+ ]
+}
