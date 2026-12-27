@@ -5,6 +5,7 @@ import { toast } from "../library";
 import { Card } from "../ui/Look";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -99,11 +100,11 @@ export function QuickAskCard() {
       <div className="row wrap small" role="group" aria-label={L("מודל גדול ביום, חד-פעמי", "Large model in the daytime, one-off")}>
         <span className="grow" dir="auto">{largeOn ? L(`⚠ מודלים גדולים מותרים עכשיו עד ${hhmm(q.largeUntil!)} (נכבה לבד; לא בזמן משחק)`, `⚠ Large models allowed now until ${hhmm(q.largeUntil!)} (turns itself off; never during a game)`) : L("מודל גדול ביום, חד-פעמי (נכבה לבד):", "Large model in the daytime, one-off (turns itself off):")}</span>
         {largeOn ? (
-          <button type="button" className="chip-text" onClick={() => put({ largeUntil: null })}>{L("כבה עכשיו", "Turn off now")}</button>
+          <Button className="chip-text" onClick={() => put({ largeUntil: null })}>{L("כבה עכשיו", "Turn off now")}</Button>
         ) : (
           <>
-            <button type="button" className="chip-text" onClick={() => put({ largeUntil: Date.now() + 2 * 3_600_000 })}>{L("לשעתיים", "2 hours")}</button>
-            <button type="button" className="chip-text" onClick={() => put({ largeUntil: tonight() })}>{L("עד 23:00", "Until 23:00")}</button>
+            <Button className="chip-text" onClick={() => put({ largeUntil: Date.now() + 2 * 3_600_000 })}>{L("לשעתיים", "2 hours")}</Button>
+            <Button className="chip-text" onClick={() => put({ largeUntil: tonight() })}>{L("עד 23:00", "Until 23:00")}</Button>
           </>
         )}
       </div>
