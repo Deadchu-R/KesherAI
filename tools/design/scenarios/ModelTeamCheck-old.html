@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ModelTeamCheck — בדיקת צוות המודלים</title>
+<style>
+:root {
+  --bg: #121213; --panel: #18181a; --panel-2: #1f1f22;
+  --border: rgb(255 255 255 / 0.07); --border-strong: rgb(255 255 255 / 0.12);
+  --text: #ededee; --text-2: #c6c6cb; --muted: #94949c;
+  --accent: #98a3ff; --accent-soft: rgb(152 163 255 / 0.13);
+  --good: #6fd3a5; --warn: #f2b66d; --bad: #f08a8a;
+  --radius: 16px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 15px/1.5 system-ui, "Segoe UI", Arial, sans-serif; overflow-x: hidden; }
+main { max-width: 1280px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+h2 { font-size: 18px; font-weight: 600; margin: 0 0 12px; }
+h3 { font-size: 15px; font-weight: 600; margin: 16px 0 8px; color: var(--text-2); }
+p { margin: 0 0 12px; color: var(--text-2); }
+section { margin-top: 28px; }
+bdi { unicode-bidi: isolate; }
+.grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.phone { max-width: 390px; }
+.frame { min-width: 0; }
+.team-check { background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; width: 100%; }
+.team-check-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-height: 44px; padding: 6px 14px; border-top: 1px solid var(--border); }
+.team-check-row:first-child { border-top: 0; }
+.team-check-row.on { background: var(--accent-soft); }
+.team-check-mark { width: 22px; flex: none; text-align: center; color: var(--accent); }
+.team-check-text { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.team-check-text small { color: var(--muted); }
+.team-check-role { padding: 2px 10px; border-radius: 999px; font-size: 13px; border: 1px solid var(--border-strong); color: var(--text-2); }
+.team-check-status { font-size: 13px; font-weight: 600; }
+.st-checking { color: var(--warn); } .st-ok { color: var(--good); } .st-failed { color: var(--bad); }
+.desk .team-check { max-width: 640px; }
+.chat { max-width: 560px; display: flex; flex-direction: column; gap: 10px; }
+.msg { background: var(--panel-2); border-radius: 12px; padding: 10px 14px; max-width: 85%; }
+.msg.me { align-self: flex-start; background: var(--accent-soft); }
+.chat .team-check { background: transparent; }
+@media (min-width: 900px) { main { padding: 32px 32px 64px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>ModelTeamCheck — בדיקת צוות המודלים</h1>
+  <p>רשימת "מי בודק את התשובה": סימון ✓, שם המודל, תפקיד ומילת מצב. שום מצב לא מסומן בצבע בלבד. שמות מודלים מבודדים ב-<bdi dir="ltr">bdi</bdi> כדי שלא יתהפכו ב-RTL.</p>
+
+  <section id="phone">
+    <h2>טלפון, 390px</h2>
+    <div class="grid phone">
+      <div class="frame">
+        <h3>מי בודק את התשובה: רשימת מודלים עם סימון ותפקיד</h3>
+        <div class="team-check" role="radiogroup" aria-label="מי בודק את התשובה">
+          <div class="team-check-row on" role="radio" aria-checked="true"><span class="team-check-mark" aria-hidden="true">✓</span><span class="team-check-text"><bdi dir="ltr">Qwen3 32B</bdi><small>מהיר, רץ במחשב</small></span><span class="team-check-role">בודק</span></div>
+          <div class="team-check-row" role="radio" aria-checked="false"><span class="team-check-mark" aria-hidden="true"></span><span class="team-check-text"><bdi dir="ltr">Claude Sonnet</bdi><small>בענן</small></span><span class="team-check-role">עונה</span></div>
+          <div class="team-check-row" role="radio" aria-checked="false"><span class="team-check-mark" aria-hidden="true"></span><span class="team-check-text"><bdi dir="ltr">Gemma 3</bdi><small>קטן וחסכוני</small></span><span class="team-check-role">בודק</span></div>
+        </div>
+      </div>
+      <div class="frame">
+        <h3>מצבי בדיקה: בודק, נבדק ונכשל, כל אחד במילה ולא רק בצבע</h3>
+        <div class="team-check">
+          <div class="team-check-row"><span class="team-check-mark" aria-hidden="true">⏳</span><span class="team-check-text"><bdi dir="ltr">Qwen3 32B</bdi></span><span class="team-check-role">בודק</span><span class="team-check-status st-checking">בודק…</span></div>
+          <div class="team-check-row on"><span class="team-check-mark" aria-hidden="true">✓</span><span class="team-check-text"><bdi dir="ltr">Gemma 3</bdi></span><span class="team-check-role">בודק</span><span class="team-check-status st-ok">נבדק</span></div>
+          <div class="team-check-row"><span class="team-check-mark" aria-hidden="true">✕</span><span class="team-check-text"><bdi dir="ltr">Llama 3.3</bdi></span><span class="team-check-role">בודק</span><span class="team-check-status st-failed">הבדיקה נכשלה</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="desktop" class="desk">
+    <h2>מחשב, 1280px</h2>
+    <div class="grid">
+      <div class="frame">
+        <h3>מי בודק את התשובה במחשב: עמודה אחת, שורות של 44 פיקסלים</h3>
+        <div class="team-check" role="radiogroup" aria-label="מי בודק את התשובה">
+          <div class="team-check-row on" role="radio" aria-checked="true"><span class="team-check-mark" aria-hidden="true">✓</span><span class="team-check-text"><bdi dir="ltr">Qwen3 32B</bdi><small>מהיר, רץ במחשב</small></span><span class="team-check-role">בודק</span></div>
+          <div class="team-check-row" role="radio" aria-checked="false"><span class="team-check-mark" aria-hidden="true"></span><span class="team-check-text"><bdi dir="ltr">Claude Sonnet</bdi><small>בענן</small></span><span class="team-check-role">עונה</span></div>
+        </div>
+      </div>
+      <div class="frame">
+        <h3>מצבי בדיקה במחשב: הערה אפורה מתחת לשם המודל</h3>
+        <div class="team-check">
+          <div class="team-check-row"><span class="team-check-mark" aria-hidden="true">⏳</span><span class="team-check-text"><bdi dir="ltr">Qwen3 32B</bdi><small>בודק את התשובה</small></span><span class="team-check-role">בודק</span><span class="team-check-status st-checking">בודק…</span></div>
+          <div class="team-check-row on"><span class="team-check-mark" aria-hidden="true">✓</span><span class="team-check-text"><bdi dir="ltr">Gemma 3</bdi><small>לא נמצאו טעויות</small></span><span class="team-check-role">בודק</span><span class="team-check-status st-ok">נבדק</span></div>
+          <div class="team-check-row"><span class="team-check-mark" aria-hidden="true">✕</span><span class="team-check-text"><bdi dir="ltr">Llama 3.3</bdi><small>המודל לא ענה</small></span><span class="team-check-role">בודק</span><span class="team-check-status st-failed">הבדיקה נכשלה</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="in-chat">
+    <h2>בתוך הצ'אט</h2>
+    <div class="chat">
+      <div class="msg me">האם התשובה נכונה?</div>
+      <div class="team-check">
+        <div class="team-check-row on"><span class="team-check-mark" aria-hidden="true">✓</span><span class="team-check-text"><span>נבדק על ידי מבקר: <bdi dir="ltr">Qwen3</bdi> (נמצאה טעות אחת, תוקנה)</span></span><span class="team-check-status st-ok">נבדק</span></div>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>
