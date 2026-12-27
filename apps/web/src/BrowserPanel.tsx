@@ -5,6 +5,7 @@ import { getLocale, he$ } from "./i18n";
 import type { WebClip } from "./SaveToCourse";
 import { BrowserDebug } from "./BrowserDebug";
 import { InstanceChip, InstanceSheet, TabIcon, type InstanceAction, type PaneInstances } from "./BrowserInstances";
+import { Button } from "./ui/Button";
 
 /** The phone's live view loads only when it is opened (scan 29.11: it was in every chat page's bundle). */
 const RemoteBrowserView = lazy(() => import("./RemoteBrowserView").then((m) => ({ default: m.RemoteBrowserView })));
@@ -293,13 +294,13 @@ export function BrowserPanel() {
         {st.instances && <InstanceChip instances={st.instances} onOpen={() => setInstOpen(true)} />}
         <input dir="ltr" value={addr} onFocus={() => setEditing(true)} onBlur={() => setEditing(false)} onChange={(e) => setAddr(e.target.value)} placeholder={L("כתובת או חיפוש", "Address or search")} aria-label={L("כתובת", "Address")} />
         <button type="button" className={`icon-btn${debugOpen ? " on" : ""}`} disabled={!active} aria-pressed={debugOpen} aria-label={L("ניפוי באגים: קונסול, רשת ורכיבים", "Debug: console, network and elements")} title={L("ניפוי באגים: קונסול, רשת ורכיבים", "Debug: console, network and elements")} onClick={() => setDebugOpen(!debugOpen)}>🐞</button>
-        <button type="button" className="browser-to-course" disabled={!active} title={L("שמירת הדף, או מה שסימנת בו, לקורס", "Save the page, or what you selected on it, to a course")} onClick={() => void toCourse()}>🎓 {L("לקורס", "To course")}</button>
+        <Button type="button" className="browser-to-course" disabled={!active} title={L("שמירת הדף, או מה שסימנת בו, לקורס", "Save the page, or what you selected on it, to a course")} onClick={() => void toCourse()}>🎓 {L("לקורס", "To course")}</Button>
       </form>
       {st.remote && (
         <p className="browser-remote-note small" role="status" dir="auto">📱 {L(`הטלפון (${st.remote.device}) שולט עכשיו בלשונית שלך בדפדפן הזה. המודל ממשיך בלשוניות משלו ברקע.`, `The phone (${st.remote.device}) is controlling your tab in this browser now. The model goes on in its own tabs in the background.`)}</p>
       )}
       {isRemote() && (
-        <button type="button" className="browser-remote-open" onClick={() => setRemoteOpen(true)}>🖥 {L("פתח את הדפדפן של המחשב", "Open the PC's browser")}</button>
+        <Button type="button" className="browser-remote-open" onClick={() => setRemoteOpen(true)}>🖥 {L("פתח את הדפדפן של המחשב", "Open the PC's browser")}</Button>
       )}
       {remoteOpen && (
         <Suspense fallback={null}>
@@ -309,7 +310,7 @@ export function BrowserPanel() {
       {instOpen && st.instances && <InstanceSheet instances={st.instances} onAction={(a: InstanceAction) => void cmd("instance", a)} onClose={() => setInstOpen(false)} />}
       {st.notice && (
         <p className="muted small browser-notice">
-          {st.notice} <button type="button" className="link" onClick={() => void cmd("dismiss")}>{L("הבנתי", "OK")}</button>
+          {st.notice} <Button type="button" className="link" onClick={() => void cmd("dismiss")}>{L("הבנתי", "OK")}</Button>
         </p>
       )}
       {(act.active || logOpen || act.takenOver) && lastAct && (
@@ -322,20 +323,20 @@ export function BrowserPanel() {
             {lastAct.site ? ` · ${lastAct.site}` : ""}</>}
           </span>
           {act.takenOver ? (
-            <button type="button" className="primary" onClick={() => takeOver(false)} title={L("המודל מקבל תמונה עדכנית של הדף וממשיך", "The model gets a fresh look at the page and goes on")}>↩ {L("החזרה למודל", "Give back")}</button>
+            <Button variant="primary" type="button" onClick={() => takeOver(false)} title={L("המודל מקבל תמונה עדכנית של הדף וממשיך", "The model gets a fresh look at the page and goes on")}>↩ {L("החזרה למודל", "Give back")}</Button>
           ) : act.active && (
-            <button type="button" onClick={() => takeOver(true)} title={L("עוצר את המודל כדי שתלחצו ותקלידו בעצמכם", "Pauses the model so you can click and type yourself")}>✋ {L("השתלטות", "Take over")}</button>
+            <Button type="button" onClick={() => takeOver(true)} title={L("עוצר את המודל כדי שתלחצו ותקלידו בעצמכם", "Pauses the model so you can click and type yourself")}>✋ {L("השתלטות", "Take over")}</Button>
           )}
           {act.active && !act.takenOver && (
-            <button type="button" className="danger" onClick={stopModel} title={L("עוצר את כל מה שהמודל וסוכני העזר עושים בדפדפן (גם Ctrl+Alt+Esc)", "Stops everything the model and its helpers do in the browser (also Ctrl+Alt+Esc)")}>
+            <Button type="button" className="danger" onClick={stopModel} title={L("עוצר את כל מה שהמודל וסוכני העזר עושים בדפדפן (גם Ctrl+Alt+Esc)", "Stops everything the model and its helpers do in the browser (also Ctrl+Alt+Esc)")}>
               ⏹ {L("עצור", "Stop")}
-            </button>
+            </Button>
           )}
-          <button type="button" className="link" aria-expanded={logOpen} onClick={() => setLogOpen(!logOpen)}>{logOpen ? L("סגור יומן", "Hide log") : L("יומן", "Log")}</button>
+          <Button type="button" className="link" aria-expanded={logOpen} onClick={() => setLogOpen(!logOpen)}>{logOpen ? L("סגור יומן", "Hide log") : L("יומן", "Log")}</Button>
         </div>
       )}
       {!act.active && !logOpen && act.log.length > 0 && (
-        <button type="button" className="link small browser-log-open" onClick={() => setLogOpen(true)}>{L("יומן הפעולות של המודל", "The model's browser log")}</button>
+        <Button type="button" className="link small browser-log-open" onClick={() => setLogOpen(true)}>{L("יומן הפעולות של המודל", "The model's browser log")}</Button>
       )}
       {logOpen && (
         <ol className="browser-log small" aria-label={L("יומן הפעולות של המודל בדפדפן", "The model's browser actions")}>

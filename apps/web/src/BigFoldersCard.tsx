@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import type { BigFolder, DiskView } from "./health-glance";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -96,7 +97,7 @@ export function BigFoldersCard({ initial }: { initial?: DiskView }) {
     <section className="card stack" aria-label={L("מה גדול בכונן", "What's big on the drive")}>
       <div className="row">
         <h2 className="grow">{L("מה גדול בכונן", "What's big on the drive")}</h2>
-        <button type="button" disabled={view?.scanning} onClick={scan}>{view?.scanning ? L("סורק…", "Scanning…") : L("סרוק עכשיו", "Scan now")}</button>
+        <Button type="button" disabled={view?.scanning} onClick={scan}>{view?.scanning ? L("סורק…", "Scanning…") : L("סרוק עכשיו", "Scan now")}</Button>
       </div>
       <p className="muted small">{L("התיקיות הגדולות ביותר במקומות שממלאים את כונן המערכת בלי שרואים: Temp, ‏AppData, ‏ProgramData ותיקיית הבית. רק קריאה, שום דבר לא נמחק.", "The largest folders in the places that fill the system drive unnoticed: Temp, AppData, ProgramData and the home folder. Read-only; nothing is deleted.")}</p>
       {error && <p className="error small" dir="auto">{error}</p>}

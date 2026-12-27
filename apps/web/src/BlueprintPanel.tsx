@@ -8,6 +8,7 @@ import { summarizeChange } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { Segmented } from "./ui/Segmented";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const narrow = () => matchMedia("(max-width: 1099px)").matches;
@@ -139,7 +140,7 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
       <div className="artifact-bar">
         <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
         <strong className="grow" dir="auto">{fileMode ? "🎨" : "🔷"} {item.title || graphTitle(item.id)}{graph ? ` · ${graph.name}` : ""}</strong>
-        <button type="button" className="ghost" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
+        <Button type="button" className="ghost" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</Button>
         <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
       </div>
       {fileMode && files.length > 0 && (
@@ -181,8 +182,8 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
               </label>
             ))}
             <div className="row wrap">
-              <button type="button" className="ghost" onClick={() => setAccepted(new Set(proposal.items.map((_, i) => i)))}>{L("אשר הכול", "Accept all")}</button>
-              <button type="button" className="ghost" onClick={() => setAccepted(new Set())}>{L("דחה הכול", "Reject all")}</button>
+              <Button type="button" className="ghost" onClick={() => setAccepted(new Set(proposal.items.map((_, i) => i)))}>{L("אשר הכול", "Accept all")}</Button>
+              <Button type="button" className="ghost" onClick={() => setAccepted(new Set())}>{L("דחה הכול", "Reject all")}</Button>
               <button type="button" className="primary" disabled={!accept || !conv} onClick={() => { const t = acceptMessage(tool, proposal, accepted, getLocale() === "he"); if (t) void send(t); }}>{L(`שליחה לאישור (${accept?.ops.length ?? 0})`, `Send for approval (${accept?.ops.length ?? 0})`)}</button>
             </div>
             <p className="muted small">{L("השינויים עוברים דרך כלי הכתיבה של ה-Blueprint, עם בקשת אישור. כאן לא נכתב כלום.", "The changes go through the Blueprint write tool, with its approval. Nothing is written here.")}</p>
@@ -193,7 +194,7 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
             <strong className="small" dir="auto">{node.title} <small className="muted" dir="ltr">{node.class.replace(/^K2Node_/, "")}</small></strong>
             <div className="row">
               <input className="grow" dir="auto" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={L("מה לשאול על הצומת הזה?", "What to ask about this node?")} aria-label={L("השאלה על הצומת", "Your question about the node")} />
-              <button type="button" className="primary" disabled={!ask.trim() || !conv} onClick={() => { void send(askNodeMessage({ path: item.id, graph: graph?.name ?? "", node, instruction: ask, he: getLocale() === "he" })); setAsk(""); }}>💬 {L("שאל על הצומת", "Ask about this node")}</button>
+              <Button variant="primary" type="button" disabled={!ask.trim() || !conv} onClick={() => { void send(askNodeMessage({ path: item.id, graph: graph?.name ?? "", node, instruction: ask, he: getLocale() === "he" })); setAsk(""); }}>💬 {L("שאל על הצומת", "Ask about this node")}</Button>
             </div>
           </div>
         ) : (

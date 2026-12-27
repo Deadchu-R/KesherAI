@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { Segmented } from "./ui/Segmented";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -151,21 +152,21 @@ export function BrowserDebug(p: { native: boolean; picking: boolean; setPicking:
             { id: "elements", label: L("רכיבים", "Elements") },
           ]} />
         <div className="browser-debug-seg" role="group" aria-label={L("תצוגה", "View")}>
-          <button type="button" aria-pressed={view.device === "phone"} className={view.device === "phone" ? "on" : ""} onClick={() => emulate({ device: view.device === "phone" ? "none" : "phone" })} title={L("הדף בטלפון ברוחב 390 פיקסלים", "The page on a 390 px phone")}>
+          <Button type="button" aria-pressed={view.device === "phone"} className={view.device === "phone" ? "on" : ""} onClick={() => emulate({ device: view.device === "phone" ? "none" : "phone" })} title={L("הדף בטלפון ברוחב 390 פיקסלים", "The page on a 390 px phone")}>
             📱 390
-          </button>
-          <button type="button" aria-pressed={view.device === "desktop"} className={view.device === "desktop" ? "on" : ""} onClick={() => emulate({ device: view.device === "desktop" ? "none" : "desktop" })} title={L("הדף במחשב ברוחב 1280 פיקסלים", "The page on a 1280 px desktop")}>
+          </Button>
+          <Button type="button" aria-pressed={view.device === "desktop"} className={view.device === "desktop" ? "on" : ""} onClick={() => emulate({ device: view.device === "desktop" ? "none" : "desktop" })} title={L("הדף במחשב ברוחב 1280 פיקסלים", "The page on a 1280 px desktop")}>
             🖥 {L("מחשב", "Desktop")}
-          </button>
-          <button type="button" aria-pressed={view.scheme === "dark"} className={view.scheme === "dark" ? "on" : ""} onClick={() => emulate({ scheme: view.scheme === "dark" ? "auto" : "dark" })} title={L("הדף בצבעים כהים", "The page in dark colors")}>
+          </Button>
+          <Button type="button" aria-pressed={view.scheme === "dark"} className={view.scheme === "dark" ? "on" : ""} onClick={() => emulate({ scheme: view.scheme === "dark" ? "auto" : "dark" })} title={L("הדף בצבעים כהים", "The page in dark colors")}>
             🌙 {L("כהה", "Dark")}
-          </button>
+          </Button>
         </div>
         <div className="browser-debug-actions">
-          <button type="button" disabled={!!busy} onClick={() => void run("try", async () => setTried(await api<TryResult>("/api/browser/debug/try", { method: "POST" })))} title={L("טעינה מחדש, ואז שגיאות ותמונות של הדף ב-390 פיקסלים ובמחשב", "Reload, then errors and pictures of the page at 390 px and on a desktop")}>
+          <Button type="button" disabled={!!busy} onClick={() => void run("try", async () => setTried(await api<TryResult>("/api/browser/debug/try", { method: "POST" })))} title={L("טעינה מחדש, ואז שגיאות ותמונות של הדף ב-390 פיקסלים ובמחשב", "Reload, then errors and pictures of the page at 390 px and on a desktop")}>
             {busy === "try" ? "⏳" : "▶"} {L("נסה את השינוי", "Try my change")}
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
             className={st?.recording ? "danger" : ""}
             disabled={busy === "record"}
@@ -178,7 +179,7 @@ export function BrowserDebug(p: { native: boolean; picking: boolean; setPicking:
             }
           >
             {st?.recording ? `⏹ ${L("עצור הקלטה", "Stop recording")}` : `⏺ ${L("הקלט GIF", "Record GIF")}`}
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -191,7 +192,7 @@ export function BrowserDebug(p: { native: boolean; picking: boolean; setPicking:
             {" · "}
             {tried.failed.length ? `⚠️ ${L(`${tried.failed.length} בקשות נכשלו`, `${tried.failed.length} failed requests`)}` : `✅ ${L("כל הבקשות הצליחו", "All requests succeeded")}`}
             {" "}
-            <button type="button" className="link" onClick={() => setTried(null)}>{L("סגור", "Close")}</button>
+            <Button type="button" className="link" onClick={() => setTried(null)}>{L("סגור", "Close")}</Button>
           </p>
           <div className="browser-debug-views">
             {tried.views.map((v) => (
@@ -216,7 +217,7 @@ export function BrowserDebug(p: { native: boolean; picking: boolean; setPicking:
           {rec.mimeType.startsWith("video/") ? <video src={withToken(`/api/assets/${rec.asset}`)} controls muted playsInline /> : <img src={withToken(`/api/assets/${rec.asset}`)} alt={L("ההקלטה", "The recording")} />}
           <p className="small">
             <a href={withToken(`/api/assets/${rec.asset}`)} download>{L("הורדה", "Download")}</a>{" "}
-            <button type="button" className="link" onClick={() => setRec(null)}>{L("סגור", "Close")}</button>
+            <Button type="button" className="link" onClick={() => setRec(null)}>{L("סגור", "Close")}</Button>
           </p>
         </div>
       )}
@@ -227,7 +228,7 @@ export function BrowserDebug(p: { native: boolean; picking: boolean; setPicking:
             <label className="small">
               <input type="checkbox" checked={errorsOnly} onChange={(e) => setErrorsOnly(e.target.checked)} /> {L("רק שגיאות ואזהרות", "Errors and warnings only")}
             </label>
-            <button type="button" className="link small" onClick={() => void run("clear", () => api("/api/browser/debug/clear", { method: "POST" }))}>{L("נקה", "Clear")}</button>
+            <Button type="button" className="link small" onClick={() => void run("clear", () => api("/api/browser/debug/clear", { method: "POST" }))}>{L("נקה", "Clear")}</Button>
           </div>
           <ol className="browser-debug-list" dir="ltr">
             {lines.length ? (
@@ -249,7 +250,7 @@ export function BrowserDebug(p: { native: boolean; picking: boolean; setPicking:
           {detail ? (
             <>
               <p className="small">
-                <button type="button" className="link" onClick={() => setDetail(null)}>‹ {L("לרשימה", "Back to the list")}</button>
+                <Button type="button" className="link" onClick={() => setDetail(null)}>‹ {L("לרשימה", "Back to the list")}</Button>
                 <span className="muted" dir="auto"> {L("כותרות התחברות וערכים סודיים מוסתרים.", "Sign-in headers and secret values are hidden.")}</span>
               </p>
               <pre className="browser-debug-pre" dir="ltr">{detail.text}</pre>
@@ -280,10 +281,10 @@ export function BrowserDebug(p: { native: boolean; picking: boolean; setPicking:
       {tab === "elements" && (
         <div className="browser-debug-body">
           <div className="browser-debug-row">
-            <button type="button" aria-pressed={pickingNow} className={pickingNow ? "on" : ""} onClick={pick}>
+            <Button type="button" aria-pressed={pickingNow} className={pickingNow ? "on" : ""} onClick={pick}>
               🎯 {pickingNow ? (p.native ? L("לחצו על רכיב בדף…", "Click an element on the page…") : L("הקישו על רכיב בתמונה…", "Tap an element in the picture…")) : L("בחירה מהדף", "Pick on the page")}
-            </button>
-            <button type="button" className="link small" onClick={loadTree}>{busy === "elements" ? "⏳" : "↻"} {L("רענן", "Refresh")}</button>
+            </Button>
+            <Button type="button" className="link small" onClick={loadTree}>{busy === "elements" ? "⏳" : "↻"} {L("רענן", "Refresh")}</Button>
           </div>
           {el && (
             <div className="browser-debug-el" dir="ltr">
@@ -307,7 +308,7 @@ export function BrowserDebug(p: { native: boolean; picking: boolean; setPicking:
                 <summary dir="auto">HTML</summary>
                 <pre className="browser-debug-pre">{el.html}</pre>
               </details>
-              <button type="button" className="link small" onClick={() => setEl(null)} dir="auto">{L("סגור", "Close")}</button>
+              <Button type="button" className="link small" onClick={() => setEl(null)} dir="auto">{L("סגור", "Close")}</Button>
             </div>
           )}
           <ol className="browser-debug-list browser-debug-tree" dir="ltr">

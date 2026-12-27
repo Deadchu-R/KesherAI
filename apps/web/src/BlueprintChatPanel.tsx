@@ -6,6 +6,7 @@ import { chatBlueprint } from "./blueprint-chat";
 import { getLocale, he$ } from "./i18n";
 import { Select } from "./ui/Select";
 import { Segmented } from "./ui/Segmented";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -73,7 +74,7 @@ export function BlueprintChatPanel({ convId, refresh, onSend, onChange, busy }: 
           <option value="">{L("לא מחובר", "Not connected")}</option>
           {list.map((b) => <option key={b.path} value={b.path} disabled={!connected && !b.saved}>{b.name}{b.parent ? ` · ${b.parent}` : ""}</option>)}
         </Select>
-        {path && <button type="button" className="primary" disabled={!connected || busy} onClick={test} title={L("הסוכן מריץ את המשחק ב-Unreal, בודק ומחזיר תשובה בצ'אט", "The agent plays the game in Unreal, checks and answers in the chat")}>🧪 {L("בדיקה", "Test")}</button>}
+        {path && <Button variant="primary" type="button" disabled={!connected || busy} onClick={test} title={L("הסוכן מריץ את המשחק ב-Unreal, בודק ומחזיר תשובה בצ'אט", "The agent plays the game in Unreal, checks and answers in the chat")}>🧪 {L("בדיקה", "Test")}</Button>}
         <a className="small" href="#/unreal">{L("לעורך המלא", "Full editor")}</a>
       </div>
       {!connected && <p className="muted small">{L("Unreal סגור: רואים עותק שמור. בדיקה ושינויים — כש-Unreal פתוח עם הפלאגין.", "Unreal is closed: a saved copy is shown. Testing and changes need Unreal open with the plugin.")}</p>}
