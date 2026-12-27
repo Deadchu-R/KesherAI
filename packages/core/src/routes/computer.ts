@@ -46,6 +46,12 @@ export async function computerRoutes(app: FastifyInstance, s: KesherServices): P
     return { ok: true, stopped: true };
   });
 
+  /** For the desktop app's drawing of the model cursor: `?after=<seq>` gives the newer paths; none while the overlay is off. */
+  app.get<{ Querystring: { after?: string } }>("/api/computer/trail", async (req) => {
+    const frame = s.computer.trail.since(Number(req.query.after) || 0);
+    return s.config.agentOverlay === false ? { ...frame, paths: [] } : frame;
+  });
+
   /** Turns computer control on or off: `{ enabled }`. New messages get (or lose) the tools. */
   app.put<{ Body: { enabled?: boolean } }>("/api/computer", async (req, reply) => {
     if (typeof req.body?.enabled !== "boolean") return reply.code(400).send({ error: "Send { enabled: true | false }" });

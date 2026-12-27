@@ -303,3 +303,27 @@ test("computer control: the person's mouse after the agent's click is seen once;
   assert.equal(cc.escStop(), false, "the agent's own Esc does not stop the run");
   assert.equal(stopped.length, 0);
 });
+
+test("computer_batch drag: eased glide to the start before pressing, and both paths are kept for the overlay", async () => {
+  const f = fake({ app: "notepad", title: "Untitled - Notepad" });
+  const order: string[] = [];
+  const be = {
+    ...f.be,
+    screenshot: async () => ({ png: Buffer.from("png"), scale: 1, width: 1280, height: 720 }),
+    cursor: async () => [0, 0] as [number, number],
+    move: async (x: number, y: number) => void order.push(`move ${x},${y}`),
+    drag: async (x1: number, y1: number, x2: number, y2: number) => void order.push(`drag ${x1},${y1} ${x2},${y2}`),
+  };
+  const cc = new ComputerControl(() => true, () => undefined, be);
+  const tool = (n: string) => cc.tools("c1").find((t) => t.spec.name === n)!;
+  const ctx = { signal: new AbortController().signal, recordChange: () => undefined };
+  await tool("computer_use_app").run({ app: "notepad" }, ctx);
+  await tool("computer_screenshot").run({}, ctx);
+  await tool("computer_batch").run({ actions: [{ action: "drag", x: 100, y: 100, to_x: 300, to_y: 120 }] }, ctx);
+  assert.equal(order.at(-1), "drag 100,100 300,120");
+  assert.equal(order.at(-2), "move 100,100");
+  assert.ok(order.length >= 5, "waypoints before the drag");
+  const { paths } = cc.trail.since(0);
+  assert.deepEqual(paths.map((p) => p.kind), ["move", "drag"]);
+  assert.deepEqual(paths[1]!.points, [{ x: 100, y: 100 }, { x: 300, y: 120 }]);
+});

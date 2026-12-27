@@ -26,6 +26,7 @@ import { addonFile } from "./native-capture.js";
 import { controlBar } from "./control-bar.js";
 import { agentOverlay } from "./agent-overlay.js";
 import { syncEscHotkey, type EscStatus } from "./esc-abort.js";
+import { showCursorTrail } from "./cursor-trail.js";
 import { nextTrayPoll } from "./tray-poll.js";
 import { automationSwitches } from "./user-agent.js";
 import { connectComputer, forgetComputer, listComputers, openComputer } from "./computers.js";
@@ -1368,6 +1369,8 @@ function setupTray(coreUrl: string): void {
   const escLoop = async () => {
     const st = await fetch(`${base}/api/computer/esc`, { signal: AbortSignal.timeout(2000) }).then((r) => (r.ok ? (r.json() as Promise<EscStatus>) : undefined)).catch(() => undefined);
     const held = syncEscHotkey(globalShortcut, st, () => post("/api/computer/esc"));
+    // The model cursor's path on the screen (cursor-trail.ts); not awaited, so the Esc key never waits for it.
+    if (st?.active) void showCursorTrail(base);
     setTimeout(() => void escLoop(), held || st?.active ? 250 : 1500);
   };
   void escLoop();
