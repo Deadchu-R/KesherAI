@@ -1,0 +1,198 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-28T00:07:00Z",
+ "mocks": [
+  {
+   "url": "**/api/gemini-reader/prompts",
+   "method": "GET",
+   "json": {
+    "next": 41,
+    "prompts": [
+     {
+      "id": 41,
+      "kind": "research",
+      "title": "KesherAI#41 Voice cloning for local TTS",
+      "topic": "Voice cloning for local TTS",
+      "ref": "t-voice",
+      "at": 1764475200000,
+      "status": "not-sent",
+      "prompt": "KesherAI#41 Voice cloning for local TTS"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/gemini-reader/chats",
+   "method": "GET",
+   "json": {
+    "chats": []
+   }
+  },
+  {
+   "url": "**/api/research",
+   "method": "GET",
+   "json": {
+    "items": []
+   }
+  },
+  {
+   "url": "**/api/gemini-reader/waiting",
+   "method": "GET",
+   "json": {
+    "waiting": 0
+   }
+  },
+  {
+   "url": "**/api/gemini-reader",
+   "method": "GET",
+   "json": {
+    "chats": {},
+    "counter": 41,
+    "lastRunAt": {
+     "$agoMs": "12m"
+    },
+    "pane": true,
+    "probed": {},
+    "requests": {},
+    "results": [],
+    "running": false,
+    "seen": [],
+    "settings": {
+     "intervalHours": 3,
+     "megaChatIds": [],
+     "megaTail": 10,
+     "notifyOn": true,
+     "on": true,
+     "planOn": true,
+     "planPrefix": "KesherAI plan:",
+     "prefix": "KesherAI research:",
+     "targetDir": ""
+    },
+    "status": "signed-in",
+    "targetName": "gemini-research"
+   }
+  },
+  {
+   "url": "**/api/gemini-reader/agents",
+   "method": "GET",
+   "json": {
+    "agents": 4,
+    "everyHours": 2,
+    "leaseHours": 3,
+    "on": false,
+    "prompts": [],
+    "queue": [],
+    "removed": [],
+    "slots": [
+     {
+      "agent": "A",
+      "state": "idle"
+     },
+     {
+      "agent": "B",
+      "state": "idle"
+     },
+     {
+      "agent": "C",
+      "state": "idle"
+     },
+     {
+      "agent": "D",
+      "state": "idle"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/gemini-reader/run",
+   "method": "POST",
+   "json": {
+    "ok": true
+   }
+  },
+  {
+   "url": "**/api/task-inbox/sync",
+   "method": "POST",
+   "json": {
+    "ok": true
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "RefreshNowHe",
+   "title": "משימות › מחקרים: כפתור רענן עכשיו המשותף (Button) ליד נבדק לפני 12 דקות",
+   "titleEn": "Tasks › Research: the shared Button Refresh now beside Checked 12 minutes ago",
+   "route": "#/task-inbox?research",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1300,
+    "phone": 2000
+   },
+   "steps": [
+    {
+     "wait": ".refresh-now"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "RefreshNowEn",
+   "title": "Tasks › Research in English: the shared Button Refresh now beside Checked 12 minutes ago",
+   "titleEn": "Tasks › Research in English: the shared Button Refresh now beside Checked 12 minutes ago",
+   "route": "#/task-inbox?research",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1300,
+    "phone": 2000
+   },
+   "steps": [
+    {
+     "wait": ".refresh-now"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "RefreshNowBusy",
+   "title": "משימות › מחקרים: אחרי לחיצה על רענן עכשיו הכפתור המשותף מראה בודק… ומושבת עד שהקריאה מסתיימת",
+   "titleEn": "Tasks › Research: after tapping Refresh now the shared Button shows Checking… and stays disabled until the read ends",
+   "route": "#/task-inbox?research",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1300,
+    "phone": 2000
+   },
+   "steps": [
+    {
+     "wait": ".refresh-now"
+    },
+    {
+     "click": ".refresh-now button"
+    },
+    {
+     "wait": ".refresh-now button[aria-busy=\"true\"]"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  }
+ ]
+}
