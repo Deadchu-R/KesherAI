@@ -92,7 +92,7 @@ try {
       });
       await page.goto(`${base}/#/`);
       await page.waitForTimeout(800);
-      await page.getByText(/^(דלג|Skip)/).first().click({ timeout: 1000 }).catch(() => undefined);
+      await page.locator(".welcome-skip").click({ timeout: 1000 }).catch(() => undefined);
       for (const [hash, label, clicks] of PAGES) {
         await page.goto(`${base}/${hash}`);
         await page.waitForTimeout(1200);

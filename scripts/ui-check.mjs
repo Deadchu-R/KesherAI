@@ -59,7 +59,7 @@ try {
   const browser = await pw.chromium.launch({ ...(executablePath ? { executablePath } : {}), args: ["--no-sandbox"] });
   for (const [w, h, name] of [[1280, 800, "computer"], [390, 844, "phone"], [360, 780, "small-phone"]]) {
     // axe runs as a script added to the page, which the app's own CSP would refuse (only at computer width).
-    const page = await browser.newPage({ viewport: { width: w, height: h }, ...(name === "computer" ? { bypassCSP: true } : {}) });
+    const page = await browser.newPage({ locale: "he-IL", viewport: { width: w, height: h }, ...(name === "computer" ? { bypassCSP: true } : {}) });
     await page.route(`**/api/conversations/${fake.id}`, fakeChat);
     let current = "";
     page.on("pageerror", (e) => problems.push(`${name} ${current}: page error: ${e.message}`));
@@ -71,7 +71,7 @@ try {
     await page.goto(`${base}/#/`);
     await page.waitForTimeout(1200);
     // The first-run welcome: skip it (Hebrew or English).
-    await page.getByText(/^(דלג|Skip)/).first().click({ timeout: 1500 }).catch(() => undefined);
+    await page.locator(".welcome-skip").click({ timeout: 1500 }).catch(() => undefined);
     for (const p of pages) {
       current = p;
       await page.goto(`${base}/${p}`);
@@ -118,7 +118,7 @@ try {
 
   // The controller (audit C6): a simulated pad moves the focus with the D-pad, A on a search field opens the on-screen
   // keyboard, B closes it.
-  const padPage = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const padPage = await browser.newPage({ locale: "he-IL", viewport: { width: 1280, height: 800 } });
   padPage.on("pageerror", (e) => problems.push(`pad: page error: ${e.message}`));
   await padPage.addInitScript(() => {
     const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
@@ -184,7 +184,7 @@ try {
 
   // Speed (docs/DESIGN_RESEARCH.md §5): start to first screen, typing lag in a 200-message chat, and the time to draw
   // one streamed token. Printed every run; generous limits fail the check only on a real slowdown.
-  const perf = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const perf = await browser.newPage({ locale: "he-IL", viewport: { width: 1280, height: 800 } });
   perf.on("pageerror", (e) => problems.push(`speed: page error: ${e.message}`));
   const t0 = Date.now();
   await perf.goto(`${base}/#/`);
