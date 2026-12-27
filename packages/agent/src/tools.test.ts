@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { guardPlaceholders, guardRewrite, looseEdit } from "./tools.js";
+import { guardPlaceholders, guardRewrite, looseEdit, sandboxedCommandLine } from "./tools.js";
 
 describe("looseEdit", () => {
   const file = ["function a() {", "    if (x) {", "      return 1;", "    }", "}"].join("\n");
@@ -217,5 +217,20 @@ describe("big files", () => {
     const out = await list.run({}, { workspace: dir } as unknown as Parameters<typeof list.run>[1]);
     assert.match(out.output, /big\.log {2}\(200 KB: big, search it or read it with offset and limit\)/);
     assert.ok(out.output.split("\n").includes("small.txt"), "a small file is listed as before");
+  });
+});
+
+describe("sandboxedCommandLine", () => {
+  const cmd = "echo 'hi' && ls";
+  it("no sandbox, or one that returns the argv unchanged: the command is as it was", async () => {
+    assert.equal(await sandboxedCommandLine(undefined, cmd, "/w"), cmd);
+    assert.equal(await sandboxedCommandLine({ wrap: async (argv) => ({ argv }) }, cmd, "/w"), cmd);
+  });
+  it("a wrapped argv becomes one quoted sh line", async () => {
+    const line = await sandboxedCommandLine({ wrap: async (argv) => ({ argv: ["/usr/bin/bwrap", "--unshare-all", ...argv] }) }, cmd, "/w");
+    assert.equal(line, "'/usr/bin/bwrap' '--unshare-all' 'sh' '-c' 'echo '\\''hi'\\'' && ls'");
+  });
+  it("a refusal throws its reason", async () => {
+    await assert.rejects(sandboxedCommandLine({ wrap: async () => ({ refused: "no bwrap" }) }, cmd, "/w"), /no bwrap/);
   });
 });

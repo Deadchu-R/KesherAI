@@ -61,6 +61,36 @@ export type FastCodeIntel = (
   signal: AbortSignal,
 ) => Promise<string | undefined>;
 
+/**
+ * An OS sandbox for run_command (the core's `RunCommandSandbox`). `wrap` returns the argv to start instead of the plain
+ * shell, or a reason to refuse the command. Absent (or setting off, returning the argv unchanged): commands run as before.
+ */
+export interface RunSandbox {
+  wrap(argv: string[], cwd: string): Promise<{ argv: string[] } | { refused: string }>;
+}
+
+/** Quotes one word for sh. */
+function shQuote(s: string): string {
+  return `'${s.replace(/'/g, `'\\''`)}'`;
+}
+
+/**
+ * The command line run_command should run under its sandbox.
+ *
+ * @param sandbox - The chat's sandbox, if any.
+ * @param command - The model's command line.
+ * @param cwd - The workspace.
+ * @returns The line to run (unchanged when there is no sandbox or it is off).
+ * @throws {Error} With the reason when the sandbox is on but cannot run the command.
+ */
+export async function sandboxedCommandLine(sandbox: RunSandbox | undefined, command: string, cwd: string): Promise<string> {
+  if (!sandbox) return command;
+  const plain = ["sh", "-c", command];
+  const r = await sandbox.wrap(plain, cwd);
+  if ("refused" in r) throw new Error(r.refused);
+  return r.argv === plain || (r.argv.length === plain.length && r.argv.every((a, i) => a === plain[i])) ? command : r.argv.map(shQuote).join(" ");
+}
+
 /** What a tool can use while running. */
 export interface ToolContext {
   /** The `search` tool's faster engine, when there is one (the core's kesherd). */
@@ -96,6 +126,8 @@ export interface ToolContext {
   web?: import("@kesher/shared").WebPrefs;
   /** How much run_command's output is filtered before the model sees it (output-filter.ts); absent = "light". */
   outputFilter?: import("./output-filter.js").OutputFilterLevel;
+  /** The opt-in OS sandbox of run_command (Linux and macOS); absent = commands run as today. */
+  runSandbox?: RunSandbox;
   /** Opens a page through Tor, for a page that does not open directly (when Tor is installed and the chat allows it). */
   viaTor?(url: string, signal: AbortSignal): Promise<{ url: string; status: number; type: string; body: string }>;
   /**
@@ -658,7 +690,8 @@ const runCommandTool: AgentTool = {
     const command = str(input, "command");
     if (input.background === true) throw new Error("Background commands are not available in this conversation; run it without background.");
     const timeoutMs = Math.min(600, Math.max(1, Number(input.timeout_seconds ?? 120))) * 1000;
-    const r = await runShell(command, cwd, timeoutMs, ctx.signal, ctx.progress, ctx.env ?? {}, ctx.detach);
+    const line = await sandboxedCommandLine(ctx.runSandbox, command, cwd);
+    const r = await runShell(line, cwd,timeoutMs, ctx.signal, ctx.progress, ctx.env ?? {}, ctx.detach);
     const level = isOutputFilterLevel(input.output_filter) ? input.output_filter : ctx.outputFilter ?? "light";
     const f = filterTerminalOutput(r.output, level);
     // Deterministic, so the same output always gives the same text and the prompt cache holds (output-filter.ts).

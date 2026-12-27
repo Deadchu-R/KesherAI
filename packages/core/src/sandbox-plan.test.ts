@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkDirs, forbiddenPaths, planSandbox, SandboxError, type SandboxPolicy } from "./sandbox-plan.js";
-import { SandboxRuntime } from "./sandbox-runtime.js";
+import { RunCommandSandbox, SandboxRuntime } from "./sandbox-runtime.js";
 
 const env = { home: "/home/u", dataRoot: "/home/u/.kesherai" };
 const bwrap = { kind: "bwrap" as const, path: "/usr/bin/bwrap" };
@@ -84,4 +84,45 @@ test("SandboxRuntime: status and plan with fakes", async () => {
   on = false;
   assert.equal((await rt.status()).reason, "off");
   assert.equal((await new SandboxRuntime({ enabled: () => true, env, platform: "win32" }).status()).reason, "unsupported-os");
+});
+
+const runSb = (platform: NodeJS.Platform, o: { enabled?: boolean; find?: boolean; network?: boolean } = {}) =>
+  new RunCommandSandbox({
+    runtime: new SandboxRuntime({ enabled: () => true, env, platform, find: (n) => (o.find === false ? undefined : `/fake/${n}`), probe: async () => true }),
+    enabled: () => o.enabled !== false,
+    env,
+    tmp: "/tmp",
+    network: () => o.network === true,
+  });
+const shLine = ["sh", "-c", "npm test"];
+
+test("run_command sandbox: Linux wraps in bwrap, writes only the workspace and tmp, network off", async () => {
+  const r = await runSb("linux").wrap(shLine, "/work/proj");
+  assert.ok("argv" in r);
+  const a = r.argv;
+  assert.deepEqual(a.slice(-3), shLine);
+  assert.equal(a[0], "/fake/bwrap");
+  assert.ok(a.includes("--unshare-all") && !a.includes("--share-net"));
+  assert.deepEqual(a.filter((_x, i) => a[i - 2] === "--bind-try"), ["/work/proj", "/tmp"]);
+  assert.ok(!a.some((x) => x.includes(".ssh") || x.includes(".claude")));
+});
+
+test("run_command sandbox: macOS wraps in sandbox-exec with a profile; the network follows the chat", async () => {
+  const r = await runSb("darwin", { network: true }).wrap(shLine, "/work/proj");
+  assert.ok("argv" in r);
+  assert.equal(r.argv[0], "/fake/sandbox-exec");
+  assert.equal(r.argv[1], "-p");
+  assert.match(r.argv[2] ?? "", /\(allow file-write\* .*"\/work\/proj"/);
+  assert.match(r.argv[2] ?? "", /\(allow network\*\)/);
+  assert.match(r.argv[2] ?? "", /deny file-read\* file-write\* .*\.ssh/);
+  assert.deepEqual(r.argv.slice(-3), shLine);
+});
+
+test("run_command sandbox: missing tool and Windows refuse with a reason; setting off changes nothing", async () => {
+  const missing = await runSb("linux", { find: false }).wrap(shLine, "/work/proj");
+  assert.ok("refused" in missing && /no working sandbox tool/.test(missing.refused));
+  const win = await runSb("win32").wrap(shLine, "C:/work");
+  assert.ok("refused" in win && /Windows/.test(win.refused));
+  const off = await runSb("linux", { enabled: false, find: false }).wrap(shLine, "/work/proj");
+  assert.deepEqual(off, { argv: shLine });
 });

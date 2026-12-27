@@ -58,7 +58,8 @@ export class SandboxRuntime {
     private readonly o: { enabled: () => boolean; env: SandboxEnv; platform?: NodeJS.Platform; find?: (name: string) => string | undefined; probe?: (t: SandboxTool) => Promise<boolean> },
   ) {}
 
-  private get platform(): NodeJS.Platform {
+  /** @returns The platform the plans are made for. */
+  get platform(): NodeJS.Platform {
     return this.o.platform ?? process.platform;
   }
 
@@ -95,6 +96,49 @@ export class SandboxRuntime {
   async plan(command: string, args: string[], policy: SandboxPolicy): Promise<SandboxPlan> {
     const tool = await this.tool();
     return planSandbox({ platform: this.platform, ...(tool ? { tool } : {}), enabled: this.o.enabled(), policy, env: this.o.env, command, args });
+  }
+}
+
+/** The answer of `RunCommandSandbox.wrap`: the argv to start, or why the command is refused. Matches `RunSandbox` in the agent package. */
+export type RunCommandWrap = { argv: string[] } | { refused: string };
+
+/**
+ * The OS sandbox of `run_command` (opt-in, "workspace-write" like Codex): writes only inside the chat's workspace and
+ * the temp folder, never the secret folders or KesherAI's data folder, network off unless the chat allows it.
+ * Setting off: the argv is returned as it is. Setting on and no working tool (or Windows): refused with the reason.
+ * It depends on the runtime's tool finder and the planner only (the agent package sees just the `wrap` shape).
+ */
+export class RunCommandSandbox {
+  /**
+   * @param o.runtime - Finds and checks the sandbox tool.
+   * @param o.enabled - Reads the "run_command in an OS sandbox" setting each time.
+   * @param o.env - The home and data folders.
+   * @param o.tmp - The temp folder (writable).
+   * @param o.network - Whether the chat allows the network for commands (read each time).
+   */
+  constructor(private readonly o: { runtime: SandboxRuntime; enabled: () => boolean; env: SandboxEnv; tmp: string; network?: () => boolean }) {}
+
+  /**
+   * @param argv - The program and its arguments (for a shell line: `["sh", "-c", line]`).
+   * @param cwd - The chat's workspace.
+   */
+  async wrap(argv: string[], cwd: string): Promise<RunCommandWrap> {
+    if (!this.o.enabled()) return { argv };
+    const [command, ...args] = argv;
+    if (!command) return { refused: "OS sandbox: empty command." };
+    const tool = await this.o.runtime.tool();
+    const policy: SandboxPolicy = { readDirs: [], writeDirs: [cwd, this.o.tmp], network: this.o.network?.() === true, cwd };
+    let plan: SandboxPlan;
+    try {
+      plan = planSandbox({ platform: this.o.runtime.platform, ...(tool ? { tool } : {}), enabled: true, policy, env: this.o.env, command, args });
+    } catch (e) {
+      return { refused: `OS sandbox: ${(e as Error).message}` };
+    }
+    if (plan.kind === "none") {
+      const why = plan.reason === "unsupported-os" ? "this system has no OS sandbox (Windows is not covered yet)" : "no working sandbox tool was found (bwrap on Linux, sandbox-exec on macOS)";
+      return { refused: `Command not run: the OS sandbox for run_command is on, but ${why}. Turn the setting off to run it unsandboxed.` };
+    }
+    return { argv: [plan.command, ...plan.args] };
   }
 }
 
