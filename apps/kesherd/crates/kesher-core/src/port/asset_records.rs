@@ -21,7 +21,7 @@ const MAX_ONE: u64 = 1024 * 1024;
 const MAX_TIME: Duration = Duration::from_secs(10);
 
 /// `EXTENSIONS` of assets.ts.
-fn extension(mime: &str) -> &'static str {
+pub(super) fn extension(mime: &str) -> &'static str {
     match mime {
         "image/png" => "png",
         "image/jpeg" => "jpg",
@@ -41,7 +41,7 @@ fn extension(mime: &str) -> &'static str {
 }
 
 /// `^[0-9a-f-]{36}$`.
-fn asset_id(id: &str) -> bool {
+pub(super) fn asset_id(id: &str) -> bool {
     id.len() == 36 && id.bytes().all(|b| b == b'-' || b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
 }
 

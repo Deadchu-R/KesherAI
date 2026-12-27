@@ -1156,6 +1156,13 @@ answers on anything but a 200. What only the app knows goes in the request (D4).
   (no private address, no redirect, 10 MB, the five picture types) after the app's checks; the app fetches it itself
   when kesherd declines. Image editing and background removal need codecs or a program and stay. Tests:
   `kesherd-web-image.test.ts` (a fake kesherd) and `port/web_image.rs` (a local TLS server).
+- **A picture's info** (K79, 8E, `POST /api/images/info`, `port/image_edit.rs`): `GET /api/images/:id/info` from the
+  record and the file's header; no pixel is decoded. The app names the assets folder (guard rule) and answers every
+  other case. Tests: `kesherd-port-image.test.ts` (with `KESHERD_BIN`) and `port/image_edit.rs`.
+  **Stays:** the resize (`sharp`; on made-up PNGs the `image` crate 0.25 with Lanczos3 differed from `sharp` 0.35.5 in
+  all 10 cases, by 1 to 18 levels of 255 on noise when shrinking and up to 203 when enlarging), so the approved crate is
+  not added; saving a new version (the app's asset store is the one writer, and a picture is bigger than a request may
+  be); background removal (runs an external program).
 - **The ideas' search** (K52, `POST /api/ideas` with `q`): see "The saved ideas" below.
 
 ## Work moved into kesherd: the record lists (24.12, Rust 16)
@@ -1656,7 +1663,7 @@ The TLS set was the only approval the port really needed.
 | K76 | 3 | - | built: the chip's live read (`/api/comfy/live`, port/comfy.rs); left: status and settings (the app's state) and jobs (D5) |
 | K77 | 2.5 | - (cloud STT and Kokoro stay TS) | part built: the voice runs; and (`port/speech.rs`) the refusals that need only the request and `config.json`: `POST /api/speech/tts` (no text; the Hebrew voice when another is chosen, 409 `off`), `PUT /api/speech/tts/hebrew` (400 unknown, 409 Zonos), `POST /api/speech/transcribe` (under 1000 bytes), `POST /api/voice/:id/turn` and `/summary` (nothing said), `POST /api/translate` (blank, too long); everything else is declined, no program starts; each route is in `guard::RULES` (no path named). The app's side (6M, `kesherd-speech.ts`): the speech, voice and translate routes ask kesherd for these refusals, only once they refuse and with a stand-in body (no text, audio, key or chat id is sent); kesherd off or declining: the app's own answer. Stays in TypeScript: the short-recording and too-long-text refusals (asking would send audio or text), the status reads (live state of whisper, the worker, the translator), the Hebrew voice's `speak` and the whisper server (one owner of those processes, the app), cloud speech and translation (no second place that uses the key), voice clone (the cloner's state) and the translation download |
 | K78 | 2.5 | - | built: the prep (`media-prep`), the export render (`media-export`), the card encoders' test (`encoder-test`) and one encoder's benchmark (`encoder-bench`) run in kesherd (`media_export.rs`, `kesherd-media-export.ts`); vision is live state and stays in the app. Unix fake-FFmpeg tests not yet run on Windows |
-| K79 | 2 | image codecs | part built: the web picture's fetch; editing needs codecs, background removal a program |
+| K79 | 2 | image codecs | part built: the web picture's fetch and a picture's info; `sharp`'s resize cannot give the same pixels, background removal is a program |
 | K101 | 1.5 | - | the datasets list (`port/training.rs`) and the `chat-train` run (`train_runs.rs`) built; left in the app: setting the trainer up, putting the model with the chat models, the live training routes |
 | K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison and the reads of the fix ledger and the imported rules are moved; the other routes and everything that deletes or writes remain |
 | K81 | 2.5 | - | part built: the walks of the health reading, the cleaner, the data drive and the Xbox games; the data drive's setting moved (D3); the cleaner's delete of the places with no program to close ("The cleaner's delete"); what is left runs programs or deletes by the app's rules |
@@ -1958,7 +1965,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K76 | ComfyUI routes (part built) | S | 3 | Claude | port/comfy.rs | routes/comfy.ts, routes/comfy-ui.ts; comfy-live.ts, comfy-smoke.ts | HTTP replay: status and body against a fake ComfyUI | K30, K35 |
 | K77 | speech, voice, voice clone and translate routes | S | 3 | Claude | port/speech.rs | routes/speech.ts, routes/voice.ts, routes/voice-clone.ts, routes/translate.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 | K78 | media preparation and vision routes | M | 4 | Claude | port/media_prep.rs | routes/media-prep.ts, routes/vision.ts; encoder-bench.ts, media-export.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
-| K79 | image edit, background removal and web image routes (image library) (waits for a crate) | S | 2 | GhostCLI/Codex | port/image_edit.rs | routes/image-edit.ts, routes/bg-remove.ts, routes/web-image.ts | HTTP replay: status and body, same pixels | K30 |
+| K79 | image edit, background removal and web image routes (image library) (part built: web picture, info; resize and saves stay in TypeScript) | S | 2 | GhostCLI/Codex | port/image_edit.rs | routes/image-edit.ts, routes/bg-remove.ts, routes/web-image.ts | HTTP replay: status and body, same pixels | K30 |
 | K101 | training routes (part built; `chat-train` run in `train_runs.rs`, 25.12) | S | 2 | Claude | port/training.rs | routes/training.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30, K29 |
 
 #### Routes: PC
