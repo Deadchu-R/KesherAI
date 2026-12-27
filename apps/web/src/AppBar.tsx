@@ -1,21 +1,18 @@
-import { createPortal } from "react-dom";
 import { openPalette } from "./CommandPalette";
 import { useParts } from "./parts";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Menu, MenuItem } from "./ui/Menu";
 import { useAppMenu } from "./AppMenu";
-import { MoreItems, wideMenu } from "./MoreMenu";
-import { api, appHome } from "./api";
+import { EditMenuDialog, MoreItems, wideMenu } from "./MoreMenu";
+import { api, appHome, isRemote } from "./api";
 import { getLocale, t } from "./i18n";
 import { ComputerHub } from "./ComputerHub";
 import { ComputerTabs } from "./ComputerTabs";
 import { InboxBell } from "./pages/InboxBell";
 import { DesignAssistant } from "./DesignAssistant";
 import { UpdateButton } from "./UpdateButton";
-import { SidebarEdit } from "./SidebarEdit";
 import { PhoneSettings } from "./PhoneSettings";
 import { ComputersDialog } from "./ComputersMenu";
-import { Dialog } from "./ui/Dialog";
 import { IconButton } from "./ui/IconButton";
 
 /**
@@ -52,6 +49,46 @@ const Icon = {
   ),
 };
 
+/** The bar title of each page, by the first part of its route (pages with their own heading hide it). */
+const PAGE_TITLES: Record<string, Parameters<typeof t>[0]> = {
+  apps: "allTools", bank: "bankNav", batch: "batchNav", browser: "browserNav", canvas: "canvasNav",
+  "chat-reports": "chatReportsNav", code: "codeSide", community: "communityNav", companion: "companionNav", compare: "compareNav",
+  connections: "customizeNav", day: "dayNav", design: "designNav", docs: "docsNav", downloads: "downloads", games: "gamesNav",
+  godot: "godotNav", health: "healthNav", ideas: "ideasNav", images: "images", inbox: "inboxNav", knowledge: "knowledgeNav",
+  lead: "leadChat", libraries: "librariesNav", logs: "logsNav", memory: "memoryNav", "mini-apps": "miniAppsNav", models: "models",
+  nodes: "nodesNav", pages: "docsNav", parts: "customizeNav", personas: "personasNav", pipelines: "pipelinesNav", plugins: "customizeNav",
+  prompts: "promptsNav", remote: "remoteNav", research: "researchNav", runs: "runsNav", scheduled: "scheduledNav", "self-work": "selfWorkNav",
+  settings: "settings", sheets: "sheetsNav", slides: "slidesNav", stremio: "stremioNav", study: "studyNav", "task-inbox": "taskInboxNav",
+  tasks: "tasksNav", training: "trainingNav", translate: "translateNav", travel: "travelNav", unity: "unityNav", unreal: "unrealNav",
+  updates: "updatesNav", usage: "usageNav", watch: "watchNav",
+};
+
+/**
+ * In the phone app: the one "where it runs" control. Here it is the computer; the other choices open the app's own
+ * screens (its home, its chat with a model on the phone, and the Kesher Cloud hub).
+ */
+function WhereMenu({ home, hubUrl }: { home: string; hubUrl: string }) {
+  const he = getLocale() === "he";
+  const app = home.replace(/\/$/, "");
+  const label = he ? "איפה זה רץ" : "Where it runs";
+  const here = he ? "מחשב" : "Computer";
+  return (
+    <Menu
+      className="appbar-menu bar-where"
+      popClassName="bar-pop"
+      triggerClassName="bar-where-btn"
+      aria-label={`${label}: ${here}`}
+      title={label}
+      trigger={<>{here}<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="m2 3.5 3 3 3-3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" fill="none" /></svg></>}
+    >
+      <MenuItem icon="🖥" checked kind="radio" href="#/">{here}</MenuItem>
+      <MenuItem icon="📱" href={`${app}/local.html`}>{he ? "טלפון" : "Phone"}</MenuItem>
+      <MenuItem icon="💬" href={`${app}/local.html?chat=1`}>{t("phoneChat")}</MenuItem>
+      <MenuItem icon="☁" href={`${app}/cloud.html${hubUrl ? `?hub=${encodeURIComponent(hubUrl)}` : ""}`}>{he ? "ענן" : "Cloud"}</MenuItem>
+    </Menu>
+  );
+}
+
 /** Opens the "new code session" dialog the sidebar owns. */
 export const NEW_CODE_EVENT = "kesher:new-code";
 
@@ -82,12 +119,15 @@ export function AppBar({ hash, online, sidebarOpen, onSidebar, onLocale }: { has
     setMenu(false);
   }, [hash]);
 
-  const pageTitle = hash === "#/images" ? t("images") : hash === "#/models" ? t("models") : hash === "#/downloads" ? t("downloads") : hash === "#/connections" || hash === "#/parts" ? t("customizeNav") : hash.startsWith("#/settings") ? t("settings") : hash === "#/usage" ? t("usageNav") : hash === "#/scheduled" ? t("scheduledNav") : hash === "#/plugins" ? t("customizeNav") : hash === "#/community" ? t("communityNav") : "";
+  const titleKey = PAGE_TITLES[hash.split(/[/?]/)[1] ?? ""];
+  const pageTitle = titleKey ? t(titleKey) : "";
+  // Connected from the phone: on a narrow screen more of the bar moves into the menu (styles.css).
+  const away = Boolean(appHome()) || isRemote();
   const inCode = hash === "#/code" || (hash.startsWith("#/c/") && document.querySelector("[data-conv-kind='code']") !== null);
   const status = online === null ? t("barChecking") : online ? t("computerOn", { name: host || location.hostname }) : t("serverOffline");
 
   return (
-    <header className="appbar">
+    <header className={away ? "appbar away" : "appbar"}>
       <div className="appbar-start">
         <Menu
           className="appbar-menu"
@@ -102,7 +142,9 @@ export function AppBar({ hash, online, sidebarOpen, onSidebar, onLocale }: { has
           }}
           trigger={Icon.menu}
         >
-          {/* In a chat on a phone these three leave the bar (the title needs the room) and are reached from here. */}
+          {/* In a chat on a phone, and in remote, these leave the bar (the title needs the room) and are reached from here. */}
+          {away && <MenuItem className="bar-moved" icon="🏠" href="#/">{getLocale() === "he" ? "בית" : "Home"}</MenuItem>}
+          {away && !simple && <MenuItem className="bar-moved" icon="⌨" href="#/code">{t("codeSide")}</MenuItem>}
           <MenuItem className="bar-moved" icon="🔍" onSelect={openPalette}>{getLocale() === "he" ? "חיפוש ופקודות" : "Search and commands"}</MenuItem>
           <MenuItem className="bar-moved" icon="🎨" onSelect={() => document.querySelector<HTMLButtonElement>(".design-btn")?.click()}>{getLocale() === "he" ? "עיצוב ותפריט" : "Design and menu"}</MenuItem>
           <MenuItem className="bar-moved" icon="▤" onSelect={onSidebar}>{t("toggleSidebar")}</MenuItem>
@@ -114,15 +156,7 @@ export function AppBar({ hash, online, sidebarOpen, onSidebar, onLocale }: { has
         </IconButton>
         <IconButton data-pad="B" className="bar-btn hist" aria-label={t("back")} title={t("back")} onClick={() => history.back()}>{Icon.back}</IconButton>
         <IconButton className="bar-btn hist" aria-label={t("forward")} title={t("forward")} onClick={() => history.forward()}>{Icon.forward}</IconButton>
-        {/* In the phone app (remote): Phone / Computer / ☁ Cloud, from the top bar. */}
-        {appHome() && (
-          <div className="bar-where" role="tablist" aria-label={getLocale() === "he" ? "איפה זה רץ" : "Where it runs"}>
-            <a role="tab" href={`${appHome()!.replace(/\/$/, "")}/local.html`}>{getLocale() === "he" ? "טלפון" : "Phone"}</a>
-            <span role="tab" aria-selected="true" className="on">{getLocale() === "he" ? "מחשב" : "Computer"}</span>
-            {/* Cloud: the Kesher Cloud hub's screens (devices, tasks, pairing), from the app's own cloud.html. */}
-            <a role="tab" href={`${appHome()!.replace(/\/$/, "")}/cloud.html${hubUrl ? `?hub=${encodeURIComponent(hubUrl)}` : ""}`}>{getLocale() === "he" ? "☁ ענן" : "☁ Cloud"}</a>
-          </div>
-        )}
+        {appHome() && <WhereMenu home={appHome()!} hubUrl={hubUrl} />}
         {/* Home, from every screen (computer, remote and phone). */}
         <a href="#/" className="bar-btn appbar-home" aria-label={getLocale() === "he" ? "בית" : "Home"} title={getLocale() === "he" ? "בית" : "Home"} aria-current={hash === "#/" || hash === "" ? "page" : undefined}>{Icon.home}</a>
         <div className="bar-seg" role="group" aria-label={t("chatOrCode")}>
@@ -130,18 +164,6 @@ export function AppBar({ hash, online, sidebarOpen, onSidebar, onLocale }: { has
           {/* Code, like the Claude app's Code side: its own start screen, the folder chosen in the message box (no dialog). */}
           {!simple && <a href="#/code" className={inCode ? "on" : ""} aria-label={t("codeSide")} title={t("codeSide")}>{Icon.code}</a>}
         </div>
-        {/* In the phone app: where the model runs (redesign 2026-11). Here it is the computer; "on the phone" opens the
-            app's own chat with a small model on the phone itself. */}
-        {appHome() && (
-          <div className="bar-seg device-seg" role="group" aria-label={getLocale() === "he" ? "איפה זה רץ" : "Where it runs"}>
-            <a href="#/" className="on" aria-current="true" aria-label={getLocale() === "he" ? "במחשב" : "On the computer"} title={getLocale() === "he" ? "במחשב" : "On the computer"}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>
-            </a>
-            <a href={`${appHome()!.replace(/\/$/, "")}/local.html?chat=1`} aria-label={t("phoneChat")} title={t("phoneChat")}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2" /><path d="M11 18h2" /></svg>
-            </a>
-          </div>
-        )}
       </div>
       <div className="appbar-main">
         <div className="appbar-title">
@@ -163,32 +185,5 @@ export function AppBar({ hash, online, sidebarOpen, onSidebar, onLocale }: { has
       {editMenu && <EditMenuDialog onClose={() => setEditMenu(false)} />}
       {computers && <ComputersDialog onClose={() => setComputers(false)} />}
     </header>
-  );
-}
-
-/**
- * "Edit the menu" on the phone, over the whole screen. Rendered at the page's root: inside the top bar it was
- * placed against the bar (the bar's style makes "fixed" relative to it), half above the screen with Done out of
- * reach (found by Roee on his phone). Escape and the phone's Back button close it.
- */
-function EditMenuDialog({ onClose }: { onClose: () => void }) {
-  // The latest onClose, so the effect runs once (a new history entry per render would pile up).
-  const close = useRef(onClose);
-  close.current = onClose;
-  useEffect(() => {
-    // Back on the phone: a history entry for the dialog, so Back closes it instead of leaving the page.
-    history.pushState({ kesherDialog: true }, "");
-    const back = () => close.current();
-    addEventListener("popstate", back);
-    return () => {
-      removeEventListener("popstate", back);
-      if ((history.state as { kesherDialog?: boolean } | null)?.kesherDialog) history.back();
-    };
-  }, []);
-  return createPortal(
-    <Dialog open bare title={getLocale() === "he" ? "עריכת התפריט" : "Edit the menu"} onClose={onClose} backdropClassName="dialog-backdrop side-edit-backdrop" className="dialog card side-edit-dialog" boxProps={{ onClick: (e) => e.stopPropagation() }}>
-      <SidebarEdit onDone={onClose} />
-    </Dialog>,
-    document.body,
   );
 }
