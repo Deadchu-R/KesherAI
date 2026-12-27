@@ -59,7 +59,7 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 1011 source files; folders: chat-checks/ (5), gate/ (9), routes/ (159), server/ (19), travel/ (28)
+- `src/`: 1012 source files; folders: chat-checks/ (5), gate/ (9), routes/ (159), server/ (19), travel/ (28)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
 - name groups: kesherd* (46), chat* (21), unity* (21), model* (18), inbox* (17), disk* (16), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), comfy* (6), control* (6), cpu* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
@@ -306,7 +306,7 @@ Android app: connects to KesherAI running on your computer. Built into an APK by
 
 Electron shell: starts the core server in-process and shows the web UI in a window.
 
-- `src/`: 47 source files
+- `src/`: 48 source files
 - `agent-overlay.ts`: The "agents are acting on this PC" window (0a autonomy): a small always-on-top pill in the corner… [agentOverlay]
 - `app-permissions.ts`: Which web permissions KesherAI's own window session grants (architecture audit Q5). [APP_ONLY_PERMISSIONS, ANY_FRAME_PERMISSIONS, originOf]
 - `auto-update.ts`: The automatic update check of an installed copy: now and then ask GitHub for a newer version and… [AutoUpdater, AutoUpdateState, autoUpdateOnce]
@@ -332,6 +332,7 @@ Electron shell: starts the core server in-process and shows the web UI in a wind
 - `main-log.ts`: The app's own short log (`logs/main.log` in the data folder): when it started, every way it ended… [startMainLog, watchChildren, watchHeap]
 - `main.ts`: Electron main process.
 - `native-capture.ts`: Where the optional native capture addon… [addonFile]
+- `native-notes.ts`: The words of the desktop app's own notifications, in the interface's language. [NativeText, noteInHebrew, nativeNotes]
 - `pane-idle.ts`: Which of the browser pane's tabs may be closed to free memory while the app window is out of sight. [PANE_IDLE_MS, IdleTab, IdleNow]
 - `pane-tabs.ts`: The browser pane's tabs and instances, as plain state… [TabOwner, TabInfo, MAX_AGENT_TABS]
 - `parts-active.ts`: The shell's half of "update in parts": which server and interface the server process starts with. [ActiveParts, startParts, confirmParts]
@@ -391,8 +392,8 @@ Kesher Cloud hub: a thin always-on relay (Cloudflare Worker + one Durable Object
 
 The KesherAI interface. The desktop app shows it in a window; phones open it from the core server.
 
-- `src/`: 834 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (72), ui/ (22)
-- name groups: study* (35), model* (14), travel* (14), home* (13), media* (12), phone* (11), plugin* (10), research* (8), chat* (7), control* (7), scene* (7), agent* (6), blueprint* (6), disk* (6), page* (6), remote* (6), app* (5), code* (5), design* (5), mcp* (5), task* (5), browser* (4), computer* (4), connector* (4), i18n* (4)
+- `src/`: 835 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (72), ui/ (22)
+- name groups: study* (35), home* (14), model* (14), travel* (14), media* (12), phone* (11), plugin* (10), research* (8), chat* (7), control* (7), scene* (7), agent* (6), blueprint* (6), disk* (6), page* (6), remote* (6), app* (5), code* (5), design* (5), mcp* (5), task* (5), browser* (4), computer* (4), connector* (4), i18n* (4)
 
 ## Other
 
