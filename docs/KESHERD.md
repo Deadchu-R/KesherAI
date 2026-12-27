@@ -1291,6 +1291,24 @@ on Windows: a read-only file there may count as skipped.
 - **`GET /disk/win-tasks`:** a fixed list; a copy would only repeat its texts (salvage of `20261226-11` r2 not taken).
 - **The other disk manager and health reads:** live state (checked 26.12: the scan, the index and the risk rules are in the app).
 
+**Stays in TypeScript (K80, 7A, checked 27.12 route by route; no new endpoint, no Rust change).** The routes of
+`disk-manager.ts`, `storage.ts` and `health.ts` that do not delete, and why none moves:
+- **`GET /api/pc-health/disk/drives`, `GET` and `POST /disk/index`, `GET /disk/live`:** the drive list comes from the
+  app's own drive finder; the answer holds each drive's live scan state (`scanning`, progress, the follow of the
+  change journal) and the app's kept index. `POST /disk/index` starts a scan and, for a fast scan, a Windows prompt
+  only for a request made on the PC itself.
+- **`GET /disk/auto`:** the settings plus the last run the app holds in memory. **`GET /disk/dupes`:** the running
+  search and its progress in memory (the search itself already runs in kesherd as `dupes`).
+- **`GET /api/pc-health/disk`, `POST /disk/scan`, `/fixes`, `POST /fix`, `/advice`:** the last scan, the risk rules and
+  the model; the fix deletes. **`/app-memory`:** the desktop's metrics. **`/api/faults*`, `/loop-lag`, `/api/kesherd`:**
+  the app's own memory and its link to kesherd. **`/api/integrations/noctalia*`:** checks the app's environment (K81).
+- **`GET /api/storage`, `/storage/drives*`, `/apps`, `/boost`, `/clean` (list), `/compress`:** each runs PowerShell or
+  Windows tools, or reads the app's live jobs (compression, drive scans) and the places list with its program checks.
+  The folder sizes under them are already kesherd's (K81 above).
+- **`POST /storage/games/open`, `/close`, `/free-models`, `/compress`, `/drives/scan` and `/cancel`:** start a program
+  or a job; the deleting routes are listed above.
+Port these only if the state they hold moves (D5); the app keeps its own path whether kesherd is on or off.
+
 The size route (`/api/storage/clean/sizes`) answers only folders under `kesherd-roots.json`; the home folder is never
 one, so for the usual cache folders the app still counts itself.
 
@@ -1730,7 +1748,7 @@ The TLS set was the only approval the port really needed.
 | K78 | 2.5 | - | built: the prep (`media-prep`), the export render (`media-export`), the card encoders' test (`encoder-test`) and one encoder's benchmark (`encoder-bench`) run in kesherd (`media_export.rs`, `kesherd-media-export.ts`); vision is live state and stays in the app. Unix fake-FFmpeg tests not yet run on Windows |
 | K79 | 2 | image codecs | part built: the web picture's fetch and a picture's info; `sharp`'s resize cannot give the same pixels, background removal is a program |
 | K101 | 1.5 | - | the datasets list (`port/training.rs`) and the `chat-train` run (`train_runs.rs`) built; left in the app: setting the trainer up, putting the model with the chat models, the live training routes |
-| K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison and the reads of the fix ledger and the imported rules are moved; the other routes and everything that deletes or writes remain |
+| K80 | 0 | - | 7A done (27.12): the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison and the reads of the fix ledger and the imported rules are moved; checked again 27.12: no non-deleting route is left that kesherd could answer, each remaining one is listed under "Stays in TypeScript (K80, 7A)"; what deletes goes with K81 (the cleaner's delete) or stays in the app |
 | K81 | 2.5 | - | part built: the walks of the health reading, the cleaner, the data drive and the Xbox games; the data drive's setting moved (D3); the cleaner's delete of the places with no program to close ("The cleaner's delete"); what is left runs programs or deletes by the app's rules |
 | K82 | 4.5 | - | built: `GET /api/settings/keyboard` and the patches of `PUT /api/remote/anywhere-mode` and `/allow-funnel` (D3); identity tests `kesherd-system.test.ts`, `kesherd-port-changes.test.ts`. Stays in the app: `/api/remote*` otherwise (the token, the tunnel and Tailscale, this-computer-only checks), terminate, restart and screens-off (control of this computer; screens-off is one short program, so a move gains nothing), the quick-answer buttons (approval codes in memory), health, watch and PC status, plugins and tools (live state), `PUT /api/settings/keyboard` (would need a second copy of the shortcut table), categories, hardware and the device model (plugin state, a probe read once) |
 | K83 | 6 | - | capture and input stay in the app (D4) |

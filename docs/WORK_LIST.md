@@ -366,7 +366,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 - ⬜ 23.12 cat 16 [S] K77: speech, voice, voice clone and translate routes. ~3 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K77.
 - ⬜ 23.12 cat 16 [M] K78: media preparation and vision routes. ~4 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K78. (part built: the prep itself is a kesherd run, docs/KESHERD.md "The media prep run"; waits for the path check)
 - 👤 23.12 cat 16 [S] K79: image edit, background removal and web image routes (image library). ~2 h, GhostCLI/Codex. After: K30. Blocked until Roee approves crates. Files and identity test: docs/KESHERD.md, row K79.
-- ⬜ 23.12 cat 16 [M] K80: disk manager routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K80.
+- ✅ 27.12 cat 16 [M] K80 7A: no non-deleting route left to move; listed under "Stays in TypeScript (K80, 7A)" in docs/KESHERD.md. (earlier: ~5 h, Claude.) After: K30. Files and identity test: docs/KESHERD.md, row K80.
 - ⬜ 23.12 cat 16 [M] K81: storage, data drive and PC health routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K81.
 - ⬜ 23.12 cat 16 [M] K82: system settings routes. ~5 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K82.
 - ⬜ 23.12 cat 16 [M] K83: remote desktop routes (video and input stay in place). ~6 h, Claude. After: K30. Files and identity test: docs/KESHERD.md, row K83.
