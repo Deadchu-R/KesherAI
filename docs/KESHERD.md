@@ -1498,7 +1498,7 @@ The TLS set was the only approval the port really needed.
 | K101 | 1.5 | - | the `chat-train` run built (`train_runs.rs`); left in the app: setting the trainer up, putting the model with the chat models |
 | K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison and the reads of the fix ledger and the imported rules are moved; the other routes and everything that deletes or writes remain |
 | K81 | 3 | - | part built: the walks of the health reading, the cleaner, the data drive and the Xbox games; the data drive's setting moved (D3); what is left runs programs or deletes |
-| K82 | 4.5 | - | the internet link's settings moved (D3); restart the app |
+| K82 | 4.5 | - | built: `GET /api/settings/keyboard` and the patches of `PUT /api/remote/anywhere-mode` and `/allow-funnel` (D3); identity tests `kesherd-system.test.ts`, `kesherd-port-changes.test.ts`. Stays in the app: `/api/remote*` otherwise (the token, the tunnel and Tailscale, this-computer-only checks), terminate, restart and screens-off (control of this computer; screens-off is one short program, so a move gains nothing), the quick-answer buttons (approval codes in memory), health, watch and PC status, plugins and tools (live state), `PUT /api/settings/keyboard` (would need a second copy of the shortcut table), categories, hardware and the device model (plugin state, a probe read once) |
 | K83 | 6 | - | capture and input stay in the app (D4) |
 | K84 | 5 | - | browser session (D5) |
 | K85 | 3 | - | part built: the look-up of the terminal page's tools; the rest is live sessions and stays (below) |
