@@ -21,7 +21,8 @@ export async function skillRoutes(app: FastifyInstance, s: KesherServices): Prom
   const ask = (roots: string[]) => askKesherdFor("/api/skills", s, undefined, { method: "POST", body: { roots } });
   app.get("/api/skills", async () => (await s.skills.listFrom(ask)).map(({ dir: _d, ...k }) => k));
   app.get<{ Params: { name: string } }>("/api/skills/:name", async (req, reply) => {
-    const skill = (await s.skills.list()).find((k) => k.name === req.params.name);
+    // The same list as above; the one file's text is read here.
+    const skill = (await s.skills.listFrom(ask)).find((k) => k.name === req.params.name);
     if (!skill) return reply.code(404).send({ error: "Skill not found" });
     const { dir: _d, ...rest } = skill;
     return { ...rest, body: await loadSkillBody(skill) };
