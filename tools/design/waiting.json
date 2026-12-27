@@ -67,6 +67,8 @@
   "DesktopRedesignSettingsChat",
   "DesktopRedesignSettingsChatLight",
   "DesktopRedesignSettingsChatEn",
-  "DesktopRedesignSettingsChatEnLight"
+  "DesktopRedesignSettingsChatEnLight",
+  "HubRedesign",
+  "HubRedesignEn"
  ]
 }
