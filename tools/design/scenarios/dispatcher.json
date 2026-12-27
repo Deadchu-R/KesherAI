@@ -356,7 +356,67 @@
     {
      "waitMs": 400
     }
-   ]
-  }
- ]
-}
+    ]
+    },
+    {
+    "id": "ChatDispatcherPanelSharedButtons",
+    "title": "מתזמן המשימות בתוך צ'אט: כפתורים משותפים — שבבי שאלות, שלח וסגור, בטלפון 44px",
+    "titleEn": "Task dispatcher in a chat: shared buttons — question chips, Send and Close, 44 px on the phone",
+    "replaces": "ChatDispatcherPanel",
+    "route": "#/c/c72",
+    "viewports": [
+    "desktop",
+    "phone"
+    ],
+    "locale": "he",
+    "height": {
+    "desktop": 900,
+    "phone": 1000
+    },
+    "steps": [
+    {
+     "wait": ".dispatcher-ranked-row"
+    },
+    {
+     "click": ".status-card .item-card-open"
+    },
+    {
+     "wait": ".dispatcher-panel .tinbox-dispatch"
+    },
+    {
+     "waitMs": 400
+    }
+    ]
+    },
+    {
+    "id": "ChatDispatcherPanelSharedButtonsEn",
+    "title": "Task dispatcher in a chat: shared buttons — question chips, Send and Close, 44 px on the phone",
+    "titleEn": "Task dispatcher in a chat: shared buttons — question chips, Send and Close, 44 px on the phone",
+    "replaces": "ChatDispatcherPanel",
+    "route": "#/c/c72",
+    "viewports": [
+    "desktop",
+    "phone"
+    ],
+    "locale": "en",
+    "height": {
+    "desktop": 900,
+    "phone": 1000
+    },
+    "steps": [
+    {
+     "wait": ".dispatcher-ranked-row"
+    },
+    {
+     "click": ".status-card .item-card-open"
+    },
+    {
+     "wait": ".dispatcher-panel .tinbox-dispatch"
+    },
+    {
+     "waitMs": 400
+    }
+    ]
+    }
+    ]
+    }
