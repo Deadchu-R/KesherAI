@@ -5714,3 +5714,15 @@ crates into the Cargo cache outside the repository.
 https://rustsec.org/advisories/RUSTSEC-2025-0007 (read through a search summary);
 https://github.com/openai/codex/blob/main/codex-rs/Cargo.toml ,
 https://github.com/block/goose/blob/main/Cargo.toml , https://github.com/zed-industries/zed/blob/main/Cargo.toml
+
+## Z1: Kaggle terms clause on batch jobs (27.12.2026)
+
+**Status:** not done. No clause quoted and no verdict yet.
+
+**Why:** the check needs the live Kaggle Terms of Use and the notebook/kernels usage rules, and this run has no network. Nothing was read from kaggle.com, so no page address or read date can be given.
+
+**Unverified leads (secondary, not the clause):** r-20261126-01 cites a community claim that a persistent public endpoint is flagged as server farming (see `docs/research/r-20261126-01.md`, sources 1, 2 and 6). Short scheduled batch runs are said to be fine. Neither point is quoted from the terms.
+
+**Verdict:** none. The verdict for "KesherAI sends batch jobs to a user's own Kaggle notebook" stays open until the clause is read.
+
+**Needed:** read kaggle.com Terms of Use and the notebook usage rules, quote the clause that covers running jobs outside automated batches, and record the page address and date read.
