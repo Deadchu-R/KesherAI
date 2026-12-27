@@ -403,7 +403,9 @@ a 200. Identity test: `packages/core/src/kesherd-port-files.test.ts` (with `KESH
 - `GET /api/mini-apps` and `/:id/versions` (K99, `port/mini_apps.rs`): from `mini-apps.db`, read-only; the JSON store is
   declined.
 - `GET /api/training/datasets` (K101, `port/training.rs`): declined for file names beyond ASCII. The chat model's
-  training is the `chat-train` run (`train_runs.rs`, answered in `voice`; `kesherd-training.test.ts`). The other
+  training is the `chat-train` run (`train_runs.rs`, answered in `voice`; `kesherd-training.test.ts`). kesherd answers a
+  start with 409 while it is still training, and the app then says so and trains nothing; a start whose answer is lost is
+  not run by the app either. The other
   routes of `routes/training.ts` stay in the app: they read or change the trainers' live state or the library, or
   answer errors and start programs that a moved route cannot.
 - Heavy work (K129, `engines/heavy*.rs`): the decisions are in Rust as a library, held to the TypeScript by
@@ -1402,6 +1404,12 @@ declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHER
   move); the model (what each executor offers); skip and built (the board, the line, the result file). A second *app* on
   one file is not supported: a load takes `running` for a run a restart cut off.
 
+## Work moved into kesherd: the "one list" report and drafts (26.12, K99, stage 5E)
+`POST /api/task-inbox/one-list/report` and `/drafts` (`port/one_list.rs`, `kesherd-one-list.ts`; kesherd's own paths).
+The app reads the work list and the tasks and sends both; kesherd opens no file. `GET /api/task-inbox/one-list` and
+`/drafts` ask it while `kesherd.enabled` is on; any other answer and the app works it out with `@kesher/shared`. Identity
+test: `packages/core/src/kesherd-one-list.test.ts` (with `KESHERD_BIN`). The sync itself (it makes tasks) stays.
+
 ## Task inbox: run, stop, settings and events (26.12, K98, stage 5D)
 **Moved: part of the settings.** `PUT /api/task-inbox/settings` (`port/task_inbox_run.rs`,
 `kesherd-inbox-settings.ts`), for the fields that only set a limit, a time or a model: fetch, run and stall minutes, the
@@ -1523,7 +1531,7 @@ The TLS set was the only approval the port really needed.
 
 | Item | Hours left | Crate | Needs |
 |---|---|---|---|
-| K10 | 3 | - | the runner stops holding its own copy ("The task inbox: reads only") |
+| K10 | 3 | - | built: the runner keeps no queue of its own beside the file ("The task inbox: reads only") |
 | K20 | 2 | - | - |
 | K23 | 4 | TLS+crypto | part built: the envelopes (`hub.rs`); the hub connection and body checks (D5) |
 | K24 | 0 | TLS | built: the transport (cloud turns); home-network chat turns ("Chat turns") |
@@ -1559,7 +1567,7 @@ The TLS set was the only approval the port really needed.
 | K65 | 3 | - | part built: headless play tests; moved: the Functional Test stub (`GET /api/unreal/play-tests/stub`, port/unreal_tests.rs, both reading plans through `unreal_plan.rs`); stays: run, test, list, keep, translate, Verse, the editor link (D5) |
 | K66 | 5 | - | programs and install jobs (D5) |
 | K67 | 4.5 | - | running games (D5) |
-| K68 | 3 | - | build jobs (D5) |
+| K68 | 3 | - | part built: the web builds and the Unity night build start in kesherd ("Game builds") |
 | K69 | 1 | - | queued moves (D2) |
 | K70 | 1.5 | - | editor link (D5): a level, its meshes, live Godot; scene writes (D2) |
 | K71 | 1.5 | - | the C# server runs in kesherd (above). Done 25.12 (`port/engine_conversion.rs`): `POST /api/engine-plugins/converted/revert` (the app checks the project and Unreal first; kesherd removes only a marked copy, never through a link) and `GET /api/lsp/dotnet` (`dotnet --list-sdks`, `DOTNET_CLI_TELEMETRY_OPTOUT=1`, 20 s). Tests: fake `dotnet` script (argv, env, timeout; unix only) and an HTTP replay on a made-up project. Left in the app: the list, install and unity-compile routes (task inbox, git, live editor) and the .NET SDK install (D5). The csharp-ls install is moved too (26.12): `POST /api/lsp/csharp/install`, a fixed command line, only for a request of this computer |
@@ -1582,18 +1590,18 @@ The TLS set was the only approval the port really needed.
 | K87 | 3 | - | reset restarts the app (D4) |
 | K88 | 3 | randomness (avoidable) | pairing codes in memory (D5) |
 | K89 | 3 | -; push stays TS | notifier in memory (D5) |
-| K90 | 2 | - | schedules and runs (D5) |
+| K90 | 2 | - | part built: a closed run's step count; the live state stays |
 | K91 | 4 | - | model and tool runtime (D5) |
 | K92 | 1 | - (zip stays TS) | the plugin lists are read through kesherd (`web-read`); plugin and checkpoint settings moved (D3) |
 | K93 | 1.5 | -; GitHub calls stay TS | model turn and the chat list in memory (D5) |
 | K94 | 3.5 | - | the repository list is read through kesherd (`web-read`); sign-ins and Google/OneDrive: OAuth state (D5) |
 | K95 | 3 | TLS | bots and hub links (D5) |
 | K96 | 1.5 | - | part built: the CivitAI search and pictures, the posters, the saved places' list and the search engine's choice. Left: travel (watches and rates in memory), the CivitAI download (download list, D5), the search check (its result is kept in memory) and the Stremio taste store (D2) |
-| K97 | 4 | - | writes and the app's routes: the task inbox owner (D2) |
-| K98 | 5 | - | dispatcher (D5) |
-| K99 | 2.5 | - | self work, one list (D2, D5) |
+| K97 | 4 | - | part built: category and "only this"; the other writes and the app's routes: the task inbox owner (D2) |
+| K98 | 5 | - | part built: the limit, time and model settings; run, stop and events: dispatcher (D5) |
+| K99 | 2.5 | - | part built: the one list report and drafts; self work and the sync (D2, D5) |
 | K100 | 3 | - | log sources in memory (D4) |
-| K104 | 6 | - | K10 store (D2) |
+| K104 | 6 | - | part built: `tasks/run.rs`, a library nothing calls; the runner stays in the app |
 | K129 | 2 | TLS (other computer) | the program list and full-screen readers are built (`port/pc_watch.rs`); the heavy gate, queues and folder move stay in the app (one owner); the other computer's routes (TLS) |
 | K130 | 1 | TLS (downloads) | - |
 | K131 | 1 | TLS (downloads, cloud words) | Kokoro stays in the app |
@@ -1645,6 +1653,11 @@ does not; merge main first.
 **Part 0, now (G, W, 0.5 h):** fix `tests/games_engine_find.rs` so it ignores real installs.
 
 #### Stage 5: task inbox (23.5 h; max 3 agents; about 15 h)
+**Built and wired (27.12):** 5.0, 5A, 5B (category and "only this"), 5C (`tasks/run.rs`, a library nothing calls), 5D
+(the limit, time and model settings), 5E (report and drafts), 5F (step count). **Stays in TypeScript:** create, the list,
+run, stop, queue, ask, answers, the events and the other settings, until the runner itself moves (the sections above give
+each reason).
+
 | Part | Rows, h | Files (paths under `packages/core/src` or `kesher-core/src`) | Waits for | Done also means | Who |
 |---|---|---|---|---|---|
 | 5.0 | K10, 1 | CI only; `inbox-queue-store.test.ts` | - | Windows CI ran the locked save, no hang | C W |
@@ -1656,6 +1669,9 @@ does not; merge main first.
 | 5F | K90, 2 | `port/companion.rs`; `routes/schedules.ts`, `runs.ts`, `mcp.ts` | schedules, runs: 5C | reads moved, live state listed | C |
 
 #### Stage 6: engines and programs (about 70 h; max 8 agents; about 14 h)
+**Wired so far (27.12):** 6A (identity tests; the engine routes stay), 6F (game builds), 6I (nothing new to move; what
+stays is in the K75 row), 6K (training end report, heavy folder copy). The other parts are not in this wiring.
+
 | Part | Rows, h | Files | Waits for | Done also means; salvage | Who |
 |---|---|---|---|---|---|
 | 6A | K61-K63, 9.5 | `port/engine_run.rs`, `engine_models.rs`, `engine_cluster.rs`, `routes/engine.ts` | - | fake llama programs: same argv; `20261225-45` (gcli r4 or claude r3) | C |
@@ -1742,7 +1758,7 @@ Claude takes what is security-sensitive (auth, writes and deletions of user data
 | K7 | Storage | history writes and deletions (change numbers, tombstones) (built) | M | 5 | Claude | K31 |
 | K8 | Storage | the chat list read from the chat files (built) | M | 5 | GhostCLI | K25, K31 |
 | K9 | Storage | chat file writes (atomic, gzipped, same format) (built) | M | 5 | Claude | K31 |
-| K10 | Tasks | task queue and saved state in kesherd (part built: the launcher's totals, the line order, the queue decisions, the store's interface and reads of the queue file; the app's saves keep another writer's change; the runner re-reads and claims each start under the file's lock, and shows and edits what is in the file, all of it only while kesherd is on; kesherd's file store is built, no route writes) | M | 6 | Claude | - |
+| K10 | Tasks | task queue and saved state in kesherd (part built: the launcher's totals, the line order, the queue decisions, the store's interface and reads of the queue file; the app's saves keep another writer's change; the runner re-reads and claims each start under the file's lock, and shows and edits what is in the file, all of it only while kesherd is on; the runner keeps no queue of its own beside the file; kesherd writes a task's category and "only this") | M | 6 | Claude | - |
 | K11 | Tasks | task time arithmetic (task-eta.ts, inbox-delta.ts) as a kesher-core module (built) | S | 3 | GhostCLI | - |
 | K12 | Tasks | queue and policy decisions (inbox-queue.ts, inbox-policy.ts) (built) | M | 6 | Claude | K29 |
 | K13 | Tasks | the process runner for task executors (built) | M | 6 | Claude | K29 |
@@ -1895,9 +1911,9 @@ in its own place (a file and its fixtures) and no shared file.
 #### Routes: tasks
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K97 | task inbox routes: list, create, update, delete (part built: reads of the queue file, "The task inbox: reads only"; left: a file store that writes, unused (`tasks/queue_file.rs`); left: the app's own routes, which answer from the runner's memory) | M | 6 | Claude | port/task_inbox.rs | routes/task-inbox.ts (tasks); task-chat-stream.ts, inbox-delta.ts, rate-window.ts | HTTP replay: status, body, files | K30, K29 |
+| K97 | task inbox routes: list, create, update, delete (part built: reads of the queue file, "The task inbox: reads only"; category and "only this" written through `tasks/queue_file.rs`; left: the app's own routes, which answer from the runner's memory) | M | 6 | Claude | port/task_inbox.rs | routes/task-inbox.ts (tasks); task-chat-stream.ts, inbox-delta.ts, rate-window.ts | HTTP replay: status, body, files | K30, K29 |
 | K98 | task inbox routes: run, stop, dispatcher settings, events (part built: the limit, time and model settings; left: see "Task inbox: run, stop, settings and events") | M | 5 | Claude | port/task_inbox_run.rs | routes/task-inbox.ts (run control) | HTTP replay with a recorded model: same SSE events | K30, K29 |
-| K99 | one list, task sync, ask router, self work and project asset routes (part built: mini-apps, shortcuts, pins, text actions, the self-work folder and board; left: routes that need the task inbox, project discovery or running state) | M | 4 | Claude | port/one_list.rs | routes/one-list.ts, routes/tasks-sync.ts, routes/ask-router.ts, routes/self-work.ts, routes/project-assets.ts, routes/lens.ts, routes/mini-apps.ts, routes/text-helper.ts, routes/shortcuts.ts; question-router.ts, steps-tool.ts, project-assets.ts | HTTP replay: status, body, files | K30 |
+| K99 | one list, task sync, ask router, self work and project asset routes (part built: mini-apps, shortcuts, pins, text actions, the self-work folder and board, the one list report and drafts; left: routes that need the task inbox, project discovery or running state) | M | 4 | Claude | port/one_list.rs | routes/one-list.ts, routes/tasks-sync.ts, routes/ask-router.ts, routes/self-work.ts, routes/project-assets.ts, routes/lens.ts, routes/mini-apps.ts, routes/text-helper.ts, routes/shortcuts.ts; question-router.ts, steps-tool.ts, project-assets.ts | HTTP replay: status, body, files | K30 |
 | K100 | logs, diagnostics and copilot routes | S | 3 | Claude | port/logs.rs | routes/logs.ts, routes/diagnostics.ts, routes/copilot.ts; log-open.ts, log-explain-runner.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 
 #### Server
@@ -1909,7 +1925,7 @@ in its own place (a file and its fixtures) and no shared file.
 #### Tasks
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K104 | join store, scheduling, runner and supervision and replay one task end to end | M | 6 | Claude | tasks/run.rs | inbox-runner.ts | one fixture task: same states, events and files as TypeScript | K10, K12, K13, K21 |
+| K104 | join store, scheduling, runner and supervision and replay one task end to end (part built: `tasks/run.rs`, a library nothing calls) | M | 6 | Claude | tasks/run.rs | inbox-runner.ts | one fixture task: same states, events and files as TypeScript | K10, K12, K13, K21 |
 | K105 | the rest of inbox-runner decisions: retries, failures, handoff, review (built) | M | 6 | GhostCLI/Codex | tasks/outcome.rs | inbox-runner.ts, task-failure.ts, task-handoff.ts, task-review.ts (shared) | golden per function | K29 |
 
 #### Agent
