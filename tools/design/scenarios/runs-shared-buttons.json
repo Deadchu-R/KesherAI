@@ -1,0 +1,516 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-27T21:22:00Z",
+ "mocks": [
+  {
+   "url": "**/api/runs?limit=200",
+   "json": [
+    {
+     "id": "c-a0610",
+     "conversationId": "c-a0610",
+     "title": "תיקון שבירת שורות בכרטיס הריצה בטלפון",
+     "executor": "opencode",
+     "model": "opencode-go/mimo-v2.6-pro",
+     "taskId": "r-0610",
+     "branch": "ocgo/r-0610",
+     "state": "working",
+     "startedAt": {
+      "$agoMs": "6m"
+     },
+     "lastStep": {
+      "tool": "edit_file",
+      "target": "apps/web/src/pages/RunsPage.tsx",
+      "at": {
+       "$agoMs": "15s"
+      }
+     },
+     "updatedAt": {
+      "$ago": "15s"
+     }
+    },
+    {
+     "id": "c-a0610b",
+     "conversationId": "c-a0610b",
+     "title": "תיקון שבירת שורות בכרטיס הריצה בטלפון",
+     "executor": "ghostcli",
+     "model": "ghostcli/gpt-5-codex",
+     "taskId": "r-0610",
+     "branch": "gcli/r-0610",
+     "state": "failed",
+     "startedAt": {
+      "$agoMs": "40m"
+     },
+     "endedAt": {
+      "$agoMs": "31m"
+     },
+     "failure": {
+      "side": "provider",
+      "code": "rate-limit",
+      "detail": "HTTP 429",
+      "hint": {
+       "he": "הספק הגביל את הקצב. המשימה עברה לסוכן אחר.",
+       "en": "The provider limited the rate. The task moved to another agent."
+      },
+      "at": {
+       "$agoMs": "40m"
+      }
+     },
+     "updatedAt": {
+      "$ago": "31m"
+     }
+    },
+    {
+     "id": "c-a0610a",
+     "conversationId": "c-a0610a",
+     "title": "תיקון שבירת שורות בכרטיס הריצה בטלפון",
+     "executor": "opencode",
+     "model": "opencode-go/mimo-v2.6-flash",
+     "taskId": "r-0610",
+     "branch": "ocgo/r-0610",
+     "state": "failed",
+     "startedAt": {
+      "$agoMs": "75m"
+     },
+     "endedAt": {
+      "$agoMs": "52m"
+     },
+     "failure": {
+      "side": "model",
+      "code": "tests-failed",
+      "detail": "runs.test.ts",
+      "hint": {
+       "he": "הבדיקות נכשלו אחרי השינוי.",
+       "en": "The tests failed after the change."
+      },
+      "at": {
+       "$agoMs": "40m"
+      }
+     },
+     "updatedAt": {
+      "$ago": "52m"
+     }
+    },
+    {
+     "id": "c-a0598",
+     "conversationId": "c-a0598",
+     "title": "סיכום שבועי של משימות שנכשלו",
+     "executor": "opencode",
+     "model": "opencode-go/mimo-v2.6-flash",
+     "taskId": "r-0598",
+     "branch": "ocgo/r-0598",
+     "state": "done",
+     "startedAt": {
+      "$agoMs": "3h"
+     },
+     "endedAt": {
+      "$agoMs": "150m"
+     },
+     "lastStep": {
+      "tool": "run_command",
+      "target": "git commit",
+      "at": {
+       "$agoMs": "150m"
+      }
+     },
+     "updatedAt": {
+      "$ago": "150m"
+     }
+    }
+   ]
+  },
+  {
+   "url": "**/api/task-inbox/failures*",
+   "json": {
+    "days": 7,
+    "total": 2,
+    "bySide": {
+     "ours": 0,
+     "provider": 1,
+     "model": 1,
+     "user": 0,
+     "unknown": 0
+    },
+    "byCode": [
+     {
+      "code": "rate-limit",
+      "side": "provider",
+      "count": 1,
+      "example": {
+       "id": "r-0610",
+       "title": "תיקון שבירת שורות בכרטיס הריצה בטלפון",
+       "executor": "ghostcli",
+       "detail": "HTTP 429"
+      }
+     },
+     {
+      "code": "tests-failed",
+      "side": "model",
+      "count": 1,
+      "example": {
+       "id": "r-0610",
+       "title": "תיקון שבירת שורות בכרטיס הריצה בטלפון",
+       "executor": "opencode",
+       "detail": "runs.test.ts"
+      }
+     }
+    ],
+    "top": [
+     {
+      "code": "rate-limit",
+      "side": "provider",
+      "count": 1,
+      "example": {
+       "id": "r-0610",
+       "title": "תיקון שבירת שורות בכרטיס הריצה בטלפון",
+       "executor": "ghostcli",
+       "detail": "HTTP 429"
+      }
+     },
+     {
+      "code": "tests-failed",
+      "side": "model",
+      "count": 1,
+      "example": {
+       "id": "r-0610",
+       "title": "תיקון שבירת שורות בכרטיס הריצה בטלפון",
+       "executor": "opencode",
+       "detail": "runs.test.ts"
+      }
+     }
+    ],
+    "byExecutor": []
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "RunsSharedButtonsHe",
+   "title": "ריצות: השורות והכפתור של הניסיונות הקודמים עכשיו מהרכיב המשותף Button, עם יישור התוכן לצד הקריאה",
+   "titleEn": "Runs: rows and the earlier-attempts toggle now use the shared Button, content aligned to the reading side",
+   "route": "#/runs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "steps": [
+    {
+     "wait": ".runs-row"
+    },
+    {
+     "wait": ".runs-attempts-toggle"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "replaces": "RunsPage"
+  },
+  {
+   "id": "RunsSharedButtonsEn",
+   "title": "Runs: rows and the earlier-attempts toggle now use the shared Button, content aligned to the reading side",
+   "titleEn": "Runs: rows and the earlier-attempts toggle now use the shared Button, content aligned to the reading side",
+   "route": "#/runs",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1100
+   },
+   "steps": [
+    {
+     "wait": ".runs-row"
+    },
+    {
+     "wait": ".runs-attempts-toggle"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "replaces": "RunsPageEn"
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "RunsSharedButtonsInChat",
+   "title": "ריצות בתוך צ׳אט: השורות והכפתור של הניסיונות הקודמים מהרכיב המשותף Button, גם בפאנל הצד וגם בגיליון הטלפון",
+   "titleEn": "Runs inside a chat: rows and the earlier-attempts toggle use the shared Button, in the side panel and the phone sheet",
+   "route": "#/c/c41",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c41",
+     "method": "GET",
+     "json": {
+      "id": "c41",
+      "projectId": null,
+      "title": "הריצות של הסוכנים",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c41",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תראה לי מה הסוכנים מריצים עכשיו"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "c41k0",
+        "name": "open_in_chat",
+        "input": {
+         "item": "#/runs"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_result",
+        "callId": "c41k0",
+        "name": "open_in_chat",
+        "ok": true,
+        "output": "Opened in the chat: #/runs\nThe user sees it in the side panel."
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "פתחתי בצד."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c41/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c41/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    },
+    {
+     "url": "**/api/models",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "llamacpp/gemma-3-12b",
+        "name": "Gemma 3 12B",
+        "providerId": "llamacpp",
+        "providerModelId": "gemma-3-12b",
+        "category": "chat",
+        "location": "local"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/parts",
+     "json": {
+      "simple": false,
+      "parts": []
+     }
+    },
+    {
+     "url": "**/api/plugins/ui",
+     "json": {
+      "pages": [],
+      "panels": [],
+      "surfaces": [],
+      "styles": [],
+      "composerActions": []
+     }
+    },
+    {
+     "url": "**/api/runs?limit=200",
+     "json": [
+      {
+       "id": "c-r0524",
+       "conversationId": "c-r0524",
+       "title": "מפת קוד מתומצתת לסוכנים (1,024 טוקנים)",
+       "executor": "opencode",
+       "model": "opencode-go/mimo-v2.6-pro",
+       "taskId": "r-0524",
+       "branch": "ocgo/r-0524",
+       "state": "working",
+       "startedAt": {
+        "$agoMs": "12m"
+       },
+       "lastStep": {
+        "tool": "edit_file",
+        "target": "packages/agent/src/code-map.ts",
+        "at": {
+         "$agoMs": "20s"
+        }
+       },
+       "updatedAt": {
+        "$ago": "20s"
+       }
+      },
+      {
+       "id": "c-r0560",
+       "conversationId": "c-r0560",
+       "title": "בדיקות לנתב המודלים",
+       "executor": "ghostcli",
+       "model": "ghostcli/gpt-5-codex",
+       "taskId": "r-0560",
+       "branch": "gcli/r-0560",
+       "state": "approval",
+       "startedAt": {
+        "$agoMs": "25m"
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "pnpm -s test",
+        "at": {
+         "$agoMs": "3m"
+        }
+       },
+       "updatedAt": {
+        "$ago": "3m"
+       }
+      },
+      {
+       "id": "c-r0553",
+       "conversationId": "c-r0553",
+       "title": "ייבוא דוח מחקר ופירוק למשימות",
+       "executor": "opencode",
+       "model": "opencode-go/mimo-v2.6-flash",
+       "taskId": "r-0553",
+       "branch": "ocgo/r-0553",
+       "state": "done",
+       "startedAt": {
+        "$agoMs": "2h"
+       },
+       "endedAt": {
+        "$agoMs": "95m"
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "git commit",
+        "at": {
+         "$agoMs": "95m"
+        }
+       },
+       "updatedAt": {
+        "$ago": "95m"
+       }
+      },
+      {
+       "id": "c-r0549",
+       "conversationId": "c-r0549",
+       "title": "כפתור העתקה בכרטיס הקוד",
+       "executor": "opencode",
+       "model": "zai/glm-4.6",
+       "taskId": "r-0549",
+       "branch": "ocgo/r-0549-r2",
+       "state": "failed",
+       "startedAt": {
+        "$agoMs": "5h"
+       },
+       "endedAt": {
+        "$agoMs": "290m"
+       },
+       "lastStep": {
+        "tool": "run_command",
+        "target": "pnpm -s typecheck",
+        "at": {
+         "$agoMs": "290m"
+        },
+        "error": true
+       },
+       "updatedAt": {
+        "$ago": "290m"
+       }
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".page-panel-body"
+    },
+    {
+     "wait": ".page-panel-body .runs-row"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "replaces": "RunsPageInChat"
+  }
+ ]
+}
