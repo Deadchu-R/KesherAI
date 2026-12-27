@@ -28,6 +28,29 @@ test("linear interpolation between keys, held before the first and after the las
   assert.equal(textKeysAt(k, 9).x, 0.4);
 });
 
+test("text key easing: each curve at 0, 0.5 and 1; bounce overshoots and settles; old keys stay linear", () => {
+  const E = (globalThis as unknown as { KTextKeys: { ease(n: unknown, u: number): number; EASING_NAMES: string[]; at(k: unknown, r: number): Record<string, number>; clean(k: unknown, d: number): Keys } }).KTextKeys;
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} != ${b}`);
+  const half: Record<string, number> = { linear: 0.5, in: 0.25, out: 0.75, inout: 0.5, wave: 0.5, bounce: 1 - 0.25 * Math.cos(1.25 * Math.PI) };
+  assert.deepEqual([...E.EASING_NAMES].sort(), Object.keys(half).sort());
+  for (const n of E.EASING_NAMES) {
+    near(E.ease(n, 0), 0);
+    near(E.ease(n, 1), 1);
+    near(E.ease(n, 0.5), half[n]!);
+  }
+  assert.ok(E.ease("bounce", 0.5) > 1);
+  assert.ok(E.ease("bounce", 0.99) < 1.01);
+  assert.ok(E.ease("wave", 0.25) > 0.25);
+  near(E.ease(undefined, 0.3), 0.3);
+  near(E.ease("nope", 0.3), 0.3);
+  near(E.at({ o: [{ t: 0, v: 0 }, { t: 2, v: 1 }] }, 0.5).o!, 0.25);
+  const k = E.clean({ o: [{ t: 0, v: 0, easing: "in" }, { t: 2, v: 1 }, { t: 3, v: 1, easing: "bad" }] }, 5);
+  assert.equal((k.o![0] as { easing?: string }).easing, "in");
+  assert.equal((k.o![2] as { easing?: string }).easing, undefined);
+  near(E.at(k, 1).o!, 0.25);
+  assert.equal(E.at({ o: [{ t: 0, v: 0, easing: "bounce" }, { t: 1, v: 1 }] }, 0.5).o, 1);
+});
+
 test("the page and the export read the same curves", () => {
   const given = { o: [{ t: 0, v: 1 }, { t: 1.5, v: 0.2 }], s: [{ t: 0.5, v: 0.5 }, { t: 2, v: 3 }], x: [{ t: 0, v: -0.3 }, { t: 2, v: 0.3 }], y: [{ t: 1, v: 0.1 }] };
   const a = cleanTextKeys(given, 4), b = P.clean(given, 4);
