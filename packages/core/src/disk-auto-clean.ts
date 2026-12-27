@@ -90,10 +90,12 @@ export interface AutoCleanDeps {
   /** The phone's language. */
   lang?: () => "he" | "en";
   now?: () => number;
+  /** Whether a game runs now (the app's game signal). True or a throw: nothing is cleaned (the shader caches are in use). */
+  gameRunning?: () => boolean | Promise<boolean>;
 }
 
 /** Why a check did not clean. */
-export type AutoCleanSkip = "off" | "no-space-info" | "not-low" | "too-soon" | "nothing-safe" | "busy";
+export type AutoCleanSkip = "off" | "no-space-info" | "not-low" | "too-soon" | "nothing-safe" | "busy" | "game";
 
 /**
  * The phone note's text.
@@ -126,6 +128,16 @@ export class DiskAutoClean {
     private readonly drive: string,
   ) {}
 
+  /** A game runs, or the signal cannot say (then it is safer to wait). */
+  private async gameOn(): Promise<boolean> {
+    if (!this.d.gameRunning) return false;
+    try {
+      return (await this.d.gameRunning()) === true;
+    } catch {
+      return true;
+    }
+  }
+
   /** The last run, if any. */
   lastRun(): AutoCleanRun | undefined {
     return this.last;
@@ -147,8 +159,11 @@ export class DiskAutoClean {
       const sp = await this.d.space().catch(() => undefined);
       if (!sp) return { ran: false, why: "no-space-info" };
       if (!isLow(sp.free, sp.total, s)) return { ran: false, why: "not-low" };
+      // A game skip is not a run: `last` stays unset, so the 6 hour gap does not start and the next timer tick tries again.
+      if (await this.gameOn()) return { ran: false, why: "game" };
       const chosen = tier1(await this.d.recs());
       if (!chosen.length) return { ran: false, why: "nothing-safe" };
+      if (await this.gameOn()) return { ran: false, why: "game" };
       const r = await this.d.fix(chosen);
       const byId = new Map(chosen.map((c) => [c.id, c.path]));
       const run: AutoCleanRun = { at: now, freeBefore: sp.free, freed: r.freed, done: r.done.map((x) => ({ path: byId.get(x.id) ?? x.id, bytes: x.bytes })), failed: r.failed.length };

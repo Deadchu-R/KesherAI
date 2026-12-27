@@ -424,7 +424,7 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
 
       {auto && (
         <div className="stack disk-auto">
-          <Switch checked={auto.on} onChange={(on) => saveAuto({ on })} label={<strong className="small">{L("ניקוי אוטומטי כשהכונן כמעט מלא", "Clean by itself when the drive is nearly full")}</strong>} hint={L("רק מה שמסומן \"בטוח\" ונוצר מחדש לבד (מטמון, קבצים זמניים). בלי סל המיחזור, בלי הרשאת מנהל, פעם ב-6 שעות לכל היותר. הודעה לטלפון עם מה שפונה.", "Only what is marked \"Safe\" and comes back by itself (caches, temp files). Never the Recycle Bin, never admin rights, at most every 6 hours. A phone note says what was freed.")} />
+          <Switch checked={auto.on} onChange={(on) => saveAuto({ on })} label={<strong className="small">{L("ניקוי אוטומטי כשהכונן כמעט מלא", "Clean by itself when the drive is nearly full")}</strong>} hint={L("רק מה שמסומן \"בטוח\" ונוצר מחדש לבד (מטמון, קבצים זמניים). בלי סל המיחזור, בלי הרשאת מנהל, פעם ב-6 שעות לכל היותר. הודעה לטלפון עם מה שפונה. מחכה כל עוד משחק פועל.", "Only what is marked \"Safe\" and comes back by itself (caches, temp files). Never the Recycle Bin, never admin rights, at most every 6 hours. A phone note says what was freed. It waits while a game runs.")} />
           {auto.on && (
             <div className="row small disk-auto-limits">
               <label className="row">{L("כשפנוי פחות מ-", "When free is under ")}

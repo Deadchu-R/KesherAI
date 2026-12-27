@@ -24,7 +24,7 @@ test("tier1: only safe clean/delete without admin; never check, advice, Recycle 
   assert.deepEqual(tier1(recs).map((r) => r.id), ["Temp", "D3DSCache"]);
 });
 
-const make = (settings: AutoCleanSettings, free: number, now: { t: number }) => {
+const make = (settings: AutoCleanSettings, free: number, now: { t: number }, gameRunning?: () => boolean | Promise<boolean>) => {
   const fixed: string[][] = [];
   const notes: string[] = [];
   const c = new DiskAutoClean(
@@ -39,6 +39,7 @@ const make = (settings: AutoCleanSettings, free: number, now: { t: number }) => 
       notify: async (title, body) => void notes.push(`${title} | ${body}`),
       lang: () => "en",
       now: () => now.t,
+      ...(gameRunning ? { gameRunning } : {}),
     },
     "C:\\",
   );
@@ -72,4 +73,33 @@ test("autoCleanNote: Hebrew", () => {
   const n = autoCleanNote({ at: 0, freeBefore: 0, freed: 3 * GB, done: [{ path: "C:\\x\\Temp", bytes: 3 * GB }], failed: 0 }, "he", "C:");
   assert.equal(n.title, "🧹 פונו 3.0 GB ב-C:");
   assert.match(n.body, /Temp 3\.0 GB/);
+});
+
+test("check: a running game skips with game, no fix, no 6 hour gap; after it closes the next check cleans", async () => {
+  const now = { t: 1e12 };
+  const game = { on: true };
+  const m = make({ on: true }, 10 * GB, now, () => game.on);
+  assert.deepEqual(await m.c.check(), { ran: false, why: "game" });
+  assert.equal(m.fixed.length, 0);
+  assert.equal(m.c.lastRun(), undefined);
+  now.t += 30 * 60_000;
+  game.on = false;
+  const r = await m.c.check();
+  assert.equal(r.ran, true);
+  assert.equal(m.fixed.length, 1);
+});
+
+test("check: an error from the game signal skips", async () => {
+  const m = make({ on: true }, 10 * GB, { t: 1e12 }, async () => {
+    throw new Error("no signal");
+  });
+  assert.deepEqual(await m.c.check(), { ran: false, why: "game" });
+  assert.equal(m.fixed.length, 0);
+});
+
+test("check: a game that starts after the drive was found low still stops the fix", async () => {
+  let calls = 0;
+  const m = make({ on: true }, 10 * GB, { t: 1e12 }, () => ++calls > 1);
+  assert.deepEqual(await m.c.check(), { ran: false, why: "game" });
+  assert.equal(m.fixed.length, 0);
 });
