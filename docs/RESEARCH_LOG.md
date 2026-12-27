@@ -5795,7 +5795,7 @@ on the page. Both apps had a debugging port open for that check. Memory is the p
 - An earlier run (52174434635) gave the same memory (260 against 232 MB). Its times (5.2 against 5.5 s) are not used:
   the script and the shell waited on closed local ports, which Windows refuses only after seconds.
 
-**Not measured.** Roee's PC (the 24.12 baseline there is about 1,040 MB with real data and Codex running; these empty
+**Not measured.** The owner's PC (the 24.12 baseline there is about 1,040 MB with real data and Codex running; these empty
 profile numbers must not be scaled to it), a graphics card, a long session, other screens, several windows, Linux (Tauri
 uses WebKitGTK there, a different engine), installer and installed size. Program files alone: 180 MB `KesherAI.exe`
 against 4 MB for the trial, but the trial also needs Node, the server files and the WebView2 runtime.
