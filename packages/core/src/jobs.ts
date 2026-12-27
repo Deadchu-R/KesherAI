@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import { closeSync, openSync } from "node:fs";
-import { mkdir, open, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, open, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /**
@@ -118,6 +118,29 @@ function launchHidden(start: typeof spawn, shell: string, args: string, opts: { 
   });
 }
 
+/** How long {@link JobStore.start} watches a Windows job's cmd for the proof that it reached the command. */
+const BEGIN_MS = 10_000;
+
+/**
+ * Whether a Windows job's cmd got to its command. cmd creates `ran` just before running it, so a cmd that is gone
+ * without that file never ran it: starting it again cannot run it twice.
+ *
+ * @param pid - cmd's process id.
+ * @param ran - The proof file.
+ * @returns False only when the process is gone and the file is not there (a live but slow cmd counts as begun).
+ */
+async function began(pid: number | undefined, ran: string): Promise<boolean> {
+  const there = () => stat(ran).then(() => true, () => false);
+  const until = Date.now() + BEGIN_MS;
+  for (;;) {
+    if (await there()) return true;
+    // Looked for again after the process is found gone: it may have written the file in between.
+    if (!alive(pid)) return there();
+    if (Date.now() > until) return true;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+}
+
 const EXIT = /__KESHER_EXIT__ (-?\d+)\s*$/m;
 /** How much of a log's end {@link JobStore.running} reads to find the exit marker (it is the log's last line). */
 const TAIL_BYTES = 4096;
@@ -175,40 +198,52 @@ export class JobStore {
    * Windows .bat/.cmd files run through cmd.exe; every argument is quoted and
    * arguments with quotes or cmd's special characters are refused. On Windows the job gets a console without a window
    * ({@link WIN_LAUNCH}); when PowerShell cannot do that, it starts detached as before (its programs may show windows).
+   * A Windows cmd that ends before it reaches the command is started once more, and the log says so.
    */
   async start(key: string, file: string, args: string[], opts: { cwd?: string; env?: NodeJS.ProcessEnv } = {}): Promise<JobRecord> {
     await mkdir(this.dir, { recursive: true });
     const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     const log = join(this.dir, `${id}.log`);
     await writeFile(log, `> ${[file, ...args].join(" ")}\n`);
-    const out = openSync(log, "a");
     const start = this.sys.spawn ?? spawn;
     const env = opts.env ?? process.env;
     let pid: number | undefined;
-    try {
-      if ((this.sys.platform ?? process.platform) === "win32") {
-        if ([file, ...args, log].some((a) => /["%^&|<>!\r\n]/.test(a))) throw new Error("A path or argument has a character Windows' command line cannot pass safely (\" % ^ & | < > !).");
-        // "call": without it, cmd never comes back from a .bat to write the exit marker.
-        const line = `${/\.(bat|cmd)$/i.test(file) ? "call " : ""}${[file, ...args].map((a) => `"${a}"`).join(" ")}`;
-        // cmd runs the job with its output appended to the log by cmd itself, then writes the exit marker (/v:on:
-        // !ERRORLEVEL! is read after the job; "< nul": a batch file's "pause" must not wait for a key in a console nobody
-        // sees). A log handle passed from Node only got the batch file's own lines:
-        // the programs it started (Unreal's AutomationTool) wrote to the detached job's own hidden console instead.
-        const shell = process.env.ComSpec ?? "cmd.exe";
-        const cmd = ["/d", "/v:on", "/s", "/c", `"${line} < nul >> "${log}" 2>&1 & echo __KESHER_EXIT__ !ERRORLEVEL! >> "${log}""`];
-        pid = await launchHidden(start, shell, cmd.join(" "), { cwd: opts.cwd, env, log });
-        if (pid === undefined) {
-          const child = start(shell, cmd, { cwd: opts.cwd, env, detached: true, windowsHide: true, windowsVerbatimArguments: true, stdio: "ignore" });
-          child.unref();
-          pid = child.pid;
-        }
-      } else {
+    if ((this.sys.platform ?? process.platform) === "win32") {
+      if ([file, ...args, log].some((a) => /["%^&|<>!\r\n]/.test(a))) throw new Error("A path or argument has a character Windows' command line cannot pass safely (\" % ^ & | < > !).");
+      // "call": without it, cmd never comes back from a .bat to write the exit marker.
+      const line = `${/\.(bat|cmd)$/i.test(file) ? "call " : ""}${[file, ...args].map((a) => `"${a}"`).join(" ")}`;
+      // cmd runs the job with its output appended to the log by cmd itself, then writes the exit marker (/v:on:
+      // !ERRORLEVEL! is read after the job; "< nul": a batch file's "pause" must not wait for a key in a console nobody
+      // sees). A log handle passed from Node only got the batch file's own lines:
+      // the programs it started (Unreal's AutomationTool) wrote to the detached job's own hidden console instead.
+      // Before the job: the log must open for appending, and the proof file says the job was reached ({@link began}).
+      const ran = `${log}.ran`;
+      const proof = `type nul >> "${log}" && type nul > "${ran}"`;
+      const shell = process.env.ComSpec ?? "cmd.exe";
+      const cmd = ["/d", "/v:on", "/s", "/c", `"${proof} && (${line} < nul >> "${log}" 2>&1 & echo __KESHER_EXIT__ !ERRORLEVEL! >> "${log}")"`];
+      const launch = async () => {
+        const hidden = await launchHidden(start, shell, cmd.join(" "), { cwd: opts.cwd, env, log });
+        if (hidden !== undefined) return hidden;
+        const child = start(shell, cmd, { cwd: opts.cwd, env, detached: true, windowsHide: true, windowsVerbatimArguments: true, stdio: "ignore" });
+        child.unref();
+        return child.pid;
+      };
+      const note = (text: string) => appendFile(log, `KesherAI: ${text}\n`).catch(() => undefined);
+      pid = await launch();
+      if (!(await began(pid, ran))) {
+        await note("Windows' cmd ended before it reached the command; starting it once more.");
+        pid = await launch();
+        if (!(await began(pid, ran))) await note("cmd ended before it reached the command again; the command did not run.");
+      }
+    } else {
+      const out = openSync(log, "a");
+      try {
         const child = start("sh", ["-c", '"$0" "$@"; echo "__KESHER_EXIT__ $?"', file, ...args], { cwd: opts.cwd, env, detached: true, stdio: ["ignore", out, out] });
         child.unref();
         pid = child.pid;
+      } finally {
+        closeSync(out);
       }
-    } finally {
-      closeSync(out);
     }
     const rec: JobRecord = { id, key, file, args, cwd: opts.cwd, log, pid, startedAt: new Date().toISOString() };
     await writeFile(this.recordPath(id), JSON.stringify(rec, null, 2));
@@ -320,6 +355,7 @@ export class JobStore {
       if (j.state !== "running" && Date.now() - Date.parse(j.startedAt) > maxAgeMs) {
         await rm(this.recordPath(j.id), { force: true });
         await rm(j.log, { force: true });
+        await rm(`${j.log}.ran`, { force: true });
       }
     }
   }
