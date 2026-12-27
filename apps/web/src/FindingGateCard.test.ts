@@ -1,10 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { register } from "node:module";
 import * as React from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { sevenQuestionGate, type Finding } from "@kesher/shared";
-import { FindingGateCard } from "./FindingGateCard.js";
+
+// The card uses the shared Button, which imports its CSS: stub it before loading the card.
+register(`data:text/javascript,${encodeURIComponent('export async function load(u, c, next) { return u.endsWith(".css") ? { format: "module", source: "", shortCircuit: true } : next(u, c); }')}`);
+const { FindingGateCard } = await import("./FindingGateCard.js");
 
 (globalThis as { React?: unknown }).React = React;
 
