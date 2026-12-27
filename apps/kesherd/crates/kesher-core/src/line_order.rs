@@ -14,7 +14,7 @@ pub const MAX_BODY: usize = 1024 * 1024;
 const MAX_TASKS: usize = 5000;
 
 /// The categories in their order: `TASK_CATEGORIES` in packages/shared/src/task-category.ts.
-const CATEGORIES: [&str; 20] =
+pub(crate) const CATEGORIES: [&str; 20] =
     ["0a", "0b", "redesign", "0c", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "engines", "models", "editors", "study", "platform", "future"];
 
 /// One waiting task, as the order needs it (`LineInput`).

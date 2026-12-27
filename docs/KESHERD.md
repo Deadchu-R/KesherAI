@@ -1308,7 +1308,7 @@ Whole-file stores (`/store/file/:name`): `timers.json` and `scheduled-runs.json`
 kesherd writes it; the two timer files kesherd only reads, so the app writes them itself. Test: `kesherd-items.test.ts`.
 
 ### The task inbox: reads only
-`port/task_inbox.rs` reads `task-inbox.json` and never writes it: `GET /store/task-inbox/tasks` (as saved, without
+The reads (the writes are the last points below). `port/task_inbox.rs` answers from `task-inbox.json`: `GET /store/task-inbox/tasks` (as saved, without
 `diff` and `researchReport`), `/store/task-inbox/tasks/:id` (one, whole) and `/store/task-inbox/log-lines`
 (`inboxRunLines`). A missing file is an empty queue; a damaged one, or what JavaScript would write otherwise, is
 declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHERD_BIN`).
@@ -1348,13 +1348,50 @@ declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHER
   diff. Test: `chat-code.test.ts`.
 - **A task given to a chat's sub-agent (K10, 24.12):** written as moving under the lock before the chat is opened, so
   two presses or two writers open one chat; a chat that did not open, or a restart meanwhile, puts it back.
-- **A store that can write (K97, built, unused):** `tasks/queue_file.rs` is the `TaskStore` over the file: list, get,
-  put, remove, each change under `<file>.lock`, written as `JSON.stringify` would; a damaged file is never written over.
-  No route uses it.
-- **Why kesherd still has no writes:** the starts and hand-offs above are claims now, so another writer under the same
-  lock is safe. But no route has a write kesherd could take: every change of a task also touches what is in the runner's
-  memory (the line order, asks, the board, pumps), so such a route stays in TypeScript until the runner does not hold
-  its own copy. A second *app* on one file is not supported: a load takes `running` for a run a restart cut off.
+- **The runner keeps no queue of its own beside the file (5A):** its object is a read copy of the file, checked against
+  it (a `stat`, and a reread when it changed) before it shows or decides anything. Test: `inbox-shared-writer.test.ts`.
+  Windows CI on main ran the locked save with no hang.
+- **kesherd's writes (K97, 5B):** `POST /store/task-inbox/tasks/:id/category` (one of the categories) and `/only-this`
+  (on only), through `tasks/queue_file.rs`: under `<file>.lock` it reads the file again, changes that one field and writes
+  as `JSON.stringify` would. A running task's run state is never touched. `routes/task-inbox.ts` asks for them while
+  `kesherd.enabled` is on, then lets the runner take the change (and, for a category, work the line order out again);
+  any other answer and the runner makes the edit. Tests: `kesherd-inbox.test.ts` (with `KESHERD_BIN`).
+- **What stays in TypeScript, and why:** the list and one task (the answer has places in line, asks, executor states and
+  the dispatcher's preview, which are not in the file); create (classification, sensitivity, the board item, the
+  notification and the inbox-branch file); delete (the app has no such route; the store's `remove` is unused and refuses
+  a running or `needs-approval` task); clearing a category (the keyword guess); "only this" off (it looks for tasks to
+  move); the model (what each executor offers); skip and built (the board, the line, the result file). A second *app* on
+  one file is not supported: a load takes `running` for a run a restart cut off.
+
+## Task inbox: run, stop, settings and events (26.12, K98, stage 5D)
+**Moved: part of the settings.** `PUT /api/task-inbox/settings` (`port/task_inbox_run.rs`,
+`kesherd-inbox-settings.ts`), for the fields that only set a limit, a time or a model: fetch, run and stall minutes, the
+request and GPU limits, hang minutes, the wait before a stale task moves, the local model's thinking and label, the
+minutes of "Stop what is stuck", and the daily caps, models, thinking, parallel count, hour bands and Claude Code limits
+of the executors' cards. kesherd only checks the request and answers it as a patch (D3); the app stays the only writer of
+`config.json` and then does what it did before (save, stop all when off, start, pumps, the state it answers). A patch may
+name only listed fields that the request itself named. Off unless `kesherd.enabled`; a body with anything else, or a
+value the app would refuse or rewrite, is handled whole by the app. Identity test:
+`packages/core/src/kesherd-inbox-settings.test.ts` (with `KESHERD_BIN`).
+
+**Stays in TypeScript, with the reason:**
+- **The other settings.** The switches that let tasks start (`enabled`, `paused`, `loop`, `feeder`, the executors'
+  `enabled`, `useFree`, `useRelay`, `takeHeavy`, hours), ask first (`askBeforeNext`, `claude.askRun`,
+  `pullUnstarted`), say what a run may touch (`allowedPaths`, `forbiddenPaths`, `commands`, `branch`, `repo`, which is
+  also checked on disk and only from this computer), say where work may go (`freeTrainingOk`, `failover`, `batchApi`),
+  or create work (`autoDesign`, `handoff`, `staleChain`, the lead's settings). Also the sections the app rebuilds through
+  its own cleaners (`codex`, `dispatch`, `autonomousHours`, `leadAlerts`, `leadMorning`), where a patch would not give
+  the same result.
+- **Run, stop, queue, ask and answers** (`/run`, `/stop`, `/queue`, `/unqueue`, `/ask`, `/run-answer`, `/answer`). The
+  run slot, the lines, the pending asks, the abort handles and the agents are `TaskInbox`'s memory. A second process
+  that decides or starts would be a second runner, and a check answered over HTTP before the claim would let two presses
+  pass. They move with the runner itself, not before.
+  K104's `tasks/run.rs` (5C) does one Codex run but no route starts it, and it asks the app for the work folder, git,
+  the check commands' allowlist, the run guard, the owner's hold and the reviewer: wiring the run button to it would
+  make two runners.
+- **Events** (`/api/lead-chat/live`, the two chat streams). They forward what the app's memory and its small model
+  produce; kesherd has no source of its own for them.
+- **Dispatcher stats, log and measure.** The stats and log come from the app's run store; measuring starts the engine.
 
 ## What is left and what it needs
 Audit of 23.12 against the code: a row's mark now says it all. "(built)" and "(part built)" as below; **no mark: not
@@ -1820,7 +1857,7 @@ in its own place (a file and its fixtures) and no shared file.
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
 | K97 | task inbox routes: list, create, update, delete (part built: reads of the queue file, "The task inbox: reads only"; left: a file store that writes, unused (`tasks/queue_file.rs`); left: the app's own routes, which answer from the runner's memory) | M | 6 | Claude | port/task_inbox.rs | routes/task-inbox.ts (tasks); task-chat-stream.ts, inbox-delta.ts, rate-window.ts | HTTP replay: status, body, files | K30, K29 |
-| K98 | task inbox routes: run, stop, dispatcher settings, events | M | 5 | Claude | port/task_inbox_run.rs | routes/task-inbox.ts (run control) | HTTP replay with a recorded model: same SSE events | K30, K29 |
+| K98 | task inbox routes: run, stop, dispatcher settings, events (part built: the limit, time and model settings; left: see "Task inbox: run, stop, settings and events") | M | 5 | Claude | port/task_inbox_run.rs | routes/task-inbox.ts (run control) | HTTP replay with a recorded model: same SSE events | K30, K29 |
 | K99 | one list, task sync, ask router, self work and project asset routes (part built: mini-apps, shortcuts, pins, text actions, the self-work folder and board; left: routes that need the task inbox, project discovery or running state) | M | 4 | Claude | port/one_list.rs | routes/one-list.ts, routes/tasks-sync.ts, routes/ask-router.ts, routes/self-work.ts, routes/project-assets.ts, routes/lens.ts, routes/mini-apps.ts, routes/text-helper.ts, routes/shortcuts.ts; question-router.ts, steps-tool.ts, project-assets.ts | HTTP replay: status, body, files | K30 |
 | K100 | logs, diagnostics and copilot routes | S | 3 | Claude | port/logs.rs | routes/logs.ts, routes/diagnostics.ts, routes/copilot.ts; log-open.ts, log-explain-runner.ts | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
 

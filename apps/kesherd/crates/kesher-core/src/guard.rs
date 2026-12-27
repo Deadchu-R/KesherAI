@@ -291,6 +291,9 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/store/task-inbox/tasks", &[]),
     ("GET", "/store/task-inbox/tasks/:id", &[]),
     ("GET", "/store/task-inbox/log-lines", &[]),
+    // One field of a queued task, by its id, in the app's own queue file.
+    ("POST", "/store/task-inbox/tasks/:id/category", &[]),
+    ("POST", "/store/task-inbox/tasks/:id/only-this", &[]),
     ("GET", "/api/training/datasets", &[]),
     ("POST", "/api/usage", &[]),
     // Settings: read from the data folder, or a patch the app applies itself.
@@ -312,6 +315,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("PUT", "/api/model-team", &[]),
     ("GET", "/api/settings", &[]),
     ("PUT", "/api/settings", &[]),
+    // Its body's `repo` is never answered: a body that names it is left to the app (`port/task_inbox_run.rs`).
+    ("PUT", "/api/task-inbox/settings", &[]),
     ("GET", "/api/pins", &[]),
     ("PUT", "/api/pins", &[]),
     ("GET", "/api/shortcuts", &[]),

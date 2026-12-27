@@ -1,0 +1,726 @@
+{
+ "scenarios": [
+  {
+   "name": "done",
+   "id": "c-20261226-01",
+   "lines": [
+    {
+     "type": "thread.started",
+     "thread_id": "th-1"
+    },
+    {
+     "type": "item.started",
+     "item": {
+      "id": "item_1",
+      "type": "command_execution",
+      "command": "cat apps/a.ts"
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_1",
+      "type": "command_execution",
+      "command": "cat apps/a.ts",
+      "aggregated_output": "ok"
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_2",
+      "type": "file_change",
+      "changes": [
+       {
+        "path": "apps/a.ts",
+        "kind": "update"
+       }
+      ]
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_3",
+      "type": "agent_message",
+      "text": "Changed apps/a.ts."
+     }
+    },
+    {
+     "type": "turn.completed",
+     "usage": {
+      "input_tokens": 100,
+      "output_tokens": 20
+     }
+    }
+   ],
+   "writes": {
+    "apps/a.ts": "export const a = 2;\n"
+   },
+   "check": {
+    "code": 0,
+    "out": "all good\n"
+   },
+   "model": "gpt-6.2-sol",
+   "effort": "medium",
+   "task": {
+    "id": "c-20261226-01",
+    "title": "Add a clear button c-20261226-01",
+    "executor": "codex",
+    "risk": "medium",
+    "from": "claude",
+    "base": "origin/main",
+    "allowedPaths": [
+     "apps/**"
+    ],
+    "forbiddenPaths": [
+     ".github/**",
+     ".env*",
+     "**/.env*",
+     "pnpm-lock.yaml",
+     "**/package-lock.json",
+     "**/yarn.lock",
+     "scripts/release*",
+     "docs/SECURITY_REVIEW.md",
+     ".kesher/**",
+     "**/*.pem",
+     "**/*.key"
+    ],
+    "check": "git status",
+    "maxMinutes": 120,
+    "maxFiles": 5,
+    "goal": "Add a \"Clear all\" button.",
+    "acceptance": "The button empties the list.",
+    "sensitivity": {
+     "level": "clean",
+     "reasons": []
+    },
+    "category": "future",
+    "addedAt": 1798324150249,
+    "runBy": "codex",
+    "branch": "codex/c-20261226-01-add-a-clear-button-c-20261226",
+    "status": "waiting",
+    "note": "Codex is off (Settings › Task inbox › Codex).",
+    "updatedAt": 1798324150270
+   },
+   "expect": {
+    "states": [
+     {
+      "status": "running",
+      "note": "Starting…",
+      "steps": 0
+     },
+     {
+      "status": "running",
+      "note": null,
+      "steps": 0
+     },
+     {
+      "status": "running",
+      "note": null,
+      "steps": 1
+     },
+     {
+      "status": "running",
+      "note": null,
+      "steps": 2
+     },
+     {
+      "status": "done",
+      "note": null,
+      "steps": 2
+     }
+    ],
+    "events": [
+     "started",
+     "ended done"
+    ],
+    "record": {
+     "status": "done",
+     "runBy": "codex",
+     "branch": "codex/c-20261226-01-add-a-clear-button-c-20261226",
+     "summary": "Changed apps/a.ts.",
+     "steps": 2,
+     "modelUsed": "Codex · gpt-6.2-sol · medium",
+     "mayTrain": true,
+     "pushed": true,
+     "files": [
+      {
+       "path": "apps/a.ts",
+       "added": 1,
+       "removed": 1
+      }
+     ],
+     "diff": "diff --git a/apps/a.ts b/apps/a.ts\nindex cc798ff..66d48fc 100644\n--- a/apps/a.ts\n+++ b/apps/a.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 2;\n",
+     "checks": [
+      {
+       "name": "paths",
+       "ok": true,
+       "note": "1 files inside the allowed paths"
+      },
+      {
+       "name": "secrets and privacy",
+       "ok": true,
+       "note": "nothing found"
+      },
+      {
+       "name": "git status",
+       "command": "git status",
+       "ok": true,
+       "note": "all good"
+      }
+     ],
+     "codingRuns": [
+      {
+       "agent": "codex",
+       "status": "done",
+       "limited": false,
+       "stopped": false
+      }
+     ],
+     "chain": [
+      {
+       "by": "codex",
+       "status": "done",
+       "files": 1
+      }
+     ]
+    },
+    "message": "Inbox c-20261226-01: Add a clear button c-20261226-01\n\nFrom the task inbox (claude), run by Codex (Codex · gpt-6.2-sol · medium); checked by KesherAI: paths ok, secrets and privacy ok, git status ok.\n\nDesktop-he: משימה מתיבת המשימות: Add a clear button c-20261226-01\nPhone-he: משימה מתיבת המשימות: Add a clear button c-20261226-01\n\n",
+    "pushed": "apps/a.ts\n"
+   }
+  },
+  {
+   "name": "a failed check",
+   "id": "c-20261226-02",
+   "lines": [
+    {
+     "type": "thread.started",
+     "thread_id": "th-1"
+    },
+    {
+     "type": "item.started",
+     "item": {
+      "id": "item_1",
+      "type": "command_execution",
+      "command": "cat apps/a.ts"
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_1",
+      "type": "command_execution",
+      "command": "cat apps/a.ts",
+      "aggregated_output": "ok"
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_2",
+      "type": "file_change",
+      "changes": [
+       {
+        "path": "apps/a.ts",
+        "kind": "update"
+       }
+      ]
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_3",
+      "type": "agent_message",
+      "text": "Changed apps/a.ts."
+     }
+    },
+    {
+     "type": "turn.completed",
+     "usage": {
+      "input_tokens": 100,
+      "output_tokens": 20
+     }
+    }
+   ],
+   "writes": {
+    "apps/a.ts": "export const a = 3;\n"
+   },
+   "check": {
+    "code": 1,
+    "out": "one\ntwo\nthree\n1 test failed\n"
+   },
+   "model": "gpt-6.2-sol",
+   "effort": "medium",
+   "task": {
+    "id": "c-20261226-02",
+    "title": "Add a clear button c-20261226-02",
+    "executor": "codex",
+    "risk": "medium",
+    "from": "claude",
+    "base": "origin/main",
+    "allowedPaths": [
+     "apps/**"
+    ],
+    "forbiddenPaths": [
+     ".github/**",
+     ".env*",
+     "**/.env*",
+     "pnpm-lock.yaml",
+     "**/package-lock.json",
+     "**/yarn.lock",
+     "scripts/release*",
+     "docs/SECURITY_REVIEW.md",
+     ".kesher/**",
+     "**/*.pem",
+     "**/*.key"
+    ],
+    "check": "git status",
+    "maxMinutes": 120,
+    "maxFiles": 5,
+    "goal": "Add a \"Clear all\" button.",
+    "acceptance": "The button empties the list.",
+    "sensitivity": {
+     "level": "clean",
+     "reasons": []
+    },
+    "category": "future",
+    "addedAt": 1798324151474,
+    "runBy": "codex",
+    "branch": "codex/c-20261226-02-add-a-clear-button-c-20261226",
+    "status": "waiting",
+    "note": "Codex is off (Settings › Task inbox › Codex).",
+    "updatedAt": 1798324151475
+   },
+   "expect": {
+    "states": [
+     {
+      "status": "running",
+      "note": "Starting…",
+      "steps": 0
+     },
+     {
+      "status": "running",
+      "note": null,
+      "steps": 0
+     },
+     {
+      "status": "running",
+      "note": null,
+      "steps": 1
+     },
+     {
+      "status": "running",
+      "note": null,
+      "steps": 2
+     },
+     {
+      "status": "partial",
+      "note": null,
+      "steps": 2
+     }
+    ],
+    "events": [
+     "started",
+     "ended partial"
+    ],
+    "record": {
+     "status": "partial",
+     "runBy": "codex",
+     "branch": "codex/c-20261226-02-add-a-clear-button-c-20261226-partial",
+     "summary": "Changed apps/a.ts.",
+     "steps": 2,
+     "modelUsed": "Codex · gpt-6.2-sol · medium",
+     "mayTrain": true,
+     "pushed": true,
+     "files": [
+      {
+       "path": "apps/a.ts",
+       "added": 1,
+       "removed": 1
+      }
+     ],
+     "diff": "diff --git a/apps/a.ts b/apps/a.ts\nindex cc798ff..84c67ed 100644\n--- a/apps/a.ts\n+++ b/apps/a.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 3;\n",
+     "checks": [
+      {
+       "name": "paths",
+       "ok": true,
+       "note": "1 files inside the allowed paths"
+      },
+      {
+       "name": "secrets and privacy",
+       "ok": true,
+       "note": "nothing found"
+      },
+      {
+       "name": "git status",
+       "command": "git status",
+       "ok": false,
+       "note": "two three 1 test failed"
+      }
+     ],
+     "failure": {
+      "side": "unknown",
+      "code": "unknown",
+      "hint": {
+       "he": "לא זוהתה סיבה. פתחו את ההערה והצעדים של המשימה.",
+       "en": "No cause was recognised. Open the task's note and steps."
+      }
+     },
+     "codingRuns": [
+      {
+       "agent": "codex",
+       "status": "partial",
+       "limited": false,
+       "stopped": false
+      }
+     ],
+     "chain": [
+      {
+       "by": "codex",
+       "status": "partial",
+       "files": 1
+      }
+     ]
+    },
+    "message": "partial: Inbox c-20261226-02: Add a clear button c-20261226-02\n\nFrom the task inbox (claude), run by Codex (Codex · gpt-6.2-sol · medium); checked by KesherAI: paths ok, secrets and privacy ok, git status failed.\nStatus: partial.\n\nDesktop-he: משימה מתיבת המשימות: Add a clear button c-20261226-02\nPhone-he: משימה מתיבת המשימות: Add a clear button c-20261226-02\n\n",
+    "pushed": "apps/a.ts\n"
+   }
+  },
+  {
+   "name": "outside the allowed paths",
+   "id": "c-20261226-03",
+   "lines": [
+    {
+     "type": "thread.started",
+     "thread_id": "th-1"
+    },
+    {
+     "type": "item.started",
+     "item": {
+      "id": "item_1",
+      "type": "command_execution",
+      "command": "cat apps/a.ts"
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_1",
+      "type": "command_execution",
+      "command": "cat apps/a.ts",
+      "aggregated_output": "ok"
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_2",
+      "type": "file_change",
+      "changes": [
+       {
+        "path": "apps/a.ts",
+        "kind": "update"
+       }
+      ]
+     }
+    },
+    {
+     "type": "item.completed",
+     "item": {
+      "id": "item_3",
+      "type": "agent_message",
+      "text": "Changed apps/a.ts."
+     }
+    },
+    {
+     "type": "turn.completed",
+     "usage": {
+      "input_tokens": 100,
+      "output_tokens": 20
+     }
+    }
+   ],
+   "writes": {
+    "apps/a.ts": "export const a = 4;\n",
+    "tools/x.json": "{}\n"
+   },
+   "check": {
+    "code": 0,
+    "out": "all good\n"
+   },
+   "model": "gpt-6.2-sol",
+   "effort": "medium",
+   "task": {
+    "id": "c-20261226-03",
+    "title": "Add a clear button c-20261226-03",
+    "executor": "codex",
+    "risk": "medium",
+    "from": "claude",
+    "base": "origin/main",
+    "allowedPaths": [
+     "apps/**"
+    ],
+    "forbiddenPaths": [
+     ".github/**",
+     ".env*",
+     "**/.env*",
+     "pnpm-lock.yaml",
+     "**/package-lock.json",
+     "**/yarn.lock",
+     "scripts/release*",
+     "docs/SECURITY_REVIEW.md",
+     ".kesher/**",
+     "**/*.pem",
+     "**/*.key"
+    ],
+    "check": "git status",
+    "maxMinutes": 120,
+    "maxFiles": 5,
+    "goal": "Add a \"Clear all\" button.",
+    "acceptance": "The button empties the list.",
+    "sensitivity": {
+     "level": "clean",
+     "reasons": []
+    },
+    "category": "future",
+    "addedAt": 1798324152757,
+    "runBy": "codex",
+    "branch": "codex/c-20261226-03-add-a-clear-button-c-20261226",
+    "status": "waiting",
+    "note": "Codex is off (Settings › Task inbox › Codex).",
+    "updatedAt": 1798324152768
+   },
+   "expect": {
+    "states": [
+     {
+      "status": "running",
+      "note": "Starting…",
+      "steps": 0
+     },
+     {
+      "status": "running",
+      "note": null,
+      "steps": 0
+     },
+     {
+      "status": "running",
+      "note": null,
+      "steps": 1
+     },
+     {
+      "status": "running",
+      "note": null,
+      "steps": 2
+     },
+     {
+      "status": "failed",
+      "note": "Not committed or pushed: outside the allowed paths: tools/x.json. The work stays on this PC only (codex/c-20261226-03-add-a-clear-button-c-20261226).",
+      "steps": 2
+     }
+    ],
+    "events": [
+     "started",
+     "ended failed"
+    ],
+    "record": {
+     "status": "failed",
+     "runBy": "codex",
+     "branch": "codex/c-20261226-03-add-a-clear-button-c-20261226",
+     "note": "Not committed or pushed: outside the allowed paths: tools/x.json. The work stays on this PC only (codex/c-20261226-03-add-a-clear-button-c-20261226).",
+     "summary": "Changed apps/a.ts.",
+     "steps": 2,
+     "modelUsed": "Codex · gpt-6.2-sol · medium",
+     "mayTrain": true,
+     "pushed": false,
+     "files": [
+      {
+       "path": "apps/a.ts",
+       "added": 1,
+       "removed": 1
+      },
+      {
+       "path": "tools/x.json",
+       "added": 1,
+       "removed": 0
+      }
+     ],
+     "diff": "diff --git a/apps/a.ts b/apps/a.ts\nindex cc798ff..5f18f6f 100644\n--- a/apps/a.ts\n+++ b/apps/a.ts\n@@ -1 +1 @@\n-export const a = 1;\n+export const a = 4;\ndiff --git a/tools/x.json b/tools/x.json\nnew file mode 100644\nindex 0000000..0967ef4\n--- /dev/null\n+++ b/tools/x.json\n@@ -0,0 +1 @@\n+{}\n",
+     "checks": [
+      {
+       "name": "paths",
+       "ok": false,
+       "note": "outside the allowed paths: tools/x.json"
+      },
+      {
+       "name": "secrets and privacy",
+       "ok": true,
+       "note": "nothing found"
+      }
+     ],
+     "failure": {
+      "side": "ours",
+      "code": "path-not-allowed",
+      "hint": {
+       "he": "המשימה ניסתה לכתוב מחוץ לנתיבים המותרים שלה. הוסיפו את הנתיב ל-allowedPaths ותנו לה לרוץ שוב.",
+       "en": "The task tried to write outside its allowed paths. Add the path to allowedPaths and run it again."
+      }
+     },
+     "codingRuns": [
+      {
+       "agent": "codex",
+       "status": "failed",
+       "limited": false,
+       "stopped": true
+      }
+     ],
+     "chain": [
+      {
+       "by": "codex",
+       "status": "failed",
+       "files": 2
+      }
+     ]
+    },
+    "message": "",
+    "pushed": ""
+   }
+  },
+  {
+   "name": "Codex failed with no change",
+   "id": "c-20261226-04",
+   "lines": [
+    {
+     "type": "thread.started",
+     "thread_id": "th-1"
+    },
+    {
+     "type": "turn.failed",
+     "error": {
+      "message": "something broke"
+     }
+    }
+   ],
+   "writes": {},
+   "check": {
+    "code": 0,
+    "out": ""
+   },
+   "model": "gpt-6.2-sol",
+   "effort": "medium",
+   "task": {
+    "id": "c-20261226-04",
+    "title": "Add a clear button c-20261226-04",
+    "executor": "codex",
+    "risk": "medium",
+    "from": "claude",
+    "base": "origin/main",
+    "allowedPaths": [
+     "apps/**"
+    ],
+    "forbiddenPaths": [
+     ".github/**",
+     ".env*",
+     "**/.env*",
+     "pnpm-lock.yaml",
+     "**/package-lock.json",
+     "**/yarn.lock",
+     "scripts/release*",
+     "docs/SECURITY_REVIEW.md",
+     ".kesher/**",
+     "**/*.pem",
+     "**/*.key"
+    ],
+    "check": "git status",
+    "maxMinutes": 120,
+    "maxFiles": 5,
+    "goal": "Add a \"Clear all\" button.",
+    "acceptance": "The button empties the list.",
+    "sensitivity": {
+     "level": "clean",
+     "reasons": []
+    },
+    "category": "future",
+    "addedAt": 1798324153821,
+    "runBy": "codex",
+    "branch": "codex/c-20261226-04-add-a-clear-button-c-20261226",
+    "status": "waiting",
+    "note": "Codex is off (Settings › Task inbox › Codex).",
+    "updatedAt": 1798324153833
+   },
+   "expect": {
+    "states": [
+     {
+      "status": "running",
+      "note": "Starting…",
+      "steps": 0
+     },
+     {
+      "status": "running",
+      "note": null,
+      "steps": 0
+     },
+     {
+      "status": "failed",
+      "note": "Codex failed: something broke",
+      "steps": 0
+     }
+    ],
+    "events": [
+     "started",
+     "ended failed"
+    ],
+    "record": {
+     "status": "failed",
+     "runBy": "codex",
+     "branch": "codex/c-20261226-04-add-a-clear-button-c-20261226",
+     "note": "Codex failed: something broke",
+     "steps": 0,
+     "modelUsed": "Codex · gpt-6.2-sol · medium",
+     "mayTrain": true,
+     "pushed": false,
+     "files": [],
+     "diff": "",
+     "checks": [
+      {
+       "name": "paths",
+       "ok": true,
+       "note": "0 files inside the allowed paths"
+      },
+      {
+       "name": "secrets and privacy",
+       "ok": true,
+       "note": "nothing found"
+      }
+     ],
+     "failure": {
+      "side": "model",
+      "code": "no-output",
+      "hint": {
+       "he": "הריצה הסתיימה בלי שינוי ובלי ענף. המודל לא כתב כלום; נסחו את המשימה ברור יותר או נסו מודל אחר.",
+       "en": "The run ended with no change and no branch. The model wrote nothing; make the task clearer or try another model."
+      }
+     },
+     "codingRuns": [
+      {
+       "agent": "codex",
+       "status": "failed",
+       "limited": false,
+       "stopped": false
+      }
+     ],
+     "chain": [
+      {
+       "by": "codex",
+       "status": "failed",
+       "files": 0
+      }
+     ]
+    },
+    "message": "",
+    "pushed": ""
+   }
+  }
+ ]
+}

@@ -1,8 +1,8 @@
 //! The queue file, `task-inbox.json`, as a [`TaskStore`] that can write (docs/KESHERD.md, "The task inbox", K97): every
 //! change takes `<file>.lock` (`owned.rs`, the app's `store-lock.ts`), reads the file again, changes one task and writes
-//! the whole file as `JSON.stringify` would, so the app takes it at its next look. No route uses it yet: starts, lines,
-//! asks and the board are the runner's (inbox-runner.ts). A damaged file, or one JavaScript would write otherwise, is
-//! neither read for a change nor written over.
+//! the whole file as `JSON.stringify` would, so the app takes it at its next look. `port/task_inbox.rs` edits one field
+//! of a task with it; starts, lines, asks and the board are the runner's (inbox-runner.ts). A damaged file, or one
+//! JavaScript would write otherwise, is neither read for a change nor written over.
 
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
@@ -53,6 +53,33 @@ impl QueueFile {
         lock.replace(Value::Obj(members).write().as_bytes()).map_err(|e| e.to_string())?;
         Ok(true)
     }
+
+    /// Lets `change` edit one task's members, keeping their order. The task as written; `None` (nothing written) when it
+    /// is not there.
+    pub fn update(&self, id: &str, change: impl FnOnce(&mut Vec<(String, Value)>)) -> Result<Option<Value>, String> {
+        let mut written = None;
+        self.edit(|tasks| {
+            let Some(task) = tasks.iter_mut().find(|t| is(t, id)) else { return false };
+            let Value::Obj(members) = task else { return false };
+            change(members);
+            written = Some(task.clone());
+            true
+        })?;
+        Ok(written)
+    }
+
+    /// Changes one task as it is in the file now, under the lock: what a run's claim and its later writes need, so no
+    /// other writer's change between a read and a save is lost. False when the task is gone or `change` refused
+    /// (nothing is written).
+    pub fn change(&self, id: &str, change: impl FnOnce(&mut Value) -> bool) -> Result<bool, String> {
+        self.edit(|tasks| tasks.iter_mut().find(|t| is(t, id)).is_some_and(change))
+    }
+}
+
+const RUNNING: &str = "the task is running";
+
+fn runs(task: &Value) -> bool {
+    matches!(task.get("status").and_then(Value::as_str), Some("running" | "needs-approval"))
 }
 
 fn is(task: &Value, id: &str) -> bool {
@@ -72,27 +99,33 @@ impl TaskStore for QueueFile {
         Ok(self.list()?.into_iter().find(|t| t.id() == id))
     }
 
-    /// A task that is there keeps its place; a new one goes to the end.
+    /// A task that is there keeps its place; a new one goes to the end. The run state of a running task stays the app's.
     fn put(&mut self, task: TaskRecord) -> Result<(), String> {
         if task.id().is_empty() || !as_javascript(&task.0) {
             return Err("a task needs an id and values the app can write".into());
         }
+        let mut running = false;
         self.edit(|tasks| {
             match tasks.iter().position(|t| is(t, task.id())) {
+                Some(i) if runs(&tasks[i]) && tasks[i].get("status") != task.0.get("status") => running = true,
                 Some(i) => tasks[i] = task.0.clone(),
                 None => tasks.push(task.0.clone()),
             }
-            true
-        })
-        .map(|_| ())
+            !running
+        })?;
+        if running { Err(RUNNING.into()) } else { Ok(()) }
     }
 
+    /// A running task, or one that waits for an approval, is not removed.
     fn remove(&mut self, id: &str) -> Result<bool, String> {
-        self.edit(|tasks| {
+        let mut running = false;
+        let removed = self.edit(|tasks| {
+            running = tasks.iter().any(|t| is(t, id) && runs(t));
             let before = tasks.len();
-            tasks.retain(|t| !is(t, id));
+            tasks.retain(|t| running || !is(t, id));
             tasks.len() != before
-        })
+        })?;
+        if running { Err(RUNNING.into()) } else { Ok(removed) }
     }
 }
 
@@ -124,6 +157,14 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&file).unwrap(), expected);
         assert!(queue.remove("c").unwrap() && queue.get("c").unwrap().is_none());
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no lock or temporary file left");
+
+        for status in ["running", "needs-approval"] {
+            let now = format!(r#"{{"tasks":[{{"id":"r","status":"{status}"}}]}}"#);
+            std::fs::write(&file, &now).unwrap();
+            assert!(queue.remove("r").is_err());
+            assert!(queue.put(record(r#"{"id":"r","status":"done"}"#)).is_err());
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), now);
+        }
 
         for bad in [r#"{"tasks":["#, r#"{"tasks":[{"title":"no id"}]}"#, r#"{"tasks":[],"n":1.50}"#] {
             std::fs::write(&file, bad).unwrap();
