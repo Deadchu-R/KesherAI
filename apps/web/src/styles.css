@@ -5186,6 +5186,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 /* MoE catalog card (MoeCatalog.tsx, board ModelsMoeCatalog): rows wrap inside the card, long names and repo paths break at 390 px. */
 .moe-catalog-row { min-width: 0; max-width: 100%; padding-block: 6px; border-top: 1px solid var(--border); }
 .moe-catalog-row:first-child { border-top: 0; }
+@media (max-width: 600px) { .moe-catalog button, .moe-catalog a.button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; } }
 .moe-catalog-row .mono, .moe-catalog-row a, .moe-catalog-row strong, .moe-catalog-row .pill { overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
 
 /* Shared state and row components (ui/StateViews.tsx, ui/Rows.tsx; docs/DESIGN_RULES.md sections 2-4). */
@@ -5228,7 +5229,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .app-memory-row { padding-block: var(--sp-1); }
 @media (max-width: 600px) { .disk-head > button { flex: 1 0 100%; min-height: 44px; } }
 .switch-row { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; }
-.switch-row-line { display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; min-width: 0; }
+.switch-row-line { display: flex; flex-direction: row; align-items: center; gap: var(--sp-2); min-height: 44px; min-width: 0; }
 .switch-row-line input { width: 20px; height: 20px; flex: none; }
 .switch-row-label { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .switch-row-state { flex: 0 1 auto; text-align: end; overflow-wrap: anywhere; }

@@ -43,6 +43,13 @@ function Lines({ v }: { v: AutonomyView }) {
   );
 }
 
+/** The card's state word: blocked, then what waits for the owner. */
+function stateWordOf(v: AutonomyView): { stateWord: string; tone: "good" | "warn" | "bad" } {
+  if (v.blocked) return { stateWord: L("חסום", "Blocked"), tone: "bad" };
+  const { waiting } = autonomyCounts(v.prs);
+  return waiting ? { stateWord: L(`מחכות לך: ${waiting}`, `${waiting} need Roee`), tone: "warn" } : { stateWord: L("אין מה לאשר", "Nothing to approve"), tone: "good" };
+}
+
 /**
  * The chat's card: the four counts, the auto-merge rule and the self-release state.
  *
@@ -53,7 +60,7 @@ export function AutonomyCard({ item }: SurfaceCardProps) {
   const state = loadState(data, error, !!data && data.prs.length === 0 && !data.blocked);
   const empty = data ? (() => { const r = autoMergeRule(data.settings); return `${L("עדיין אין בקשות מיזוג מהסוכנים.", "No pull requests from the agents yet.")} ${L(r.he, r.en)}`; })() : "";
   return (
-    <StatusCard item={item} icon="🤖" title={L("אוטונומיה של קוד", "Code autonomy")} state={state} error={error} retry={reload} empty={empty}>
+    <StatusCard item={item} icon="🤖" title={L("אוטונומיה של קוד", "Code autonomy")} state={state} error={error} retry={reload} empty={empty} {...(data ? stateWordOf(data) : {})}>
       {data && <><Counts v={data} /><Lines v={data} /></>}
     </StatusCard>
   );

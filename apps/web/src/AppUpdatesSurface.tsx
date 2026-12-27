@@ -52,6 +52,12 @@ function waitLine(s: UpdatesState): string {
   return "";
 }
 
+/** The card's state word (the card shows only with a wait or a recent rollback). */
+function stateWordOf(s: UpdatesState, wait: string): { stateWord: string; tone: "warn" | "bad" } {
+  if (s.wait?.gaveUpUntil && s.wait.lastError) return { stateWord: L("ההתקנה נכשלה", "Install failed"), tone: "bad" };
+  return wait ? { stateWord: L("ממתין", "Waiting"), tone: "warn" } : { stateWord: L("בוטל עדכון", "Rolled back"), tone: "warn" };
+}
+
 /** The installed version as text. */
 const versionText = (s: UpdatesState) => `KesherAI v${s.version.version}${s.version.commit ? ` (${s.version.commit})` : ""}`;
 
@@ -69,7 +75,7 @@ export function AppUpdatesCard({ item }: SurfaceCardProps) {
   const wait = data ? waitLine(data) : "";
   const state = loadState(data, error, !!data && !wait && !back);
   return (
-    <StatusCard item={item} icon={<LineIcon name="upload" size={16} />} title={L("עדכונים", "Updates")} state={state} error={error} retry={reload} empty={emptyWords(data)}>
+    <StatusCard item={item} icon={<LineIcon name="upload" size={16} />} title={L("עדכונים", "Updates")} state={state} error={error} retry={reload} empty={emptyWords(data)} {...(data ? stateWordOf(data, wait) : {})}>
       {data && (
         <div className="stack small status-lines">
           <bdi className="mono">{versionText(data)}</bdi>

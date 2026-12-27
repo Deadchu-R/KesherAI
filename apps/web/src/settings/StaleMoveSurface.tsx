@@ -45,7 +45,7 @@ export function StaleMoveCard({ item }: SurfaceCardProps) {
   const hours = data ? staleRunHours(data.settings.moveStaleHours) : 0;
   const state = loadState(data, error, !!data && hours <= 0);
   return (
-    <StatusCard item={item} icon="⏱️" title={L("משימות שמחכות יותר מדי", "Tasks waiting too long")} state={state} error={error} retry={reload} empty={offWords()}>
+    <StatusCard item={item} icon="⏱️" title={L("משימות שמחכות יותר מדי", "Tasks waiting too long")} state={state} error={error} retry={reload} empty={offWords()} stateWord={L("פעיל", "On")} tone="good">
       {data && <Preview s={data} hours={hours} />}
     </StatusCard>
   );

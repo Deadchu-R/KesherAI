@@ -24,7 +24,7 @@ const readTarget = (kind: TargetKind, conversation?: string) => api<TargetView>(
 export function DeviceTargetCard({ item }: SurfaceCardProps) {
   const { data, error, reload } = useLive(() => readTarget("image", item.convId), 0);
   return (
-    <StatusCard item={item} icon="⚡" title={title()} state={loadState(data, error, false)} error={error} retry={reload} empty="">
+    <StatusCard item={item} icon="⚡" title={title()} state={loadState(data, error, false)} error={error} retry={reload} empty="" {...(data ? { stateWord: data.target === "here" ? L("כאן", "Here") : data.target === "peer" ? L("במחשב אחר", "On another computer") : L("לא תרוץ", "Will not run"), tone: data.target === "none" ? ("warn" as const) : ("good" as const) } : {})}>
       {data && (
         <div className="stack small status-lines device-target-lines">
           <span dir="auto">{targetSentence(data, L)}</span>
