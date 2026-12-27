@@ -10,7 +10,8 @@
 .cc-card .cc-badges li { font-size: var(--fs-2); padding: 3px var(--sp-2); border-radius: 999px; background: var(--hover, rgba(127,127,127,.12)); overflow-wrap: anywhere; }
 .cc-card .cc-badges li.warn { color: var(--live); }
 .cc-card .cc-buttons { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.cc-card .cc-buttons button { flex: 1 1 auto; min-height: 40px; white-space: normal; }
+.cc-card .cc-buttons button { flex: 1 1 auto; min-height: 44px; white-space: normal; }
+.cc-card > input { min-height: 44px; }
 .cc-card .cc-left { margin: 0; }
 /* The receipt (r-20261201-160): risk tag (icon + word), the secret-field note, target and payload left-to-right. */
 .cc-card .cc-title:focus { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--r-1, 6px); }

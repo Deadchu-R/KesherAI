@@ -9,6 +9,7 @@ import { buildReceipt, type ReceiptRisk } from "./control-receipt";
 import "./control-card.css";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
+import { Glyph, LineIcon } from "./ui/Glyph";
 
 /**
  * Approval card v2 for browser and computer actions (safety v2, docs/research/browser-computer-control.md §3.7): who
@@ -233,7 +234,7 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
   return (
     <Card variant="card" className={`approval cc-card${warn || receipt.risk === "high" ? " cc-warn" : ""}${ev.helper ? " ap-helper" : ""}`} role="group" aria-label={`${ev.helper?.title ?? "KesherAI"}: ${verbText(c.verb)} ${c.target ?? ""} · ${receipt.riskText}`} data-guard="">
       <p className="ap-asker" dir="auto">
-        <span aria-hidden="true">{asker?.icon ?? (c.kind === "browser" ? "🌐" : "🖥")}</span>{" "}
+        <span aria-hidden="true"><Glyph of={asker?.icon ?? (c.kind === "browser" ? "🌐" : "🖥️")} /></span>{" "}
         <b>{ev.helper?.title ?? "KesherAI"}</b>{asker && <span className="muted"> ({asker.role})</span>} {L("רוצה", "wants to")}:
       </p>
       <strong className="cc-title" dir="auto" tabIndex={-1} ref={headRef}>
@@ -281,8 +282,8 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
         {/* Only there (this site or app): this time, this chat, 1 hour, or until revoked in Settings › Approvals. */}
         {canAlways && !denyOnly && <GrantPicker value={grant} onChange={setGrant} helper={!!ev.helper} where={c.kind === "browser" ? L(`ב-${where}`, `on ${where}`) : L(`ב-${where}`, `in ${where}`)} />}
         <Button disabled={busy} onClick={() => void decide("deny")}>{t("deny")}</Button>
-        {field && !denyOnly && draft === undefined && <Button type="button" disabled={busy} onClick={() => setDraft(original)}>✎ {L("ערוך", "Edit")}</Button>}
-        <Button variant="danger" type="button" disabled={busy} onClick={() => void stopAll()} title={L("עוצר את הדפדפן והמחשב ודוחה את הבקשה", "Stops the browser and the computer and denies this")}>■ {L("עצור את המשימה", "Stop task")}</Button>
+        {field && !denyOnly && draft === undefined && <Button type="button" icon={<LineIcon name="pencil" size={16} />} disabled={busy} onClick={() => setDraft(original)}>{L("ערוך", "Edit")}</Button>}
+        <Button variant="danger" type="button" icon={<LineIcon name="stop" size={16} />} disabled={busy} onClick={() => void stopAll()} title={L("עוצר את הדפדפן והמחשב ודוחה את הבקשה", "Stops the browser and the computer and denies this")}>{L("עצור את המשימה", "Stop task")}</Button>
       </div>
       {field && !denyOnly && draft !== undefined && (
         <div className="stack cc-edit">
@@ -290,7 +291,7 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
           <textarea id={`cc-edit-${ev.requestId}`} className="cc-edit-text" dir={field === "text" || field === "value" ? "auto" : "ltr"} rows={field === "text" || field === "value" ? 3 : 2} maxLength={CONTROL_EDIT_MAX[field]} spellCheck={false} value={draft} onChange={(e) => (setEditErr(""), setDraft(field === "text" || field === "value" ? e.target.value : e.target.value.replace(/[\r\n\t]+/g, "")))} />
           {editErr && <p className="small cc-edit-err" role="alert" dir="auto">{L("העריכה נחסמה:", "The edit was refused:")} <bdi>{editErr}</bdi></p>}
           <div className="cc-buttons">
-            <Button variant="primary" type="button" disabled={busy || nm.blocked || !edited || edited === original} onKeyDown={enterGuard} onClick={() => void sendEdit()}>✓ {L("אשר את הגרסה הערוכה", "Allow the edited action")}</Button>
+            <Button variant="primary" type="button" icon={<LineIcon name="check" size={16} />} disabled={busy || nm.blocked || !edited || edited === original} onKeyDown={enterGuard} onClick={() => void sendEdit()}>{L("אשר את הגרסה הערוכה", "Allow the edited action")}</Button>
             <Button type="button" disabled={busy} onClick={() => (setDraft(undefined), setEditErr(""))}>{L("ביטול", "Cancel")}</Button>
           </div>
         </div>
