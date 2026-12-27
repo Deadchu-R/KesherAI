@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -46,7 +47,7 @@ export function PhoneTargetsSection() {
       <span dir="auto">
         {p.name} <span className="muted small">· {p.gpu} · {p.screen.w}×{p.screen.h} {p.screen.hz}Hz · Android {p.android} · {L(...TIER[p.tier])}{p.detected ? ` · ${L("נקרא מהטלפון", "read from the phone")}` : ""}</span>
       </span>
-      {p.detected && <button type="button" className="icon-btn" aria-label={L("הסר", "Remove")} onClick={() => void api<View>(`/api/phones/custom/${encodeURIComponent(p.id)}`, { method: "DELETE" }).then((r) => setV(phonesView(r)), () => undefined)}>✕</button>}
+      {p.detected && <IconButton aria-label={L("הסר", "Remove")} onClick={() => void api<View>(`/api/phones/custom/${encodeURIComponent(p.id)}`, { method: "DELETE" }).then((r) => setV(phonesView(r)), () => undefined)}>✕</IconButton>}
     </label>
   );
   return (

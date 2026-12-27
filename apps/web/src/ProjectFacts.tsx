@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Card } from "./ui/Look";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -36,7 +37,7 @@ export function ProjectFacts(p: { folder: string }) {
           <li key={f.id} className="row">
             <span className="grow small" dir="ltr">{f.text}</span>
             <span className={`pill${f.state === "active" ? " good" : ""}`}>{f.state === "active" ? L("בשימוש", "In use") : L(`${f.confirmations}/3`, `${f.confirmations}/3`)}</span>
-            <button type="button" className="as-link small" onClick={() => remove(f.id)}>{L("הסר", "Remove")}</button>
+            <Button size="small" className="as-link" onClick={() => remove(f.id)}>{L("הסר", "Remove")}</Button>
           </li>
         ))}
       </ul>

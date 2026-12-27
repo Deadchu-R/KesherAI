@@ -5,6 +5,7 @@ import { PHONE_TABS, type PhoneTab } from "@kesher/shared";
 import { t } from "./i18n";
 import { useAppearance } from "./appearance";
 import { GLYPHS } from "./ui/Glyph";
+import { Button } from "./ui/Button";
 
 /** Line icons for the bar (one stroke weight, like the phone's own). */
 const I = {
@@ -48,10 +49,10 @@ export function PhoneTabs({ hash, onChats }: { hash: string; onChats: () => void
   );
   const parts: Record<PhoneTab, React.ReactNode> = {
     chats: (
-      <button key="chats" type="button" className="tab" onClick={onChats}>
+      <Button key="chats" className="tab" onClick={onChats}>
         {icon("chats")}
         <small>{t("tabChats")}</small>
-      </button>
+      </Button>
     ),
     new: <Fragment key="new">{tab("#/", "new", t("tabNew"))}</Fragment>,
     tools: <Fragment key="tools">{tab("#/apps", "tools", t("tabTools"))}</Fragment>,
