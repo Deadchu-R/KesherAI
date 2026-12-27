@@ -30,3 +30,4 @@
 {"date": "2026-12-27", "part": "T1", "estimateHours": 3, "agentMinutes": 75, "blocked": "slow tests (load), one run cut at a time limit"}
 {"date": "2026-12-27", "part": "T2", "estimateHours": 5, "agentMinutes": 22, "blocked": null}
 {"date": "2026-12-27", "part": "T3", "estimateHours": 4, "agentMinutes": 38, "blocked": null}
+{"date": "2026-12-27", "part": "T4", "estimateHours": null, "agentMinutes": 34, "blocked": null}
