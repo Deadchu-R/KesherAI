@@ -1,0 +1,100 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-12-27T22:19:00Z",
+ "mocks": [
+  {
+   "url": "**/api/conversations/ws1",
+   "method": "GET",
+   "json": {
+    "id": "ws1",
+    "projectId": null,
+    "title": "תיקון באג ב־Workspace",
+    "kind": "code",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "workspace": "D:/Projects/fox-run",
+    "createdAt": { "$ago": "50m" },
+    "updatedAt": { "$ago": "3m" },
+    "messageCount": 2,
+    "session": {
+     "id": "s-ws1",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     { "seq": 1, "at": { "$ago": "6m" }, "type": "user", "text": "תקן את הבאג ב־Workspace" },
+     { "seq": 2, "at": { "$ago": "5m" }, "type": "assistant", "text": "הבאג תוקן. הקובץ נפתח בעורך." }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/ws1/events*",
+   "json": { "events": [] }
+  },
+  {
+   "url": "**/api/conversations/ws1/files",
+   "json": {
+    "files": [
+     { "path": "src/main.ts", "size": 1500, "modifiedAt": "2026-12-11T18:00:00Z" },
+     { "path": "src/ide/Workspace.tsx", "size": 8200, "modifiedAt": "2026-12-27T15:18:00Z" },
+     { "path": "src/ui/Button.tsx", "size": 2100, "modifiedAt": "2026-12-27T15:18:00Z" },
+     { "path": "package.json", "size": 300, "modifiedAt": "2026-12-10T07:00:00Z" }
+    ]
+   }
+  },
+  {
+   "url": "**/api/parts",
+   "json": { "simple": false, "parts": [] }
+  }
+ ],
+ "boards": [
+  {
+   "id": "WorkspaceTabsHe",
+   "title": "Workspace: לשוניות קבצים, שינויים וטרמינל עם כפתורים משותפים, עוקב, וסרגל פעולות",
+   "titleEn": "Workspace: Files, Changes and Terminal tabs with shared buttons, Follow, and action bar",
+   "route": "#/c/ws1",
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "height": { "desktop": 800, "phone": 1100 },
+   "mocks": [],
+   "steps": [
+    { "wait": ".ws-tabs" },
+    { "waitMs": 300 }
+   ],
+   "phoneSteps": [
+    { "wait": ".conv-tools" },
+    { "click": ".conv-tools button:text-is(\"IDE\")", "force": true },
+    { "wait": ".ws-tabs" },
+    { "top": ".workspace" },
+    { "waitMs": 300 }
+   ]
+  },
+  {
+   "id": "WorkspaceTabsEn",
+   "title": "Workspace: Files, Changes and Terminal tabs with shared buttons, Follow, and action bar",
+   "titleEn": "Workspace: Files, Changes and Terminal tabs with shared buttons, Follow, and action bar",
+   "route": "#/c/ws1",
+   "viewports": ["desktop", "phone"],
+   "locale": "en",
+   "height": { "desktop": 800, "phone": 1100 },
+   "mocks": [],
+   "steps": [
+    { "wait": ".ws-tabs" },
+    { "waitMs": 300 }
+   ],
+   "phoneSteps": [
+    { "wait": ".conv-tools" },
+    { "click": ".conv-tools button:text-is(\"IDE\")", "force": true },
+    { "wait": ".ws-tabs" },
+    { "top": ".workspace" },
+    { "waitMs": 300 }
+   ]
+  }
+ ]
+}
