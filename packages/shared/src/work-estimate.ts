@@ -5,7 +5,7 @@
  */
 import type { PlanItem } from "./eta-plan.js";
 import { needReason, needsYouList, type NeedReason, type NeedsYou } from "./needs-you.js";
-import { minutesText, median, isRealRun } from "./time-estimates.js";
+import { accuracyFactor, minutesText, median, isRealRun, type AccuracyRecord } from "./time-estimates.js";
 import { itemCategory, itemName, ITEM_ID, NEEDS_PERSON, TITLE_NUMBERS } from "./one-list-sync.js";
 import { categoryRank, classifyCategory, TASK_CATEGORY_NAMES, type TaskCategory } from "./task-category.js";
 import { workListLines, type WorkListItem } from "./work-list.js";
@@ -164,6 +164,17 @@ export function openWorkItems(markdown: string): OpenWorkItem[] {
     const why = waits ? needReason(i, partial) : undefined;
     return [{ id: i.id, category, name: itemName(i.title), text: i.text, section: i.section, size: partial ? "S" : (size ?? DEFAULT_ITEM_SIZE), marked: partial || size !== undefined, waits, ...(why ? { why } : {}) }];
   });
+}
+
+/** The correction for a work-list item of a size (the same learning the board tasks use: see {@link itemCorrection}). */
+export type ItemFactor = (size: WorkSize) => number;
+
+/**
+ * The correction for items with no task, from the same accuracy records as the tasks', so categories and tasks agree.
+ * An item has no provider yet (it counts as `provider`'s, Claude by default) and no kind, so its group is provider + size.
+ */
+export function itemCorrection(records: readonly AccuracyRecord[], provider = "claude"): ItemFactor {
+  return (size) => accuracyFactor(records, { provider, size });
 }
 
 /** One unit of the time left, as the deadline planner takes it. */
@@ -345,14 +356,14 @@ function taskUnit(t: RollupTask, pace: Record<WorkSize, SizePace>, providers: Wo
  * @param providers - Per-provider pace.
  * @param left - Minutes left of the running tasks.
  */
-export function planUnits(items: readonly OpenWorkItem[], tasks: readonly RollupTask[], pace: Record<WorkSize, SizePace>, providers: WorkRollup["providers"] = {}, left: ReadonlyMap<string, number> = new Map()): CategoryPlanItem[] {
+export function planUnits(items: readonly OpenWorkItem[], tasks: readonly RollupTask[], pace: Record<WorkSize, SizePace>, providers: WorkRollup["providers"] = {}, left: ReadonlyMap<string, number> = new Map(), itemFactor: ItemFactor = () => 1): CategoryPlanItem[] {
   const own = tasks.filter((t) => ROLLUP_OPEN.has(t.status)).map((t): CategoryPlanItem => {
     const u = taskUnit(t, pace, providers);
     const running = t.status === "running";
     const minutes = running ? (left.get(t.id) ?? u.median) : u.median;
     return { id: t.id, category: t.category ?? "other", provider: t.provider ?? "claude", minutes: Math.round(minutes), minutes90: Math.round(u.median ? (minutes * u.p90) / u.median : u.p90), ...(running ? { running } : {}) };
   });
-  const rest = uncoveredItems(items, tasks).filter((i) => !i.waits).map((i): CategoryPlanItem => ({ id: i.id, category: i.category, provider: "claude", minutes: Math.round(pace[i.size].minutes), minutes90: Math.round(pace[i.size].p90), noTask: true }));
+  const rest = uncoveredItems(items, tasks).filter((i) => !i.waits).map((i): CategoryPlanItem => ({ id: i.id, category: i.category, provider: "claude", minutes: Math.round(pace[i.size].minutes * itemFactor(i.size)), minutes90: Math.round(pace[i.size].p90 * itemFactor(i.size)), noTask: true }));
   return [...own, ...rest].sort((a, b) => categoryRank(a.category as TaskCategory) - categoryRank(b.category as TaskCategory));
 }
 
@@ -366,7 +377,7 @@ export function planUnits(items: readonly OpenWorkItem[], tasks: readonly Rollup
  * @param now - ms.
  * @param providers - Per-provider pace for the sizes it has enough runs of.
  */
-export function workRollup(items: readonly OpenWorkItem[], tasks: readonly RollupTask[], pace: Record<WorkSize, SizePace>, now: number, providers: WorkRollup["providers"] = {}): WorkRollup {
+export function workRollup(items: readonly OpenWorkItem[], tasks: readonly RollupTask[], pace: Record<WorkSize, SizePace>, now: number, providers: WorkRollup["providers"] = {}, itemFactor: ItemFactor = () => 1): WorkRollup {
   const by = new Map<string, WorkRow>();
   const units = new Map<string, Unit[]>();
   const row = (c: string): WorkRow => by.get(c) ?? by.set(c, empty(c)).get(c)!;
@@ -389,7 +400,8 @@ export function workRollup(items: readonly OpenWorkItem[], tasks: readonly Rollu
     const r = row(i.category);
     const p = pace[i.size];
     r.items[i.size]++;
-    add(i.category, { task: false, median: p.minutes, mean: p.mean, variance: p.variance, p90: p.p90 });
+    const k = itemFactor(i.size);
+    add(i.category, { task: false, median: p.minutes * k, mean: p.mean * k, variance: p.variance * k * k, p90: p.p90 * k });
     if (p.basis !== "measured") r.guess = true;
     if (ROUGH_COVER[i.category]?.test(i.text)) r.coversRough = true;
     if (!i.marked) unmarked++;
