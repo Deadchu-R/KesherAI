@@ -24,6 +24,22 @@ owner's yes, and no test is skipped to meet a time.
 slow down, keep Claude for merges, tests and releases, and give other code to GhostCLI, Codex and Antigravity.
 Security parts never go to GhostCLI or Codex.
 
+## Owner's answers (27.12, night)
+Nothing here approves other libraries, large model downloads, installs on the owner's PC or putting the hub live.
+
+1. Tonight's version: a remote or category 16 part stuck at 08:00 (Israel) is left out and goes in the next one; all
+   tests still pass. (16)
+2. MapLibre and the OurAirports subset, about 200 KB each: yes (7, TR-7 and TR-8).
+3. SymPy as an optional download, only with the tool: yes (3, H1).
+4. `mcpb validate` in the GitHub checks: yes (8, C2).
+5. spessasynth: yes, after a licence and size check (13).
+6. The phone keeps messages written while the PC is off and sends them later: yes (9).
+7. More Rust libraries for zip and images: no; K51, K79 and K123 stay in TypeScript (16, decided).
+8. A setting that lets models stay on during an update, and the same for providers, with a way to turn it off. The
+   app's working-hours rule wins over it, and the setting's text says so. Suggested off by default; a model left on
+   must be found again or closed after the update (row a-04). Not in tonight's version. (12)
+9. Firefox add-on id: kesherai@deadchu-r.github.io (15).
+
 ## Standing rule: parts and cards (owner, 27.12)
 Every category, and every new one added here, is split into parallel parts in [WORK_PARTS.md](WORK_PARTS.md) (same
 change), so the number of agents can be chosen. Search first: built rows are listed apart, with where. No two parts of
