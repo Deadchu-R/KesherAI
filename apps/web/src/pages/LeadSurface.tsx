@@ -3,6 +3,7 @@ import { getLocale, he$ } from "../i18n";
 import { useLeadLive } from "../lead-live";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { ApprovalCard, LeadLive } from "./LeadLive";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -24,7 +25,7 @@ export function LeadStatusCard({ item }: SurfaceCardProps) {
           <strong>{L("שיחת ניהול", "Lead chat")}</strong>
           <small>{L(`${w} מחכות · ${panel.running.length} רצות · ${panel.needCount} צריכות אותך`, `${w} waiting · ${panel.running.length} running · ${panel.needCount} need you`)}</small>
         </span>
-        <button type="button" className="ghost" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("שיחת ניהול", "Lead chat")}`}>{L("פתיחה", "Open")} ›</button>
+        <Button type="button" className="ghost" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("שיחת ניהול", "Lead chat")}`}>{L("פתיחה", "Open")} ›</Button>
       </div>
       {approvals.length > 0 && (
         <ul className="lead-list" aria-label={L("אישורים", "Approvals")}>

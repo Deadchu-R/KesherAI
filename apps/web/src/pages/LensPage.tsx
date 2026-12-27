@@ -3,6 +3,7 @@ import { api, withToken } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { desktop, toast } from "../library";
 import { clipboardWrite } from "../clipboard";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Action = "ask" | "search" | "translate" | "summarize" | "text";
@@ -185,7 +186,7 @@ export function LensPage({ id }: { id?: string }) {
       ) : box && <div className="lens-box" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} />}
       {over.map((o, i) => <div key={i} className="lens-over" dir="auto" style={{ left: o.left, top: o.top, minWidth: o.width, height: Math.max(14, o.height), fontSize: Math.max(10, Math.min(28, o.height * 0.8)) }}>{o.t}</div>)}
       {!box && <div className="lens-hint chip">{L("גוררים מלבן או מקיפים בעיגול · נגיעה = כל התמונה · Esc לסגירה", "Drag a box or draw a circle · a tap = the whole picture · Esc to close")}</div>}
-      <button type="button" className="lens-close ghost" onClick={close} aria-label={L("סגירה", "Close")}>✕</button>
+      <Button type="button" className="lens-close ghost" onClick={close} aria-label={L("סגירה", "Close")}>✕</Button>
       {box && !drag && box.w >= 8 && (
         <div className="lens-bar" style={{ left, top: below }} dir={he ? "rtl" : "ltr"}>
           <input dir="auto" value={question} onChange={(e) => setQuestion(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void act("ask")} placeholder={L("שאלה על החלק המסומן (לא חובה)", "A question about it (optional)")} aria-label={L("שאלה", "Question")} />
@@ -196,8 +197,8 @@ export function LensPage({ id }: { id?: string }) {
             <div className="lens-card card" aria-live="polite">
               <div className="lens-text" dir="auto">{result.text}</div>
               <div className="row">
-                <button type="button" className="small" onClick={() => void clipboardWrite(result.text).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("להעתיק", "Copy")}</button>
-                <button type="button" className="small" disabled={!!busy} onClick={() => void toChat()}>{L("להמשיך בצ'אט", "Continue in chat")} ›</button>
+                <Button type="button" className="small" onClick={() => void clipboardWrite(result.text).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("להעתיק", "Copy")}</Button>
+                <Button type="button" className="small" disabled={!!busy} onClick={() => void toChat()}>{L("להמשיך בצ'אט", "Continue in chat")} ›</Button>
               </div>
             </div>
           )}

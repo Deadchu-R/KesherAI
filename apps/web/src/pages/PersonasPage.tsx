@@ -11,6 +11,7 @@ import { categoryStyle } from "../category-hue";
 import { groupByKind, personaKind, PERSONA_KINDS, type PersonaKind } from "../editable-groups";
 import { useRowWindow } from "../list-window";
 import { ShowMoreRows } from "../ShowMoreRows";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Draft = Omit<Persona, "id"> & { id?: string };
@@ -265,7 +266,7 @@ function FoundPersonas() {
           </li>
         ))}
       </ul>
-      <div className="row"><button type="button" className="primary" disabled={!picked.size || busy} onClick={() => void add()}>{L(`הוסף ${picked.size || ""}`, `Add ${picked.size || ""}`)}</button></div>
+      <div className="row"><Button variant="primary" type="button" disabled={!picked.size || busy} onClick={() => void add()}>{L(`הוסף ${picked.size || ""}`, `Add ${picked.size || ""}`)}</Button></div>
     </section>
   );
 }
@@ -328,7 +329,7 @@ function PersonaFile() {
   return (
     <section className="card row">
       <span className="grow muted small">{L("יש לכם סוכן מ-LobeHub, מודלים שייצאתם מ-Open WebUI, או כרטיס דמות (SillyTavern, קובץ PNG או JSON)? ייבאו אותם כפרסונות, עם ההוראות וההגדרות שלהם.", "Have an agent from LobeHub, models you exported from Open WebUI, or a character card (SillyTavern, a PNG or JSON file)? Import them as personas, with their instructions and settings.")}</span>
-      <button type="button" disabled={busy} onClick={() => input.current?.click()}>{busy ? L("מייבא…", "Importing…") : L("ייבוא מקובץ", "Import a file")}</button>
+      <Button type="button" disabled={busy} onClick={() => input.current?.click()}>{busy ? L("מייבא…", "Importing…") : L("ייבוא מקובץ", "Import a file")}</Button>
       <input ref={input} type="file" accept=".json,application/json,.png,image/png" hidden onChange={(e) => e.target.files?.[0] && void pick(e.target.files[0])} />
     </section>
   );

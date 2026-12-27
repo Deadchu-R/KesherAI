@@ -10,6 +10,7 @@ import { toast } from "../library";
 import { usePersonas } from "../Personas";
 import { RoutinesSection } from "../Routines";
 import { Select } from "../ui/Select";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -184,7 +185,7 @@ function RunView({ runId, onClose }: { runId: string; onClose: () => void }) {
         <strong>{run.name}</strong>
         <span className={`pill ${run.status === "done" ? "good" : run.status === "error" ? "bad" : ""}`}>{{ running: L("רץ…", "Running…"), done: L("הסתיים", "Done"), error: L("שגיאה", "Error"), stopped: L("נעצר", "Stopped") }[run.status]}</span>
         <span className="grow" />
-        {run.status === "running" && <button type="button" onClick={() => void api(`/api/pipelines/runs/${run.id}/stop`, { method: "POST" })}>■ {L("עצירה", "Stop")}</button>}
+        {run.status === "running" && <Button type="button" onClick={() => void api(`/api/pipelines/runs/${run.id}/stop`, { method: "POST" })}>■ {L("עצירה", "Stop")}</Button>}
         <button type="button" className="as-link" onClick={onClose}>{L("סגירה", "Close")}</button>
       </div>
       {run.error && <p className="error">{run.error}</p>}

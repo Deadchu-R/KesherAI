@@ -9,6 +9,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { EmptyState, ErrorRetry, LoadingRows } from "../ui/StateViews";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -40,9 +41,9 @@ export function OneListDrafts(p: { drafts: readonly WorkListDraft[]; busy: boole
         </div>
       ))}
       {p.armed && <p className="small" role="status" dir="auto">{L("משימה חדשה עשויה להתחיל לרוץ מיד. לחץ שוב כדי להוסיף.", "A new task may start to run at once. Tap again to add.")}</p>}
-      <button type="button" className={p.armed ? "primary" : undefined} disabled={p.busy} onClick={p.onAdd}>
+      <Button type="button" className={p.armed ? "primary" : undefined} disabled={p.busy} onClick={p.onAdd}>
         {p.busy ? L("מוסיף…", "Adding…") : p.armed ? L(`אישור: הוסף ${n}`, `Confirm: add ${n}`) : L(`הוסף ${n} ללוח`, `Add ${n} to the board`)}
-      </button>
+      </Button>
     </>
   );
 }
@@ -67,9 +68,9 @@ export function HeldSplit(p: { plan: HeldPlan; busy: boolean; armed: boolean; on
   return (
     <div className="stack">
       <p className="small muted">{L(`להערכה נפרדת לכל פריט: ${missing} פריטים לבנייה בלי משימה. משימה מוחזקת לא מתחילה עד שמשחררים אותה.`, `For an estimate of each item: ${missing} items to build have no task. A held task does not start until you release it.`)}</p>
-      <button type="button" className={p.armed ? "primary" : undefined} disabled={p.busy} onClick={p.onCreate}>
+      <Button type="button" className={p.armed ? "primary" : undefined} disabled={p.busy} onClick={p.onCreate}>
         {p.busy ? L("יוצר…", "Creating…") : p.armed ? L(`אישור: צור ${batch} מוחזקות`, `Confirm: create ${batch} held`) : L(`צור ${batch} משימות מוחזקות`, `Create ${batch} held tasks`)}
-      </button>
+      </Button>
     </div>
   );
 }

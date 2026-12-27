@@ -4,6 +4,7 @@ import { refreshPluginUi } from "../plugins";
 import { getLocale, t } from "../i18n";
 import { toast } from "../library";
 import { PluginStore } from "./PluginStore";
+import { Button } from "../ui/Button";
 
 interface Installed {
   id: string;
@@ -262,13 +263,13 @@ function DevFolders({ onChange }: { onChange: () => void }) {
       <p className="muted small">{he ? "תיקייה עם kesher-plugin.json נטענת מהמקום שלה ונטענת מחדש בכל שמירה. ליצירת תיקייה: pnpm create-plugin <id> --dir <תיקייה>." : "A folder with kesher-plugin.json loads from where it is and reloads on every save. To make one: pnpm create-plugin <id> --dir <folder>."}</p>
       <form className="row" onSubmit={(e) => { e.preventDefault(); if (folder.trim()) void send({ folder: folder.trim() }); }}>
         <input dir="ltr" value={folder} onChange={(e) => setFolder(e.target.value)} placeholder={"C:\\dev\\my-plugin"} aria-label={he ? "נתיב התיקייה" : "Folder path"} style={{ flex: 1, minWidth: 0 }} />
-        <button type="submit" disabled={!folder.trim()}>{he ? "טעינה" : "Load"}</button>
+        <Button type="submit" disabled={!folder.trim()}>{he ? "טעינה" : "Load"}</Button>
       </form>
       {error && <p className="small" role="alert">{error}</p>}
       {folders.map((f) => (
         <div key={f} className="row small">
           <span dir="ltr" className="mono grow" style={{ overflowWrap: "anywhere" }}>{f}</span>
-          <button type="button" className="small" onClick={() => void send({ folder: f, remove: true })}>{he ? "הסרה" : "Remove"}</button>
+          <Button type="button" className="small" onClick={() => void send({ folder: f, remove: true })}>{he ? "הסרה" : "Remove"}</Button>
         </div>
       ))}
     </div>

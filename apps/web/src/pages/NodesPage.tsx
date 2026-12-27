@@ -5,6 +5,7 @@ import { getLocale, he$ } from "../i18n";
 import { ComfySection } from "../ComfySection";
 import { toast } from "../library";
 import { startPolling } from "../poll";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -260,7 +261,7 @@ export function NodesPage() {
         ))}
       </Menu>
       <button type="button" onClick={closeMessages} title={L("סגור הודעות", "Close messages")}>✕<span className="nodes-label"> {L("הודעות", "Messages")}</span></button>
-      <button type="button" onClick={() => { setFull(!full); setAskOpen(false); }} title={full ? L("צא ממסך מלא", "Exit full screen") : L("מסך מלא", "Full screen")}>{full ? "⤡" : "⤢"}</button>
+      <Button type="button" onClick={() => { setFull(!full); setAskOpen(false); }} title={full ? L("צא ממסך מלא", "Exit full screen") : L("מסך מלא", "Full screen")}>{full ? "⤡" : "⤢"}</Button>
       {note && <span className="muted small nodes-note" dir="auto">{note}</span>}
     </form>
   );
@@ -275,8 +276,8 @@ export function NodesPage() {
         {!offer.downloading && <a href={offer.license.url} target="_blank" rel="noreferrer">{offer.license.name}</a>}
       </p>
       <div className="row">
-        {!offer.downloading && <button type="button" className="primary" onClick={() => void download(offer)}>⬇ {L("הורד", "Download")}</button>}
-        <button type="button" onClick={() => setOffer(null)}>{L("סגור", "Close")}</button>
+        {!offer.downloading && <Button variant="primary" type="button" onClick={() => void download(offer)}>⬇ {L("הורד", "Download")}</Button>}
+        <Button type="button" onClick={() => setOffer(null)}>{L("סגור", "Close")}</Button>
       </div>
     </div>
   );
@@ -286,9 +287,9 @@ export function NodesPage() {
         <div className="nodes-float">
           {askOpen ? ask : (
             <>
-              <button type="button" onClick={() => setAskOpen(true)} title={L("שינוי במילים", "Change in words")}>✨</button>
-              <button type="button" onClick={closeMessages} title={L("סגור הודעות", "Close messages")}>✕</button>
-              <button type="button" onClick={() => setFull(false)} title={L("צא ממסך מלא", "Exit full screen")}>⤡</button>
+              <Button type="button" onClick={() => setAskOpen(true)} title={L("שינוי במילים", "Change in words")}>✨</Button>
+              <Button type="button" onClick={closeMessages} title={L("סגור הודעות", "Close messages")}>✕</Button>
+              <Button type="button" onClick={() => setFull(false)} title={L("צא ממסך מלא", "Exit full screen")}>⤡</Button>
             </>
           )}
         </div>
