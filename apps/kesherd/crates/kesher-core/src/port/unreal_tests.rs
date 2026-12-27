@@ -312,6 +312,7 @@ mod tests {
     #[test]
     fn a_plan_the_typescript_would_refuse_is_declined() {
         assert!(parse(r#"{"name":"x","steps":[]}"#).is_none());
+        assert!(parse(r#"{"name":"\u00a0x","steps":[{"do":"screenshot"}]}"#).is_none());
         assert!(parse(r#"{"name":"x","steps":[{"do":"fly"}]}"#).is_none());
         assert!(parse(r#"{"name":"x","steps":[{"do":"key","key":"Space Bar"}]}"#).is_none());
         assert!(parse(r#"{"name":"x","steps":[{"do":"wait","seconds":1.5}]}"#).is_none());

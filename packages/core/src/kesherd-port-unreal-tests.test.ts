@@ -74,4 +74,9 @@ test("kept play tests: kesherd's list and stubs equal the app's", { skip: !proce
   // Non-ASCII written as a JSON escape in an ASCII file: JavaScript trims and cuts it its own way, so the app lists.
   await writeFile(join(plans, "Escaped.json"), String.raw`{"name":"Escaped","description":"\u00a0padded\u00a0","steps":[{"do":"screenshot"}]}`);
   assert.equal(await ask(`/api/unreal/play-tests?${from}`), undefined, "escaped non-ASCII");
+  // Plain ASCII on disk can still spell other text (\u00a0, which only JavaScript trims; a pair, counted as two): left to the app.
+  for (const description of ["\\u00a0spaced\\u00a0", "\\ud83d\\ude00".repeat(400)]) {
+    await writeFile(join(plans, "Escaped.json"), `{"description":"${description}","steps":[{"do":"screenshot"}]}`);
+    assert.equal(await ask(`/api/unreal/play-tests?${from}`), undefined);
+  }
 });
