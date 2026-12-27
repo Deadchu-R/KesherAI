@@ -29,6 +29,15 @@ export function pageRenderSize(pageWidth: number, pageHeight: number, width: num
   return { width: Math.max(1, Math.floor(width)), height: Math.max(1, Math.floor((pageHeight * width) / pageWidth)) };
 }
 
+/**
+ * Draws PDF pages as PNG pictures with Windows' own PDF reader (Windows only).
+ *
+ * @param pdf - The PDF file's bytes.
+ * @param max - The most pages to draw.
+ * @param only - The 1-based page numbers to draw; the first pages when absent.
+ * @param width - The width to draw each page at, in pixels.
+ * @returns The pictures, the page count and the drawn page numbers, or undefined when pages cannot be drawn here.
+ */
 export async function renderPdfPages(pdf: Buffer, max = 40, only?: readonly number[], width = 1600): Promise<{ pages: Buffer[]; total: number; numbers: number[] } | undefined> {
   if (process.platform !== "win32") return undefined;
   const dir = await mkdtemp(join(tmpdir(), "kesher-pdf-"));
@@ -54,7 +63,7 @@ export async function renderPdfPages(pdf: Buffer, max = 40, only?: readonly numb
       `$n=[Math]::Min([int]$doc.PageCount,${Math.max(1, Math.floor(max))})`,
       // The pages to draw: the router's list (0-based, only integers reach the script) or the first $n.
       `$ids=@(${only ? only.filter((p) => Number.isInteger(p) && p >= 1).slice(0, Math.max(1, Math.floor(max))).map((p) => p - 1).join(",") || "-1" : "0..($n-1)"})`,
-      `foreach($i in $ids){if($i -lt 0 -or $i -ge [int]$doc.PageCount){continue};$p=$doc.GetPage($i);$o=[Windows.Data.Pdf.PdfPageRenderOptions]::new();$w=[double]$p.Size.Width;if($w -gt 0){$o.DestinationWidth=[uint32]${Math.max(1, Math.floor(width))};$o.DestinationHeight=[uint32]([double]$p.Size.Height*${Math.max(1, Math.floor(width))}/$w)};$out=Await ($dir.CreateFileAsync(\"p$i.png\",[Windows.Storage.CreationCollisionOption]::ReplaceExisting)) ([Windows.Storage.StorageFile]);$s=Await ($out.OpenAsync([Windows.Storage.FileAccessMode]::ReadWrite)) ([Windows.Storage.Streams.IRandomAccessStream]);AwaitA ($p.RenderToStreamAsync($s,$o));$s.Dispose();$p.Dispose()}"`,
+      `foreach($i in $ids){if($i -lt 0 -or $i -ge [int]$doc.PageCount){continue};$p=$doc.GetPage($i);$o=[Windows.Data.Pdf.PdfPageRenderOptions]::new();$w=[double]$p.Size.Width;if($w -gt 0){$o.DestinationWidth=[uint32]${Math.max(1, Math.floor(width))};$o.DestinationHeight=[uint32]([double]$p.Size.Height*${Math.max(1, Math.floor(width))}/$w)};$out=Await ($dir.CreateFileAsync("p$i.png",[Windows.Storage.CreationCollisionOption]::ReplaceExisting)) ([Windows.Storage.StorageFile]);$s=Await ($out.OpenAsync([Windows.Storage.FileAccessMode]::ReadWrite)) ([Windows.Storage.Streams.IRandomAccessStream]);AwaitA ($p.RenderToStreamAsync($s,$o));$s.Dispose();$p.Dispose()}"`,
       "[Console]::Out.Write([string]$doc.PageCount)",
     ].join(";");
     const out = await new Promise<string>((resolve, reject) =>

@@ -38,12 +38,13 @@ export function SentFileCard({ convId, card }: { convId: string; card: FileCardI
   useEffect(() => {
     if (!near || plan !== "pdf-page") return;
     let live = true;
+    let made = "";
     fetch(withToken(`/api/conversations/${encodeURIComponent(convId)}/files/page?path=${encodeURIComponent(card.path)}`)).then((r) => {
       if (!live) return;
       if (!r.ok) { setPage("fallback"); return; }
-      r.blob().then((b) => live && setPage(URL.createObjectURL(b)), () => live && setPage("fallback"));
+      r.blob().then((b) => { if (live) { made = URL.createObjectURL(b); setPage(made); } }, () => live && setPage("fallback"));
     }, () => live && setPage("fallback"));
-    return () => { live = false; };
+    return () => { live = false; if (made) URL.revokeObjectURL(made); };
   }, [near, plan, convId, card.path]);
   useEffect(() => {
     if (!near || !["pdf-page", "markdown", "html", "lines"].includes(plan)) return;
