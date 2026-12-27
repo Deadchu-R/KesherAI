@@ -1,0 +1,25 @@
+/* Shared base components (Button, IconButton, Switch, Card, Dialog). Logical properties only; 44 px targets on touch.
+   Two classes on the overrides, so they win over `.btn` and `.hm-card` whichever stylesheet loads first. */
+.ui-btn.ui-btn-small { height: 28px; padding-inline: var(--sp-2); font-size: 12px; }
+.ui-btn.ui-btn-quiet { background: transparent; border-color: transparent; color: var(--text-2); }
+.ui-btn.ui-btn-quiet:hover { background: var(--raised); color: var(--text); }
+/* `.btn` is a flex box: keep the word centred when the button is stretched, as a plain button does. */
+.ui-btn:not(.link-btn) { justify-content: center; }
+.ui-btn-icon { margin-inline-end: var(--sp-1); display: inline-flex; }
+.ui-btn[aria-busy="true"] { cursor: progress; opacity: 0.75; }
+.ui-btn-busy-dot { display: inline-block; inline-size: 0.6em; block-size: 0.6em; border-radius: 50%; background: currentColor; margin-inline-end: var(--sp-1); animation: ui-pulse 1s ease-in-out infinite; }
+@keyframes ui-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { .ui-btn-busy-dot { animation: none; } }
+.hm-card.ui-card { padding-inline: var(--sp-4); padding-block: var(--sp-4); }
+.ui-dialog-backdrop { position: fixed; inset: 0; background: rgb(0 0 0 / 0.5); display: flex; align-items: flex-end; justify-content: center; z-index: 1000; }
+.ui-dialog { background: var(--panel); color: var(--text); border: 1px solid var(--border); inline-size: 100%; max-block-size: 90vh; max-block-size: 90dvh; overflow: auto; overscroll-behavior: contain; padding: var(--sp-4); padding-block-end: max(var(--sp-4), env(safe-area-inset-bottom)); border-start-start-radius: var(--radius); border-start-end-radius: var(--radius); }
+.ui-dialog:focus { outline: none; }
+.ui-dialog-title { margin: 0 0 var(--sp-3); font-size: 18px; overflow-wrap: anywhere; }
+@media (min-width: 761px) {
+  .ui-dialog-backdrop { align-items: center; }
+  .ui-dialog { inline-size: min(520px, 92vw); border-radius: var(--radius); }
+}
+@media (pointer: coarse) {
+  .ui-btn, .ui-icon-btn, .switch-row-line { min-block-size: 44px; }
+  .ui-icon-btn { min-inline-size: 44px; }
+}

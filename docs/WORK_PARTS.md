@@ -77,7 +77,7 @@ macOS and Linux control are under 15 (PF-6, PF-7).
 | R3 | Full design refresh: unified menu's remaining places | the pages not named in R1, R2 | R1 | no hand-made choice rows left | 6 | 1 | G |
 | R4 | Gemini boards check; overflow scenario for Light profile; page-card state words | `scripts/ui-overflow-check.mjs`, `tools/design/scenarios` | - | scenarios pass at 390 | 3 | 1 | L |
 | R5 | Trial without Electron (Tauri / WebView2): memory and open time | new `apps/` trial folder only | O: OK to add the dependency | measured numbers against today's app | 6 | 1 | C P |
-| [U0](parts/16-U0.md) | Shared components (r-20261227-25): Button, IconButton, Switch, Card, Dialog | `web/ui/` only | - | tests pass, no page changes | 4 | 1 | G |
+| [U0](parts/16-U0.md) | Shared components (r-20261227-25): Button, IconButton, Switch, Card, Dialog | `web/ui/` only | - | built and reviewed on `wip/u0-reviewed` (27.12), waits for the merge; tests pass, no page changes | 4 | 1 | G |
 | [U1](parts/16-U1.md) | Button map (r-20261227-26): class to variant, files in 6 groups | new `docs/research/components-buttons.md` | - | every raw button's file is in one group | 1 | 1 | G |
 | [U2](parts/16-U2.md) | Card, dialog, switch, select map (r-20261227-27) | new `docs/research/components-cards.md` | - | every such file is in one group | 1 | 1 | G |
 | U3.1 | Old pages to the shared buttons, group 1, look unchanged | group 1 of components-buttons.md (files to follow from U1) | U0 reviewed and merged, U1; R1, R3, R4 | no raw button left in its files that the map gives a variant; same look | 5 | 1 | G |
