@@ -4988,6 +4988,52 @@
    "id": "LogsPageShowMoreEn",
    "title": "Logs with more than 60 patterns: the first 60 show, and at the end of the list a \"Show more (5 more)\" button",
    "titleEn": "Logs with more than 60 patterns: the first 60 show, and at the end of the list a \"Show more (5 more)\" button"
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "LogsPageSourceButtons",
+   "title": "יומנים: כפתורי המקורות עם המחלקות המשותפות — שם וגודל, מיושר להתחלה, בלי שינוי במראה",
+   "titleEn": "Logs: source buttons with the shared button classes — name and size, start-aligned, look unchanged",
+   "route": "#/logs",
+   "height": {
+    "desktop": 800,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".logs-source-pick"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "LogsPageSourceButtonsEn",
+   "title": "Logs: source buttons with the shared button classes — name and size, start-aligned, look unchanged",
+   "titleEn": "Logs: source buttons with the shared button classes — name and size, start-aligned, look unchanged",
+   "route": "#/logs",
+   "height": {
+    "desktop": 800,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".logs-source-pick"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
   }
  ]
 }
