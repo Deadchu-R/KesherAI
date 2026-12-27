@@ -52,7 +52,7 @@ fn chat(req: &Request<'_>, host: &dyn Host) -> Option<Vec<(String, Json)>> {
 }
 
 /// The events of a saved chat.
-fn events(req: &Request<'_>, host: &dyn Host) -> Option<Vec<Json>> {
+pub(super) fn events(req: &Request<'_>, host: &dyn Host) -> Option<Vec<Json>> {
     match chat(req, host)?.into_iter().find(|(k, _)| k == "events")?.1 {
         Json::Arr(events) if events.iter().all(|e| matches!(e, Json::Obj(_))) => Some(events),
         _ => None,
@@ -60,11 +60,11 @@ fn events(req: &Request<'_>, host: &dyn Host) -> Option<Vec<Json>> {
 }
 
 /// `text.slice(0, max)`: `None` when the cut would split a character.
-fn slice(text: &str, max: usize) -> Option<String> {
+pub(super) fn slice(text: &str, max: usize) -> Option<String> {
     String::from_utf16(&text.encode_utf16().take(max).collect::<Vec<_>>()).ok()
 }
 
-fn text<'a>(value: &'a Json, key: &str) -> Option<&'a str> {
+pub(super) fn text<'a>(value: &'a Json, key: &str) -> Option<&'a str> {
     value.get(key)?.as_str()
 }
 
@@ -73,13 +73,13 @@ fn line(role: &str, text: String) -> Json {
 }
 
 /// An answer, unless it holds U+FFFD, which may stand for half a surrogate pair.
-fn answer(members: Vec<(&str, Json)>) -> Option<Response> {
+pub(super) fn answer(members: Vec<(&str, Json)>) -> Option<Response> {
     let response = Response::ok(&Json::Obj(members.into_iter().map(|(k, v)| (k.to_string(), v)).collect()));
     (!response.body.contains('\u{fffd}')).then_some(response)
 }
 
 /// What `trim()` and `\s` count as space in JavaScript.
-fn space(c: char) -> bool {
+pub(super) fn space(c: char) -> bool {
     c == '\u{feff}' || (c.is_whitespace() && c != '\u{85}')
 }
 

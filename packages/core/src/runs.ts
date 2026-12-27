@@ -129,17 +129,19 @@ const STEPS_CACHE_MAX = 300;
  *
  * @param library - The library to read conversations from.
  * @param live - The events of an open chat from memory (ConversationManager.liveEvents), or undefined when not open.
+ * @param moved - kesherd's count of a closed chat's saved file (askRunSteps, kesherd-closed-chat.ts); undefined: read the file here.
  * @returns The reader for {@link RunSources.steps}.
  */
-export function runStepsReader(library: Pick<Library, "getConversation">, live?: (id: string) => readonly AgentEvent[] | undefined): NonNullable<RunSources["steps"]> {
+export function runStepsReader(library: Pick<Library, "getConversation">, live?: (id: string) => readonly AgentEvent[] | undefined, moved?: (id: string) => Promise<{ steps?: RunSteps } | undefined>): NonNullable<RunSources["steps"]> {
   const cache = new Map<string, { at: string; steps: RunSteps | undefined }>();
   return async (id, at) => {
     const mem = live?.(id);
     if (mem) return runStepsOf(mem);
     const hit = cache.get(id);
     if (hit && hit.at === at) return hit.steps;
-    const c = await library.getConversation(id).catch(() => undefined);
-    const steps = c ? runStepsOf(c.events) : undefined;
+    const read = await moved?.(id);
+    const c = read ? undefined : await library.getConversation(id).catch(() => undefined);
+    const steps = read ? read.steps : c ? runStepsOf(c.events) : undefined;
     cache.delete(id);
     cache.set(id, { at, steps });
     if (cache.size > STEPS_CACHE_MAX) cache.delete(cache.keys().next().value!);
