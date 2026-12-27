@@ -6,6 +6,7 @@ import { Select } from "./ui/Select";
 import { standbyText } from "./standby";
 import { ScheduleSetting } from "./settings/ScheduleSetting";
 import { USE_TITLE } from "./schedule-view";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -82,11 +83,11 @@ export function GuardSection() {
 
       <div className="row">
         {g.paused ? (
-          <button type="button" className="primary" onClick={() => void run("/api/guard/pause", { on: false })}>▶ {t("guardResume")}</button>
+          <Button variant="primary" type="button" onClick={() => void run("/api/guard/pause", { on: false })}>▶ {t("guardResume")}</Button>
         ) : (
-          <button type="button" onClick={() => void run("/api/guard/pause", { on: true })}>⏸ {t("guardPause")}</button>
+          <Button type="button" onClick={() => void run("/api/guard/pause", { on: true })}>⏸ {t("guardPause")}</Button>
         )}
-        <button type="button" disabled={g.running > 0} onClick={() => void run("/api/guard/free")}>{t("guardFree")}</button>
+        <Button type="button" disabled={g.running > 0} onClick={() => void run("/api/guard/free")}>{t("guardFree")}</Button>
         <span className="muted small">
           {g.cooling ? `🌡 ${t("guardCooling", { temp: c.resumeTemp })}` : g.systemHold ? `⏳ ${L("עבודה חדשה ממתינה", "New work waits")}: ${L(g.systemHoldHe ?? g.systemHold, g.systemHold)}` : g.paused ? t("guardPausedNote") : g.running ? t("guardRunning", { n: g.running }) : ""}
           {g.waiting ? ` · ${t("guardWaiting", { n: g.waiting })}` : ""}
@@ -132,7 +133,7 @@ export function GuardSection() {
         {!c.maxRamPercent && !c.maxCpuPercent && (
           <div className="row wrap guard-suggest">
             <span className="small grow">{L("הצעה: אם משחקים או עובדים ב-Unreal בזמן ש-KesherAI עובד, להגביל לזיכרון עד 85% ומעבד עד 80%, כדי שהמחשב יישאר מהיר.", "Suggestion: if you game or work in Unreal while KesherAI works, limit memory to 85% and the processor to 80%, so the computer stays quick.")}</span>
-            <button type="button" className="small" onClick={() => set({ maxRamPercent: 85, maxCpuPercent: 80 })}>{L("להפעיל את ההצעה", "Use the suggestion")}</button>
+            <Button type="button" className="small" onClick={() => set({ maxRamPercent: 85, maxCpuPercent: 80 })}>{L("להפעיל את ההצעה", "Use the suggestion")}</Button>
           </div>
         )}
         <label className="field">

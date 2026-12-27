@@ -8,6 +8,7 @@ import { SceneLockChip, useSceneLocks } from "./SceneLockChip";
 import { sceneLockKey } from "./scene-lock";
 import { GUEST_KEY } from "./guest-key";
 import "./guest-app.page.css";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const TOKEN_KEY = "kesher-token";
@@ -140,7 +141,7 @@ function Join({ token }: { token: string }) {
                 <span className="muted small">{L("מחכה לאישור של Google… זה יזוהה לבד.", "Waiting for Google… it is noticed by itself.")}</span>
               </div>
             ) : (
-              <button type="button" className="primary" onClick={() => void google()}>{L("התחבר עם Google", "Sign in with Google")}</button>
+              <Button variant="primary" type="button" onClick={() => void google()}>{L("התחבר עם Google", "Sign in with Google")}</Button>
             )}
           </div>
         )}
@@ -151,7 +152,7 @@ function Join({ token }: { token: string }) {
               <span className="small">{L("השם שלך", "Your name")}</span>
               <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoFocus dir="auto" required />
             </label>
-            <button type="submit" className="primary" disabled={busy || !name.trim()}>{busy ? "…" : L("הצטרף", "Join")}</button>
+            <Button variant="primary" type="submit" disabled={busy || !name.trim()}>{busy ? "…" : L("הצטרף", "Join")}</Button>
             <p className="muted small">{L("הקישור עובד פעם אחת. אחרי ההצטרפות תראה רק את הפרויקט הזה.", "The link works once. After joining you see only this project.")}</p>
           </form>
         )}
@@ -217,7 +218,7 @@ export function GuestApp() {
     return (
       <main className="guest-scene-page">
         <header className="guest-bar row">
-          <button type="button" className="ghost" onClick={() => { setScene(null); void loadScenes(); }} aria-label={L("חזרה", "Back")}>{getLocale() === "he" ? "→" : "←"}</button>
+          <Button type="button" className="ghost" onClick={() => { setScene(null); void loadScenes(); }} aria-label={L("חזרה", "Back")}>{getLocale() === "he" ? "→" : "←"}</Button>
           <strong className="grow" dir="ltr">{scene.scene.split("/").pop()}</strong>
           <span className="pill small">{L("אורח", "Guest")} · {me.role === "edit" ? L("בחירה", "can select") : L("צפייה", "watching")}</span>
         </header>
@@ -257,10 +258,10 @@ export function GuestApp() {
   return (
     <main className="guest-page">
       <header className="guest-bar row">
-        {open && <button type="button" className="ghost" onClick={() => { clearTimeout(timer.current); setOpen(null); void load(); }} aria-label={L("חזרה", "Back")}>→</button>}
+        {open && <Button type="button" className="ghost" onClick={() => { clearTimeout(timer.current); setOpen(null); void load(); }} aria-label={L("חזרה", "Back")}>→</Button>}
         <strong className="grow" dir="auto">{open ? open.title : (me?.project ?? "KesherAI")}</strong>
         {me && <span className="pill small">{L("אורח", "Guest")} · {me.role === "edit" ? L("כתיבה", "write") : L("צפייה", "read")}</span>}
-        <button type="button" className="ghost small" onClick={leave}>{L("יציאה", "Leave")}</button>
+        <Button type="button" className="ghost small" onClick={leave}>{L("יציאה", "Leave")}</Button>
       </header>
       {error && <p className="error" role="alert" dir="auto">{error}</p>}
       {!open && scenes.scenes.length > 0 && (
@@ -281,7 +282,7 @@ export function GuestApp() {
               <span className="muted small">{new Date(c.updatedAt).toLocaleString()}{c.mine ? ` · ${L("שלך", "yours")}` : ""}</span>
             </button>
           ))}
-          {me?.role === "edit" && <button type="button" className="primary" onClick={() => void newChat()}>＋ {L("צ'אט חדש בפרויקט", "New chat in the project")}</button>}
+          {me?.role === "edit" && <Button variant="primary" type="button" onClick={() => void newChat()}>＋ {L("צ'אט חדש בפרויקט", "New chat in the project")}</Button>}
           {me && <p className="muted small">{L(`נשארו לך היום ${me.left} מתוך ${me.dailyLimit} תשובות.`, `${me.left} of ${me.dailyLimit} answers left today.`)}</p>}
         </section>
       ) : !open.mine ? (
@@ -298,7 +299,7 @@ export function GuestApp() {
           {open.mine && me?.role === "edit" ? (
             <form className="row guest-compose" onSubmit={(e) => { e.preventDefault(); void send(); }}>
               <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} dir="auto" placeholder={L("כתוב הודעה…", "Write a message…")} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} />
-              <button type="submit" className="primary" disabled={!text.trim() || open.busy}>{L("שלח", "Send")}</button>
+              <Button variant="primary" type="submit" disabled={!text.trim() || open.busy}>{L("שלח", "Send")}</Button>
             </form>
           ) : (
             <p className="muted small">{me?.role === "edit" ? L("אפשר לכתוב רק בצ'אטים שפתחת. ", "You can write only in chats you started. ") : L("יש לך הרשאת צפייה בלבד.", "You can read only.")}</p>

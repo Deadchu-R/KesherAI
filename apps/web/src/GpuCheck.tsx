@@ -8,6 +8,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -47,7 +48,7 @@ export function GpuCheck() {
           {c.platform.vulkanMissing && (
             <div className="stack">
               <p className="error" dir="auto">{L("לכרטיס חסר מנהל ההתקן של Vulkan. הריצו בטרמינל, ואז פתחו את KesherAI מחדש:", "The card is missing its Vulkan driver. Run this in a terminal, then open KesherAI again:")}</p>
-              <div className="row"><code className="grow" dir="ltr">{c.platform.vulkanHint}</code><button type="button" className="small" onClick={() => void clipboardWrite(c.platform.vulkanHint ?? "").then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתק", "Copy")}</button></div>
+              <div className="row"><code className="grow" dir="ltr">{c.platform.vulkanHint}</code><Button type="button" className="small" onClick={() => void clipboardWrite(c.platform.vulkanHint ?? "").then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתק", "Copy")}</Button></div>
             </div>
           )}
           {c.platform.platform === "linux" && <p className="muted" dir="ltr">Vulkan drivers: {c.vulkanDrivers.join(", ") || "none"}</p>}
@@ -58,8 +59,8 @@ export function GpuCheck() {
             </pre>
           )}
           <div className="row">
-            <button type="button" className="small" onClick={() => void run()}>{L("בדוק שוב", "Check again")}</button>
-            <button type="button" className="small" onClick={() => void clipboardWrite(text).then(() => toast(L("הועתק: אפשר להדביק ולשלוח", "Copied: paste it to send")), () => undefined)}>{L("העתק את כל הבדיקה", "Copy the whole check")}</button>
+            <Button type="button" className="small" onClick={() => void run()}>{L("בדוק שוב", "Check again")}</Button>
+            <Button type="button" className="small" onClick={() => void clipboardWrite(text).then(() => toast(L("הועתק: אפשר להדביק ולשלוח", "Copied: paste it to send")), () => undefined)}>{L("העתק את כל הבדיקה", "Copy the whole check")}</Button>
           </div>
         </div>
       )}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { RichText } from "./RichText";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -123,7 +124,7 @@ export function GuestLiveChat({ id, me, onLeft }: { id: string; me: string; onLe
       {live.replies.canSend ? (
         <form className="row guest-compose" onSubmit={(e) => { e.preventDefault(); void send(); }}>
           <textarea value={text} onChange={(e) => typed(e.target.value)} rows={2} maxLength={4000} dir="auto" aria-label={L("הודעה לשיחה", "Message to the chat")} placeholder={L(`כותב/ת בתור ${me}…`, `Writing as ${me}…`)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} />
-          <button type="submit" className="primary" disabled={!text.trim() || sending}>{L("שלח", "Send")}</button>
+          <Button variant="primary" type="submit" disabled={!text.trim() || sending}>{L("שלח", "Send")}</Button>
         </form>
       ) : (
         <p className="muted small" dir="auto">{L(live.replies.why.he, live.replies.why.en)}</p>

@@ -5,6 +5,7 @@ import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
 import { startPolling } from "./poll";
 import { GitHubClonePicker } from "./GitHubClonePicker";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -119,8 +120,8 @@ export function GitHubCard() {
           )}
           <p className="small muted" dir="auto">{L("משמש לפתיחת pull requests, לבדיקות GitHub Actions ולכלי GitHub בצ'אטים.", "Used to open pull requests, read GitHub Actions checks and for the GitHub tools in chats.")}</p>
           <div className="row wrap">
-            {(st.via !== "gcm" || !isRemote()) && <button type="button" disabled={busy} onClick={switchAccount}>{L("החלף חשבון", "Switch account")}</button>}
-            <button type="button" disabled={busy} onClick={signOut}>{L("התנתק", "Sign out")}</button>
+            {(st.via !== "gcm" || !isRemote()) && <Button type="button" disabled={busy} onClick={switchAccount}>{L("החלף חשבון", "Switch account")}</Button>}
+            <Button type="button" disabled={busy} onClick={signOut}>{L("התנתק", "Sign out")}</Button>
             {st.via === "gcm" && <span className="small muted" dir="auto">{L("git במחשב נשאר מחובר.", "git on this PC stays signed in.")}</span>}
           </div>
           {st.revokeUrl && (
@@ -134,15 +135,15 @@ export function GitHubCard() {
       ) : waiting && st.pending?.kind === "gcm" ? (
         <>
           <p className="small" dir="auto">{L("חלון ההתחברות של GitHub נפתח במחשב. התחבר ואשר שם; הכרטיס יתעדכן לבד.", "GitHub's sign-in window opened on this PC. Sign in and approve there; this card updates by itself.")}</p>
-          <div className="row"><button type="button" disabled={busy} onClick={cancel}>{L("ביטול", "Cancel")}</button></div>
+          <div className="row"><Button type="button" disabled={busy} onClick={cancel}>{L("ביטול", "Cancel")}</Button></div>
         </>
       ) : waiting && code ? (
         <>
           <p className="small" dir="auto">{L("הקוד שלך:", "Your code:")}</p>
           <p className="gh-code" dir="ltr">{code.userCode}</p>
-          <button type="button" className="primary" onClick={() => void openGitHub()}>{L("העתק ופתח את GitHub", "Copy and open GitHub")}</button>
+          <Button variant="primary" type="button" onClick={() => void openGitHub()}>{L("העתק ופתח את GitHub", "Copy and open GitHub")}</Button>
           <p className="small muted" dir="auto">{isRemote() ? L("GitHub ייפתח בטלפון. הדבק את הקוד ואשר; הכרטיס יתעדכן לבד.", "GitHub opens on this phone. Paste the code and approve; this card updates by itself.") : L("הדבק את הקוד ב-GitHub ואשר; הכרטיס יתעדכן לבד.", "Paste the code on GitHub and approve; this card updates by itself.")}</p>
-          <div className="row"><button type="button" disabled={busy} onClick={cancel}>{L("ביטול", "Cancel")}</button></div>
+          <div className="row"><Button type="button" disabled={busy} onClick={cancel}>{L("ביטול", "Cancel")}</Button></div>
         </>
       ) : (
         <>
@@ -150,11 +151,11 @@ export function GitHubCard() {
           {failed && <p className="small error" dir="auto">{st.pending?.state === "expired" ? L("הקוד פג. נסה שוב.", "The code expired. Try again.") : (st.pending?.error ?? L("GitHub לא אישר את ההתחברות.", "GitHub did not approve the sign-in."))}</p>}
           {st.gcm ? (
             <div className="row wrap">
-              <button type="button" className="primary" disabled={busy} onClick={withGcm}>{L("התחבר עם GitHub", "Sign in with GitHub")}</button>
-              {st.configured && <button type="button" disabled={busy} onClick={withCode}>{L("התחבר עם קוד", "Sign in with a code")}</button>}
+              <Button variant="primary" type="button" disabled={busy} onClick={withGcm}>{L("התחבר עם GitHub", "Sign in with GitHub")}</Button>
+              {st.configured && <Button type="button" disabled={busy} onClick={withCode}>{L("התחבר עם קוד", "Sign in with a code")}</Button>}
             </div>
           ) : st.configured ? (
-            <div className="row wrap"><button type="button" className="primary" disabled={busy} onClick={withCode}>{L("התחבר עם GitHub", "Sign in with GitHub")}</button></div>
+            <div className="row wrap"><Button variant="primary" type="button" disabled={busy} onClick={withCode}>{L("התחבר עם GitHub", "Sign in with GitHub")}</Button></div>
           ) : (
             <form className="stack" onSubmit={(e) => { e.preventDefault(); run(api("/api/github/client", { method: "PUT", body: { clientId: clientId.trim() } })); }}>
               <p className="small" dir="auto">{L("בגרסה הזו אין עדיין Client ID של GitHub. פעם אחת: GitHub › Settings › Developer settings › OAuth Apps › New, סמן Enable Device Flow, והדבק כאן רק את ה-Client ID (לא את הסוד).", "This build has no GitHub Client ID yet. Once: GitHub › Settings › Developer settings › OAuth Apps › New, tick Enable Device Flow, and paste only its Client ID here (not the secret).")}</p>
@@ -163,7 +164,7 @@ export function GitHubCard() {
               ) : (
                 <div className="row wrap">
                   <input className="grow" dir="ltr" placeholder="Ov23li…" value={clientId} onChange={(e) => setClientId(e.target.value)} aria-label="Client ID" />
-                  <button type="submit" className="primary" disabled={busy || !clientId.trim()}>{L("שמור", "Save")}</button>
+                  <Button variant="primary" type="submit" disabled={busy || !clientId.trim()}>{L("שמור", "Save")}</Button>
                 </div>
               )}
             </form>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$, t } from "./i18n";
 import { Select } from "./ui/Select";
+import { Button } from "./ui/Button.js";
 
 interface GpuInfo {
   index: number;
@@ -115,7 +116,7 @@ export function GpuSection() {
                   <input type="range" dir="ltr" min={1} max={64} value={shares[i]} onChange={(e) => { const next = [...shares]; next[i] = Number(e.target.value); void set({ split: next }); }} aria-label={t("gpuShareOf", { name: g.name })} />
                 </label>
               ))}
-              {r.prefs.split && <button type="button" className="link-btn" onClick={() => void set({ split: null })}>{t("gpuSplitReset")}</button>}
+              {r.prefs.split && <Button variant="link" type="button" onClick={() => void set({ split: null })}>{t("gpuSplitReset")}</Button>}
             </div>
           )}
         </>

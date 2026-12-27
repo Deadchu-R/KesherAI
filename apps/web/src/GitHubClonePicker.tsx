@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { refreshLibrary, toast } from "./library";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -66,7 +67,7 @@ export function GitHubClonePicker() {
   if (!open) {
     return (
       <div className="row wrap">
-        <button type="button" onClick={show}>{L("שכפל מאגר לפרויקטים", "Clone a repository into Projects")}</button>
+        <Button type="button" onClick={show}>{L("שכפל מאגר לפרויקטים", "Clone a repository into Projects")}</Button>
       </div>
     );
   }
@@ -75,7 +76,7 @@ export function GitHubClonePicker() {
     <div className="stack" style={{ gap: 6 }}>
       <div className="row wrap">
         <b className="small grow">{L("שכפול מאגר", "Clone a repository")}</b>
-        <button type="button" className="small" onClick={() => setOpen(false)}>{L("סגור", "Close")}</button>
+        <Button type="button" className="small" onClick={() => setOpen(false)}>{L("סגור", "Close")}</Button>
       </div>
       <input dir="auto" placeholder={L("חיפוש מאגר…", "Search repositories…")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={L("חיפוש מאגר", "Search repositories")} />
       {isRemote() ? (
@@ -92,7 +93,7 @@ export function GitHubClonePicker() {
             <li key={r.name}>
               <bdi className="gh-clone-name" dir="ltr">{r.name}</bdi>
               {r.private && <span className="pill">{L("פרטי", "Private")}</span>}
-              <button type="button" disabled={!!cloning} onClick={() => clone(r.name)}>{cloning === r.name ? L("משכפל…", "Cloning…") : L("שכפל", "Clone")}</button>
+              <Button type="button" disabled={!!cloning} onClick={() => clone(r.name)}>{cloning === r.name ? L("משכפל…", "Cloning…") : L("שכפל", "Clone")}</Button>
             </li>
           ))}
         </ul>

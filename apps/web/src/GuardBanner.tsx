@@ -8,6 +8,7 @@ import { startPolling } from "./poll";
 import { getLocale, t, he$ } from "./i18n";
 import type { Standby } from "./standby";
 import type { GuardConfig, Reading } from "./GuardSection";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -54,7 +55,7 @@ export function GuardBanner() {
     <div className="guard-slot">
       <p className="guard-banner row">
         <span className="grow">{g.cooling ? `🌡 ${t("guardCooling", { temp: g.config.resumeTemp })}` : g.systemHold ? `⏳ ${L("עבודה חדשה ממתינה", "New work waits")}: ${L(g.systemHoldHe ?? g.systemHold, g.systemHold)}` : `⏸ ${t("guardPausedNote")}`}{g.waiting ? ` · ${t("guardWaiting", { n: g.waiting })}` : ""}</span>
-        {g.paused && <button type="button" className="primary" onClick={() => void api<GuardStatus>("/api/guard/pause", { method: "POST", body: { on: false } }).then(setG)}>▶ {t("guardResume")}</button>}
+        {g.paused && <Button variant="primary" type="button" onClick={() => void api<GuardStatus>("/api/guard/pause", { method: "POST", body: { on: false } }).then(setG)}>▶ {t("guardResume")}</Button>}
       </p>
     </div>
   );

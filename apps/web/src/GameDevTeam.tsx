@@ -5,6 +5,7 @@ import { closePanel, openSurface } from "./ArtifactPanel";
 import { getLocale, he$ } from "./i18n";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import "./game-dev-team.css";
+import { Button } from "./ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const rigors = [
@@ -70,8 +71,8 @@ function TeamForm({ config, saving, onSave, onCancel }: { config: GameDevTeamCon
           <p className="muted small" id={pathHint}>{L("קידומת יחסית לפרויקט בכל שורה. ברמה מינימלית אין אזהרות נתיבים.", "Enter one project-relative prefix per line. Minimal rigor skips path warnings.")}</p>
         </details>
         <div className="game-dev-team-actions">
-          <button className="primary" type="submit">{saving ? L("שומר…", "Saving…") : L("שמירת הגדרות", "Save settings")}</button>
-          <button type="button" className="ghost" onClick={onCancel}>{L("ביטול", "Cancel")}</button>
+          <Button variant="primary" type="submit">{saving ? L("שומר…", "Saving…") : L("שמירת הגדרות", "Save settings")}</Button>
+          <Button type="button" className="ghost" onClick={onCancel}>{L("ביטול", "Cancel")}</Button>
         </div>
       </fieldset>
     </form>
@@ -142,7 +143,7 @@ export function GameDevTeam({ convId, onOpen }: { convId?: string; onOpen?: () =
       {state.status === "error" && (
         <div className="game-dev-team-actions">
           <p className="error" role="alert">{L("טעינת הגדרות הצוות נכשלה.", "Team settings could not be loaded.")}</p>
-          <button type="button" className="ghost" onClick={() => void load()}>{L("טעינה מחדש", "Retry loading")}</button>
+          <Button type="button" className="ghost" onClick={() => void load()}>{L("טעינה מחדש", "Retry loading")}</Button>
         </div>
       )}
       {config && editing && (
@@ -157,13 +158,13 @@ export function GameDevTeam({ convId, onOpen }: { convId?: string; onOpen?: () =
             {state.status === "empty" && <p className="muted">{L("עדיין לא נשמרו הגדרות.", "No settings saved yet.")}</p>}
             {level && <p><strong>{L("רמת בדיקה", "Rigor")}</strong> · {L(level.he, level.en)}</p>}
           </div>
-          <button className="primary" type="button" onClick={() => { setSaveStatus(undefined); setEditing(true); }}>
+          <Button variant="primary" type="button" onClick={() => { setSaveStatus(undefined); setEditing(true); }}>
             {state.status === "empty" ? L("הגדרת צוות", "Set up team") : L("עריכת הגדרות", "Edit settings")}
-          </button>
+          </Button>
         </div>
       )}
       {saveStatus === "saved" && <p role="status">{L("ההגדרות נשמרו.", "Settings saved.")}</p>}
-      {onOpen && <button className="ghost" type="button" onClick={onOpen}>{L("פתיחה בחלונית", "Open in panel")}</button>}
+      {onOpen && <Button className="ghost" type="button" onClick={onOpen}>{L("פתיחה בחלונית", "Open in panel")}</Button>}
     </section>
   );
 }
@@ -178,7 +179,7 @@ export function GameDevTeamPanel({ item, full, onFull }: SurfacePanelProps) {
   return (
     <div className="game-dev-team-panel">
       <div className="artifact-bar">
-        <button type="button" className="ghost" onClick={closePanel}>{L("חזרה לצ׳אט", "Back to chat")}</button>
+        <Button type="button" className="ghost" onClick={closePanel}>{L("חזרה לצ׳אט", "Back to chat")}</Button>
         <button type="button" className="ghost artifact-wide-only" aria-pressed={full} onClick={onFull}>{L("מסך מלא", "Full screen")}</button>
       </div>
       <GameDevTeam key={item.convId} convId={item.convId} />
