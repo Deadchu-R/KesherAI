@@ -214,7 +214,7 @@ function ConversationLink({ c, active }: { c: ConversationSummary; active: boole
         <span className="conv-kind" aria-hidden="true">
           {c.kind === "code" ? "</>" : "•"}
         </span>
-        <span className="conv-title">{c.title}</span>
+        <span className="conv-title" dir="auto">{c.title}</span>
         {c.test && c.pinned && <span className="conv-pin" aria-label={he ? "נעוץ" : "Pinned"} title={he ? "נעוץ: הניקוי לא ימחק אותו" : "Pinned: the cleanup keeps it"}>📌</span>}
         {state && <span className={`conv-live ${state}`} title={state === "running" ? t("convRunning") : t("convWaiting")} aria-label={state === "running" ? t("convRunning") : t("convWaiting")} />}
       </a>
