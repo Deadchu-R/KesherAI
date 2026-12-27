@@ -5,6 +5,7 @@ import { diffCounts, stepZoom, type CanvasItem } from "./chat/canvas-items";
 import { PBR_ORDER } from "./chat/result-actions";
 import { getLocale, he$ } from "./i18n";
 import { clipboardWrite } from "./clipboard";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 // The lit sphere loads three.js, so only when a PBR set is open.
@@ -45,7 +46,7 @@ export function CanvasPanel({ item, full, onFull, onClose }: { item: CanvasItem;
       <div className="artifact-bar">
         <button type="button" className="ghost artifact-back" onClick={onClose}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
         <strong className="grow" dir="auto">{title}</strong>
-        <button type="button" className="ghost" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
+        <Button type="button" className="ghost" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</Button>
         <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={onClose}>✕</button>
       </div>
       {item.kind === "image" ? <ImageCanvas key={item.assetId} item={item} /> : item.kind === "pbr" ? <PbrCanvas item={item} /> : <DiffCanvas key={item.title} item={item} />}
@@ -109,11 +110,11 @@ export function ImageCanvas({ item }: { item: Extract<CanvasItem, { kind: "image
   return (
     <div className="canvas-image">
       <div className="canvas-tools row wrap">
-        <button type="button" className="ghost" aria-label={L("הקטנה", "Zoom out")} title={L("הקטנה", "Zoom out")} onClick={() => setZoom((z) => stepZoom(z, -1))}>−</button>
+        <Button type="button" className="ghost" aria-label={L("הקטנה", "Zoom out")} title={L("הקטנה", "Zoom out")} onClick={() => setZoom((z) => stepZoom(z, -1))}>−</Button>
         <span className="small muted canvas-zoom" aria-live="polite">{Math.round(zoom * 100)}%</span>
-        <button type="button" className="ghost" aria-label={L("הגדלה", "Zoom in")} title={L("הגדלה", "Zoom in")} onClick={() => setZoom((z) => stepZoom(z, 1))}>+</button>
-        <button type="button" className="ghost small" onClick={fit}>{L("התאמה", "Fit")}</button>
-        <button type="button" className="ghost small" onClick={() => setZoom(1 / Math.max(1, devicePixelRatio))}>1:1</button>
+        <Button type="button" className="ghost" aria-label={L("הגדלה", "Zoom in")} title={L("הגדלה", "Zoom in")} onClick={() => setZoom((z) => stepZoom(z, 1))}>+</Button>
+        <Button type="button" className="ghost small" onClick={fit}>{L("התאמה", "Fit")}</Button>
+        <Button type="button" className="ghost small" onClick={() => setZoom(1 / Math.max(1, devicePixelRatio))}>1:1</Button>
         <span className="grow" />
         {item.history.length > 1 && (
           <button type="button" className={`chip-text${other ? " on" : ""}`} aria-pressed={!!other} onClick={() => setOther(other ? null : item.history[at > 0 ? at - 1 : 1] ?? null)}>

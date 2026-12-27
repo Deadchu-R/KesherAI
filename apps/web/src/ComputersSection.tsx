@@ -3,6 +3,7 @@ import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { desktop, toast } from "./library";
 import { clipboardWrite } from "./clipboard";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -22,12 +23,12 @@ export function InviteDevice() {
       <p className="muted small">{L("למשל הלפטופ: הדבק את הקישור ב-KesherAI שבלפטופ (הגדרות ← טלפון ← \"התחבר למחשב אחר\"). לכל קישור מפתח משלו, אפשר לנתק אותו לבד, ותקבל התראה כשנוצר אחד. אל תשלח את הקישור לאחרים: הוא נותן גישה למחשב.", "For example your laptop: paste the link in the laptop's KesherAI (Settings → Phone → \"Connect to another computer\"). Each link has its own key that can be removed alone, and you are told when one is made. Do not send it to anyone else: it opens this computer.")}</p>
       <div className="row">
         <input className="grow" dir="auto" maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder={L("שם המכשיר, למשל: לפטופ", "Device name, e.g. Laptop")} aria-label={L("שם המכשיר", "Device name")} />
-        <button type="button" onClick={make}>{L("צור קישור", "Make a link")}</button>
+        <Button type="button" onClick={make}>{L("צור קישור", "Make a link")}</Button>
       </div>
       {link && (
         <div className="row">
           <input className="grow mono" dir="ltr" readOnly value={link} onFocus={(e) => e.target.select()} aria-label={L("הקישור", "The link")} />
-          <button type="button" className="primary" onClick={() => void clipboardWrite(link).then(() => toast(L("הועתק", "Copied")), () => toast(L("סמן והעתק ידנית", "Select it and copy")))}>{L("העתק", "Copy")}</button>
+          <Button variant="primary" type="button" onClick={() => void clipboardWrite(link).then(() => toast(L("הועתק", "Copied")), () => toast(L("סמן והעתק ידנית", "Select it and copy")))}>{L("העתק", "Copy")}</Button>
         </div>
       )}
     </div>
@@ -55,7 +56,7 @@ export function ComputersSection() {
           <p className="muted small">{L("או עם קישור: ", "Or with a link: ")}{L("פתח מכאן מחשב אחר שרץ עליו KesherAI, למשל את המחשב הנייח מהלפטופ, מכל מקום. במחשב ההוא (או בטלפון שמחובר אליו): הגדרות ← טלפון ← \"צור קישור\", והדבק אותו כאן. הוא נפתח בחלון נפרד, בלי גישה לקבצים של המחשב הזה.", "Open another computer that runs KesherAI from here (the home PC from your laptop), from anywhere. On that computer (or the phone connected to it): Settings → Phone → \"Make a link\", and paste it here. It opens in a separate window with no access to this computer's files.")}</p>
           <div className="row">
             <input className="grow mono" dir="ltr" value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://….trycloudflare.com/?token=…" aria-label={L("קישור למחשב", "Link to the computer")} />
-            <button type="button" className="primary" disabled={busy || !link.trim()} onClick={() => {
+            <Button variant="primary" type="button" disabled={busy || !link.trim()} onClick={() => {
               setBusy(true);
               void d.connectComputer!(link).then((r) => {
                 setBusy(false);
@@ -64,15 +65,15 @@ export function ComputersSection() {
                 toast(L(`מחובר ל-${r.name}`, `Connected to ${r.name}`));
                 load();
               });
-            }}>{busy ? "…" : L("התחבר", "Connect")}</button>
+            }}>{busy ? "…" : L("התחבר", "Connect")}</Button>
           </div>
           {list.length > 0 && (
             <ul className="al-list">
               {list.map((c) => (
                 <li key={c.origin} className="row">
                   <span className="grow"><b>{c.name}</b> <span className="muted mono small" dir="ltr">{new URL(c.origin).hostname}</span></span>
-                  <button type="button" className="primary" onClick={() => void d.openComputer!(c.origin).then((r) => r.error && toast(r.error))}>{L("פתח", "Open")}</button>
-                  <button type="button" onClick={() => confirm(L(`לשכוח את ${c.name}? המפתח שלו יימחק מהמחשב הזה.`, `Forget ${c.name}? Its key is deleted from this computer.`)) && void d.forgetComputer!(c.origin).then(load)}>{L("שכח", "Forget")}</button>
+                  <Button variant="primary" type="button" onClick={() => void d.openComputer!(c.origin).then((r) => r.error && toast(r.error))}>{L("פתח", "Open")}</Button>
+                  <Button type="button" onClick={() => confirm(L(`לשכוח את ${c.name}? המפתח שלו יימחק מהמחשב הזה.`, `Forget ${c.name}? Its key is deleted from this computer.`)) && void d.forgetComputer!(c.origin).then(load)}>{L("שכח", "Forget")}</Button>
                 </li>
               ))}
             </ul>

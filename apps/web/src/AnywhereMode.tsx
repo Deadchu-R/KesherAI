@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -74,19 +75,19 @@ export function AnywhereMode({ tunnel, allowFunnel = false, onChange }: { tunnel
         <div className="stack">
           <p className="small">{tunnel.cloudflare?.signedIn ? L("✅ מחובר ל-Cloudflare.", "✅ Signed in to Cloudflare.") : L("1. התחבר ל-Cloudflare ובחר את הדומיין (אפשר לפתוח את הקישור גם בטלפון).", "1. Sign in to Cloudflare and pick the domain (the link opens on the phone too).")}</p>
           {!tunnel.cloudflare?.signedIn && (
-            <button type="button" disabled={busy} onClick={() => void run(async () => {
+            <Button type="button" disabled={busy} onClick={() => void run(async () => {
               const r = await api<{ loginUrl?: string; signedIn: boolean }>("/api/remote/cloudflare/login", { method: "POST" });
               if (r.loginUrl) {
                 setLoginUrl(r.loginUrl);
                 window.open(r.loginUrl, "_blank", "noopener");
               }
-            })}>{L("התחבר ל-Cloudflare", "Sign in to Cloudflare")}</button>
+            })}>{L("התחבר ל-Cloudflare", "Sign in to Cloudflare")}</Button>
           )}
           {loginUrl && !tunnel.cloudflare?.signedIn && <p className="small" dir="ltr" style={{ wordBreak: "break-all" }}>{loginUrl}</p>}
           <p className="small">{L("2. הכתובת הקבועה (תת-דומיין בדומיין שבחרת):", "2. The fixed address (a subdomain of the domain you picked):")}</p>
           <div className="row">
             <input dir="ltr" value={host} placeholder="kesher.example.com" onChange={(e) => setHost(e.target.value)} />
-            <button type="button" disabled={busy || !host.trim()} onClick={() => void run(async () => onChange(await api<TunnelInfo>("/api/remote/cloudflare/setup", { method: "POST", body: { hostname: host.trim() } })))}>{L("הגדר", "Set up")}</button>
+            <Button type="button" disabled={busy || !host.trim()} onClick={() => void run(async () => onChange(await api<TunnelInfo>("/api/remote/cloudflare/setup", { method: "POST", body: { hostname: host.trim() } })))}>{L("הגדר", "Set up")}</Button>
           </div>
           {tunnel.cloudflare?.ready && <p className="small">✅ {L("מוכן:", "Ready:")} <code dir="ltr">https://{tunnel.cloudflare.hostname}</code></p>}
         </div>

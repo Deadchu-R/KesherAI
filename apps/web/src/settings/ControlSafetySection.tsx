@@ -3,6 +3,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { AutonomyBudgetRow } from "./AutonomyBudgetRow";
 import "../control-card.css";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -114,8 +115,8 @@ export function ControlSafetySection() {
             "In this mode the model clicks, types and opens pages without asking. A malicious page can try to talk it into things you did not ask for. Use it only on sites you trust, while you watch.",
           )}</p>
           <div className="row">
-            <button type="button" className="danger-btn" onClick={() => { setWarn(false); save({ skipAllowed: true }); }}>{L("הבנתי, אפשר", "I understand, allow it")}</button>
-            <button type="button" onClick={() => setWarn(false)}>{L("ביטול", "Cancel")}</button>
+            <Button variant="danger" type="button" onClick={() => { setWarn(false); save({ skipAllowed: true }); }}>{L("הבנתי, אפשר", "I understand, allow it")}</Button>
+            <Button type="button" onClick={() => setWarn(false)}>{L("ביטול", "Cancel")}</Button>
           </div>
         </div>
       )}
@@ -134,8 +135,8 @@ export function ControlSafetySection() {
                 "Clicks, typing and form submits will change things on the page without asking. A malicious page can try to sway the model. Passwords and downloads still never, and sensitive sites still ask.",
               )}</p>
               <div className="row">
-                <button type="button" className="danger-btn" onClick={() => { setWarnActs(false); save({ skipActs: true }); }}>{L("הבנתי, אפשר", "I understand, allow it")}</button>
-                <button type="button" onClick={() => setWarnActs(false)}>{L("ביטול", "Cancel")}</button>
+                <Button variant="danger" type="button" onClick={() => { setWarnActs(false); save({ skipActs: true }); }}>{L("הבנתי, אפשר", "I understand, allow it")}</Button>
+                <Button type="button" onClick={() => setWarnActs(false)}>{L("ביטול", "Cancel")}</Button>
               </div>
             </div>
           )}

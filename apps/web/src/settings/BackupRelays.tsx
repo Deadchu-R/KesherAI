@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -57,7 +58,7 @@ export function BackupRelays({ relays, live, onSaved }: { relays: RelaysStatus; 
     on && (
       <span className="row small">
         <span className="good">✓ {L("שמור", "Saved")}</span>
-        <button type="button" className="link small" disabled={busy} aria-label={L(`נקה: ${label}`, `Clear: ${label}`)} onClick={() => void save(clear)}>{L("נקה", "Clear")}</button>
+        <Button type="button" className="link small" disabled={busy} aria-label={L(`נקה: ${label}`, `Clear: ${label}`)} onClick={() => void save(clear)}>{L("נקה", "Clear")}</Button>
       </span>
     );
 
@@ -104,7 +105,7 @@ export function BackupRelays({ relays, live, onSaved }: { relays: RelaysStatus; 
       </label>
 
       <div className="row">
-        <button type="button" className="primary" disabled={busy || !Object.keys(changed).length} onClick={() => void save(changed)}>{L("שמור ממסרים", "Save relays")}</button>
+        <Button variant="primary" type="button" disabled={busy || !Object.keys(changed).length} onClick={() => void save(changed)}>{L("שמור ממסרים", "Save relays")}</Button>
       </div>
     </div>
   );

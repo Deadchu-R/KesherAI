@@ -7,6 +7,7 @@ import type { LiveState } from "./control-live-view";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { Button } from "./ui/Button";
 
 /** The computer-control surface (design ChatControlSurface): a card in the message, and the live view in the panel. */
 
@@ -73,9 +74,9 @@ function ControlStepStrip() {
         {now ? lineText(now) : L("עוד אין צעדים.", "No steps yet.")}
       </p>
       <div className="control-steps-buttons">
-        <button type="button" disabled={busy} onClick={() => void pause()}>{st.paused ? `▶ ${L("המשך", "Resume")}` : `⏸ ${L("השהיה", "Pause")}`}</button>
-        {st.browser.pane && <button type="button" disabled={busy} onClick={() => void takeOver()}>{st.takenOver ? `↩ ${L("החזרה למודל", "Give back")}` : `✋ ${L("השתלטות", "Take over")}`}</button>}
-        <button type="button" className="danger" disabled={busy} onClick={() => void stop()}>⏹ {L("עצור", "Stop")}</button>
+        <Button type="button" disabled={busy} onClick={() => void pause()}>{st.paused ? `▶ ${L("המשך", "Resume")}` : `⏸ ${L("השהיה", "Pause")}`}</Button>
+        {st.browser.pane && <Button type="button" disabled={busy} onClick={() => void takeOver()}>{st.takenOver ? `↩ ${L("החזרה למודל", "Give back")}` : `✋ ${L("השתלטות", "Take over")}`}</Button>}
+        <Button type="button" className="danger" disabled={busy} onClick={() => void stop()}>⏹ {L("עצור", "Stop")}</Button>
       </div>
       {recent.length > 0 && (
         <ol className="control-steps-list small muted">
@@ -133,7 +134,7 @@ export function ControlPanel({ item }: SurfacePanelProps) {
       </div>
       <form className="control-ask" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <input dir="auto" value={ask} maxLength={2000} onChange={(e) => setAsk(e.target.value)} placeholder={L("לשאול על מה שעל המסך…", "Ask about what is on the screen…")} aria-label={L("שאלה על המסך", "Ask about the screen")} />
-        <button type="submit" className="primary" disabled={busy || !ask.trim()}>{L("שליחה", "Send")}</button>
+        <Button variant="primary" type="submit" disabled={busy || !ask.trim()}>{L("שליחה", "Send")}</Button>
       </form>
     </div>
   );

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { parseApps, stepWordHe, type ControlTaskView } from "./control-live-view";
+import { Button } from "./ui/Button";
 
 /**
  * The computer task in "What the agent is doing" (ControlLive.tsx): one goal that KesherAI carries out on the
@@ -91,9 +92,9 @@ export function ControlTaskCard({ task, enabled, onChange }: { task: ControlTask
         <textarea className="ct-goal" rows={2} dir="auto" maxLength={2000} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder={L("למשל: להתקין את Unreal 5.5 מה־Epic Launcher", "e.g. Install Unreal 5.5 from the Epic launcher")} aria-label={L("המשימה", "The task")} />
         <input dir="ltr" value={apps} onChange={(e) => setApps(e.target.value)} placeholder="EpicGamesLauncher, notepad" aria-label={L("אפליקציות שמותר לו לפעול בהן (בפסיקים)", "Apps it may act in (commas)")} />
         <p className="muted small" dir="auto">{L("אפליקציה שלא כתובה כאן — ישאל אותך קודם.", "For an app not named here, it asks you first.")}</p>
-        <button type="button" className="primary" disabled={busy || !enabled || !goal.trim()} onClick={() => void start()}>
+        <Button variant="primary" type="button" disabled={busy || !enabled || !goal.trim()} onClick={() => void start()}>
           {L("התחל", "Start")}
-        </button>
+        </Button>
         {!task && error && <p className="error small">{error}</p>}
       </details>
   );
@@ -123,9 +124,9 @@ export function ControlTaskCard({ task, enabled, onChange }: { task: ControlTask
           <p dir="auto">{task.overlay?.bubble?.text ?? task.question}</p>
           <div className="ct-answer">
             <input dir="auto" value={answer} maxLength={1000} onChange={(e) => setAnswer(e.target.value)} onKeyDown={(e) => e.key === "Enter" && answer.trim() && void reply()} placeholder={L("התשובה שלך (כן, או מה לעשות)", "Your answer (yes, or what to do)")} aria-label={L("התשובה שלך", "Your answer")} />
-            <button type="button" disabled={busy} onClick={() => void reply("yes")}>{L("כן", "Yes")}</button>
-            <button type="button" disabled={busy} onClick={() => void reply("no")}>{L("לא", "No")}</button>
-            <button type="button" className="primary" disabled={busy || !answer.trim()} onClick={() => void reply()}>{L("שלח", "Send")}</button>
+            <Button type="button" disabled={busy} onClick={() => void reply("yes")}>{L("כן", "Yes")}</Button>
+            <Button type="button" disabled={busy} onClick={() => void reply("no")}>{L("לא", "No")}</Button>
+            <Button variant="primary" type="button" disabled={busy || !answer.trim()} onClick={() => void reply()}>{L("שלח", "Send")}</Button>
           </div>
         </div>
       )}

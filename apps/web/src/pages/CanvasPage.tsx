@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { EmptyState } from "../ui/StateViews";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -36,7 +37,7 @@ function CanvasList() {
     <div className="page stack">
       <div className="row">
         <h1 className="grow">{L("קנבס", "Canvas")}</h1>
-        <button type="button" className="primary" onClick={make}>{L("קנבס חדש", "New canvas")}</button>
+        <Button variant="primary" type="button" onClick={make}>{L("קנבס חדש", "New canvas")}</Button>
       </div>
       <p className="muted small">{L("לוח ציור שאתה והמודל עורכים יחד: תרשימים, זרימות, ארכיטקטורה. בכל שיחה, בקש מהמודל לצייר ופתח את הקנבס מהכותרת.", "A board you and the model draw on together: diagrams, flows, architecture. In any chat, ask the model to draw and open the canvas from the header.")}</p>
       {list && list.length === 0 && <EmptyState icon="box" text={L("אין עדיין קנבסים.", "No canvases yet.")} />}
@@ -45,7 +46,7 @@ function CanvasList() {
           <li key={c.id} className="card row" onMouseEnter={preloadCanvasEditor} onFocus={preloadCanvasEditor} onTouchStart={preloadCanvasEditor}>
             <a className="grow" href={`#/canvas/${c.id}`} dir="auto">{c.title}</a>
             <span className="muted small">{L(`${c.shapes} צורות`, `${c.shapes} shapes`)}{c.convId ? ` · ${L("משיחה", "from a chat")}` : ""}</span>
-            <button type="button" className="ghost small" onClick={() => void api(`/api/canvases/${c.id}`, { method: "DELETE" }).then(load, (e: Error) => toast(e.message))} aria-label={L(`מחיקת ${c.title}`, `Delete ${c.title}`)}>✕</button>
+            <Button type="button" className="ghost small" onClick={() => void api(`/api/canvases/${c.id}`, { method: "DELETE" }).then(load, (e: Error) => toast(e.message))} aria-label={L(`מחיקת ${c.title}`, `Delete ${c.title}`)}>✕</Button>
           </li>
         ))}
       </ul>

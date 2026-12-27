@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -202,7 +203,7 @@ export function Annotator({ src, onDone, doneLabel }: { src: string; onDone: (r:
         <div className="annot-colors row" role="radiogroup" aria-label={L("צבע", "Colour")}>
           {COLORS.map((c) => <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={c} className={color === c ? "on" : ""} style={{ background: c }} onClick={() => setColor(c)} />)}
         </div>
-        <button type="button" onClick={undo} disabled={!marks.length} title={L("בטל", "Undo")} aria-label={L("בטל", "Undo")}>↶</button>
+        <Button type="button" onClick={undo} disabled={!marks.length} title={L("בטל", "Undo")} aria-label={L("בטל", "Undo")}>↶</Button>
         <span className="grow" />
         <button type="button" onClick={() => onDone(null)}>{L("ביטול", "Cancel")}</button>
         <button type="button" className="primary" disabled={!img || busy} onClick={save}>{busy ? "…" : doneLabel ?? L("צרף לצ'אט", "Attach")}</button>
@@ -216,7 +217,7 @@ export function Annotator({ src, onDone, doneLabel }: { src: string; onDone: (r:
         <form className="row annot-text" onSubmit={(e) => { e.preventDefault(); const text = textValue.trim().slice(0, 80); if (text) setMarks((m) => [...m, { kind: "text", color, at: textAt, text }]); setTextAt(null); }}>
           <input className="grow" dir="auto" autoFocus value={textValue} onChange={(e) => setTextValue(e.target.value)} placeholder={L("הטקסט שיופיע על התמונה", "The text to put on the picture")} />
           <button type="submit" className="primary">{L("הוסף", "Add")}</button>
-          <button type="button" onClick={() => setTextAt(null)}>✕</button>
+          <Button type="button" onClick={() => setTextAt(null)}>✕</Button>
         </form>
       )}
       {pins.length > 0 && (

@@ -7,6 +7,7 @@ import { SecretField } from "./ui/SecretField";
 import { startPolling } from "./poll";
 import { AllowedSitesRows } from "./settings/SitesRows";
 import { SITES_PATH, type SitesInfo } from "./settings/sites-view";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -62,7 +63,7 @@ export function BrowserSection() {
       )}
       <SecretField label={L("מפתח חיבור", "Connection key")} value={info.key} secret />
       <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
-        {info.folder && desktop()?.openPath && <button type="button" onClick={() => void desktop()!.openPath!(info.folder!)}>{L("פתח את תיקיית התוסף", "Open the extension folder")}</button>}
+        {info.folder && desktop()?.openPath && <Button type="button" onClick={() => void desktop()!.openPath!(info.folder!)}>{L("פתח את תיקיית התוסף", "Open the extension folder")}</Button>}
         {info.folder && <a className="button" href={withToken("/api/browser/package?for=chrome")} download>{L("הורד zip ל-Chrome / Edge / Brave", "Download zip for Chrome / Edge / Brave")}</a>}
         {info.folder && <a className="button" href={withToken("/api/browser/package?for=firefox")} download>{L("הורד zip ל-Firefox", "Download zip for Firefox")}</a>}
       </div>

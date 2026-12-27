@@ -7,6 +7,7 @@ import { getLocale, he$, t } from "./i18n";
 import type { ComputerSupport } from "@kesher/shared";
 import { ComputerProblems } from "./ComputerProblems";
 import type { LiveState } from "./control-live-view";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -110,7 +111,7 @@ export function ComputerBanner({ hidden }: { hidden?: boolean }) {
       <span className="dot" aria-hidden />
       <span dir="auto" className="cc-banner-text">{what}</span>
       <a href="#/watch">{L("צפייה", "Watch")}</a>
-      {s.paused ? <button type="button" onClick={resume}>{L("המשך", "Resume")}</button> : <button type="button" onClick={stop}>{t("ccStop")}</button>}
+      {s.paused ? <Button type="button" onClick={resume}>{L("המשך", "Resume")}</Button> : <button type="button" onClick={stop}>{t("ccStop")}</button>}
     </div>
   );
 }

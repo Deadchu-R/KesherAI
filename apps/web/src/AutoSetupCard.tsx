@@ -10,6 +10,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { kesherdLineText, type KesherdView } from "./kesherd-line";
 import type { AutoModelState, AutoSetupView } from "@kesher/shared";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -67,7 +68,7 @@ export function AutoSetupCard() {
         <span className="small" dir="auto">{L("להוריד לבד מודל פתיחה עד הגודל:", "Download a starter model by itself up to:")}</span>
         <div className="row auto-setup-sizes" role="group" aria-label={L("גודל מקסימלי", "Biggest size")}>
           {v.choices.map((gb) => (
-            <button key={gb} type="button" className={gb === v.consentGb ? "pill small active" : "pill small"} aria-pressed={gb === v.consentGb} onClick={() => put({ autoModelGb: gb })}>{sizeLabel(gb)}</button>
+            <Button key={gb} type="button" className={gb === v.consentGb ? "pill small active" : "pill small"} aria-pressed={gb === v.consentGb} onClick={() => put({ autoModelGb: gb })}>{sizeLabel(gb)}</Button>
           ))}
         </div>
       </div>

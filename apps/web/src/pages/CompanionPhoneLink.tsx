@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -62,7 +63,7 @@ export function CompanionPhoneLink() {
       )}
       <div className="row" style={{ gap: "var(--sp-2)", flexWrap: "wrap" }}>
         {!s.linked && !s.pairing && <button className="primary" disabled={busy} onClick={() => void call("pair")}>{L("חבר לטלפון", "Connect to the phone")}</button>}
-        {s.linked && <button disabled={busy} onClick={() => void call("unlink")}>{L("נתק", "Disconnect")}</button>}
+        {s.linked && <Button disabled={busy} onClick={() => void call("unlink")}>{L("נתק", "Disconnect")}</Button>}
       </div>
     </section>
   );

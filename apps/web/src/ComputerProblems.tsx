@@ -1,5 +1,6 @@
 import { COMPUTER_PROBLEM_TEXT, type ComputerSupport } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -20,7 +21,7 @@ export function ComputerProblems({ support, onCheck }: { support: ComputerSuppor
         ))}
       </ul>
       <div>
-        <button type="button" onClick={onCheck}>{L("בדוק שוב", "Check again")}</button>
+        <Button type="button" onClick={onCheck}>{L("בדוק שוב", "Check again")}</Button>
       </div>
     </div>
   );

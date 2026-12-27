@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -35,15 +36,15 @@ export function CodeTrainingQuestion({ folder }: { folder: string }) {
     return (
       <p className="row wrap small">
         <span className="grow">{state.answer ? L("קוד מהתיקייה הזו יכול להישלח לשירותים שמתאמנים עליו.", "This folder's code may go to services that train on it.") : L("קוד מהתיקייה הזו לא נשלח לשירותים שמתאמנים עליו.", "This folder's code is not sent to services that train on it.")}</span>
-        <button type="button" onClick={() => put(!state.answer)}>{L("שינוי", "Change")}</button>
+        <Button type="button" onClick={() => put(!state.answer)}>{L("שינוי", "Change")}</Button>
       </p>
     );
   }
   return (
     <div className="row wrap small" role="group">
       <span className="grow">{L("לאפשר לשלוח את הקוד של התיקייה הזו לשירותים שעשויים להתאמן עליו (למשל שכבות חינמיות)? בלי תשובה לא נשלח אליהם דבר.", "May this folder's code go to services that may train on it (such as free tiers)? Without an answer nothing is sent to them.")}</span>
-      <button type="button" onClick={() => put(false)}>{L("לא לשלוח", "Don't send")}</button>
-      <button type="button" onClick={() => put(true)}>{L("לאפשר", "Allow")}</button>
+      <Button type="button" onClick={() => put(false)}>{L("לא לשלוח", "Don't send")}</Button>
+      <Button type="button" onClick={() => put(true)}>{L("לאפשר", "Allow")}</Button>
     </div>
   );
 }

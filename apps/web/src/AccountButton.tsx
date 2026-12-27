@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { refreshComputers } from "./computers";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -123,7 +124,7 @@ export function AccountButton() {
               <div className="row">
                 <a href="#/connections" onClick={() => setOpen(false)}>{L("חיבורים", "Connections")}</a>
                 <span className="grow" />
-                <button type="button" onClick={() => void signOut()}>{L("התנתקות", "Sign out")}</button>
+                <Button type="button" onClick={() => void signOut()}>{L("התנתקות", "Sign out")}</Button>
               </div>
             </>
           ) : (

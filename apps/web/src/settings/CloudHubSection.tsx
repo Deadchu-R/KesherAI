@@ -6,6 +6,7 @@ import { GeminiConnectorCard } from "./GeminiConnectorCard";
 import { BackupRelays, type RelaysLive, type RelaysStatus } from "./BackupRelays";
 import { startPolling } from "../poll";
 import { HubWizard } from "./HubWizard";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -153,7 +154,7 @@ export function CloudHubSection() {
         <span className="small muted">{L("כתובת המרכז", "Hub address")}</span>
         <div className="row">
           <input className="grow" type="url" dir="ltr" inputMode="url" autoComplete="off" placeholder="https://hub.example.com" value={url} disabled={busy} onChange={(e) => setUrl(e.target.value)} aria-label={L("כתובת המרכז", "Hub address")} />
-          <button type="button" disabled={busy || !url.trim() || url.trim() === s.url} onClick={() => void put({ url: url.trim() })}>{L("שמור", "Save")}</button>
+          <Button type="button" disabled={busy || !url.trim() || url.trim() === s.url} onClick={() => void put({ url: url.trim() })}>{L("שמור", "Save")}</Button>
         </div>
       </label>
 
@@ -171,7 +172,7 @@ export function CloudHubSection() {
             {[s.lastConnectedAt ? L(`חובר לאחרונה ${rel(s.lastConnectedAt)}`, `Last connected ${rel(s.lastConnectedAt)}`) : s.paired ? L("עוד לא התחבר מאז שהאפליקציה עלתה", "Not connected since the app started") : "", down && s.nextRetryAt ? L(`ניסיון הבא ${rel(s.nextRetryAt)}`, `Next try ${rel(s.nextRetryAt)}`) : ""].filter(Boolean).join(" · ")}
           </span>
           {down && (
-            <div><button type="button" disabled={busy} onClick={() => void put({ enabled: true })}>{L("נסה עכשיו", "Try now")}</button></div>
+            <div><Button type="button" disabled={busy} onClick={() => void put({ enabled: true })}>{L("נסה עכשיו", "Try now")}</Button></div>
           )}        </div>
       )}
 
@@ -184,7 +185,7 @@ export function CloudHubSection() {
           <div><a className="button" href={hubPageHref(s.url, "#pair")} target="_blank" rel="noopener noreferrer">{L("פתח את לשונית החיבור ↗", "Open the Pair tab ↗")}</a></div>
         </div>
       ) : (
-        <div><button type="button" className="primary" disabled={busy} onClick={() => void run(() => api("/api/hub/pair", { method: "POST" }))}>{L("חבר למרכז שלי", "Connect to my hub")}</button></div>
+        <div><Button variant="primary" type="button" disabled={busy} onClick={() => void run(() => api("/api/hub/pair", { method: "POST" }))}>{L("חבר למרכז שלי", "Connect to my hub")}</Button></div>
       ))}
 
       {s.paired && (
@@ -221,7 +222,7 @@ export function CloudHubSection() {
 
       {(s.paired || s.pairing) && (
         <div className="row wrap">
-          <button type="button" className="danger" disabled={busy} onClick={() => confirm(L("לנתק את המחשב הזה מהמרכז? המפתח שלו למרכז יימחק, ותצטרך קוד חדש כדי להתחבר שוב.", "Disconnect this PC from the hub? Its hub key is deleted and you need a new code to pair again.")) && void run(() => api("/api/hub", { method: "DELETE" }))}>{L("נתק מהמרכז", "Disconnect from the hub")}</button>
+          <Button type="button" className="danger" disabled={busy} onClick={() => confirm(L("לנתק את המחשב הזה מהמרכז? המפתח שלו למרכז יימחק, ותצטרך קוד חדש כדי להתחבר שוב.", "Disconnect this PC from the hub? Its hub key is deleted and you need a new code to pair again.")) && void run(() => api("/api/hub", { method: "DELETE" }))}>{L("נתק מהמרכז", "Disconnect from the hub")}</Button>
         </div>
       )}
     </section>

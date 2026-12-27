@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { startPolling } from "./poll";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -90,9 +91,9 @@ export function ChatChecksSection() {
         </span>
         {canRun ? (
           info.running ? (
-            <button type="button" onClick={() => void api("/api/chat-checks/stop", { method: "POST" }).then(load)}>{L("עצור", "Stop")}</button>
+            <Button type="button" onClick={() => void api("/api/chat-checks/stop", { method: "POST" }).then(load)}>{L("עצור", "Stop")}</Button>
           ) : (
-            <button type="button" className="primary" disabled={!info.model} onClick={start}>{L("הרץ", "Run")}</button>
+            <Button variant="primary" type="button" disabled={!info.model} onClick={start}>{L("הרץ", "Run")}</Button>
           )
         ) : null}
       </div>

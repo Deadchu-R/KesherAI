@@ -14,6 +14,7 @@ import { getLocale, he$ } from "../i18n";
 import { createConversation, desktop, refreshLibrary, toast, useLibrary } from "../library";
 import { useModels } from "../useModels";
 import { Select } from "../ui/Select";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -174,7 +175,7 @@ export function CodeHome() {
                 {typing ? (
                   <span className="row code-folder-edit">
                     <input dir="ltr" autoFocus value={folder} placeholder={L("נתיב תיקייה במחשב", "A folder on the computer")} onChange={(e) => setFolder(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); choose(folder.trim()); } }} />
-                    <button type="button" onClick={() => choose(folder.trim())}>{L("אישור", "OK")}</button>
+                    <Button type="button" onClick={() => choose(folder.trim())}>{L("אישור", "OK")}</Button>
                   </span>
                 ) : (
                   <Select
@@ -214,7 +215,7 @@ export function CodeHome() {
                 )}
               </>
             }
-            send={<button type="submit" className="primary send" disabled={!text.trim() || busy} aria-label={L("התחל", "Start")}>↑</button>}
+            send={<Button variant="primary" type="submit" className="send" disabled={!text.trim() || busy} aria-label={L("התחל", "Start")}>↑</Button>}
           />
         </div>
       </form>

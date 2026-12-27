@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -65,7 +66,7 @@ export function CivitaiLoras({ onDownloaded }: { onDownloaded: () => void }) {
         <select value={base} onChange={(e) => setBase(e.target.value)} aria-label={L("מודל בסיס", "Base model")}>
           {BASES.map((b) => <option key={b} value={b}>{b || L("כל מודל בסיס", "Any base model")}</option>)}
         </select>
-        <button type="submit" className="primary" disabled={busy}>{busy ? "…" : L("חפש", "Search")}</button>
+        <Button variant="primary" type="submit" disabled={busy}>{busy ? "…" : L("חפש", "Search")}</Button>
       </form>
       <label className="row small check-row"><input type="checkbox" checked={nsfw} onChange={(e) => setNsfw(e.target.checked)} /><span className="grow">{L("כולל תוכן למבוגרים (התמונות שלו לא מוצגות)", "Include adult content (its pictures are not shown)")}</span></label>
       {list && list.length === 0 && <p className="muted">{L("לא נמצא כלום. נסה מילים אחרות או מודל בסיס אחר.", "Nothing found. Try other words or another base model.")}</p>}

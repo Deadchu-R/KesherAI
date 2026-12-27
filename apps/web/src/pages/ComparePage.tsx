@@ -6,6 +6,7 @@ import { ModelMenu } from "../ModelMenu";
 import { PromptTextarea, expandSlash } from "../SlashMenu";
 import { useModels } from "../useModels";
 import { RichText } from "../RichText";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -76,7 +77,7 @@ function Pane({ id, model, onRemove, best, onBest }: { id: string; model: string
       </div>
       {turns.some((t) => t.role === "assistant") && (
         <div className="cmp-foot">
-          <button type="button" className={best ? "on" : ""} aria-pressed={best} onClick={onBest}>{best ? "✓ " : ""}{L("הכי טוב", "Best")}</button>
+          <Button type="button" className={best ? "on" : ""} aria-pressed={best} onClick={onBest}>{best ? "✓ " : ""}{L("הכי טוב", "Best")}</Button>
           <a className="button" href={`#/c/${id}`}>{L("המשך כאן", "Continue here")}</a>
         </div>
       )}
@@ -145,7 +146,7 @@ export function ComparePage() {
     <div className="page compare">
       <div className="row">
         <h1 className="grow">{L("השוואת מודלים", "Compare models")}</h1>
-        {panes.length > 0 && <button type="button" onClick={() => { setPanes([]); setBest(""); }}>{L("השוואה חדשה", "New comparison")}</button>}
+        {panes.length > 0 && <Button type="button" onClick={() => { setPanes([]); setBest(""); }}>{L("השוואה חדשה", "New comparison")}</Button>}
       </div>
       {!panes.length && (
         <section className="card stack">
@@ -158,7 +159,7 @@ export function ComparePage() {
                 {picked.length > 2 && <button type="button" className="as-link" onClick={() => setPicked(picked.filter((_, j) => j !== i))}>✕</button>}
               </span>
             ))}
-            {picked.length < 4 && models.length > picked.length && <button type="button" onClick={() => setPicked([...picked, models.find((m) => !picked.includes(m.id))?.id ?? models[0]!.id])}>{L("+ מודל", "+ Model")}</button>}
+            {picked.length < 4 && models.length > picked.length && <Button type="button" onClick={() => setPicked([...picked, models.find((m) => !picked.includes(m.id))?.id ?? models[0]!.id])}>{L("+ מודל", "+ Model")}</Button>}
           </div>
         </section>
       )}

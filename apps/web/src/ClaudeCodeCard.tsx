@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { INBOX_SUMMARY_PATH } from "./inbox-delta";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -64,7 +65,7 @@ export function ClaudeCodeCard() {
       <ClaudeQuotaLine s={s} />
       {s.blocked && <p className="small tinbox-err" dir="auto">⏸ {s.blocked.why}{s.blocked.until ? L(` (עד ${claudeWhen(s.blocked.until)})`, ` (until ${claudeWhen(s.blocked.until)})`) : ""}</p>}
       <div className="row wrap">
-        <button type="button" disabled={busy} onClick={check}>{busy ? L("בודק…", "Checking…") : L("בדוק שוב", "Check again")}</button>
+        <Button type="button" disabled={busy} onClick={check}>{busy ? L("בודק…", "Checking…") : L("בדוק שוב", "Check again")}</Button>
         <a className="small" href="#/settings/inbox">{L("הגדרות ← תיבת משימות ← Claude Code", "Settings → Task inbox → Claude Code")}</a>
       </div>
     </section>

@@ -8,6 +8,7 @@ import { useAppearance } from "./appearance";
 import { OPEN_WINDOW_SELECTOR, readAgentBarMode, writeAgentBarMode } from "./agent-bar-state";
 import { AgentPill } from "./AgentPill";
 import "./agent-overlay.css";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -89,7 +90,7 @@ export function AgentOverlayBar() {
     <section className={`ao-bar${min ? " ao-min" : ""}`} role="status" aria-label={head}>
       <div className="ao-top">
         <AgentPill status={view.waiting > 0 ? "waiting" : "working"} label={head} count={view.rows.length + view.more} expanded={!min} onToggle={toggle} />
-        <button type="button" className="ao-shrink" onClick={() => choose("dot")} aria-label={L("הקטן לנקודה", "Shrink to a dot")} title={L("הקטן לנקודה", "Shrink to a dot")}>–</button>
+        <Button type="button" className="ao-shrink" onClick={() => choose("dot")} aria-label={L("הקטן לנקודה", "Shrink to a dot")} title={L("הקטן לנקודה", "Shrink to a dot")}>–</Button>
       </div>
       {!min && (
         <div className="ao-list">
@@ -100,12 +101,12 @@ export function AgentOverlayBar() {
                 <span className="ao-t" dir="auto">{r.title}</span>
                 <span className="ao-meta small muted"><bdi>{r.executor}</bdi> · <bdi>{r.elapsed}</bdi>{r.phase && <> · <span className="ao-phase">{L(overlayPhaseLabel(r.phase).he, overlayPhaseLabel(r.phase).en)}</span></>}</span>
               </span>
-              <button type="button" className="ao-stop" onClick={() => act("/api/agent-overlay/stop", { kind: r.kind, id: r.id })} aria-label={`${L("עצור", "Stop")}: ${r.title}`}>■ {L("עצור", "Stop")}</button>
+              <Button type="button" className="ao-stop" onClick={() => act("/api/agent-overlay/stop", { kind: r.kind, id: r.id })} aria-label={`${L("עצור", "Stop")}: ${r.title}`}>■ {L("עצור", "Stop")}</Button>
             </div>
           ))}
           <div className="ao-foot">
             {view.more > 0 && <span className="muted small">+{view.more}</span>}
-            <button type="button" className="ao-stop" onClick={() => act("/api/agent-overlay/pause-all", {})}>⏸ {L("השהה הכול", "Pause all")}</button>
+            <Button type="button" className="ao-stop" onClick={() => act("/api/agent-overlay/pause-all", {})}>⏸ {L("השהה הכול", "Pause all")}</Button>
           </div>
         </div>
       )}

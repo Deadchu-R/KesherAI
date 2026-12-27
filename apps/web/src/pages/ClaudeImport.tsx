@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -71,7 +72,7 @@ function SettingsHooks() {
     <section className="card stack claude-import-hooks">
       <h2>{L("הוקים בהגדרות של Claude Code", "Hooks in Claude Code's settings")}</h2>
       <p className="muted small" dir="auto">{L("הקובץ ‎~/.claude/settings.json נקרא רק כשלוחצים כאן, ולעולם לא נכתב. סודות שבתוך פקודה מוסתרים והפקודה לא מיובאת. הוקים מיובאים לא רצים עד שתאשרו אותם בחיבורים.", "The file ~/.claude/settings.json is read only when you press here, and never written. Secrets inside a command are hidden and that command is not imported. Imported hooks do not run until you approve them on Connections.")}</p>
-      <div className="row"><button type="button" disabled={busy} onClick={() => void look()}>{rows ? L("קריאה מחדש", "Read again") : L("הצגת ההוקים בהגדרות", "Show the hooks in the settings")}</button></div>
+      <div className="row"><Button type="button" disabled={busy} onClick={() => void look()}>{rows ? L("קריאה מחדש", "Read again") : L("הצגת ההוקים בהגדרות", "Show the hooks in the settings")}</Button></div>
       {rows && rows.length === 0 && <p className="muted">{L("לא נמצאו הוקים בקובץ ההגדרות.", "No hooks were found in the settings file.")}</p>}
       {rows && rows.length > 0 && (
         <ul className="list">
@@ -110,8 +111,8 @@ function SettingsHooks() {
           {!confirm
             ? <button type="button" className="primary" disabled={!picked.size || busy} onClick={() => setConfirm(true)}>{L(`סקירה ושמירה (${picked.size})`, `Review and save (${picked.size})`)}</button>
             : <>
-                <button type="button" className="primary" disabled={busy} onClick={() => void save()}>{busy ? L("שומר…", "Saving…") : L("אישור ושמירה", "Confirm and save")}</button>
-                <button type="button" disabled={busy} onClick={() => setConfirm(false)}>{L("ביטול", "Cancel")}</button>
+                <Button variant="primary" type="button" disabled={busy} onClick={() => void save()}>{busy ? L("שומר…", "Saving…") : L("אישור ושמירה", "Confirm and save")}</Button>
+                <Button type="button" disabled={busy} onClick={() => setConfirm(false)}>{L("ביטול", "Cancel")}</Button>
               </>}
         </div>
       )}
@@ -201,8 +202,8 @@ export function ClaudeImportPage() {
       {!remote && (items?.length ?? 0) > 0 && (
         <div className="row claude-import-bar">
           <button type="button" className="primary" disabled={!picked.size || busy} onClick={() => void run()}>{busy ? L("מייבא…", "Importing…") : L(`ייבוא ${picked.size}`, `Import ${picked.size}`)}</button>
-          <button type="button" disabled={busy} onClick={() => setPicked(new Set((items ?? []).filter((i) => !i.have).map((i) => i.id)))}>{L("בחירת החדשים", "Select the new ones")}</button>
-          <button type="button" disabled={busy} onClick={() => setPicked(new Set())}>{L("ניקוי", "Clear")}</button>
+          <Button type="button" disabled={busy} onClick={() => setPicked(new Set((items ?? []).filter((i) => !i.have).map((i) => i.id)))}>{L("בחירת החדשים", "Select the new ones")}</Button>
+          <Button type="button" disabled={busy} onClick={() => setPicked(new Set())}>{L("ניקוי", "Clear")}</Button>
         </div>
       )}
     </div>

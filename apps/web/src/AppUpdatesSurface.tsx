@@ -16,6 +16,7 @@ import { LineIcon } from "./ui/Glyph";
 import { partsLine, type PartsView } from "./parts-update-view";
 import { updateWaitsLine, type UpdateWaits } from "@kesher/shared";
 import { StopAllAndUpdate, UpdateWaitList } from "./UpdateWaitList";
+import { Button } from "./ui/Button";
 
 /** What the surface reads: `/api/version` and `/api/updates/ready` (the same as UpdatesPage.tsx). */
 interface UpdatesState {
@@ -131,8 +132,8 @@ export function AppUpdatesPanel({ full, onFull }: SurfacePanelProps) {
           <p className="small" dir="auto" role="status">{wait || L("אין עדכון שממתין לרגע פנוי.", "No update is waiting for a free moment.")}</p>
           {wait && <UpdateWaitList waits={data.waits ?? null} onStarted={reload} />}
           {data.whenFree
-            ? <button type="button" disabled={busy} onClick={() => setWhenFree(false)}>{L("בטל המתנה", "Stop waiting")}</button>
-            : <button type="button" className="primary" disabled={busy} onClick={() => setWhenFree(true)}>{L("התקן כשהמחשב פנוי", "Install when the computer is free")}</button>}
+            ? <Button type="button" disabled={busy} onClick={() => setWhenFree(false)}>{L("בטל המתנה", "Stop waiting")}</Button>
+            : <Button variant="primary" type="button" disabled={busy} onClick={() => setWhenFree(true)}>{L("התקן כשהמחשב פנוי", "Install when the computer is free")}</Button>}
           <PartsUpdateBox compact />
           {data.guard?.checking === "running" && <p className="small muted" role="status">{L("בודק שהגרסה החדשה עובדת…", "Checking that the new version works…")}</p>}
           {back ? <RollbackDetails r={back} bad={data.guard?.bad ?? []} /> : <p className="small muted">{L("אין ביטול ב-14 הימים האחרונים.", "No rollback in the last 14 days.")}</p>}

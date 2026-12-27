@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { startPolling } from "./poll";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -44,15 +45,15 @@ export function CopilotSection() {
         <>
           <p>{L("מחובר בתור", "Connected as")} {c.email}</p>
           <label className="biz-toggle"><input type="checkbox" checked={c.web} onChange={(e) => void run(() => api("/api/copilot", { method: "PUT", body: { web: e.target.checked } }))} /> {L("לאפשר ל-Copilot לחפש גם באינטרנט", "Let Copilot search the web too")}</label>
-          <div className="row"><button type="button" onClick={() => void run(() => api("/api/copilot/disconnect", { method: "POST" }))}>{L("התנתק", "Disconnect")}</button></div>
+          <div className="row"><Button type="button" onClick={() => void run(() => api("/api/copilot/disconnect", { method: "POST" }))}>{L("התנתק", "Disconnect")}</Button></div>
         </>
       ) : c.configured ? (
         <div className="row">
-          <button type="button" className="primary" onClick={() => void run(async () => {
+          <Button variant="primary" type="button" onClick={() => void run(async () => {
             const { url } = await api<{ url: string }>("/api/copilot/connect", { method: "POST" });
             window.open(url, "_blank", "noopener");
             setWaiting(true);
-          })}>{L("התחבר עם חשבון עבודה", "Connect with a work account")}</button>
+          })}>{L("התחבר עם חשבון עבודה", "Connect with a work account")}</Button>
           {waiting && <span className="muted">{L("השלם את ההתחברות בדפדפן…", "Finish signing in in the browser…")}</span>}
         </div>
       ) : (
