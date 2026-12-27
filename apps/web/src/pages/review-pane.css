@@ -4,7 +4,7 @@
 .review-files { gap: var(--sp-1); min-width: 0; }
 .review-file { min-width: 0; }
 .review-file-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1) var(--sp-2); width: 100%; min-height: 44px; text-align: start; }
-.review-file-head.ui-btn { justify-content: flex-start; }
+.review-file-head.ui-btn { justify-content: flex-start; height: auto; }
 .review-path { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; font-family: ui-monospace, monospace; font-size: 12px; }
 .review-diff { direction: ltr; text-align: left; margin: var(--sp-1) 0 0; padding: var(--sp-2) 0; max-width: 100%; max-height: 360px; overflow: auto; background: #0e0e10; border-radius: var(--radius-sm); font: 12px/1.6 ui-monospace, monospace; color: #d6d6dc; }
 .review-diff div { padding: 0 var(--sp-3); white-space: pre; }

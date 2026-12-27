@@ -16,7 +16,7 @@
 .ideas-filters { justify-content: flex-start; margin-bottom: var(--sp-2); }
 .ideas-sessions { list-style: none; padding: 0; margin: 0 0 var(--sp-3); display: flex; flex-direction: column; gap: 6px; }
 .ideas-session-row { width: 100%; display: flex; gap: 10px; align-items: baseline; text-align: start; padding: 10px var(--sp-3); border-radius: 10px; border: 1px solid var(--border); background: transparent; }
-button.ideas-session-row.ui-btn { justify-content: flex-start; align-items: baseline; }
+button.ideas-session-row.ui-btn { justify-content: flex-start; align-items: baseline; height: auto; min-height: 40px; }
 .ideas-session-head { flex-wrap: wrap; gap: var(--sp-2); align-items: center; margin-bottom: 10px; }
 .idea-top { display: flex; flex-wrap: wrap; gap: 6px var(--sp-2); align-items: center; }
 .idea-prompt { font-size: var(--fs-3); line-height: 1.6; color: var(--muted); }

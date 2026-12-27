@@ -30,7 +30,7 @@ export function RemoteWakeNote(p: { state: WakeNoteState; onWake: () => void; on
       </Button>
       {(state === "error" || p.detail) && <small dir="auto">{line}</small>}
       {p.onCloud && (state === "loading" || state === "error") && (
-        <Button variant="quiet" className="remote-wake-cloud" onClick={p.onCloud}><span>☁ {L("המשך במודל בענן בינתיים", "Continue on a cloud model meanwhile")}{p.cloudName ? <small dir="auto"> ({p.cloudName})</small> : null}</span></Button>
+        <Button variant="quiet" className="remote-wake-cloud" onClick={p.onCloud}><span>☁ {L("המשך במודל בענן בינתיים", "Continue on a cloud model meanwhile")}{p.cloudName ? <> <small dir="auto">({p.cloudName})</small></> : null}</span></Button>
       )}
     </div>
   );

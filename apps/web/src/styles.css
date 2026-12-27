@@ -4799,7 +4799,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .remote-card-wake button { min-height: 44px; }
 .remote-card-wake small { min-width: 0; overflow-wrap: anywhere; }
 .remote-wake-note .remote-wake-cloud { flex: 1 1 100%; text-align: start; }
-.remote-wake-note .remote-wake-cloud.ui-btn { justify-content: flex-start; }
+.remote-wake-note .remote-wake-cloud.ui-btn { justify-content: flex-start; height: auto; min-height: 40px; }
 
 /* In-chat usage log card (UsageLogCard): fits a chat bubble, buttons 44 px. */
 .usage-log-card { max-width: 560px; width: 100%; box-sizing: border-box; }
@@ -4921,6 +4921,8 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
   .research-queue-meta > * { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; min-width: 0; flex: 0 1 auto; }
   .research-queue-actions { flex-wrap: wrap; margin-inline-start: 0; gap: 6px; }
   .research-queue-actions button { min-height: 44px; min-width: 44px; justify-content: center; }
+  .research-queue-item > .grow { flex: none; }
+  .research-queue-meta { flex-shrink: 0; }
   .research-deep-steps button, .research-design-row button, .research-design-row .button { min-height: 44px; }
 }
 /* "Move to deep / regular research": a 44 px target whose text wraps inside the card instead of escaping it. */
