@@ -2124,7 +2124,7 @@ in its own place (a file and its fixtures) and no shared file.
 #### Game engines
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |
 |---|---|---|---|---|---|---|---|---|
-| K137 | Unity command line: build, run and test (part built) | M | 6 | Claude | games/unity_cli.rs | unity-cli.ts, unity-running.ts, unity-compile.ts | fake Unity: same argv and report | K30 |
+| K137 | Unity command line: build, run and test (part built; the queue's sync commands are in `games/unity_sync.rs`: merge, temp ids, `kesher_batch` through a file and the older-package fallback, tested against a fake Unity; library only, the queue file and clashes stay in the app, which keeps its own path) | M | 6 | Claude | games/unity_cli.rs, unity_sync.rs | unity-cli.ts, unity-running.ts, unity-compile.ts | fake Unity: same argv and report | K30 |
 | K138 | Unity edit tools (write project files) (built) | M | 6 | Claude | games/unity_edit.rs | unity-edit-tools.ts, unity-asset-write.ts, unity-probuilder-tool.ts | golden files before and after | K30 |
 | K139 | Unity read tools (part built) | M | 5 | GhostCLI/Codex | games/unity_read.rs | unity-tools.ts, unity-fast.ts, unity-fast-tools.ts, unity-vfx-read.ts | same answers on a made-up project | K30, K-G6 |
 | K140 | Unity project, meta and build scene checks (built) | M | 4 | GhostCLI/Codex | games/unity_checks.rs | unity-project-check.ts, unity-meta-check.ts, unity-build-scenes-check.ts | golden on a made-up project | K30 |

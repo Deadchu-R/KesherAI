@@ -41,6 +41,7 @@ pub mod uasset;
 pub mod unity_read;
 pub mod unity_scene;
 pub mod unity_live;
+pub mod unity_sync;
 pub mod unity_prefabs;
 pub mod web_builds;
 pub mod web_serve;

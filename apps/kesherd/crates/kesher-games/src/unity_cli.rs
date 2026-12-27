@@ -1,6 +1,6 @@
 //! Unity through its own command line (K137): the arguments sent and what is made of the answers, as unity-cli.ts,
-//! unity-running.ts and unity-compile.ts do. Not here yet: the saved copies of visual graphs, the queue of changes
-//! made with Unity closed and their sync (they need game-sync.ts and the shared graph operations). Library only, no
+//! unity-running.ts and unity-compile.ts do. Not here yet: the saved copies of visual graphs and the queue file
+//! (the sync's commands are in [`super::unity_sync`]). Library only, no
 //! endpoint.
 
 pub use kesher_base::unity_processes::{parse_processes, Processes};
