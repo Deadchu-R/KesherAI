@@ -1,12 +1,23 @@
 //! ComfyUI's jobs and its manager (packages/core/src/comfy-jobs.ts and comfy-manager.ts): what runs, waits and
 //! finished, with Cancel and Retry over ComfyUI's local HTTP API through a [`Transport`] (its owner keeps the
 //! 2.5 second limit), and the commands that install and start it. Running those commands and downloading are not here.
+//!
+//! K76 (6L), the smoke run of packages/core/src/comfy-smoke.ts and its route (`/api/comfy-ui/flows/:id/smoke`):
+//! ported here are [`smallest_settings`] and [`queue_body`] (the flow's request), [`run_smoke`] (`/prompt`, then
+//! `/history/<id>`, `/interrupt` on a timeout) with [`queue_answer`], [`poll_step`], [`smoke_outputs`] and
+//! [`smoke_failure`] (progress and result list), over `net::loopback`. Staying in TypeScript: `testPicture` and the
+//! `/upload/image` form (a PNG needs zlib and the form is multipart; no new dependency), `smokeKind` and
+//! `needsFreeCard` (the route unloads the chat model), the route's checks (local request, flow ready, one run at a
+//! time, a chat answering), starting ComfyUI, and the editor count that keeps it from being stopped as idle (the
+//! app passes it as `on_poll`). The text of a transport error is the transport's own, not Node's.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
+use std::time::{Duration, Instant};
 
 use super::js::{encode_component, entries, head, normal, one_line, truthy};
 use crate::json::Value;
+use crate::net::loopback::{Limits, Loopback};
 use crate::providers::api::{HttpRequest, Transport};
 
 /// How many finished jobs one reading asks ComfyUI for.
@@ -314,4 +325,211 @@ pub fn install_steps(dir: &Path, platform: Platform, nvidia: bool, amd: bool) ->
         pip(torch),
         pip(vec!["-r".to_string(), text(dir.join("ComfyUI").join("requirements.txt"))]),
     ]
+}
+
+/// The flow with the smallest settings that still run the whole graph (`smallestSettings`): two sampler steps, music
+/// 5 s, video 5 frames at 256 x 256, a short 3D latent and a coarse mesh, one in a batch. The input is not changed.
+pub fn smallest_settings(flow: &Value) -> Value {
+    let Value::Obj(nodes) = normal(flow) else { return normal(flow) };
+    let small = |class: &str, name: &str, v: Value| -> Value {
+        let caps: &[(&str, f64)] = match class {
+            "KSampler" => &[("steps", 2.0)],
+            "EmptyAceStep1.5LatentAudio" | "EmptyAceStepLatentAudio" | "EmptyLatentAudio" => &[("seconds", 5.0)],
+            "TextEncodeAceStepAudio1.5" => &[("duration", 5.0)],
+            "Wan22ImageToVideoLatent" => &[("length", 5.0), ("width", 256.0), ("height", 256.0)],
+            "EmptyLatentHunyuan3Dv2" => &[("resolution", 1024.0)],
+            "VAEDecodeHunyuan3D" => &[("octree_resolution", 64.0)],
+            _ => &[],
+        };
+        let cap = caps.iter().find(|(c, _)| *c == name).map(|(_, c)| *c).or((name == "batch_size").then_some(1.0));
+        match (&v, cap) {
+            (Value::Num(_), Some(cap)) => v.as_f64().map_or(v.clone(), |n| Value::number(n.min(cap))),
+            _ => v,
+        }
+    };
+    let nodes = nodes
+        .into_iter()
+        .map(|(id, node)| {
+            let class = node.get("class_type").and_then(Value::as_str).unwrap_or("").to_string();
+            let node = match node {
+                Value::Obj(members) => Value::Obj(
+                    members
+                        .into_iter()
+                        .map(|(k, v)| match (k.as_str(), v) {
+                            ("inputs", Value::Obj(inputs)) => {
+                                let inputs = inputs
+                                    .into_iter()
+                                    .map(|(name, v)| {
+                                        let v = small(&class, &name, v);
+                                        (name, v)
+                                    })
+                                    .collect();
+                                (k, Value::Obj(inputs))
+                            }
+                            (_, v) => (k, v),
+                        })
+                        .collect(),
+                ),
+                other => other,
+            };
+            (id, node)
+        })
+        .collect();
+    Value::Obj(nodes)
+}
+
+/// The body of the `/prompt` call of a smoke run.
+pub fn queue_body(flow: &Value) -> Value {
+    object(vec![("prompt", normal(flow)), ("client_id", Value::text("kesher-smoke"))])
+}
+
+/// What ComfyUI answered to `/prompt`: the prompt id, or why it refused (at most 500 UTF-16 units).
+pub fn queue_answer(status: u16, body: &str) -> Result<String, String> {
+    let body = Value::parse(body).filter(|b| matches!(b, Value::Obj(_))).unwrap_or(Value::Obj(Vec::new()));
+    let id = body.get("prompt_id").and_then(Value::as_str).filter(|i| !i.is_empty());
+    if let (true, Some(id)) = ((200..300).contains(&status), id) {
+        return Ok(id.to_string());
+    }
+    let refused = format!("ComfyUI refused the flow ({status}).");
+    let first = body.get("node_errors").and_then(|n| entries(n).into_iter().next()).map(|(_, e)| e);
+    let why = if let Some((node, first)) = first.and_then(|e| items(e.get("errors")).first().map(|f| (e, f))) {
+        let class = node.get("class_type").and_then(Value::as_str).filter(|c| !c.is_empty()).unwrap_or("node");
+        let message = first.get("message").and_then(Value::as_str).unwrap_or("undefined");
+        let details = first.get("details").and_then(Value::as_str).filter(|d| !d.is_empty());
+        format!("{class}: {message}{}", details.map(|d| format!(" ({d})")).unwrap_or_default())
+    } else {
+        match body.get("error") {
+            Some(Value::Str(s)) => s.clone(),
+            Some(e) => member(Some(e), "message").and_then(Value::as_str).map_or(refused, str::to_string),
+            None => refused,
+        }
+    };
+    Err(head(&why, 500).to_string())
+}
+
+/// The files a history entry saved: `(kind, file)`, a sub folder written before the name.
+pub fn smoke_outputs(entry: &Value) -> Vec<(String, String)> {
+    let mut found = Vec::new();
+    for (_, out) in entry.get("outputs").map(entries).unwrap_or_default() {
+        for (key, list) in entries(out) {
+            let Value::Arr(list) = list else { continue };
+            for f in list {
+                let Some(name) = f.get("filename").and_then(Value::as_str) else { continue };
+                let kind = match key {
+                    "audio" => "audio",
+                    "images" if out.get("animated").is_some_and(truthy) => "video",
+                    "images" => "image",
+                    other => other,
+                };
+                let file = match f.get("subfolder").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                    Some(sub) => format!("{sub}/{name}"),
+                    None => name.to_string(),
+                };
+                found.push((kind.to_string(), file));
+            }
+        }
+    }
+    found
+}
+
+/// What went wrong in a failed history entry, in ComfyUI's words.
+pub fn smoke_failure(entry: &Value) -> String {
+    let bad = items(member(entry.get("status"), "messages")).iter().find_map(|m| match m {
+        Value::Arr(m) if m.first().and_then(Value::as_str) == Some("execution_error") => Some(m.get(1)),
+        _ => None,
+    });
+    let Some(bad) = bad else { return "ComfyUI reported an error.".to_string() };
+    let node = member(bad, "node_type").and_then(Value::as_str).filter(|n| !n.is_empty()).map(|n| format!("{n}: ")).unwrap_or_default();
+    let message = match member(bad, "exception_message") {
+        Some(Value::Str(s)) => s.trim().to_string(),
+        Some(v @ (Value::Num(_) | Value::Bool(_))) => v.write(),
+        _ => String::new(),
+    };
+    format!("{node}{}", head(&message, 400))
+}
+
+/// What one reading of `/history/<id>` says.
+#[derive(Debug, PartialEq)]
+pub enum SmokeStep {
+    /// No entry yet, or not finished: ask again.
+    Waiting,
+    /// ComfyUI reported an error, or the flow saved nothing.
+    Failed(String),
+    /// Finished, with the files it saved.
+    Done(Vec<(String, String)>),
+}
+
+/// Reads one history entry the way `runSmoke` does.
+pub fn poll_step(entry: Option<&Value>) -> SmokeStep {
+    let Some(entry) = entry else { return SmokeStep::Waiting };
+    let status = entry.get("status");
+    let text = member(status, "status_str").and_then(Value::as_str);
+    if text == Some("error") {
+        return SmokeStep::Failed(smoke_failure(entry));
+    }
+    if member(status, "completed").is_some_and(truthy) || text == Some("success") {
+        let outputs = smoke_outputs(entry);
+        return if outputs.is_empty() { SmokeStep::Failed("The flow ran but saved nothing.".to_string()) } else { SmokeStep::Done(outputs) };
+    }
+    SmokeStep::Waiting
+}
+
+/// The answer of a smoke run.
+#[derive(Debug, PartialEq)]
+pub struct SmokeResult {
+    /// Whether the flow ran and saved something.
+    pub ok: bool,
+    /// How long it took, in seconds with one decimal.
+    pub seconds: f64,
+    /// The files `(kind, file)`.
+    pub outputs: Vec<(String, String)>,
+    /// Why not.
+    pub error: Option<String>,
+}
+
+impl SmokeResult {
+    /// The JSON the route answers: `{ ok, seconds, outputs, error? }`.
+    pub fn to_value(&self) -> Value {
+        let outputs = self.outputs.iter().map(|(k, f)| object(vec![("kind", Value::text(k)), ("file", Value::text(f))])).collect();
+        let mut row = vec![("ok", Value::Bool(self.ok)), ("seconds", Value::number(self.seconds)), ("outputs", Value::Arr(outputs))];
+        if let Some(e) = &self.error {
+            row.push(("error", Value::text(e)));
+        }
+        object(row)
+    }
+}
+
+/// Queues a flow in ComfyUI (`/prompt`), waits for it (`/history/<id>`) and returns what it saved; on a timeout it
+/// asks `/interrupt`. Never fails: a failure comes back as `ok: false`. `on_poll` is called at every poll.
+pub fn run_smoke(base: &str, flow: &Value, timeout: Duration, poll: Duration, on_poll: &mut dyn FnMut()) -> SmokeResult {
+    let started = Instant::now();
+    let done = |ok: bool, outputs: Vec<(String, String)>, error: Option<String>| SmokeResult { ok, seconds: (started.elapsed().as_millis() as f64 / 100.0).round() / 10.0, outputs, error };
+    let fail = |why: String| done(false, Vec::new(), Some(why));
+    let call = |method: &str, path: &str, body: &[u8], secs: u64| {
+        let headers: &[(&str, &str)] = if body.is_empty() { &[] } else { &[("content-type", "application/json")] };
+        Loopback::parse(base).and_then(|l| l.request(method, path, headers, body, Limits { timeout: Duration::from_secs(secs), max: 64 * 1024 * 1024 }))
+    };
+    let id = match call("POST", "/prompt", queue_body(flow).write().as_bytes(), 30) {
+        Err(e) => return fail(format!("ComfyUI did not answer: {e}")),
+        Ok(r) => match queue_answer(r.status, &String::from_utf8_lossy(&r.body)) {
+            Ok(id) => id,
+            Err(why) => return fail(why),
+        },
+    };
+    while started.elapsed() < timeout {
+        on_poll();
+        std::thread::sleep(poll);
+        let entry = call("GET", &format!("/history/{id}"), &[], 10)
+            .ok()
+            .filter(|r| (200..300).contains(&r.status))
+            .and_then(|r| Value::parse(&String::from_utf8_lossy(&r.body)))
+            .and_then(|h| h.get(&id).cloned());
+        match poll_step(entry.as_ref()) {
+            SmokeStep::Waiting => {}
+            SmokeStep::Failed(why) => return fail(why),
+            SmokeStep::Done(outputs) => return done(true, outputs, None),
+        }
+    }
+    let _ = call("POST", "/interrupt", &[], 5);
+    fail(format!("Timed out after {} minutes.", (timeout.as_secs_f64() / 60.0).round()))
 }
