@@ -523,6 +523,7 @@ but a 200. Identity test: `packages/core/src/kesherd-port-reads.test.ts` (with `
   services), and K104 (needs K10).
 - Scene lists (K69, K70): `GET /api/godot/scenes` and `/api/unity/scenes` (`port/scenes.rs`), only for a folder that is a project of that engine; links, caps and unusual paths are declined.
 - Unreal log and source (K70): `GET /api/unreal/log` and `/api/unreal/source/files`, `/file` (`port/unreal_files.rs`). The app first checks the project against the ones found on this computer; kesherd also wants a `.uproject` and reads nothing that leads out of the folder. The level list of a project without the KesherAI plugin (`GET /api/unreal/levels`, from its files) comes the same way; a level itself, and the list of a project with the plugin, ask the editor and stay.
+- K70, the rest (6G, checked 27.12, nothing more moved): live Godot (`/api/godot`, tree, log, screenshot, connect, play), an Unreal level and its meshes and both scene writes go through the editor link, or the choice between the open editor and the file is the app's (D5); saving a source file needs the app's game checkpoint and its C++ check first. Boundary test: `packages/core/src/kesherd-port-k70.test.ts`.
 - Study goal and recording settings (K57): `GET /api/study/goal` and `/recordings` (`port/study_plan.rs`), with the same rule as the other study files. Week, next, progress and search depend on the clock and every course, and stay.
 
 ## Work moved into kesherd: a closed run's step count (26.12, K90, stage 5 part 5F)
