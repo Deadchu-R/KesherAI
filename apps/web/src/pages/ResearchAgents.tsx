@@ -23,6 +23,7 @@ import { startPolling } from "../poll";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
 import { Switch } from "../ui/Switch";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -95,7 +96,7 @@ export function ResearchAgents() {
         {v.addressKnown && (
           <div className="row wrap small muted research-agents-address">
             <span className="grow">{L("הקישורים של הסוכנים נוצרים מכתובת המחבר השמורה במחשב.", "The agents' links are made from the connector address kept on this PC.")}</span>
-            <button type="button" className="chip-text" onClick={() => put({ address: null })}>{L("שכח את הכתובת", "Forget the address")}</button>
+            <Button className="chip-text" onClick={() => put({ address: null })}>{L("שכח את הכתובת", "Forget the address")}</Button>
           </div>
         )}
         {!v.addressKnown && (
@@ -124,11 +125,11 @@ export function ResearchAgents() {
                 {!!s.lastPullAt && <span className="small muted">{L("משך לאחרונה:", "Last pulled:")} {time(s.lastPullAt)}</span>}
                 <span className="small muted">{s.lastSubmitAt ? `${L("נשלח לאחרונה:", "Last submitted:")} ${time(s.lastSubmitAt)}${s.lastTitle ? ` · ${s.lastTitle}` : ""}` : L("עוד לא שלח מחקר", "No research sent yet")}</span>
                 <Button disabled={!p?.prompt} onClick={() => p?.prompt && copy(p.prompt)} title={p?.prompt ? L("פעולה מתוזמנת בלי כלים: פותחת את הקישור של הסוכן וכותבת את הדוח בצ'אט", "Scheduled action without tools: opens the agent's link and writes the report in the chat") : L("הדביקו קודם את כתובת המחבר", "Paste the connector address first")}>📋 {L("העתק פעולה מתוזמנת", "Copy scheduled action")}</Button>
-                <button type="button" className="chip-text small" onClick={() => p && copy(p.manual)} title={p?.manual}>{L("צ'אט ידני (עם האפליקציה KesherAI)", "Manual chat (with the KesherAI app)")}</button>
+                <Button size="small" className="chip-text" onClick={() => p && copy(p.manual)} title={p?.manual}>{L("צ'אט ידני (עם האפליקציה KesherAI)", "Manual chat (with the KesherAI app)")}</Button>
                 <div className="row wrap research-agent-batch">
                   <span className="small muted">{L("כמה מחקרים בצ'אט אחד:", "Several researches in one chat:")}</span>
-                  <button type="button" className="chip-text small" disabled={!p?.batch} onClick={() => p?.batch && copy(p.batch)} title={p?.batch ?? L("הדביקו קודם את כתובת המחבר", "Paste the connector address first")}>📋 {L("מתוזמנת · 3 מחקרים", "Scheduled · 3 researches")}</button>
-                  <button type="button" className="chip-text small" disabled={!p?.manualBatch} onClick={() => p?.manualBatch && copy(p.manualBatch)} title={p?.manualBatch}>📋 {L("ידני · 3 מחקרים, שליחה אחת", "Manual · 3 researches, one send")}</button>
+                  <Button size="small" className="chip-text" disabled={!p?.batch} onClick={() => p?.batch && copy(p.batch)} title={p?.batch ?? L("הדביקו קודם את כתובת המחבר", "Paste the connector address first")}>📋 {L("מתוזמנת · 3 מחקרים", "Scheduled · 3 researches")}</Button>
+                  <Button size="small" className="chip-text" disabled={!p?.manualBatch} onClick={() => p?.manualBatch && copy(p.manualBatch)} title={p?.manualBatch}>📋 {L("ידני · 3 מחקרים, שליחה אחת", "Manual · 3 researches, one send")}</Button>
                 </div>
               </Card>
             );
@@ -150,11 +151,11 @@ export function ResearchAgents() {
               {q.state === "working" && <span className="small muted">{L("עד", "until")} {time(q.until)}</span>}
             </span>
             <span className="row research-queue-actions">
-              <button type="button" className="chip-text" disabled={i === 0} onClick={() => act(q.id, "top")} aria-label={L("לראש התור", "To the top")} title={L("לראש התור", "To the top")}>⤒</button>
-              <button type="button" className="chip-text" disabled={i === 0} onClick={() => act(q.id, "up")} aria-label={L("למעלה", "Up")} title={L("למעלה", "Up")}>▲</button>
-              <button type="button" className="chip-text" disabled={i === v.queue.length - 1} onClick={() => act(q.id, "down")} aria-label={L("למטה", "Down")} title={L("למטה", "Down")}>▼</button>
-              {q.state === "paused" ? <button type="button" className="chip-text" onClick={() => act(q.id, "resume")}><span aria-hidden="true">▶</span> <span>{L("המשך", "Resume")}</span></button> : <button type="button" className="chip-text" onClick={() => act(q.id, "pause")}><span aria-hidden="true">⏸</span> <span>{L("השהה", "Pause")}</span></button>}
-              <button type="button" className="chip-text" onClick={() => act(q.id, "remove")} aria-label={L("הוצא מהתור", "Remove from the queue")} title={L("הוצא מהתור", "Remove from the queue")}>✕</button>
+              <IconButton className="chip-text" disabled={i === 0} onClick={() => act(q.id, "top")} aria-label={L("לראש התור", "To the top")} title={L("לראש התור", "To the top")}>⤒</IconButton>
+              <IconButton className="chip-text" disabled={i === 0} onClick={() => act(q.id, "up")} aria-label={L("למעלה", "Up")} title={L("למעלה", "Up")}>▲</IconButton>
+              <IconButton className="chip-text" disabled={i === v.queue.length - 1} onClick={() => act(q.id, "down")} aria-label={L("למטה", "Down")} title={L("למטה", "Down")}>▼</IconButton>
+              {q.state === "paused" ? <Button className="chip-text" onClick={() => act(q.id, "resume")}><span><span aria-hidden="true">▶</span> <span>{L("המשך", "Resume")}</span></span></Button> : <Button className="chip-text" onClick={() => act(q.id, "pause")}><span><span aria-hidden="true">⏸</span> <span>{L("השהה", "Pause")}</span></span></Button>}
+              <IconButton className="chip-text" onClick={() => act(q.id, "remove")} aria-label={L("הוצא מהתור", "Remove from the queue")} title={L("הוצא מהתור", "Remove from the queue")}>✕</IconButton>
             </span>
           </Card>
         ))}
@@ -165,7 +166,7 @@ export function ResearchAgents() {
           {v.removed.map((r) => (
             <div key={r.id} className="row wrap small">
               <span className="grow" dir="auto">{r.title}</span>
-              <button type="button" className="chip-text" onClick={() => act(r.id, "restore")}>↺ {L("החזר", "Put back")}</button>
+              <Button className="chip-text" onClick={() => act(r.id, "restore")}>↺ {L("החזר", "Put back")}</Button>
             </div>
           ))}
         </details>

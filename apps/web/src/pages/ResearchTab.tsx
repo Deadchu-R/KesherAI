@@ -186,7 +186,7 @@ function PromptSections({ list, nextId, picked, setPicked, onLoad }: { list: Pro
         {next && <span className="tinbox-chip">▶ {L("הבא בתור", "Next")}</span>}
       </div>
       {p.ref && <span className="small muted">{INBOX_REF.test(p.ref) ? L("ממתין בתיבת המשימות · אפשר לשלוח עכשיו ל-Gemini", "Waiting in the task inbox · you can send it to Gemini now") : <>{L("קשור ל:", "For:")} {p.ref}</>}{p.status === "done" ? ` · ${L("שוחרר", "unblocked")}` : ""}</span>}
-      {open ? <pre className="research-text" dir="ltr">{p.prompt}</pre> : <button type="button" className="chip-text" onClick={() => setOpen(true)}>{L("הצג את הבקשה", "Show the prompt")}</button>}
+      {open ? <pre className="research-text" dir="ltr">{p.prompt}</pre> : <Button className="chip-text" onClick={() => setOpen(true)}>{L("הצג את הבקשה", "Show the prompt")}</Button>}
       <ResearchMoveButton p={p} {...(onLoad ? { onLoad } : {})} />
       {p.deep && p.deepSubmit ? <DeepSteps p={p} submit={p.deepSubmit} /> : <div className="row wrap">
                 <Button onClick={() => copy(p.prompt)}>📋 {L("העתק", "Copy")}</Button>
@@ -253,7 +253,7 @@ function ResearchSettings({ chats }: { chats: ChatItem[] }) {
             <input type="checkbox" checked={standing.has(c.id)} onChange={(e) => put({ megaChatIds: e.target.checked ? [...s.megaChatIds, c.id] : s.megaChatIds.filter((x) => x !== c.id) })} />
             <span dir="auto">{c.title}</span>
           </label>
-          {standing.has(c.id) && <button type="button" className="chip-text" onClick={() => fromHere(c.id)}>⤓ {L("קרא מכאן", "Read from here")}</button>}
+          {standing.has(c.id) && <Button className="chip-text" onClick={() => fromHere(c.id)}>⤓ {L("קרא מכאן", "Read from here")}</Button>}
         </div>
       ))}
       <label className="row small">

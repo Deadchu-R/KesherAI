@@ -26,11 +26,11 @@ function FileRow({ f, open, toggle }: { f: ReviewFile; open: boolean; toggle: ()
   const he = getLocale() === "he";
   return (
     <div className="review-file">
-      <button type="button" className="review-file-head" aria-expanded={open} onClick={toggle} disabled={f.binary || !f.patch}>
+      <Button className="review-file-head" aria-expanded={open} onClick={toggle} disabled={f.binary || !f.patch}>
         <bdi className="review-path" dir="ltr">{f.oldPath ? `${f.oldPath} → ${f.path}` : f.path}</bdi>
         <span className="small muted" dir="auto">{fileStatusWord(f, he)}</span>
         {!f.binary && <span className="small" dir="ltr"><span className="tinbox-plus">+{f.added}</span> <span className="tinbox-minus">−{f.removed}</span></span>}
-      </button>
+      </Button>
       {open && f.patch && (
         <pre className="review-diff" dir="ltr" tabIndex={0} aria-label={f.path}>
           {f.patch.split("\n").map((l, i) => <div key={i} className={diffLineClass(l)}>{l || " "}</div>)}

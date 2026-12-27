@@ -16,6 +16,7 @@
 @keyframes runs-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .runs-dot.run { animation: none; } }
 .runs-row { display: flex; flex-direction: column; align-items: stretch; gap: 3px; width: 100%; height: auto; min-height: 44px; font-weight: 400; padding: 10px var(--sp-3); text-align: start; background: var(--panel); border: 1px solid var(--border); border-radius: var(--r-2); color: inherit; cursor: pointer; }
+button.runs-row.ui-btn { justify-content: flex-start; align-items: stretch; }
 .runs-row:hover { border-color: var(--accent); }
 .runs-row.on { border-color: var(--accent); background: var(--accent-soft); }
 .runs-row-top { display: flex; gap: var(--sp-2); align-items: baseline; min-width: 0; }

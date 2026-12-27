@@ -54,18 +54,18 @@ export function ResearchMoveButton({ p, onLoad }: { p: MovePrompt; onLoad?: () =
   const open = more || state !== "idle";
   return (
     <div className={`research-move-wrap${open ? " open" : ""}`}>
-      <button type="button" className="chip-text research-move-more" aria-expanded={open} aria-controls={`research-move-${p.id}`} onClick={() => setMore((x) => !x)}>
+      <Button className="chip-text research-move-more" aria-expanded={open} aria-controls={`research-move-${p.id}`} onClick={() => setMore((x) => !x)}>
         {L("עוד", "More")} {open ? "▴" : "▾"}
-      </button>
+      </Button>
       <div className="row wrap research-move-row" id={`research-move-${p.id}`}>
-        <button type="button" className="research-move-deep" disabled={!!blocked || state === "moving"} aria-busy={state === "moving"} onClick={() => void move()}>
-          {state === "moving" ? <><span className="spinner" aria-hidden /> {L("מעביר…", "Moving…")}</> : <>{p.deep ? "📄" : "🔭"} {moveDeepLabel(p, he)}</>}
-        </button>
+        <Button className="research-move-deep" disabled={!!blocked || state === "moving"} aria-busy={state === "moving"} onClick={() => void move()}>
+          {state === "moving" ? <span><span className="spinner" aria-hidden /> {L("מעביר…", "Moving…")}</span> : <>{p.deep ? "📄" : "🔭"} {moveDeepLabel(p, he)}</>}
+        </Button>
         {blocked && <span className="small muted research-move-why" dir="auto">{blocked}</span>}
         {state === "error" && (
           <span className="small error research-move-why" role="alert" dir="auto">
             ⚠ {L("לא הצלחתי להעביר.", "Could not move it.")}{" "}
-            <button type="button" className="chip-text" onClick={() => void move()}>{L("נסה שוב", "Retry")}</button>
+            <Button className="chip-text" onClick={() => void move()}>{L("נסה שוב", "Retry")}</Button>
           </span>
         )}
       </div>

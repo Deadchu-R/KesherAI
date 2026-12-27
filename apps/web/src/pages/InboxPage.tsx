@@ -73,9 +73,9 @@ export function InboxPage({ tab: first, item }: { tab?: InboxTab; item?: string 
       </div>
       <nav className="tabs" role="tablist" aria-label={L("תיבת דואר", "Inbox")}>
         {([["waiting", L("מחכה לך", "Waiting for you"), box.approvals.length], ["notes", L("הודעות", "Notifications"), 0], ["screen", L("מה הסוכן עושה", "What the agent is doing"), 0]] as const).map(([id, label, n]) => (
-          <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
+          <Button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => setTab(id)}>
             {label}{n > 0 && <span className="tab-count">{n}</span>}
-          </button>
+          </Button>
         ))}
       </nav>
       {tab === "waiting" && (
@@ -109,9 +109,9 @@ export function InboxPage({ tab: first, item }: { tab?: InboxTab; item?: string 
         <div className="row">
           <span className="grow" />
           {newestNote > seen && (
-            <button type="button" className="link-btn" onClick={markAllRead}>
+            <Button variant="link" onClick={markAllRead}>
               {L("סמן הכל כנקרא", "Mark all read")}
-            </button>
+            </Button>
           )}
         </div>
         {box.notes.length === 0 && <p className="muted">{L("עוד לא נשלחו התראות. הן מגיעות כשעבודה ארוכה נגמרת, כשהורדה מסתיימת או כשסוכן מחכה לך.", "No notifications yet. They come when long work ends, a download finishes, or an agent waits for you.")}</p>}

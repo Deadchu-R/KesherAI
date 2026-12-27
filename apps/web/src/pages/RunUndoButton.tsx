@@ -7,6 +7,7 @@
 import { useSyncExternalStore, type ReactNode } from "react";
 import { RunUndo } from "@kesher/shared";
 import { getLocale, he$ } from "../i18n";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -53,15 +54,15 @@ export function RunUndoButton({ id, label, send, disabled, primary = true }: { i
   const left = undo.left(id, Date.now());
   if (left === undefined) {
     return (
-      <button type="button" className={`${primary ? "primary " : ""}tinbox-runbtn`} disabled={disabled} onClick={() => { if (undo.left(id, Date.now()) === undefined) sends.set(id, send); undo.arm(id, Date.now()); pump(); }}>
+      <Button variant={primary ? "primary" : "normal"} className="tinbox-runbtn" disabled={disabled} onClick={() => { if (undo.left(id, Date.now()) === undefined) sends.set(id, send); undo.arm(id, Date.now()); pump(); }}>
         {label}
-      </button>
+      </Button>
     );
   }
   return (
     <span className="row tinbox-runcount" role="status" aria-live="polite">
       <span className="chip tinbox-runbtn">{L(`מתחיל בעוד ${left}…`, `Starting in ${left}…`)}</span>
-      <button type="button" className="tinbox-runbtn" onClick={() => { undo.cancel(id); sends.delete(id); pump(); }}>{L("בטל", "Undo")}</button>
+      <Button className="tinbox-runbtn" onClick={() => { undo.cancel(id); sends.delete(id); pump(); }}>{L("בטל", "Undo")}</Button>
     </span>
   );
 }
