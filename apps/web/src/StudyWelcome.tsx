@@ -5,6 +5,7 @@ import { getAddress, getLocale, he$ } from "./i18n";
 import { AboutYou } from "./AboutYou";
 import { toast } from "./library";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -208,7 +209,7 @@ export function StudyWelcome({ prefs, onPrefs, onSkip, onDone }: { prefs: StudyP
     </div>
   );
   return (
-    <section className="card study-setup" aria-label={L("הגדרה ראשונה של הלימודים", "First setup of Study")}>
+    <Card as="section" variant="card" className="study-setup" aria-label={L("הגדרה ראשונה של הלימודים", "First setup of Study")}>
       <div className="study-setup-progress">
         <span className="muted small" aria-live="polite">{L(`שלב ${step + 1} מתוך ${total}`, `Step ${step + 1} of ${total}`)}</span>
         <ol aria-hidden="true">{SETUP_STEPS.map((s, i) => <li key={s} className={i <= step ? "on" : ""} />)}</ol>
@@ -272,7 +273,7 @@ export function StudyWelcome({ prefs, onPrefs, onSkip, onDone }: { prefs: StudyP
           <div className="row wrap study-setup-nav"><Button type="button" className="link" onClick={() => go(2)}>{L("‹ חזרה", "‹ Back")}</Button></div>
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -311,7 +312,7 @@ export function StudySetupChecklist({ prefs, onPrefs, courses }: { prefs: StudyP
     return null;
   }
   return (
-    <section className="card study-setup-list" aria-label={L("מתחילים", "Getting started")}>
+    <Card as="section" variant="card" className="study-setup-list" aria-label={L("מתחילים", "Getting started")}>
       <div className="row">
         <h2 className="grow">🧭 {L(`מתחילים: ${done} מתוך ${items.length}`, `Getting started: ${done} of ${items.length}`)}</h2>
         <Button type="button" className="link small" onClick={() => set({ checklistHidden: true })}>{L("להסתיר", "Hide")}</Button>
@@ -332,6 +333,6 @@ export function StudySetupChecklist({ prefs, onPrefs, courses }: { prefs: StudyP
         </div>
       )}
       {items.some((i) => (i.id === "model" || i.id === "stt") && !i.done) && <p className="muted small">{L("הורדה מתחילה רק כשלוחצים, וממשיכה ברקע.", "A download starts only when you tap, and goes on in the background.")}</p>}
-    </section>
+    </Card>
   );
 }

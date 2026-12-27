@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -32,7 +33,7 @@ export function StudyLeeches({ courseId, onChange }: { courseId: string; onChang
     }
   };
   return (
-    <section className="card study-leeches">
+    <Card as="section" variant="card" className="study-leeches">
       <button type="button" className="study-grades-head" aria-expanded={open} onClick={() => setOpen(!open)}>
         <b>🧱 {L(`${list.length} כרטיסיות קשות`, `${list.length} hard cards`)}</b>
         <span className="grow" />
@@ -56,6 +57,6 @@ export function StudyLeeches({ courseId, onChange }: { courseId: string; onChang
           ))}
         </>
       )}
-    </section>
+    </Card>
   );
 }

@@ -5,6 +5,8 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -86,7 +88,7 @@ export function StudyPapers({ courseId, courseName }: { courseId: string; course
 
   return (
     <div className="study-papers">
-      <section className="card study-papers-find">
+      <Card as="section" variant="card" className="study-papers-find">
         <h2>🔎 {L("חיפוש מאמרים", "Find papers")}</h2>
         <form className="row study-papers-search" onSubmit={(e) => { e.preventDefault(); void search(); }}>
           <input type="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("נושא או שאלה באנגלית, או DOI", "A topic or question, or a DOI")} aria-label={L("חיפוש מאמרים", "Find papers")} />
@@ -122,19 +124,19 @@ export function StudyPapers({ courseId, courseName }: { courseId: string; course
             })}
           </ol>
         )}
-      </section>
+      </Card>
 
-      <section className="card study-papers-lib">
+      <Card as="section" variant="card" className="study-papers-lib">
         <h2>📚 {L(`המקורות של הקורס (${lib.length})`, `The course's sources (${lib.length})`)}</h2>
         <div className="row study-paper-actions">
           <label className="button small">
             📥 {L("ייבוא מ-Zotero / Mendeley (BibTeX או RIS)", "Import from Zotero / Mendeley (BibTeX or RIS)")}
             <input type="file" accept=".bib,.ris,.txt,text/plain" hidden onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = ""; }} />
           </label>
-          <select value={style} onChange={(e) => { const v = e.target.value === "chicago" ? "chicago" : "apa"; setStyle(v); try { localStorage.setItem("kesher-cite-style", v); } catch { /* a convenience */ } }} aria-label={L("סגנון ציטוט", "Citation style")}>
+          <Select className="ksel-field" value={style} onChange={(e) => { const v = e.target.value === "chicago" ? "chicago" : "apa"; setStyle(v); try { localStorage.setItem("kesher-cite-style", v); } catch { /* a convenience */ } }} aria-label={L("סגנון ציטוט", "Citation style")}>
             <option value="apa">APA 7</option>
             <option value="chicago">Chicago</option>
-          </select>
+          </Select>
         </div>
         {!lib.length ? <p className="muted small">{L("מאמרים ששומרים מהחיפוש מגיעים לכאן, עם הפניה מוכנה ב-APA 7 או Chicago.", "Papers you save from the search come here, with an APA 7 or Chicago reference ready.")}</p> : (
           <>
@@ -159,7 +161,7 @@ export function StudyPapers({ courseId, courseName }: { courseId: string; course
             </ul>
           </>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

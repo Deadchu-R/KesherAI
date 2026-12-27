@@ -7,6 +7,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import "./study-video-lecture.page.css";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const clock = (s: number) => {
@@ -116,7 +117,7 @@ export function StudyVideoLecture({ base, lecture, startAt, onLecture }: { base:
         ) : null}
         {q && asking !== null && (
           <div className="vl-question">
-            <div className="card stack">
+            <Card variant="card" className="stack">
               <span className="vl-q-chip">⏸ {L(`שאלה על פרק ${asking + 1}`, `A question on chapter ${asking + 1}`)}</span>
               <b dir="auto">{q.q}</b>
               {q.options.map((o, i) => (
@@ -130,7 +131,7 @@ export function StudyVideoLecture({ base, lecture, startAt, onLecture }: { base:
                 {picked !== null && picked !== q.answer && <Button type="button" onClick={() => { done(asking); seek(chapters[asking]!.start); }}>⏪ {L(`חזור לתחילת הפרק (${clock(chapters[asking]!.start)})`, `Back to the chapter's start (${clock(chapters[asking]!.start)})`)}</Button>}
                 {picked === null && <Button type="button" className="ghost" onClick={() => { done(asking); seek(chapters[asking]!.end + 0.5); }}>{L("דלג", "Skip")}</Button>}
               </div>
-            </div>
+            </Card>
           </div>
         )}
       </div>

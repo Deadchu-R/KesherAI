@@ -8,6 +8,8 @@ import { QuestionCheck } from "./StudyQuestionCheck";
 import { OpenGradeView } from "./pages/study/OpenGradeView";
 import { Segmented } from "./ui/Segmented";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const EXTRA_KEY = "kesher-mock-extra";
@@ -131,7 +133,7 @@ export function StudyMock({ courseId, lectures, pastExams, clinical, history, on
     const weak = (r?.byLecture ?? []).filter((b) => b.got / b.of < 0.8).slice(0, 4);
     const wrong = (r ? r.choice - r.right : 0) + (r ? r.openMax - r.open : 0);
     return (
-      <section className="card study-mock">
+      <Card as="section" variant="card" className="study-mock">
         <div className="study-mock-grade" dir="auto"><b>{r?.grade ?? "–"}</b><span className="muted small">{L("ציון משוער", "Estimated grade")}{r ? ` · ${r.right}/${r.choice}` : ""}{r?.openMax ? ` · ${L("פתוחות", "open")} ${r.open}/${r.openMax}` : ""}</span></div>
         {!!weak.length && <>
           <b className="small">{L("לחזור על:", "Go back to:")}</b>
@@ -174,7 +176,7 @@ export function StudyMock({ courseId, lectures, pastExams, clinical, history, on
             }))}
           </ol>
         )}
-      </section>
+      </Card>
     );
   }
 
@@ -188,7 +190,7 @@ export function StudyMock({ courseId, lectures, pastExams, clinical, history, on
       void submit();
     };
     return (
-      <section className="card study-mock">
+      <Card as="section" variant="card" className="study-mock">
         <div className="row study-mock-head">
           <span className="muted small">{L(`שאלה ${i + 1} מתוך ${total}`, `Question ${i + 1} of ${total}`)}{isOpen ? ` · ${L("פתוחה", "open")}` : ""}</span>
           <span className="grow" />
@@ -213,7 +215,7 @@ export function StudyMock({ courseId, lectures, pastExams, clinical, history, on
           {i + 1 < total ? <Button type="button" variant="primary" onClick={() => setI(i + 1)}>{L("הבאה", "Next")} ›</Button> : <Button type="button" variant="primary" disabled={sending} onClick={handIn}>{sending ? L("בודק…", "Checking…") : L("הגשה", "Hand in")}</Button>}
         </div>
         {i + 1 < total && <Button type="button" className="link small" disabled={sending} onClick={handIn}>{L("להגיש עכשיו", "Hand in now")}</Button>}
-      </section>
+      </Card>
     );
   }
 
@@ -226,7 +228,7 @@ export function StudyMock({ courseId, lectures, pastExams, clinical, history, on
   );
   const counts = (ns: number[]) => ns.map((n) => [n, String(n)] as const);
   return (
-    <section className="card study-mock">
+    <Card as="section" variant="card" className="study-mock">
       <h2>📝 {L("מבחן דמה", "Mock exam")}</h2>
       <p className="muted small">{L("כמו ביום המבחן: שעון, בלי רמזים ובלי תשובות עד ההגשה, ציון בסוף.", "Like the day of the exam: a clock, no hints or answers until you hand in, a grade at the end.")}</p>
       {choiceRow(L("שאלות אמריקאיות", "Multiple-choice questions"), L("אמריקאיות", "Multiple choice"), choice, setChoice, counts([10, 20, 30, 40]))}
@@ -238,7 +240,7 @@ export function StudyMock({ courseId, lectures, pastExams, clinical, history, on
       ])}
       <div className="row study-mock-time">
         <label className="small">{L("זמן (דקות)", "Time (minutes)")} <input type="number" min={5} max={300} value={time} onChange={(e) => setMinutes(Math.max(5, Math.min(300, Number(e.target.value) || 5)))} /></label>
-        <label className="small"><input type="checkbox" checked={extra} onChange={(e) => setExtra(e.target.checked)} /> {L("הארכת זמן (25%)", "Extra time (25%)")}{extra ? ` → ${mockTime({ minutes: time, extra: true })} ${L("דק׳", "min")}` : ""}</label>
+        <Switch checked={extra} onChange={(on) => setExtra(on)} label={<>{L("הארכת זמן (25%)", "Extra time (25%)")}{extra ? ` → ${mockTime({ minutes: time, extra: true })} ${L("דק׳", "min")}` : ""}</>} />
       </div>
       <div className="study-actions">
         <Button type="button" variant="primary" disabled={!!making || !lectures.length} onClick={() => void start()}>{making || L("התחלת המבחן", "Start the exam")}</Button>
@@ -246,6 +248,6 @@ export function StudyMock({ courseId, lectures, pastExams, clinical, history, on
       </div>
       {making && <p className="muted small">{L("כתיבת מבחן ארוך לוקחת כמה דקות. השעון יתחיל רק כשהשאלות מוכנות.", "A long exam takes a few minutes to write. The clock starts only when the questions are ready.")}</p>}
       {history.length > 0 && <p className="muted small" dir="auto">{L("התוצאות הקודמות", "Earlier results")}: {history.map((h) => h.grade).join(" · ")}</p>}
-    </section>
+    </Card>
   );
 }

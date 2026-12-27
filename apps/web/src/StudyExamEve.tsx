@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getLocale, he$ } from "./i18n";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const CHECK: Array<[string, string]> = [
@@ -39,7 +40,7 @@ export function StudyExamEve({ courseId, examDate, lectures }: { courseId: strin
   // Breathing 4 in, 4 hold, 6 out (14 s a round).
   const phase = breath ? ((breath - 1) % 14 < 4 ? L("שאיפה…", "Breathe in…") : (breath - 1) % 14 < 8 ? L("להחזיק…", "Hold…") : L("נשיפה ארוכה…", "Long breath out…")) : "";
   return (
-    <section className="card study-eve">
+    <Card as="section" variant="card" className="study-eve">
       <h2>🎯 {days === 0 ? L("המבחן היום. בהצלחה!", "The exam is today. Good luck!") : days === 1 ? L("המבחן מחר", "The exam is tomorrow") : L("המבחן בעוד יומיים", "The exam is in two days")}</h2>
       {days > 0 && (
         <div className="study-eve-do">
@@ -58,6 +59,6 @@ export function StudyExamEve({ courseId, examDate, lectures }: { courseId: strin
         {breath > 0 && <span className={`study-eve-ball ${(breath - 1) % 14 < 4 ? "in" : (breath - 1) % 14 < 8 ? "hold" : "out"}`} aria-hidden="true" />}
         {breath > 0 && <span className="small" aria-live="polite">{phase}</span>}
       </div>
-    </section>
+    </Card>
   );
 }

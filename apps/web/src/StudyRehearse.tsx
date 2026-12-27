@@ -5,6 +5,8 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Mic } from "./Mic";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -33,11 +35,11 @@ export function StudyRehearse({ courseId }: { courseId: string }) {
   const mm = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   const paceNote = (wpm: number) => (wpm > 170 ? L("מהר מדי: כדאי להאט ולעצור אחרי רעיון", "Too fast: slow down and pause after each idea") : wpm < 100 ? L("לאט: אפשר קצת יותר קצב", "Slow: a little more pace") : L("קצב נוח", "A comfortable pace"));
   return (
-    <section className="card study-rehearse">
+    <Card as="section" variant="card" className="study-rehearse">
       <h2>🎤 {L("חזרה על הצגה", "Rehearse a talk")}</h2>
       <p className="muted small">{L("לוחצים על המיקרופון, אומרים את ההצגה או התשובה בעל פה כמו מול הכיתה, ולוחצים שוב בסוף. מקבלים קצב, מילות מילוי, אורך, והערות לפי החומר שלך. ההקלטה לא נשמרת.", "Press the microphone, give your talk as in front of the class, press again at the end. You get pace, filler words, length and notes against your material. The recording is not kept.")}</p>
       <div className="row study-rehearse-go">
-        <label className="small">{L("הזמן שהוקצב", "Your time")} <select value={target} onChange={(e) => setTarget(Number(e.target.value))}>{[2, 3, 5, 7, 10, 15, 20].map((n) => <option key={n} value={n}>{L(`${n} דק׳`, `${n} min`)}</option>)}</select></label>
+        <label className="small">{L("הזמן שהוקצב", "Your time")} <Select className="ksel-field" value={target} onChange={(e) => setTarget(Number(e.target.value))}>{[2, 3, 5, 7, 10, 15, 20].map((n) => <option key={n} value={n}>{L(`${n} דק׳`, `${n} min`)}</option>)}</Select></label>
         <Mic onText={(text, seconds) => { setTake({ text, seconds: seconds || 1 }); setFeedback(""); }} />
       </div>
       {take && stats && (
@@ -52,6 +54,6 @@ export function StudyRehearse({ courseId }: { courseId: string }) {
             : <Button type="button" variant="primary" disabled={busy} onClick={() => void ask()}>{busy ? L("מקשיב שוב…", "Listening again…") : L("💬 הערות על התוכן והמבנה", "💬 Notes on content and structure")}</Button>}
         </>
       )}
-    </section>
+    </Card>
   );
 }

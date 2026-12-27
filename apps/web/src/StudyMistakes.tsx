@@ -7,6 +7,7 @@ import { toast } from "./library";
 import { RichText } from "./RichText";
 import "./study-mistakes.page.css";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Item = { key: string; card?: StudyCard; q?: StudyQuestion & { t: number }; right: number };
@@ -38,16 +39,16 @@ export function StudyMistakes({ courseId, courseName, onClose, quick }: { course
   const left = items.filter((x) => x.right < NEED);
   const done = items.length - left.length;
   if (!items.length) return (
-    <section className="card mistakes-done">
+    <Card as="section" variant="card" className="mistakes-done">
       <b>{quick ? L("עוד אין כרטיסיות או בחנים בקורס. סכמי הרצאה וצרי כרטיסיות קודם.", "No cards or quizzes in the course yet. Summarize a lecture and make cards first.") : `🎉 ${L("אין טעויות מהזמן האחרון!", "No recent mistakes!")}`}</b>
       <Button type="button" onClick={onClose}>{L("חזרה", "Back")}</Button>
-    </section>
+    </Card>
   );
   if (!left.length) return (
-    <section className="card mistakes-done">
+    <Card as="section" variant="card" className="mistakes-done">
       <b>{quick ? `🎉 ${L("השיעור הקצר הושלם! 5 דקות טובות.", "The quick lesson is done! 5 good minutes.")}` : `🏆 ${L(`כל ${items.length} הטעויות נכונות עכשיו פעמיים`, `All ${items.length} mistakes are now right twice`)}`}</b>
       <Button type="button" variant="primary" onClick={onClose}>{L("סיום", "Done")}</Button>
-    </section>
+    </Card>
   );
   const cur = left[i % left.length]!;
   const answer = async (ok: boolean) => {
@@ -71,7 +72,7 @@ export function StudyMistakes({ courseId, courseName, onClose, quick }: { course
         <Button type="button" className="link" onClick={onClose}>{L("לעצור", "Stop")}</Button>
       </div>
       <div className="mistakes-bar"><span style={{ width: `${(done / items.length) * 100}%` }} /></div>
-      <div className="card mistakes-item">
+      <Card variant="card" className="mistakes-item">
         <span className="muted small">{cur.card ? (quick ? L("כרטיסייה", "A card") : L("כרטיסייה ששכחת", "A card you forgot")) : L(`שאלה מבוחן מ-${new Date(cur.q!.t).toLocaleDateString("he-IL", { day: "numeric", month: "numeric" })}`, `A quiz question from ${new Date(cur.q!.t).toLocaleDateString("en-GB", { day: "numeric", month: "numeric" })}`)}{cur.right ? ` · ✓ ${L("פעם אחת נכון", "right once")}` : ""}</span>
         {cur.card ? (
           <>
@@ -102,7 +103,7 @@ export function StudyMistakes({ courseId, courseName, onClose, quick }: { course
             )}
           </>
         )}
-      </div>
+      </Card>
       {!quick && <p className="muted small">{L("כל טעות מ-30 הימים האחרונים חוזרת עד שעונים עליה נכון פעמיים.", "Every mistake from the last 30 days comes back until you get it right twice.")}</p>}
     </section>
   );

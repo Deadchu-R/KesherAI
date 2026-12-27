@@ -6,6 +6,8 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -66,23 +68,23 @@ export function StudyLive({ courseId, lectureIds, onClose }: { courseId: string;
 
   if (!room)
     return (
-      <section className="card study-live">
+      <Card as="section" variant="card" className="study-live">
         <h2>🎮 {L("בוחן חי עם חברים", "Live quiz with friends")}</h2>
         <p className="muted small">{L("החברים פותחים קישור בטלפון (בלי אפליקציה ובלי חשבון), כותבים שם, ועונים על כל שאלה נגד השעון. תשובה נכונה ומהירה שווה יותר נקודות.", "Friends open a link on their phones (no app, no account), type a name, and answer each question against the clock. A fast right answer scores more.")}</p>
         <div className="row study-live-opts">
-          <label>{L("שאלות", "Questions")} <select value={count} onChange={(e) => setCount(Number(e.target.value))}>{[5, 10, 15, 20].map((n) => <option key={n}>{n}</option>)}</select></label>
-          <label>{L("שניות לשאלה", "Seconds each")} <select value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>{[10, 20, 30, 60].map((n) => <option key={n}>{n}</option>)}</select></label>
+          <label>{L("שאלות", "Questions")} <Select className="ksel-field" value={count} onChange={(e) => setCount(Number(e.target.value))}>{[5, 10, 15, 20].map((n) => <option key={n}>{n}</option>)}</Select></label>
+          <label>{L("שניות לשאלה", "Seconds each")} <Select className="ksel-field" value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>{[10, 20, 30, 60].map((n) => <option key={n}>{n}</option>)}</Select></label>
         </div>
         <div className="study-actions">
           <Button type="button" variant="primary" disabled={busy} onClick={() => void start()}>{busy ? L("כותב שאלות…", "Writing questions…") : L("לפתוח חדר", "Open a room")}</Button>
           <Button type="button" className="ghost" onClick={onClose}>{L("ביטול", "Cancel")}</Button>
         </div>
-      </section>
+      </Card>
     );
 
   const stage = v?.stage ?? "lobby";
   return (
-    <section className="card study-live">
+    <Card as="section" variant="card" className="study-live">
       <div className="row study-live-head">
         <h2>🎮 {v?.title ?? ""}</h2>
         <Button type="button" className="ghost small" onClick={() => void end()}>{L("לסיים את החדר", "Close the room")}</Button>
@@ -118,6 +120,6 @@ export function StudyLive({ courseId, lectureIds, onClose }: { courseId: string;
         {stage === "reveal" && <Button type="button" variant="primary" onClick={() => void next()}>{v && v.qi + 1 >= v.count ? L("לתוצאה הסופית", "Final result") : L("לשאלה הבאה", "Next question")}</Button>}
         {stage === "end" && <Button type="button" variant="primary" onClick={() => void end()}>{L("סיום", "Done")}</Button>}
       </div>
-    </section>
+    </Card>
   );
 }

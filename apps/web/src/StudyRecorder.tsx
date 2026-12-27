@@ -9,6 +9,9 @@ import { useLongRecorder } from "./long-recorder";
 import { RecNote } from "./RecNote";
 import type { RecGap } from "./rec-store";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Select } from "./ui/Select";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const PIECE_SEC = 30;
@@ -313,7 +316,7 @@ export function StudyRecorder({ onDone, onCancel, courseId }: { onDone: (text: s
 
   if (state === "idle" && long.status === "interrupted" && long.pending)
     return (
-      <section className="card study-recorder">
+      <Card as="section" variant="card" className="study-recorder">
         <h2>{L("הקלטה שנעצרה", "A recording that stopped")}</h2>
         <p className="study-rec-clock" dir="ltr">{clockOf(long.pending.seconds)}</p>
         <RecNote status="interrupted" native={nativeMode} />
@@ -324,33 +327,33 @@ export function StudyRecorder({ onDone, onCancel, courseId }: { onDone: (text: s
           <Button type="button" onClick={() => void finishKept()}>{L("לסיים ולשמור הרצאה", "Finish and save the lecture")}</Button>
           <Button type="button" className="ghost" onClick={() => confirm(L("למחוק את ההקלטה?", "Delete the recording?")) && void long.done()}>{L("למחוק", "Delete")}</Button>
         </div>
-      </section>
+      </Card>
     );
   if (state === "idle")
     return (
-      <section className="card study-recorder">
+      <Card as="section" variant="card" className="study-recorder">
         <h2>{L("הקלטת הרצאה", "Record a lecture")}</h2>
         <p className="muted small">{L("כל חצי דקה הופכת לטקסט במחשב, בזמן ההקלטה. בסוף נשמרת הרצאה עם התמלול והדקות.", "Every half minute becomes text on the computer while you record. At the end a lecture is saved with the transcript and minutes.")}</p>
-        {canKeep && <label className="study-check"><input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} /> {L("לשמור את ההקלטה (לנגן מכל הערה או דקה)", "Keep the recording (play from any note or minute)")}</label>}
-        {canSystem && <label className="study-check"><input type="checkbox" checked={withSystem} onChange={(e) => setWithSystem(e.target.checked)} /> {L("שיעור בזום או ב-Teams: להקליט גם את הקול של המחשב", "A Zoom or Teams lesson: also record the computer's sound")}</label>}
+        {canKeep && <Switch checked={keep} onChange={(on) => setKeep(on)} label={L("לשמור את ההקלטה (לנגן מכל הערה או דקה)", "Keep the recording (play from any note or minute)")} />}
+        {canSystem && <Switch checked={withSystem} onChange={(on) => setWithSystem(on)} label={L("שיעור בזום או ב-Teams: להקליט גם את הקול של המחשב", "A Zoom or Teams lesson: also record the computer's sound")} />}
         <label className="study-check">{L("תרגום חי: ", "Live translation: ")}
-          <select value={translateTo} onChange={(e) => setTranslateTo(e.target.value as "" | "he" | "en")}>
+          <Select className="ksel-field" value={translateTo} onChange={(e) => setTranslateTo(e.target.value as "" | "he" | "en")}>
             <option value="">{L("בלי", "Off")}</option>
             <option value="en">{L("לאנגלית", "To English")}</option>
             <option value="he">{L("לעברית", "To Hebrew")}</option>
-          </select>
+          </Select>
         </label>
-        {!nativeMode && <label className="study-check"><input type="checkbox" checked={awake} onChange={(e) => setAwake(e.target.checked)} /> {L("להשאיר את המסך דלוק (בטלפון, מסך כבוי יכול לעצור את ההקלטה)", "Keep the screen on (on a phone, a locked screen can stop the recording)")}</label>}
+        {!nativeMode && <Switch checked={awake} onChange={(on) => setAwake(on)} label={L("להשאיר את המסך דלוק (בטלפון, מסך כבוי יכול לעצור את ההקלטה)", "Keep the screen on (on a phone, a locked screen can stop the recording)")} />}
         <p className="muted small">{L("לפני שמקליטים שיעור, כדאי לוודא שהמרצה מסכים/ה.", "Before recording a class, make sure the lecturer agrees.")}</p>
         {error && <p className="error small">{error}</p>}
         <div className="study-actions">
           <button type="button" className="primary study-rec-big" onClick={() => void start(false)}>{L("התחל הקלטה", "Start recording")}</button>
           <Button type="button" className="ghost" onClick={onCancel}>{L("ביטול", "Cancel")}</Button>
         </div>
-      </section>
+      </Card>
     );
   return (
-    <section className="card study-recorder">
+    <Card as="section" variant="card" className="study-recorder">
       <p className={`study-rec-state ${state === "recording" ? "on" : ""}`}>{state === "recording" ? L("● מקליט", "● Recording") : state === "paused" ? L("מושהה", "Paused") : L("מסיים את התמלול…", "Finishing the transcript…")}</p>
       <p className="study-rec-clock" dir="ltr">{clockOf(secs)}</p>
       <RecNote status={long.status === "silenced" ? "silenced" : state === "recording" ? "recording" : "idle"} native={nativeMode} />
@@ -375,6 +378,6 @@ export function StudyRecorder({ onDone, onCancel, courseId }: { onDone: (text: s
           <button type="button" className="danger study-rec-big" onClick={() => void rec.current?.stop()}>{L("סיים הקלטה", "Finish recording")}</button>
         </div>
       )}
-    </section>
+    </Card>
   );
 }

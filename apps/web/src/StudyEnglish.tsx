@@ -4,6 +4,8 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -41,7 +43,7 @@ export function StudyEnglish({ courses }: { courses: Array<{ id: string; name: s
     toast(L(`נוספו ${n} כרטיסיות`, `${n} cards added`));
   };
   return (
-    <section className="card study-english">
+    <Card as="section" variant="card" className="study-english">
       <button type="button" className="study-grades-head" aria-expanded={open} onClick={() => setOpen(!open)}>
         <b>📘 {L("אנגלית אקדמית", "Academic English")}</b>
         <span className="grow" />
@@ -74,7 +76,7 @@ export function StudyEnglish({ courses }: { courses: Array<{ id: string; name: s
                   <dl>{p.words.map((w, i) => <div key={i}><dt dir="ltr">{w.en}</dt><dd dir="rtl">{w.he}</dd></div>)}</dl>
                   {courses.length > 0 && (
                     <div className="row">
-                      <select value={course} onChange={(e) => setCourse(e.target.value)} aria-label={L("לאיזה קורס", "Which course")}>{courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+                      <Select className="ksel-field" value={course} onChange={(e) => setCourse(e.target.value)} aria-label={L("לאיזה קורס", "Which course")}>{courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
                       <Button type="button" className="small" onClick={() => void toCards()}>📇 {L("המילים לכרטיסיות", "Words into cards")}</Button>
                     </div>
                   )}
@@ -84,6 +86,6 @@ export function StudyEnglish({ courses }: { courses: Array<{ id: string; name: s
           )}
         </>
       )}
-    </section>
+    </Card>
   );
 }

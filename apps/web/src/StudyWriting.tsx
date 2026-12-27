@@ -5,6 +5,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import "./study-writing.page.css";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const STAGES: Array<[WritingStage, string, string]> = [
@@ -91,20 +92,20 @@ export function StudyWriting({ courseId }: { courseId: string }) {
         <div className="writing-feedback">
           {fb.summary && <p dir="auto">{fb.summary}</p>}
           {fb.dimensions.length > 0 && (
-            <div className="card writing-dims">
+            <Card variant="card" className="writing-dims">
               {fb.dimensions.map((d) => (
                 <div key={d.name} className="writing-dim">
                   <b>{d.name}</b>
                   <span><span style={{ color: TONE[d.level] }} aria-label={`${d.level}/4`}>{"●".repeat(d.level)}{"○".repeat(4 - d.level)}</span> <small dir="auto">{d.note}</small></span>
                 </div>
               ))}
-            </div>
+            </Card>
           )}
           {fb.comments.map((c, i) => (
-            <button type="button" key={i} className={`card writing-comment${on === i ? " on" : ""}`} onClick={() => setOn(i)}>
+            <Card as="button" variant="card" type="button" key={i} className={`writing-comment${on === i ? " on" : ""}`} onClick={() => setOn(i)}>
               <b dir="auto">“{c.quote}”</b>
               <span dir="auto">{c.note}</span>
-            </button>
+            </Card>
           ))}
           {fb.next.length > 0 && <ul className="writing-next" dir="auto">{fb.next.map((n, i) => <li key={i}>{n}</li>)}</ul>}
         </div>

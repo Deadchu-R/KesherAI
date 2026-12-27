@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const SPOTS_EN = ["The front door", "The hallway", "The sofa", "The TV", "The dining table", "The fridge", "The kitchen sink", "The bed", "The wardrobe", "The shower"];
@@ -43,7 +44,7 @@ export function StudyPalace({ courseId, terms }: { courseId: string; terms: Stud
   if (building || !palace) {
     const n = Math.min(spots.filter((s) => s.trim()).length, picked.length);
     return (
-      <section className="card study-palace">
+      <Card as="section" variant="card" className="study-palace">
         <h2>🏛 {L("ארמון זיכרון", "Memory palace")}</h2>
         <p className="muted small">{L("שיטת המקומות: כל מונח נקשר לפינה במקום שאת מכירה בעיניים עצומות, בסצנה מוזרה ומצחיקה שקל לזכור. אחר כך הולכים במקום בדמיון והמונחים חוזרים.", "The method of loci: each term is tied to a spot in a place you know with your eyes closed, in a strange, funny scene. Then you walk it in your mind and the terms come back.")}</p>
         <label className="small">{L("המקום", "The place")} <input dir="auto" value={place} onChange={(e) => setPlace(e.target.value)} /></label>
@@ -70,7 +71,7 @@ export function StudyPalace({ courseId, terms }: { courseId: string; terms: Stud
           <Button type="button" variant="primary" disabled={busy || n < 2} onClick={() => void build()}>{busy ? L("בונה את הארמון…", "Building the palace…") : L(`לבנות ארמון עם ${n} מונחים`, `Build a palace with ${n} terms`)}</Button>
           {palace && <Button type="button" className="ghost" onClick={() => setBuilding(false)}>{L("ביטול", "Cancel")}</Button>}
         </div>
-      </section>
+      </Card>
     );
   }
 
@@ -78,16 +79,16 @@ export function StudyPalace({ courseId, terms }: { courseId: string; terms: Stud
     const it = palace.items[walk.i];
     if (!it)
       return (
-        <section className="card study-palace">
+        <Card as="section" variant="card" className="study-palace">
           <h2>🏛 {L(`זכרת ${walk.got} מתוך ${palace.items.length}`, `You recalled ${walk.got} of ${palace.items.length}`)}</h2>
           <div className="study-actions">
             <Button type="button" variant="primary" onClick={() => setWalk({ i: 0, shown: false, got: 0 })}>{L("עוד הליכה", "Walk again")}</Button>
             <Button type="button" className="ghost" onClick={() => setWalk(null)}>{L("לראות את הארמון", "See the palace")}</Button>
           </div>
-        </section>
+        </Card>
       );
     return (
-      <section className="card study-palace">
+      <Card as="section" variant="card" className="study-palace">
         <p className="muted small">{L(`${palace.place} · פינה ${walk.i + 1} מתוך ${palace.items.length}`, `${palace.place} · spot ${walk.i + 1} of ${palace.items.length}`)}</p>
         <h2 dir="auto">📍 {it.spot}</h2>
         <p className="muted">{L("איזה מונח מחכה כאן? נסי להיזכר בסצנה.", "Which term waits here? Try to recall the scene.")}</p>
@@ -102,12 +103,12 @@ export function StudyPalace({ courseId, terms }: { courseId: string; terms: Stud
             </div>
           </>
         ) : <div className="study-actions"><Button type="button" variant="primary" onClick={() => setWalk({ ...walk, shown: true })}>{L("לגלות", "Reveal")}</Button></div>}
-      </section>
+      </Card>
     );
   }
 
   return (
-    <section className="card study-palace">
+    <Card as="section" variant="card" className="study-palace">
       <div className="row study-live-head">
         <h2 dir="auto">🏛 {palace.place}</h2>
         <Button type="button" className="ghost small" onClick={() => setBuilding(true)}>{L("ארמון חדש", "New palace")}</Button>
@@ -122,6 +123,6 @@ export function StudyPalace({ courseId, terms }: { courseId: string; terms: Stud
         ))}
       </ol>
       <div className="study-actions"><Button type="button" variant="primary" onClick={() => setWalk({ i: 0, shown: false, got: 0 })}>{L("ללכת ולהיזכר", "Walk and recall")}</Button></div>
-    </section>
+    </Card>
   );
 }
