@@ -1068,6 +1068,204 @@
      "waitMs": 2500
     }
    ]
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ResearchMoveSharedButton",
+   "title": "משימות › מחקרים: כפתורי ההעברה ברכיב Button המשותף — מרכוז, גובה 44 פיקסלים במגע, וטבעת מיקוד",
+   "titleEn": "Tasks › Research: the move buttons use the shared Button piece — centred, 44 px on touch, focus ring",
+   "route": "#/task-inbox?research",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [
+       {
+        "id": 41,
+        "kind": "research",
+        "title": "KesherAI#41 Voice cloning for local TTS",
+        "topic": "Voice cloning for local TTS",
+        "at": 1765342400000,
+        "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.",
+        "status": "not-sent"
+       },
+       {
+        "id": 40,
+        "kind": "research",
+        "title": "KesherAI#40 GitHub OAuth device flow",
+        "topic": "GitHub OAuth device flow",
+        "at": 1765346000000,
+        "prompt": "KesherAI#40 GitHub OAuth device flow\n\nResearch topic: GitHub OAuth device flow\n\nContext: KesherAI is an open-source, local-first AI app.",
+        "status": "scheduled"
+       },
+       {
+        "id": 38,
+        "kind": "research",
+        "title": "KesherAI#38 Image cost per provider",
+        "topic": "Image cost per provider",
+        "at": 1765353200000,
+        "prompt": "KesherAI#38 Image cost per provider\n\nResearch topic: Image cost per provider\n\nContext: KesherAI is an open-source, local-first AI app.",
+        "status": "done",
+        "file": "gemini-2026-11-29-image-cost.md"
+       }
+      ],
+      "next": 44
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".research-move-deep"
+    },
+    {
+     "top": ".research-move-wrap"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "replaces": "ResearchMoveDefault"
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "id": "ResearchMoveSharedButtonPhone",
+   "title": "בטלפון (390 פיקסלים) כפתור ההעברה ברכיב Button המשותף: רוחב מלא, 44 פיקסלים, ו״עוד ▾״ ברכיב המשותף",
+   "titleEn": "On a phone (390 px) the move button is the shared Button piece: full width, 44 px, and the More trigger is the shared piece too",
+   "route": "#/task-inbox?research",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [
+       {
+        "id": 41,
+        "kind": "research",
+        "title": "KesherAI#41 Voice cloning for local TTS",
+        "topic": "Voice cloning for local TTS",
+        "at": 1765342400000,
+        "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.",
+        "status": "not-sent"
+       },
+       {
+        "id": 40,
+        "kind": "research",
+        "title": "KesherAI#40 GitHub OAuth device flow",
+        "topic": "GitHub OAuth device flow",
+        "at": 1765346000000,
+        "prompt": "KesherAI#40 GitHub OAuth device flow\n\nResearch topic: GitHub OAuth device flow\n\nContext: KesherAI is an open-source, local-first AI app.",
+        "status": "scheduled"
+       },
+       {
+        "id": 38,
+        "kind": "research",
+        "title": "KesherAI#38 Image cost per provider",
+        "topic": "Image cost per provider",
+        "at": 1765353200000,
+        "prompt": "KesherAI#38 Image cost per provider\n\nResearch topic: Image cost per provider\n\nContext: KesherAI is an open-source, local-first AI app.",
+        "status": "done",
+        "file": "gemini-2026-11-29-image-cost.md"
+       }
+      ],
+      "next": 44
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".research-move-deep"
+    },
+    {
+     "top": ".research-move-wrap"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "replaces": "ResearchMoveDefault"
+  },
+  {
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "id": "ResearchMoveSharedButtonEn",
+   "title": "ההעברה באנגלית ברכיב Button המשותף: Move to deep research ו־Already sent to Gemini, return it to waiting first",
+   "titleEn": "The move in English, in the shared Button piece: Move to deep research and Already sent to Gemini, return it to waiting first",
+   "route": "#/task-inbox?research",
+   "height": {
+    "desktop": 1000,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader/prompts",
+     "method": "GET",
+     "json": {
+      "prompts": [
+       {
+        "id": 41,
+        "kind": "research",
+        "title": "KesherAI#41 Voice cloning for local TTS",
+        "topic": "Voice cloning for local TTS",
+        "at": 1765342400000,
+        "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.",
+        "status": "not-sent"
+       },
+       {
+        "id": 40,
+        "kind": "research",
+        "title": "KesherAI#40 GitHub OAuth device flow",
+        "topic": "GitHub OAuth device flow",
+        "at": 1765346000000,
+        "prompt": "KesherAI#40 GitHub OAuth device flow\n\nResearch topic: GitHub OAuth device flow\n\nContext: KesherAI is an open-source, local-first AI app.",
+        "status": "scheduled"
+       },
+       {
+        "id": 38,
+        "kind": "research",
+        "title": "KesherAI#38 Image cost per provider",
+        "topic": "Image cost per provider",
+        "at": 1765353200000,
+        "prompt": "KesherAI#38 Image cost per provider\n\nResearch topic: Image cost per provider\n\nContext: KesherAI is an open-source, local-first AI app.",
+        "status": "done",
+        "file": "gemini-2026-11-29-image-cost.md"
+       }
+      ],
+      "next": 44
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".research-move-deep"
+    },
+    {
+     "top": ".research-move-wrap"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "replaces": "ResearchMoveDefault"
   }
  ]
 }
