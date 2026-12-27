@@ -2582,6 +2582,132 @@
           { "wait": ".updates-panel .updates-setting" },
           { "waitMs": 400 }
          ]
+        },
+        {
+         "id": "PluginUpdatesCardButtons",
+         "title": "עדכוני תוספים › כרטיס בצ׳אט: כפתורי Button/IconButton — עדכן הכול (ראשי) ובדוק שוב (שקט), 44px, RTL",
+         "titleEn": "Plugin updates › In-chat card: Button/IconButton buttons — Update all (primary) and Check again (quiet), 44px, RTL",
+         "route": "#/chat/c93",
+         "viewports": ["desktop", "phone"],
+         "locale": "he",
+         "height": { "desktop": 800, "phone": 900 },
+         "mocks": [
+          {
+           "url": "**/api/conversations/c93",
+           "json": {
+            "id": "c93",
+            "title": "Plugin updates",
+            "messageCount": 3,
+            "session": {
+             "id": "c93",
+             "status": "idle",
+             "modelId": "qwen3",
+             "mode": "ask",
+             "pendingApprovals": [],
+             "pendingQuestions": [],
+             "canUndo": false,
+             "grants": [],
+             "queued": []
+            },
+            "events": [
+             { "seq": 1, "at": { "$ago": "1m" }, "type": "user", "text": "מה מצב עדכוני התוספים?" },
+             { "seq": 2, "at": { "$ago": "1m" }, "type": "tool_call", "callId": "call-1", "name": "plugin_update_status", "args": {}, "status": "done", "result": { "on": true, "hours": 24, "last": { "at": { "$agoMs": "1m" } } } }
+            ]
+           }
+          },
+          {
+           "url": "**/api/claude-plugins/auto-update",
+           "method": "GET",
+           "json": {
+            "on": true,
+            "hours": 24,
+            "last": {
+             "at": { "$agoMs": "1m" },
+             "refreshed": ["market"],
+             "updated": [],
+             "failed": []
+            }
+           }
+          },
+          {
+           "url": "**/api/claude-plugins",
+           "method": "GET",
+           "json": {
+            "plugins": [
+             { "name": "acme", "description": "Code review helpers", "version": "1.2.0", "installed": true, "installedVersion": "1.0.0", "update": true, "source": { "kind": "path", "path": "./acme" } }
+            ]
+           }
+          }
+         ],
+         "steps": [
+          { "wait": ".updates-card" },
+          { "click": ".updates-card" },
+          { "wait": ".updates-panel .updates-setting" },
+          { "waitMs": 400 }
+         ]
+        },
+        {
+         "id": "PluginUpdatesCardButtonsEn",
+         "title": "Plugin updates › In-chat card: Button/IconButton buttons — Update all (primary) and Check again (quiet), 44px, LTR",
+         "titleEn": "Plugin updates › In-chat card: Button/IconButton buttons — Update all (primary) and Check again (quiet), 44px, LTR",
+         "route": "#/chat/c93",
+         "viewports": ["desktop", "phone"],
+         "locale": "en",
+         "height": { "desktop": 800, "phone": 900 },
+         "mocks": [
+          {
+           "url": "**/api/conversations/c93",
+           "json": {
+            "id": "c93",
+            "title": "Plugin updates",
+            "messageCount": 3,
+            "session": {
+             "id": "c93",
+             "status": "idle",
+             "modelId": "qwen3",
+             "mode": "ask",
+             "pendingApprovals": [],
+             "pendingQuestions": [],
+             "canUndo": false,
+             "grants": [],
+             "queued": []
+            },
+            "events": [
+             { "seq": 1, "at": { "$ago": "1m" }, "type": "user", "text": "What is the plugin update status?" },
+             { "seq": 2, "at": { "$ago": "1m" }, "type": "tool_call", "callId": "call-1", "name": "plugin_update_status", "args": {}, "status": "done", "result": { "on": true, "hours": 24, "last": { "at": { "$agoMs": "1m" } } } }
+            ]
+           }
+          },
+          {
+           "url": "**/api/claude-plugins/auto-update",
+           "method": "GET",
+           "json": {
+            "on": true,
+            "hours": 24,
+            "last": {
+             "at": { "$agoMs": "1m" },
+             "refreshed": ["market"],
+             "updated": [],
+             "failed": []
+            }
+           }
+          },
+          {
+           "url": "**/api/claude-plugins",
+           "method": "GET",
+           "json": {
+            "plugins": [
+             { "name": "acme", "description": "Code review helpers", "version": "1.2.0", "installed": true, "installedVersion": "1.0.0", "update": true, "source": { "kind": "path", "path": "./acme" } }
+            ]
+           }
+          }
+         ],
+         "steps": [
+          { "wait": ".updates-card" },
+          { "click": ".updates-card" },
+          { "wait": ".updates-panel .updates-setting" },
+          { "waitMs": 400 }
+         ]
         }
        ]
       }
