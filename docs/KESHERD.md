@@ -1136,6 +1136,18 @@ Read-only, asked only while `kesherd.enabled` is on; the app walks whatever is n
 Stage 7, looked at again (25.12): no other part moves without the live state, a program run or a delete. The Noctalia
 status (K81) is a few file checks against the app's own environment: asking over HTTP would cost more than it saves.
 
+**Stage 7H (K95, 27.12).** Moved: the last Claude usage reading (`GET /api/claude/usage`, `port/claude_usage.rs`):
+percents and reset times from `claude-code/quota.json`; read-only, identity test
+`packages/core/src/kesherd-claude-usage.test.ts`. No `port/telegram.rs`: the rest stays in TypeScript.
+- **Telegram** (`/api/telegram…`): the status, pairing and chats are the running bot's memory, and the token save
+  checks the token with Telegram and starts the bot.
+- **Hub** (`/api/hub…`): the link's live state, keys and pairing. `GET /api/hub/check` fetches the address the request
+  names; a second address rule and HTTP client in kesherd could reach what the app's does not.
+- **Free cloud**: the answers hold the pool's live state; key saves, tests and model lists use the keys.
+- **Gemini** (reader, batch, connector, `/api/research`): the reader's memory, the hub link, the inbox and the boards.
+  The batch limits are part of the batch's own saved state, cleaned by the app's shared table.
+- **Tor**, and **Claude usage** "check now": the running program and its job, a download, or a run of Claude.
+
 ## Work moved into kesherd: plain settings and the saved places (25.12)
 Asked only while `kesherd.enabled` is on, after the app's own checks; the app answers on anything but a 200. A new
 setting is one line in a table. Identity test: `packages/core/src/kesherd-port-plain.test.ts` (with `KESHERD_BIN`).
