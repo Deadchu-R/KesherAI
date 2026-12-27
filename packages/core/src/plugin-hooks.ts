@@ -266,6 +266,46 @@ export function gateAskForGame(ask: () => AskJson | undefined, blocked: () => bo
   return () => (blocked() ? undefined : ask());
 }
 
+/** A tool call that an agent hook wants to make. */
+export interface HookToolCall {
+  plugin: string;
+  tool: string;
+  input: Record<string, unknown>;
+}
+
+/** Asks for the approval of a call, the same way as for any tool call of the chat (true: approved). */
+export type HookToolApprover = (call: HookToolCall) => Promise<boolean>;
+/** Runs an approved call (the chat's own tool runner). */
+export type HookToolRunner = (call: HookToolCall) => Promise<string>;
+
+/**
+ * Makes the tool entry of an agent hook that may use tools. The hook being approved by the user never approves its
+ * calls: each call waits for `approve`, and a refusal, an error or the hook's time limit refuses it (nothing runs).
+ *
+ * @param approve - The chat's approval path.
+ * @param run - Runs an approved call.
+ * @param timeoutMs - The hook's time limit for approval and run together.
+ * @returns A function that gives the text for the hook's model; `ok` is false when the call did not run.
+ */
+export function guardHookTools(approve: HookToolApprover, run: HookToolRunner, timeoutMs: number): (call: HookToolCall) => Promise<{ ok: boolean; text: string }> {
+  const limit = Math.min(Math.max(timeoutMs, 1000), HOOK_MAX_MS);
+  return async (call) => {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<{ ok: boolean; text: string }>((res) => {
+      timer = setTimeout(() => res({ ok: false, text: "The hook's time limit ended before the call was approved and run." }), limit);
+    });
+    const go = (async () => {
+      if (!(await approve(call))) return { ok: false, text: "The call was not approved." };
+      return { ok: true, text: await run(call) };
+    })().catch((): { ok: boolean; text: string } => ({ ok: false, text: "The call was refused." }));
+    try {
+      return await Promise.race([go, late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}
+
 /** Runs the approved hook commands for the events of a session. */
 export class HookRunner {
   /**
@@ -292,6 +332,7 @@ export class HookRunner {
     if (!ask) return {};
     const signal = AbortSignal.timeout(Math.min(Math.max(h.timeoutMs, 1000), HOOK_MAX_MS));
     const user = promptHookText(h.command, stdin);
+    // guardHookTools belongs here: wrap any tool call askAgentHook gets the ability to make (today it only makes read-only looks).
     const answer = await (h.agent && cwd
       ? askAgentHook({ ask, system: PROMPT_HOOK_SYSTEM, user, root: cwd, signal })
       : ask(PROMPT_HOOK_SYSTEM, user, PROMPT_HOOK_SCHEMA as unknown as Record<string, unknown>, signal)
