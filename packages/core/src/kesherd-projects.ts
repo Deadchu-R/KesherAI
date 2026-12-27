@@ -4,6 +4,11 @@ import { findGameProjects, type GameProject } from "./game-projects.js";
 import { askKesherdFor } from "./kesherd-port.js";
 import type { KesherServices } from "./services.js";
 
+/** What kesherd needs to walk the projects as {@link findGameProjects} does: what is known, and the user's folders. */
+export function projectsHeader(extra: { unity?: string[]; unrealFile?: string; godot?: string[] }): Record<string, string> {
+  return { "x-kesher-projects": JSON.stringify({ ...extra, home: homedir(), appData: process.env.APPDATA }) };
+}
+
 /**
  * {@link findGameProjects}, walked by kesherd when it gives an answer. For lists a page shows; a check of what may be
  * read or written calls the app's own search.
@@ -13,7 +18,7 @@ import type { KesherServices } from "./services.js";
  * @returns The projects, newest first.
  */
 export async function findGameProjectsFor(s: Pick<KesherServices, "config" | "paths" | "kesherd">, extra: { unity?: string[]; unrealFile?: string; godot?: string[] }): Promise<GameProject[]> {
-  const text = await askKesherdFor("/api/games/found", s, { "x-kesher-projects": JSON.stringify({ ...extra, home: homedir(), appData: process.env.APPDATA }) });
+  const text = await askKesherdFor("/api/games/found", s, projectsHeader(extra));
   if (text !== undefined) {
     try {
       const { projects } = JSON.parse(text) as { projects?: GameProject[] };
