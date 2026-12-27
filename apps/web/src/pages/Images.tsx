@@ -12,6 +12,7 @@ import { startPolling } from "../poll";
 import { phaseText } from "../chat/ChatLive";
 import type { JobProgress } from "@kesher/shared";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -121,8 +122,8 @@ export function ImagesPage() {
       <h1>{t("images")}</h1>
       <ImageTabs at="#/images" />
       {models.length === 0 && <p className="muted">{t("noModels")}</p>}
-      <form
-        className="card"
+      <Card as="form" variant="card"
+       
         style={{ display: "grid", gap: "var(--sp-3)", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))" }}
         onSubmit={(e) => {
           e.preventDefault();
@@ -190,7 +191,7 @@ export function ImagesPage() {
             {busy ? "…" : t("generate")}
           </Button>
         </div>
-      </form>
+      </Card>
       {findLoras && (
         <>
           <div className="tabs" role="tablist">

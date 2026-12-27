@@ -11,6 +11,8 @@ import "./logs-page.css";
 import { Segmented } from "../ui/Segmented";
 import { EmptyState } from "../ui/StateViews";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -280,16 +282,16 @@ export function LogsPage() {
       <LogAlertToggle />
 
       {summary && summary !== "loading" && (
-        <section className="card stack logs-explain">
+        <Card as="section" variant="card" className="stack logs-explain">
           <div className="row"><strong className="grow">{L("השגיאות של השעה האחרונה", "The last hour's errors")}</strong><button type="button" className="chip" aria-label={L("סגור", "Close")} onClick={() => setSummary(null)}>✕</button></div>
           <RichText text={summary.text} />
           {summary.model && <span className="muted small">{explainNote(summary)}</span>}
-        </section>
+        </Card>
       )}
 
       {usageView ? <UsageLogView /> : (
       <div className={`logs-body${merging ? " merging" : ""}`}>
-        <aside className="logs-sources card" aria-label={L("מקורות", "Sources")}>
+        <Card as="aside" variant="card" className="logs-sources" aria-label={L("מקורות", "Sources")}>
           {merging && <p className="muted small">{L(`סמנו עד ${MERGE_MAX} יומנים למיזוג (${mergeIds.length} מסומנים)`, `Tick up to ${MERGE_MAX} logs to merge (${mergeIds.length} ticked)`)}</p>}
           {GROUPS.map(([g, gHe, gEn]) => {
             const list = (sources ?? []).filter((s) => s.group === g);
@@ -317,15 +319,15 @@ export function LogsPage() {
               <span className="muted small">{L("רק קבצים בתיקיית הבית, לא קבצי מפתחות או סיסמאות.", "Only files in your home folder, never key or password files.")}</span>
             </div>
           )}
-        </aside>
+        </Card>
 
         <section className="logs-main stack">
-          <select className="logs-source-select" value={source} onChange={(e) => setSource(e.target.value)} aria-label={L("יומן", "Log")}>
+          <Select className="logs-source-select ksel-field" value={source} onChange={(e) => setSource(e.target.value)} aria-label={L("יומן", "Log")}>
             {GROUPS.map(([g, gHe, gEn]) => {
               const list = (sources ?? []).filter((s) => s.group === g);
               return list.length ? <optgroup key={g} label={L(gHe, gEn)}>{list.map((s) => <option key={s.id} value={s.id}>{nameOf(s)}</option>)}</optgroup> : null;
             })}
-          </select>
+          </Select>
           <div className="row logs-tabs">
             <Segmented aria-label={L("תצוגה", "View")} value={merging ? "merge" : tab}
               onChange={(id) => {
@@ -350,21 +352,21 @@ export function LogsPage() {
               {LEVELS.map((l) => (
                 <button key={l} type="button" className={`chip-text lvl-chip lvl-${l}${f.levels.includes(l) ? " on" : ""}`} aria-pressed={f.levels.includes(l)} onClick={() => toggleLevel(l)}>{L(...LEVEL_TEXT[l])}</button>
               ))}
-              <select value={f.range} onChange={(e) => setF((x) => ({ ...x, range: e.target.value as LogRange }))} aria-label={L("זמן", "Time")}>
+              <Select className="ksel-field" value={f.range} onChange={(e) => setF((x) => ({ ...x, range: e.target.value as LogRange }))} aria-label={L("זמן", "Time")}>
                 {(Object.keys(RANGES) as LogRange[]).map((r) => <option key={r} value={r}>{L(...RANGE_TEXT[r])}</option>)}
-              </select>
+              </Select>
               {cats.length > 0 && (
-                <select value={f.cat} onChange={(e) => setF((x) => ({ ...x, cat: e.target.value }))} aria-label={L("קטגוריה", "Category")}>
+                <Select className="ksel-field" value={f.cat} onChange={(e) => setF((x) => ({ ...x, cat: e.target.value }))} aria-label={L("קטגוריה", "Category")}>
                   <option value="">{L("כל הקטגוריות", "All categories")}</option>
                   {cats.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
+                </Select>
               )}
               <details className="logs-model" onToggle={(e) => (e.currentTarget.open ? loadModels() : undefined)}>
                 <summary className="muted small">{model ? L(`הסבר עם: ${model}`, `Explain with: ${model}`) : L("הסבר עם: מודל מקומי", "Explain with: local model")}</summary>
-                <select value={model} onChange={(e) => setModel(e.target.value)} aria-label={L("מודל להסבר", "Model for Explain")}>
+                <Select className="ksel-field" value={model} onChange={(e) => setModel(e.target.value)} aria-label={L("מודל להסבר", "Model for Explain")}>
                   <option value="">{L("מקומי (אוטומטי: הקטן שליד, אחרת הטעון)", "Local (auto: the small one beside, else the loaded one)")}</option>
                   {(models ?? []).map((m) => <option key={m.id} value={m.id}>{`${m.name}${m.location === "cloud" ? L(" · ענן", " · cloud") : ""}`}</option>)}
-                </select>
+                </Select>
                 {models?.find((m) => m.id === model)?.location === "cloud" && <span className="small logs-cloud-note">{L("⚠ שורות היומן יישלחו לשירות ענן; מפתחות, סיסמאות, מיילים ונתיבים אישיים יוסתרו קודם.", "⚠ The log lines will go to a cloud service; keys, passwords, emails and personal paths are hidden first.")}</span>}
               </details>
             </div>
@@ -411,13 +413,13 @@ export function LogsPage() {
                 {merged.truncated ? L(` · מוצגות ${merged.lines.length} האחרונות`, ` · showing the last ${merged.lines.length}`) : ""}
                 {merged.readTruncated ? L(" · נקראו רק 16 MB האחרונים", " · only the last 16 MB were read") : ""}
               </p>
-              <div className="log-lines card">
+              <Card variant="card" className="log-lines">
                 {merged.lines.filter((l) => matchesIncludeExclude(l.entry.msg, f.include, f.exclude)).map((l, i) => {
                   const s = sources?.find((x) => x.id === l.source);
                   return <EntryLine key={`${l.source}-${l.entry.n}-${i}`} e={l.entry} tag={s ? nameOf(s) : l.source} onInclude={addInclude} onExclude={addExclude} />;
                 })}
                 {!merged.lines.filter((l) => matchesIncludeExclude(l.entry.msg, f.include, f.exclude)).length && <p className="muted">{L("לא נמצא.", "Nothing found.")}</p>}
-              </div>
+              </Card>
             </>
           )}
 
@@ -440,7 +442,7 @@ export function LogsPage() {
                   const lines = open[p.id];
                   const ex = explained[p.id];
                   return (
-                    <li key={p.id} className={`card log-pattern lvl-${p.level}${p.isNew ? " is-new" : ""}${p.label === "ignore" && !p.surging ? " dim" : ""}`}>
+                    <Card as="li" variant="card" key={p.id} className={`log-pattern lvl-${p.level}${p.isNew ? " is-new" : ""}${p.label === "ignore" && !p.surging ? " dim" : ""}`}>
                       <div className="row log-pattern-head">
                         <span className={`log-count lvl-${p.level}`} dir="ltr">×{p.count}</span>
                         {p.isNew && <span className="pill log-new">{L("חדש", "New")}</span>}
@@ -455,10 +457,10 @@ export function LogsPage() {
                       <div className="row log-actions">
                         <button type="button" className="chip-text" aria-expanded={!!lines} onClick={() => showLines(p)}>{lines ? L("הסתר שורות", "Hide lines") : L("השורות", "Lines")}</button>
                         <button type="button" className="chip-text" disabled={ex === "loading"} onClick={() => explain(p)}>{ex === "loading" ? L("מסביר…", "Explaining…") : L("✨ הסבר", "✨ Explain")}</button>
-                        <select className="log-label" value={p.label ?? ""} onChange={(e) => setLabel(p, (e.target.value || null) as Label | null)} aria-label={L("תווית", "Label")}>
+                        <Select className="log-label ksel-field" value={p.label ?? ""} onChange={(e) => setLabel(p, (e.target.value || null) as Label | null)} aria-label={L("תווית", "Label")}>
                           <option value="">{L("בלי תווית", "No label")}</option>
                           {(Object.keys(LABEL_TEXT) as Label[]).map((k) => <option key={k} value={k}>{L(...LABEL_TEXT[k])}</option>)}
-                        </select>
+                        </Select>
                       </div>
                       {ex && ex !== "loading" && (
                         <div className="logs-explain stack">
@@ -468,7 +470,7 @@ export function LogsPage() {
                       )}
                       {lines === "loading" && <p className="muted small">{L("קורא…", "Reading…")}</p>}
                       {Array.isArray(lines) && <div className="log-lines">{lines.map((e) => <EntryLine key={e.n} e={e} />)}</div>}
-                    </li>
+                    </Card>
                   );
                 })}
               </ul>
@@ -482,7 +484,7 @@ export function LogsPage() {
                 {found.truncated ? L(` · מוצגות ${found.hits.length} האחרונות`, ` · showing the last ${found.hits.length}`) : ""}
                 {found.readTruncated ? L(" · נקראו רק 16 MB האחרונים", " · only the last 16 MB were read") : ""}
               </p>
-              <div className="log-lines card">
+              <Card variant="card" className="log-lines">
                                 {found.hits.filter((h) => matchesIncludeExclude(h.entry.msg, f.include, f.exclude)).map((h) => (
                                   <div key={h.entry.n} className="log-hit">
                                     {h.before.map((e) => <EntryLine key={`b${e.n}`} e={e} dim />)}
@@ -491,7 +493,7 @@ export function LogsPage() {
                                   </div>
                                 ))}
                                 {!found.hits.filter((h) => matchesIncludeExclude(h.entry.msg, f.include, f.exclude)).length && <p className="muted">{L("לא נמצא.", "Nothing found.")}</p>}
-                              </div>
+                              </Card>
             </>
           )}
         </section>

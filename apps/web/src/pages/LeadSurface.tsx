@@ -4,6 +4,7 @@ import { useLeadLive } from "../lead-live";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { ApprovalCard, LeadLive } from "./LeadLive";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -18,7 +19,7 @@ export function LeadStatusCard({ item }: SurfaceCardProps) {
   const { panel, approvals } = useLeadLive();
   const w = panel.waiting.reduce((a, x) => a + x.count, 0);
   return (
-    <div className="item-card lead-surface-card">
+    <Card variant="bare" className="item-card lead-surface-card">
       <div className="row">
         <span className="item-card-icon" aria-hidden="true">🧭</span>
         <span className="item-card-text grow" dir="auto">
@@ -33,7 +34,7 @@ export function LeadStatusCard({ item }: SurfaceCardProps) {
           {approvals.length > 3 && <li className="muted small">{L(`ועוד ${approvals.length - 3} בפאנל`, `and ${approvals.length - 3} more in the panel`)}</li>}
         </ul>
       )}
-    </div>
+    </Card>
   );
 }
 

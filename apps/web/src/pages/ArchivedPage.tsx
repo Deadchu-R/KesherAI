@@ -10,6 +10,7 @@ import { askConfirm } from "../ui/askText";
 import { EmptyState } from "../ui/StateViews";
 import { useScrollRows } from "./scroll-rows";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -70,7 +71,7 @@ export function ArchivedPage() {
       {archived.length === 0 && <EmptyState icon="box" text={L("אין צ'אטים בארכיון.", "No archived chats.")} />}
       <ul className="archived-list">
         {rows.map((c) => (
-          <li key={c.id} className="card archived-row">
+          <Card as="li" variant="card" key={c.id} className="archived-row">
             <a href={`#/c/${c.id}`} className="archived-title" dir="auto">
               <span aria-hidden="true">{c.kind === "code" ? "</> " : "• "}</span>{c.title || L("צ'אט בלי שם", "Untitled chat")}
             </a>
@@ -79,7 +80,7 @@ export function ArchivedPage() {
               <Button type="button" onClick={() => void setArchived(c.id, false).catch((e: Error) => toast(e.message))}>{L("להחזיר", "Restore")}</Button>
               <Button type="button" className="danger" onClick={() => void deleteChatForever(c)}>{L("מחיקה לצמיתות", "Delete for good")}</Button>
             </span>
-          </li>
+          </Card>
         ))}
       </ul>
       <div ref={marker} hidden={!hidden}><ShowMoreRows hidden={hidden} onMore={showMore} /></div>

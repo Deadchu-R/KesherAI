@@ -8,6 +8,7 @@ import { startGamepad } from "../gamepad";
 import { LineIcon } from "../ui/Glyph";
 import { CONSOLE_TILES, gamePrompt, gridCols, gridMove, type ConsoleTile, type GameAsk, type PadDir } from "../console-mode";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 // The chat loads when the console's game chat opens.
 const ConversationPage = lazy(() => import("./Conversation").then((m) => ({ default: m.ConversationPage })));
 
@@ -251,7 +252,7 @@ function ConsoleGame() {
 /** Settings → Keyboard and helpers: console mode on this device, and how to switch it with the controller. */
 export function ConsoleModeSetting() {
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("מצב קונסולה", "Console mode")}</h2>
       <p className="muted small">
         {L("מסך מלא עם כפתורים גדולים לשלט (ROG Xbox Ally X, Steam Deck, מחשב בטלוויזיה), עם עוזר משחק. גם: החזקת ⧉ View ו-≡ Menu יחד.", "Full screen with big buttons for a controller (ROG Xbox Ally X, Steam Deck, a PC on the TV), with a game helper. Also: hold ⧉ View and ≡ Menu together.")}
@@ -259,6 +260,6 @@ export function ConsoleModeSetting() {
       <div className="row">
         <Button variant="primary" type="button" onClick={() => switchConsole(true)}>{L("למצב קונסולה", "Open console mode")}</Button>
       </div>
-    </section>
+    </Card>
   );
 }

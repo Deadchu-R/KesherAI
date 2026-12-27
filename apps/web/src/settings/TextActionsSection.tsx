@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -25,7 +26,7 @@ export function TextActionsSection() {
     );
   if (!list) return null;
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("פעולות משלך בעוזר הטקסט", "Your own Text helper actions")}</h2>
       <p className="muted small">{L("כפתורים נוספים בחלון של Ctrl+Alt+K, אחרי סיכום, תרגום ותיקון. הטקסט המסומן נשלח עם ההוראה.", "Extra buttons in the Ctrl+Alt+K window, after Summarize, Translate and Fix. The selected text goes with the instruction.")}</p>
       {list.map((a, i) => (
@@ -42,6 +43,6 @@ export function TextActionsSection() {
           <Button type="submit" variant="primary" disabled={!draft.label.trim() || !draft.prompt.trim()}>{L("הוספה", "Add")}</Button>
         </form>
       )}
-    </section>
+    </Card>
   );
 }

@@ -12,6 +12,7 @@ import { L, StateNote, StatusCard, StatusPanel, useLive } from "../StatusSurface
 import { autoMergeRule, autonomyCounts, loadState, policyLine, RELEASE_MODE, releaseLine } from "../status-surfaces-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { PlanNowButton, PrRow, StaleBar } from "./PrRow";
+import { Switch } from "../ui/Switch";
 
 const read = () => api<AutonomyView>("/api/autonomy");
 
@@ -93,10 +94,7 @@ export function AutonomyPanel({ full, onFull }: SurfacePanelProps) {
           <h3>{L(`מחכות לך (${waiting.length})`, `Needs Roee (${waiting.length})`)}</h3>
           <StaleBar prs={data.prs} done={reload} />
           {waiting.length ? waiting.map((p) => <PrRow key={p.number} p={p} act={act} busy={busy} />) : <p className="small muted">{L("אין בקשות מיזוג שמחכות לך.", "No pull requests wait for you.")}</p>}
-          <label className="row wrap small status-switch">
-            <input type="checkbox" role="switch" checked={data.settings.autoMerge} onChange={(e) => set({ autoMerge: e.target.checked })} />
-            <span className="grow">{L("מיזוג לבד של משימות קטנות", "Merge small tasks by itself")}</span>
-          </label>
+          <Switch checked={data.settings.autoMerge} onChange={(on) => set({ autoMerge: on })} label={L("מיזוג לבד של משימות קטנות", "Merge small tasks by itself")} />
           <div className="row wrap small">
             <span>{L("גרסה אוטומטית", "Self-release")}:</span>
             {(["off", "dry-run", "on"] as ReleaseMode[]).map((m) => (

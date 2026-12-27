@@ -15,6 +15,7 @@ import { loadState } from "../status-surfaces-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import "./logs-surface.css";
 import { Button } from "../ui/Button";
+import { Select } from "../ui/Select";
 
 /** A log source as `/api/logs/sources` sends it (the part read here). */
 interface SourceLite { id: string; name: string; nameHe: string; group: string }
@@ -111,9 +112,9 @@ export function LogsPanel({ full, onFull }: SurfacePanelProps) {
         <>
           <label className="stack small">
             {L("מקור", "Source")}
-            <select value={data.source} onChange={(e) => { setSource(e.target.value); window.setTimeout(reload, 0); }}>
+            <Select className="ksel-field" value={data.source} onChange={(e) => { setSource(e.target.value); window.setTimeout(reload, 0); }}>
               {data.sources.map((s) => <option key={s.id} value={s.id}>{he ? s.nameHe : s.name}</option>)}
-            </select>
+            </Select>
           </label>
           <h3 className="small" dir="auto">{L("הוזנחו, אבל מזנקים", "Ignored, but surging")}</h3>
           {up.length ? <ul className="stack logs-surface-list">{up.map((p) => <Row key={p.id} p={p} source={data.source} surging done={reload} />)}</ul> : <p className="small muted" dir="auto">{L("אף דפוס שהתעלמת ממנו לא מזנק.", "None of the patterns you ignored is surging.")}</p>}

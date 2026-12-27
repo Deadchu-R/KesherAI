@@ -4,6 +4,8 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { startPolling } from "../poll";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -83,12 +85,10 @@ export function TasksSyncSection() {
   const good = s.enabled && s.connected && !s.needsReconnect && !s.lastError;
 
   return (
-    <section className="card stack tasks-sync" id="tasks-sync">
+    <Card as="section" variant="card" className="stack tasks-sync" id="tasks-sync">
       <div className="row">
         <h2 className="grow">{L("🔄 המשימות בכל המכשירים", "🔄 Tasks on all your devices")}</h2>
-        <label className="row small" title={cantTurnOn ? (remote ? L("מפעילים במחשב", "Turn on at the PC") : L("קודם להתחבר ל-Google", "Sign in to Google first")) : undefined}>
-          <input type="checkbox" checked={s.enabled} disabled={busy || cantTurnOn} onChange={(e) => void toggle(e.target.checked)} /> {L("פעיל", "On")}
-        </label>
+        <Switch checked={s.enabled} disabled={busy || cantTurnOn} onChange={(on) => void toggle(on)} label={L("פעיל", "On")} showState={false} title={cantTurnOn ? (remote ? L("מפעילים במחשב", "Turn on at the PC") : L("קודם להתחבר ל-Google", "Sign in to Google first")) : undefined} />
       </div>
       <p className="muted small">
         {L(
@@ -106,18 +106,15 @@ export function TasksSyncSection() {
         )}
       </div>
       {s.enabled && (
-        <label className="row small tasks-sync-wl">
-          <input type="checkbox" checked={s.workList !== false} disabled={busy} onChange={(e) => void showWorkList(e.target.checked)} />
-          <span className="grow">
-            {L("להציג את רשימת העבודה של Claude", "Show Claude's work list")}
-            <span className="muted">
-              {" · "}
-              {s.workList !== false && s.counts.workList
-                ? L(`${s.counts.workList} פריטים, מתעדכנת כל 15 דקות`, `${s.counts.workList} items, updated every 15 minutes`)
-                : L("מ-docs/WORK_LIST.md בפרויקט של תיבת המשימות, בלשונית המשימות של המרכז ובטלפון", "From docs/WORK_LIST.md in the task inbox's project, in the hub's Tasks tab and on the phone")}
-            </span>
-          </span>
-        </label>
+        <Switch
+          checked={s.workList !== false}
+          disabled={busy}
+          onChange={(on) => void showWorkList(on)}
+          label={L("להציג את רשימת העבודה של Claude", "Show Claude's work list")}
+          hint={s.workList !== false && s.counts.workList
+            ? L(`${s.counts.workList} פריטים, מתעדכנת כל 15 דקות`, `${s.counts.workList} items, updated every 15 minutes`)
+            : L("מ-docs/WORK_LIST.md בפרויקט של תיבת המשימות, בלשונית המשימות של המרכז ובטלפון", "From docs/WORK_LIST.md in the task inbox's project, in the hub's Tasks tab and on the phone")}
+        />
       )}
       {s.enabled && s.lastError && !s.needsReconnect && <span className="bad small" dir="auto">{s.lastError}</span>}
       {remote && !s.enabled && <span className="muted small">{L("מפעילים את זה במחשב (צריך לאשר את Google שם).", "Turn this on at the PC (Google asks for permission there).")}</span>}
@@ -132,6 +129,6 @@ export function TasksSyncSection() {
           <Button disabled={busy || s.syncing} onClick={() => void syncNow()}>{L("סנכרן עכשיו", "Sync now")}</Button>
         )}
       </div>
-    </section>
+    </Card>
   );
 }

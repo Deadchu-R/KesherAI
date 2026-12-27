@@ -6,6 +6,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { refreshLead, useLeadLive } from "../lead-live";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const ICON: Record<LeadCard["kind"], string> = { started: "▶", step: "⋯", done: "✅", failed: "❌", partial: "◐", quota: "⏳", retry: "↻", info: "•" };
@@ -35,14 +36,14 @@ export function ApprovalCard({ a }: { a: LeadApproval }) {
       });
   };
   return (
-    <li className="lead-approval card">
+    <Card as="li" variant="card" className="lead-approval">
       <div><b><bdi>{a.title}</bdi></b> <span className="muted small"><bdi>{a.tool}</bdi></span></div>
       <p className="small"><bdi>{a.preview.slice(0, 200)}</bdi></p>
       <div className="row">
         <Button variant="primary" type="button" disabled={busy} onClick={() => answer("allow")}>{L("אשר", "Approve")}</Button>
         <Button type="button" disabled={busy} onClick={() => answer("deny")}>{L("דחה", "Deny")}</Button>
       </div>
-    </li>
+    </Card>
   );
 }
 
@@ -85,14 +86,14 @@ function ProactiveCard({ c, later }: { c: LeadProactive; later: (id: string) => 
     buttons = <Button variant="primary" type="button" disabled={busy} onClick={() => act(`${task(c.next.id)}/run`)}>{L("הרץ", "Run")}</Button>;
   }
   return (
-    <li className={`lead-approval lead-proactive card ${c.kind}`}>
+    <Card as="li" variant="card" className={`lead-approval lead-proactive ${c.kind}`}>
       <div><b><bdi>{head}</bdi></b></div>
       {body}
       <div className="row">
         {buttons}
         <Button type="button" disabled={busy} onClick={() => later(c.id)}>{L("אחר כך", "Later")}</Button>
       </div>
-    </li>
+    </Card>
   );
 }
 
@@ -154,7 +155,7 @@ export function MorningCards({ proposals }: { proposals: MorningProposal[] }) {
   return (
     <ul className="lead-list" aria-label={L("הצעות הבוקר", "Morning proposals")}>
       {proposals.map((p) => (
-        <li key={p.id} className="lead-approval lead-proactive card morning">
+        <Card as="li" variant="card" key={p.id} className="lead-approval lead-proactive morning">
           <div><b>{head[p.kind]}</b></div>
           <a href={`#/task-inbox?task=${encodeURIComponent(p.task.id)}`} className="lead-row"><bdi>{p.task.title}</bdi></a>
           <p className="small muted"><bdi>{L(p.reason.he, p.reason.en)}</bdi></p>
@@ -163,7 +164,7 @@ export function MorningCards({ proposals }: { proposals: MorningProposal[] }) {
             <Button type="button" disabled={busy === p.id} onClick={() => answer(p.id, "reject")}>{L("דחה", "Reject")}</Button>
             <Button type="button" disabled={busy === p.id} onClick={() => answer(p.id, "later")}>{L("אחר כך", "Later")}</Button>
           </div>
-        </li>
+        </Card>
       ))}
     </ul>
   );
@@ -178,7 +179,7 @@ export function DailyCard({ tasks, approvals }: { tasks: LeadTask[]; approvals: 
   const why = { approval: L("מחכה לאישור", "needs approval"), failed: L("נכשלה", "failed"), run: L("מחכה ל'הרץ'", "waits for Run") } as const;
   const waitN = d.waits.length + d.approvals;
   return (
-    <details className="card lead-panel lead-daily" open>
+    <Card as="details" variant="card" className="lead-panel lead-daily" open>
       <summary>
         <b>{L("סיכום יומי", "Daily summary")}</b>{" "}
         <span className="muted small">{L(`24 שעות: ${d.finishedCount} הסתיימו · ${d.failedCount} נכשלו · ${waitN} מחכות לך`, `24 hours: ${d.finishedCount} finished · ${d.failedCount} failed · ${waitN} wait for you`)}</span>
@@ -195,7 +196,7 @@ export function DailyCard({ tasks, approvals }: { tasks: LeadTask[]; approvals: 
         {d.approvals > 0 && <li className="muted small">{L(`${d.approvals} אישורים בצ'אטים (למטה)`, `${d.approvals} approvals in chats (below)`)}</li>}
         {!waitN && <li className="muted small">{L("אין כלום שמחכה לך.", "Nothing waits for you.")}</li>}
       </ul>
-    </details>
+    </Card>
   );
 }
 
@@ -208,7 +209,7 @@ export function LeadLive() {
   const w = panel.waiting.reduce((a, x) => a + x.count, 0);
   return (
     <section className="lead-live stack" aria-label={L("מה מחכה", "What is waiting")}>
-      <details className="card lead-panel" open>
+      <Card as="details" variant="card" className="lead-panel" open>
         <summary><b>{L("מה מחכה", "What is waiting")}</b> <span className="muted small">{L(`${w} מחכות · ${panel.running.length} רצות · ${panel.needCount} צריכות אותך`, `${w} waiting · ${panel.running.length} running · ${panel.needCount} need you`)}</span></summary>
         <ul className="lead-list">
           {panel.needs.map((r) => <Row key={`n${r.id}`} r={r} extra={r.why === "failed" ? L("נכשלה", "failed") : L("מחכה לאישור", "needs approval")} />)}
@@ -216,7 +217,7 @@ export function LeadLive() {
           {panel.waiting.map((x) => <Row key={`w${x.executor}`} r={x.next} extra={L(`${x.count} בתור, הבאה`, `${x.count} queued, next`)} />)}
           {!panel.needs.length && !panel.running.length && !panel.waiting.length && <li className="muted small">{L("אין כלום בתור.", "Nothing in line.")}</li>}
         </ul>
-      </details>
+      </Card>
       <ProactiveCards />
       <MorningCards proposals={morning} />
       <DailyCard tasks={tasks} approvals={approvals} />
@@ -224,18 +225,18 @@ export function LeadLive() {
       {channel.length > 0 && (
         <ul className="lead-list lead-cards" aria-label={L("קלוד", "Claude")}>
           {channel.slice(-6).reverse().map((m) => (
-            <li key={m.id} className={`lead-card ${m.from}`}>
+            <Card as="li" variant="bare" key={m.id} className={`lead-card ${m.from}`}>
               <span aria-hidden="true">{m.from === "claude" ? "🤖" : "📨"}</span> <b>{m.from === "claude" ? "Claude" : L("נשלח לקלוד", "Sent to Claude")}</b> <span className="muted small">{m.from === "lead" ? (m.read ? L("נקרא", "read") : L("ממתין", "pending")) : ""}</span> <bdi>{m.text}</bdi>
-            </li>
+            </Card>
           ))}
         </ul>
       )}
       {cards.length > 0 && (
         <ul className="lead-list lead-cards" aria-live="polite" aria-label={L("אירועי משימות", "Task events")}>
           {cards.slice().reverse().slice(0, 12).map((c) => (
-            <li key={c.id} className={`lead-card ${c.kind}`}>
+            <Card as="li" variant="bare" key={c.id} className={`lead-card ${c.kind}`}>
               <a href={c.path ?? "#/task-inbox"}><span aria-hidden="true">{ICON[c.kind]}</span> <bdi>{c.title}</bdi>{c.step ? ` ${c.step.n}/${c.step.m}` : ""}{c.detail ? <span className="muted small"> · <bdi>{c.detail}</bdi></span> : null}</a>
-            </li>
+            </Card>
           ))}
         </ul>
       )}

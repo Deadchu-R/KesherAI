@@ -7,6 +7,7 @@ import { Segmented } from "../ui/Segmented";
 import { categoryStyle } from "../category-hue";
 import { groupLibraries, type LibFilter } from "../library-groups";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -77,7 +78,7 @@ export function LibrariesPage() {
           <h2>{L(...(CATEGORY[g] ?? [g, g]))}</h2>
           <div className="lib-grid">
             {entries.map((c) => (
-              <div key={c.id} className="card lib-card stack">
+              <Card variant="card" key={c.id} className="lib-card stack">
                 <div className="row">
                   <strong className="grow" dir="ltr">{c.name}</strong>
                   <span className="pill">{c.version}</span>
@@ -101,12 +102,12 @@ export function LibrariesPage() {
                     <Button variant="primary" type="button" onClick={() => void install({ id: c.id })}>{c.local ? L("הוסף", "Add") : L("הורד", "Download")}</Button>
                   )}
                 </div>
-              </div>
+              </Card>
             ))}
           </div>
         </section>
       ))}
-      <section className="card stack">
+      <Card as="section" variant="card" className="stack">
         <h2>{L("ספרייה משלך מ-GitHub", "Your own library from GitHub")}</h2>
         <p className="small muted">{L("כל מאגר ציבורי: גרסה (branch או tag) ותיקיית התיעוד שבו.", "Any public repository: a version (branch or tag) and its documentation folder.")}</p>
         <div className="row wrap">
@@ -121,7 +122,7 @@ export function LibrariesPage() {
             <Button type="button" onClick={() => void remove(c.id)}>{L("הסר", "Remove")}</Button>
           </div>
         ))}
-      </section>
+      </Card>
     </div>
   );
 }

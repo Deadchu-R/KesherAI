@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { desktop, toast } from "../library";
 import { clipboardWrite } from "../clipboard";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Action = "ask" | "search" | "translate" | "summarize" | "text";
@@ -194,13 +195,13 @@ export function LensPage({ id }: { id?: string }) {
             {ACTIONS.map(([a, icon, h, en]) => <button key={a} type="button" className={a === "ask" ? "primary small" : "small"} disabled={!!busy} onClick={() => void act(a)}>{busy === a ? "…" : icon} {L(h, en)}</button>)}
           </div>
           {result && (
-            <div className="lens-card card" aria-live="polite">
+            <Card variant="card" className="lens-card" aria-live="polite">
               <div className="lens-text" dir="auto">{result.text}</div>
               <div className="row">
                 <Button type="button" className="small" onClick={() => void clipboardWrite(result.text).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("להעתיק", "Copy")}</Button>
                 <Button type="button" className="small" disabled={!!busy} onClick={() => void toChat()}>{L("להמשיך בצ'אט", "Continue in chat")} ›</Button>
               </div>
-            </div>
+            </Card>
           )}
         </div>
       )}

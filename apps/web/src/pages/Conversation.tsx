@@ -72,6 +72,8 @@ import "./conversation.page.css";
 import "../control-card.css";
 import "./conversation/lazyChat.css";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Dialog } from "../ui/Dialog";
 
 const queueMention = (text: string, skip: readonly string[]) => import("../mention-task").then((m) => m.queueMention(text, skip));
 const MentionFollow = lazy(() => import("../MentionFollow").then((m) => ({ default: m.MentionFollow })));
@@ -898,11 +900,11 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
   return (
     <>
       {askPhoto && (
-        <div className="photo-ask card row">
+        <Card variant="card" className="photo-ask row">
           <span className="grow">{t("photoAsk")}</span>
           <Button variant="primary" onClick={() => { setAskPhoto(false); attachments.takePhoto(); }}>{t("photoTake")}</Button>
           <button type="button" className="as-link" onClick={() => setAskPhoto(false)}>✕</button>
-        </div>
+        </Card>
       )}
       {attachments.elements}
       {voice && (
@@ -925,12 +927,10 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
       {reportOpen && <ReportDialog chat={id} onClose={() => setReportOpen(false)} />}
       {approvalsOpen &&
         createPortal(
-          <div className="dialog-backdrop" role="presentation" onClick={() => setApprovalsOpen(false)}>
-            <div className="dialog card stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-              <PermissionsSection conversationId={conv.id} modelId={conv.modelId} />
-              <Button style={{ alignSelf: "end" }} onClick={() => setApprovalsOpen(false)}>{getLocale() === "he" ? "סגור" : "Close"}</Button>
-            </div>
-          </div>,
+          <Dialog open bare onClose={() => setApprovalsOpen(false)} backdropClassName="dialog-backdrop" className="dialog card stack" boxProps={{ onClick: (e) => e.stopPropagation() }}>
+            <PermissionsSection conversationId={conv.id} modelId={conv.modelId} />
+            <Button style={{ alignSelf: "end" }} onClick={() => setApprovalsOpen(false)}>{getLocale() === "he" ? "סגור" : "Close"}</Button>
+          </Dialog>,
           document.body,
         )}
       {/* The page's heading for screen readers (the title shows in the top bar). */}
@@ -1248,7 +1248,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                 return e.control ? <ControlApproval key={e.seq} convId={id} ev={e} pending={!!info?.pendingApprovals.includes(e.requestId)} result={approvalResults.get(e.requestId)} /> : <ApprovalCard key={e.seq} convId={id} ev={e} pending={!!info?.pendingApprovals.includes(e.requestId)} result={approvalResults.get(e.requestId)} />;
               case "plan":
                 return (
-                  <div key={e.seq} className="plan-card">
+                  <Card variant="bare" key={e.seq} className="plan-card">
                     <div className="plan-head"><strong>{t("agentPlanTitle")}</strong></div>
                     <RichText text={e.text} />
                     {(info?.mode ?? conv.mode) === "plan" && !busy && (
@@ -1267,7 +1267,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                         <span className="muted small">{t("planChangeHint")}</span>
                       </div>
                     )}
-                  </div>
+                  </Card>
                 );
               case "question":
                 return <QuestionCard key={e.seq} convId={id} ev={e} pending={!!info?.pendingQuestions.includes(e.questionId)} answer={answers.get(e.questionId)} />;
@@ -1382,27 +1382,27 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
             return summary ? <TurnDoneLine summary={summary} /> : null;
           })()}
           {busy && stalled && (
-            <div className="card row resume-card" role="status">
+            <Card variant="card" className="row resume-card" role="status">
               <span className="grow small">{L("נראה שהצ'אט נתקע — לא הגיע ממנו כלום כבר שתי דקות.", "This chat looks stuck: nothing has come from it for two minutes.")}</span>
               <Button variant="primary" onClick={retry}>{L("נסה שוב", "Try again")}</Button>
               <Button onClick={() => { lastWork.current = Date.now(); setStalled(false); }}>{L("לחכות עוד", "Keep waiting")}</Button>
               <button type="button" onClick={() => void investigate(true)}><LineIcon name="microscope" size={15} />{L("עצור וחקור", "Stop and investigate")}</button>
-            </div>
+            </Card>
           )}
           {conv.archived && (
-            <div className="card row archived-note" role="note">
+            <Card variant="card" className="row archived-note" role="note">
               <span className="grow small">🗄 {L("הצ'אט הזה בארכיון: הוא לא מופיע ברשימות.", "This chat is archived: it is not in the lists.")}</span>
               <Button onClick={() => void setArchived(id, false).then(() => setConv({ ...conv, archived: false }), (e: Error) => setError(e.message))}>{L("להחזיר", "Restore")}</Button>
-            </div>
+            </Card>
           )}
           {conv.interruptedAt && !busy && (
-            <div className="card row resume-card" role="status">
+            <Card variant="card" className="row resume-card" role="status">
               <span className="grow small" dir="auto" style={{ minWidth: 0, overflowWrap: "anywhere" }}>{conv.interruptedWhy === "stuck"
                 ? L("העבודה כאן נעצרה לבד כי לא הייתה התקדמות (מצב אוטונומי). אפשר להמשיך מאיפה שעצר — הוא יבדוק מה כבר נעשה וינסה דרך אחרת.", "The work here stopped by itself after no progress (autonomous mode). You can continue from where it stopped: it checks what was already done and tries another way.")
                 : L("KesherAI נסגר (עדכון או הפעלה מחדש) באמצע העבודה כאן. אפשר להמשיך מאיפה שעצר — הוא יבדוק מה כבר נעשה ולא יחזור על זה.", "KesherAI closed (an update or a restart) while working here. You can continue from where it stopped: it checks what was already done and does not repeat it.")}</span>
               <Button variant="primary" onClick={() => resume(false)}>{L("המשך מאיפה שעצר", "Continue where it stopped")}</Button>
               <Button onClick={() => resume(true)}>{L("לא צריך", "Dismiss")}</Button>
-            </div>
+            </Card>
           )}
           {/* Sub-agents the user started (the outside agent): no delegate call to sit under, so they come last. */}
           {helpers.runs.some((r) => !r.callId) && <div className="hcards">{helpers.runs.filter((r) => !r.callId).map((r) => <HelperCard key={r.id} run={r} convId={id} />)}</div>}

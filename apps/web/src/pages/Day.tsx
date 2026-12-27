@@ -9,6 +9,8 @@ import { Select } from "../ui/Select";
 import { startPolling } from "../poll";
 import "./day.page.css";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 /** Hebrew or English, for this page's own words. */
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -79,11 +81,11 @@ export function DayPage() {
     return (
       <div className="page stack">
         <h1>{L("היום שלי", "My day")}</h1>
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <p>{L("היומן מצלם את המסך של המחשב, ולכן כברירת מחדל הוא נשאר רק במחשב.", "The journal captures the computer's screen, so by default it stays on the computer.")}</p>
           <p className="muted">{L("כדי לראות אותו גם כאן: במחשב, היום שלי ← הגדרות ← ״לאפשר לטלפון לראות את היום שלי״.", "To see it here too: on the computer, My day → Settings → “Let the phone see my day”.")}</p>
           <button type="button" style={{ alignSelf: "start" }} onClick={() => void api("/api/journal/pause", { method: "POST", body: { minutes: 60 } }).then(() => toast(L("ההקלטה במחשב מושהית לשעה.", "Recording on the computer is paused for an hour.")), (e: Error) => toast(e.message))}>{L("⏸ השהה לשעה", "⏸ Pause for 1 hr")}</button>
-        </section>
+        </Card>
       </div>
     );
   if (!info) return <div className="page" />;
@@ -181,8 +183,8 @@ function JournalSettingsCard({ info, save }: { info: Info; save: (p: Partial<Set
       .then((m) => setModels(m.filter((x) => !x.category || x.category === "chat")), () => undefined);
   }, []);
   return (
-    <section className="card stack day-settings">
-      <label className="row"><input type="checkbox" checked={s.enabled} onChange={(e) => void save({ enabled: e.target.checked })} />{L("לתעד את היום", "Record my day")}</label>
+    <Card as="section" variant="card" className="stack day-settings">
+      <Switch checked={s.enabled} onChange={(on) => void save({ enabled: on })} label={L("לתעד את היום", "Record my day")} />
       <label className="stack"><span>{L("כל כמה שניות", "Every how many seconds")}</span>
         <Select value={s.intervalSec} onChange={(e) => void save({ intervalSec: Number(e.target.value) })}>{[15, 30, 60, 120].map((n) => <option key={n} value={n}>{n}</option>)}</Select>
       </label>
@@ -199,10 +201,10 @@ function JournalSettingsCard({ info, save }: { info: Info; save: (p: Partial<Set
           {models.map((m) => <option key={m.id} value={m.id}>{m.name ?? m.id}{m.location === "cloud" ? " ☁" : ""}</option>)}
         </Select>
       </label>
-      <label className="row"><input type="checkbox" checked={s.allowCloud} onChange={(e) => void save({ allowCloud: e.target.checked })} />{L("לאפשר למודל בענן לקרוא את הטקסט שעל המסך", "Let a cloud model read the text on screen")}</label>
-      <label className="row"><input type="checkbox" checked={!!s.phone} disabled={isRemote()} onChange={(e) => void save({ phone: e.target.checked })} />{L("לאפשר לטלפון לראות את היום שלי (כולל התמונות; משנים רק במחשב)", "Let the phone see my day (pictures too; changed only on the computer)")}</label>
+      <Switch checked={s.allowCloud} onChange={(on) => void save({ allowCloud: on })} label={L("לאפשר למודל בענן לקרוא את הטקסט שעל המסך", "Let a cloud model read the text on screen")} />
+      <Switch checked={!!s.phone} disabled={isRemote()} onChange={(on) => void save({ phone: on })} label={L("לאפשר לטלפון לראות את היום שלי (כולל התמונות; משנים רק במחשב)", "Let the phone see my day (pictures too; changed only on the computer)")} />
       {info.status.last && <p className="muted small">{L("צילום אחרון: ", "Last capture: ")}{info.status.lastCapture ? hhmm(info.status.lastCapture) : ""} · {info.status.last.idle ? L("לא היית ליד המחשב", "you were away") : info.status.last.skipped ? L("דולג (חלון פרטי)", "skipped (private window)") : info.status.last.app}</p>}
-    </section>
+    </Card>
   );
 }
 
@@ -315,7 +317,7 @@ function MeetingCard({ day, m, reload }: { day: string; m: Meeting; reload: () =
     void a.play();
   };
   return (
-    <article className="meeting-card">
+    <Card as="article" variant="bare" className="meeting-card">
       <header className="row">
         <strong className="grow">{m.title}</strong>
         <span className="muted small" dir="ltr">{hhmm(m.t0)}{m.t1 ? `–${hhmm(m.t1)}` : ""}</span>
@@ -353,7 +355,7 @@ function MeetingCard({ day, m, reload }: { day: string; m: Meeting; reload: () =
           {m.segments.map((x, i) => <li key={`${x.t}-${x.who ?? ""}`} className={`${i === current ? "now" : ""}${rec ? " seekable" : ""}`} {...(rec ? { onClick: () => jump(x.t), title: L("נגן מכאן", "Play from here") } : {})}><span className="muted small" dir="ltr">{hhmm(x.t)}</span> {x.who && <strong className={`who ${x.who}${x.speaker ? ` s${(x.speaker - 1) % 6}` : ""}`}>{x.who === "me" ? L("אני", "Me") : x.speaker ? L(`דובר ${x.speaker}`, `Speaker ${x.speaker}`) : L("האחרים", "Others")}:</strong>} {x.text}</li>)}
         </ol>
       )}
-    </article>
+    </Card>
   );
 }
 

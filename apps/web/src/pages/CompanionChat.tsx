@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -78,7 +79,7 @@ export function CompanionChat() {
 
   const p = s?.pending;
   return (
-    <section className="card stack companion-chat" aria-label={L("צ'אט עם Claude Code", "Chat with Claude Code")}>
+    <Card as="section" variant="card" className="stack companion-chat" aria-label={L("צ'אט עם Claude Code", "Chat with Claude Code")}>
       <strong>{L("💬 צ'אט עם Claude Code", "💬 Chat with Claude Code")}</strong>
       <span className="muted small">{L("רץ במחשב דרך ה-Claude הרשמי שלכם, גם כש-KesherAI סגור. קריאה בלבד עד שתאשרו.", "Runs on the PC through your own official Claude, even while KesherAI is closed. Read-only until you approve.")}</span>
 
@@ -113,7 +114,7 @@ export function CompanionChat() {
       )}
 
       {p && (
-        <div className="companion-approval card stack" role="group" aria-label={L("בקשת אישור", "Approval request")}>
+        <Card variant="card" className="companion-approval stack" role="group" aria-label={L("בקשת אישור", "Approval request")}>
           <strong>{p.risk === "high" ? L("⚠ Claude רוצה להריץ פקודה", "⚠ Claude wants to run a command") : L("Claude רוצה לשנות קובץ", "Claude wants to change a file")}</strong>
           <code dir="ltr" className="companion-approval-what">{p.tool}{p.summary ? `: ${p.summary}` : ""}</code>
           {p.risk === "high" ? (
@@ -130,11 +131,11 @@ export function CompanionChat() {
               <Button type="button" onClick={() => void send("chat-approve", { id: p.id, allow: false })}>{L("דחה", "Deny")}</Button>
             </div>
           )}
-        </div>
+        </Card>
       )}
 
       {s?.error && <p role="alert" className="small companion-error" dir="auto">{getLocale() === "he" ? s.error.he : s.error.en}</p>}
       {s?.reply !== undefined && <div className="companion-reply" dir="auto">{s.reply}</div>}
-    </section>
+    </Card>
   );
 }

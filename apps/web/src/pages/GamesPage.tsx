@@ -17,6 +17,7 @@ import { WebPlay } from "../engine/WebPlay";
 import { startPolling } from "../poll";
 import "../storage-section.page.css";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -184,7 +185,7 @@ export function GamesPage({ sync = false }: { sync?: boolean }) {
       ) : (
         <div className="games-list">
           {list.projects.map((p) => (
-            <section key={`${p.engine}:${p.path}`} className="card games-card">
+            <Card as="section" variant="card" key={`${p.engine}:${p.path}`} className="games-card">
               <div className="row games-head">
                 <span aria-hidden>{ENGINE[p.engine].icon}</span>
                 <strong className="grow" dir="auto">{p.name}</strong>
@@ -219,7 +220,7 @@ export function GamesPage({ sync = false }: { sync?: boolean }) {
                 <WebPlay project={p} />
                 <a className="button" href={p.page}>{L("לעמוד הפרויקט", "Project page")}</a>
               </div>
-            </section>
+            </Card>
           ))}
         </div>
       )}

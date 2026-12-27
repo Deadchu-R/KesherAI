@@ -8,6 +8,8 @@ import { CompanionPhoneLink } from "./CompanionPhoneLink";
 import { CompanionConnection } from "./CompanionConnection";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { startPolling } from "../poll";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -78,11 +80,11 @@ export function CompanionCard({ item }: SurfaceCardProps) {
   const { s, gone } = useCompanion();
   const sub = gone ? L("לא רץ במחשב", "Not running on the PC") : `${stateText(s)}${s?.app.version ? ` · ${s.app.version}` : ""}${s?.update.available ? ` · ${L("יש עדכון", "update available")}` : ""}`;
   return (
-    <button type="button" className="item-card companion-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: Kesher Companion`}>
+    <Card as="button" variant="bare" type="button" className="item-card companion-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: Kesher Companion`}>
       <span className="item-card-icon" aria-hidden="true">🛟</span>
       <span className="item-card-text" dir="auto"><strong>Kesher Companion</strong><small>{sub}</small></span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 
@@ -152,13 +154,13 @@ function CompanionBody() {
       <p className="muted">{L("תוכנה קטנה שרצה ברקע במחשב, גם כש-KesherAI סגור: פותחת, מתקנת ומעדכנת אותו, ומפעילה אותו מחדש אם קרס (עד 3 פעמים בשעה).", "A small program that runs on the PC even when KesherAI is closed: it opens, repairs and updates KesherAI, and restarts it after a crash (at most 3 times an hour).")}</p>
       {gone && <p className="muted" role="status">{L("ה-Companion לא רץ במחשב. פתחו אותו מתפריט התחל (Kesher Companion).", "The Companion is not running on the PC. Open it from the Start menu (Kesher Companion).")}</p>}
       {s && (
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <div className="row small"><span className="muted grow">KesherAI</span><strong>{state}</strong></div>
           <div className="row small"><span className="muted grow">{L("גרסה", "Version")}</span><strong dir="ltr">{s.app.version ?? "—"}</strong></div>
           <div className="row small"><span className="muted grow">{L("הדיסק הראשי", "System drive")}</span><strong dir="ltr">{s.disk.drive} {s.disk.freeBytes === undefined ? "?" : `${Math.round(s.disk.freeBytes / GB)} GB`}{s.disk.lowForUpdate ? " ⚠" : ""}</strong></div>
           <div className="row small"><span className="muted grow">{L("שומר־ראש", "Watchdog")}</span><strong>{s.watchdog.stoppedByUser ? L("כבוי (נסגר ידנית)", "Off (closed by you)") : L(`הפעלות מחדש בשעה האחרונה: ${s.watchdog.used}/${s.watchdog.max}`, `Restarts this hour: ${s.watchdog.used}/${s.watchdog.max}`)}</strong></div>
           <div className="row small"><span className="muted grow">{L("עדכון", "Update")}</span><strong>{s.update.phase !== "idle" && s.update.phase !== "error" ? s.update.phase : s.update.available ? L(`זמין ${s.update.latest ?? ""}`, `Available ${s.update.latest ?? ""}`) : L("מעודכן", "Up to date")}</strong></div>
-        </section>
+        </Card>
       )}
       <div className="companion-buttons">
         {BUTTONS.map((b) => (
@@ -168,22 +170,19 @@ function CompanionBody() {
         ))}
       </div>
       {s && (
-        <label className="row" style={{ minHeight: 44, gap: 10 }}>
-          <input type="checkbox" checked={s.autostart} disabled={!!busy || gone} onChange={(e) => void run("autostart", e.target.checked)} />
-          <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{autostartLabel(s.system)}</span>
-        </label>
+        <Switch checked={s.autostart} disabled={!!busy || gone} onChange={(on) => void run("autostart", on)} label={autostartLabel(s.system)} />
       )}
       <CompanionConnection connection={connection} live={s ? s.app.apiAnswering : gone ? false : null} />
       {!gone && <CompanionPhoneLink />}
       {/* The tray icon is Windows-only (tray.ts pickTray); macOS and Linux have no tray menu to describe. */}
-      {(!s?.system || s.system === "win32") && <section className="card stack">
+      {(!s?.system || s.system === "win32") && <Card as="section" variant="card" className="stack">
         <strong>{L("תפריט סמל המגש במחשב (ליד השעון)", "The PC's tray icon menu (by the clock)")}</strong>
         <ul className="small" style={{ margin: 0, paddingInlineStart: 18 }}>
           <li>{L("מצב: KesherAI רץ / סגור / לא עונה, וכמה מקום פנוי ב-C:", "Status: KesherAI running / closed / not answering, and free space on C:")}</li>
           <li>{L("פתח · הפעל מחדש · סגור · תקן · התקן עדכון", "Open · Restart · Stop · Repair · Install update")}</li>
           <li>{`${L("מצב מלא (חלון)", "Full status (window)")}, ${autostartLabel(s?.system)}, ${L("סגור את ה-Companion", "Quit Companion")}`}</li>
         </ul>
-      </section>}
+      </Card>}
       {!gone && <CompanionChat />}
     </>
   );

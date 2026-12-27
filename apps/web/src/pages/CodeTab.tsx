@@ -14,6 +14,8 @@ import { autonomyCounts, policyLine } from "../status-surfaces-view";
 import { PlanNowButton, PrRow, StaleBar } from "./PrRow";
 import { startPolling } from "../poll";
 import { LoadingRows } from "../ui/StateViews";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -57,7 +59,7 @@ export function CodeTab() {
   const n = autonomyCounts(v.prs);
   return (
     <div className="stack code-tab">
-      {v.blocked && <div className="card small code-blocked">⚠ {v.blocked}</div>}
+      {v.blocked && <Card variant="card" className="small code-blocked">⚠ {v.blocked}</Card>}
       {/* The agents' PR snapshot at a glance (the board's top row): open, CI running, merged, needs Roee. */}
       <div className="row wrap code-snapshot small" role="status">
         <span className="chip-text">{L("פתוחות", "Open")}: {n.open}</span>
@@ -73,7 +75,7 @@ export function CodeTab() {
       {ended.length > 0 && <h2>{L("לאחרונה", "Recently")}</h2>}
       {ended.map((p) => <PrRow key={p.number} p={p} act={(n, a) => void act(n, a)} busy={busy} />)}
 
-      <div className="card stack code-release">
+      <Card variant="card" className="stack code-release">
         <h2>{L("גרסה אוטומטית", "Self-release")}</h2>
         <div className="small muted">
           {L(`מוזגו מאז הגרסה האחרונה: ${v.mergedSinceRelease}`, `Merged since the last release: ${v.mergedSinceRelease}`)}
@@ -87,12 +89,12 @@ export function CodeTab() {
             <pre className="code-release-msg">{v.plan.message}</pre>
           </div>
         )}
-      </div>
+      </Card>
 
-      <div className="card stack code-settings">
+      <Card variant="card" className="stack code-settings">
         <h2>{L("הגדרות", "Settings")}</h2>
-        <label className="row"><input type="checkbox" checked={s.prs} onChange={(e) => void set({ prs: e.target.checked })} /> {L("בקשת מיזוג לכל משימת קוד שהסתיימה", "A pull request for every finished code task")}</label>
-        <label className="row"><input type="checkbox" checked={s.autoMerge} onChange={(e) => void set({ autoMerge: e.target.checked })} /> {L(`מיזוג לבד של משימות קטנות (עד ${s.maxFiles} קבצים, ${s.maxLines} שורות, CI ירוק, סקירה תקינה)`, `Merge small tasks by itself (≤${s.maxFiles} files, ≤${s.maxLines} lines, CI green, review ok)`)}</label>
+        <Switch checked={s.prs} onChange={(on) => void set({ prs: on })} label={L("בקשת מיזוג לכל משימת קוד שהסתיימה", "A pull request for every finished code task")} />
+        <Switch checked={s.autoMerge} onChange={(on) => void set({ autoMerge: on })} label={L(`מיזוג לבד של משימות קטנות (עד ${s.maxFiles} קבצים, ${s.maxLines} שורות, CI ירוק, סקירה תקינה)`, `Merge small tasks by itself (≤${s.maxFiles} files, ≤${s.maxLines} lines, CI green, review ok)`)} />
         {(() => {
           // The repository's .kesher/automerge.yml (read from main): it can only make these limits stricter.
           const p = policyLine(v.policy);
@@ -105,7 +107,7 @@ export function CodeTab() {
           ))}
         </div>
         <div className="small muted">{L(`אחרי ${s.releaseAfter} מיזוגים או כל ${s.releaseHours} שעות, כש-CI על main ירוק. "אמיתי" מופעל רק מהמחשב.`, `After ${s.releaseAfter} merges or every ${s.releaseHours} hours, with CI on main green. "On" can be turned on only on the computer.`)}</div>
-      </div>
+      </Card>
     </div>
   );
 }

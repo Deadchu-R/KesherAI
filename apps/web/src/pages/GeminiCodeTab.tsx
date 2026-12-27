@@ -20,6 +20,8 @@ import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { startPolling } from "../poll";
 import { EmptyState, LoadingRows } from "../ui/StateViews";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 const W = (w: Words) => L(w.he, w.en);
@@ -58,7 +60,7 @@ function AddForm({ onAdded }: { onAdded: () => void }) {
     }
   };
   return (
-    <details className="card stack gcode-add">
+    <Card as="details" variant="card" className="stack gcode-add">
       <summary>➕ {L("הוספת משימת קוד קטנה", "Add a small code task")}</summary>
       <label className="stack gcode-field">{L("כותרת", "Title")}<input value={f.title} maxLength={200} onChange={set("title")} /></label>
       <label className="stack gcode-field">{L("מטרה", "Goal")}<textarea rows={3} value={f.goal} maxLength={6000} onChange={set("goal")} /></label>
@@ -67,25 +69,25 @@ function AddForm({ onAdded }: { onAdded: () => void }) {
       <div className="row wrap">
         <label className="stack gcode-field">{L("מקס׳ קבצים (1–4)", "Max files (1–4)")}<input dir="ltr" type="number" min={1} max={4} value={f.maxFiles} onChange={set("maxFiles")} /></label>
         <label className="stack gcode-field">{L("סיכון", "Risk")}
-          <select value={f.risk} onChange={set("risk")}>
+          <Select className="ksel-field" value={f.risk} onChange={set("risk")}>
             <option value="low">{L("נמוך", "Low")}</option>
             <option value="medium">{L("בינוני", "Medium")}</option>
             <option value="high">{L("גבוה", "High")}</option>
-          </select>
+          </Select>
         </label>
       </div>
       {check && (check.ok
         ? <p className="small gcode-ok pu-text" role="status">✅ {L("מתאים לצ'אט של Gemini", "A Gemini chat may take this")}</p>
         : <p className="small warn pu-text" role="status">⚠ {L("לא מתאים: ", "Not eligible: ")}{L(check.whyHe, check.why)}</p>)}
       <Button variant="primary" type="button" disabled={busy || !check?.ok} onClick={() => void add()}>{L("הוספה", "Add")}</Button>
-    </details>
+    </Card>
   );
 }
 
 /** The agent letters: when each last asked for a task, what it holds, and its prompts to paste. */
 function Agents({ v, now }: { v: ChatCodeView; now: number }) {
   return (
-    <div className="card stack gcode-agents">
+    <Card variant="card" className="stack gcode-agents">
       <strong>{L("צ'אטים של Gemini לקוד", "Gemini code chats")}</strong>
       {v.agents.map((a) => (
         <div key={a.letter} className="stack gcode-agent">
@@ -103,7 +105,7 @@ function Agents({ v, now }: { v: ChatCodeView; now: number }) {
           </div>
         </div>
       ))}
-    </div>
+    </Card>
   );
 }
 
@@ -136,21 +138,21 @@ export function GeminiCodeTab({ initial }: { initial?: ChatCodeView }) {
   const now = v.at || Date.now();
   return (
     <div className="stack gcode-tab">
-      <div className="card stack">
+      <Card variant="card" className="stack">
         <div className="row wrap">
           <strong className="grow pu-text">✧ {L("משימות קוד קטנות לצ'אט של Gemini", "Small code tasks for Gemini chats")}</strong>
           <span className="tinbox-chip">{v.used}/{v.dailyCap} {L("היום", "today")}</span>
         </div>
         <p className="small muted pu-text">{W(gcodeLine(v))}</p>
         {v.blocked && <p className="small warn pu-text">{v.blocked}</p>}
-      </div>
+      </Card>
       <AddForm onAdded={load} />
       <Agents v={v} now={now} />
       {v.tasks.length === 0 && <EmptyState icon="box" text={L("אין משימות קוד בנתיב של Gemini כרגע.", "No code task is in the Gemini lane now.")} />}
       {v.tasks.map((t) => {
         const link = t.state === "pushed" ? openLink(t.branch, t.id, prs) : undefined;
         return (
-          <article key={t.id} className={`card stack gcode-row gcode-${t.state}`}>
+          <Card as="article" variant="card" key={t.id} className={`stack gcode-row gcode-${t.state}`}>
             <div className="row wrap">
               <span className="grow code-pr-title pu-text" dir="auto">{t.title}</span>
               <span className="tinbox-chip">{W(STATE_WORDS[t.state])}</span>
@@ -170,7 +172,7 @@ export function GeminiCodeTab({ initial }: { initial?: ChatCodeView }) {
               {t.state === "failed" && t.tries > 0 && <Button type="button" disabled={busy === t.id} onClick={() => void act(t.id, "reoffer")}>{L("הצעה מחדש", "Offer again")}</Button>}
               {link && <a className="button" href={link} target="_blank" rel="noopener noreferrer">{L("פתיחה ב-GitHub", "Open on GitHub")}</a>}
             </div>
-          </article>
+          </Card>
         );
       })}
       {v.more > 0 && <p className="small muted">{L(`ועוד ${v.more} משימות מתאימות`, `${v.more} more eligible tasks`)}</p>}
@@ -187,14 +189,14 @@ export function GeminiCodeCard({ item }: SurfaceCardProps) {
   const d = safe(item.data);
   if (!d) return null;
   return (
-    <button type="button" className="item-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: Gemini ${L("קוד", "code")}`}>
+    <Card as="button" variant="bare" type="button" className="item-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: Gemini ${L("קוד", "code")}`}>
       <span className="item-card-icon" aria-hidden="true">✧</span>
       <span className="item-card-text" dir="auto">
         <strong>{L("Gemini קוד", "Gemini code")}</strong>
         <small>{W(gcodeLine(d))}</small>
       </span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 

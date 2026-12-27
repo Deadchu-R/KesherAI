@@ -19,6 +19,8 @@ import { toast } from "../library";
 import { actionText, executorName, pausingGames, scoreText, whyRows, type DispatchPreview } from "../dispatch-view";
 import { EmptyState, LoadingRows } from "../ui/StateViews";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const isHe = () => getLocale() === "he";
@@ -48,10 +50,7 @@ export function DispatchBar({ s, put, onChat }: { s: InboxSummaryState; put: Put
   const on = s.settings.dispatch?.on !== false;
   return (
     <div className="row wrap tinbox-dispatch">
-      <label className="row small tinbox-dispatch-on">
-        <input type="checkbox" role="switch" checked={on} onChange={(e) => put({ dispatch: { on: e.target.checked } })} />
-        <b>{L("המתזמן פעיל", "Dispatcher on")}</b>
-      </label>
+      <Switch checked={on} onChange={(next) => put({ dispatch: { on: next } })} label={<b>{L("המתזמן פעיל", "Dispatcher on")}</b>} />
       <span className="small muted grow tinbox-dispatch-text">{on ? L("סדר התור = דחיפות × סיכוי הצלחה × מכסה שנשארה. כל שורה מראה למה.", "Queue order = urgency × chance of success × quota left. Each row shows why.") : L("כבוי: התור לפי הסדר שבו המשימות הגיעו.", "Off: the queue keeps the order the tasks came in.")}</span>
       <span className="row wrap tinbox-dispatch-btns">
         <Button type="button" onClick={onChat}>💬 {L("שיחה עם המתזמן", "Chat with the dispatcher")}</Button>
@@ -131,7 +130,7 @@ export function WhyButton({ t, exploration }: { t: InboxTaskSummary; exploration
     <span className="tinbox-why-wrap">
       <button ref={btn} type="button" className="chip-text" aria-expanded={open} aria-controls={id} aria-haspopup="dialog" onClick={() => setOpen((o) => !o)}>{L("למה?", "Why?")}</button>
       {open && (
-        <div ref={box} id={id} className="card stack tinbox-why" role="dialog" aria-label={L(`למה ${top} למשימה הזו`, `Why ${top} for this task`)} tabIndex={-1} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), close())}>
+        <Card variant="card" ref={box} id={id} className="stack tinbox-why" role="dialog" aria-label={L(`למה ${top} למשימה הזו`, `Why ${top} for this task`)} tabIndex={-1} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), close())}>
           <div className="row">
             <b className="grow">{L("למה", "Why")} <bdi>{top}</bdi> {L("למשימה הזו?", "for this task?")}</b>
             <button type="button" className="chip-text" aria-label={L("סגור", "Close")} onClick={close}>×</button>
@@ -153,7 +152,7 @@ export function WhyButton({ t, exploration }: { t: InboxTaskSummary; exploration
               <p className="small muted">{L(`${Math.round(exploration * 100)}% מהבחירות מנסות סוכן עם מעט ריצות (ניסוי). לשנות: "מי עושה" בשורה.`, `${Math.round(exploration * 100)}% of picks try an agent with few runs (exploration). To change it: "Who does it" on the row.`)}</p>
             </>
           )}
-        </div>
+        </Card>
       )}
     </span>
   );
@@ -259,7 +258,7 @@ export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s
     void ask({ op: "say", text: t });
   };
   return (
-    <aside className={`card stack tinbox-chat${lead ? " lead-chat" : ""}`} role={lead ? "region" : "dialog"} aria-label={lead ? L("שיחת ניהול", "Lead chat") : L("שיחה עם המתזמן", "Chat with the dispatcher")} onKeyDown={(e) => e.key === "Escape" && onClose?.()}>
+    <Card as="aside" variant="card" className={`stack tinbox-chat${lead ? " lead-chat" : ""}`} role={lead ? "region" : "dialog"} aria-label={lead ? L("שיחת ניהול", "Lead chat") : L("שיחה עם המתזמן", "Chat with the dispatcher")} onKeyDown={(e) => e.key === "Escape" && onClose?.()}>
       <div className="row">
         <h2 className="grow">{lead ? L("🧭 שיחת ניהול", "🧭 Lead chat") : L("שיחה עם המתזמן", "Chat with the dispatcher")}</h2>
         {s && <span className="tinbox-chip good">{L(`${waiting} ממתינות`, `${waiting} waiting`)}</span>}
@@ -356,6 +355,6 @@ export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), send())} />
         <Button variant="primary" type="submit" disabled={sending || !text.trim()} aria-label={L("שלח", "Send")}>↑</Button>
       </form>
-    </aside>
+    </Card>
   );
 }

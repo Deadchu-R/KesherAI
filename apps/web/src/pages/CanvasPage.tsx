@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { EmptyState } from "../ui/StateViews";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -43,11 +44,11 @@ function CanvasList() {
       {list && list.length === 0 && <EmptyState icon="box" text={L("אין עדיין קנבסים.", "No canvases yet.")} />}
       <ul className="stack canvas-list">
         {list?.map((c) => (
-          <li key={c.id} className="card row" onMouseEnter={preloadCanvasEditor} onFocus={preloadCanvasEditor} onTouchStart={preloadCanvasEditor}>
+          <Card as="li" variant="card" key={c.id} className="row" onMouseEnter={preloadCanvasEditor} onFocus={preloadCanvasEditor} onTouchStart={preloadCanvasEditor}>
             <a className="grow" href={`#/canvas/${c.id}`} dir="auto">{c.title}</a>
             <span className="muted small">{L(`${c.shapes} צורות`, `${c.shapes} shapes`)}{c.convId ? ` · ${L("משיחה", "from a chat")}` : ""}</span>
             <Button type="button" className="ghost small" onClick={() => void api(`/api/canvases/${c.id}`, { method: "DELETE" }).then(load, (e: Error) => toast(e.message))} aria-label={L(`מחיקת ${c.title}`, `Delete ${c.title}`)}>✕</Button>
-          </li>
+          </Card>
         ))}
       </ul>
     </div>

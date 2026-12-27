@@ -13,6 +13,8 @@ import { startPolling } from "../poll";
 import { useRowWindow } from "../list-window";
 import { ShowMoreRows } from "../ShowMoreRows";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -136,7 +138,7 @@ export function DownloadsPage() {
         {groups.paused.length > 0 && <Button variant="primary" type="button" onClick={() => void act("resume-all")}>{L("המשך הכול", "Resume all")}</Button>}
       </div>
 
-      <section className="card dl-summary" aria-label={L("סיכום", "Summary")}>
+      <Card as="section" variant="card" className="dl-summary" aria-label={L("סיכום", "Summary")}>
         <div className="dl-stats">
           <div><span className="muted small">{L("מהירות כוללת", "Total speed")}</span><strong className="mono" dir="ltr">{speed > 0 ? mbps(speed) : "—"}</strong></div>
           <div><span className="muted small">{L("פעילות", "Active")}</span><strong>{groups.running.length} / {max}</strong></div>
@@ -164,9 +166,7 @@ export function DownloadsPage() {
           <span className="grow">{L("חלקים בכל הורדה (קבצים מ-1 GB)", "Parts per download (files from 1 GB)")}</span>
           <Select value={parts} onChange={(e) => changeParts(Number(e.target.value))}>{[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>{n === 1 ? L("1 (כבוי)", "1 (off)") : n}</option>)}</Select>
         </label>
-        <label className="check small">
-          <input type="checkbox" checked={busy.on} onChange={(e) => changeBusy({ on: e.target.checked })} /> {L("האט הורדות כשהמחשב עסוק", "Slow downloads while the PC is busy")}
-        </label>
+        <Switch checked={busy.on} onChange={(on) => changeBusy({ on })} label={L("האט הורדות כשהמחשב עסוק", "Slow downloads while the PC is busy")} />
         {busy.on && (
           <>
             <label className="row small">
@@ -178,11 +178,9 @@ export function DownloadsPage() {
             <span className="muted small">{L("כשמשחק ב-Unity או ב-Unreal רץ (Play) ההורדות נעצרות וממשיכות אחרי. הורדה שסימנתם \"אל תאט\" לא נעצרת.", "While a Unity or Unreal game is in Play, downloads pause and go on after it. A download marked \"Don't slow\" never does.")}</span>
           </>
         )}
-        <label className="check small">
-          <input type="checkbox" checked={verifyBig} onChange={(e) => changeVerifyBig(e.target.checked)} /> {L("בדוק קבצים מעל 1 GB מול ה-hash באתר אחרי ההורדה", "Check files over 1 GB against the hub's hash after the download")}
-        </label>
+        <Switch checked={verifyBig} onChange={(on) => changeVerifyBig(on)} label={L("בדוק קבצים מעל 1 GB מול ה-hash באתר אחרי ההורדה", "Check files over 1 GB against the hub's hash after the download")} />
         {problem && <span className="error small">{problem}</span>}
-      </section>
+      </Card>
 
       {all.length > 1 && (
         <Segmented aria-label={L("סינון הורדות", "Filter downloads")} value={state} onChange={setState} options={[
@@ -190,13 +188,13 @@ export function DownloadsPage() {
           ...DOWNLOAD_STATES.filter((k) => counts[k] > 0 || state === k).map((k) => ({ id: k, label: `${L(...STATE_NAME[k])} ${counts[k]}` })),
         ]} />
       )}
-      {all.length === 0 && <section className="card"><EmptyState icon="download" text={L("אין הורדות כרגע. הורדה שתתחיל תופיע כאן.", "No downloads yet. One you start shows up here.")} /></section>}
+      {all.length === 0 && <Card as="section" variant="card"><EmptyState icon="download" text={L("אין הורדות כרגע. הורדה שתתחיל תופיע כאן.", "No downloads yet. One you start shows up here.")} /></Card>}
 
       {running.length > 0 && (
         <section className="stack dl-group cat-coded" style={categoryStyle("running", light)} aria-label={L("רצות עכשיו", "Running")}>
           <h2>{L("רצות עכשיו", "Running")} <span className="muted small">{running.length}</span></h2>
           {running.map((j) => (
-            <article key={j.id} className="card dl-item">
+            <Card as="article" variant="card" key={j.id} className="dl-item">
               <StatusRow icon="download" name={<span className="mono" dir="ltr" title={j.label}>{j.label}</span>} state={t(`dl-${j.status}` as StringKey)} tone="good" />
               <PhaseTrack status={j.status} />
               <JobMeters j={j} />
@@ -205,7 +203,7 @@ export function DownloadsPage() {
                 <Button type="button" onClick={() => void act(`${j.id}/pause`)}>{t("dlPause")}</Button>
                 <Button type="button" onClick={() => void act(j.id, undefined, "DELETE")}>{t("cancel")}</Button>
               </div>
-            </article>
+            </Card>
           ))}
         </section>
       )}
@@ -216,9 +214,9 @@ export function DownloadsPage() {
           {queued.length > 1 && <p className="muted small">{L("גררו כדי לשנות סדר, או השתמשו בחיצים. ההורדה הראשונה מתחילה ראשונה.", "Drag to change the order, or use the arrows. The first one starts first.")}</p>}
           <ol className="dl-queue">
             {queued.map((j, i) => (
-              <li
+              <Card as="li" variant="card"
                 key={j.id}
-                className={`card dl-item${dragId === j.id ? " dragging" : ""}`}
+                className={`dl-item${dragId === j.id ? " dragging" : ""}`}
                 draggable
                 onDragStart={() => setDragId(j.id)}
                 onDragEnd={() => setDragId(undefined)}
@@ -243,18 +241,18 @@ export function DownloadsPage() {
                   <Button type="button" onClick={() => void act(`${j.id}/pause`)}>{t("dlPause")}</Button>
                   <Button type="button" onClick={() => void act(j.id, undefined, "DELETE")}>{t("cancel")}</Button>
                 </div>
-              </li>
+              </Card>
             ))}
           </ol>
           {paused.map((j) => (
-            <article key={j.id} className="card dl-item">
+            <Card as="article" variant="card" key={j.id} className="dl-item">
               <Name j={j} />
               <JobMeters j={j} />
               <div className="row dl-actions">
                 <Button variant="primary" type="button" onClick={() => void act(`${j.id}/retry`)}>{t("dlResume")}</Button>
                 <Button type="button" onClick={() => void act(j.id, undefined, "DELETE")}>{t("cancel")}</Button>
               </div>
-            </article>
+            </Card>
           ))}
         </section>
       )}
@@ -263,7 +261,7 @@ export function DownloadsPage() {
         <section className="stack dl-group cat-coded" style={categoryStyle("finished", light)} aria-label={L("הסתיימו", "Finished")}>
           <h2>{L("הסתיימו", "Finished")} <span className="muted small">{finished.length}</span></h2>
           {finishedWin.rows.map((j) => (
-            <article key={j.id} className="card dl-item">
+            <Card as="article" variant="card" key={j.id} className="dl-item">
               <Name j={j} />
               <VerifyActions j={j} onDone={() => void refreshDownloads()} />
               <div className="row dl-actions">
@@ -272,7 +270,7 @@ export function DownloadsPage() {
                 {!isRemote() && <Button type="button" onClick={() => void act(`${j.id}/open-folder`)}>{L("פתח תיקייה", "Open folder")}</Button>}
                 <Button type="button" onClick={() => void act(j.id, undefined, "DELETE")} aria-label={t("remove")}>✕</Button>
               </div>
-            </article>
+            </Card>
           ))}
           <ShowMoreRows hidden={finishedWin.hidden} onMore={finishedWin.more} />
         </section>
@@ -282,7 +280,7 @@ export function DownloadsPage() {
         <section className="stack dl-group cat-coded" style={categoryStyle("failed", light)} aria-label={L("נכשלו", "Failed")}>
           <h2>{L("נכשלו", "Failed")} <span className="muted small">{failed.length}</span></h2>
           {failedWin.rows.map((j) => (
-            <article key={j.id} className="card dl-item">
+            <Card as="article" variant="card" key={j.id} className="dl-item">
               {j.status === "failed" ? (
                 <>
                   <StatusRow icon="download" name={<span className="mono" dir="ltr" title={j.label}>{j.label}</span>} state={t(`dl-${j.status}` as StringKey)} tone="bad" />
@@ -293,7 +291,7 @@ export function DownloadsPage() {
                 {j.status === "cancelled" && <Button variant="primary" type="button" onClick={() => void act(`${j.id}/retry`)}>{t("retry")}</Button>}
                 <Button type="button" onClick={() => void act(j.id, undefined, "DELETE")} aria-label={t("remove")}>✕</Button>
               </div>
-            </article>
+            </Card>
           ))}
           <ShowMoreRows hidden={failedWin.hidden} onMore={failedWin.more} />
         </section>
