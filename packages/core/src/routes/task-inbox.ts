@@ -570,7 +570,11 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         cur.stuckStop = next;
       }
       int("gpuBusyPercent", 0, 100);
-      list("allowedPaths", 40);
+      // null goes back to the project's own code folders.
+      if (b.allowedPaths === null) {
+        delete cur.allowedPaths;
+        cur.detectPaths = true;
+      } else list("allowedPaths", 40);
       list("forbiddenPaths", 60);
       list("commands", 40);
       // The check after every code task: null goes back to the project's own, "" runs none.

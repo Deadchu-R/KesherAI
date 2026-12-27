@@ -10,7 +10,7 @@ import { OTHER_SCRIPTS_BIAS, type RerouteReason, isReasoningModel, samplingFor, 
 import type { ProviderRegistry, ProviderToolChatRequest, SlotKind } from "@kesher/providers";
 import { isFreeCloudModel } from "./free-cloud.js";
 import { isOutOfMemory, watchFirstWord } from "./reroute-offer.js";
-import { guardMessages } from "./privacy-guard.js";
+import { assertCodeMayGo, codeHeldBack, guardMessages } from "./privacy-guard.js";
 
 /**
  * The most tokens one turn of a local (llama.cpp) model may write, reasoning included. A thinking model once wrote
@@ -67,6 +67,8 @@ export function onModelSettings(fn: typeof settingsOf): void {
  * @param opts.thinking - The chat's thinking level, read at each call (it can change mid-chat; thinking.ts). Unset
  *   means a helper job: thinking is turned off for models that can (a short direct answer).
  * @param opts.unattended - No one watches the run (task inbox, self-work): read by the privacy guard at each call.
+ * @param opts.codeFolder - The code session's folder, read at each call: without the user's yes its requests reach no
+ *   service that may train, the free cloud pool included (code-consent.ts).
  * @param opts.redirect - A turn to use instead of this model while it returns one (the user tapped "answer through the
  *   free cloud", conversations.ts); never for a chat that may not go to the cloud.
  * @param opts.offer - Called once when this (local) model is silent for 8 s or runs out of memory, so the chat can offer
@@ -75,7 +77,7 @@ export function onModelSettings(fn: typeof settingsOf): void {
  *   model is remembered as gone either way (model-gone.ts).
  * @returns The turn function.
  */
-export function modelTurnFor(registry: ProviderRegistry, modelId: string, params?: PersonaParams, slotKind?: SlotKind, opts: { thinking?: () => ThinkingLevel | undefined; noCloud?: () => boolean; fallback?: () => ModelTurn | undefined; unattended?: () => boolean; gone?: (modelId: string) => Promise<ModelTurn | undefined> | ModelTurn | undefined; redirect?: () => ModelTurn | undefined; offer?: (reason: RerouteReason) => void } = {}): ModelTurn {
+export function modelTurnFor(registry: ProviderRegistry, modelId: string, params?: PersonaParams, slotKind?: SlotKind, opts: { thinking?: () => ThinkingLevel | undefined; noCloud?: () => boolean; fallback?: () => ModelTurn | undefined; unattended?: () => boolean; codeFolder?: () => string | undefined; gone?: (modelId: string) => Promise<ModelTurn | undefined> | ModelTurn | undefined; redirect?: () => ModelTurn | undefined; offer?: (reason: RerouteReason) => void } = {}): ModelTurn {
   // Only the chat's own model passes a thinking level (the user's choice). Every other caller (router, inline code,
   // translator, titles, summaries, reports) wants a short direct answer, so a reasoning model gets thinking off.
   const inner = rawTurnFor(registry, modelId, params, slotKind, opts.thinking ?? (() => "off"));
@@ -84,14 +86,19 @@ export function modelTurnFor(registry: ProviderRegistry, modelId: string, params
     if (isFreeCloudModel(modelId) && opts.noCloud?.()) throw new Error("This chat is private (incognito): it is never sent to the cloud. Choose a local model.");
     // A service that may train on what it is sent gets sensitive things hidden (or nothing at all): privacy-guard.ts.
     // The user tapped "answer through the free cloud" for this turn (never for an incognito chat).
-    const moved = opts.noCloud?.() ? undefined : opts.redirect?.();
+    const unattended = opts.unattended?.() === true;
+    const codeFolder = opts.codeFolder?.();
+    // The free cloud pool mixes services, some of which train: a folder not allowed to train never goes to it.
+    const noPool = opts.noCloud?.() === true || codeHeldBack("freecloud/pool", codeFolder, unattended);
+    if (isFreeCloudModel(modelId)) assertCodeMayGo(modelId, codeFolder, unattended);
+    const moved = noPool ? undefined : opts.redirect?.();
     if (moved) return moved(req, signal, onText);
-    const guarded = guardMessages(modelId, req.messages, { unattended: opts.unattended?.() === true });
+    const guarded = guardMessages(modelId, req.messages, { unattended, codeFolder });
     if (guarded.hidden) req = { ...req, messages: guarded.messages };
     let first = 0;
     let chars = 0;
     // A local model that stays silent is offered a free cloud turn (the user decides; see reroute-offer.ts).
-    const offerable = !!opts.offer && !isFreeCloudModel(modelId) && !opts.noCloud?.();
+    const offerable = !!opts.offer && !isFreeCloudModel(modelId) && !noPool;
     const once = async () => {
       const watch = offerable ? watchFirstWord(opts.offer!) : undefined;
       try {
@@ -123,7 +130,7 @@ export function modelTurnFor(registry: ProviderRegistry, modelId: string, params
       const code = (err as { cause?: { code?: string } }).cause?.code;
       if ((code === "ECONNREFUSED" || /ECONNREFUSED/.test(msg)) && !signal?.aborted && chars === 0) {
         // The user allowed free cloud helpers when the local model is off (Settings), and this chat may go to the cloud.
-        const alt = opts.noCloud?.() ? undefined : opts.fallback?.();
+        const alt = noPool ? undefined : opts.fallback?.();
         if (alt) return alt(req, signal, onText);
         if (offerable) opts.offer!("off");
       }

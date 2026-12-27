@@ -1,7 +1,10 @@
 import { existsSync } from "node:fs";
+import { EVERY_FILE, guideFile, type HasFile } from "@kesher/shared";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { createHash } from "node:crypto";
+import { projectFiles } from "./project-files.js";
+import { detectMainBranch } from "./project-layout.js";
 import { limitsFor, rescuePrompt, RunGuard, RunWatch, stopNote, type AgentStep, type GuardHooks, type StopReason } from "./agent-watch.js";
 import { heavyGate } from "./heavy-gate.js";
 import { addWorktreeOnBranch } from "./session-worktrees.js";
@@ -217,11 +220,13 @@ export function tickedItem(plan: string, before: string[] = []): string | undefi
 }
 
 /** The rules the model gets with the goal. */
-export function selfWorkBrief(s: Pick<SelfWorkState, "goal" | "branch" | "check">, hours: number, shared?: string, explore = EXPLORE_STEPS): string {
+export function selfWorkBrief(s: Pick<SelfWorkState, "goal" | "branch" | "check">, hours: number, shared?: string, explore = EXPLORE_STEPS, has: HasFile = EVERY_FILE): string {
+  const guide = guideFile(has);
+  const notes = !!shared && projectFiles(shared)("handoff.md");
   return [
     `Self-work mode: you work on this project by yourself for up to ${hours} hours, in a separate copy of it (a git worktree) on the branch ${s.branch}; KesherAI commits for you. The user's own copy and the running app are not touched.`,
     `The goal: ${s.goal}`,
-    ...(shared ? ["", `First read ${shared}/handoff.md (the project's rules, the owner's preferences, the priority list) and the task_board (read). Which tasks are yours: first any marked {for self-work} (the owner handed them to you), then open {small} ones, lowest p number first. {big} ones are Claude Opus's and {fable} ones Claude Fable's: never take those unless marked {for self-work}. Claim a task before you start it. Work only on tasks you claimed; Claude works on the same board, so never take a task Claude claimed, and mark yours done with the commit and how you tested it.`] : []),
+    ...(shared ? ["", `First read ${notes ? `${shared}/handoff.md (the project's rules, the owner's preferences, the priority list) and ` : ""}the task_board (read). Which tasks are yours: first any marked {for self-work} (the owner handed them to you), then open {small} ones, lowest p number first. {big} ones are Claude Opus's and {fable} ones Claude Fable's: never take those unless marked {for self-work}. Claim a task before you start it. Work only on tasks you claimed; Claude works on the same board, so never take a task Claude claimed, and mark yours done with the commit and how you tested it.`] : []),
     "",
     "How to work:",
     "1. First write .kesher-self/plan.md: a checklist (- [ ] item) of small, separate items that reach the goal, plus Decisions and Blockers sections. Keep it up to date: it is how the user follows you.",
@@ -230,7 +235,7 @@ export function selfWorkBrief(s: Pick<SelfWorkState, "goal" | "branch" | "check"
     "4. Never push, merge, switch branches, rewrite history or delete files you did not create. Do not install programs. Stay inside this project.",
     "5. Small and safe beats big: if an item is too large, split it in the plan.",
     "6. Before building a task, search whether it already exists. If it does, check it works and mark it done on the board with where it is, instead of building it again.",
-    "7. Follow the project's own rules (AGENTS.md) and the code around you: same indentation, naming and patterns; change only what the item needs.",
+    `7. Follow the project's own rules${guide ? ` (${guide})` : ""} and the code around you: same indentation, naming and patterns; change only what the item needs.`,
     "8. Name the item: ITEM DONE: <task id>: <what changed> (for example: ITEM DONE: t26: access log keeps the key kind). After the check passes KesherAI asks you once to review your diff before it commits.",
   ].join("\n");
 }
@@ -343,8 +348,9 @@ export class SelfWork {
     const worktree = o.worktrees ? join(o.worktrees, basename(o.repo), stamp) : join(dirname(o.repo), `${basename(o.repo)}-self-work`, stamp);
     // Start from the newest code on GitHub when there is one (fetch only reads; nothing is pushed), else from this copy's HEAD.
     await this.d.git(o.repo, ["fetch", "--quiet", "origin"]).catch(() => undefined);
-    const remote = await this.d.git(o.repo, ["rev-parse", "--verify", "--quiet", "origin/main"]);
-    const base = remote.code === 0 && remote.out.trim() ? "origin/main" : "HEAD";
+    const main = `origin/${await detectMainBranch(this.d.git, o.repo)}`;
+    const remote = await this.d.git(o.repo, ["rev-parse", "--verify", "--quiet", main]);
+    const base = remote.code === 0 && remote.out.trim() ? main : "HEAD";
     // A branch left by an earlier start is reused, reset or skipped the same way as the task inbox's (never deleted).
     const strict = async (cwd: string, args: string[]) => {
       const r = await this.d.git(cwd, args);
@@ -364,7 +370,7 @@ export class SelfWork {
     this.run_ = { id: stamp, repo: o.repo, goal, branch, worktree, check, ...(o.modelId ? { modelId: o.modelId } : {}), convId, status: "running", startedAt: Date.now(), until: Date.now() + hours * 3_600_000, steps: 0, items: [], failures: 0 };
     this.stopRequested = false;
     await this.save();
-    await this.d.send(convId, selfWorkBrief(this.run_, hours, this.d.shared, this.exploreLimit()));
+    await this.d.send(convId, selfWorkBrief(this.run_, hours, this.d.shared, this.exploreLimit(), projectFiles(this.run_.worktree)));
     await this.d.notify("🤖 Self-work started", `${goal.slice(0, 120)} (branch ${branch}, up to ${hours} h, in ${worktree})`, "#/self-work");
     this.loop = this.work(true);
     return this.run_;
@@ -694,7 +700,7 @@ export class SelfWork {
     await this.installGate();
     await this.save();
     await this.d.notify("🤖 Self-work changed model", `${from} stopped with errors${r.lastError ? ` (${r.lastError.slice(0, 100)})` : ""}; it goes on with ${next}.`, "#/self-work");
-    await this.d.send(convId, selfWorkBrief(r, Math.max(0.25, (r.until - this.now()) / 3_600_000), this.d.shared, this.exploreLimit()));
+    await this.d.send(convId, selfWorkBrief(r, Math.max(0.25, (r.until - this.now()) / 3_600_000), this.d.shared, this.exploreLimit(), projectFiles(r.worktree)));
     await this.d.send(convId, "You take over from another model that stopped. Read .kesher-self/plan.md and continue with the next item (end with ITEM DONE / ALL DONE / BLOCKED).");
     return true;
   }

@@ -54,14 +54,16 @@ import { newReports, scrubReport, syncDue, syncReports } from "./research-sync.j
 import { DRAIN_NOTE } from "./update-drain.js";
 import { LOW_SPACE_NOTE } from "./drive-guard.js";
 import { NotifyBurst } from "./inbox-burst.js";
+import { projectFiles } from "./project-files.js";
 import { NO_SEARCH_START } from "./research-search.js";
-import { dailySummary, LINE_TARGET, localDay, LOOP_TICK_MS, loopState, standingDue, STANDING_LOOP_NOTE, summaryDue, type LoopState } from "./work-loop.js";
+import { dailySummary, LINE_TARGET, localDay, LOOP_TICK_MS, loopState, standingDue, standingLoopNote, summaryDue, type LoopState } from "./work-loop.js";
 import type { TaskBoard } from "./task-board.js";
 import { pairReader, type BlobRead, type BlobReader } from "./git-blobs.js";
 import { alreadyBuilt, MAX_BUILT_IDS, saysAlreadyBuilt, capTasks, isClosedStatus, parseResultFile, rememberClosed, restorableAge, RESTORE_PER_LOOK } from "./inbox-closed.js";
 import { CommitBatcher } from "./commit-batch.js";
 import { idDay, nextTaskId, raiseSeq, type IdSeq } from "./inbox-ids.js";
 import { applyDecision, cleanChangeNote, decisionRefusal, readReview } from "./task-review.js";
+import { detectCodeFolders, detectMainBranch, taskBaseRef } from "./project-layout.js";
 import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, priorityOf, OWNER_HELD, ownerHold, pushInboxHead, pushRef, resultFileText, routeTask, runCheckOf, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
 import { workItemsCache } from "./one-list-inputs.js";
 
@@ -978,12 +980,28 @@ export class TaskInbox {
     const failover: FailoverSettings = { ...fo, code: cleanFailoverOrder("code", fo.code), research: cleanFailoverOrder("research", fo.research) };
     const dispatch = dispatchConfigOf(given.dispatch as Partial<DispatchConfig> | undefined);
     const codex = codexSettingsOf(given.codex);
-    return { ...INBOX_DEFAULTS, ...given, askBeforeNext: ask, opencode, ghostcli, geminiCode, geminiChat, claude, codex, failover, dispatch } as InboxSettings;
+    const out = { ...INBOX_DEFAULTS, ...given, askBeforeNext: ask, opencode, ghostcli, geminiCode, geminiChat, claude, codex, failover, dispatch } as InboxSettings;
+    // Unset: the project's own code folders (project-layout.ts), else the standing list; read only when asked for.
+    if (given.allowedPaths === undefined && given.detectPaths !== false) {
+      Object.defineProperty(out, "allowedPaths", {
+        enumerable: true,
+        get: () => {
+          const found = detectCodeFolders(out.repo);
+          return found.length ? found : [...INBOX_DEFAULTS.allowedPaths];
+        },
+      });
+    }
+    return out;
   }
 
   /** The checks every code task gets: the user's `baseCheck` (empty: none); unset, the project's own. */
   private get baseCheck(): string {
     return this.s.baseCheck ?? detectProjectChecks(this.s.repo).join(" && ");
+  }
+
+  /** The task's prompt, naming only the documents the project has. */
+  private promptFor(t: InboxTaskView, branch: string): string {
+    return agentPrompt(t, branch, this.baseCheck, projectFiles(this.s.repo));
   }
 
   /** The dispatcher's settings (D6), with the defaults filled in. */
@@ -1496,7 +1514,7 @@ export class TaskInbox {
   private failoverTask(t: InboxTaskView): FailoverTask {
     const size = taskSize(t);
     const safe = safeForRelay(t);
-    const sent = t.kind === "research" ? researchQuestion(t) : agentPrompt(t, t.branch, this.baseCheck);
+    const sent = t.kind === "research" ? researchQuestion(t) : this.promptFor(t, t.branch);
     const clean = !scanDiff(sent.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length;
     const relayOk = safe.ok && clean;
     // The intake mark (stored when the task was added, worked out again when its text changes) decides; no new text scan.
@@ -3865,7 +3883,7 @@ export class TaskInbox {
    */
   private async toGhostcli(t: InboxTaskView): Promise<boolean> {
     if (t.model || !this.gcTakesHeavy || taskSize(t) === "S" || !this.saved.relayHealth?.ok || this.ghostcliBlocked()) return false;
-    if (!safeForRelay(t).ok || scanDiff(agentPrompt(t, t.branch, this.baseCheck).split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length) return false;
+    if (!safeForRelay(t).ok || scanDiff(this.promptFor(t, t.branch).split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length) return false;
     t.runBy = "ghostcli";
     if (t.model && !this.offersModel("ghostcli", t.model)) delete t.model;
     t.branch = branchFor(t, "ghostcli");
@@ -4347,7 +4365,7 @@ export class TaskInbox {
     const lane = gh ? "GhostCLI" : gem ? "Gemini code" : "OpenCode Go";
     const icon = gh ? "👻" : gem ? "✧" : "◈";
     const cooldowns = (): Record<string, number> => (gh ? this.ghostcliCooldowns() : gem ? this.geminiCodeCooldowns() : this.opencodeCooldowns());
-    const prompt = agentPrompt(t, t.branch, this.baseCheck);
+    const prompt = this.promptFor(t, t.branch);
     const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     // Services that may train on prompts get a task only when the setting allows it, the task is low-risk and not about
     // security (safeForTrainingProvider), and the privacy scan finds nothing in the prompt.
@@ -4449,7 +4467,7 @@ export class TaskInbox {
     }
     const repo = this.repo();
     await this.gitTurn(() => fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog));
-    const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
+    const taskBase = await taskBaseRef(this.d.git, repo, t.base);
     // A partial attempt's pushed branch is where this one continues from (its work is kept, not redone).
     const resume = await this.resumeRef(repo, t);
     const base = resume ?? taskBase;
@@ -5283,7 +5301,7 @@ export class TaskInbox {
     }
     await this.save();
     await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog);
-    const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
+    const taskBase = await taskBaseRef(this.d.git, repo, t.base);
     const resume = await this.resumeRef(repo, t);
     const base = resume ?? taskBase;
     const attempt = t.startedAt ? Number(/-r(\d+)$/.exec(t.branch.replace(/-partial$/, ""))?.[1] ?? 1) + 1 : 1;
@@ -5315,7 +5333,7 @@ export class TaskInbox {
     this.d.notify("✳ Claude Code התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks", ref: progressRef(t.id) });
     await this.installDeps(wt.path);
     this.liveTick(t.id);
-    const prompt = agentPrompt(t, wt.branch, this.baseCheck);
+    const prompt = this.promptFor(t, wt.branch);
     const canTrain = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     let send: ((text: string) => Promise<void>) | undefined;
     const { guard, end } = this.startGuard(t, wt.path, {
@@ -5605,7 +5623,7 @@ export class TaskInbox {
       const t = this.pickNext((x) => !skip.has(x.id) && !this.pool.holds(x.id) && codexMayPull(x, busy, this.cx.takeHeavy, now));
       if (!t) return undefined;
       const f = this.failoverTask(t);
-      const prompt = agentPrompt(t, t.branch, this.baseCheck);
+      const prompt = this.promptFor(t, t.branch);
       const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
       if (!f.relayOk || f.sensitive || !clean) {
         skip.add(t.id);
@@ -5640,7 +5658,7 @@ export class TaskInbox {
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
     const decided = t.startedAt;
     if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
-    const prompt = agentPrompt(t, t.branch, this.baseCheck);
+    const prompt = this.promptFor(t, t.branch);
     const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     const may = codexMayTake(t, this.cx.takeHeavy);
     if (!may.ok && may.sizeOnly && clean && (await this.tooLargeToClaude(t, may.why))) return;
@@ -5662,7 +5680,7 @@ export class TaskInbox {
     }
     await this.save();
     await this.gitTurn(() => fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog));
-    const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
+    const taskBase = await taskBaseRef(this.d.git, repo, t.base);
     const resume = await this.resumeRef(repo, t);
     const base = resume ?? taskBase;
     const attempt = t.startedAt ? Number(/-r(\d+)$/.exec(t.branch.replace(/-partial$/, ""))?.[1] ?? 1) + 1 : 1;
@@ -5699,7 +5717,7 @@ export class TaskInbox {
         run.why ??= r;
         run.ctl.abort();
       },
-      canTrain: true,
+      canTrain: this.s.opencode?.freeTrainingOk !== false,
       signal: run.ctl.signal,
     });
     let leak: string | undefined;
@@ -5708,7 +5726,7 @@ export class TaskInbox {
       if (run.ctl.signal.aborted) throw new Error("Stopped before Codex started.");
       out = await c.run({
         worktree: wt.path,
-        prompt: agentPrompt(t, wt.branch, this.baseCheck),
+        prompt: this.promptFor(t, wt.branch),
         model,
         effort,
         signal: run.ctl.signal,
@@ -6009,7 +6027,7 @@ export class TaskInbox {
       await this.d.git(wt, [...AUTHOR, "commit", "--quiet", "--no-verify", "-m", `wip: Inbox ${t.id} cut off by a KesherAI restart`]);
     }
     if ((await this.d.git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${branch}^{commit}`])).code !== 0) return;
-    const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
+    const taskBase = await taskBaseRef(this.d.git, repo, t.base);
     const ahead = Number((await this.d.git(repo, ["rev-list", "--count", `${taskBase}..refs/heads/${branch}`])).out.trim()) || 0;
     if (!ahead) return;
     const partial = `${branch}-partial`;
@@ -6366,7 +6384,7 @@ export class TaskInbox {
     const repo = this.repo();
     // Start from the newest base on GitHub (fetch only reads).
     await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog);
-    const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
+    const taskBase = await taskBaseRef(this.d.git, repo, t.base);
     // A partial attempt's pushed branch is where this one continues from.
     const resume = await this.resumeRef(repo, t);
     const base = resume ?? taskBase;
@@ -6420,7 +6438,7 @@ export class TaskInbox {
     const ticker = progress ? new ProgressTicker(() => ({ t, past: this.saved.tasks }), progress, () => this.now(), this.tickers) : undefined;
     // The run guard (agent-watch.ts): stall, repeat, request budget and safety ceiling stop the run by cancelling the
     // turn; a rescue hint is sent as the next prompt (an ACP turn cannot take a message while it runs).
-    const prompt0 = agentPrompt(t, t.branch, this.baseCheck);
+    const prompt0 = this.promptFor(t, t.branch);
     const trainOk = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanDiff(prompt0.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     const guardStop = new AbortController();
     const { guard, end: endGuard } = this.startGuard(t, worktree, {
@@ -6487,7 +6505,7 @@ export class TaskInbox {
       while (a.why !== "stop") {
         try {
           const before = text.length;
-          stop = await agent.prompt(agentPrompt(t, t.branch, this.baseCheck));
+          stop = await agent.prompt(this.promptFor(t, t.branch));
           // agy answers a spent quota as plain text ("⚠ Individual quota reached … Resets in 4h32m") and ends the turn,
           // not as an error: treat that answer like the quota error, so the next model of the chain gets the task.
           const said = text.slice(before);
@@ -7833,7 +7851,7 @@ export class TaskInbox {
     if (!standingDue({ running: this.loopNow().state === "running", backlogEmpty: !r || !nextForExecutor(r.backlog, "antigravity"), idle, lastDay: this.saved.loop?.standingDay, now })) return;
     const copy = this.saved.tasks.find((t) => t.standing && !t.standingOf && t.status === "waiting" && !t.runAsk);
     if (!copy) return;
-    if (!copy.goal.includes("## Loop focus")) copy.goal += STANDING_LOOP_NOTE;
+    if (!copy.goal.includes("## Loop focus")) copy.goal += standingLoopNote(projectFiles(this.s.repo));
     if (!this.makeAsk(copy)) return;
     (this.saved.loop ??= {}).standingDay = localDay(now);
     await this.save();
@@ -8415,7 +8433,7 @@ export class TaskInbox {
     const none = { codes: [], ending: "" };
     const repo = this.repoFolder();
     if (!repo || this.geminiChatBlocked()) return none;
-    const ref = "refs/remotes/origin/main";
+    const ref = `refs/remotes/origin/${await detectMainBranch(this.d.git, repo)}`;
     const rev = await this.d.git(repo, ["rev-parse", "--verify", "--quiet", ref]);
     const sha = rev.out.trim();
     if (rev.code !== 0 || !/^[0-9a-f]{40}$/.test(sha)) return none;
@@ -8609,8 +8627,9 @@ export class TaskInbox {
 
   /** {@link doChatCode} after its claim: the work folder, the diff, the checks. */
   private async applyChatCode(c: CodeSubmission, t: InboxTaskView, repo: string, diff: string, wasRetry: boolean, claim: ChatClaim): Promise<void> {
-    const base = "refs/remotes/origin/main";
-    await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin", `+refs/heads/main:${base}`], repairLog);
+    const main = await detectMainBranch(this.d.git, repo);
+    const base = `refs/remotes/origin/${main}`;
+    await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin", `+refs/heads/${main}:${base}`], repairLog);
     const attempt = (t.chat?.tries ?? 0) + 1;
     const branch = `${branchFor(t, "gemini-chat")}${attempt > 1 ? "-r2" : ""}`;
     let wt: Awaited<ReturnType<typeof createSessionWorktree>>;

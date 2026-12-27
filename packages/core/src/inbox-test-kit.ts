@@ -104,7 +104,10 @@ export function inboxFor(repo: string, root: string, coder: TaskInboxDeps["coder
   const notes: string[] = [];
   const inbox = new TaskInbox({
     // Read each time: a test may change `settings`. `askFirst` is off here (these tests are about the automatic moves); a test of the ask sets it.
-    settings: () => ({ enabled: true, repo, branch: "kesher-inbox", dailyCap: 10, ...settings, failover: { askFirst: false, ...(settings.failover as object | undefined) } }),
+    settings: () => ({ enabled: true, repo, branch: "kesher-inbox", dailyCap: 10, ...settings, failover: { askFirst: false, ...(settings.failover as object | undefined) },
+      // Training services are off on a new install: these tests turn them on.
+      opencode: { freeTrainingOk: true, ...(settings.opencode as object | undefined) } as object as never,
+      geminiCode: { freeTrainingOk: true, ...(settings.geminiCode as object | undefined) } as object as never }),
     file: join(root, "inbox.json"),
     git,
     run: async (cwd, args) => (args[0] === "git" ? git(cwd, args.slice(1)) : { code: 1, out: "not in tests" }),

@@ -16,6 +16,7 @@ import { LeadBadge } from "./LeadBadge";
 import { api, appHome, disconnectComputer, isRemote } from "./api";
 import { createConversation, desktop, refreshLibrary, toast, useActivity, useLibrary } from "./library";
 import { getLocale, switchLocale, t } from "./i18n";
+import { CodeTrainingQuestion } from "./CodeTrainingQuestion";
 import { SshFolder } from "./SshFolder";
 import { NEW_CODE_EVENT } from "./AppBar";
 import { usePluginUi } from "./plugins";
@@ -109,6 +110,7 @@ function NewDialog({ kind, onClose }: { kind: "code" | "project"; onClose: () =>
           </label>
         )}
         {!(kind === "code" && project?.workspace) && <SshFolder onPath={setFolder} />}
+        <CodeTrainingQuestion folder={(kind === "code" && project?.workspace) || folder} />
         {kind === "project" && (
           <label>
             {t("instructions")}

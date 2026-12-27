@@ -16,6 +16,8 @@ export interface PrivacyGuardSource {
   neverSend: readonly string[];
   username?: string;
   home?: string;
+  /** Whether a code folder's content may go to this training model (code-consent.ts). Absent: not checked. */
+  codeMayTrain?: (folder: string, modelId: string, unattended: boolean) => boolean;
 }
 
 let source: (() => PrivacyGuardSource) | undefined;
@@ -78,17 +80,42 @@ function describe(hits: readonly LeakHit[]): string {
 }
 
 /**
+ * Whether a code folder's content must stay away from this model's service.
+ *
+ * @param modelId - The model the request would go to; a free cloud pool counts as a service that may train.
+ * @param folder - The code folder, or undefined when the request is not from a code session.
+ * @param unattended - No one watches the run.
+ */
+export function codeHeldBack(modelId: string, folder: string | undefined, unattended: boolean): boolean {
+  return folder !== undefined && source?.().codeMayTrain?.(folder, modelId, unattended) === false;
+}
+
+/**
+ * Stops a request that would send a folder's code to a service that may train on it without the user's yes.
+ *
+ * @throws Error starting with {@link PRIVACY_ERROR} (`skip` for an unattended run, so the task moves on).
+ */
+export function assertCodeMayGo(modelId: string, folder: string | undefined, unattended: boolean): void {
+  if (!codeHeldBack(modelId, folder, unattended)) return;
+  const service = modelId.split("/")[0];
+  if (unattended) throw new Error(`${PRIVACY_ERROR} skip. The code of this folder may not go to ${service}, which may train on it. The task goes to a model that does not train.`);
+  throw new Error(`${PRIVACY_ERROR} blocked. ${service} may train on what it is sent, and you did not allow it for this folder's code, so nothing was sent. Answer the question under the folder on the Code page, or choose a model that does not train. / ${service} עשוי להתאמן על מה שנשלח אליו, ולא אישרת זאת לקוד של התיקייה הזו, ולכן לא נשלח דבר. אפשר לענות על השאלה ליד התיקייה בדף הקוד, או לבחור מודל שלא מתאמן.`);
+}
+
+/**
  * Checks (and hides) what a request would send to a model. Models whose service does not train get the messages as
  * they are.
  *
  * @param modelId - The model the request goes to (`<connection>/<model>`).
  * @param messages - The request's messages.
  * @param opts.unattended - No one watches the run (task inbox, self-work): a hit in a file it read stops it with a skip.
+ * @param opts.codeFolder - The code session's folder: without the user's yes its requests do not go to such a service.
  * @returns The messages to send (new objects where something was hidden) and how many things were hidden.
  * @throws Error starting with {@link PRIVACY_ERROR} when the request must not be sent.
  */
-export function guardMessages(modelId: string, messages: readonly AgentMessage[], opts: { unattended?: boolean } = {}): { messages: AgentMessage[]; hidden: number } {
+export function guardMessages(modelId: string, messages: readonly AgentMessage[], opts: { unattended?: boolean; codeFolder?: string | undefined } = {}): { messages: AgentMessage[]; hidden: number } {
   if (!trainingRiskOf(modelId)) return { messages: [...messages], hidden: 0 };
+  assertCodeMayGo(modelId, opts.codeFolder, opts.unattended === true);
   const { mode, ctx } = privacyContext();
   const all: LeakHit[] = [];
   const inTools: LeakHit[] = [];

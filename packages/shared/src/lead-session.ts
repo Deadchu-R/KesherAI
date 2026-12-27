@@ -12,6 +12,7 @@
  *
  * Pure: the PC's side is core/lead-session.ts.
  */
+import { EVERY_FILE, leadFirstStep, type HasFile } from "./project-files.js";
 
 /** The limits. */
 export const LEAD_SESSION = {
@@ -106,12 +107,13 @@ export function leadResumeStep(note: LeadResumeNote | undefined, startedAt: numb
  * The prompt of a lead that KesherAI starts again after a restart: where its plan is and what to check first.
  *
  * @param note - The resume note.
+ * @param has - The project's files.
  */
-export function leadResumePrompt(note: LeadResumeNote): string {
+export function leadResumePrompt(note: LeadResumeNote, has: HasFile = EVERY_FILE): string {
   const why = note.reason === "update" ? `an update${note.version ? ` (${note.version})` : ""} installed` : `KesherAI restarted (${note.reason})`;
   return [
     `You are KesherAI's lead (Claude Code). The previous lead session was cut off at ${new Date(note.at).toISOString()} because ${why}; KesherAI started you to carry on.`,
-    "1. Read AGENTS.md, then read the lead channel (kesher_lead_inbox) and search docs/HANDOFF.md and docs/WORK_LIST.md for the plan in progress (search, do not read whole files).",
+    leadFirstStep(has, "plan in progress"),
     "2. Check what already finished (git log, the task inbox: kesher_tasks) and carry on from the item that was cut off; do not redo finished items.",
     "3. Do nothing that needs an approval prompt; skip such steps and list them. If no plan is in progress, post one line with kesher_lead_reply and stop.",
   ].join("\n");

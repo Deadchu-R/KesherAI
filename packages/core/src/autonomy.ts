@@ -29,6 +29,7 @@ import { checkPaths } from "./inbox-policy.js";
 import { AUTOMERGE_POLICY_FILE, deletedFromDiff, policyWhy, readPolicyView, tightenSettings } from "./automerge-policy.js";
 import { pushAllowed, taskSize, validBranchName } from "./task-inbox.js";
 import type { SelfWorkState } from "./self-work.js";
+import { AUTO_MERGE_BRANCH, detectMainBranch } from "./project-layout.js";
 import { removeFolder } from "./session-worktrees.js";
 
 /** The title prefix of the loop's notes (like research's "🔬 מחקר:"). */
@@ -47,8 +48,8 @@ export const VERSION_FILES = ["package.json", "apps/desktop/package.json", "apps
  */
 export const FOLLOW_VERSION_FILES: ReadonlySet<string> = new Set(["packages/companion/package.json"]);
 
-/** The base branch PRs go to. */
-const BASE = "main";
+/** Why a change for another main branch (`master`) stays with the owner. */
+const OTHER_BRANCH_WHY = `auto-merge is only for a branch named ${AUTO_MERGE_BRANCH}`;
 
 /** What a change looks like for the policy. */
 export interface ChangeFacts {
@@ -482,6 +483,11 @@ export class AutonomyLoop {
     return slug ? { repo, slug } : { blocked: "The project's origin is not a GitHub repository." };
   }
 
+  /** The project's main branch (project-layout.ts). */
+  private mainBranch(repo: string): Promise<string> {
+    return detectMainBranch(this.d.git, repo);
+  }
+
   /** The policy file as the last pass read it. */
   private policy?: AutomergePolicyView;
 
@@ -492,7 +498,8 @@ export class AutonomyLoop {
    * @returns The policy's view; undefined when the base branch has no such file.
    */
   private async readPolicy(repo: string): Promise<AutomergePolicyView | undefined> {
-    for (const ref of [`origin/${BASE}`, BASE]) {
+    const branch = await this.mainBranch(repo);
+    for (const ref of [`origin/${branch}`, branch]) {
       const r = await this.d.git(repo, ["show", `${ref}:${AUTOMERGE_POLICY_FILE}`]).catch(() => ({ code: 1, out: "" }));
       if (r.code === 0) return readPolicyView(r.out);
     }
@@ -579,13 +586,14 @@ export class AutonomyLoop {
       const key = `self:${sw.id}`;
       const sha = (await this.d.git(repo, ["rev-parse", `refs/heads/${sw.branch}`])).out.trim();
       if (/^[0-9a-f]{40}$/.test(sha) && !st.prs.some((p) => p.taskId === key && p.sha === sha)) {
-        await this.d.git(repo, ["fetch", "--quiet", "origin", BASE]);
-        const numstat = (await this.d.git(repo, ["diff", "--numstat", `origin/${BASE}...${sw.branch}`])).out;
+        const main = await this.mainBranch(repo);
+        await this.d.git(repo, ["fetch", "--quiet", "origin", main]);
+        const numstat = (await this.d.git(repo, ["diff", "--numstat", `origin/${main}...${sw.branch}`])).out;
         const files = numstat.split(/\r?\n/).filter((l) => l.trim()).map((l) => {
           const [a, r, ...p] = l.split("\t");
           return { path: p.join("\t"), added: Number(a) || 0, removed: Number(r) || 0 };
         });
-        const diff = (await this.d.git(repo, ["diff", `origin/${BASE}...${sw.branch}`])).out.slice(0, 60_000);
+        const diff = (await this.d.git(repo, ["diff", `origin/${main}...${sw.branch}`])).out.slice(0, 60_000);
         const items = sw.items.filter((i) => i.commit).map((i) => i.text);
         out.push({
           key, id: key, title: items.length === 1 ? items[0]! : `Self-work: ${items.length} items`, goal: [sw.goal, "", ...items.map((i) => `- ${i}`)].join("\n"), check: sw.check,
@@ -616,8 +624,9 @@ export class AutonomyLoop {
     const git = (args: string[]) => this.d.git(repo, args, 2 * 60_000);
     if ((await git(["fetch", "--quiet", "origin", `refs/heads/${p.branch}`])).code !== 0) return undefined;
     if ((await git(["rev-parse", "FETCH_HEAD"])).out.trim() !== p.sha) return undefined;
-    await git(["fetch", "--quiet", "origin", BASE]);
-    const diff = (await git(["diff", `origin/${BASE}...${p.sha}`])).out.slice(0, 60_000);
+    const main = await this.mainBranch(repo);
+    await git(["fetch", "--quiet", "origin", main]);
+    const diff = (await git(["diff", `origin/${main}...${p.sha}`])).out.slice(0, 60_000);
     if (!diff.trim()) return undefined;
     const q = reviewPrompt({ goal: `${p.title}\n${goal}`, allowedPaths: this.d.paths().allowedPaths, diff });
     const text = (await this.d.ask?.(q).catch(() => undefined)) ?? (await this.d.askOnDemand?.(q).catch(() => undefined));
@@ -661,7 +670,8 @@ export class AutonomyLoop {
       const paths = this.d.paths();
       // The repository's policy (or its defaults without a file): protected paths, allowed paths, no deleted tests.
       const gone = new Set(deletedFromDiff(c.diff));
-      const policy = policyWhy(c.files.map((f) => ({ ...f, deleted: gone.has(f.path) })), this.policy);
+      const base = await this.mainBranch(w.repo);
+      const policy = [...policyWhy(c.files.map((f) => ({ ...f, deleted: gone.has(f.path) })), this.policy), ...(base === AUTO_MERGE_BRANCH ? [] : [OTHER_BRANCH_WHY])];
       let why = [...autoMergeWhy({ ...c, ...paths, checksOk: c.checks.every((k) => k.ok), review: "ok" }, s), ...policy];
       // The second review pass runs only when everything else allows an automatic merge (it costs a model turn).
       let verdict: ReviewVerdict | undefined;
@@ -676,7 +686,7 @@ export class AutonomyLoop {
         if (r.code !== 0) continue;
       }
       const { title, body } = prText(c, why, this.d.me);
-      const pr = (await this.d.gh.prFor(w.slug, c.branch).then((p) => (p?.state === "open" ? p : undefined))) ?? (await this.d.gh.createPr(w.slug, { head: c.branch, base: BASE, title, body }));
+      const pr = (await this.d.gh.prFor(w.slug, c.branch).then((p) => (p?.state === "open" ? p : undefined))) ?? (await this.d.gh.createPr(w.slug, { head: c.branch, base, title, body }));
       // A CI fix on a new branch replaces the old PR (closed, its fix count carried on).
       const old = st.prs.find((p) => p.taskId === c.key && p.stage === "fixing");
       if (old) {
@@ -705,9 +715,10 @@ export class AutonomyLoop {
       if (p.stage !== "watching") continue;
       if (checks.state === "success") {
         // Merge only what is still allowed now (the settings may have changed since it opened).
-        if (!s.autoMerge || p.size !== "S" || p.files > s.maxFiles || p.lines > s.maxLines) {
+        const other = (await this.mainBranch(w.repo)) !== AUTO_MERGE_BRANCH;
+        if (other || !s.autoMerge || p.size !== "S" || p.files > s.maxFiles || p.lines > s.maxLines) {
           p.stage = "needs-roee";
-          p.why = [...p.why, "the auto-merge settings changed"];
+          p.why = [...p.why, other ? OTHER_BRANCH_WHY : "the auto-merge settings changed"];
           continue;
         }
         try {
@@ -820,12 +831,13 @@ export class AutonomyLoop {
    */
   private async planFacts(w: { repo: string; slug: string }, st: State): Promise<{ sha: string; ci: ReleasePlan["mainCi"]; from: string; version: string; prs: Array<{ number: number; title: string }> } | undefined> {
     const git = (args: string[]) => this.d.git(w.repo, args, 5 * 60_000);
-    if ((await git(["fetch", "--quiet", "origin", BASE])).code !== 0) return undefined;
-    const sha = (await git(["rev-parse", `origin/${BASE}`])).out.trim();
+    const main = await this.mainBranch(w.repo);
+    if ((await git(["fetch", "--quiet", "origin", main])).code !== 0) return undefined;
+    const sha = (await git(["rev-parse", `origin/${main}`])).out.trim();
     const ci = (await this.d.gh.checks(w.slug, sha).catch(() => undefined))?.state;
-    const from = (JSON.parse((await git(["show", `origin/${BASE}:package.json`])).out || "{}") as { version?: string }).version ?? "";
+    const from = (JSON.parse((await git(["show", `origin/${main}:package.json`])).out || "{}") as { version?: string }).version ?? "";
     const version = bumpVersion(from);
-    const at = Number((await git(["log", "-1", "--format=%ct", `origin/${BASE}`, "--", "package.json"])).out.trim()) * 1000;
+    const at = Number((await git(["log", "-1", "--format=%ct", `origin/${main}`, "--", "package.json"])).out.trim()) * 1000;
     const since = releaseBaseline({ ...(st.lastRelease ? { lastRelease: st.lastRelease } : {}), since: st.since, mainVersion: from, ...(at > 0 ? { versionCommitAt: at } : {}) });
     const prs = st.prs.filter((p) => p.stage === "merged" && (p.endedAt ?? 0) >= since).map((p) => ({ number: p.number, title: p.title }));
     return { sha, ci: ci ?? "none", from, version, prs };
@@ -912,6 +924,8 @@ export class AutonomyLoop {
       return;
     }
     delete st.held;
+    // The self-release pushes: only from the branch it always pushed.
+    if ((await this.mainBranch(w.repo)) !== AUTO_MERGE_BRANCH) return;
     const git = (args: string[], cwd = w.repo) => this.d.git(cwd, args, 5 * 60_000);
     const facts = await this.planFacts(w, st);
     if (!facts || facts.ci !== "success") return;
@@ -936,7 +950,7 @@ export class AutonomyLoop {
       if ((await git(["commit", "--quiet", "--no-verify", "-m", plan.message], dir)).code !== 0) throw new Error("git commit failed");
       const head = (await git(["rev-parse", "HEAD"], dir)).out.trim();
       // main: a plain push (refused if main moved on; the next pass tries again from the new main).
-      const main = await git(["push", "--no-verify", "origin", `HEAD:refs/heads/${BASE}`], dir);
+      const main = await git(["push", "--no-verify", "origin", `HEAD:refs/heads/${AUTO_MERGE_BRANCH}`], dir);
       if (main.code !== 0) throw new Error(`push to main refused: ${main.out.slice(0, 160)}`);
       // release: the only branch that may be force-pushed (the project's release recipe).
       const rel = await git(["push", "--no-verify", "--force", "origin", "HEAD:refs/heads/release"], dir);

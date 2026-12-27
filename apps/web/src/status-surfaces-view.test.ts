@@ -50,7 +50,7 @@ test("a rollback shows for 14 days", () => {
 test("the four counts, the rule and the release line", () => {
   const pr = (stage: AutonomyPr["stage"], ci: AutonomyPr["ci"]) => ({ stage, ci }) as AutonomyPr;
   assert.deepEqual(autonomyCounts([pr("needs-roee", "success"), pr("watching", "pending"), pr("merged", "pending"), pr("closed", "failure")]), { open: 2, ci: 1, merged: 1, waiting: 1 });
-  assert.match(autoMergeRule(AUTONOMY_DEFAULTS).en, /≤8 files, ≤300 lines/);
+  assert.match(autoMergeRule({ ...AUTONOMY_DEFAULTS, autoMerge: true }).en, /≤8 files, ≤300 lines/);
   assert.match(autoMergeRule({ ...AUTONOMY_DEFAULTS, autoMerge: false }).he, /כבוי/);
   const base = { settings: AUTONOMY_DEFAULTS, mergedSinceRelease: 3 };
   assert.equal(releaseLine(base).en, "Self-release: Dry run · 3 merged since the last release");

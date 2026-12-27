@@ -138,6 +138,8 @@ import { FREE_PROVIDER_IDS, freeProvider } from "./free-cloud-catalog.js";
 import { freeCloudFileStore } from "./routes/free-cloud.js";
 import { nextInLineTitle } from "./inbox-runner.js";
 import { NightLeadWatchdog } from "./night-lead-watchdog.js";
+import { projectFiles } from "./project-files.js";
+import { codeLimitsOf } from "./connector-code.js";
 import { NightSelfCheck } from "./night-self-check.js";
 import { answerFromHub, editFromApp, isDangerousReason, userOnlyApproval } from "./hub-approvals.js";
 import { boardCommand } from "./hub-board.js";
@@ -997,6 +999,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       lastSeen: () => lead.last(),
       enabled: () => config.taskInbox?.leadAutoResume === true,
       wake: (prompt) => lead.restart(prompt),
+      hasFile: (path) => projectFiles(config.taskInbox?.repo)(path),
       notify: (text) => void services.notifier.send({ phone: true, title: "שיחת הניהול", body: text, path: "#/lead" }).catch(() => undefined),
     });
     services.nightLeadWatchdog.start();
@@ -1753,7 +1756,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // The research agents: the outbox the hub hands out, and its lease events back (gemini-reader.ts).
     researchAgents: { outbox: () => geminiReader.researchOutbox(), leases: (events) => geminiReader.leaseEvents(events) },
     addTask: (t) => taskInbox.add(t.executor === "gemini" ? { ...t, kind: "research" } : t),
-    codeLimits: () => ({ allowedPaths: config.taskInbox.allowedPaths ?? [], forbiddenPaths: config.taskInbox.forbiddenPaths ?? [] }),
+    codeLimits: () => codeLimitsOf(config.taskInbox),
     geminiBatch: { list: async () => services.geminiBatches!.list(), build: async (sel) => services.geminiBatches!.build(sel), claim: async (a) => services.geminiBatches!.claim(a), finish: async (a) => services.geminiBatches!.finish(a), get: async (a) => services.geminiBatches!.get(a) },
     // One at a time, and the same topic within 30 minutes gives the number it already has (a call that timed out may have queued it).
     addResearch: (r) =>

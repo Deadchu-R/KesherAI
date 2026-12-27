@@ -37,6 +37,16 @@ const probe = (p: string): string => p.replace(/\*+/g, "x");
 const DEFAULT_MAX_FILES = 15;
 
 /**
+ * The limits a hub code task is checked against: the inbox's saved lists only. While no allowed list is saved, a task
+ * that names paths is refused (detected or standing paths do not count here).
+ *
+ * @param inbox - The task inbox's saved settings.
+ */
+export function codeLimitsOf(inbox: { allowedPaths?: string[]; forbiddenPaths?: string[] }): CodeLimits {
+  return { allowedPaths: inbox.allowedPaths ?? [], forbiddenPaths: inbox.forbiddenPaths ?? [] };
+}
+
+/**
  * Plans a `kesher_add_code` request.
  *
  * @param q - The checked query (`op: "add"`, `kind: "code"`).

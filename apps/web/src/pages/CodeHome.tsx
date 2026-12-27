@@ -9,6 +9,7 @@ import { useChatAttach } from "../ChatAttach";
 import { useWebSearch } from "../WebToggle";
 import { PromptTextarea, expandSlash } from "../SlashMenu";
 import { api, isRemote } from "../api";
+import { CodeTrainingQuestion } from "../CodeTrainingQuestion";
 import { getLocale, he$ } from "../i18n";
 import { createConversation, desktop, refreshLibrary, toast, useLibrary } from "../library";
 import { useModels } from "../useModels";
@@ -219,6 +220,7 @@ export function CodeHome() {
       </form>
       {envOpen && folder && <EnvironmentEditor folder={folder} which={envChoice === "none" ? "" : envChoice} onClose={() => setEnvOpen(false)} onSaved={() => setEnvRefresh((n) => n + 1)} />}
       {folder && !typing && <p className="muted small code-where" dir="ltr">{folder}</p>}
+      {folder && !typing && <CodeTrainingQuestion folder={folder} />}
       {folder && <ProjectFacts folder={folder} />}
       <SelfWorkPanel folder={folder} />
       {sessions.length > 0 && (

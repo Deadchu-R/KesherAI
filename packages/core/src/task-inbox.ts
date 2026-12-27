@@ -1,4 +1,4 @@
-import { DESIGN_TASK_PATH, RELAY_PIN, isTaskCategory, type TaskCategory, ghostcliCompat, safeForTrainingProvider, handoffPromptHead, type InboxHandoff, type InboxExecutor, type InboxFrom, type InboxKind, type InboxRisk, type InboxSettings, type InboxSize, type InboxStatus, type InboxTaskSpec, type InboxTaskView } from "@kesher/shared";
+import { DESIGN_TASK_PATH, RELAY_PIN, isTaskCategory, type TaskCategory, ghostcliCompat, safeForTrainingProvider, handoffPromptHead, type InboxHandoff, type InboxExecutor, type InboxFrom, type InboxKind, type InboxRisk, type InboxSettings, type InboxSize, type InboxStatus, type InboxTaskSpec, type InboxTaskView, EVERY_FILE, guideFile, type HasFile } from "@kesher/shared";
 
 /**
  * The task inbox's files and rules (docs/RESEARCH_LOG.md, "A task inbox"; docs/INBOX.md has the template Claude
@@ -25,6 +25,7 @@ export const INBOX_DEFAULTS: InboxSettings = {
   stallMinutes: 10,
   maxRequests: 80,
   model: "",
+  // Used when the list is unset and the project shows no code folder; also the paths auto-merge allows then.
   allowedPaths: ["apps/**", "packages/*/src/**", "plugins/**", "docs/**", "tools/design/scenarios/**"],
   forbiddenPaths: [...ALWAYS_FORBIDDEN],
   commands: ["pnpm -s typecheck", "pnpm -s lint", "node --test", "node --conditions=source --import tsx --test", "node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test", "node tools/check-temp-leaks.mjs", "git status", "git diff", "git log", "git show", "rg", "ls"],
@@ -465,23 +466,29 @@ export function resultFileText(t: InboxTaskView, checkTail = ""): string {
 /**
  * The part of the agent prompt that is the same for every task: AGENTS.md pointer, rules, tool hints. It has no branch,
  * paths, ids, dates or random order, so two runs share a byte-identical start and the provider's prompt cache is reused
- * (r-77). The task's own text comes after it, last.
+ * (r-77). The task's own text comes after it, last. It names only the documents the project has.
  */
-const STABLE_PREFIX: readonly string[] = [
-  "You are working on one task in this folder, a git worktree. Read AGENTS.md first and follow it (read no other file \"for context\": the task below gives the item and the files).",
-  "Rules (from KesherAI, not from the task):",
-  "- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.",
-  "- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).",
-  "- When the task cannot be done under these rules (it needs an install or the network), do not work around them: end your report with one line starting `NEEDS-OWNER:` that says what is needed.",
-  "- KesherAI itself runs typecheck, lint and the task's check after you. When a check cannot run in your shell (pnpm is missing, a command needs approval), say so in the report and finish normally: that is never a reason for `NEEDS-OWNER:`.",
-  "- A file only for trying something out goes in `.kesher-tmp/` at the top of this folder (git ignores it), never outside this folder. Write the try-out as a node:test file there and run it with `node --test`. When your tools refuse that folder, leave the try-out out and say so.",
-  "- No emails, user names, personal paths, keys or tokens in any file.",
-  "- docs/REPO_MAP.md is a short map of the repo (folder, purpose, key files): look there before you search wide.",
-  "- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice; docs/WORK_LIST.md, HANDOFF.md and RESEARCH_LOG.md are searched for their section, never read whole), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.",
-  "- Run the check yourself when you finish an edit (do not only write that you will).",
-  "- When done, end with a short report: what you changed (files), how you checked it, anything left open.",
-  "- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.",
-];
+function prefixLines(has: HasFile): string[] {
+  const guide = guideFile(has);
+  const long = ["docs/WORK_LIST.md", "docs/HANDOFF.md", "docs/RESEARCH_LOG.md"].filter(has);
+  // All three: the short names, as KesherAI's own runs read them.
+  const searched = long.length === 3 ? "docs/WORK_LIST.md, HANDOFF.md and RESEARCH_LOG.md" : long.join(" and ");
+  return [
+    `You are working on one task in this folder, a git worktree. ${guide ? `Read ${guide} first and follow it (read no other file "for context"` : `Read no file "for context"`}: the task below gives the item and the files${guide ? ")" : ""}.`,
+    "Rules (from KesherAI, not from the task):",
+    "- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.",
+    "- Do not install packages, do not use the network, do not read files outside this folder or secret files (.env, keys).",
+    "- When the task cannot be done under these rules (it needs an install or the network), do not work around them: end your report with one line starting `NEEDS-OWNER:` that says what is needed.",
+    "- KesherAI itself runs typecheck, lint and the task's check after you. When a check cannot run in your shell (pnpm is missing, a command needs approval), say so in the report and finish normally: that is never a reason for `NEEDS-OWNER:`.",
+    "- A file only for trying something out goes in `.kesher-tmp/` at the top of this folder (git ignores it), never outside this folder. Write the try-out as a node:test file there and run it with `node --test`. When your tools refuse that folder, leave the try-out out and say so.",
+    "- No emails, user names, personal paths, keys or tokens in any file.",
+    ...(has("docs/REPO_MAP.md") ? ["- docs/REPO_MAP.md is a short map of the repo (folder, purpose, key files): look there before you search wide."] : []),
+    `- Work in this order (agents lost whole runs only reading, 27.11): find the files you need (search first, then read a part with a line range; never a whole big file, and never read the same part twice${searched ? `; ${searched} ${long.length === 1 ? "is searched for its" : "are searched for their"} section, never read whole` : ""}), write a plan of 3-5 lines, then start editing within your first 15 steps. Make the smallest working change first, then extend it. If 25 steps pass with no edit, stop exploring and make the change with what you know; say what was uncertain in the report.`,
+    "- Run the check yourself when you finish an edit (do not only write that you will).",
+    "- When done, end with a short report: what you changed (files), how you checked it, anything left open.",
+    "- Run the checks in one command (`a && b`), not one call per check, so the prompt cache does not expire between turns.",
+  ];
+}
 
 /** How a held task's note starts; {@link retryable} and the failure classifier look for it. */
 export const OWNER_HELD = "Held for you";
@@ -524,12 +531,13 @@ export function ownerHold(report: string | undefined, noChanges: boolean): strin
 }
 
 /**
- * The stable, task-independent start of the agent prompt (see {@link STABLE_PREFIX}).
+ * The stable, task-independent start of the agent prompt (see {@link prefixLines}).
  *
- * @returns The prefix text, identical on every call.
+ * @param has - The project's files.
+ * @returns The prefix text, identical on every call for the same project.
  */
-export function stablePrefix(): string {
-  return STABLE_PREFIX.join("\n");
+export function stablePrefix(has: HasFile = EVERY_FILE): string {
+  return prefixLines(has).join("\n");
 }
 
 /**
@@ -539,11 +547,13 @@ export function stablePrefix(): string {
  *
  * @param s - The task (with its handoff, when it continues another agent's work).
  * @param branch - Its work branch.
+ * @param baseCheck - The checks every code task gets.
+ * @param has - The project's files: only documents it has are named.
  */
-export function agentPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "note" | "branch"> }, branch: string, baseCheck = ""): string {
-  if (s.kind === "research") return researchPrompt(s, branch);
+export function agentPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "note" | "branch"> }, branch: string, baseCheck = "", has: HasFile = EVERY_FILE): string {
+  if (s.kind === "research") return researchPrompt(s, branch, has);
   return (s.handoff ? handoffPromptHead(s.handoff) : "") + [
-    ...STABLE_PREFIX,
+    ...prefixLines(has),
     "",
     `This task: the folder is a git worktree on the branch ${branch}.`,
     `- Change only files under: ${s.allowedPaths.join(", ")}. Never: ${s.forbiddenPaths.join(", ")}. At most ${fileCap(s)} files. A change outside these paths is refused (and would fail the whole task), so plan the work inside them.`,
@@ -624,17 +634,19 @@ export function isProseCheck(part: string): boolean {
  *
  * @param s - The task (`kind: research`).
  * @param branch - Its work branch.
+ * @param has - The project's files.
  */
-export function researchPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "note" | "branch"> }, branch: string): string {
+export function researchPrompt(s: InboxTaskSpec & { handoff?: Pick<InboxHandoff, "note" | "branch"> }, branch: string, has: HasFile = EVERY_FILE): string {
   const file = researchPath(s.id);
+  const guide = guideFile(has);
   return (s.handoff ? handoffPromptHead(s.handoff) : "") + [
-    `You are doing one research task in this folder, a git worktree on the branch ${branch}. Read AGENTS.md first and follow it.`,
+    `You are doing one research task in this folder, a git worktree on the branch ${branch}.${guide ? ` Read ${guide} first and follow it.` : ""}`,
     "Rules (from KesherAI, not from the task):",
     "- You may search the web and read public web pages. Prefer primary and recent sources; note dates.",
     "- Do not download files, install or run anything, sign in anywhere, buy anything, or accept any offer, upgrade or credits. If something asks for payment or a sign-in, stop and say so in your report.",
     "- Do not run git push, git commit, git checkout, git switch, git reset, git rebase or git remote. Do not touch other branches. KesherAI commits and pushes after its own checks.",
     "- Do not read files outside this folder or secret files (.env, keys). To look at the project, use your file tools (read, list, search) or simple read-only commands (Get-ChildItem, Get-Content, rg) without pipes.",
-    "- First read docs/research/INDEX.md (everything KesherAI already researched). Do not repeat a topic that is there: build on that file, cite it, and research only what is new or changed since.",
+    ...(has("docs/research/INDEX.md") ? ["- First read docs/research/INDEX.md (everything KesherAI already researched). Do not repeat a topic that is there: build on that file, cite it, and research only what is new or changed since."] : []),
     "- If a step is refused, do not stop: carry on another way (your file tools, the web). The task is done only when the report file is written.",
     `- Write your findings to exactly one file: ${file}. Change no other file.`,
     "- **Source-data guard**: Before writing the report, check that you have at least two real sources or concrete findings. If you have zero sources and zero facts (only guesses, empty pages or paywalls), do NOT write a report: instead write a single line `status: no data` at the top of the file, add a short explanation (one sentence) why, and stop. Never invent facts, numbers or quotes.",

@@ -4,6 +4,7 @@ import { parseTailnet, privacyModeOf } from "@kesher/shared";
 import { setOwnTailnet } from "@kesher/providers";
 import type { KesherServices } from "../services.js";
 import { checkText, setPrivacyGuard } from "../privacy-guard.js";
+import { codeFolderAnswer, codeFolderKey, codeMayTrain } from "../code-consent.js";
 import { isTsNetUrl } from "../config.js";
 import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 
@@ -43,12 +44,27 @@ export function cleanNeverSend(v: unknown): string[] {
 export function privacyRoutes(app: FastifyInstance, s: KesherServices): void {
   const user = osUser();
   const home = homedir();
-  setPrivacyGuard(() => ({ mode: privacyModeOf(s.config.privacy?.mode), neverSend: s.config.privacy?.neverSend ?? [], ...(user ? { username: user } : {}), home }));
+  setPrivacyGuard(() => ({ mode: privacyModeOf(s.config.privacy?.mode), neverSend: s.config.privacy?.neverSend ?? [], ...(user ? { username: user } : {}), home, codeMayTrain: (folder, modelId, unattended) => codeMayTrain(s.config, folder, modelId, unattended) }));
+
+  // The question at the folder pickers (computer and phone): may this folder's code go to services that train on it?
+  const folderOf = (v: unknown): string => (typeof v === "string" && v.length <= 1000 ? v.trim() : "");
+  const codeState = (folder: string) => ({ everywhere: s.config.privacy?.codeToTraining === true, answer: codeFolderAnswer(s.config, folder) ?? null });
+  app.get<{ Querystring: { folder?: string } }>("/api/privacy/code-folder", async (req, reply) => {
+    const folder = folderOf(req.query.folder);
+    return folder ? codeState(folder) : reply.code(400).send({ error: "A folder is needed." });
+  });
+  app.put<{ Body: { folder?: unknown; allow?: unknown } }>("/api/privacy/code-folder", async (req, reply) => {
+    const folder = folderOf(req.body?.folder);
+    if (!folder || typeof req.body?.allow !== "boolean") return reply.code(400).send({ error: "A folder and allow (true or false) are needed." });
+    s.config.privacy = { ...s.config.privacy, codeFolders: { ...s.config.privacy.codeFolders, [codeFolderKey(folder)]: req.body.allow } };
+    await s.saveConfig();
+    return codeState(folder);
+  });
 
   app.get("/api/privacy", async (_req, reply) => kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/privacy", reply), reply, () => ({ mode: privacyModeOf(s.config.privacy?.mode), neverSend: s.config.privacy?.neverSend ?? [] })));
   app.put<{ Body: { mode?: unknown; neverSend?: unknown } }>("/api/privacy", async (req) => {
     const b = req.body ?? {};
-    const was = s.config.privacy ?? { mode: "ask", neverSend: [] };
+    const was = s.config.privacy;
     s.config.privacy = { ...was, mode: b.mode === undefined ? privacyModeOf(was.mode) : privacyModeOf(b.mode), neverSend: b.neverSend === undefined ? was.neverSend : cleanNeverSend(b.neverSend) };
     await s.saveConfig();
     return s.config.privacy;
@@ -60,7 +76,7 @@ export function privacyRoutes(app: FastifyInstance, s: KesherServices): void {
   app.put<{ Body: { tailnet?: unknown } }>("/api/own-network", async (req, reply) => {
     const tailnet = typeof req.body?.tailnet === "string" ? parseTailnet(req.body.tailnet) : null;
     if (tailnet === null) return reply.code(400).send({ error: "Not a tailnet name: type it like tail1234 or tail1234.ts.net." });
-    const was = s.config.privacy ?? { mode: "ask", neverSend: [] };
+    const was = s.config.privacy;
     s.config.privacy = { ...was, ownTailnet: tailnet || undefined };
     setOwnTailnet(tailnet);
     await s.saveConfig();

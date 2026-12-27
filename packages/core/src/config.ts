@@ -380,7 +380,7 @@ export const KesherConfigSchema = z.object({
           // A flat-rate relay (GhostCLI) for heavy tasks without sensitive content; used only when its connection has a key.
           useRelay: z.boolean().default(true),
           // Free services that may train on prompts (Gemini free, Mistral, NVIDIA, OpenCode Contributor): only low-risk non-security tasks go there (safeForTrainingProvider); off stops them.
-          freeTrainingOk: z.boolean().default(true),
+          freeTrainingOk: z.boolean().default(false),
           thinking: z.enum(["low", "high", ""]).default("low"),
         })
         .prefault({}),
@@ -409,7 +409,7 @@ export const KesherConfigSchema = z.object({
           model: z.string().regex(/^gemini\/[\w.:-]+$/).max(120).default("gemini/gemini-2.5-flash"),
           dailyCap: z.number().int().min(0).max(500).default(30),
           // The free tier may train on prompts: only low-risk non-security tasks go there; off stops them.
-          freeTrainingOk: z.boolean().default(true),
+          freeTrainingOk: z.boolean().default(false),
           thinking: z.enum(["low", "high", ""]).default("low"),
         })
         .prefault({}),
@@ -499,7 +499,10 @@ export const KesherConfigSchema = z.object({
       // "Stop what is stuck" (shared stuck-stop.ts): on unless false; minutes without progress (default 15); ownerDay = the local day the owner turned it on for the whole day.
       stuckStop: z.object({ enabled: z.boolean().optional(), minutes: z.number().int().min(1).max(120).optional(), ownerDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).optional(),
       model: z.string().max(80).default(""),
+      // Unset: the project's own code folders (project-layout.ts) while detectPaths is on, else the standing list.
       allowedPaths: z.array(z.string().max(120)).max(40).optional(),
+      // Off for installs from before the detection (config-keep.ts).
+      detectPaths: z.boolean().default(true),
       forbiddenPaths: z.array(z.string().max(120)).max(60).optional(),
       commands: z.array(z.string().max(120)).max(40).optional(),
       askBeforeNext: z.object({ antigravity: z.boolean().default(true), local: z.boolean().default(false) }).prefault({}),
@@ -680,7 +683,7 @@ export const KesherConfigSchema = z.object({
       /** A one-off: large local models may answer in the daytime until this time (ms); it ends by itself (12 h at most). */
       largeUntil: z.number().int().min(0).optional(),
       /** A small model (file up to 8 GiB) may answer outside the autonomous hours too (Roee, 14.12: the Bootkeh simulations). */
-      daytime: z.boolean().default(true),
+      daytime: z.boolean().default(false),
       /** Minutes without asks before it is unloaded (long, so a game's gap between turns never unloads it; also at night). */
       idleMinutes: z.number().int().min(1).max(1440).default(30),
       /** Asks it answers at once, each with 32K of context (Qwen3.5 9B: 1 = 6.2 GB, 2 = 6.9 GB; a round of 9 calls 97 s vs 63 s). */
@@ -1058,7 +1061,11 @@ export const KesherConfigSchema = z.object({
     neverSend: z.array(z.string().max(200)).max(200).default([]),
     /** The user's own Tailscale network (`tail1234.ts.net`, see shared own-tailnet.ts): only its `*.ts.net` machines count as their own network. */
     ownTailnet: z.string().max(80).optional(),
-  }).default({ mode: "ask", neverSend: [] }),
+    /** Code from any folder may go to a service that may train on it (off: each folder is asked, code-consent.ts). */
+    codeToTraining: z.boolean().default(false),
+    /** The user's answer per code folder (the keys are code-consent.ts folder keys). */
+    codeFolders: z.record(z.string(), z.boolean()).default({}),
+  }).prefault({}),
   /** Settings > Web: the user's own free keys for Tavily and Brave Search (used first when set); never sent to a page. */
   /**
    * Travel (Settings › Travel): the user's own free keys for flight and hotel search (Amadeus Self-Service on its test or

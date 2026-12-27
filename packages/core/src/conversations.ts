@@ -316,9 +316,9 @@ export class ConversationManager {
     const resolve = async (): Promise<ModelTurn> => {
       const want = cfg().model;
       if (want === "main") return model;
-      if (want !== "auto") return modelTurnFor(this.deps.registry, want, undefined, "helper");
+      if (want !== "auto") return modelTurnFor(this.deps.registry, want, undefined, "helper", this.codeGuard(chatId));
       const other = await this.auto.criticFor(modelId, true).catch(() => undefined);
-      return other ? modelTurnFor(this.deps.registry, other, undefined, "helper") : model;
+      return other ? modelTurnFor(this.deps.registry, other, undefined, "helper", this.codeGuard(chatId)) : model;
     };
     return debateTurn(model, {
       // The helper is resolved at call time, so a changed helper model applies at once.
@@ -354,13 +354,13 @@ export class ConversationManager {
       // Never offered for an incognito chat or an unattended run (freeOpts).
       offer: this.freeOpts(chatId).offer,
       cloud: {
-        guard: (messages) => guardMessages(current, messages, { unattended: this.sessions.get(chatId)?.isUnattended === true }).messages,
+        guard: (messages) => guardMessages(current, messages, { unattended: this.sessions.get(chatId)?.isUnattended === true, codeFolder: this.codeFolderOf(chatId) }).messages,
         incognito: () => !!this.deps.library.summary(chatId)?.incognito,
       },
     });
   }
 
-  private freeOpts(id: string): { noCloud: () => boolean; fallback: () => ModelTurn | undefined; unattended: () => boolean; gone: (failed: string) => Promise<ModelTurn | undefined>; redirect: () => ModelTurn | undefined; offer: (reason: RerouteReason) => void } {
+  private freeOpts(id: string): { codeFolder: () => string | undefined; noCloud: () => boolean; fallback: () => ModelTurn | undefined; unattended: () => boolean; gone: (failed: string) => Promise<ModelTurn | undefined>; redirect: () => ModelTurn | undefined; offer: (reason: RerouteReason) => void } {
     return {
       // The user tapped "answer through the free cloud": this turn's calls go to the pool (reroute-offer.ts).
       redirect: () => (this.reroutes.has(id) ? this.deps.freeCloud?.turn("pick") : undefined),
@@ -377,13 +377,25 @@ export class ConversationManager {
         const alt = await this.auto.alternativeTo(failed, !!this.deps.library.summary(id)?.incognito).catch(() => undefined);
         if (!alt) return undefined;
         this.sessions.get(id)?.note(`The model ${failed} is no longer available; this answer uses ${alt}.`);
-        return modelTurnFor(this.deps.registry, alt, undefined, "other", { thinking: () => this.deps.library.summary(id)?.thinking, noCloud: () => !!this.deps.library.summary(id)?.incognito });
+        return modelTurnFor(this.deps.registry, alt, undefined, "other", { thinking: () => this.deps.library.summary(id)?.thinking, noCloud: () => !!this.deps.library.summary(id)?.incognito, ...this.codeGuard(id) });
       },
       noCloud: () => !!this.deps.library.summary(id)?.incognito,
       // The privacy guard: an unattended run skips to a model that does not train when a file it read holds a secret.
-      unattended: () => this.sessions.get(id)?.isUnattended === true,
+      ...this.codeGuard(id),
       fallback: () => (this.deps.config.freeCloud.chatFallback && this.deps.freeCloud?.candidates("chat").length ? this.deps.freeCloud.turn("chat") : undefined),
     };
+  }
+
+  /** A code chat's folder as the user chose it (with a worktree: their checkout); undefined for any other chat. */
+  private codeFolderOf(id: string): string | undefined {
+    const c = this.deps.library.summary(id);
+    if (c?.kind !== "code") return undefined;
+    return c.worktree?.repo ?? this.workspaceOf(c) ?? "";
+  }
+
+  /** What the privacy guard needs to know about a chat, for every model call made on its behalf. */
+  private codeGuard(id: string): { codeFolder: () => string | undefined; unattended: () => boolean } {
+    return { codeFolder: () => this.codeFolderOf(id), unattended: () => this.sessions.get(id)?.isUnattended === true };
   }
 
   /** The runs' earlier files: written by kesherd or the app, chosen once (kesherd-undo.ts). */
@@ -759,7 +771,7 @@ export class ConversationManager {
       currentModel: () => this.sessions.get(id)?.modelId ?? this.deps.config.activeModels.chat,
       turnFor: (modelId) => {
         this.deps.registry.resolve(modelId);
-        return modelTurnFor(this.deps.registry, modelId, undefined, "helper");
+        return modelTurnFor(this.deps.registry, modelId, undefined, "helper", this.codeGuard(id));
       },
       models: () => this.chatModelIds,
       workspace: () => this.sessions.get(id)?.workspace,
@@ -849,7 +861,7 @@ export class ConversationManager {
         if (!member) throw new Error(`No member named ${String(input.member)}. Members: ${members.map((m) => m.name).join(", ")}.`);
         const modelId = member.modelId ?? conv()?.modelId ?? this.deps.config.activeModels.chat;
         if (!modelId) throw new Error("No chat model for this member.");
-        const r = await modelTurnFor(this.deps.registry, modelId)(
+        const r = await modelTurnFor(this.deps.registry, modelId, undefined, undefined, this.codeGuard(id))(
           {
             messages: [
               { role: "system", content: `${personaPrompt(member)}\n\nYou are ${member.name}, one member of a group working on the user's request. The group's lead gives you a part of it: do that part well and answer with your result only, in the user's language. You do not see the rest of the chat.` },
@@ -878,7 +890,7 @@ export class ConversationManager {
     return (this.teamCache.get(id) ?? []).flatMap((m) => {
       try {
         this.deps.registry.resolve(m.modelId);
-        return [{ role: m.role, modelId: m.modelId, model: modelTurnFor(this.deps.registry, m.modelId) }];
+        return [{ role: m.role, modelId: m.modelId, model: modelTurnFor(this.deps.registry, m.modelId, undefined, undefined, this.codeGuard(id)) }];
       } catch {
         return [];
       }
@@ -1000,7 +1012,7 @@ export class ConversationManager {
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), 90_000);
     try {
-      const res = await modelTurnFor(this.deps.registry, session.modelId)(
+      const res = await modelTurnFor(this.deps.registry, session.modelId, undefined, undefined, this.codeGuard(id))(
         { messages: [{ role: "user", content: filingPrompt(await memory.outline(c.projectId), user.text, answer?.text ?? "", !!c.projectId) }], tools: [] },
         stop.signal,
         () => undefined,
@@ -1317,7 +1329,7 @@ export class ConversationManager {
         const kind = this.deps.library.summary(id)?.kind ?? conversation.kind;
         const small = this.deps.config.smallTurns !== false && kind !== "code" && isLocal() && toolSearch() && isSimpleTurn(text, r.groups) ? this.deps.smallModel?.() : undefined;
         const main = this.deps.library.summary(id)?.modelId ?? conversation.modelId;
-        return { tools: missing ? [...r.tools, OFFER_INSTALL_TOOL] : r.tools, ...(r.noSearch ? { hide: SEARCH_TOOLS } : {}), ...(note ? { note } : {}), ...(small && small !== main && !gated?.gate ? { small: { modelId: small, model: modelTurnFor(this.deps.registry, small, undefined, "other") } } : {}), ...(gated?.gate ? { gate: gated.gate } : {}), ...(gated?.translate ? { translate: gated.translate } : {}) };
+        return { tools: missing ? [...r.tools, OFFER_INSTALL_TOOL] : r.tools, ...(r.noSearch ? { hide: SEARCH_TOOLS } : {}), ...(note ? { note } : {}), ...(small && small !== main && !gated?.gate ? { small: { modelId: small, model: modelTurnFor(this.deps.registry, small, undefined, "other", this.codeGuard(id)) } } : {}), ...(gated?.gate ? { gate: gated.gate } : {}), ...(gated?.translate ? { translate: gated.translate } : {}) };
       },
       // A link to a file id the app does not have is taken out of the answer (agent/answer-links.ts).
       assetExists: async (assetId) => !!(await this.deps.assets.get(assetId).catch(() => undefined)),
@@ -1326,7 +1338,7 @@ export class ConversationManager {
         const pick = this.deps.config.translator ?? "main";
         const model = this.deps.library.summary(id)?.modelId ?? conversation.modelId;
         if (pick === "off" || model.startsWith("agent/")) return undefined;
-        const turnOf = modelTurnFor(this.deps.registry, pick === "main" ? model : this.deps.translatorModel ? await this.deps.translatorModel(pick) : pick);
+        const turnOf = modelTurnFor(this.deps.registry, pick === "main" ? model : this.deps.translatorModel ? await this.deps.translatorModel(pick) : pick, undefined, undefined, this.codeGuard(id));
         return answerInUserLanguage(answer, userText, async (system, text) => (await turnOf({ messages: [{ role: "system", content: system }, { role: "user", content: text }], tools: [] }, signal, () => undefined)).text);
       },
       // A chat (not a code chat) posts the files it made for the request as cards (agent turn-shape.ts forgotSendFile).
@@ -1346,7 +1358,7 @@ export class ConversationManager {
       // Smart auto approvals (F10): the chat's own model reviews a plain command first, when turned on in Settings.
       reviewer: () => {
         const model = this.deps.library.summary(id)?.modelId ?? conversation.modelId;
-        return this.deps.config.autoReview && !model.startsWith("agent/") ? modelReviewer(modelTurnFor(this.deps.registry, model)) : undefined;
+        return this.deps.config.autoReview && !model.startsWith("agent/") ? modelReviewer(modelTurnFor(this.deps.registry, model, undefined, undefined, this.codeGuard(id))) : undefined;
       },
       isAlwaysAllowed: (tool, modelId, command, scope, input) => this.grantAllows(id, tool, modelId, command, scope, input),
       env: () => this.envFor(id),
@@ -1579,7 +1591,7 @@ export class ConversationManager {
         .filter(Boolean)
         .join("\n")
         .slice(-12_000);
-      const review = await modelTurnFor(this.deps.registry, conversation.modelId)(
+      const review = await modelTurnFor(this.deps.registry, conversation.modelId, undefined, undefined, this.codeGuard(conversation.id))(
         {
           messages: [
             { role: "system", content: 'You check whether a goal is fully done, strictly, from the work shown. Reply with JSON only: {"done": true|false, "missing": "what is still missing, in one sentence"}.' },
@@ -2190,7 +2202,7 @@ export class ConversationManager {
         }
         // A chat/code step: one turn on its model (loaded by the runner), with the earlier steps' results.
         const modelId = loadedIds.get(step.model) ?? this.sessions.get(id)?.modelId ?? this.deps.config.activeModels.chat ?? "";
-        const turn = modelTurnFor(this.deps.registry, modelId, undefined, "helper");
+        const turn = modelTurnFor(this.deps.registry, modelId, undefined, "helper", this.codeGuard(id));
         const r = await turn({ messages: [{ role: "user", content: before ? `${step.input}\n\nResults of the earlier steps:\n${before}` : step.input }], tools: [] }, signal, () => undefined);
         return { ref: "", text: r.text.slice(0, 4000) };
       },

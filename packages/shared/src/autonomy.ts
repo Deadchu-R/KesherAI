@@ -28,7 +28,7 @@ export interface AutonomySettings {
 }
 
 /** The defaults: PRs and small auto-merges on, the release only as a dry run. */
-export const AUTONOMY_DEFAULTS: AutonomySettings = { prs: true, autoMerge: true, maxFiles: 8, maxLines: 300, release: "dry-run", releaseAfter: 5, releaseHours: 12 };
+export const AUTONOMY_DEFAULTS: AutonomySettings = { prs: true, autoMerge: false, maxFiles: 8, maxLines: 300, release: "dry-run", releaseAfter: 5, releaseHours: 12 };
 
 /**
  * The settings with the defaults filled in and every number in range.

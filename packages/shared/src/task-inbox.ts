@@ -118,7 +118,7 @@ export interface GeminiCodeSettings {
 }
 
 /** Gemini code's defaults: on, a current Flash model, 30 tasks a day, training allowed for safe tasks. */
-export const GEMINI_CODE_DEFAULTS: GeminiCodeSettings = { enabled: true, model: "gemini/gemini-2.5-flash", dailyCap: 30, freeTrainingOk: true, thinking: "low" };
+export const GEMINI_CODE_DEFAULTS: GeminiCodeSettings = { enabled: true, model: "gemini/gemini-2.5-flash", dailyCap: 30, freeTrainingOk: false, thinking: "low" };
 
 /**
  * Settings > Task inbox > Gemini chat (config `taskInbox.geminiChat`; docs/GEMINI_MCP.md, "Code"): a Gemini chat agent that
@@ -190,7 +190,7 @@ export function ghostcliCompat<E extends string>(executor: E, model: string | un
 /** The defaults: a cheap model for small work, a stronger (still cheap) one for the rest, 15 a day. */
 // Defaults by cost (Go plan, 2026-11-22, requests a month): Kimi K3 ~98 (44 requests spent a 5-hour window and 20% of
 // the month), MiMo-V2.6-Pro ~3,260, MiMo-V2.6-Flash ~30,100. An agent task makes tens of requests, so the cheap pair.
-export const OPENCODE_DEFAULTS: OpencodeSettings = { enabled: true, small: "opencode-go/mimo-v2.6-flash", strong: "opencode-go/mimo-v2.6-pro", dailyCap: 15, freeTrainingOk: true, thinking: "low" };
+export const OPENCODE_DEFAULTS: OpencodeSettings = { enabled: true, small: "opencode-go/mimo-v2.6-flash", strong: "opencode-go/mimo-v2.6-pro", dailyCap: 15, freeTrainingOk: false, thinking: "low" };
 
 /**
  * The OpenCode Go model for a task, by its size: the cheap one for S, the strong one for M and L (like OpenCode's own
@@ -699,7 +699,7 @@ export interface InboxTaskSpec {
   size?: InboxSize;
   risk: InboxRisk;
   from: InboxFrom;
-  /** The branch or commit to start from (default `origin/main`). */
+  /** The branch or commit to start from (default `origin/main`: the project's main branch, which may be `master`). */
   base: string;
   allowedPaths: string[];
   forbiddenPaths: string[];
@@ -1093,6 +1093,8 @@ export interface InboxSettings {
    */
   askSteps?: boolean;
   allowedPaths: string[];
+  /** While allowedPaths is unset: take the project's code folders (off for installs from before the detection). */
+  detectPaths?: boolean;
   forbiddenPaths: string[];
   /** Commands the agent may run without asking, and the only ones KesherAI runs as a task's check. */
   commands: string[];

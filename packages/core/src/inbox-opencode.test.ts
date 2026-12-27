@@ -287,7 +287,10 @@ test("work loop: an empty backlog offers the standing task (once a day, with the
     await inbox.loopTick();
     const copy = (await inbox.list()).find((t) => t.standing && !t.standingOf);
     assert.ok(copy, "a standing copy was made");
-    assert.match((await inbox.task(copy.id)).goal, /Loop focus[\s\S]*INDEX\.md[\s\S]*co-developer/);
+    const { goal } = await inbox.task(copy.id);
+    assert.match(goal, /Loop focus[\s\S]*co-developer/);
+    // This project has no research index or work list, so none is named.
+    assert.doesNotMatch(goal, /INDEX\.md|WORK_LIST/);
     // Offered, not started: "Run this task in Antigravity?" on the PC and the phone; Run is the user's tap.
     assert.equal(copy.status, "waiting");
     assert.ok(copy.runAsk, "asked");
