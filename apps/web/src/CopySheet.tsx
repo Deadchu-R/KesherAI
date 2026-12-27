@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { onCopySheet } from "./clipboard";
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -28,7 +29,7 @@ export function CopySheet() {
         <b>{L("ההעתקה האוטומטית לא עבדה כאן", "Automatic copy did not work here")}</b>
         <span className="muted small">{L("הטקסט מסומן: לחיצה ארוכה ואז העתק.", "The text is selected: long-press, then Copy.")}</span>
         <textarea ref={area} readOnly dir="auto" rows={6} value={text} onFocus={(e) => e.currentTarget.select()} style={{ width: "100%" }} />
-        <div className="row"><button type="button" className="primary" onClick={close}>{L("סגירה", "Close")}</button></div>
+        <div className="row"><Button variant="primary" type="button" onClick={close}>{L("סגירה", "Close")}</Button></div>
       </div>
     </div>
   );

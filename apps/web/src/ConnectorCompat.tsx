@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { kindWords, reasonWords, summaryWords, todoWords, verdictBadge, type CompatItem, type CompatReport } from "./connector-compat-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const pick = (w: { he: string; en: string }) => L(w.he, w.en);
@@ -53,13 +54,13 @@ function CompatRow({ item }: { item: CompatItem }) {
  */
 export function CompatBody() {
   const { report, failed, load } = useCompat();
-  if (failed) return <p className="muted small">{L("לא הצלחתי לקרוא את הבדיקה מהמחשב.", "Could not read the check from the computer.")} <button type="button" className="ghost" onClick={() => void load()}>{L("נסו שוב", "Try again")}</button></p>;
+  if (failed) return <p className="muted small">{L("לא הצלחתי לקרוא את הבדיקה מהמחשב.", "Could not read the check from the computer.")} <Button type="button" className="ghost" onClick={() => void load()}>{L("נסו שוב", "Try again")}</Button></p>;
   if (!report) return <p className="muted small">{L("בודק…", "Checking…")}</p>;
   return (
     <div className="stack compat-body">
       <p className="small" dir="auto"><strong>{pick(summaryWords(report.summary))}</strong></p>
       {report.items.map((i) => <CompatRow key={`${i.kind}:${i.id}`} item={i} />)}
-      <div className="row"><button type="button" onClick={() => void load()}>{L("בדיקה מחדש", "Check again")}</button></div>
+      <div className="row"><Button type="button" onClick={() => void load()}>{L("בדיקה מחדש", "Check again")}</Button></div>
     </div>
   );
 }

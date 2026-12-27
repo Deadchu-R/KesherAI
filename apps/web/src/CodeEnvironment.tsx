@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -190,7 +191,7 @@ export function EnvironmentEditor({ folder, onClose, which: first = "", onSaved 
             <button type="button" className="icon-btn" aria-label={L("הסר", "Remove")} onClick={() => setEnv({ ...env, actions: actions.filter((_, j) => j !== i) })}>✕</button>
           </div>
         ))}
-        {actions.length < 10 && <button type="button" onClick={() => setEnv({ ...env, actions: [...actions, { name: "", command: "" }] })}>＋ {L("פעולה", "Action")}</button>}
+        {actions.length < 10 && <Button type="button" onClick={() => setEnv({ ...env, actions: [...actions, { name: "", command: "" }] })}>＋ {L("פעולה", "Action")}</Button>}
       </div>
       <label className="stack small">
         {L("משתנים — שורה לכל אחד, NAME=value. עוברים לפקודות של הסשן ולא נכתבים לצ'אט (פקודה עדיין יכולה להדפיס אותם).", "Variables: one per line, NAME=value. Given to the session's commands, not written into the chat (a command can still print them).")}
@@ -198,9 +199,9 @@ export function EnvironmentEditor({ folder, onClose, which: first = "", onSaved 
       </label>
       <p className="muted small">{L("קבצים כמו .env נכנסים ל-worktree חדש לפי הקובץ .worktreeinclude בשורש הפרויקט (כמו ב-Claude Code).", "Files such as .env go into a new worktree by the .worktreeinclude file at the project's root (as in Claude Code).")}</p>
       <div className="row">
-        <button type="button" className="primary" disabled={busy || (which !== "" && !name.trim())} onClick={() => void save()}>{L("שמור", "Save")}</button>
-        <button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</button>
-        {which !== "" && which !== "new" && <button type="button" className="danger" onClick={() => void remove()}>{L("מחק", "Delete")}</button>}
+        <Button variant="primary" type="button" disabled={busy || (which !== "" && !name.trim())} onClick={() => void save()}>{L("שמור", "Save")}</Button>
+        <Button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</Button>
+        {which !== "" && which !== "new" && <Button type="button" className="danger" onClick={() => void remove()}>{L("מחק", "Delete")}</Button>}
       </div>
     </section>
   );

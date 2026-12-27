@@ -8,6 +8,7 @@ import { ControlApproval } from "./pages/conversation/lazyParts";
 import { ControlTaskCard } from "./ControlTaskCard";
 import { liveSources, pickSource, type LiveSource, type LiveState } from "./control-live-view";
 import "./control-card.css";
+import { Button } from "./ui/Button";
 
 /**
  * "What the agent is doing" (browser and computer control, Phase 7 of docs/research/browser-computer-control.md): the
@@ -127,9 +128,9 @@ export function ControlLive() {
       <div className="cl-toggles">
         <div className="cl-seg" role="radiogroup" aria-label={L("מצב", "Mode")}>
           {(["manual", "auto"] as const).map((m) => (
-            <button key={m} type="button" role="radio" aria-checked={st.mode === m} className={st.mode === m ? "on" : ""} disabled={busy} onClick={() => void setMode(m)}>
+            <Button key={m} type="button" role="radio" aria-checked={st.mode === m} className={st.mode === m ? "on" : ""} disabled={busy} onClick={() => void setMode(m)}>
               {m === "manual" ? L("ידני", "Manual") : L("אוטומטי", "Auto")}
-            </button>
+            </Button>
           ))}
         </div>
         <label className="cl-pause">
@@ -149,7 +150,7 @@ export function ControlLive() {
         <p className="cl-now on taken" role="status" dir="auto">
           <span className="cl-k">✋ {L("השתלטתם", "You took over")}</span>{" "}
           {L("המודל מחכה בזמן שאתם עובדים בדפדפן. כשתסיימו, החזירו לו.", "The model is waiting while you work in the browser. When you are done, give it back.")}{" "}
-          <button type="button" className="primary" disabled={busy} onClick={() => void giveBack()}>↩ {L("החזרה למודל", "Give back")}</button>
+          <Button variant="primary" type="button" disabled={busy} onClick={() => void giveBack()}>↩ {L("החזרה למודל", "Give back")}</Button>
         </p>
       )}
 

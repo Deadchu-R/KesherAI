@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -52,7 +53,7 @@ export function CheckpointsSection() {
         <span className="grow">{L("מקסימום (GB)", "Size limit (GB)")}</span>
         <input type="number" inputMode="decimal" min={0.5} max={500} step={0.5} style={{ width: 80 }} defaultValue={info.maxGb} onBlur={(e) => save({ maxGb: Number(e.target.value) })} />
       </label>
-      <button type="button" disabled={busy} onClick={() => void clean()}>{busy ? L("מנקה…", "Cleaning…") : L("נקה נקודות שחזור ישנות", "Clean old checkpoints")}</button>
+      <Button type="button" disabled={busy} onClick={() => void clean()}>{busy ? L("מנקה…", "Cleaning…") : L("נקה נקודות שחזור ישנות", "Clean old checkpoints")}</Button>
     </section>
   );
 }

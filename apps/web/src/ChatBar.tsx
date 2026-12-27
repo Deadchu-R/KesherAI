@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { BarPopover } from "./ui/BarPopover";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -70,8 +71,8 @@ export function ChatBarButton({ kind, bar, onChange }: { kind: string; bar: Reco
             </label>
           ))}
           <div className="row wrap">
-            <button type="button" className="small" onClick={() => void saveBarDefaults(Object.fromEntries(BAR_BUTTONS.map((b) => [b.key, barShows(b.key, kind, bar, global)]))).then(() => { onChange(null); toast(L("זו ברירת המחדל לכל הצ'אטים עכשיו.", "This is now the default for every chat.")); }, (e: Error) => toast(e.message))}>{L("לכל הצ'אטים", "For every chat")}</button>
-            {bar && <button type="button" className="small" onClick={() => onChange(null)}>{L("כמו ברירת המחדל", "Like the default")}</button>}
+            <Button type="button" className="small" onClick={() => void saveBarDefaults(Object.fromEntries(BAR_BUTTONS.map((b) => [b.key, barShows(b.key, kind, bar, global)]))).then(() => { onChange(null); toast(L("זו ברירת המחדל לכל הצ'אטים עכשיו.", "This is now the default for every chat.")); }, (e: Error) => toast(e.message))}>{L("לכל הצ'אטים", "For every chat")}</Button>
+            {bar && <Button type="button" className="small" onClick={() => onChange(null)}>{L("כמו ברירת המחדל", "Like the default")}</Button>}
           </div>
           <span className="muted small">{L("ברירת המחדל: הגדרות ← צ'אטים. חלונית פתוחה נשארת עם הכפתור שלה.", "The default: Settings → Chats. An open pane keeps its button.")}</span>
         </div>

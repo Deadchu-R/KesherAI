@@ -7,6 +7,7 @@ import type { AutoUpdateState } from "./plugin-updates-view";
 import type { PluginSandboxInfo } from "./plugin-sandbox-view";
 import type { ExtSignature } from "./mcpb-signature-view";
 import { marketAddsLine, type MarketAdd } from "./market-adds-view";
+import { Button } from "./ui/Button";
 
 /** The updates row lives in the surface's own chunk, so the chat bundle does not carry it. */
 const CompatBody = lazy(() => import("./ConnectorCompat").then((m) => ({ default: m.CompatBody })));
@@ -193,15 +194,15 @@ export function ClaudeExtensions() {
               <code className="mono small" dir="ltr">{[x.runs.command, ...x.runs.args].join(" ")}</code>
               {x.tools.length > 0 && <p className="muted small" dir="auto">{L("כלים שהיא מצהירה עליהם: ", "Tools it says it has: ")}{x.tools.map((t) => t.name).join(", ")}</p>}
               {remote ? <p className="muted small">{L("האישור נעשה במחשב.", "Approval happens on the PC.")}</p> : (
-                <div className="row"><button type="button" className="primary" disabled={!!busy} onClick={() => void act("ok", () => api(`/api/extensions/${x.id}/approve`, { method: "POST", body: { approve: true, hash: x.runHash } }), L("אושר.", "Approved."))}>{L("אשר הרצה", "Approve running it")}</button></div>
+                <div className="row"><Button variant="primary" type="button" disabled={!!busy} onClick={() => void act("ok", () => api(`/api/extensions/${x.id}/approve`, { method: "POST", body: { approve: true, hash: x.runHash } }), L("אושר.", "Approved."))}>{L("אשר הרצה", "Approve running it")}</Button></div>
               )}
             </div>
           )}
           {!remote && (
             <div className="row">
-              {x.fields.length > 0 && <button type="button" className="claude-settings-btn" onClick={() => setForm(x)}>{L("הגדרות", "Settings")}</button>}
-              {x.approved && <button type="button" disabled={!!busy} onClick={() => void act("ok", () => api(`/api/extensions/${x.id}/approve`, { method: "POST", body: { approve: false } }))}>{L("בטל אישור", "Withdraw approval")}</button>}
-              <button type="button" disabled={!!busy} onClick={() => { if (confirm(L(`להסיר את ${x.displayName}?`, `Remove ${x.displayName}?`))) void act("rm", () => api(`/api/extensions/${x.id}`, { method: "DELETE" })); }}>{L("הסרה", "Remove")}</button>
+              {x.fields.length > 0 && <Button type="button" className="claude-settings-btn" onClick={() => setForm(x)}>{L("הגדרות", "Settings")}</Button>}
+              {x.approved && <Button type="button" disabled={!!busy} onClick={() => void act("ok", () => api(`/api/extensions/${x.id}/approve`, { method: "POST", body: { approve: false } }))}>{L("בטל אישור", "Withdraw approval")}</Button>}
+              <Button type="button" disabled={!!busy} onClick={() => { if (confirm(L(`להסיר את ${x.displayName}?`, `Remove ${x.displayName}?`))) void act("rm", () => api(`/api/extensions/${x.id}`, { method: "DELETE" })); }}>{L("הסרה", "Remove")}</Button>
             </div>
           )}
         </div>
@@ -228,16 +229,16 @@ export function ClaudeExtensions() {
           {p.sandbox && <NetworkSwitch name={p.name} info={p.sandbox} onChange={() => void load()} />}
           <p className="muted small" dir="ltr">{p.source.where}{p.commit ? ` @ ${p.commit.slice(0, 7)}` : ""}{p.pinned ? ` · ${L("נעוץ", "pinned")}` : ""}</p>
           <div className="row">
-            <button type="button" className="claude-adds-btn" onClick={() => setView(p)}>{L("מה התוסף מוסיף", "What it adds")}</button>
-            {!remote && p.source.kind !== "folder" && !p.pinned && <button type="button" disabled={!!busy} onClick={() => void act("up", () => api(`/api/claude-plugins/${p.name}/update`, { method: "POST" }), L("נבדק עדכון.", "Checked for an update."))}>{L("עדכון", "Update")}</button>}
-            {!remote && <button type="button" disabled={!!busy} onClick={() => { if (confirm(L(`להסיר את ${p.name}?`, `Remove ${p.name}?`))) void act("rm", () => api(`/api/claude-plugins/${p.name}`, { method: "DELETE" })); }}>{L("הסרה", "Remove")}</button>}
+            <Button type="button" className="claude-adds-btn" onClick={() => setView(p)}>{L("מה התוסף מוסיף", "What it adds")}</Button>
+            {!remote && p.source.kind !== "folder" && !p.pinned && <Button type="button" disabled={!!busy} onClick={() => void act("up", () => api(`/api/claude-plugins/${p.name}/update`, { method: "POST" }), L("נבדק עדכון.", "Checked for an update."))}>{L("עדכון", "Update")}</Button>}
+            {!remote && <Button type="button" disabled={!!busy} onClick={() => { if (confirm(L(`להסיר את ${p.name}?`, `Remove ${p.name}?`))) void act("rm", () => api(`/api/claude-plugins/${p.name}`, { method: "DELETE" })); }}>{L("הסרה", "Remove")}</Button>}
           </div>
         </div>
       ))}
       {!remote && (
         <form className="row" onSubmit={(e) => { e.preventDefault(); const s = source.trim(); if (s) void act("inst", () => api("/api/claude-plugins/install", { method: "POST", body: /^(https:\/\/|[\w.-]+\/[\w.-]+$)/.test(s) ? { git: s } : { folder: s } }), L("התוסף הותקן.", "Plugin installed.")).then(() => setSource("")); }}>
           <input className="grow" dir="ltr" value={source} placeholder={L("תיקייה במחשב, owner/repo או כתובת git (https)", "Folder on this PC, owner/repo or a git address (https)")} onChange={(e) => setSource(e.target.value)} />
-          <button type="submit" className="primary" disabled={!source.trim() || !!busy}>{L("התקן תוסף", "Install plugin")}</button>
+          <Button variant="primary" type="submit" disabled={!source.trim() || !!busy}>{L("התקן תוסף", "Install plugin")}</Button>
         </form>
       )}
 
@@ -248,7 +249,7 @@ export function ClaudeExtensions() {
           {m.plugins.map((p) => (
             <div key={p.name} className="row claude-market-plugin">
               <span className="grow" dir="auto"><strong>{p.name}</strong> {p.version && <span className="muted small mono">v{p.version}</span>} {p.pinnedTo && <span className="pill" dir="ltr">{L("נעוץ", "pinned")} {p.pinnedTo}</span>}<br /><span className="muted small">{p.description}</span><MarketAdds adds={p.adds} /></span>
-              {!remote && (p.installed ? (p.update ? <button type="button" disabled={!!busy} onClick={() => void act("up", () => api(`/api/claude-plugins/marketplaces/${m.name}/install`, { method: "POST", body: { plugin: p.name } }))}>{L("עדכון", "Update")}</button> : <span className="pill good">{L("מותקן", "Installed")}</span>) : <button type="button" disabled={!!busy} onClick={() => void act("inst", () => api(`/api/claude-plugins/marketplaces/${m.name}/install`, { method: "POST", body: { plugin: p.name } }), L("התוסף הותקן.", "Plugin installed."))}>{L("התקנה", "Install")}</button>)}
+              {!remote && (p.installed ? (p.update ? <Button type="button" disabled={!!busy} onClick={() => void act("up", () => api(`/api/claude-plugins/marketplaces/${m.name}/install`, { method: "POST", body: { plugin: p.name } }))}>{L("עדכון", "Update")}</Button> : <span className="pill good">{L("מותקן", "Installed")}</span>) : <Button type="button" disabled={!!busy} onClick={() => void act("inst", () => api(`/api/claude-plugins/marketplaces/${m.name}/install`, { method: "POST", body: { plugin: p.name } }), L("התוסף הותקן.", "Plugin installed."))}>{L("התקנה", "Install")}</Button>)}
             </div>
           ))}
           {!!m.skipped?.length && (
@@ -259,8 +260,8 @@ export function ClaudeExtensions() {
           )}
           {!remote && (
             <div className="row">
-              <button type="button" disabled={!!busy} onClick={() => void act("mk", () => api(`/api/claude-plugins/marketplaces/${m.name}/refresh`, { method: "POST" }))}>{L("רענון", "Refresh")}</button>
-              <button type="button" disabled={!!busy} onClick={() => void act("mk", () => api(`/api/claude-plugins/marketplaces/${m.name}`, { method: "DELETE" }))}>{L("הסרת החנות", "Remove marketplace")}</button>
+              <Button type="button" disabled={!!busy} onClick={() => void act("mk", () => api(`/api/claude-plugins/marketplaces/${m.name}/refresh`, { method: "POST" }))}>{L("רענון", "Refresh")}</Button>
+              <Button type="button" disabled={!!busy} onClick={() => void act("mk", () => api(`/api/claude-plugins/marketplaces/${m.name}`, { method: "DELETE" }))}>{L("הסרת החנות", "Remove marketplace")}</Button>
             </div>
           )}
         </details>
@@ -268,7 +269,7 @@ export function ClaudeExtensions() {
       {!remote && (
         <form className="row" onSubmit={(e) => { e.preventDefault(); const s = market.trim(); if (s) void act("mk", () => api("/api/claude-plugins/marketplaces", { method: "POST", body: { source: s } })).then(() => setMarket("")); }}>
           <input className="grow" dir="ltr" value={market} placeholder={L("owner/repo, כתובת git או marketplace.json", "owner/repo, a git address or a marketplace.json")} onChange={(e) => setMarket(e.target.value)} />
-          <button type="submit" disabled={!market.trim() || !!busy}>{L("הוסף חנות", "Add marketplace")}</button>
+          <Button type="submit" disabled={!market.trim() || !!busy}>{L("הוסף חנות", "Add marketplace")}</Button>
         </form>
       )}
       <a className="small" href="#/claude-import">{L("ייבוא מ-Claude: הרחבות, תוספים, כישורים ופקודות שכבר יש לכם", "Import from Claude: the extensions, plugins, skills and commands you already have")}</a>
@@ -323,8 +324,8 @@ function ExtensionForm({ ext, url, onClose, onSaved }: { ext: { displayName: str
           </label>
         ))}
         <div className="row" style={{ justifyContent: "flex-end" }}>
-          <button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</button>
-          <button type="submit" className="primary" disabled={busy}>{L("שמירה", "Save")}</button>
+          <Button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</Button>
+          <Button variant="primary" type="submit" disabled={busy}>{L("שמירה", "Save")}</Button>
         </div>
       </form>
     </div>
@@ -390,14 +391,14 @@ function PluginView({ plugin: p, remote, onClose, onChanged }: { plugin: Plug; r
                 </ul>
               </>
             )}
-            {approved && <div className="row"><span className="pill good">{L("אושרו", "Approved")}</span>{!remote && <button type="button" onClick={() => void call({ approve: false })}>{L("בטל אישור", "Withdraw approval")}</button>}</div>}
+            {approved && <div className="row"><span className="pill good">{L("אושרו", "Approved")}</span>{!remote && <Button type="button" onClick={() => void call({ approve: false })}>{L("בטל אישור", "Withdraw approval")}</Button>}</div>}
             {needs && (remote ? <p className="muted small">{L("האישור נעשה במחשב.", "Approval happens on the PC.")}</p> : <div className="row"><button type="button" className="primary" onClick={() => void call({ approve: true, ...(used.length > 0 ? { hash: p.hooksHash } : {}), ...(p.mcp !== "none" ? { mcpHash: p.mcpHash } : {}) })}>{L("אשר הרצה של מה שמופיע כאן", "Approve running what is shown here")}</button></div>)}
           </div>
         )}
         {!!p.fields?.length && (
           <div className="row">
             <span className={`pill ${p.ready ? "good" : "warn"}`}>{p.ready ? L("ההגדרות מלאות", "Settings filled in") : L("חסרות הגדרות", "Needs settings")}</span>
-            {!remote && <button type="button" className="claude-settings-btn" onClick={() => setSettings(true)}>{L("הגדרות", "Settings")}</button>}
+            {!remote && <Button type="button" className="claude-settings-btn" onClick={() => setSettings(true)}>{L("הגדרות", "Settings")}</Button>}
           </div>
         )}
         {settings && p.fields && <ExtensionForm ext={{ displayName: p.name, fields: p.fields }} url={`/api/claude-plugins/${p.name}/config`} onClose={() => setSettings(false)} onSaved={async () => { setSettings(false); await onChanged(); }} />}
@@ -413,7 +414,7 @@ function PluginView({ plugin: p, remote, onClose, onChanged }: { plugin: Plug; r
         )}
         {p.warnings.length > 0 && <ul className="list small muted">{p.warnings.map((w) => <li key={w} dir="ltr">{w}</li>)}</ul>}
         {!remote && <label className="row small"><input type="checkbox" checked={p.pinned} onChange={(e) => void api(`/api/claude-plugins/${p.name}/pin`, { method: "POST", body: { pinned: e.target.checked } }).then(onChanged)} />{L("נעץ בגרסה הזו (בלי עדכונים)", "Pin to this version (no updates)")}</label>}
-        <div className="row" style={{ justifyContent: "flex-end" }}><button type="button" onClick={onClose}>{L("סגירה", "Close")}</button></div>
+        <div className="row" style={{ justifyContent: "flex-end" }}><Button type="button" onClick={onClose}>{L("סגירה", "Close")}</Button></div>
       </div>
     </div>
   );

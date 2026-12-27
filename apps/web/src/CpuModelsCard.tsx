@@ -5,6 +5,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { benchLines, type BenchView } from "./cpu-bench-view";
 import { startPolling } from "./poll";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -88,7 +89,7 @@ export function CpuModelsCard() {
               <span>{STATE[r.state]!()}{r.queued ? L(` · ⁦${r.queued}⁩ ממתינים`, ` · ${r.queued} waiting`) : ""}</span>
               <span className="muted" dir="ltr">{[r.tps !== undefined ? `${r.tps} tok/s` : "", r.ramMb ? mb(r.ramMb) : "", r.threads ? `${r.threads} ${L("ליבות", "threads")}` : ""].filter(Boolean).join(" · ")}</span>
             </div>
-            {r.state === "loaded" && <button type="button" className="small" onClick={() => unload(r.role)} aria-label={L(`פרוק את ${ROLE_NAME[r.role]()}`, `Unload ${ROLE_NAME[r.role]()}`)}>{L("פרוק", "Unload")}</button>}
+            {r.state === "loaded" && <Button type="button" className="small" onClick={() => unload(r.role)} aria-label={L(`פרוק את ${ROLE_NAME[r.role]()}`, `Unload ${ROLE_NAME[r.role]()}`)}>{L("פרוק", "Unload")}</Button>}
           </li>
         ))}
       </ul>
@@ -150,7 +151,7 @@ function CpuBench() {
     <div className="stack cpu-bench">
       <div className="row wrap">
         <span className="grow small">{L("מדידה: שלושת המודלים הקטנים יחד, בזמן שמודל כרטיס המסך עונה", "Measure: the three small models together, while the GPU model answers")}</span>
-        <button type="button" className="small" disabled={running} onClick={run}>{running ? L("מודד… (כדקה)", "Measuring… (about a minute)") : L("למדוד", "Measure")}</button>
+        <Button type="button" className="small" disabled={running} onClick={run}>{running ? L("מודד… (כדקה)", "Measuring… (about a minute)") : L("למדוד", "Measure")}</Button>
       </div>
       {res && (
         <ul className="small muted cpu-bench-lines" aria-label={L("תוצאות המדידה", "Measurement results")}>
@@ -186,7 +187,7 @@ function HebrewCheck() {
     <div className="stack cpu-bench">
       <div className="row">
         <span className="small grow">{L("בדיקת עברית של המתרגם", "Translator Hebrew check")}</span>
-        <button type="button" disabled={running} onClick={run}>{running ? L("בודק…", "Checking…") : L("בדוק עברית", "Check Hebrew")}</button>
+        <Button type="button" disabled={running} onClick={run}>{running ? L("בודק…", "Checking…") : L("בדוק עברית", "Check Hebrew")}</Button>
       </div>
       {error && <p className="error small" dir="auto">{error}</p>}
       <ul className="small muted cpu-bench-lines" aria-label={L("תוצאות בדיקת העברית", "Hebrew check results")}>

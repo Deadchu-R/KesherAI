@@ -7,6 +7,7 @@ import { getLocale, he$ } from "./i18n";
 import { languageOf } from "./ide/languages";
 import { toast } from "./library";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /** Monaco, the full editor: its chunk loads only when the user presses Edit on a computer. */
@@ -226,28 +227,28 @@ export function CodePanel({ item, full, onFull }: SurfacePanelProps) {
         {tabs.map((p) => (
           <span key={p} className={`code-sf-tab${p === cur ? " on" : ""}`}>
             <button type="button" role="tab" aria-selected={p === cur} onClick={() => openFile(p)} title={p}>{base(p)}{dirty(p) ? " ●" : ""}</button>
-            <button type="button" className="code-sf-x" aria-label={`${L("סגירת לשונית", "Close tab")}: ${base(p)}`} onClick={() => closeTab(p)}>×</button>
+            <Button type="button" className="code-sf-x" aria-label={`${L("סגירת לשונית", "Close tab")}: ${base(p)}`} onClick={() => closeTab(p)}>×</Button>
           </span>
         ))}
       </div>
       <div className="code-sf-tools">
-        <button type="button" className={`ghost${side === "tree" ? " on" : ""}`} aria-pressed={side === "tree"} onClick={() => toggleSide("tree")}>🗂 {L("קבצים", "Files")}</button>
-        <button type="button" className={`ghost${side === "outline" ? " on" : ""}`} aria-pressed={side === "outline"} onClick={() => toggleSide("outline")}>☰ {L("מבנה", "Outline")}</button>
-        <button type="button" className={`ghost${side === "search" ? " on" : ""}`} aria-pressed={side === "search"} onClick={() => toggleSide("search")}>🔍 {L("חיפוש", "Search")}</button>
+        <Button type="button" className={`ghost${side === "tree" ? " on" : ""}`} aria-pressed={side === "tree"} onClick={() => toggleSide("tree")}>🗂 {L("קבצים", "Files")}</Button>
+        <Button type="button" className={`ghost${side === "outline" ? " on" : ""}`} aria-pressed={side === "outline"} onClick={() => toggleSide("outline")}>☰ {L("מבנה", "Outline")}</Button>
+        <Button type="button" className={`ghost${side === "search" ? " on" : ""}`} aria-pressed={side === "search"} onClick={() => toggleSide("search")}>🔍 {L("חיפוש", "Search")}</Button>
         <span className="grow" />
         {!editing && list.length > 0 && (
           <span className="code-sf-seg" role="group">
-            <button type="button" className={view === "code" ? "on" : ""} aria-pressed={view === "code"} onClick={() => setView("code")}>{L("קוד", "Code")}</button>
+            <Button type="button" className={view === "code" ? "on" : ""} aria-pressed={view === "code"} onClick={() => setView("code")}>{L("קוד", "Code")}</Button>
             <button type="button" className={view === "diff" ? "on" : ""} aria-pressed={view === "diff"} onClick={() => setView("diff")}>{L("שינויים", "Changes")} {list.length}</button>
           </span>
         )}
         {editing ? (
           <>
-            <button type="button" className="primary" disabled={!dirty(cur)} onClick={() => void saveCurrent()}>{L("שמירה", "Save")}</button>
-            <button type="button" className="ghost" onClick={() => { setDocs((d) => ({ ...d, [cur]: { text: d[cur]!.text } })); setEditing(false); }}>{L("ביטול", "Cancel")}</button>
+            <Button variant="primary" type="button" disabled={!dirty(cur)} onClick={() => void saveCurrent()}>{L("שמירה", "Save")}</Button>
+            <Button type="button" className="ghost" onClick={() => { setDocs((d) => ({ ...d, [cur]: { text: d[cur]!.text } })); setEditing(false); }}>{L("ביטול", "Cancel")}</Button>
           </>
         ) : (
-          <button type="button" className="ghost" disabled={!doc || !!doc.error} onClick={() => { setEditing(true); setView("code"); }}>✎ {L("עריכה", "Edit")}</button>
+          <Button type="button" className="ghost" disabled={!doc || !!doc.error} onClick={() => { setEditing(true); setView("code"); }}>✎ {L("עריכה", "Edit")}</Button>
         )}
       </div>
       <div className="code-sf-main">
@@ -288,8 +289,8 @@ export function CodePanel({ item, full, onFull }: SurfacePanelProps) {
         <div className="code-sf-ask" dir="auto">
           <small className="muted" dir="ltr">{cur}:{pick.from === pick.to ? pick.from : `${pick.from}-${pick.to}`}</small>
           <input value={ask} onChange={(e) => setAsk(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void sendAsk(false); }} placeholder={L("שאלו על השורות האלה…", "Ask about these lines…")} aria-label={L("שאלה על השורות שנבחרו", "Question about the selected lines")} />
-          <button type="button" className="primary" disabled={!ask.trim()} onClick={() => void sendAsk(false)}>{L("שאלה", "Ask")}</button>
-          <button type="button" className="ghost" disabled={!ask.trim()} onClick={() => void sendAsk(true)}>{L("לשנות רק את זה", "Change only this")}</button>
+          <Button variant="primary" type="button" disabled={!ask.trim()} onClick={() => void sendAsk(false)}>{L("שאלה", "Ask")}</Button>
+          <Button type="button" className="ghost" disabled={!ask.trim()} onClick={() => void sendAsk(true)}>{L("לשנות רק את זה", "Change only this")}</Button>
         </div>
       )}
     </div>
@@ -323,8 +324,8 @@ function DiffView({ hunks, wide, onDecide }: { hunks: Hunk[]; wide: boolean; onD
           <header>
             <span className="muted small" dir="ltr">@@ {h.newStart}</span>
             <span className="grow" />
-            <button type="button" className="ghost" onClick={() => onDecide(i, false)}>✓ {L("אישור", "Accept")}</button>
-            <button type="button" className="ghost" onClick={() => onDecide(i, true)}>↶ {L("החזרה", "Reject")}</button>
+            <Button type="button" className="ghost" onClick={() => onDecide(i, false)}>✓ {L("אישור", "Accept")}</Button>
+            <Button type="button" className="ghost" onClick={() => onDecide(i, true)}>↶ {L("החזרה", "Reject")}</Button>
           </header>
           {wide ? pairRows(h).map((r, k) => (
             <div key={k} className="code-pair">

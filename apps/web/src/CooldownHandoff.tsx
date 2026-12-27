@@ -4,6 +4,7 @@ import { startPolling } from "./poll";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Select } from "./ui/Select";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -105,7 +106,7 @@ export function CooldownHandoffCard({ folder }: { folder?: string }) {
       </label>
       <p className="small cooldown-repo" dir="auto">
         <span className="muted">{L("פרויקט:", "Project:")}</span> <bdi dir="ltr">{s.repo || L("לא נבחר", "not chosen")}</bdi>
-        {folder && folder !== s.repo && <button type="button" disabled={busy} onClick={() => put({ repo: folder })}>{L("השתמש בפרויקט הזה", "Use this project")}</button>}
+        {folder && folder !== s.repo && <Button type="button" disabled={busy} onClick={() => put({ repo: folder })}>{L("השתמש בפרויקט הזה", "Use this project")}</Button>}
       </p>
       <div className="row wrap">
         <label className="small row">
@@ -126,7 +127,7 @@ export function CooldownHandoffCard({ folder }: { folder?: string }) {
         {v.cooling && v.cooldown ? (
           <>
             <span className="grow small" dir="auto">{L(`Claude בקירור עד ${hhmm(v.cooldown.until)}`, `Claude is cooling down until ${hhmm(v.cooldown.until)}`)}</span>
-            <button type="button" disabled={busy} onClick={back}>{L("Claude חזר", "Claude is back")}</button>
+            <Button type="button" disabled={busy} onClick={back}>{L("Claude חזר", "Claude is back")}</Button>
           </>
         ) : (
           <>

@@ -6,6 +6,7 @@ import { startPolling } from "./poll";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { areaRows, isGameDevPreset, logText, shouldPoll } from "./connector-tools-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -67,8 +68,8 @@ export function ConnectorTools({ compact = false }: { compact?: boolean }) {
         <p className="error small" dir="auto" style={fit}>{L("המתג הראשי כבוי: הגדרות > Kesher Cloud > \"מחבר Claude רשאי לקרוא ולהריץ\". כל עוד הוא כבוי, שום קריאה לא עוברת.", "The main switch is off: Settings > Kesher Cloud > \"Claude connector may read and run\". While it is off, no call gets through.")}</p>
       )}
       <div className="row" style={{ gap: "var(--sp-2)", flexWrap: "wrap" }}>
-        <button type="button" className="connector-preset-game" style={{ minHeight: 44 }} disabled={busy || !status} aria-pressed={status ? isGameDevPreset(status) : false} onClick={() => void preset("game-dev")}>{L("תבנית: פיתוח משחק", "Preset: game dev")}</button>
-        <button type="button" className="ghost connector-preset-defaults" style={{ minHeight: 44 }} disabled={busy || !status} onClick={() => void preset("defaults")}>{L("חזרה לברירות מחדל", "Back to defaults")}</button>
+        <Button type="button" className="connector-preset-game" style={{ minHeight: 44 }} disabled={busy || !status} aria-pressed={status ? isGameDevPreset(status) : false} onClick={() => void preset("game-dev")}>{L("תבנית: פיתוח משחק", "Preset: game dev")}</Button>
+        <Button type="button" className="ghost connector-preset-defaults" style={{ minHeight: 44 }} disabled={busy || !status} onClick={() => void preset("defaults")}>{L("חזרה לברירות מחדל", "Back to defaults")}</Button>
       </div>
       {rows.length > 0 && (
         <ul className="stack" style={{ listStyle: "none", margin: 0, padding: 0, gap: 8 }}>
@@ -103,9 +104,9 @@ export function ConnectorTools({ compact = false }: { compact?: boolean }) {
               <strong dir="auto" style={fit}>{j.tool} <span className="muted small">· {j.area}</span></strong>
               <pre className="small" dir="auto" style={{ ...fit, whiteSpace: "pre-wrap", maxHeight: 140, overflow: "auto", margin: 0 }}>{j.preview ?? j.argsPreview ?? ""}</pre>
               <div className="row" style={{ gap: "var(--sp-2)", flexWrap: "wrap" }}>
-                <button type="button" className="primary" style={{ minHeight: 44 }} disabled={busy} onClick={() => void decide(j.jobId, "allow")}>{L("אישור", "Allow")}</button>
-                <button type="button" style={{ minHeight: 44 }} disabled={busy} onClick={() => void decide(j.jobId, "allow", 10)}>{L("אישור ל-10 דקות", "Allow for 10 min")}</button>
-                <button type="button" className="ghost" style={{ minHeight: 44 }} disabled={busy} onClick={() => void decide(j.jobId, "deny")}>{L("דחייה", "Deny")}</button>
+                <Button variant="primary" type="button" style={{ minHeight: 44 }} disabled={busy} onClick={() => void decide(j.jobId, "allow")}>{L("אישור", "Allow")}</Button>
+                <Button type="button" style={{ minHeight: 44 }} disabled={busy} onClick={() => void decide(j.jobId, "allow", 10)}>{L("אישור ל-10 דקות", "Allow for 10 min")}</Button>
+                <Button type="button" className="ghost" style={{ minHeight: 44 }} disabled={busy} onClick={() => void decide(j.jobId, "deny")}>{L("דחייה", "Deny")}</Button>
               </div>
             </div>
           ))}
@@ -135,7 +136,7 @@ export function ConnectorToolsCard({ item }: SurfaceCardProps) {
     <section className="card connector-tools-card" style={{ maxWidth: 560, width: "100%", boxSizing: "border-box", margin: "6px 0", minWidth: 0 }} aria-label={L("מחבר", "Connector")}>
       <div className="row" style={{ gap: "var(--sp-2)", alignItems: "center", flexWrap: "nowrap" }}>
         <strong className="grow" dir="auto" style={fit}>🔌 {L("מחבר: כלים לאפליקציות אחרות", "Connector: tools for other apps")}</strong>
-        <button type="button" className="ghost small" style={{ flexShrink: 0, minHeight: 44 }} onClick={() => openSurface(item)}>{L("פתיחה", "Open")} ›</button>
+        <Button type="button" className="ghost small" style={{ flexShrink: 0, minHeight: 44 }} onClick={() => openSurface(item)}>{L("פתיחה", "Open")} ›</Button>
       </div>
       <ConnectorTools compact />
     </section>

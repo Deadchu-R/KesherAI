@@ -7,6 +7,7 @@ import { useNumberMatch } from "./chat/NumberMatch";
 import { allowLabel, GrantPicker, type GrantChoice } from "./GrantChoice";
 import { buildReceipt, type ReceiptRisk } from "./control-receipt";
 import "./control-card.css";
+import { Button } from "./ui/Button";
 
 /**
  * Approval card v2 for browser and computer actions (safety v2, docs/research/browser-computer-control.md §3.7): who
@@ -279,8 +280,8 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
         {/* Only there (this site or app): this time, this chat, 1 hour, or until revoked in Settings › Approvals. */}
         {canAlways && !denyOnly && <GrantPicker value={grant} onChange={setGrant} helper={!!ev.helper} where={c.kind === "browser" ? L(`ב-${where}`, `on ${where}`) : L(`ב-${where}`, `in ${where}`)} />}
         <button type="button" disabled={busy} onClick={() => void decide("deny")}>{t("deny")}</button>
-        {field && !denyOnly && draft === undefined && <button type="button" disabled={busy} onClick={() => setDraft(original)}>✎ {L("ערוך", "Edit")}</button>}
-        <button type="button" className="danger-btn" disabled={busy} onClick={() => void stopAll()} title={L("עוצר את הדפדפן והמחשב ודוחה את הבקשה", "Stops the browser and the computer and denies this")}>■ {L("עצור את המשימה", "Stop task")}</button>
+        {field && !denyOnly && draft === undefined && <Button type="button" disabled={busy} onClick={() => setDraft(original)}>✎ {L("ערוך", "Edit")}</Button>}
+        <Button variant="danger" type="button" disabled={busy} onClick={() => void stopAll()} title={L("עוצר את הדפדפן והמחשב ודוחה את הבקשה", "Stops the browser and the computer and denies this")}>■ {L("עצור את המשימה", "Stop task")}</Button>
       </div>
       {field && !denyOnly && draft !== undefined && (
         <div className="stack cc-edit">
@@ -288,8 +289,8 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
           <textarea id={`cc-edit-${ev.requestId}`} className="cc-edit-text" dir={field === "text" || field === "value" ? "auto" : "ltr"} rows={field === "text" || field === "value" ? 3 : 2} maxLength={CONTROL_EDIT_MAX[field]} spellCheck={false} value={draft} onChange={(e) => (setEditErr(""), setDraft(field === "text" || field === "value" ? e.target.value : e.target.value.replace(/[\r\n\t]+/g, "")))} />
           {editErr && <p className="small cc-edit-err" role="alert" dir="auto">{L("העריכה נחסמה:", "The edit was refused:")} <bdi>{editErr}</bdi></p>}
           <div className="cc-buttons">
-            <button type="button" className="primary" disabled={busy || nm.blocked || !edited || edited === original} onKeyDown={enterGuard} onClick={() => void sendEdit()}>✓ {L("אשר את הגרסה הערוכה", "Allow the edited action")}</button>
-            <button type="button" disabled={busy} onClick={() => (setDraft(undefined), setEditErr(""))}>{L("ביטול", "Cancel")}</button>
+            <Button variant="primary" type="button" disabled={busy || nm.blocked || !edited || edited === original} onKeyDown={enterGuard} onClick={() => void sendEdit()}>✓ {L("אשר את הגרסה הערוכה", "Allow the edited action")}</Button>
+            <Button type="button" disabled={busy} onClick={() => (setDraft(undefined), setEditErr(""))}>{L("ביטול", "Cancel")}</Button>
           </div>
         </div>
       )}
