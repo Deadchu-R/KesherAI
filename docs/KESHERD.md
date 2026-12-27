@@ -1338,6 +1338,12 @@ its planning rules (FSRS), so a copy in kesherd would be the same rules twice fo
 timers live only in memory; the Moodle view reads through the app's browser pane with the student's own sign-in (no key,
 no HTTPS call of the app), so there is nothing of it for `net::https`.
 
+**Part 8D (27.12): no route moves.** A quiz room is one in-memory state that the app alone changes; answering friends
+from kesherd would add a second owner or send the room with every poll. The Moodle routes drive the app's browser pane
+and its settings are saved by the app (D3); their parsers only read what that pane just returned. The courses both of
+them write already go through kesherd. Test: `packages/core/src/kesherd-live-quiz.test.ts` (with `KESHERD_BIN`: the
+same answers and course files with and without it, friends' and a project guest's refusals too).
+
 ### Idea sessions (K52)
 `GET`, `POST` and `DELETE /store/idea/:id` (`port/item_store.rs`): every save and delete of `Ideas`, in the order asked.
 The session is still made in the app (live progress and the running analysis stay in memory); a session over 1 MB is
