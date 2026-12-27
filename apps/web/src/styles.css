@@ -607,6 +607,7 @@ html, body { overflow-x: hidden; }
 .where-tag.server { color: var(--live); }
 .where-tag.local { color: var(--good); }
 .model-group button { display: flex; justify-content: space-between; align-items: center; height: auto; padding: 7px 10px; border: 0; border-radius: calc(8px * var(--r-scale, 1)); background: transparent; font-size: 13.5px; text-align: start; }
+.model-group .btn.ui-btn { justify-content: space-between; }
 .model-pop { overflow-wrap: anywhere; }
 /* In the column the rows must not shrink under their text (long computer names overlapped the list); the list is what scrolls. */
 .model-pop > :not(.model-pop-list) { flex-shrink: 0; }
@@ -687,6 +688,7 @@ html, body { overflow-x: hidden; }
 .plugin-page { flex: 1; min-height: calc(100vh - var(--bar-h)); display: flex; position: relative; }
 /* "Return to <editor>" (editor-handoff.ts): a small pill at the page's lower corner, clear of the editors' own bars; 44 px tall to tap. */
 .return-chip { position: absolute; z-index: 30; inset-inline-start: 12px; bottom: 12px; min-height: 44px; max-width: calc(100% - 24px); padding: 0 var(--sp-4); border-radius: 22px; border: 1px solid var(--border-strong); background: var(--panel-2); color: var(--text); font-size: var(--fs-3); box-shadow: 0 6px 18px #0007; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.return-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .return-chip:hover, .return-chip:focus-visible { border-color: var(--accent); }
 .plugin-panel { margin: 0 var(--sp-5) var(--sp-2); height: 42vh; border: 1px solid var(--border); border-radius: calc(14px * var(--r-scale, 1)); overflow: hidden; }
 .chip-text { height: 28px; padding: 0 10px; border-radius: var(--r-pill); font-size: var(--fs-2); background: transparent; color: var(--text-2); border: 1px solid var(--border-strong); }
@@ -885,6 +887,7 @@ a.btn.primary { background: var(--accent); color: var(--accent-ink); }
 .media-wait { width: min(420px, 100%); aspect-ratio: 16 / 9; border-radius: var(--r-2); background: var(--panel-2); }
 .media-view.audio .media-wait { aspect-ratio: auto; height: 54px; }
 .media-img-btn { padding: 0; border: 0; background: none; height: auto; cursor: zoom-in; justify-self: start; max-width: 100%; }
+.btn.ui-btn.media-img-btn { display: block; }
 .media-audio-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .media-audio-row .media-box { flex: 1; min-width: 0; }
 .media-audio-row audio { width: 100%; }
@@ -894,6 +897,7 @@ a.btn.primary { background: var(--accent); color: var(--accent-ink); }
 .media-full { position: fixed; inset: 0; z-index: 1000; background: rgb(0 0 0 / 0.88); display: grid; place-items: center; padding: var(--sp-3); cursor: zoom-out; }
 .media-full img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .media-full-close { position: fixed; top: max(12px, env(safe-area-inset-top)); inset-inline-end: 12px; width: 44px; height: 44px; border-radius: 999px; background: rgb(0 0 0 / 0.5); color: #fff; border: 1px solid rgb(255 255 255 / 0.3); }
+.media-round.ui-icon-btn { background: var(--panel-2); border-color: var(--border-strong); }
 .file-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .file-chips .chip-text { display: inline-flex; align-items: center; gap: var(--sp-1); text-decoration: none; }
 .file-card { flex-wrap: wrap; }
@@ -2281,6 +2285,7 @@ main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 .phone-set-group { display: grid; gap: 6px; }
 .phone-set-group .side-edit-title { padding: 6px 2px 0; }
 .phone-set-group > button, .phone-set-group > a.button { text-align: start; justify-content: flex-start; min-height: 42px; }
+.phone-set-group > .btn.ui-btn { justify-content: flex-start; }
 .phone-set-line { margin: 0; overflow-wrap: anywhere; }
 .phone-set-group > .card { padding: var(--sp-3); box-shadow: none; }
 .phone-set-group > .card h2 { font-size: var(--fs-3); margin: 0; }
@@ -3284,6 +3289,7 @@ p.plugin-surface-body { padding: var(--sp-4); }
 /* A tool's edit of a document, sheet or deck in the chat: a compact card that opens the panel. Its height follows its lines (the base button is 36 px), so two-line cards never spill out. */
 .item-card { display: flex; align-items: center; gap: 10px; width: min(100%, 420px); margin: 6px 0; padding: var(--sp-2) var(--sp-3); text-align: start; background: var(--panel); border: 1px solid var(--border-strong); border-radius: calc(12px * var(--r-scale, 1)); color: inherit; height: auto; min-height: 36px; }
 .item-card:hover { border-color: var(--accent); }
+.btn.ui-btn.model-card, .btn.ui-btn.tree-row.file { justify-content: flex-start; }
 .item-card-icon { font-size: var(--fs-6); }
 .item-card-text { display: grid; min-width: 0; flex: 1; }
 .item-card-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3919,6 +3925,8 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .page-tab:hover .page-tab-x, .page-tab.on .page-tab-x, .page-tab-x:focus-visible { opacity: 1; }
 .page-tabs-count-wrap { display: none; position: relative; }
 .page-tabs-count { min-width: 24px; height: 24px; padding: 0 var(--sp-1); border-radius: 6px; border: 1.8px solid var(--text); background: transparent; color: var(--text); font-size: 12px; font-weight: 700; touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.page-tab-x.ui-icon-btn, .page-tabs-count.ui-icon-btn { min-inline-size: 22px; min-block-size: 22px; }
+.page-tabs-count.ui-icon-btn { width: auto; min-inline-size: 24px; min-block-size: 24px; }
 .page-tabs-quick { position: absolute; top: 32px; inset-inline-end: 0; z-index: 30; display: flex; flex-direction: column; min-width: 180px; padding: var(--sp-1); }
 .page-tabs-quick button { border: 0; background: transparent; text-align: start; padding: 10px var(--sp-3); border-radius: 8px; }
 .page-tabs-peek { position: fixed; top: calc(var(--bar-h) + 6px); z-index: 25; padding: 5px 11px; border-radius: 8px; background: var(--panel-2); color: var(--text-2); font-size: var(--fs-2); pointer-events: none; }
@@ -4368,6 +4376,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .games-cps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
 .games-cp { border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
 .games-cp-head { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); width: 100%; min-height: 44px; height: auto; line-height: 1.35; white-space: normal; padding: 10px; border: none; background: none; color: inherit; text-align: start; cursor: pointer; }
+.btn.ui-btn.games-cp-head { align-items: stretch; justify-content: flex-start; }
 .games-cp-head > * { display: block; min-width: 0; overflow-wrap: anywhere; line-height: 1.35; } /* the second line was clipped by the button height */
 .games-cp-label { overflow-wrap: anywhere; }
 .games-cp-meta { gap: 6px; align-items: center; }
@@ -4580,6 +4589,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
   .model-pop > input { height: 40px; }
   .model-pop .model-think .segmented button { min-height: 40px; min-width: 40px; }
   .model-pop .model-pop-foot { min-height: 40px; display: flex; align-items: center; }
+  .model-pop .btn.ui-btn.model-pop-foot { justify-content: flex-start; }
   .study-head select, .study-head .ksel.ksel-field, .study-field select, .study-field .ksel.ksel-field { min-height: 40px; }
 }
 
@@ -4803,6 +4813,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 /* ModelTeamCheck: model rows with a check mark, a role tag and a status; 44 px touch rows (logical properties). */
 .team-check { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; max-width: 100%; }
 .team-check-row { box-sizing: border-box; min-width: 0; max-width: 100%; display: flex; align-items: center; gap: var(--sp-2); min-height: 44px; width: 100%; padding-block: var(--sp-1); padding-inline: var(--sp-2); text-align: start; flex-wrap: wrap; }
+.btn.ui-btn.team-check-row { justify-content: flex-start; height: auto; }
 .team-check-row.on { border-color: var(--accent); background: var(--accent-soft); }
 .team-check-mark { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border: 1px solid var(--border-strong); border-radius: 6px; }
 .team-check-row.on .team-check-mark { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }

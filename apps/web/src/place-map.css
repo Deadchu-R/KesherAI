@@ -5,6 +5,7 @@
 .pm-pin { position: absolute; transform: translate(-50%, -100%); min-width: 26px; height: 26px; padding: 0 4px; border-radius: 13px 13px 13px 2px; border: 2px solid #fff; background: #e0533d; color: #fff; font-size: 13px; line-height: 1; cursor: pointer; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35); }
 .pm-pin.tried { background: #3a8f5c; }
 .pm-pin.on { outline: 3px solid var(--text); z-index: 2; }
+.pm-pin.ui-icon-btn { width: auto; min-inline-size: 26px; min-block-size: 26px; }
 .pm-zoom { position: absolute; inset-inline-end: 8px; top: 8px; display: flex; flex-direction: column; gap: 4px; }
 .pm-zoom button { width: 32px; height: 32px; padding: 0; border-radius: var(--radius-sm); background: var(--panel); border: 1px solid var(--border); color: var(--text); }
 .pm-tags { display: flex; flex-wrap: wrap; gap: var(--sp-1); }

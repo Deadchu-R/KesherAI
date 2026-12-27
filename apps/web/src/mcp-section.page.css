@@ -4,6 +4,7 @@
 .mcp-tools p { margin: 0 26px 0 0; }
 .mcp-presets { display: grid; gap: var(--sp-2); grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 .mcp-preset { display: flex; flex-direction: column; align-items: flex-start; gap: var(--sp-1); text-align: start; padding: var(--sp-3); height: auto; white-space: normal; }
+.btn.ui-btn.mcp-preset { align-items: flex-start; justify-content: flex-start; }
 .mcp-preset.card-like { border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); background: var(--panel-2); }
 .mcp-preset.card-like button { margin-top: 6px; align-self: flex-start; }
 /* MCP servers found in other apps (Connections). */
