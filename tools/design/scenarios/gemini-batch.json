@@ -746,6 +746,90 @@
      "waitMs": 400
     }
    ]
-  }
- ]
-}
+   },
+   {
+   "id": "GeminiBatchSharedButtons",
+   "title": "משימות › העתקה מרוכזת ל-Gemini עם כפתורים משותפים: Button ו-IconButton, בחירה אחת על פני כל הסוגים ומגבלה",
+   "titleEn": "Tasks › Copy many for Gemini with shared Button/IconButton: one selection across kinds, with limits and split copies",
+   "route": "#/task-inbox?design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "replaces": "TaskInboxGeminiBatch",
+   "height": {
+    "desktop": 1500,
+    "phone": 2500
+   },
+   "steps": [
+    {
+     "wait": ".gbatch-head"
+    },
+    {
+     "click": ".gbatch-head"
+    },
+    {
+     "wait": ".gbatch-row"
+    },
+    {
+     "click": ".gbatch-tools:nth-of-type(2) button:nth-of-type(2)"
+    },
+    {
+     "click": ".gbatch-copies button.primary"
+    },
+    {
+     "wait": ".gbatch-copies button:nth-of-type(2)"
+    },
+    {
+     "top": ".gbatch-card"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+   },
+   {
+   "id": "GeminiBatchSharedButtonsEn",
+   "title": "משימות › העתקה מרוכזת ל-Gemini באנגלית עם כפתורים משותפים: Button ו-IconButton, בחירה אחת ומגבלה",
+   "titleEn": "Tasks › Copy many for Gemini in English with shared Button/IconButton: one selection, limits and split copies",
+   "route": "#/task-inbox?design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "replaces": "GeminiBatchStateEn",
+   "height": {
+    "desktop": 1500,
+    "phone": 2500
+   },
+   "steps": [
+    {
+     "wait": ".gbatch-head"
+    },
+    {
+     "click": ".gbatch-head"
+    },
+    {
+     "wait": ".gbatch-row"
+    },
+    {
+     "click": ".gbatch-tools:nth-of-type(2) button:nth-of-type(2)"
+    },
+    {
+     "click": ".gbatch-copies button.primary"
+    },
+    {
+     "wait": ".gbatch-copies button:nth-of-type(2)"
+    },
+    {
+     "top": ".gbatch-card"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+   }
+   ]
+   }
