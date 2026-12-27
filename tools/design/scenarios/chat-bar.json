@@ -1,0 +1,50 @@
+{
+ "group": "צ׳אט · Chat",
+ "now": "2026-12-27T13:02:00Z",
+ "boards": [
+  {
+   "id": "ChatBarSettings",
+   "title": "הגדרות › צ׳אטים: כפתורים בצ׳אט — מה יופיע בסרגל של כל צ׳אט, עם ברירת מחדל לכל כפתור",
+   "titleEn": "Settings › Chats: Buttons in a chat — what every chat bar shows, with a default for each button",
+   "route": "#/settings/chats",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".card"
+    }
+   ]
+  },
+  {
+   "id": "ChatBarButton",
+   "title": "צ׳אט: כפתור ⚙ בסרגל — חלונית \"אילו כפתורים יופיעו בצ׳אט הזה\" עם \"לכל הצ׳אטים\" ו\"כמו ברירת המחדל\"",
+   "titleEn": "Chat: the ⚙ button in the bar — a pane \"Which buttons this chat shows\" with \"For every chat\" and \"Like the default\"",
+   "route": "#/c/c23",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "steps": [
+    {
+     "wait": ".chat-bar-btn"
+    },
+    {
+     "click": ".chat-bar-btn"
+    },
+    {
+     "wait": ".chat-bar-form"
+    }
+   ]
+  }
+ ]
+}
