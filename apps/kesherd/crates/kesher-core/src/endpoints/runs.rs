@@ -39,7 +39,7 @@ fn accept(req: &Request) -> Reply {
             "encoder-bench" => (None, result.map(|r| ("timing", r))),
             "models-delete" | "models-move" => (None, result.map(|r| ("files", r))),
             "part-seg" => (None, result.map(|r| ("split", r))),
-            "godot-script" | "unreal-headless" => (None, result.map(|r| ("engine", r))),
+            "godot-script" | "unreal-headless" | "game-build" => (None, result.map(|r| ("engine", r))),
             _ => (result, None),
         };
         let mut answer = vec![

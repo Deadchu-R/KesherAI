@@ -7,6 +7,7 @@ import { findGameProjects, type GameProject } from "../game-projects.js";
 import { suggestHeavyDir } from "../heavy-folder.js";
 import { isLocalRequest } from "../auth.js";
 import { askKesherdFor } from "../kesherd-port.js";
+import { buildCliInKesherd } from "../kesherd-build.js";
 import { sameFolder } from "../unity-cli.js";
 import { editorOpen, runningUnity } from "../unity-running.js";
 import { buildScorecard, NightBuilds, NightStore, projectKey, projectSlug, readSettings, type NightSettings, type NightPlatform, trimLog } from "../night-build.js";
@@ -27,7 +28,7 @@ export async function nightBuildRoutes(app: FastifyInstance, s: KesherServices):
   const heavy = () => join(s.config.heavyDir ?? suggestHeavyDir(s.paths.models, s.paths.root) ?? s.paths.root, "night-builds");
   const nb = new NightBuilds({
     store,
-    runner: (r) => (r.engine === "unreal" ? unrealRunner({ playTest: (f, plan) => s.unreal.playHeadlessFor(f, plan) })(r) : unityRunner(s.unity)(r)),
+    runner: (r) => (r.engine === "unreal" ? unrealRunner({ playTest: (f, plan) => s.unreal.playHeadlessFor(f, plan) })(r) : unityRunner({ cliRaw: buildCliInKesherd(s, (args, ms) => s.unity.cliRaw(args, ms)) })(r)),
     projects: found,
     idle: async (path) => {
       const p = (await found()).find((x) => sameFolder(x.path, path));

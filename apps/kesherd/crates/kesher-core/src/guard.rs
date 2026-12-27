@@ -389,6 +389,8 @@ const RUNS: &[(&str, &[&str])] = &[
     ("models-move", &["from"]),
     ("godot-script", &["project"]),
     ("unreal-headless", &["project"]),
+    // Also writes a night build, see `may_build`.
+    ("game-build", &["project"]),
     ("whisper", &[]),
     ("voice-say", &[]),
     ("system-voice", &[]),
@@ -599,6 +601,21 @@ impl Guard {
         file != small(&app.join("config.json")) && kept(app.join("engines")) && kept(app.join("kesherd"))
     }
 
+    /// A game build writes into its project's own `Builds/Web` (the project is checked as the others), and a night
+    /// build into `night-builds` of the app's data folder or of the heavy folder `config.json` names; nowhere else.
+    fn may_build(&self, body: &Json) -> bool {
+        let text = |key: &str| body.get(key).and_then(Json::as_str).unwrap_or_default();
+        let (project, out) = (PathBuf::from(text("project")), PathBuf::from(text("out")));
+        if body.get("out").is_none() || out == project.join("Builds").join("Web") {
+            return true;
+        }
+        let Some(app) = &self.app else { return false };
+        let config = fs::read_to_string(app.join("config.json")).ok().and_then(|t| Json::parse(&t));
+        let heavy = config.as_ref().and_then(|c| c.get("heavyDir")?.as_str()).map(PathBuf::from).filter(|p| p.is_absolute());
+        let Some(real) = resolve(&out).filter(|real| !secret(real)) else { return false };
+        [Some(app.clone()), heavy].into_iter().flatten().any(|folder| resolve(&folder.join("night-builds")).is_some_and(|night| real.starts_with(night)))
+    }
+
     fn check(&self, src: Src, head: &Request, body: &[u8]) -> bool {
         let all = |name: &str| head.query_values(name);
         let json = || std::str::from_utf8(body).ok().and_then(Json::parse);
@@ -626,7 +643,7 @@ impl Guard {
                 if *name == "download" {
                     self.may_download(&body)
                 } else {
-                    folders.iter().all(|at| self.body(&body, at))
+                    (*name != "game-build" || self.may_build(&body)) && folders.iter().all(|at| self.body(&body, at))
                 }
             }
         }
