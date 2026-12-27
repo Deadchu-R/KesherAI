@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { localAgentState, restartBody, type LocalAgentRun } from "./local-agent";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -44,7 +45,7 @@ export function LocalAgentNotice({ className = "" }: { className?: string }) {
       ⚠ {L("המודל המקומי לא פועל עכשיו", "The local agent is not running")}
       {" — "}
       {state === "off-restart" ? (
-        <button type="button" className="primary" disabled={busy} onClick={() => void start()}>▶ {L("הפעל", "Start")}</button>
+        <Button variant="primary" type="button" disabled={busy} onClick={() => void start()}>▶ {L("הפעל", "Start")}</Button>
       ) : (
         <a className="btn" href="#/self-work">{L("הפעל בעבודה עצמית", "Start on the Self-work page")}</a>
       )}
