@@ -293,3 +293,45 @@ test("offline palette: vector, rotator, actor, damage and array nodes (second ba
   const { results } = applyBpOps(fixture(), "EventGraph", ops);
   assert.ok(results.every((r) => r.ok), JSON.stringify(results));
 });
+
+test("offline palette: flow, timer, input, component and spawn nodes (third batch) round-trip through text with pins and links", () => {
+  const titles = ["Select", "Set Timer by Event", "Clear Timer by Handle", "Clear and Invalidate Timer by Handle", "Input Action…", "Get World Location (component)", "Set World Location (component)", "Set Relative Location (component)", "Spawn Actor from Class"];
+  // Nodes asked for that were already in the palette stay there.
+  for (const t of ["Branch", "Sequence", "For Loop", "For Each Loop", "While Loop", "Do Once", "Gate", "Flip Flop", "Delay", "Is Valid", "Is Valid (macro)", "Cast To Actor", "Print String", "Destroy Actor"]) assert.ok(COMMON_BP_ACTIONS.some((a) => a.title === t), t);
+  for (const title of titles) {
+    const a = COMMON_BP_ACTIONS.find((x) => x.title === title)!;
+    assert.ok(a, title);
+    const spec = a.type === "call" ? { function: a.function } : {};
+    const ops = [
+      { op: "add", type: a.type, ...spec, ref: "$a" },
+      { op: "add", type: a.type, ...spec, ref: "$b" },
+      { op: "add", type: "sequence", ref: "$s" },
+      { op: "add", type: "branch", ref: "$c" },
+      { op: "add", type: "call", function: "Actor:K2_SetActorLocation", ref: "$d" },
+    ];
+    const added = applyBpOps(fixture(), "EventGraph", ops);
+    assert.ok(added.results.every((r) => r.ok), `${title}: ${JSON.stringify(added.results)}`);
+    const [ida, idb, ids, idc, idd] = added.results.map((r) => r.node as string);
+    const g = tab(added.doc);
+    const A = g.nodes.find((n) => n.id === ida)!;
+    const targets = [g.nodes.find((n) => n.id === idb)!, g.nodes.find((n) => n.id === ids)!, g.nodes.find((n) => n.id === idc)!, g.nodes.find((n) => n.id === idd)!];
+    assert.deepEqual(A.pins.map((p) => p.name), (actionPins(a) ?? []).map((p) => p.name), title);
+    let from: { node: string; pin: string } | undefined;
+    let to: { node: string; pin: string } | undefined;
+    for (const o of A.pins.filter((p) => p.dir === "out")) {
+      for (const t of targets) {
+        const i = t.pins.find((p) => p.dir === "in" && unrealPinsFit(o.type, p.type).ok);
+        if (i && !from) { from = { node: ida, pin: o.name }; to = { node: t.id, pin: i.name }; }
+      }
+    }
+    assert.ok(from && to, `${title}: has a wire to make`);
+    const wired = applyBpOps(added.doc, "EventGraph", [{ op: "connect", from, to }]);
+    assert.ok(wired.results.every((r) => r.ok), `${title}: ${JSON.stringify(wired.results)}`);
+    const text = serializeBpDoc(wired.doc);
+    const back = parseBpDoc(text);
+    assert.equal(serializeBpDoc(back), text, title);
+    assert.deepEqual(node(back, ida).pins, node(wired.doc, ida).pins, `${title}: pins and links kept`);
+    assert.ok(node(back, ida).pins.find((p) => p.name === from!.pin)!.links?.includes(`${to!.node}:${to!.pin}`), `${title}: link kept`);
+    assert.equal(diffBpGraphs(wired.doc, back).same, true, title);
+  }
+});
