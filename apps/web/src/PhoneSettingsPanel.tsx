@@ -5,6 +5,7 @@ import { getLocale, switchLocale, t, he$ } from "./i18n";
 import { PhoneAppUpdates } from "./pages/PhoneUpdates";
 import { useEffect, useState } from "react";
 import { Button } from "./ui/Button";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -70,10 +71,7 @@ function PhoneNotifications({ inApp }: { inApp: boolean }) {
   return (
     <>
       <p className="phone-set-line" dir="auto">{state}</p>
-      <label className="check phone-set-switch">
-        <input type="checkbox" checked={on} disabled={busy} onChange={(e) => void set(e.target.checked)} />
-        <span>{L("קבל התראות מהמחשב בטלפון הזה", "Get the computer's notifications on this phone")}</span>
-      </label>
+      <Switch checked={on} disabled={busy} onChange={(on) => void set(on)} label={L("קבל התראות מהמחשב בטלפון הזה", "Get the computer's notifications on this phone")} />
       {s && !s.permission && <Button variant="primary" type="button" disabled={busy} onClick={() => void set(true)}>{L("אשר התראות", "Allow notifications")}</Button>}
       <Button type="button" onClick={() => void plugin.openSettings()}>🔔 {L("הגדרות ההתראות באנדרואיד (סוגים, צליל)", "Android notification settings (kinds, sound)")}</Button>
       {plugin.hideFixed && s?.live && <Button type="button" onClick={() => void plugin.hideFixed!().catch((e: Error) => setError(e.message))}>🙈 {L("הסתר את ההתראה הקבועה \"מחובר\"", "Hide the fixed \"connected\" notification")}</Button>}

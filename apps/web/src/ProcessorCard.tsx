@@ -7,6 +7,8 @@ import { stepView, type StepState } from "./cpu-temp-steps";
 import { ModelLifecycle, type LifecycleView } from "./ModelLifecycle";
 import { startPolling } from "./poll";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -151,7 +153,7 @@ export function ProcessorCard() {
     void api<GuardView>("/api/guard", { method: "PUT", body: patch }).then((v) => { setG(v); }, (e: Error) => toast(e.message));
   };
   return (
-    <section className="card has-head stack processor-card">
+    <Card as="section" variant="card" className="has-head stack processor-card">
       <CardHead icon="chart" title={L("מעבד", "Processor")} state={temp !== undefined ? <b dir="ltr">{temp}°C</b> : undefined} />
       <div className="row small wrap">
         <span>{L("עמוס", "Busy")} <b><bdi>{g.system.cpu}%</bdi></b></span>
@@ -226,10 +228,10 @@ export function ProcessorCard() {
       {auto && (
         <label className="field">
           <span>{L("טמפרטורת מעבד מקסימלית", "Highest processor temperature")}</span>
-          <select value="" disabled={remote} onChange={(e) => e.target.value && setTemp({ maxCpuTemp: Number(e.target.value) })}>
+          <Select className="ksel-field" value="" disabled={remote} onChange={(e) => e.target.value && setTemp({ maxCpuTemp: Number(e.target.value) })}>
             <option value="">{L("אוטומטי (לפי המעבד)", "Automatic (by processor)")}</option>
             {[70, 75, 80, 85, 90, 95, 100].map((n) => <option key={n} value={n}>{`${n}°C`}</option>)}
-          </select>
+          </Select>
         </label>
       )}
       {g.cpuStage === "slow" && <WarnBox>{L("קרוב לגבול: המודלים על המעבד עובדים בחצי מהליבות.", "Near the limit: the CPU models use half their threads.")}</WarnBox>}
@@ -241,6 +243,6 @@ export function ProcessorCard() {
           <ModelLifecycle v={pool} onView={(v) => setPool((x) => ({ ...(x ?? v), ...v }) as PoolView)} />
         </>
       )}
-    </section>
+    </Card>
   );
 }

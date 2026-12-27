@@ -6,6 +6,7 @@ import { onFrameSend, setPendingFrame, setFramePair } from "./scene-frame";
 import { FRAME_LONG_EDGE, frameDownscale, imageCostText, imageTokens, isLocalLocation, liveViewDefault, modelSeesDefault, stepBudget, tokenProvider, type FrameSize } from "./scene-live";
 import { useModels } from "./useModels";
 import { Button } from "./ui/Button";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /** Pause between one frame arriving and the next being asked for: about 3 frames a second at most. */
@@ -110,13 +111,10 @@ function useVisible(el: React.RefObject<HTMLElement | null>): boolean {
   return seen && tab;
 }
 
-/** One labelled switch (a checkbox styled as the app's switches). */
+/** One labelled switch, with its note under the label. */
 function Toggle({ on, onChange, label, note }: { on: boolean; onChange: (v: boolean) => void; label: string; note?: string }) {
   return (
-    <label className="scenes-live-sw" dir="auto">
-      <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} />
-      <span><b>{label}</b>{note ? <span className="muted small">{note}</span> : null}</span>
-    </label>
+    <Switch checked={on} onChange={onChange} label={<><b>{label}</b>{note ? <span className="muted small" style={{ display: "block" }}>{note}</span> : null}</>} />
   );
 }
 

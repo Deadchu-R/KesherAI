@@ -5,6 +5,7 @@ import { getLocale } from "./i18n";
 import { toast } from "./library";
 import { moeTuneLine, type MoeTuningView } from "./moe-tune-text";
 import { Button } from "./ui/Button";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -85,10 +86,7 @@ export function TuneForThisPc({ path, name, onTuned }: { path: string; name: str
       <div className="row wrap">
         <Button type="button" disabled={busy || running} onClick={() => void tune()}>{running ? L(`מודד… ${run!.step}/${run!.steps}`, `Measuring… ${run!.step}/${run!.steps}`) : L("כוונון למחשב הזה", "Tune for this PC")}</Button>
         {running && <Button type="button" className="ghost" onClick={stop}>{L("עצירה", "Stop")}</Button>}
-        <label className="row small">
-          <input type="checkbox" checked={sweep} disabled={busy || running} onChange={(e) => setSweep(e.target.checked)} />
-          <span>{L("למדוד גם (כמה דקות)", "Also measure (a few minutes)")}</span>
-        </label>
+        <Switch checked={sweep} disabled={busy || running} onChange={(on) => setSweep(on)} label={L("למדוד גם (כמה דקות)", "Also measure (a few minutes)")} />
       </div>
       <span className="muted small" dir="auto">{L("לדגמי MoE בלבד: קורא את כותרת הקובץ, בוחר כמה שכבות מומחים יישארו על המעבד ושומר בהגדרות. לא טוען מודל ולא רץ בזמן משחק.", "For MoE models only: reads the file header, picks how many expert layers stay on the processor and saves it in the settings. It loads no model and never runs while a game runs.")}</span>
       {info && <span className="small" role="status" dir="auto">{info}</span>}

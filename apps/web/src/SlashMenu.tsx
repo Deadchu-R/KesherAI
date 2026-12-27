@@ -5,6 +5,8 @@ import { memberStateWords } from "./who-waits-view";
 import { getLocale, he$ } from "./i18n";
 import { loadExtensionSnapshot, promptsFromSnapshot, syncExtensions } from "./extension-sync-cache";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -176,8 +178,8 @@ export const PromptTextarea = forwardRef<HTMLTextAreaElement, Props>(function Pr
   return (
     <div className="slash-wrap">
       {fill && (
-        <form
-          className="card prompt-fields"
+        <Card as="form" variant="card"
+          className="prompt-fields"
           aria-label={fill.title}
           onSubmit={(e) => {
             e.preventDefault();
@@ -186,7 +188,8 @@ export const PromptTextarea = forwardRef<HTMLTextAreaElement, Props>(function Pr
             setFill(null);
           }}
           onKeyDown={(e) => {
-            if (e.key === "Escape") setFill(null);
+            // An open drop-down menu takes Escape for itself first.
+            if (e.key === "Escape" && !e.defaultPrevented) setFill(null);
           }}
         >
           <b className="small" dir="auto">{fill.title}</b>
@@ -195,7 +198,7 @@ export const PromptTextarea = forwardRef<HTMLTextAreaElement, Props>(function Pr
             const v = fill.values[f.name];
             const label = <span className="small" dir="auto">{f.type === "checkbox" ? null : f.name}{f.required ? " *" : ""}</span>;
             if (f.type === "checkbox") return <label key={f.name} className="row small"><input type="checkbox" checked={v === true} onChange={(e) => set(e.target.checked)} /> <span dir="auto">{f.label ?? f.name}</span></label>;
-            if (f.type === "select") return <label key={f.name} className="prompt-field">{label}<select autoFocus={i === 0} value={String(v ?? "")} onChange={(e) => set(e.target.value)}>{!f.required && <option value="">—</option>}{f.options!.map((o) => <option key={o} value={o}>{o}</option>)}</select></label>;
+            if (f.type === "select") return <label key={f.name} className="prompt-field">{label}<Select className="ksel-field" autoFocus={i === 0} value={String(v ?? "")} onChange={(e) => set(e.target.value)}>{!f.required && <option value="">—</option>}{f.options!.map((o) => <option key={o} value={o}>{o}</option>)}</Select></label>;
             if (f.type === "textarea") return <label key={f.name} className="prompt-field">{label}<textarea autoFocus={i === 0} rows={3} dir="auto" value={String(v ?? "")} placeholder={f.placeholder} onChange={(e) => set(e.target.value)} /></label>;
             return <label key={f.name} className="prompt-field">{label}<input autoFocus={i === 0} dir="auto" type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"} min={f.min} max={f.max} value={String(v ?? "")} placeholder={f.placeholder} onChange={(e) => set(e.target.value)} /></label>;
           })}
@@ -203,7 +206,7 @@ export const PromptTextarea = forwardRef<HTMLTextAreaElement, Props>(function Pr
             <Button type="submit" variant="primary" className="small" disabled={fillMissing.length > 0}>{L("הכנס", "Insert")}</Button>
             <Button type="button" className="ghost small" onClick={() => setFill(null)}>{L("ביטול", "Cancel")}</Button>
           </div>
-        </form>
+        </Card>
       )}
       {open && (
         <div className="slash-menu" role="listbox" aria-label={L("פרומפטים שמורים", "Saved prompts")}>

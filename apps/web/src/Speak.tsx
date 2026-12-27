@@ -6,6 +6,8 @@ import { Select } from "./ui/Select";
 import { LineIcon } from "./ui/Glyph";
 import { startPolling } from "./poll";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const VOICE_KEY = "kesher-tts-voice"; // "system:<voiceURI>" | "cloud:openai:<voice>" | ""
 // A new key (0.5.47): reading aloud by itself starts off for everyone; turn it on in Settings → Accessibility.
@@ -397,13 +399,10 @@ export function HebrewVoicePicker() {
 export function AccessibilitySection() {
   const [auto, setAuto] = useState(autoSpeak());
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{t("a11yTitle")}</h2>
-      <label className="row tts-auto">
-        <input type="checkbox" checked={auto} onChange={(e) => { setAuto(e.target.checked); write(AUTO_KEY, e.target.checked ? "1" : "0"); }} />
-        <span>{t("ttsAuto")}</span>
-      </label>
+      <Switch checked={auto} onChange={(on) => { setAuto(on); write(AUTO_KEY, on ? "1" : "0"); }} label={t("ttsAuto")} />
       <p className="muted small">{t("a11yAutoHint")}</p>
-    </section>
+    </Card>
   );
 }

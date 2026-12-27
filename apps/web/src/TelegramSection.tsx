@@ -5,6 +5,8 @@ import { toast } from "./library";
 import { startPolling } from "./poll";
 import "./telegram-section.page.css";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -57,13 +59,11 @@ export function TelegramSection() {
   const minutesLeft = s.pairing ? Math.max(0, Math.ceil((Date.parse(s.pairing.expiresAt) - Date.now()) / 60_000)) : 0;
 
   return (
-    <section className="card stack telegram">
+    <Card as="section" variant="card" className="stack telegram">
       <div className="row">
         <h2 className="grow">{L("טלגרם", "Telegram")}</h2>
         {s.configured && s.local && (
-          <label className="row small">
-            <input type="checkbox" checked={s.enabled} disabled={busy || !s.allowed} onChange={(e) => void put({ enabled: e.target.checked })} /> {L("פעיל", "On")}
-          </label>
+          <Switch checked={s.enabled} disabled={busy || !s.allowed} onChange={(on) => void put({ enabled: on })} label={L("פעיל", "On")} showState={false} />
         )}
       </div>
       <p className="muted">{L("לכתוב ל-KesherAI מטלגרם, מכל מקום, דרך בוט פרטי שלך. המודלים נשארים במחשב.", "Write to KesherAI from Telegram, from anywhere, through a bot of your own. The models stay on this computer.")}</p>
@@ -84,7 +84,7 @@ export function TelegramSection() {
         <p>{s.configured ? L(`הבוט ${s.running ? "פועל" : "כבוי"}. מגדירים אותו רק במחשב שמריץ את KesherAI.`, `The bot is ${s.running ? "running" : "off"}. It is set up only on the computer that runs KesherAI.`) : L("מגדירים את זה במחשב שמריץ את KesherAI: הגדרות ← טלפון ← טלגרם.", "Set it up on the computer that runs KesherAI: Settings → Phone → Telegram.")}</p>
       ) : !s.configured ? (
         <>
-          <label className="row small tg-ok"><input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} /> {L("קראתי והבנתי את האזהרות", "I read and understood the warnings")}</label>
+          <Switch checked={understood} onChange={(on) => setUnderstood(on)} label={L("קראתי והבנתי את האזהרות", "I read and understood the warnings")} showState={false} />
           <ol className="tg-steps">
             <li>{L("בטלגרם, פתח את ", "In Telegram, open ")}<bdi><b dir="ltr">@BotFather</b></bdi>{L(" ושלח ", " and send ")}<bdi><code dir="ltr">/newbot</code></bdi>.</li>
             <li>{L("בחר שם ושם משתמש לבוט (נגמר ב-bot).", "Pick a name and a username for the bot (ending in bot).")}</li>
@@ -128,13 +128,10 @@ export function TelegramSection() {
             <div><Button variant="primary" disabled={busy || !s.running} onClick={() => void run(() => api("/api/telegram/pair", { method: "POST" }))}>{L("חבר צ'אט (ל-10 דקות)", "Pair a chat (for 10 minutes)")}</Button></div>
           )}
 
-          <label className="row small tg-cmd">
-            <input type="checkbox" checked={s.approveCommands} disabled={busy} onChange={(e) => {
-              if (e.target.checked && !confirm(L("לאפשר לאשר פקודות מטלגרם? מי שמחזיק בצ'אט יוכל להריץ פקודות במחשב אחרי אישור. מומלץ להשאיר כבוי.", "Allow approving commands from Telegram? Whoever holds the chat could run commands on this computer after approving. Best left off."))) return;
-              void put({ approveCommands: e.target.checked });
-            }} />
-            {L("לאפשר לאשר פקודות מטלגרם (לא מומלץ)", "Allow approving commands from Telegram (not recommended)")}
-          </label>
+          <Switch checked={s.approveCommands} disabled={busy} showState={false} onChange={(on) => {
+            if (on && !confirm(L("לאפשר לאשר פקודות מטלגרם? מי שמחזיק בצ'אט יוכל להריץ פקודות במחשב אחרי אישור. מומלץ להשאיר כבוי.", "Allow approving commands from Telegram? Whoever holds the chat could run commands on this computer after approving. Best left off."))) return;
+            void put({ approveCommands: on });
+          }} label={L("לאפשר לאשר פקודות מטלגרם (לא מומלץ)", "Allow approving commands from Telegram (not recommended)")} />
 
           {s.log.length > 0 && (
             <details className="tg-log">
@@ -148,6 +145,6 @@ export function TelegramSection() {
           </div>
         </>
       )}
-    </section>
+    </Card>
   );
 }

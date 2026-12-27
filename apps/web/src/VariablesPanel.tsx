@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Select } from "./ui/Select";
 import { Button } from "./ui/Button";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -181,10 +182,7 @@ function VarForm(p: { listValues?: boolean | undefined; v: PanelVar; types: Pane
             ))}
           </Select>
         </label>
-        <label className="row vars-check">
-          <input type="checkbox" checked={list} onChange={(e) => setType(base, e.target.checked)} />
-          <span>{L("רשימה", "List")}</span>
-        </label>
+        <Switch checked={list} onChange={(on) => setType(base, on)} label={L("רשימה", "List")} />
       </div>
       {p.access && (
         <label className="stack">
@@ -195,10 +193,7 @@ function VarForm(p: { listValues?: boolean | undefined; v: PanelVar; types: Pane
         </label>
       )}
       {input === "bool" ? (
-        <label className="row vars-check">
-          <input type="checkbox" checked={v.value === "true"} onChange={(e) => setV({ ...v, value: e.target.checked ? "true" : "false" })} />
-          <span>{L("ערך התחלתי: אמת", "Starts as true")}</span>
-        </label>
+        <Switch checked={v.value === "true"} onChange={(on) => setV({ ...v, value: on ? "true" : "false" })} label={L("ערך התחלתי: אמת", "Starts as true")} />
       ) : input === "none" ? (
         <p className="muted">{L("את הערך בוחרים בעורך (גוררים אובייקט לשדה).", "The value is picked in the editor (drag an object onto it).")}</p>
       ) : (
@@ -220,10 +215,7 @@ function VarForm(p: { listValues?: boolean | undefined; v: PanelVar; types: Pane
         </label>
       )}
       {p.shownLabel && (
-        <label className="row vars-check">
-          <input type="checkbox" checked={v.shown} onChange={(e) => setV({ ...v, shown: e.target.checked })} />
-          <span>{p.shownLabel}</span>
-        </label>
+        <Switch checked={v.shown} onChange={(on) => setV({ ...v, shown: on })} label={p.shownLabel} />
       )}
       <div className="row wrap">
         <Button type="submit" variant="primary" disabled={!dirty && !!p.onRemove}>{p.submit}</Button>

@@ -10,6 +10,8 @@ import { ScheduleSetting } from "./settings/ScheduleSetting";
 import { USE_TITLE } from "./schedule-view";
 import { clipboardWrite } from "./clipboard";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 // The server's long 403 for these settings is in English ("Where notifications go … changed only
@@ -69,23 +71,23 @@ export function NotificationsSection() {
       setError(say(e as Error));
     }
   };
-  if (!s) return error ? <section className="card stack"><h2>{L("התראות", "Notifications")}</h2><p className="muted">{error}</p></section> : null;
+  if (!s) return error ? <Card as="section" variant="card" className="stack"><h2>{L("התראות", "Notifications")}</h2><p className="muted">{error}</p></Card> : null;
   return (
     <>
     <PhoneAppNotifications />
     <PhoneApps />
     {/* What reaches the phone, per category (approved board "Phone notifications settings"). */}
-    <section className="card"><PhoneCategories /></section>
+    <Card as="section" variant="card"><PhoneCategories /></Card>
     {/* Quiet hours: the same weekly schedule editor as the update hours; approvals always reach the phone. */}
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2 dir="auto" style={{ overflowWrap: "anywhere" }}>🌙 {L(...USE_TITLE.quiet)}</h2>
       <ScheduleSetting use="quiet" />
-    </section>
-    <section className="card stack">
+    </Card>
+    <Card as="section" variant="card" className="stack">
       <h2>{L("התראות", "Notifications")}</h2>
       <p className="muted">{L("הודעה כשעבודה ארוכה מסתיימת (צ׳אט, סוכן או הורדה), או כשסוכן מחכה לאישור שלכם — גם כשאתם רחוקים מהמחשב.", "A message when long work ends (a chat, an agent or a download), or when an agent waits for your approval — even away from the computer.")}</p>
-      <label className="check"><input type="checkbox" checked={s.desktop} onChange={(e) => void put({ desktop: e.target.checked })} /> {L("גם במחשב הזה, כשהחלון לא בחזית", "Also on this computer, when the window is not in front")}</label>
-      <label className="check"><input type="checkbox" checked={s.waiting} onChange={(e) => void put({ waiting: e.target.checked })} /> {L("כשסוכן מחכה לאישור או לתשובה", "When an agent waits for an approval or an answer")}</label>
+      <Switch checked={s.desktop} onChange={(on) => void put({ desktop: on })} label={L("גם במחשב הזה, כשהחלון לא בחזית", "Also on this computer, when the window is not in front")} />
+      <Switch checked={s.waiting} onChange={(on) => void put({ waiting: on })} label={L("כשסוכן מחכה לאישור או לתשובה", "When an agent waits for an approval or an answer")} />
       {s.waiting && (
         <>
           <label className="row small" style={{ gap: "var(--sp-2)", paddingInlineStart: 26 }}>
@@ -94,14 +96,14 @@ export function NotificationsSection() {
               {[0, 30, 60, 120, 300].map((n) => <option key={n} value={n}>{n === 0 ? L("מיד", "right away") : n < 60 ? L(`${n} שניות`, `${n} seconds`) : L(`${n / 60} דקות`, `${n / 60} min`)}</option>)}
             </Select>
           </label>
-          <label className="check" style={{ paddingInlineStart: 26 }}><input type="checkbox" checked={s.approveButtons ?? true} onChange={(e) => void put({ approveButtons: e.target.checked })} /> {L("כפתורי אשר / דחה בהתראה, גם בשעון חכם (צריך גישה \"מכל מקום\")", "Approve / Deny buttons on the notification, on a smartwatch too (needs \"Access from anywhere\")")}</label>
+          <div style={{ paddingInlineStart: 26 }}><Switch checked={s.approveButtons ?? true} onChange={(on) => void put({ approveButtons: on })} label={L("כפתורי אשר / דחה בהתראה, גם בשעון חכם (צריך גישה \"מכל מקום\")", "Approve / Deny buttons on the notification, on a smartwatch too (needs \"Access from anywhere\")")} /></div>
         </>
       )}
-      <label className="check"><input type="checkbox" checked={s.runApproval ?? true} onChange={(e) => void put({ runApproval: e.target.checked })} /> {L("ריצות: כשריצה של תיבת המשימות מחכה לאישור", "Task runs: when a run waits for an approval")}</label>
-      <label className="check"><input type="checkbox" checked={s.runFailed ?? true} onChange={(e) => void put({ runFailed: e.target.checked })} /> {L("ריצות: כשריצה נכשלת או נעצרת באמצע", "Task runs: when a run fails or stops short")}</label>
-      <label className="check"><input type="checkbox" checked={s.runDone ?? false} onChange={(e) => void put({ runDone: e.target.checked })} /> {L("ריצות: גם כשריצה מסתיימת בהצלחה", "Task runs: also when a run finishes well")}</label>
-      <label className="check"><input type="checkbox" checked={s.agents ?? true} onChange={(e) => void put({ agents: e.target.checked })} /> {L("סוכנים: כשסוכן משנה ברקע מסיים או נכשל, או מחכה לתשובה שלכם", "Agents: when a background sub-agent finishes or fails, or waits for your answer")}</label>
-      <label className="check"><input type="checkbox" checked={s.includeText} onChange={(e) => void put({ includeText: e.target.checked })} /> {L("לכלול את תחילת התשובה בהתראה (עוברת דרך שרת ntfy)", "Include the start of the answer (it passes through the ntfy server)")}</label>
+      <Switch checked={s.runApproval ?? true} onChange={(on) => void put({ runApproval: on })} label={L("ריצות: כשריצה של תיבת המשימות מחכה לאישור", "Task runs: when a run waits for an approval")} />
+      <Switch checked={s.runFailed ?? true} onChange={(on) => void put({ runFailed: on })} label={L("ריצות: כשריצה נכשלת או נעצרת באמצע", "Task runs: when a run fails or stops short")} />
+      <Switch checked={s.runDone ?? false} onChange={(on) => void put({ runDone: on })} label={L("ריצות: גם כשריצה מסתיימת בהצלחה", "Task runs: also when a run finishes well")} />
+      <Switch checked={s.agents ?? true} onChange={(on) => void put({ agents: on })} label={L("סוכנים: כשסוכן משנה ברקע מסיים או נכשל, או מחכה לתשובה שלכם", "Agents: when a background sub-agent finishes or fails, or waits for your answer")} />
+      <Switch checked={s.includeText} onChange={(on) => void put({ includeText: on })} label={L("לכלול את תחילת התשובה בהתראה (עוברת דרך שרת ntfy)", "Include the start of the answer (it passes through the ntfy server)")} />
       <label className="row notify-min">
         {L("רק לעבודה שלקחה לפחות", "Only for work that took at least")}
         <Select value={s.minSeconds} onChange={(e) => void put({ minSeconds: Number(e.target.value) })}>
@@ -113,13 +115,13 @@ export function NotificationsSection() {
         {msg && <span className="muted small">{msg}</span>}
       </div>
       {error && <p className="error small">{error}</p>}
-    </section>
+    </Card>
     {/* ntfy is an add-on now: KesherAI's phone app notifies by itself, so this is only for a phone without the app. */}
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <details open={s.ntfy.enabled}>
         <summary><strong>{L("הרחבה: ntfy", "Add-on: ntfy")}</strong> <span className="muted small">{s.ntfy.enabled ? L("פעיל", "on") : L("כבוי", "off")} · {L("לטלפון בלי האפליקציה של KesherAI (למשל iPhone)", "for a phone without KesherAI's app (an iPhone, say)")}</span></summary>
         <div className="stack" style={{ marginTop: 10 }}>
-      <label className="check"><input type="checkbox" checked={s.ntfy.enabled} onChange={(e) => void put({ ntfy: { enabled: e.target.checked } })} /> {L("לטלפון, דרך האפליקציה החינמית ntfy", "On the phone, through the free ntfy app")}</label>
+      <Switch checked={s.ntfy.enabled} onChange={(on) => void put({ ntfy: { enabled: on } })} label={L("לטלפון, דרך האפליקציה החינמית ntfy", "On the phone, through the free ntfy app")} />
       {s.ntfy.enabled && (
         <div className="notify-phone">
           {qr && <img src={qr} alt={L("קוד QR להרשמה", "QR code to subscribe")} width={168} height={168} />}
@@ -144,7 +146,7 @@ export function NotificationsSection() {
       </details>
         </div>
       </details>
-    </section>
+    </Card>
     </>
   );
 }
@@ -174,7 +176,7 @@ function PhoneApps() {
     : p.live ? L("⚪ פעיל, כרגע לא מחובר (הטלפון ישן או בלי רשת). ההתראה תגיע כשיתחבר.", "⚪ On, not connected right now (the phone sleeps or has no network). The notification arrives when it connects.")
     : L("כבוי בטלפון הזה. מפעילים באפליקציה: הגדרות ← התראות.", "Off on this phone. Turn it on in the app: Settings → Notifications.");
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <div className="row">
         <h2 className="grow">{L("התראות לאפליקציה בטלפון", "Notifications to the phone app")}</h2>
         {phones.some((p) => p.plugin && !p.error && p.permission !== false && (p.connected || p.live)) && <span className="pill good settings-wide">{L("● מופעל", "● On")}</span>}
@@ -188,6 +190,6 @@ function PhoneApps() {
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }

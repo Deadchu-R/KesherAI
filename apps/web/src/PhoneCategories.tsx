@@ -6,6 +6,8 @@ import { closePanel, openSurface } from "./ArtifactPanel";
 import { categoryRows, phoneCount, type CategoryRow } from "./notify-categories-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -58,9 +60,9 @@ function Row({ row, busy, onChange }: { row: CategoryRow; busy: boolean; onChang
         <span className="muted small" dir="auto" style={fit}>{L(row.hintHe, row.hintEn)}</span>
       </span>
       <span className="muted small" dir="auto" style={{ flexShrink: 0, whiteSpace: "nowrap" }}>{row.on ? L("📱 טלפון", "📱 Phone") : L("🖥 רק במחשב", "🖥 PC only")}</span>
-      <label className="switch" style={{ flexShrink: 0, minWidth: 44, minHeight: 44, justifyContent: "center" }}>
-        <input type="checkbox" role="switch" checked={row.on} disabled={busy} aria-label={`${name}: ${L("מגיע לטלפון", "reaches the phone")}`} onChange={(e) => onChange(e.target.checked)} />
-      </label>
+      <span style={{ display: "flex", flexDirection: "column", flexShrink: 0, minWidth: 44 }}>
+        <Switch checked={row.on} disabled={busy} label="" showState={false} aria-label={`${name}: ${L("מגיע לטלפון", "reaches the phone")}`} onChange={onChange} />
+      </span>
     </li>
   );
 }
@@ -119,13 +121,13 @@ export function PhoneCategories({ compact = false }: { compact?: boolean }) {
  */
 export function PhoneCategoriesCard({ item }: SurfaceCardProps) {
   return (
-    <section className="card phone-categories-card" style={{ maxWidth: 560, width: "100%", boxSizing: "border-box", margin: "6px 0", minWidth: 0 }} aria-label={L("מה מגיע לטלפון", "What reaches the phone")}>
+    <Card as="section" variant="card" className="phone-categories-card" style={{ maxWidth: 560, width: "100%", boxSizing: "border-box", margin: "6px 0", minWidth: 0 }} aria-label={L("מה מגיע לטלפון", "What reaches the phone")}>
       <div className="row" style={{ gap: "var(--sp-2)", alignItems: "center", flexWrap: "nowrap" }}>
         <strong className="grow" dir="auto" style={fit}>🔔 {L("מה מגיע לטלפון", "What reaches the phone")}</strong>
         <Button type="button" className="ghost small phone-categories-open" style={{ flexShrink: 0, minHeight: 44 }} onClick={() => openSurface(item)}>{L("פתיחה", "Open")} ›</Button>
       </div>
       <PhoneCategories compact />
-    </section>
+    </Card>
   );
 }
 

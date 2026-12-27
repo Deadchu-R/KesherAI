@@ -5,6 +5,7 @@ import { getLocale, he$ } from "./i18n";
 import { api, isRemote } from "./api";
 import { toast } from "./library";
 import { Button } from "./ui/Button";
+import { Switch } from "./ui/Switch";
 
 interface TorState { installed: boolean; available: boolean; version?: string; running: boolean; job?: { state: string; message: string } }
 
@@ -153,10 +154,7 @@ export function WebPrefsChip({
             </label>
             <div className="stack small web-tor" ref={(el) => { if (el && !torState) readTor(); }}>
               {torState?.installed ? (
-                <label className="check">
-                  <input type="checkbox" checked={tor} onChange={(e) => setTor(e.target.checked)} />
-                  {L("אתר חסום? לנסות שוב דרך Tor (התשובה תגיד מתי)", "A blocked site? Try again through Tor (the answer says when)")}
-                </label>
+                <Switch checked={tor} onChange={(on) => setTor(on)} label={L("אתר חסום? לנסות שוב דרך Tor (התשובה תגיד מתי)", "A blocked site? Try again through Tor (the answer says when)")} />
               ) : torState?.available ? (
                 <div className="stack small">
                   <span className="muted">{L("Tor פותח אתרים שחסומים מהמחשב הזה. לא מותקן.", "Tor opens sites that are blocked from this computer. Not installed.")}</span>

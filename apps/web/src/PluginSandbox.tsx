@@ -6,6 +6,8 @@ import { closePanel, openSurface } from "./ArtifactPanel";
 import { networkWords, sandboxBadge, type PluginSandboxInfo } from "./plugin-sandbox-view";
 import { signatureBadge, type ExtSignature } from "./mcpb-signature-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -65,15 +67,7 @@ export function NetworkSwitch({ name, info, onChange, url }: { name: string; inf
   if (info.state === "none") return null;
   const w = networkWords(info.network);
   return (
-    <label className="row small sandbox-network">
-      <input
-        type="checkbox"
-        checked={info.network}
-        disabled={isRemote()}
-        onChange={(e) => void api(url ?? `/api/claude-plugins/${encodeURIComponent(name)}/network`, { method: "POST", body: { network: e.target.checked } }).then(onChange, (err: Error) => toast(err.message))}
-      />
-      <span dir="auto">{L(w.he, w.en)} <span className="muted">{L("(חל בחיבור הבא)", "(applies at the next connect)")}</span></span>
-    </label>
+    <Switch checked={info.network} disabled={isRemote()} onChange={(on) => void api(url ?? `/api/claude-plugins/${encodeURIComponent(name)}/network`, { method: "POST", body: { network: on } }).then(onChange, (err: Error) => toast(err.message))} label={<>{L(w.he, w.en)} <span className="muted">{L("(חל בחיבור הבא)", "(applies at the next connect)")}</span></>} />
   );
 }
 
@@ -94,15 +88,7 @@ export function SandboxSetting({ state, onChange }: { state: SandboxState | null
         : L("כבוי: התוכנות רצות עם ההרשאות שלך.", "Off: the programs run with your permissions.");
   return (
     <div className="stack sandbox-setting">
-      <label className="row" style={{ minHeight: 44, gap: 10 }}>
-        <input
-          type="checkbox"
-          checked={state.on}
-          disabled={isRemote()}
-          onChange={(e) => void api("/api/claude-plugins/sandbox", { method: "PUT", body: { on: e.target.checked } }).then(onChange, (err: Error) => toast(err.message))}
-        />
-        <span dir="auto">{L("להריץ תוכנות של תוספים בארגז חול של המערכת", "Run plugin programs in an OS sandbox")}</span>
-      </label>
+      <Switch checked={state.on} disabled={isRemote()} onChange={(on) => void api("/api/claude-plugins/sandbox", { method: "PUT", body: { on: on } }).then(onChange, (err: Error) => toast(err.message))} label={L("להריץ תוכנות של תוספים בארגז חול של המערכת", "Run plugin programs in an OS sandbox")} />
       <p className="muted small sandbox-why" dir="auto">{note} {L("אין גישה ל-SSH, ל-Claude ולנתוני KesherAI; האינטרנט חסום אלא אם התרתם.", "No access to SSH, Claude or KesherAI's data; the network is blocked unless you allow it.")}</p>
     </div>
   );
@@ -174,11 +160,11 @@ export function SandboxCard({ item }: SurfaceCardProps) {
   const open = withCode.filter((p) => p.sandbox.state !== "on").length;
   const sub = withCode.length === 0 ? L("אין תוספים עם תוכנות", "No plugin with programs") : open ? L(`${open} מתוך ${withCode.length} לא בארגז חול`, `${open} of ${withCode.length} not sandboxed`) : L(`כולם בארגז חול (${withCode.length})`, `All sandboxed (${withCode.length})`);
   return (
-    <button type="button" className="item-card sandbox-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("ארגז חול לתוספים", "Plugin sandbox")}`}>
+    <Card as="button" variant="bare" type="button" className="item-card sandbox-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("ארגז חול לתוספים", "Plugin sandbox")}`}>
       <span className="item-card-icon" aria-hidden="true">🧱</span>
       <span className="item-card-text" dir="auto"><strong>{L("ארגז חול לתוספים", "Plugin sandbox")}</strong><small>{sub}</small></span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 

@@ -5,6 +5,8 @@ import { toast } from "./library";
 import { planDue } from "./StudyPlans";
 import "./moodle-card.page.css";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -41,19 +43,19 @@ export function MoodleCard({ courses, onAdded }: { courses: Array<{ id: string; 
   const refresh = () => run("refresh", async () => { await api("/api/moodle/refresh", { method: "POST" }); load(); });
   if (!st.base) {
     return (
-      <section className="card stack moodle-card">
+      <Card as="section" variant="card" className="stack moodle-card">
         <div className="row"><span className="moodle-logo" aria-hidden>M</span><h2 className="grow">{L("Moodle של האוניברסיטה", "Your university's Moodle")}</h2></div>
         <p className="muted small">{L("הקורסים, קבצי ההרצאות ומה שצריך להגיש נכנסים לקשר לבד. רק קריאה: קשר לא מגיש ולא משנה כלום במודל.", "Courses, lecture files and what is due come into KesherAI by themselves. Read only: KesherAI never submits or changes anything in Moodle.")}</p>
         <form className="row" onSubmit={(e) => { e.preventDefault(); void run("site", async () => { await api("/api/moodle/site", { method: "POST", body: { base: addr } }); load(); }); }}>
           <input className="grow" dir="ltr" value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="moodle.university.ac.il" aria-label={L("כתובת המודל", "Moodle address")} />
           <Button variant="primary" type="submit" disabled={!addr.trim() || !!busy}>{L("חבר", "Connect")}</Button>
         </form>
-      </section>
+      </Card>
     );
   }
   const c = st.cached;
   return (
-    <section className="card stack moodle-card">
+    <Card as="section" variant="card" className="stack moodle-card">
       <div className="row wrap">
         <span className="moodle-logo" aria-hidden>M</span>
         <div className="grow"><b dir="ltr">Moodle · {st.base.replace(/^https:\/\//, "")}</b><div className="muted small">{c ? L(`עודכן ${new Date(c.at).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" })}`, `Updated ${new Date(c.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`) : L("עוד לא נקרא", "Not read yet")}</div></div>
@@ -72,11 +74,11 @@ export function MoodleCard({ courses, onAdded }: { courses: Array<{ id: string; 
               return (
                 <div key={mc.id} className="moodle-course">
                   <span className="grow" dir="auto">{mc.name}</span>
-                  <select value={to ?? ""} onChange={(e) => void run(`map${mc.id}`, async () => { await api("/api/moodle/map", { method: "POST", body: { course: mc.id, to: e.target.value || null } }); load(); if (e.target.value === "new") onAdded(); })} aria-label={L("לאיזה קורס בקשר", "Which KesherAI course")}>
+                  <Select className="ksel-field" value={to ?? ""} onChange={(e) => void run(`map${mc.id}`, async () => { await api("/api/moodle/map", { method: "POST", body: { course: mc.id, to: e.target.value || null } }); load(); if (e.target.value === "new") onAdded(); })} aria-label={L("לאיזה קורס בקשר", "Which KesherAI course")}>
                     <option value="">{L("לא נכנס", "Not brought in")}</option>
                     {courses.map((k) => <option key={k.id} value={k.id}>→ {k.name}</option>)}
                     <option value="new">{L("→ קורס חדש בשם הזה", "→ A new course with this name")}</option>
-                  </select>
+                  </Select>
                   {to && <Button variant="primary" type="button" className="small" disabled={!!busy} onClick={() => void run(`imp${mc.id}`, async () => {
                     const r = await api<{ added: string[]; skipped: string[] }>(`/api/moodle/courses/${mc.id}/import`, { method: "POST" });
                     toast(r.added.length ? L(`נוספו ${r.added.length} הרצאות`, `${r.added.length} lectures added`) : L("אין קבצים חדשים", "No new files"));
@@ -104,6 +106,6 @@ export function MoodleCard({ courses, onAdded }: { courses: Array<{ id: string; 
         </div>
       )}
       {!c && st.pane && <Button variant="primary" type="button" disabled={!!busy} onClick={() => void refresh()}>{L("קרא את המודל", "Read Moodle")}</Button>}
-    </section>
+    </Card>
   );
 }

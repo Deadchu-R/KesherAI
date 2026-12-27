@@ -13,6 +13,8 @@ import { toast } from "./library";
 import { Select } from "./ui/Select";
 import { Segmented } from "./ui/Segmented";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -620,7 +622,7 @@ export function ScriptNodes() {
   );
   return (
     <div className="ue-body script-nodes">
-      <aside className="ue-list card">
+      <Card as="aside" variant="card" className="ue-list">
         <input value={q} placeholder={L("חיפוש סקריפט…", "Find a script…")} onChange={(e) => setQ(e.target.value)} aria-label={L("חיפוש סקריפט", "Find a script")} />
         {/* On a phone the list folds into one menu. */}
         <Select className="ue-select" value={path} onChange={(e) => e.target.value && open(e.target.value)} aria-label={L("סקריפט", "Script")}>
@@ -639,8 +641,8 @@ export function ScriptNodes() {
             ))}
           </ul>
         )}
-      </aside>
-      <section className="card stack ue-main">
+      </Card>
+      <Card as="section" variant="card" className="stack ue-main">
         {!file ? (
           <p className="muted">{L("בחרו סקריפט C# כדי לראות אותו כנודים. אפשר לשנות ערכים, להזיז ולמחוק צעדים בלי לכתוב קוד, ולשמור בחזרה ל-C#.", "Pick a C# script to see it as nodes. Change values, move and remove steps without writing code, then save it back as C#.")}</p>
         ) : (
@@ -666,21 +668,14 @@ export function ScriptNodes() {
                   options={cls.methods.map((x) => ({ id: x.id, label: <bdi className="seg-label" dir="ltr">{x.name}</bdi> }))} />
               )}
               {show !== "code" && (
-                <label className="row small script-pure" title={L("כל ערך שצעד מקבל (חשבון, משתנה, קריאה לפונקציה) מוצג כנודים בלי חיבורי זרימה, כמו ב-Unreal. כבוי: הערך מוצג כטקסט על הכניסה.", "Each value a step takes (math, a variable, a function call) is drawn as nodes without flow pins, as in Unreal. Off: the value is text on the input.")}>
-                  <input
-                    type="checkbox"
-                    checked={pure}
-                    onChange={(e) => {
-                      setPure(e.target.checked);
-                      try {
-                        localStorage.setItem("kesher.script.pure", e.target.checked ? "1" : "0");
-                      } catch {
-                        /* remembered for this visit only */
-                      }
-                    }}
-                  />
-                  {L("ערכים כנודים", "Values as nodes")}
-                </label>
+                <Switch className="script-pure" title={L("כל ערך שצעד מקבל (חשבון, משתנה, קריאה לפונקציה) מוצג כנודים בלי חיבורי זרימה, כמו ב-Unreal. כבוי: הערך מוצג כטקסט על הכניסה.", "Each value a step takes (math, a variable, a function call) is drawn as nodes without flow pins, as in Unreal. Off: the value is text on the input.")} checked={pure} onChange={(on) => {
+                  setPure(on);
+                  try {
+                    localStorage.setItem("kesher.script.pure", on ? "1" : "0");
+                  } catch {
+                    /* remembered for this visit only */
+                  }
+                }} label={L("ערכים כנודים", "Values as nodes")} />
               )}
             </div>
             {show === "code" ? (
@@ -729,8 +724,8 @@ export function ScriptNodes() {
                   {m && <BlueprintCanvas key={`${ci}:${m.name}`} nodes={drawn} path={path} graph={m.name} editable unity onOps={graphOps} localActions={localActions} onChanged={() => undefined} onSelect={(ids) => setSel([...ids][0] ?? "")} />}
                 </div>
                 <div className="script-side">
-                <aside className="script-vars card">{variables}</aside>
-                <aside className="script-edit card">
+                <Card as="aside" variant="card" className="script-vars">{variables}</Card>
+                <Card as="aside" variant="card" className="script-edit">
                   <div className="row wrap script-add" aria-label={L("הוספת צעד", "Add a step")}>
                     <span className="muted small">{st ? L("הוסף אחרי:", "Add after:") : L("הוסף בסוף:", "Add at the end:")}</span>
                     <Button type="button" onClick={() => add("call")}>+ {L("פעולה", "Action")}</Button>
@@ -782,7 +777,7 @@ export function ScriptNodes() {
                       </div>
                     </>
                   )}
-                </aside>
+                </Card>
                 </div>
               </div>
               </Fullscreen>
@@ -790,7 +785,7 @@ export function ScriptNodes() {
             <p className="muted small">{L("רק פונקציות ששיניתם נכתבות מחדש; כל השאר נשאר בדיוק כמו שהיה. לפני כל שמירה נשמר עותק של הקובץ הקודם בתיקייה של KesherAI.", "Only methods you changed are rewritten; everything else stays exactly as it was. A copy of the old file is kept in KesherAI's folder before each save.")}</p>
           </>
         )}
-      </section>
+      </Card>
     </div>
   );
 }
