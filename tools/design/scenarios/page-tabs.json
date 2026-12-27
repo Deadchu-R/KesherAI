@@ -1,0 +1,123 @@
+{
+  "group": "מעטפת · Shell",
+  "now": "2026-12-28T01:26:00Z",
+  "mocks": [
+    {
+      "url": "**/api/conversations",
+      "method": "GET",
+      "json": [
+        {
+          "id": "c1",
+          "projectId": null,
+          "title": "תוכנית לטיול ביוון",
+          "kind": "chat",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "auto-edit",
+          "createdAt": { "$ago": "5m" },
+          "updatedAt": { "$ago": "5m" }
+        },
+        {
+          "id": "c2",
+          "projectId": null,
+          "title": "סיכום הפגישה עם הצוות",
+          "kind": "chat",
+          "modelId": "llamacpp/Qwen3.8-27B-Q4",
+          "mode": "auto-edit",
+          "createdAt": { "$ago": "2h" },
+          "updatedAt": { "$ago": "2h" }
+        }
+      ]
+    },
+    {
+      "url": "**/api/user",
+      "method": "GET",
+      "json": { "name": "רועי" }
+    },
+    {
+      "url": "**/api/plugins/ui",
+      "json": { "pages": [], "panels": [], "surfaces": [], "styles": [], "composerActions": [] }
+    }
+  ],
+  "boards": [
+    {
+      "id": "PageTabsHe",
+      "title": "טאבי עמודים: שורת טאבים שקטה עם אייקון וכותרת, כפתור סגירה IconButton, טאב תצוגה זמנית באיטליק, מונה טאבים ב־appbar",
+      "titleEn": "Page tabs: quiet tab row with icon and title, IconButton close, italic preview tab, tab counter in the appbar",
+      "route": "#/c/c1",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 820, "phone": 844 },
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-tabs",
+            "value": "[{\"hash\":\"#/c/c1\"},{\"hash\":\"#/settings\"},{\"hash\":\"#/models\",\"preview\":true}]"
+          }
+        },
+        { "wait": ".page-tabs" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "id": "PageTabsEn",
+      "title": "Page tabs: quiet tab row with icon and title, IconButton close, italic preview tab, tab counter in the appbar",
+      "titleEn": "Page tabs: quiet tab row with icon and title, IconButton close, italic preview tab, tab counter in the appbar",
+      "route": "#/c/c1",
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "height": { "desktop": 820, "phone": 844 },
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-tabs",
+            "value": "[{\"hash\":\"#/c/c1\"},{\"hash\":\"#/settings\"},{\"hash\":\"#/models\",\"preview\":true}]"
+          }
+        },
+        { "wait": ".page-tabs" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "id": "PageTabsGridHe",
+      "title": "טאבי עמודים: מונה הטאבים בטלפון פותח את מחליף הטאבים ככרטיסים, עם כפתורי Button וכפתורי IconButton לסגירה",
+      "titleEn": "Page tabs: the phone tab counter opens the tab switcher as cards, with Button actions and IconButton closes",
+      "route": "#/c/c1",
+      "viewports": ["phone"],
+      "locale": "he",
+      "height": { "phone": 844 },
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-tabs",
+            "value": "[{\"hash\":\"#/c/c1\"},{\"hash\":\"#/settings\"},{\"hash\":\"#/models\",\"preview\":true}]"
+          }
+        },
+        { "wait": ".page-tabs" },
+        { "click": ".page-tabs-count" },
+        { "wait": ".page-tabs-grid" },
+        { "waitMs": 400 }
+      ]
+    },
+    {
+      "id": "PageTabsGridEn",
+      "title": "Page tabs: the phone tab counter opens the tab switcher as cards, with Button actions and IconButton closes",
+      "titleEn": "Page tabs: the phone tab counter opens the tab switcher as cards, with Button actions and IconButton closes",
+      "route": "#/c/c1",
+      "viewports": ["phone"],
+      "locale": "en",
+      "height": { "phone": 844 },
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-tabs",
+            "value": "[{\"hash\":\"#/c/c1\"},{\"hash\":\"#/settings\"},{\"hash\":\"#/models\",\"preview\":true}]"
+          }
+        },
+        { "wait": ".page-tabs" },
+        { "click": ".page-tabs-count" },
+        { "wait": ".page-tabs-grid" },
+        { "waitMs": 400 }
+      ]
+    }
+  ]
+}
