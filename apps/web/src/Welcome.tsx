@@ -5,6 +5,7 @@ import { api, isRemote } from "./api";
 import { setPinOrder, usePins } from "./Sidebar";
 import { getLocale, switchLocale, he$ } from "./i18n";
 import { refreshParts, setParts, useParts } from "./parts";
+import { Button } from "./ui/Button";
 
 /** Loaded when the step shows (Welcome itself is in the first bundle). */
 const WelcomeConsentStep = lazy(() => import("./WelcomeConsent").then((m) => ({ default: m.WelcomeConsentStep })));
@@ -160,8 +161,8 @@ export function Welcome({ onLocale }: { onLocale: () => void }) {
           <ol className="welcome-steps" aria-label={L("שלבים", "Steps")}>
             {STEPS.map((s, i) => <li key={s} className={i === index ? "now" : i < index ? "done" : ""} aria-current={i === index ? "step" : undefined} />)}
           </ol>
-          <button type="button" className="welcome-lang" onClick={() => { void switchLocale(getLocale() === "he" ? "en" : "he").then(() => { onLocale(); setInfo({ ...info }); }); }}>{getLocale() === "he" ? "English" : "עברית"}</button>
-          <button type="button" className="welcome-skip" onClick={() => void finish(true)}>{L("דלג", "Skip")}</button>
+          <Button className="welcome-lang" onClick={() => { void switchLocale(getLocale() === "he" ? "en" : "he").then(() => { onLocale(); setInfo({ ...info }); }); }}>{getLocale() === "he" ? "English" : "עברית"}</Button>
+          <Button className="welcome-skip" onClick={() => void finish(true)}>{L("דלג", "Skip")}</Button>
         </header>
 
         {step === "hello" && (
@@ -193,9 +194,9 @@ export function Welcome({ onLocale }: { onLocale: () => void }) {
               ))}
             </div>
             <div className="welcome-actions">
-              <button type="button" onClick={() => go("hello")}>{L("חזרה", "Back")}</button>
+              <Button onClick={() => go("hello")}>{L("חזרה", "Back")}</Button>
               <span className="grow muted small">{roles.length ? L(`נבחרו ${roles.length}`, `${roles.length} picked`) : ""}</span>
-              <button type="button" className="primary" disabled={!roles.length} onClick={() => go("tools")}>{L("המשך", "Continue")}</button>
+              <Button variant="primary" disabled={!roles.length} onClick={() => go("tools")}>{L("המשך", "Continue")}</Button>
             </div>
           </section>
         )}
@@ -224,7 +225,7 @@ export function Welcome({ onLocale }: { onLocale: () => void }) {
                   <section key={g.id} id={`wt-${g.id}`} className="welcome-cat">
                     <header>
                       <h3><span aria-hidden="true">{g.icon}</span> {pick(g.title)}</h3>
-                      <button type="button" className="link-btn" onClick={() => setChoice({ ...choice, ...Object.fromEntries(items.map((p) => [p.id, !allOn])) })}>{allOn ? L("כבה הכל", "Turn all off") : L("הפעל הכל", "Turn all on")}</button>
+                      <Button variant="link" onClick={() => setChoice({ ...choice, ...Object.fromEntries(items.map((p) => [p.id, !allOn])) })}>{allOn ? L("כבה הכל", "Turn all off") : L("הפעל הכל", "Turn all on")}</Button>
                     </header>
                     <div className="welcome-tools">
                       {items.map((p) => (
@@ -244,9 +245,9 @@ export function Welcome({ onLocale }: { onLocale: () => void }) {
               })}
             </div>
             <div className="welcome-actions">
-              <button type="button" onClick={() => go("role")}>{L("חזרה", "Back")}</button>
+              <Button onClick={() => go("role")}>{L("חזרה", "Back")}</Button>
               <span className="grow muted small">{gb > 0 ? L(`עד כ-\u2066${gb.toFixed(1)} GB\u2069, רק כשמשתמשים`, `Up to about ${gb.toFixed(1)} GB, only when used`) : ""}</span>
-              <button type="button" className="primary" onClick={() => go("models")}>{L("המשך", "Continue")}</button>
+              <Button variant="primary" onClick={() => go("models")}>{L("המשך", "Continue")}</Button>
             </div>
           </section>
         )}
@@ -284,9 +285,9 @@ export function Welcome({ onLocale }: { onLocale: () => void }) {
               </>
             )}
             <div className="welcome-actions">
-              <button type="button" onClick={() => go("consent")}>{L("חזרה", "Back")}</button>
+              <Button onClick={() => go("consent")}>{L("חזרה", "Back")}</Button>
               <span className="grow" />
-              <button type="button" className="primary" disabled={saving} onClick={() => void finish()}>{L("סיום", "Done")}</button>
+              <Button variant="primary" disabled={saving} onClick={() => void finish()}>{L("סיום", "Done")}</Button>
             </div>
           </section>
         )}
@@ -380,7 +381,7 @@ function ModelsStep({ roles, onBack, onNext }: { roles: string[]; onBack: () => 
                     </div>
                     {have[p.id] ? <span className="pill good">{L("כבר במחשב", "On this computer")}</span>
                       : st === "started" ? <span className="pill">{L("יורד ברקע", "Downloading")}</span>
-                      : <button type="button" className="primary" disabled={st === "busy" || tooBig} title={tooBig ? L("אין מספיק מקום בדיסק", "Not enough disk space") : undefined} onClick={() => void download(p.id)}>{st === "busy" ? L("מתחיל…", "Starting…") : L("הורד", "Download")}</button>}
+                      : <Button variant="primary" disabled={st === "busy" || tooBig} title={tooBig ? L("אין מספיק מקום בדיסק", "Not enough disk space") : undefined} onClick={() => void download(p.id)}>{st === "busy" ? L("מתחיל…", "Starting…") : L("הורד", "Download")}</Button>}
                     {st && st !== "busy" && st !== "started" && <small className="error welcome-model-error">{st}</small>}
                   </div>
                 );
@@ -391,9 +392,9 @@ function ModelsStep({ roles, onBack, onNext }: { roles: string[]; onBack: () => 
         </>
       )}
       <div className="welcome-actions">
-        <button type="button" onClick={onBack}>{L("חזרה", "Back")}</button>
+        <Button onClick={onBack}>{L("חזרה", "Back")}</Button>
         <span className="grow" />
-        <button type="button" className="primary" onClick={onNext}>{L("המשך", "Continue")}</button>
+        <Button variant="primary" onClick={onNext}>{L("המשך", "Continue")}</Button>
       </div>
     </section>
   );

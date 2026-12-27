@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Select } from "./ui/Select";
 import "./widget-designer.page.css";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -273,7 +274,7 @@ export function WidgetDesigner({ path, editable, model }: { path: string; editab
         )}
         <form className="row wd-ask" onSubmit={(e) => { e.preventDefault(); void editInWords(); }}>
           <input className="grow" dir="auto" value={ask} disabled={!editable || busy} onChange={(e) => setAsk(e.target.value)} placeholder={chosen ? L(`מה לשנות ב-${chosen.name}?`, `What to change in ${chosen.name}?`) : L("✨ מה לשנות? למשל: כפתור התחל כחול באמצע", "✨ What to change? e.g. a blue Start button in the middle")} />
-          <button type="submit" className="primary" disabled={!editable || busy || !ask.trim()}>{busy ? "…" : "✨"}</button>
+          <Button type="submit" variant="primary" disabled={!editable || busy || !ask.trim()}>{busy ? "…" : "✨"}</Button>
         </form>
         {note && <p className="small" dir="auto" style={{ whiteSpace: "pre-wrap" }}>{note}</p>}
         {editable && <FigmaImport path={path} parent={chosen && /Panel|Box|Overlay|Border|SizeBox/.test(chosen.class) ? chosen.name : ""} onDone={load} />}
@@ -337,7 +338,7 @@ function Details({ w, parentClass, editable, onApply }: { w: WNode; parentClass?
               {["TextBlock", "Image", "Button", "Border", "CanvasPanel", "HorizontalBox", "VerticalBox", "Overlay", "SizeBox", "ProgressBar", "Spacer"].map((c) => <option key={c} value={c}>{c}</option>)}
             </Select>
           )}
-          {parentClass && <button type="button" onClick={() => onApply([{ op: "remove", widget: w.name }])}>{L("מחק", "Delete")}</button>}
+          {parentClass && <Button onClick={() => onApply([{ op: "remove", widget: w.name }])}>{L("מחק", "Delete")}</Button>}
         </div>
       )}
     </section>
@@ -380,7 +381,7 @@ function FigmaImport({ path, parent, onDone }: { path: string; parent: string; o
       ) : (
         <form className="row wd-ask" onSubmit={(e) => { e.preventDefault(); void go(); }}>
           <input className="grow" dir="ltr" value={link} onChange={(e) => setLink(e.target.value)} placeholder={L("קישור למסגרת ב-Figma", "Link to a Figma frame")} />
-          <button type="submit" disabled={busy || !link.trim()}>{busy ? "…" : L("ייבא", "Import")}</button>
+          <Button type="submit" disabled={busy || !link.trim()}>{busy ? "…" : L("ייבא", "Import")}</Button>
         </form>
       )}
       {connected && <p className="small muted">{parent ? L(`ייכנס לתוך ${parent}.`, `Goes into ${parent}.`) : L("בחרו בהיררכיה את הפאנל שהעיצוב ייכנס אליו (או ריק: יהיה השורש).", "Pick the panel it goes into in the Hierarchy (empty Blueprint: it becomes the root).")} {L("ב-Figma: קליק ימני על המסגרת ← Copy link to selection.", "In Figma: right-click the frame → Copy link to selection.")}</p>}

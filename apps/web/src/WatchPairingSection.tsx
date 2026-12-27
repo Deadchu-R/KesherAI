@@ -3,6 +3,7 @@ import QRCode from "qrcode";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const when = (ms: number) => new Date(ms).toLocaleString(getLocale() === "he" ? "he-IL" : undefined, { dateStyle: "short", timeStyle: "short" });
@@ -54,13 +55,13 @@ export function WatchPairingSection() {
             <b dir="ltr" style={{ fontSize: 28, letterSpacing: 4 }}>{pairing.code.slice(0, 4)} {pairing.code.slice(4)}</b>
           </div>
           <div className="row">
-            <button type="button" onClick={stop}>{L("סגור", "Close")}</button>
-            <button type="button" onClick={load}>{L("רענן", "Refresh")}</button>
+            <Button onClick={stop}>{L("סגור", "Close")}</Button>
+            <Button onClick={load}>{L("רענן", "Refresh")}</Button>
           </div>
         </div>
       ) : (
         <div className="row">
-          <button type="button" className="primary" onClick={start}>{L("חבר שעון", "Pair a watch")}</button>
+          <Button variant="primary" onClick={start}>{L("חבר שעון", "Pair a watch")}</Button>
         </div>
       )}
       {watches.length ? (
@@ -68,14 +69,14 @@ export function WatchPairingSection() {
           {watches.map((w) => (
             <li key={w.id} className="row" style={{ flexWrap: "wrap" }}>
               <span className="grow"><b>{w.name}</b> <span className="muted">· {L("חובר", "paired")} {when(w.createdAt)} · {L("שימוש אחרון", "last used")} {when(w.lastUsed)}</span></span>
-              <button type="button" className="danger" onClick={() => revoke(w)}>{L("בטל שעון", "Revoke watch")}</button>
+              <Button className="danger" onClick={() => revoke(w)}>{L("בטל שעון", "Revoke watch")}</Button>
             </li>
           ))}
         </ul>
       ) : <p className="muted">{L("אין שעונים מחוברים.", "No watches paired.")}</p>}
       {watches.length > 1 ? (
         <div className="row">
-          <button type="button" className="danger" onClick={revokeAll}>{L("בטל את כל השעונים", "Revoke every watch")}</button>
+          <Button className="danger" onClick={revokeAll}>{L("בטל את כל השעונים", "Revoke every watch")}</Button>
         </div>
       ) : null}
     </section>

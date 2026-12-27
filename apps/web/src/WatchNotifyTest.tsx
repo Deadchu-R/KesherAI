@@ -5,6 +5,7 @@ import { closePanel, openSurface } from "./ArtifactPanel";
 import { answerRows, shouldPoll, stepRows, type TestView } from "./watch-notify-test-view";
 import type { AskAnswerRecord } from "@kesher/shared";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -67,8 +68,8 @@ export function WatchNotifyTest({ compact = false }: { compact?: boolean }) {
         {L("שולח התראת בקשה אמיתית לטלפון ומראה איפה היא עצרה. כדי שהשעון יציג אותה, נעלו את מסך הטלפון אחרי הלחיצה.", "Sends a real ask notification to the phone and shows where it stops. For the watch to show it, lock the phone screen after pressing.")}
       </p>
       <div className="row" style={{ gap: "var(--sp-2)", flexWrap: "wrap" }}>
-        <button type="button" className="primary watch-test-send" style={{ minHeight: 44 }} disabled={busy || shouldPoll(view)} onClick={() => void send(0)}>{L("שליחת התראת בדיקה", "Send test notification")}</button>
-        <button type="button" className="watch-test-delay" style={{ minHeight: 44 }} disabled={busy || shouldPoll(view)} onClick={() => void send(10)}>{L("שליחה בעוד 10 שניות", "Send in 10 seconds")}</button>
+        <Button variant="primary" className="watch-test-send" style={{ minHeight: 44 }} disabled={busy || shouldPoll(view)} onClick={() => void send(0)}>{L("שליחת התראת בדיקה", "Send test notification")}</Button>
+        <Button className="watch-test-delay" style={{ minHeight: 44 }} disabled={busy || shouldPoll(view)} onClick={() => void send(10)}>{L("שליחה בעוד 10 שניות", "Send in 10 seconds")}</Button>
       </div>
       {rows.length > 0 && (
         <ol className="stack" style={{ listStyle: "none", margin: 0, padding: 0, gap: 6 }} aria-live="polite">
@@ -120,7 +121,7 @@ export function AnswersList() {
     <section className="stack ask-answers" style={{ gap: 6, minWidth: 0, marginTop: 8 }} aria-label={L("נענו מהמכשירים", "Answered from your devices")}>
       <div className="row" style={{ gap: "var(--sp-2)", alignItems: "center", flexWrap: "nowrap" }}>
         <strong className="grow" dir="auto" style={fit}>{L("נענו מהמכשירים", "Answered from your devices")}</strong>
-        <button type="button" className="ghost small ask-answers-refresh" style={{ flexShrink: 0, minHeight: 44 }} disabled={busy} onClick={() => void load()}>{L("רענון", "Refresh")}</button>
+        <Button className="ghost small ask-answers-refresh" style={{ flexShrink: 0, minHeight: 44 }} disabled={busy} onClick={() => void load()}>{L("רענון", "Refresh")}</Button>
       </div>
       {list && !rows.length && <p className="muted small" dir="auto" style={fit}>{L("עוד לא נענתה בקשה מהשעון, מהטלפון או מ-ntfy (30 הימים האחרונים).", "No ask was answered from the watch, the phone or ntfy yet (last 30 days).")}</p>}
       {rows.length > 0 && (
@@ -153,7 +154,7 @@ export function WatchNotifyTestCard({ item }: SurfaceCardProps) {
     <section className="card watch-notify-test-card" style={{ maxWidth: 560, width: "100%", boxSizing: "border-box", margin: "6px 0", minWidth: 0 }} aria-label={L("בדיקת התראה לשעון", "Watch notification test")}>
       <div className="row" style={{ gap: "var(--sp-2)", alignItems: "center", flexWrap: "nowrap" }}>
         <strong className="grow" dir="auto" style={fit}>⌚ {L("בדיקת התראה לשעון", "Watch notification test")}</strong>
-        <button type="button" className="ghost small" style={{ flexShrink: 0, minHeight: 44 }} onClick={() => openSurface(item)}>{L("פתיחה", "Open")} ›</button>
+        <Button className="ghost small" style={{ flexShrink: 0, minHeight: 44 }} onClick={() => openSurface(item)}>{L("פתיחה", "Open")} ›</Button>
       </div>
       <WatchNotifyTest compact />
     </section>

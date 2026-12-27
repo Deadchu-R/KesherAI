@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, appHome, isRemote } from "./api";
 import { phoneAppBehind, versionsSince, type ReleaseNotes } from "./updated-notes";
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const SEEN = "kesherai-seen-version";
@@ -42,7 +43,7 @@ export function UpdatedCard({ hash }: { hash: string }) {
       <div className="row" style={{ gap: 10 }}>
         <span className="updated-dot" aria-hidden />
         <b className="grow">{remote ? L(`המחשב עודכן ל-${card.version}`, `The PC was updated to ${card.version}`) : L(`עודכן ל-${card.version}`, `Updated to ${card.version}`)}</b>
-        <button type="button" className="ghost small" aria-label={L("סגירה", "Close")} onClick={close}>✕</button>
+        <Button className="ghost small" aria-label={L("סגירה", "Close")} onClick={close}>✕</Button>
       </div>
       {card.versions.map((r) => (
         <div key={r.version} className="stack updated-ver">

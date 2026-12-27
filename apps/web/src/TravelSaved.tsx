@@ -8,6 +8,7 @@ import { getLocale } from "./i18n";
 import { today } from "./travel-page";
 import "./travel-saved.css";
 import { Segmented } from "./ui/Segmented";
+import { Button } from "./ui/Button";
 
 /**
  * The Travel page's "שמורים / Saved" tab (design boards TravelSaved, TravelSavedCompare, TravelSavedTrack; desktop +
@@ -77,8 +78,8 @@ function Rename({ s, onDone }: { s: SavedData; onDone: (changed: boolean) => voi
   return (
     <form className="fl-row ts-rename" onSubmit={(e) => (e.preventDefault(), save())}>
       <input className="fl-grow" dir="auto" maxLength={60} value={v} placeholder={s.card.name || s.title} aria-label={L("שם לטיול", "Name for this trip")} autoFocus onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Escape" && onDone(false)} />
-      <button type="submit" className="primary">{L("שמור", "Save")}</button>
-      <button type="button" className="ghost" onClick={() => onDone(false)}>{L("ביטול", "Cancel")}</button>
+      <Button type="submit" variant="primary">{L("שמור", "Save")}</Button>
+      <Button className="ghost" onClick={() => onDone(false)}>{L("ביטול", "Cancel")}</Button>
     </form>
   );
 }
@@ -121,8 +122,8 @@ function TrackEditor({ s, onDone }: { s: SavedData; onDone: () => void }) {
       </div>
       {err && <p className="travel-err small" role="alert" dir="auto">{err}</p>}
       <div className="fl-row">
-        <button type="button" className="primary" disabled={busy} onClick={() => void save()}>🔔 {L("התחל מעקב", "Start tracking")}</button>
-        <button type="button" className="ghost" onClick={onDone}>{L("ביטול", "Cancel")}</button>
+        <Button variant="primary" disabled={busy} onClick={() => void save()}>🔔 {L("התחל מעקב", "Start tracking")}</Button>
+        <Button className="ghost" onClick={onDone}>{L("ביטול", "Cancel")}</Button>
       </div>
       <p className="small muted">{L("התראה למחשב ולטלפון כשהמחיר יורד מתחת ליעד או באחוז שבחרתם (פעם ביום לכל היותר).", "A notification on the computer and the phone when the price goes under the target or drops by your share (at most once a day).")}</p>
     </div>
@@ -144,7 +145,7 @@ function SavedCard({ s, ticked, canTick, onTick, reload }: { s: SavedData; ticke
         <label className="travel-check ts-tick"><input type="checkbox" checked={ticked} disabled={!ticked && !canTick} onChange={onTick} /> <span className="sr-only">{L("להשוואה", "Compare")}</span></label>
         <span aria-hidden="true">{s.kind === "flight" ? "✈" : s.kind === "stay" ? "🛏" : "🏛"}</span>
         <b dir="auto" className="fl-grow"><bdi>{savedName(s)}</bdi></b>
-        <button type="button" className="ghost ts-pen" title={L("שינוי שם", "Rename")} aria-label={`${L("שינוי שם", "Rename")}: ${savedName(s)}`} aria-expanded={naming} onClick={() => setNaming(!naming)}>✎</button>
+        <Button className="ghost ts-pen" title={L("שינוי שם", "Rename")} aria-label={`${L("שינוי שם", "Rename")}: ${savedName(s)}`} aria-expanded={naming} onClick={() => setNaming(!naming)}>✎</Button>
         <b><bdi>{price}</bdi></b>
       </div>
       {naming && <Rename s={s} onDone={(changed) => (setNaming(false), changed && reload())} />}
@@ -159,16 +160,16 @@ function SavedCard({ s, ticked, canTick, onTick, reload }: { s: SavedData; ticke
             🔔 {t.paused ? L("מושהה", "Paused") : whenText(t.when)}{t.until ? <> · {L("עד", "until")} <bdi>{dayText(t.until)}</bdi></> : null}{t.maxIls !== undefined ? <> · {L("יעד", "target")} <bdi>₪{t.maxIls}</bdi></> : null}{t.dropPercent !== undefined ? <> · <bdi>−{t.dropPercent}%</bdi></> : null}
             {t.lastResult && <div className="muted"><bdi>{t.lastResult}</bdi></div>}
           </div>
-          <button type="button" className="ghost" onClick={() => act(`/api/travel/scheduled/${encodeURIComponent(t.id)}/${t.paused ? "resume" : "pause"}`, "POST")}>{t.paused ? L("המשך", "Resume") : L("השהיה", "Pause")}</button>
-          <button type="button" className="ghost" onClick={() => (toast(L("בודק את המחיר…", "Checking the price…")), act(`/api/travel/scheduled/${encodeURIComponent(t.id)}/run`, "POST"))}>↻ {L("בדוק עכשיו", "Check now")}</button>
+          <Button className="ghost" onClick={() => act(`/api/travel/scheduled/${encodeURIComponent(t.id)}/${t.paused ? "resume" : "pause"}`, "POST")}>{t.paused ? L("המשך", "Resume") : L("השהיה", "Pause")}</Button>
+          <Button className="ghost" onClick={() => (toast(L("בודק את המחיר…", "Checking the price…")), act(`/api/travel/scheduled/${encodeURIComponent(t.id)}/run`, "POST"))}>↻ {L("בדוק עכשיו", "Check now")}</Button>
           <a className="small" href="#/scheduled">{L("במתוזמנים", "In Scheduled")}</a>
         </div>
       )}
       {t && <Checks t={t} />}
       <div className="fl-row">
-        {s.kind !== "tour" && <button type="button" onClick={() => setEditing(!editing)} aria-expanded={editing}>🔔 {t && !t.expired ? L("שנה מעקב", "Change tracking") : L("עקוב אחרי ירידת מחיר", "Track price drops")}</button>}
-        {c.url && <button type="button" className="ghost" onClick={() => openPage(c.url)}>{L("פתח באתר", "Open on the site")}</button>}
-        <button type="button" className="ghost danger" onClick={() => (sure ? act(`/api/travel/saved/${encodeURIComponent(s.id)}`, "DELETE") : setSure(true))}>{sure ? L("בטוח? הסר", "Sure? Remove") : L("הסר", "Remove")}</button>
+        {s.kind !== "tour" && <Button onClick={() => setEditing(!editing)} aria-expanded={editing}>🔔 {t && !t.expired ? L("שנה מעקב", "Change tracking") : L("עקוב אחרי ירידת מחיר", "Track price drops")}</Button>}
+        {c.url && <Button className="ghost" onClick={() => openPage(c.url)}>{L("פתח באתר", "Open on the site")}</Button>}
+        <Button className="ghost danger" onClick={() => (sure ? act(`/api/travel/saved/${encodeURIComponent(s.id)}`, "DELETE") : setSure(true))}>{sure ? L("בטוח? הסר", "Sure? Remove") : L("הסר", "Remove")}</Button>
       </div>
       {editing && <TrackEditor s={s} onDone={() => (setEditing(false), reload())} />}
     </li>
@@ -190,7 +191,7 @@ export function SavedTab() {
     <section className="ts" aria-label={L("שמורים", "Saved")}>
       <div className="fl-row ts-bar">
         <span className="small muted">{L(`סמנו 2–${COMPARE_MAX} להשוואה`, `Tick 2–${COMPARE_MAX} to compare`)} · <bdi>{chosen.length}</bdi></span>
-        <button type="button" className="primary" disabled={chosen.length < 2} onClick={() => setComparing(!comparing)} aria-expanded={comparing}>⚖ {L("השווה", "Compare")}</button>
+        <Button variant="primary" disabled={chosen.length < 2} onClick={() => setComparing(!comparing)} aria-expanded={comparing}>⚖ {L("השווה", "Compare")}</Button>
       </div>
       {comparing && chosen.length >= 2 && <Suspense fallback={<p className="muted small">…</p>}><CompareTable items={chosen} /></Suspense>}
       <ul className="ts-list">

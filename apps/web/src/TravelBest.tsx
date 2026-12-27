@@ -14,6 +14,7 @@ import { BEST_MAX, bestCandidates, parseBest, parseDestinations, splitDeals, typ
 import "./flights.css";
 import "./flight-offers.css";
 import "./travel-best.css";
+import { Button } from "./ui/Button";
 
 /**
  * Two parts of the Travel page's flights tab (design boards TravelBestOption and TravelSplitTickets, desktop + phone):
@@ -90,10 +91,10 @@ export function BestOption({ from, to, depart, back, adults, sources, onPick }: 
       <div className="fl-row tb-add">
         <label className="travel-field">{L("יציאה", "Depart")}<input type="date" value={add.depart} onChange={(e) => setAdd({ ...add, depart: e.target.value })} /></label>
         <label className="travel-field">{L("חזרה", "Return")}<input type="date" min={add.depart || undefined} value={add.back ?? ""} onChange={(e) => setAdd({ ...add, back: e.target.value })} /></label>
-        <button type="button" disabled={!add.depart} onClick={addPair}>＋ {L("הוסף תאריכים", "Add dates")}</button>
+        <Button disabled={!add.depart} onClick={addPair}>＋ {L("הוסף תאריכים", "Add dates")}</Button>
       </div>
       {!built.ok && !parsed.bad && <p className="small muted">{ERR[built.error]}</p>}
-      <button type="button" className="primary travel-go" disabled={busy || !built.ok || parsed.bad} onClick={() => void compare()}>{busy ? L("משווה…", "Comparing…") : L(`השווה ${built.ok ? built.trips.length : ""} אפשרויות`, `Compare ${built.ok ? built.trips.length : ""} options`)}</button>
+      <Button variant="primary" className="travel-go" disabled={busy || !built.ok || parsed.bad} onClick={() => void compare()}>{busy ? L("משווה…", "Comparing…") : L(`השווה ${built.ok ? built.trips.length : ""} אפשרויות`, `Compare ${built.ok ? built.trips.length : ""} options`)}</Button>
       {busy && <p className="small muted" role="status">{L("כל אפשרות נבדקת בנפרד, אחת אחרי השנייה. זה לוקח רגע.", "Each option is searched on its own, one after the other. This takes a moment.")}</p>}
       {err && <p className="travel-err small" role="alert" dir="auto">{err}</p>}
       {res && (
@@ -135,7 +136,7 @@ function BestList({ res, onPick }: { res: BestData; onPick: (to: string, depart:
             </div>
             {o.weather && <div className="small">{o.weather.score >= 70 ? "☀️" : o.weather.score >= 40 ? "⛅" : "🌧"} <bdi dir="ltr">{o.weather.tempMax}°C</bdi> · {L(`${o.weather.rainyDays} ימי גשם מתוך ${o.weather.days}`, `${o.weather.rainyDays} of ${o.weather.days} days rainy`)} · <span className="muted">{o.weather.kind === "forecast" ? L("תחזית", "forecast") : L("ממוצע של שנים קודמות", "past years' average")}</span></div>}
             {o.reasons.length > 0 && <div className="fl-row">{o.reasons.map((r) => <span key={r} className={`fl-chip${r === "rainy" || r === "no-price" ? " fo-out" : " acc"}`}>{REASON_TEXT[r]()}</span>)}</div>}
-            <button type="button" className="ghost" onClick={() => onPick(o.to, o.depart, o.return)}>✈ {L("הטיסות של האפשרות הזו", "Flights for this option")}</button>
+            <Button className="ghost" onClick={() => onPick(o.to, o.depart, o.return)}>✈ {L("הטיסות של האפשרות הזו", "Flights for this option")}</Button>
           </li>
         );
       })}
@@ -175,7 +176,7 @@ export function SplitTickets({ data, depart, back, flex }: { data: FlightData; d
               </div>
               <div className="small muted" dir="ltr">{d.option.legs.map((l) => `${l.from}→${l.to} ${l.date.slice(5)}`).join(" · ")}</div>
               {d.option.gapHours !== undefined && <div className="small">{L(`${Math.round(d.option.gapHours)} שעות ב-`, `${Math.round(d.option.gapHours)} h in `)}<bdi dir="ltr">{d.option.hub}</bdi></div>}
-              <button type="button" onClick={() => setWarn(d.option)}>{L("הסיכונים ופתיחת הכרטיסים", "The risks, then open the tickets")}</button>
+              <Button onClick={() => setWarn(d.option)}>{L("הסיכונים ופתיחת הכרטיסים", "The risks, then open the tickets")}</Button>
             </li>
           ))}
         </ul>
@@ -233,7 +234,7 @@ export function TravelBestPanel({ item, full, onFull }: SurfacePanelProps) {
           <>
             <BestList res={res} onPick={pick} />
             {res.errors.length > 0 && <p className="small muted" dir="auto">{res.errors.join("; ")}</p>}
-            <p className="small muted">{L("ציון משוקלל: מחיר 50%, זמן 20%, עצירות 10%, מזג אוויר 20%. ", "Weighted score: price 50%, time 20%, stops 10%, weather 20%. ")}{L("מזג אוויר: ", "Weather: ")}<button type="button" className="link-btn tb-credit" onClick={() => openPage("https://open-meteo.com/")}>{res.weatherCredit}</button></p>
+            <p className="small muted">{L("ציון משוקלל: מחיר 50%, זמן 20%, עצירות 10%, מזג אוויר 20%. ", "Weighted score: price 50%, time 20%, stops 10%, weather 20%. ")}{L("מזג אוויר: ", "Weather: ")}<Button variant="link" className="tb-credit" onClick={() => openPage("https://open-meteo.com/")}>{res.weatherCredit}</Button></p>
           </>
         ) : <p className="muted small">{L("אין מה להציג.", "Nothing to show.")}</p>}
       </div>

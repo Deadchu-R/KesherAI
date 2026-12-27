@@ -8,6 +8,7 @@ import type { AutoSetupView } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const gb = (n: number) => `⁦${n < 10 ? n.toFixed(1) : Math.round(n)} GB⁩`;
@@ -74,9 +75,9 @@ export function WelcomeConsentStep({ onBack, onNext }: { onBack: () => void; onN
         </div>
       )}
       <div className="welcome-actions">
-        <button type="button" onClick={onBack}>{L("חזרה", "Back")}</button>
+        <Button onClick={onBack}>{L("חזרה", "Back")}</Button>
         <span className="grow" />
-        <button type="button" className="primary" onClick={onNext}>{L("המשך", "Continue")}</button>
+        <Button variant="primary" onClick={onNext}>{L("המשך", "Continue")}</Button>
       </div>
     </section>
   );

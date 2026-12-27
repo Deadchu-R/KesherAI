@@ -3,6 +3,7 @@ import { pinColor, VAR_DRAG } from "./BlueprintCanvas";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Select } from "./ui/Select";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -78,7 +79,7 @@ export function VariablesPanel(p: { /** Lists get a starting value typed as code
     <div className="vars-panel">
       <div className="row vars-head">
         <strong className="grow">{L("משתנים", "Variables")}</strong>
-        <button type="button" className="small" disabled={p.busy} onClick={() => setAdding((a) => !a)} aria-expanded={adding} title={L("משתנה חדש", "New variable")}>＋ {L("משתנה", "Variable")}</button>
+        <Button className="small" disabled={p.busy} onClick={() => setAdding((a) => !a)} aria-expanded={adding} title={L("משתנה חדש", "New variable")}>＋ {L("משתנה", "Variable")}</Button>
       </div>
       {adding && (
         <VarForm
@@ -117,7 +118,7 @@ export function VariablesPanel(p: { /** Lists get a starting value typed as code
                 {v.access && v.access !== "public" && <span className="vars-lock" title={p.access?.find((a) => a.value === v.access)?.label ?? v.access} aria-label={v.access}>🔒</span>}
                 <span className="muted vars-type" title={v.type}>{typeLabel(p.types, v.type)}</span>
               </button>
-              {p.shownLabel && <button type="button" className="vars-eye" disabled={v.locked || p.busy} aria-pressed={v.shown} title={`${p.shownLabel}: ${v.shown ? L("כן", "yes") : L("לא", "no")}`} onClick={() => void run(() => p.actions.change(v.name, { ...v, shown: !v.shown }))}>{v.shown ? "👁" : "◌"}</button>}
+              {p.shownLabel && <Button className="vars-eye" disabled={v.locked || p.busy} aria-pressed={v.shown} title={`${p.shownLabel}: ${v.shown ? L("כן", "yes") : L("לא", "no")}`} onClick={() => void run(() => p.actions.change(v.name, { ...v, shown: !v.shown }))}>{v.shown ? "👁" : "◌"}</Button>}
             </li>
           ))}
         </ul>
@@ -225,10 +226,10 @@ function VarForm(p: { listValues?: boolean | undefined; v: PanelVar; types: Pane
         </label>
       )}
       <div className="row wrap">
-        <button type="submit" className="primary" disabled={!dirty && !!p.onRemove}>{p.submit}</button>
-        {p.onCancel && <button type="button" onClick={p.onCancel}>{L("ביטול", "Cancel")}</button>}
-        {p.onSetInGraph && <button type="button" onClick={p.onSetInGraph} title={L("מוסיף צעד שמשנה את המשתנה", "Adds a step that changes it")}>＋ {L("צעד שמשנה אותו", "Step that sets it")}</button>}
-        {p.onRemove && <button type="button" onClick={p.onRemove}>🗑 {L("מחק", "Remove")}</button>}
+        <Button type="submit" variant="primary" disabled={!dirty && !!p.onRemove}>{p.submit}</Button>
+        {p.onCancel && <Button onClick={p.onCancel}>{L("ביטול", "Cancel")}</Button>}
+        {p.onSetInGraph && <Button onClick={p.onSetInGraph} title={L("מוסיף צעד שמשנה את המשתנה", "Adds a step that changes it")}>＋ {L("צעד שמשנה אותו", "Step that sets it")}</Button>}
+        {p.onRemove && <Button onClick={p.onRemove}>🗑 {L("מחק", "Remove")}</Button>}
       </div>
     </form>
   );
