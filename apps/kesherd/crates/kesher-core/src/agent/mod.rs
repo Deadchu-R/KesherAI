@@ -21,14 +21,14 @@ mod prompt_text;
 pub mod routing;
 pub mod run;
 pub mod safety;
-mod scan;
+pub(crate) use kesher_base::scan;
 pub mod shape;
-pub mod system_tools;
 pub mod team;
 pub mod text;
 pub mod todo;
-pub mod tools_write;
-pub mod unreal_check;
+/// The old path of [`crate::hash`], for the modules that still read it here (the write tools are in `kesher-tools`).
+pub(crate) mod tools_write {
+    pub(crate) use crate::hash::{sha256, Sha256};
+}
 pub mod undo;
 pub mod usage;
-pub mod web_parse;

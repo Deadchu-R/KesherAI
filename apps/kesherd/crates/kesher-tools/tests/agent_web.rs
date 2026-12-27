@@ -1,9 +1,10 @@
 //! agent/web_parse.rs against what the TypeScript answers (tools/identity/fixtures/agent-web.ts).
 
+#[path = "../../kesher-core/tests/golden.rs"]
 mod golden;
 
-use kesher_core::agent::web_parse::*;
-use kesher_core::json::Value;
+use kesher_tools::web_parse::*;
+use kesher_base::json::Value;
 
 fn hits(list: &[Hit]) -> Value {
     let one = |h: &Hit| Value::Obj([("title", &h.title), ("url", &h.url), ("snippet", &h.snippet)].map(|(k, v)| (k.to_string(), Value::text(v))).into());

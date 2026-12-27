@@ -5,7 +5,7 @@
 //! Stricter than the TypeScript: an address is read by a narrow parser (no user name, no encoded or non-ASCII host),
 //! the fetch is told which checked addresses it may connect to, a name that does not resolve is refused, a page is
 //! read up to 10 MB, and a download is written beside its place and moved there (a link is never written through).
-//! Not here: `web_search` (its pages are read in [`super::web_parse`]) and finding new programs on the PATH.
+//! Not here: `web_search` (its pages are read in [`crate::web_parse`]) and finding new programs on the PATH.
 
 use std::fs;
 use std::io::{Read, Write};
@@ -13,18 +13,18 @@ use std::net::IpAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use super::api::{ToolCall, ToolOutput, ToolRunner, ToolSpec};
-use super::command_api::{CommandHost, CommandSpec};
-use super::execute::CallInfo;
-use super::js::{tail, trim};
-use super::safety::{assert_public_url, install_command, private_address, private_host_name};
-use super::web_parse::{html_to_text, page_text, PAGE_CHARS};
-use crate::agent_files::{policy_file_ask_resolved, Roots};
-use crate::agent_rules::{danger_reason, Risk};
-use crate::json::{Value, Wire};
+use kesher_core::agent::api::{ToolCall, ToolOutput, ToolRunner, ToolSpec};
+use kesher_core::agent::command_api::{CommandHost, CommandSpec};
+use kesher_core::agent::execute::CallInfo;
+use kesher_base::js::{tail, trim};
+use kesher_core::agent::safety::{assert_public_url, install_command, private_address, private_host_name};
+use crate::web_parse::{html_to_text, page_text, PAGE_CHARS};
+use kesher_core::agent_files::{policy_file_ask_resolved, Roots};
+use kesher_base::agent_rules::{danger_reason, Risk};
+use kesher_base::json::{Value, Wire};
 
-/// The old path of [`crate::net::url`].
-pub use crate::net::url::Url;
+/// The old path of [`kesher_core::net::url`].
+pub use kesher_core::net::url::Url;
 
 const MAX_REDIRECTS: usize = 5;
 const MAX_PAGE_BYTES: u64 = 10 << 20;
@@ -181,7 +181,7 @@ pub struct SystemTools<'a> {
 }
 
 impl SystemTools<'_> {
-    fn shell(&mut self, command: &str, timeout_ms: u64, stop: &AtomicBool) -> super::command_api::ShellResult {
+    fn shell(&mut self, command: &str, timeout_ms: u64, stop: &AtomicBool) -> kesher_core::agent::command_api::ShellResult {
         let cwd = self.roots.workspace.as_ref().map_or_else(|| self.cwd.clone(), |w| w.display().to_string());
         self.commands.run(&CommandSpec { command: command.to_string(), cwd, timeout_ms, env: vec![] }, stop, &mut |_| {})
     }
@@ -279,7 +279,7 @@ impl SystemTools<'_> {
                 return Err(format!("The .onion site answered {}.", p.status));
             }
             let text = if p.content_type.to_lowercase().contains("html") { html_to_text(&p.body) } else { p.body };
-            return Ok(format!("{}\n(A .onion site, opened through Tor.)\n\n{}", p.url, super::js::head(&text, 30_000)));
+            return Ok(format!("{}\n(A .onion site, opened through Tor.)\n\n{}", p.url, kesher_base::js::head(&text, 30_000)));
         }
         let sites = |list: &[String]| list.iter().map(|s| site_name(s)).filter(|s| !s.is_empty()).collect::<Vec<_>>();
         let (only, never) = (sites(&self.prefs.only), sites(&self.prefs.never));

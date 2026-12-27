@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use kesher_core::json::Value;
 
 fn folder() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../kesher-core/tests/fixtures")
 }
 
 /// The lines of `fixtures/<name>.jsonl`, each as written and as read.

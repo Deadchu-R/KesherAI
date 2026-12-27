@@ -1,10 +1,11 @@
 //! agent/tools_write.rs against what tools.ts does (tools/identity/fixtures/agent-write.ts).
 
+#[path = "../../kesher-core/tests/golden.rs"]
 mod golden;
 
-use kesher_core::agent::tools_write::{preview, run};
+use kesher_tools::tools_write::{preview, run};
 use kesher_core::agent_files::Roots;
-use kesher_core::json::{Value, Wire};
+use kesher_base::json::{Value, Wire};
 
 #[test]
 fn same_as_typescript() {

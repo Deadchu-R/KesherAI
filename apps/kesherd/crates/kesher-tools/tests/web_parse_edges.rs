@@ -1,7 +1,7 @@
 //! Edge cases with fixed outputs captured from the TypeScript parsers in
 //! packages/agent/src/system-tools.ts and packages/agent/src/web-search.ts.
 
-use kesher_core::agent::web_parse::{
+use kesher_tools::web_parse::{
     html_to_text, page_text, parse_duck_lite, parse_search_results, Hit, PAGE_CHARS,
 };
 

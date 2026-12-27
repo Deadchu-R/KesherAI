@@ -1,10 +1,11 @@
 //! agent/code_intel.rs and unreal_check.rs against what the TypeScript does (tools/identity/fixtures/agent-code.ts).
 
+#[path = "../../kesher-core/tests/golden.rs"]
 mod golden;
 
 use kesher_core::agent::code_intel::*;
-use kesher_core::agent::unreal_check::{check_unreal_folder, unreal_cpp_problems};
-use kesher_core::json::{Value, Wire};
+use kesher_tools::unreal_check::{check_unreal_folder, unreal_cpp_problems};
+use kesher_base::json::{Value, Wire};
 
 fn list(v: &Value) -> Vec<Value> {
     match v {

@@ -62,7 +62,7 @@ pub mod games;
 pub mod git_reads;
 pub mod git_state;
 pub mod guard;
-mod hash;
+pub mod hash;
 pub mod hub;
 pub mod launcher;
 pub mod leak_guard;

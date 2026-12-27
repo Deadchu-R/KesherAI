@@ -387,6 +387,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kesher-tools"
+version = "0.1.0"
+dependencies = [
+ "grep-regex",
+ "kesher-base",
+ "kesher-core",
+]
+
+[[package]]
 name = "kesherd"
 version = "0.1.0"
 dependencies = [

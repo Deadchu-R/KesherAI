@@ -1,0 +1,15 @@
+[package]
+name = "kesher-tools"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "The agent's tools, over kesher-core's traits. The core never names this crate."
+
+[dependencies]
+grep-regex = "0.1.15"
+kesher-base = { path = "../kesher-base" }
+kesher-core = { path = "../kesher-core" }
+
+[dev-dependencies]
+kesher-base = { path = "../kesher-base", features = ["test-lines"] }

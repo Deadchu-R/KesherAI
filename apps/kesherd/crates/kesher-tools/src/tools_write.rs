@@ -6,15 +6,13 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::PathBuf;
 
-use super::api::ToolOutput;
-use super::diff::make_diff;
-use super::js::{js_space, trim};
-use super::text::line_delta;
-use crate::agent_files::{display_path, Roots};
-use crate::json::{Value, Wire};
-
-/// The old path of [`crate::hash`], for the modules that still read it here.
-pub(crate) use crate::hash::{sha256, Sha256};
+use kesher_base::js::{js_space, trim};
+use kesher_base::json::{Value, Wire};
+use kesher_core::agent::api::ToolOutput;
+use kesher_core::agent::diff::make_diff;
+use kesher_core::agent::text::line_delta;
+use kesher_core::agent_files::{display_path, Roots};
+use kesher_core::hash::sha256;
 
 /// A file that was changed, and what it held.
 #[derive(Debug, Clone, PartialEq)]

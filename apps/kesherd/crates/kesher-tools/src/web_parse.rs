@@ -6,8 +6,8 @@ use std::sync::OnceLock;
 
 use grep_regex::RegexMatcher;
 
-use super::js::{found, head, js_space, len, pattern, trim};
-use crate::json::Value;
+use kesher_base::js::{found, head, js_space, len, pattern, trim};
+use kesher_base::json::Value;
 
 fn word_byte(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_'

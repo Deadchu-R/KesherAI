@@ -1,6 +1,7 @@
 //! agent/system_tools.rs: addresses and specs against the TypeScript (tools/identity/fixtures/agent-system.ts), and
 //! the tools with a made-up network and programs.
 
+#[path = "../../kesher-core/tests/golden.rs"]
 mod golden;
 
 use std::collections::VecDeque;
@@ -10,9 +11,9 @@ use std::sync::atomic::AtomicBool;
 use kesher_core::agent::api::ToolCall;
 use kesher_core::agent::command_api::{FakeCommandHost, ShellResult};
 use kesher_core::agent::safety::private_host_name;
-use kesher_core::agent::system_tools::*;
+use kesher_tools::system_tools::*;
 use kesher_core::agent_files::Roots;
-use kesher_core::json::{Nullable, Value, Wire};
+use kesher_base::json::{Nullable, Value, Wire};
 
 #[test]
 fn same_as_typescript() {

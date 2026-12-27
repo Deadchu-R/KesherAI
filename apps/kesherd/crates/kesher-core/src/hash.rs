@@ -81,7 +81,7 @@ impl Sha256 {
 }
 
 /// SHA-256 as 64 hex characters.
-pub(crate) fn sha256(data: &[u8]) -> String {
+pub fn sha256(data: &[u8]) -> String {
     let mut hash = Sha256::new();
     hash.update(data);
     hash.hex()

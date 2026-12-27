@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::scan::{is_word, Cur};
+use kesher_base::scan::{is_word, Cur};
 
 /// Every place `needle` starts, with a cursor after it. `bound`: not inside a longer word.
 fn each<'a>(text: &'a str, needle: &'static str, bound: bool) -> impl Iterator<Item = (usize, Cur<'a>)> {
@@ -23,7 +23,7 @@ fn declared<'a>(text: &'a str, prefix: &'static str) -> Vec<(usize, &'a str)> {
 
 /// `^\s*PREFIX`: where the match starts (the blank lines before count, as in JavaScript) when only space precedes it.
 fn at_line_start(text: &str, i: usize) -> Option<usize> {
-    let before = text[..i].trim_end_matches(super::js::js_space);
+    let before = text[..i].trim_end_matches(kesher_base::js::js_space);
     let gap = &text[before.len()..i];
     if before.is_empty() {
         Some(0)
@@ -76,7 +76,7 @@ fn types(text: &str) -> Vec<TypeDecl<'_>> {
         .then(|| inherits.word())
         .flatten();
         let Some((_, body)) = c.rest.split_once('{') else { continue };
-        let body = super::js::head(body, 400).to_string();
+        let body = kesher_base::js::head(body, 400).to_string();
         from = text.len() - c.rest.split_once('{').map_or(0, |b| b.1.len()) + body.len();
         out.push((i, name, base, body));
     }

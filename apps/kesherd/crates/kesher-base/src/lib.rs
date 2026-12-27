@@ -5,10 +5,12 @@
 //! - [`js`]: JavaScript's strings, for the agent modules.
 //! - [`json`]: JSON as `JSON.stringify` writes it.
 //! - [`owned`]: a file shared with the app, under its lock.
+//! - [`scan`]: a small cursor for the patterns that need their captured parts.
 //! - [`v8_math`]: JavaScript's `Math` functions to the bit.
 
 pub mod agent_rules;
 pub mod js;
 pub mod json;
 pub mod owned;
+pub mod scan;
 pub mod v8_math;

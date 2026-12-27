@@ -20,7 +20,7 @@ impl<'a> Cur<'a> {
     /// `\s*`: whether any was there.
     pub fn space(&mut self) -> bool {
         let before = self.rest.len();
-        self.rest = self.rest.trim_start_matches(super::js::js_space);
+        self.rest = self.rest.trim_start_matches(crate::js::js_space);
         self.rest.len() != before
     }
     /// The literal.
