@@ -20,6 +20,9 @@ import { StudyPlans } from "../../StudyPlans";
 import { CourseRow, L, LIFE, LIFE_RULE, askChat, call, go } from "./common";
 import "./study-home-cards.page.css";
 import { Button } from "../../ui/Button";
+import { Card } from "../../ui/Look";
+import { Select } from "../../ui/Select";
+import { Switch } from "../../ui/Switch";
 
 /** In simple mode, a "More tools" fold; otherwise the children as they are. */
 function MoreTools({ simple, children }: { simple: boolean; children: React.ReactNode }) {
@@ -45,7 +48,7 @@ function BackOnTrack({ courses }: { courses: CourseRow[] }) {
   const day = (k: string) => new Date(`${k}T12:00`).toLocaleDateString(getLocale() === "he" ? "he-IL" : "en-GB", { weekday: "long", day: "numeric", month: "numeric" });
   const plan = c.backlog[pace];
   return (
-    <section className="card study-back-on-track" aria-label={L("חוזרים למסלול", "Back on track")}>
+    <Card as="section" variant="card" className="study-back-on-track" aria-label={L("חוזרים למסלול", "Back on track")}>
       <h2>🌱 {L("חוזרים למסלול", "Back on track")}: <span dir="auto">{c.name}</span></h2>
       <p>{L(`מחכות ${plan.due} כרטיסיות. בלי לחץ: לא צריך הכול היום.`, `${plan.due} cards are waiting. No pressure: not all today.`)}</p>
       <div className="study-welcome-opts" role="radiogroup" aria-label={L("קצב", "Pace")}>
@@ -57,7 +60,7 @@ function BackOnTrack({ courses }: { courses: CourseRow[] }) {
       </div>
       <p className="muted small">{L(`ביום רגיל את עושה בערך ${plan.usual}. ככה חוזרים למסלול עד ${day(plan.finish)}; החדשות ממשיכות כרגיל, וקודם הכרטיסיות שלמדת לאחרונה.`, `On a usual day you do about ${plan.usual}. This way you are back on track by ${day(plan.finish)}; new cards go on as usual, and the ones you learned lately come first.`)}</p>
       <a className="button primary" href={`#/study/${c.id}/review/today-${plan.perDay}`}>▶ {L(`${plan.perDay} של היום`, `Today's ${plan.perDay}`)}</a>
-    </section>
+    </Card>
   );
 }
 
@@ -126,7 +129,7 @@ export function StudyHome() {
         </div>
       </section>}
       {courses && !courses.length && (
-        <section className="card study-start">
+        <Card as="section" variant="card" className="study-start">
           <h2>{L("איך זה עובד", "How it works")}</h2>
           <ol>
             <li><b>{L("פותחים קורס", "Open a course")}</b> {L("למטה, בשם שלו (למשל ״פרמקולוגיה״). התחום מזוהה לבד, ואיתו הכלים שלו.", "below, by its name (e.g. “Pharmacology”). Its field is recognised by itself, with its tools.")}</li>
@@ -134,19 +137,19 @@ export function StudyHome() {
             <li><b>{L("מקבלים חומר ללמידה", "Get material to study")}</b> {L("סיכום, מושגים, תרשים, כרטיסיות לחזרה בזמן הנכון, ומבחן תרגול שנבדק אוטומטית.", "a summary, terms, a diagram, flashcards reviewed at the right time, and a practice test graded automatically.")}</li>
           </ol>
           <p className="muted small">{L("הכול נשמר במחשב שלך, ומסתנכרן עם לשונית הלימודים באפליקציה בטלפון.", "Everything stays on your computer, and syncs with the Study tab in the phone app.")}</p>
-        </section>
+        </Card>
       )}
       <MoreTools simple={simple}>
       {!!courses?.length && <StudyTimetable part="card" courses={courses.map((c) => ({ id: c.id, name: c.name }))} onCourses={load} />}
       {!!courses?.length && <StudyGrades courses={courses.map((c) => ({ id: c.id, name: c.name }))} />}
       <StudyEnglish courses={(courses ?? []).map((c) => ({ id: c.id, name: c.name }))} />
-      <section className="study-life card">
+      <Card as="section" variant="card" className="study-life">
         <h2>{L("שאלה על הלימודים", "A question about your studies")}</h2>
         <p className="muted small">{L("שאלות מעשיות מקבלות תשובה עדכנית מהרשת, עם מקור רשמי.", "Practical questions get a current answer from the web, with an official source.")}</p>
         <div className="study-actions">
           {LIFE.filter(([, , clinical]) => !clinical || courses?.some((c) => clinicalField(c.field))).map(([he, en]) => <button key={en} type="button" className="study-life-q" onClick={() => askChat(`${L(he, en)}\n\n${LIFE_RULE}`)}>{L(he, en)}</button>)}
         </div>
-      </section>
+      </Card>
       <a className="study-avatar-link" href="#/study/benefits">{L("הטבות לסטודנטים: הנחה בתחבורה, תוכנות ו-AI בחינם", "Student benefits: transport discount, free software and AI")}</a>
       <a className="study-avatar-link" href="#/study/avatar">{L("מצלמת אווטאר לשיעורים בזום", "Avatar camera for Zoom lessons")}</a>
       </MoreTools>
@@ -265,7 +268,7 @@ function NextStep() {
     if (href) location.hash = href;
   };
   return (
-    <section className="card study-next" aria-label={L("מה ללמוד עכשיו", "What to study now")}>
+    <Card as="section" variant="card" className="study-next" aria-label={L("מה ללמוד עכשיו", "What to study now")}>
       <span className="muted small">{L("מה עכשיו", "What now")}</span>
       <p dir="auto">{text}</p>
       <div className="row">
@@ -279,7 +282,7 @@ function NextStep() {
           <Button type="button" variant="primary" onClick={startSmall}>▶ {L("רק 5 דקות", "Just 5 minutes")}</Button>
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -305,14 +308,14 @@ function WeekCard() {
   if (!w || (!w.days && !w.badges.length)) return null;
   const parts = GOAL_KINDS.filter((k) => w.counts[k] > 0).map((k) => `${w.counts[k]} ${L(GOAL_NAMES[k][0], GOAL_NAMES[k][1].toLowerCase())}`);
   return (
-    <details className="card study-week">
+    <Card as="details" variant="card" className="study-week">
       <summary><b>📊 {L("השבוע שלך", "Your week")}</b> <span className="muted small">{L(`למדת ב-${w.days} מתוך 7 ימים`, `You studied on ${w.days} of 7 days`)}{w.streak ? ` · 🔥 ${w.streak}` : ""}</span></summary>
       {parts.length > 0 && <p dir="auto">{parts.join(" · ")}</p>}
       {w.badges.length > 0 && <p className="study-badges" aria-label={L("תגים", "Badges")}>{w.badges.map((b) => <span key={b.id} title={L(b.he, b.en)}>{b.icon} <small>{L(b.he, b.en)}</small></span>)}</p>}
       {w.rose.length > 0 && <p className="small" dir="auto">📈 {L("עלו", "Rose")}: {w.rose.map((m) => `${m.title} (+${m.change})`).join(", ")}</p>}
       {w.dropped.length > 0 && <p className="small" dir="auto">📉 {L("ירדו, שווה חזרה", "Dropped, worth a review")}: {w.dropped.map((m) => `${m.title} (${m.change})`).join(", ")}</p>}
       <p className="muted small">{w.days >= 5 ? L("שבוע חזק. 💪", "A strong week. 💪") : w.days >= 3 ? L("שבוע טוב. עוד יום אחד וזה כבר הרגל.", "A good week. One more day and it's a habit.") : L("כל יום שלומדים בו נחשב. גם 10 דקות.", "Every day you study counts. Even 10 minutes.")}</p>
-    </details>
+    </Card>
   );
 }
 
@@ -381,12 +384,12 @@ function GoalCard() {
       {p.today.energy === "high" && <span className="small">{L("יום טוב לנושא הכי קשה. 💪", "A good day for the hardest topic. 💪")}</span>}
     </div>
   );
-  if (!p.goal.on) return <section className="card study-goal">{ask}</section>;
+  if (!p.goal.on) return <Card as="section" variant="card" className="study-goal">{ask}</Card>;
   const kinds = GOAL_KINDS.filter((k) => (p.today.targets[k] ?? 0) > 0);
-  if (!kinds.length) return <section className="card study-goal">{ask}</section>;
+  if (!kinds.length) return <Card as="section" variant="card" className="study-goal">{ask}</Card>;
   const left = kinds.filter((k) => p.today.counts[k] < p.today.targets[k]!);
   return (
-    <section className="card study-goal" aria-label={L("היעד של היום", "Today's goal")}>
+    <Card as="section" variant="card" className="study-goal" aria-label={L("היעד של היום", "Today's goal")}>
       <div className="goal-rings">
         {kinds.map((k) => {
           const target = p.today.targets[k]!;
@@ -406,7 +409,7 @@ function GoalCard() {
         <a href="#/settings/study" className="small">⚙ {L("לשנות יעד", "Change the goal")}</a>
       </div>
       {ask}
-    </section>
+    </Card>
   );
 }
 
@@ -502,7 +505,7 @@ function FocusCard({ courses }: { courses: CourseRow[] }) {
   const max = Math.max(25, ...(progress?.week.map((w) => w.minutes) ?? [0]));
   const dayName = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(getLocale() === "he" ? "he-IL" : "en-GB", { weekday: "narrow" });
   return (
-    <section className="card study-focus" aria-label={L("טיימר ריכוז", "Focus timer")}>
+    <Card as="section" variant="card" className="study-focus" aria-label={L("טיימר ריכוז", "Focus timer")}>
       <div className="study-focus-top">
         <div>
           <h2>{L("טיימר ריכוז", "Focus timer")}</h2>
@@ -526,17 +529,17 @@ function FocusCard({ courses }: { courses: CourseRow[] }) {
           ))}
           {sound !== "off" && <input type="range" min={0} max={1} step={0.05} value={vol} aria-label={L("עוצמה", "Volume")} onChange={(e) => { setVol(Number(e.target.value)); remember("kesher-focus-volume", e.target.value); }} />}
         </div>
-        <label className="study-check small"><input type="checkbox" checked={buddy} onChange={(e) => { setBuddy(e.target.checked); remember("kesher-focus-buddy", e.target.checked ? "1" : "0"); }} /> 👋 {L("חבר ללמידה: מילה טובה כל 10 דקות", "Study buddy: a kind word every 10 minutes")}</label>
+        <Switch checked={buddy} onChange={(on) => { setBuddy(on); remember("kesher-focus-buddy", on ? "1" : "0"); }} label={<>👋 {L("חבר ללמידה: מילה טובה כל 10 דקות", "Study buddy: a kind word every 10 minutes")}</>} />
       </div>
       {running ? null : (
         <div className="study-actions">
-          <select value={courseId} onChange={(e) => setCourseId(e.target.value)} aria-label={L("קורס", "Course")}>{courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+          <Select className="ksel-field" value={courseId} onChange={(e) => setCourseId(e.target.value)} aria-label={L("קורס", "Course")}>{courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</Select>
           {[25, 50].map((m) => <Button key={m} type="button" className={minutes === m ? "on" : ""} aria-pressed={minutes === m} onClick={() => setMinutes(m)}>{m} {L("דק׳", "min")}</Button>)}
           <input type="number" min={5} max={180} value={minutes} onChange={(e) => setMinutes(Math.min(180, Math.max(5, Number(e.target.value) || 25)))} aria-label={L("דקות", "Minutes")} style={{ width: 72 }} />
           <Button type="button" variant="primary" onClick={() => { const now = Date.now(); keep({ courseId, minutes, start: now, end: now + minutes * 60000 }); }}>{L("התחלה", "Start")}</Button>
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -616,11 +619,11 @@ export function CourseModel({ id, model, onChange }: { id: string; model?: strin
   return (
     <label className="study-field">
       <span>{L("מודל", "Model")}</span>
-      <select value={model ?? ""} title={L("איזה מודל כותב סיכומים, שאלות ותשובות בקורס הזה", "Which model writes summaries, questions and answers for this course")} onChange={async (e) => { if (await call(api(`/api/study/courses/${id}`, { method: "PATCH", body: { model: e.target.value } }))) onChange(); }}>
+      <Select className="ksel-field" value={model ?? ""} title={L("איזה מודל כותב סיכומים, שאלות ותשובות בקורס הזה", "Which model writes summaries, questions and answers for this course")} onChange={async (e) => { if (await call(api(`/api/study/courses/${id}`, { method: "PATCH", body: { model: e.target.value } }))) onChange(); }}>
         <option value="">{st?.hebrew ? L(`אוטומטי: הכי טוב בעברית (${short(st.hebrew)})`, `Automatic: best in Hebrew (${short(st.hebrew)})`) : L("אוטומטי: מודל הצ׳אט הפעיל", "Automatic: the active chat model")}</option>
-        {(st?.models ?? []).map((m) => <option key={m} value={m} dir="ltr">{short(m)}</option>)}
-        {model && !(st?.models ?? []).includes(model) && <option value={model} dir="ltr">{short(model)}</option>}
-      </select>
+        {(st?.models ?? []).map((m) => <option key={m} value={m} dir="ltr"><bdi dir="ltr">{short(m)}</bdi></option>)}
+        {model && !(st?.models ?? []).includes(model) && <option value={model} dir="ltr"><bdi dir="ltr">{short(model)}</bdi></option>}
+      </Select>
     </label>
   );
 }
@@ -640,12 +643,12 @@ export function ModelWait() {
   const now = w.now?.replace(/\.gguf$/i, "") ?? L("מודל אחר", "another model");
   const want = w.want.replace(/\.gguf$/i, "");
   return (
-    <div className="card study-wait" role="status">
+    <Card variant="card" className="study-wait" role="status">
       <strong>{L("מחכה למודל של הקורס", "Waiting for the course's model")}</strong>
       <p className="small">{w.why === "chat"
         ? L(`צ׳אט עונה עכשיו עם ${now}. כשיסיים, ${want} ייטען, ואחר כך המודל הקודם יחזור.`, `A chat is answering with ${now}. When it ends, ${want} loads, and the earlier model comes back after.`)
         : L(`המחשב משתמש עכשיו ב-${now} לעבודה עצמית. כשיתפנה, ${want} ייטען, ואחר כך המודל הקודם יחזור.`, `The computer is using ${now} for self-work. When it is free, ${want} loads, and the earlier model comes back after.`)}</p>
       <div className="row"><Button type="button" variant="primary" onClick={() => void api("/api/study/model/now", { method: "POST" }).then(() => toast(L("מחליף…", "Switching…")), (e: Error) => toast(e.message))}>{L("להחליף עכשיו", "Switch now")}</Button></div>
-    </div>
+    </Card>
   );
 }
