@@ -21,6 +21,7 @@ import { addChapters } from "../video-chapters.js";
 import { editLength } from "../video-timeline.js";
 import { pickLanguage, toWav } from "../speech-tools.js";
 import { folderOutline, zipOutline } from "../attach-outline.js";
+import { renderPdfPages } from "../pdf-pages.js";
 import { searchFolderFast } from "../kesherd-search.js";
 import { kesherdTarget } from "../kesherd-probe.js";
 import { cleanDuckKeys } from "../video-duck.js";
@@ -474,6 +475,28 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
     } catch (err) {
       return reply.code(422).send({ error: `This file could not be read: ${(err as Error).message}` });
     }
+  });
+
+  /**
+   * A PDF's first page as a picture (the chat's file card shows it; the phone gets it through the same
+   * authorized address as every other chat file). 404 when the page cannot be drawn (off Windows, or Windows
+   * cannot open the file), so the card falls back to its icon.
+   */
+  app.get<{ Params: { id: string }; Querystring: { path?: string } }>("/api/conversations/:id/files/page", async (req, reply) => {
+    const root = await folderOf(req.params.id);
+    if (!root) return reply.code(404).send({ error: "Conversation not found" });
+    let full: string;
+    try {
+      full = await resolveInWorkspace(root, req.query.path ?? "");
+    } catch (err) {
+      return reply.code(400).send({ error: (err as Error).message });
+    }
+    const st = await stat(full).catch(() => undefined);
+    if (!st?.isFile() || !/\.pdf$/i.test(full)) return reply.code(404).send({ error: "PDF not found" });
+    const r = await renderPdfPages(await readFile(full), 1, [1], 720).catch(() => undefined);
+    const png = r?.pages[0];
+    if (!png) return reply.code(404).send({ error: "This PDF's first page could not be drawn" });
+    return reply.header("content-type", "image/png").header("cache-control", "private, max-age=3600").send(png);
   });
 
   /**
