@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { claudeToolName, gateAskForGame, HOOK_INPUT_MAX, HOOK_KILL_GRACE_MS, HookRunner, matchesTool, promptHookText, readPromptVerdict, readVerdict, runHookCommand, type HookCommand, type HookExec, type HookResult } from "./plugin-hooks.js";
 
@@ -101,6 +105,19 @@ test("a hook whose own child keeps the output open still answers soon after its 
   const r = await runHookCommand({ command, cwd: undefined, env: {}, stdin: "{}", timeoutMs: 300 });
   assert.equal(r.timedOut, true);
   assert.ok(Date.now() - t0 < 300 + HOOK_KILL_GRACE_MS + 4_000, `answered after ${Date.now() - t0} ms`);
+});
+
+test("a hook stopped at its timeout takes its child programs with it", { skip: process.platform === "win32" }, async () => {
+  const dir = await mkdtemp(join(tmpdir(), "hook-kill-"));
+  try {
+    const marker = join(dir, "marker");
+    const r = await runHookCommand({ command: `(sleep 2; touch '${marker}') & wait`, cwd: undefined, env: {}, stdin: "{}", timeoutMs: 300 });
+    assert.equal(r.timedOut, true);
+    await new Promise((ok) => setTimeout(ok, 2600));
+    assert.equal(existsSync(marker), false, "the child program kept running");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("SessionStart runs once before the first message, its output is context and it cannot refuse", async () => {

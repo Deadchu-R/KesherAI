@@ -80,6 +80,37 @@ export function sshArgs(t: NonNullable<ReturnType<typeof sshTarget>>, command: s
 }
 
 /**
+ * Spawn option for a command that {@link killTree} must stop as a whole: elsewhere than Windows it leads its own
+ * process group, which its child programs stay in (Windows walks the tree with taskkill instead).
+ */
+export const OWN_GROUP = process.platform !== "win32";
+
+/** Commands leading their own group that are still running. */
+const groups = new Set<ChildProcess>();
+
+/**
+ * A command in its own group no longer gets the terminal's Ctrl-C with KesherAI, so those still running are stopped
+ * when KesherAI exits.
+ *
+ * @param child - A process just spawned with `detached: OWN_GROUP`.
+ * @returns The same process.
+ */
+export function trackGroup<T extends ChildProcess>(child: T): T {
+  if (!OWN_GROUP || !child.pid) return child;
+  if (!groups.size) process.once("exit", killGroups);
+  groups.add(child);
+  child.once("exit", () => {
+    groups.delete(child);
+    if (!groups.size) process.off("exit", killGroups);
+  });
+  return child;
+}
+
+function killGroups(): void {
+  for (const child of groups) killTree(child.pid, child);
+}
+
+/**
  * Starts a shell command (cmd on Windows, sh elsewhere; in WSL or over ssh for a project there) without waiting.
  *
  * @param command - Command line.
@@ -96,29 +127,51 @@ export function spawnShell(command: string, cwd: string, extraEnv: Record<string
   // No keyboard: stdin is closed (EOF), so a command that asks for input ends at once instead of waiting until its
   // timeout (found on the PC: `date` in cmd asked "Enter the new date:" and held the chat for 120 s).
   const stdio: ["ignore", "pipe", "pipe"] = ["ignore", "pipe", "pipe"];
-  return wsl
-    ? spawn("wsl.exe", ["-d", wsl.distro, "--cd", wsl.dir, "--", "bash", "-lc", command], { windowsHide: true, env, stdio })
-    : ssh
-      ? spawn("ssh", sshArgs(ssh, command), { windowsHide: true, env, stdio })
-      : spawn(command, { cwd, shell: true, windowsHide: true, env, stdio });
+  const options = { windowsHide: true, env, stdio, detached: OWN_GROUP };
+  return trackGroup(
+    wsl
+      ? spawn("wsl.exe", ["-d", wsl.distro, "--cd", wsl.dir, "--", "bash", "-lc", command], options)
+      : ssh
+        ? spawn("ssh", sshArgs(ssh, command), options)
+        : spawn(command, { ...options, cwd, shell: true }),
+  );
 }
 
 /**
- * Stops a process started with {@link spawnShell} together with its children (taskkill /T on Windows).
+ * Stops a process started with {@link spawnShell} together with its children (taskkill /T on Windows, its process
+ * group elsewhere).
+ *
+ * A group is signalled only by the id of the process that leads it, so never KesherAI's own group; a process that
+ * leads none is killed alone.
  *
  * @param pid - The child's process id.
- * @param child - The child, for the plain kill elsewhere.
+ * @param child - The child, when it is still at hand.
  */
 export function killTree(pid: number | undefined, child?: ChildProcess): void {
-  if (process.platform === "win32" && pid) spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { windowsHide: true });
-  else if (child) child.kill("SIGKILL");
-  else if (pid) {
+  if (process.platform === "win32") {
+    if (pid) spawn("taskkill", ["/pid", String(pid), "/T", "/F"], { windowsHide: true });
+    else child?.kill("SIGKILL");
+    return;
+  }
+  const id = child?.pid ?? pid;
+  // 0, 1 and negative numbers mean whole groups or every process to kill(2).
+  if (id !== undefined && Number.isInteger(id) && id > 1 && id !== process.pid) {
     try {
-      process.kill(pid, "SIGKILL");
+      process.kill(-id, "SIGKILL");
+      return;
     } catch {
-      // already gone
+      // no group with that id: already gone, or not a group leader
+    }
+    if (!child) {
+      try {
+        process.kill(id, "SIGKILL");
+      } catch {
+        // already gone
+      }
+      return;
     }
   }
+  child?.kill("SIGKILL");
 }
 
 /** How long a command may sit silent after printing a question before it is stopped (see {@link waitsForInput}). */

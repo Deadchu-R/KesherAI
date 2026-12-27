@@ -19,7 +19,7 @@
  * only a clear "block" answer does (exit code 2, or `{"decision":"block"}`).
  */
 import { spawn } from "node:child_process";
-import { killTree, type SessionHooks } from "@kesher/agent";
+import { killTree, OWN_GROUP, trackGroup, type SessionHooks } from "@kesher/agent";
 import { askAgentHook } from "./plugin-agent-hook.js";
 import { childEnv } from "./child-env.js";
 import type { AskJson } from "./tool-router.js";
@@ -122,8 +122,8 @@ export const runHookCommand: HookExec = (o) =>
     let stderr = "";
     let timedOut = false;
     let ended = false;
-    const opts = { cwd: o.cwd, env: childEnv(process.env, o.env), stdio: ["pipe", "pipe", "pipe"] as ["pipe", "pipe", "pipe"], windowsHide: true };
-    const p = o.launch ? spawn(o.launch.command, o.launch.args, opts) : spawn(o.command, { ...opts, shell: true });
+    const opts = { cwd: o.cwd, env: childEnv(process.env, o.env), stdio: ["pipe", "pipe", "pipe"] as ["pipe", "pipe", "pipe"], windowsHide: true, detached: OWN_GROUP };
+    const p = trackGroup(o.launch ? spawn(o.launch.command, o.launch.args, opts) : spawn(o.command, { ...opts, shell: true }));
     const finish = (r: HookResult) => {
       if (ended) return;
       ended = true;

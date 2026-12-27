@@ -46,7 +46,9 @@ console.log(`  providers:   ${services.registry.list().map((p) => p.config.id).j
 console.log(`  plugins:     ${services.plugins.list().map((p) => `${p.manifest.id} (${p.status})`).join(", ") || "(none)"}`);
 if (services.config.remote.enabled) console.log("  remote access is ON — other devices need the token from /api/remote");
 
-for (const signal of ["SIGINT", "SIGTERM"] as const) {
+// Commands run in their own process groups, which a closing terminal does not reach: close properly on SIGHUP too.
+// (Not on Windows, whose behaviour on a closed console window stays as it was.)
+for (const signal of ["SIGINT", "SIGTERM", ...(process.platform === "win32" ? [] : ["SIGHUP" as const])] as const) {
   process.on(signal, () => {
     void server.close().then(() => process.exit(0));
   });

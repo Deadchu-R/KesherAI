@@ -106,7 +106,8 @@ function problems(file: string, source: string): string[] {
       if (program === undefined || !NOT_WINDOWS.has(program)) {
         if (hide === undefined) found.push(`${where}: say windowsHide (true, or false to show a window)`);
         else if (hide !== "true" && !VISIBLE.has(file)) found.push(`${where}: windowsHide: ${hide} can open a window`);
-        if (hide === "true" && detached !== undefined && detached !== "false" && !DETACHED.has(file)) found.push(`${where}: detached has no console on Windows; its console children flash`);
+        // OWN_GROUP (agent shell.ts) is false on Windows: a process group of its own elsewhere only.
+        if (hide === "true" && detached !== undefined && detached !== "false" && detached !== "OWN_GROUP" && !DETACHED.has(file)) found.push(`${where}: detached has no console on Windows; its console children flash`);
       }
     }
     ts.forEachChild(n, check);
