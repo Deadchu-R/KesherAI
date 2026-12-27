@@ -187,6 +187,7 @@ Chats keep their files in `~/.kesher/outputs/<conversation id>`; code sessions u
 | --- | --- |
 | `GET /api/conversations/:id/files` | `{ folder, files: { path, size, modifiedAt }[] }`, newest first (skips `node_modules`, `.git`, `build`) |
 | `GET /api/conversations/:id/files/download?path=` | One file, as a download |
+| `GET /api/conversations/:id/files/page?path=` | Page 1 of a PDF as a small PNG (Windows only; 404 when it cannot be drawn or the file is over 50 MB) |
 | `GET /api/conversations/:id/files/zip` | Everything as a ZIP |
 
 ## Downloads
