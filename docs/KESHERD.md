@@ -1091,6 +1091,20 @@ turn. Each is off unless `kesherd.enabled`; the app makes the change itself when
   Rust: `scene_locks.rs`, `share_writes.rs`, `scene_rooms.rs`, `guests.rs`. Guests' scene reads and typing:
   `kesherd-guest-live.test.ts`, `guest_scenes.rs`, `chat_typing.rs`.
 
+## Part 8B: personas, knowledge and journal leftovers (K52-K54, 27.12)
+- **Moved:** `GET /api/skills/:name` (K53) takes its list from `POST /api/skills` (the guard rule and fallback above), so
+  opening a skill no longer walks every skill folder in the app; the one `SKILL.md`'s text is still read by the app.
+- **No other route moves.** Test: `packages/core/src/kesherd-8b.test.ts` (with `KESHERD_BIN`: the personas list, one
+  skill and a missing skill answer the same with and without it).
+- **K54:** `GET /api/personas` is answered from the app's memory, filled from `personas.json`, which kesherd already
+  reads (D2), and is ordered by `localeCompare`. `found` reads other apps' folders, outside what `guard.rs` allows.
+  `build` and `refresh-research` are model turns. `GET /api/libraries` is one small file, the catalog in TypeScript and
+  the running installs in memory; installs index into the knowledge bases (D5).
+- **K53:** the memory, prompts and knowledge lists are answered from the app's memory (the first two with projects and
+  plugin commands added; the knowledge bases are written by indexing jobs). `GET /api/bank/file` sends one file.
+- **K52:** the journal's info, entities and settings are held in memory, and its changes write that state. A frame, a
+  recording and one idea session are one file each, read without blocking the app; a session also gets live progress.
+
 ## Work moved into kesherd: the lists and totals (24.12)
 Read-only routes of the app's own paths, asked only while `kesherd.enabled` is on, after the app's own checks; the app
 answers on anything but a 200. What only the app knows goes in the request (D4). Identity test:
