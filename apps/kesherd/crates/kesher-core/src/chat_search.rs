@@ -135,7 +135,7 @@ fn letters() -> &'static [u64] {
     })
 }
 
-pub(crate) fn is_letter(c: char) -> bool {
+pub fn is_letter(c: char) -> bool {
     if c.is_ascii() {
         c.is_ascii_alphanumeric()
     } else {

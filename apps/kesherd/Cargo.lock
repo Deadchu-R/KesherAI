@@ -387,6 +387,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "kesher-games"
+version = "0.1.0"
+dependencies = [
+ "grep-matcher",
+ "grep-regex",
+ "kesher-base",
+ "kesher-core",
+]
+
+[[package]]
 name = "kesher-tools"
 version = "0.1.0"
 dependencies = [
@@ -400,6 +410,7 @@ name = "kesherd"
 version = "0.1.0"
 dependencies = [
  "kesher-core",
+ "kesher-games",
 ]
 
 [[package]]

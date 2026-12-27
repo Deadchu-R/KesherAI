@@ -8,3 +8,4 @@ description = "KesherAI's local service: RPC v1 over loopback HTTP with a bearer
 
 [dependencies]
 kesher-core = { path = "../kesher-core" }
+kesher-games = { path = "../kesher-games" }

@@ -1,0 +1,16 @@
+[package]
+name = "kesher-games"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "The game engine tools, over kesher-core's interfaces. The core never names this crate."
+
+[dependencies]
+grep-matcher = "0.1.10"
+grep-regex = "0.1.15"
+kesher-base = { path = "../kesher-base" }
+kesher-core = { path = "../kesher-core" }
+
+[dev-dependencies]
+kesher-base = { path = "../kesher-base", features = ["test-lines"] }

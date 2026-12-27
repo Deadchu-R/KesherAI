@@ -13,7 +13,7 @@ const nodes = COMMON_BP_ACTIONS.filter((a) => a.type !== "cast").map((a) => {
 const source = readFileSync(new URL("../../../packages/shared/src/unreal-bp.ts", import.meta.url), "utf8");
 const table = /const CLASS_PARENT: Record<string, string> = \{([\s\S]*?)\n\};/.exec(source)![1]!;
 const classParents = Object.fromEntries([...table.matchAll(/(\w+): "(\w+)"/g)].map((m) => [m[1]!, m[2]!]));
-writeFileSync(new URL("../../../apps/kesherd/crates/kesher-core/src/games/bp_common.json", import.meta.url), `${JSON.stringify({ nodes, parents: classParents })}\n`);
+writeFileSync(new URL("../../../apps/kesherd/crates/kesher-games/src/bp_common.json", import.meta.url), `${JSON.stringify({ nodes, parents: classParents })}\n`);
 
 const pin = (name: string, dir: "in" | "out", type: string, more: object = {}) => ({ name, dir, type, ...more });
 const node = (id: string, cls: string, x: number, y: number, pins: ReturnType<typeof pin>[], more: object = {}) => ({ id, title: id, class: cls, x, y, pins, ...more });

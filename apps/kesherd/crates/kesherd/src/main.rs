@@ -16,10 +16,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use kesher_core::download::app_folder;
-use kesher_core::games::service::KesherGames;
 use kesher_core::launcher::{supervise, CommandSpawner, LauncherStatus, Policy, SystemClock};
 use kesher_core::pty::kill_sessions_on_stop;
 use kesher_core::{parse_args, read_token, serve_with, Command, ServiceStatus, StateError, StateStore, DATA_DIR_ENV, NAME, PORT_ENV, RPC, SPEC, TOKEN_ENV, USAGE, VERSION};
+use kesher_games::KesherGames;
 
 /// The launcher's status, saved in `dir` when there is one. Without a usable store it only lives in memory: a locked
 /// or damaged file must not keep the service down.

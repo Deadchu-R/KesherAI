@@ -1,5 +1,5 @@
 # kesherd's Rust workspace (docs/KESHERD.md): `kesher-base` (shared ground, under the core), `kesher-core` (library: protocol, auth, routing, server), `kesher-tools` (the agent's
-# tools, over the core) and `kesherd`
+# tools, over the core), `kesher-games` (the game engine tools, over the core) and `kesherd`
 # (the binary). Few crates.io dependencies on purpose, all approved by Roee: `rusqlite` for the saved state (21.12), with
 # SQLite itself built in (`bundled`: needs a C compiler, no system SQLite), and ripgrep's `ignore`, `grep-searcher` and
 # `grep-regex` for the code search and `portable-pty` for the terminals (22.12), and `grep-matcher` (already under grep-regex)
@@ -8,7 +8,7 @@
 # without asking.
 [workspace]
 resolver = "2"
-members = ["crates/kesher-base", "crates/kesher-core", "crates/kesher-tools", "crates/kesherd"]
+members = ["crates/kesher-base", "crates/kesher-core", "crates/kesher-tools", "crates/kesher-games", "crates/kesherd"]
 
 [workspace.package]
 version = "0.1.0"
