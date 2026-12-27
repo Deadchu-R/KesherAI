@@ -8,7 +8,7 @@
 .travel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .travel-field { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; font-size: 13px; color: var(--text-2); }
 .travel-field.wide { grid-column: 1 / -1; }
-.travel-field input, .travel-field select { width: 100%; min-width: 0; box-sizing: border-box; }
+.travel-field input, .travel-field select, .travel-field .ksel.ksel-field { width: 100%; min-width: 0; box-sizing: border-box; }
 .travel-leg { display: grid; grid-template-columns: 1fr 1fr 1.4fr auto; gap: var(--sp-2); align-items: end; }
 .travel-leg-x { min-width: 36px; min-height: 36px; }
 .travel-check { flex-direction: row; align-items: center; gap: var(--sp-2); font-size: var(--fs-3); color: var(--text); }

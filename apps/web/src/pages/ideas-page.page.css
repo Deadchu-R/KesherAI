@@ -44,4 +44,4 @@
 .idea-review { display: flex; flex-wrap: wrap; gap: var(--sp-1) 14px; font-size: 13px; }
 .idea-edit { display: flex; flex-direction: column; gap: var(--sp-2); }
 .idea-edit label { display: flex; flex-direction: column; gap: var(--sp-1); font-size: 13px; }
-.idea-edit input, .idea-edit textarea, .idea-edit select { width: 100%; }
+.idea-edit input, .idea-edit textarea, .idea-edit select, .idea-edit .ksel.ksel-field { width: 100%; }

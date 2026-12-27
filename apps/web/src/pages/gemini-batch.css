@@ -7,7 +7,7 @@
 .gbatch-chip { flex: none; max-width: 100%; overflow-wrap: anywhere; }
 .gbatch-held { opacity: 0.6; cursor: default; }
 .gbatch-tools { display: flex; flex-wrap: wrap; gap: var(--sp-2); align-items: center; min-width: 0; }
-.gbatch-tools select { min-width: 0; max-width: 100%; }
+.gbatch-tools select, .gbatch-tools .ksel.ksel-field { min-width: 0; max-width: 100%; }
 .gbatch-card, .gbatch-head { min-width: 0; }
 .gbatch-head { display: flex; align-items: center; gap: var(--sp-2); text-align: start; min-height: 44px; }
 .gbatch-tools button, .gbatch-copies button { min-height: 44px; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
