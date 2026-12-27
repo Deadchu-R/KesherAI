@@ -7,10 +7,11 @@ use std::fs;
 use std::io::{Read, Write};
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::api::{Host, Json, Request, Response, DATA_HEADER};
+use crate::games_api::Games;
 use crate::protocol::{self, json_response};
 use crate::routing::Reply;
 
@@ -81,9 +82,13 @@ const FILE_WRITE: Duration = Duration::from_secs(120);
 struct RequestHost {
     data: Option<PathBuf>,
     events: Mutex<Vec<(String, Json)>>,
+    games: Option<Arc<dyn Games>>,
 }
 
 impl Host for RequestHost {
+    fn games(&self) -> Option<&dyn Games> {
+        self.games.as_deref()
+    }
     fn data_dir(&self) -> Option<&Path> {
         self.data.as_deref()
     }
@@ -203,11 +208,12 @@ pub(crate) fn reply(head: &protocol::Request) -> Option<Reply> {
         Some(Ok(length)) if length <= max_body(route) => length,
         _ => return Some(crate::routing::error_json(400, "the body is too long")),
     };
-    let host = RequestHost { data: header_path(head, DATA_HEADER), events: Mutex::default() };
+    let data = header_path(head, DATA_HEADER);
     let head = head.clone();
     Some(Reply::Answer(
         length,
-        Box::new(move |body, stream| {
+        Box::new(move |body, stream, status| {
+            let host = RequestHost { data, events: Mutex::default(), games: status.games.clone() };
             let response = (route.handle)(&Request { head: &head, params, body: body.to_vec() }, &host);
             let events = host.events.lock().map(|e| e.clone()).unwrap_or_default();
             send(stream, &response, &events);

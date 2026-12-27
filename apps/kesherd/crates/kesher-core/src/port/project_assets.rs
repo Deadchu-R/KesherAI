@@ -8,13 +8,13 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use crate::api::{Json, Request, Response};
-use crate::games::unreal_assets::asset_info;
+use crate::api::{Host, Json, Request, Response};
+use crate::games_api::Games;
 use crate::store_files::{list_folder, mtime_ms};
 
 use super::Route;
 
-pub(super) static ROUTES: &[Route] = &[Route { method: "GET", pattern: "/api/project-assets/list", handle: |req, _| list(req).unwrap_or_else(Response::declined) }];
+pub(super) static ROUTES: &[Route] = &[Route { method: "GET", pattern: "/api/project-assets/list", handle: |req, host| list(req, host).unwrap_or_else(Response::declined) }];
 
 /// The limits of project-assets.ts; the app's own time is 8 s.
 const MAX_ITEMS: usize = 3000;
@@ -115,7 +115,7 @@ fn unity(project: &Path, kinds: &[&str], until: Instant) -> Option<Vec<Json>> {
     Some(items)
 }
 
-fn unreal(project: &Path, kinds: &[&str], until: Instant) -> Option<Vec<Json>> {
+fn unreal(games: &dyn Games, project: &Path, kinds: &[&str], until: Instant) -> Option<Vec<Json>> {
     let video = kinds.contains(&"video");
     let movie = |name: &str| VIDEO.contains(&extension(name).as_str());
     let want = |name: &str| extension(name) == "uasset" || (video && movie(name));
@@ -133,7 +133,7 @@ fn unreal(project: &Path, kinds: &[&str], until: Instant) -> Option<Vec<Json>> {
             items.push(Json::Obj(item(&rel, &name, "video", &meta, &extension(&name))?));
             continue;
         }
-        let Some(class) = asset_info(&path).and_then(|info| info.class_name) else { continue };
+        let Some(class) = games.asset_class(&path) else { continue };
         let (kind, export) = match class.as_str() {
             "StaticMesh" | "SkeletalMesh" => ("model", "fbx"),
             "Texture2D" => ("image", "png"),
@@ -151,14 +151,14 @@ fn unreal(project: &Path, kinds: &[&str], until: Instant) -> Option<Vec<Json>> {
     Some(items)
 }
 
-fn list(req: &Request<'_>) -> Option<Response> {
+fn list(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     let project = super::folder(req)?;
     let asked = req.query("kind").ok()??;
     let kinds: Vec<&str> = asked.split(',').filter(|k| matches!(*k, "model" | "image" | "audio" | "video")).collect();
     let until = Instant::now() + LIST_TIME;
     let items = match req.query("engine").ok()??.as_str() {
         "unity" => unity(&project, &kinds, until)?,
-        "unreal" => unreal(&project, &kinds, until)?,
+        "unreal" => unreal(host.games()?, &project, &kinds, until)?,
         _ => return None,
     };
     Some(Response::ok(&Json::Obj(vec![("items".into(), Json::Arr(items)), ("partial".into(), Json::Bool(false))])))

@@ -16,6 +16,7 @@
 //! - [`claude_sessions`]: Claude Code's session files with their titles (`/v1/claude-sessions`), read-only.
 //! - [`code_search`]: the agent's code search, with ripgrep's libraries (`/v1/code-search`).
 //! - [`config`]: the command line.
+//! - [`games_api`]: what the core asks of the game tools; the binary passes them in.
 //! - `endpoints`: one module per endpoint, collected by `build.rs`.
 //! - `hash`: SHA-256.
 //! - [`git_state`]: what the Changes panel reads from git (`/v1/git-state`), read-only.
@@ -41,6 +42,7 @@
 pub mod api;
 pub mod agent_files;
 pub use kesher_base::agent_rules;
+use kesher_base::{date, unity_processes};
 pub mod agent;
 mod chat_export;
 pub mod appauth;
@@ -59,6 +61,7 @@ pub mod engines;
 pub mod git_panel;
 mod endpoints;
 pub mod games;
+pub mod games_api;
 pub mod git_reads;
 pub mod git_state;
 pub mod guard;

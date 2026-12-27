@@ -27,7 +27,7 @@ pub struct SystemClock;
 impl Clock for SystemClock {
     fn now_iso(&self) -> String {
         let ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis());
-        crate::games::unreal_bridge::iso(ms as f64)
+        crate::date::iso(ms as f64)
     }
 }
 

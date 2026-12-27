@@ -5,6 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use crate::games_api::Games;
 pub use crate::json::Value as Json;
 use crate::protocol;
 
@@ -106,6 +107,10 @@ pub trait Host {
     /// The folders a route may read or write in.
     fn roots(&self) -> Vec<PathBuf> {
         Vec::new()
+    }
+    /// The game tools.
+    fn games(&self) -> Option<&dyn Games> {
+        None
     }
     /// One model turn.
     fn model_turn(&self, _request: &Json) -> Result<Json, String> {

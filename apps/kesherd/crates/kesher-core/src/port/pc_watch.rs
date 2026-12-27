@@ -13,7 +13,7 @@
 //! read declines the whole list: the app stops orphans by it.
 
 use crate::api::{Json, Response};
-use crate::games::unity_cli::parse_processes;
+use crate::unity_processes::parse_processes;
 
 use super::Route;
 

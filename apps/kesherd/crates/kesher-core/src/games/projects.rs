@@ -10,32 +10,9 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use super::unreal_install::read_project;
 use crate::agent::code_intel::compare;
+pub use crate::games_api::{GameProject, Known};
 use crate::json::Value;
 use crate::store_files::list_folder;
-
-/// A project found on this computer.
-#[derive(Debug, Clone, PartialEq)]
-pub struct GameProject {
-    /// `unity`, `unreal` or `godot`.
-    pub kind: &'static str,
-    /// Its name.
-    pub name: String,
-    /// Its folder.
-    pub path: PathBuf,
-    /// The engine version.
-    pub engine: Option<String>,
-}
-
-/// What KesherAI already knows.
-#[derive(Debug, Default)]
-pub struct Known {
-    /// Unity projects added to KesherAI.
-    pub unity: Vec<PathBuf>,
-    /// The `.uproject` of the connected editor.
-    pub unreal_file: Option<PathBuf>,
-    /// The connected Godot project.
-    pub godot: Vec<PathBuf>,
-}
 
 fn is_unity(dir: &Path) -> bool {
     dir.join("Assets").exists() && dir.join("ProjectSettings").exists()

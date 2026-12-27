@@ -29,7 +29,7 @@ fn game_checkpoints_list_rows_and_decline() {
     std::fs::write(app.join("kesherd-roots.json"), format!(r#"{{"roots":["{roots}"]}}"#)).unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let at = listener.local_addr().unwrap();
-    let status = Arc::new(kesher_core::ServiceStatus::default().app_dir(app));
+    let status = Arc::new(kesher_core::ServiceStatus::default().app_dir(app).games(Arc::new(kesher_core::games::service::KesherGames)));
     std::thread::spawn(move || kesher_core::serve_with(listener, Arc::from(TOKEN), Duration::from_secs(15), status));
     let auth = format!("Authorization: Bearer {TOKEN}\r\n");
     let folder = dir.display().to_string().replace('%', "%25").replace(' ', "%20");

@@ -9,6 +9,7 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::api::Response;
+use crate::games_api::Games;
 use crate::guard;
 use crate::launcher::LauncherStatus;
 use crate::web_files;
@@ -30,17 +31,25 @@ pub struct ServiceStatus {
     web: Option<PathBuf>,
     /// The app's data folder, the only place a `download` run writes under ([`crate::download::app_folder`]).
     pub(crate) app: Option<PathBuf>,
+    /// The game tools, when the program that runs the server has them.
+    pub(crate) games: Option<Arc<dyn Games>>,
 }
 
 impl ServiceStatus {
     /// Started now, with this launcher's status.
     pub fn new(launcher: Arc<LauncherStatus>) -> Self {
-        ServiceStatus { started: Instant::now(), launcher, pty: false, ptys: AtomicUsize::new(0), web: None, app: None }
+        ServiceStatus { started: Instant::now(), launcher, pty: false, ptys: AtomicUsize::new(0), web: None, app: None, games: None }
     }
 
     /// Lets `/v1/pty` run programs: only for `--allow-pty`.
     pub fn allow_pty(mut self) -> Self {
         self.pty = true;
+        self
+    }
+
+    /// Passes in the game tools: without them the routes that need them are left to the app.
+    pub fn games(mut self, games: Arc<dyn Games>) -> Self {
+        self.games = Some(games);
         self
     }
 
@@ -191,7 +200,7 @@ pub fn handle(mut stream: TcpStream, token: &str, heartbeat: Duration, status: &
             let _ = stream.write_all(json_response(code, &body).as_bytes());
         }
         Reply::Answer(length, answer) => match read_body(&mut stream, early, length) {
-            Some(body) if permitted(&body) => answer(&body, &mut stream),
+            Some(body) if permitted(&body) => answer(&body, &mut stream, status),
             Some(_) => {
                 let (code, body) = left_to_app();
                 let _ = stream.write_all(json_response(code, &body).as_bytes());
