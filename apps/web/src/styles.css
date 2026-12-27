@@ -1600,6 +1600,7 @@ button.welcome-prompt.ui-btn { justify-content: flex-start; }
   .settings-cats a { flex: none; white-space: nowrap; padding: 7px var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-pill); font-size: 13px; }
 }
 label.row { flex-direction: row; align-items: center; }
+.cs-section label.row { flex-wrap: nowrap; } /* the box never sits alone above its words */
 
 /* One title per page: when the page shows its own big title, the bar does not repeat it. */
 body:has(.page h1) .bar-page { display: none; }
@@ -3070,11 +3071,13 @@ button.study-rate.ui-btn { height: 60px; }
 button.study-option.ui-btn { justify-content: flex-start; height: auto; min-height: 48px; }
 .study-field { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-inline-end: auto; }
 .study-field select, .study-field .ksel.ksel-field { height: 34px; }
+.about-you .study-field { align-items: flex-start; }
 .study-life { display: flex; flex-direction: column; gap: var(--sp-2); }
 .study-life-q { height: auto; min-height: 44px; padding: var(--sp-2) 14px; white-space: normal; text-align: start; }
 button.study-life-q.ui-btn { justify-content: flex-start; height: auto; }
 .study-recorder { display: flex; flex-direction: column; gap: 10px; }
 .study-check { display: flex; gap: var(--sp-2); align-items: center; font-size: var(--fs-3); }
+.study-check:has(> input[type="checkbox"]) { flex-direction: row; } /* the box beside its words, not above them */
 .study-rec-big { min-height: 48px; padding-inline: 22px; }
 button.study-rec-big.ui-btn { height: auto; min-height: 48px; }
 /* Phones: a11y.css and `.page button` force 44/40 px on buttons; these keep their natural height and at least 44 px. */
@@ -5375,7 +5378,7 @@ button.dtab-title.ui-btn { height: auto; }
 .switch-row-line { display: flex; flex-direction: row; align-items: center; gap: var(--sp-2); min-height: 44px; min-width: 0; }
 .switch-row-line input { width: 20px; height: 20px; flex: none; }
 .switch-row-label { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.switch-row-state { flex: 0 1 auto; text-align: end; overflow-wrap: anywhere; }
+.switch-row-state { flex: 0 1 auto; text-align: end; overflow-wrap: normal; } /* never break "off" mid-word */
 .switch-row-hint { margin: 0; padding-inline-start: 28px; overflow-wrap: anywhere; }
 .app-memory > summary > .card-head { flex: 1 1 auto; }
 .model-life-proc > .status-row { flex: 1 1 100%; }
@@ -5396,7 +5399,7 @@ button.dtab-title.ui-btn { height: auto; }
 .status-card-actions > button { min-height: 44px; flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 600px) { .status-card-actions > button { flex-basis: 100%; } }
 /* A folded section's title is a 44 px target on a phone (Updates rollback details, Health's folded lists). */
-@media (max-width: 600px) { .page details > summary { min-height: 44px; display: flex; align-items: center; } }
+@media (max-width: 600px) { .page details > summary { min-height: 44px; display: flex; align-items: center; column-gap: var(--sp-1); } }
 
 /* Finger-size targets found by scripts/ui-overflow-check.mjs on the Tasks, Research and Light profile screens (390 px). */
 @media (max-width: 600px) {
