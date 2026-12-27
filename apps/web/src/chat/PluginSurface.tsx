@@ -9,6 +9,7 @@ import { usePluginUi } from "../plugins";
 import { PluginFrame } from "../pages/conversation/lazyParts";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { pluginAskMessage, pluginSurfaceId, readCardLive, writeCardLive, type SurfaceFrameEvent } from "../plugin-surfaces";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -32,7 +33,7 @@ export function PluginSurface({ item, full, onFull }: SurfacePanelProps) {
         <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
         <strong className="grow" dir="auto">{name}</strong>
         {editor && <span className="muted small artifact-wide-only">{L(editor.he, editor.en)}</span>}
-        {page && <button type="button" className="ghost" title={L("פתיחה בעמוד מלא", "Open full page")} aria-label={L("פתיחה בעמוד מלא", "Open full page")} onClick={() => { location.hash = `#/p/${page.pluginId}/${page.id}?${query}`; }}>↗</button>}
+        {page && <Button className="ghost" title={L("פתיחה בעמוד מלא", "Open full page")} aria-label={L("פתיחה בעמוד מלא", "Open full page")} onClick={() => { location.hash = `#/p/${page.pluginId}/${page.id}?${query}`; }}>↗</Button>}
         <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
         <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
       </div>
@@ -100,7 +101,7 @@ export function PluginItemPanel({ item, full, onFull }: SurfacePanelProps) {
             <form className="plugin-ask-bar" onSubmit={(e) => { e.preventDefault(); ask(); }}>
               <span className="muted small plugin-ask-sel" dir="auto" title={selection}>“{selection.slice(0, 80)}{selection.length > 80 ? "…" : ""}”</span>
               <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={L("לשאול על הבחירה…", "Ask about the selection…")} aria-label={L("לשאול על הבחירה", "Ask about the selection")} dir="auto" maxLength={2000} />
-              <button type="submit" className="primary" disabled={sending || !question.trim()}>{L("שאל", "Ask")}</button>
+              <Button type="submit" variant="primary" disabled={sending || !question.trim()}>{L("שאל", "Ask")}</Button>
             </form>
           )}
         </div>
@@ -135,7 +136,7 @@ export function PluginItemCard({ item }: SurfaceCardProps) {
           <p className="plugin-card-static" dir="auto"><strong>{name}</strong> <span className="muted small">{L(d.title.he, d.title.en)}</span></p>
         )}
       </div>
-      <button type="button" className="ghost" aria-pressed={live} title={live ? L("להפסיק להריץ את הכרטיס (קל יותר)", "Stop running the card (lighter)") : L("להריץ את הכרטיס", "Run the card")} aria-label={live ? L("כרטיס חי", "Live card") : L("כרטיס סטטי", "Static card")} onClick={() => choose(!live)}>{live ? "⏸" : "▶"}</button>
+      <Button className="ghost" aria-pressed={live} title={live ? L("להפסיק להריץ את הכרטיס (קל יותר)", "Stop running the card (lighter)") : L("להריץ את הכרטיס", "Run the card")} aria-label={live ? L("כרטיס חי", "Live card") : L("כרטיס סטטי", "Static card")} onClick={() => choose(!live)}>{live ? "⏸" : "▶"}</Button>
       <button type="button" className="item-card-open" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${name}`}>{L("פתיחה", "Open")} ›</button>
     </div>
   );

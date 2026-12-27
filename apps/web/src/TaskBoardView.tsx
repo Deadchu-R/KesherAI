@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Path } from "./ui/Code";
 import { Select } from "./ui/Select";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -80,7 +81,7 @@ export function TaskBoardView() {
     <div className="task-board">
       <div className="row wrap">
         <h2 className="grow task-board-h">{L("לוח המשימות המשותף", "The shared task board")}</h2>
-        {done > 0 && <button type="button" className="small" onClick={() => setShowDone((v) => !v)}>{showDone ? L("הסתר שהושלמו", "Hide done") : L(`הצג שהושלמו (${done})`, `Show done (${done})`)}</button>}
+        {done > 0 && <Button className="small" onClick={() => setShowDone((v) => !v)}>{showDone ? L("הסתר שהושלמו", "Hide done") : L(`הצג שהושלמו (${done})`, `Show done (${done})`)}</Button>}
       </div>
       {!tasks.length && <p className="muted small">{L("אין משימות עדיין. משימה שתוסיפו כאן תופיע גם אצל Claude וגם אצל העבודה העצמית.", "No tasks yet. A task you add here shows for Claude and for self-work alike.")}</p>}
       {CATS.map(([c, he, en, hintHe, hintEn]) => {
@@ -123,17 +124,17 @@ export function TaskBoardView() {
                         <option value="fable">Fable</option>
                       </Select>
                       {t.status !== "done" && (
-                        <button type="button" onClick={() => change([{ op: "edit", id: t.id, forKesher: !t.forKesher }])} title={L("העבודה העצמית תיקח אותה ראשונה, בלי קשר לגודל", "Self-work takes it first, whatever its size")}>
+                        <Button onClick={() => change([{ op: "edit", id: t.id, forKesher: !t.forKesher }])} title={L("העבודה העצמית תיקח אותה ראשונה, בלי קשר לגודל", "Self-work takes it first, whatever its size")}>
                           {t.forKesher ? L("בטל: לא לעבודה העצמית", "Undo: not for self-work") : L("🤖 תן לעבודה העצמית", "🤖 Give to self-work")}
-                        </button>
+                        </Button>
                       )}
                       {t.status !== "done" && (
-                        <button type="button" aria-pressed={!!t.localOk} onClick={() => change([{ op: "edit", id: t.id, localOk: !t.localOk }])} title={L("כש-Claude בקירור, המודל המקומי יכול לקחת אותה", "When Claude is cooling down, the local model may take it")}>
+                        <Button aria-pressed={!!t.localOk} onClick={() => change([{ op: "edit", id: t.id, localOk: !t.localOk }])} title={L("כש-Claude בקירור, המודל המקומי יכול לקחת אותה", "When Claude is cooling down, the local model may take it")}>
                           {t.localOk ? L("בטל: לא למודל המקומי", "Undo: not for the local model") : L("🌙 מקומי בסדר", "🌙 Local ok")}
-                        </button>
+                        </Button>
                       )}
-                      {(t.status === "done" || t.status === "blocked" || t.status === "claimed") && <button type="button" onClick={() => change([{ op: "reopen", id: t.id }])}>{L("החזר לפתוחה", "Reopen")}</button>}
-                      <button type="button" onClick={() => change([{ op: "edit", id: t.id, priority: Math.max(1, t.priority - 1) }])} title={L("עדיפות גבוהה יותר", "Higher priority")}>↑ p{t.priority}</button>
+                      {(t.status === "done" || t.status === "blocked" || t.status === "claimed") && <Button onClick={() => change([{ op: "reopen", id: t.id }])}>{L("החזר לפתוחה", "Reopen")}</Button>}
+                      <Button onClick={() => change([{ op: "edit", id: t.id, priority: Math.max(1, t.priority - 1) }])} title={L("עדיפות גבוהה יותר", "Higher priority")}>↑ p{t.priority}</Button>
                     </div>
                   </div>
                 )}
@@ -151,7 +152,7 @@ export function TaskBoardView() {
           <option value="big">{L("גדולה", "Big")}</option>
           <option value="fable">Fable</option>
         </Select>
-        <button type="submit" disabled={!title.trim()}>{L("הוסף", "Add")}</button>
+        <Button type="submit" disabled={!title.trim()}>{L("הוסף", "Add")}</Button>
       </form>
       {board.notes.length > 0 && (
         <details className="task-notes">
@@ -165,7 +166,7 @@ export function TaskBoardView() {
       )}
       <form className="row" onSubmit={(e) => { e.preventDefault(); if (note.trim()) { change([{ op: "note", text: note.trim() }]); setNote(""); } }}>
         <input className="grow" dir="auto" value={note} placeholder={L("הודעה ל-Claude ול-KesherAI…", "A note for Claude and KesherAI…")} onChange={(e) => setNote(e.target.value)} />
-        <button type="submit" disabled={!note.trim()}>{L("שלח", "Send")}</button>
+        <Button type="submit" disabled={!note.trim()}>{L("שלח", "Send")}</Button>
       </form>
     </div>
   );

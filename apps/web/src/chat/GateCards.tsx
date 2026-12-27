@@ -9,6 +9,7 @@ import { activeStep, bilingualError, canReorder, loadFraction, moveStep, orderPr
 import { fromLocalInput, toLocalInput } from "./scheduled-merge";
 import { startPolling } from "../poll";
 import "./gate-cards.page.css";
+import { Button } from "../ui/Button";
 
 /*
  * The chat gate's cards (core gate/chat-gate.ts, plan-runner.ts; state folded in gate-view.ts): the live "got it —
@@ -190,16 +191,16 @@ function BusyChoices({ view, base }: { view: GatePlanView; base: string }) {
         <button type="button" disabled={!c.smaller} title={c.smaller ? undefined : c.smallerWhy ? L(c.smallerWhy.he, c.smallerWhy.en) : undefined} onClick={smaller}>
           {L("מודל קטן יותר", "Smaller model")}{c.smaller && <> · <bdi dir="ltr">{c.smaller}</bdi></>}
         </button>
-        <button type="button" aria-pressed={c.mode === "wait"} disabled={c.mode === "wait"} onClick={wait}>
+        <Button aria-pressed={c.mode === "wait"} disabled={c.mode === "wait"} onClick={wait}>
           {c.free ? L("התחל עכשיו", "Start now") : L("חכה שיתפנה", "Wait until free")}
-        </button>
+        </Button>
         {c.mode === "scheduled" ? (
           <>
-            <button type="button" aria-expanded={picking} onClick={() => setPicking((p) => !p)}>{L("שינוי זמן", "Change time")}</button>
-            <button type="button" onClick={unschedule}>{L("ביטול התזמון", "Cancel schedule")}</button>
+            <Button aria-expanded={picking} onClick={() => setPicking((p) => !p)}>{L("שינוי זמן", "Change time")}</Button>
+            <Button onClick={unschedule}>{L("ביטול התזמון", "Cancel schedule")}</Button>
           </>
         ) : (
-          <button type="button" aria-expanded={picking} onClick={() => setPicking((p) => !p)}>{L("תזמן", "Schedule")}</button>
+          <Button aria-expanded={picking} onClick={() => setPicking((p) => !p)}>{L("תזמן", "Schedule")}</Button>
         )}
       </div>
       {!c.smaller && c.smallerWhy && <p className="muted small gate-busy-why" dir="auto">{L(c.smallerWhy.he, c.smallerWhy.en)}</p>}
@@ -209,8 +210,8 @@ function BusyChoices({ view, base }: { view: GatePlanView; base: string }) {
           <label className="small gate-when"><input type="radio" name={`when-${view.planId}`} checked={!afterFree} onChange={() => setAfterFree(false)} /> {L("בזמן מסוים", "At a time")}</label>
           {!afterFree && <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} aria-label={L("תאריך ושעה", "Date and time")} />}
           <div className="row wrap">
-            <button type="button" className="primary" onClick={schedule}>{L("שמירה", "Save")}</button>
-            <button type="button" onClick={() => setPicking(false)}>{L("ביטול", "Cancel")}</button>
+            <Button variant="primary" onClick={schedule}>{L("שמירה", "Save")}</Button>
+            <Button onClick={() => setPicking(false)}>{L("ביטול", "Cancel")}</Button>
           </div>
           {err && <span className="small bad" role="alert">{err}</span>}
         </div>
@@ -343,7 +344,7 @@ export function GatePlanCard({ view, convId }: { view: GatePlanView; convId: str
         <div className="row wrap gate-summary">
           <span aria-hidden="true">{view.status === "done" ? "✓" : "■"}</span>
           <span className="grow" dir="auto">{word} · <bdi>{L(`${c.done}/${c.total} שלבים`, `${c.done}/${c.total} steps`)}</bdi>{c.failed ? L(` · ${c.failed} נכשלו`, ` · ${c.failed} failed`) : ""}{c.skipped ? L(` · ${c.skipped} דולגו`, ` · ${c.skipped} skipped`) : ""}</span>
-          <button type="button" className="link-btn small" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? L("הסתר שלבים", "Hide steps") : L("הצג שלבים", "Show steps")}</button>
+          <Button variant="link" className="small" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? L("הסתר שלבים", "Hide steps") : L("הצג שלבים", "Show steps")}</Button>
         </div>
         {/* Results stay visible when folded: they are what the plan was for. */}
         {open ? steps : (
@@ -367,8 +368,8 @@ export function GatePlanCard({ view, convId }: { view: GatePlanView; convId: str
       {view.reload && <ReloadLine r={view.reload} />}
       {active && <GpuLine model={active.step.model} />}
       <div className="row wrap gate-actions">
-        {active && <button type="button" onClick={() => skip(active.step.id)}>{L("דלג על השלב", "Skip step")}</button>}
-        <button type="button" className="danger" onClick={cancel}>{L("ביטול", "Cancel")}</button>
+        {active && <Button onClick={() => skip(active.step.id)}>{L("דלג על השלב", "Skip step")}</Button>}
+        <Button className="danger" onClick={cancel}>{L("ביטול", "Cancel")}</Button>
       </div>
     </section>
   );
@@ -401,9 +402,9 @@ export function GateInputToggle({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="gate-input">
-      <button type="button" className={`translated-toggle${open ? " on" : ""}`} aria-expanded={open} title={L("ההודעה תורגמה לאנגלית בשביל המודל הגדול", "The message was put into English for the big model")} onClick={() => setOpen((o) => !o)}>
+      <Button className={`translated-toggle${open ? " on" : ""}`} aria-expanded={open} title={L("ההודעה תורגמה לאנגלית בשביל המודל הגדול", "The message was put into English for the big model")} onClick={() => setOpen((o) => !o)}>
         🗣️ {open ? L("הסתר מה נשלח", "Hide what was sent") : L("מה נשלח למודל", "What the model got")}
-      </button>
+      </Button>
       {open && <div className="gate-input-sent small" dir="ltr" lang="en">{text}</div>}
     </div>
   );
@@ -429,7 +430,7 @@ export function QuickAnswerBar({ convId, seq, asked, busy }: { convId: string; s
   return (
     <div className="row wrap gate-quick">
       <span className="gate-tag" title={L("ענה המודל הקטן שעל המעבד, בלי לטעון את המודל הגדול", "The small model on the processor answered, without loading the big one")}>⚡ {L("מודל מהיר", "Fast model")}</span>
-      {asked || sent ? <span className="muted small">{L("המודל הגדול עונה…", "The big model is answering…")}</span> : <button type="button" className="link-btn small" disabled={busy} onClick={big}>{L("ענה עם המודל הגדול", "Answer with the big model")}</button>}
+      {asked || sent ? <span className="muted small">{L("המודל הגדול עונה…", "The big model is answering…")}</span> : <Button variant="link" className="small" disabled={busy} onClick={big}>{L("ענה עם המודל הגדול", "Answer with the big model")}</Button>}
     </div>
   );
 }
@@ -440,9 +441,9 @@ function TranslatedPartView({ part, render }: { part: TranslatedPart; render: (t
   return (
     <div className={`translated-part${orig ? " original" : ""}`}>
       <div dir={orig ? "ltr" : "auto"}>{render(orig ? part.original : part.text)}</div>
-      <button type="button" className={`translated-toggle${orig ? " on" : ""}`} aria-pressed={orig} title={L("תורגם מאנגלית", "Translated from English")} onClick={() => setOrig((o) => !o)}>
+      <Button className={`translated-toggle${orig ? " on" : ""}`} aria-pressed={orig} title={L("תורגם מאנגלית", "Translated from English")} onClick={() => setOrig((o) => !o)}>
         🗣️ {orig ? L("הצג תרגום", "Show translation") : L("הצג מקור", "Show original")}
-      </button>
+      </Button>
     </div>
   );
 }

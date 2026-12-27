@@ -5,6 +5,7 @@ import { toast } from "./library";
 import { encodeWav } from "./Mic";
 import { openMic } from "./mic-access";
 import { startPolling } from "./poll";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 interface State { installed: boolean; phase?: string; message?: string; log: string[]; voices: string[]; langs: string[] }
@@ -81,13 +82,13 @@ export function VoiceCloneSection() {
       <p className="muted">{L("KesherAI מדבר בקול שלך מקטע של 10–30 שניות, גם בעברית (Chatterbox, רישיון MIT). רץ במחשב בלבד.", "KesherAI speaks in your voice from a 10–30 second clip, Hebrew too (Chatterbox, MIT licence). It runs on this computer only.")}</p>
       {!st.installed ? (
         <div className="row wrap">
-          <button type="button" className="primary" disabled={st.phase === "installing"} onClick={() => void api("/api/voice-clone/install", { method: "POST" }).then(load)}>{st.phase === "installing" ? L("מתקין… (כ-4GB, פעם אחת)", "Installing… (about 4 GB, once)") : L("להכין את מנוע הקול (כ-4GB, פעם אחת)", "Set up the voice engine (about 4 GB, once)")}</button>
+          <Button variant="primary" disabled={st.phase === "installing"} onClick={() => void api("/api/voice-clone/install", { method: "POST" }).then(load)}>{st.phase === "installing" ? L("מתקין… (כ-4GB, פעם אחת)", "Installing… (about 4 GB, once)") : L("להכין את מנוע הקול (כ-4GB, פעם אחת)", "Set up the voice engine (about 4 GB, once)")}</Button>
           {st.message && <span className="small muted">{st.message}</span>}
         </div>
       ) : (
         <>
           <div className="row wrap">
-            {recording ? <button type="button" className="danger" onClick={() => stopRec.current?.()}>{L(`עצירה (${recording})`, `Stop (${recording})`)}</button> : <button type="button" className="primary" disabled={!name.trim() || !consent} onClick={() => void record()}>{L("● הקלטה (20 שניות)", "● Record (20 seconds)")}</button>}
+            {recording ? <Button className="danger" onClick={() => stopRec.current?.()}>{L(`עצירה (${recording})`, `Stop (${recording})`)}</Button> : <Button variant="primary" disabled={!name.trim() || !consent} onClick={() => void record()}>{L("● הקלטה (20 שניות)", "● Record (20 seconds)")}</Button>}
             <label className="button">{L("קובץ WAV", "A WAV file")}<input type="file" hidden accept=".wav,audio/wav" disabled={!name.trim() || !consent} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void keep(f); }} /></label>
             <input value={name} dir="auto" placeholder={L("שם הקול", "The voice's name")} aria-label={L("שם הקול", "The voice's name")} onChange={(e) => setName(e.target.value)} />
           </div>
@@ -105,8 +106,8 @@ export function VoiceCloneSection() {
           {st.voices.map((v) => (
             <div key={v} className="row">
               <b className="grow" dir="auto">{v}</b>
-              <button type="button" disabled={!!busy} onClick={() => void say(v)}>{busy === v ? L("מדבר… (בפעם הראשונה דקה-שתיים)", "Speaking… (a minute or two the first time)") : text.trim().length > 200 ? L("🎙 להקריא את התסריט", "🎙 Read the script") : L("▶ להשמיע", "▶ Play")}</button>
-              <button type="button" className="ghost" onClick={() => { if (confirm(L(`למחוק את הקול "${v}"?`, `Delete the voice "${v}"?`))) void api(`/api/voice-clone/voices/${encodeURIComponent(v)}`, { method: "DELETE" }).then(load); }}>{L("מחיקה", "Delete")}</button>
+              <Button disabled={!!busy} onClick={() => void say(v)}>{busy === v ? L("מדבר… (בפעם הראשונה דקה-שתיים)", "Speaking… (a minute or two the first time)") : text.trim().length > 200 ? L("🎙 להקריא את התסריט", "🎙 Read the script") : L("▶ להשמיע", "▶ Play")}</Button>
+              <Button className="ghost" onClick={() => { if (confirm(L(`למחוק את הקול "${v}"?`, `Delete the voice "${v}"?`))) void api(`/api/voice-clone/voices/${encodeURIComponent(v)}`, { method: "DELETE" }).then(load); }}>{L("מחיקה", "Delete")}</Button>
             </div>
           ))}
           {src && <div className="row wrap"><audio controls autoPlay src={src} /><a className="button" href={src} download={`${(busy || "voice").replace(/\s+/g, "-")}.wav`}>{L("⬇ הורדה", "⬇ Download")}</a></div>}

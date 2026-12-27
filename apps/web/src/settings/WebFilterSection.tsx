@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -60,7 +61,7 @@ function SearchEngine() {
         ))}
       </fieldset>
       <div className="row small" style={{ flexWrap: "wrap", gap: "var(--sp-2)", alignItems: "center" }}>
-        {!remote && <button type="button" disabled={busy} onClick={check}>{busy ? L("בודק…", "Checking…") : L("בדוק עכשיו", "Check now")}</button>}
+        {!remote && <Button disabled={busy} onClick={check}>{busy ? L("בודק…", "Checking…") : L("בדוק עכשיו", "Check now")}</Button>}
         <span className="muted">{st.last ? L(`הבדיקה האחרונה: ${new Date(st.last.at).toLocaleString("he-IL")}`, `Last check: ${new Date(st.last.at).toLocaleString()}`) : L("עוד לא נבדק מאז שהשרת עלה.", "Not checked since the server started.")}</span>
       </div>
       {remote && <p className="muted small">{L("הבדיקה והבחירה במחשב.", "Checking and choosing are done on the computer.")}</p>}
@@ -96,8 +97,8 @@ function SearchKeys() {
           {!remote && (
             <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
               <input dir="ltr" type="password" autoComplete="off" style={{ flex: "1 1 180px", minWidth: 0 }} value={draft[r.name]} onChange={(e) => setDraft({ ...draft, [r.name]: e.target.value })} placeholder={L("הדבק מפתח", "Paste a key")} />
-              <button type="button" disabled={!draft[r.name].trim()} onClick={() => save(r.name, draft[r.name])}>{L("שמור", "Save")}</button>
-              {set[r.name] && <button type="button" onClick={() => save(r.name, null)}>{L("הסר", "Remove")}</button>}
+              <Button disabled={!draft[r.name].trim()} onClick={() => save(r.name, draft[r.name])}>{L("שמור", "Save")}</Button>
+              {set[r.name] && <Button onClick={() => save(r.name, null)}>{L("הסר", "Remove")}</Button>}
             </div>
           )}
         </div>
@@ -144,7 +145,7 @@ export function WebFilterSection() {
         {L("אתרים חסומים — אף צ'אט לא מחפש בהם ולא פותח אותם (שורה לכל אתר)", "Blocked sites: no chat searches or opens them (one per line)")}
         <textarea dir="ltr" rows={4} value={blocked} disabled={remote} onChange={(e) => setBlocked(e.target.value)} placeholder={"example.com\nreddit.com"} />
       </label>
-      {!remote && <button type="button" style={{ alignSelf: "start" }} onClick={() => save({ blocked: blocked.split(/[\s,]+/).filter(Boolean) })}>{L("שמור את רשימת החסומים", "Save the blocked list")}</button>}
+      {!remote && <Button style={{ alignSelf: "start" }} onClick={() => save({ blocked: blocked.split(/[\s,]+/).filter(Boolean) })}>{L("שמור את רשימת החסומים", "Save the blocked list")}</Button>}
       {remote && <p className="muted small">{L("משנים את זה במחשב.", "Changed on the computer.")}</p>}
       <SearchEngine />
       <SearchKeys />

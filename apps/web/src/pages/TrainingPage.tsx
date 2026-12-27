@@ -7,6 +7,7 @@ import { Select } from "../ui/Select";
 import { VoiceCloneSection } from "../VoiceCloneSection";
 import { startPolling } from "../poll";
 import "./training-page.page.css";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -171,7 +172,7 @@ export function TrainingPage() {
                 <b>{RUN_TITLE[k.id][0]} {L(RUN_TITLE[k.id][1], RUN_TITLE[k.id][2])}</b>
                 <span className="small">{k.support.supported ? L("✓ מוכן", "✓ Ready") : k.support.blockers.map((b) => L(...BLOCKER[b](k.support.needVramGb))).join(" ")}</span>
                 <span className="muted small">{L(`התוצאה תופיע ב${CATEGORY[k.category][0]}`, `The result shows in ${CATEGORY[k.category][1]}`)}</span>
-                <button type="button" disabled={!planDs} onClick={() => check(k.id)}>{L("בדוק", "Check")}</button>
+                <Button disabled={!planDs} onClick={() => check(k.id)}>{L("בדוק", "Check")}</Button>
               </li>
             ))}
           </ul>
@@ -203,7 +204,7 @@ export function TrainingPage() {
             <div className="train-thumbs">{files.slice(0, 30).map((f) => <img key={f.name + f.size} src={URL.createObjectURL(f)} alt="" />)}</div>
           )}
           <div className="row">
-            <button type="button" className="primary" disabled={busy || running || files.length < 5 || !name.trim() || !base} onClick={() => void start()}>{busy ? L("שולח…", "Sending…") : L("התחל אימון", "Start training")}</button>
+            <Button variant="primary" disabled={busy || running || files.length < 5 || !name.trim() || !base} onClick={() => void start()}>{busy ? L("שולח…", "Sending…") : L("התחל אימון", "Start training")}</Button>
             {files.length > 0 && files.length < 5 && <span className="muted small">{L("צריך לפחות 5 תמונות.", "At least 5 pictures.")}</span>}
           </div>
         </section>
@@ -223,7 +224,7 @@ export function TrainingPage() {
             ))}
           </ul>
         </details>
-        <div><button type="button" className="primary" disabled={!dsName.trim() || (!dsChats.length && !dsDocs)} onClick={() => void buildDataset()}>{L("הכן מאגר", "Make the dataset")}</button></div>
+        <div><Button variant="primary" disabled={!dsName.trim() || (!dsChats.length && !dsDocs)} onClick={() => void buildDataset()}>{L("הכן מאגר", "Make the dataset")}</Button></div>
         {datasets.length > 0 && <ul className="train-jobs">{datasets.map((d) => <li key={d.name}><b>{d.name}</b> <span className="muted small">{L(`${d.examples} דוגמאות`, `${d.examples} examples`)} · {`\u2066${(d.bytes / 1024).toFixed(0)} KB\u2069`}</span></li>)}</ul>}
       </section>
 
@@ -232,7 +233,7 @@ export function TrainingPage() {
           <h2>{L("💬 אימון מודל צ'אט (ניסיוני)", "💬 Train a chat model (experimental)")}</h2>
           <p className="muted small">{L("LoRA על מודל צ'אט קטן, עם unsloth (קוד פתוח), בסביבת Python משלו. בסוף המודל נשמר כ-GGUF ומופיע עם מודלי הצ'אט. הגדרה חד-פעמית: הורדה של בערך \u20664 GB\u2069 (PyTorch ו-unsloth), ועוד המודל הבסיסי.", "A LoRA on a small chat model with unsloth (open source), in its own Python. The result is saved as a GGUF with your chat models. One-time setup: about 4 GB (PyTorch, unsloth), plus the base model.")}</p>
           {!chat.installed ? (
-            <div><button type="button" className="primary" disabled={chat.phase === "installing"} onClick={() => confirm(L("להוריד ולהתקין את סביבת האימון (בערך 4 GB)?", "Download and set up the trainer (about 4 GB)?")) && void api("/api/training/chat/install", { method: "POST" }).then(loadChat)}>{chat.phase === "installing" ? L("מתקין…", "Setting up…") : L("הכן את סביבת האימון", "Set up the trainer")}</button></div>
+            <div><Button variant="primary" disabled={chat.phase === "installing"} onClick={() => confirm(L("להוריד ולהתקין את סביבת האימון (בערך 4 GB)?", "Download and set up the trainer (about 4 GB)?")) && void api("/api/training/chat/install", { method: "POST" }).then(loadChat)}>{chat.phase === "installing" ? L("מתקין…", "Setting up…") : L("הכן את סביבת האימון", "Set up the trainer")}</Button></div>
           ) : (
             <div className="look-grid">
               <label>{L("מאגר", "Dataset")}<Select value={chatDs} onChange={(e) => setChatDs(e.target.value)}><option value="">{L("בחר…", "Choose…")}</option>{datasets.map((d) => <option key={d.name} value={d.name}>{d.name} ({d.examples})</option>)}</Select></label>
@@ -260,7 +261,7 @@ export function TrainingPage() {
                 {j.status === "running" ? (
                   <>
                     <span className="small">⏳ {L("מתאמן…", "Training…")}</span>
-                    <button type="button" onClick={() => void api("/api/training/stop", { method: "POST" }).then(load)}>{L("עצור", "Stop")}</button>
+                    <Button onClick={() => void api("/api/training/stop", { method: "POST" }).then(load)}>{L("עצור", "Stop")}</Button>
                   </>
                 ) : j.status === "done" ? (
                   <a href="#/images">{L("✓ להשתמש בתמונות", "✓ Use it in Images")}</a>

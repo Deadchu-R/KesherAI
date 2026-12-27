@@ -3,6 +3,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { startPolling } from "../poll";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -125,10 +126,10 @@ export function TasksSyncSection() {
         {s.enabled && s.needsReconnect && (remote ? (
           <span className="small">{L("כדי לתקן, לחץ \"חבר מחדש את Google\" במחשב.", "To fix it, tap \"Reconnect Google\" on the PC.")}</span>
         ) : (
-          <button type="button" className="primary" disabled={busy} onClick={() => void reconnect()}>{L("חבר מחדש את Google", "Reconnect Google")}</button>
+          <Button variant="primary" disabled={busy} onClick={() => void reconnect()}>{L("חבר מחדש את Google", "Reconnect Google")}</Button>
         ))}
         {s.enabled && s.connected && !s.needsReconnect && (
-          <button type="button" disabled={busy || s.syncing} onClick={() => void syncNow()}>{L("סנכרן עכשיו", "Sync now")}</button>
+          <Button disabled={busy || s.syncing} onClick={() => void syncNow()}>{L("סנכרן עכשיו", "Sync now")}</Button>
         )}
       </div>
     </section>

@@ -4,6 +4,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { startPolling } from "../poll";
 import { installSize } from "./install-size";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -74,7 +75,7 @@ export function InstallOffer({ id, why, convId }: { id: string; why?: string; co
         <strong>{info?.ready ? L(`${name} מותקן`, `${name} is installed`) : installing ? L(`מתקין את ${name}…`, `Installing ${name}…`) : L(`צריך להתקין: ${name}`, `Needs installing: ${name}`)}</strong>
         {why && !info?.ready && <span className="muted"> · {why}</span>}
       </span>
-      {!info?.ready && !installing && <button type="button" className="primary small" onClick={() => setOpen(true)}>{L("להתקנה", "Install")}</button>}
+      {!info?.ready && !installing && <Button variant="primary" className="small" onClick={() => setOpen(true)}>{L("להתקנה", "Install")}</Button>}
       {open && (
         <InstallDialog
           info={info}
@@ -136,8 +137,8 @@ export function InstallDialog({ info, name, size, starting, error, why, note, on
         <p className="muted small">{note ?? L("ההתקנה רצה במחשב, גם כשלוחצים מהטלפון. כשתסתיים, הצ'אט ימשיך לבד.", "It installs on the computer, also when pressed on the phone. When it is done, the chat goes on by itself.")}</p>
         {error && <p className="danger small" dir="auto">{error}</p>}
         <div className="row wrap">
-          <button type="button" className="primary" disabled={!info || starting} onClick={onInstall}>{starting ? L("מתחיל…", "Starting…") : L("התקנה", "Install")}</button>
-          <button type="button" onClick={onCancel}>{L("ביטול", "Cancel")}</button>
+          <Button variant="primary" disabled={!info || starting} onClick={onInstall}>{starting ? L("מתחיל…", "Starting…") : L("התקנה", "Install")}</Button>
+          <Button onClick={onCancel}>{L("ביטול", "Cancel")}</Button>
         </div>
       </div>
     </div>,

@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { clipboardWrite } from "../clipboard";
 import { startPolling } from "../poll";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -83,7 +84,7 @@ export function TranslatePage() {
           {state.model.downloading ? (
             <span className="small">⏬ {L("מוריד…", "Downloading…")}</span>
           ) : (
-            <button type="button" className="primary" onClick={() => void download()}>{L(`הורדת ${state.model.name}`, `Download ${state.model.name}`)}</button>
+            <Button variant="primary" onClick={() => void download()}>{L(`הורדת ${state.model.name}`, `Download ${state.model.name}`)}</Button>
           )}
         </div>
       )}
@@ -94,7 +95,7 @@ export function TranslatePage() {
           <option value="en">{L("לאנגלית", "To English")}</option>
           <option value="he">{L("לעברית", "To Hebrew")}</option>
         </select>
-        <button type="button" className="primary" disabled={busy || !text.trim()} onClick={() => void translate()}>{busy ? L("מתרגם…", "Translating…") : L("תרגום", "Translate")}</button>
+        <Button variant="primary" disabled={busy || !text.trim()} onClick={() => void translate()}>{busy ? L("מתרגם…", "Translating…") : L("תרגום", "Translate")}</Button>
         {state?.which && <span className="muted small">{L("מתרגם עם", "Translating with")} {viaText(state.which.via)}</span>}
       </div>
 
@@ -120,8 +121,8 @@ export function TranslatePage() {
           <textarea dir={out?.to === "he" ? "rtl" : "ltr"} rows={8} readOnly value={out?.text ?? ""} aria-label={L("התרגום", "Translation")} style={{ width: "100%", resize: "vertical" }} />
           {out && (
             <div className="row wrap" style={{ gap: "var(--sp-2)", alignItems: "center" }}>
-              <button type="button" className="small" onClick={copy}>{L("העתקה", "Copy")}</button>
-              <button type="button" className="small" onClick={swap}>⇄ {L("להחליף כיוון", "Swap")}</button>
+              <Button className="small" onClick={copy}>{L("העתקה", "Copy")}</Button>
+              <Button className="small" onClick={swap}>⇄ {L("להחליף כיוון", "Swap")}</Button>
               {out.via !== "none" && <span className="muted small">{L("תורגם עם", "Translated with")} {viaText(out.via)}</span>}
             </div>
           )}

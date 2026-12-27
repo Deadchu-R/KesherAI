@@ -15,6 +15,7 @@ import { getLocale, he$ } from "./i18n";
 import { dayChip, dayName, scheduleSummary, type Lang } from "./schedule-view";
 import { SwitchRow, switchStateText } from "./ui/Rows";
 import "./weekly-schedule.css";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -74,8 +75,8 @@ function Row({ row, lang, onChange, onDuplicate, onDelete }: { row: ScheduleRow;
         <label className="wsched-time"><span className="small muted">{L("מ-", "From")}</span><input type="time" dir="ltr" value={row.from} onChange={(e) => e.target.value && onChange({ ...row, from: e.target.value })} aria-label={L("שעת התחלה", "Start time")} /></label>
         <label className="wsched-time"><span className="small muted">{L("עד", "To")}</span><input type="time" dir="ltr" value={row.to} onChange={(e) => e.target.value && onChange({ ...row, to: e.target.value })} aria-label={L("שעת סיום", "End time")} /></label>
         <span className="wsched-actions">
-          <button type="button" className="ghost" onClick={onDuplicate} title={L("שכפל", "Duplicate")} aria-label={L("שכפל שורה", "Duplicate row")}>⧉</button>
-          <button type="button" className="ghost" onClick={onDelete} title={L("מחק", "Delete")} aria-label={L("מחק שורה", "Delete row")}>🗑</button>
+          <Button className="ghost" onClick={onDuplicate} title={L("שכפל", "Duplicate")} aria-label={L("שכפל שורה", "Duplicate row")}>⧉</Button>
+          <Button className="ghost" onClick={onDelete} title={L("מחק", "Delete")} aria-label={L("מחק שורה", "Delete row")}>🗑</Button>
         </span>
       </div>
       <div className="wsched-days" role="group" aria-label={L("ימים", "Days")}>
@@ -124,7 +125,7 @@ export function WeeklyScheduleEditor({ value, onChange, masterLabel, use, now }:
       <ScheduleSummary value={draft} now={now} use={use} />
       <div className="wsched-presets" role="group" aria-label={L("תבניות מהירות", "Quick presets")}>
         {SCHEDULE_PRESETS.map((p) => (
-          <button key={p} type="button" className="ghost wsched-preset" onClick={() => commit({ ...draft, rows: presetRows(p, lang === "he") })}>{L(...PRESET_WORDS[p])}</button>
+          <Button key={p} className="ghost wsched-preset" onClick={() => commit({ ...draft, rows: presetRows(p, lang === "he") })}>{L(...PRESET_WORDS[p])}</Button>
         ))}
       </div>
       {draft.rows.length === 0 && <p className="small muted" dir="auto">{L("אין שורות: אף פעם לא פעיל.", "No rows: never active.")}</p>}
@@ -135,7 +136,7 @@ export function WeeklyScheduleEditor({ value, onChange, masterLabel, use, now }:
             onDelete={() => commit({ ...draft, rows: draft.rows.filter((_, j) => j !== i) })} />
         ))}
       </ul>
-      <button type="button" className="wsched-add" disabled={full} onClick={() => commit({ ...draft, rows: [...draft.rows, newScheduleRow(draft.rows)] })}>＋ {L("הוסף שורה", "Add row")}</button>
+      <Button className="wsched-add" disabled={full} onClick={() => commit({ ...draft, rows: [...draft.rows, newScheduleRow(draft.rows)] })}>＋ {L("הוסף שורה", "Add row")}</Button>
     </div>
   );
 }

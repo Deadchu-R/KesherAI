@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -45,7 +46,7 @@ export function VersionWatch() {
   return (
     <div className="version-bar" role="status">
       <span>{L("KesherAI במחשב עודכן לגרסה חדשה.", "KesherAI on the computer was updated.")}</span>
-      <button type="button" className="primary" onClick={() => location.reload()}>{L("רענן", "Reload")}</button>
+      <Button variant="primary" onClick={() => location.reload()}>{L("רענן", "Reload")}</Button>
     </div>
   );
 }

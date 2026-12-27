@@ -2,6 +2,7 @@ import { useState } from "react";
 import { getLocale, he$ } from "./i18n";
 import { ago } from "./logs-view";
 import { exportEntriesJson, numbersText, recentEntries, type UsageEntry } from "./usage-log-view";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -28,7 +29,7 @@ export function UsageLogCard(p: { entries: readonly UsageEntry[]; limit?: number
     <div className="usage-log-card card stack" role="region" aria-label={L("יומן שימוש", "Usage log")}>
       <div className="row wrap">
         <button type="button" className={`chip-text lvl-chip usage-lvl-error${errorsOnly ? " on" : ""}`} aria-pressed={errorsOnly} onClick={() => setErrorsOnly((v) => !v)}>{L("שגיאות בלבד", "Errors only")}</button>
-        <button type="button" className="ghost" disabled={!rows.length} onClick={exportJson}>⬇ {L("ייצוא", "Export")}</button>
+        <Button className="ghost" disabled={!rows.length} onClick={exportJson}>⬇ {L("ייצוא", "Export")}</Button>
       </div>
       {!rows.length && <p className="muted small">{errorsOnly ? L("אין שגיאות.", "No errors.") : L("אין רשומות עדיין.", "No entries yet.")}</p>}
       {rows.map((e, i) => (

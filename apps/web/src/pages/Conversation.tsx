@@ -71,6 +71,7 @@ import "./conversation.page.css";
 // The control card's style stays with the chat page: its surfaces draw it at once.
 import "../control-card.css";
 import "./conversation/lazyChat.css";
+import { Button } from "../ui/Button";
 
 const queueMention = (text: string, skip: readonly string[]) => import("../mention-task").then((m) => m.queueMention(text, skip));
 const MentionFollow = lazy(() => import("../MentionFollow").then((m) => ({ default: m.MentionFollow })));
@@ -899,7 +900,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
       {askPhoto && (
         <div className="photo-ask card row">
           <span className="grow">{t("photoAsk")}</span>
-          <button type="button" className="primary" onClick={() => { setAskPhoto(false); attachments.takePhoto(); }}>{t("photoTake")}</button>
+          <Button variant="primary" onClick={() => { setAskPhoto(false); attachments.takePhoto(); }}>{t("photoTake")}</Button>
           <button type="button" className="as-link" onClick={() => setAskPhoto(false)}>✕</button>
         </div>
       )}
@@ -927,7 +928,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           <div className="dialog-backdrop" role="presentation" onClick={() => setApprovalsOpen(false)}>
             <div className="dialog card stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
               <PermissionsSection conversationId={conv.id} modelId={conv.modelId} />
-              <button type="button" style={{ alignSelf: "end" }} onClick={() => setApprovalsOpen(false)}>{getLocale() === "he" ? "סגור" : "Close"}</button>
+              <Button style={{ alignSelf: "end" }} onClick={() => setApprovalsOpen(false)}>{getLocale() === "he" ? "סגור" : "Close"}</Button>
             </div>
           </div>,
           document.body,
@@ -985,7 +986,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
         {pluginUi.panels.map((x) => {
           const key = `${x.pluginId}/${x.id}`;
           if (!show("plugins", openPanel === key)) return null;
-          return <button key={key} type="button" className={openPanel === key ? "on" : ""} aria-pressed={openPanel === key} onClick={() => setOpenPanel(openPanel === key ? "" : key)}>{x.title}</button>;
+          return <Button key={key} className={openPanel === key ? "on" : ""} aria-pressed={openPanel === key} onClick={() => setOpenPanel(openPanel === key ? "" : key)}>{x.title}</Button>;
         })}
         {/* Steps: an icon (a checklist) with the count beside it, like the pane buttons in Claude's title bar. */}
         {show("steps", stepsOpen) && <button type="button" className={`pane-btn${stepsOpen ? " on" : ""}`} aria-pressed={stepsOpen} onClick={() => setStepsOpen(!stepsOpen)} aria-label={stepLine || (getLocale() === "he" ? "שלבים" : "Steps")} title={getLocale() === "he" ? "שלבים: שלבי המשימה שהמודל עובד עליה" : "Steps: the steps of the task the model is working on"}>
@@ -1007,11 +1008,11 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
             <circle cx="6.3" cy="4.6" r="0.7" fill="currentColor" />
           </svg>
         </button>}
-        {show("coach", coachOpen) && <button type="button" className={coachOpen ? "on" : ""} aria-pressed={coachOpen} onClick={() => setCoachOpen(!coachOpen)} title={t("coachHint")}>{t("coach")}</button>}
-        {show("context", contextOpen) && <button type="button" className={contextOpen ? "on" : ""} aria-pressed={contextOpen} onClick={() => setContextOpen(!contextOpen)} title={t("contextHint")}>{t("contextNav")}</button>}
+        {show("coach", coachOpen) && <Button className={coachOpen ? "on" : ""} aria-pressed={coachOpen} onClick={() => setCoachOpen(!coachOpen)} title={t("coachHint")}>{t("coach")}</Button>}
+        {show("context", contextOpen) && <Button className={contextOpen ? "on" : ""} aria-pressed={contextOpen} onClick={() => setContextOpen(!contextOpen)} title={t("contextHint")}>{t("contextNav")}</Button>}
         <span className="grow" />
         {info?.canUndo && !busy && (
-          <button type="button" onClick={() => void api(`/api/conversations/${id}/undo`, { method: "POST" }).catch((e: Error) => setError(e.message))}>{t("undo")}</button>
+          <Button onClick={() => void api(`/api/conversations/${id}/undo`, { method: "POST" }).catch((e: Error) => setError(e.message))}>{t("undo")}</Button>
         )}
         {(hasUnreal || bpPath) && show("blueprint", bpOpen || !!bpPath) && (
           <button type="button" className={bpOpen ? "on" : ""} aria-pressed={bpOpen} onClick={() => setBpOpen(!bpOpen)} title={getLocale() === "he" ? "חיבור Blueprint של Unreal לצ'אט: לראות, לשנות ולבדוק" : "Connect an Unreal Blueprint to this chat: see, change and test it"}>
@@ -1019,14 +1020,14 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           </button>
         )}
         {show("workspace", showIde) && (
-          <button type="button" className={showIde ? "on" : ""} aria-pressed={showIde} onClick={() => setIdeOpen(!showIde)} title={t("workspaceHint")}>
+          <Button className={showIde ? "on" : ""} aria-pressed={showIde} onClick={() => setIdeOpen(!showIde)} title={t("workspaceHint")}>
             {t("workspace")}
-          </button>
+          </Button>
         )}
         {show("files", filesOpen) && (
-          <button type="button" className={filesOpen ? "on" : ""} aria-pressed={filesOpen} onClick={() => setFilesOpen(!filesOpen)}>
+          <Button className={filesOpen ? "on" : ""} aria-pressed={filesOpen} onClick={() => setFilesOpen(!filesOpen)}>
             {t("files")}{fileCount ? ` (${fileCount})` : ""}
-          </button>
+          </Button>
         )}
       </div>
       {conv.kind === "code" && info?.workspace && <div className="workspace-bar mono" dir="ltr">{info.workspace}</div>}
@@ -1126,8 +1127,8 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                     <div className="row">
                       <span className="muted small">{t("editBranchHint")}</span>
                       <span className="grow" />
-                      <button type="button" onClick={() => setEditingSeq(null)}>{t("cancel")}</button>
-                      <button type="submit" className="primary" disabled={!editText.trim()}>{t("send")}</button>
+                      <Button onClick={() => setEditingSeq(null)}>{t("cancel")}</Button>
+                      <Button type="submit" variant="primary" disabled={!editText.trim()}>{t("send")}</Button>
                     </div>
                   </form>
                 ) : (
@@ -1189,23 +1190,23 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                         <span className="answer-versions">
                           {total > 1 && (
                             <>
-                              <button type="button" className="say-btn" disabled={cur === 0} aria-label={t("prevVersion")} onClick={() => setChosenVersion({ ...chosenVersion, [u]: cur - 1 })}>‹</button>
+                              <Button className="say-btn" disabled={cur === 0} aria-label={t("prevVersion")} onClick={() => setChosenVersion({ ...chosenVersion, [u]: cur - 1 })}>‹</Button>
                               <span className="muted small" dir="ltr">{cur + 1}/{total}</span>
-                              <button type="button" className="say-btn" disabled={cur === total - 1} aria-label={t("nextVersion")} onClick={() => setChosenVersion({ ...chosenVersion, [u]: cur + 1 })}>›</button>
+                              <Button className="say-btn" disabled={cur === total - 1} aria-label={t("nextVersion")} onClick={() => setChosenVersion({ ...chosenVersion, [u]: cur + 1 })}>›</Button>
                             </>
                           )}
                           {!busy && u === versions.lastUser && (
-                            <button type="button" className="say-btn" title={t("anotherAnswer")} aria-label={t("anotherAnswer")} onClick={() => {
+                            <Button className="say-btn" title={t("anotherAnswer")} aria-label={t("anotherAnswer")} onClick={() => {
                               const next = { ...chosenVersion };
                               delete next[u];
                               setChosenVersion(next);
                               void api(`/api/conversations/${id}/regenerate`, { method: "POST" }).catch((err: Error) => setError(err.message));
-                            }}>↻</button>
+                            }}>↻</Button>
                           )}
                           {sources.get(e.seq) && (
-                            <button type="button" className={`sources-btn small${sourcesFor === e.seq ? " on" : ""}`} aria-pressed={sourcesFor === e.seq} onClick={() => setSourcesFor(sourcesFor === e.seq ? null : e.seq)} title={getLocale() === "he" ? "האתרים שהתשובה התבססה עליהם" : "The sites this answer was based on"}>
+                            <Button className={`sources-btn small${sourcesFor === e.seq ? " on" : ""}`} aria-pressed={sourcesFor === e.seq} onClick={() => setSourcesFor(sourcesFor === e.seq ? null : e.seq)} title={getLocale() === "he" ? "האתרים שהתשובה התבססה עליהם" : "The sites this answer was based on"}>
                               🔗 {getLocale() === "he" ? "מקורות" : "Sources"} ({sources.get(e.seq)!.sources.length})
-                            </button>
+                            </Button>
                           )}
                           {(() => {
                             const st2 = answerStats.get(e.seq);
@@ -1252,9 +1253,8 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                     <RichText text={e.text} />
                     {(info?.mode ?? conv.mode) === "plan" && !busy && (
                       <div className="row">
-                        <button
-                          type="button"
-                          className="primary"
+                        <Button
+                          variant="primary"
                           onClick={() =>
                             void (async () => {
                               await patch({ mode: "auto-edit" });
@@ -1263,7 +1263,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                           }
                         >
                           {t("planApprove")}
-                        </button>
+                        </Button>
                         <span className="muted small">{t("planChangeHint")}</span>
                       </div>
                     )}
@@ -1298,9 +1298,8 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
               case "checkpoint":
                 return (
                   <div key={e.seq} className="checkpoint-line">
-                    <button
-                      type="button"
-                      className="link-btn small"
+                    <Button
+                      variant="link" className="small"
                       disabled={busy}
                       title={t("cpHint")}
                       onClick={() => {
@@ -1309,7 +1308,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                       }}
                     >
                       ↺ {t("cpRestore")}
-                    </button>
+                    </Button>
                   </div>
                 );
               case "compacted":
@@ -1385,15 +1384,15 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           {busy && stalled && (
             <div className="card row resume-card" role="status">
               <span className="grow small">{L("נראה שהצ'אט נתקע — לא הגיע ממנו כלום כבר שתי דקות.", "This chat looks stuck: nothing has come from it for two minutes.")}</span>
-              <button type="button" className="primary" onClick={retry}>{L("נסה שוב", "Try again")}</button>
-              <button type="button" onClick={() => { lastWork.current = Date.now(); setStalled(false); }}>{L("לחכות עוד", "Keep waiting")}</button>
+              <Button variant="primary" onClick={retry}>{L("נסה שוב", "Try again")}</Button>
+              <Button onClick={() => { lastWork.current = Date.now(); setStalled(false); }}>{L("לחכות עוד", "Keep waiting")}</Button>
               <button type="button" onClick={() => void investigate(true)}><LineIcon name="microscope" size={15} />{L("עצור וחקור", "Stop and investigate")}</button>
             </div>
           )}
           {conv.archived && (
             <div className="card row archived-note" role="note">
               <span className="grow small">🗄 {L("הצ'אט הזה בארכיון: הוא לא מופיע ברשימות.", "This chat is archived: it is not in the lists.")}</span>
-              <button type="button" onClick={() => void setArchived(id, false).then(() => setConv({ ...conv, archived: false }), (e: Error) => setError(e.message))}>{L("להחזיר", "Restore")}</button>
+              <Button onClick={() => void setArchived(id, false).then(() => setConv({ ...conv, archived: false }), (e: Error) => setError(e.message))}>{L("להחזיר", "Restore")}</Button>
             </div>
           )}
           {conv.interruptedAt && !busy && (
@@ -1401,8 +1400,8 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
               <span className="grow small" dir="auto" style={{ minWidth: 0, overflowWrap: "anywhere" }}>{conv.interruptedWhy === "stuck"
                 ? L("העבודה כאן נעצרה לבד כי לא הייתה התקדמות (מצב אוטונומי). אפשר להמשיך מאיפה שעצר — הוא יבדוק מה כבר נעשה וינסה דרך אחרת.", "The work here stopped by itself after no progress (autonomous mode). You can continue from where it stopped: it checks what was already done and tries another way.")
                 : L("KesherAI נסגר (עדכון או הפעלה מחדש) באמצע העבודה כאן. אפשר להמשיך מאיפה שעצר — הוא יבדוק מה כבר נעשה ולא יחזור על זה.", "KesherAI closed (an update or a restart) while working here. You can continue from where it stopped: it checks what was already done and does not repeat it.")}</span>
-              <button type="button" className="primary" onClick={() => resume(false)}>{L("המשך מאיפה שעצר", "Continue where it stopped")}</button>
-              <button type="button" onClick={() => resume(true)}>{L("לא צריך", "Dismiss")}</button>
+              <Button variant="primary" onClick={() => resume(false)}>{L("המשך מאיפה שעצר", "Continue where it stopped")}</Button>
+              <Button onClick={() => resume(true)}>{L("לא צריך", "Dismiss")}</Button>
             </div>
           )}
           {/* Sub-agents the user started (the outside agent): no delegate call to sit under, so they come last. */}
@@ -1478,12 +1477,12 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
               <div className="row unreal-setup small">
                 <span className="grow">🎮 {unrealSetup.msg ?? (getLocale() === "he" ? `לחבר את פרויקט ה-Unreal (UE ${unrealSetup.engine || "?"}) לצ'אט:` : `Connect the Unreal project (UE ${unrealSetup.engine || "?"}) to the chat:`)}</span>
                 {!unrealSetup.msg && (/^5\.(8|9|\d\d)/.test(unrealSetup.engine) || !/^\d/.test(unrealSetup.engine)) && (
-                  <button type="button" className="primary" onClick={() => void api<{ message: string }>("/api/unreal/mcp-setup", { method: "POST", body: { project: unrealSetup.path } }).then((r) => setUnrealSetup({ ...unrealSetup, msg: r.message }), (e: Error) => setError(e.message))}>{getLocale() === "he" ? "הפעל MCP של Unreal (5.8+)" : "Turn on Unreal's MCP (5.8+)"}</button>
+                  <Button variant="primary" onClick={() => void api<{ message: string }>("/api/unreal/mcp-setup", { method: "POST", body: { project: unrealSetup.path } }).then((r) => setUnrealSetup({ ...unrealSetup, msg: r.message }), (e: Error) => setError(e.message))}>{getLocale() === "he" ? "הפעל MCP של Unreal (5.8+)" : "Turn on Unreal's MCP (5.8+)"}</Button>
                 )}
                 {!unrealSetup.msg && (
-                  <button type="button" onClick={() => void api("/api/unreal/install", { method: "POST", body: { project: unrealSetup.path } }).then(() => setUnrealSetup({ ...unrealSetup, msg: getLocale() === "he" ? "מתקין את KesherAI Bridge (בונה פעם אחת לכל גרסת מנוע; ההתקדמות בעמוד Unreal)…" : "Installing KesherAI Bridge (built once per engine version; progress on the Unreal page)…" }), (e: Error) => setError(e.message))}>{getLocale() === "he" ? "התקן KesherAI Bridge" : "Install KesherAI Bridge"}</button>
+                  <Button onClick={() => void api("/api/unreal/install", { method: "POST", body: { project: unrealSetup.path } }).then(() => setUnrealSetup({ ...unrealSetup, msg: getLocale() === "he" ? "מתקין את KesherAI Bridge (בונה פעם אחת לכל גרסת מנוע; ההתקדמות בעמוד Unreal)…" : "Installing KesherAI Bridge (built once per engine version; progress on the Unreal page)…" }), (e: Error) => setError(e.message))}>{getLocale() === "he" ? "התקן KesherAI Bridge" : "Install KesherAI Bridge"}</Button>
                 )}
-                <button type="button" aria-label={getLocale() === "he" ? "סגור" : "Close"} onClick={() => setUnrealSetup(null)}>✕</button>
+                <Button aria-label={getLocale() === "he" ? "סגור" : "Close"} onClick={() => setUnrealSetup(null)}>✕</Button>
               </div>
             )}
             <ComposerBar

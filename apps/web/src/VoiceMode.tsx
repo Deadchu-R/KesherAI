@@ -7,6 +7,7 @@ import { toast } from "./library";
 import { getLocale, he$, t } from "./i18n";
 import { openMic as openMicStream } from "./mic-access";
 import "./voice-mode.page.css";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -416,8 +417,8 @@ export function VoiceMode({ chatId, onSend, answer, live, busy, approvals, appro
   return (
     <div className="voice-mode" role="dialog" aria-modal="true" aria-label={t("voiceMode")} {...(latency !== null ? { "data-latency": latency } : {})}>
       <div className="voice-modes seg" role="group" aria-label={L("איך מדברים", "How to talk")}>
-        <button type="button" aria-pressed={!ptt} className={!ptt ? "on" : ""} onClick={() => choosePtt(false)}>{L("בלי ידיים", "Hands-free")}</button>
-        <button type="button" aria-pressed={ptt} className={ptt ? "on" : ""} onClick={() => choosePtt(true)}>{L("לחץ ודבר", "Push to talk")}</button>
+        <Button aria-pressed={!ptt} className={!ptt ? "on" : ""} onClick={() => choosePtt(false)}>{L("בלי ידיים", "Hands-free")}</Button>
+        <Button aria-pressed={ptt} className={ptt ? "on" : ""} onClick={() => choosePtt(true)}>{L("לחץ ודבר", "Push to talk")}</Button>
       </div>
       <button
         type="button"
@@ -444,7 +445,7 @@ export function VoiceMode({ chatId, onSend, answer, live, busy, approvals, appro
             : L("מכין את מודל הקול…", "Getting the voice model ready…")}
       </p>
       <p className="muted small">{ptt ? L("החזק את העיגול או רווח בזמן הדיבור. אישורים רק על המסך. Esc מסיים.", "Hold the circle or Space while you talk. Approvals only on screen. Esc ends.") : L("דבר רגיל; זה נשלח כשאתה עוצר. אישורים רק על המסך. Esc מסיים.", "Talk normally; it sends when you pause. Approvals only on screen. Esc ends.")}</p>
-      <button type="button" onClick={onClose}>{t("voiceEnd")}</button>
+      <Button onClick={onClose}>{t("voiceEnd")}</Button>
     </div>
   );
 }

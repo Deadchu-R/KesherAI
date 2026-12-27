@@ -1,4 +1,5 @@
 // The coloured unified diff, apart from ChatCards so a surface that draws one does not load every chat card.
+import { Button } from "../ui/Button";
 /**
  * Colours a unified diff.
  *
@@ -11,7 +12,7 @@ export function Diff({ diff, onLine, marks, onHunk, hunkLabel }: { diff: string;
       {diff.split("\n").map((l, i) => (
         <span key={i}>
           {/* Per-change undo (as Zed's and Cursor's ↶ on a hunk), on each "@@" line. */}
-          {onHunk && l.startsWith("@@") && ((n) => <button type="button" className="ghost small diff-hunk-undo" title={hunkLabel} aria-label={hunkLabel} onClick={() => onHunk(n)}>↶</button>)(++hunks)}
+          {onHunk && l.startsWith("@@") && ((n) => <Button className="ghost small diff-hunk-undo" title={hunkLabel} aria-label={hunkLabel} onClick={() => onHunk(n)}>↶</Button>)(++hunks)}
           <span
             className={l.startsWith("+") && !l.startsWith("+++") ? "add" : l.startsWith("-") && !l.startsWith("---") ? "del" : l.startsWith("@@") ? "hunk" : ""}
             onClick={onLine ? () => onLine(i, l) : undefined}

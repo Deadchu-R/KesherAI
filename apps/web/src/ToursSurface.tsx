@@ -8,6 +8,7 @@ import { L, Price, TravelPageButton, agoText, dayText, openLabel, openPage, read
 import { prefillFromTours } from "./travel-prefill";
 import "./flights.css";
 import "./travel-sites.css";
+import { Button } from "./ui/Button";
 
 /** "☆ Save" (loaded on first use, like the stays panel's). */
 const SaveTour = lazy(() => import("./SaveButton").then((m) => ({ default: m.SaveTour })));
@@ -83,7 +84,7 @@ function TourRow({ t, d }: { t: TourCardData; d: ToursData }) {
         {t.freeCancel === false && <span className="fl-chip">{L("ללא ביטול חינם", "No free cancellation")}</span>}
       </div>
       <div className="fl-row">
-        <button type="button" className="fl-grow" onClick={() => openPage(safeSiteUrl(t.url, t.site))}>{openLabel()}</button>
+        <Button className="fl-grow" onClick={() => openPage(safeSiteUrl(t.url, t.site))}>{openLabel()}</Button>
         <Suspense fallback={null}><SaveTour t={t} d={d} /></Suspense>
         <span className="small muted">{L("מקור", "Source")}: <bdi>{SITE_NAME[t.site]}</bdi></span>
       </div>
@@ -135,7 +136,7 @@ export function ToursPanel({ item, full, onFull }: SurfacePanelProps) {
                   <b><bdi>{p.name}</bdi></b> {p.free && <span className="fl-chip good">{L("חינם", "Free")}</span>}
                   {p.note && <div className="small muted"><bdi>{p.note}</bdi></div>}
                 </div>
-                <button type="button" onClick={() => openPage(mapsUrl(p.name, d.query.city))}>{L("מפה", "Map")}</button>
+                <Button onClick={() => openPage(mapsUrl(p.name, d.query.city))}>{L("מפה", "Map")}</Button>
               </div>
             ))}
           </>

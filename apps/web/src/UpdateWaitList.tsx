@@ -19,6 +19,7 @@ import { reconnect } from "./Reconnect";
 import { startPolling } from "./poll";
 import { L } from "./StatusSurfaceShell";
 import "./update-waits.css";
+import { Button } from "./ui/Button";
 
 /**
  * Reads the list every few seconds while shown (paused while the page is hidden).
@@ -89,9 +90,9 @@ function StopOne({ item }: { item: UpdateWaitItem }) {
     }
   };
   return (
-    <button type="button" className="small update-waits-stop" disabled={state !== "idle"} onClick={() => void stop()}>
+    <Button className="small update-waits-stop" disabled={state !== "idle"} onClick={() => void stop()}>
       {state === "done" ? L("נעצר", "Stopped") : state === "busy" ? "…" : L("עצור", "Stop")}
-    </button>
+    </Button>
   );
 }
 
@@ -150,9 +151,9 @@ export function UpdateWaitChoice({ first, onWait, onForce, onClose, restartWhat 
       </p>
       <UpdateWaitList waits={w} showFree stopAll={false} />
       <div className="row update-waits-buttons">
-        {holding > 0 && <button type="button" className="primary" onClick={onWait}>{L("חכה (יותקן כשהמחשב יתפנה)", "Wait (installs when the computer is free)")}</button>}
-        {(!w || w.canForce || !holding) && <button type="button" className={holding ? "danger" : "primary"} onClick={onForce}>{holding ? L(STOP_AND_UPDATE_LABEL.he, STOP_AND_UPDATE_LABEL.en) : L("עדכן עכשיו", "Update now")}</button>}
-        <button type="button" onClick={onClose}>{L("סגור", "Close")}</button>
+        {holding > 0 && <Button variant="primary" onClick={onWait}>{L("חכה (יותקן כשהמחשב יתפנה)", "Wait (installs when the computer is free)")}</Button>}
+        {(!w || w.canForce || !holding) && <Button className={holding ? "danger" : "primary"} onClick={onForce}>{holding ? L(STOP_AND_UPDATE_LABEL.he, STOP_AND_UPDATE_LABEL.en) : L("עדכן עכשיו", "Update now")}</Button>}
+        <Button onClick={onClose}>{L("סגור", "Close")}</Button>
       </div>
       {w && holding > 0 && !w.canForce && <p className="small muted">{L("עדכון כבר מותקן עכשיו, לכן אין \"עצור הכל ועדכן עכשיו\".", "An update is already installing, so there is no \"Stop everything and update now\".")}</p>}
     </div>

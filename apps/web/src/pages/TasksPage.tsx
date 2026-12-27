@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast, useLibrary } from "../library";
 import { LoadState } from "../ui/LoadState";
 import { EmptyState } from "../ui/StateViews";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -106,7 +107,7 @@ export function TasksPage() {
               <small>{st === "running" ? L("עונה עכשיו", "Answering now") : L("מחכה לך", "Waiting for you")}</small>
             </span>
             <a className="button small" href={`#/c/${id}`}>{L("פתח", "Open")}</a>
-            {st === "running" && <button type="button" className="small" onClick={() => act(api(`/api/conversations/${id}/stop`, { method: "POST" }), L("נעצר", "Stopped"))}>{L("עצור", "Stop")}</button>}
+            {st === "running" && <Button className="small" onClick={() => act(api(`/api/conversations/${id}/stop`, { method: "POST" }), L("נעצר", "Stopped"))}>{L("עצור", "Stop")}</Button>}
           </li>
         ))}
         {now.selfWork && (
@@ -117,7 +118,7 @@ export function TasksPage() {
               <small>{L(`עבודה עצמית · ${now.selfWork.items?.length ?? 0} פריטים`, `Self-work · ${now.selfWork.items?.length ?? 0} items`)}</small>
             </span>
             <a className="button small" href="#/self-work">{L("פתח", "Open")}</a>
-            <button type="button" className="small" onClick={() => confirm(L("לעצור את העבודה העצמית אחרי הפריט הנוכחי?", "Stop self-work after the current item?")) && act(api("/api/self-work/stop", { method: "POST" }), L("נעצר", "Stopped"))}>{L("עצור", "Stop")}</button>
+            <Button className="small" onClick={() => confirm(L("לעצור את העבודה העצמית אחרי הפריט הנוכחי?", "Stop self-work after the current item?")) && act(api("/api/self-work/stop", { method: "POST" }), L("נעצר", "Stopped"))}>{L("עצור", "Stop")}</Button>
           </li>
         )}
         {now.downloads.map((d) => {
@@ -130,7 +131,7 @@ export function TasksPage() {
                 <small dir="ltr">{pct !== undefined ? `${pct}% · ` : ""}{mb(d.received)}{d.total ? ` / ${mb(d.total)}` : ""}{d.speed ? ` · ${mb(d.speed)}/s` : ""}</small>
                 {pct !== undefined && <progress max={100} value={pct} aria-label={d.label} />}
               </span>
-              {d.status !== "paused" && d.status !== "verifying" && <button type="button" className="small" onClick={() => act(api(`/api/downloads/${d.id}/pause`, { method: "POST" }), L("הושהה", "Paused"))}>{L("השהה", "Pause")}</button>}
+              {d.status !== "paused" && d.status !== "verifying" && <Button className="small" onClick={() => act(api(`/api/downloads/${d.id}/pause`, { method: "POST" }), L("הושהה", "Paused"))}>{L("השהה", "Pause")}</Button>}
             </li>
           );
         })}

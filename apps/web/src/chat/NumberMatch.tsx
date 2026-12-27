@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, ApiError } from "../api";
 import { getLocale, he$ } from "../i18n";
+import { Button } from "../ui/Button";
 
 /**
  * Number match for high-risk asks (packages/shared number-match.ts; the server decides which asks and checks the pick).
@@ -91,7 +92,7 @@ export function useNumberMatch(convId: string, requestId: string, pending: boole
         {!info.spent && (
           <div className="nm-choices">
             {(info.choices ?? []).map((c) => (
-              <button key={c} type="button" className={picked === c ? "primary" : ""} aria-pressed={picked === c} onClick={() => { setPicked(c); setErr(""); }} dir="ltr">{c}</button>
+              <Button key={c} className={picked === c ? "primary" : ""} aria-pressed={picked === c} onClick={() => { setPicked(c); setErr(""); }} dir="ltr">{c}</Button>
             ))}
           </div>
         )}

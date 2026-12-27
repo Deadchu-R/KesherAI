@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { COMPACT_AT, kTokens } from "../chat-status";
 import { getLocale, he$ } from "../i18n";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -56,7 +57,7 @@ export function ContextRing(p: { share: number; used: number; window: number; bu
         <span className="ctx-pop kmenu" role="dialog" aria-label={L("הקשר", "Context")}>
           <span className="small">{label}</span>
           <span className="small muted">{L("כשההקשר מתמלא, המודל מסכם לבד את החלק המוקדם. אפשר לסכם עכשיו; כל השיחה נשארת כאן.", "When the context fills, the model summarises the earlier part itself. You can summarise now; the whole chat stays here.")}</span>
-          <button type="button" className="primary" disabled={p.busy} onClick={compact}>{L("לדחוס עכשיו", "Compact now")}</button>
+          <Button variant="primary" disabled={p.busy} onClick={compact}>{L("לדחוס עכשיו", "Compact now")}</Button>
         </span>
       )}
     </span>

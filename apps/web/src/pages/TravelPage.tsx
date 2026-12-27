@@ -21,6 +21,7 @@ import { PREFILL_EVENT, takePrefill } from "../travel-prefill";
 import "../flights.css";
 import "../travel-sites.css";
 import "../travel-page.css";
+import { Button } from "../ui/Button";
 
 /** The chat's month-calendar panel, loaded on first use so the surface stays its own lazy chunk (surfaces-budget test). */
 const FlightsPanel = lazy(() => import("../FlightsSurface").then((m) => ({ default: m.FlightsPanel })));
@@ -123,7 +124,7 @@ function SendToChat({ tab, found }: { tab: TravelTab; found: Found }) {
       setBusy(false);
     }
   };
-  return <button type="button" className="travel-chat" disabled={busy} onClick={() => void send()}>💬 {L("שלח לצ'אט", "Send to a chat")}</button>;
+  return <Button className="travel-chat" disabled={busy} onClick={() => void send()}>💬 {L("שלח לצ'אט", "Send to a chat")}</Button>;
 }
 
 /** The result area of a tab: running, a refusal, a missing key, or the result drawn by `children`. */
@@ -257,7 +258,7 @@ function FlightsTab({ st, reload, init }: { st: TravelState; reload: () => void;
               {asked && hasOffers && (
                 <div className="fl-row travel-watch-add">
                   <Field label={L("להתריע גם כשהמחיר עד (₪)", "Also tell me at or under (₪)")}><input type="number" min={0} inputMode="numeric" dir="ltr" value={limit} onChange={(e) => setLimit(e.target.value)} /></Field>
-                  <button type="button" disabled={watch.s === "busy" || st.watches.length >= st.maxWatches} onClick={() => void addWatch()}>🔔 {L("עקוב אחרי המחיר", "Watch this price")}</button>
+                  <Button disabled={watch.s === "busy" || st.watches.length >= st.maxWatches} onClick={() => void addWatch()}>🔔 {L("עקוב אחרי המחיר", "Watch this price")}</Button>
                   {watch.s === "error" && <span className="travel-err small">{watch.message}</span>}
                 </div>
               )}
@@ -298,11 +299,11 @@ function MultiCityForm({ origin, from, to }: { origin: string; from: string; to:
           <Field label={L("מ-", "From")}><input dir="ltr" value={l.from} maxLength={3} placeholder={i === 0 ? origin || "TLV" : ""} autoCapitalize="characters" onChange={(e) => set(i, { from: e.target.value })} /></Field>
           <Field label={L("אל", "To")}><input dir="ltr" value={l.to} maxLength={3} autoCapitalize="characters" onChange={(e) => set(i, { to: e.target.value })} /></Field>
           <Field label={L("תאריך", "Date")}><input type="date" min={legs[i - 1]?.date || todayDate()} value={l.date} onChange={(e) => set(i, { date: e.target.value })} /></Field>
-          <button type="button" className="ghost travel-leg-x" disabled={legs.length <= MIN_LEGS} title={L("הסר טיסה", "Remove flight")} aria-label={`${L("הסר טיסה", "Remove flight")} ${i + 1}`} onClick={() => setLegs((all) => removeLeg(all, i))}>✕</button>
+          <Button className="ghost travel-leg-x" disabled={legs.length <= MIN_LEGS} title={L("הסר טיסה", "Remove flight")} aria-label={`${L("הסר טיסה", "Remove flight")} ${i + 1}`} onClick={() => setLegs((all) => removeLeg(all, i))}>✕</Button>
         </div>
       ))}
       <div className="fl-row">
-        <button type="button" disabled={legs.length >= MAX_LEGS} onClick={() => setLegs(addLeg)}>+ {L("עוד טיסה", "Add a flight")}</button>
+        <Button disabled={legs.length >= MAX_LEGS} onClick={() => setLegs(addLeg)}>+ {L("עוד טיסה", "Add a flight")}</Button>
         <Field label={L("מבוגרים", "Adults")}><input type="number" min={1} max={9} inputMode="numeric" value={adults} onChange={(e) => setAdults(Number(e.target.value))} /></Field>
       </div>
       {err && <p className="travel-err small" role="alert">{L(...MULTI_ERRORS[err])}</p>}
@@ -414,8 +415,8 @@ function Watches({ st, reload }: { st: TravelState; reload: () => void }) {
             {w.lastError && <div className="small travel-err" dir="auto">{w.lastError}</div>}
           </div>
           <div className="scheduled-actions">
-            {!w.expired && <button type="button" onClick={() => act(w.id, w.paused ? "resume" : "pause")}>{w.paused ? L("המשך", "Resume") : L("השהיה", "Pause")}</button>}
-            <button type="button" className="danger" onClick={() => (sure === w.id ? (setSure(undefined), act(w.id, "delete")) : setSure(w.id))}>{sure === w.id ? L("בטוח? מחיקה", "Sure? Delete") : L("מחיקה", "Delete")}</button>
+            {!w.expired && <Button onClick={() => act(w.id, w.paused ? "resume" : "pause")}>{w.paused ? L("המשך", "Resume") : L("השהיה", "Pause")}</Button>}
+            <Button className="danger" onClick={() => (sure === w.id ? (setSure(undefined), act(w.id, "delete")) : setSure(w.id))}>{sure === w.id ? L("בטוח? מחיקה", "Sure? Delete") : L("מחיקה", "Delete")}</Button>
           </div>
         </div>
       ))}

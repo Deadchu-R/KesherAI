@@ -4,6 +4,7 @@ import { api } from "../api";
 import { getLocale, he$, t } from "../i18n";
 import { toast } from "../library";
 import "./queue-chips.page.css";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -82,20 +83,20 @@ export function QueueChips(p: {
     <div className="queue" aria-label={t("queueTitle")}>
       <div className="queue-head small">
         <span>{p.paused ? t("queuePaused") : p.queued.length ? t("queueWaiting", { n: p.queued.length }) : L("הודעה בזמן שהצ'אט עובד:", "A message while the chat works:")}</span>
-        {p.paused && <button type="button" className="link-btn" onClick={() => void api(`${base}/resume`, { method: "POST" }).catch(fail)}>{t("queueResume")}</button>}
+        {p.paused && <Button variant="link" onClick={() => void api(`${base}/resume`, { method: "POST" }).catch(fail)}>{t("queueResume")}</Button>}
         {steerable && (
           <span className="segmented queue-mode" role="group" aria-label={L("מה הודעה חדשה עושה בזמן העבודה", "What a new message does while it works")}>
-            <button type="button" className={p.mode === "queue" ? "on" : ""} aria-pressed={p.mode === "queue"} title={L("מחכה לסוף התשובה ונשלחת אחריה (Alt+Enter: מכוון עכשיו)", "Waits for the answer, then goes (Alt+Enter: steer now)")} onClick={() => setMode("queue")}>{L("בתור", "Queue")}</button>
-            <button type="button" className={p.mode === "steer" ? "on" : ""} aria-pressed={p.mode === "steer"} title={L("נכנסת לתשובה שרצה, בצעד הבא של המודל", "Joins the running answer at the model's next step")} onClick={() => setMode("steer")}>{L("היגוי", "Steer")}</button>
+            <Button className={p.mode === "queue" ? "on" : ""} aria-pressed={p.mode === "queue"} title={L("מחכה לסוף התשובה ונשלחת אחריה (Alt+Enter: מכוון עכשיו)", "Waits for the answer, then goes (Alt+Enter: steer now)")} onClick={() => setMode("queue")}>{L("בתור", "Queue")}</Button>
+            <Button className={p.mode === "steer" ? "on" : ""} aria-pressed={p.mode === "steer"} title={L("נכנסת לתשובה שרצה, בצעד הבא של המודל", "Joins the running answer at the model's next step")} onClick={() => setMode("steer")}>{L("היגוי", "Steer")}</Button>
           </span>
         )}
         {p.busy && p.canSteer === false && <span className="queue-note">{L("את הסוכן הזה אי אפשר לכוון באמצע: ההודעות יישלחו אחרי התשובה.", "This agent can't be steered mid-answer: messages go after the answer.")}</span>}
       </div>
       {p.asking && p.onStop && (
         <div className="queue-stop" role="group" aria-label={L("מה לעשות עם התור כשעוצרים", "What to do with the queue on Stop")} onKeyDown={(e) => e.key === "Escape" && p.onStop?.(undefined)}>
-          <button ref={askRef} type="button" className="primary" onClick={() => p.onStop?.("next")}>{L("לעצור ולשלוח את הבאה", "Stop and send next")}</button>
-          <button type="button" onClick={() => p.onStop?.("clear")}>{L("לעצור ולנקות את התור", "Stop and clear queue")}</button>
-          <button type="button" className="link-btn" onClick={() => p.onStop?.(undefined)}>{t("cancel")}</button>
+          <Button ref={askRef} variant="primary" onClick={() => p.onStop?.("next")}>{L("לעצור ולשלוח את הבאה", "Stop and send next")}</Button>
+          <Button onClick={() => p.onStop?.("clear")}>{L("לעצור ולנקות את התור", "Stop and clear queue")}</Button>
+          <Button variant="link" onClick={() => p.onStop?.(undefined)}>{t("cancel")}</Button>
         </div>
       )}
       {p.queued.length > 0 && (
@@ -117,8 +118,8 @@ export function QueueChips(p: {
                     if (e.key === "Escape") setEditing(null);
                   }} />
                   <span className="row">
-                    <button type="button" onClick={() => setEditing(null)}>{t("cancel")}</button>
-                    <button type="submit" className="primary" disabled={!draft.trim()}>{L("שמירה", "Save")}</button>
+                    <Button onClick={() => setEditing(null)}>{t("cancel")}</Button>
+                    <Button type="submit" variant="primary" disabled={!draft.trim()}>{L("שמירה", "Save")}</Button>
                   </span>
                 </form>
               ) : (
@@ -132,9 +133,9 @@ export function QueueChips(p: {
                   </span>
                   <span className="queue-actions">
                     {!q.steer && (
-                      <button type="button" className="queue-now" title={steerable ? L("נכנסת לתשובה שרצה בצעד הבא של המודל", "Joins the running answer at the model's next step") : L("נשלחת ראשונה, מיד כשהתשובה נגמרת", "Goes first, as soon as the answer ends")} onClick={() => void api(`${base}/${q.id}/now`, { method: "POST" }).catch(fail)}>
+                      <Button className="queue-now" title={steerable ? L("נכנסת לתשובה שרצה בצעד הבא של המודל", "Joins the running answer at the model's next step") : L("נשלחת ראשונה, מיד כשהתשובה נגמרת", "Goes first, as soon as the answer ends")} onClick={() => void api(`${base}/${q.id}/now`, { method: "POST" }).catch(fail)}>
                         {steerable ? L("↪ כוון עכשיו", "↪ Steer now") : p.busy ? L("הבאה בתור", "Send next") : L("לשלוח עכשיו", "Send now")}
-                      </button>
+                      </Button>
                     )}
                     {/* Order: the buttons work by keyboard and on a phone; dragging is a shortcut with a mouse. */}
                     <button type="button" className="queue-x" disabled={i === 0} aria-label={L("להקדים", "Move earlier")} title={L("להקדים", "Move earlier")} onClick={() => move(q.id, i - 1)}>↑</button>

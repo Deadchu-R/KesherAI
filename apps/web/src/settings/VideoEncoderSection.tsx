@@ -3,6 +3,7 @@ import { api, isRemote } from "../api";
 import { surfaceTimes, type SurfaceTime } from "../surface-timing";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -70,7 +71,7 @@ export function VideoEncoderSection() {
           {r.setting !== "auto" && r.setting !== "libx264" && r.picked === "libx264" && L(" · הבחירה לא עובדת כאן, משתמשים במעבד.", " · That choice does not work here; the processor is used.")}
         </p>
       )}
-      {!r.noFfmpeg && <button type="button" style={{ alignSelf: "start" }} disabled={busy} onClick={() => load(true)}>{L("בדוק שוב (דרייבר או כרטיס חדש)", "Check again (new driver or card)")}</button>}
+      {!r.noFfmpeg && <Button style={{ alignSelf: "start" }} disabled={busy} onClick={() => load(true)}>{L("בדוק שוב (דרייבר או כרטיס חדש)", "Check again (new driver or card)")}</Button>}
       {!r.noFfmpeg && !isRemote() && <EncoderBench name={nameOf} />}
       <SurfaceTimes />
     </section>
@@ -94,7 +95,7 @@ function EncoderBench({ name }: { name: (id: string) => string }) {
   };
   return (
     <div className="stack">
-      <button type="button" style={{ alignSelf: "start" }} disabled={busy} onClick={run}>{busy ? L("מודד…", "Measuring…") : L("מדוד מקודדים", "Measure encoders")}</button>
+      <Button style={{ alignSelf: "start" }} disabled={busy} onClick={run}>{busy ? L("מודד…", "Measuring…") : L("מדוד מקודדים", "Measure encoders")}</Button>
       {lines.length > 0 && <ul className="small muted" aria-label={L("תוצאות המדידה", "Measurement results")}>{lines.map((t, i) => <li key={i} dir="auto"><bdi>{t}</bdi></li>)}</ul>}
     </div>
   );
@@ -108,7 +109,7 @@ function SurfaceTimes() {
   const [rows, setRows] = useState<SurfaceTime[] | null>(null);
   return (
     <div className="stack">
-      <button type="button" style={{ alignSelf: "start" }} onClick={() => setRows(surfaceTimes().slice(-10).reverse())}>{L("זמני פתיחת חלוניות", "Panel open times")}</button>
+      <Button style={{ alignSelf: "start" }} onClick={() => setRows(surfaceTimes().slice(-10).reverse())}>{L("זמני פתיחת חלוניות", "Panel open times")}</Button>
       {rows && (rows.length ? <ul className="small muted">{rows.map((t, i) => <li key={i}><bdi>{t.id}: {t.openMs} ms{t.loadMs !== undefined ? ` (${L("טעינה", "load")} ${t.loadMs} ms)` : ""}</bdi></li>)}</ul> : <p className="small muted">{L("עוד לא נפתחה חלונית בצ'אט הזה. פתחו כמה ונסו שוב.", "No panel has opened yet. Open a few in a chat and try again.")}</p>)}
     </div>
   );

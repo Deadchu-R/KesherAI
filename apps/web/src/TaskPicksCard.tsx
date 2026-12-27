@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import type { PickTask } from "@kesher/shared";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -67,7 +68,7 @@ export function TaskPicksCard() {
                 <span className="grow" dir="ltr">{r.name} <span className="muted small">{r.quant}</span></span>
                 <span className="small muted" dir="ltr">{`${Math.round(r.contextTokens / 1024)}K · ${r.needGb} GB · ~${r.tokensPerSecond} tok/s`}</span>
                 {r.fitsVram ? (i === 0 && <span className="pill small">{L("מומלץ", "Best")}</span>) : <span className="pill small warn" title={L("לא נכנס כולו בכרטיס המסך ויהיה איטי", "Does not fit in the graphics card and will be slow")}>{L("איטי", "Slow")}</span>}
-                {r.canApply && <button type="button" className="small" disabled={busy !== null} onClick={() => void apply(t.task, r.id)}>{L("השתמש בו", "Use it")}{r.downloadGb ? ` · ${r.downloadGb} GB` : ""}</button>}
+                {r.canApply && <Button className="small" disabled={busy !== null} onClick={() => void apply(t.task, r.id)}>{L("השתמש בו", "Use it")}{r.downloadGb ? ` · ${r.downloadGb} GB` : ""}</Button>}
               </li>
             ))}
           </ol>

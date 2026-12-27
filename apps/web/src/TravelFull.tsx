@@ -12,6 +12,7 @@ import { L, openPage, readNoteText } from "./travel-ui";
 import "./flights.css";
 import "./travel-sites.css";
 import { Segmented } from "./ui/Segmented";
+import { Button } from "./ui/Button";
 
 /**
  * The full compare view (Travel page, tab "full"): the flight list, the date grid and the stay list of one trip behind
@@ -109,7 +110,7 @@ export function TravelFull({ origin, init }: { origin: string; init?: Partial<Fu
           <label className="travel-field"><span>{L("מבוגרים", "Adults")}</span><input type="number" min={1} max={9} inputMode="numeric" value={form.adults} onChange={(e) => set({ adults: Number(e.target.value) })} /></label>
         </div>
         {err && <p className="travel-err small" role="alert">{err}</p>}
-        <button type="submit" className="primary travel-go" disabled={flights.s === "busy" || stays.s === "busy"}>⇄ {L("השווה", "Compare")}</button>
+        <Button type="submit" variant="primary" className="travel-go" disabled={flights.s === "busy" || stays.s === "busy"}>⇄ {L("השווה", "Compare")}</Button>
       </form>
       {started && (
         <>
@@ -117,7 +118,7 @@ export function TravelFull({ origin, init }: { origin: string; init?: Partial<Fu
           <div className="tfull-narrow fl-row">
             <Segmented kind="pressed" className="inline fl-grow" aria-label={L("תצוגה", "View")} value={view} onChange={setView}
               options={VIEWS.map(([v, label]) => ({ id: v, label: label() }))} />
-            <button type="button" aria-haspopup="dialog" onClick={() => setSheet(true)}>{L("סינון", "Filters")}{fullFiltersOn(filters) ? ` · ${fullFiltersOn(filters)}` : ""}</button>
+            <Button aria-haspopup="dialog" onClick={() => setSheet(true)}>{L("סינון", "Filters")}{fullFiltersOn(filters) ? ` · ${fullFiltersOn(filters)}` : ""}</Button>
           </div>
           <div className="tfull-body">
             <section className="tfull-dates" data-part="dates">
@@ -153,8 +154,8 @@ export function TravelFull({ origin, init }: { origin: string; init?: Partial<Fu
             <h2>{L("סינון", "Filters")}</h2>
             <Filters f={filters} set={setF} />
             <div className="fl-row">
-              <button type="button" className="primary fl-grow" autoFocus onClick={() => setSheet(false)}>{L("הצג תוצאות", "Show results")}</button>
-              <button type="button" className="ghost" onClick={() => setFilters(noFullFilters())}>{L("נקה", "Clear")}</button>
+              <Button variant="primary" className="fl-grow" autoFocus onClick={() => setSheet(false)}>{L("הצג תוצאות", "Show results")}</Button>
+              <Button className="ghost" onClick={() => setFilters(noFullFilters())}>{L("נקה", "Clear")}</Button>
             </div>
           </div>
         </div>

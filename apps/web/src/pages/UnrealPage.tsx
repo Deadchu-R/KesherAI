@@ -28,6 +28,7 @@ import { startPolling } from "../poll";
 import "../code-ai-bubble.page.css";
 import "./unreal-page.page.css";
 import { Segmented } from "../ui/Segmented";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -472,10 +473,10 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
                 <div className="row ue-tools">
                   <strong className="grow">{bp.graph.name}{bp.graph.parent ? <span className="muted small"> · {bp.graph.parent}</span> : null}</strong>
                   {bp.offline && bp.savedAt && <span className="muted small ue-offline-copy" title={L(`${app} סגור: עריכות ממתינות ומסונכרנות יחד`, `${app} is closed: edits wait and sync together`)}>{L("עותק לא מקוון, נשמר ", "Offline copy, saved ")}{new Date(bp.savedAt).toLocaleString()}</span>}
-                  <button type="button" disabled={!st.connected} onClick={() => void call("open")}>{L(`פתח ב-${app}`, `Open in ${app}`)}</button>
-                  <button type="button" disabled={!ready} onClick={() => void call("compile")}>{unity ? L("בדוק", "Check") : L("קמפל", "Compile")}</button>
-                  <button type="button" disabled={!ready} onClick={() => void call("save")}>{L("שמור", "Save")}</button>
-                  <button type="button" className="primary" disabled={!st.connected || testing} onClick={() => void test()} title={unity ? L("מריץ את הסצנה ב-Play Mode כמה שניות, אוסף את ה-Console ותמונה, והמודל בודק אם הגרף עובד", "Plays the scene in Play Mode for a few seconds, collects the Console and a picture, and the model checks whether the graph works") : L("מריץ את המשחק ב-Unreal כמה שניות, אוסף את הלוג ותמונה, והמודל בודק אם ה-Blueprint עובד", "Plays the game in Unreal for a few seconds, collects the log and a picture, and the model checks whether the Blueprint works")}>{testing ? L("בודק…", "Testing…") : `🧪 ${L("בדיקה", "Test")}`}</button>
+                  <Button disabled={!st.connected} onClick={() => void call("open")}>{L(`פתח ב-${app}`, `Open in ${app}`)}</Button>
+                  <Button disabled={!ready} onClick={() => void call("compile")}>{unity ? L("בדוק", "Check") : L("קמפל", "Compile")}</Button>
+                  <Button disabled={!ready} onClick={() => void call("save")}>{L("שמור", "Save")}</Button>
+                  <Button variant="primary" disabled={!st.connected || testing} onClick={() => void test()} title={unity ? L("מריץ את הסצנה ב-Play Mode כמה שניות, אוסף את ה-Console ותמונה, והמודל בודק אם הגרף עובד", "Plays the scene in Play Mode for a few seconds, collects the Console and a picture, and the model checks whether the graph works") : L("מריץ את המשחק ב-Unreal כמה שניות, אוסף את הלוג ותמונה, והמודל בודק אם ה-Blueprint עובד", "Plays the game in Unreal for a few seconds, collects the log and a picture, and the model checks whether the Blueprint works")}>{testing ? L("בודק…", "Testing…") : `🧪 ${L("בדיקה", "Test")}`}</Button>
                 </div>
                 <Segmented className="scrolls" aria-label={L("גרפים", "Graphs")} value={graph?.name} onChange={setGraphName}
                   options={bp.graph.graphs.map((g) => ({ id: g.name, label: `${g.kind === "function" ? "ƒ " : g.kind === "macro" ? "⧉ " : ""}${g.name}${bp.compile?.messages.some((m) => m.graph === g.name && m.severity === "error") ? " ⛔" : ""}` }))} />
@@ -510,8 +511,8 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
                         : L(`${app} שמר את הגרף אחרי שהעותק הזה נקרא. רענון קורא אותו שוב (${app} ברקע, כדקה).`, `${app} saved this graph after this copy was read. Refresh reads it again (${app} in the background, about a minute).`)}
                       {check.pending > 0 ? ` ${L(`${check.pending} שינויים שלך מחכים ויבדקו מול הגרף החדש.`, `${check.pending} of your changes are waiting and are checked against the new graph.`)}` : ""}
                     </span>
-                    <button type="button" className="primary small" onClick={() => { setCheck(null); loadBp(path); }}>{L("רענן", "Refresh")}</button>
-                    <button type="button" className="ghost small" onClick={() => setCheck(null)}>{L("השאר את העותק", "Keep this copy")}</button>
+                    <Button variant="primary" className="small" onClick={() => { setCheck(null); loadBp(path); }}>{L("רענן", "Refresh")}</Button>
+                    <Button className="ghost small" onClick={() => setCheck(null)}>{L("השאר את העותק", "Keep this copy")}</Button>
                   </div>
                 )}
                 <Fullscreen hidden={shownView === "code"} label={L("הגרף במסך מלא", "The graph, full screen")}>
@@ -521,7 +522,7 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
                   {!st.connected && sync && (sync.waiting > 0 || sync.running || sync.lastError) && (
                     <div className="row small ue-sync" role="status">
                       <span className="grow">{sync.running ? L(`מסנכרן ${sync.waiting} שינויים… (${app} ברקע, כדקה)`, `Syncing ${sync.waiting} changes… (${app} in the background, about a minute)`) : sync.waiting > 0 ? L(`${sync.waiting} שינויים מחכים לסנכרון. הם יסונכרנו לבד בעוד רגע, או כשתפתח את הפרויקט ב-${app}.`, `${sync.waiting} changes waiting to sync. They sync by themselves in a moment, or when you open the project in ${app}.`) : sync.lastError}</span>
-                      {!sync.running && sync.waiting > 0 && <button type="button" className="ghost small" onClick={() => void api(`${base}/sync`, { method: "POST" }).then(loadSync, (e: Error) => toast(e.message))}>{L("סנכרן עכשיו", "Sync now")}</button>}
+                      {!sync.running && sync.waiting > 0 && <Button className="ghost small" onClick={() => void api(`${base}/sync`, { method: "POST" }).then(loadSync, (e: Error) => toast(e.message))}>{L("סנכרן עכשיו", "Sync now")}</Button>}
                       {!!sync.clashes && <a className="button ghost small" href="#/games?sync=1">{L(`${sync.clashes} התנגשויות: בחר`, `${sync.clashes} clash(es): choose`)}</a>}
                     </div>
                   )}
@@ -578,8 +579,8 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
                       </div>
                       <form className="row ue-ask" onSubmit={(e) => { e.preventDefault(); void edit(); }}>
                         <input className="grow" dir="auto" autoFocus value={request} onChange={(e) => setRequest(e.target.value)} placeholder={unity ? L("למשל: ב-Start תדפיס Hello ללוג", "e.g. on Start log Hello") : L("למשל: ב-BeginPlay תדפיס Hello", "e.g. on BeginPlay print Hello")} />
-                        <button type="button" disabled={!st.connected || testing || busy} onClick={() => void test()} aria-label={L("בדיקה: הטקסט (אם יש) הוא מה שאמור לקרות", "Test: the text (if any) is what should happen")} title={L("בדיקה: הטקסט (אם יש) הוא מה שאמור לקרות", "Test: the text (if any) is what should happen")}>🧪</button>
-                        <button type="submit" className="primary" disabled={busy || !request.trim()} aria-label={st.connected || unity ? L("שנה", "Change") : L("שנה כשיתחבר", "Change when it connects")}>{busy ? "…" : "↑"}</button>
+                        <Button disabled={!st.connected || testing || busy} onClick={() => void test()} aria-label={L("בדיקה: הטקסט (אם יש) הוא מה שאמור לקרות", "Test: the text (if any) is what should happen")} title={L("בדיקה: הטקסט (אם יש) הוא מה שאמור לקרות", "Test: the text (if any) is what should happen")}>🧪</Button>
+                        <Button type="submit" variant="primary" disabled={busy || !request.trim()} aria-label={st.connected || unity ? L("שנה", "Change") : L("שנה כשיתחבר", "Change when it connects")}>{busy ? "…" : "↑"}</Button>
                       </form>
                     </div>
                   )}
@@ -618,7 +619,7 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
               <li key={q.id} className="row">
                 <span className="grow" dir="auto">{q.path.split(".").pop()} · {q.request ?? `${q.ops.length} ${L("פעולות", "operations")}`}</span>
                 <span className="muted small">{new Date(q.at).toLocaleString()}</span>
-                <button type="button" onClick={() => void api(`${base}/queue/${q.id}`, { method: "DELETE" }).then(loadQueue)}>{L("בטל", "Cancel")}</button>
+                <Button onClick={() => void api(`${base}/queue/${q.id}`, { method: "DELETE" }).then(loadQueue)}>{L("בטל", "Cancel")}</Button>
               </li>
             ))}
           </ul>

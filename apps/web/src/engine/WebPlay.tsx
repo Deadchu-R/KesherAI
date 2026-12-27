@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { openInBrowser } from "../open-in-browser";
 import { startPolling } from "../poll";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -54,8 +55,8 @@ export function WebPlay({ project }: { project: { engine: string; path: string }
   if (!st) return null;
   return (
     <>
-      {st.ready && <button type="button" className="primary" disabled={running} onClick={play}>▶ {L("שחק בטלפון", "Play on the phone")}</button>}
-      {st.canBuild && <button type="button" disabled={running} onClick={build}>{running ? L("בונה ווב…", "Building web…") : L("בנה לווב", "Build for web")}</button>}
+      {st.ready && <Button variant="primary" disabled={running} onClick={play}>▶ {L("שחק בטלפון", "Play on the phone")}</Button>}
+      {st.canBuild && <Button disabled={running} onClick={build}>{running ? L("בונה ווב…", "Building web…") : L("בנה לווב", "Build for web")}</Button>}
       {st.job?.state === "failed" && <p className="small games-problem" role="alert">{L("בניית הווב נכשלה", "The web build failed")}{st.job.log ? `: ${st.job.log}` : ""}</p>}
       {!st.canBuild && st.note && <p className="muted small games-sub">{L(st.note.he, st.note.en)}</p>}
     </>

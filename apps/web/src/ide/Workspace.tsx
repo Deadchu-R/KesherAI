@@ -14,6 +14,7 @@ import { GitPanel } from "./GitPanel";
 import { AgentCliBar } from "./AgentCliBar";
 import { Segmented } from "../ui/Segmented";
 import "../engine/engine-workspace.page.css";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -186,7 +187,7 @@ export function Workspace({ convId, events, refresh, onFixInChat }: { convId: st
           {(env?.actions.length ?? 0) > 0 && (
             <div className="row ws-actions small">
               {env!.actions.map((name, i) => (
-                <button key={i} type="button" onClick={() => setTermRun({ run: `action:${i}`, n: termRun.n + 1 })}>▶ {name}</button>
+                <Button key={i} onClick={() => setTermRun({ run: `action:${i}`, n: termRun.n + 1 })}>▶ {name}</Button>
               ))}
             </div>
           )}

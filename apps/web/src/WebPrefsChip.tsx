@@ -4,6 +4,7 @@ import { BarPopover } from "./ui/BarPopover";
 import { getLocale, he$ } from "./i18n";
 import { api, isRemote } from "./api";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 interface TorState { installed: boolean; available: boolean; version?: string; running: boolean; job?: { state: string; message: string } }
 
@@ -163,27 +164,26 @@ export function WebPrefsChip({
                     <span className={torState.job.state === "error" ? "error" : "muted"}>{torState.job.message}</span>
                   ) : null}
                   {!isRemote() && torState.job?.state !== "downloading" && torState.job?.state !== "installing" && (
-                    <button type="button" style={{ alignSelf: "start" }} onClick={() => void api<TorState>("/api/tor/install", { method: "POST" }).then(setTorState, (e: Error) => toast(e.message))}>
+                    <Button style={{ alignSelf: "start" }} onClick={() => void api<TorState>("/api/tor/install", { method: "POST" }).then(setTorState, (e: Error) => toast(e.message))}>
                       {L("התקן Tor (הורדה מ-torproject.org, ~20MB)", "Install Tor (from torproject.org, ~20 MB)")}
-                    </button>
+                    </Button>
                   )}
                 </div>
               ) : null}
             </div>
             <div className="row">
-              <button type="button" className="primary" onClick={save}>
+              <Button variant="primary" onClick={save}>
                 {L("שמור", "Save")}
-              </button>
+              </Button>
               {set && (
-                <button
-                  type="button"
+                <Button
                   onClick={() => {
                     onChange(null);
                     close();
                   }}
                 >
                   {L("איפוס", "Reset")}
-                </button>
+                </Button>
               )}
             </div>
           </div>

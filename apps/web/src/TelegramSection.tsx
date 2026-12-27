@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { startPolling } from "./poll";
 import "./telegram-section.page.css";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -91,7 +92,7 @@ export function TelegramSection() {
           </ol>
           <div className="row">
             <input className="grow" type="password" autoComplete="off" dir="ltr" value={token} disabled={!understood} onChange={(e) => setToken(e.target.value)} placeholder="123456789:AA…" aria-label={L("טוקן של הבוט", "Bot token")} />
-            <button type="button" className="primary" disabled={busy || !token.trim() || !understood || !s.allowed} onClick={() => void put({ token })}>{L("חבר", "Connect")}</button>
+            <Button variant="primary" disabled={busy || !token.trim() || !understood || !s.allowed} onClick={() => void put({ token })}>{L("חבר", "Connect")}</Button>
           </div>
           <small className="muted">{L("הטוקן נשמר רק במחשב הזה ולא נשלח לשום מקום חוץ מטלגרם.", "The token stays on this computer and goes nowhere but Telegram.")}</small>
         </>
@@ -109,7 +110,7 @@ export function TelegramSection() {
               {s.chats.map((c) => (
                 <li key={c.id}>
                   <span className="grow">{c.name}{c.pairedAt && <small className="muted"> · {L("חובר ב-", "paired ")}{when(c.pairedAt)}</small>}</span>
-                  <button type="button" disabled={busy} onClick={() => void run(() => api(`/api/telegram/chats/${c.id}`, { method: "DELETE" }))}>{L("נתק", "Unpair")}</button>
+                  <Button disabled={busy} onClick={() => void run(() => api(`/api/telegram/chats/${c.id}`, { method: "DELETE" }))}>{L("נתק", "Unpair")}</Button>
                 </li>
               ))}
             </ul>
@@ -121,10 +122,10 @@ export function TelegramSection() {
               <code dir="ltr" className="tg-code">/start {s.pairing.code}</code>
               {s.bot && <a href={`https://t.me/${s.bot}?start=${s.pairing.code}`} target="_blank" rel="noopener noreferrer">{L("או פתח את הבוט בטלגרם", "or open the bot in Telegram")}</a>}
               <small className="muted">{L("אל תשתף את הקוד. חמישה ניסיונות שגויים סוגרים את החיבור, ותקבל התראה על כל חיבור.", "Do not share the code. Five wrong tries close pairing, and you are told about every pairing.")}</small>
-              <div><button type="button" onClick={() => void run(() => api("/api/telegram/pair", { method: "DELETE" }))}>{L("סגור חיבור", "Close pairing")}</button></div>
+              <div><Button onClick={() => void run(() => api("/api/telegram/pair", { method: "DELETE" }))}>{L("סגור חיבור", "Close pairing")}</Button></div>
             </div>
           ) : (
-            <div><button type="button" className="primary" disabled={busy || !s.running} onClick={() => void run(() => api("/api/telegram/pair", { method: "POST" }))}>{L("חבר צ'אט (ל-10 דקות)", "Pair a chat (for 10 minutes)")}</button></div>
+            <div><Button variant="primary" disabled={busy || !s.running} onClick={() => void run(() => api("/api/telegram/pair", { method: "POST" }))}>{L("חבר צ'אט (ל-10 דקות)", "Pair a chat (for 10 minutes)")}</Button></div>
           )}
 
           <label className="row small tg-cmd">
@@ -143,7 +144,7 @@ export function TelegramSection() {
           )}
 
           <div className="row wrap">
-            <button type="button" className="danger" disabled={busy} onClick={() => confirm(L("להסיר את הבוט ואת כל הצ'אטים? (מומלץ גם לשלוח ‎/revoke ל-@BotFather)", "Remove the bot and every chat? (Also send /revoke to @BotFather.)")) && void run(() => api("/api/telegram", { method: "DELETE" }))}>{L("הסר את הבוט", "Remove the bot")}</button>
+            <Button className="danger" disabled={busy} onClick={() => confirm(L("להסיר את הבוט ואת כל הצ'אטים? (מומלץ גם לשלוח ‎/revoke ל-@BotFather)", "Remove the bot and every chat? (Also send /revoke to @BotFather.)")) && void run(() => api("/api/telegram", { method: "DELETE" }))}>{L("הסר את הבוט", "Remove the bot")}</Button>
           </div>
         </>
       )}

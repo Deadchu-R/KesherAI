@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -108,8 +109,8 @@ export function TravelSection() {
               {p.fields.map((f) => (
                 <input key={f} dir="ltr" type="password" autoComplete="off" style={{ flex: "1 1 160px", minWidth: 0 }} value={draft[f]} onChange={(e) => setDraft({ ...draft, [f]: e.target.value })} placeholder={f === "amadeusKey" ? "API key" : f === "amadeusSecret" ? "API secret" : "Access token"} />
               ))}
-              <button type="button" disabled={p.fields.some((f) => !draft[f].trim())} onClick={() => put(Object.fromEntries(p.fields.map((f) => [f, draft[f]])), [...p.fields])}>{L("שמור", "Save")}</button>
-              {p.set && <button type="button" onClick={() => put(Object.fromEntries(p.fields.map((f) => [f, null])))}>{L("הסר", "Remove")}</button>}
+              <Button disabled={p.fields.some((f) => !draft[f].trim())} onClick={() => put(Object.fromEntries(p.fields.map((f) => [f, draft[f]])), [...p.fields])}>{L("שמור", "Save")}</Button>
+              {p.set && <Button onClick={() => put(Object.fromEntries(p.fields.map((f) => [f, null])))}>{L("הסר", "Remove")}</Button>}
             </div>
           )}
         </div>
@@ -122,8 +123,8 @@ export function TravelSection() {
         ) : (
           <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
             <input dir="ltr" type="password" autoComplete="off" style={{ flex: "1 1 160px", minWidth: 0 }} value={tpKey} onChange={(e) => setTpKey(e.target.value)} placeholder="API token" aria-label={L("מפתח Travelpayouts", "Travelpayouts token")} />
-            <button type="button" disabled={!tpKey.trim()} onClick={() => putTp(tpKey.trim())}>{L("שמור", "Save")}</button>
-            {st.keys.travelpayouts && <button type="button" onClick={() => putTp(null)}>{L("הסר", "Remove")}</button>}
+            <Button disabled={!tpKey.trim()} onClick={() => putTp(tpKey.trim())}>{L("שמור", "Save")}</Button>
+            {st.keys.travelpayouts && <Button onClick={() => putTp(null)}>{L("הסר", "Remove")}</Button>}
           </div>
         )}
       </div>
@@ -171,8 +172,8 @@ export function TravelSection() {
             </div>
             <Spark points={w.history.map((p) => p.ils)} />
             <div className="scheduled-actions">
-              {!w.expired && <button type="button" onClick={() => watchAct(w.id, w.paused ? "resume" : "pause")}>{w.paused ? L("המשך", "Resume") : L("השהיה", "Pause")}</button>}
-              <button type="button" className="danger" onClick={() => (sure === w.id ? (setSure(undefined), watchAct(w.id, "delete")) : setSure(w.id))}>{sure === w.id ? L("בטוח? מחיקה", "Sure? Delete") : L("מחיקה", "Delete")}</button>
+              {!w.expired && <Button onClick={() => watchAct(w.id, w.paused ? "resume" : "pause")}>{w.paused ? L("המשך", "Resume") : L("השהיה", "Pause")}</Button>}
+              <Button className="danger" onClick={() => (sure === w.id ? (setSure(undefined), watchAct(w.id, "delete")) : setSure(w.id))}>{sure === w.id ? L("בטוח? מחיקה", "Sure? Delete") : L("מחיקה", "Delete")}</Button>
             </div>
           </div>
         );
