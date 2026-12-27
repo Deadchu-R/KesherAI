@@ -1,0 +1,1758 @@
+{
+ "group": "טיולים · Travel",
+ "now": "2026-12-27T21:11:00Z",
+ "boards": [
+  {
+   "id": "FlightGridViewHe",
+   "title": "רשת תאריכי טיסות: כפתורי Button/IconButton משותפים, חצים 44px, תא שנבחר עם פרטים",
+   "titleEn": "Flight date grid: shared Button/IconButton, 44px arrows, a picked cell with its details",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/travel",
+     "method": "GET",
+     "json": {
+      "keys": {
+       "amadeus": true,
+       "duffel": false,
+       "travelpayouts": true
+      },
+      "amadeusHost": "production",
+      "origin": "TLV",
+      "everyHours": 6,
+      "dropPercent": 8,
+      "dropShekel": 150,
+      "maxWatches": 10,
+      "maxPollsPerDay": 6,
+      "rate": {
+       "USD": 3.62,
+       "EUR": 3.95,
+       "date": "2026-11-27",
+       "source": "Bank of Israel"
+      },
+      "watches": [
+       {
+        "id": "w1",
+        "kind": "flight",
+        "label": "TLV→ROM 2027-03-10",
+        "maxIls": 1200,
+        "paused": false,
+        "expired": false,
+        "lastIls": 1184,
+        "firstIls": 1290,
+        "lowestIls": 1184,
+        "carrier": "Wizz Air",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 2,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795879500000,
+          "ils": 1290
+         },
+         {
+          "at": 1795965900000,
+          "ils": 1184
+         }
+        ]
+       },
+       {
+        "id": "w2",
+        "kind": "stay",
+        "label": "Rome 2027-03-10→13",
+        "maxIls": null,
+        "paused": true,
+        "expired": false,
+        "lastIls": 2280,
+        "firstIls": 2280,
+        "lowestIls": 2280,
+        "carrier": "",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 0,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795965900000,
+          "ils": 2280
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/travel/flights/grid*",
+     "method": "GET",
+     "json": {
+      "grid": {
+       "mode": "around",
+       "departDates": [
+        "2027-03-07",
+        "2027-03-08",
+        "2027-03-09",
+        "2027-03-10",
+        "2027-03-11",
+        "2027-03-12",
+        "2027-03-13"
+       ],
+       "returnDates": [
+        "2027-03-14",
+        "2027-03-15",
+        "2027-03-16",
+        "2027-03-17",
+        "2027-03-18",
+        "2027-03-19",
+        "2027-03-20"
+       ],
+       "cells": {
+        "2027-03-07|2027-03-14": {
+         "price": 260,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-07|2027-03-15": {
+         "price": 353,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-07|2027-03-16": {
+         "price": 406,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-07|2027-03-17": {
+         "price": 459,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-07|2027-03-19": {
+         "price": 395,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-07|2027-03-20": {
+         "price": 448,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-08|2027-03-14": {
+         "price": 337,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-08|2027-03-15": {
+         "price": 390,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-08|2027-03-16": {
+         "price": 443,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-08|2027-03-17": {
+         "price": 286,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-08|2027-03-18": {
+         "price": 379,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-08|2027-03-19": {
+         "price": 432,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-09|2027-03-14": {
+         "price": 374,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-09|2027-03-15": {
+         "price": 427,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-09|2027-03-16": {
+         "price": 270,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-09|2027-03-17": {
+         "price": 363,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-09|2027-03-18": {
+         "price": 416,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-09|2027-03-19": {
+         "price": 469,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-09|2027-03-20": {
+         "price": 312,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-10|2027-03-14": {
+         "price": 411,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-10|2027-03-16": {
+         "price": 347,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-10|2027-03-17": {
+         "price": 289,
+         "source": "google",
+         "transfers": 0,
+         "airline": "Wizz Air"
+        },
+        "2027-03-10|2027-03-18": {
+         "price": 453,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-10|2027-03-19": {
+         "price": 296,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-10|2027-03-20": {
+         "price": 389,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-11|2027-03-14": {
+         "price": 408,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-11|2027-03-15": {
+         "price": 331,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-11|2027-03-16": {
+         "price": 384,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-11|2027-03-18": {
+         "price": 280,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-11|2027-03-19": {
+         "price": 373,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-11|2027-03-20": {
+         "price": 426,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-12|2027-03-14": {
+         "price": 315,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-12|2027-03-15": {
+         "price": 368,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-12|2027-03-16": {
+         "price": 421,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-12|2027-03-17": {
+         "price": 264,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-12|2027-03-18": {
+         "price": 357,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-12|2027-03-20": {
+         "price": 463,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-13|2027-03-14": {
+         "price": 352,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-13|2027-03-15": {
+         "price": 405,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-13|2027-03-16": {
+         "price": 418,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-13|2027-03-17": {
+         "price": 341,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-13|2027-03-18": {
+         "price": 394,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-13|2027-03-19": {
+         "price": 447,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-13|2027-03-20": {
+         "price": 290,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        }
+       },
+       "sources": [
+        "travelpayouts",
+        "google"
+       ],
+       "chosen": {
+        "depart": "2027-03-10",
+        "back": "2027-03-17"
+       }
+      },
+      "second": {
+       "currency": "ILS",
+       "rate": 3.62,
+       "date": "2026-11-27",
+       "stale": false
+      },
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/travel/search/flights",
+     "method": "POST",
+     "status": 200,
+     "json": {
+      "output": "Flights TLV→ROM 2027-03-10 / 2027-03-17, 2 passengers\n1. ★ Israir · direct · ₪1,310 ($362)\n2. ★ El Al · direct · ₪1,498\n3. Wizz Air · direct · ₪1,184 ($327)\nPrices are a guide; the airline's site has the real price. You only search: never book or pay.",
+      "surface": {
+       "kind": "flight-offers",
+       "data": {
+        "query": {
+         "from": "TLV",
+         "to": "FCO",
+         "depart": "2027-03-10",
+         "return": "2027-03-17",
+         "adults": 2,
+         "cabin": "economy"
+        },
+        "rows": [
+         {
+          "id": "r1",
+          "source": "google",
+          "airline": "Wizz Air",
+          "out": {
+           "depart": "06:10",
+           "arrive": "09:05",
+           "stops": 0,
+           "minutes": 235
+          },
+          "back": {
+           "depart": "17:30",
+           "arrive": "20:25",
+           "stops": 0,
+           "minutes": 235
+          },
+          "price": 289,
+          "currency": "USD",
+          "ils": 1046,
+          "url": "https://www.google.com/travel/flights?q=x"
+         },
+         {
+          "id": "r2",
+          "source": "kayak",
+          "airline": "Israir",
+          "out": {
+           "depart": "13:00",
+           "arrive": "15:50",
+           "stops": 0,
+           "minutes": 230
+          },
+          "back": {
+           "depart": "10:00",
+           "arrive": "14:30",
+           "stops": 1,
+           "minutes": 330
+          },
+          "price": 341,
+          "currency": "USD",
+          "ils": 1234,
+          "url": "https://www.kayak.com/flights/TLV-FCO/2027-03-10/2027-03-17"
+         },
+         {
+          "id": "r3",
+          "source": "google",
+          "airline": "El Al LY",
+          "out": {
+           "depart": "22:30",
+           "arrive": "01:20",
+           "stops": 0,
+           "minutes": 230
+          },
+          "back": {
+           "depart": "09:00",
+           "arrive": "12:00",
+           "stops": 0,
+           "minutes": 240
+          },
+          "price": 412,
+          "currency": "USD",
+          "ils": 1491,
+          "url": "https://www.google.com/travel/flights?q=x"
+         },
+         {
+          "id": "r4",
+          "source": "kayak",
+          "airline": "Ryanair",
+          "out": {
+           "depart": "06:00",
+           "arrive": "14:10",
+           "stops": 2,
+           "minutes": 490
+          },
+          "back": {
+           "depart": "07:00",
+           "arrive": "16:20",
+           "stops": 2,
+           "minutes": 560
+          },
+          "price": 238,
+          "currency": "USD",
+          "ils": 861,
+          "url": "https://www.kayak.com/flights/TLV-FCO/2027-03-10/2027-03-17"
+         },
+         {
+          "id": "r5",
+          "source": "travelpayouts",
+          "airline": "W6",
+          "out": {
+           "depart": "08:00",
+           "stops": 0,
+           "minutes": 235
+          },
+          "back": {
+           "depart": "18:00",
+           "stops": 0
+          },
+          "price": 301,
+          "currency": "USD",
+          "ils": 1090,
+          "url": "https://www.kayak.com/flights/TLV-FCO/2027-03-10/2027-03-17"
+         }
+        ],
+        "links": [
+         {
+          "site": "google",
+          "url": "https://www.google.com/travel/flights?q=x"
+         },
+         {
+          "site": "kayak",
+          "url": "https://www.kayak.com/flights/TLV-FCO/2027-03-10/2027-03-17"
+         }
+        ],
+        "used": [
+         "google",
+         "kayak",
+         "travelpayouts"
+        ],
+        "readNote": "",
+        "errors": [],
+        "grid": {
+         "mode": "around",
+         "departDates": [
+          "2027-03-07",
+          "2027-03-08",
+          "2027-03-09",
+          "2027-03-10",
+          "2027-03-11",
+          "2027-03-12",
+          "2027-03-13"
+         ],
+         "returnDates": [
+          "2027-03-14",
+          "2027-03-15",
+          "2027-03-16",
+          "2027-03-17",
+          "2027-03-18",
+          "2027-03-19",
+          "2027-03-20"
+         ],
+         "cells": {
+          "2027-03-07|2027-03-14": {
+           "price": 260,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-07|2027-03-15": {
+           "price": 353,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-07|2027-03-16": {
+           "price": 406,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-07|2027-03-17": {
+           "price": 459,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-07|2027-03-19": {
+           "price": 395,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-07|2027-03-20": {
+           "price": 448,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-08|2027-03-14": {
+           "price": 337,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-08|2027-03-15": {
+           "price": 390,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-08|2027-03-16": {
+           "price": 443,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-08|2027-03-17": {
+           "price": 286,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-08|2027-03-18": {
+           "price": 379,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-08|2027-03-19": {
+           "price": 432,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-09|2027-03-14": {
+           "price": 374,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-09|2027-03-15": {
+           "price": 427,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-09|2027-03-16": {
+           "price": 270,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-09|2027-03-17": {
+           "price": 363,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-09|2027-03-18": {
+           "price": 416,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-09|2027-03-19": {
+           "price": 469,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-09|2027-03-20": {
+           "price": 312,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-10|2027-03-14": {
+           "price": 411,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-10|2027-03-16": {
+           "price": 347,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-10|2027-03-17": {
+           "price": 289,
+           "source": "google",
+           "transfers": 0,
+           "airline": "Wizz Air"
+          },
+          "2027-03-10|2027-03-18": {
+           "price": 453,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-10|2027-03-19": {
+           "price": 296,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-10|2027-03-20": {
+           "price": 389,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-11|2027-03-14": {
+           "price": 408,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-11|2027-03-15": {
+           "price": 331,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-11|2027-03-16": {
+           "price": 384,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-11|2027-03-18": {
+           "price": 280,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-11|2027-03-19": {
+           "price": 373,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-11|2027-03-20": {
+           "price": 426,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-12|2027-03-14": {
+           "price": 315,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-12|2027-03-15": {
+           "price": 368,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-12|2027-03-16": {
+           "price": 421,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-12|2027-03-17": {
+           "price": 264,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-12|2027-03-18": {
+           "price": 357,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-12|2027-03-20": {
+           "price": 463,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-13|2027-03-14": {
+           "price": 352,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-13|2027-03-15": {
+           "price": 405,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-13|2027-03-16": {
+           "price": 418,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-13|2027-03-17": {
+           "price": 341,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-13|2027-03-18": {
+           "price": 394,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-13|2027-03-19": {
+           "price": 447,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-13|2027-03-20": {
+           "price": 290,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          }
+         },
+         "sources": [
+          "travelpayouts",
+          "google"
+         ],
+         "chosen": {
+          "depart": "2027-03-10",
+          "back": "2027-03-17"
+         }
+        },
+        "fetchedAt": 1795965900000
+       }
+      }
+     }
+    },
+    {
+     "url": "**/api/travel/search/flight-prices",
+     "method": "POST",
+     "status": 200,
+     "json": {
+      "output": "x"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".travel-grid"
+    },
+    {
+     "fill": ".travel-grid .travel-field:nth-child(2) input",
+     "value": "FCO"
+    },
+    {
+     "fill": ".travel-grid .travel-field:nth-child(3) input",
+     "value": "2027-03-10"
+    },
+    {
+     "fill": ".travel-grid .travel-field:nth-child(4) input",
+     "value": "2027-03-17"
+    },
+    {
+     "click": ".travel-go"
+    },
+    {
+     "wait": ".fo-list"
+    },
+    {
+     "click": ".fg-b >> nth=10"
+    },
+    {
+     "wait": ".fg-detail"
+    },
+    {
+     "top": ".fg"
+    }
+   ],
+   "replaces": "TravelFlightsGridNowHe"
+  },
+  {
+   "id": "FlightGridViewEn",
+   "title": "Flight date grid in English: shared Button/IconButton, 44px arrows, a picked cell with its details",
+   "titleEn": "Flight date grid in English: shared Button/IconButton, 44px arrows, a picked cell with its details",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/travel",
+     "method": "GET",
+     "json": {
+      "keys": {
+       "amadeus": true,
+       "duffel": false,
+       "travelpayouts": true
+      },
+      "amadeusHost": "production",
+      "origin": "TLV",
+      "everyHours": 6,
+      "dropPercent": 8,
+      "dropShekel": 150,
+      "maxWatches": 10,
+      "maxPollsPerDay": 6,
+      "rate": {
+       "USD": 3.62,
+       "EUR": 3.95,
+       "date": "2026-11-27",
+       "source": "Bank of Israel"
+      },
+      "watches": [
+       {
+        "id": "w1",
+        "kind": "flight",
+        "label": "TLV→ROM 2027-03-10",
+        "maxIls": 1200,
+        "paused": false,
+        "expired": false,
+        "lastIls": 1184,
+        "firstIls": 1290,
+        "lowestIls": 1184,
+        "carrier": "Wizz Air",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 2,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795879500000,
+          "ils": 1290
+         },
+         {
+          "at": 1795965900000,
+          "ils": 1184
+         }
+        ]
+       },
+       {
+        "id": "w2",
+        "kind": "stay",
+        "label": "Rome 2027-03-10→13",
+        "maxIls": null,
+        "paused": true,
+        "expired": false,
+        "lastIls": 2280,
+        "firstIls": 2280,
+        "lowestIls": 2280,
+        "carrier": "",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 0,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795965900000,
+          "ils": 2280
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/travel/flights/grid*",
+     "method": "GET",
+     "json": {
+      "grid": {
+       "mode": "around",
+       "departDates": [
+        "2027-03-07",
+        "2027-03-08",
+        "2027-03-09",
+        "2027-03-10",
+        "2027-03-11",
+        "2027-03-12",
+        "2027-03-13"
+       ],
+       "returnDates": [
+        "2027-03-14",
+        "2027-03-15",
+        "2027-03-16",
+        "2027-03-17",
+        "2027-03-18",
+        "2027-03-19",
+        "2027-03-20"
+       ],
+       "cells": {
+        "2027-03-07|2027-03-14": {
+         "price": 260,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-07|2027-03-15": {
+         "price": 353,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-07|2027-03-16": {
+         "price": 406,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-07|2027-03-17": {
+         "price": 459,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-07|2027-03-19": {
+         "price": 395,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-07|2027-03-20": {
+         "price": 448,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-08|2027-03-14": {
+         "price": 337,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-08|2027-03-15": {
+         "price": 390,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-08|2027-03-16": {
+         "price": 443,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-08|2027-03-17": {
+         "price": 286,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-08|2027-03-18": {
+         "price": 379,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-08|2027-03-19": {
+         "price": 432,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-09|2027-03-14": {
+         "price": 374,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-09|2027-03-15": {
+         "price": 427,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-09|2027-03-16": {
+         "price": 270,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-09|2027-03-17": {
+         "price": 363,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-09|2027-03-18": {
+         "price": 416,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-09|2027-03-19": {
+         "price": 469,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-09|2027-03-20": {
+         "price": 312,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-10|2027-03-14": {
+         "price": 411,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-10|2027-03-16": {
+         "price": 347,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-10|2027-03-17": {
+         "price": 289,
+         "source": "google",
+         "transfers": 0,
+         "airline": "Wizz Air"
+        },
+        "2027-03-10|2027-03-18": {
+         "price": 453,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-10|2027-03-19": {
+         "price": 296,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-10|2027-03-20": {
+         "price": 389,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-11|2027-03-14": {
+         "price": 408,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-11|2027-03-15": {
+         "price": 331,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-11|2027-03-16": {
+         "price": 384,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-11|2027-03-18": {
+         "price": 280,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-11|2027-03-19": {
+         "price": 373,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-11|2027-03-20": {
+         "price": 426,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-12|2027-03-14": {
+         "price": 315,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-12|2027-03-15": {
+         "price": 368,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-12|2027-03-16": {
+         "price": 421,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-12|2027-03-17": {
+         "price": 264,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-12|2027-03-18": {
+         "price": 357,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-12|2027-03-20": {
+         "price": 463,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-13|2027-03-14": {
+         "price": 352,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-13|2027-03-15": {
+         "price": 405,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-13|2027-03-16": {
+         "price": 418,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-13|2027-03-17": {
+         "price": 341,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        },
+        "2027-03-13|2027-03-18": {
+         "price": 394,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-13|2027-03-19": {
+         "price": 447,
+         "source": "travelpayouts",
+         "transfers": 0,
+         "airline": "W6"
+        },
+        "2027-03-13|2027-03-20": {
+         "price": 290,
+         "source": "travelpayouts",
+         "transfers": 1,
+         "airline": "W6"
+        }
+       },
+       "sources": [
+        "travelpayouts",
+        "google"
+       ],
+       "chosen": {
+        "depart": "2027-03-10",
+        "back": "2027-03-17"
+       }
+      },
+      "second": {
+       "currency": "ILS",
+       "rate": 3.62,
+       "date": "2026-11-27",
+       "stale": false
+      },
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/travel/search/flights",
+     "method": "POST",
+     "status": 200,
+     "json": {
+      "output": "Flights TLV→ROM 2027-03-10 / 2027-03-17, 2 passengers\n1. ★ Israir · direct · ₪1,310 ($362)\n2. ★ El Al · direct · ₪1,498\n3. Wizz Air · direct · ₪1,184 ($327)\nPrices are a guide; the airline's site has the real price. You only search: never book or pay.",
+      "surface": {
+       "kind": "flight-offers",
+       "data": {
+        "query": {
+         "from": "TLV",
+         "to": "FCO",
+         "depart": "2027-03-10",
+         "return": "2027-03-17",
+         "adults": 2,
+         "cabin": "economy"
+        },
+        "rows": [
+         {
+          "id": "r1",
+          "source": "google",
+          "airline": "Wizz Air",
+          "out": {
+           "depart": "06:10",
+           "arrive": "09:05",
+           "stops": 0,
+           "minutes": 235
+          },
+          "back": {
+           "depart": "17:30",
+           "arrive": "20:25",
+           "stops": 0,
+           "minutes": 235
+          },
+          "price": 289,
+          "currency": "USD",
+          "ils": 1046,
+          "url": "https://www.google.com/travel/flights?q=x"
+         },
+         {
+          "id": "r2",
+          "source": "kayak",
+          "airline": "Israir",
+          "out": {
+           "depart": "13:00",
+           "arrive": "15:50",
+           "stops": 0,
+           "minutes": 230
+          },
+          "back": {
+           "depart": "10:00",
+           "arrive": "14:30",
+           "stops": 1,
+           "minutes": 330
+          },
+          "price": 341,
+          "currency": "USD",
+          "ils": 1234,
+          "url": "https://www.kayak.com/flights/TLV-FCO/2027-03-10/2027-03-17"
+         },
+         {
+          "id": "r3",
+          "source": "google",
+          "airline": "El Al LY",
+          "out": {
+           "depart": "22:30",
+           "arrive": "01:20",
+           "stops": 0,
+           "minutes": 230
+          },
+          "back": {
+           "depart": "09:00",
+           "arrive": "12:00",
+           "stops": 0,
+           "minutes": 240
+          },
+          "price": 412,
+          "currency": "USD",
+          "ils": 1491,
+          "url": "https://www.google.com/travel/flights?q=x"
+         },
+         {
+          "id": "r4",
+          "source": "kayak",
+          "airline": "Ryanair",
+          "out": {
+           "depart": "06:00",
+           "arrive": "14:10",
+           "stops": 2,
+           "minutes": 490
+          },
+          "back": {
+           "depart": "07:00",
+           "arrive": "16:20",
+           "stops": 2,
+           "minutes": 560
+          },
+          "price": 238,
+          "currency": "USD",
+          "ils": 861,
+          "url": "https://www.kayak.com/flights/TLV-FCO/2027-03-10/2027-03-17"
+         },
+         {
+          "id": "r5",
+          "source": "travelpayouts",
+          "airline": "W6",
+          "out": {
+           "depart": "08:00",
+           "stops": 0,
+           "minutes": 235
+          },
+          "back": {
+           "depart": "18:00",
+           "stops": 0
+          },
+          "price": 301,
+          "currency": "USD",
+          "ils": 1090,
+          "url": "https://www.kayak.com/flights/TLV-FCO/2027-03-10/2027-03-17"
+         }
+        ],
+        "links": [
+         {
+          "site": "google",
+          "url": "https://www.google.com/travel/flights?q=x"
+         },
+         {
+          "site": "kayak",
+          "url": "https://www.kayak.com/flights/TLV-FCO/2027-03-10/2027-03-17"
+         }
+        ],
+        "used": [
+         "google",
+         "kayak",
+         "travelpayouts"
+        ],
+        "readNote": "",
+        "errors": [],
+        "grid": {
+         "mode": "around",
+         "departDates": [
+          "2027-03-07",
+          "2027-03-08",
+          "2027-03-09",
+          "2027-03-10",
+          "2027-03-11",
+          "2027-03-12",
+          "2027-03-13"
+         ],
+         "returnDates": [
+          "2027-03-14",
+          "2027-03-15",
+          "2027-03-16",
+          "2027-03-17",
+          "2027-03-18",
+          "2027-03-19",
+          "2027-03-20"
+         ],
+         "cells": {
+          "2027-03-07|2027-03-14": {
+           "price": 260,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-07|2027-03-15": {
+           "price": 353,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-07|2027-03-16": {
+           "price": 406,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-07|2027-03-17": {
+           "price": 459,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-07|2027-03-19": {
+           "price": 395,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-07|2027-03-20": {
+           "price": 448,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-08|2027-03-14": {
+           "price": 337,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-08|2027-03-15": {
+           "price": 390,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-08|2027-03-16": {
+           "price": 443,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-08|2027-03-17": {
+           "price": 286,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-08|2027-03-18": {
+           "price": 379,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-08|2027-03-19": {
+           "price": 432,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-09|2027-03-14": {
+           "price": 374,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-09|2027-03-15": {
+           "price": 427,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-09|2027-03-16": {
+           "price": 270,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-09|2027-03-17": {
+           "price": 363,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-09|2027-03-18": {
+           "price": 416,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-09|2027-03-19": {
+           "price": 469,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-09|2027-03-20": {
+           "price": 312,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-10|2027-03-14": {
+           "price": 411,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-10|2027-03-16": {
+           "price": 347,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-10|2027-03-17": {
+           "price": 289,
+           "source": "google",
+           "transfers": 0,
+           "airline": "Wizz Air"
+          },
+          "2027-03-10|2027-03-18": {
+           "price": 453,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-10|2027-03-19": {
+           "price": 296,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-10|2027-03-20": {
+           "price": 389,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-11|2027-03-14": {
+           "price": 408,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-11|2027-03-15": {
+           "price": 331,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-11|2027-03-16": {
+           "price": 384,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-11|2027-03-18": {
+           "price": 280,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-11|2027-03-19": {
+           "price": 373,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-11|2027-03-20": {
+           "price": 426,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-12|2027-03-14": {
+           "price": 315,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-12|2027-03-15": {
+           "price": 368,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-12|2027-03-16": {
+           "price": 421,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-12|2027-03-17": {
+           "price": 264,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-12|2027-03-18": {
+           "price": 357,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-12|2027-03-20": {
+           "price": 463,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-13|2027-03-14": {
+           "price": 352,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-13|2027-03-15": {
+           "price": 405,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-13|2027-03-16": {
+           "price": 418,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-13|2027-03-17": {
+           "price": 341,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          },
+          "2027-03-13|2027-03-18": {
+           "price": 394,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-13|2027-03-19": {
+           "price": 447,
+           "source": "travelpayouts",
+           "transfers": 0,
+           "airline": "W6"
+          },
+          "2027-03-13|2027-03-20": {
+           "price": 290,
+           "source": "travelpayouts",
+           "transfers": 1,
+           "airline": "W6"
+          }
+         },
+         "sources": [
+          "travelpayouts",
+          "google"
+         ],
+         "chosen": {
+          "depart": "2027-03-10",
+          "back": "2027-03-17"
+         }
+        },
+        "fetchedAt": 1795965900000
+       }
+      }
+     }
+    },
+    {
+     "url": "**/api/travel/search/flight-prices",
+     "method": "POST",
+     "status": 200,
+     "json": {
+      "output": "x"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".travel-grid"
+    },
+    {
+     "fill": ".travel-grid .travel-field:nth-child(2) input",
+     "value": "FCO"
+    },
+    {
+     "fill": ".travel-grid .travel-field:nth-child(3) input",
+     "value": "2027-03-10"
+    },
+    {
+     "fill": ".travel-grid .travel-field:nth-child(4) input",
+     "value": "2027-03-17"
+    },
+    {
+     "click": ".travel-go"
+    },
+    {
+     "wait": ".fo-list"
+    },
+    {
+     "click": ".fg-b >> nth=10"
+    },
+    {
+     "wait": ".fg-detail"
+    },
+    {
+     "top": ".fg"
+    }
+   ],
+   "replaces": "TravelFlightsGridNowEn"
+  }
+ ]
+}
