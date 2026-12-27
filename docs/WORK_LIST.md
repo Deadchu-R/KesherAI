@@ -178,6 +178,7 @@ Built 24.12 (not released; typecheck, lint and budgets pass; no live or screen c
   - U3.1-U3.6 (buttons) and U4.1-U4.6 (cards, dialogs, switches, selects): one agent per group of files moves the old pages to the shared components, look unchanged. After U0 is reviewed and merged and after R1, R3, R4 finish; no two agents on one file. Exact files follow from U1 and U2.
   - U5 (last): a test that counts the hand-made copies and fails when the number goes up.
 - ⬜ cat 16 – עיצוב מחדש Trial: a small KesherAI without Electron (Tauri / WebView2, the same interface), measuring memory at rest and opening time against the current app (Roee 24.12). Starts after the next release; installing any library needs his approval. [M]
+- ⬜ 27.12 cat 16 – עיצוב מחדש [S] Closing item of the category (owner, 27.12): once the move to Rust is completely finished, measure the performance difference. Baseline on his PC, 24.12 17:04, version 0.6.687, with Codex running: app about 1,040 MB in total (server core about 520, main and tray about 205, GPU 168, window about 103, helpers 27, kesherd 19), CPU 0.3-0.6%; data load: home 0.56 s, settings 0.53 s, tasks 0.11 s, models 0.09 s, chats 0.05 s. Measure the second time under similar conditions.
 
 ## After Rust (Roee 23.12; every Rust item in category 16 comes first)
 
