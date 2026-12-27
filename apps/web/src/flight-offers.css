@@ -16,7 +16,7 @@
 .fo-tag { font-size: var(--fs-1); }
 .fo-badges { gap: 6px; }
 .fo-badges .fl-chip { font-size: 12px; }
-.fo-more select { min-height: 32px; }
+.fo-more select, .fo-more .ksel.ksel-field { min-height: 32px; }
 .fo-mid { display: flex; flex-direction: column; gap: 2px; }
 .fo-times { font-size: 17px; font-weight: 600; text-align: start; }
 .fo-price { display: flex; flex-direction: column; gap: 2px; font-size: var(--fs-4); }

@@ -244,7 +244,7 @@ label { font-size: var(--fs-2); color: var(--muted); display: flex; flex-directi
   .sidebar.open .sidebar-scroll { max-height: none; flex: none; overflow: visible; }
   .sidebar.open .sidebar-nav { flex-direction: column; }
   .sidebar.open .sidebar-foot { display: flex; }
-  .topbar select { flex: 1 1 140px; min-width: 0; }
+  .topbar select, .topbar .ksel.ksel-field { flex: 1 1 140px; min-width: 0; }
   .composer { padding-bottom: max(16px, env(safe-area-inset-bottom)); }
 }
 
@@ -972,7 +972,7 @@ a.btn.primary { background: var(--accent); color: var(--accent-ink); }
 .ent-list li { padding: 10px var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-2); display: flex; flex-direction: column; gap: var(--sp-1); }
 .ent-list li.hidden { opacity: .5; }
 .ent-list p { margin: 0; }
-.ent-list select { width: auto; padding: 3px 6px; }
+.ent-list select, .ent-list .ksel.ksel-field { width: auto; padding: 3px 6px; }
 .hits a, .hits button { display: flex; gap: var(--sp-3); align-items: flex-start; text-align: start; width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: var(--r-2); background: none; color: inherit; text-decoration: none; height: auto; white-space: normal; }
 .hits a:hover, .hits button:hover { background: var(--panel-2); }
 .meeting-rec { display: inline-flex; align-items: center; gap: 10px; padding: 6px var(--sp-2) 6px var(--sp-3); border: 1px solid rgb(240 106 106 / .4); border-radius: var(--r-pill); background: rgb(240 106 106 / .08); }
@@ -1076,7 +1076,7 @@ a.btn.primary { background: var(--accent); color: var(--accent-ink); }
 .notify-phone ol { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 220px; }
 .notify-topic { list-style: none; display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; }
 .notify-topic code { padding: var(--sp-1) var(--sp-2); border-radius: var(--r-1); background: var(--panel); overflow-wrap: anywhere; }
-.notify-min { flex-direction: row; } .notify-min select { width: auto; }
+.notify-min { flex-direction: row; } .notify-min select, .notify-min .ksel.ksel-field { width: auto; }
 
 /* MCP server */
 .seg button.on { border-color: var(--accent); color: var(--text); }
@@ -1104,7 +1104,7 @@ a.btn.primary { background: var(--accent); color: var(--accent-ink); }
 .pl-out { flex: 0 0 140px; min-width: 120px; }
 .pl-branch { padding-inline-start: 14px; border-inline-start: 1px dashed var(--border-strong); display: flex; flex-direction: column; gap: 6px; }
 .pl-test > * { flex: 1; min-width: 120px; }
-.pl-add select { width: auto; }
+.pl-add select, .pl-add .ksel.ksel-field { width: auto; }
 .pl-json { width: 100%; font-family: ui-monospace, monospace; font-size: 12px; }
 .pl-log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow: auto; }
 .pl-log li { padding: 6px var(--sp-2); border-radius: calc(8px * var(--r-scale, 1)); background: var(--raised); }
@@ -1794,7 +1794,7 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .play-tests-stub pre { max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.85em; margin: 0; }
 .bp-chat-panel { margin: var(--sp-2) var(--sp-3); padding: 10px var(--sp-3); gap: var(--sp-2); display: flex; flex-direction: column; }
 .bp-chat-head { gap: var(--sp-2); align-items: center; flex-wrap: wrap; }
-.bp-chat-head select { min-width: 0; flex: 1 1 140px; }
+.bp-chat-head select, .bp-chat-head .ksel.ksel-field { min-width: 0; flex: 1 1 140px; }
 .ue-canvas.bp-chat-canvas { height: min(42dvh, 380px); min-height: 220px; }
 .add-sub-search { margin: var(--sp-1) 0; font-size: 13px; width: 100%; box-sizing: border-box; }
 .add-sub button[dir="ltr"] { text-align: left; overflow-wrap: anywhere; }
@@ -1921,7 +1921,7 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .vars-type { font-size: 12px; white-space: nowrap; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
 .vars-eye { background: none; border: 0; padding: var(--sp-1) 6px; min-width: 32px; }
 .vars-form { border-top: 1px solid var(--border); padding-top: var(--sp-2); }
-.vars-form input:not([type="checkbox"]), .vars-form select { width: 100%; }
+.vars-form input:not([type="checkbox"]), .vars-form select, .vars-form .ksel.ksel-field { width: 100%; }
 .vars-check { gap: 6px; align-items: center; flex-wrap: nowrap; }
 .vars-check > span { flex: 1; min-width: 0; }
 .script-graph { grid-template-columns: minmax(0, 1fr) 280px; }
@@ -1949,7 +1949,7 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .code-editor.bp-code-edit { height: min(50dvh, 480px); min-height: 220px; }
 /* Read-only code coloured by the editor (chat blocks, translations). */
 .code-view code span { white-space: pre; }
-.code-ai .ue-bubble-head select { max-width: 140px; }
+.code-ai .ue-bubble-head select, .code-ai .ue-bubble-head .ksel.ksel-field { max-width: 140px; }
 /* The code editor's toolbar (also on phones) and its touch engine. */
 .code-editor-wrap { display: flex; flex-direction: column; gap: var(--sp-1); min-width: 0; min-height: 0; }
 .editor-pane > .code-editor-wrap { flex: 1; }
@@ -2874,7 +2874,7 @@ html.handheld .palette-list button { min-height: 44px; }
 .civitai-card img, .civitai-noimg { width: 88px; height: 88px; object-fit: cover; border-radius: 8px; background: var(--panel); display: grid; place-items: center; font-size: 28px; }
 .civitai-card b { font-weight: 600; font-size: var(--fs-3); overflow-wrap: anywhere; }
 .civitai-card button { align-self: flex-start; height: 36px; }
-.civitai select { height: 40px; max-width: 160px; }
+.civitai select, .civitai .ksel.ksel-field { height: 40px; max-width: 160px; }
 
 /* PC health → Storage: speed up (caches and temporary files). */
 .speed-up { border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); padding: var(--sp-3) 14px; background: var(--panel-2); }
@@ -3023,7 +3023,7 @@ html.handheld .palette-list button { min-height: 44px; }
 .study-lab-table td { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .study-option.picked { border-color: var(--accent); }
 .study-field { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); margin-inline-end: auto; }
-.study-field select { height: 34px; }
+.study-field select, .study-field .ksel.ksel-field { height: 34px; }
 .study-life { display: flex; flex-direction: column; gap: var(--sp-2); }
 .study-life-q { height: auto; min-height: 44px; padding: var(--sp-2) 14px; white-space: normal; text-align: start; }
 .study-recorder { display: flex; flex-direction: column; gap: 10px; }
@@ -3035,7 +3035,7 @@ html.handheld .palette-list button { min-height: 44px; }
 .study-rec-text { white-space: pre-wrap; background: var(--panel-2); border-radius: var(--radius-sm); padding: var(--sp-3) 14px; min-height: 120px; color: var(--text-2); line-height: 1.6; }
 .study-page label.study-check { display: flex; flex-direction: row; gap: 10px; align-items: flex-start; font-size: var(--fs-3); line-height: 1.5; }
 .study-page label.study-check input { width: 18px; height: 18px; flex: none; margin: 2px 0 0; accent-color: var(--accent); }
-@media (max-width: 480px) { .study-head { gap: var(--sp-2); } .study-field { order: 3; width: 100%; margin: 0; } .study-field select { flex: 1; } }
+@media (max-width: 480px) { .study-head { gap: var(--sp-2); } .study-field { order: 3; width: 100%; margin: 0; } .study-field select, .study-field .ksel.ksel-field { flex: 1; } }
 .study-avatar { display: flex; flex-direction: column; gap: var(--sp-3); }
 .study-avatar .card { display: flex; flex-direction: column; gap: 10px; }
 .study-avatar-video { width: 100%; max-width: 640px; aspect-ratio: 16 / 9; background: #000; border-radius: var(--radius-sm); object-fit: cover; }
@@ -3190,7 +3190,7 @@ html.handheld .palette-list button { min-height: 44px; }
 .stremio-pick strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .stremio-rate > input { flex: 1 1 180px; min-width: 0; }
 @media (max-width: 640px) { .stremio-rate > input { flex-basis: 100%; } }
-.study-field select, .study-field input { max-width: 100%; }
+.study-field select, .study-field .ksel.ksel-field, .study-field input { max-width: 100%; }
 .nav-count { position: absolute; inset-inline-end: 10px; top: 50%; transform: translateY(-50%); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent, #ededee); color: var(--bg, #121213); font-size: 11.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
 /* Chat reading (#/chat-reports): the report as a story of tinted cards (after Brandon's, in KesherAI's own dark look) */
 .chat-reports { display: flex; gap: 14px; align-items: flex-start; padding: var(--sp-4) 20px; box-sizing: border-box; }
@@ -3245,7 +3245,7 @@ html.handheld .palette-list button { min-height: 44px; }
 .artifact-panel.full { inset: 8px; width: auto; z-index: 70; }
 .artifact-bar { display: flex; align-items: center; gap: 6px; padding: var(--sp-2) 10px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 .artifact-bar strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.artifact-bar select { width: auto; }
+.artifact-bar select, .artifact-bar .ksel.ksel-field { width: auto; }
 .artifact-frame { flex: 1; width: 100%; border: none; background: #fff; }
 .artifact-code { flex: 1; overflow: auto; }
 .artifact-note { margin: 0; padding: 6px 10px; border-top: 1px solid var(--border); }
@@ -3694,7 +3694,7 @@ div.slide-list { padding-inline-start: 0; }
 .media-box { display: flex; flex-direction: column; gap: var(--sp-1); max-width: 100%; }
 .media-box > video, .media-box > audio { max-width: 100%; }
 .media-speed { display: inline-flex; flex-direction: row; align-items: center; gap: var(--sp-1); align-self: flex-start; }
-.media-speed select { padding: 2px 6px; height: auto; min-height: 28px; }
+.media-speed select, .media-speed .ksel.ksel-field { padding: 2px 6px; height: auto; min-height: 28px; }
 /* Live quiz with friends (design LiveQuiz). */
 .study-live { display: flex; flex-direction: column; gap: var(--sp-3); }
 .study-live-head { justify-content: space-between; align-items: center; gap: var(--sp-2); }
@@ -3793,7 +3793,7 @@ div.slide-list { padding-inline-start: 0; }
 .study-moed-btn { align-self: flex-start; }
 .study-tt-read { display: flex; flex-direction: column; gap: var(--sp-2); padding: 10px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .study-tt-read-row { justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap; }
-.study-tt-read-row select { max-width: 100%; }
+.study-tt-read-row select, .study-tt-read-row .ksel.ksel-field { max-width: 100%; }
 .study-letter { display: flex; flex-direction: column; gap: 10px; }
 .study-letter-who { gap: 10px; flex-wrap: wrap; }
 .study-letter-who label { flex: 1 1 160px; }
@@ -3888,7 +3888,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 /* A saved prompt's fields, filled before it goes into the box (SlashMenu). */
 .prompt-fields { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.75rem; margin-bottom: 0.5rem; }
 .prompt-field { display: flex; flex-direction: column; gap: 0.2rem; }
-.prompt-field input, .prompt-field select, .prompt-field textarea { width: 100%; box-sizing: border-box; }
+.prompt-field input, .prompt-field select, .prompt-field .ksel.ksel-field, .prompt-field textarea { width: 100%; box-sizing: border-box; }
 /* A model's load settings (Models → ⚙): two columns on a computer, one on a phone. */
 .load-settings { width: min(560px, calc(100vw - 16px)); }
 .load-settings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-3); }
@@ -4081,7 +4081,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .draw-change-preview { width: 100%; max-height: 38vh; object-fit: contain; border-radius: 10px; border: 1px solid var(--border); background: #000; }
 .draw-change-notes { margin: 0; padding-inline-start: 20px; overflow-wrap: anywhere; }
 .draw-change-actions { gap: var(--sp-2); justify-content: flex-end; }
-.draw-change textarea, .draw-change select { width: 100%; box-sizing: border-box; }
+.draw-change textarea, .draw-change select, .draw-change .ksel.ksel-field { width: 100%; box-sizing: border-box; }
 .hsheet-handle, .next-edit-grip { position: relative; flex-shrink: 0; touch-action: none; user-select: none; }
 .hsheet-handle::before, .next-edit-grip::before { content: ""; position: absolute; inset: -10px -20px; }
 .hsheet-handle { width: 40px; height: 4px; border-radius: 4px; background: var(--border-strong); align-self: center; }
@@ -4148,7 +4148,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .tinbox-ex.ocgo { color: #c9a6ff; border-color: rgb(201 166 255 / 0.35); }
 .tinbox-ex.gcli { color: #9fd8d0; border-color: rgb(159 216 208 / 0.35); }
 /* OpenCode Go's card in Settings > Task inbox: long model names never push the phone layout (390 px) wider. */
-.tinbox-ocgo select, .tinbox-gcli select { max-width: 100%; min-width: 0; }
+.tinbox-ocgo select, .tinbox-ocgo .ksel.ksel-field, .tinbox-gcli select, .tinbox-gcli .ksel.ksel-field { max-width: 100%; min-width: 0; }
 .tinbox-gcli .chip-text { text-align: start; overflow-wrap: anywhere; }
 /* GhostCLI trial card (Settings > Task inbox): counts wrap, the run rows wrap, nothing scrolls sideways at 390 px. */
 .tinbox-trial-head { margin: 0; font-size: 17px; font-weight: 700; }
@@ -4161,9 +4161,9 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .tinbox-ex.claude { color: #f0a77e; border-color: rgb(240 167 126 / 0.35); }
 /* Claude Code's cards (Settings › Connections, Settings › Task inbox): the quota line wraps on a 390 px phone. */
 .claude-quota { overflow-wrap: anywhere; }
-.tinbox-claude select, .tinbox-claude input { max-width: 100%; min-width: 0; }
+.tinbox-claude select, .tinbox-claude .ksel.ksel-field, .tinbox-claude input { max-width: 100%; min-width: 0; }
 /* Codex's card (Settings › Task inbox; the ChatGPT Plus trial): fields and long reasons wrap on a 390 px phone. */
-.tinbox-codex select, .tinbox-codex input { max-width: 100%; min-width: 0; }
+.tinbox-codex select, .tinbox-codex .ksel.ksel-field, .tinbox-codex input { max-width: 100%; min-width: 0; }
 .tinbox-codex p, .tinbox-codex li { overflow-wrap: anywhere; }
 .tinbox-st { display: inline-block; padding: 2px 9px; border-radius: var(--r-pill); font-size: 12px; background: var(--panel-2); color: var(--text-2); }
 .tinbox-st-link { text-decoration: none; max-width: 100%; overflow-wrap: anywhere; min-height: 24px; }
@@ -4357,7 +4357,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 /* Game project settings: "use a specialised agent" (engine/EngineAgentsSetting.tsx). */
 .games-agents { display: flex; flex-direction: column; gap: var(--sp-2); margin: 0 0 var(--sp-3); }
 .games-agents-row { align-items: center; gap: 10px; }
-.games-agents select { min-height: 36px; }
+.games-agents select, .games-agents .ksel.ksel-field { min-height: 36px; }
 .games-search input[type="search"] { width: 100%; min-height: 44px; box-sizing: border-box; }
 .games-search-note { margin: 0; }
 .games-results ul { list-style: none; margin: var(--sp-1) 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -4524,7 +4524,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .guest-chat-view .msg { min-width: 0; overflow-wrap: anywhere; }
 /* "Detected: Hebrew" line under a transcript: wraps on a 390 px phone. */
 .detected-lang { flex-wrap: wrap; gap: 6px 10px; align-items: center; }
-.detected-lang select { min-height: 32px; max-width: 100%; }
+.detected-lang select, .detected-lang .ksel.ksel-field { min-height: 32px; max-width: 100%; }
 .sp-langs { display: flex; flex-wrap: wrap; gap: 6px; }
 .sp-langs .chip-text { height: 34px; padding: 0 var(--sp-3); color: var(--text); }
 .sp-langs .chip-text[aria-pressed="true"] { background: var(--accent-soft); color: var(--text); border-color: var(--accent); }
@@ -4580,7 +4580,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
   .model-pop > input { height: 40px; }
   .model-pop .model-think .segmented button { min-height: 40px; min-width: 40px; }
   .model-pop .model-pop-foot { min-height: 40px; display: flex; align-items: center; }
-  .study-head select, .study-field select { min-height: 40px; }
+  .study-head select, .study-head .ksel.ksel-field, .study-field select, .study-field .ksel.ksel-field { min-height: 40px; }
 }
 
 /* Run with a 5-second undo (RunUndoButton.tsx): every state keeps the same size, so nothing jumps under the finger. */
@@ -4641,7 +4641,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .scheduled-chip { min-height: 36px; padding: 0 var(--sp-3); border-radius: 999px; border: 1px solid var(--border-strong, rgba(127,127,127,.4)); background: transparent; color: var(--muted); }
 .scheduled-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
 .scheduled-edit { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2); border-radius: 8px; background: var(--panel-2, rgba(127,127,127,.1)); }
-.scheduled-edit select, .scheduled-edit input, .scheduled-edit button { min-height: 40px; max-width: 100%; }
+.scheduled-edit select, .scheduled-edit .ksel.ksel-field, .scheduled-edit input, .scheduled-edit button { min-height: 40px; max-width: 100%; }
 .scheduled-edit input[type="number"] { width: 5em; }
 .scheduled-err { color: var(--danger, #e5484d); flex: 1 1 100%; }
 .scheduled-run { padding: 10px 0; border-top: 1px solid var(--border, rgba(127,127,127,.2)); display: grid; gap: 2px; }
@@ -4743,7 +4743,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 /* Visual-script surface (BlueprintPanel.tsx): the graph on top, the diff / proposal / ask under it; fits 390 px. */
 .bp-sf { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
 .bp-sf-compare { display: flex; gap: 6px; align-items: center; padding: var(--sp-1) 10px 0; flex: none; }
-.bp-sf-compare select { min-width: 0; flex: 1; min-height: 40px; }
+.bp-sf-compare select, .bp-sf-compare .ksel.ksel-field { min-width: 0; flex: 1; min-height: 40px; }
 .bp-sf-tabs { display: flex; gap: 6px; padding: 6px 10px; overflow-x: auto; flex: none; align-items: center; }
 .bp-sf-tabs .seg-pills button { min-height: 40px; }
 .bp-sf-graphs { min-height: 40px; max-width: 45%; margin-inline-start: auto; }
@@ -4906,7 +4906,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 /* CategorySelect: .chip alone is a 32 px square, so the select stood outside it; the name gives way first. */
 .chip.tinbox-cat { width: auto; height: auto; min-height: 32px; margin: 0; padding: 0 var(--sp-2); display: inline-flex; flex-direction: row; align-items: center; font-size: var(--fs-2); gap: 4px; max-width: 100%; min-width: 0; }
 .chip.tinbox-cat > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chip.tinbox-cat > select { flex: none; margin: 0; }
+.chip.tinbox-cat > select, .chip.tinbox-cat > .ksel.ksel-field { flex: none; margin: 0; }
 .research-queue-actions button { white-space: nowrap; display: inline-flex; align-items: center; gap: var(--sp-1); }
 /* A 390 px phone: the title line, a compact meta line (status + category, never wrapped letter by letter), then the
    buttons on their own wrapping line with 44 px targets. */
@@ -5068,7 +5068,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .dtab-notes { white-space: pre-wrap; margin: 0; }
 .lead-estimate { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: var(--sp-1) 0 0; overflow-wrap: anywhere; min-width: 0; }
 .tinbox-lead-alerts { min-width: 0; overflow-wrap: anywhere; }
-.tinbox-lead-alerts select { max-width: 100%; }
+.tinbox-lead-alerts select, .tinbox-lead-alerts .ksel.ksel-field { max-width: 100%; }
 /* Health › Engines and tools (EngineDiagnosticsCard): name and state wrap inside the card at 390 px and 1280 px. */
 .engine-diag-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .engine-diag-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); gap: var(--sp-1) var(--sp-2); align-items: center; }
@@ -5094,7 +5094,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 /* Tasks > Gemini code (GeminiCodeTab.tsx): every text breaks inside its box at 390 px and 1280 px; the form fills the width. */
 .gcode-tab, .gcode-row, .gcode-agent, .gcode-add, .gcode-field { min-width: 0; }
 .gcode-row, .gcode-agents, .gcode-add { overflow: hidden; }
-.gcode-field input, .gcode-field textarea, .gcode-field select { width: 100%; max-width: 100%; box-sizing: border-box; }
+.gcode-field input, .gcode-field textarea, .gcode-field select, .gcode-field .ksel.ksel-field { width: 100%; max-width: 100%; box-sizing: border-box; }
 .gcode-add summary { cursor: pointer; overflow-wrap: anywhere; }
 .gcode-ok { color: var(--good); }
 .gcode-agent button, .gcode-row .button { max-width: 100%; }
@@ -5169,7 +5169,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .sandbox-card .item-card-text strong, .sandbox-card .item-card-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Plugin updates (PluginUpdates.tsx): switch, interval and last pass wrap inside their box at 390 px and 1280 px. */
 .updates-body, .updates-panel .fl-body, .updates-setting span, .updates-last { min-width: 0; overflow-wrap: anywhere; }
-.updates-setting select { min-height: 44px; max-width: 100%; }
+.updates-setting select, .updates-setting .ksel.ksel-field { min-height: 44px; max-width: 100%; }
 .updates-card .item-card-text strong, .updates-card .item-card-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Status surfaces (StatusSurfaceShell.tsx: app updates, code autonomy, tasks waiting too long): the card is at most
    560 px wide, and every line, chip, version and history line wraps inside it and the panel at 390 px and 1280 px. */
@@ -5309,7 +5309,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 
 /* Finger-size targets found by scripts/ui-overflow-check.mjs on the Tasks, Research and Light profile screens (390 px). */
 @media (max-width: 600px) {
-  .tinbox a.tinbox-st-link, .tinbox a.button, .tinbox select { min-height: 40px; }
+  .tinbox a.tinbox-st-link, .tinbox a.button, .tinbox select, .tinbox .ksel.ksel-field { min-height: 40px; }
   .tinbox a.tinbox-st-link { display: inline-flex; align-items: center; }
   .tinbox summary, .card summary.small { padding-block: var(--sp-3); }
   .tinbox label.row.small { min-height: 40px; }

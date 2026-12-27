@@ -21,7 +21,7 @@
 
   /* One setting per row: the name at the start, the switch or the list at the end. */
   .settings-body .card > label.check, .settings-body .card > label.row { border-top: 1px solid var(--border); min-height: 38px; padding-top: 3px; }
-  .settings-body label.row > select { margin-inline-start: auto; }
+  .settings-body label.row > select, .settings-body label.row > .ksel.ksel-field { margin-inline-start: auto; }
   .settings-body .switch-row-line { flex-direction: row; }
   .settings-body :is(label:is(.check, .row, .switch-row-line) > input[type="checkbox"], input[role="switch"]) {
     order: 1; margin: 0; margin-inline-start: auto; flex: none; width: 40px; height: 22px; padding: 0; border: 0; border-radius: 11px;

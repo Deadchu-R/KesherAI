@@ -2,9 +2,10 @@
  * Use for every modal: a sheet from the bottom on a phone (390 px), a centred dialog on a computer.
  * Keeps the focus inside, closes on Escape, and gives the focus back to what opened it (as Menu.tsx does).
  * A child that uses Escape itself (Select, Menu, an input) calls preventDefault or keeps its popup trigger expanded.
+ * A screen with its own look uses `bare` and gives its classes; it then gets only the behaviour.
  * Old: hand-made `role="dialog"` overlays -> Dialog.
  */
-import { useEffect, useId, useRef, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useId, useRef, type FormEventHandler, type HTMLAttributes, type MouseEvent, type ReactNode } from "react";
 import "./base.css";
 
 const FOCUSABLE = 'a[href], area[href], button, input, select, textarea, summary, iframe, [contenteditable="true"], [tabindex]';
@@ -31,14 +32,25 @@ const stack: HTMLElement[] = [];
 export interface DialogProps {
   open: boolean;
   onClose: () => void;
-  title: ReactNode;
+  /** The heading; with `bare` no heading is drawn and a string only names the dialog. */
+  title?: ReactNode;
   children?: ReactNode;
   /** Closes on a tap on the backdrop (default true). */
   closeOnBackdrop?: boolean;
+  /** No `ui-dialog` classes and no heading: `className` and `backdropClassName` give the whole look. */
+  bare?: boolean;
+  className?: string;
+  backdropClassName?: string;
+  /** "form" for a dialog that is submitted (give `boxProps.onSubmit`). */
+  as?: "div" | "form";
+  /** More attributes of the box (`dir`, `aria-labelledby`, `data-*`, `onKeyDown`, which runs first). */
+  boxProps?: HTMLAttributes<HTMLElement> & { onSubmit?: FormEventHandler<HTMLElement> };
+  /** Focus the box itself on open, not its first control (a sheet whose first control would raise the keyboard). */
+  focusBox?: boolean;
 }
 
 /** @returns A modal dialog when `open`, nothing otherwise. */
-export function Dialog({ open, onClose, title, children, closeOnBackdrop = true }: DialogProps) {
+export function Dialog({ open, onClose, title, children, closeOnBackdrop = true, bare, className, backdropClassName, as, boxProps, focusBox }: DialogProps) {
   const box = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const close = useRef(onClose);
@@ -74,7 +86,7 @@ export function Dialog({ open, onClose, title, children, closeOnBackdrop = true 
     const el = box.current;
     if (!open || !el) return;
     stack.push(el);
-    if (!el.contains(document.activeElement)) (tabbable(el)[0] ?? el).focus();
+    if (!el.contains(document.activeElement)) ((focusBox ? undefined : tabbable(el)[0]) ?? el).focus();
     // The focused control can be disabled or removed (a busy button): the keys then arrive at the body.
     const lost = (e: KeyboardEvent) => {
       if (e.target === document.body && stack[stack.length - 1] === el) keys.current(e);
@@ -92,9 +104,13 @@ export function Dialog({ open, onClose, title, children, closeOnBackdrop = true 
   if (!open) return null;
   const onBackdrop = (e: MouseEvent) => e.target === e.currentTarget;
   const named = typeof title === "string";
+  const classes = (base: string, extra?: string) => [bare ? "" : base, extra].filter(Boolean).join(" ") || undefined;
+  // "form" shares the props used here with "div".
+  const Box = (as ?? "div") as "div";
   return (
     <div
-      className="ui-dialog-backdrop"
+      className={classes("ui-dialog-backdrop", backdropClassName)}
+      role="presentation"
       onMouseDown={(e) => {
         pressedBackdrop.current = onBackdrop(e);
         if (pressedBackdrop.current) e.preventDefault();
@@ -102,11 +118,13 @@ export function Dialog({ open, onClose, title, children, closeOnBackdrop = true 
       // On click, so a drag that ends outside does not close, and a tap does not fall through to the page.
       onClick={(e) => { if (closeOnBackdrop && pressedBackdrop.current && onBackdrop(e)) onClose(); }}
     >
-      <div ref={box} className="ui-dialog" role="dialog" aria-modal="true" aria-label={named ? title : undefined}
-        aria-labelledby={named ? undefined : titleId} tabIndex={-1} onKeyDown={(e) => keys.current(e.nativeEvent)}>
-        <h2 id={titleId} className="ui-dialog-title" dir="auto">{title}</h2>
+      <Box {...boxProps} ref={box} className={classes("ui-dialog", className)} role="dialog" aria-modal="true"
+        aria-label={named ? title : boxProps?.["aria-label"]}
+        aria-labelledby={named || bare || title == null ? boxProps?.["aria-labelledby"] : titleId}
+        tabIndex={-1} onKeyDown={(e) => { boxProps?.onKeyDown?.(e); keys.current(e.nativeEvent); }}>
+        {!bare && title != null && <h2 id={titleId} className="ui-dialog-title" dir="auto">{title}</h2>}
         {children}
-      </div>
+      </Box>
     </div>
   );
 }

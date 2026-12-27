@@ -120,7 +120,7 @@
 .dcv-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-2); flex: 1 1 100%; min-width: 0; }
 .dcv-filters > * { min-width: 0; }
 .dcv-date { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--text-2); min-width: 0; }
-.dcv-date input, .dcv-date select { min-height: 44px; max-width: 100%; box-sizing: border-box; }
+.dcv-date input, .dcv-date select, .dcv-date .ksel.ksel-field { min-height: 44px; max-width: 100%; box-sizing: border-box; }
 .dcv-filters > button { min-height: 44px; }
 /* A narrow canvas (a phone, the chat card): the sidebar becomes a drawer over the board, opened by the menu button. */
 @container (max-width: 760px) {

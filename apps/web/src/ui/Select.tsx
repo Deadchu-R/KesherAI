@@ -36,6 +36,8 @@ export interface SelectProps {
   /** Focus it when it appears (like `<select autoFocus>`). */
   autoFocus?: boolean;
   children?: ReactNode;
+  /** Passed to the button (tests and page hooks). */
+  [data: `data-${string}`]: string | undefined;
 }
 
 const textOf = (n: ReactNode): string =>
@@ -66,6 +68,7 @@ function readOptions(children: ReactNode, group?: string): Opt[] {
  * @param props - Like `<select>`'s.
  */
 export function Select({ value, defaultValue, onChange, disabled, className, style, title, id, dir, autoFocus, children, ...aria }: SelectProps) {
+  const data = Object.fromEntries(Object.entries(aria).filter(([k]) => k.startsWith("data-")));
   const options = useMemo(() => readOptions(children), [children]);
   const [own, setOwn] = useState(String(defaultValue ?? options[0]?.value ?? ""));
   const current = value !== undefined ? String(value) : own;
@@ -284,6 +287,7 @@ export function Select({ value, defaultValue, onChange, disabled, className, sty
   return (
     <>
       <button
+        {...data}
         ref={btn}
         type="button"
         id={id}

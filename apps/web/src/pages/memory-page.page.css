@@ -9,7 +9,7 @@
 .memory-search { width: 100%; margin-top: var(--sp-3); }
 .memory-topic-bar { flex-wrap: wrap; gap: 6px 10px; }
 .memory-topic-bar h3 { min-width: min(100%, 9em); overflow-wrap: anywhere; }
-.memory-topic-bar select, .memory-move { max-width: 140px; font-size: 13px; padding-block: 2px; }
+.memory-topic-bar select, .memory-topic-bar .ksel.ksel-field, .memory-move { max-width: 140px; font-size: 13px; padding-block: 2px; }
 .memory-page .memory-list li { flex-wrap: wrap; }
 .memory-page .memory-list li > .grow { min-width: min(100%, 180px); overflow-wrap: anywhere; }
 .memory-recap { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }

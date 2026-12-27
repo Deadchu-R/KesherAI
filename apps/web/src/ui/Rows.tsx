@@ -82,14 +82,20 @@ export function StatusRow(p: {
  * @param p.hint - One muted line explaining it.
  * @param p.defaultChecked - The default position (names "(default)" when it matches).
  * @param p.disabled - Whether it cannot change now.
+ * @param p.className - Extra class on the row (a screen's own spacing).
+ * @param p.showState - `false` hides the "on"/"off" word, for a row whose label already says it.
+ * @param p.title - Tooltip.
  */
-export function SwitchRow(p: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode; hint?: ReactNode; defaultChecked?: boolean; disabled?: boolean }) {
+export function SwitchRow(p: {
+  checked: boolean; onChange: (v: boolean) => void; label: ReactNode; hint?: ReactNode; defaultChecked?: boolean; disabled?: boolean;
+  className?: string; showState?: boolean; title?: string; "aria-label"?: string;
+}) {
   return (
-    <div className="switch-row">
-      <label className="switch-row-line">
-        <input type="checkbox" role="switch" checked={p.checked} disabled={p.disabled} onChange={(e) => p.onChange(e.target.checked)} />
+    <div className={p.className ? `switch-row ${p.className}` : "switch-row"}>
+      <label className="switch-row-line" title={p.title}>
+        <input type="checkbox" role="switch" checked={p.checked} disabled={p.disabled} aria-label={p["aria-label"]} onChange={(e) => p.onChange(e.target.checked)} />
         <span className="switch-row-label" dir="auto">{p.label}</span>
-        <span className="switch-row-state muted small" dir="auto">{switchStateText(p.checked, p.defaultChecked, getLocale() === "he")}</span>
+        {p.showState !== false && <span className="switch-row-state muted small" dir="auto">{switchStateText(p.checked, p.defaultChecked, getLocale() === "he")}</span>}
       </label>
       {p.hint != null && <p className="switch-row-hint muted small" dir="auto">{p.hint}</p>}
     </div>
