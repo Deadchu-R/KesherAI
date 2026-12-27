@@ -192,6 +192,33 @@ test("inbox run: Run on the PC, the policy, KesherAI's checks, one agy branch an
   }
 });
 
+test("inbox run: a task in a Python project with pytest ends done, checked by the detected command", async () => {
+  const task = TASK("c-20261119-30").replace("check: git status\n", "");
+  const { root, repo } = await setup({ "c-20261119-30": task });
+  writeFileSync(join(repo, "pytest.ini"), "[pytest]\n");
+  await sh(repo, "add", "-A");
+  await sh(repo, "commit", "-q", "-m", "pytest");
+  await sh(repo, "push", "-q", "origin", "main");
+  const ran: string[] = [];
+  const run: RunCmd = async (cwd, args) => {
+    if (args[0] === "git") return git(cwd, args.slice(1));
+    ran.push(args.join(" "));
+    return { code: 0, out: "1 passed" };
+  };
+  const { inbox } = await inboxFor(repo, root, { "apps/a.ts": "export const a = 2;\n" }, { prompts: 0 }, undefined, undefined, run);
+  try {
+    await inbox.sync();
+    await inbox.run("c-20261119-30", { here: true });
+    const t = await settle(inbox, "c-20261119-30");
+    const python = process.platform === "win32" ? "python" : "python3";
+    assert.deepEqual(ran, [`${python} -B -m pytest -p no:cacheprovider`]);
+    assert.equal(t.status, "done", t.note);
+    assert.equal((await inbox.state(true)).detectedCheck, ran[0]);
+  } finally {
+    await rmRetry(root);
+  }
+});
+
 test("inbox run: from the phone, Run is the answer to the PC's ask — one answer, one task; expired asks start nothing", async () => {
   const { root, repo } = await setup({ "c-20261119-03": TASK("c-20261119-03") });
   const seen = { prompts: 0 };

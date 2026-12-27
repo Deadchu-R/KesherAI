@@ -40,6 +40,7 @@ import { ClaudeCapWatch, type ClaudeEvent, type ClaudeRunEnd } from "./claude-ex
 import { limitsFor, parseReview, parseWatchVerdict, reviewPrompt, rescuePrompt, RunGuard, RunWatch, stopNote, watchdogPrompt, type AgentStep, type GuardHooks, type StopReason } from "./agent-watch.js";
 import { retryAfterMs } from "./free-cloud.js";
 import { failureLine, generateCommand, lintCommand } from "./inbox-repo-checks.js";
+import { allowDetected, detectProjectChecks } from "./project-check.js";
 import { nextUtcMidnight, type FreeUsage } from "./openrouter-free.js";
 import { claudeMayPull, ghostcliFailed, pickClaudePull } from "./claude-pull.js";
 import { freedSlotNote, periodicDue, PERIODIC_STANDING, queueStep, standingId, standingPlan, STANDING_TEMPLATE_ID, TaskLines, QUEUE_EXECUTORS, type QueueExecutor } from "./inbox-queue.js";
@@ -962,6 +963,11 @@ export class TaskInbox {
     return { ...INBOX_DEFAULTS, ...given, askBeforeNext: ask, opencode, ghostcli, geminiCode, geminiChat, claude, codex, failover, dispatch } as InboxSettings;
   }
 
+  /** The checks every code task gets: the user's `baseCheck` (empty: none); unset, the project's own. */
+  private get baseCheck(): string {
+    return this.s.baseCheck ?? detectProjectChecks(this.s.repo).join(" && ");
+  }
+
   /** The dispatcher's settings (D6), with the defaults filled in. */
   private get dc(): DispatchConfig {
     return dispatchConfigOf(this.s.dispatch);
@@ -1472,7 +1478,7 @@ export class TaskInbox {
   private failoverTask(t: InboxTaskView): FailoverTask {
     const size = taskSize(t);
     const safe = safeForRelay(t);
-    const sent = t.kind === "research" ? researchQuestion(t) : agentPrompt(t, t.branch, this.s.baseCheck);
+    const sent = t.kind === "research" ? researchQuestion(t) : agentPrompt(t, t.branch, this.baseCheck);
     const clean = !scanDiff(sent.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length;
     const relayOk = safe.ok && clean;
     // The intake mark (stored when the task was added, worked out again when its text changes) decides; no new text scan.
@@ -2382,6 +2388,7 @@ export class TaskInbox {
     else this.orderCache.clear();
     return {
       settings: this.s,
+      detectedCheck: detectProjectChecks(this.s.repo).join(" && "),
       today: { ...this.today() },
       // Newest first; the diff is only on the task page.
       // The diff and a research report's full text stay out (the page never shows them; each poll stays small).
@@ -3776,7 +3783,7 @@ export class TaskInbox {
    */
   private async toGhostcli(t: InboxTaskView): Promise<boolean> {
     if (t.model || !this.gcTakesHeavy || taskSize(t) === "S" || !this.saved.relayHealth?.ok || this.ghostcliBlocked()) return false;
-    if (!safeForRelay(t).ok || scanDiff(agentPrompt(t, t.branch, this.s.baseCheck).split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length) return false;
+    if (!safeForRelay(t).ok || scanDiff(agentPrompt(t, t.branch, this.baseCheck).split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length) return false;
     t.runBy = "ghostcli";
     if (t.model && !this.offersModel("ghostcli", t.model)) delete t.model;
     t.branch = branchFor(t, "ghostcli");
@@ -4258,7 +4265,7 @@ export class TaskInbox {
     const lane = gh ? "GhostCLI" : gem ? "Gemini code" : "OpenCode Go";
     const icon = gh ? "👻" : gem ? "✧" : "◈";
     const cooldowns = (): Record<string, number> => (gh ? this.ghostcliCooldowns() : gem ? this.geminiCodeCooldowns() : this.opencodeCooldowns());
-    const prompt = agentPrompt(t, t.branch, this.s.baseCheck);
+    const prompt = agentPrompt(t, t.branch, this.baseCheck);
     const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     // Services that may train on prompts get a task only when the setting allows it, the task is low-risk and not about
     // security (safeForTrainingProvider), and the privacy scan finds nothing in the prompt.
@@ -5226,7 +5233,7 @@ export class TaskInbox {
     this.d.notify("✳ Claude Code התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks", ref: progressRef(t.id) });
     await this.installDeps(wt.path);
     this.liveTick(t.id);
-    const prompt = agentPrompt(t, wt.branch, this.s.baseCheck);
+    const prompt = agentPrompt(t, wt.branch, this.baseCheck);
     const canTrain = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     let send: ((text: string) => Promise<void>) | undefined;
     const { guard, end } = this.startGuard(t, wt.path, {
@@ -5516,7 +5523,7 @@ export class TaskInbox {
       const t = this.pickNext((x) => !skip.has(x.id) && !this.pool.holds(x.id) && codexMayPull(x, busy, this.cx.takeHeavy, now));
       if (!t) return undefined;
       const f = this.failoverTask(t);
-      const prompt = agentPrompt(t, t.branch, this.s.baseCheck);
+      const prompt = agentPrompt(t, t.branch, this.baseCheck);
       const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
       if (!f.relayOk || f.sensitive || !clean) {
         skip.add(t.id);
@@ -5551,7 +5558,7 @@ export class TaskInbox {
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
     const decided = t.startedAt;
     if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
-    const prompt = agentPrompt(t, t.branch, this.s.baseCheck);
+    const prompt = agentPrompt(t, t.branch, this.baseCheck);
     const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     const may = codexMayTake(t, this.cx.takeHeavy);
     if (!may.ok && may.sizeOnly && clean && (await this.tooLargeToClaude(t, may.why))) return;
@@ -5619,7 +5626,7 @@ export class TaskInbox {
       if (run.ctl.signal.aborted) throw new Error("Stopped before Codex started.");
       out = await c.run({
         worktree: wt.path,
-        prompt: agentPrompt(t, wt.branch, this.s.baseCheck),
+        prompt: agentPrompt(t, wt.branch, this.baseCheck),
         model,
         effort,
         signal: run.ctl.signal,
@@ -6331,7 +6338,7 @@ export class TaskInbox {
     const ticker = progress ? new ProgressTicker(() => ({ t, past: this.saved.tasks }), progress, () => this.now(), this.tickers) : undefined;
     // The run guard (agent-watch.ts): stall, repeat, request budget and safety ceiling stop the run by cancelling the
     // turn; a rescue hint is sent as the next prompt (an ACP turn cannot take a message while it runs).
-    const prompt0 = agentPrompt(t, t.branch, this.s.baseCheck);
+    const prompt0 = agentPrompt(t, t.branch, this.baseCheck);
     const trainOk = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanDiff(prompt0.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     const guardStop = new AbortController();
     const { guard, end: endGuard } = this.startGuard(t, worktree, {
@@ -6398,7 +6405,7 @@ export class TaskInbox {
       while (a.why !== "stop") {
         try {
           const before = text.length;
-          stop = await agent.prompt(agentPrompt(t, t.branch, this.s.baseCheck));
+          stop = await agent.prompt(agentPrompt(t, t.branch, this.baseCheck));
           // agy answers a spent quota as plain text ("⚠ Individual quota reached … Resets in 4h32m") and ends the turn,
           // not as an error: treat that answer like the quota error, so the next model of the chain gets the task.
           const said = text.slice(before);
@@ -7990,7 +7997,9 @@ export class TaskInbox {
         }
         checks.push({ name: "lint (changed files)", ok: !fail, note: fail || "ok" });
       }
-      const parts = checkParts(runCheckOf(t, this.s.baseCheck), this.s.commands);
+      const split = checkParts(runCheckOf(t, this.baseCheck), this.s.commands);
+      // Detected commands run without being on the list; a `baseCheck` the user wrote goes by the list alone.
+      const parts = this.s.baseCheck === undefined ? allowDetected(split, detectProjectChecks(this.s.repo)) : split;
       // Rust: nothing here compiled a kesherd change, so agents without cargo asked the owner to. When `cargo test` is on the
       // owner's list KesherAI runs it itself (the library only: the Windows terminal tests need a real console).
       if (files.some((f) => f.path.startsWith("apps/kesherd/")) && !parts.run.some((a) => a[0] === "cargo")) parts.run.push(...checkParts(RUST_CHECK, this.s.commands).run);

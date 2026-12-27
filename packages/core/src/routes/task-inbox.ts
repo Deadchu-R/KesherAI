@@ -573,6 +573,13 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
       list("allowedPaths", 40);
       list("forbiddenPaths", 60);
       list("commands", 40);
+      // The check after every code task: null goes back to the project's own, "" runs none.
+      if (b.baseCheck === null) delete cur.baseCheck;
+      else if (b.baseCheck !== undefined) {
+        const v = typeof b.baseCheck === "string" ? b.baseCheck.trim() : undefined;
+        if (v === undefined || v.length > 200 || /[\n;|`$<>]/.test(v)) throw new Error("baseCheck is not allowed.");
+        cur.baseCheck = v;
+      }
       // OpenCode Go (Settings > Task inbox card): on/off, the two models (only the connection's own `opencode-go/…` ids), the daily cap.
       if (b.opencode && typeof b.opencode === "object") {
         const o = b.opencode as Record<string, unknown>;

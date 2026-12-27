@@ -17,7 +17,10 @@ export interface KeptDefault {
 }
 
 /** Every changed default, oldest first. Only append: released entries are never edited or removed. */
-export const KEPT_DEFAULTS: readonly KeptDefault[] = [];
+export const KEPT_DEFAULTS: readonly KeptDefault[] = [
+  // Unset now means "detect the project's command" (project-check.ts).
+  { since: 1, path: ["taskInbox", "baseCheck"], before: "pnpm -s typecheck && pnpm -s lint" },
+];
 
 /**
  * Writes the old defaults into an installed user's settings, once per change, and records in `defaultsKept` how far the
