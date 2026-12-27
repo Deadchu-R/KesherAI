@@ -1,0 +1,31 @@
+{"date": "2026-12-27", "part": "5A", "estimateHours": 3.0, "agentMinutes": 63, "blocked": null}
+{"date": "2026-12-27", "part": "5B", "estimateHours": 4.0, "agentMinutes": 101, "blocked": null}
+{"date": "2026-12-27", "part": "5C", "estimateHours": 6.0, "agentMinutes": 89, "blocked": null}
+{"date": "2026-12-27", "part": "5D", "estimateHours": 5.0, "agentMinutes": 141, "blocked": null}
+{"date": "2026-12-27", "part": "5E", "estimateHours": 2.5, "agentMinutes": 77, "blocked": null}
+{"date": "2026-12-27", "part": "6A", "estimateHours": 9.5, "agentMinutes": 47, "blocked": null}
+{"date": "2026-12-27", "part": "6B", "estimateHours": 5.0, "agentMinutes": 83, "blocked": null}
+{"date": "2026-12-27", "part": "6C", "estimateHours": 3.0, "agentMinutes": 80, "blocked": null}
+{"date": "2026-12-27", "part": "6D", "estimateHours": 5.5, "agentMinutes": 93, "blocked": null}
+{"date": "2026-12-27", "part": "6E", "estimateHours": 2.5, "agentMinutes": 73, "blocked": null}
+{"date": "2026-12-27", "part": "6F", "estimateHours": 7.5, "agentMinutes": 66, "blocked": null}
+{"date": "2026-12-27", "part": "6G", "estimateHours": 2.5, "agentMinutes": 73, "blocked": null}
+{"date": "2026-12-27", "part": "6I", "estimateHours": 4.0, "agentMinutes": 45, "blocked": null}
+{"date": "2026-12-27", "part": "6J", "estimateHours": 6.0, "agentMinutes": 67, "blocked": null}
+{"date": "2026-12-27", "part": "6K", "estimateHours": 3.5, "agentMinutes": 49, "blocked": null}
+{"date": "2026-12-27", "part": "6L", "estimateHours": 3.0, "agentMinutes": 69, "blocked": null}
+{"date": "2026-12-27", "part": "6M", "estimateHours": 3.5, "agentMinutes": 49, "blocked": null}
+{"date": "2026-12-27", "part": "7A", "estimateHours": 6.0, "agentMinutes": 51, "blocked": null}
+{"date": "2026-12-27", "part": "7B", "estimateHours": 4.5, "agentMinutes": 47, "blocked": null}
+{"date": "2026-12-27", "part": "7F", "estimateHours": 1.0, "agentMinutes": 69, "blocked": null}
+{"date": "2026-12-27", "part": "7G", "estimateHours": 3.5, "agentMinutes": 78, "blocked": null}
+{"date": "2026-12-27", "part": "7H", "estimateHours": 3.0, "agentMinutes": 62, "blocked": null}
+{"date": "2026-12-27", "part": "7I", "estimateHours": 4.0, "agentMinutes": 54, "blocked": null}
+{"date": "2026-12-27", "part": "8A", "estimateHours": 2.0, "agentMinutes": 71, "blocked": null}
+{"date": "2026-12-27", "part": "8B", "estimateHours": 5.0, "agentMinutes": 86, "blocked": null}
+{"date": "2026-12-27", "part": "8C", "estimateHours": 4.0, "agentMinutes": 106, "blocked": null}
+{"date": "2026-12-27", "part": "8D", "estimateHours": 5.5, "agentMinutes": 77, "blocked": null}
+{"date": "2026-12-27", "part": "8E", "estimateHours": 2.0, "agentMinutes": 81, "blocked": null}
+{"date": "2026-12-27", "part": "T0", "estimateHours": 4, "agentMinutes": 88, "blocked": "slow tests (load)"}
+{"date": "2026-12-27", "part": "T1", "estimateHours": 3, "agentMinutes": 75, "blocked": "slow tests (load), one run cut at a time limit"}
+{"date": "2026-12-27", "part": "T2", "estimateHours": 5, "agentMinutes": 22, "blocked": null}
