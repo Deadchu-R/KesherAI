@@ -1,0 +1,73 @@
+{
+ "group": "טיולים · Travel",
+ "now": "2026-12-28T01:17:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "PlaceMapHe",
+   "title": "מפה אישית: סיכות מקומיות, זום והצגת הכול, סינון לפי תגיות ומצב, טופס הוספת סיכה; עובד ב-390 פיקסלים ובצ'אט",
+   "titleEn": "Personal place map: local pins, zoom and show-all, tag and status filter, add-pin form; works at 390 px and in the chat",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 800,
+    "phone": 1100
+   },
+   "locale": "he",
+   "mocks": [],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher.placeMap.pins",
+      "value": "[{\"id\":\"p1\",\"name\":\"Cafe in Tel Aviv\",\"lat\":32.08,\"lon\":34.78,\"tags\":[\"food\"],\"status\":\"to-try\",\"savedAt\":1767000000000},{\"id\":\"p2\",\"name\":\"Old City viewpoint\",\"lat\":31.78,\"lon\":35.21,\"tags\":[\"view\"],\"status\":\"tried\",\"savedAt\":1766900000000}]"
+     }
+    },
+    {
+     "wait": ".travel-tabs, [role=tablist]"
+    },
+    {
+     "click": "[role=tab]:has-text(\"המפה שלי\")"
+    },
+    {
+     "wait": ".place-map"
+    }
+   ]
+  },
+  {
+   "id": "PlaceMapEn",
+   "title": "Personal place map: local pins, zoom and show-all, tag and status filter, add-pin form; works at 390 px and in the chat",
+   "titleEn": "Personal place map: local pins, zoom and show-all, tag and status filter, add-pin form; works at 390 px and in the chat",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 800,
+    "phone": 1100
+   },
+   "locale": "en",
+   "mocks": [],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher.placeMap.pins",
+      "value": "[{\"id\":\"p1\",\"name\":\"Cafe in Tel Aviv\",\"lat\":32.08,\"lon\":34.78,\"tags\":[\"food\"],\"status\":\"to-try\",\"savedAt\":1767000000000},{\"id\":\"p2\",\"name\":\"Old City viewpoint\",\"lat\":31.78,\"lon\":35.21,\"tags\":[\"view\"],\"status\":\"tried\",\"savedAt\":1766900000000}]"
+     }
+    },
+    {
+     "wait": ".travel-tabs, [role=tablist]"
+    },
+    {
+     "click": "[role=tab]:has-text(\"My map\")"
+    },
+    {
+     "wait": ".place-map"
+    }
+   ]
+  }
+ ]
+}
