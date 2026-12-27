@@ -41,7 +41,7 @@ export function cloneDab(dst, src, pw, ph, cx, cy, r, hardness = 0.5, opacity = 
 
 /**
  * Healing Brush for one disc: the source's texture, the destination's colour and light. Changes the red, green and blue
- * of `dst` inside the disc (the alpha stays), and nothing outside it.
+ * and alpha of `dst` inside the disc (solved on premultiplied colour, so cut-out edges stay clean), and nothing outside it.
  *
  * @param dst - RGBA bytes of the destination patch (changed in place), pw*ph*4. Keep a border of at least 2 px round the disc.
  * @param src - RGBA bytes of the source patch, the same size and aligned with `dst`.
@@ -64,7 +64,18 @@ export function healDisc(dst, src, pw, ph, cx, cy, r) {
   const N = [[-1, 0], [1, 0], [0, -1], [0, 1]];
   const f = new Float64Array(n), rhs = new Float64Array(n), diag = new Uint8Array(n);
   const nbr = new Int32Array(n * 4).fill(-1); // neighbour inside the disc (its index), else -1
-  for (let c = 0; c < 3; c++) {
+  // Work on premultiplied colour (r*a/255) and the alpha itself, so a soft cut-out edge leaves no dark or light rim and
+  // a clear area stays clear. For an opaque picture premultiplied equals plain, so the result is the same as before.
+  const premul = (a) => {
+    const o = new Float32Array(a.length);
+    for (let i = 0; i < a.length; i += 4) { const k = a[i + 3] / 255; o[i] = a[i] * k; o[i + 1] = a[i + 1] * k; o[i + 2] = a[i + 2] * k; o[i + 3] = a[i + 3]; }
+    return o;
+  };
+  const origDst = dst;
+  dst = premul(origDst);
+  src = premul(src);
+  const solved = new Float64Array(n * 4);
+  for (let c = 0; c < 4; c++) {
     // The right-hand side: the source's gradients, plus the destination's pixels just outside the disc.
     let off = 0, offN = 0;
     for (let k = 0; k < n; k++) {
@@ -99,7 +110,15 @@ export function healDisc(dst, src, pw, ph, cx, cy, r) {
       }
       if (delta < 0.05) break;
     }
-    for (let k = 0; k < n; k++) dst[pix[k] * 4 + c] = clamp255(Math.round(f[k]));
+    for (let k = 0; k < n; k++) solved[k * 4 + c] = f[k];
+  }
+  for (let k = 0; k < n; k++) {
+    const a = clamp255(Math.round(solved[k * 4 + 3])), o = pix[k] * 4;
+    origDst[o + 3] = a;
+    for (let c = 0; c < 3; c++) {
+      // Back from premultiplied; a clear pixel has no colour to give.
+      origDst[o + c] = a ? clamp255(Math.round(Math.min(a, Math.max(0, solved[k * 4 + c])) * 255 / a)) : 0;
+    }
   }
   return n;
 }

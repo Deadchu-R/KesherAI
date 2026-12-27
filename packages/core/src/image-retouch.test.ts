@@ -51,6 +51,43 @@ test("healDisc leaves the alpha alone and handles a disc at the patch edge", () 
   assert.ok(Math.abs(at(dst, W, 1, 1) - 60) < 3);
 });
 
+test("healDisc on a soft cut-out edge leaves no dark rim: colour stays the same, alpha follows the edge", () => {
+  const W = 41;
+  // Red object, alpha fades left to right (a soft edge); the transparent side has black rgb, as cut-outs often do.
+  const mk = (shift: number) => {
+    const d = new Uint8ClampedArray(W * W * 4);
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+      const a = Math.max(0, Math.min(255, Math.round(((x + shift) / W) * 255)));
+      d.set([a ? 220 : 0, a ? 40 : 0, a ? 40 : 0, a], (y * W + x) * 4);
+    }
+    return d;
+  };
+  const dst = mk(0), src = mk(0);
+  const before = new Uint8ClampedArray(dst);
+  healDisc(dst, src, W, W, 20, 20, 8);
+  for (let y = 14; y <= 26; y++) for (let x = 14; x <= 26; x++) {
+    const i = (y * W + x) * 4;
+    if (before[i + 3] < 40) continue;
+    assert.ok(Math.abs(dst[i]! - 220) <= 4, `red ${dst[i]} at ${x},${y}`);
+    assert.ok(Math.abs(dst[i + 3]! - before[i + 3]!) <= 6, `alpha ${dst[i + 3]} vs ${before[i + 3]}`);
+  }
+});
+
+test("healDisc keeps a fully clear area clear, even with an opaque source", () => {
+  const W = 30;
+  const dst = new Uint8ClampedArray(W * W * 4);
+  const src = grey(W, W, (x) => 100 + x);
+  healDisc(dst, src, W, W, 15, 15, 6);
+  for (let i = 0; i < dst.length; i++) assert.equal(dst[i], 0);
+});
+
+test("healDisc gives the same result on an opaque picture as plain RGB healing (flat colour stays, alpha 255)", () => {
+  const W = 30;
+  const dst = grey(W, W, () => 100), src = grey(W, W, () => 100);
+  healDisc(dst, src, W, W, 15, 15, 6);
+  for (let i = 0; i < dst.length; i += 4) { assert.equal(dst[i], 100); assert.equal(dst[i + 3], 255); }
+});
+
 test("spotHeal removes a dark dot from a smooth gradient and touches nothing far from it", () => {
   const W = 80, H = 60;
   const img = grey(W, H, (x, y) => 60 + x * 1.5 + y * 0.8);
