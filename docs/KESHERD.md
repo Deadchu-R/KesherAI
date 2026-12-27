@@ -2228,6 +2228,10 @@ the same arguments as the app (`media-export.ts`, `video-encoder.ts`, the bench 
 - `encoder-test`: no arguments; answer `encoders`: `{tried: [{id, ok}]}` (list, then a test encode of each card encoder in turn).
 - `encoder-bench`: `{encoder, seconds}`; answer `timing`: `{ms}`. The app adds the processor's busy share itself.
 - **Tests:** `cargo test` (the arguments against the app's, the readers; on Unix also a shell script as FFmpeg).
+- **Lost replies (6N):** an export writes the person's file, so a lost reply while starting or following it is an
+  error, not a second render by the app. The same for the converted copy's revert and the csharp-ls install
+  (`askKesherdChange`). The prep, the encoder test and the benchmark still fall back: they write only a cache or
+  nothing. Tests: `kesherd-media-export.test.ts` (also the identity of the three media runs, with `KESHERD_BIN`).
 - **Known gap:** an FFmpeg left running when kesherd is killed finishes by itself; its temporary names (`.kd-…`) do
   not collide with the app's.
 

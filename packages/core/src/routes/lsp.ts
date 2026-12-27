@@ -5,7 +5,7 @@ import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
 import { LanguageServers, hasProjectFiles } from "../lsp.js";
 import { lspInKesherd } from "../kesherd-lsp.js";
-import { askKesherdFor } from "../kesherd-port.js";
+import { askKesherdChange, askKesherdFor } from "../kesherd-port.js";
 
 /** Runs dotnet with arguments (no shell) and returns its exit code and output. */
 function dotnet(args: string[], timeoutMs: number): Promise<{ code: number; out: string }> {
@@ -60,7 +60,13 @@ export function lspRoutes(app: FastifyInstance, s: KesherServices): LanguageServ
   app.post("/api/lsp/csharp/install", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Install it on the computer that runs KesherAI." });
     // kesherd runs the same command when it is on (port/engine_conversion.rs); it answers 200 only when it ran it.
-    const fromKesherd = await askKesherdFor("/api/lsp/csharp/install", s, { "x-kesher-local": "1" }, { method: "POST", body: {} }, 610_000).catch(() => undefined);
+    // A lost reply is not a refusal: kesherd may still be installing, so the app does not start a second install.
+    let fromKesherd: string | undefined;
+    try {
+      fromKesherd = await askKesherdChange("/api/lsp/csharp/install", s, { "x-kesher-local": "1" }, { method: "POST", body: {} }, 610_000);
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message });
+    }
     if (fromKesherd) {
       try {
         const v = JSON.parse(fromKesherd) as { ok?: unknown; out?: unknown };

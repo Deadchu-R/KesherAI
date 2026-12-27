@@ -6,7 +6,7 @@ import { isLocalRequest } from "../auth.js";
 import { ConvertedCopies, readConvertedMarker, readyCopies, revertConvertedCopy, type ConvertedMarker, type GitBytes } from "../engine-conversion.js";
 import { majorMinor, readUnityVersion, type PluginEngine } from "../engine-support.js";
 import { findGameProjects } from "../game-projects.js";
-import { askKesherdFor } from "../kesherd-port.js";
+import { askKesherdChange } from "../kesherd-port.js";
 import type { KesherServices } from "../services.js";
 import { unityCompileState } from "../unity-compile.js";
 import type { BridgeInstaller } from "../unreal-install.js";
@@ -155,7 +155,13 @@ export async function engineConversionRoutes(app: FastifyInstance, s: KesherServ
     if (!project) return reply.code(403).send({ error: "Choose one of the projects found on this computer." });
     if (engine === "unreal" && unrealOpen(project.path)) return reply.code(409).send({ error: "Close Unreal first, then revert." });
     // kesherd removes a marked copy when it is on and may reach the folder; any other answer is the app's own below.
-    const fast = await askKesherdFor("/api/engine-plugins/converted/revert", s, { "x-kesher-folder": project.path }, { method: "POST", body: { engine } });
+    // A lost reply is not a refusal: kesherd may be removing the copy, so the app does not remove it too.
+    let fast: string | undefined;
+    try {
+      fast = await askKesherdChange("/api/engine-plugins/converted/revert", s, { "x-kesher-folder": project.path }, { method: "POST", body: { engine } });
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message });
+    }
     if (fast !== undefined) return reply.type("application/json; charset=utf-8").send(fast);
     try {
       if (!(await revertConvertedCopy(engine, project.path))) return reply.code(404).send({ error: "There is no AI-converted copy installed in that project." });
