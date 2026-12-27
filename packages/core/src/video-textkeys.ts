@@ -5,7 +5,7 @@
  *
  * Key times are seconds from the text's own start (so moving the text moves its keys with it).
  */
-import { cleanKeys, keyExpr, keyValueAt, type Keyframe } from "./keyframes.js";
+import { cleanKeys, keyExpr, type Keyframe } from "./keyframes.js";
 
 /** The ways from one text key to the next beyond a straight line ("bounce" overshoots then settles; "wave" wobbles gently). */
 export type TextEase = "ease" | "hold" | "bounce" | "wave";
