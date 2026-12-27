@@ -15,8 +15,8 @@ use rustls::{ClientConfig, ClientConnection, StreamOwned};
 use rustls_platform_verifier::BuilderVerifierExt;
 
 use super::loopback::{clean, left, Conn, HttpResponse, Wire};
-use crate::agent::safety::{private_address, private_host_name};
-use crate::agent::system_tools::Url;
+use super::address::{private_address, private_host_name};
+use super::url::Url;
 
 /// public-url.ts `MAX_REDIRECTS`.
 pub const MAX_REDIRECTS: usize = 5;

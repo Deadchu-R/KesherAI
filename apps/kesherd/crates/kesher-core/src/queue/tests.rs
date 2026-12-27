@@ -4,7 +4,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use super::*;
-use crate::agent::tools_write::Sha256;
+use crate::hash::Sha256;
 use crate::net::https::testing::{answer, serve, serve_by, Server};
 
 const URL: &str = "https://huggingface.co/a/b/resolve/main/m.gguf";

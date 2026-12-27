@@ -17,6 +17,7 @@
 //! - [`code_search`]: the agent's code search, with ripgrep's libraries (`/v1/code-search`).
 //! - [`config`]: the command line.
 //! - `endpoints`: one module per endpoint, collected by `build.rs`.
+//! - `hash`: SHA-256.
 //! - [`git_state`]: what the Changes panel reads from git (`/v1/git-state`), read-only.
 //! - [`hub`]: the hub link's sealed envelopes (library only, no endpoint).
 //! - [`line_order`]: the task inbox's line order (`/v1/line-order`), kept in the saved state.
@@ -61,6 +62,7 @@ pub mod games;
 pub mod git_reads;
 pub mod git_state;
 pub mod guard;
+mod hash;
 pub mod hub;
 pub mod launcher;
 pub mod leak_guard;
