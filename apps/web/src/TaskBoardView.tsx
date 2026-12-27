@@ -99,7 +99,7 @@ export function TaskBoardView() {
               <ul className="task-list">
                 {list.map((t) => (
               <li key={t.id} className={`task ${t.status}`}>
-                <button type="button" className="task-row" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? "" : t.id)}>
+                <Button className="task-row" aria-expanded={open === t.id} onClick={() => setOpen(open === t.id ? "" : t.id)}>
                   <span className={`task-mark ${t.status}`} role="img" aria-label={L(...STATUS[t.status])} />
                   <span className="task-text">
                     <span className="task-title" dir="auto">{t.title.replace(/^\s*\[(cool\s*down|fable)\]\s*/i, "")}</span>
@@ -112,7 +112,7 @@ export function TaskBoardView() {
                       {t.localOk && !t.forKesher && t.status !== "done" && <span>🌙 {L("מקומי בסדר", "Local ok")}</span>}
                     </span>
                   </span>
-                </button>
+                </Button>
                 {open === t.id && (
                   <div className="task-body small">
                     {t.details && <p dir="auto">{t.details}</p>}

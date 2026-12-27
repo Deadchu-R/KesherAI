@@ -114,7 +114,7 @@ export function UsagePage() {
               {p.notes.map((n, i) => (
                 <li key={i}>
                   <span dir="auto">{n}</span>
-                  <button type="button" className="link-btn" onClick={() => void api(`/api/coach/profile?index=${i}`, { method: "DELETE" }).then(load)}>{t("remove")}</button>
+                  <Button variant="link" onClick={() => void api(`/api/coach/profile?index=${i}`, { method: "DELETE" }).then(load)}>{t("remove")}</Button>
                 </li>
               ))}
             </ul>
@@ -124,7 +124,7 @@ export function UsagePage() {
             {p.modelId ? (
               <>
                 <ModelMenu models={models} value={p.modelId} onChange={(id) => void settings({ modelId: id })} />
-                <button type="button" className="link-btn" onClick={() => void settings({ modelId: null })}>{t("usageSameModel")}</button>
+                <Button variant="link" onClick={() => void settings({ modelId: null })}>{t("usageSameModel")}</Button>
               </>
             ) : (
               <Button onClick={() => models[0] && void settings({ modelId: models[0].id })}>{t("usageSameModel")} ▾</Button>

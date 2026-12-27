@@ -59,9 +59,9 @@ export function StopAllAndUpdate({ onStarted, className = "danger" }: { onStarte
     }
   };
   return (
-    <button type="button" className={`update-waits-stop-all ${className}`} disabled={busy} onClick={() => void go()}>
+    <Button className={`update-waits-stop-all ${className}`} disabled={busy} onClick={() => void go()}>
       {busy ? "…" : L(STOP_AND_UPDATE_LABEL.he, STOP_AND_UPDATE_LABEL.en)}
-    </button>
+    </Button>
   );
 }
 

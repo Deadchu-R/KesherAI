@@ -6,6 +6,7 @@ import { toast } from "../library";
 import { diffVersions, imageHistory } from "./canvas-items";
 import { JobProgressView, useChatLive } from "./ChatLive";
 import { directResults, type ResultAction } from "./result-actions";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -124,9 +125,9 @@ export function ResultActions({ actions, label }: { actions: ResultAction[]; lab
     <div className="result-actions">
       <div className="quick-actions" role="group" aria-label={label}>
         {actions.map((a) => (
-          <button key={a.id} type="button" className="chip-text" disabled={!!busy || (("tool" in a.do || a.do.page === "save" || a.do.page === "undo-run") && (!convId || !!live?.busy))} onClick={() => void press(a)}>
-            <span aria-hidden>{a.icon}</span> {busy === a.id ? L("רגע…", "One moment…") : L(a.he, a.en)}
-          </button>
+          <Button icon={a.icon} key={a.id} className="chip-text" disabled={!!busy || (("tool" in a.do || a.do.page === "save" || a.do.page === "undo-run") && (!convId || !!live?.busy))} onClick={() => void press(a)}>
+            {busy === a.id ? L("רגע…", "One moment…") : L(a.he, a.en)}
+          </Button>
         ))}
       </div>
       {pressed.map((p) => <PressedResult key={p.key} tool={p.tool} fromSeq={p.fromSeq} />)}
@@ -147,9 +148,9 @@ function PressedResult({ tool, fromSeq }: { tool: string; fromSeq: number }) {
       {pictures.length > 0 && (
         <div className="pressed-pictures">
           {pictures.map((id) => (
-            <button key={id} type="button" className="canvas-thumb" aria-label={L("פתיחה בקנבס", "Open in canvas")} onClick={() => openCanvas({ kind: "image", assetId: id, history: imageHistory(live.events, id), convId: live.convId })}>
+            <Button key={id} className="canvas-thumb" aria-label={L("פתיחה בקנבס", "Open in canvas")} onClick={() => openCanvas({ kind: "image", assetId: id, history: imageHistory(live.events, id), convId: live.convId })}>
               <img src={withToken(`/api/assets/${id}`)} alt="" loading="lazy" />
-            </button>
+            </Button>
           ))}
         </div>
       )}

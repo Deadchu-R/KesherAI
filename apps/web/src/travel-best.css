@@ -2,6 +2,7 @@
 .tb { display: flex; flex-direction: column; gap: 10px; padding: var(--sp-3); background: var(--panel); border: 1px solid var(--border); border-radius: 14px; min-width: 0; }
 .tb h3 { margin: 0; }
 .tb-open { align-self: flex-start; min-height: 44px; white-space: normal; height: auto; text-align: start; }
+button.tb-open.ui-btn { justify-content: flex-start; }
 .tb-add { align-items: flex-end; }
 .tb-add .travel-field { flex: 1 1 130px; }
 .tb-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }

@@ -8,6 +8,8 @@ import { offerPart, usePluginUi } from "../plugins";
 import { Segmented } from "../ui/Segmented";
 import "./attachments.page.css";
 import { Dialog } from "../ui/Dialog";
+import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 // three.js is big: the 3D viewer loads only when a model is opened.
 const ModelViewer = lazy(() => import("../ModelViewer"));
@@ -35,10 +37,10 @@ export function AttachmentChips({ convId, files }: { convId: string; files: stri
   return (
     <span className="attach-chips">
       {files.map((f) => (
-        <button key={f} type="button" className="attach-chip" onClick={() => setOpen(f)} title={L("תצוגה מקדימה", "Preview")}>
+        <Button key={f} className="attach-chip" onClick={() => setOpen(f)} title={L("תצוגה מקדימה", "Preview")}>
           <LineIcon name={fileIcon(f)} size={15} />
           <bdi dir="ltr" className="attach-chip-name">{f.split(/[\\/]/).pop()}</bdi>
-        </button>
+        </Button>
       ))}
       {open && <AttachmentPreview convId={convId} path={open} onClose={() => setOpen(null)} />}
     </span>
@@ -55,7 +57,7 @@ function AttachmentPreview({ convId, path, onClose }: { convId: string; path: st
         <LineIcon name={fileIcon(path)} />
         <strong className="grow attach-name"><bdi dir="ltr">{name}</bdi></strong>
         <a className="btn" href={download} download>{L("הורדה", "Download")}</a>
-        <button type="button" className="icon-btn" onClick={onClose} aria-label={L("סגירה", "Close")}><LineIcon name="close" size={16} /></button>
+        <IconButton onClick={onClose} aria-label={L("סגירה", "Close")}><LineIcon name="close" size={16} /></IconButton>
       </header>
       <FilePreview convId={convId} path={path} />
     </Dialog>

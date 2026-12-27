@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useState, type ReactNode } from "react";
 import { getLocale, he$, t } from "../../i18n";
+import { Button } from "../../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -15,9 +16,9 @@ function ChatLoadError({ pendingContent, retry, retried }: LoadStatus) {
       {pendingContent}
       <div className="row wrap small muted chat-lazy-error" role="status">
         <span>{L("לא הצלחנו לטעון את החלק הזה.", "This part of the chat couldn’t load.")}</span>
-        <button type="button" className="chip-text" onClick={retry}>{L("נסה שוב", "Retry")}</button>
+        <Button className="chip-text" onClick={retry}>{L("נסה שוב", "Retry")}</Button>
         {retried && (
-          <button type="button" className="chip-text" onClick={() => window.location.reload()}>{L("טען את הצ׳אט מחדש", "Reload chat")}</button>
+          <Button className="chip-text" onClick={() => window.location.reload()}>{L("טען את הצ׳אט מחדש", "Reload chat")}</Button>
         )}
       </div>
     </>

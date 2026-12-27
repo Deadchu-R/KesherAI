@@ -42,15 +42,15 @@ function Tree({ node, depth, open, toggle, onOpen, current }: { node: Node; dept
       {kids.map((k) =>
         k.children ? (
           <div key={k.path}>
-            <button type="button" className="tree-row" style={{ paddingInlineStart: 8 + depth * 14 }} aria-expanded={open.has(k.path)} onClick={() => toggle(k.path)}>
+            <Button className="tree-row" style={{ paddingInlineStart: 8 + depth * 14 }} aria-expanded={open.has(k.path)} onClick={() => toggle(k.path)}>
               <span className={`chev ${open.has(k.path) ? "down" : ""}`} aria-hidden /> {k.name}
-            </button>
+            </Button>
             {open.has(k.path) && <Tree node={k} depth={depth + 1} open={open} toggle={toggle} onOpen={onOpen} current={current} />}
           </div>
         ) : (
-          <button key={k.path} type="button" className={`tree-row file ${current === k.path ? "on" : ""}`} style={{ paddingInlineStart: 22 + depth * 14 }} onClick={() => onOpen(k.path)}>
+          <Button key={k.path} className={`tree-row file ${current === k.path ? "on" : ""}`} style={{ paddingInlineStart: 22 + depth * 14 }} onClick={() => onOpen(k.path)}>
             {k.name}
-          </button>
+          </Button>
         ),
       )}
     </>
@@ -128,12 +128,12 @@ export function Workspace({ convId, events, refresh, onFixInChat }: { convId: st
     <aside className="workspace" aria-label={t("workspace")}>
       <nav className="tabs ws-tabs" role="tablist">
         {(["files", "changes", "terminal"] as const).map((x) => (
-          <button key={x} type="button" role="tab" aria-selected={tab === x} className={tab === x ? "on" : ""} onClick={() => setTab(x)}>
-            {t(`ws-${x}`)}
-            {x === "changes" && changes.length > 0 && <span className="tab-count">{changes.length}</span>}
-          </button>
+          <Button key={x} role="tab" aria-selected={tab === x} className={tab === x ? "on" : ""} onClick={() => setTab(x)}>
+            <span>{t(`ws-${x}`)}
+            {x === "changes" && changes.length > 0 && <span className="tab-count">{changes.length}</span>}</span>
+          </Button>
         ))}
-        <button type="button" className={`ghost small ws-follow${follow ? " on" : ""}`} aria-pressed={follow} title={L("הקובץ שהסוכן כותב נפתח בעורך", "The file the agent writes opens in the editor")} onClick={() => { const v = !follow; setFollow(v); try { localStorage.setItem("kesher-follow-agent", v ? "1" : "0"); } catch { /* this visit only */ } }}>👁 {L("עקוב", "Follow")}</button>
+        <Button variant="quiet" size="small" className={`ws-follow${follow ? " on" : ""}`} aria-pressed={follow} title={L("הקובץ שהסוכן כותב נפתח בעורך", "The file the agent writes opens in the editor")} onClick={() => { const v = !follow; setFollow(v); try { localStorage.setItem("kesher-follow-agent", v ? "1" : "0"); } catch { /* this visit only */ } }}>👁 {L("עקוב", "Follow")}</Button>
       </nav>
 
       {tab === "files" && (

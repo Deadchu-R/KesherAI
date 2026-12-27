@@ -10,6 +10,7 @@ import "./flights.css";
 import "./travel-sites.css";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
+import { IconButton } from "./ui/IconButton";
 
 /** "☆ Save" (loaded on first use, like the stays panel's). */
 const SaveTour = lazy(() => import("./SaveButton").then((m) => ({ default: m.SaveTour })));
@@ -108,11 +109,11 @@ export function ToursPanel({ item, full, onFull }: SurfacePanelProps) {
   return (
     <div className="fl-sf">
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button variant="quiet" className="artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">🏛 {L("סיורים ומקומות", "Tours and places")} · <bdi>{d.query.city}</bdi></strong>
         <TravelPageButton prefill={prefillFromTours(d.query)} />
-        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton className="artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       <div className="fl-body" dir="auto">
         <h2><bdi>{d.query.city}</bdi>{d.query.interests.length > 0 && <> · <bdi>{d.query.interests.join(", ")}</bdi></>}</h2>
@@ -121,9 +122,9 @@ export function ToursPanel({ item, full, onFull }: SurfacePanelProps) {
           <>
             <h3>{L("סיורים מאורגנים", "Organized tours")}</h3>
             <div className="fl-row" role="group" aria-label={L("סינון", "Filter")}>
-              <button type="button" className={`fl-chip${f.maxPrice !== undefined ? " on" : ""}`} onClick={() => setF((x) => ({ ...x, maxPrice: limits[(limits.indexOf(x.maxPrice as 30) + 1) % limits.length] }))}>{L("מחיר עד", "Price up to")} <bdi>{f.maxPrice !== undefined ? `$${f.maxPrice}` : L("הכל", "any")}</bdi></button>
-              <button type="button" className={`fl-chip${f.freeCancel ? " on" : ""}`} aria-pressed={f.freeCancel} onClick={() => setF((x) => ({ ...x, freeCancel: !x.freeCancel }))}>{L("ביטול חינם", "Free cancellation")}</button>
-              <button type="button" className={`fl-chip${f.maxHours !== undefined ? " on" : ""}`} aria-pressed={f.maxHours !== undefined} onClick={() => setF((x) => ({ ...x, maxHours: x.maxHours === undefined ? 3 : undefined }))}>{L("עד", "Up to")} <bdi>{L("3 שעות", "3 h")}</bdi></button>
+              <Button className={`fl-chip${f.maxPrice !== undefined ? " on" : ""}`} onClick={() => setF((x) => ({ ...x, maxPrice: limits[(limits.indexOf(x.maxPrice as 30) + 1) % limits.length] }))}>{L("מחיר עד", "Price up to")} <bdi>{f.maxPrice !== undefined ? `$${f.maxPrice}` : L("הכל", "any")}</bdi></Button>
+              <Button className={`fl-chip${f.freeCancel ? " on" : ""}`} aria-pressed={f.freeCancel} onClick={() => setF((x) => ({ ...x, freeCancel: !x.freeCancel }))}>{L("ביטול חינם", "Free cancellation")}</Button>
+              <Button className={`fl-chip${f.maxHours !== undefined ? " on" : ""}`} aria-pressed={f.maxHours !== undefined} onClick={() => setF((x) => ({ ...x, maxHours: x.maxHours === undefined ? 3 : undefined }))}>{L("עד", "Up to")} <bdi>{L("3 שעות", "3 h")}</bdi></Button>
             </div>
             {list.length ? list.map((t) => <TourRow key={t.id} t={t} d={d} />) : <p className="muted small">{L("אין סיורים שמתאימים לסינון הזה.", "No tours match this filter.")}</p>}
           </>
@@ -144,7 +145,7 @@ export function ToursPanel({ item, full, onFull }: SurfacePanelProps) {
         )}
         <h3>{L("חיפוש באתרים", "Search on the sites")}</h3>
         <div className="fl-row">
-          {d.links.map((l) => <button key={l.site} type="button" className="fl-grow" onClick={() => openPage(safeSiteUrl(l.url, l.site))}>{openLabel()} · <bdi>{SITE_NAME[l.site]}</bdi></button>)}
+          {d.links.map((l) => <Button key={l.site} className="fl-grow" onClick={() => openPage(safeSiteUrl(l.url, l.site))}><span>{openLabel()} · <bdi>{SITE_NAME[l.site]}</bdi></span></Button>)}
         </div>
         <p className="fl-note small">{L("KesherAI לא מזמין ולא מקליד פרטי תשלום. ההזמנה אצלכם, באתר עצמו.", "KesherAI never books or types payment details. The booking is yours, on the site.")}</p>
         <div className="fl-src small muted">

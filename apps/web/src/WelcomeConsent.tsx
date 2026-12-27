@@ -48,11 +48,11 @@ export function WelcomeConsentStep({ onBack, onNext }: { onBack: () => void; onN
       <p className="welcome-lead">{L("אפשר לשנות בכל רגע בהגדרות ← המחשב ← התקנה אוטומטית.", "You can change this any time in Settings → Computer → Set up by itself.")}</p>
       <div className="welcome-options" role="radiogroup" aria-label={L("להוריד מודל לבד?", "Download a model by itself?")}>
         {sizes.map((n) => (
-          <button key={n} type="button" role="radio" aria-checked={n === consent} className={n === consent ? "welcome-option picked" : "welcome-option"} disabled={!view} onClick={() => choose(n)}>
+          <Button key={n} role="radio" aria-checked={n === consent} className={n === consent ? "welcome-option picked" : "welcome-option"} disabled={!view} onClick={() => choose(n)}>
             <span aria-hidden="true">{n === consent ? "◉" : "○"}</span>
             <b>{n === 0 ? L("לשאול קודם", "Ask first") : L(`לבד, עד ${gb(n)}`, `By itself, up to ${gb(n)}`)}</b>
             <small>{n === 0 ? L("שום מודל לא יורד בלי לחיצה שלך.", "No model downloads without your press.") : n === 16 ? L("מודל הפתיחה שמתאים למחשב יורד ברקע.", "The starter model that suits this computer downloads in the background.") : L("מאפשר גם מודלים גדולים יותר.", "Allows bigger models too.")}</small>
-          </button>
+          </Button>
         ))}
       </div>
       {view && (

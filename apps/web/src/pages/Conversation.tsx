@@ -74,6 +74,7 @@ import "./conversation/lazyChat.css";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
 import { Dialog } from "../ui/Dialog";
+import { IconButton } from "../ui/IconButton";
 
 const queueMention = (text: string, skip: readonly string[]) => import("../mention-task").then((m) => m.queueMention(text, skip));
 const MentionFollow = lazy(() => import("../MentionFollow").then((m) => ({ default: m.MentionFollow })));
@@ -903,7 +904,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
         <Card variant="card" className="photo-ask row">
           <span className="grow">{t("photoAsk")}</span>
           <Button variant="primary" onClick={() => { setAskPhoto(false); attachments.takePhoto(); }}>{t("photoTake")}</Button>
-          <button type="button" className="as-link" onClick={() => setAskPhoto(false)}>✕</button>
+          <IconButton aria-label={L("סגירה", "Close")} className="as-link" onClick={() => setAskPhoto(false)}>✕</IconButton>
         </Card>
       )}
       {attachments.elements}
@@ -989,7 +990,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           return <Button key={key} className={openPanel === key ? "on" : ""} aria-pressed={openPanel === key} onClick={() => setOpenPanel(openPanel === key ? "" : key)}>{x.title}</Button>;
         })}
         {/* Steps: an icon (a checklist) with the count beside it, like the pane buttons in Claude's title bar. */}
-        {show("steps", stepsOpen) && <button type="button" className={`pane-btn${stepsOpen ? " on" : ""}`} aria-pressed={stepsOpen} onClick={() => setStepsOpen(!stepsOpen)} aria-label={stepLine || (getLocale() === "he" ? "שלבים" : "Steps")} title={getLocale() === "he" ? "שלבים: שלבי המשימה שהמודל עובד עליה" : "Steps: the steps of the task the model is working on"}>
+        {show("steps", stepsOpen) && <Button variant="quiet" className={`pane-btn${stepsOpen ? " on" : ""}`} aria-pressed={stepsOpen} onClick={() => setStepsOpen(!stepsOpen)} aria-label={stepLine || (getLocale() === "he" ? "שלבים" : "Steps")} title={getLocale() === "he" ? "שלבים: שלבי המשימה שהמודל עובד עליה" : "Steps: the steps of the task the model is working on"}>
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
             <path d="M2.6 4.6l1.3 1.3 2.3-2.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
             <path d="M2.6 10.1l1.3 1.3 2.3-2.6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
@@ -998,16 +999,16 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           </svg>
           {taskSteps.steps.length > 0 && taskSteps.current && <span className="pane-btn-count">{taskSteps.steps.filter((x) => x.status === "done").length}/{taskSteps.steps.length}</span>}
           {stepLine && <span className="step-run">● {stepLine}</span>}
-        </button>}
+        </Button>}
         {/* Browser: KesherAI's own browser, which the model uses while you watch (opens by itself when it does). */}
-        {show("browser", browserOpen) && <button type="button" className={`pane-btn${browserOpen ? " on" : ""}`} aria-pressed={browserOpen} onClick={() => setBrowserOpen(!browserOpen)} aria-label={getLocale() === "he" ? "דפדפן" : "Browser"} title={getLocale() === "he" ? "דפדפן: הדפדפן של KesherAI, שבו המודל פותח דפים ואתם רואים" : "Browser: KesherAI's own browser, where the model opens pages while you watch"}>
+        {show("browser", browserOpen) && <IconButton className={`pane-btn${browserOpen ? " on" : ""}`} aria-pressed={browserOpen} onClick={() => setBrowserOpen(!browserOpen)} aria-label={getLocale() === "he" ? "דפדפן" : "Browser"} title={getLocale() === "he" ? "דפדפן: הדפדפן של KesherAI, שבו המודל פותח דפים ואתם רואים" : "Browser: KesherAI's own browser, where the model opens pages while you watch"}>
           <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
             <rect x="1.8" y="2.8" width="14.4" height="12.4" rx="2" stroke="currentColor" strokeWidth="1.5" fill="none" />
             <path d="M1.8 6.4h14.4" stroke="currentColor" strokeWidth="1.5" />
             <circle cx="4.2" cy="4.6" r="0.7" fill="currentColor" />
             <circle cx="6.3" cy="4.6" r="0.7" fill="currentColor" />
           </svg>
-        </button>}
+        </IconButton>}
         {show("coach", coachOpen) && <Button className={coachOpen ? "on" : ""} aria-pressed={coachOpen} onClick={() => setCoachOpen(!coachOpen)} title={t("coachHint")}>{t("coach")}</Button>}
         {show("context", contextOpen) && <Button className={contextOpen ? "on" : ""} aria-pressed={contextOpen} onClick={() => setContextOpen(!contextOpen)} title={t("contextHint")}>{t("contextNav")}</Button>}
         <span className="grow" />
@@ -1015,9 +1016,9 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           <Button onClick={() => void api(`/api/conversations/${id}/undo`, { method: "POST" }).catch((e: Error) => setError(e.message))}>{t("undo")}</Button>
         )}
         {(hasUnreal || bpPath) && show("blueprint", bpOpen || !!bpPath) && (
-          <button type="button" className={bpOpen ? "on" : ""} aria-pressed={bpOpen} onClick={() => setBpOpen(!bpOpen)} title={getLocale() === "he" ? "חיבור Blueprint של Unreal לצ'אט: לראות, לשנות ולבדוק" : "Connect an Unreal Blueprint to this chat: see, change and test it"}>
+          <Button className={bpOpen ? "on" : ""} aria-pressed={bpOpen} onClick={() => setBpOpen(!bpOpen)} title={getLocale() === "he" ? "חיבור Blueprint של Unreal לצ'אט: לראות, לשנות ולבדוק" : "Connect an Unreal Blueprint to this chat: see, change and test it"}>
             <LineIcon name="nodes" size={15} />Blueprint{bpPath ? ` · ${bpPath.split(".").pop()}` : ""}
-          </button>
+          </Button>
         )}
         {show("workspace", showIde) && (
           <Button className={showIde ? "on" : ""} aria-pressed={showIde} onClick={() => setIdeOpen(!showIde)} title={t("workspaceHint")}>
@@ -1071,13 +1072,13 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           )}
           {events.length === 0 && !!starters?.length && (
             <div className="persona-starters">
-              {starters.map((s) => <button key={s} type="button" dir="auto" onClick={() => setInput(s)}>{s}</button>)}
+              {starters.map((s) => <Button key={s} dir="auto" onClick={() => setInput(s)}>{s}</Button>)}
             </div>
           )}
           {blocks.length > shownBlocks && (
-            <button type="button" className="show-earlier" onClick={() => setShownBlocks((n) => n + 150)}>
+            <Button className="show-earlier" onClick={() => setShownBlocks((n) => n + 150)}>
               {getLocale() === "he" ? `הצג הודעות קודמות (${blocks.length - shownBlocks})` : `Show earlier messages (${blocks.length - shownBlocks})`}
-            </button>
+            </Button>
           )}
           <ChatLiveContext.Provider value={{ convId: id, events, progress: jobProgress, busy }}>
           {blocks.slice(-shownBlocks).map((b, i) => {
@@ -1154,13 +1155,13 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                       if (v.ids.length < 2) return null;
                       return (
                         <span className="msg-versions" role="group" aria-label={L("גרסאות ההודעה", "Versions of this message")}>
-                          <button type="button" className="say-btn" disabled={v.at === 0} aria-label={t("prevVersion")} onClick={() => openVersion(v.ids[v.at - 1]!, e.seq)}>‹</button>
+                          <IconButton className="say-btn" disabled={v.at === 0} aria-label={t("prevVersion")} onClick={() => openVersion(v.ids[v.at - 1]!, e.seq)}>‹</IconButton>
                           <span className="muted small" dir="ltr">{v.at + 1}/{v.ids.length}</span>
-                          <button type="button" className="say-btn" disabled={v.at === v.ids.length - 1} aria-label={t("nextVersion")} onClick={() => openVersion(v.ids[v.at + 1]!, e.seq)}>›</button>
+                          <IconButton className="say-btn" disabled={v.at === v.ids.length - 1} aria-label={t("nextVersion")} onClick={() => openVersion(v.ids[v.at + 1]!, e.seq)}>›</IconButton>
                         </span>
                       );
                     })()}
-                    {!busy && <span className="msg-tools"><button type="button" className="msg-tool" title={t("editMessage")} aria-label={t("editMessage")} onClick={() => { setEditingSeq(e.seq); setEditText(e.text.replace(/\n*\[[^\]\n]+: [^\]\n]+\]\s*$/g, "")); }}><LineIcon name="pencil" size={14} /></button></span>}
+                    {!busy && <span className="msg-tools"><IconButton className="msg-tool" title={t("editMessage")} aria-label={t("editMessage")} onClick={() => { setEditingSeq(e.seq); setEditText(e.text.replace(/\n*\[[^\]\n]+: [^\]\n]+\]\s*$/g, "")); }}><LineIcon name="pencil" size={14} /></IconButton></span>}
                   </div>
                 );
               case "assistant":
@@ -1174,12 +1175,12 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                       return docs.length ? <AttachmentChips convId={id} files={docs} /> : null;
                     })()}
                     {voicePart && <SpeakButton text={e.text} />}
-                    {!busy && <button type="button" className="say-btn branch-btn" title={t("branchHere")} aria-label={t("branchHere")} onClick={() => void branchAt(e.seq)}><LineIcon name="branch" size={15} /></button>}
+                    {!busy && <IconButton className="say-btn branch-btn" title={t("branchHere")} aria-label={t("branchHere")} onClick={() => void branchAt(e.seq)}><LineIcon name="branch" size={15} /></IconButton>}
                     {!busy && e.seq === imageFork && (
-                      <button type="button" className="chip img-fork" title={L("שיחה חדשה מכאן עם הניתוח בלבד: התמונה לא נשלחת שוב בכל הודעה, כך שזה זול ומהיר יותר", "A new chat from here with the analysis only: the picture is not sent again with every message, so it is cheaper and faster")} onClick={() => void branchAt(e.seq)}>
+                      <Button className="chip img-fork" title={L("שיחה חדשה מכאן עם הניתוח בלבד: התמונה לא נשלחת שוב בכל הודעה, כך שזה זול ומהיר יותר", "A new chat from here with the analysis only: the picture is not sent again with every message, so it is cheaper and faster")} onClick={() => void branchAt(e.seq)}>
                         <LineIcon name="branch" size={14} />
                         <span>{L("להמשיך בלי התמונה", "Continue without the picture")}</span>
-                      </button>
+                      </Button>
                     )}
                     {(() => {
                       const u = versions.turnOf.get(e.seq);
@@ -1326,9 +1327,9 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                 return (
                   <p key={e.seq} className="error row">
                     <span className="grow">{e.message}</span>
-                    {!busy && e.seq === events.at(-1)?.seq && <button type="button" className="retry-btn" onClick={retry}><LineIcon name="refresh" size={15} />{L("נסה שוב", "Try again")}</button>}
-                    {!busy && e.seq === events.at(-1)?.seq && <button type="button" className="retry-btn" onClick={() => void investigate()}><LineIcon name="microscope" size={15} />{L("חקור", "Investigate")}</button>}
-                    {e.seq === events.at(-1)?.seq && <button type="button" className="retry-btn" onClick={() => setReportOpen(true)}><LineIcon name="chat" size={15} />{L("דווח", "Report")}</button>}
+                    {!busy && e.seq === events.at(-1)?.seq && <Button className="retry-btn" onClick={retry}><LineIcon name="refresh" size={15} />{L("נסה שוב", "Try again")}</Button>}
+                    {!busy && e.seq === events.at(-1)?.seq && <Button className="retry-btn" onClick={() => void investigate()}><LineIcon name="microscope" size={15} />{L("חקור", "Investigate")}</Button>}
+                    {e.seq === events.at(-1)?.seq && <Button className="retry-btn" onClick={() => setReportOpen(true)}><LineIcon name="chat" size={15} />{L("דווח", "Report")}</Button>}
                   </p>
                 );
               default:
@@ -1386,7 +1387,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
               <span className="grow small">{L("נראה שהצ'אט נתקע — לא הגיע ממנו כלום כבר שתי דקות.", "This chat looks stuck: nothing has come from it for two minutes.")}</span>
               <Button variant="primary" onClick={retry}>{L("נסה שוב", "Try again")}</Button>
               <Button onClick={() => { lastWork.current = Date.now(); setStalled(false); }}>{L("לחכות עוד", "Keep waiting")}</Button>
-              <button type="button" onClick={() => void investigate(true)}><LineIcon name="microscope" size={15} />{L("עצור וחקור", "Stop and investigate")}</button>
+              <Button onClick={() => void investigate(true)}><LineIcon name="microscope" size={15} />{L("עצור וחקור", "Stop and investigate")}</Button>
             </Card>
           )}
           {conv.archived && (
@@ -1410,9 +1411,9 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           {error && <p className="error">{error}</p>}
           <div ref={bottom} style={{ scrollMarginBottom: "240px" }} />
           {farUp && (
-            <button type="button" className="jump-down" aria-label={L("לסוף השיחה", "To the end of the chat")} onClick={() => { following.current = true; autoAtRef.current = Date.now(); bottom.current?.scrollIntoView({ block: "end", behavior: "smooth" }); setFarUp(false); }}>
+            <IconButton className="jump-down" aria-label={L("לסוף השיחה", "To the end of the chat")} onClick={() => { following.current = true; autoAtRef.current = Date.now(); bottom.current?.scrollIntoView({ block: "end", behavior: "smooth" }); setFarUp(false); }}>
               ↓{Object.keys(streaming).length ? <span className="jump-dot" aria-hidden /> : null}
-            </button>
+            </IconButton>
           )}
         </div>
         <form
@@ -1469,7 +1470,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
             {pluginUi.composerActions.length > 0 && (
               <div className="composer-actions">
                 {pluginUi.composerActions.map((a) => (
-                  <button key={`${a.pluginId}/${a.id}`} type="button" className="chip-text" onClick={() => setInput(a.prompt)} title={a.prompt}>{a.label}</button>
+                  <Button key={`${a.pluginId}/${a.id}`} className="chip-text" onClick={() => setInput(a.prompt)} title={a.prompt}>{a.label}</Button>
                 ))}
               </div>
             )}
@@ -1511,23 +1512,22 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                   {/* A cloud server's prompt cache about to run out (or gone): chat/CacheChip.tsx. */}
                   <CacheChip events={events} busy={busy} />
                   {voicePart && (
-                    <button type="button" className="chip voice-chip" title={t("voiceMode")} aria-label={t("voiceMode")} onClick={() => setVoice(true)}>
+                    <IconButton className="chip voice-chip" title={t("voiceMode")} aria-label={t("voiceMode")} onClick={() => setVoice(true)}>
                       <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6.5v3M5 4v8M8 2v12M11 4.5v7M14 6.5v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
-                    </button>
+                    </IconButton>
                   )}
                 </>
               }
               send={
                 busy ? (
                   <>
-                    {input.trim() && <button type="submit" className="send queue-send" aria-label={t("queueSendHint")} title={t("queueSendHint")}>↑</button>}
+                    {input.trim() && <IconButton type="submit" className="send queue-send" aria-label={t("queueSendHint")} title={t("queueSendHint")}>↑</IconButton>}
                     {(() => {
                       // With messages waiting, Stop first asks what happens to them (QueueChips: send next or clear).
                       const asks = stopAsks(info?.queued.length ?? 0, info?.queuePaused);
                       const label = asks ? L("לעצור (ולבחור מה לעשות עם התור)", "Stop (and choose what to do with the queue)") : t("stop");
                       return (
-                        <button
-                          type="button"
+                        <IconButton
                           className="send stop"
                           aria-expanded={asks ? stopAsk : undefined}
                           onClick={(ev) => {
@@ -1543,7 +1543,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                           title={label}
                         >
                           ■
-                        </button>
+                        </IconButton>
                       );
                     })()}
                   </>
@@ -1562,9 +1562,9 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           <div className="conv-panes-head">
             <span className="muted small grow">{getLocale() === "he" ? "חלוניות" : "Panes"}</span>
             {browserOpen && (
-              <button type="button" className="icon-btn" aria-pressed={browserWide} title={browserWide ? (getLocale() === "he" ? "החזר את הדפדפן לרוחב הרגיל" : "Back to the normal browser width") : (getLocale() === "he" ? "הרחב את הדפדפן: רוב החלון, והשיחה צרה לידו" : "Expand the browser: most of the window, the chat narrow beside it")} aria-label={browserWide ? (getLocale() === "he" ? "החזר את הדפדפן לרוחב הרגיל" : "Back to the normal browser width") : (getLocale() === "he" ? "הרחב את הדפדפן" : "Expand the browser")} onClick={() => setBrowserWide(!browserWide)}>{browserWide ? "⤡" : "⤢"}</button>
+              <IconButton aria-pressed={browserWide} title={browserWide ? (getLocale() === "he" ? "החזר את הדפדפן לרוחב הרגיל" : "Back to the normal browser width") : (getLocale() === "he" ? "הרחב את הדפדפן: רוב החלון, והשיחה צרה לידו" : "Expand the browser: most of the window, the chat narrow beside it")} aria-label={browserWide ? (getLocale() === "he" ? "החזר את הדפדפן לרוחב הרגיל" : "Back to the normal browser width") : (getLocale() === "he" ? "הרחב את הדפדפן" : "Expand the browser")} onClick={() => setBrowserWide(!browserWide)}>{browserWide ? "⤡" : "⤢"}</IconButton>
             )}
-            <button type="button" className="icon-btn" title={getLocale() === "he" ? "סגור את כל החלוניות (Ctrl+\\)" : "Close all panes (Ctrl+\\)"} aria-label={getLocale() === "he" ? "סגור את כל החלוניות" : "Close all panes"} onClick={closePanes}>✕</button>
+            <IconButton title={getLocale() === "he" ? "סגור את כל החלוניות (Ctrl+\\)" : "Close all panes (Ctrl+\\)"} aria-label={getLocale() === "he" ? "סגור את כל החלוניות" : "Close all panes"} onClick={closePanes}>✕</IconButton>
           </div>
           <div className="conv-panes-body">
             {sourcesFor !== null && sources.get(sourcesFor) && <SourcesPanel data={sources.get(sourcesFor)!} onClose={() => setSourcesFor(null)} />}

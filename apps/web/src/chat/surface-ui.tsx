@@ -6,6 +6,7 @@ import { useParts } from "../parts";
 import { offerPart, usePluginUi } from "../plugins";
 import { BUILT_IN, buildSurfaces, findSurface, loadSurfaceReaders, onSurfaceReaders, openTarget, surfaceReadersReady, type ChatSurface, type SurfaceCardProps, type SurfaceItem } from "../surfaces";
 import { Card } from "../ui/Look";
+import { Button } from "../ui/Button";
 
 /*
  * The chat's side of the surfaces (surfaces.ts): the registry built from what is installed, a surface's card in the
@@ -100,9 +101,9 @@ export function OpenInChat({ convId, name, path, resolve, auto = false }: { conv
   if (!target) return null;
   const tool = L(target.surface.title.he, target.surface.title.en);
   return "install" in target ? (
-    <button type="button" className="chip-text" title={L(`צריך להתקין את ${tool}`, `Needs ${tool} installed`)} onClick={() => void open()}>📦 {L("התקנה ופתיחה בצ'אט", "Install and open in chat")}</button>
+    <Button className="chip-text" title={L(`צריך להתקין את ${tool}`, `Needs ${tool} installed`)} onClick={() => void open()}>📦 {L("התקנה ופתיחה בצ'אט", "Install and open in chat")}</Button>
   ) : (
-    <button type="button" className="chip-text" title={tool} onClick={() => void open()}>▣ {L("פתיחה בצ'אט", "Open in chat")}</button>
+    <Button className="chip-text" title={tool} onClick={() => void open()}>▣ {L("פתיחה בצ'אט", "Open in chat")}</Button>
   );
 }
 

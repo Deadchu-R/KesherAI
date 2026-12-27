@@ -30,6 +30,7 @@ import "./unreal-page.page.css";
 import { Segmented } from "../ui/Segmented";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -455,10 +456,10 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
             <ul>
               {shown.map((b) => (
                 <li key={b.path}>
-                  <button type="button" className={b.path === path ? "on" : ""} disabled={!ready && !b.saved} onClick={() => setPath(b.path)} title={b.path}>
+                  <Button className={b.path === path ? "on" : ""} disabled={!ready && !b.saved} onClick={() => setPath(b.path)} title={b.path}>
                     <span className="grow">{b.name}</span>
                     {b.parent && <span className="muted small">{b.parent}</span>}
-                  </button>
+                  </Button>
                 </li>
               ))}
               {!shown.length && <li className="muted small">{unity ? L("אין עדיין Script Graphs או State Graphs.", "No Script Graphs or State Graphs yet.") : L("אין Blueprints עדיין.", "No Blueprints yet.")}</li>}
@@ -483,9 +484,9 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
                   options={bp.graph.graphs.map((g) => ({ id: g.name, label: `${g.kind === "function" ? "ƒ " : g.kind === "macro" ? "⧉ " : ""}${g.name}${bp.compile?.messages.some((m) => m.graph === g.name && m.severity === "error") ? " ⛔" : ""}` }))} />
                 <div className="ue-views" role="tablist" aria-label={L("תצוגה", "View")}>
                   {(isWidget && !unity ? (["design", "graph", "code", "both"] as const) : (["graph", "code", "both"] as const)).map((v) => (
-                    <button key={v} type="button" role="tab" aria-selected={shownView === v} className={shownView === v ? "on" : ""} onClick={() => chooseView(v)}>
+                    <Button key={v} role="tab" aria-selected={shownView === v} className={shownView === v ? "on" : ""} onClick={() => chooseView(v)}>
                       {v === "design" ? L("עיצוב", "Designer") : v === "graph" ? L("גרף", "Graph") : v === "code" ? L("קוד", "Code") : L("זה לצד זה", "Side by side")}
-                    </button>
+                    </Button>
                   ))}
                 </div>
                 {shownView === "design" && <WidgetDesigner path={path} editable={st.connected && !bp.offline} {...(model ? { model } : {})} />}
@@ -534,7 +535,7 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
                     </p>
                   )}
                   {!bubble && (
-                    <button type="button" className="ue-ai-fab primary" onClick={() => setBubble(true)} aria-label={L("עריכה עם AI", "Edit with AI")} title={L("עריכה עם AI", "Edit with AI")}>✨</button>
+                    <IconButton className="ue-ai-fab" onClick={() => setBubble(true)} aria-label={L("עריכה עם AI", "Edit with AI")} title={L("עריכה עם AI", "Edit with AI")}>✨</IconButton>
                   )}
                   {bubble && (
                     <div className="ue-bubble" role="dialog" aria-label={L("עריכה עם AI", "Edit with AI")}>
@@ -546,7 +547,7 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
                             {models.map((m) => <option key={m.id} value={m.id}>{models.filter((x) => x.name === m.name).length > 1 ? `${m.name} · ${m.id.split("/")[0]}` : m.name}</option>)}
                           </Select>
                         )}
-                        <button type="button" className="icon-btn" onClick={() => setBubble(false)} aria-label={L("סגור", "Close")}>✕</button>
+                        <IconButton onClick={() => setBubble(false)} aria-label={L("סגור", "Close")}>✕</IconButton>
                       </div>
                       {!unity && (
                         <div className="row ue-bubble-link">
@@ -599,7 +600,7 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
                     {shownReport.map((l, i) => (
                       <li key={i} dir="auto">
                         {l.node ? (
-                          <button type="button" className="link-btn" style={{ height: "auto", padding: 0, whiteSpace: "normal" }} onClick={() => { if (l.graph) setGraphName(l.graph); setFlash((f) => ({ id: l.node!, n: (f?.n ?? 0) + 1 })); }} title={L("הצג את הצומת", "Show the node")}>{l.text}</button>
+                          <Button variant="link" style={{ height: "auto", padding: 0, whiteSpace: "normal" }} onClick={() => { if (l.graph) setGraphName(l.graph); setFlash((f) => ({ id: l.node!, n: (f?.n ?? 0) + 1 })); }} title={L("הצג את הצומת", "Show the node")}>{l.text}</Button>
                         ) : l.text}
                       </li>
                     ))}

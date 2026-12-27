@@ -9,6 +9,7 @@ import { wordConfirmLossy, wordExportPath, wordFileName, wordLossyNames, wordNee
 import "./word-panel.css";
 import { Card } from "./ui/Look";
 import { Dialog } from "./ui/Dialog";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -119,11 +120,11 @@ export function WordPanel({ item, full, onFull }: SurfacePanelProps) {
       <div className="word-bar">
         <span className="word-badge" aria-hidden>W</span>
         <strong className="word-name" dir="auto" title={name}>{L("קובץ Word", "Word file")}: {name}</strong>
-        <button type="button" className="word-save" disabled={state === "clean" || state === "saving" || state === "no-file"} onClick={save}
+        <Button className="word-save" disabled={state === "clean" || state === "saving" || state === "no-file"} onClick={save}
           title={state === "no-file" ? L("המסמך לא בא מקובץ Word: אפשר להוריד כ-.docx", "This document did not come from a Word file: download it as .docx") : L("שמירה לקובץ Word (העותק הקודם נשמר פעם אחת כ-.bak)", "Save to the Word file (the old file is kept once as .bak)")}>
           {saving ? L("שומר…", "Saving…") : L("שמירה ל-Word", "Save to Word")}
           {state === "dirty" && <span className="word-dot" role="img" aria-label={L("יש שינויים שלא נשמרו", "Unsaved changes")} />}
-        </button>
+        </Button>
         <a className="btn word-download" href={withToken(wordExportPath(docId, viewVer))} download>{L("הורדה כ-.docx", "Download .docx")}</a>
       </div>
       <ItemPanel onViewVer={setViewVer} item={{ kind: "doc", id: docId, ...(item.convId ? { convId: item.convId } : {}), title: name }} full={full} onFull={onFull} />
@@ -131,9 +132,9 @@ export function WordPanel({ item, full, onFull }: SurfacePanelProps) {
         <Dialog open bare focusBox onClose={() => setShowConfirm(false)} backdropClassName="word-confirm" className="word-confirm-card">
           <p dir="auto">{L(`בקובץ ה-Word יש ${wordLossyNames(lossy, "he")} שלא יישמרו.`, `This Word file has ${wordLossyNames(lossy, "en")} that will not be kept.`)}</p>
           <div className="word-confirm-actions">
-            <button type="button" className="btn primary" onClick={() => doSave()}>{L("לשמור בכל זאת", "Save anyway")}</button>
-            <button type="button" className="btn" onClick={() => doSave(true)} disabled={!doc?.source?.path}>{L("לשמור עותק", "Save as a copy")}</button>
-            <button type="button" className="btn" onClick={() => setShowConfirm(false)}>{L("ביטול", "Cancel")}</button>
+            <Button variant="primary" onClick={() => doSave()}>{L("לשמור בכל זאת", "Save anyway")}</Button>
+            <Button onClick={() => doSave(true)} disabled={!doc?.source?.path}>{L("לשמור עותק", "Save as a copy")}</Button>
+            <Button onClick={() => setShowConfirm(false)}>{L("ביטול", "Cancel")}</Button>
           </div>
         </Dialog>
       )}

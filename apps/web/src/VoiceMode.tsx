@@ -9,6 +9,7 @@ import { openMic as openMicStream } from "./mic-access";
 import "./voice-mode.page.css";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -421,8 +422,7 @@ export function VoiceMode({ chatId, onSend, answer, live, busy, approvals, appro
         <Button aria-pressed={!ptt} className={!ptt ? "on" : ""} onClick={() => choosePtt(false)}>{L("בלי ידיים", "Hands-free")}</Button>
         <Button aria-pressed={ptt} className={ptt ? "on" : ""} onClick={() => choosePtt(true)}>{L("לחץ ודבר", "Push to talk")}</Button>
       </div>
-      <button
-        type="button"
+      <IconButton
         className={`voice-orb ${orbClass}${ptt ? " ptt" : ""}${holding ? " held" : ""}${vs.job !== "none" ? ` job-${vs.job}` : ""}`}
         style={{ "--lvl": String(Math.min(1, level * 4)) } as React.CSSProperties}
         aria-label={ptt ? L("החזק כדי לדבר", "Hold to talk") : phase === "speaking" ? t("voiceInterrupt") : label}

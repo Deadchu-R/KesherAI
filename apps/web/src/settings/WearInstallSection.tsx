@@ -6,6 +6,7 @@ import { SavedWatches } from "./SavedWatches";
 import { loadWatches, rememberWatch, type SavedWatch } from "./wear-saved";
 import "./wear-install.css";
 import { Card } from "../ui/Look";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -124,7 +125,7 @@ export function WearInstallSection() {
   return (
     <Card variant="card" className="wear-install" dir={he ? "rtl" : "ltr"}>
       <h3>{L("התקנה בשעון", "Install on watch")}</h3>
-      {watches.length > 0 && <button className="wear-link" onClick={() => setGuide(false)}>{L("חזרה לשעונים שלי", "Back to my watches")}</button>}
+      {watches.length > 0 && <Button className="wear-link" onClick={() => setGuide(false)}>{L("חזרה לשעונים שלי", "Back to my watches")}</Button>}
       {!s.phoneSupported && <p className="wear-problem" role="alert">{problemText("OLD_PHONE", he)}</p>}
 
       <ol className="wear-steps" aria-label={L("שלבים", "Steps")}>
@@ -173,13 +174,13 @@ export function WearInstallSection() {
             <input dir="ltr" inputMode="text" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={pairAt} onChange={(e) => setPairAt(typingAddress(e.target.value))} placeholder="192.168.1.50:37123" disabled={working} />
           </label>
           {pairAt && !isLocalAddress(pairAt) && <p className="wear-problem small" dir="auto">{L("זו לא נראית כתובת ברשת הביתית (למשל 192.168.1.50:37123).", "That does not look like a home-network address (like 192.168.1.50:37123).")}</p>}
-          <button className="primary wear-big" disabled={working || code.length !== 6 || !isLocalAddress(pairAt)}
+          <Button variant="primary" className="wear-big" disabled={working || code.length !== 6 || !isLocalAddress(pairAt)}
             onClick={() => run(() => p.pair({ code, address: cleanAddress(pairAt) }))}>
             {working ? L("מצמד…", "Pairing…") : L("צימוד", "Pair")}
-          </button>
-          <button className="wear-link" disabled={working} onClick={() => run(() => p.skipPairing())}>
+          </Button>
+          <Button className="wear-link" disabled={working} onClick={() => run(() => p.skipPairing())}>
             {L("כבר צימדתי בעבר / בשעון שלי יש רק \"Debug over Wi-Fi\"", "Already paired before / my watch only has \"Debug over Wi-Fi\"")}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -200,14 +201,14 @@ export function WearInstallSection() {
           {s.askOnWatch && <p className="wear-check ask" role="alert" dir="auto">{L("בשעון: להקיש \"Allow\" (ולסמן \"Always allow\").", "On the watch: tap \"Allow\" (and tick \"Always allow\").")}</p>}
           {done && <p className="wear-check ok" dir="auto">{installStatusLine({ ...s, installed: true }, he)}</p>}
           {!done && (actionSends(action) || working) && (
-            <button className="primary wear-big" disabled={working || !isLocalAddress(connectAt)} onClick={startInstall}>
+            <Button variant="primary" className="wear-big" disabled={working || !isLocalAddress(connectAt)} onClick={startInstall}>
               {working ? L("מתקין…", "Installing…") : pick(ACTION_COPY[action], he)}
-            </button>
+            </Button>
           )}
           {!done && !working && action === "upToDate" && (
             <>
-              <button className="primary wear-big" disabled>{pick(ACTION_COPY.upToDate, he)}</button>
-              <button className="wear-link" disabled={!isLocalAddress(connectAt)} onClick={startInstall}>{L("להתקין שוב בכל זאת", "Install again anyway")}</button>
+              <Button variant="primary" className="wear-big" disabled>{pick(ACTION_COPY.upToDate, he)}</Button>
+              <Button className="wear-link" disabled={!isLocalAddress(connectAt)} onClick={startInstall}>{L("להתקין שוב בכל זאת", "Install again anyway")}</Button>
             </>
           )}
         </div>
@@ -220,12 +221,12 @@ export function WearInstallSection() {
           {why.recovery.length > 0 && (
             <div className="wear-nav">
               {why.recovery.map((r, i) => (
-                <button key={r.action} className={i === 0 ? "primary wear-big" : "wear-big"} onClick={() => recover(r.action)}>{pick(r.label, he)}</button>
+                <Button variant={i === 0 ? "primary" : "normal"} key={r.action} className="wear-big" onClick={() => recover(r.action)}>{pick(r.label, he)}</Button>
               ))}
             </div>
           )}
           {s.detail && (
-            <button className="wear-link" onClick={() => setShowDetail(!showDetail)}>{showDetail ? L("להסתיר פרטים", "Hide details") : L("פרטים", "Details")}</button>
+            <Button className="wear-link" onClick={() => setShowDetail(!showDetail)}>{showDetail ? L("להסתיר פרטים", "Hide details") : L("פרטים", "Details")}</Button>
           )}
           {showDetail && s.detail && <pre className="wear-detail" dir="ltr">{s.detail}</pre>}
         </div>
@@ -246,15 +247,15 @@ export function WearInstallSection() {
       )}
 
       <div className="wear-nav">
-        <button className="wear-big" disabled={!s.canBack} onClick={() => run(() => p.back())}>{L("חזרה", "Back")}</button>
+        <Button className="wear-big" disabled={!s.canBack} onClick={() => run(() => p.back())}>{L("חזרה", "Back")}</Button>
         {(s.step === "WATCH" || s.step === "NETWORK") && !working && (
-          <button className="wear-big" onClick={() => run(() => p.check())}>{L("לבדוק שוב", "Check again")}</button>
+          <Button className="wear-big" onClick={() => run(() => p.check())}>{L("לבדוק שוב", "Check again")}</Button>
         )}
         {s.step === "FINISH"
-          ? <button className="primary wear-big" onClick={() => { setCode(""); run(() => p.restart()); }}>{L("להתקין שוב / לעדכן", "Install again / update")}</button>
-          : <button className="primary wear-big" disabled={!s.canNext} onClick={() => run(() => p.next())}>
+          ? <Button variant="primary" className="wear-big" onClick={() => { setCode(""); run(() => p.restart()); }}>{L("להתקין שוב / לעדכן", "Install again / update")}</Button>
+          : <Button variant="primary" className="wear-big" disabled={!s.canNext} onClick={() => run(() => p.next())}>
               {s.step === "DEVELOPER" || s.step === "WIRELESS" ? L("עשיתי, הבא", "Done, next") : L("הבא", "Next")}
-            </button>}
+            </Button>}
       </div>
     </Card>
   );

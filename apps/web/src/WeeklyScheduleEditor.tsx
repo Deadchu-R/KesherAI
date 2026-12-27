@@ -79,7 +79,7 @@ function Row({ row, lang, onChange, onDuplicate, onDelete }: { row: ScheduleRow;
       </div>
       <div className="wsched-days" role="group" aria-label={L("ימים", "Days")}>
         {ALL_DAYS.map((d) => (
-          <button key={d} type="button" className={`wsched-day${row.days.includes(d) ? " on" : ""}`} aria-pressed={row.days.includes(d)} aria-label={dayName(d, lang)} title={dayName(d, lang)} onClick={() => toggleDay(d)}>{dayChip(d, lang)}</button>
+          <Button key={d} className={`wsched-day${row.days.includes(d) ? " on" : ""}`} aria-pressed={row.days.includes(d)} aria-label={dayName(d, lang)} title={dayName(d, lang)} onClick={() => toggleDay(d)}>{dayChip(d, lang)}</Button>
         ))}
       </div>
       <p className="small muted wsched-hint" dir="auto">

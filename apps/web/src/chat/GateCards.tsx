@@ -11,6 +11,7 @@ import { startPolling } from "../poll";
 import "./gate-cards.page.css";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
+import { IconButton } from "../ui/IconButton";
 
 /*
  * The chat gate's cards (core gate/chat-gate.ts, plan-runner.ts; state folded in gate-view.ts): the live "got it —
@@ -189,9 +190,9 @@ function BusyChoices({ view, base }: { view: GatePlanView; base: string }) {
     <div className="gate-busy" role="group" aria-label={L("המחשב עסוק", "The PC is busy")}>
       <p className="small gate-busy-live" role="status" dir="auto">{live}</p>
       <div className="row wrap gate-busy-actions">
-        <button type="button" disabled={!c.smaller} title={c.smaller ? undefined : c.smallerWhy ? L(c.smallerWhy.he, c.smallerWhy.en) : undefined} onClick={smaller}>
-          {L("מודל קטן יותר", "Smaller model")}{c.smaller && <> · <bdi dir="ltr">{c.smaller}</bdi></>}
-        </button>
+        <Button disabled={!c.smaller} title={c.smaller ? undefined : c.smallerWhy ? L(c.smallerWhy.he, c.smallerWhy.en) : undefined} onClick={smaller}>
+          <span>{L("מודל קטן יותר", "Smaller model")}{c.smaller && <> · <bdi dir="ltr">{c.smaller}</bdi></>}</span>
+        </Button>
         <Button aria-pressed={c.mode === "wait"} disabled={c.mode === "wait"} onClick={wait}>
           {c.free ? L("התחל עכשיו", "Start now") : L("חכה שיתפנה", "Wait until free")}
         </Button>
@@ -254,8 +255,7 @@ function useStepOrder(view: GatePlanView, base: string) {
 function ReorderControls({ i, n, label, move, onDrag }: { i: number; n: number; label: string; move: (from: number, to: number) => void; onDrag: (e: React.PointerEvent, i: number) => void }) {
   return (
     <span className="gate-reorder">
-      <button
-        type="button"
+      <IconButton
         className="gate-handle"
         aria-label={L(`גרור כדי להזיז את ${label} (או חצים למעלה/למטה)`, `Drag to move ${label} (or arrow up/down)`)}
         title={L("גרירה או חצים", "Drag or arrow keys")}
@@ -268,9 +268,9 @@ function ReorderControls({ i, n, label, move, onDrag }: { i: number; n: number; 
         }}
       >
         ⠿
-      </button>
-      <button type="button" className="gate-move" disabled={i === 0} aria-label={L(`הזז את ${label} למעלה`, `Move ${label} up`)} onClick={() => move(i, i - 1)}>▲</button>
-      <button type="button" className="gate-move" disabled={i === n - 1} aria-label={L(`הזז את ${label} למטה`, `Move ${label} down`)} onClick={() => move(i, i + 1)}>▼</button>
+      </IconButton>
+      <IconButton className="gate-move" disabled={i === 0} aria-label={L(`הזז את ${label} למעלה`, `Move ${label} up`)} onClick={() => move(i, i - 1)}>▲</IconButton>
+      <IconButton className="gate-move" disabled={i === n - 1} aria-label={L(`הזז את ${label} למטה`, `Move ${label} down`)} onClick={() => move(i, i + 1)}>▼</IconButton>
     </span>
   );
 }

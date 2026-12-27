@@ -29,7 +29,7 @@ export function UsageLogCard(p: { entries: readonly UsageEntry[]; limit?: number
   return (
     <Card variant="card" className="usage-log-card stack" role="region" aria-label={L("יומן שימוש", "Usage log")}>
       <div className="row wrap">
-        <button type="button" className={`chip-text lvl-chip usage-lvl-error${errorsOnly ? " on" : ""}`} aria-pressed={errorsOnly} onClick={() => setErrorsOnly((v) => !v)}>{L("שגיאות בלבד", "Errors only")}</button>
+        <Button className={`chip-text lvl-chip usage-lvl-error${errorsOnly ? " on" : ""}`} aria-pressed={errorsOnly} onClick={() => setErrorsOnly((v) => !v)}>{L("שגיאות בלבד", "Errors only")}</Button>
         <Button className="ghost" disabled={!rows.length} onClick={exportJson}>⬇ {L("ייצוא", "Export")}</Button>
       </div>
       {!rows.length && <p className="muted small">{errorsOnly ? L("אין שגיאות.", "No errors.") : L("אין רשומות עדיין.", "No entries yet.")}</p>}

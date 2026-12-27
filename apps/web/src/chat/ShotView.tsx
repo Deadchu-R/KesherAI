@@ -33,12 +33,12 @@ export function ShotThumb({ id, alt, acted }: { id: string; alt: string; acted?:
   const src = withToken(`/api/assets/${id}`);
   return (
     <>
-      <button type="button" className="shot-thumb" onClick={() => setOpen(true)} aria-label={`${L("הגדלה", "Enlarge")}: ${alt}`} aria-haspopup="dialog">
+      <Button className="shot-thumb" onClick={() => setOpen(true)} aria-label={`${L("הגדלה", "Enlarge")}: ${alt}`} aria-haspopup="dialog">
         <span className="shot-frame" dir="ltr">
           <img src={src} alt="" loading="lazy" decoding="async" onLoad={(e) => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />
           {acted && frame && <ActionMark action={acted.action} frame={frame} />}
         </span>
-      </button>
+      </Button>
       {open && <ShotLightbox src={src} alt={alt} {...(acted ? { action: acted.action } : {})} {...(frame ? { frame } : {})} onClose={() => setOpen(false)} />}
     </>
   );

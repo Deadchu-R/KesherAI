@@ -5,6 +5,7 @@ import { toast } from "./library";
 import { openInBrowser, privateChoice } from "./open-in-browser";
 import { openSurface } from "./ArtifactPanel";
 import { PREFILL_EVENT, savePrefill, travelOpenTarget, type TravelPrefill } from "./travel-prefill";
+import { IconButton } from "./ui/IconButton";
 
 /**
  * Small parts the stays and tours surfaces share (StaysSurface.tsx, ToursSurface.tsx): words in the interface language,
@@ -42,7 +43,7 @@ export function openPage(url: string | undefined): void {
 export function TravelPageButton({ prefill }: { prefill: TravelPrefill }) {
   if (location.hash === "#/travel") return null;
   const label = L("פתח בעמוד הטיולים, עם החיפוש הזה", "Open in the Travel page, with this search");
-  return <button type="button" className="ghost" title={label} aria-label={label} onClick={() => openTravelPage(prefill)}>✈↗</button>;
+  return <IconButton title={label} aria-label={label} onClick={() => openTravelPage(prefill)}>✈↗</IconButton>;
 }
 
 /**
@@ -54,7 +55,7 @@ export function TravelPageButton({ prefill }: { prefill: TravelPrefill }) {
 export function TravelFullButton({ prefill }: { prefill: TravelPrefill }) {
   if (location.hash === "#/travel") return null;
   const label = L("השוואה מלאה: טיסות, תאריכים ולינה", "Full compare view: flights, dates and stays");
-  return <button type="button" className="ghost" title={label} aria-label={label} onClick={() => openTravelPage(prefill)}>⇄</button>;
+  return <IconButton title={label} aria-label={label} onClick={() => openTravelPage(prefill)}>⇄</IconButton>;
 }
 
 /**

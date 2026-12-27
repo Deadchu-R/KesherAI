@@ -62,7 +62,7 @@ export function UsageLogView() {
 
       <div className="row logs-chips">
         {(["", "warning", "error", "suggestion", "info"] as const).map((l) => (
-          <button key={l || "all"} type="button" className={`chip-text lvl-chip usage-lvl-${l || "all"}${f.level === l ? " on" : ""}`} aria-pressed={f.level === l} onClick={() => setF((x) => ({ ...x, level: l }))}>{L(...LEVEL_TEXT[l])}</button>
+          <Button key={l || "all"} className={`chip-text lvl-chip usage-lvl-${l || "all"}${f.level === l ? " on" : ""}`} aria-pressed={f.level === l} onClick={() => setF((x) => ({ ...x, level: l }))}>{L(...LEVEL_TEXT[l])}</Button>
         ))}
         <Select className="ksel-field" value={f.range} onChange={(e) => setF((x) => ({ ...x, range: e.target.value as LogRange }))} aria-label={L("זמן", "Time")}>
           {(Object.keys(RANGES) as LogRange[]).map((r) => <option key={r} value={r}>{L(...RANGE_TEXT[r])}</option>)}

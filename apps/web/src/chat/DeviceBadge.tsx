@@ -12,6 +12,7 @@ import { getLocale, he$ } from "../i18n";
 import { startPolling } from "../poll";
 import { Glyph } from "../ui/Glyph";
 import { showBadge, targetSentence, targetShort, type TargetView } from "../device-target-view";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -29,10 +30,10 @@ export function DeviceBadge({ convId }: { convId: string }) {
   if (!t || !showBadge(t)) return null;
   const tip = targetSentence(t, L);
   return (
-    <button type="button" className={`device-badge${t.target === "none" ? " warn" : ""}`} title={tip} aria-label={tip}
+    <Button className={`device-badge${t.target === "none" ? " warn" : ""}`} title={tip} aria-label={tip}
       onClick={() => openSurface({ surface: "device-target", kind: "device-target", id: `device-target-${Date.now()}`, convId, title: L("איפה רצה עבודה כבדה", "Where heavy work runs") })}>
       <span className="device-badge-icon" aria-hidden="true"><Glyph of="⚡" size={14} /></span>
       <bdi className="device-badge-name">{targetShort(t, L)}</bdi>
-    </button>
+    </Button>
   );
 }

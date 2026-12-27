@@ -41,17 +41,17 @@ export function ContextRing(p: { share: number; used: number; window: number; bu
   };
   return (
     <span className="ctx-ring-wrap" ref={ref}>
-      <button type="button" className={`ctx-ring ${level}`} aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <Button className={`ctx-ring ${level}`} aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen(!open)}>
         <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
           <circle cx="9" cy="9" r={r} fill="none" stroke="currentColor" strokeOpacity=".25" strokeWidth="2.2" />
           <circle cx="9" cy="9" r={r} fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeDasharray={`${(c * p.share).toFixed(2)} ${c.toFixed(2)}`} transform="rotate(-90 9 9)" />
         </svg>
         <span className="ctx-ring-pct" dir="ltr">{pct}%</span>
-      </button>
+      </Button>
       {level !== "ok" && !p.busy && (
-        <button type="button" className="chip ctx-compact" title={L("לסכם את החלק המוקדם ולפנות מקום (תוצאות נעוצות נשארות במלואן)", "Summarise the earlier part to free room (pinned results stay in full)")} onClick={compact}>
+        <Button className="chip ctx-compact" title={L("לסכם את החלק המוקדם ולפנות מקום (תוצאות נעוצות נשארות במלואן)", "Summarise the earlier part to free room (pinned results stay in full)")} onClick={compact}>
           {L("לדחוס", "Compact")}
-        </button>
+        </Button>
       )}
       {open && (
         <span className="ctx-pop kmenu" role="dialog" aria-label={L("הקשר", "Context")}>

@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { findFact, type MemoryTopicView } from "./chat-inline";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -38,7 +39,7 @@ export function MemoryChip({ note, topic }: { note: string; topic?: string }) {
       {state !== "undone" && (
         <>
           <a className="chip-text" href="#/memory">{L("ניהול", "Manage")}</a>
-          <button type="button" className="chip-text" disabled={state === "busy"} onClick={() => void undo()}>↶ {L("ביטול", "Undo")}</button>
+          <Button className="chip-text" disabled={state === "busy"} onClick={() => void undo()}>↶ {L("ביטול", "Undo")}</Button>
         </>
       )}
     </div>
