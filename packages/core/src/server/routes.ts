@@ -83,7 +83,7 @@ import { visionServiceOf } from "../vision-service.js";
 import { heavyGate } from "../heavy-gate.js";
 import { travelSavedRoutes } from "../routes/travel-saved.js";
 import { engineAsk } from "../tool-router.js";
-import { travelTools } from "../travel/index.js";
+import { travelTools, socialVideoReader } from "../travel/index.js";
 import { geminiReaderRoutes } from "../routes/gemini-reader.js";
 import { designProposalRoutes } from "../routes/design-proposals.js";
 import { geminiBatchRoutes } from "../routes/gemini-batch.js";
@@ -212,7 +212,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
     };
   }, (u) => askKesherdFor(u, services));
   // The Travel page's searches run the chat's own travel tools (same rules, same providers).
-  travelPageRoutes(app, () => travelTools({ ...travel, ask: () => (services.worker ? undefined : engineAsk({ baseUrl: () => services.engine.baseUrl, apiKey: services.engine.apiKey, ready: () => services.engine.status().running && !!services.engine.status().modelPath, slots: () => services.engine.slots(), parallelChats: () => services.engine.parallelChats(), maxTokens: 1500 })) }), () => travel.flights, () => travel.weather, () => travel.geocoder);
+  travelPageRoutes(app, () => travelTools({ ...travel, video: socialVideoReader({ engines: services.paths.engines, downloads: services.downloads, whisper: services.whisper, speech: () => services.config.speech, providers: () => services.config.providers }), ask: () => (services.worker ? undefined : engineAsk({ baseUrl: () => services.engine.baseUrl, apiKey: services.engine.apiKey, ready: () => services.engine.status().running && !!services.engine.status().modelPath, slots: () => services.engine.slots(), parallelChats: () => services.engine.parallelChats(), maxTokens: 1500 })) }), () => travel.flights, () => travel.weather, () => travel.geocoder);
   if (services.geminiReader) await geminiReaderRoutes(app, services.geminiReader, () => services.hub, ((ti) => (ti ? () => ti.list() : undefined))(services.taskInbox));
   await hfTokenRoutes(app, services);
   await freeCloudRoutes(app, services);

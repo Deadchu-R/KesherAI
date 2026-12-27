@@ -42,7 +42,7 @@ import { googleTools } from "../google-tools.js";
 import { knowledgeTools } from "../knowledge.js";
 import { appUri, mcpResultText } from "../mcp.js";
 import { memoryTools } from "../memory-tools.js";
-import { buildTravel, travelTools } from "../travel/index.js";
+import { buildTravel, socialVideoReader, travelTools } from "../travel/index.js";
 import { pastChatTools } from "../past-chat-tools.js";
 import { setAppearance } from "../routes/parts.js";
 import { queueUnityMoves, unitySceneOf, unityScenes } from "../routes/unity-scene.js";
@@ -430,7 +430,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     pastChatTools: (convId) => pastChatTools({ library, ...(p.embedder ? { embedder: p.embedder } : {}) }, () => (convId ? library.summary(convId) : undefined)),
     // Travel search and price watches (travel/): offered when the message is about flights, hotels or a trip.
     // The link reader asks the loaded model for places, dates and prices (not in a self-work worker; none loaded: the text only).
-    travelTools: () => travelTools({ ...travel, gateAsk: () => manager.gate?.askModel(true), ask: () => (worker ? undefined : engineAsk({ baseUrl: () => engine.baseUrl, apiKey: engine.apiKey, ready: () => engine.status().running && !!engine.status().modelPath, slots: () => engine.slots(), parallelChats: () => engine.parallelChats(), maxTokens: 1500 })) }),
+    travelTools: () => travelTools({ ...travel, video: socialVideoReader({ engines: paths.engines, downloads, whisper, speech: () => config.speech, providers: () => config.providers }), gateAsk: () => manager.gate?.askModel(true), ask: () => (worker ? undefined : engineAsk({ baseUrl: () => engine.baseUrl, apiKey: engine.apiKey, ready: () => engine.status().running && !!engine.status().modelPath, slots: () => engine.slots(), parallelChats: () => engine.parallelChats(), maxTokens: 1500 })) }),
     ...(p.readerTools ? { readerTools: p.readerTools } : {}),
     ...(p.usageTools ? { usageTools: p.usageTools } : {}),
     ...(p.quickChatTools ? { quickChatTools: p.quickChatTools } : {}),

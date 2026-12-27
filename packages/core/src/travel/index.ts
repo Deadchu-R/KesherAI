@@ -19,6 +19,7 @@ export { FlightSiteSearch, type FlightRowsResult } from "./flight-sites.js";
 export { StaySearchService, type StaysResult } from "./stays.js";
 export { TourSearchService, type ToursResult } from "./tours.js";
 export { tripFromLink, tripFromLinkText, type TripFromLinkResult, type TripPlace } from "./trip-from-link.js";
+export { socialVideoReader, type SocialVideoReader } from "./social-video.js";
 export type { PageRead, PrivateReader } from "./site-read.js";
 import { Geocoder } from "./geocode.js";
 export { Geocoder } from "./geocode.js";

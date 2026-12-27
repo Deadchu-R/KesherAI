@@ -1,5 +1,5 @@
 /**
- * Travel T8: reads a YouTube video or an article link the user pastes in the chat and turns it into places, dates and
+ * Travel T8: reads a YouTube video, a short social video or an article link the user pastes in the chat and turns it into places, dates and
  * prices for the trip. The reading is safe and plain (http(s) only, no cookies, size and time limits, the public
  * YouTube transcript); the understanding is the local model's, asked for a constrained JSON answer through the shared
  * {@link askJson}. Without a local model nothing is guessed: the text excerpt comes back and says places could not be
@@ -11,6 +11,7 @@
 import { fetchPublic } from "@kesher/agent";
 import { askJson } from "../ask-json.js";
 import type { AskJson } from "../tool-router.js";
+import { socialVideoUrl, type SocialVideoReader } from "./social-video.js";
 import type { HttpFetch, HttpResponse } from "./types.js";
 
 /** One place found in the link. */
@@ -23,7 +24,9 @@ export interface TripPlace {
 /** What the travel tool gets back. */
 export interface TripFromLinkResult {
   url: string;
-  kind: "youtube" | "article";
+  kind: "youtube" | "article" | "video";
+  /** Set on a short video whose subtitles and speech could not be read: only the post's own text was. */
+  unheard?: true;
   /** True when the local model read the text; false means only the excerpt is real (no places, dates or prices). */
   extracted: boolean;
   /** One or two sentences about the link (empty when not extracted). */
@@ -43,6 +46,8 @@ export interface TripFromLinkDeps {
   http: HttpFetch;
   /** The local model's JSON call; `undefined` (or a function returning it) means no model is loaded. */
   ask?: () => AskJson | undefined;
+  /** Reads TikTok, Reels and Shorts (social-video.ts); without it they are read like other links. */
+  video?: SocialVideoReader;
 }
 
 const TIMEOUT_MS = 15_000;
@@ -241,7 +246,7 @@ export function cleanExtraction(v: unknown): Pick<TripFromLinkResult, "summary" 
 }
 
 /**
- * Reads a YouTube video or an article link and extracts places, dates and prices with the local model.
+ * Reads a YouTube video, a short video or an article link and extracts places, dates and prices with the local model.
  *
  * @param url - The link the user pasted.
  * @param deps - The fetch function and the local model's JSON call (none: the excerpt only).
@@ -251,12 +256,21 @@ export function cleanExtraction(v: unknown): Pick<TripFromLinkResult, "summary" 
 export async function tripFromLink(url: string, deps: TripFromLinkDeps, signal?: AbortSignal): Promise<TripFromLinkResult> {
   if (!isHttp(url)) throw new Error("Only http and https links are allowed.");
   if (isPrivateHost(url)) throw new Error("Links to this computer or the local network are not read.");
-  const timeout = AbortSignal.timeout(TIMEOUT_MS);
-  const combined = signal ? AbortSignal.any([signal, timeout]) : timeout;
-  const id = youtubeId(url);
+  const limit = () => (signal ? AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]) : AbortSignal.timeout(TIMEOUT_MS));
+  let combined = limit();
+  const short = deps.video ? socialVideoUrl(url) : undefined;
+  const id = short ? undefined : youtubeId(url);
   let kind: TripFromLinkResult["kind"];
   let text: string;
-  if (id) {
+  let unheard = false;
+  if (short) {
+    kind = "video";
+    // Downloading and transcribing have their own time limits; the model's starts after.
+    const read = await deps.video!(short, signal);
+    text = read.text;
+    unheard = !read.heard;
+    combined = limit();
+  } else if (id) {
     kind = "youtube";
     const transcript = await youtubeTranscript(id, deps.http, combined);
     if (!transcript) throw new Error("Could not read the video's transcript (no captions or the page refused).");
@@ -271,16 +285,17 @@ export async function tripFromLink(url: string, deps: TripFromLinkDeps, signal?:
     text = stripHtml(body);
   }
   const excerpt = text.slice(0, EXCERPT_CHARS);
-  const none: TripFromLinkResult = { url, kind, extracted: false, summary: "", places: [], dates: [], prices: [], order: [], excerpt };
+  const none: TripFromLinkResult = { url, kind, extracted: false, summary: "", places: [], dates: [], prices: [], order: [], excerpt, ...(unheard ? { unheard: true as const } : {}) };
   const ask = deps.ask?.();
   if (!ask || !text) return none;
   const answer = cleanExtraction(await askJson(ask, SYSTEM, text.slice(0, MODEL_TEXT_CHARS), SCHEMA as unknown as Record<string, unknown>, combined, (v) => cleanExtraction(v) !== undefined));
-  return answer ? { url, kind, extracted: true, ...answer, excerpt } : none;
+  return answer ? { ...none, extracted: true, ...answer } : none;
 }
 
 /** The short text the chat model reads after the link was read. */
 export function tripFromLinkText(r: TripFromLinkResult): string {
-  const lines = [`Read ${r.kind === "youtube" ? "YouTube video" : "article"}: ${r.url}`];
+  const lines = [`Read ${r.kind === "youtube" ? "YouTube video" : r.kind === "video" ? "short video" : "article"}: ${r.url}`];
+  if (r.unheard) lines.push("The speech and subtitles of this video could not be read: only the text of the post was. Tell the user.");
   if (!r.extracted) {
     lines.push("Places, dates and prices could not be extracted (no local model is loaded or it gave no usable answer). Do not guess them; tell the user, and offer to try again once a model is loaded.");
     lines.push(`Text excerpt: ${r.excerpt}`);
