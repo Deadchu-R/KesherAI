@@ -1308,7 +1308,7 @@ Whole-file stores (`/store/file/:name`): `timers.json` and `scheduled-runs.json`
 kesherd writes it; the two timer files kesherd only reads, so the app writes them itself. Test: `kesherd-items.test.ts`.
 
 ### The task inbox: reads only
-`port/task_inbox.rs` reads `task-inbox.json` and never writes it: `GET /store/task-inbox/tasks` (as saved, without
+The reads (the writes are the last points below). `port/task_inbox.rs` answers from `task-inbox.json`: `GET /store/task-inbox/tasks` (as saved, without
 `diff` and `researchReport`), `/store/task-inbox/tasks/:id` (one, whole) and `/store/task-inbox/log-lines`
 (`inboxRunLines`). A missing file is an empty queue; a damaged one, or what JavaScript would write otherwise, is
 declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHERD_BIN`).
@@ -1348,13 +1348,20 @@ declined. Identity test: `packages/core/src/kesherd-inbox.test.ts` (with `KESHER
   diff. Test: `chat-code.test.ts`.
 - **A task given to a chat's sub-agent (K10, 24.12):** written as moving under the lock before the chat is opened, so
   two presses or two writers open one chat; a chat that did not open, or a restart meanwhile, puts it back.
-- **A store that can write (K97, built, unused):** `tasks/queue_file.rs` is the `TaskStore` over the file: list, get,
-  put, remove, each change under `<file>.lock`, written as `JSON.stringify` would; a damaged file is never written over.
-  No route uses it.
-- **Why kesherd still has no writes:** the starts and hand-offs above are claims now, so another writer under the same
-  lock is safe. But no route has a write kesherd could take: every change of a task also touches what is in the runner's
-  memory (the line order, asks, the board, pumps), so such a route stays in TypeScript until the runner does not hold
-  its own copy. A second *app* on one file is not supported: a load takes `running` for a run a restart cut off.
+- **The runner keeps no queue of its own beside the file (5A):** its object is a read copy of the file, checked against
+  it (a `stat`, and a reread when it changed) before it shows or decides anything. Test: `inbox-shared-writer.test.ts`.
+  Windows CI on main ran the locked save with no hang.
+- **kesherd's writes (K97, 5B):** `POST /store/task-inbox/tasks/:id/category` (one of the categories) and `/only-this`
+  (on only), through `tasks/queue_file.rs`: under `<file>.lock` it reads the file again, changes that one field and writes
+  as `JSON.stringify` would. A running task's run state is never touched. `routes/task-inbox.ts` asks for them while
+  `kesherd.enabled` is on, then lets the runner take the change (and, for a category, work the line order out again);
+  any other answer and the runner makes the edit. Tests: `kesherd-inbox.test.ts` (with `KESHERD_BIN`).
+- **What stays in TypeScript, and why:** the list and one task (the answer has places in line, asks, executor states and
+  the dispatcher's preview, which are not in the file); create (classification, sensitivity, the board item, the
+  notification and the inbox-branch file); delete (the app has no such route; the store's `remove` is unused and refuses
+  a running or `needs-approval` task); clearing a category (the keyword guess); "only this" off (it looks for tasks to
+  move); the model (what each executor offers); skip and built (the board, the line, the result file). A second *app* on
+  one file is not supported: a load takes `running` for a run a restart cut off.
 
 ## What is left and what it needs
 Audit of 23.12 against the code: a row's mark now says it all. "(built)" and "(part built)" as below; **no mark: not

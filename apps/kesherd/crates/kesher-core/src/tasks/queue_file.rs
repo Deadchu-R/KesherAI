@@ -69,6 +69,12 @@ impl QueueFile {
     }
 }
 
+const RUNNING: &str = "the task is running";
+
+fn runs(task: &Value) -> bool {
+    matches!(task.get("status").and_then(Value::as_str), Some("running" | "needs-approval"))
+}
+
 fn is(task: &Value, id: &str) -> bool {
     task.get("id").and_then(Value::as_str) == Some(id)
 }
@@ -86,27 +92,33 @@ impl TaskStore for QueueFile {
         Ok(self.list()?.into_iter().find(|t| t.id() == id))
     }
 
-    /// A task that is there keeps its place; a new one goes to the end.
+    /// A task that is there keeps its place; a new one goes to the end. The run state of a running task stays the app's.
     fn put(&mut self, task: TaskRecord) -> Result<(), String> {
         if task.id().is_empty() || !as_javascript(&task.0) {
             return Err("a task needs an id and values the app can write".into());
         }
+        let mut running = false;
         self.edit(|tasks| {
             match tasks.iter().position(|t| is(t, task.id())) {
+                Some(i) if runs(&tasks[i]) && tasks[i].get("status") != task.0.get("status") => running = true,
                 Some(i) => tasks[i] = task.0.clone(),
                 None => tasks.push(task.0.clone()),
             }
-            true
-        })
-        .map(|_| ())
+            !running
+        })?;
+        if running { Err(RUNNING.into()) } else { Ok(()) }
     }
 
+    /// A running task, or one that waits for an approval, is not removed.
     fn remove(&mut self, id: &str) -> Result<bool, String> {
-        self.edit(|tasks| {
+        let mut running = false;
+        let removed = self.edit(|tasks| {
+            running = tasks.iter().any(|t| is(t, id) && runs(t));
             let before = tasks.len();
-            tasks.retain(|t| !is(t, id));
+            tasks.retain(|t| running || !is(t, id));
             tasks.len() != before
-        })
+        })?;
+        if running { Err(RUNNING.into()) } else { Ok(removed) }
     }
 }
 
@@ -138,6 +150,14 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&file).unwrap(), expected);
         assert!(queue.remove("c").unwrap() && queue.get("c").unwrap().is_none());
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1, "no lock or temporary file left");
+
+        for status in ["running", "needs-approval"] {
+            let now = format!(r#"{{"tasks":[{{"id":"r","status":"{status}"}}]}}"#);
+            std::fs::write(&file, &now).unwrap();
+            assert!(queue.remove("r").is_err());
+            assert!(queue.put(record(r#"{"id":"r","status":"done"}"#)).is_err());
+            assert_eq!(std::fs::read_to_string(&file).unwrap(), now);
+        }
 
         for bad in [r#"{"tasks":["#, r#"{"tasks":[{"title":"no id"}]}"#, r#"{"tasks":[],"n":1.50}"#] {
             std::fs::write(&file, bad).unwrap();

@@ -8,8 +8,8 @@ import { askKesherdFor, askKesherdRoute, type KesherdPortOptions, type KesherdSe
 
 /**
  * A task's category, or "only this executor" on, written by kesherd (`setCategory` and `setOnlyThis` of inbox-runner.ts).
- * The other edits stay with the runner: they look for tasks to move or need what it holds. After a 200 the caller lets the
- * runner take the change (and, for a category, work the line order out again).
+ * The other edits stay with the runner: they look for tasks to move or need what it holds. After an answer the caller lets
+ * the runner take the change (and, for a category, work the line order out again).
  * Sending it again is safe (the same values), so the app makes the edit itself after any answer but a 200.
  *
  * @param id - The task.
