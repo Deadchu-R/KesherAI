@@ -5,10 +5,13 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
+import Fastify from "fastify";
 import { inboxFor } from "./inbox-test-kit.js";
 import { askKesherdInboxEdit, askKesherdInboxLines } from "./kesherd-inbox.js";
 import { askKesherdRoute, type KesherdPortOptions, type KesherdServices } from "./kesherd-port.js";
 import { inboxRunLines, LogReader } from "./log-reader.js";
+import { taskInboxRoutes } from "./routes/task-inbox.js";
+import type { KesherServices } from "./services.js";
 import { kesherdData } from "./test-utils.js";
 import { rmRetry } from "./test-util.js";
 
@@ -173,4 +176,28 @@ test("a field edit by kesherd leaves the file and answers as the runner does", {
   const off = { ...services, config: { ...services.config, kesherd: { enabled: false } } } as unknown as KesherdServices;
   assert.equal(await askKesherdInboxEdit(id, { on: true }, off), undefined);
   assert.equal(await readFile(file, "utf8"), left);
+});
+
+test("the category and only-this routes: kesherd writes, the runner has it at once", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const dir = await folder(t);
+  const { target } = await kesherd(t, dir);
+  const before = process.env.KESHERD_TOKEN;
+  process.env.KESHERD_TOKEN = TOKEN;
+  t.after(() => void (before === undefined ? delete process.env.KESHERD_TOKEN : (process.env.KESHERD_TOKEN = before)));
+  const { inbox } = inboxFor(dir, dir, undefined, {}, undefined, { file: join(dir, "task-inbox.json"), sharedQueue: () => true });
+  const { id } = await inbox.add({ title: "1. Add a button", goal: "add it" });
+  // The app's own edits must not run: the answer and the file are kesherd's.
+  inbox.setCategory = inbox.setOnlyThis = () => Promise.reject(new Error("the app wrote"));
+  const app = Fastify();
+  t.after(() => app.close());
+  const services = { config: { kesherd: { enabled: true, url: target!.url } }, paths: { root: dir } } as unknown as KesherServices;
+  await taskInboxRoutes(app, services, inbox);
+  for (const [path, payload] of [["category", { category: "study" }], ["only-this", { on: true }]] as const) {
+    const r = await app.inject({ method: "PUT", url: `/api/task-inbox/tasks/${id}/${path}`, payload });
+    assert.equal(r.statusCode, 200, r.body);
+  }
+  const task = await inbox.task(id);
+  assert.deepEqual([task.category, task.categoryManual, task.onlyThis], ["study", true, true]);
+  const missing = await app.inject({ method: "PUT", url: "/api/task-inbox/tasks/c-nothing/only-this", payload: { on: true } });
+  assert.match(missing.body, /the app wrote/, "a task kesherd does not have is the app's to answer");
 });

@@ -19,6 +19,7 @@ import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
 import { usageLogFromKesherd } from "../kesherd-usage-log.js";
 import { inboxSettingsFromKesherd } from "../kesherd-inbox-settings.js";
+import { askKesherdInboxEdit } from "../kesherd-inbox.js";
 import { agentBoardOf, codexSettingsOf, CLAUDE_EFFORTS, CODEX_EFFORTS, isCodexModel, type CodexEffort, cleanAutonomousHours, localDayOf, inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 import { workLineReader } from "../one-list-inputs.js";
 import { promptOnlyRows, researchNumbers, type PromptInfo } from "../research-prompt-rows.js";
@@ -389,13 +390,27 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   /** "Only this executor" on or off (the failover never moves a task that has it). */
   // Sensitive / clean labels worked out again for every task (the chat card's "Check again"); labels only, nothing moves.
   app.post("/api/task-inbox/sensitivity/recheck", async (_req, reply) => inbox.recheckSensitivity().catch((e) => failed(reply, e)));
-  app.put<{ Params: { id: string }; Body: { category?: unknown } }>("/api/task-inbox/tasks/:id/category", async (req, reply) => inbox.setCategory(req.params.id, String(req.body?.category ?? "")).catch((e) => failed(reply, e)));
+  // With kesherd on it writes these two edits (kesherd-inbox.ts); the runner takes the change before the answer.
+  app.put<{ Params: { id: string }; Body: { category?: unknown } }>("/api/task-inbox/tasks/:id/category", async (req, reply) => {
+    const category = String(req.body?.category ?? "");
+    const written = await askKesherdInboxEdit(req.params.id, { category }, s);
+    if (!written) return inbox.setCategory(req.params.id, category).catch((e) => failed(reply, e));
+    // The state also works the dispatcher's line order out again, as setCategory does.
+    await inbox.state(isLocalRequest(req)).catch(() => undefined);
+    return written;
+  });
   // What the task may change: only on this computer or a paired device (it is what a run is allowed to touch).
   app.put<{ Params: { id: string }; Body: { paths?: unknown } }>("/api/task-inbox/tasks/:id/paths", async (req, reply) => {
     if (!verifiedBy(req)) return reply.code(403).send({ error: "Only on this computer or a paired device." });
     return inbox.setAllowedPaths(req.params.id, req.body?.paths).catch((e) => failed(reply, e));
   });
-  app.put<{ Params: { id: string }; Body: { on?: unknown } }>("/api/task-inbox/tasks/:id/only-this", async (req, reply) => inbox.setOnlyThis(req.params.id, req.body?.on === true).catch((e) => failed(reply, e)));
+  app.put<{ Params: { id: string }; Body: { on?: unknown } }>("/api/task-inbox/tasks/:id/only-this", async (req, reply) => {
+    const on = req.body?.on === true;
+    const written = await askKesherdInboxEdit(req.params.id, { on }, s);
+    if (!written) return inbox.setOnlyThis(req.params.id, on).catch((e) => failed(reply, e));
+    await inbox.task(req.params.id).catch(() => undefined);
+    return written;
+  });
   // Settings › Connections › Claude Code: check the install and the login again (Claude Code's own `auth status`).
   app.post("/api/task-inbox/claude/check", async (_req, reply) => (await inbox.claudeCheckNow()) ?? reply.code(404).send({ error: "Claude Code is not available here." }));
   // Settings › Task inbox › Codex: check the install and the sign-in again (`codex login status`; the login is never read).
