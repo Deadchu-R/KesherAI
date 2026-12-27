@@ -280,34 +280,146 @@
    ]
    },
    {
-   "id": "PageBoundaryRetryEn",
-   "title": "A plain page error in English: Try again is the primary button, Reload is normal, Copy details, Home, Details closed",
-   "titleEn": "A plain page error in English: Try again is the primary button, Reload is normal, Copy details, Home, Details closed",
-   "route": "#/claude-import",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "height": {
-    "desktop": 800,
-    "phone": 844
-   },
-   "mocks": [
-    {
-     "url": "**/assets/ClaudeImport-*.js",
-     "body": "export function ClaudeImportPage(){ throw new Error(\"Cannot read properties of undefined (reading 'trim')\"); }",
-     "contentType": "text/javascript"
-    }
-   ],
-   "steps": [
-    {
-     "wait": ".error-card"
+    "id": "PageBoundaryRetryEn",
+    "title": "A plain page error in English: Try again is the primary button, Reload is normal, Copy details, Home, Details closed",
+    "titleEn": "A plain page error in English: Try again is the primary button, Reload is normal, Copy details, Home, Details closed",
+    "route": "#/claude-import",
+    "viewports": [
+     "desktop",
+     "phone"
+    ],
+    "locale": "en",
+    "height": {
+     "desktop": 800,
+     "phone": 844
     },
-    {
-     "waitMs": 600
-    }
-   ]
+    "mocks": [
+     {
+      "url": "**/assets/ClaudeImport-*.js",
+      "body": "export function ClaudeImportPage(){ throw new Error(\"Cannot read properties of undefined (reading 'trim')\"); }",
+      "contentType": "text/javascript"
+     }
+    ],
+    "steps": [
+     {
+      "wait": ".error-card"
+     },
+     {
+      "waitMs": 600
+     }
+    ]
+   },
+   {
+    "id": "PageBoundaryChat",
+    "title": "שגיאה בדף שנפתח בצ'אט: הכרטיס הקומפקטי בפאנל הצד, בלי קישור לדף הבית, \"נסה שוב\" ראשי",
+    "titleEn": "A page error opened in chat: the compact card in the side panel, no Home link, Try again is primary",
+    "route": "#/c/cpb",
+    "viewports": [
+     "desktop",
+     "phone"
+    ],
+    "locale": "he",
+    "height": {
+     "desktop": 820,
+     "phone": 844
+    },
+    "mocks": [
+     {
+      "url": "**/api/conversations/cpb",
+      "method": "GET",
+      "json": {
+       "id": "cpb",
+       "projectId": null,
+       "title": "שגיאה בדף בצ'אט",
+       "kind": "chat",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "createdAt": {
+        "$ago": "30m"
+       },
+       "updatedAt": {
+        "$ago": "2m"
+       },
+       "messageCount": 4,
+       "session": {
+        "id": "cpb",
+        "status": "idle",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "pendingApprovals": [],
+        "pendingQuestions": [],
+        "canUndo": false,
+        "grants": [],
+        "queued": []
+       },
+       "events": [
+        {
+         "seq": 1,
+         "at": {
+          "$ago": "10m"
+         },
+         "type": "user",
+         "text": "תפתח לי את הייבוא של Claude"
+        },
+        {
+         "seq": 2,
+         "at": {
+          "$ago": "9m"
+         },
+         "type": "tool_call",
+         "callId": "cpbk0",
+         "name": "open_in_chat",
+         "input": {
+          "item": "#/claude-import"
+         }
+        },
+        {
+         "seq": 3,
+         "at": {
+          "$ago": "8m"
+         },
+         "type": "tool_result",
+         "callId": "cpbk0",
+         "name": "open_in_chat",
+         "ok": true,
+         "output": "Opened in the chat: #/claude-import\nThe user sees it in the side panel."
+        },
+        {
+         "seq": 4,
+         "at": {
+          "$ago": "7m"
+         },
+         "type": "assistant",
+         "turn": 1,
+         "text": "פתחתי את הייבוא של Claude בצד."
+        }
+       ]
+      }
+     },
+     {
+      "url": "**/api/conversations/cpb/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+     },
+     {
+      "url": "**/assets/ClaudeImport-*.js",
+      "abort": true
+     }
+    ],
+    "steps": [
+     {
+      "wait": ".item-card"
+     },
+     {
+      "click": ".item-card"
+     },
+     {
+      "wait": ".error-card"
+     },
+     {
+      "waitMs": 600
+     }
+    ]
    }
    ]
    }
