@@ -37,7 +37,7 @@ fn accept(req: &Request) -> Reply {
             "media-export" => (None, result.map(|r| ("export", r))),
             "encoder-test" => (None, result.map(|r| ("encoders", r))),
             "encoder-bench" => (None, result.map(|r| ("timing", r))),
-            "models-delete" | "models-move" => (None, result.map(|r| ("files", r))),
+            "models-delete" | "models-move" | "clean-spots" => (None, result.map(|r| ("files", r))),
             "part-seg" => (None, result.map(|r| ("split", r))),
             "godot-script" | "unreal-headless" => (None, result.map(|r| ("engine", r))),
             _ => (result, None),

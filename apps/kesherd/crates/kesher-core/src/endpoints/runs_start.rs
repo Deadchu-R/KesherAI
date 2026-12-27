@@ -4,6 +4,7 @@ use std::path::Path;
 
 use crate::big_folders;
 use crate::calibrate_bench;
+use crate::clean_spots;
 use crate::disk_index;
 use crate::drive_walk;
 use crate::download::{self, Curl};
@@ -116,6 +117,11 @@ fn start(body: &[u8], app: Option<&Path>) -> (u16, String) {
         },
         Some("models-move") => match model_files::parse_move(&body, app) {
             Ok(job) => RUNS.start("models-move", move |control| model_files::run_move(&job, control)),
+            Err(message) => return (400, error_body(message)),
+        },
+        // PC Health's cleaner, after the app's own checks (docs/KESHERD.md, "The cleaner's delete").
+        Some("clean-spots") => match clean_spots::parse(&body) {
+            Ok(job) => RUNS.start("clean-spots", move |control| clean_spots::run(&job, control)),
             Err(message) => return (400, error_body(message)),
         },
         // An engine's editor with no window, found and called by kesherd itself (docs/KESHERD.md, "Game engines").
