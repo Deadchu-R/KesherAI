@@ -9,6 +9,7 @@ import { ShowMoreRows } from "../ShowMoreRows";
 import { filterBankRows, groupBankRows } from "./bank-rows";
 import { useScrollRows } from "./scroll-rows";
 import "./bank-page.page.css";
+import { Button } from "../ui/Button";
 
 const ModelViewer = lazy(() => import("../ModelViewer"));
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -212,7 +213,7 @@ export function BankPage() {
         {items && <span className="muted">{L(`${items.length} קבצים · ${size(total)}`, `${items.length} files · ${size(total)}`)}</span>}
         <span className="grow" />
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("חיפוש לפי שם, תיאור או צ'אט", "Search by name, words or chat")} aria-label={L("חיפוש", "Search")} />
-        <button type="button" onClick={() => (dups ? setDups(null) : void findDups())} disabled={finding}>{finding ? L("מחפש…", "Finding…") : dups ? L("חזרה לכל הקבצים", "Back to all") : L("⧉ מצא כפילויות", "⧉ Find duplicates")}</button>
+        <Button type="button" onClick={() => (dups ? setDups(null) : void findDups())} disabled={finding}>{finding ? L("מחפש…", "Finding…") : dups ? L("חזרה לכל הקבצים", "Back to all") : L("⧉ מצא כפילויות", "⧉ Find duplicates")}</Button>
       </header>
       {!dups && (
         <div className="bank-filters" role="group" aria-label={L("סוג", "Kind")}>
@@ -241,7 +242,7 @@ export function BankPage() {
             <div className="row">
               <span className="muted">{L(`${dups.length} קבוצות · אפשר לפנות ${size(dups.reduce((t, g) => t + g.bytes, 0))}`, `${dups.length} groups · ${size(dups.reduce((t, g) => t + g.bytes, 0))} to free`)}</span>
               <span className="grow" />
-              <button type="button" className="danger" onClick={() => void remove(dups.flatMap((g) => g.items.slice(1)))}>{L("🗑 מחק עותקים (הישן נשמר)", "🗑 Delete copies (oldest kept)")}</button>
+              <Button type="button" className="danger" onClick={() => void remove(dups.flatMap((g) => g.items.slice(1)))}>{L("🗑 מחק עותקים (הישן נשמר)", "🗑 Delete copies (oldest kept)")}</Button>
             </div>
           )}
           <BankRows
@@ -277,14 +278,14 @@ export function BankPage() {
             {chats.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
           </select>
           {sel.size === 1 && <a className="button" href={bankFileUrl([...sel][0]!)} download>{L("⬇ הורד", "⬇ Download")}</a>}
-          <button type="button" className="danger" onClick={() => void remove([...sel])}>{L("🗑 מחק", "🗑 Delete")}</button>
-          <button type="button" onClick={() => setSel(new Set())}>{L("ביטול", "Clear")}</button>
+          <Button type="button" className="danger" onClick={() => void remove([...sel])}>{L("🗑 מחק", "🗑 Delete")}</Button>
+          <Button type="button" onClick={() => setSel(new Set())}>{L("ביטול", "Clear")}</Button>
         </div>
       )}
       {view && (
         <div className="bank-view" role="dialog" aria-modal="true" aria-label={view.name} onClick={() => setView(null)}>
           <div className="card stack" onClick={(e) => e.stopPropagation()}>
-            <div className="row"><b dir="auto">{view.name}</b><span className="grow" /><button type="button" onClick={() => setView(null)} aria-label={L("סגור", "Close")}>✕</button></div>
+            <div className="row"><b dir="auto">{view.name}</b><span className="grow" /><Button type="button" onClick={() => setView(null)} aria-label={L("סגור", "Close")}>✕</Button></div>
             {view.kind === "image" && <img src={bankFileUrl(view.id)} alt={view.prompt ?? view.name} />}
             {view.kind === "video" && <video src={bankFileUrl(view.id)} controls autoPlay playsInline />}
             {view.kind === "audio" && <audio src={bankFileUrl(view.id)} controls autoPlay />}
@@ -303,7 +304,7 @@ export function BankPage() {
                 </select>}
               <a className="button" href={bankFileUrl(view.id)} download>{L("⬇ הורד", "⬇ Download")}</a>
               <span className="grow" />
-              <button type="button" className="danger" onClick={() => { const id = view.id; setView(null); void remove([id]); }}>{L("🗑 מחק", "🗑 Delete")}</button>
+              <Button type="button" className="danger" onClick={() => { const id = view.id; setView(null); void remove([id]); }}>{L("🗑 מחק", "🗑 Delete")}</Button>
             </div>
           </div>
         </div>

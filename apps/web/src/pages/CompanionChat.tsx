@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -90,19 +91,19 @@ export function CompanionChat() {
               <input type="radio" name="companion-folder" checked={f === chosen} onChange={() => setFolder(f)} />
               <span dir="ltr">{f}</span>
             </label>
-            <button type="button" className="ghost" aria-label={`${L("הסר", "Remove")} ${f}`} onClick={() => void send("folders", { remove: f })}>✕</button>
+            <Button type="button" className="ghost" aria-label={`${L("הסר", "Remove")} ${f}`} onClick={() => void send("folders", { remove: f })}>✕</Button>
           </div>
         ))}
         <div className="row companion-add">
           <input className="grow" dir="ltr" value={newFolder} onChange={(e) => setNewFolder(e.target.value)} placeholder={L("נתיב מלא, למשל D:\\Projects\\app", "Full path, e.g. D:\\Projects\\app")} aria-label={L("נתיב תיקייה", "Folder path")} />
-          <button type="button" disabled={!newFolder.trim()} onClick={() => void addFolder()}>{L("אשר", "Approve")}</button>
+          <Button type="button" disabled={!newFolder.trim()} onClick={() => void addFolder()}>{L("אשר", "Approve")}</Button>
         </div>
       </div>
 
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={4000} dir="auto" placeholder={L("מה לעשות? למשל: תסביר איך עובד הנתב", "What should it do? e.g. explain how the router works")} aria-label={L("הודעה ל-Claude Code", "Message to Claude Code")} />
       <div className="row">
-        <button type="button" className="primary grow" disabled={busy || !text.trim() || !chosen} onClick={() => void ask()}>{busy ? "…" : L("שלח", "Send")}</button>
-        {s?.busy && <button type="button" onClick={() => void send("chat-stop")}>{L("עצור", "Stop")}</button>}
+        <Button variant="primary" type="button" className="grow" disabled={busy || !text.trim() || !chosen} onClick={() => void ask()}>{busy ? "…" : L("שלח", "Send")}</Button>
+        {s?.busy && <Button type="button" onClick={() => void send("chat-stop")}>{L("עצור", "Stop")}</Button>}
       </div>
 
       {s && s.progress.length > 0 && (
@@ -121,12 +122,12 @@ export function CompanionChat() {
               <div className="companion-numbers">
                 {(p.choices ?? []).map((n) => <button key={n} type="button" onClick={() => void send("chat-approve", { id: p.id, allow: true, code: n })}>{n}</button>)}
               </div>
-              <button type="button" onClick={() => void send("chat-approve", { id: p.id, allow: false })}>{L("דחה", "Deny")}</button>
+              <Button type="button" onClick={() => void send("chat-approve", { id: p.id, allow: false })}>{L("דחה", "Deny")}</Button>
             </>
           ) : (
             <div className="companion-buttons">
-              <button type="button" className="primary" onClick={() => void send("chat-approve", { id: p.id, allow: true })}>{L("אשר", "Approve")}</button>
-              <button type="button" onClick={() => void send("chat-approve", { id: p.id, allow: false })}>{L("דחה", "Deny")}</button>
+              <Button variant="primary" type="button" onClick={() => void send("chat-approve", { id: p.id, allow: true })}>{L("אשר", "Approve")}</Button>
+              <Button type="button" onClick={() => void send("chat-approve", { id: p.id, allow: false })}>{L("דחה", "Deny")}</Button>
             </div>
           )}
         </div>

@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { startPolling } from "../poll";
 import "./auto-model-section.page.css";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -104,9 +105,9 @@ export function RouterModelCard() {
         ) : r.job && r.job.phase !== "error" ? (
           <span className="muted small">⟳ {r.job.phase === "downloading" ? L("מוריד…", "Downloading…") : L("טוען…", "Loading…")}</span>
         ) : (
-          <button type="button" className="primary small" onClick={() => void api<RouterState>("/api/model-router/router/setup", { method: "POST" }).then(setR, (e: Error) => toast(e.message))}>
+          <Button variant="primary" type="button" className="small" onClick={() => void api<RouterState>("/api/model-router/router/setup", { method: "POST" }).then(setR, (e: Error) => toast(e.message))}>
             {r.downloaded ? L("טען ליד הראשי", "Load beside") : L("הורד וטען", "Download and load")}
-          </button>
+          </Button>
         )}
       </div>
       <p className="muted small">{note} {!r.beside && L("בלעדיו, האוטומטי מחליט לפי המילים ולפי המודל הטעון.", "Without it, Auto decides by the words and the loaded model.")}</p>

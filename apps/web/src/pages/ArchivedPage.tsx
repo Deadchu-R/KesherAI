@@ -9,6 +9,7 @@ import { ShowMoreRows } from "../ShowMoreRows";
 import { askConfirm } from "../ui/askText";
 import { EmptyState } from "../ui/StateViews";
 import { useScrollRows } from "./scroll-rows";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -75,8 +76,8 @@ export function ArchivedPage() {
             </a>
             <span className="muted small">{dayLabel(dayOf(c.updatedAt) ?? "", now, he)}</span>
             <span className="archived-actions">
-              <button type="button" onClick={() => void setArchived(c.id, false).catch((e: Error) => toast(e.message))}>{L("להחזיר", "Restore")}</button>
-              <button type="button" className="danger" onClick={() => void deleteChatForever(c)}>{L("מחיקה לצמיתות", "Delete for good")}</button>
+              <Button type="button" onClick={() => void setArchived(c.id, false).catch((e: Error) => toast(e.message))}>{L("להחזיר", "Restore")}</Button>
+              <Button type="button" className="danger" onClick={() => void deleteChatForever(c)}>{L("מחיקה לצמיתות", "Delete for good")}</Button>
             </span>
           </li>
         ))}

@@ -12,6 +12,7 @@ import { ToolIcon } from "../ToolIcon";
 import { Glyph } from "../ui/Glyph";
 import { useRoleIds } from "../Welcome";
 import { RESEARCH_HREF, useResearchWaiting } from "../research-waiting";
+import { Button } from "../ui/Button";
 
 const pick = <T,>(v: { en: T; he: T }) => (getLocale() === "he" ? v.he : v.en);
 
@@ -154,7 +155,7 @@ export function AppsPage() {
   const action = (i: (typeof items)[number]) => {
     const pinned = pins.includes(i.href);
     return i.part && !i.part.on ? (
-      <button type="button" className="app-tile-on" onClick={() => void turnOn(i.part!.id)}>{t("toolTurnOn")}</button>
+      <Button type="button" className="app-tile-on" onClick={() => void turnOn(i.part!.id)}>{t("toolTurnOn")}</Button>
     ) : (
       <button type="button" className={`app-tile-pin${pinned ? " on" : ""}`} aria-pressed={pinned} title={pinned ? t("unpinTool") : t("pinTool")} aria-label={pinned ? t("unpinTool") : t("pinTool")} onClick={() => togglePin(i.href)}>{pinned ? "★" : "☆"}</button>
     );
@@ -243,7 +244,7 @@ export function AppsPage() {
                     <small>{pick(p.description)}</small>
                   </span>
                 </span>
-                {!p.on && <button type="button" className="app-tile-on" onClick={() => void turnOn(p.id)}>{t("toolTurnOn")}</button>}
+                {!p.on && <Button type="button" className="app-tile-on" onClick={() => void turnOn(p.id)}>{t("toolTurnOn")}</Button>}
               </div>
             ))}
           </div>

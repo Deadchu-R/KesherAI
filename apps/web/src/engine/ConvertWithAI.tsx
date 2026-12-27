@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { LocalAgentNotice } from "../LocalAgentNotice";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -63,7 +64,7 @@ export function ConvertWithAI({ engine, version, project, errors }: Unsupported 
       {done.executor === "local" && <LocalAgentNotice />}
       </>
     );
-  if (!open) return <button type="button" className="convert-ai-open" onClick={() => setOpen(true)}>✨ {L("המר עם AI", "Convert with AI")}</button>;
+  if (!open) return <Button type="button" className="convert-ai-open" onClick={() => setOpen(true)}>✨ {L("המר עם AI", "Convert with AI")}</Button>;
   return (
     <div className="convert-ai" role="alertdialog" aria-label={L("המרה עם AI", "Convert with AI")}>
       <strong>⚠ {errors && errors.length > 0 ? L(`החבילה לא התקמפלה ב-${label}`, `It did not compile on ${label}`) : L(`${label} לא נתמך עדיין`, `${label} is not supported yet`)}</strong>
@@ -74,9 +75,9 @@ export function ConvertWithAI({ engine, version, project, errors }: Unsupported 
         {errors && errors.length > 0 && <li>{L(`שגיאות הקומפילציה (${errors.length}) נשלחות עם המשימה.`, `The ${errors.length} compile errors go with the task.`)}</li>}
       </ul>
       <div className="row wrap">
-        <button type="button" className="primary" disabled={busy} onClick={() => void send("antigravity")}>{L("המר ב-Antigravity (לחיצת Run אחת)", "Convert in Antigravity (one Run tap)")}</button>
-        <button type="button" disabled={busy} onClick={() => void send("local")}>{L("המר במודל המקומי", "Convert with the local model")}</button>
-        <button type="button" className="link" disabled={busy} onClick={() => setOpen(false)}>{L("ביטול", "Cancel")}</button>
+        <Button variant="primary" type="button" disabled={busy} onClick={() => void send("antigravity")}>{L("המר ב-Antigravity (לחיצת Run אחת)", "Convert in Antigravity (one Run tap)")}</Button>
+        <Button type="button" disabled={busy} onClick={() => void send("local")}>{L("המר במודל המקומי", "Convert with the local model")}</Button>
+        <Button type="button" className="link" disabled={busy} onClick={() => setOpen(false)}>{L("ביטול", "Cancel")}</Button>
       </div>
       {error && <p className="error">{error}</p>}
     </div>

@@ -15,6 +15,7 @@ import { toast } from "../library";
 import { copyText } from "../clipboard";
 import { copiedNextLine, nextBlockedReason, nextPartLabel, pickNextForGemini } from "../gemini-batch-pick";
 import "./gemini-batch.css";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -83,9 +84,9 @@ export function CopyNextForGemini({ kind, version, onChanged }: { kind: "researc
   };
   return (
     <div className="gbatch-next" dir="auto">
-      <button type="button" className="primary" disabled={busy || !list || (!rest.length && !!pick.blocked)} title={(!rest.length && reason) || undefined} onClick={() => void press()}>
+      <Button variant="primary" type="button" disabled={busy || !list || (!rest.length && !!pick.blocked)} title={(!rest.length && reason) || undefined} onClick={() => void press()}>
         📋 {busy ? L("מעתיק…", "Copying…") : rest.length ? nextPartLabel(rest, he) : kind === "deep" ? L("העתק את הבאים לגמיני 🔭", "Copy next for Gemini 🔭") : L("העתק את הבאים לגמיני", "Copy next for Gemini")}
-      </button>
+      </Button>
       {line && <span className="small research-hint" role="status">{line}</span>}
       {reason && !rest.length && <span className="small muted" role="status">{reason}</span>}
     </div>

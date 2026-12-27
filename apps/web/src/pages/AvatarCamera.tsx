@@ -6,6 +6,7 @@ import { openCamera as openCameraStream } from "../mic-access";
 import { clipboardWrite } from "../clipboard";
 import { startPolling } from "../poll";
 import "./avatar-camera.page.css";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -108,7 +109,7 @@ export function AvatarCamera() {
         <h2 id="av-warn">{L("לפני שמשתמשים במצלמת האווטאר", "Before using the avatar camera")}</h2>
         <p>{L("מצלמת האווטאר מציגה בשיעור סרטון שלך במקום המצלמה החיה. אם הקורס או המוסד יגלו שהשתמשת בה, זה עלול להיחשב הפרה של הכללים שלהם, עם כל מה שנובע מזה. ההחלטה והאחריות הן שלך.", "The avatar camera shows a video of you in class instead of your live camera. If the course or your school finds out, it may be treated as breaking their rules, with what follows from that. The choice and the responsibility are yours.")}</p>
         <div className="study-actions">
-          <button type="button" className="primary" onClick={async () => { await api("/api/study/avatar/accept", { method: "POST" }); load(); }}>{L("הבנתי, להמשיך", "I understand, continue")}</button>
+          <Button variant="primary" type="button" onClick={async () => { await api("/api/study/avatar/accept", { method: "POST" }); load(); }}>{L("הבנתי, להמשיך", "I understand, continue")}</Button>
           <a className="button" href="#/study">{L("חזרה", "Back")}</a>
         </div>
       </section>
@@ -158,8 +159,8 @@ export function AvatarCamera() {
               </button>
             ) : (
               <>
-                {!preview && <button type="button" onClick={() => void openCamera()}>{L("פתחי מצלמה", "Open the camera")}</button>}
-                <button type="button" className="primary" disabled={busy || count > 0} onClick={() => void record()}>{busy ? L("שומר…", "Saving…") : L("התחלת הקלטה (3 שנ')", "Start recording (3s)")}</button>
+                {!preview && <Button type="button" onClick={() => void openCamera()}>{L("פתחי מצלמה", "Open the camera")}</Button>}
+                <Button variant="primary" type="button" disabled={busy || count > 0} onClick={() => void record()}>{busy ? L("שומר…", "Saving…") : L("התחלת הקלטה (3 שנ')", "Start recording (3s)")}</Button>
               </>
             )}
           </div>
@@ -177,9 +178,9 @@ export function AvatarCamera() {
             <li>{L("הרקע נראה כמו בשיעורים שלך?", "Does the background look like your lessons?")}</li>
           </ul>
           <div className="study-actions">
-            <button type="button" className="primary" onClick={() => setStep(3)}>{L("נראה טוב, ממשיכים", "Looks good, continue")}</button>
-            <button type="button" onClick={() => { setStep(1); void openCamera(); }}>{L("הקלטה מחדש", "Record again")}</button>
-            <button type="button" className="ghost" onClick={async () => { if (confirm(L("למחוק את הסרטון?", "Delete the video?"))) { await api("/api/study/avatar/clip", { method: "DELETE" }); setStep(0); load(); } }}>{L("מחק", "Delete")}</button>
+            <Button variant="primary" type="button" onClick={() => setStep(3)}>{L("נראה טוב, ממשיכים", "Looks good, continue")}</Button>
+            <Button type="button" onClick={() => { setStep(1); void openCamera(); }}>{L("הקלטה מחדש", "Record again")}</Button>
+            <Button type="button" className="ghost" onClick={async () => { if (confirm(L("למחוק את הסרטון?", "Delete the video?"))) { await api("/api/study/avatar/clip", { method: "DELETE" }); setStep(0); load(); } }}>{L("מחק", "Delete")}</Button>
           </div>
         </section>
       )}
@@ -193,7 +194,7 @@ export function AvatarCamera() {
             <p className="muted small">{L("דפדפנים ו-Teams החדש לא רואים את המצלמה הישירה; OBS כן.", "Browsers and the new Teams do not see the direct camera; OBS works there.")}</p>
             <ol className="study-avatar-steps">
               <li>{L("פתחי את OBS. בתיבה \"מקורות\" למטה: + ← דפדפן ← אישור.", "Open OBS. In \"Sources\" at the bottom: + → Browser → OK.")}</li>
-              <li>{L("בכתובת הדביקי:", "For the address, paste:")} <code dir="ltr">{feed}</code> <button type="button" className="small" onClick={() => void clipboardWrite(feed).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתק", "Copy")}</button></li>
+              <li>{L("בכתובת הדביקי:", "For the address, paste:")} <code dir="ltr">{feed}</code> <Button type="button" className="small" onClick={() => void clipboardWrite(feed).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתק", "Copy")}</Button></li>
               <li>{L("רוחב 1280, גובה 720 ← אישור.", "Width 1280, height 720 → OK.")}</li>
               <li>{L("מימין למטה: \"התחל מצלמה וירטואלית\".", "Bottom right: \"Start Virtual Camera\".")}</li>
               <li>{L("ב-Teams או ב-Meet: הגדרות ← וידאו ← מצלמה ← OBS Virtual Camera.", "In Teams or Meet: settings → video → camera → OBS Virtual Camera.")}</li>
@@ -228,8 +229,8 @@ function CameraMode() {
       <h2>{L("שלט רחוק: מה רואים בשיעור", "Remote control: what the class sees")}</h2>
       <p className="muted small">{L("אפשר לשלוט מכאן גם מהטלפון, כשהוא מחובר למחשב: השיעור רץ בלפטופ, ואת חופשייה לזוז.", "You can control this from the phone too, connected to the computer: the lesson runs on the laptop and you are free to move.")}</p>
       <div className="study-remote-btns" role="radiogroup" aria-label={L("מה רואים", "What they see")}>
-        <button type="button" role="radio" aria-checked={mode === "avatar"} className={mode === "avatar" ? "primary" : ""} onClick={() => void set("avatar")}>{L("אווטאר", "Avatar")}</button>
-        <button type="button" role="radio" aria-checked={mode === "live"} className={mode === "live" ? "primary" : ""} onClick={() => void set("live")}>{L("המצלמה האמיתית", "Real camera")}</button>
+        <Button type="button" role="radio" aria-checked={mode === "avatar"} className={mode === "avatar" ? "primary" : ""} onClick={() => void set("avatar")}>{L("אווטאר", "Avatar")}</Button>
+        <Button type="button" role="radio" aria-checked={mode === "live"} className={mode === "live" ? "primary" : ""} onClick={() => void set("live")}>{L("המצלמה האמיתית", "Real camera")}</Button>
       </div>
     </section>
   );
@@ -279,7 +280,7 @@ function LipSyncCard() {
         st.installing ? (
           <p className="small" aria-live="polite">{L("מתקין: ", "Installing: ")}{L(...(INSTALL_STEP[st.installing] ?? [st.installing, st.installing]))}… {L("(כ-7 GB, כמה דקות)", "(about 7 GB, a few minutes)")}</p>
         ) : (
-          <button type="button" className="primary" onClick={() => void act({ action: "install" })}>{L("התקנה (כ-7 GB)", "Install (about 7 GB)")}</button>
+          <Button variant="primary" type="button" onClick={() => void act({ action: "install" })}>{L("התקנה (כ-7 GB)", "Install (about 7 GB)")}</Button>
         )
       ) : (
         <>
@@ -293,7 +294,7 @@ function LipSyncCard() {
               </select>
             </label>
           )}
-          {!st.running && <button type="button" onClick={() => void act({ action: "test" })}>{L("בדיקת הקלטה לדוגמה (20 שניות)", "Test sample recording (20s)")}</button>}
+          {!st.running && <Button type="button" onClick={() => void act({ action: "test" })}>{L("בדיקת הקלטה לדוגמה (20 שניות)", "Test sample recording (20s)")}</Button>}
           {/* The self-test's proof (t131): the made mouths measured against the clip's own and from frame to frame. */}
           {st.running && !st.check && <p className="muted small" aria-live="polite">{L("בודק שהשפתיים באמת זזות…", "Checking that the lips really move…")}</p>}
           {st.check && <p className={`small ${st.check.moving ? "good" : "bad"}`} aria-live="polite">{st.check.moving
@@ -305,7 +306,7 @@ function LipSyncCard() {
             <p className="muted small">{L("השפתיים מגיעות כ-0.3 שנייה אחרי הקול. כדי שיגיעו יחד: מתקינים VB-Cable מהאתר הרשמי שלו (vb-audio.com), כותבים כאן את שם ההתקן שלו (CABLE Input), ובזום בוחרים כמיקרופון את CABLE Output. הקול שלך יעוכב באותו זמן כמו השפתיים.", "The lips arrive about 0.3 s after the voice. To make them arrive together: install VB-Cable from its official site (vb-audio.com), write its device name here (CABLE Input), and in Zoom choose CABLE Output as the microphone. Your voice is held back by the lips' delay.")}</p>
             <div className="study-actions">
               <input value={cable} onChange={(e) => setCable(e.target.value)} placeholder="CABLE Input" aria-label={L("שם התקן הכבל", "Cable device name")} dir="ltr" />
-              <button type="button" onClick={() => void act({ action: "set", cable })}>{L("שמור", "Save")}</button>
+              <Button type="button" onClick={() => void act({ action: "set", cable })}>{L("שמור", "Save")}</Button>
             </div>
           </details>
         </>
@@ -340,8 +341,8 @@ function DirectCamera() {
       </ol>
       <div className="study-actions">
         {!st.installed ? <button type="button" className="primary" disabled={busy} onClick={() => void act("install")}>{L("הוסף את המצלמה ל-Windows", "Add the camera to Windows")}</button>
-          : st.running ? <button type="button" className="danger" disabled={busy} onClick={() => void act("stop")}>{L("כבה את מצלמת האווטאר", "Turn the avatar camera off")}</button>
-          : <button type="button" className="primary" disabled={busy} onClick={() => void act("start")}>{L("הפעל את מצלמת האווטאר", "Turn the avatar camera on")}</button>}
+          : st.running ? <Button type="button" className="danger" disabled={busy} onClick={() => void act("stop")}>{L("כבה את מצלמת האווטאר", "Turn the avatar camera off")}</Button>
+          : <Button variant="primary" type="button" disabled={busy} onClick={() => void act("start")}>{L("הפעל את מצלמת האווטאר", "Turn the avatar camera on")}</Button>}
         {st.running && <span className="good small">{L("פועלת", "On")}</span>}
       </div>
     </section>
