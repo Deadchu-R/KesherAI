@@ -1,0 +1,9 @@
+/* The phone on the computer (remote): the phone app's home, cards first (board PhoneRedesignHome). */
+.home.home-remote { justify-content: flex-start; align-items: stretch; gap: var(--sp-3); margin-top: 0; padding: var(--sp-3) 14px var(--sp-5); }
+.home-remote .home-head { width: 100%; }
+.home-remote .greeting { font-size: 20px; margin: 0; }
+.home-remote > .home-live, .home-remote .home-composer, .home-remote .about-you, .home-remote .hm-notice { width: 100%; }
+.home-remote .hm-pc-acts, .home-shortcuts > div { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.home-remote .hm-pc-acts > .btn, .home-shortcuts .btn { display: inline-flex; flex: 1; align-items: center; justify-content: center; min-height: 44px; text-decoration: none; color: inherit; }
+.home-shortcuts .hm-h { margin-block: 0 var(--sp-2); }
+.home-remote .hm-needs.hm-cards { display: flex; flex-direction: column; gap: var(--sp-2); border: 0; background: none; padding: 0; }
