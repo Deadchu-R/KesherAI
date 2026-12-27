@@ -23,7 +23,7 @@ use super::library_chats::{leave, truthy, Refusal};
 use super::library_import::imported_chat_id;
 use super::Route;
 use crate::agent::js;
-use crate::games::unreal_bridge;
+use crate::date;
 use crate::json::{Bad, Json, Value};
 use crate::sessions_usage::iso_ms;
 
@@ -69,7 +69,7 @@ fn to_iso(ms: f64) -> Result<String, Refusal> {
     if !(0.0..253_402_300_800_000.0).contains(&ms) {
         return Err(leave("a date outside 1970 to 9999"));
     }
-    Ok(unreal_bridge::iso(ms))
+    Ok(date::iso(ms))
 }
 
 /// `Date.parse` of the ISO shapes (`None` is `NaN`); other text with digits is left to the app.

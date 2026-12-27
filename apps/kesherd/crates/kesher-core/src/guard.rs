@@ -682,7 +682,7 @@ pub(crate) fn readable(app: Option<&Path>, path: &Path) -> bool {
 
 /// Whether `path`, which kesherd derived itself from a folder of its own and a name, is there and is inside `folder`,
 /// links followed.
-pub(crate) fn derived(folder: &Path, path: &Path) -> bool {
+pub fn derived(folder: &Path, path: &Path) -> bool {
     path.exists() && resolve(folder).zip(resolve(path)).is_some_and(|(folder, real)| real.starts_with(folder) && !secret(&real))
 }
 

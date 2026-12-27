@@ -37,7 +37,7 @@ pub type Work = Box<dyn FnOnce(&ServiceStatus) -> (u16, String)>;
 /// A JSON answer to a request body.
 pub type BodyWork = Box<dyn FnOnce(&[u8], &ServiceStatus) -> (u16, String)>;
 /// Writes its own answer (headers too) once a request body of the given length (0 for none) has been read.
-pub type Answer = Box<dyn FnOnce(&[u8], &mut TcpStream)>;
+pub type Answer = Box<dyn FnOnce(&[u8], &mut TcpStream, &ServiceStatus)>;
 /// Takes over the connection; gets the heartbeat interval.
 pub type Stream = Box<dyn FnOnce(&mut TcpStream, Duration, &ServiceStatus)>;
 

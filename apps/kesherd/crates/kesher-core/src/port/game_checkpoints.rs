@@ -4,13 +4,12 @@
 
 use std::path::Path;
 
-use crate::api::{Json, Request, Response};
-use crate::games::checkpoints::blob_bytes;
+use crate::api::{Host, Json, Request, Response};
 use crate::store_files::{as_javascript, read_text};
 
 use super::{header_path, Route};
 
-pub(super) static ROUTES: &[Route] = &[Route { method: "GET", pattern: "/api/games/checkpoints", handle: |req, _| list(req).unwrap_or_else(Response::declined) }];
+pub(super) static ROUTES: &[Route] = &[Route { method: "GET", pattern: "/api/games/checkpoints", handle: |req, host| list(req, host).unwrap_or_else(Response::declined) }];
 
 /// The largest index read.
 const MAX_INDEX: u64 = 32 * 1024 * 1024;
@@ -62,13 +61,13 @@ fn index(dir: &Path) -> Option<Vec<Json>> {
     }
 }
 
-fn list(req: &Request<'_>) -> Option<Response> {
+fn list(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     let all = index(&header_path(req.head, "x-kesher-folder")?)?;
     let shown: Option<Vec<Json>> = all.iter().map(view).collect();
     Some(Response::ok(&Json::Obj(vec![
         ("checkpoints".into(), Json::Arr(shown?)),
         ("count".into(), Json::number(all.len() as f64)),
-        ("bytes".into(), Json::number(blob_bytes(&all))),
+        ("bytes".into(), Json::number(host.games()?.checkpoint_bytes(&all))),
     ])))
 }
 

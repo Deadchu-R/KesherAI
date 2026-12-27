@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use crate::api::{Host, Json, Request, Response};
-use crate::games::projects::{find_game_projects, GameProject, list_unity_scripts, unusual_lists, Known};
+use crate::games_api::{GameProject, Known};
 use crate::protocol;
 
 use super::Route;
@@ -19,9 +19,9 @@ pub(super) static ROUTES: &[Route] = &[
 /// Less than the app waits, so a walk the app gave up on does not go on.
 const MAX_TIME: Duration = Duration::from_secs(4);
 
-fn scripts(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
+fn scripts(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     let project = super::folder(req)?;
-    let (scripts, folders, partial) = list_unity_scripts(&project, Instant::now() + MAX_TIME)?;
+    let (scripts, folders, partial) = host.games()?.unity_scripts(&project, Instant::now() + MAX_TIME)?;
     Some(Response::ok(&Json::Obj(vec![
         ("scripts".into(), Json::Arr(scripts.into_iter().map(Json::text).collect())),
         ("folders".into(), Json::number(folders as f64)),
@@ -46,8 +46,8 @@ fn fulls(known: &Json, key: &str) -> Option<Vec<PathBuf>> {
     }
 }
 
-fn found(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
-    let (list, _) = known_projects(req)?;
+fn found(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
+    let (list, _) = known_projects(req, host)?;
     let projects = list.into_iter().map(|p| {
         let mut out = vec![("kind".to_string(), Json::text(p.kind)), ("name".to_string(), Json::text(p.name)), ("path".to_string(), Json::text(p.path.to_str()?))];
         if let Some(engine) = p.engine {
@@ -60,7 +60,7 @@ fn found(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
 
 /// The projects of the app's search as `x-kesher-projects` asks for it, with what the app already knew. `None` when the
 /// header is not in a form kesherd answers.
-pub(super) fn known_projects(req: &Request<'_>) -> Option<(Vec<GameProject>, Known)> {
+pub(super) fn known_projects(req: &Request<'_>, host: &dyn Host) -> Option<(Vec<GameProject>, Known)> {
     let text = protocol::form_decode(&req.head.header(KNOWN_HEADER)?.replace('+', "%2B"))?;
     let sent = Json::parse(&text)?;
     let home = full(sent.get("home")?)?;
@@ -68,7 +68,8 @@ pub(super) fn known_projects(req: &Request<'_>) -> Option<(Vec<GameProject>, Kno
         None => None,
         Some(value) => Some(full(value)?),
     };
-    if unusual_lists(&home, app_data.as_deref()) {
+    let games = host.games()?;
+    if games.unusual_lists(&home, app_data.as_deref()) {
         return None;
     }
     let unreal_file = match sent.get("unrealFile") {
@@ -76,7 +77,7 @@ pub(super) fn known_projects(req: &Request<'_>) -> Option<(Vec<GameProject>, Kno
         Some(value) => Some(full(value)?),
     };
     let known = Known { unity: fulls(&sent, "unity")?, unreal_file, godot: fulls(&sent, "godot")? };
-    let list = find_game_projects(&known, &home, app_data.as_deref());
+    let list = games.find_projects(&known, &home, app_data.as_deref());
     Some((list, known))
 }
 

@@ -11,7 +11,7 @@ import { applyVsOps, COMMON_UNITS, unityPortsFit, unitTemplate, type VsDoc, type
 import { writeGolden } from "../golden.mjs";
 
 const common = COMMON_UNITS.map((u) => ({ title: u.title, type: u.type, function: u.function, pins: unitTemplate({ type: u.type, function: u.function }).pins }));
-writeFileSync(new URL("../../../apps/kesherd/crates/kesher-core/src/games/vs_common.json", import.meta.url), `${JSON.stringify(common)}\n`);
+writeFileSync(new URL("../../../apps/kesherd/crates/kesher-games/src/vs_common.json", import.meta.url), `${JSON.stringify(common)}\n`);
 
 const cases: unknown[] = [];
 const types = ["exec", "object", "Object", "Single", "Int32", "float", "Vector2", "Vector3", "GameObject", "Transform", "Variables", "Int32[]", "IEnumerable", "IList", "String", "Boolean", "AotList"];

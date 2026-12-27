@@ -46,7 +46,7 @@ pub(crate) fn read_text(path: &Path, max: u64) -> Option<String> {
 
 /// The names of a folder in the order Node's `readdir` gives them (by bytes), with each entry's own type (a link is not
 /// followed). A missing folder is empty; `None` for one that cannot be listed or a name that is not UTF-8.
-pub(crate) fn list_folder(dir: &Path) -> Option<Vec<(String, std::fs::FileType)>> {
+pub fn list_folder(dir: &Path) -> Option<Vec<(String, std::fs::FileType)>> {
     let entries = match std::fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(Vec::new()),

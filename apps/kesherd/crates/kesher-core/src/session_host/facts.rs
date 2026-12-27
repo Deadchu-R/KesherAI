@@ -63,7 +63,7 @@ impl Gate for Facts {
         Ok(())
     }
     fn iso(&self, ms: u64) -> String {
-        crate::games::unreal_bridge::iso(ms as f64)
+        crate::date::iso(ms as f64)
     }
     fn now(&self) -> u64 {
         SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64)

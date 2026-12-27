@@ -11,7 +11,7 @@
 use std::path::Path;
 
 use crate::api::{Host, Json, Request, Response};
-use crate::games::projects::GameProject;
+use crate::games_api::GameProject;
 
 use super::unity_projects::known_projects;
 use super::Route;
@@ -28,9 +28,9 @@ const UNREAL_FULL: (u64, u64) = (5, 8);
 /// A `.uplugin` is a few lines; more than this is not one.
 const MAX_PLUGIN: u64 = 256 * 1024;
 
-fn projects(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
+fn projects(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     let latest = super::header_text(req.head, BRIDGE_HEADER).filter(|v| !v.is_empty() && v.len() <= 40)?;
-    let (found, known) = known_projects(req)?;
+    let (found, known) = known_projects(req, host)?;
     let mut list = Vec::new();
     for p in found.iter().filter(|p| p.kind == "unreal") {
         list.push(project_json(p, known.unreal_file.as_deref())?);
