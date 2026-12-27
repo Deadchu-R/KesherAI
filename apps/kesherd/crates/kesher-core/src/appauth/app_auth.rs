@@ -9,7 +9,7 @@
 //! device whose last use cannot be read is treated as idle on the internet link.
 
 use super::guards::{client_address, is_local_request, is_loopback, read_path, refuses_other_site, word_or_dash, allowed_origin, Headers, Lockout};
-use crate::agent::tools_write::sha256;
+use crate::hash::sha256;
 use crate::protocol::form_decode;
 
 /// A paired device's key (config.remote.devices).

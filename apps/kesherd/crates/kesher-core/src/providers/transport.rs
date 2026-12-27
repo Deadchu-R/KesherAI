@@ -11,7 +11,7 @@ use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use super::api::{HttpRequest, Transport};
-use crate::agent::system_tools::Url;
+use crate::net::url::Url;
 use crate::net::https::Https;
 use crate::net::loopback::{Limits, Loopback};
 
