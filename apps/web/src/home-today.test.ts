@@ -1,8 +1,8 @@
-/** The Home's "Today" block: which rows are today's, and the blocks' order by need (home-today.ts). */
+/** The Home's "Today" block: which rows are today's, and the free time between them (home-today.ts). */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mergeScheduled } from "./chat/scheduled-merge.js";
-import { byNeed, todaySchedule } from "./home-today.js";
+import { todaySchedule, withFree } from "./home-today.js";
 
 const now = new Date(2026, 11, 25, 8, 0).getTime();
 const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime();
@@ -17,10 +17,6 @@ test("today holds what is due until midnight by the hour, late ones too, and the
   assert.equal(next?.title, "tomorrow");
 });
 
-test("blocks with something in them come first and keep their order", () => {
-  assert.deepEqual(byNeed([{ count: 0, id: "needs" }, { count: 2, id: "today" }, { count: 9, id: "running" }]).map((b) => b.id), ["today", "running", "needs"]);
-});
-
 test("calendar events: a timed one until it ends, an all-day one only on its days (the end day not included)", () => {
   const e = (id: string, start: string, end: string) => ({ id, title: id, start, end, link: "" });
   const iso = (day: number, hour: number) => new Date(at(day, hour)).toISOString();
@@ -28,4 +24,11 @@ test("calendar events: a timed one until it ends, an all-day one only on its day
   assert.deepEqual(today.map((r) => r.title), ["standup", "holiday"]);
   assert.equal(today[1]!.allDay, true);
   assert.equal(next?.title, "later");
+});
+
+test("free time: a row for every hole of an hour or more between now and the timed items, none after the last", () => {
+  const row = (key: string, hour: number, end?: number) => ({ key, title: key, href: "#/", kind: "event" as const, at: at(25, hour), ...(end ? { end: at(25, end) } : {}) });
+  const rows = withFree([row("standup", 9, 10), row("lunch", 13), { key: "s", title: "s", href: "#/study", kind: "study" }], now);
+  assert.deepEqual(rows.map((r) => [r.kind, r.at, r.minutes]), [["free", now, 60], ["event", at(25, 9), undefined], ["free", at(25, 10), 180], ["event", at(25, 13), undefined], ["study", undefined, undefined]]);
+  assert.deepEqual(withFree([row("soon", 8), row("next", 9)], now).map((r) => r.kind), ["event", "event"]);
 });

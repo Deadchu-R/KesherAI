@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { filterNeeds, needsOf, byImportance, type Need } from "./home-needs.js";
-import { loadLayout, moved, saveLayout, sorted, started } from "./home-layout.js";
+import { compact, isShown, loadLayout, moved, resized, saveLayout, shownAs, sorted, started } from "./home-layout.js";
 
 const approval = { kind: "chat" as const, conversationId: "c", title: "", requestId: "a1", tool: "run", preview: "", reason: "", at: "" };
 const wait = (what: "question" | "review" | "task", options?: string[]) => ({ who: "roee", what, title: what, since: 1, link: `#/${what}`, ...(options ? { ask: { conversationId: "c", questionId: "q", question: "?", options } } : {}) });
@@ -15,10 +15,33 @@ test("5 minutes keeps approvals and questions, and leaves what has to be read th
   assert.equal(filterNeeds(all, { kind: "review", quick: true }).length, 0);
 });
 
-test("without a saved layout the blocks go by need; with one, by the user's order, new ones last", () => {
-  const blocks = [{ id: "needs", count: 0 }, { id: "today", count: 2 }, { id: "running", count: 1 }];
-  assert.deepEqual(sorted(blocks, null).map((b) => b.id), ["today", "running", "needs"]);
-  assert.deepEqual(sorted(blocks, { order: ["running", "needs"], hidden: [] }).map((b) => b.id), ["running", "needs", "today"]);
+test("without a saved layout the blocks keep the calm order; with one, the user's order, new ones last", () => {
+  const blocks = [{ id: "running" }, { id: "needs" }, { id: "today" }];
+  assert.deepEqual(sorted(blocks, null).map((b) => b.id), ["running", "needs", "today"]);
+  assert.deepEqual(sorted(blocks, { order: ["today", "running"], hidden: [] }).map((b) => b.id), ["today", "running", "needs"]);
+});
+
+test("opt-in blocks are off until added, and a screen saved before the rule keeps what it showed", () => {
+  const study = { id: "study", optIn: true };
+  const none = { order: [], hidden: [] };
+  assert.equal(isShown(study, null), false);
+  assert.equal(isShown(study, { order: ["needs", "study"], hidden: [] }), true);
+  const on = shownAs(none, study, true);
+  assert.equal(isShown(study, on), true);
+  assert.equal(isShown(study, shownAs(on, study, false)), false);
+  assert.equal(isShown({ id: "needs" }, none), true);
+});
+
+test("the strip is one block of two parts: it goes only when both are hidden", () => {
+  const strip = { id: "today", ids: ["today", "computer"] };
+  assert.equal(isShown(strip, { order: [], hidden: ["computer"] }), true);
+  assert.equal(isShown(strip, shownAs({ order: [], hidden: [] }, strip, false)), false);
+});
+
+test("a smaller block is remembered, and a layout that says nothing is not kept", () => {
+  const small = resized({ order: [], hidden: [] }, "needs");
+  assert.deepEqual(compact(small), { order: [], hidden: [], small: ["needs"] });
+  assert.equal(compact(resized(small, "needs")), null);
 });
 
 test("a block moves among its column's blocks and stops at the ends", () => {

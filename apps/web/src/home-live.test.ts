@@ -7,7 +7,7 @@ Object.defineProperty(globalThis, "localStorage", { value: { getItem: () => null
 Object.defineProperty(globalThis, "document", { value: { documentElement: {} }, configurable: true });
 register(`data:text/javascript,${encodeURIComponent('export async function load(u, c, next) { return /[.]css([?]|$)/.test(u) ? { format: "module", source: "", shortCircuit: true } : next(u, c); }')}`);
 const { setLocale } = await import("./i18n.js");
-const { taskProgress, selfWorkProgress } = await import("./HomeLive.js");
+const { taskProgress, selfWorkProgress } = await import("./HomeRunning.js");
 setLocale("en");
 
 test("a task shows the time left and the part passed only when the queue has an estimate", () => {

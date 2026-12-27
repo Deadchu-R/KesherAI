@@ -1,6 +1,6 @@
 /**
  * The pure half of the Home's personal blocks (PersonalHome): what is on today's schedule, from data the app already has,
- * and the order of the blocks by what the person needs now. No React and no network.
+ * and the free time in it. No React and no network.
  */
 import type { ScheduledRow } from "./chat/scheduled-merge";
 
@@ -25,9 +25,11 @@ export interface TodayRow {
   key: string;
   title: string;
   href: string;
-  kind: "scheduled" | "reminder" | "plan" | "watch" | "study" | "event";
+  kind: "scheduled" | "reminder" | "plan" | "watch" | "study" | "event" | "free";
   /** When it starts (ms); none for a study step (a day, no hour) and for "when the computer is free". */
   at?: number;
+  /** When a calendar event ends (ms). */
+  end?: number;
   minutes?: number;
   /** An all-day calendar event. */
   allDay?: boolean;
@@ -46,7 +48,7 @@ function eventRows(events: readonly CalendarEvent[], now: number): TodayRow[] {
   return events.flatMap((e): TodayRow[] => {
     const base = { key: `event:${e.id}`, title: e.title, href: e.link || "https://calendar.google.com", kind: "event" as const };
     if (e.start.length === 10) return e.start <= today && today < e.end ? [{ ...base, allDay: true }] : [];
-    return Date.parse(e.end) > now ? [{ ...base, at: Date.parse(e.start) }] : [];
+    return Date.parse(e.end) > now ? [{ ...base, at: Date.parse(e.start), end: Date.parse(e.end) }] : [];
   });
 }
 
@@ -91,10 +93,24 @@ export function todaySchedule(rows: readonly ScheduledRow[], plans: readonly Stu
   return { today, ...(next ? { next } : {}) };
 }
 
+/** A reminder or a scheduled run has no end: it is taken to hold this long. */
+const ITEM_MS = 30 * 60_000;
+/** A shorter hole between two items is not called free time. */
+const FREE_MS = 60 * 60_000;
+
 /**
- * The blocks in the order the person needs them: those with something in them first, the empty ones after, each group in
- * the given order (so a block never moves only because its number changed).
+ * Today's rows with the free time between them: a row for every gap of an hour or more between now, the timed items
+ * and each other (nothing is said about the time after the last one).
  */
-export function byNeed<T extends { count: number }>(blocks: readonly T[]): T[] {
-  return [...blocks.filter((b) => b.count > 0), ...blocks.filter((b) => b.count === 0)];
+export function withFree(rows: readonly TodayRow[], now: number): TodayRow[] {
+  const out: TodayRow[] = [];
+  let busyTo = now;
+  for (const r of rows) {
+    if (r.at !== undefined) {
+      if (r.at - busyTo >= FREE_MS) out.push({ key: `free:${busyTo}`, title: "", href: "#/scheduled", kind: "free", at: busyTo, minutes: Math.floor((r.at - busyTo) / 60_000) });
+      busyTo = Math.max(busyTo, r.end ?? r.at + ITEM_MS);
+    }
+    out.push(r);
+  }
+  return out;
 }

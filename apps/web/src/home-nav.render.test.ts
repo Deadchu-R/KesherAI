@@ -113,21 +113,27 @@ test("Edit the menu: pins and shortcuts in order, with up, down, hide, add and b
   for (const what of [/: up"/, /: down"/, /: Hide"/, /: Remove"/, /: edit"/, />Done</, /Describe to the AI/, /aria-label="Add: /]) assert.match(html, what);
 });
 
-test("Home: greeting, message box, then ideas, recent chats (five) and pinned tools", () => {
+const homeHtml = () => render(createElement(App)).split('<div class="home">')[1]!;
+
+test("Home: greeting, message box and ideas; recent chats and pinned tools are not on the default screen", () => {
   applyAppearance({});
-  const html = render(createElement(App));
-  const home = html.slice(html.indexOf('<div class="home">'));
-  inOrder(home, ['class="greeting"', "composer home-composer", "<textarea", 'class="ideas"', 'class="home-recent"', "Chat number 1", "Chat number 5", 'class="home-pins', 'href="#/models"', 'href="#/images"', 'href="#/docs"']);
-  assert.doesNotMatch(home.slice(0, home.indexOf('class="home-pins')), /Chat number 6/);
+  const home = homeHtml();
+  inOrder(home, ['class="greeting"', "composer home-composer", "<textarea", 'class="ideas"']);
+  assert.doesNotMatch(home, /class="home-recent"|class="home-pins/);
   assert.match(home, /aria-pressed="false"[^>]*>👻/);
 });
 
-test("Home: the user's order of the sections, and a hidden one is left out", () => {
+test("Home: added recent chats (five) and pinned tools come after, in the user's order", () => {
+  applyAppearance({ homeShow: ["recent", "pins"] });
+  let home = homeHtml();
+  inOrder(home, ['class="ideas"', 'class="home-recent"', "Chat number 1", "Chat number 5", 'class="home-pins', 'href="#/models"', 'href="#/images"', 'href="#/docs"']);
+  assert.doesNotMatch(home.slice(0, home.indexOf('class="home-pins')), /Chat number 6/);
+  // An order saved before they were opt-in keeps them, and a hidden section is left out.
   applyAppearance({ homeOrder: ["pins", "recent", "ideas"] });
-  let home = render(createElement(App)).split('<div class="home">')[1]!;
-  inOrder(home, ['class="home-pins', 'class="home-recent"', 'class="ideas"']);
+  home = homeHtml();
+  inOrder(home, ['class="home-pins', 'class="home-recent"']);
   applyAppearance({ homeOrder: ["recent", "ideas", "pins"], homeHide: ["ideas"] });
-  home = render(createElement(App)).split('<div class="home">')[1]!;
+  home = homeHtml();
   inOrder(home, ['class="home-recent"', 'class="home-pins']);
   assert.doesNotMatch(home, /class="ideas"/);
   applyAppearance({});

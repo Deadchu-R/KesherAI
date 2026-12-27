@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { APPEARANCE_COLORS, APPEARANCE_FONTS, APPEARANCE_PRESETS, HOME_SECTIONS, PHONE_TABS, resolveAppearance, type Appearance, type AppearanceColor } from "@kesher/shared";
+import { APPEARANCE_COLORS, APPEARANCE_FONTS, APPEARANCE_PRESETS, HOME_SECTIONS, homeSectionSet, homeSectionShown, PHONE_TABS, resolveAppearance, type Appearance, type AppearanceColor } from "@kesher/shared";
 import { api, withToken } from "./api";
 import { applyAppearance, saveAppearance, undoAppearance, useAppearance } from "./appearance";
 import { getLocale, t, he$ } from "./i18n";
@@ -108,6 +108,8 @@ export function AppearanceSection() {
     [o[i], o[j]] = [o[j]!, o[i]!];
     done(o);
   };
+  // Reordering must not add a part that is not on the screen.
+  const orderHome = (o: typeof homeOrder) => patch({ homeOrder: o, homeHide: o.filter((x) => !homeSectionShown(look, x)) }, true);
   const move = (id: string, d: -1 | 1) => {
     const o = [...groupOrder];
     const i = o.indexOf(id);
@@ -302,13 +304,13 @@ export function AppearanceSection() {
       <h3>{L("מסך הפתיחה (מתחת לתיבת ההודעה)", "Start screen (under the message box)")}</h3>
       <ol className="look-order">
         {homeOrder.map((id, i) => {
-          const hidden = look.homeHide?.includes(id);
+          const hidden = !homeSectionShown(look, id);
           return (
             <li key={id} className={hidden ? "off" : ""}>
               <span className="grow">{HOME_NAMES[id] ? L(...HOME_NAMES[id]) : id}</span>
-              <button type="button" aria-label={L("למעלה", "Up")} disabled={i === 0} onClick={() => moveIn(homeOrder, id, -1, (o) => patch({ homeOrder: o }, true))}>↑</button>
-              <button type="button" aria-label={L("למטה", "Down")} disabled={i === homeOrder.length - 1} onClick={() => moveIn(homeOrder, id, 1, (o) => patch({ homeOrder: o }, true))}>↓</button>
-              <label className="row small"><input type="checkbox" checked={!hidden} onChange={(e) => patch({ homeHide: e.target.checked ? (look.homeHide ?? []).filter((x) => x !== id) : [...(look.homeHide ?? []), id] }, true)} /> {L("מוצג", "Shown")}</label>
+              <button type="button" aria-label={L("למעלה", "Up")} disabled={i === 0} onClick={() => moveIn(homeOrder, id, -1, orderHome)}>↑</button>
+              <button type="button" aria-label={L("למטה", "Down")} disabled={i === homeOrder.length - 1} onClick={() => moveIn(homeOrder, id, 1, orderHome)}>↓</button>
+              <label className="row small"><input type="checkbox" checked={!hidden} onChange={(e) => patch(homeSectionSet(look, id, e.target.checked), true)} /> {L("מוצג", "Shown")}</label>
             </li>
           );
         })}

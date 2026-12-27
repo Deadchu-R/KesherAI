@@ -36,7 +36,7 @@ import { categoryStyle } from "./category-hue";
 import { useAppMenu } from "./AppMenu";
 import { ToolIcon } from "./ToolIcon";
 import { useAppearance } from "./appearance";
-import { HOME_SECTIONS, type PermissionMode } from "@kesher/shared";
+import { HOME_SECTIONS, homeSectionShown, type PermissionMode } from "@kesher/shared";
 import { InstallWindowHost } from "./InstallWindow";
 import { CopySheet } from "./CopySheet";
 import { createConversation, refreshLibrary, toast, useLibrary, useToast } from "./library";
@@ -49,7 +49,7 @@ import { Reconnecting } from "./Reconnect";
 import { ServerBusy } from "./ServerBusy";
 import { DepMissingHost } from "./DepMissingHost";
 import { PcDrop } from "./PcDrop";
-import { UpdatedCard } from "./UpdatedCard";
+import { HomeNotice } from "./HomeNotice";
 import { ResumeCard } from "./ResumeCard";
 import { PhoneUpdateBanner } from "./pages/PhoneUpdates";
 import { useParts } from "./parts";
@@ -226,7 +226,7 @@ function Home() {
   const role = useRole();
   // Under the message box, in the user's order (Settings → Appearance → Start screen).
   const look = useAppearance();
-  const homeSections = [...(look.homeOrder ?? []), ...HOME_SECTIONS].filter((x, i, a) => a.indexOf(x) === i && !look.homeHide?.includes(x));
+  const homeSections = [...(look.homeOrder ?? []), ...HOME_SECTIONS].filter((x, i, a) => a.indexOf(x) === i && homeSectionShown(look, x));
   const { conversations } = useLibrary();
   const recent = conversations.slice(0, 5);
   // The same pinned tools as every menu (useAppMenu).
@@ -239,7 +239,7 @@ function Home() {
     media.addEventListener("change", on);
     return () => media.removeEventListener("change", on);
   }, []);
-  const [pill, setPill] = useState<HTMLElement | null>(null);
+  const [head, setHead] = useState<HTMLElement | null>(null);
   // Wide: the "what should I call you" question is a button in the header that opens the card (board DesktopRedesignHome).
   const [aboutOpen, setAboutOpen] = useState(false);
   const askAbout = !user?.address && !getAddress() && !askLater;
@@ -268,15 +268,16 @@ function Home() {
         </nav>
       )
     );
-  // Wide: ideas stay a row above or below the two columns, as the user ordered them; the rest go in the side column.
+  // Ideas sit under the message box or after the blocks, as the user ordered them; recent chats and tools (when added) after.
   const ideasFirst = homeSections[0] === "ideas";
   return (
     <div className={wide ? "home home-wide" : "home"}>
       <div className="home-head">
         <h1 className="greeting">{greeting}</h1>
         {wide && askAbout && <button type="button" className="about-ask" aria-expanded={aboutOpen} onClick={() => setAboutOpen(!aboutOpen)}>{he ? he$("איך לקרוא לך?") : "What should I call you?"}</button>}
-        {wide && <span ref={setPill} />}
+        <span className="hm-head-actions" ref={setHead} />
       </div>
+      <HomeNotice />
       {/* Shown from the first paint where this device knows no address yet, so the message box does not jump down. */}
       {askAbout && (!wide || aboutOpen) && <AboutYou compact onDone={() => { setAskLater(true); void loadUser().then(setUser); }} />}
       <form className="composer home-composer" onSubmit={(e) => { e.preventDefault(); void start(); }}>
@@ -318,22 +319,12 @@ function Home() {
           />
         </div>
       </form>
-      {!wide ? (
-        <>
-          <Suspense fallback={null}>
-            <HomeLive narrow />
-          </Suspense>
-          {homeSections.map(section)}
-        </>
-      ) : (
-        <>
-          {ideasFirst && section("ideas")}
-          <Suspense fallback={null}>
-            <HomeLive pill={pill}>{homeSections.filter((x) => x !== "ideas").map(section)}</HomeLive>
-          </Suspense>
-          {!ideasFirst && homeSections.includes("ideas") && section("ideas")}
-        </>
-      )}
+      {ideasFirst && section("ideas")}
+      <Suspense fallback={null}>
+        <HomeLive head={head} />
+      </Suspense>
+      {homeSections.filter((x) => x !== "ideas").map(section)}
+      {!ideasFirst && homeSections.includes("ideas") && section("ideas")}
     </div>
   );
 }
@@ -529,8 +520,8 @@ export function App() {
       <VersionWatch />
       <main className="main" id="main-content">
         <PhoneUpdateBanner />
-        <UpdatedCard hash={hash} />
-        <ResumeCard />
+        {/* The Home says both in one small notice of its own. */}
+        {hash !== "#/" && hash !== "" && !hash.startsWith("#/?") && <ResumeCard />}
         <GuardBanner />
         <CooldownBanner />
         {online === false && (

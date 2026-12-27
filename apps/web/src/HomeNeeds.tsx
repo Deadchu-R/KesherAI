@@ -12,6 +12,7 @@ import { answerApproval, L, type InboxApproval } from "./pages/InboxBell";
 import { waitedWords, waitKindWords } from "./who-waits-view";
 import { byImportance, filterNeeds, needsOf, TOP_NEEDS, type Need } from "./home-needs";
 import { Card, SectionHeading } from "./ui/Look";
+import { Button } from "./ui/Button";
 
 /** @returns What waits for the user now, how many partial results Claude reviews, and a reload for after an answer. */
 export function useNeeds(): { needs: Need[]; withClaude: number; refresh: () => void } {
@@ -74,8 +75,11 @@ export function NeedCard({ need, refresh }: { need: Need; refresh: () => void })
   );
 }
 
-/** One waiting thing as a thin row; a tap opens its card, with the full text and the way to answer. */
-function NeedRow({ need, refresh }: { need: Need; refresh: () => void }) {
+/**
+ * One waiting thing as a thin row: a tap on its text opens its card, with the full text and every way to answer; the
+ * button at the end does the usual one. `lead` marks the screen's one primary button.
+ */
+function NeedRow({ need, refresh, lead }: { need: Need; refresh: () => void; lead: boolean }) {
   const [open, setOpen] = useState(false);
   const he = getLocale() === "he";
   const a = need.approval;
@@ -85,10 +89,13 @@ function NeedRow({ need, refresh }: { need: Need; refresh: () => void }) {
   const since = a ? Date.parse(a.at) || 0 : q!.since;
   return (
     <>
-      <button type="button" className="hm-need" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="hm-need-title"><b>{label}:</b><span dir="auto">{text}</span></span>
-        <span className="hm-muted">{waitedWords(since, Date.now(), he)}</span>
-      </button>
+      <div className="hm-need">
+        <button type="button" className="hm-need-title" aria-expanded={open} onClick={() => setOpen(!open)}><b>{label}:</b><span dir="auto">{text}</span></button>
+        <span className="hm-muted hm-note">{waitedWords(since, Date.now(), he)}</span>
+        {a ? <Button variant={lead ? "primary" : "normal"} onClick={() => void answerApproval(a, "allow").then(refresh)}>{L("אשר", "Allow")}</Button>
+          : q!.what === "question" && q!.ask ? <Button aria-expanded={open} onClick={() => setOpen(!open)}>{L("ענה", "Answer")}</Button>
+            : <a className="btn hm-open-row" href={q!.link}>{L("פתח", "Open")}</a>}
+      </div>
       {open && <NeedCard need={need} refresh={refresh} />}
     </>
   );
@@ -102,18 +109,18 @@ const KINDS: ReadonlyArray<[WaitKind, string, string]> = [
 ];
 
 /**
- * The block: the few most important as thin rows; "N more" opens the rest, with the categories that have something (each
- * a filter) and the 5-minute filter. `withClaude` results are not the user's to review, only linked.
+ * The block: the few most important as thin rows (`top` of them); "N more" opens the rest, with the categories that have
+ * something (each a filter) and the 5-minute filter. `withClaude` results are not the user's to review, only linked.
  */
-export function HomeNeeds({ needs, withClaude, refresh }: { needs: Need[]; withClaude: number; refresh: () => void }) {
+export function HomeNeeds({ needs, withClaude, refresh, top = TOP_NEEDS }: { needs: Need[]; withClaude: number; refresh: () => void; top?: number }) {
   const [all, setAll] = useState(false);
   const [kind, setKind] = useState<WaitKind>();
   const [quick, setQuick] = useState(false);
   // A category that emptied does not stay picked.
   const picked = needs.some((n) => n.kind === kind) ? kind : undefined;
   const ranked = byImportance(needs);
-  const shown = all ? filterNeeds(ranked, { kind: picked, quick }) : ranked.slice(0, TOP_NEEDS);
-  const more = needs.length - TOP_NEEDS;
+  const shown = all ? filterNeeds(ranked, { kind: picked, quick }) : ranked.slice(0, top);
+  const more = needs.length - top;
   return (
     <>
       <SectionHeading>{L("מחכה לך", "Waiting for you")}{needs.length ? ` · ${needs.length}` : ""}</SectionHeading>
@@ -128,7 +135,7 @@ export function HomeNeeds({ needs, withClaude, refresh }: { needs: Need[]; withC
       )}
       {all && quick && needs.length > 0 && <p className="hm-muted">{L("מוצג רק מה שלוקח עד 5 דקות (הערכה).", "Showing only what takes up to 5 minutes (an estimate).")}</p>}
       {!needs.length && <Card><p className="hm-muted">{L("אין כרגע מה לאשר או לענות.", "Nothing to approve or answer right now.")}</p></Card>}
-      {shown.map((n) => <NeedRow key={n.key} need={n} refresh={refresh} />)}
+      {shown.length > 0 && <div className="hm-needs">{shown.map((n, i) => <NeedRow key={n.key} need={n} refresh={refresh} lead={i === 0} />)}</div>}
       {more > 0 && <button type="button" className="hm-chip" aria-expanded={all} onClick={() => setAll(!all)}>{all ? L("להציג פחות", "Show less") : L(`עוד ${more}`, `${more} more`)}</button>}
       {withClaude > 0 && <p className="hm-muted"><a href="#/task-inbox">{L(`תוצאות חלקיות ש־Claude בודק: ${withClaude}`, `Partial results Claude reviews: ${withClaude}`)}</a></p>}
     </>

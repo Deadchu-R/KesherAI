@@ -9,15 +9,24 @@ const SEEN = "kesherai-seen-version";
 type PhoneUpdater = { check(o: { url: string }): Promise<{ currentName: string; latestName: string; available: boolean }> };
 const PHONE_VERSION_URL = "https://github.com/Deadchu-R/KesherAI/releases/download/android-latest/android-version.json";
 
+/** What this update brought: the version now, the notes since this device last looked, and the phone app's own wait. */
+export interface Updated {
+  version: string;
+  versions: ReleaseNotes[];
+  phone?: string;
+}
+
 /**
  * After an update, once per device: "Updated to X" (on a phone connected to the computer: "The PC was updated to X")
  * with what is new in every version since this device last saw one, from the release notes, on the home screen.
  * On the phone app it also says whether the app itself is behind. The first run only remembers the version.
  * Dismissing remembers the version in this browser (the phone's page lives at the computer's address, so it is per
  * computer).
+ *
+ * @returns The news (null: nothing new), whether the computer is another one, and the dismissal.
  */
-export function UpdatedCard({ hash }: { hash: string }) {
-  const [card, setCard] = useState<{ version: string; versions: ReleaseNotes[]; phone?: string } | null>(null);
+export function useUpdated(): { card: Updated | null; remote: boolean; close: () => void } {
+  const [card, setCard] = useState<Updated | null>(null);
   useEffect(() => {
     void (async () => {
       const v = await api<{ version: string }>("/api/version").catch(() => undefined);
@@ -34,16 +43,18 @@ export function UpdatedCard({ hash }: { hash: string }) {
       setCard({ version: v.version, versions, ...(phone ? { phone } : {}) });
     })();
   }, []);
-  if (!card || (hash !== "#/" && hash !== "")) return null;
-  const remote = isRemote() || !!appHome();
-  const close = () => { try { localStorage.setItem(SEEN, card.version); } catch { /* none */ } setCard(null); };
+  const close = () => {
+    if (!card) return;
+    try { localStorage.setItem(SEEN, card.version); } catch { /* none */ }
+    setCard(null);
+  };
+  return { card, remote: isRemote() || !!appHome(), close };
+}
+
+/** The notes behind the notice: every version's lines, the phone app's wait and the way to all changes. */
+export function UpdatedDetails({ card, remote, close }: { card: Updated; remote: boolean; close: () => void }) {
   return (
-    <section className="card stack updated-card" role="status">
-      <div className="row" style={{ gap: 10 }}>
-        <span className="updated-dot" aria-hidden />
-        <b className="grow">{remote ? L(`המחשב עודכן ל-${card.version}`, `The PC was updated to ${card.version}`) : L(`עודכן ל-${card.version}`, `Updated to ${card.version}`)}</b>
-        <button type="button" className="ghost small" aria-label={L("סגירה", "Close")} onClick={close}>✕</button>
-      </div>
+    <>
       {card.versions.map((r) => (
         <div key={r.version} className="stack updated-ver">
           {card.versions.length > 1 && <span className="muted small" dir="ltr">v{r.version}</span>}
@@ -52,6 +63,6 @@ export function UpdatedCard({ hash }: { hash: string }) {
       ))}
       {card.phone && <p className="small" dir="auto">📱 {L(`גם אפליקציית הטלפון מחכה לעדכון (${card.phone}).`, `The phone app also has an update waiting (${card.phone}).`)}</p>}
       <div className="row"><a className="button" href="#/updates" onClick={close}>{L(remote ? "מה חדש" : "כל השינויים", remote ? "What's new" : "All changes")}</a></div>
-    </section>
+    </>
   );
 }
