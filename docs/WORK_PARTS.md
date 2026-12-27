@@ -28,7 +28,7 @@ WORK_LIST. The open code work is stage 6b (tools out of the core), now unblocked
 | [T0](parts/16-T0.md) | 6b shared base crate | new `crates/kesher-base` | no other Rust writer | base depends on nothing of ours | 4 | 1 | C |
 | [T1](parts/16-T1.md) | 6b traits and helpers into the core | `kc/agent/api.rs`, the helper users | T0 | those modules name no tool | 3 | 1 | C |
 | [T2](parts/16-T2.md) | 6b agent tools crate | new `crates/kesher-tools` | T1 | same tests pass | 5 | 1 | G |
-| [T3](parts/16-T3.md) | 6b game tools crate | new crate from `kc/games/` | T2 | `store` no longer names `games` | 4 | 1 | G |
+| [T3](parts/16-T3.md) | 6b games out of the core | core `games::` users, then new crate from `kc/games/` | T0, T1 (step B: T2) | the core names no game module; the crate builds | 4 | 2 with T2 | G |
 | [T4](parts/16-T4.md) | 6b close: the core never names a tool | `kc/port/`, `endpoints/`, `guard.rs`, `Cargo.toml`s, CI | T2, T3 | the compiler enforces it | 3 | 1 | C |
 | [V16](parts/16-V16.md) | kesherd checks that need the PC (K139, K72, K10) | none | a release with kesherd on | pass or fail per check | 2 | 1 | P O |
 
