@@ -147,7 +147,7 @@ const settle = async (inbox: TaskInbox, id: string) => {
 };
 
 test("inbox run: a turn that ends cancelled after a refused step continues; after three it fails naming the step", async () => {
-  for (const [cancels, status] of [[1, "done"], [3, "failed"]] as const) {
+  for (const [cancels, status] of [[1, "done"], [3, "waiting"]] as const) {
     const id = `c-20261227-0${cancels}`;
     const { root, repo } = await setup({ [id]: TASK(id) });
     const seen = { prompts: 0, cancels } as { prompts: number; cancels: number };
@@ -158,7 +158,8 @@ test("inbox run: a turn that ends cancelled after a refused step continues; afte
       const t = await settle(inbox, id);
       assert.equal(t.status, status, t.note);
       assert.equal(seen.prompts, cancels === 1 ? 2 : 3, "at most two more prompts");
-      if (status === "failed") assert.match(t.note ?? "", /git push/, "the failure names the refused step");
+      // A failed run goes back to the queue for another try; its note names the refused step.
+      if (status === "waiting") assert.match(t.note ?? "", /cancelled after a refused step: git push.*back in the queue/, "the failure names the refused step");
     } finally {
       await rmRetry(root);
     }
