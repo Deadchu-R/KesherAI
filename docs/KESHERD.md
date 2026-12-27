@@ -1463,6 +1463,12 @@ its planning rules (FSRS), so a copy in kesherd would be the same rules twice fo
 timers live only in memory; the Moodle view reads through the app's browser pane with the student's own sign-in (no key,
 no HTTPS call of the app), so there is nothing of it for `net::https`.
 
+**Part 8C (27.12, K58): one read moves.** `GET /api/study/avatar` (`port/study_avatar.rs`). The upload (400 MB) is far
+over kesherd's 1 MiB body, so the app stays the one writer of `meta.json` and `clip.webm` (accept, upload, delete). The
+video is played with `Range` requests, the avatar/live mode is held in the app's memory, the camera and lip sync are
+live programs, and a watched video is added to a file many study actions write. Test:
+`packages/core/src/kesherd-study-avatar.test.ts` (the replay with `KESHERD_BIN`).
+
 **Part 8D (27.12): no route moves.** A quiz room is one in-memory state that the app alone changes; answering friends
 from kesherd would add a second owner or send the room with every poll. The Moodle routes drive the app's browser pane
 and its settings are saved by the app (D3); their parsers only read what that pane just returned. The courses both of
@@ -1980,7 +1986,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K55 | study courses, cards, decks and review routes | M | 6 | Claude | port/study_courses.rs | routes/study.ts (courses, cards, deck, review, leeches, mistakes, progress, export) | HTTP replay: status, body, files | K30 |
 | K56 | study lectures, sources, notes, summary and quiz routes | M | 6 | Claude | port/study_material.rs | routes/study.ts (lectures, sources, notes, summary, quiz, syllabus, past-exams, papers, writing) | HTTP replay: status, body, files | K30 |
 | K57 | study plan routes: week, goal, grades, timetable, energy, prefs, search, sync (part built: the prefs, grades, timetable, goal and recording settings GETs; the plan files' stores) | M | 5 | Claude | port/study_plan.rs | routes/study.ts (week, next, goal, grades, timetable, energy, prefs, search, sync, english) | HTTP replay: status, body, files | K30 |
-| K58 | study avatar routes: clips, lipsync, camera | M | 4 | Claude | port/study_avatar.rs | routes/study.ts (avatar*, activity/video) | HTTP replay: status, body, files | K30 |
+| K58 | study avatar routes: clips, lipsync, camera (part built: the avatar state GET; the rest stays in the app) | M | 4 | Claude | port/study_avatar.rs | routes/study.ts (avatar*, activity/video) | HTTP replay: status, body, files | K30 |
 | K59 | live quiz, study plans, Moodle view and timers routes (part built: the study plans' and timers' files) | M | 4 | Claude | port/live_quiz.rs | routes/live-quiz.ts, routes/study-plans.ts, routes/timers.ts; live-quiz.ts, focus-room.ts, study-plans.ts | HTTP replay: status, body, files | K30 |
 | K60 | Moodle connector routes (HTTPS) (waits for a crate) | S | 2 | Claude | port/moodle.rs | routes/moodle.ts; moodle.ts | HTTP replay: status and body against a recorded server | K30 |
 

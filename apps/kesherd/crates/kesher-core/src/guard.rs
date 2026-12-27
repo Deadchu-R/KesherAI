@@ -296,6 +296,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/study/timetable", &[]),
     ("GET", "/api/study/goal", &[]),
     ("GET", "/api/study/recordings", &[]),
+    ("GET", "/api/study/avatar", &[]),
     ("GET", "/store/task-inbox/tasks", &[]),
     ("GET", "/store/task-inbox/tasks/:id", &[]),
     ("GET", "/store/task-inbox/log-lines", &[]),
