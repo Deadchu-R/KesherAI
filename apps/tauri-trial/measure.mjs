@@ -213,10 +213,13 @@ async function run(app, data, warmUp = false) {
     KESHER_TRIAL_ROOT: root,
     KESHER_TRIAL_PORT: String(app.port),
     KESHER_TRIAL_NODE: process.execPath,
-    ...(app.id === "tauri" ? { WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${app.cdp}` } : {}),
+    KESHER_TRIAL_CDP: String(app.cdp),
   };
   const started = Date.now();
-  const child = spawn(app.exe, app.id === "electron" ? [`--remote-debugging-port=${app.cdp}`] : [], { stdio: "ignore", env });
+  const child = spawn(app.exe, app.id === "electron" ? [`--remote-debugging-port=${app.cdp}`] : [], { stdio: ["ignore", "ignore", "pipe"], env });
+  // Kept for a failure: a panic of the trial shell says why.
+  let errors = "";
+  child.stderr.on("data", (d) => (errors = (errors + d).slice(-2000)));
   let spawnError;
   child.on("error", (err) => (spawnError = err));
   let pids = [child.pid];
@@ -255,6 +258,13 @@ async function run(app, data, warmUp = false) {
       }
     }
     return result;
+  } catch (err) {
+    const answering = await fetch(`http://127.0.0.1:${app.port}/api/health`, { signal: AbortSignal.timeout(3000) }).then((r) => r.ok, () => false);
+    const mine = tree(processes(), child.pid, started);
+    const why = [err.message, `server answering: ${answering}; window seen: ${shownAt.has(child.pid)}; exit code: ${child.exitCode}`, `processes: ${mine.map((p) => `${label(p)}${p.cmd.includes(`--remote-debugging-port=${app.cdp}`) ? " (debug port)" : ""}`).join(", ")}`, errors].join("\n");
+    pids = mine.map((p) => p.pid);
+    if (process.env.GITHUB_ACTIONS) console.log(`::error title=R5::${why.replaceAll("%", "%25").replaceAll("\r", "").replaceAll("\n", "%0A")}`);
+    throw new Error(why, { cause: err });
   } finally {
     // The root first (with its tree), then anything of it that outlived it.
     stop([child.pid, ...pids.filter((p) => p !== child.pid)]);

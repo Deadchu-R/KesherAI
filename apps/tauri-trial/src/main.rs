@@ -2,7 +2,8 @@
 //! WebView2 window, the way the Electron app does. For measuring only: no tray, updates, capture or desktop bridge.
 //!
 //! Settings come from the environment: `KESHER_TRIAL_ROOT` (the repository, built), `KESHER_TRIAL_PORT`,
-//! `KESHER_DATA_DIR` and `KESHER_TRIAL_NODE` (the Node program, default `node` from the PATH).
+//! `KESHER_DATA_DIR`, `KESHER_TRIAL_NODE` (the Node program, default `node` from the PATH) and `KESHER_TRIAL_CDP`
+//! (a debugging port, for the measurement).
 
 #![windows_subsystem = "windows"]
 
@@ -77,7 +78,7 @@ fn main() {
                 std::thread::sleep(Duration::from_millis(50));
             }
             let url = format!("http://127.0.0.1:{port}").parse()?;
-            let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
+            let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::External(url))
                 .title("KesherAI")
                 .inner_size(1440.0, 900.0)
                 .min_inner_size(900.0, 600.0)
@@ -87,8 +88,15 @@ fn main() {
                     if matches!(payload.event(), PageLoadEvent::Finished) {
                         let _ = window.show();
                     }
-                })
-                .build()?;
+                });
+            // Measuring only: a debugging port, as `--remote-debugging-port` opens in Electron. The first flag is wry's
+            // own default, which passing arguments would otherwise drop.
+            if let Ok(cdp) = std::env::var("KESHER_TRIAL_CDP") {
+                builder = builder.additional_browser_args(&format!(
+                    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --remote-debugging-port={cdp}"
+                ));
+            }
+            let window = builder.build()?;
             std::thread::spawn(move || {
                 std::thread::sleep(SHOW_FALLBACK);
                 let _ = window.show();
