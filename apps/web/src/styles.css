@@ -3173,12 +3173,11 @@ button.study-rec-big.ui-btn { height: auto; min-height: 48px; }
 .study-import { display: block; margin: -4px 0 10px; cursor: pointer; }
 .appbar-home[aria-current] { color: var(--text); }
 
-/* The phone app's switch between its own screens and the computer's (remote), in the top bar. */
-.bar-where { display: inline-flex; background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 2px; gap: 2px; margin-inline: var(--sp-1); }
-.bar-where > * { display: inline-grid; place-items: center; min-height: 30px; padding: 0 10px; border-radius: 8px; font-size: var(--fs-2); color: var(--muted); text-decoration: none; }
-.bar-where > .on { background: #2e2e3a; color: var(--text); font-weight: 500; }
-/* A phone (with the phone/computer switch): tighter spacing so the whole top bar fits at 360–390 px. */
-@media (max-width: 420px) { .bar-where > * { padding: 0 7px; } .bar-where { margin-inline: 2px; } .appbar-main { gap: 2px; padding: 0 var(--sp-1); } .appbar-main:has(.bar-update) .bar-pop-wrap:has(.design-btn) { display: none; } }
+/* The phone app's "where it runs" button, in the top bar (its menu: computer, phone, cloud). */
+.bar-where { flex: none; margin-inline: var(--sp-1); }
+.bar-where-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--panel-2); color: var(--text); font-size: var(--fs-2); }
+/* A phone: tighter spacing so the whole top bar fits at 360–390 px. */
+@media (max-width: 420px) { .bar-where { margin-inline: 2px; } .bar-where-btn { padding: 0 7px; } .appbar-main { gap: 2px; padding: 0 var(--sp-1); } .appbar-main:has(.bar-update) .bar-pop-wrap:has(.design-btn) { display: none; } }
 /* Study: why a missed card's answer is right (above the next card). */
 .study-why { border: 1px solid var(--border); border-inline-start: 3px solid var(--accent); border-radius: 12px; padding: 10px var(--sp-3); margin: 0 0 10px; font-size: var(--fs-3); }
 .study-why p { margin: var(--sp-1) 0 0; color: var(--text); }
@@ -5588,4 +5587,8 @@ details.tinbox-timeleft > summary { cursor: pointer; display: block; }
   body:has(.conv-tools[data-conv-kind]) :is(.appbar .side-btn, .appbar .palette-btn, .appbar .design-btn) { display: none; }
   /* The design panel still opens from the menu, so its holder stays (also when the update button is up). */
   body:has(.conv-tools[data-conv-kind]) .appbar .appbar-main .bar-pop-wrap:has(.design-btn) { display: contents; }
+  /* Remote: on every page, so the title and every button stay on a 360 px screen. */
+  .appbar.away .bar-moved { display: flex; }
+  .appbar.away :is(.appbar-home, .bar-seg, .side-btn, .palette-btn, .design-btn) { display: none; }
+  .appbar.away .appbar-main .bar-pop-wrap:has(.design-btn) { display: contents; }
 }
