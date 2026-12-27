@@ -6,6 +6,7 @@ import { desktop, toast } from "../library";
 import { categoryStyle } from "../category-hue";
 import { groupBases, type KbKind } from "../knowledge-groups";
 import { Segmented } from "../ui/Segmented";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -47,7 +48,7 @@ function BaseForm({ base, onDone }: { base?: Base; onDone: () => void }) {
       </label>
       {desktop() && (
         <div className="row">
-          <button type="button" onClick={() => void desktop()!.pickFolder().then((f) => f && setFolders((v) => (v.trim() ? `${v.trim()}\n${f}` : f)))}>{L("הוסף תיקייה…", "Add folder…")}</button>
+          <Button onClick={() => void desktop()!.pickFolder().then((f) => f && setFolders((v) => (v.trim() ? `${v.trim()}\n${f}` : f)))}>{L("הוסף תיקייה…", "Add folder…")}</Button>
         </div>
       )}
       <label>
@@ -56,8 +57,8 @@ function BaseForm({ base, onDone }: { base?: Base; onDone: () => void }) {
       </label>
       <p className="muted small">{L("PDF, Word, Markdown, טקסט, HTML, CSV וקוד. תיקיות כמו node_modules ו-Library מדולגות. המסמכים נשארים במחשב.", "PDF, Word, Markdown, text, HTML, CSV and code. Folders like node_modules and Library are skipped. Your documents stay on this computer.")}</p>
       <div className="row">
-        <button type="submit" className="primary" disabled={busy || !name.trim() || (!lines(folders).length && !lines(urls).length)}>{base ? L("שמור", "Save") : L("צור ואנדקס", "Create and index")}</button>
-        <button type="button" onClick={onDone}>{L("ביטול", "Cancel")}</button>
+        <Button type="submit" variant="primary" disabled={busy || !name.trim() || (!lines(folders).length && !lines(urls).length)}>{base ? L("שמור", "Save") : L("צור ואנדקס", "Create and index")}</Button>
+        <Button onClick={onDone}>{L("ביטול", "Cancel")}</Button>
       </div>
     </form>
   );
@@ -119,14 +120,14 @@ export function KnowledgePage() {
                 ? <>{L("כרגע החיפוש לפי מילים. מודל ה־Embeddings ", "Search is by words now. The embedding model ")}<bdi dir="ltr">{sem.found.name}</bdi>{L(` כבר נמצא במחשב (${sem.found.source}): הוא ירוץ במנוע של KesherAI ויחפש לפי משמעות, בלי הורדה.`, ` is already on this computer (${sem.found.source}): it runs in KesherAI's engine and searches by meaning, no download.`)}</>
                 : <>{L("כרגע החיפוש לפי מילים. מודל Embeddings קטן ", "Search is by words now. A small embedding model ")}<bdi dir="ltr">({sem.model.name}, {sem.model.sizeGb} GB)</bdi>{L(", שמבין גם עברית, ירוץ במחשב ויחפש לפי משמעות.", ", Hebrew too, runs on this computer and searches by meaning.")}</>}
           </p>
-          {!sem.usable && !sem.phase && <div className="row"><button type="button" className="primary" onClick={() => void api<Semantic>("/api/knowledge/semantic/setup", { method: "POST" }).then(setSem, (e: Error) => toast(e.message))}>{L("הפעלת חיפוש לפי משמעות", "Turn on search by meaning")}</button></div>}
+          {!sem.usable && !sem.phase && <div className="row"><Button variant="primary" onClick={() => void api<Semantic>("/api/knowledge/semantic/setup", { method: "POST" }).then(setSem, (e: Error) => toast(e.message))}>{L("הפעלת חיפוש לפי משמעות", "Turn on search by meaning")}</Button></div>}
           {sem.message && <p className={sem.phase === "error" ? "error small" : "muted small"}>{sem.message}</p>}
         </section>
       )}
       {editing ? (
         <BaseForm base={editing === "new" ? undefined : editing} onDone={() => { setEditing(null); void load(); }} />
       ) : (
-        <div className="row"><button type="button" className="primary" onClick={() => setEditing("new")}>{L("+ מאגר ידע חדש", "+ New knowledge base")}</button></div>
+        <div className="row"><Button variant="primary" onClick={() => setEditing("new")}>{L("+ מאגר ידע חדש", "+ New knowledge base")}</Button></div>
       )}
       {bases && !bases.length && !editing && <p className="muted">{L("עוד אין מאגרים. צרו אחד מתיקיית מסמכים — אחר כך פשוט שאלו בצ׳אט.", "No knowledge bases yet. Make one from a folder of documents, then just ask in any chat.")}</p>}
       {!!bases && bases.length > 1 && (
@@ -149,9 +150,9 @@ export function KnowledgePage() {
                   {b.indexedAt && !b.indexing ? ` · ${new Date(b.indexedAt).toLocaleTimeString(getLocale() === "he" ? "he-IL" : undefined, { hour: "2-digit", minute: "2-digit" })}` : ""}
                 </span>
                 <span className="grow" />
-                <button type="button" onClick={() => void reindex(b)} disabled={b.indexing}>{L("אנדקס מחדש", "Re-index")}</button>
-                <button type="button" onClick={() => setEditing(b)}>{L("עריכה", "Edit")}</button>
-                <button type="button" onClick={() => void remove(b)}>{L("מחיקה", "Delete")}</button>
+                <Button onClick={() => void reindex(b)} disabled={b.indexing}>{L("אנדקס מחדש", "Re-index")}</Button>
+                <Button onClick={() => setEditing(b)}>{L("עריכה", "Edit")}</Button>
+                <Button onClick={() => void remove(b)}>{L("מחיקה", "Delete")}</Button>
               </div>
               {b.description && <p className="muted small">{b.description}</p>}
               <ul className="kb-sources" dir="ltr">
@@ -166,7 +167,7 @@ export function KnowledgePage() {
         <section className="card">
           <form className="row" onSubmit={(e) => { e.preventDefault(); void search(); }}>
             <input className="grow" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={L("נסו חיפוש — כך המודל רואה את הידע שלכם", "Try a search — this is what the model sees")} />
-            <button type="submit">{L("חיפוש", "Search")}</button>
+            <Button type="submit">{L("חיפוש", "Search")}</Button>
           </form>
           {hits && rewritten && <p className="muted small kb-rewritten" dir="auto" style={{ overflowWrap: "anywhere", minWidth: 0 }}>{L("חיפשתי: ", "Searched for: ")}<bdi>{rewritten}</bdi></p>}
           {hits && !hits.length && <p className="muted">{L("לא נמצא. נסו מילים אחרות.", "Nothing found. Try other words.")}</p>}

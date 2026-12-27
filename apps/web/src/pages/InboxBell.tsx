@@ -8,6 +8,7 @@ import { toast } from "../library";
 import { BarPopover } from "../ui/BarPopover";
 import { groupNotes } from "../note-groups";
 import { noteTitle } from "../note-text";
+import { Button } from "../ui/Button";
 
 /** Hebrew or English, as the interface is now. */
 export const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -131,8 +132,8 @@ export function InboxBell() {
                     <pre className="ctx-text" dir="ltr">{previewText(p.preview)}</pre>
                   </details>
                   <div className="row">
-                    <button type="button" className="primary small" disabled={busy === p.requestId} onClick={() => void answer(p, "allow")}>{L("אשר", "Allow")}</button>
-                    <button type="button" className="small" disabled={busy === p.requestId} onClick={() => void answer(p, "deny")}>{L("דחה", "Deny")}</button>
+                    <Button variant="primary" className="small" disabled={busy === p.requestId} onClick={() => void answer(p, "allow")}>{L("אשר", "Allow")}</Button>
+                    <Button className="small" disabled={busy === p.requestId} onClick={() => void answer(p, "deny")}>{L("דחה", "Deny")}</Button>
                   </div>
                 </div>
               ))}
@@ -165,7 +166,7 @@ export function InboxBell() {
           <div className="row inbox-pop-foot">
             <a href="#/inbox" onClick={close}>{L("לתיבת הדואר", "Open the inbox")}</a>
             <span className="grow" />
-            {unread > 0 && <button type="button" className="link-btn" onClick={() => markSeen(newest)}>{L("סמן הכל כנקרא", "Mark all read")}</button>}
+            {unread > 0 && <Button variant="link" onClick={() => markSeen(newest)}>{L("סמן הכל כנקרא", "Mark all read")}</Button>}
           </div>
         </>
       )}

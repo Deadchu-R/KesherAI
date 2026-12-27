@@ -4,6 +4,7 @@ import { previewText } from "@kesher/shared";
 import { getLocale } from "../i18n";
 import { noteTitle } from "../note-text";
 import { useInbox, answerApproval, resolvedLabel, time, L, SEEN_KEY, SEEN_EVENT, seenAt, type InboxApproval } from "./InboxBell";
+import { Button } from "../ui/Button";
 
 // Who waits on whom (the other waits and each agent's line) loads with the page, not with the bell.
 const WhoWaits = lazy(() => import("../WhoWaits").then((m) => ({ default: m.WhoWaits })));
@@ -92,8 +93,8 @@ export function InboxPage({ tab: first, item }: { tab?: InboxTab; item?: string 
             {p.reason && <p className="muted small" dir="auto">{p.reason}</p>}
             <pre className="ctx-text inbox-preview" dir="ltr">{previewText(p.preview)}</pre>
             <div className="row inbox-actions">
-              <button type="button" className="primary" disabled={busy === p.requestId} onClick={() => void answer(p, "allow")}>{L("אישור", "Allow")}</button>
-              <button type="button" disabled={busy === p.requestId} onClick={() => void answer(p, "deny")}>{L("דחייה", "Deny")}</button>
+              <Button variant="primary" disabled={busy === p.requestId} onClick={() => void answer(p, "allow")}>{L("אישור", "Allow")}</Button>
+              <Button disabled={busy === p.requestId} onClick={() => void answer(p, "deny")}>{L("דחייה", "Deny")}</Button>
               <span className="grow" />
               <a className="small" href={p.kind === "chat" ? `#/c/${p.conversationId}` : "#/self-work"}>{p.kind === "chat" ? L("פתח את הצ׳אט", "Open the chat") : L("לעבודה העצמית", "Open self-work")}</a>
             </div>

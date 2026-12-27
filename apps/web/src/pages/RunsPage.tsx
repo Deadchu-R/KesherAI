@@ -20,6 +20,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { FailureChip, WhyTasksFail } from "../FailureViews";
 import { mergeById } from "../stable-rows";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -189,7 +190,7 @@ export function RunsPage({ id }: { id?: string }) {
               );
             })}
           </div>
-          {picked && (run ? <RunTranscript key={run.id} run={run} onBack={() => open(undefined)} onContinued={reload} /> : <div className="card runs-side"><p className="muted small" role="status">{L("הריצה לא נמצאה (אולי כבר הועברה לצ'אט).", "Run not found (it may have moved to a chat already).")}</p><button type="button" onClick={() => open(undefined)}>‹ {L("לכל הריצות", "All runs")}</button></div>)}
+          {picked && (run ? <RunTranscript key={run.id} run={run} onBack={() => open(undefined)} onContinued={reload} /> : <div className="card runs-side"><p className="muted small" role="status">{L("הריצה לא נמצאה (אולי כבר הועברה לצ'אט).", "Run not found (it may have moved to a chat already).")}</p><Button onClick={() => open(undefined)}>‹ {L("לכל הריצות", "All runs")}</Button></div>)}
         </div>
       )}
     </div>
@@ -251,13 +252,13 @@ function RunTranscript({ run, onBack, onContinued }: { run: RunView; onBack: () 
   return (
     <section className="card stack runs-side" aria-label={L("תמליל הריצה", "Run transcript")}>
       <div className="row wrap runs-side-head">
-        <button type="button" className="ghost runs-back" onClick={onBack}>‹ {L("כל הריצות", "All runs")}</button>
+        <Button className="ghost runs-back" onClick={onBack}>‹ {L("כל הריצות", "All runs")}</Button>
         <b className="grow" dir="auto">{run.title}</b>
         <span className={`tinbox-st ${st.cls}`}>{L(STATE_ONE[run.state].he, STATE_ONE[run.state].en)}</span>
       </div>
       <p className="small muted" dir="ltr">{agentName(run.executor)} · {modelName(run.model)}{run.branch ? ` · ⎇ ${run.branch}` : ""}</p>
       <div className="row wrap">
-        <button type="button" className="primary" disabled={busy} onClick={promote} title={L("הריצה תופיע ברשימת הצ'אטים ואפשר להמשיך לכתוב בה", "The run joins the chat list and you can keep writing in it")}>💬 {L("המשך כצ'אט", "Continue as a chat")}</button>
+        <Button variant="primary" disabled={busy} onClick={promote} title={L("הריצה תופיע ברשימת הצ'אטים ואפשר להמשיך לכתוב בה", "The run joins the chat list and you can keep writing in it")}>💬 {L("המשך כצ'אט", "Continue as a chat")}</Button>
         {run.taskId && <a className="small" href={`#/task-inbox/${encodeURIComponent(run.taskId)}`}>📥 {L("המשימה", "The task")}</a>}
       </div>
       {stale && <p role="alert">{L("עדכון הריצה נכשל", "Could not refresh this run")}</p>}

@@ -11,6 +11,7 @@ import { Select } from "../ui/Select";
 import { startPolling } from "../poll";
 import { phaseText } from "../chat/ChatLive";
 import type { JobProgress } from "@kesher/shared";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -185,9 +186,9 @@ export function ImagesPage() {
         <label>{t("height")}<input type="number" step={64} value={height} onChange={(e) => setHeight(Number(e.target.value))} /></label>
         <label>{t("steps")}<input type="number" value={steps} onChange={(e) => setSteps(Number(e.target.value))} /></label>
         <div style={{ alignSelf: "end" }}>
-          <button type="submit" className="primary" disabled={busy || !selected || !prompt.trim()}>
+          <Button type="submit" variant="primary" disabled={busy || !selected || !prompt.trim()}>
             {busy ? "…" : t("generate")}
-          </button>
+          </Button>
         </div>
       </form>
       {findLoras && (

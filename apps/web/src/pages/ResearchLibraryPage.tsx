@@ -13,6 +13,7 @@ import { getLocale } from "../i18n";
 import { RichText } from "../RichText";
 import { GeminiDesigns } from "./GeminiDesigns";
 import { LoadingRows } from "../ui/StateViews";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -131,9 +132,9 @@ function ReportView({ id }: { id: string }) {
       )}
       {!!r.prompt && (
         <div className="stack">
-          <button type="button" className="ghost small" aria-expanded={showPrompt} onClick={() => setShowPrompt((v) => !v)}>
+          <Button className="ghost small" aria-expanded={showPrompt} onClick={() => setShowPrompt((v) => !v)}>
             {showPrompt ? L("הסתר את הבקשה", "Hide the prompt") : L("הצג את הבקשה", "Show the prompt")}
-          </button>
+          </Button>
           {showPrompt && <div className="card muted research-prompt"><RichText text={r.prompt} /></div>}
         </div>
       )}

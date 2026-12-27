@@ -22,6 +22,7 @@ import { EngineDiagnosticsCard } from "../EngineDiagnosticsCard";
 import type { HealthSnapshot } from "../health-glance";
 import { Segmented } from "../ui/Segmented";
 import { EmptyState, ErrorRetry, LoadingRows } from "../ui/StateViews";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const PHONE_VERSION_URL = "https://github.com/Deadchu-R/KesherAI/releases/download/android-latest/android-version.json";
@@ -141,8 +142,8 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
       )}
       <div className="row">
         <h1 className="grow">{device === "phone" ? L("בריאות הטלפון", "Phone health") : L("בריאות המחשב", "PC Health")}</h1>
-        <button type="button" className="primary" onClick={() => setFixing(true)}>{L("🛠 תקן לי", "🛠 Fix it for me")}</button>
-        <button type="button" disabled={busy} onClick={() => load(true)}>{busy ? L("בודק…", "Checking…") : L("בדוק שוב", "Check again")}</button>
+        <Button variant="primary" onClick={() => setFixing(true)}>{L("🛠 תקן לי", "🛠 Fix it for me")}</Button>
+        <Button disabled={busy} onClick={() => load(true)}>{busy ? L("בודק…", "Checking…") : L("בדוק שוב", "Check again")}</Button>
       </div>
       {device === "pc" && (
         <a className="companion-lead-link" href="#/companion">{L("🛟 Companion: פותח, מתקן ומעדכן את KesherAI גם כשהוא סגור", "🛟 Companion: opens, repairs and updates KesherAI even when it is closed")}</a>
@@ -192,7 +193,7 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
             ))}
           </ul>
           {advice === null ? (
-            <button type="button" style={{ alignSelf: "start" }} disabled={thinking} onClick={ask}>{thinking ? L("המודל כותב…", "The model is writing…") : L("✨ הסבר במילים פשוטות", "✨ Explain in plain words")}</button>
+            <Button style={{ alignSelf: "start" }} disabled={thinking} onClick={ask}>{thinking ? L("המודל כותב…", "The model is writing…") : L("✨ הסבר במילים פשוטות", "✨ Explain in plain words")}</Button>
           ) : (
             <div className="health-advice"><RichText text={advice} /></div>
           )}
@@ -220,7 +221,7 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
             ))}
           </ul>
           {/* The same "Fix it for me" as on the computer: it lists what is safe and asks before doing anything. */}
-          <button type="button" style={{ alignSelf: "start" }} onClick={() => setFixing(true)}>{L("שחרר זיכרון…", "Free memory…")}</button>
+          <Button style={{ alignSelf: "start" }} onClick={() => setFixing(true)}>{L("שחרר זיכרון…", "Free memory…")}</Button>
         </section>
       )}
       {device === "pc" && tab === "overview" && data && <><ProcessorCard /><CpuModelsCard /><FastModelCard /></>}
@@ -292,7 +293,7 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
             <details className="card">
               <summary>{L(`תקלות אחרונות של KesherAI (${faults.length})`, `KesherAI's recent faults (${faults.length})`)}</summary>
               <ul className="health-folders">{faults.map((f, i) => <li key={i} className="small" dir="auto"><span className="muted">{new Date(f.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })} · {f.where}</span><br />{f.message}</li>)}</ul>
-              <button type="button" style={{ alignSelf: "start" }} onClick={() => setReporting(true)}>{L("📮 דווח למפתחים", "📮 Report to the developers")}</button>
+              <Button style={{ alignSelf: "start" }} onClick={() => setReporting(true)}>{L("📮 דווח למפתחים", "📮 Report to the developers")}</Button>
               <p className="muted small">{L("בצ'אט שנכשל יש כפתור \"🔎 חקור\", והמודל יכול לבדוק את התקלות האלה בעצמו.", "A chat that failed has a \"🔎 Investigate\" button; the model can look into these faults itself.")}</p>
             </details>
           )}

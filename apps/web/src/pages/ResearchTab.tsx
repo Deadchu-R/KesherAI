@@ -39,6 +39,7 @@ import { researchTone } from "../task-status-tone";
 import { ResearchMoveButton, ResearchMoveUndo } from "./ResearchMove";
 import { keepIfSame, startPolling } from "../poll";
 import { safeReaderSettings, safeResearchChats, safeResearchPrompts, type ChatItem, type PromptItem, type PromptStatus, type ReaderSettingsLite } from "../research-safe";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -79,13 +80,13 @@ function DeepSteps({ p, submit }: { p: PromptItem; submit: string }) {
     <div className="stack research-deep-steps">
       <div className="row wrap">
         <b className="small">{L("שלב 1 · דיפ ריסרצ'", "Step 1 · Deep Research")}</b>
-        <button type="button" onClick={() => { copy(p.prompt); setStarted(true); }}>📋 {L("העתק שלב 1", "Copy step 1")}</button>
+        <Button onClick={() => { copy(p.prompt); setStarted(true); }}>📋 {L("העתק שלב 1", "Copy step 1")}</Button>
         {started && p.status !== "done" && <span className="tinbox-chip research-st-sent">{L("בעבודה", "In progress")}</span>}
       </div>
       <span className="small muted" dir="auto">{deepStepsHint(getLocale() === "he")}</span>
       <div className="row wrap">
         <b className="small">{L("שלב 2 · שליחה לקשר", "Step 2 · Send to Kesher")}</b>
-        <button type="button" onClick={() => copy(submit)}>📋 {L("העתק שלב 2", "Copy step 2")}</button>
+        <Button onClick={() => copy(submit)}>📋 {L("העתק שלב 2", "Copy step 2")}</Button>
         {p.status === "done" && p.file && <a className="button" href={`#/research/${encodeURIComponent(reportId(p.file))}`}>📚 {L("לדוח", "Report")}</a>}
       </div>
       <SubmittedChip p={p} />
@@ -122,7 +123,7 @@ function DesignSection({ filter }: { filter: "all" | "not-sent" | "sent" | "done
         <div key={`${d.st}-${d.id}`} className={`card row wrap research-design-row stripe-start tone-${researchTone(d.st)}`}>
           <b className="grow" dir="auto">{d.title}</b>
           <span className={`tinbox-chip research-st-${d.st}`}>{L(...STATUS[d.st])}</span>
-          {d.prompt && <button type="button" onClick={() => copy(d.prompt!)}>📋 {L("העתק", "Copy")}</button>}
+          {d.prompt && <Button onClick={() => copy(d.prompt!)}>📋 {L("העתק", "Copy")}</Button>}
           {d.st !== "not-sent" && <a className="button" href="#/task-inbox?design">🎨 {L("לעיצובים", "Designs")}</a>}
         </div>
       ))}
@@ -186,15 +187,15 @@ function PromptSections({ list, nextId, picked, setPicked, onLoad }: { list: Pro
       {open ? <pre className="research-text" dir="ltr">{p.prompt}</pre> : <button type="button" className="chip-text" onClick={() => setOpen(true)}>{L("הצג את הבקשה", "Show the prompt")}</button>}
       <ResearchMoveButton p={p} {...(onLoad ? { onLoad } : {})} />
       {p.deep && p.deepSubmit ? <DeepSteps p={p} submit={p.deepSubmit} /> : <div className="row wrap">
-                <button type="button" onClick={() => copy(p.prompt)}>📋 {L("העתק", "Copy")}</button>
-                {p.status === "not-sent" && <button type="button" onClick={() => void openInBrowser("https://gemini.google.com/app")}>↗ {L("פתח את Gemini", "Open Gemini")}</button>}
-                {p.status === "not-sent" && <button type="button" onClick={() => void api(`/api/gemini-reader/prompts/${p.id}/sent`, { method: "POST", body: {} }).then(() => onLoad?.(), (e) => toast((e as Error).message))}>✔ {L("סמן כנשלח", "Mark as sent")}</button>}
-                {batchIds && <button type="button" className="research-card-batch" disabled={batching || batchIds.length < 2} onClick={() => void batch()} title={batchIds.length < 2 ? L("אין עוד בקשות ממתינות לאצווה", "No other waiting prompts for a batch") : batchIds.map((i) => `KesherAI#${i}`).join(" ")}>📦 {L(`העתק כאצווה (${batchIds.length})`, `Copy as batch (${batchIds.length})`)}</button>}
+                <Button onClick={() => copy(p.prompt)}>📋 {L("העתק", "Copy")}</Button>
+                {p.status === "not-sent" && <Button onClick={() => void openInBrowser("https://gemini.google.com/app")}>↗ {L("פתח את Gemini", "Open Gemini")}</Button>}
+                {p.status === "not-sent" && <Button onClick={() => void api(`/api/gemini-reader/prompts/${p.id}/sent`, { method: "POST", body: {} }).then(() => onLoad?.(), (e) => toast((e as Error).message))}>✔ {L("סמן כנשלח", "Mark as sent")}</Button>}
+                {batchIds && <Button className="research-card-batch" disabled={batching || batchIds.length < 2} onClick={() => void batch()} title={batchIds.length < 2 ? L("אין עוד בקשות ממתינות לאצווה", "No other waiting prompts for a batch") : batchIds.map((i) => `KesherAI#${i}`).join(" ")}>📦 {L(`העתק כאצווה (${batchIds.length})`, `Copy as batch (${batchIds.length})`)}</Button>}
                 <label className="row small">
                   <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={L("שעה לתזמון", "Time to schedule")} />
-                  <button type="button" disabled={!time} onClick={() => copy(withSchedule(p.prompt, time))}>⏰ {L("העתק עם תזמון", "Copy with schedule")}</button>
+                  <Button disabled={!time} onClick={() => copy(withSchedule(p.prompt, time))}>⏰ {L("העתק עם תזמון", "Copy with schedule")}</Button>
                 </label>
-                {p.status === "not-sent" && <button type="button" onClick={() => void api(`/api/gemini-reader/prompts/${p.id}`, { method: "DELETE" }).then(() => onLoad?.(), (e) => toast((e as Error).message))}>✕ {L("בטל מחקר", "Cancel research")}</button>}
+                {p.status === "not-sent" && <Button onClick={() => void api(`/api/gemini-reader/prompts/${p.id}`, { method: "DELETE" }).then(() => onLoad?.(), (e) => toast((e as Error).message))}>✕ {L("בטל מחקר", "Cancel research")}</Button>}
                 {p.status === "done" && p.file && <a className="button" href={`#/research/${encodeURIComponent(reportId(p.file))}`}>📚 {L("לדוח", "Report")}</a>}
               </div>}
       {!(p.deep && p.deepSubmit) && <SubmittedChip p={p} />}
@@ -216,10 +217,10 @@ function BatchBar({ ids, done }: { ids: number[]; done: () => void }) {
   return (
     <div className="card row wrap research-batch">
       <b className="grow">📦 {L(`${ids.length} נבחרו לאצווה`, `${ids.length} picked for a batch`)}</b>
-      <button type="button" className="primary" disabled={busy || ids.length < 2} onClick={() => void make(false)}>📋 {L("העתק כאצווה אחת", "Copy as one batch")}</button>
+      <Button variant="primary" disabled={busy || ids.length < 2} onClick={() => void make(false)}>📋 {L("העתק כאצווה אחת", "Copy as one batch")}</Button>
       <label className="row small">
         <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={L("שעה לתזמון", "Time to schedule")} />
-        <button type="button" disabled={busy || !time || ids.length < 2} onClick={() => void make(true)}>⏰ {L("העתק עם תזמון", "Copy with schedule")}</button>
+        <Button disabled={busy || !time || ids.length < 2} onClick={() => void make(true)}>⏰ {L("העתק עם תזמון", "Copy with schedule")}</Button>
       </label>
       {ids.length < 2 && <span className="small muted">{L("בחרו לפחות שתיים", "Pick at least two")}</span>}
     </div>
@@ -316,7 +317,7 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
     <div className="stack research-tab">
       <div className="row wrap">
         <input className="grow" value={topic} onChange={(e) => setTopic(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void add()} placeholder={L("נושא למחקר חדש…", "Topic for a new research…")} aria-label={L("נושא למחקר חדש", "New research topic")} />
-        <button type="button" className="primary" disabled={busy || !topic.trim()} onClick={() => void add()}>＋ {L("מחקר חדש", "New research")}{deepMode ? " 🔭" : ""}</button>
+        <Button variant="primary" disabled={busy || !topic.trim()} onClick={() => void add()}>＋ {L("מחקר חדש", "New research")}{deepMode ? " 🔭" : ""}</Button>
         <RefreshNow onRefreshed={load} />
         <a className="button" href="#/research">📚 {L("ספריית מחקרים", "Research library")}</a>
       </div>
@@ -364,10 +365,10 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
           <span className="small muted">{new Date(c.at).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB")}{c.mark === "keep" ? ` · ${L("נשמר", "kept")}` : ""}</span>
           {c.hint && !c.mark && <span className="small research-hint">🗑 {L(...HINT[c.hint])}</span>}
           <div className="row wrap">
-            <button type="button" onClick={() => void openInBrowser(`https://gemini.google.com/app/${encodeURIComponent(c.id)}`)}>↗ {L("פתח", "Open")}</button>
+            <Button onClick={() => void openInBrowser(`https://gemini.google.com/app/${encodeURIComponent(c.id)}`)}>↗ {L("פתח", "Open")}</Button>
             {c.file && <a className="button" href={`#/research/${encodeURIComponent(reportId(c.file))}`}>📚 {L("לדוח", "Report")}</a>}
-            <button type="button" onClick={() => mark(c.id, "deleted")}>✓ {L("מחקתי", "Deleted")}</button>
-            {c.mark !== "keep" && <button type="button" onClick={() => mark(c.id, "keep")}>📌 {L("להשאיר", "Keep")}</button>}
+            <Button onClick={() => mark(c.id, "deleted")}>✓ {L("מחקתי", "Deleted")}</Button>
+            {c.mark !== "keep" && <Button onClick={() => mark(c.id, "keep")}>📌 {L("להשאיר", "Keep")}</Button>}
           </div>
         </div>
       )} />

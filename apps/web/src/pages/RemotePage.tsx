@@ -4,6 +4,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { RemoteViewer } from "../RemoteViewer";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -77,7 +78,7 @@ function GoogleSignIn({ path, extra, label, onDone }: { path: string; extra?: Re
       <span className="muted small">{L("מחכה לאישור מ-Google…", "Waiting for Google…")}</span>
     </div>
   ) : (
-    <button type="button" className="primary" disabled={busy} onClick={start}>{label}</button>
+    <Button variant="primary" disabled={busy} onClick={start}>{label}</Button>
   );
 }
 
@@ -125,7 +126,7 @@ function RemoteSetup() {
         {st.google ? (
           <p className="row wrap">
             <span className="grow">{L("✓ חשבון Google מקושר: כדי לשלוט צריך להתחבר איתו וגם להקליד את הקוד.", "✓ A Google account is linked: control needs a sign-in with it AND the PIN.")}</span>
-            <button type="button" onClick={() => void api("/api/remote-desktop/google/link", { method: "DELETE" }).then(load, (e: Error) => toast(e.message))}>{L("נתק את חשבון Google", "Unlink the Google account")}</button>
+            <Button onClick={() => void api("/api/remote-desktop/google/link", { method: "DELETE" }).then(load, (e: Error) => toast(e.message))}>{L("נתק את חשבון Google", "Unlink the Google account")}</Button>
           </p>
         ) : (
           <div className="stack" role="note">
@@ -137,7 +138,7 @@ function RemoteSetup() {
           {st.hasPin ? L("קוד חדש (6–12 ספרות)", "A new PIN (6-12 digits)") : L("קוד (6–12 ספרות)", "PIN (6-12 digits)")}
           <input type="password" inputMode="numeric" autoComplete="new-password" dir="ltr" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 12))} />
         </label>
-        <button type="button" style={{ alignSelf: "start" }} disabled={pin.length < 6} onClick={() => save({ pin })}>{L("שמור קוד", "Save the PIN")}</button>
+        <Button style={{ alignSelf: "start" }} disabled={pin.length < 6} onClick={() => save({ pin })}>{L("שמור קוד", "Save the PIN")}</Button>
         <label className="check">
           <input type="checkbox" checked={st.enabled} onChange={(e) => save({ enabled: e.target.checked })} />
           {L("לאפשר שליטה מהטלפון", "Allow control from the phone")}
@@ -145,15 +146,15 @@ function RemoteSetup() {
         {st.active && (
           <p className="row">
             <span className="grow">{L(`📱 הטלפון שולט עכשיו (מ-${new Date(st.since!).toLocaleTimeString()})`, `📱 The phone is in control now (since ${new Date(st.since!).toLocaleTimeString()})`)}</span>
-            <button type="button" className="danger" onClick={() => void api<Status>("/api/remote-desktop/end", { method: "POST" }).then(setSt)}>{L("נתק", "Disconnect")}</button>
+            <Button className="danger" onClick={() => void api<Status>("/api/remote-desktop/end", { method: "POST" }).then(setSt)}>{L("נתק", "Disconnect")}</Button>
           </p>
         )}
         {(st.waiting ?? []).map((w) => (
           <div key={w.code} className="card row wrap">
             <span className="grow">{L(`📱 ${w.device} מבקש לשלוט במחשב`, `📱 ${w.device} asks to control the computer`)}</span>
-            <button type="button" className="primary" onClick={() => void decideRemote(w.code, "once").then(load)}>{L("אשר פעם אחת", "Allow once")}</button>
-            <button type="button" onClick={() => void decideRemote(w.code, "always").then(load)}>{L("תמיד", "Always")}</button>
-            <button type="button" className="danger" onClick={() => void decideRemote(w.code, "deny").then(load)}>{L("דחה", "Deny")}</button>
+            <Button variant="primary" onClick={() => void decideRemote(w.code, "once").then(load)}>{L("אשר פעם אחת", "Allow once")}</Button>
+            <Button onClick={() => void decideRemote(w.code, "always").then(load)}>{L("תמיד", "Always")}</Button>
+            <Button className="danger" onClick={() => void decideRemote(w.code, "deny").then(load)}>{L("דחה", "Deny")}</Button>
           </div>
         ))}
         {(st.trusted ?? []).length > 0 && (
@@ -162,7 +163,7 @@ function RemoteSetup() {
             {st.trusted!.map((t) => (
               <div key={t.id} className="row">
                 <span className="grow">{t.name} · {new Date(t.at).toLocaleDateString()}</span>
-                <button type="button" onClick={() => void api(`/api/remote-desktop/trusted/${t.id}`, { method: "DELETE" }).then(load)}>{L("הסר", "Remove")}</button>
+                <Button onClick={() => void api(`/api/remote-desktop/trusted/${t.id}`, { method: "DELETE" }).then(load)}>{L("הסר", "Remove")}</Button>
               </div>
             ))}
           </div>
@@ -245,8 +246,8 @@ function RemoteControl() {
             {L("הקוד שנקבע במחשב", "The PIN set on the computer")}
             <input type="password" inputMode="numeric" autoComplete="off" dir="ltr" autoFocus value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 12))} />
           </label>
-          <button type="submit" className="primary" disabled={pin.length < 6 || (needGoogle && !ticket)}>{L("התחבר", "Connect")}</button>
-          {!needGoogle && <button type="button" disabled={asking} onClick={() => void ask()}>{asking ? L("מחכה לאישור של בעל המחשב…", "Waiting for the computer's owner…") : L("בלי קוד: לבקש אישור מבעל המחשב", "No PIN: ask the computer's owner")}</button>}
+          <Button type="submit" variant="primary" disabled={pin.length < 6 || (needGoogle && !ticket)}>{L("התחבר", "Connect")}</Button>
+          {!needGoogle && <Button disabled={asking} onClick={() => void ask()}>{asking ? L("מחכה לאישור של בעל המחשב…", "Waiting for the computer's owner…") : L("בלי קוד: לבקש אישור מבעל המחשב", "No PIN: ask the computer's owner")}</Button>}
           <p className="muted small">{L("צריך להדליק את זה במחשב עצמו: בתפריט ← שליטה מרחוק (קוד ו״לאפשר שליטה מהטלפון״).", "Switch it on at the computer first: the menu → Remote control (a PIN and “Allow control from the phone”).")}</p>
         </form>
         <NativeCaptureSection />
