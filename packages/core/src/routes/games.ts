@@ -30,6 +30,7 @@ import { gameWebRoutes } from "./game-web.js";
 import { buildCliInKesherd, godotExportInKesherd } from "../kesherd-build.js";
 import { execFile } from "node:child_process";
 import { gameInspectorRoutes, syncValues, valueClashLines } from "./game-inspector.js";
+import { chosenLang, fromHe } from "../ui-lang.js";
 
 function parseTeamConfig(value: unknown): GameDevTeamConfig | undefined {
   if (!isRecord(value) || !isGameDevRigor(value.rigor)) return undefined;
@@ -136,8 +137,9 @@ const shortName = (path: string) => (path.split("#")[0]!.split("/").pop() ?? pat
 export function syncNote(r: SyncReport): { title: string; body: string } | undefined {
   const name = r.engine === "unreal" ? r.project : basename(r.project);
   const app = r.engine === "unity" ? "Unity" : r.engine === "godot" ? "Godot" : "Unreal";
-  if (r.clashes) return { title: `התנגשות בסנכרון · Sync clash: ${name}`, body: `${r.clashes} שינויים נערכו גם ב-${app}. בחר מה לשמור. · ${r.clashes} change(s) were also edited in ${app}. Choose what to keep.` };
-  if (r.error) return { title: `הסנכרון נכשל · Sync failed: ${name}`, body: r.error };
+  const both = (he: string, en: string) => (chosenLang() ? fromHe(he, en) : `${he} · ${en}`);
+  if (r.clashes) return { title: `${both("התנגשות בסנכרון", "Sync clash")}: ${name}`, body: both(`${r.clashes} שינויים נערכו גם ב-${app}. בחר מה לשמור.`, `${r.clashes} change(s) were also edited in ${app}. Choose what to keep.`) };
+  if (r.error) return { title: `${both("הסנכרון נכשל", "Sync failed")}: ${name}`, body: r.error };
   return undefined;
 }
 

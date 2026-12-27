@@ -15,6 +15,7 @@ import { ASK_CODE_MS, AskCodes, MAX_ASK_BUTTONS, askButtonPath, askLabel, askLin
 import { userOnlyApproval } from "./hub-approvals.js";
 import { approvalSummary, type RiskVerdict } from "@kesher/agent";
 import { classifyApproval, remoteMayApprove, type ApprovalBroker } from "./approval-broker.js";
+import { bi, chosenLang, hebrewOr } from "./ui-lang.js";
 
 /**
  * Notifications: on the phone (ntfy) and on this computer, when a long chat
@@ -135,11 +136,11 @@ export interface DownloadEnd {
 }
 
 /** A short cause for a failed download, in Hebrew and English (the notification has no room for more). */
-const DOWNLOAD_CAUSE: Record<string, string> = {
-  "disk-full": "אין מקום בדיסק / disk full",
-  auth: "צריך טוקן של Hugging Face / token needed",
-  network: "החיבור נקטע / connection lost",
-  changed: "הקובץ השתנה באתר / file changed",
+const DOWNLOAD_CAUSE: Record<string, [he: string, en: string]> = {
+  "disk-full": ["אין מקום בדיסק", "disk full"],
+  auth: ["צריך טוקן של Hugging Face", "token needed"],
+  network: ["החיבור נקטע", "connection lost"],
+  changed: ["הקובץ השתנה באתר", "file changed"],
 };
 
 /**
@@ -154,9 +155,10 @@ export function downloadNote(job: DownloadEnd): Note | undefined {
   if (job.status !== "done" && job.status !== "failed") return undefined;
   if ((job.total ?? job.received) < BIG_DOWNLOAD_BYTES) return undefined;
   const name = job.label.split(/[\\/·]/).pop()?.trim() || job.label;
-  if (job.status === "done") return { title: `ההורדה הסתיימה / Download finished: ${name}`, body: `${(((job.total ?? job.received)) / 1024 ** 3).toFixed(1)} GB`, path: "#/models", tags: ["inbox_tray"] };
-  const cause = DOWNLOAD_CAUSE[job.errorKind ?? ""] ?? "";
-  return { title: `ההורדה נכשלה / Download failed: ${name}${cause ? ` — ${cause}` : ""}`, body: (job.error ?? "").slice(0, 200) || "פתחו את KesherAI כדי לנסות שוב / Open KesherAI to try again.", path: "#/models", tags: ["warning"], priority: 4 };
+  if (job.status === "done") return { title: `${bi("ההורדה הסתיימה", "Download finished")}: ${name}`, body: `${(((job.total ?? job.received)) / 1024 ** 3).toFixed(1)} GB`, path: "#/models", tags: ["inbox_tray"] };
+  const why = DOWNLOAD_CAUSE[job.errorKind ?? ""];
+  const cause = why ? bi(...why) : "";
+  return { title: `${bi("ההורדה נכשלה", "Download failed")}: ${name}${cause ? ` — ${cause}` : ""}`, body: (job.error ?? "").slice(0, 200) || bi("פתחו את KesherAI כדי לנסות שוב", "Open KesherAI to try again."), path: "#/models", tags: ["warning"], priority: 4 };
 }
 
 /**
@@ -550,7 +552,7 @@ export class Notifier {
     if (s.agents === false || !run.background || (run.state !== "done" && run.state !== "failed")) return;
     const took = (run.endedAt ?? Date.now()) - (run.startedAt ?? run.queuedAt);
     if (took < s.minSeconds * 1000) return;
-    const he = isHebrew(`${chatTitle} ${run.title}`);
+    const he = hebrewOr(isHebrew(`${chatTitle} ${run.title}`));
     const failed = run.state === "failed";
     const text = s.includeText && !failed ? (run.report ?? "").replace(/\s+/g, " ").trim().slice(0, 200) : "";
     const used = run.usage ? ` · ${tokens(run.usage.input + run.usage.output)}${he ? " טוקנים" : " tokens"}` : "";
@@ -582,7 +584,7 @@ export class Notifier {
     if (s.agents === false || !s.waiting || this.helperAsks.has(run.id) || run.approval) return;
     const t = setTimeout(() => {
       this.helperAsks.set(run.id, true);
-      const he = isHebrew(`${chatTitle} ${run.title}`);
+      const he = hebrewOr(isHebrew(`${chatTitle} ${run.title}`));
       void this.send({
         phone: true,
         category: "approvals",
@@ -726,9 +728,9 @@ export class Notifier {
     this.resolve(ref, how);
   }
 
-  /** @returns The phone app's language for button labels (Hebrew unless the phone said English). */
+  /** @returns The phone app's language for button labels; before it said, the interface's (Hebrew until either did). */
   lang(): AskLang {
-    return this.opts.lang?.() === "en" ? "en" : "he";
+    return (this.opts.lang?.() ?? chosenLang()) === "en" ? "en" : "he";
   }
 
   /** Whether this computer can carry out a button's action. */

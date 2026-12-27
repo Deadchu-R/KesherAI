@@ -15,6 +15,7 @@ import { NativeCaptureSwitch } from "../native-capture-switch.js";
 import { MEASURE_DEFAULT_SECONDS, MEASURE_MAX_SECONDS, MeasureJob, loadMeasures, readGpuEncodePct, runMeasure, saveMeasure } from "../capture-measure.js";
 import { join } from "node:path";
 import { BITRATE_STEPS, LiveVideo, spawnFfmpeg, stepBitrate, streamArgs, type RateState } from "../remote-video.js";
+import { fromEn } from "../ui-lang.js";
 
 /** The input kinds the phone may send. */
 const INPUT_KINDS = ["click", "double", "right", "move", "drag", "down", "up", "scroll", "type", "key"];
@@ -89,7 +90,7 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       const r = rd.request(String(req.body?.device ?? ""), String(req.body?.deviceId ?? ""));
       if (r.code) {
         const base = `api/remote-desktop/decide/${r.code}`;
-        void s.notifier.send({ phone: true, title: "📱 A phone asks to control this computer", body: `${String(req.body?.device ?? "A phone").slice(0, 60)} wants to control the computer. Allow only if it is yours or someone you trust.`, path: "#/remote", priority: 4, actions: [{ label: "Allow once", path: `${base}?d=once` }, { label: "Always", path: `${base}?d=always` }, { label: "Deny", path: `${base}?d=deny` }] }).catch(() => undefined);
+        void s.notifier.send({ phone: true, title: fromEn("📱 טלפון מבקש לשלוט במחשב הזה", "📱 A phone asks to control this computer"), body: fromEn(`${String(req.body?.device ?? "טלפון").slice(0, 60)} רוצה לשלוט במחשב. אשרו רק אם הוא שלכם או של מישהו שאתם סומכים עליו.`, `${String(req.body?.device ?? "A phone").slice(0, 60)} wants to control the computer. Allow only if it is yours or someone you trust.`), path: "#/remote", priority: 4, actions: [{ label: fromEn("אשר פעם אחת", "Allow once"), path: `${base}?d=once` }, { label: fromEn("תמיד", "Always"), path: `${base}?d=always` }, { label: fromEn("דחה", "Deny"), path: `${base}?d=deny` }] }).catch(() => undefined);
       }
       return { id: r.id, ...(r.token ? { token: r.token } : {}) };
     } catch (err) {
@@ -152,7 +153,7 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
     try {
       const deviceId = String(req.body?.deviceId ?? "");
       const token = rd.start(String(req.body?.pin ?? ""), String(req.body?.device ?? ""), req.body?.ticket ? String(req.body.ticket) : undefined, deviceId);
-      void s.notifier.send({ title: "📱 Remote control started", body: "Your phone is controlling this computer. End it from the bar at the top of KesherAI.", path: "#/remote" }).catch(() => undefined);
+      void s.notifier.send({ title: fromEn("📱 השליטה מרחוק התחילה", "📱 Remote control started"), body: fromEn("הטלפון שלך שולט במחשב הזה. אפשר לסיים מהסרגל בראש KesherAI.", "Your phone is controlling this computer. End it from the bar at the top of KesherAI."), path: "#/remote" }).catch(() => undefined);
       // A phone that never signed in before: the owner's phone gets a notice (Google + PIN were right, but it is news).
       if (s.config.remoteDesktop.google && /^[\w-]{16,80}$/.test(deviceId)) {
         const h = deviceHash(deviceId);
@@ -160,7 +161,7 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
         if (!seen.includes(h)) {
           s.config.remoteDesktop = { ...s.config.remoteDesktop, seen: [...seen, h].slice(-20) };
           await s.saveConfig();
-          void s.notifier.send({ phone: true, title: "📱 A new phone signed in to remote control", body: `${String(req.body?.device ?? "A phone").slice(0, 60)} signed in with your Google account and the PIN. If it is not yours, switch remote control off or change the PIN on the computer.`, path: "#/remote", priority: 4 }).catch(() => undefined);
+          void s.notifier.send({ phone: true, title: fromEn("📱 טלפון חדש התחבר לשליטה מרחוק", "📱 A new phone signed in to remote control"), body: fromEn(`${String(req.body?.device ?? "טלפון").slice(0, 60)} התחבר עם חשבון Google שלך וה-PIN. אם זה לא שלך, כבו את השליטה מרחוק או החליפו PIN במחשב.`, `${String(req.body?.device ?? "A phone").slice(0, 60)} signed in with your Google account and the PIN. If it is not yours, switch remote control off or change the PIN on the computer.`), path: "#/remote", priority: 4 }).catch(() => undefined);
         }
       }
       return { token };
@@ -180,7 +181,7 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
     const t = Date.now();
     refusals = refusals.filter((x) => t - x < 60_000);
     refusals.push(t);
-    if (refusals.length === 1) void s.notifier.send({ phone: true, title: "⚠️ Someone tried remote control with another Google account", body: `${device.slice(0, 60) || "A phone"} tried to sign in, but not with the account linked to this computer.`, path: "#/remote", priority: 4 }).catch(() => undefined);
+    if (refusals.length === 1) void s.notifier.send({ phone: true, title: fromEn("⚠️ מישהו ניסה לשלוט מרחוק עם חשבון Google אחר", "⚠️ Someone tried remote control with another Google account"), body: fromEn(`${device.slice(0, 60) || "טלפון"} ניסה להתחבר, אבל לא עם החשבון שמקושר למחשב הזה.`, `${device.slice(0, 60) || "A phone"} tried to sign in, but not with the account linked to this computer.`), path: "#/remote", priority: 4 }).catch(() => undefined);
   };
   /** Starts Google's device sign-in (a code to type at google.com/device) or asks how it went; `owner` links the account. */
   const flow = async (key: string, op: string | undefined, owner: boolean): Promise<{ userCode: string; url: string; expiresAt: string } | { waiting: true } | { waiting: false; sub: string; email: string }> => {

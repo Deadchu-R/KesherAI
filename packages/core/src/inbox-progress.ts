@@ -1,4 +1,5 @@
 import { estimateTaskSteps, type InboxTaskView } from "@kesher/shared";
+import { chosenLang, fromHe } from "./ui-lang.js";
 
 /**
  * The live progress notification of a running inbox task on the phone (Antigravity, GhostCLI, OpenCode Go, Codex and
@@ -25,13 +26,15 @@ export const MIN_GAP_MS = 3_000;
 export const CROWD = 3;
 /** The title's start, by the worker that runs the task. */
 const WORKERS: Partial<Record<InboxTaskView["runBy"], string>> = { antigravity: "✦ אנטיגרוויטי", ghostcli: "👻 GhostCLI", opencode: "◈ OpenCode Go", codex: "◎ Codex", claude: "✳ Claude Code" };
+/** Both languages with the note's "·" while none is chosen, else the chosen one. */
+const twoWords = (he: string, en: string): string => (chosenLang() ? fromHe(he, en) : `${he} · ${en}`);
 /** Cells of the text bar. */
 const CELLS = 5;
 
 /** The expected finish as a clock time on this PC, e.g. "סיום משוער: 15:40". */
 export function finishLine(now: number, leftMinutes: number): string {
   const at = new Date(now + Math.round(leftMinutes) * 60_000);
-  return `סיום משוער: ${at.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`;
+  return `${fromHe("סיום משוער", "Expected finish")}: ${at.toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`;
 }
 
 /** What the phone gets: the text (for every app version) and the native bar's numbers (for an app that can draw it). */
@@ -108,16 +111,16 @@ export function progressNote(t: ProgressTask, now: number, past: Parameters<type
   // Never past the task's own limit, never below a minute while it still runs.
   if (left !== undefined) left = Math.max(1, Math.min(left, t.maxMinutes - elapsed));
   const waits = t.status === "needs-approval";
-  const minutes = left !== undefined ? ` · ~${Math.round(left)} דק'` : "";
+  const minutes = left !== undefined ? ` · ~${Math.round(left)} ${fromHe("דק'", "min")}` : "";
   const bar = `${textBar(total ? done / total : 0)} ${done}/${total}${minutes}`;
   const step = (current?.content ?? "").replace(/\s+/g, " ").trim().slice(0, 90);
   const name = (t.label?.name || t.title).replace(/\s+/g, " ").trim();
-  const status = waits ? "⏸ מחכה לאישור שלך · Waits for your approval" : `▶ רץ · Running${t.modelUsed ? ` · ${t.modelUsed}` : ""}`;
+  const status = waits ? `⏸ ${twoWords("מחכה לאישור שלך", "Waits for your approval")}` : `▶ ${twoWords("רץ", "Running")}${t.modelUsed ? ` · ${t.modelUsed}` : ""}`;
   return {
     taskId: t.id,
     ref: progressRef(t.id),
-    title: `${WORKERS[t.runBy] ?? t.runBy}: ${name.length > 60 ? `${name.slice(0, 59).trimEnd()}…` : name}`,
-    body: [bar, ...(step ? [`שלב: ${step}`] : []), status, `${done} בוצעו · ${Math.max(0, total - done)} נותרו`, ...(left !== undefined ? [finishLine(now, left)] : [])].join("\n"),
+    title: `${(t.runBy === "antigravity" ? fromHe(WORKERS.antigravity!, "✦ Antigravity") : WORKERS[t.runBy]) ?? t.runBy}: ${name.length > 60 ? `${name.slice(0, 59).trimEnd()}…` : name}`,
+    body: [bar, ...(step ? [`${fromHe("שלב", "Step")}: ${step}`] : []), status, fromHe(`${done} בוצעו · ${Math.max(0, total - done)} נותרו`, `${done} done · ${Math.max(0, total - done)} left`), ...(left !== undefined ? [finishLine(now, left)] : [])].join("\n"),
     progress: { v: Math.min(done, total), max: total },
     key: `${t.status}|${done}/${total}|${step}`,
   };

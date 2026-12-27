@@ -3,6 +3,7 @@ import { LeadSession } from "../lead-session.js";
 import { projectFiles } from "../project-files.js";
 import type { KesherServices } from "../services.js";
 import { claudeCode } from "./build-inbox.js";
+import { fromHe } from "../ui-lang.js";
 
 /**
  * Builds the lead session (lead-session.ts) and starts its one-minute look: the drain notice to an active lead, and the
@@ -19,7 +20,7 @@ export async function buildLeadSession(root: string, s: KesherServices): Promise
   const lead: LeadSession = new LeadSession({
     file: join(root, "lead-session.json"),
     post: (text) => void s.leadInbox?.send("question", text),
-    notify: (text) => void s.notifier.send({ phone: true, title: "שיחת הניהול", body: text, path: "#/lead" }).catch(() => undefined),
+    notify: (text) => void s.notifier.send({ phone: true, title: fromHe("שיחת הניהול", "Lead chat"), body: text, path: "#/lead" }).catch(() => undefined),
     draining: () => s.updateDrain?.pending ?? false,
     hasFile: (path) => projectFiles(s.config.taskInbox?.repo)(path),
     wake: async (prompt) => {

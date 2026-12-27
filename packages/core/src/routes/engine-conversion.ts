@@ -11,6 +11,7 @@ import type { KesherServices } from "../services.js";
 import { unityCompileState } from "../unity-compile.js";
 import type { BridgeInstaller } from "../unreal-install.js";
 import { installUnityPackage } from "../unreal-install.js";
+import { fromHe } from "../ui-lang.js";
 
 /** Runs git with its output as bytes, never through a shell. */
 const gitBytes: GitBytes = (cwd, args) =>
@@ -118,7 +119,7 @@ export async function engineConversionRoutes(app: FastifyInstance, s: KesherServ
         tried.add(key);
         const why = await installInto(copy, p.path).catch((e: unknown) => (e as Error).message);
         void s.notifier
-          .send({ title: why ? "✕ ההתקנה של הפלאגין המומר לא התחילה" : "⚙ מתקין את הפלאגין המומר", body: why ? `${p.name}: ${why}` : `${copy.engine === "unity" ? "Unity" : "Unreal"} ${copy.version} → ${p.name}`, path: "#/settings/engines" })
+          .send({ title: why ? fromHe("✕ ההתקנה של הפלאגין המומר לא התחילה", "✕ Installing the converted plugin did not start") : fromHe("⚙ מתקין את הפלאגין המומר", "⚙ Installing the converted plugin"), body: why ? `${p.name}: ${why}` : `${copy.engine === "unity" ? "Unity" : "Unreal"} ${copy.version} → ${p.name}`, path: "#/settings/engines" })
           .catch(() => undefined);
         return;
       }

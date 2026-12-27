@@ -5,6 +5,7 @@
  * job runs (heavy-gate.ts). The tap that queued a task is the user's own tap for it (Antigravity starts only from one).
  * This file is the pure part (the lines and the decision); inbox-runner.ts does the starting.
  */
+import { chosenLang, fromEn, fromHe } from "./ui-lang.js";
 
 /** The executors that have a line: Antigravity (one run at a time) and the local model (self-work). */
 export type QueueExecutor = "antigravity" | "local";
@@ -157,12 +158,12 @@ export function freedSlotNote(i: FreedInput): { title: string; body: string; ope
   const cut = (s: string) => (s.length > 70 ? `${s.slice(0, 69).trimEnd()}…` : s);
   const ended = cut(i.ended.title);
   if (i.started) {
-    return { title: `🟢 אנטיגרוויטי: ${ended} הסתיימה ${mark} · ${cut(i.started)} התחילה`, body: `Antigravity: ${ended} ${i.ended.ok ? "done" : "failed"}; ${cut(i.started)} started.` };
+    return { title: fromHe(`🟢 אנטיגרוויטי: ${ended} הסתיימה ${mark} · ${cut(i.started)} התחילה`, `🟢 Antigravity: ${ended} ended ${mark} · ${cut(i.started)} started`), body: fromEn(`אנטיגרוויטי: ${ended} ${i.ended.ok ? "הסתיימה" : "נכשלה"}; ${cut(i.started)} התחילה.`, `Antigravity: ${ended} ${i.ended.ok ? "done" : "failed"}; ${cut(i.started)} started.`) };
   }
   const next = i.asked ?? i.waiting;
   return {
-    title: `🟢 אנטיגרוויטי פנוי — ${ended} הסתיימה ${mark}`,
-    body: next ? `הבאה בתור: ${cut(next)}\nNext in line: ${cut(next)}` : `Antigravity is free: ${ended} ${i.ended.ok ? "done" : "failed"}.`,
+    title: fromHe(`🟢 אנטיגרוויטי פנוי — ${ended} הסתיימה ${mark}`, `🟢 Antigravity is free — ${ended} ended ${mark}`),
+    body: next ? (chosenLang() ? fromHe(`הבאה בתור: ${cut(next)}`, `Next in line: ${cut(next)}`) : `הבאה בתור: ${cut(next)}\nNext in line: ${cut(next)}`) : fromEn(`אנטיגרוויטי פנוי: ${ended} ${i.ended.ok ? "הסתיימה" : "נכשלה"}.`, `Antigravity is free: ${ended} ${i.ended.ok ? "done" : "failed"}.`),
     ...(next ? { open: i.asked ? ("asked" as const) : ("waiting" as const) } : {}),
   };
 }

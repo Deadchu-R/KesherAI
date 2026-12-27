@@ -46,10 +46,11 @@ import type { TaskBoard } from "../task-board.js";
 import { readAntigravityQuota } from "../antigravity-quota.js";
 import { ttlCached } from "../ttl-cache.js";
 import { gpuShare } from "../chat-checks/gpu-share.js";
-import { AutonomyLoop } from "../autonomy.js";
+import { AutonomyLoop, CODE_PREFIX } from "../autonomy.js";
 import { INBOX_DEFAULTS } from "../task-inbox.js";
 import { GitHubApi } from "../github-pr.js";
 import type { SelfWorkState } from "../self-work.js";
+import { bi, fromHe, oneLanguage } from "../ui-lang.js";
 
 /** git commands that talk to the remote (the only ones given the GitHub token). */
 const NETWORK_GIT = new Set(["push", "fetch", "pull", "ls-remote"]);
@@ -546,7 +547,7 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     return !!t && (t.status === "running" || t.status === "needs-approval") && inbox.stop(id);
   };
   // The notification's Run / Not now: the same answerRun as the hub's button (a message ask first, as the hub does).
-  p.notifier.runAnswer = inboxRunAnswer(inbox, (why) => void p.notifier.send({ title: "✕ ההרצה לא התחילה / Run did not start", body: why, path: "#/task-inbox", tags: ["warning"] }).catch(() => undefined));
+  p.notifier.runAnswer = inboxRunAnswer(inbox, (why) => void p.notifier.send({ title: `✕ ${bi("ההרצה לא התחילה", "Run did not start")}`, body: oneLanguage(why), path: "#/task-inbox", tags: ["warning"] }).catch(() => undefined));
   return inbox;
 }
 
@@ -577,7 +578,7 @@ export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: Ta
     ...(p.forClaude ? { alerts: { on: () => leadAlertSettings(p.config.taskInbox.leadAlerts).on, send: p.forClaude } } : {}),
     git,
     ask: async (o) => (await helpers.ask({ ...o, signal: AbortSignal.timeout(90_000), canTrain: false }))?.text,
-    notify: (n) => void p.notifier.send({ title: n.title, body: n.body, path: n.path, kind: "code" }).catch(() => undefined),
+    notify: (n) => void p.notifier.send({ title: n.title.replace(CODE_PREFIX, fromHe(CODE_PREFIX, "🧩 Code:")), body: oneLanguage(n.body), path: n.path, kind: "code" }).catch(() => undefined),
     me: (() => {
       try {
         return { username: userInfo().username, home: homedir() };

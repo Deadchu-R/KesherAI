@@ -33,13 +33,28 @@ export async function loadStrings(locale: Locale): Promise<void> {
   addStrings(locale, locale === "he" ? (await import("./i18n-he")).he : (await import("./i18n-en")).en);
 }
 
-let current: Locale = (() => {
+/**
+ * The language to start in when none was chosen yet: the computer's (or phone's) first language.
+ *
+ * @param languages - The browser's `navigator.languages`.
+ * @returns "he" when the first one is Hebrew ("iw" is its old code), else "en".
+ */
+export function computerLocale(languages: readonly string[]): Locale {
+  return /^(he|iw)\b/i.test(languages[0] ?? "") ? "he" : "en";
+}
+
+/** The saved choice; else the computer's language. Without a page (tests under Node): Hebrew. */
+function firstLocale(): Locale {
   try {
-    return (localStorage.getItem("locale") as Locale | null) ?? "he";
+    const saved = localStorage.getItem("locale") as Locale | null;
+    if (saved) return saved;
   } catch {
-    return "he";
+    // Private mode, or no storage: nothing was saved.
   }
-})();
+  return typeof window === "undefined" ? "he" : computerLocale(navigator.languages ?? [navigator.language]);
+}
+
+let current: Locale = firstLocale();
 
 /** @returns The active locale. */
 let address: HebrewAddress | undefined = (() => {
@@ -105,6 +120,14 @@ export function setLocale(locale: Locale): void {
 export async function switchLocale(locale: Locale): Promise<void> {
   await loadStrings(locale);
   setLocale(locale);
+  for (const tell of chosen) tell(locale);
+}
+
+const chosen: Array<(locale: Locale) => void> = [];
+
+/** Calls `tell` whenever the person switches language (main.tsx: the computer writes its notifications in it). */
+export function onLocaleSwitch(tell: (locale: Locale) => void): void {
+  chosen.push(tell);
 }
 
 /**

@@ -6,6 +6,7 @@
  */
 import { readFile, writeFile } from "node:fs/promises";
 import { EVERY_FILE, leadFirstStep, type HasFile } from "@kesher/shared";
+import { fromHe } from "./ui-lang.js";
 
 /** One recorded wake event (for the morning report). */
 export interface NightWakeEvent {
@@ -147,10 +148,10 @@ export class NightLeadWatchdog {
       if (!this.d.wake) throw new Error("no way to wake the lead on this PC");
       await this.d.wake(nightWakePrompt(lastSeen, this.d.hasFile));
       ok = true;
-      this.d.notify?.("שיחת הניהול נעצרה בלילה — KesherAI הפעיל אותה שוב עם תוכנית הלילה.");
+      this.d.notify?.(fromHe("שיחת הניהול נעצרה בלילה — KesherAI הפעיל אותה שוב עם תוכנית הלילה.", "The lead chat stopped in the night: KesherAI started it again with the night plan."));
     } catch (e) {
       error = String((e as Error).message ?? e).slice(0, 200);
-      this.d.notify?.(`לא הצלחתי להפעיל את שיחת הניהול בלילה: ${error}`);
+      this.d.notify?.(fromHe(`לא הצלחתי להפעיל את שיחת הניהול בלילה: ${error}`, `Could not start the lead chat in the night: ${error}`));
     }
     const ev: NightWakeEvent = { at: now, lastSeen, reason, ok, ...(error ? { error } : {}) };
     this.events.push(ev);
