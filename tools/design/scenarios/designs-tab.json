@@ -4270,6 +4270,70 @@
      "waitMs": 600
     }
    ]
+  },
+  {
+   "id": "DesignsTabSheetButtons",
+   "title": "עיצובים: תצוגת ההצעה עם הכפתורים המשותפים — רוחב, זום ומסך מלא, והערות ההקשר",
+   "titleEn": "Designs: proposal preview with the shared buttons — width, zoom and full screen, and the context notes",
+   "route": "#/task-inbox?design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1400,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".dtab-row"
+    },
+    {
+     "click": ".dtab-thumb-btn"
+    },
+    {
+     "wait": ".dtab-vp"
+    },
+    {
+     "wait": ".dtab-zoom"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "DesignsTabSheetButtonsEn",
+   "title": "Designs in English: proposal preview with the shared buttons — width, zoom and full screen",
+   "titleEn": "Designs in English: proposal preview with the shared buttons — width, zoom and full screen",
+   "route": "#/task-inbox?design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1400,
+    "phone": 1600
+   },
+   "steps": [
+    {
+     "wait": ".dtab-row"
+    },
+    {
+     "click": ".dtab-thumb-btn"
+    },
+    {
+     "wait": ".dtab-vp"
+    },
+    {
+     "wait": ".dtab-zoom"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
   }
  ]
 }
