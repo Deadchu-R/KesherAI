@@ -199,7 +199,90 @@
     {
      "waitMs": 900
     }
-   ]
-  }
- ]
-}
+    ]
+    },
+    {
+    "id": "ChatPluginSurfaceSharedButtons",
+    "title": "תוסף בצ'אט: כפתורי Button ו־IconButton משותפים בסרגל ובכרטיס — חזרה, מסך מלא, סגור ופתיחה אחידים",
+    "titleEn": "Plugin in chat: shared Button and IconButton in the bar and card — back, full screen, close and Open, uniform",
+    "route": "#/c/c20",
+    "viewports": [
+    "desktop",
+    "phone"
+    ],
+    "height": {
+    "desktop": 820,
+    "phone": 844
+    },
+    "replaces": "ChatPluginSurface",
+    "steps": [
+    {
+     "wait": ".plugin-item-card"
+    },
+    {
+     "hover": ".item-card-open"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "click": ".plugin-item-card .item-card-open"
+    },
+    {
+     "wait": ".plugin-surface-body"
+    },
+    {
+     "hover": ".artifact-back"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "hover": ".artifact-close"
+    }
+    ]
+    },
+    {
+    "id": "ChatPluginSurfaceSharedButtonsEn",
+    "title": "Plugin in chat: shared Button and IconButton in the bar and card — back, full screen, close and Open, uniform",
+    "titleEn": "Plugin in chat: shared Button and IconButton in the bar and card — back, full screen, close and Open, uniform",
+    "locale": "en",
+    "route": "#/c/c20",
+    "viewports": [
+    "desktop",
+    "phone"
+    ],
+    "height": {
+    "desktop": 820,
+    "phone": 844
+    },
+    "replaces": "ChatPluginSurfaceSaved",
+    "steps": [
+    {
+     "wait": ".plugin-item-card"
+    },
+    {
+     "hover": ".item-card-open"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "click": ".plugin-item-card .item-card-open"
+    },
+    {
+     "wait": ".plugin-surface-body"
+    },
+    {
+     "hover": ".artifact-back"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "hover": ".artifact-close"
+    }
+    ]
+    }
+    ]
+    }
