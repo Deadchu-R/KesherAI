@@ -563,6 +563,226 @@
      "top": "#privacy-guard"
     }
    ]
+  },
+  {
+   "id": "PrivacyChatWarnShared",
+   "title": "צ׳אט עם מודל ששירותו עשוי לאמן: שורת אזהרה עם כפתור משותף קטן (44 פיקסלים) \"הבנתי\" וקישור להגדרות פרטיות",
+   "titleEn": "A chat on a model whose service may train: a warning line with a shared small button (44 px) \"Got it\" and a link to Privacy settings",
+   "route": "#/c/c2",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c2",
+     "method": "GET",
+     "json": {
+      "id": "c2",
+      "projectId": null,
+      "title": "רעיונות לשלב חדש",
+      "kind": "chat",
+      "modelId": "gemini/gemini-2.5-flash",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "8m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c2",
+       "status": "idle",
+       "modelId": "gemini/gemini-2.5-flash",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "user",
+        "text": "תן לי 3 רעיונות לשלב קרח"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "1. משטח מחליק עם מכשולים נעים\n2. גשרי קרח שנשברים אחרי מעבר\n3. מערה עם קרני אור שממיסות דרך"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c2/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c2/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/model-router",
+     "method": "GET",
+     "json": {
+      "defaultAuto": false,
+      "cloudKinds": [],
+      "labels": {},
+      "models": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".train-warn"
+    }
+   ],
+   "replaces": "PrivacyChatWarn"
+  },
+  {
+   "id": "PrivacyHitDialogShared",
+   "title": "\"נמצא מידע רגיש\": דיאלוג עם כפתורים משותפים — ראשי \"להסתיר ולשלוח\", משני \"לשלוח ל…\" ו\"ביטול\", כולם בגובה אחיד",
+   "titleEn": "\"Sensitive info found\": dialog with shared buttons — primary \"Hide and send\", secondary \"Send to…\" and \"Cancel\", all the same height",
+   "route": "#/c/c1",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "method": "GET",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "הסבר על ההתחברות",
+      "kind": "chat",
+      "modelId": "gemini/gemini-2.5-flash",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "8m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "gemini/gemini-2.5-flash",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תסביר לי איך עובד ה-hook של ההתחברות"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "ה-hook שומר את הטוקן בזיכרון ומרענן אותו כשנשארות 5 דקות לתוקף."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/model-router",
+     "method": "GET",
+     "json": {
+      "defaultAuto": false,
+      "cloudKinds": [],
+      "labels": {},
+      "models": []
+     }
+    },
+    {
+     "url": "**/api/privacy/check",
+     "method": "POST",
+     "json": {
+      "risk": "may",
+      "mode": "ask",
+      "found": [
+       {
+        "kind": "key",
+        "count": 1
+       },
+       {
+        "kind": "password",
+        "count": 1
+       },
+       {
+        "kind": "email",
+        "count": 1
+       }
+      ],
+      "hidden": "הנה ה-.env שלי, למה ההתחברות נכשלת?\nOPENAI_API_KEY=[key hidden]\nDB_PASSWORD=[password hidden]\nכתבו לי ל-[email hidden]"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher.trainWarned.c1.gemini",
+      "value": "1"
+     }
+    },
+    {
+     "wait": ".composer textarea"
+    },
+    {
+     "fill": ".composer textarea",
+     "value": "הנה ה-.env שלי, למה ההתחברות נכשלת?\nOPENAI_API_KEY=sk-demo-not-a-real-key\nDB_PASSWORD=hunter2hunter\nכתבו לי ל-dana.levi@example.com"
+    },
+    {
+     "click": ".composer button.send"
+    },
+    {
+     "wait": ".privacy-hit"
+    },
+    {
+     "waitMs": 300
+    }
+   ],
+   "replaces": "PrivacyHitDialog"
   }
  ]
 }
