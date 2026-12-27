@@ -1,0 +1,23 @@
+# Trial only (docs/WORK_PARTS.md R5): KesherAI's interface and server in Tauri / WebView2, to compare with Electron.
+# Not part of the app, the pnpm workspace (there is no package.json here), CI or releases.
+[package]
+name = "kesher-tauri-trial"
+version = "0.0.0"
+edition = "2021"
+publish = false
+license = "Apache-2.0"
+
+[dependencies]
+# Approved by the owner for this trial folder only.
+tauri = { version = "2", features = ["custom-protocol"] }
+
+[build-dependencies]
+tauri-build = "2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+
+[workspace]
