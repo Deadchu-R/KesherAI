@@ -859,6 +859,9 @@ async function createWindow(url: string, route = ""): Promise<void> {
   await win.loadURL(route ? `${url.replace(/\/$/, "")}${route}` : url);
 }
 
+/** Whether a chat answers or waits for her now (the tray's status check); the model's browser tabs stay then. */
+let chatsRunning = false;
+
 /** KesherAI's own browser pane in the app window (see browser-pane.ts). */
 let pane: BrowserPane | undefined;
 /** The app window the pane shows in (its tabs and state go to this window's web UI), while one is open. */
@@ -896,6 +899,7 @@ function setupBrowserPane(): BrowserPane | undefined {
   pane = new BrowserPane(undefined, port, send, { attached: (id, t, painted) => bridge.attachCdpTab(id, t, painted), detached: (id) => bridge.detachCdpTab(id) }, file, log);
   log("browser pane ready in the background (no window needed)");
   const p = pane;
+  p.activity = () => ({ driving: !!bridge.driving(), chats: chatsRunning });
   const navWhat = (w: unknown) => (w === "forward" ? "forward" : w === "reload" ? "reload" : w === "stop" ? "stop" : "back");
   const idOf = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : undefined);
   // The model's browser tools and the phone's view of the pane go through the core's browser bridge.
@@ -1300,6 +1304,7 @@ function setupTray(coreUrl: string): void {
         }
       }
       running = activity;
+      chatsRunning = Object.keys(activity).length > 0;
       downloading = active;
       const [day, rd] = await Promise.all([
         fetch(`${base}/api/journal`).then((r) => (r.ok ? (r.json() as Promise<{ settings: { enabled: boolean; pausedUntil?: number } }>) : null)).catch(() => null),

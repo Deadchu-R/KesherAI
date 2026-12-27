@@ -32,6 +32,7 @@ import { PrivateSessions, isPrivatePartition, isThirdParty, privatePartition, pr
 import { FrameMemo } from "./frame-blank.js";
 import { BackgroundHost, type HostMode, type HostSize } from "./background-host.js";
 import { readInParts } from "./reader-read.js";
+import { idleTabs } from "./pane-idle.js";
 
 /**
  * Where each tab's Chrome DevTools Protocol connection goes (the core's browser bridge, cdp.ts): the model's
@@ -43,9 +44,9 @@ export interface PaneCdp {
 }
 
 /** A tab's `webContents.debugger` as a CDP transport. */
-function debuggerTransport(wc: Electron.WebContents): CdpTransport {
+function debuggerTransport(wc: Electron.WebContents, used: () => void): CdpTransport {
   return {
-    send: (method, params) => wc.debugger.sendCommand(method, params) as Promise<unknown>,
+    send: (method, params) => (used(), wc.debugger.sendCommand(method, params) as Promise<unknown>),
     onEvent: (fn) => {
       const h = (_e: Electron.Event, method: string, params: Record<string, unknown>) => fn(method, params ?? {});
       wc.debugger.on("message", h);
@@ -163,6 +164,15 @@ export class BrowserPane {
   private readonly readerTabs = new Map<number, NodeJS.Timeout>();
   /** The off-screen window that paints tabs not on the computer's screen (background-host.ts). */
   private host: BackgroundHost<HostWin>;
+  /** When the phone, the model or she last acted in each tab. */
+  private readonly lastUsed = new Map<number, number>();
+  /** Since when the app window is hidden or closed; undefined while it is on screen. */
+  private hiddenSince: number | undefined;
+  /** User tabs closed for being idle, opened again when the window returns (the one in front last). */
+  private idled: Array<{ url: string; instance: string; front: boolean }> = [];
+  private readonly sweepTimer: NodeJS.Timeout;
+  /** Who else is using the browser now (main.ts). */
+  activity: () => { driving: boolean; chats: boolean } = () => ({ driving: false, chats: false });
 
   /**
    * @param win - The app window the pane is drawn in (undefined: none yet; see `attachWindow`).
@@ -184,7 +194,7 @@ export class BrowserPane {
       create: makeHostWindow,
       viewing: () => this.parkedId !== 0,
       log: (line) => this.log?.(line),
-      closed: () => this.idleClosed(),
+      closed: () => void this.sweepIdle(),
     });
     let saved: unknown;
     try {
@@ -194,6 +204,9 @@ export class BrowserPane {
     }
     this.instances = InstanceStore.load(saved);
     this.sessionOf(DEFAULT_INSTANCE);
+    this.noteWindow();
+    this.sweepTimer = setInterval(() => void this.sweepIdle(), 60_000);
+    this.sweepTimer.unref?.();
   }
 
   /** The active tab (the one in front). */
@@ -305,6 +318,7 @@ export class BrowserPane {
   private tab(id?: unknown): Tab {
     const t = typeof id === "number" ? this.tabs.find((x) => x.id === id) : this.tabs.find((x) => x.id === this.active);
     if (!t) throw new Error(typeof id === "number" ? `There is no tab ${id}.` : "No tab is open in KesherAI's browser.");
+    this.lastUsed.set(t.id, Date.now());
     return t;
   }
 
@@ -330,12 +344,17 @@ export class BrowserPane {
   attachWindow(win: BrowserWindow): void {
     this.win = win;
     this.log?.("browser pane attached to the app window");
-    const relayout = () => this.layout();
+    const relayout = () => {
+      this.noteWindow();
+      this.layout();
+    };
     // Minimized or in the tray, the app window paints nothing: the phone's tab goes to the background window.
     win.on("hide", relayout);
     win.on("show", relayout);
     win.on("minimize", relayout);
     win.on("restore", relayout);
+    win.on("show", () => this.reopenIdled());
+    this.noteWindow();
     this.layout();
     this.emit();
   }
@@ -345,6 +364,7 @@ export class BrowserPane {
     const win = this.win;
     this.win = undefined;
     this.bounds = null;
+    this.noteWindow();
     if (win && !win.isDestroyed()) for (const t of this.tabs) if (win.contentView.children.includes(t.view)) win.contentView.removeChildView(t.view);
     this.layout();
   }
@@ -398,15 +418,60 @@ export class BrowserPane {
     }
   }
 
+  /** Keeps `hiddenSince`: a window hidden in the tray, or none at all. */
+  private noteWindow(): void {
+    const seen = !!this.win && !this.win.isDestroyed() && this.win.isVisible();
+    this.hiddenSince = seen ? undefined : (this.hiddenSince ?? Date.now());
+  }
+
+  private idleNow(): number[] {
+    const { driving, chats } = this.activity();
+    const tabs = this.tabs.map((t) => ({
+      id: t.id,
+      owner: t.owner,
+      private: !!t.partition,
+      parked: t.id === this.parkedId,
+      reader: this.readerTabs.has(t.id),
+      audible: t.view.webContents.isCurrentlyAudible(),
+      loading: t.view.webContents.isLoading(),
+      lastUsed: this.lastUsed.get(t.id) ?? 0,
+    }));
+    return idleTabs(tabs, { now: Date.now(), hiddenSince: this.hiddenSince, phoneDriving: driving, chatsRunning: chats });
+  }
+
+  /** Whether a page holds typed text not sent yet (no answer counts as yes). */
+  private async holdsInput(t: Tab): Promise<boolean> {
+    const script = `[...document.querySelectorAll("input,textarea")].some((e) => !["hidden","submit","button","reset","checkbox","radio","range","file"].includes(e.type) && e.value !== e.defaultValue) || !!(document.activeElement?.isContentEditable && document.activeElement.textContent.trim())`;
+    const answer = await Promise.race([
+      t.view.webContents.executeJavaScript(script).catch(() => true) as Promise<unknown>,
+      new Promise((done) => setTimeout(done, 3000, true)),
+    ]);
+    return answer !== false;
+  }
+
   /**
-   * The background window closed for being idle: without the app window, the tabs close too (their pages would only
-   * use memory; the sign-ins stay in the instance's storage).
+   * Closes the tabs nobody uses while the app window is hidden or closed (pane-idle.ts): their pages would only use
+   * memory, and the sign-ins stay in the instance's storage.
    */
-  private idleClosed(): void {
-    if (this.win && !this.win.isDestroyed()) return;
-    const n = this.tabs.length;
-    for (const t of [...this.tabs]) this.close(t.id);
-    if (n) this.log?.(`closed ${n} background tab(s) (idle, the app window is not open)`);
+  private async sweepIdle(): Promise<void> {
+    let n = 0;
+    for (const id of this.idleNow()) {
+      const t = this.tabs.find((x) => x.id === id);
+      // Asked again after the page answered: it may have come into use meanwhile.
+      if (!t || (await this.holdsInput(t)) || !this.idleNow().includes(id)) continue;
+      const url = t.view.webContents.getURL();
+      if (t.owner === "user" && /^https?:/i.test(url)) this.idled.push({ url, instance: t.instance, front: t.id === this.active });
+      this.close(id);
+      n++;
+    }
+    if (n) this.log?.(`closed ${n} idle tab(s) (the app window is not on screen)`);
+  }
+
+  /** Opens again the user's tabs that were closed for being idle. */
+  reopenIdled(): void {
+    const back = this.idled.sort((a, b) => Number(a.front) - Number(b.front));
+    this.idled = [];
+    for (const t of back) this.newTab(t.url, { instance: t.instance });
   }
 
   /**
@@ -466,6 +531,7 @@ export class BrowserPane {
     wc.on("did-navigate", (_e, to) => this.googleUserAgent(tab, to));
     for (const ev of ["did-start-loading", "did-stop-loading", "page-title-updated", "did-navigate", "did-navigate-in-page"] as const) wc.on(ev as "did-start-loading", () => this.emit());
     this.tabs.push(tab);
+    this.lastUsed.set(tab.id, Date.now());
     // Background tabs get a size of their own, so their pages lay out as in a window.
     if (owner === "agent") view.setBounds({ x: 0, y: 0, ...BACKGROUND });
     this.attachDebugger(tab);
@@ -526,7 +592,7 @@ export class BrowserPane {
       } catch {
         return; // Taken (developer tools open): the CDP tools say so.
       }
-      cdp.attached(tab.id, debuggerTransport(wc), (fn) => this.painted(tab, fn));
+      cdp.attached(tab.id, debuggerTransport(wc, () => this.lastUsed.set(tab.id, Date.now())), (fn) => this.painted(tab, fn));
     };
     wc.debugger.on("detach", () => cdp.detached(tab.id));
     wc.on("devtools-closed", () => setTimeout(attach, 300));
@@ -557,6 +623,7 @@ export class BrowserPane {
     if (i < 0) return;
     const [t] = this.tabs.splice(i, 1);
     this.book.remove(id);
+    this.lastUsed.delete(id);
     if (this.parkedId === id) this.parkedId = 0;
     if (this.win && !this.win.isDestroyed() && this.win.contentView.children.includes(t!.view)) this.win.contentView.removeChildView(t!.view);
     if (this.inHost(t!)) this.host.current!.contentView.removeChildView(t!.view);
@@ -578,6 +645,7 @@ export class BrowserPane {
   nav(what: "back" | "forward" | "reload" | "stop", id?: number): void {
     const t = this.tabs.find((x) => x.id === (id ?? this.active));
     if (!t) return;
+    this.lastUsed.set(t.id, Date.now());
     const wc = t.view.webContents;
     if (what === "back") wc.navigationHistory.goBack();
     else if (what === "forward") wc.navigationHistory.goForward();
@@ -624,6 +692,8 @@ export class BrowserPane {
    * @returns The tab id.
    */
   userTab(instance?: string): number {
+    // The phone opening the browser finds her tabs again.
+    this.reopenIdled();
     const inst = instance && this.instances.has(instance) ? instance : instance ? DEFAULT_INSTANCE : undefined;
     const id = this.book.userTab(inst) ?? this.newTab(undefined, { instance: inst ?? this.currentInstance() }).id;
     this.select(id);
@@ -1074,6 +1144,7 @@ export class BrowserPane {
     if (!t) return undefined;
     if (this.parkedId !== id) this.park(id);
     this.host.use();
+    this.lastUsed.set(id, Date.now());
     const shown = this.isShown(t);
     const size = shown ? this.bounds! : this.hostSize();
     const wc = t.view.webContents;
@@ -1169,6 +1240,7 @@ export class BrowserPane {
 
   /** Closes every tab (the app window is closing). */
   destroy(): void {
+    clearInterval(this.sweepTimer);
     for (const t of [...this.tabs]) this.close(t.id);
     this.host.dispose();
   }
