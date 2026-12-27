@@ -1554,16 +1554,118 @@
     "desktop": 1400
    },
    "steps": [
-    {
-     "wait": ".tinbox-task"
+     {
+      "wait": ".tinbox-task"
+     },
+     {
+      "wait": ".tinbox-task-head"
+     },
+     {
+      "wait": ".tinbox-st"
+     }
+    ]
+   },
+   {
+    "id": "TinboxPageListSharedButtons",
+    "replaces": "TinboxPageList",
+    "title": "תיבת משימות: כפתורים משותפים — הפעל, פתח, שייך וסמן כהושלם באותו סגנון",
+    "titleEn": "Task inbox: shared buttons — Run, Open, Assign and Mark done in one style",
+    "route": "#/task-inbox",
+    "viewports": [
+     "desktop",
+     "phone"
+    ],
+    "locale": "he",
+    "height": {
+     "desktop": 1100,
+     "phone": 1900
     },
-    {
-     "wait": ".tinbox-task-head"
+    "steps": [
+     {
+      "wait": ".tinbox-row:has(.tinbox-title)"
+     },
+     {
+      "wait": ".ui-btn"
+     }
+    ]
+   },
+   {
+    "id": "TinboxPageListSharedButtonsEn",
+    "replaces": "TinboxPageListEn",
+    "title": "Task inbox in English: shared buttons — Run, Open, Assign and Mark done in one style",
+    "titleEn": "Task inbox in English: shared buttons — Run, Open, Assign and Mark done in one style",
+    "route": "#/task-inbox",
+    "viewports": [
+     "desktop",
+     "phone"
+    ],
+    "locale": "en",
+    "height": {
+     "desktop": 1100,
+     "phone": 1900
     },
-    {
-     "wait": ".tinbox-st"
-    }
-   ]
+    "steps": [
+     {
+      "wait": ".tinbox-row:has(.tinbox-title)"
+     },
+     {
+      "wait": ".ui-btn"
+     }
+    ]
+   },
+   {
+    "id": "TinboxPageTaskRunningSharedButtons",
+    "replaces": "TinboxPageTaskRunningDesktopNew",
+    "title": "משימה שרצה: כפתורי הפעולה המשותפים — פתח, שייך וסמן כהושלם",
+    "titleEn": "A running task: shared action buttons — Open, Assign and Mark done",
+    "route": "#/task-inbox/t-0517",
+    "viewports": [
+     "desktop",
+     "phone"
+    ],
+    "locale": "he",
+    "height": {
+     "desktop": 1400,
+     "phone": 2200
+    },
+    "steps": [
+     {
+      "wait": ".tinbox-task"
+     },
+     {
+      "wait": ".tinbox-task-head"
+     },
+     {
+      "wait": ".ui-btn"
+     }
+    ]
+   },
+   {
+    "id": "TinboxPageTaskRunningSharedButtonsEn",
+    "replaces": "TinboxPageTaskRunningDesktopNewEn",
+    "title": "A running task: shared action buttons — Open, Assign and Mark done",
+    "titleEn": "A running task: shared action buttons — Open, Assign and Mark done",
+    "route": "#/task-inbox/t-0517",
+    "viewports": [
+     "desktop",
+     "phone"
+    ],
+    "locale": "en",
+    "height": {
+     "desktop": 1400,
+     "phone": 2200
+    },
+    "steps": [
+     {
+      "wait": ".tinbox-task"
+     },
+     {
+      "wait": ".tinbox-task-head"
+     },
+     {
+      "wait": ".ui-btn"
+     }
+    ]
    }
    ]
    }
