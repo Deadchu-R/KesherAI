@@ -59,7 +59,7 @@ Kesher Companion: a tiny tray program that keeps KesherAI running and updated, a
 
 The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.
 
-- `src/`: 1003 source files; folders: chat-checks/ (5), gate/ (9), routes/ (159), server/ (19), travel/ (27)
+- `src/`: 1011 source files; folders: chat-checks/ (5), gate/ (9), routes/ (159), server/ (19), travel/ (28)
 - `index.ts`: `@kesher/core` — the local server every KesherAI client talks to.
 - name groups: kesherd* (46), chat* (21), unity* (21), model* (18), inbox* (17), disk* (16), video* (16), design* (15), claude* (14), research* (14), game* (12), unreal* (12), image* (9), mcp* (9), plugin* (9), task* (9), hub* (8), browser* (7), engine* (7), gemini* (7), godot* (7), log* (7), comfy* (6), control* (6), cpu* (6)
 - `routes/`: HTTP routes, one file per area (listed below)
@@ -283,7 +283,7 @@ The Provider interface and adapters for llama.cpp, LM Studio, Ollama, ComfyUI, O
 
 Types, zod schemas, branding and feature flags shared by every KesherAI package.
 
-- `src/`: 228 source files; folders: fixtures/ (0)
+- `src/`: 230 source files; folders: fixtures/ (0)
 - `index.ts`: `@kesher/shared` — types, schemas and configuration shared by every KesherAI package.
 - name groups: hub* (12), study* (11), task* (10), design* (7), gemini* (7), agent* (6), cluster* (5), inbox* (5), lead* (5), csharp* (4), phone* (4), claude* (3), media* (3), model* (3), provider* (3), relay* (3)
 
@@ -306,7 +306,7 @@ Android app: connects to KesherAI running on your computer. Built into an APK by
 
 Electron shell: starts the core server in-process and shows the web UI in a window.
 
-- `src/`: 46 source files
+- `src/`: 47 source files
 - `agent-overlay.ts`: The "agents are acting on this PC" window (0a autonomy): a small always-on-top pill in the corner… [agentOverlay]
 - `app-permissions.ts`: Which web permissions KesherAI's own window session grants (architecture audit Q5). [APP_ONLY_PERMISSIONS, ANY_FRAME_PERMISSIONS, originOf]
 - `auto-update.ts`: The automatic update check of an installed copy: now and then ask GitHub for a newer version and… [AutoUpdater, AutoUpdateState, autoUpdateOnce]
@@ -315,6 +315,7 @@ Electron shell: starts the core server in-process and shows the web UI in a wind
 - `companion-restart.ts`: Keeps Kesher Companion running across KesherAI's own in-app update (Roee 1.12). [MARK_MAX_AGE_MS, RestartDeps, pidAlive]
 - `computers.ts`: Connecting this desktop app to another computer that runs KesherAI (a laptop opening the home PC)… [SavedComputer, privateHost, parseLink]
 - `control-bar.ts`: The bar on the computer while the phone controls it: always on top, on the monitor the phone is on… [controlBar]
+- `cursor-trail.ts`: The model cursor's path on the screen (CD-2/CD-3): a click-through window that never takes focus… [showCursorTrail]
 - `display-topology.ts`: Live monitor topology for a remote peer over a WebRTC DataChannel: on start and whenever a monitor… [DisplayMap, TopologyScreenApi, TopologyChannel]
 - `displays.ts`: The computer's monitors for remote control from the phone (several monitors): the list from… [ElectronDisplay, ScreenApi, CaptureSource]
 - `esc-abort.ts`: The Esc abort (r-20261201-216): while computer control is acting, plain Esc is a global key that… [ESC_ACCELERATOR, EscStatus, escHotkeyAction]
@@ -390,8 +391,8 @@ Kesher Cloud hub: a thin always-on relay (Cloudflare Worker + one Durable Object
 
 The KesherAI interface. The desktop app shows it in a window; phones open it from the core server.
 
-- `src/`: 821 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (72), ui/ (18)
-- name groups: study* (35), model* (14), travel* (14), media* (11), phone* (11), plugin* (10), research* (8), chat* (7), control* (7), home* (7), scene* (7), agent* (6), blueprint* (6), disk* (6), page* (6), remote* (6), app* (5), design* (5), mcp* (5), task* (5), browser* (4), code* (4), computer* (4), connector* (4), i18n* (4)
+- `src/`: 823 source files; folders: chat/ (46), engine/ (26), ide/ (24), pages/ (120), settings/ (72), ui/ (18)
+- name groups: study* (35), model* (14), travel* (14), media* (12), phone* (11), plugin* (10), research* (8), chat* (7), control* (7), home* (7), scene* (7), agent* (6), blueprint* (6), disk* (6), page* (6), remote* (6), app* (5), code* (5), design* (5), mcp* (5), task* (5), browser* (4), computer* (4), connector* (4), i18n* (4)
 
 ## Other
 
