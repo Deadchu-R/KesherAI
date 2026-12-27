@@ -1138,8 +1138,9 @@ With `kesherd.enabled` on, the delete behind `POST /api/storage/clean` runs in k
 (`clean_spots.rs`, `kesherd-clean.ts`), after the app's own checks. kesherd derives the folders from its own
 environment and takes only the places with no program to close (`cache`, `thumbs`; on Windows `temp`, `shaders`,
 `crash`). The request repeats the folders and their ages and both lists must be equal, so it cannot choose what is
-deleted. Refused (nothing started): the app cleans as before. A started run whose end is not known is not run again by
-the app: the route answers 502. Identity test: `packages/core/src/kesherd-clean.test.ts` (with `KESHERD_BIN`; a
+deleted; a folder to clean that is itself a link is refused. Refused, or nobody listening: the app cleans as before. A
+run that may have started and whose end is not known (a lost reply to the start too) is not run again by the app: the
+route answers 502. Identity test: `packages/core/src/kesherd-clean.test.ts` (with `KESHERD_BIN`; a
 made-up tree, links and new files). New for a holder of kesherd's token: this one delete of the fixed places. Not run
 on Windows: a read-only file there may count as skipped.
 

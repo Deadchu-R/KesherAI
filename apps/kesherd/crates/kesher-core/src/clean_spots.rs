@@ -75,6 +75,10 @@ fn checked(body: &Value, var: &dyn Fn(&str) -> Option<String>, windows: bool) ->
     if !same {
         return Err("the app's folders are not kesherd's");
     }
+    // The app's walk goes through a folder that is itself a link; kesherd does not.
+    if dirs.iter().any(|(d, _)| fs::symlink_metadata(d).is_ok_and(|m| is_link(&m))) {
+        return Err("a folder to clean is a link");
+    }
     Ok(Clean { dirs })
 }
 
@@ -84,18 +88,17 @@ struct Done {
     skipped: u64,
 }
 
-/// Whether Node's `readdir` calls the entry a link: on Windows any reparse point.
-fn link(entry: &fs::DirEntry) -> bool {
+/// Whether Node's `readdir` calls it a link: on Windows any reparse point.
+fn is_link(meta: &fs::Metadata) -> bool {
     #[cfg(windows)]
     {
         use std::os::windows::fs::MetadataExt;
         const REPARSE_POINT: u32 = 0x400;
-        // An entry that cannot be looked at is left, as a link is.
-        !entry.metadata().is_ok_and(|m| m.file_attributes() & REPARSE_POINT == 0)
+        meta.file_attributes() & REPARSE_POINT != 0
     }
     #[cfg(not(windows))]
     {
-        entry.file_type().map_or(true, |t| t.is_symlink())
+        meta.file_type().is_symlink()
     }
 }
 
@@ -119,7 +122,8 @@ fn clean(dir: &Path, older_ms: f64, now: SystemTime, cancelled: &dyn Fn() -> boo
             empty = false;
             continue;
         };
-        if link(&entry) || entry.file_name().to_str().is_none() {
+        // An entry that cannot be looked at is left, as a link is.
+        if entry.metadata().map_or(true, |m| is_link(&m)) || entry.file_name().to_str().is_none() {
             empty = false;
             continue;
         }
@@ -195,6 +199,18 @@ mod tests {
         }
         assert!(checked(&body("\"cache\"", cache), &home("relative"), false).is_err());
         assert!(checked(&body("\"cache\"", cache), &|_| None, false).is_err());
+    }
+
+    #[test]
+    fn a_folder_that_is_itself_a_link_is_refused() {
+        let dir = std::env::temp_dir().join(format!("kesherd-clean-root-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(dir.join("target")).unwrap();
+        std::os::unix::fs::symlink(dir.join("target"), dir.join(".cache")).unwrap();
+        let at = dir.to_str().unwrap().to_string();
+        let sent = format!(r#"{{"path":"{at}/.cache","olderThanMs":86400000}}"#);
+        assert_eq!(checked(&body("\"cache\"", &sent), &home(&at), false), Err("a folder to clean is a link"));
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
