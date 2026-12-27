@@ -4,6 +4,7 @@ import { phoneNotify, setPhoneNotify, type PhoneNotifyState } from "./phoneNotif
 import { getLocale, switchLocale, t, he$ } from "./i18n";
 import { PhoneAppUpdates } from "./pages/PhoneUpdates";
 import { useEffect, useState } from "react";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -73,9 +74,9 @@ function PhoneNotifications({ inApp }: { inApp: boolean }) {
         <input type="checkbox" checked={on} disabled={busy} onChange={(e) => void set(e.target.checked)} />
         <span>{L("קבל התראות מהמחשב בטלפון הזה", "Get the computer's notifications on this phone")}</span>
       </label>
-      {s && !s.permission && <button type="button" className="primary" disabled={busy} onClick={() => void set(true)}>{L("אשר התראות", "Allow notifications")}</button>}
-      <button type="button" onClick={() => void plugin.openSettings()}>🔔 {L("הגדרות ההתראות באנדרואיד (סוגים, צליל)", "Android notification settings (kinds, sound)")}</button>
-      {plugin.hideFixed && s?.live && <button type="button" onClick={() => void plugin.hideFixed!().catch((e: Error) => setError(e.message))}>🙈 {L("הסתר את ההתראה הקבועה \"מחובר\"", "Hide the fixed \"connected\" notification")}</button>}
+      {s && !s.permission && <Button variant="primary" type="button" disabled={busy} onClick={() => void set(true)}>{L("אשר התראות", "Allow notifications")}</Button>}
+      <Button type="button" onClick={() => void plugin.openSettings()}>🔔 {L("הגדרות ההתראות באנדרואיד (סוגים, צליל)", "Android notification settings (kinds, sound)")}</Button>
+      {plugin.hideFixed && s?.live && <Button type="button" onClick={() => void plugin.hideFixed!().catch((e: Error) => setError(e.message))}>🙈 {L("הסתר את ההתראה הקבועה \"מחובר\"", "Hide the fixed \"connected\" notification")}</Button>}
       {plugin.hideFixed && s?.live && <p className="muted small" dir="auto">{L("נפתח מסך של אנדרואיד: כבו שם את המתג. ההתראות עצמן ממשיכות להגיע.", "An Android screen opens: turn the switch off there. The notifications themselves keep arriving.")}</p>}
       {!deviceKey() && <p className="muted small" dir="auto">{L("לטלפון הזה אין מפתח משלו, ולכן החיבור הישיר למחשב לא יעבוד עד שתחברו אותו שוב (במחשב: הגדרות ← טלפון).", "This phone has no key of its own, so the direct connection will not work until you pair it again (on the computer: Settings → Phone).")}</p>}
       {error && <p className="error" dir="auto">{error}</p>}

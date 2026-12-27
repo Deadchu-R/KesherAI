@@ -5,6 +5,7 @@ import { getLocale, he$ } from "./i18n";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { categoryRows, phoneCount, type CategoryRow } from "./notify-categories-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -93,7 +94,7 @@ export function PhoneCategories({ compact = false }: { compact?: boolean }) {
       {status.kind === "error" && (
         <div className="row" style={{ gap: "var(--sp-2)", flexWrap: "wrap" }}>
           <p className="error small" dir="auto" style={{ ...fit, margin: 0 }}>{L("לא הצלחתי לקרוא את ההגדרות", "Could not read the settings")}: {status.message}</p>
-          <button type="button" onClick={() => void load()}>{L("לנסות שוב", "Try again")}</button>
+          <Button type="button" onClick={() => void load()}>{L("לנסות שוב", "Try again")}</Button>
         </div>
       )}
       {rows && (
@@ -121,7 +122,7 @@ export function PhoneCategoriesCard({ item }: SurfaceCardProps) {
     <section className="card phone-categories-card" style={{ maxWidth: 560, width: "100%", boxSizing: "border-box", margin: "6px 0", minWidth: 0 }} aria-label={L("מה מגיע לטלפון", "What reaches the phone")}>
       <div className="row" style={{ gap: "var(--sp-2)", alignItems: "center", flexWrap: "nowrap" }}>
         <strong className="grow" dir="auto" style={fit}>🔔 {L("מה מגיע לטלפון", "What reaches the phone")}</strong>
-        <button type="button" className="ghost small phone-categories-open" style={{ flexShrink: 0, minHeight: 44 }} onClick={() => openSurface(item)}>{L("פתיחה", "Open")} ›</button>
+        <Button type="button" className="ghost small phone-categories-open" style={{ flexShrink: 0, minHeight: 44 }} onClick={() => openSurface(item)}>{L("פתיחה", "Open")} ›</Button>
       </div>
       <PhoneCategories compact />
     </section>

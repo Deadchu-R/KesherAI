@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { startPolling } from "./poll";
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -41,8 +42,8 @@ export function PairPrompt() {
         {r.blocked && <p className="small danger-text" role="alert">{L("את הקישור של המכשיר הזה ניתקת וחסמת קודם. אשר רק אם אתה רוצה להחזיר אותו.", "You revoked this device's link earlier. Allow it only if you want it back.")}</p>}
         <p className="pair-code" dir="ltr">{r.code}</p>
         <div className="row" style={{ justifyContent: "flex-end" }}>
-          <button type="button" onClick={() => answer(false)}>{L("דחה", "Deny")}</button>
-          <button type="button" className="primary" onClick={() => answer(true)}>{L("אשר", "Allow")}</button>
+          <Button type="button" onClick={() => answer(false)}>{L("דחה", "Deny")}</Button>
+          <Button variant="primary" type="button" onClick={() => answer(true)}>{L("אשר", "Allow")}</Button>
         </div>
       </div>
     </div>

@@ -8,6 +8,7 @@ import { NAV_ICONS } from "./nav-icons";
 import { useNavItems } from "./Sidebar";
 import { useAppearance } from "./appearance";
 import { HOME, closeTab, openTab, pinTab, placeOf, readTabs, stepTab, type PageTab } from "./tabs-state";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const KEY = "kesher-tabs";
@@ -211,7 +212,7 @@ export function PageTabs({ hash }: { hash: string }) {
           <div className="dialog card page-tabs-grid" role="dialog" aria-modal="true" aria-label={L("הטאבים הפתוחים", "Open tabs")} onClick={(e) => e.stopPropagation()}>
             <header className="row">
               <strong className="grow">{L(`${tabs.length + 1} טאבים`, `${tabs.length + 1} tabs`)}</strong>
-              <button type="button" onClick={() => void createConversation({ kind: "chat" }).then((id) => { if (id) location.hash = `#/c/${id}`; })}>＋ {L("צ'אט חדש", "New chat")}</button>
+              <Button type="button" onClick={() => void createConversation({ kind: "chat" }).then((id) => { if (id) location.hash = `#/c/${id}`; })}>＋ {L("צ'אט חדש", "New chat")}</Button>
             </header>
             <div className="page-tabs-cards">
               <a href={HOME} className={`card page-tab-card${showing === placeOf(HOME) ? " on" : ""}`}><span className="page-tab-card-head">⌂ {L("בית", "Home")}</span></a>
@@ -229,9 +230,9 @@ export function PageTabs({ hash }: { hash: string }) {
               })}
             </div>
             <footer className="row">
-              {tabs.length > 0 && <button type="button" className="ghost" onClick={() => { update([]); location.hash = HOME; }}>{L("סגירת הכל", "Close all")}</button>}
+              {tabs.length > 0 && <Button type="button" className="ghost" onClick={() => { update([]); location.hash = HOME; }}>{L("סגירת הכל", "Close all")}</Button>}
               <span className="grow" />
-              <button type="button" className="primary" onClick={() => setGrid(false)}>{L("סיום", "Done")}</button>
+              <Button variant="primary" type="button" onClick={() => setGrid(false)}>{L("סיום", "Done")}</Button>
             </footer>
           </div>
         </div>

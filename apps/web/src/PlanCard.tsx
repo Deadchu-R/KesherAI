@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { SheetHandle } from "./SheetHandle";
 import { clock, going, HelperCard, helperIcon, helperKindName, ModelChip, StateMark, stop, useNow } from "./Helpers";
 import { planCollapsed, type PlanView } from "./plan-view";
+import { Button } from "./ui/Button";
 
 /**
  * The Plan card (docs/RESEARCH_LOG.md, "Gap list: agents and chat-first", A15 and A16; design boards PlanCard and
@@ -174,8 +175,8 @@ export function PlanSheet({ view: v, convId, onOpen, onClose }: { view: PlanView
         <PlanRows v={v} convId={convId} onOpen={onOpen} />
         <ReportDoc v={v} convId={convId} />
         <div className="row hsheet-actions">
-          <button type="button" onClick={() => { onClose(); setTimeout(() => document.getElementById(`plan-${v.plan.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 50); }}>{L("הצג בצ׳אט", "Show in chat")}</button>
-          {v.going > 0 && <button type="button" className="bad" onClick={() => v.runs.filter(going).forEach((r) => stop(convId, r.id))}>■ {L("עצור הכול", "Stop all")}</button>}
+          <Button type="button" onClick={() => { onClose(); setTimeout(() => document.getElementById(`plan-${v.plan.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 50); }}>{L("הצג בצ׳אט", "Show in chat")}</Button>
+          {v.going > 0 && <Button type="button" className="bad" onClick={() => v.runs.filter(going).forEach((r) => stop(convId, r.id))}>■ {L("עצור הכול", "Stop all")}</Button>}
         </div>
       </div>
     </div>

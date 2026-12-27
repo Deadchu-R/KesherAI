@@ -6,6 +6,7 @@ import { closePanel, openSurface } from "./ArtifactPanel";
 import { lastPassWords, UPDATE_HOURS, type AutoUpdateState } from "./plugin-updates-view";
 import { PluginUpdatesLive } from "./PluginUpdatesCard";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -48,9 +49,9 @@ export function UpdatesSetting({ state, onChange }: { state: AutoUpdateState | n
       </label>
       <p className="muted small updates-last" dir="auto">{L(last.he, last.en)}. {L("תוסף שמשנה פקודות או שרתים עדיין מבקש את אישורכם.", "A plugin that changes its commands or servers still asks for your approval.")}</p>
       {!isRemote() && (
-        <button type="button" disabled={busy} onClick={() => { setBusy(true); void api("/api/claude-plugins/auto-update/run", { method: "POST" }).then(onChange, (err: Error) => toast(err.message)).finally(() => setBusy(false)); }}>
+        <Button type="button" disabled={busy} onClick={() => { setBusy(true); void api("/api/claude-plugins/auto-update/run", { method: "POST" }).then(onChange, (err: Error) => toast(err.message)).finally(() => setBusy(false)); }}>
           {busy ? L("בודק…", "Checking…") : L("בדיקה עכשיו", "Check now")}
-        </button>
+        </Button>
       )}
     </div>
   );

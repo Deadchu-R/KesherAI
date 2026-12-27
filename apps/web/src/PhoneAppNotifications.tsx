@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getLocale, he$ } from "./i18n";
 import { phoneNotify, setPhoneNotify, type PhoneNotifyState } from "./phoneNotify";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -63,9 +64,8 @@ export function PhoneAppNotifications() {
       <h2>{L("התראות באפליקציה הזו", "Notifications in this app")}</h2>
       {!s.permission && (s.live || s.push) && <p className="error">{L("ההתראות של KesherAI כבויות באנדרואיד. הפעילו אותן כדי לקבל אותן.", "KesherAI's notifications are off in Android. Turn them on to get them.")}</p>}
       {!s.permission && (
-        <button
+        <Button variant="primary"
           type="button"
-          className="primary"
           onClick={() =>
             void (plugin.askPermission ? plugin.askPermission() : Promise.resolve(s)).then(
               // Android stops asking after two refusals: its own settings are the way then.
@@ -75,7 +75,7 @@ export function PhoneAppNotifications() {
           }
         >
           {L("אשר התראות", "Allow notifications")}
-        </button>
+        </Button>
       )}
       {s.live && <p className={s.connected ? "muted" : "muted small"}>{s.connected ? L("🟢 מחובר למחשב: התראות מגיעות ישירות.", "🟢 Connected to the computer: notifications arrive directly.") : L("⚪ מחפש את המחשב (ברשת הבית, ואז דרך הקישור מכל מקום).", "⚪ Looking for the computer (on the home network, then through the link from anywhere).")}</p>}
       <label className="check">
@@ -88,7 +88,7 @@ export function PhoneAppNotifications() {
       </label>
       <p className="muted small">{L("כל שיחה מקבלת התראה אחת שמתעדכנת. \"מחכה לך\" קופצת עם צליל ועם אשר/דחה (רק בטלפון פתוח), ונעלמת כשעונים במחשב.", "Each chat gets one notification that updates. \"Waiting for you\" pops up with sound and Approve/Deny (only on an unlocked phone), and goes away once answered on the computer.")}</p>
       <div className="row wrap">
-        <button type="button" onClick={() => void plugin.openSettings()}>{L("איזה סוגים להציג (הגדרות אנדרואיד)", "Which kinds to show (Android settings)")}</button>
+        <Button type="button" onClick={() => void plugin.openSettings()}>{L("איזה סוגים להציג (הגדרות אנדרואיד)", "Which kinds to show (Android settings)")}</Button>
       </div>
       {error && <p className="error">{error}</p>}
     </section>

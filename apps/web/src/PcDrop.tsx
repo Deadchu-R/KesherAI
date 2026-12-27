@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, appHome, getWakeMac, getWakeBcast } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { type Handoff, phoneHandoffUrl } from "./phone-handoff";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -68,13 +69,13 @@ export function PcDrop() {
     <div className="pc-drop" role="alert">
       <span>{L("המחשב לא עונה.", "The computer is not answering.")}</span>
       {hasWake && (
-        <button type="button" className="small" onClick={tryWake}>
+        <Button type="button" className="small" onClick={tryWake}>
           {L("הערת מחשב", "Wake computer")}
-        </button>
+        </Button>
       )}
-      <button type="button" className="primary small" onClick={() => (location.href = phoneHandoffUrl(home, kept.current))}>
+      <Button variant="primary" type="button" className="small" onClick={() => (location.href = phoneHandoffUrl(home, kept.current))}>
         {kept.current?.messages.length ? L("המשך את הצ׳אט בטלפון", "Go on with this chat on the phone") : L("המשך בטלפון", "Go on on the phone")}
-      </button>
+      </Button>
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { startPolling } from "../poll";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -88,13 +89,13 @@ export function PrSection({ convId, refresh }: { convId: string; refresh: number
               <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} aria-label={L("כותרת ה-PR", "PR title")} />
               <textarea rows={5} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} aria-label={L("תיאור ה-PR", "PR description")} />
               <div className="row">
-                <button type="button" className="primary" disabled={!!busy || !draft.title.trim()} onClick={() => void create()}>{busy === "create" ? L("פותח…", "Opening…") : v.connected ? L("Push ופתיחת PR", "Push and open PR") : L("Push ופתיחה ב-GitHub", "Push and open on GitHub")}</button>
-                <button type="button" onClick={() => setDraft(null)}>{L("ביטול", "Cancel")}</button>
+                <Button variant="primary" type="button" disabled={!!busy || !draft.title.trim()} onClick={() => void create()}>{busy === "create" ? L("פותח…", "Opening…") : v.connected ? L("Push ופתיחת PR", "Push and open PR") : L("Push ופתיחה ב-GitHub", "Push and open on GitHub")}</Button>
+                <Button type="button" onClick={() => setDraft(null)}>{L("ביטול", "Cancel")}</Button>
               </div>
               {!v.connected && <p className="muted small">{L("אין חשבון GitHub מחובר: הדף של GitHub ייפתח עם הענף, והכותרת תצטרך הדבקה שם.", "No GitHub account connected: GitHub's page opens with the branch; paste the title there.")}</p>}
             </div>
           ) : (
-            <button type="button" disabled={!!busy} onClick={() => void write()}>{busy === "write" ? L("המודל כותב…", "The model is writing…") : L("⤴ Create PR", "⤴ Create PR")}</button>
+            <Button type="button" disabled={!!busy} onClick={() => void write()}>{busy === "write" ? L("המודל כותב…", "The model is writing…") : L("⤴ Create PR", "⤴ Create PR")}</Button>
           )}
         </>
       ) : (
@@ -108,9 +109,9 @@ export function PrSection({ convId, refresh }: { convId: string; refresh: number
             )}
           </div>
           <div className="row pr-actions">
-            {failed.length > 0 && <button type="button" disabled={!!busy} onClick={() => void run("fix", async () => { await api(`${base}/fix-checks`, { method: "POST" }); toast(L("הלוגים נשלחו לצ'אט; המודל מתקן.", "The logs went to the chat; the model is fixing it.")); })}>{L("תקן בדיקות שנכשלו", "Fix failing checks")}</button>}
+            {failed.length > 0 && <Button type="button" disabled={!!busy} onClick={() => void run("fix", async () => { await api(`${base}/fix-checks`, { method: "POST" }); toast(L("הלוגים נשלחו לצ'אט; המודל מתקן.", "The logs went to the chat; the model is fixing it.")); })}>{L("תקן בדיקות שנכשלו", "Fix failing checks")}</Button>}
             {checks?.state === "success" && v.connected && (
-              <button type="button" className="primary" disabled={!!busy} onClick={() => confirm(L(`למזג את PR #${pr.number} ל-${pr.base}?`, `Merge PR #${pr.number} into ${pr.base}?`)) && void run("merge", async () => { await api(`${base}/merge`, { method: "POST" }); load(); })}>{L("מיזוג", "Merge")}</button>
+              <Button variant="primary" type="button" disabled={!!busy} onClick={() => confirm(L(`למזג את PR #${pr.number} ל-${pr.base}?`, `Merge PR #${pr.number} into ${pr.base}?`)) && void run("merge", async () => { await api(`${base}/merge`, { method: "POST" }); load(); })}>{L("מיזוג", "Merge")}</Button>
             )}
           </div>
           {v.connected && (

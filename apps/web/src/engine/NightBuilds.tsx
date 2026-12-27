@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { sizeText } from "./GameCheckpoints";
 import { startPolling } from "../poll";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -102,7 +103,7 @@ export function NightBuilds() {
                     <>
                       <p className="small games-sub"><b>{log?.id === r.id && !log.full ? L("הלוג, רק השגיאות", "The log, errors only") : L("הלוג (סוף)", "The log (end)")}</b></p>
                       {log?.id === r.id ? <pre className="games-night-log mono small" dir="ltr">{log.text || "…"}</pre> : <p className="muted small">…</p>}
-                      <button type="button" className="ghost small" onClick={() => showLog(r.id, !(log?.id === r.id && log.full))}>{log?.id === r.id && log.full ? L("רק שגיאות", "Errors only") : L("הלוג המלא (סוף)", "Full log (end)")}</button>
+                      <Button type="button" className="ghost small" onClick={() => showLog(r.id, !(log?.id === r.id && log.full))}>{log?.id === r.id && log.full ? L("רק שגיאות", "Errors only") : L("הלוג המלא (סוף)", "Full log (end)")}</Button>
                     </>
                   )}
                 </div>

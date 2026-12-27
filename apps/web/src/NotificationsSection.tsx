@@ -9,6 +9,7 @@ import { PhoneCategories } from "./PhoneCategories";
 import { ScheduleSetting } from "./settings/ScheduleSetting";
 import { USE_TITLE } from "./schedule-view";
 import { clipboardWrite } from "./clipboard";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 // The server's long 403 for these settings is in English ("Where notifications go … changed only
@@ -108,7 +109,7 @@ export function NotificationsSection() {
         </Select>
       </label>
       <div className="row">
-        <button type="button" onClick={() => void test()}>{L("שלח התראת בדיקה", "Send a test")}</button>
+        <Button type="button" onClick={() => void test()}>{L("שלח התראת בדיקה", "Send a test")}</Button>
         {msg && <span className="muted small">{msg}</span>}
       </div>
       {error && <p className="error small">{error}</p>}
@@ -127,7 +128,7 @@ export function NotificationsSection() {
             <li>{L("באפליקציה: + ← Subscribe to topic, והדביקו את שם הנושא:", "In the app: + → Subscribe to topic, and paste the topic name:")}</li>
             <li className="notify-topic">
               <code dir="ltr">{s.ntfy.topic}</code>
-              <button type="button" onClick={() => void clipboardWrite(s.ntfy.topic ?? "").catch(() => undefined)}>{L("העתק", "Copy")}</button>
+              <Button type="button" onClick={() => void clipboardWrite(s.ntfy.topic ?? "").catch(() => undefined)}>{L("העתק", "Copy")}</Button>
             </li>
             <li>{L("או סרקו את הקוד במצלמה של הטלפון.", "Or scan the code with the phone's camera.")}</li>
           </ol>
@@ -138,7 +139,7 @@ export function NotificationsSection() {
         <summary className="muted small">{L("מתקדם", "Advanced")}</summary>
         <div className="stack">
           <label className="row">{L("שרת ntfy", "ntfy server")}<input dir="ltr" defaultValue={s.ntfy.server} onBlur={(e) => e.target.value !== s.ntfy.server && void put({ ntfy: { server: e.target.value } })} /></label>
-          <div className="row"><button type="button" onClick={() => void put({ newTopic: true })}>{L("נושא חדש (הטלפון הישן יפסיק לקבל)", "New topic (the old phone stops getting them)")}</button></div>
+          <div className="row"><Button type="button" onClick={() => void put({ newTopic: true })}>{L("נושא חדש (הטלפון הישן יפסיק לקבל)", "New topic (the old phone stops getting them)")}</Button></div>
         </div>
       </details>
         </div>

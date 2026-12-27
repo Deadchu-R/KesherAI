@@ -16,6 +16,7 @@ import { getLocale, he$ } from "./i18n";
 import { barView, batchWords, failuresOf, inWords, otherFailures, parseUsage, tokensToday, USAGE_SIDES, usageLine, weekWords, type UsageData, type Words } from "./provider-usage";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { LoadingRows } from "./ui/StateViews";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const W = (w: Words) => L(w.he, w.en);
@@ -69,7 +70,7 @@ export function ProviderUsage({ initial }: { initial?: UsageData }) {
             <button key={d} type="button" className={`chip-text${days === d ? " on" : ""}`} aria-pressed={days === d} onClick={() => setDays(d)}>{L(`${d} ימים`, `${d} days`)}</button>
           ))}
         </span>
-        <button type="button" disabled={busy} onClick={() => void load()}>{busy ? L("מרענן…", "Refreshing…") : L("↻ רענון", "↻ Refresh")}</button>
+        <Button type="button" disabled={busy} onClick={() => void load()}>{busy ? L("מרענן…", "Refreshing…") : L("↻ רענון", "↻ Refresh")}</Button>
       </div>
       {bad && <p className="small warn pu-text">{L("לא הצלחתי לקרוא את המכסות מהמחשב.", "Could not read the quotas from the PC.")}</p>}
       {data && data.at > 0 && <p className="small muted pu-text">{L("נקרא", "Read")} {new Date(data.at).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" })} · {W(usageLine(data.items))}</p>}
