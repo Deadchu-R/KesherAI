@@ -1,1514 +1,1877 @@
 {
- "group": "סוכנים · Agents",
- "now": "2026-12-12T10:00:00.000Z",
- "mocks": [
-  {
-   "url": "**/api/task-inbox",
-   "method": "GET",
-   "json": {
-    "settings": {
-     "enabled": true,
-     "paused": false,
-     "repo": "D:/Projects/KesherAI",
-     "branch": "kesher-inbox",
-     "fetchMinutes": 10,
-     "dailyCap": 10,
-     "maxMinutes": 30,
-     "model": "",
-     "allowedPaths": [
-      "apps/web/",
-      "packages/shared/"
-     ],
-     "forbiddenPaths": [
-      "packages/core/src/secrets/"
-     ],
-     "commands": [
-      "pnpm -s typecheck",
-      "pnpm -s test"
-     ],
-     "notWhileGame": true,
-     "notWhileEditor": false,
-     "gpuBusyPercent": 0,
-     "stallMinutes": 10,
-     "maxRequests": 80,
-     "loop": true
-    },
-    "today": {
-     "date": "2026-12-12",
-     "used": 3
-    },
-    "busy": {
-     "free": true,
-     "reasons": [],
-     "games": 14
-    },
-    "runHere": true,
-    "project": "KesherAI",
-    "lastFetch": {
-     "$agoMs": "2m"
-    },
-    "tasks": []
-   }
-  },
-  {
-   "url": "**/api/task-inbox?*",
-   "method": "GET",
-   "json": {
-    "settings": {
-     "enabled": true,
-     "paused": false,
-     "repo": "D:/Projects/KesherAI",
-     "branch": "kesher-inbox",
-     "fetchMinutes": 10,
-     "dailyCap": 10,
-     "maxMinutes": 30,
-     "model": "",
-     "allowedPaths": [
-      "apps/web/",
-      "packages/shared/"
-     ],
-     "forbiddenPaths": [
-      "packages/core/src/secrets/"
-     ],
-     "commands": [
-      "pnpm -s typecheck",
-      "pnpm -s test"
-     ],
-     "notWhileGame": true,
-     "notWhileEditor": false,
-     "gpuBusyPercent": 0,
-     "stallMinutes": 10,
-     "maxRequests": 80,
-     "loop": true
-    },
-    "today": {
-     "date": "2026-12-12",
-     "used": 3
-    },
-    "busy": {
-     "free": true,
-     "reasons": [],
-     "games": 14
-    },
-    "runHere": true,
-    "project": "KesherAI",
-    "lastFetch": {
-     "$agoMs": "2m"
-    },
-    "tasks": []
-   }
-  }
- ],
- "boards": [
-  {
-   "id": "TinboxSettingsTop",
-   "title": "הגדרות › תיבת משימות: הפרויקט, בדיקת משימות חדשות, סף יומי ל-Antigravity (היום 3), לולאת העבודה",
-   "titleEn": "Settings › Task inbox: the project, looking for new tasks, Antigravity's daily limit (today 3), the work loop",
-   "route": "#/settings/inbox",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1000,
-    "phone": 1700
-   },
-   "steps": [
+  "group": "סוכנים · Agents",
+  "now": "2026-12-12T10:00:00.000Z",
+  "mocks": [
     {
-     "wait": ".tinbox-settings"
-    },
-    {
-     "top": ".tinbox-settings"
-    }
-   ]
-  },
-  {
-   "id": "TinboxSettingsTopEn",
-   "title": "הגדרות › תיבת משימות באנגלית: החלק העליון",
-   "titleEn": "Settings › Task inbox in English: the top part",
-   "route": "#/settings/inbox",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "height": {
-    "desktop": 1000,
-    "phone": 1700
-   },
-   "steps": [
-    {
-     "wait": ".tinbox-settings"
-    },
-    {
-     "top": ".tinbox-settings"
-    }
-   ]
-  },
-  {
-   "id": "TinboxSettingsNoProject",
-   "title": "הגדרות › תיבת משימות כבויה ובלי פרויקט: תיבת התיקייה ריקה ו\"פעילה\" לא מסומן",
-   "titleEn": "Settings › Task inbox off and with no project: an empty folder box and \"On\" unchecked",
-   "route": "#/settings/inbox",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1000,
-    "phone": 1700
-   },
-   "steps": [
-    {
-     "wait": ".tinbox-settings"
-    },
-    {
-     "top": ".tinbox-settings"
-    }
-   ],
-   "mocks": [
-    {
-     "url": "**/api/task-inbox",
-     "method": "GET",
-     "json": {
-      "settings": {
-       "enabled": false,
-       "paused": false,
-       "repo": "",
-       "branch": "kesher-inbox",
-       "fetchMinutes": 10,
-       "dailyCap": 10,
-       "maxMinutes": 30,
-       "model": "",
-       "allowedPaths": [
-        "apps/web/",
-        "packages/shared/"
-       ],
-       "forbiddenPaths": [
-        "packages/core/src/secrets/"
-       ],
-       "commands": [
-        "pnpm -s typecheck",
-        "pnpm -s test"
-       ],
-       "notWhileGame": true,
-       "notWhileEditor": false,
-       "gpuBusyPercent": 0,
-       "stallMinutes": 10,
-       "maxRequests": 80,
-       "loop": true
-      },
-      "today": {
-       "date": "2026-12-12",
-       "used": 0
-      },
-      "busy": {
-       "free": true,
-       "reasons": [],
-       "games": 14
-      },
-      "runHere": true,
-      "project": "KesherAI",
-      "lastFetch": {
-       "$agoMs": "2m"
-      },
-      "tasks": []
-     }
-    },
-    {
-     "url": "**/api/task-inbox?*",
-     "method": "GET",
-     "json": {
-      "settings": {
-       "enabled": false,
-       "paused": false,
-       "repo": "",
-       "branch": "kesher-inbox",
-       "fetchMinutes": 10,
-       "dailyCap": 10,
-       "maxMinutes": 30,
-       "model": "",
-       "allowedPaths": [
-        "apps/web/",
-        "packages/shared/"
-       ],
-       "forbiddenPaths": [
-        "packages/core/src/secrets/"
-       ],
-       "commands": [
-        "pnpm -s typecheck",
-        "pnpm -s test"
-       ],
-       "notWhileGame": true,
-       "notWhileEditor": false,
-       "gpuBusyPercent": 0,
-       "stallMinutes": 10,
-       "maxRequests": 80,
-       "loop": true
-      },
-      "today": {
-       "date": "2026-12-12",
-       "used": 0
-      },
-      "busy": {
-       "free": true,
-       "reasons": [],
-       "games": 14
-      },
-      "runHere": true,
-      "project": "KesherAI",
-      "lastFetch": {
-       "$agoMs": "2m"
-      },
-      "tasks": []
-     }
-    }
-   ]
-  },
-  {
-   "id": "TinboxSettingsPaths",
-   "title": "הגדרות › תיבת משימות: מי מבצע כל סוג, Git (רק agy/*, ocgo/*, gcli/*), נתיבים מותרים ואסורים ופקודות",
-   "titleEn": "Settings › Task inbox: who does each kind, Git (only agy/*, ocgo/*, gcli/*), allowed and forbidden paths and commands",
-   "route": "#/settings/inbox",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1000,
-    "phone": 1700
-   },
-   "steps": [
-    {
-     "wait": ".tinbox-settings textarea"
-    },
-    {
-     "top": ".tinbox-settings textarea >> nth=0"
-    }
-   ]
-  },
-  {
-   "id": "TinboxSettingsBusy",
-   "title": "הגדרות › תיבת משימות: \"לא כשהמחשב עסוק\" כשהמחשב עסוק — משחק פתוח וכרטיס מסך 72%",
-   "titleEn": "Settings › Task inbox: \"Not while the PC is busy\" while it is busy — a game open and the graphics card at 72%",
-   "route": "#/settings/inbox",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1000,
-    "phone": 1700
-   },
-   "steps": [
-    {
-     "wait": ".tinbox-settings"
-    },
-    {
-     "scroll": ".tinbox-settings > p:last-child"
-    }
-   ],
-   "mocks": [
-    {
-     "url": "**/api/task-inbox",
-     "method": "GET",
-     "json": {
-      "settings": {
-       "enabled": true,
-       "paused": false,
-       "repo": "D:/Projects/KesherAI",
-       "branch": "kesher-inbox",
-       "fetchMinutes": 10,
-       "dailyCap": 10,
-       "maxMinutes": 30,
-       "model": "",
-       "allowedPaths": [
-        "apps/web/",
-        "packages/shared/"
-       ],
-       "forbiddenPaths": [
-        "packages/core/src/secrets/"
-       ],
-       "commands": [
-        "pnpm -s typecheck",
-        "pnpm -s test"
-       ],
-       "notWhileGame": true,
-       "notWhileEditor": true,
-       "gpuBusyPercent": 40,
-       "stallMinutes": 10,
-       "maxRequests": 80,
-       "loop": true
-      },
-      "today": {
-       "date": "2026-12-12",
-       "used": 3
-      },
-      "busy": {
-       "free": false,
-       "reasons": [
-        "משחק פתוח: Cyberpunk 2077"
-       ],
-       "gpu": 72,
-       "games": 14
-      },
-      "runHere": true,
-      "project": "KesherAI",
-      "lastFetch": {
-       "$agoMs": "2m"
-      },
-      "tasks": []
-     }
-    },
-    {
-     "url": "**/api/task-inbox?*",
-     "method": "GET",
-     "json": {
-      "settings": {
-       "enabled": true,
-       "paused": false,
-       "repo": "D:/Projects/KesherAI",
-       "branch": "kesher-inbox",
-       "fetchMinutes": 10,
-       "dailyCap": 10,
-       "maxMinutes": 30,
-       "model": "",
-       "allowedPaths": [
-        "apps/web/",
-        "packages/shared/"
-       ],
-       "forbiddenPaths": [
-        "packages/core/src/secrets/"
-       ],
-       "commands": [
-        "pnpm -s typecheck",
-        "pnpm -s test"
-       ],
-       "notWhileGame": true,
-       "notWhileEditor": true,
-       "gpuBusyPercent": 40,
-       "stallMinutes": 10,
-       "maxRequests": 80,
-       "loop": true
-      },
-      "today": {
-       "date": "2026-12-12",
-       "used": 3
-      },
-      "busy": {
-       "free": false,
-       "reasons": [
-        "משחק פתוח: Cyberpunk 2077"
-       ],
-       "gpu": 72,
-       "games": 14
-      },
-      "runHere": true,
-      "project": "KesherAI",
-      "lastFetch": {
-       "$agoMs": "2m"
-      },
-      "tasks": []
-     }
-    }
-   ]
-  },
-  {
-   "id": "TinboxSettingsLoading",
-   "title": "הגדרות › תיבת משימות בטעינה: החלק לא מוצג עד שהתשובה מגיעה (אין שלד), רק ההרשאות שמתחתיו",
-   "titleEn": "Settings › Task inbox loading: the part is not drawn until the answer comes (no skeleton), only the permissions under it",
-   "route": "#/settings/inbox",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1000,
-    "phone": 1700
-   },
-   "steps": [
-    {
-     "waitMs": 2500
-    }
-   ],
-   "mocks": [
-    {
-     "url": "**/api/task-inbox",
-     "method": "GET",
-     "json": {
-      "settings": {
-       "enabled": true,
-       "paused": false,
-       "repo": "D:/Projects/KesherAI",
-       "branch": "kesher-inbox",
-       "fetchMinutes": 10,
-       "dailyCap": 10,
-       "maxMinutes": 30,
-       "model": "",
-       "allowedPaths": [
-        "apps/web/",
-        "packages/shared/"
-       ],
-       "forbiddenPaths": [
-        "packages/core/src/secrets/"
-       ],
-       "commands": [
-        "pnpm -s typecheck",
-        "pnpm -s test"
-       ],
-       "notWhileGame": true,
-       "notWhileEditor": false,
-       "gpuBusyPercent": 0,
-       "stallMinutes": 10,
-       "maxRequests": 80,
-       "loop": true
-      },
-      "today": {
-       "date": "2026-12-12",
-       "used": 3
-      },
-      "busy": {
-       "free": true,
-       "reasons": [],
-       "games": 14
-      },
-      "runHere": true,
-      "project": "KesherAI",
-      "lastFetch": {
-       "$agoMs": "2m"
-      },
-      "tasks": []
-     },
-     "delayMs": 30000
-    },
-    {
-     "url": "**/api/task-inbox?*",
-     "method": "GET",
-     "json": {
-      "settings": {
-       "enabled": true,
-       "paused": false,
-       "repo": "D:/Projects/KesherAI",
-       "branch": "kesher-inbox",
-       "fetchMinutes": 10,
-       "dailyCap": 10,
-       "maxMinutes": 30,
-       "model": "",
-       "allowedPaths": [
-        "apps/web/",
-        "packages/shared/"
-       ],
-       "forbiddenPaths": [
-        "packages/core/src/secrets/"
-       ],
-       "commands": [
-        "pnpm -s typecheck",
-        "pnpm -s test"
-       ],
-       "notWhileGame": true,
-       "notWhileEditor": false,
-       "gpuBusyPercent": 0,
-       "stallMinutes": 10,
-       "maxRequests": 80,
-       "loop": true
-      },
-      "today": {
-       "date": "2026-12-12",
-       "used": 3
-      },
-      "busy": {
-       "free": true,
-       "reasons": [],
-       "games": 14
-      },
-      "runHere": true,
-      "project": "KesherAI",
-      "lastFetch": {
-       "$agoMs": "2m"
-      },
-      "tasks": []
-     },
-     "delayMs": 30000
-    }
-   ]
-  },
-  {
-   "id": "TinboxSettingsError",
-   "title": "הגדרות › תיבת משימות כשהשרת נכשל: החלק נעלם בלי הודעה (אין מצב שגיאה)",
-   "titleEn": "Settings › Task inbox when the server fails: the part is missing with no message (there is no error state)",
-   "route": "#/settings/inbox",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1000,
-    "phone": 1700
-   },
-   "steps": [
-    {
-     "waitMs": 2500
-    }
-   ],
-   "mocks": [
-    {
-     "url": "**/api/task-inbox",
-     "method": "GET",
-     "json": {
-      "error": "שגיאת שרת"
-     },
-     "status": 500
-    },
-    {
-     "url": "**/api/task-inbox?*",
-     "method": "GET",
-     "json": {
-      "error": "שגיאת שרת"
-     },
-     "status": 500
-    }
-   ]
-  },
-  {
-   "id": "TinboxGhostcliStopped",
-   "title": "הגדרות › תיבת משימות › GhostCLI עצר: אין מפתח או שהמפתח נדחה (401), המשימות מחכות; קישור לחיבורים תמיד מוצג",
-   "titleEn": "Settings › Task inbox › GhostCLI stopped: no key or the key was refused (401), tasks wait; the Connections link always shows",
-   "route": "#/settings/inbox",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1000,
-    "phone": 1700
-   },
-   "steps": [
-    {
-     "wait": ".tinbox-gcli"
-    },
-    {
-     "scroll": ".tinbox-gcli"
-    }
-   ],
-   "mocks": [
-    {
-     "url": "**/api/task-inbox",
-     "method": "GET",
-     "json": {
-      "settings": {
-       "enabled": true,
-       "paused": false,
-       "repo": "D:/Projects/KesherAI",
-       "branch": "kesher-inbox",
-       "fetchMinutes": 10,
-       "dailyCap": 10,
-       "maxMinutes": 30,
-       "model": "",
-       "allowedPaths": [
-        "apps/web/",
-        "packages/shared/"
-       ],
-       "forbiddenPaths": [
-        "packages/core/src/secrets/"
-       ],
-       "commands": [
-        "pnpm -s typecheck",
-        "pnpm -s test"
-       ],
-       "notWhileGame": true,
-       "notWhileEditor": false,
-       "gpuBusyPercent": 0,
-       "stallMinutes": 10,
-       "maxRequests": 80,
-       "loop": true,
-       "ghostcli": {
-        "enabled": true,
-        "dailyCap": 80,
-        "models": [],
-        "goodHoursOnly": true,
-        "parallel": 3
-       }
-      },
-      "today": {
-       "date": "2026-12-12",
-       "used": 3
-      },
-      "busy": {
-       "free": true,
-       "reasons": [],
-       "games": 14
-      },
-      "runHere": true,
-      "project": "KesherAI",
-      "lastFetch": {
-       "$agoMs": "2m"
-      },
-      "tasks": [],
-      "ghostcli": {
-       "ready": false,
-       "used": 0,
-       "models": [],
-       "answering": false,
-       "checkedAt": {
-        "$agoMs": "6m"
-       }
+      "url": "**/api/task-inbox",
+      "method": "GET",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "D:/Projects/KesherAI",
+          "branch": "kesher-inbox",
+          "fetchMinutes": 10,
+          "dailyCap": 10,
+          "maxMinutes": 30,
+          "model": "",
+          "allowedPaths": [
+            "apps/web/",
+            "packages/shared/"
+          ],
+          "forbiddenPaths": [
+            "packages/core/src/secrets/"
+          ],
+          "commands": [
+            "pnpm -s typecheck",
+            "pnpm -s test"
+          ],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0,
+          "stallMinutes": 10,
+          "maxRequests": 80,
+          "loop": true
+        },
+        "today": {
+          "date": "2026-12-12",
+          "used": 3
+        },
+        "busy": {
+          "free": true,
+          "reasons": [],
+          "games": 14
+        },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": {
+          "$agoMs": "2m"
+        },
+        "tasks": []
       }
-     }
     },
     {
-     "url": "**/api/task-inbox?*",
-     "method": "GET",
-     "json": {
-      "settings": {
-       "enabled": true,
-       "paused": false,
-       "repo": "D:/Projects/KesherAI",
-       "branch": "kesher-inbox",
-       "fetchMinutes": 10,
-       "dailyCap": 10,
-       "maxMinutes": 30,
-       "model": "",
-       "allowedPaths": [
-        "apps/web/",
-        "packages/shared/"
-       ],
-       "forbiddenPaths": [
-        "packages/core/src/secrets/"
-       ],
-       "commands": [
-        "pnpm -s typecheck",
-        "pnpm -s test"
-       ],
-       "notWhileGame": true,
-       "notWhileEditor": false,
-       "gpuBusyPercent": 0,
-       "stallMinutes": 10,
-       "maxRequests": 80,
-       "loop": true,
-       "ghostcli": {
-        "enabled": true,
-        "dailyCap": 80,
-        "models": [],
-        "goodHoursOnly": true,
-        "parallel": 3
-       }
-      },
-      "today": {
-       "date": "2026-12-12",
-       "used": 3
-      },
-      "busy": {
-       "free": true,
-       "reasons": [],
-       "games": 14
-      },
-      "runHere": true,
-      "project": "KesherAI",
-      "lastFetch": {
-       "$agoMs": "2m"
-      },
-      "tasks": [],
-      "ghostcli": {
-       "ready": false,
-       "used": 0,
-       "models": [],
-       "answering": false,
-       "checkedAt": {
-        "$agoMs": "6m"
-       }
+      "url": "**/api/task-inbox?*",
+      "method": "GET",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "D:/Projects/KesherAI",
+          "branch": "kesher-inbox",
+          "fetchMinutes": 10,
+          "dailyCap": 10,
+          "maxMinutes": 30,
+          "model": "",
+          "allowedPaths": [
+            "apps/web/",
+            "packages/shared/"
+          ],
+          "forbiddenPaths": [
+            "packages/core/src/secrets/"
+          ],
+          "commands": [
+            "pnpm -s typecheck",
+            "pnpm -s test"
+          ],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0,
+          "stallMinutes": 10,
+          "maxRequests": 80,
+          "loop": true
+        },
+        "today": {
+          "date": "2026-12-12",
+          "used": 3
+        },
+        "busy": {
+          "free": true,
+          "reasons": [],
+          "games": 14
+        },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": {
+          "$agoMs": "2m"
+        },
+        "tasks": []
       }
-     }
     }
-   ]
-  },
-  {
-   "id": "TinboxGhostcliStoppedEn",
-   "title": "הגדרות › תיבת משימות › GhostCLI עצר (401) באנגלית",
-   "titleEn": "Settings › Task inbox › GhostCLI stopped (401) in English",
-   "route": "#/settings/inbox",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "height": {
-    "desktop": 1000,
-    "phone": 1700
-   },
-   "steps": [
+  ],
+  "boards": [
     {
-     "wait": ".tinbox-gcli"
-    },
-    {
-     "scroll": ".tinbox-gcli"
-    }
-   ],
-   "mocks": [
-    {
-     "url": "**/api/task-inbox",
-     "method": "GET",
-     "json": {
-      "settings": {
-       "enabled": true,
-       "paused": false,
-       "repo": "D:/Projects/KesherAI",
-       "branch": "kesher-inbox",
-       "fetchMinutes": 10,
-       "dailyCap": 10,
-       "maxMinutes": 30,
-       "model": "",
-       "allowedPaths": [
-        "apps/web/",
-        "packages/shared/"
-       ],
-       "forbiddenPaths": [
-        "packages/core/src/secrets/"
-       ],
-       "commands": [
-        "pnpm -s typecheck",
-        "pnpm -s test"
-       ],
-       "notWhileGame": true,
-       "notWhileEditor": false,
-       "gpuBusyPercent": 0,
-       "stallMinutes": 10,
-       "maxRequests": 80,
-       "loop": true,
-       "ghostcli": {
-        "enabled": true,
-        "dailyCap": 80,
-        "models": [],
-        "goodHoursOnly": true,
-        "parallel": 3
-       }
+      "id": "TinboxSettingsTop",
+      "title": "הגדרות › תיבת משימות: הפרויקט, בדיקת משימות חדשות, סף יומי ל-Antigravity (היום 3), לולאת העבודה",
+      "titleEn": "Settings › Task inbox: the project, looking for new tasks, Antigravity's daily limit (today 3), the work loop",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
       },
-      "today": {
-       "date": "2026-12-12",
-       "used": 3
-      },
-      "busy": {
-       "free": true,
-       "reasons": [],
-       "games": 14
-      },
-      "runHere": true,
-      "project": "KesherAI",
-      "lastFetch": {
-       "$agoMs": "2m"
-      },
-      "tasks": [],
-      "ghostcli": {
-       "ready": false,
-       "used": 0,
-       "models": [],
-       "answering": false,
-       "checkedAt": {
-        "$agoMs": "6m"
-       }
-      }
-     }
-    },
-    {
-     "url": "**/api/task-inbox?*",
-     "method": "GET",
-     "json": {
-      "settings": {
-       "enabled": true,
-       "paused": false,
-       "repo": "D:/Projects/KesherAI",
-       "branch": "kesher-inbox",
-       "fetchMinutes": 10,
-       "dailyCap": 10,
-       "maxMinutes": 30,
-       "model": "",
-       "allowedPaths": [
-        "apps/web/",
-        "packages/shared/"
-       ],
-       "forbiddenPaths": [
-        "packages/core/src/secrets/"
-       ],
-       "commands": [
-        "pnpm -s typecheck",
-        "pnpm -s test"
-       ],
-       "notWhileGame": true,
-       "notWhileEditor": false,
-       "gpuBusyPercent": 0,
-       "stallMinutes": 10,
-       "maxRequests": 80,
-       "loop": true,
-       "ghostcli": {
-        "enabled": true,
-        "dailyCap": 80,
-        "models": [],
-        "goodHoursOnly": true,
-        "parallel": 3
-       }
-      },
-      "today": {
-       "date": "2026-12-12",
-       "used": 3
-      },
-      "busy": {
-       "free": true,
-       "reasons": [],
-       "games": 14
-      },
-      "runHere": true,
-      "project": "KesherAI",
-      "lastFetch": {
-       "$agoMs": "2m"
-      },
-      "tasks": [],
-      "ghostcli": {
-       "ready": false,
-       "used": 0,
-       "models": [],
-       "answering": false,
-       "checkedAt": {
-        "$agoMs": "6m"
-       }
-      }
-     }
-    }
-   ]
-  },
-  {
-   "id": "TinboxGhostcliWorking",
-   "title": "הגדרות › תיבת משימות › GhostCLI עובד אחרי התיקון: המפתח נשלח שוב אחרי הפניה, עונה, היום 24/80, מודל אחד חסום",
-   "titleEn": "Settings › Task inbox › GhostCLI working after the fix: the key is resent after a redirect, answering, today 24/80, one model blocked",
-   "route": "#/settings/inbox",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1000,
-    "phone": 1700
-   },
-   "steps": [
-    {
-     "wait": ".tinbox-gcli"
-    },
-    {
-     "scroll": ".tinbox-gcli"
-    }
-   ],
-   "mocks": [
-    {
-     "url": "**/api/task-inbox",
-     "method": "GET",
-     "json": {
-      "settings": {
-       "enabled": true,
-       "paused": false,
-       "repo": "D:/Projects/KesherAI",
-       "branch": "kesher-inbox",
-       "fetchMinutes": 10,
-       "dailyCap": 10,
-       "maxMinutes": 30,
-       "model": "",
-       "allowedPaths": [
-        "apps/web/",
-        "packages/shared/"
-       ],
-       "forbiddenPaths": [
-        "packages/core/src/secrets/"
-       ],
-       "commands": [
-        "pnpm -s typecheck",
-        "pnpm -s test"
-       ],
-       "notWhileGame": true,
-       "notWhileEditor": false,
-       "gpuBusyPercent": 0,
-       "stallMinutes": 10,
-       "maxRequests": 80,
-       "loop": true,
-       "ghostcli": {
-        "enabled": true,
-        "dailyCap": 80,
-        "models": [],
-        "goodHoursOnly": true,
-        "parallel": 3
-       }
-      },
-      "today": {
-       "date": "2026-12-12",
-       "used": 3
-      },
-      "busy": {
-       "free": true,
-       "reasons": [],
-       "games": 14
-      },
-      "runHere": true,
-      "project": "KesherAI",
-      "lastFetch": {
-       "$agoMs": "2m"
-      },
-      "tasks": [],
-      "ghostcli": {
-       "ready": true,
-       "used": 24,
-       "models": [
-        "ghostcli/claude-opus-5-5",
-        "ghostcli/gpt-5-codex",
-        "ghostcli/qwen3-coder"
-       ],
-       "cooldowns": {
-        "ghostcli/gpt-5-codex": {
-         "$inMs": "40m"
+      "steps": [
+        {
+          "wait": ".tinbox-settings"
+        },
+        {
+          "top": ".tinbox-settings"
         }
-       },
-       "answering": true,
-       "checkedAt": {
-        "$agoMs": "4m"
-       }
-      }
-     }
+      ]
     },
     {
-     "url": "**/api/task-inbox?*",
-     "method": "GET",
-     "json": {
-      "settings": {
-       "enabled": true,
-       "paused": false,
-       "repo": "D:/Projects/KesherAI",
-       "branch": "kesher-inbox",
-       "fetchMinutes": 10,
-       "dailyCap": 10,
-       "maxMinutes": 30,
-       "model": "",
-       "allowedPaths": [
-        "apps/web/",
-        "packages/shared/"
-       ],
-       "forbiddenPaths": [
-        "packages/core/src/secrets/"
-       ],
-       "commands": [
-        "pnpm -s typecheck",
-        "pnpm -s test"
-       ],
-       "notWhileGame": true,
-       "notWhileEditor": false,
-       "gpuBusyPercent": 0,
-       "stallMinutes": 10,
-       "maxRequests": 80,
-       "loop": true,
-       "ghostcli": {
-        "enabled": true,
-        "dailyCap": 80,
-        "models": [],
-        "goodHoursOnly": true,
-        "parallel": 3
-       }
+      "id": "TinboxSettingsTopEn",
+      "title": "הגדרות › תיבת משימות באנגלית: החלק העליון",
+      "titleEn": "Settings › Task inbox in English: the top part",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
       },
-      "today": {
-       "date": "2026-12-12",
-       "used": 3
-      },
-      "busy": {
-       "free": true,
-       "reasons": [],
-       "games": 14
-      },
-      "runHere": true,
-      "project": "KesherAI",
-      "lastFetch": {
-       "$agoMs": "2m"
-      },
-      "tasks": [],
-      "ghostcli": {
-       "ready": true,
-       "used": 24,
-       "models": [
-        "ghostcli/claude-opus-5-5",
-        "ghostcli/gpt-5-codex",
-        "ghostcli/qwen3-coder"
-       ],
-       "cooldowns": {
-        "ghostcli/gpt-5-codex": {
-         "$inMs": "40m"
+      "steps": [
+        {
+          "wait": ".tinbox-settings"
+        },
+        {
+          "top": ".tinbox-settings"
         }
-       },
-       "answering": true,
-       "checkedAt": {
-        "$agoMs": "4m"
-       }
-      }
-     }
-    }
-   ]
-  },
-  {
-   "id": "TinboxClaudeStop95",
-   "title": "הגדרות › תיבת משימות › Claude Code: עצירה ב-95% (לפני השינוי)",
-   "titleEn": "Settings › Task inbox › Claude Code: stop at 95% (before the change)",
-   "route": "#/settings/inbox",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1000,
-    "phone": 1700
-   },
-   "steps": [
-    {
-     "wait": ".tinbox-claude"
+      ]
     },
     {
-     "scroll": ".tinbox-claude"
-    }
-   ],
-   "mocks": [
-    {
-     "url": "**/api/task-inbox",
-     "method": "GET",
-     "json": {
-      "settings": {
-       "enabled": true,
-       "paused": false,
-       "repo": "D:/Projects/KesherAI",
-       "branch": "kesher-inbox",
-       "fetchMinutes": 10,
-       "dailyCap": 10,
-       "maxMinutes": 30,
-       "model": "",
-       "allowedPaths": [
-        "apps/web/",
-        "packages/shared/"
-       ],
-       "forbiddenPaths": [
-        "packages/core/src/secrets/"
-       ],
-       "commands": [
-        "pnpm -s typecheck",
-        "pnpm -s test"
-       ],
-       "notWhileGame": true,
-       "notWhileEditor": false,
-       "gpuBusyPercent": 0,
-       "stallMinutes": 10,
-       "maxRequests": 80,
-       "loop": true,
-       "claude": {
-        "enabled": true,
-        "askRun": true,
-        "pullUnstarted": true,
-        "fiveHourMax": 95,
-        "weekMax": 95,
-        "model": "sonnet",
-        "effort": "medium",
-        "maxTurns": 80,
-        "maxTokens": 0,
-        "sameFailureStop": 2,
-        "cheapSmall": true
-       }
+      "id": "TinboxSettingsNoProject",
+      "title": "הגדרות › תיבת משימות כבויה ובלי פרויקט: תיבת התיקייה ריקה ו\"פעילה\" לא מסומן",
+      "titleEn": "Settings › Task inbox off and with no project: an empty folder box and \"On\" unchecked",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
       },
-      "today": {
-       "date": "2026-12-12",
-       "used": 3
-      },
-      "busy": {
-       "free": true,
-       "reasons": [],
-       "games": 14
-      },
-      "runHere": true,
-      "project": "KesherAI",
-      "lastFetch": {
-       "$agoMs": "2m"
-      },
-      "tasks": [],
-      "claude": {
-       "installed": true,
-       "version": "2.1.0",
-       "loggedIn": true,
-       "account": "subscription",
-       "plan": "max",
-       "used": 3,
-       "quota": {
-        "fiveHour": {
-         "usedPercentage": 62,
-         "resetsAt": {
-          "$inMs": "3h"
-         }
+      "steps": [
+        {
+          "wait": ".tinbox-settings"
         },
-        "sevenDay": {
-         "usedPercentage": 71,
-         "resetsAt": {
-          "$inMs": "120h"
-         }
-        },
-        "at": {
-         "$agoMs": "4m"
+        {
+          "top": ".tinbox-settings"
         }
-       },
-       "checkedAt": {
-        "$agoMs": "4m"
-       }
-      }
-     }
-    }
-   ]
-  },
-  {
-   "id": "TinboxClaudeStop100",
-   "title": "הגדרות › תיבת משימות › Claude Code: אפשר לעצור ב-100% בחלון 5 השעות ובחלון השבועי",
-   "titleEn": "Settings › Task inbox › Claude Code: stop at 100% in the 5-hour and weekly windows",
-   "route": "#/settings/inbox",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "he",
-   "height": {
-    "desktop": 1000,
-    "phone": 1700
-   },
-   "steps": [
-    {
-     "wait": ".tinbox-claude"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": false,
+              "paused": false,
+              "repo": "",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 0
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": []
+          }
+        },
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": false,
+              "paused": false,
+              "repo": "",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 0
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": []
+          }
+        }
+      ]
     },
     {
-     "scroll": ".tinbox-claude"
-    }
-   ],
-   "mocks": [
-    {
-     "url": "**/api/task-inbox",
-     "method": "GET",
-     "json": {
-      "settings": {
-       "enabled": true,
-       "paused": false,
-       "repo": "D:/Projects/KesherAI",
-       "branch": "kesher-inbox",
-       "fetchMinutes": 10,
-       "dailyCap": 10,
-       "maxMinutes": 30,
-       "model": "",
-       "allowedPaths": [
-        "apps/web/",
-        "packages/shared/"
-       ],
-       "forbiddenPaths": [
-        "packages/core/src/secrets/"
-       ],
-       "commands": [
-        "pnpm -s typecheck",
-        "pnpm -s test"
-       ],
-       "notWhileGame": true,
-       "notWhileEditor": false,
-       "gpuBusyPercent": 0,
-       "stallMinutes": 10,
-       "maxRequests": 80,
-       "loop": true,
-       "claude": {
-        "enabled": true,
-        "askRun": true,
-        "pullUnstarted": true,
-        "fiveHourMax": 100,
-        "weekMax": 100,
-        "model": "sonnet",
-        "effort": "medium",
-        "maxTurns": 80,
-        "maxTokens": 0,
-        "sameFailureStop": 2,
-        "cheapSmall": true
-       }
+      "id": "TinboxSettingsPaths",
+      "title": "הגדרות › תיבת משימות: מי מבצע כל סוג, Git (רק agy/*, ocgo/*, gcli/*), נתיבים מותרים ואסורים ופקודות",
+      "titleEn": "Settings › Task inbox: who does each kind, Git (only agy/*, ocgo/*, gcli/*), allowed and forbidden paths and commands",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
       },
-      "today": {
-       "date": "2026-12-12",
-       "used": 3
-      },
-      "busy": {
-       "free": true,
-       "reasons": [],
-       "games": 14
-      },
-      "runHere": true,
-      "project": "KesherAI",
-      "lastFetch": {
-       "$agoMs": "2m"
-      },
-      "tasks": [],
-      "claude": {
-       "installed": true,
-       "version": "2.1.0",
-       "loggedIn": true,
-       "account": "subscription",
-       "plan": "max",
-       "used": 3,
-       "quota": {
-        "fiveHour": {
-         "usedPercentage": 62,
-         "resetsAt": {
-          "$inMs": "3h"
-         }
+      "steps": [
+        {
+          "wait": ".tinbox-settings textarea"
         },
-        "sevenDay": {
-         "usedPercentage": 71,
-         "resetsAt": {
-          "$inMs": "120h"
-         }
-        },
-        "at": {
-         "$agoMs": "4m"
+        {
+          "top": ".tinbox-settings textarea >> nth=0"
         }
-       },
-       "checkedAt": {
-        "$agoMs": "4m"
-       }
-      }
-     }
-    }
-   ],
-   "replaces": "TinboxClaudeStop95"
-  },
-  {
-   "id": "TinboxClaudeStop95En",
-   "title": "הגדרות › תיבת משימות › Claude Code: עצירה ב-95% באנגלית (לפני השינוי)",
-   "titleEn": "Settings › Task inbox › Claude Code: stop at 95% in English (before the change)",
-   "route": "#/settings/inbox",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "height": {
-    "desktop": 1000,
-    "phone": 1700
-   },
-   "steps": [
-    {
-     "wait": ".tinbox-claude"
+      ]
     },
     {
-     "scroll": ".tinbox-claude"
-    }
-   ],
-   "mocks": [
-    {
-     "url": "**/api/task-inbox",
-     "method": "GET",
-     "json": {
-      "settings": {
-       "enabled": true,
-       "paused": false,
-       "repo": "D:/Projects/KesherAI",
-       "branch": "kesher-inbox",
-       "fetchMinutes": 10,
-       "dailyCap": 10,
-       "maxMinutes": 30,
-       "model": "",
-       "allowedPaths": [
-        "apps/web/",
-        "packages/shared/"
-       ],
-       "forbiddenPaths": [
-        "packages/core/src/secrets/"
-       ],
-       "commands": [
-        "pnpm -s typecheck",
-        "pnpm -s test"
-       ],
-       "notWhileGame": true,
-       "notWhileEditor": false,
-       "gpuBusyPercent": 0,
-       "stallMinutes": 10,
-       "maxRequests": 80,
-       "loop": true,
-       "claude": {
-        "enabled": true,
-        "askRun": true,
-        "pullUnstarted": true,
-        "fiveHourMax": 95,
-        "weekMax": 95,
-        "model": "sonnet",
-        "effort": "medium",
-        "maxTurns": 80,
-        "maxTokens": 0,
-        "sameFailureStop": 2,
-        "cheapSmall": true
-       }
+      "id": "TinboxSettingsBusy",
+      "title": "הגדרות › תיבת משימות: \"לא כשהמחשב עסוק\" כשהמחשב עסוק — משחק פתוח וכרטיס מסך 72%",
+      "titleEn": "Settings › Task inbox: \"Not while the PC is busy\" while it is busy — a game open and the graphics card at 72%",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
       },
-      "today": {
-       "date": "2026-12-12",
-       "used": 3
-      },
-      "busy": {
-       "free": true,
-       "reasons": [],
-       "games": 14
-      },
-      "runHere": true,
-      "project": "KesherAI",
-      "lastFetch": {
-       "$agoMs": "2m"
-      },
-      "tasks": [],
-      "claude": {
-       "installed": true,
-       "version": "2.1.0",
-       "loggedIn": true,
-       "account": "subscription",
-       "plan": "max",
-       "used": 3,
-       "quota": {
-        "fiveHour": {
-         "usedPercentage": 62,
-         "resetsAt": {
-          "$inMs": "3h"
-         }
+      "steps": [
+        {
+          "wait": ".tinbox-settings"
         },
-        "sevenDay": {
-         "usedPercentage": 71,
-         "resetsAt": {
-          "$inMs": "120h"
-         }
-        },
-        "at": {
-         "$agoMs": "4m"
+        {
+          "scroll": ".tinbox-settings > p:last-child"
         }
-       },
-       "checkedAt": {
-        "$agoMs": "4m"
-       }
-      }
-     }
-    }
-   ]
-  },
-  {
-   "id": "TinboxClaudeStop100En",
-   "title": "הגדרות › תיבת משימות › Claude Code: אפשר לעצור ב-100% באנגלית",
-   "titleEn": "Settings › Task inbox › Claude Code: stop at 100% in English",
-   "route": "#/settings/inbox",
-   "viewports": [
-    "desktop",
-    "phone"
-   ],
-   "locale": "en",
-   "height": {
-    "desktop": 1000,
-    "phone": 1700
-   },
-   "steps": [
-    {
-     "wait": ".tinbox-claude"
+      ],
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": true,
+              "gpuBusyPercent": 40,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": false,
+              "reasons": [
+                "משחק פתוח: Cyberpunk 2077"
+              ],
+              "gpu": 72,
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": []
+          }
+        },
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": true,
+              "gpuBusyPercent": 40,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": false,
+              "reasons": [
+                "משחק פתוח: Cyberpunk 2077"
+              ],
+              "gpu": 72,
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": []
+          }
+        }
+      ]
     },
     {
-     "scroll": ".tinbox-claude"
-    }
-   ],
-   "mocks": [
-    {
-     "url": "**/api/task-inbox",
-     "method": "GET",
-     "json": {
-      "settings": {
-       "enabled": true,
-       "paused": false,
-       "repo": "D:/Projects/KesherAI",
-       "branch": "kesher-inbox",
-       "fetchMinutes": 10,
-       "dailyCap": 10,
-       "maxMinutes": 30,
-       "model": "",
-       "allowedPaths": [
-        "apps/web/",
-        "packages/shared/"
-       ],
-       "forbiddenPaths": [
-        "packages/core/src/secrets/"
-       ],
-       "commands": [
-        "pnpm -s typecheck",
-        "pnpm -s test"
-       ],
-       "notWhileGame": true,
-       "notWhileEditor": false,
-       "gpuBusyPercent": 0,
-       "stallMinutes": 10,
-       "maxRequests": 80,
-       "loop": true,
-       "claude": {
-        "enabled": true,
-        "askRun": true,
-        "pullUnstarted": true,
-        "fiveHourMax": 100,
-        "weekMax": 100,
-        "model": "sonnet",
-        "effort": "medium",
-        "maxTurns": 80,
-        "maxTokens": 0,
-        "sameFailureStop": 2,
-        "cheapSmall": true
-       }
+      "id": "TinboxSettingsLoading",
+      "title": "הגדרות › תיבת משימות בטעינה: החלק לא מוצג עד שהתשובה מגיעה (אין שלד), רק ההרשאות שמתחתיו",
+      "titleEn": "Settings › Task inbox loading: the part is not drawn until the answer comes (no skeleton), only the permissions under it",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
       },
-      "today": {
-       "date": "2026-12-12",
-       "used": 3
-      },
-      "busy": {
-       "free": true,
-       "reasons": [],
-       "games": 14
-      },
-      "runHere": true,
-      "project": "KesherAI",
-      "lastFetch": {
-       "$agoMs": "2m"
-      },
-      "tasks": [],
-      "claude": {
-       "installed": true,
-       "version": "2.1.0",
-       "loggedIn": true,
-       "account": "subscription",
-       "plan": "max",
-       "used": 3,
-       "quota": {
-        "fiveHour": {
-         "usedPercentage": 62,
-         "resetsAt": {
-          "$inMs": "3h"
-         }
-        },
-        "sevenDay": {
-         "usedPercentage": 71,
-         "resetsAt": {
-          "$inMs": "120h"
-         }
-        },
-        "at": {
-         "$agoMs": "4m"
+      "steps": [
+        {
+          "waitMs": 2500
         }
-       },
-       "checkedAt": {
-        "$agoMs": "4m"
-       }
-      }
-     }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": []
+          },
+          "delayMs": 30000
+        },
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": []
+          },
+          "delayMs": 30000
+        }
+      ]
+    },
+    {
+      "id": "TinboxSettingsError",
+      "title": "הגדרות › תיבת משימות כשהשרת נכשל: החלק נעלם בלי הודעה (אין מצב שגיאה)",
+      "titleEn": "Settings › Task inbox when the server fails: the part is missing with no message (there is no error state)",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
+      },
+      "steps": [
+        {
+          "waitMs": 2500
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "method": "GET",
+          "json": {
+            "error": "שגיאת שרת"
+          },
+          "status": 500
+        },
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "json": {
+            "error": "שגיאת שרת"
+          },
+          "status": 500
+        }
+      ]
+    },
+    {
+      "id": "TinboxGhostcliStopped",
+      "title": "הגדרות › תיבת משימות › GhostCLI עצר: אין מפתח או שהמפתח נדחה (401), המשימות מחכות; קישור לחיבורים תמיד מוצג",
+      "titleEn": "Settings › Task inbox › GhostCLI stopped: no key or the key was refused (401), tasks wait; the Connections link always shows",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
+      },
+      "steps": [
+        {
+          "wait": ".tinbox-gcli"
+        },
+        {
+          "scroll": ".tinbox-gcli"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true,
+              "ghostcli": {
+                "enabled": true,
+                "dailyCap": 80,
+                "models": [],
+                "goodHoursOnly": true,
+                "parallel": 3
+              }
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": [],
+            "ghostcli": {
+              "ready": false,
+              "used": 0,
+              "models": [],
+              "answering": false,
+              "checkedAt": {
+                "$agoMs": "6m"
+              }
+            }
+          }
+        },
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true,
+              "ghostcli": {
+                "enabled": true,
+                "dailyCap": 80,
+                "models": [],
+                "goodHoursOnly": true,
+                "parallel": 3
+              }
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": [],
+            "ghostcli": {
+              "ready": false,
+              "used": 0,
+              "models": [],
+              "answering": false,
+              "checkedAt": {
+                "$agoMs": "6m"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "TinboxGhostcliStoppedEn",
+      "title": "הגדרות › תיבת משימות › GhostCLI עצר (401) באנגלית",
+      "titleEn": "Settings › Task inbox › GhostCLI stopped (401) in English",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
+      },
+      "steps": [
+        {
+          "wait": ".tinbox-gcli"
+        },
+        {
+          "scroll": ".tinbox-gcli"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true,
+              "ghostcli": {
+                "enabled": true,
+                "dailyCap": 80,
+                "models": [],
+                "goodHoursOnly": true,
+                "parallel": 3
+              }
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": [],
+            "ghostcli": {
+              "ready": false,
+              "used": 0,
+              "models": [],
+              "answering": false,
+              "checkedAt": {
+                "$agoMs": "6m"
+              }
+            }
+          }
+        },
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true,
+              "ghostcli": {
+                "enabled": true,
+                "dailyCap": 80,
+                "models": [],
+                "goodHoursOnly": true,
+                "parallel": 3
+              }
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": [],
+            "ghostcli": {
+              "ready": false,
+              "used": 0,
+              "models": [],
+              "answering": false,
+              "checkedAt": {
+                "$agoMs": "6m"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "TinboxGhostcliWorking",
+      "title": "הגדרות › תיבת משימות › GhostCLI עובד אחרי התיקון: המפתח נשלח שוב אחרי הפניה, עונה, היום 24/80, מודל אחד חסום",
+      "titleEn": "Settings › Task inbox › GhostCLI working after the fix: the key is resent after a redirect, answering, today 24/80, one model blocked",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
+      },
+      "steps": [
+        {
+          "wait": ".tinbox-gcli"
+        },
+        {
+          "scroll": ".tinbox-gcli"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true,
+              "ghostcli": {
+                "enabled": true,
+                "dailyCap": 80,
+                "models": [],
+                "goodHoursOnly": true,
+                "parallel": 3
+              }
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": [],
+            "ghostcli": {
+              "ready": true,
+              "used": 24,
+              "models": [
+                "ghostcli/claude-opus-5-5",
+                "ghostcli/gpt-5-codex",
+                "ghostcli/qwen3-coder"
+              ],
+              "cooldowns": {
+                "ghostcli/gpt-5-codex": {
+                  "$inMs": "40m"
+                }
+              },
+              "answering": true,
+              "checkedAt": {
+                "$agoMs": "4m"
+              }
+            }
+          }
+        },
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true,
+              "ghostcli": {
+                "enabled": true,
+                "dailyCap": 80,
+                "models": [],
+                "goodHoursOnly": true,
+                "parallel": 3
+              }
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": [],
+            "ghostcli": {
+              "ready": true,
+              "used": 24,
+              "models": [
+                "ghostcli/claude-opus-5-5",
+                "ghostcli/gpt-5-codex",
+                "ghostcli/qwen3-coder"
+              ],
+              "cooldowns": {
+                "ghostcli/gpt-5-codex": {
+                  "$inMs": "40m"
+                }
+              },
+              "answering": true,
+              "checkedAt": {
+                "$agoMs": "4m"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "TinboxClaudeStop95",
+      "title": "הגדרות › תיבת משימות › Claude Code: עצירה ב-95% (לפני השינוי)",
+      "titleEn": "Settings › Task inbox › Claude Code: stop at 95% (before the change)",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
+      },
+      "steps": [
+        {
+          "wait": ".tinbox-claude"
+        },
+        {
+          "scroll": ".tinbox-claude"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true,
+              "claude": {
+                "enabled": true,
+                "askRun": true,
+                "pullUnstarted": true,
+                "fiveHourMax": 95,
+                "weekMax": 95,
+                "model": "sonnet",
+                "effort": "medium",
+                "maxTurns": 80,
+                "maxTokens": 0,
+                "sameFailureStop": 2,
+                "cheapSmall": true
+              }
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": [],
+            "claude": {
+              "installed": true,
+              "version": "2.1.0",
+              "loggedIn": true,
+              "account": "subscription",
+              "plan": "max",
+              "used": 3,
+              "quota": {
+                "fiveHour": {
+                  "usedPercentage": 62,
+                  "resetsAt": {
+                    "$inMs": "3h"
+                  }
+                },
+                "sevenDay": {
+                  "usedPercentage": 71,
+                  "resetsAt": {
+                    "$inMs": "120h"
+                  }
+                },
+                "at": {
+                  "$agoMs": "4m"
+                }
+              },
+              "checkedAt": {
+                "$agoMs": "4m"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "TinboxClaudeStop100",
+      "title": "הגדרות › תיבת משימות › Claude Code: אפשר לעצור ב-100% בחלון 5 השעות ובחלון השבועי",
+      "titleEn": "Settings › Task inbox › Claude Code: stop at 100% in the 5-hour and weekly windows",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
+      },
+      "steps": [
+        {
+          "wait": ".tinbox-claude"
+        },
+        {
+          "scroll": ".tinbox-claude"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true,
+              "claude": {
+                "enabled": true,
+                "askRun": true,
+                "pullUnstarted": true,
+                "fiveHourMax": 100,
+                "weekMax": 100,
+                "model": "sonnet",
+                "effort": "medium",
+                "maxTurns": 80,
+                "maxTokens": 0,
+                "sameFailureStop": 2,
+                "cheapSmall": true
+              }
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": [],
+            "claude": {
+              "installed": true,
+              "version": "2.1.0",
+              "loggedIn": true,
+              "account": "subscription",
+              "plan": "max",
+              "used": 3,
+              "quota": {
+                "fiveHour": {
+                  "usedPercentage": 62,
+                  "resetsAt": {
+                    "$inMs": "3h"
+                  }
+                },
+                "sevenDay": {
+                  "usedPercentage": 71,
+                  "resetsAt": {
+                    "$inMs": "120h"
+                  }
+                },
+                "at": {
+                  "$agoMs": "4m"
+                }
+              },
+              "checkedAt": {
+                "$agoMs": "4m"
+              }
+            }
+          }
+        }
+      ],
+      "replaces": "TinboxClaudeStop95"
+    },
+    {
+      "id": "TinboxClaudeStop95En",
+      "title": "הגדרות › תיבת משימות › Claude Code: עצירה ב-95% באנגלית (לפני השינוי)",
+      "titleEn": "Settings › Task inbox › Claude Code: stop at 95% in English (before the change)",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
+      },
+      "steps": [
+        {
+          "wait": ".tinbox-claude"
+        },
+        {
+          "scroll": ".tinbox-claude"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true,
+              "claude": {
+                "enabled": true,
+                "askRun": true,
+                "pullUnstarted": true,
+                "fiveHourMax": 95,
+                "weekMax": 95,
+                "model": "sonnet",
+                "effort": "medium",
+                "maxTurns": 80,
+                "maxTokens": 0,
+                "sameFailureStop": 2,
+                "cheapSmall": true
+              }
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": [],
+            "claude": {
+              "installed": true,
+              "version": "2.1.0",
+              "loggedIn": true,
+              "account": "subscription",
+              "plan": "max",
+              "used": 3,
+              "quota": {
+                "fiveHour": {
+                  "usedPercentage": 62,
+                  "resetsAt": {
+                    "$inMs": "3h"
+                  }
+                },
+                "sevenDay": {
+                  "usedPercentage": 71,
+                  "resetsAt": {
+                    "$inMs": "120h"
+                  }
+                },
+                "at": {
+                  "$agoMs": "4m"
+                }
+              },
+              "checkedAt": {
+                "$agoMs": "4m"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "TinboxClaudeStop100En",
+      "title": "הגדרות › תיבת משימות › Claude Code: אפשר לעצור ב-100% באנגלית",
+      "titleEn": "Settings › Task inbox › Claude Code: stop at 100% in English",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
+      },
+      "steps": [
+        {
+          "wait": ".tinbox-claude"
+        },
+        {
+          "scroll": ".tinbox-claude"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true,
+              "claude": {
+                "enabled": true,
+                "askRun": true,
+                "pullUnstarted": true,
+                "fiveHourMax": 100,
+                "weekMax": 100,
+                "model": "sonnet",
+                "effort": "medium",
+                "maxTurns": 80,
+                "maxTokens": 0,
+                "sameFailureStop": 2,
+                "cheapSmall": true
+              }
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": [],
+            "claude": {
+              "installed": true,
+              "version": "2.1.0",
+              "loggedIn": true,
+              "account": "subscription",
+              "plan": "max",
+              "used": 3,
+              "quota": {
+                "fiveHour": {
+                  "usedPercentage": 62,
+                  "resetsAt": {
+                    "$inMs": "3h"
+                  }
+                },
+                "sevenDay": {
+                  "usedPercentage": 71,
+                  "resetsAt": {
+                    "$inMs": "120h"
+                  }
+                },
+                "at": {
+                  "$agoMs": "4m"
+                }
+              },
+              "checkedAt": {
+                "$agoMs": "4m"
+              }
+            }
+          }
+        }
+      ],
+      "replaces": "TinboxClaudeStop95En"
+    },
+    {
+      "id": "TinboxGhostcliOrder",
+      "title": "הגדרות › תיבת משימות › GhostCLI: סדר המודלים בכפתורים משותפים (▲▼), מודל אחד חסום",
+      "titleEn": "Settings › Task inbox › GhostCLI: model order with shared buttons (up/down), one model blocked",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
+      },
+      "steps": [
+        {
+          "wait": ".tinbox-gcli"
+        },
+        {
+          "scroll": ".tinbox-gcli"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": [],
+            "ghostcli": {
+              "ready": true,
+              "used": 24,
+              "models": [
+                "ghostcli/claude-opus-5-5",
+                "ghostcli/gpt-5-codex",
+                "ghostcli/qwen3-coder"
+              ],
+              "cooldowns": {
+                "ghostcli/gpt-5-codex": {
+                  "$inMs": "40m"
+                }
+              },
+              "answering": true,
+              "checkedAt": {
+                "$agoMs": "4m"
+              }
+            }
+          }
+        }
+      ],
+      "replaces": "TinboxGhostcliWorking"
+    },
+    {
+      "id": "TinboxGhostcliOrderEn",
+      "title": "Settings › Task inbox › GhostCLI: model order with shared buttons (up/down), one model blocked",
+      "titleEn": "Settings › Task inbox › GhostCLI: model order with shared buttons (up/down), one model blocked",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
+      },
+      "steps": [
+        {
+          "wait": ".tinbox-gcli"
+        },
+        {
+          "scroll": ".tinbox-gcli"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": [],
+            "ghostcli": {
+              "ready": true,
+              "used": 24,
+              "models": [
+                "ghostcli/claude-opus-5-5",
+                "ghostcli/gpt-5-codex",
+                "ghostcli/qwen3-coder"
+              ],
+              "cooldowns": {
+                "ghostcli/gpt-5-codex": {
+                  "$inMs": "40m"
+                }
+              },
+              "answering": true,
+              "checkedAt": {
+                "$agoMs": "4m"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "TinboxFailoverOrder",
+      "title": "הגדרות › תיבת משימות › מעבר בין ספקים: סדר קוד ומחקר בכפתורים משותפים (▲▼)",
+      "titleEn": "Settings › Task inbox › quota failover: code and research order with shared buttons (up/down)",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
+      },
+      "steps": [
+        {
+          "wait": ".tinbox-failover"
+        },
+        {
+          "scroll": ".tinbox-failover"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true,
+              "failover": {
+                "enabled": true,
+                "moveManual": true,
+                "askFirst": true,
+                "code": [
+                  "ghostcli",
+                  "opencode",
+                  "gemini-code",
+                  "antigravity",
+                  "local"
+                ],
+                "research": [
+                  "gemini",
+                  "ghostcli",
+                  "antigravity"
+                ]
+              }
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "TinboxFailoverOrderEn",
+      "title": "Settings › Task inbox › quota failover: code and research order with shared buttons (up/down)",
+      "titleEn": "Settings › Task inbox › quota failover: code and research order with shared buttons (up/down)",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1000,
+        "phone": 1700
+      },
+      "steps": [
+        {
+          "wait": ".tinbox-failover"
+        },
+        {
+          "scroll": ".tinbox-failover"
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 10,
+              "dailyCap": 10,
+              "maxMinutes": 30,
+              "model": "",
+              "allowedPaths": [
+                "apps/web/",
+                "packages/shared/"
+              ],
+              "forbiddenPaths": [
+                "packages/core/src/secrets/"
+              ],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s test"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "stallMinutes": 10,
+              "maxRequests": 80,
+              "loop": true,
+              "failover": {
+                "enabled": true,
+                "moveManual": true,
+                "askFirst": true,
+                "code": [
+                  "ghostcli",
+                  "opencode",
+                  "gemini-code",
+                  "antigravity",
+                  "local"
+                ],
+                "research": [
+                  "gemini",
+                  "ghostcli",
+                  "antigravity"
+                ]
+              }
+            },
+            "today": {
+              "date": "2026-12-12",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": [],
+              "games": 14
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "tasks": []
+          }
+        }
+      ]
     }
-   ],
-   "replaces": "TinboxClaudeStop95En"
-  }
- ]
+  ]
 }
