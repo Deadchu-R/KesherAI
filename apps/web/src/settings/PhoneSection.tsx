@@ -38,6 +38,13 @@ export function PhoneSection() {
   const [note, setNote] = useState("");
   const [anyBusy, setAnyBusy] = useState(false);
   const [anyQr, setAnyQr] = useState("");
+  // Bumped when the shared token changes (a paired device was revoked), so the codes and links are made again.
+  const [tokenChanges, setTokenChanges] = useState(0);
+  useEffect(() => {
+    const changed = () => setTokenChanges((n) => n + 1);
+    window.addEventListener("kesher:shared-token", changed);
+    return () => window.removeEventListener("kesher:shared-token", changed);
+  }, []);
   const anywhereLink = remote?.tunnel.url ? `${remote.tunnel.url}/?token=${encodeURIComponent(remote.token)}` : "";
   useEffect(() => {
     if (!anywhereLink) return setAnyQr("");
@@ -81,7 +88,7 @@ export function PhoneSection() {
         );
       })
       .catch(() => setRemote(null)); // not available from a phone itself
-  }, []);
+  }, [tokenChanges]);
   if (!remote)
     return isRemote() ? (
       <Card as="section" variant="card" className="stack">

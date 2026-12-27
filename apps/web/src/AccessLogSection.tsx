@@ -91,7 +91,11 @@ export function DeviceKeysSection() {
   const revoke = (x: Dev) => {
     setRevoking(x.id);
     void api(`/api/remote/devices/${x.id}/revoke`, { method: "POST" })
-      .then(() => toast(L(`${x.name} נותק ונחסם`, `${x.name} was disconnected and blocked`)), (e: Error) => toast(e.message))
+      .then(() => {
+        toast(L(`${x.name} נותק ונחסם`, `${x.name} was disconnected and blocked`));
+        // The pairing QR code above shows the shared token, which just changed (PhoneSection).
+        window.dispatchEvent(new Event("kesher:shared-token"));
+      }, (e: Error) => toast(e.message))
       .finally(() => (setRevoking(null), setAsking(null), load()));
   };
   const put = (body: Record<string, unknown>) => void api<unknown>("/api/remote/devices", { method: "PUT", body }).then((r) => setD((old) => withLists<NonNullable<typeof d>>(r, ["devices"]) ?? old), (e: Error) => toast(e.message));
@@ -109,7 +113,7 @@ export function DeviceKeysSection() {
               </div>
               {asking === x.id && (
                 <div className="device-revoke-confirm stack" role="alert">
-                  <span className="small">{L(`${x.name} יתנתק מיד: המפתח שלו מפסיק לעבוד והחיבורים הפתוחים שלו נסגרים. כדי לחזור הוא יצטרך לבקש חיבור מחדש ואתה תאשר במחשב.`, `${x.name} is disconnected at once: its key stops working and its open connections close. To come back it must pair again, and you approve it on the computer.`)}</span>
+                  <span className="small">{L(`${x.name} יתנתק מיד: המפתח שלו מפסיק לעבוד והחיבורים הפתוחים שלו נסגרים. כדי לחזור הוא יצטרך לבקש חיבור מחדש ואתה תאשר במחשב. גם הטוקן המשותף וקוד ה-QR מתחלפים: מכשיר שמתחבר איתם (בלי מפתח משלו) יצטרך לסרוק שוב.`, `${x.name} is disconnected at once: its key stops working and its open connections close. To come back it must pair again, and you approve it on the computer. The shared token and the QR code change too: a device that connects with them (without a key of its own) must scan again.`)}</span>
                   <div className="row wrap">
                     <Button type="button" className="danger" disabled={revoking === x.id} onClick={() => revoke(x)} aria-label={L(`אישור: נתק וחסום את ${x.name}`, `Confirm: revoke ${x.name}'s link`)}>{revoking === x.id ? L("מנתק…", "Revoking…") : L("נתק וחסום", "Revoke link")}</Button>
                     <Button type="button" disabled={revoking === x.id} onClick={() => setAsking(null)}>{L("ביטול", "Cancel")}</Button>
