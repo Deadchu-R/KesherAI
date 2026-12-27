@@ -11,7 +11,7 @@
  */
 import type { ClaudeState } from "./claude-code.js";
 import type { CodexState } from "./codex.js";
-import type { AntigravityQuota, FreeProviderState, GeminiChatState, GeminiCodeState, InboxExecutor, OpencodeState, RelayReport } from "./task-inbox.js";
+import { antigravityReadingStale, type AntigravityQuota, type FreeProviderState, type GeminiChatState, type GeminiCodeState, type InboxExecutor, type OpencodeState, type RelayReport } from "./task-inbox.js";
 import { EXECUTOR_NAMES } from "./quota-failover.js";
 
 /** Which family a row belongs to: picks its icon on the page (the same as the Tasks tab's agent chips). */
@@ -104,6 +104,8 @@ export interface ProviderQuota {
   model?: string;
   /** When the numbers were read (ms); absent: not known. */
   readAt?: number;
+  /** The reading is too old to trust (Antigravity): the row is `unknown` and the page says "not read lately" with the age. */
+  stale?: boolean;
   /** Why an `off` row is off, when it is one the page can name (Claude Code: not installed, not signed in, an API key). */
   offWhy?: QuotaOffWhy;
   /** Where its waiting work went while it was out of quota (the quota failover): each executor's name and how many tasks. */
@@ -124,6 +126,8 @@ export interface ProviderQuotaInput {
   /** The task inbox (InboxState's fields), when the PC has one. */
   inbox?: {
     agQuota?: AntigravityQuota;
+    /** When the last Antigravity task ended well (ms): a reading older than it is stale. */
+    agOkAt?: number | undefined;
     relay?: RelayReport;
     opencode?: OpencodeState;
     /** OpenCode Go's daily task cap (InboxSettings.opencode.dailyCap). */
@@ -218,6 +222,8 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
 
   // Antigravity: one bar per model group (the lowest share of the group, the earliest reset).
   const ag = inbox.agQuota;
+  // An old reading (reset time passed, or over 6 hours without one, or a run succeeded since) is "not read lately", never "out".
+  const agStale = !!ag && antigravityReadingStale(ag, now, inbox.agOkAt);
   const groups = new Map<string, QuotaBar>();
   for (const m of ag?.models ?? []) {
     const label = antigravityGroup(m.name);
@@ -230,9 +236,9 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
       if (resetAt && (!g.resetAt || resetAt < g.resetAt)) g.resetAt = resetAt;
     }
   }
-  const agBars = [...groups.values()];
+  const agBars = agStale ? [] : [...groups.values()];
   const agUntil = later(inbox.quota?.until);
-  out.push({ id: "antigravity", kind: "antigravity", group: "tasks", name: "Antigravity", state: agUntil ? "out" : stateOf(agBars), bars: agBars, ...(agUntil ? { until: agUntil } : {}), ...(ag ? { readAt: ag.at } : {}) });
+  out.push({ id: "antigravity", kind: "antigravity", group: "tasks", name: "Antigravity", state: agUntil ? "out" : stateOf(agBars), bars: agBars, ...(agUntil ? { until: agUntil } : {}), ...(ag ? { readAt: ag.at } : {}), ...(agStale && !agUntil ? { stale: true } : {}) });
 
   // GhostCLI: no quota is published; its health check and its run counts say whether "unlimited" holds.
   const r = inbox.relay;
@@ -513,6 +519,7 @@ export function cleanProviderQuotas(x: unknown): ProviderQuota[] {
       ...opt("lastRateLimitAt", n0(q.lastRateLimitAt) || undefined),
       ...opt("model", model || undefined),
       ...opt("readAt", n0(q.readAt) || undefined),
+      ...opt("stale", q.stale === true ? true : undefined),
       ...opt("offWhy", OFF_WHY.includes(q.offWhy as QuotaOffWhy) ? (q.offWhy as QuotaOffWhy) : undefined),
       ...opt("movedTo", cleanMoves(q.movedTo)),
     });

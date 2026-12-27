@@ -48,7 +48,7 @@ import { clearCodeIntelCache } from "@kesher/agent";
 import { lastValue } from "./last-value.js";
 import { ensureMemoryWatchdog, registerCache } from "./memory-watchdog.js";
 import { BUILT_IN_FACTORIES, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
-import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, heldByHours, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL, taskSensitivity } from "@kesher/shared";
+import { ASSIGN_CHOICES, beaconSecret, branding, BurnTracker, buildProviderQuotas, cleanQuietHint, features, heldByHours, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, lastAntigravityOkAt, parseWorkList, ROUTER_MODEL, taskSensitivity } from "@kesher/shared";
 import type { HelperRunInfo, WaitItem } from "@kesher/shared";
 import { privacyContext } from "./privacy-guard.js";
 import { saveConfig } from "./config.js";
@@ -1599,7 +1599,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     const eng = engine.status();
     return burn.annotate(buildProviderQuotas({
       now: Date.now(),
-      inbox: { ...(st.batch ? { batch: st.batch } : {}), agQuota: st.agQuota, relay: st.relay, opencode: st.opencode, opencodeDailyCap: st.settings.opencode?.dailyCap, geminiCode: st.geminiCode, geminiCodeDailyCap: st.settings.geminiCode?.dailyCap, geminiChat: st.geminiChat, geminiChatDailyCap: (st.settings.geminiChat ?? GEMINI_CHAT_DEFAULTS).dailyCap, claude: st.claude, ...(st.codex ? { codex: st.codex, codexEnabled: st.settings.codex?.enabled === true, codexDailyCap: st.settings.codex?.dailyCap } : {}), free: st.free, quota: st.quota, moves: await taskInbox.quotaMoves(), limits: taskInbox.limitsView() },
+      inbox: { ...(st.batch ? { batch: st.batch } : {}), agQuota: st.agQuota, agOkAt: lastAntigravityOkAt(st.tasks), relay: st.relay, opencode: st.opencode, opencodeDailyCap: st.settings.opencode?.dailyCap, geminiCode: st.geminiCode, geminiCodeDailyCap: st.settings.geminiCode?.dailyCap, geminiChat: st.geminiChat, geminiChatDailyCap: (st.settings.geminiChat ?? GEMINI_CHAT_DEFAULTS).dailyCap, claude: st.claude, ...(st.codex ? { codex: st.codex, codexEnabled: st.settings.codex?.enabled === true, codexDailyCap: st.settings.codex?.dailyCap } : {}), free: st.free, quota: st.quota, moves: await taskInbox.quotaMoves(), limits: taskInbox.limitsView() },
       freeCloud: freeCloud.status().map((p) => ({ ...p, name: freeProvider(p.id)?.name ?? p.id })),
       ...(week ? { claudeWeek: { week: week.week, sources: week.sources } } : {}),
       local: { loaded: eng.running && !!eng.modelPath, ...(eng.modelPath ? { model: eng.modelPath } : {}) },

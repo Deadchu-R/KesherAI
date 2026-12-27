@@ -700,6 +700,31 @@ export function relayReport(log, tzOffsetMinutes = new Date().getTimezoneOffset(
 }
 /** What the PC answers (HTTP 409) when Run is pressed on an Antigravity task while another one runs. */
 export const BUSY_RUN_TEXT = { he: "משימה רצה, אין להריץ עד שתסתיים", en: "A task is running; do not run another until it ends" };
+/** An Antigravity reading without a reset time is trusted this long (ms). */
+export const AG_READING_TRUST_MS = 6 * 3600_000;
+/**
+ * Whether an Antigravity quota reading is too old to say anything (r-20261227-166): its own reset time has passed (all
+ * of them, when it gives some), or it has none and is older than 6 hours, or an Antigravity run ended well after it.
+ *
+ * @param q - The reading.
+ * @param now - The clock (ms).
+ * @param okAt - When the last successful Antigravity run ended (ms), when known.
+ * @returns True when the reading must not show as "out" nor stop a start.
+ */
+export function antigravityReadingStale(q, now, okAt) {
+    if (okAt !== undefined && okAt > q.at)
+        return true;
+    const resets = q.models.map((m) => m.resetAt).filter((r) => typeof r === "number" && r > 0);
+    return resets.length ? Math.max(...resets) <= now : now - q.at > AG_READING_TRUST_MS;
+}
+/** When the last Antigravity task ended well (ms), from the inbox's tasks. */
+export function lastAntigravityOkAt(tasks) {
+    let at;
+    for (const t of tasks)
+        if (t.runBy === "antigravity" && t.status === "done" && t.endedAt && (at === undefined || t.endedAt > at))
+            at = t.endedAt;
+    return at;
+}
 /** A short summary for a line: the best model's share left and, when all are used up, the earliest reset. */
 export function antigravityQuotaSummary(q) {
     const left = Math.max(0, ...q.models.map((m) => m.left));
