@@ -138,6 +138,7 @@ import { FREE_PROVIDER_IDS, freeProvider } from "./free-cloud-catalog.js";
 import { freeCloudFileStore } from "./routes/free-cloud.js";
 import { nextInLineTitle } from "./inbox-runner.js";
 import { NightLeadWatchdog } from "./night-lead-watchdog.js";
+import { projectFiles } from "./project-files.js";
 import { NightSelfCheck } from "./night-self-check.js";
 import { answerFromHub, editFromApp, isDangerousReason, userOnlyApproval } from "./hub-approvals.js";
 import { boardCommand } from "./hub-board.js";
@@ -997,6 +998,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       lastSeen: () => lead.last(),
       enabled: () => config.taskInbox?.leadAutoResume === true,
       wake: (prompt) => lead.restart(prompt),
+      hasFile: (path) => projectFiles(config.taskInbox?.repo)(path),
       notify: (text) => void services.notifier.send({ phone: true, title: "שיחת הניהול", body: text, path: "#/lead" }).catch(() => undefined),
     });
     services.nightLeadWatchdog.start();

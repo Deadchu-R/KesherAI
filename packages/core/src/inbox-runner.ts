@@ -52,8 +52,9 @@ import { newReports, scrubReport, syncDue, syncReports } from "./research-sync.j
 import { DRAIN_NOTE } from "./update-drain.js";
 import { LOW_SPACE_NOTE } from "./drive-guard.js";
 import { NotifyBurst } from "./inbox-burst.js";
+import { projectFiles } from "./project-files.js";
 import { NO_SEARCH_START } from "./research-search.js";
-import { dailySummary, LINE_TARGET, localDay, LOOP_TICK_MS, loopState, standingDue, STANDING_LOOP_NOTE, summaryDue, type LoopState } from "./work-loop.js";
+import { dailySummary, LINE_TARGET, localDay, LOOP_TICK_MS, loopState, standingDue, standingLoopNote, summaryDue, type LoopState } from "./work-loop.js";
 import type { TaskBoard } from "./task-board.js";
 import { pairReader, type BlobRead, type BlobReader } from "./git-blobs.js";
 import { alreadyBuilt, MAX_BUILT_IDS, saysAlreadyBuilt, capTasks, isClosedStatus, parseResultFile, rememberClosed, restorableAge, RESTORE_PER_LOOK } from "./inbox-closed.js";
@@ -968,6 +969,11 @@ export class TaskInbox {
     return this.s.baseCheck ?? detectProjectChecks(this.s.repo).join(" && ");
   }
 
+  /** The task's prompt, naming only the documents the project has. */
+  private promptFor(t: InboxTaskView, branch: string): string {
+    return agentPrompt(t, branch, this.baseCheck, projectFiles(this.s.repo));
+  }
+
   /** The dispatcher's settings (D6), with the defaults filled in. */
   private get dc(): DispatchConfig {
     return dispatchConfigOf(this.s.dispatch);
@@ -1478,7 +1484,7 @@ export class TaskInbox {
   private failoverTask(t: InboxTaskView): FailoverTask {
     const size = taskSize(t);
     const safe = safeForRelay(t);
-    const sent = t.kind === "research" ? researchQuestion(t) : agentPrompt(t, t.branch, this.baseCheck);
+    const sent = t.kind === "research" ? researchQuestion(t) : this.promptFor(t, t.branch);
     const clean = !scanDiff(sent.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length;
     const relayOk = safe.ok && clean;
     // The intake mark (stored when the task was added, worked out again when its text changes) decides; no new text scan.
@@ -3783,7 +3789,7 @@ export class TaskInbox {
    */
   private async toGhostcli(t: InboxTaskView): Promise<boolean> {
     if (t.model || !this.gcTakesHeavy || taskSize(t) === "S" || !this.saved.relayHealth?.ok || this.ghostcliBlocked()) return false;
-    if (!safeForRelay(t).ok || scanDiff(agentPrompt(t, t.branch, this.baseCheck).split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length) return false;
+    if (!safeForRelay(t).ok || scanDiff(this.promptFor(t, t.branch).split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length) return false;
     t.runBy = "ghostcli";
     if (t.model && !this.offersModel("ghostcli", t.model)) delete t.model;
     t.branch = branchFor(t, "ghostcli");
@@ -4265,7 +4271,7 @@ export class TaskInbox {
     const lane = gh ? "GhostCLI" : gem ? "Gemini code" : "OpenCode Go";
     const icon = gh ? "👻" : gem ? "✧" : "◈";
     const cooldowns = (): Record<string, number> => (gh ? this.ghostcliCooldowns() : gem ? this.geminiCodeCooldowns() : this.opencodeCooldowns());
-    const prompt = agentPrompt(t, t.branch, this.baseCheck);
+    const prompt = this.promptFor(t, t.branch);
     const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     // Services that may train on prompts get a task only when the setting allows it, the task is low-risk and not about
     // security (safeForTrainingProvider), and the privacy scan finds nothing in the prompt.
@@ -5233,7 +5239,7 @@ export class TaskInbox {
     this.d.notify("✳ Claude Code התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks", ref: progressRef(t.id) });
     await this.installDeps(wt.path);
     this.liveTick(t.id);
-    const prompt = agentPrompt(t, wt.branch, this.baseCheck);
+    const prompt = this.promptFor(t, wt.branch);
     const canTrain = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     let send: ((text: string) => Promise<void>) | undefined;
     const { guard, end } = this.startGuard(t, wt.path, {
@@ -5523,7 +5529,7 @@ export class TaskInbox {
       const t = this.pickNext((x) => !skip.has(x.id) && !this.pool.holds(x.id) && codexMayPull(x, busy, this.cx.takeHeavy, now));
       if (!t) return undefined;
       const f = this.failoverTask(t);
-      const prompt = agentPrompt(t, t.branch, this.baseCheck);
+      const prompt = this.promptFor(t, t.branch);
       const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
       if (!f.relayOk || f.sensitive || !clean) {
         skip.add(t.id);
@@ -5558,7 +5564,7 @@ export class TaskInbox {
     if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
     const decided = t.startedAt;
     if (t.cutOff) await this.salvageCut(this.repo(), t).catch((e: unknown) => console.warn(`[inbox] ${t.id}: could not save the cut-off run's work: ${(e as Error).message.slice(0, 200)}`));
-    const prompt = agentPrompt(t, t.branch, this.baseCheck);
+    const prompt = this.promptFor(t, t.branch);
     const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     const may = codexMayTake(t, this.cx.takeHeavy);
     if (!may.ok && may.sizeOnly && clean && (await this.tooLargeToClaude(t, may.why))) return;
@@ -5626,7 +5632,7 @@ export class TaskInbox {
       if (run.ctl.signal.aborted) throw new Error("Stopped before Codex started.");
       out = await c.run({
         worktree: wt.path,
-        prompt: agentPrompt(t, wt.branch, this.baseCheck),
+        prompt: this.promptFor(t, wt.branch),
         model,
         effort,
         signal: run.ctl.signal,
@@ -6338,7 +6344,7 @@ export class TaskInbox {
     const ticker = progress ? new ProgressTicker(() => ({ t, past: this.saved.tasks }), progress, () => this.now(), this.tickers) : undefined;
     // The run guard (agent-watch.ts): stall, repeat, request budget and safety ceiling stop the run by cancelling the
     // turn; a rescue hint is sent as the next prompt (an ACP turn cannot take a message while it runs).
-    const prompt0 = agentPrompt(t, t.branch, this.baseCheck);
+    const prompt0 = this.promptFor(t, t.branch);
     const trainOk = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanDiff(prompt0.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     const guardStop = new AbortController();
     const { guard, end: endGuard } = this.startGuard(t, worktree, {
@@ -6405,7 +6411,7 @@ export class TaskInbox {
       while (a.why !== "stop") {
         try {
           const before = text.length;
-          stop = await agent.prompt(agentPrompt(t, t.branch, this.baseCheck));
+          stop = await agent.prompt(this.promptFor(t, t.branch));
           // agy answers a spent quota as plain text ("⚠ Individual quota reached … Resets in 4h32m") and ends the turn,
           // not as an error: treat that answer like the quota error, so the next model of the chain gets the task.
           const said = text.slice(before);
@@ -7751,7 +7757,7 @@ export class TaskInbox {
     if (!standingDue({ running: this.loopNow().state === "running", backlogEmpty: !r || !nextForExecutor(r.backlog, "antigravity"), idle, lastDay: this.saved.loop?.standingDay, now })) return;
     const copy = this.saved.tasks.find((t) => t.standing && !t.standingOf && t.status === "waiting" && !t.runAsk);
     if (!copy) return;
-    if (!copy.goal.includes("## Loop focus")) copy.goal += STANDING_LOOP_NOTE;
+    if (!copy.goal.includes("## Loop focus")) copy.goal += standingLoopNote(projectFiles(this.s.repo));
     if (!this.makeAsk(copy)) return;
     (this.saved.loop ??= {}).standingDay = localDay(now);
     await this.save();

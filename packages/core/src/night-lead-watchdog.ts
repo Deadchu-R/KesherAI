@@ -5,6 +5,7 @@
  * A night on which no lead worked since KesherAI started is left alone. Every wake is kept in a small file.
  */
 import { readFile, writeFile } from "node:fs/promises";
+import { EVERY_FILE, leadFirstStep, type HasFile } from "@kesher/shared";
 
 /** One recorded wake event (for the morning report). */
 export interface NightWakeEvent {
@@ -32,6 +33,8 @@ export interface NightLeadWatchdogDeps {
   enabled?: () => boolean;
   /** Wakes the lead with the given prompt; rejects on failure. */
   wake?: (prompt: string) => Promise<void>;
+  /** The files of the project the lead works in (unset: every named document is taken to be there). */
+  hasFile?: HasFile;
   /** Tells the owner (phone and PC) about a wake attempt. */
   notify?: (text: string) => void;
   /** The check interval in ms (default 2 hours). */
@@ -61,11 +64,12 @@ export function inNightWindow(d: Date): boolean {
  * pasted: the work list alone is far too long for a prompt).
  *
  * @param lastSeen - The lead's last life sign (ms).
+ * @param has - The project's files.
  */
-export function nightWakePrompt(lastSeen: number): string {
+export function nightWakePrompt(lastSeen: number, has: HasFile = EVERY_FILE): string {
   return [
     `You are KesherAI's lead (Claude Code). The previous lead session went silent at ${new Date(lastSeen).toISOString()} during the night; KesherAI started you to carry on.`,
-    "1. Read AGENTS.md, then read the lead channel (kesher_lead_inbox) and search docs/HANDOFF.md and docs/WORK_LIST.md for the night plan (search, do not read whole files).",
+    leadFirstStep(has, "night plan"),
     "2. Check what already finished (git log, the task inbox: kesher_tasks) and carry on from the next open item; do not redo finished items.",
     "3. Do nothing that needs an approval prompt; skip such steps and list them for the morning report. If nothing is open, post one line with kesher_lead_reply and stop.",
   ].join("\n");
@@ -141,7 +145,7 @@ export class NightLeadWatchdog {
     let error: string | undefined;
     try {
       if (!this.d.wake) throw new Error("no way to wake the lead on this PC");
-      await this.d.wake(nightWakePrompt(lastSeen));
+      await this.d.wake(nightWakePrompt(lastSeen, this.d.hasFile));
       ok = true;
       this.d.notify?.("שיחת הניהול נעצרה בלילה — KesherAI הפעיל אותה שוב עם תוכנית הלילה.");
     } catch (e) {

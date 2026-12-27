@@ -4,10 +4,12 @@ import { selfWorkThinking } from "@kesher/shared";
  * minutes, at start, or when a page, a folder or a download changes) that run a prompt, a pipeline or self-work.
  * Journal, computer control, Unreal, Unity and self-work follow.
  */
+import type { HasFile } from "@kesher/shared";
 import { mkdir, readFile as readFileFs, rm as rmFs, writeFile as writeFileFs } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { htmlToText } from "@kesher/agent";
 import type { ProviderRegistry } from "@kesher/providers";
+import { projectFiles } from "../project-files.js";
 import type { DataPaths, KesherConfig } from "../config.js";
 import { Journal, type ScreenSource } from "../journal.js";
 import { modelTurnFor } from "../model-turn.js";
@@ -43,6 +45,15 @@ export interface InjectRef {
 }
 
 /**
+ * The goal of a self-work routine that was given none.
+ *
+ * @param has - The project's files: the work list is named only when the project has it.
+ */
+export function defaultSelfWorkGoal(has: HasFile): string {
+  return `Work through the open small tasks on the shared task board${has("docs/WORK_LIST.md") ? " (docs/WORK_LIST.md)" : ""} one at a time: claim each before you start it and mark it done or blocked. When none is left, that is ALL DONE.`;
+}
+
+/**
  * The routines (not started).
  *
  * @param p - The data folders, pipelines, the server (for self-work's route), the chats (made later: read when a
@@ -65,7 +76,7 @@ export function buildRoutines(p: { paths: DataPaths; pipelines: Pipelines; injec
       const last = o.repo && o.check ? undefined : (await localCall<{ run?: { repo?: string; check?: string } | null }>(config.port, "GET", "/api/self-work").catch(() => undefined))?.json.run;
       const repo = o.repo ?? last?.repo ?? config.taskInbox.repo;
       if (!repo) return { ok: false, message: "Start self-work once on the Code page first, so the routine knows the project.", link: "#/code" };
-      const start = { ...o, repo, check: o.check ?? last?.check ?? "pnpm -s typecheck && pnpm -s lint", goal: o.goal ?? "Work through the open small tasks on the shared task board (docs/WORK_LIST.md) one at a time: claim each before you start it and mark it done or blocked. When none is left, that is ALL DONE." };
+      const start = { ...o, repo, check: o.check ?? last?.check ?? "pnpm -s typecheck && pnpm -s lint", goal: o.goal ?? defaultSelfWorkGoal(projectFiles(repo)) };
       const r = await localCall<{ run?: { branch?: string; convId?: string }; error?: string }>(config.port, "POST", "/api/self-work/start", start).catch((err: Error) => ({ status: 0, json: { error: err.message } as { run?: { branch?: string; convId?: string }; error?: string } }));
       const body = r.json;
       return r.status === 200 && body.run ? { ok: true, message: `Self-work started on ${body.run.branch ?? "a new branch"}.`, link: "#/code" } : { ok: false, message: body.error ?? `It did not start (${r.status}).`, link: "#/code" };

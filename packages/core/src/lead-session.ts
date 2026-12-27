@@ -8,7 +8,7 @@
  * its current item and start no new one.
  */
 import { readFile, writeFile, rm } from "node:fs/promises";
-import { leadHoldOf, leadResumeMessage, leadResumeNoteOf, leadResumePrompt, leadResumeStep, type LeadHold, type LeadResumeNote, type LeadResumeStep } from "@kesher/shared";
+import { leadHoldOf, leadResumeMessage, leadResumeNoteOf, leadResumePrompt, leadResumeStep, type LeadHold, type LeadResumeNote, type LeadResumeStep, type HasFile } from "@kesher/shared";
 
 /** What the lead session uses. */
 export interface LeadSessionDeps {
@@ -20,6 +20,8 @@ export interface LeadSessionDeps {
   post?: (text: string) => void;
   /** Starts the lead again with `prompt` (a headless Claude Code run); rejects when it cannot start. */
   wake?: (prompt: string) => Promise<void>;
+  /** The files of the project the lead works in (unset: every named document is taken to be there). */
+  hasFile?: HasFile;
   /** Tells the owner (phone and PC). */
   notify?: (text: string) => void;
   /** True while a ready update waits for a free moment (update-drain.ts). */
@@ -182,7 +184,7 @@ export class LeadSession {
       if (!this.d.wake) throw new Error("no way to start the lead on this PC");
       // Counts as life from now: a run that just started is not taken for a dead lead.
       this.lastSeen = now;
-      await this.d.wake(leadResumePrompt(note));
+      await this.d.wake(leadResumePrompt(note, this.d.hasFile));
       this.d.post?.(leadResumeMessage(note, "resume"));
       this.d.notify?.("שיחת הניהול נקטעה בהפעלה מחדש — KesherAI הפעיל אותה שוב עם התוכנית.");
     } catch (e) {
