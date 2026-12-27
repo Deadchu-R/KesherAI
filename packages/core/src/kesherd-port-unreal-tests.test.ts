@@ -71,4 +71,9 @@ test("kept play tests: kesherd's list and stubs equal the app's", { skip: !proce
   }
   // Left to the app, which says what is wrong: no such test, and files that are not plans.
   for (const name of ["Missing", "Bad", "Broken"]) assert.equal(await ask(`/api/unreal/play-tests/stub?${from}&name=${name}&kind=cpp`), undefined, name);
+  // Plain ASCII on disk can still spell other text (\u00a0, which only JavaScript trims; a pair, counted as two): left to the app.
+  for (const description of ["\\u00a0spaced\\u00a0", "\\ud83d\\ude00".repeat(400)]) {
+    await writeFile(join(plans, "Escaped.json"), `{"description":"${description}","steps":[{"do":"screenshot"}]}`);
+    assert.equal(await ask(`/api/unreal/play-tests?${from}`), undefined);
+  }
 });
