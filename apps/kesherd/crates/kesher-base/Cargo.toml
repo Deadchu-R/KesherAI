@@ -1,0 +1,18 @@
+[package]
+name = "kesher-base"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "What kesher-core and the tool crates share: JSON, JavaScript's strings and Math, the agent's rules, shared files."
+
+[features]
+# `json::test_lines`, for the tests of the crates above.
+test-lines = []
+
+[dependencies]
+grep-regex = "0.1.15"
+grep-searcher = "0.1.18"
+
+[dev-dependencies]
+grep-matcher = "0.1.10"

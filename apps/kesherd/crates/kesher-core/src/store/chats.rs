@@ -6,13 +6,13 @@
 //!
 //! Where it differs: the gzip bytes are not zlib's (both sides read both), and `list` leaves out a file it cannot read.
 
+pub(crate) use kesher_base::owned::patiently;
 use std::collections::HashMap;
 use std::fs;
 use std::io::{ErrorKind, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::gzip::{gunzip, gzip};
 use crate::json::Value;
@@ -67,20 +67,6 @@ pub(crate) fn encode_checked(text: &str) -> Result<Vec<u8>, String> {
         return Err("a chat file: the compressed text does not read back".to_string());
     }
     Ok(bytes)
-}
-
-/// Windows: a reader or a virus scanner holding the file makes a call fail for a moment; try again.
-pub(crate) fn patiently<T>(mut call: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
-    let mut tries = 0;
-    loop {
-        match call() {
-            Err(e) if tries < 8 && matches!(e.kind(), ErrorKind::PermissionDenied | ErrorKind::ResourceBusy) => {
-                tries += 1;
-                thread::sleep(Duration::from_millis(25 * tries));
-            }
-            done => return done,
-        }
-    }
 }
 
 /// Writes beside `path` and renames over it, so a reader sees the old file or the new one.

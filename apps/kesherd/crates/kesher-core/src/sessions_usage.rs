@@ -328,7 +328,13 @@ fn parse_record(line: &[u8]) -> Result<Option<Record<'_>>, UsageError> {
     }
 }
 
-impl<'a> Json<'a> {
+/// What this file reads with [`Json`].
+trait UsageJson<'a> {
+    fn message(&mut self) -> Result<Message<'a>, Bad>;
+    fn usage(&mut self) -> Result<Option<[f64; 4]>, Bad>;
+}
+
+impl<'a> UsageJson<'a> for Json<'a> {
     fn message(&mut self) -> Result<Message<'a>, Bad> {
         let mut message = Message::default();
         if self.peek() != Some(b'{') {

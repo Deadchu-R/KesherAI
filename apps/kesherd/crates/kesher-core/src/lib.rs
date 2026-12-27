@@ -40,7 +40,7 @@
 
 pub mod api;
 pub mod agent_files;
-pub mod agent_rules;
+pub use kesher_base::agent_rules;
 pub mod agent;
 mod chat_export;
 pub mod appauth;
@@ -75,7 +75,7 @@ pub mod part_seg;
 pub mod model_files;
 pub mod model_scan;
 pub mod net;
-pub mod owned;
+pub use kesher_base::owned;
 mod port;
 mod queue;
 pub mod protocol;
@@ -91,7 +91,7 @@ pub mod chat_search;
 pub mod gzip;
 pub mod zip;
 pub mod jobs;
-pub mod json;
+pub use kesher_base::json;
 pub mod train_runs;
 pub mod voice_runs;
 pub mod state;
@@ -106,8 +106,9 @@ mod unreal_plan;
 pub mod web_files;
 pub mod websocket;
 pub mod worktrees;
-pub mod v8_math;
+pub use kesher_base::v8_math;
 
+pub use kesher_base::{record, string_union};
 pub use auth::{check_bind, read_token, token_ok};
 pub use config::{parse_args, Command, Config, USAGE};
 pub use protocol::{

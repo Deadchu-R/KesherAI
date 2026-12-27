@@ -13,7 +13,7 @@ pub mod execute;
 pub mod external;
 pub mod fit;
 pub mod finish;
-pub(crate) mod js;
+pub(crate) use kesher_base::js;
 pub mod output_filter;
 pub mod projection;
 pub mod prompt;

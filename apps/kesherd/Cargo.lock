@@ -362,6 +362,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "kesher-base"
+version = "0.1.0"
+dependencies = [
+ "grep-matcher",
+ "grep-regex",
+ "grep-searcher",
+]
+
+[[package]]
 name = "kesher-core"
 version = "0.1.0"
 dependencies = [
@@ -370,6 +379,7 @@ dependencies = [
  "grep-regex",
  "grep-searcher",
  "ignore",
+ "kesher-base",
  "portable-pty",
  "rusqlite",
  "rustls",

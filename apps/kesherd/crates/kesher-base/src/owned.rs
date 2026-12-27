@@ -9,14 +9,26 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
 
-use crate::json::Value;
-use crate::store::chats::patiently;
-use crate::store_files::as_javascript;
+use crate::json::{as_javascript, Value};
 
 /// How long to wait for the other writer.
 const WAIT: Duration = Duration::from_secs(3);
 /// A holder slower than this does not write: the app may take its lock for a crashed one's (at 30 s).
 const HELD_MAX: Duration = Duration::from_secs(10);
+
+/// Windows: a reader or a virus scanner holding the file makes a call fail for a moment; try again.
+pub fn patiently<T>(mut call: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    let mut tries = 0;
+    loop {
+        match call() {
+            Err(e) if tries < 8 && matches!(e.kind(), ErrorKind::PermissionDenied | ErrorKind::ResourceBusy) => {
+                tries += 1;
+                thread::sleep(Duration::from_millis(25 * tries));
+            }
+            done => return done,
+        }
+    }
+}
 
 /// The lock of one file; released when dropped.
 #[derive(Debug)]
@@ -56,7 +68,7 @@ impl FileLock {
     /// The file's JSON as it is under the lock: `Some(None)` when there is no file, and `Some(Some(Null))` for a file
     /// that is not JSON (the app's stores take that for empty). `None` when the app must do the work: a link, a file
     /// that cannot be read or is bigger than `max`, or content JavaScript would write back otherwise.
-    pub(crate) fn read_json(&self, max: u64) -> Option<Option<Value>> {
+    pub fn read_json(&self, max: u64) -> Option<Option<Value>> {
         match fs::symlink_metadata(&self.file) {
             Err(e) if e.kind() == ErrorKind::NotFound => Some(None),
             Ok(meta) if meta.is_file() && meta.len() <= max => {

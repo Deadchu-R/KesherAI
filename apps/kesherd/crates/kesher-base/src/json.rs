@@ -1,6 +1,6 @@
 //! A JSON value that keeps the order of an object's members and the text of a number, so what the TypeScript wrote with
-//! `JSON.stringify` is written back byte for byte. Reading uses the reader of [`crate::sessions_usage`]. The interface
-//! files ([`crate::tasks::api`] and the other `api` modules) share it; [`Wire`] maps a Rust type to and from a
+//! `JSON.stringify` is written back byte for byte. Reading uses [`Json`], which `kesher-core`'s session readers use too.
+//! The interface files (its `api` modules) share it; [`Wire`] maps a Rust type to and from a
 //! [`Value`], and [`record!`](crate::record) and [`string_union!`](crate::string_union) write that mapping.
 
 use std::borrow::Cow;
@@ -120,7 +120,7 @@ impl Value {
     }
 }
 
-/// `JSON.stringify`'s escapes (not those of [`crate::protocol::json_string`], which has no short forms).
+/// `JSON.stringify`'s escapes (not those of `kesher-core`'s `protocol::json_string`, which has no short forms).
 fn write_string(s: &str, out: &mut String) {
     out.push('"');
     for c in s.chars() {
@@ -170,6 +170,24 @@ fn read(json: &mut Json<'_>) -> Result<Value, Bad> {
             }
         }
     })
+}
+
+/// False for what JavaScript would write otherwise: a number in another form, a key it moves to the front (an array
+/// index) or merges (a repeat), and U+FFFD (which may stand for half a surrogate pair).
+pub fn as_javascript(value: &Value) -> bool {
+    match value {
+        Value::Null | Value::Bool(_) => true,
+        Value::Num(text) => text.parse::<f64>().is_ok_and(|x| Value::number(x).write() == *text),
+        Value::Str(s) => !s.contains('\u{fffd}'),
+        Value::Arr(items) => items.iter().all(as_javascript),
+        Value::Obj(members) => {
+            let mut seen = std::collections::HashSet::new();
+            members.iter().all(|(key, v)| {
+                let index = key.parse::<u32>().is_ok_and(|n| n.to_string() == *key);
+                !index && !key.contains('\u{fffd}') && seen.insert(key.as_str()) && as_javascript(v)
+            })
+        }
+    }
 }
 
 /// A Rust type with a JSON form. `from_value` is `None` for a value of another shape.
@@ -338,7 +356,7 @@ macro_rules! string_union {
 const MAX_DEPTH: usize = 128;
 
 /// Why a line could not be read.
-pub(crate) enum Bad {
+pub enum Bad {
     /// Not JSON: the line is left out.
     Syntax,
     /// Deeper than this reader goes.
@@ -347,30 +365,30 @@ pub(crate) enum Bad {
 
 /// Reads one JSON value at a time, checking all of it (a line that JavaScript's `JSON.parse` refuses is refused here),
 /// and copies only the text that is asked for.
-pub(crate) struct Json<'a> {
-    pub(crate) b: &'a [u8],
-    pub(crate) at: usize,
-    pub(crate) depth: usize,
+pub struct Json<'a> {
+    pub b: &'a [u8],
+    pub at: usize,
+    pub depth: usize,
 }
 
-pub(crate) type ObjectMember<'f, 'a> = dyn FnMut(&mut Json<'a>, &str) -> Result<(), Bad> + 'f;
+pub type ObjectMember<'f, 'a> = dyn FnMut(&mut Json<'a>, &str) -> Result<(), Bad> + 'f;
 
 impl<'a> Json<'a> {
     /// The next byte that is not white space.
-    pub(crate) fn peek(&mut self) -> Option<u8> {
+    pub fn peek(&mut self) -> Option<u8> {
         while matches!(self.b.get(self.at), Some(b' ' | b'\t' | b'\r' | b'\n')) {
             self.at += 1;
         }
         self.b.get(self.at).copied()
     }
 
-    pub(crate) fn eat(&mut self, byte: u8) -> bool {
+    pub fn eat(&mut self, byte: u8) -> bool {
         let there = self.peek() == Some(byte);
         self.at += usize::from(there);
         there
     }
 
-    pub(crate) fn expect(&mut self, byte: u8) -> Result<(), Bad> {
+    pub fn expect(&mut self, byte: u8) -> Result<(), Bad> {
         self.eat(byte).then_some(()).ok_or(Bad::Syntax)
     }
 
@@ -400,13 +418,13 @@ impl<'a> Json<'a> {
         }
     }
 
-    pub(crate) fn string(&mut self) -> Result<Cow<'a, str>, Bad> {
+    pub fn string(&mut self) -> Result<Cow<'a, str>, Bad> {
         let (raw, escaped) = self.raw_string()?;
         Ok(if escaped { Cow::Owned(unescape(raw)) } else { String::from_utf8_lossy(raw) })
     }
 
     /// The members of an object, each handed to `member`, which reads the value.
-    pub(crate) fn object(&mut self, member: &mut ObjectMember<'_, 'a>) -> Result<(), Bad> {
+    pub fn object(&mut self, member: &mut ObjectMember<'_, 'a>) -> Result<(), Bad> {
         self.expect(b'{')?;
         self.enter()?;
         if !self.eat(b'}') {
@@ -424,7 +442,7 @@ impl<'a> Json<'a> {
         Ok(())
     }
 
-    pub(crate) fn enter(&mut self) -> Result<(), Bad> {
+    pub fn enter(&mut self) -> Result<(), Bad> {
         self.depth += 1;
         if self.depth > MAX_DEPTH {
             return Err(Bad::Depth);
@@ -433,7 +451,7 @@ impl<'a> Json<'a> {
     }
 
     /// The items of an array, each read by `item`.
-    pub(crate) fn array(&mut self, item: &mut dyn FnMut(&mut Json<'a>) -> Result<(), Bad>) -> Result<(), Bad> {
+    pub fn array(&mut self, item: &mut dyn FnMut(&mut Json<'a>) -> Result<(), Bad>) -> Result<(), Bad> {
         self.expect(b'[')?;
         self.enter()?;
         if !self.eat(b']') {
@@ -450,7 +468,7 @@ impl<'a> Json<'a> {
     }
 
     /// Passes any value.
-    pub(crate) fn skip(&mut self) -> Result<(), Bad> {
+    pub fn skip(&mut self) -> Result<(), Bad> {
         match self.peek() {
             Some(b'"') => self.raw_string().map(|_| ()),
             Some(b'{') => self.object(&mut |json, _| json.skip()),
@@ -476,7 +494,7 @@ impl<'a> Json<'a> {
         (n > 0).then_some(()).ok_or(Bad::Syntax)
     }
 
-    pub(crate) fn number(&mut self) -> Result<f64, Bad> {
+    pub fn number(&mut self) -> Result<f64, Bad> {
         self.peek();
         let start = self.at;
         let is = |json: &Json, any: &[u8]| json.b.get(json.at).is_some_and(|b| any.contains(b));
@@ -499,7 +517,7 @@ impl<'a> Json<'a> {
     }
 
     /// The value when it is a string.
-    pub(crate) fn text(&mut self) -> Result<Option<Cow<'a, str>>, Bad> {
+    pub fn text(&mut self) -> Result<Option<Cow<'a, str>>, Bad> {
         if self.peek() == Some(b'"') {
             return self.string().map(Some);
         }
@@ -540,12 +558,13 @@ fn unescape(raw: &[u8]) -> String {
     out
 }
 
-#[cfg(test)]
-pub(crate) mod test_lines {
+/// For the interface tests of the crates above (feature `test-lines`).
+#[cfg(feature = "test-lines")]
+pub mod test_lines {
     use super::{Value, Wire};
 
     /// The fixture lines of one `type`, each checked to read and write back byte for byte through `T`.
-    pub(crate) fn round_trip<T: Wire>(fixtures: &str, kind: &str) -> usize {
+    pub fn round_trip<T: Wire>(fixtures: &str, kind: &str) -> usize {
         let mut seen = 0;
         for line in fixtures.lines() {
             let value = Value::parse(line).expect("JSON");

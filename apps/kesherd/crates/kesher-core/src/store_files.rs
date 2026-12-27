@@ -2,6 +2,7 @@
 //! routes in `port/`. Strict on purpose: `None` whenever the TypeScript could answer otherwise, so the route declines
 //! and the app does the request itself.
 
+pub(crate) use kesher_base::json::as_javascript;
 use std::io::Read;
 use std::path::Path;
 
@@ -64,24 +65,6 @@ pub(crate) fn list_folder(dir: &Path) -> Option<Vec<(String, std::fs::FileType)>
 pub(crate) fn mtime_ms(meta: &std::fs::Metadata) -> Option<f64> {
     let since = meta.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
     Some(since.as_secs() as f64 * 1e3 + f64::from(since.subsec_nanos()) / 1e6)
-}
-
-/// False for what JavaScript would write otherwise: a number in another form, a key it moves to the front (an array
-/// index) or merges (a repeat), and U+FFFD (which may stand for half a surrogate pair).
-pub(crate) fn as_javascript(value: &Value) -> bool {
-    match value {
-        Value::Null | Value::Bool(_) => true,
-        Value::Num(text) => text.parse::<f64>().is_ok_and(|x| Value::number(x).write() == *text),
-        Value::Str(s) => !s.contains('\u{fffd}'),
-        Value::Arr(items) => items.iter().all(as_javascript),
-        Value::Obj(members) => {
-            let mut seen = std::collections::HashSet::new();
-            members.iter().all(|(key, v)| {
-                let index = key.parse::<u32>().is_ok_and(|n| n.to_string() == *key);
-                !index && !key.contains('\u{fffd}') && seen.insert(key.as_str()) && as_javascript(v)
-            })
-        }
-    }
 }
 
 /// Every `<id>.json` of a folder, read with [`read_json`]; a name the store refuses is left out, as the store leaves it

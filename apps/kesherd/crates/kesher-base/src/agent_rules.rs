@@ -15,7 +15,7 @@ use grep_searcher::SearcherBuilder;
 const MAX_DEPTH: usize = 4;
 
 /// JavaScript's white space (`\s` and `trim`).
-pub(crate) fn js_space(c: char) -> bool {
+pub fn js_space(c: char) -> bool {
     matches!(c, '\t'..='\r' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}')
 }
 
@@ -29,7 +29,7 @@ fn word_byte(b: u8) -> bool {
 }
 
 /// Whether the expression matches anywhere in the text (the whole text at once, not line by line).
-pub(crate) fn found(matcher: &RegexMatcher, text: &str) -> bool {
+pub fn found(matcher: &RegexMatcher, text: &str) -> bool {
     let mut hit = false;
     let sink = Bytes(|_, _| {
         hit = true;
@@ -41,7 +41,7 @@ pub(crate) fn found(matcher: &RegexMatcher, text: &str) -> bool {
 }
 
 /// A pattern written for this file: `{S}` is one white space, `{D}` one character of a line, `{B}` a word edge.
-pub(crate) fn pattern(source: &str, any_case: bool) -> RegexMatcher {
+pub fn pattern(source: &str, any_case: bool) -> RegexMatcher {
     let source = source
         .replace("{S}", r"[\s\x{FEFF}]")
         .replace("{D}", r"[^\n\r\x{2028}\x{2029}]")
@@ -504,7 +504,7 @@ pub enum Verdict {
 }
 
 /// The question to ask before a file tool changes a policy file. `path` is the tool call's `path` as given; a caller
-/// that resolved it asks with the real file too, as the TypeScript does ([`crate::agent_files::policy_file_ask_resolved`]).
+/// that resolved it asks with the real file too, as the TypeScript does (`kesher-core`'s `agent_files::policy_file_ask_resolved`).
 pub fn policy_file_ask(risk: Risk, path: Option<&str>) -> Option<String> {
     let path = path.filter(|p| risk == Risk::Write && is_policy_path(p))?;
     Some(format!("This step {POLICY_REASON} ({path}), so it always needs your approval at the computer."))
