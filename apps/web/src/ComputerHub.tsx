@@ -147,6 +147,11 @@ export function ComputerHub({ online, status, icon }: { online: boolean | null; 
   const [others, setOthers] = useState<Other[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const ref = useRef<HTMLDivElement>(null);
+  // The computer's name, shown in the bar's pill on a wide screen (boards DesktopRedesign*).
+  const [name, setName] = useState("");
+  useEffect(() => {
+    api<{ name?: string }>("/api/remote/links").then((r) => setName(r.name ?? ""), () => undefined);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -214,6 +219,7 @@ export function ComputerHub({ online, status, icon }: { online: boolean | null; 
       <IconButton className={`bar-status ${online ? "ok" : online === false ? "off" : ""}`} aria-label={path ? `${status} · ${pathText}` : status} {...(path ? { title: pathText } : {})} aria-expanded={open} onClick={() => setOpen(!open)}>
         {icon}
         <span className="dot" aria-hidden="true" />
+        {name && <bdi className="bar-name" aria-hidden="true">{name}</bdi>}
         {path && <span className="bar-path" aria-hidden="true">{path.icon}</span>}
       </IconButton>
       {open && (

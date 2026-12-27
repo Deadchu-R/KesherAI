@@ -11,6 +11,7 @@ import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
 import { Switch } from "./ui/Switch";
 import { IconButton } from "./ui/IconButton";
+import { Segmented } from "./ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /** Monaco, the full editor: its chunk loads only when the user presses Edit on a computer. */
@@ -240,10 +241,8 @@ export function CodePanel({ item, full, onFull }: SurfacePanelProps) {
         <Button type="button" className={`ghost${side === "search" ? " on" : ""}`} aria-pressed={side === "search"} onClick={() => toggleSide("search")}>🔍 {L("חיפוש", "Search")}</Button>
         <span className="grow" />
         {!editing && list.length > 0 && (
-          <span className="code-sf-seg" role="group">
-            <Button type="button" className={view === "code" ? "on" : ""} aria-pressed={view === "code"} onClick={() => setView("code")}>{L("קוד", "Code")}</Button>
-            <Button className={view === "diff" ? "on" : ""} aria-pressed={view === "diff"} onClick={() => setView("diff")}>{L("שינויים", "Changes")} {list.length}</Button>
-          </span>
+          <Segmented kind="pressed" className="inline" aria-label={L("תצוגה", "View")} value={view} onChange={setView}
+            options={[{ id: "code", label: L("קוד", "Code") }, { id: "diff", label: `${L("שינויים", "Changes")} ${list.length}` }]} />
         )}
         {editing ? (
           <>

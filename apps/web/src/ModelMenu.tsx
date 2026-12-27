@@ -9,6 +9,7 @@ import { getLocale, he$, t } from "./i18n";
 import { TrainTag } from "./privacy";
 import { gateEntry, gateMatches, sections, type GatePickView } from "./chat/gate-pick";
 import { Button } from "./ui/Button";
+import { Segmented } from "./ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -154,12 +155,8 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
           {/* Search first (Roee 04.12): on a new chat and an open one alike, the list below filters as you type. */}
           <input autoFocus placeholder={t("searchModels")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("searchModels")} />
           {devices.length > 0 && (
-            <div className="segmented model-where" role="group" aria-label={t("runWhere")}>
-              <Button className={where === "" ? "on" : ""} aria-pressed={where === ""} onClick={() => setWhere("")}>💻 {t("thisComputer")}</Button>
-              {devices.map((d) => (
-                <Button key={d} className={where === d ? "on" : ""} aria-pressed={where === d} onClick={() => setWhere(d)}>🖥 {deviceName(d)}</Button>
-              ))}
-            </div>
+            <Segmented kind="pressed" className="wraps model-where" aria-label={t("runWhere")} value={where} onChange={setWhere}
+              options={[{ id: "", label: `💻 ${t("thisComputer")}` }, ...devices.map((d) => ({ id: d, label: `🖥 ${deviceName(d)}` }))]} />
           )}
           {where && <p className="muted small model-where-note">{t("runsOnNote", { name: deviceName(where) })}</p>}
           {/* Default-model advice (agent-model-advice.ts): an MoE pick names a dense ~27B offered here, which passed more chat checks. */}
@@ -168,13 +165,12 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
             // Heavy work for this chat: auto by hardware, this computer, or one of My devices (saved on the chat).
             <div className="model-think model-runon">
               <span className="small muted">{L("עבודה כבדה", "Heavy work")}</span>
-              <div className="model-where" role="group" aria-label={L("איפה העבודה הכבדה של הצ'אט הזה רצה", "Where this chat's heavy work runs")}>
-                <Button className={!runOn.value ? "on" : ""} aria-pressed={!runOn.value} title={L("לפי החומרה: לא על מחשב נייד בסוללה ולא על מחשב עם משחק", "By hardware: never a laptop on battery or a computer running a game")} onClick={() => runOn.onChange(null)}>{L("אוטומטי", "Auto")}</Button>
-                <Button className={runOn.value === "here" ? "on" : ""} aria-pressed={runOn.value === "here"} onClick={() => runOn.onChange("here")}>💻 {t("thisComputer")}</Button>
-                {devices.map((d) => (
-                  <Button key={d} className={runOn.value === d ? "on" : ""} aria-pressed={runOn.value === d} onClick={() => runOn.onChange(d)}><bdi>🖥 {deviceName(d)}</bdi></Button>
-                ))}
-              </div>
+              <Segmented kind="pressed" className="wraps model-where" aria-label={L("איפה העבודה הכבדה של הצ'אט הזה רצה", "Where this chat's heavy work runs")} value={runOn.value ?? ""} onChange={(v) => runOn.onChange(v || null)}
+                options={[
+                  { id: "", label: L("אוטומטי", "Auto"), title: L("לפי החומרה: לא על מחשב נייד בסוללה ולא על מחשב עם משחק", "By hardware: never a laptop on battery or a computer running a game") },
+                  { id: "here", label: `💻 ${t("thisComputer")}` },
+                  ...devices.map((d) => ({ id: d, label: <bdi className="seg-label">🖥 {deviceName(d)}</bdi> })),
+                ]} />
               <p className="muted small model-where-note" dir="auto">{L("אוטומטי בוחר לפי החומרה. מחשב נייד בסוללה או מחשב עם משחק פעיל לא מקבלים עבודה כבדה.", "Auto picks by hardware. A laptop on battery or a computer running a game gets no heavy work.")}</p>
             </div>
           )}
@@ -182,23 +178,16 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate, debat
             // The team check (a planner and a critic around the answer) for this chat only; "Settings" follows the global switch.
             <div className="model-think">
               <span className="small muted">{L("בדיקת צוות", "Team check")}</span>
-              <div className="segmented" role="group" aria-label={L("בדיקת צוות לצ'אט הזה", "Team check for this chat")}>
-                <Button className={!debate.value ? "on" : ""} aria-pressed={!debate.value} title={L("לפי ההגדרות", "Follow Settings")} onClick={() => debate.onChange(null)}>{L("לפי הגדרות", "Settings")}</Button>
-                <Button className={debate.value === "on" ? "on" : ""} aria-pressed={debate.value === "on"} onClick={() => debate.onChange("on")}>{L("פעיל", "On")}</Button>
-                <Button className={debate.value === "off" ? "on" : ""} aria-pressed={debate.value === "off"} onClick={() => debate.onChange("off")}>{L("כבוי", "Off")}</Button>
-              </div>
+              <Segmented kind="pressed" aria-label={L("בדיקת צוות לצ'אט הזה", "Team check for this chat")} value={debate.value ?? ""} onChange={(v) => debate.onChange(v || null)}
+                options={[{ id: "", label: L("לפי הגדרות", "Settings"), title: L("לפי ההגדרות", "Follow Settings") }, { id: "on", label: L("פעיל", "On") }, { id: "off", label: L("כבוי", "Off") }]} />
             </div>
           )}
           {levels.length > 0 && thinking && (
             // How much this reasoning model thinks before answering, for this chat (thinking.ts).
             <div className="model-think">
               <span className="small muted">{L("חשיבה", "Thinking")}</span>
-              <div className="segmented" role="group" aria-label={L("רמת חשיבה לצ'אט הזה", "Thinking level for this chat")}>
-                <Button className={!thinking.value ? "on" : ""} aria-pressed={!thinking.value} title={L("ברירת המחדל של המודל", "The model's default")} onClick={() => thinking.onChange(null)}>{L("רגילה", "Default")}</Button>
-                {levels.map((l) => (
-                  <Button key={l} className={thinking.value === l ? "on" : ""} aria-pressed={thinking.value === l} onClick={() => thinking.onChange(l)}>{levelName(l)}</Button>
-                ))}
-              </div>
+              <Segmented kind="pressed" className="wraps" aria-label={L("רמת חשיבה לצ'אט הזה", "Thinking level for this chat")} value={thinking.value ?? ""} onChange={(v) => thinking.onChange(v || null)}
+                options={[{ id: "", label: L("רגילה", "Default"), title: L("ברירת המחדל של המודל", "The model's default") }, ...levels.map((l) => ({ id: l, label: levelName(l) }))]} />
             </div>
           )}
           <div className="model-pop-list">

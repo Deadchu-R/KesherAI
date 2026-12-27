@@ -288,9 +288,8 @@ export function LectureView({ courseId, lectureId, courseField, startAt, onChang
       {talkLine !== null && l.podcast && (() => { const line = parsePodcast(l.podcast)[talkLine]; return line ? <p className={`study-podcast-line host${line.host}`} dir="auto"><b>{line.host ? L("איתי", "Itai") : L("נועה", "Noa")}:</b> {line.text}</p> : null; })()}
       {l.summary && view !== "text" && <Button type="button" className="small ghost" disabled={!!busy} onClick={() => void summarize()}>{busy === "summary" ? "…" : L("סכם מחדש", "Summarize again")}</Button>}
       <h3>{L("להפוך לכרטיסיות, בפורמט:", "Make cards, studied as:")}</h3>
-      <div className="study-formats" role="radiogroup" aria-label={L("פורמט", "Format")}>
-        {STUDY_FORMATS.map((f) => <Button key={f} role="radio" aria-checked={format === f} className={`chip${format === f ? " on" : ""}`} onClick={() => setFormat(f)}>{fmtName(f)}</Button>)}
-      </div>
+      <Segmented kind="radio" className="wraps" aria-label={L("פורמט", "Format")} value={format} onChange={setFormat}
+        options={STUDY_FORMATS.map((f) => ({ id: f, label: fmtName(f) }))} />
       <div className="study-actions">
         <Button type="button" variant="primary" disabled={!!busy} onClick={() => void makeCards()}>{busy === "cards" ? L("יוצר כרטיסיות…", "Making cards…") : L("צור 12 כרטיסיות", "Make 12 cards")}</Button>
         <Button type="button" disabled={!!busy} aria-expanded={occ} onClick={() => setOcc(!occ)}>🖼 {L("כרטיסיות הסתרה על תמונה", "Image occlusion cards")}</Button>

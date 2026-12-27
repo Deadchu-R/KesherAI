@@ -5,10 +5,10 @@ import { toast } from "../library";
 import { muteStudySounds, studySoundsMuted } from "../celebrate";
 import { StudentPackCard } from "./StudentPackCard";
 import { GOAL_KINDS, type GoalKind, type StudyGoal } from "@kesher/shared";
-import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
+import { Segmented } from "../ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type RecordingSettings = { keep: boolean; deleteAfter: "never" | "30" | "90" | "semester"; asked?: boolean };
@@ -38,11 +38,8 @@ function GoalSettings() {
           {GOAL_KINDS.map((k) => (
             <div key={k} className="goal-row">
               <span>{L(GOAL_NAMES[k][0], GOAL_NAMES[k][1])}</span>
-              <div className="goal-opts" role="radiogroup" aria-label={L(GOAL_NAMES[k][0], GOAL_NAMES[k][1])}>
-                {[0, ...GOAL_NAMES[k][2]].map((v) => (
-                  <Button type="button" key={v} role="radio" aria-checked={(g.targets[k] ?? 0) === v} className={(g.targets[k] ?? 0) === v ? "on" : ""} onClick={() => save({ targets: { [k]: v } })}>{v || L("לא", "Off")}</Button>
-                ))}
-              </div>
+              <Segmented kind="radio" className="inline wraps" aria-label={L(GOAL_NAMES[k][0], GOAL_NAMES[k][1])} value={String(g.targets[k] ?? 0)} onChange={(v) => save({ targets: { [k]: Number(v) } })}
+                options={[0, ...GOAL_NAMES[k][2]].map((v) => ({ id: String(v), label: String(v || L("לא", "Off")) }))} />
             </div>
           ))}
           <div className="goal-row">

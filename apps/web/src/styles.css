@@ -253,9 +253,6 @@ button.project-btn.ui-btn { justify-content: flex-start; height: auto; }
 .check input { width: 20px; height: 20px; }
 
 .setup { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
-.segmented { display: inline-flex; border: 1px solid var(--border); border-radius: var(--r-pill); padding: 3px; gap: 2px; }
-.segmented button { border: 0; background: transparent; border-radius: var(--r-pill); padding: 6px 14px; }
-.segmented button.on { background: var(--accent); color: var(--accent-ink); }
 
 .folders { margin-bottom: 14px; }
 details summary { cursor: pointer; list-style: none; }
@@ -577,6 +574,16 @@ html, body { overflow-x: hidden; }
 .bar-status.ok .dot { background: var(--good); }
 .bar-status.off .dot { background: var(--bad); }
 .bar-status .bar-path { position: absolute; bottom: 1px; inset-inline-end: 0; font-size: 10px; line-height: 1; }
+/* The computer's desktop top bar (boards DesktopRedesign*): the computer as a pill with its name, and the search
+   button shows its shortcut. A phone and a narrow window keep the plain icons. */
+.bar-status .bar-name { display: none; }
+@media (min-width: 1100px) and (pointer: fine) {
+  .hub .bar-status:has(.bar-name) { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 999px; }
+  .bar-status .bar-name { display: block; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+  .hub .bar-status:has(.bar-name) :is(.dot, .bar-path) { position: static; flex: none; }
+  .bar-btn.palette-btn { display: inline-flex; align-items: center; gap: 6px; width: auto; padding: 0 8px; }
+  .palette-btn::after { content: "Ctrl+K"; direction: ltr; font-size: 11px; border: 1px solid var(--border-strong); border-radius: 5px; padding: 0 5px; }
+}
 .small-brand { margin-top: var(--sp-1); padding: 6px var(--sp-1) 0; font-size: var(--fs-4); font-weight: 500; border-top: 1px solid var(--border); }
 .small-brand svg { width: 22px; height: 22px; }
 .small-brand > span { display: flex; flex-direction: column; }
@@ -880,7 +887,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { box-shadow: 
 .voice-orb.speaking { cursor: pointer; background: radial-gradient(circle at 38% 34%, #ffe0a8, #e0913b 58%, #7a4313); animation: voice-breathe 1.1s ease-in-out infinite; transform: none; }
 @keyframes voice-breathe { 50% { transform: scale(1.07); } }
 @media (prefers-reduced-motion: reduce) { .voice-orb { animation: none !important; transition: none; } }
-.voice-modes button { height: 34px; padding: 0 var(--sp-3); }
 @media (max-width: 480px) { .voice-orb { width: 120px; height: 120px; } }
 .mic-time { font-size: 12px; font-variant-numeric: tabular-nums; }
 a.btn { display: inline-flex; align-items: center; height: 40px; padding: 0 var(--sp-4); border-radius: var(--radius-sm); text-decoration: none; }
@@ -1775,8 +1781,7 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .nav-pin.dragging { background: var(--raised); outline: 1px dashed var(--accent); transform: scale(1.03); box-shadow: var(--shadow-1); cursor: grabbing; }
 
 /* Model menu: which computer runs the chat. */
-.model-where { display: flex; flex-wrap: wrap; gap: var(--sp-1); margin-bottom: 6px; }
-.model-where button { height: auto; flex: 1 1 auto; font-size: 13px; padding: 6px 10px; }
+.model-where { margin-bottom: 6px; }
 .model-where-note { margin: 0 2px 6px; }
 .model-advice-note { overflow-wrap: anywhere; min-width: 0; }
 .model-chip-device { color: var(--accent); white-space: nowrap; margin-inline-end: var(--sp-1); }
@@ -3460,8 +3465,8 @@ button.vl-option.ui-btn { justify-content: flex-start; height: auto; }
 /* A long recording's status line (RecNote.tsx): background, paused by the system, stopped and kept. */
 .rec-note { margin: 0; max-width: 360px; line-height: 1.4; }
 .rec-note.warn { color: var(--warn, #e0a040); }
-.ideas-mins button, .ideas-filters button { padding: var(--sp-1) var(--sp-3); border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; font-size: 13px; }
-.ideas-mins button.on, .ideas-filters button.on { border-color: var(--accent); color: var(--accent); }
+.ideas-filters button { padding: var(--sp-1) var(--sp-3); border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; font-size: 13px; }
+.ideas-filters button.on { border-color: var(--accent); color: var(--accent); }
 .ideas-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
 .idea { padding: 10px var(--sp-3); display: flex; flex-direction: column; gap: 6px; border-inline-start: 3px solid var(--border-strong); }
 .idea.good { border-inline-start-color: #7fd8a8; }
@@ -3498,9 +3503,6 @@ button.study-match-tile.ui-btn { height: auto; min-height: 64px; }
 .study-goal-settings { display: flex; flex-direction: column; gap: 10px; }
 .goal-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); }
 .goal-row > span:first-child { min-width: 150px; }
-.goal-opts { display: flex; flex-wrap: wrap; gap: 6px; }
-.goal-opts button { padding: 3px 11px; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; font-size: 13px; }
-.goal-opts button.on { border-color: var(--accent); color: var(--accent); }
 .study-goal { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
 .study-goal-text { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: var(--sp-1); }
 /* First visit to Study and simple mode (designs StudyWelcome, StudySimple). */
@@ -4549,7 +4551,6 @@ button.games-cp-head.ui-btn { align-items: stretch; justify-content: flex-start;
 .model-think { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--sp-2); padding: 0 2px var(--sp-1); }
 .model-runon .model-where, .model-runon .model-where-note { flex: 1 1 100%; min-width: 0; margin: 0; }
 .model-runon .model-where button { overflow-wrap: anywhere; }
-.model-think .segmented button { padding: var(--sp-1) 10px; font-size: var(--fs-2); min-height: 30px; }
 .model-chip-think { flex: none; color: var(--muted); font-size: 12px; }
 /* The composer's context ring (chat/ContextRing.tsx). */
 .ctx-ring-wrap { position: relative; display: inline-flex; align-items: center; gap: var(--sp-1); }
@@ -4671,19 +4672,19 @@ button.games-cp-head.ui-btn { align-items: stretch; justify-content: flex-start;
   .play-tests-head, .found-projects > summary { min-height: 40px; display: flex; align-items: center; }
   .settings-cats a { min-height: 40px; }
   .settings-search input { height: 40px; }
-  .row:has(> strong.grow + .segmented) > strong.grow { flex: 1 1 auto; }
+  .row:has(> strong.grow + .seg-pills) > strong.grow { flex: 1 1 auto; }
   details > summary.muted.small { min-height: 40px; display: flex; align-items: center; }
   .page button:not(.link):not(.chip):not(.chip-text):not(.model-chip) { min-height: 40px; }
   /* Phone UI check (scripts/ui-overflow-check.mjs): finger-size chips in the task inbox, the composer's model menu and the study back link. */
   .tinbox .chip-text, .tinbox-gcli-hours .chip-text, .tinbox-fo-item .chip-text { min-height: 40px; min-width: 40px; }
-  .model-where button { min-height: 40px; }
+  .model-where.seg-pills button { min-height: 40px; }
   .model-chip, .composer .chip { min-height: 40px; }
   .model-chip { min-width: 40px; }
   .composer .chip { min-width: 40px; }
   .study-back { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; min-width: 40px; }
   .page label.check { min-height: 40px; align-items: center; }
   .model-pop > input { height: 40px; }
-  .model-pop .model-think .segmented button { min-height: 40px; min-width: 40px; }
+  .model-pop .model-think .seg-pills button { min-height: 40px; min-width: 40px; }
   .model-pop .model-pop-foot { min-height: 40px; display: flex; align-items: center; }
   .model-pop .btn.ui-btn.model-pop-foot { justify-content: flex-start; }
   .study-head select, .study-head .ksel.ksel-field, .study-field select, .study-field .ksel.ksel-field { min-height: 40px; }
@@ -4801,9 +4802,6 @@ button.games-cp-head.ui-btn { align-items: stretch; justify-content: flex-start;
 .code-sf-tab .code-sf-x { padding: 7px 10px 7px var(--sp-1); color: var(--muted); min-width: 28px; }
 .code-sf-tools { display: flex; align-items: center; gap: var(--sp-1); padding: var(--sp-1) var(--sp-2); flex: none; flex-wrap: wrap; border-bottom: 1px solid var(--border); }
 .code-sf-tools .ghost.on { background: var(--accent-soft); color: var(--text); }
-.code-sf-seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); }
-.code-sf-seg > button { border: 0; background: none; color: var(--muted); padding: 3px 10px; border-radius: 7px; }
-.code-sf-seg > .on { background: var(--raised); color: var(--text); }
 .code-sf-main { direction: ltr; display: flex; flex: 1; min-height: 0; position: relative; }
 .code-sf-side { flex: 0 0 200px; overflow: auto; border-inline-end: 1px solid var(--border); background: var(--panel-2); padding: var(--sp-1) 0; }
 .code-sf-body { flex: 1; min-width: 0; overflow: auto; background: var(--bg); }

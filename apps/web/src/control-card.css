@@ -46,10 +46,7 @@
 .cl-stop.ui-btn { height: auto; min-height: 52px; }
 .cl-stop.on { background: #d6363e; color: #fff; }
 .cl-toggles { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.cl-seg { display: inline-flex; border: 1px solid var(--border, rgba(127,127,127,.3)); border-radius: 999px; overflow: hidden; }
-.cl-seg button { border: 0; border-radius: 0; min-height: 40px; padding: 0 var(--sp-4); background: transparent; }
 /* The chosen side: the accent with its ink (appearance.ts picks dark or light ink for each theme and accent, WCAG AA). */
-.cl-seg button.on { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .cl-pause { display: flex; flex-direction: row; align-items: center; gap: var(--sp-2); min-height: 40px; flex: 1 1 160px; min-width: 0; line-height: 1.35; }
 .cl-pause input { width: auto; flex: none; }
 .cl-mode-help { margin: 0; line-height: 1.45; }

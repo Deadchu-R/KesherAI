@@ -7,6 +7,7 @@ import { clipboardWrite } from "./clipboard";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
 import { Switch } from "./ui/Switch";
+import { Segmented } from "./ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -57,11 +58,8 @@ export function ApiKeysSection() {
     <Card as="section" variant="card" className="stack">
       <h2>{L("API ומפתחות גישה לאפליקציות", "API and app access keys")}</h2>
       <p className="muted">{L("אפליקציות ו-SDK של OpenAI ושל Anthropic יכולים לעבוד עם כל מודל ש-KesherAI מכיר, גם מקומי. תנו לכל אפליקציה מפתח משלה — כך רואים מי משתמש ואפשר לבטל כל אחת בנפרד.", "Apps and SDKs for OpenAI and Anthropic can work with any model KesherAI knows, local ones too. Give each app its own key, so you see who uses it and can revoke each one alone.")}</p>
-      <div className="row seg" role="tablist">
-        {([["openai", "OpenAI"], ["anthropic", "Anthropic SDK"], ["claude", "Claude Code"], ["unity", "Unity AI"], ["unreal", "Unreal"]] as const).map(([k, label]) => (
-          <Button key={k} role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</Button>
-        ))}
-      </div>
+      <Segmented className="wraps" aria-label={L("לאיזו אפליקציה", "Which app")} value={tab} onChange={setTab}
+        options={([["openai", "OpenAI"], ["anthropic", "Anthropic SDK"], ["claude", "Claude Code"], ["unity", "Unity AI"], ["unreal", "Unreal"]] as const).map(([id, label]) => ({ id, label }))} />
       <div className="snippet"><pre dir="ltr">{examples[tab]}</pre><Button type="button" onClick={() => void clipboardWrite(examples[tab]).catch(() => undefined)}>{L("העתק", "Copy")}</Button></div>
       {tab === "unity" && <p className="muted small">{L("ב-Unity AI צריך מנוי עם AI Gateway. המודל של KesherAI צריך לתמוך בכלים (Qwen3-Coder תומך).", "Unity AI needs a subscription with AI Gateway. KesherAI's model must support tools (Qwen3-Coder does).")}</p>}
       {tab === "claude" && <p className="muted small">{L("Claude Code יעבוד עם המודל הפעיל ב-KesherAI (שם מודל שהוא לא מכיר הולך למודל הצ׳אט הפעיל). מודל מקומי צריך לתמוך בכלים.", "Claude Code then runs on KesherAI's active chat model (a model name it does not know goes there). A local model needs tool support.")}</p>}

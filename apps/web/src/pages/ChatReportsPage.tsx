@@ -10,6 +10,7 @@ import { toast } from "../library";
 import "./chat-reports-page.page.css";
 import { Card } from "../ui/Look";
 import { Button } from "../ui/Button";
+import { Segmented } from "../ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -242,7 +243,7 @@ function NewReport({ onMade }: { onMade: (id: string) => void }) {
           <p className="muted small">{L("קצת הקשר עושה הבדל גדול. אפשר גם לדלג.", "A little context goes a long way. You can also skip it.")}</p>
           <textarea rows={5} value={backstory} onChange={(e) => setBackstory(e.target.value)} placeholder={L("איך הכרתם, מה קרה לאחרונה, מה רצית לדעת…", "How you met, what happened lately, what you want to know…")} />
           <span className="muted small">{L("הקול של הדוח", "The report's voice")}</span>
-          <div className="row wrap" role="radiogroup">{VOICES.map(([v, he, en]) => <Button key={v} role="radio" aria-checked={voice === v} className={`chip${voice === v ? " on" : ""}`} onClick={() => setVoice(v)}>{L(he, en)}</Button>)}</div>
+          <Segmented kind="radio" className="wraps" aria-label={L("הקול של הדוח", "The report's voice")} value={voice} onChange={setVoice} options={VOICES.map(([id, he, en]) => ({ id, label: L(he, en) }))} />
           <Button variant="primary" className="cr-go" disabled={busy || !body} onClick={() => void make()}>{L("כתוב את הדוח", "Write the report")}</Button>
           <span className="muted small">{L("נקרא על המחשב שלך. צ'אט ארוך לוקח כמה דקות.", "Read on your computer. A long chat takes a few minutes.")}</span>
         </>
@@ -283,7 +284,7 @@ function ImportBrandon({ onMade, onBack }: { onMade: (id: string) => void; onBac
   return (
     <Card as="section" variant="card" className="stack">
       <h2>{L("ייבוא דוח מ-What Brandon Thinks", "Import a report from What Brandon Thinks")}</h2>
-      <div className="row wrap" role="radiogroup">{([["url", "קישור לדוח", "The report's link"], ["pdf", "PDF", "PDF"], ["text", "הדבקת טקסט", "Paste its text"]] as const).map(([v, he, en]) => <Button key={v} role="radio" aria-checked={how === v} className={`chip${how === v ? " on" : ""}`} onClick={() => setHow(v)}>{L(he, en)}</Button>)}</div>
+      <Segmented kind="radio" className="wraps" aria-label={L("איך מייבאים", "How to import")} value={how} onChange={setHow} options={([["url", "קישור לדוח", "The report's link"], ["pdf", "PDF", "PDF"], ["text", "הדבקת טקסט", "Paste its text"]] as const).map(([id, he, en]) => ({ id, label: L(he, en) }))} />
       {how === "url" && <><input dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.whatbrandonthinks.com/…" aria-label={L("הקישור לדוח", "The report's link")} /><p className="muted small">{L("KesherAI פותח את הדוח בדפדפן הפנימי שלו (עם החשבון שלך שם), קורא אותו ומסדר אותו כאן.", "KesherAI opens the report in its own browser (with your sign-in there), reads it and lays it out here.")}</p><Button variant="primary" disabled={busy || !/^https:\/\//.test(url)} onClick={() => void send({ url })}>{busy ? L("מייבא…", "Importing…") : L("ייבא", "Import")}</Button></>}
       {how === "pdf" && <><p className="muted small">{L("בדף הדוח: הדפס ← שמור כ-PDF, ואז בחר את הקובץ.", "On the report's page: Print → Save as PDF, then choose the file.")}</p><Button variant="primary" disabled={busy} onClick={() => pdfInput.current?.click()}>{busy ? L("מייבא…", "Importing…") : L("בחר PDF", "Choose the PDF")}</Button><input ref={pdfInput} type="file" hidden accept="application/pdf,.pdf" onChange={(e) => e.target.files?.[0] && void pdf(e.target.files[0])} /></>}
       {how === "text" && <><textarea rows={8} value={textIn} onChange={(e) => setTextIn(e.target.value)} placeholder={L("הדבק כאן את כל הטקסט של הדוח", "Paste the report's whole text here")} /><Button variant="primary" disabled={busy || textIn.trim().length < 200} onClick={() => void send({ text: textIn })}>{busy ? L("מייבא…", "Importing…") : L("ייבא", "Import")}</Button></>}

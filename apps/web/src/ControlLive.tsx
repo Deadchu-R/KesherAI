@@ -10,6 +10,7 @@ import { liveSources, pickSource, type LiveSource, type LiveState } from "./cont
 import "./control-card.css";
 import { Button } from "./ui/Button";
 import { Switch } from "./ui/Switch";
+import { Segmented } from "./ui/Segmented";
 
 /**
  * "What the agent is doing" (browser and computer control, Phase 7 of docs/research/browser-computer-control.md): the
@@ -127,13 +128,8 @@ export function ControlLive() {
       </Button>
 
       <div className="cl-toggles">
-        <div className="cl-seg" role="radiogroup" aria-label={L("מצב", "Mode")}>
-          {(["manual", "auto"] as const).map((m) => (
-            <Button key={m} type="button" role="radio" aria-checked={st.mode === m} className={st.mode === m ? "on" : ""} disabled={busy} onClick={() => void setMode(m)}>
-              {m === "manual" ? L("ידני", "Manual") : L("אוטומטי", "Auto")}
-            </Button>
-          ))}
-        </div>
+        <Segmented kind="radio" className="inline" aria-label={L("מצב", "Mode")} value={st.mode === "skip" ? undefined : st.mode} onChange={(m) => void setMode(m)}
+          options={(["manual", "auto"] as const).map((m) => ({ id: m, label: m === "manual" ? L("ידני", "Manual") : L("אוטומטי", "Auto"), disabled: busy }))} />
         <Switch checked={st.paused} disabled={busy} className="cl-pause" showState={false} onChange={(on) => void setPause(on)} label={st.paused ? L("מושהה: לחצו כדי להמשיך", "Paused: tap to resume") : L("השהיית השליטה", "Pause control")} />
       </div>
       <p className="muted small cl-mode-help" dir="auto">

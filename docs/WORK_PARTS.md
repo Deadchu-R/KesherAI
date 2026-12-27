@@ -25,11 +25,11 @@ WORK_LIST. The open code work is stage 6b (tools out of the core), now unblocked
 
 | Part | Rows | Files | Waits for | Done means | h | Max | Who |
 |---|---|---|---|---|---|---|---|
-| [T0](parts/16-T0.md) | 6b shared base crate | new `crates/kesher-base` | no other Rust writer | base depends on nothing of ours | 4 | 1 | C |
-| [T1](parts/16-T1.md) | 6b traits and helpers into the core | `kc/agent/api.rs`, the helper users | T0 | those modules name no tool | 3 | 1 | C |
-| [T2](parts/16-T2.md) | 6b agent tools crate | new `crates/kesher-tools` | T1 | same tests pass | 5 | 1 | G |
-| [T3](parts/16-T3.md) | 6b games out of the core | core `games::` users, then new crate from `kc/games/` | T0, T1 (step B: T2) | the core names no game module; the crate builds | 4 | 2 with T2 | G |
-| [T4](parts/16-T4.md) | 6b close: the core never names a tool | `kc/port/`, `endpoints/`, `guard.rs`, `Cargo.toml`s, CI | T2, T3 | the compiler enforces it | 3 | 1 | C |
+| [T0](parts/16-T0.md) | (built 27.12) 6b shared base crate. In `apps/kesherd/crates/kesher-base` | new `crates/kesher-base` | no other Rust writer | base depends on nothing of ours | 4 | 1 | C |
+| [T1](parts/16-T1.md) | (built 27.12) 6b traits and helpers into the core. No `net`, `queue`, `appauth`, `providers` or `port` module names a tool module (searched) | `kc/agent/api.rs`, the helper users | T0 | those modules name no tool | 3 | 1 | C |
+| [T2](parts/16-T2.md) | (built 27.12) 6b agent tools crate. In `crates/kesher-tools` | new `crates/kesher-tools` | T1 | same tests pass | 5 | 1 | G |
+| [T3](parts/16-T3.md) | (built 27.12) 6b games out of the core. In `crates/kesher-games`; `kc/games_api.rs` | core `games::` users, then new crate from `kc/games/` | T0, T1 (step B: T2) | the core names no game module; the crate builds | 4 | 2 with T2 | G |
+| [T4](parts/16-T4.md) | (built 27.12) 6b close: the core never names a tool. `kc/tools_api.rs`; `kesher-core/Cargo.toml` names no tools crate; `RUST_CHECK` runs `--workspace`; docs/KESHERD.md 6b says done | `kc/port/`, `endpoints/`, `guard.rs`, `Cargo.toml`s, CI | T2, T3 | the compiler enforces it | 3 | 1 | C |
 | [V16](parts/16-V16.md) | kesherd checks that need the PC (K139, K72, K10) | none | a release with kesherd on | pass or fail per check | 2 | 1 | P O |
 
 **Built already (checked in KESHERD's item table):** K49, K72 move and delete, K73 bench, K92 lists and settings,
@@ -72,10 +72,10 @@ macOS and Linux control are under 15 (PF-6, PF-7).
 ## 16 Redesign, design alignment (max 6 agents)
 | Part | Rows | Files | Waits for | Done means | h | Max | Who |
 |---|---|---|---|---|---|---|---|
-| R1 | Desktop gets the phone's new design (home, four-item bar, More) | `web/App.tsx`, the navigation files, `styles.css` | boards r-20261225-29, -30 | matches the boards at 1280 | 10 | 1 | C |
+| R1 | (built 27.12) Desktop gets the phone's new design (home, four-item bar, More). `web/pages/AppsPage.tsx`, `ComputerHub.tsx` (computer pill, Ctrl+K). Left: page title in the top bar on the pages that lack it (`AppBar.tsx`), a look on the PC | `web/App.tsx`, the navigation files, `styles.css` | boards r-20261225-29, -30 | matches the boards at 1280 | 10 | 1 | C |
 | R2 | PersonalHome rest (suggestion, drag, "smaller", why, free time, Now/Continue); Calm Home 2-4 | `web/MyScreenSurface.tsx`, `HomeToolBlocks.tsx`, home page files | R1 (shares navigation); O: the board made on the PC | board items on screen, saved layout kept | 8 | 1 | G |
-| R3 | Full design refresh: unified menu's remaining places | the pages not named in R1, R2 | R1 | no hand-made choice rows left | 6 | 1 | G |
-| R4 | Gemini boards check; overflow scenario for Light profile; page-card state words | `scripts/ui-overflow-check.mjs`, `tools/design/scenarios` | - | scenarios pass at 390 | 3 | 1 | L |
+| R3 | (built 27.12) Full design refresh: unified menu's remaining places. Rows on `web/ui/Segmented.tsx`. Kept on purpose: multi-toggles, the background picker, long radio lists, onboarding option chips, month steppers | the pages not named in R1, R2 | R1 | no hand-made choice rows left | 6 | 1 | G |
+| R4 | (built 27.12) Gemini boards check; overflow scenario for Light profile; page-card state words. State words in the status cards, `settings-light-profile` scenario ok at 390/1280 he/en. Left: compare with the Gemini boards (on the PC, not in git) | `scripts/ui-overflow-check.mjs`, `tools/design/scenarios` | - | scenarios pass at 390 | 3 | 1 | L |
 | R5 | Trial without Electron (Tauri / WebView2): memory and open time | new `apps/` trial folder only | O: OK to add the dependency | measured numbers against today's app | 6 | 1 | C P |
 | [U0](parts/16-U0.md) | (built 27.12) Shared components (r-20261227-25): Button, IconButton, Switch, Card, Dialog | `web/ui/` only | - | tests pass, no page changes | 4 | 1 | G |
 | [U1](parts/16-U1.md) | (built 27.12) Button map (r-20261227-26): class to variant, files in 6 groups | new `docs/research/components-buttons.md` | - | every raw button's file is in one group | 1 | 1 | G |

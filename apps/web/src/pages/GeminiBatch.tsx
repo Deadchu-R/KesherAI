@@ -26,6 +26,7 @@ import { Card } from "../ui/Look";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
 import { IconButton } from "../ui/IconButton";
+import { Segmented } from "../ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -78,11 +79,8 @@ function ModePick({ mode, remote, onPick }: { mode: BatchMode; remote: boolean; 
   const he = getLocale() === "he";
   return (
     <div className="stack gbatch-mode">
-      <div className="gbatch-tools" role="radiogroup" aria-label={L("איך ההעתקה מגיעה ל-Gemini", "How a copy reaches Gemini")}>
-        {BATCH_MODES.map((m) => (
-          <Button key={m} type="button" role="radio" aria-checked={mode === m} className={mode === m ? "on" : ""} onClick={() => mode !== m && onPick(m)}>{MODE_TEXT[m][he ? 0 : 1]}</Button>
-        ))}
-      </div>
+      <Segmented kind="radio" className="wraps gbatch-tools" aria-label={L("איך ההעתקה מגיעה ל-Gemini", "How a copy reaches Gemini")} value={mode} onChange={onPick}
+        options={BATCH_MODES.map((m) => ({ id: m, label: MODE_TEXT[m][he ? 0 : 1] }))} />
       <span className="small muted" dir="auto">{MODE_TEXT[mode][he ? 2 : 3]}</span>
       {!remote && mode !== "text" && <span className="small research-hint" role="status" dir="auto">{L("אין Kesher Cloud מחובר, לכן ההעתקות יודבקו כטקסט מלא עד שתחברו אותו.", "No Kesher Cloud is paired, so copies are pasted as full text until you pair it.")}</span>}
     </div>

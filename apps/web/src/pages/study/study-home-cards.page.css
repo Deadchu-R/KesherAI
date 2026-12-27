@@ -20,7 +20,6 @@
 /* Focus sounds and the study buddy (design FocusComfort). */
 .focus-comfort { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .focus-sounds { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
-.focus-sounds button { padding: 3px 11px; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; font-size: 13px; }
 .focus-sounds input[type="range"] { width: 120px; }
 .study-energy button { padding: 3px 11px; border-radius: 999px; border: 1px solid var(--border-strong); background: transparent; font-size: 13px; }
 .study-week > summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: var(--sp-1) 10px; align-items: baseline; }

@@ -25,6 +25,7 @@ import { LoadingRows } from "../ui/StateViews";
 import { Button } from "../ui/Button.js";
 import { Card } from "../ui/Look";
 import { Switch } from "../ui/Switch";
+import { Segmented } from "../ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -384,10 +385,8 @@ export function DesignPromptCard() {
       <summary>🎨 {L("בקשת עיצוב ל-Gemini", "Design prompt for Gemini")}</summary>
       <p className="small muted">{L("בקשה עם כללי העיצוב של KesherAI (צבעים, פינות, RTL, טלפון 390), שני וריאנטים, ובסוף שליחה ל-KesherAI עם kesher_submit_design.", "A prompt with KesherAI's design rules (colours, radii, RTL, 390 px phone), two variants, ending with sending to KesherAI via kesher_submit_design.")}</p>
       <input value={screen} onChange={(e) => setScreen(e.target.value)} placeholder={L("איזה מסך או פיצ'ר?", "Which screen or feature?")} aria-label={L("מסך", "Screen")} maxLength={120} />
-      <div className="row wrap" role="radiogroup" aria-label={L("סוג", "Kind")}>
-        <label className="row small"><input type="radio" checked={kind === "new"} onChange={() => setKind("new")} /> <span>{L("מסך חדש", "New screen")}</span></label>
-        <label className="row small"><input type="radio" checked={kind === "change"} onChange={() => setKind("change")} /> <span>{L("שינוי למסך קיים", "Change a screen")}</span></label>
-      </div>
+      <Segmented kind="radio" aria-label={L("סוג", "Kind")} value={kind} onChange={setKind}
+        options={[{ id: "new", label: L("מסך חדש", "New screen") }, { id: "change", label: L("שינוי למסך קיים", "Change a screen") }]} />
       <textarea rows={2} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder={L("מה הוא צריך לעשות? (רשות)", "What must it do? (optional)")} aria-label={L("מטרה", "Goal")} />
       {kind === "change" && <textarea rows={3} value={current} onChange={(e) => setCurrent(e.target.value)} placeholder={L("תיאור המסך כמו שהוא עכשיו, מלמעלה למטה (רשות)", "The screen as it is now, top to bottom (optional)")} aria-label={L("המסך עכשיו", "Current screen")} />}
       <div className="row wrap">
