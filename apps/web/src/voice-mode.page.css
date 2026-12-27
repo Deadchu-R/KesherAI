@@ -5,7 +5,7 @@
 .voice-heard.live { font-style: italic; opacity: 0.75; overflow-wrap: anywhere; }
 /* Voice hand-off (VoiceMode.tsx): mode switch, the background job line, approval cards answered on screen. */
 .voice-mode { overflow-y: auto; }
-.voice-modes { display: inline-flex; gap: var(--sp-1); flex-wrap: wrap; justify-content: center; }
+.voice-modes.seg-pills { align-self: center; }
 .voice-orb.ptt { cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; }
 .voice-orb.ptt.held { filter: none; outline: 3px solid var(--accent); outline-offset: 4px; }
 .voice-orb.job-approval { box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn, #e0b341) 70%, transparent); }

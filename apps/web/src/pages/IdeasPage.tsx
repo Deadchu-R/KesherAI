@@ -14,6 +14,7 @@ import { Button } from "../ui/Button";
 import "./ideas-page.page.css";
 import { Card } from "../ui/Look";
 import { IconButton } from "../ui/IconButton";
+import { Segmented } from "../ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Row = Omit<IdeaSession, "transcript" | "ideas"> & { count: number; good: number; titles?: string[] };
@@ -201,9 +202,8 @@ function Recorder({ onDone }: { onDone: (id: string) => void }) {
       <div className="ideas-levels" aria-hidden="true">{levels.map((h, i) => <span key={i} style={{ height: state === "recording" ? h : 2 }} />)}</div>
       <RecNote status={long.status} native={long.native} />
       {state === "idle" && (
-        <div className="ideas-mins" role="radiogroup" aria-label={L("כמה זמן", "How long")}>
-          {MINUTES.map((m) => <Button key={m} role="radio" aria-checked={minutes === m} className={minutes === m ? "on" : ""} onClick={() => setMinutes(m)}>{L(`${m} דק׳`, `${m} min`)}</Button>)}
-        </div>
+        <Segmented kind="radio" className="inline ideas-mins" aria-label={L("כמה זמן", "How long")} value={String(minutes)} onChange={(v) => setMinutes(MINUTES.find((m) => String(m) === v) ?? minutes)}
+          options={MINUTES.map((m) => ({ id: String(m), label: L(`${m} דק׳`, `${m} min`) }))} />
       )}
       <div className="row">
         {live && <Button onClick={() => void long.pause(state !== "paused")} disabled={state === "silenced"}>{state === "paused" ? `▶ ${L("להמשיך", "Resume")}` : `⏸ ${L("השהיה", "Pause")}`}</Button>}

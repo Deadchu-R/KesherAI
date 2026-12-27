@@ -6,6 +6,7 @@ import { toast } from "../library";
 import "./queue-chips.page.css";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
+import { Segmented } from "../ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -86,10 +87,11 @@ export function QueueChips(p: {
         <span>{p.paused ? t("queuePaused") : p.queued.length ? t("queueWaiting", { n: p.queued.length }) : L("הודעה בזמן שהצ'אט עובד:", "A message while the chat works:")}</span>
         {p.paused && <Button variant="link" onClick={() => void api(`${base}/resume`, { method: "POST" }).catch(fail)}>{t("queueResume")}</Button>}
         {steerable && (
-          <span className="segmented queue-mode" role="group" aria-label={L("מה הודעה חדשה עושה בזמן העבודה", "What a new message does while it works")}>
-            <Button className={p.mode === "queue" ? "on" : ""} aria-pressed={p.mode === "queue"} title={L("מחכה לסוף התשובה ונשלחת אחריה (Alt+Enter: מכוון עכשיו)", "Waits for the answer, then goes (Alt+Enter: steer now)")} onClick={() => setMode("queue")}>{L("בתור", "Queue")}</Button>
-            <Button className={p.mode === "steer" ? "on" : ""} aria-pressed={p.mode === "steer"} title={L("נכנסת לתשובה שרצה, בצעד הבא של המודל", "Joins the running answer at the model's next step")} onClick={() => setMode("steer")}>{L("היגוי", "Steer")}</Button>
-          </span>
+          <Segmented kind="pressed" className="inline queue-mode" aria-label={L("מה הודעה חדשה עושה בזמן העבודה", "What a new message does while it works")} value={p.mode} onChange={setMode}
+            options={[
+              { id: "queue", label: L("בתור", "Queue"), title: L("מחכה לסוף התשובה ונשלחת אחריה (Alt+Enter: מכוון עכשיו)", "Waits for the answer, then goes (Alt+Enter: steer now)") },
+              { id: "steer", label: L("היגוי", "Steer"), title: L("נכנסת לתשובה שרצה, בצעד הבא של המודל", "Joins the running answer at the model's next step") },
+            ]} />
         )}
         {p.busy && p.canSteer === false && <span className="queue-note">{L("את הסוכן הזה אי אפשר לכוון באמצע: ההודעות יישלחו אחרי התשובה.", "This agent can't be steered mid-answer: messages go after the answer.")}</span>}
       </div>

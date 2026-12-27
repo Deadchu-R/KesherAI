@@ -6,6 +6,7 @@ import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
+import { Segmented } from "./ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const KINDS: Array<[LetterKind, string, string, string]> = [
@@ -45,9 +46,8 @@ export function StudyLetter({ courseId, onClose }: { courseId: string; onClose: 
         <h2>✉️ {L("מכתב למרצה או למזכירות", "A letter to the lecturer or the secretariat")}</h2>
         <Button type="button" className="ghost small" onClick={onClose}>{L("סגירה", "Close")}</Button>
       </div>
-      <div className="study-formats" role="radiogroup" aria-label={L("סוג המכתב", "Kind of letter")}>
-        {KINDS.map(([k, he, en]) => <Button key={k} role="radio" aria-checked={kind === k} className={`chip${kind === k ? " on" : ""}`} onClick={() => setKind(k)}>{L(he, en)}</Button>)}
-      </div>
+      <Segmented kind="radio" className="wraps" aria-label={L("סוג המכתב", "Kind of letter")} value={kind} onChange={setKind}
+        options={KINDS.map(([id, he, en]) => ({ id, label: L(he, en) }))} />
       <div className="row study-letter-who">
         <label className="small">{L("אל", "To")} <input dir="auto" value={to} onChange={(e) => setTo(e.target.value)} placeholder={L("ד״ר כהן / מזכירות הפקולטה", "Dr Cohen / the faculty office")} /></label>
         <label className="small">{L("השם שלך", "Your name")} <input dir="auto" value={name} onChange={(e) => setName(e.target.value)} /></label>

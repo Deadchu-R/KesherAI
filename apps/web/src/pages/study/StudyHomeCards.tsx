@@ -23,6 +23,7 @@ import { Button } from "../../ui/Button";
 import { Card } from "../../ui/Look";
 import { Select } from "../../ui/Select";
 import { Switch } from "../../ui/Switch";
+import { Segmented } from "../../ui/Segmented";
 
 /** In simple mode, a "More tools" fold; otherwise the children as they are. */
 function MoreTools({ simple, children }: { simple: boolean; children: React.ReactNode }) {
@@ -523,10 +524,9 @@ function FocusCard({ courses }: { courses: CourseRow[] }) {
         </div>
       ) : null}
       <div className="focus-comfort">
-        <div className="focus-sounds" role="radiogroup" aria-label={L("צליל רקע", "Background sound")}>
-          {([["off", "🔇", "שקט", "Quiet"], ["brown", "🟤", "רעש חום", "Brown noise"], ["rain", "🌧", "גשם", "Rain"], ["waves", "🌊", "גלים", "Waves"]] as const).map(([k, icon, he, en]) => (
-            <Button type="button" key={k} role="radio" aria-checked={sound === k} className={sound === k ? "on" : ""} onClick={() => { setSound(k); remember("kesher-focus-sound", k); }}>{icon} {L(he, en)}</Button>
-          ))}
+        <div className="focus-sounds">
+          <Segmented kind="radio" className="wraps" aria-label={L("צליל רקע", "Background sound")} value={sound} onChange={(k) => { setSound(k); remember("kesher-focus-sound", k); }}
+            options={([["off", "🔇", "שקט", "Quiet"], ["brown", "🟤", "רעש חום", "Brown noise"], ["rain", "🌧", "גשם", "Rain"], ["waves", "🌊", "גלים", "Waves"]] as const).map(([id, icon, he, en]) => ({ id, label: `${icon} ${L(he, en)}` }))} />
           {sound !== "off" && <input type="range" min={0} max={1} step={0.05} value={vol} aria-label={L("עוצמה", "Volume")} onChange={(e) => { setVol(Number(e.target.value)); remember("kesher-focus-volume", e.target.value); }} />}
         </div>
         <Switch checked={buddy} onChange={(on) => { setBuddy(on); remember("kesher-focus-buddy", on ? "1" : "0"); }} label={<>👋 {L("חבר ללמידה: מילה טובה כל 10 דקות", "Study buddy: a kind word every 10 minutes")}</>} />

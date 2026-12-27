@@ -13,6 +13,7 @@ import { Select } from "./ui/Select";
 import { Button } from "./ui/Button";
 import "./hub-browser.page.css";
 import { Card } from "./ui/Look";
+import { Segmented } from "./ui/Segmented";
 
 interface HubModel {
   repo: string;
@@ -194,13 +195,8 @@ export function HubBrowser({ onDownloaded, fixedCategory, initialQuery }: { onDo
       </div>
       <div className="row hub-fit-filter" role="group" aria-label={L("לפי החומרה שלך", "By your hardware")}>
         <span className="muted small">{L("מה להראות:", "Show:")}</span>
-        <div className="segmented">
-          {(["fast", "runs", "all"] as const).map((v) => (
-            <Button key={v} className={fitFilter === v ? "on" : ""} aria-pressed={fitFilter === v} onClick={() => chooseFilter(v)}>
-              {v === "fast" ? L("🟢 נכנס לכרטיס", "🟢 Fits my GPU") : v === "runs" ? L("🟡 ירוץ", "🟡 Runs") : L("הכול", "All")}
-            </Button>
-          ))}
-        </div>
+        <Segmented kind="pressed" className="inline" aria-label={L("לפי החומרה שלך", "By your hardware")} value={fitFilter} onChange={chooseFilter}
+          options={[{ id: "fast", label: L("🟢 נכנס לכרטיס", "🟢 Fits my GPU") }, { id: "runs", label: L("🟡 ירוץ", "🟡 Runs") }, { id: "all", label: L("הכול", "All") }]} />
         {hw && <span className="muted small grow" dir="auto">{L("זוהה", "Detected")}: {hw.gpus.length ? hw.gpus.map((g) => `${g.name ?? "GPU"} ${(g.vramTotal / 1024 ** 3).toFixed(0)} GB`).join(", ") : L("בלי כרטיס מסך", "no graphics card")} · RAM {(hw.ramTotal / 1024 ** 3).toFixed(0)} GB</span>}
       </div>
       {format === "gguf" && <p className="muted small">{t("ggufHint")}</p>}

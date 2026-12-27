@@ -64,6 +64,7 @@ import { Card } from "../ui/Look";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
 import { IconButton } from "../ui/IconButton";
+import { Segmented } from "../ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -944,10 +945,8 @@ function AddTask({ onDone }: { onDone: () => void }) {
   return (
     <Card as="section" variant="card" className="stack tinbox-add">
       <h2>{L("＋ משימה חדשה", "＋ New task")}</h2>
-      <div className="row wrap" role="radiogroup" aria-label={L("סוג", "Type")}>
-        <label className="row small"><input type="radio" checked={!design} onChange={() => setDesign(false)} /> <span>{L("קוד", "Code")}</span></label>
-        <label className="row small"><input type="radio" checked={design} onChange={() => setDesign(true)} /> <span>🎨 {L("עיצוב", "Design")}</span></label>
-      </div>
+      <Segmented kind="radio" aria-label={L("סוג", "Type")} value={design ? "design" : "code"} onChange={(v) => setDesign(v === "design")}
+        options={[{ id: "code", label: L("קוד", "Code") }, { id: "design", label: `🎨 ${L("עיצוב", "Design")}` }]} />
       {design ? (
         <>
           <label className="stack"><span className="small muted">{L("מסך", "Screen")}</span><input value={d.screen} maxLength={120} onChange={(e) => setD({ ...d, screen: e.target.value })} /></label>

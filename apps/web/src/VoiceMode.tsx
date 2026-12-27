@@ -10,6 +10,7 @@ import "./voice-mode.page.css";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 import { IconButton } from "./ui/IconButton";
+import { Segmented } from "./ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -418,10 +419,8 @@ export function VoiceMode({ chatId, onSend, answer, live, busy, approvals, appro
   const orbClass = { ready: "listening", hearing: "hearing", transcribing: "working", replying: "thinking", speaking: "speaking" }[phase];
   return (
     <Dialog open bare focusBox title={t("voiceMode")} onClose={onClose} closeOnBackdrop={false} className="voice-mode" boxProps={latency !== null ? ({ "data-latency": latency } as React.HTMLAttributes<HTMLElement>) : undefined}>
-      <div className="voice-modes seg" role="group" aria-label={L("איך מדברים", "How to talk")}>
-        <Button aria-pressed={!ptt} className={!ptt ? "on" : ""} onClick={() => choosePtt(false)}>{L("בלי ידיים", "Hands-free")}</Button>
-        <Button aria-pressed={ptt} className={ptt ? "on" : ""} onClick={() => choosePtt(true)}>{L("לחץ ודבר", "Push to talk")}</Button>
-      </div>
+      <Segmented kind="pressed" className="inline voice-modes" aria-label={L("איך מדברים", "How to talk")} value={ptt ? "ptt" : "free"} onChange={(v) => choosePtt(v === "ptt")}
+        options={[{ id: "free", label: L("בלי ידיים", "Hands-free") }, { id: "ptt", label: L("לחץ ודבר", "Push to talk") }]} />
       <IconButton
         className={`voice-orb ${orbClass}${ptt ? " ptt" : ""}${holding ? " held" : ""}${vs.job !== "none" ? ` job-${vs.job}` : ""}`}
         style={{ "--lvl": String(Math.min(1, level * 4)) } as React.CSSProperties}

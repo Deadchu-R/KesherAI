@@ -6,6 +6,7 @@ import { toast } from "../library";
 import "./student-pack.css";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
+import { Segmented } from "../ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -23,11 +24,8 @@ export function StudentPackCard() {
     <Card as="section" variant="card" className="student-pack">
       <h2>🎓 {L("לשלוח את KesherAI לסטודנט", "Send KesherAI to a student")}</h2>
       <p className="muted small">{L("הודעה מוכנה עם כל מה שצריך: מה זה, מאיפה להוריד ושלוש הפעולות הראשונות. שום דבר לא נשלח מעצמו.", "A ready message with everything needed: what it is, where to download, and the first three taps. Nothing is sent by itself.")}</p>
-      <div className="goal-opts" role="radiogroup" aria-label={L("שפת ההודעה", "Message language")}>
-        {(["he", "en"] as const).map((l) => (
-          <Button type="button" key={l} role="radio" aria-checked={lang === l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>{l === "he" ? "עברית" : "English"}</Button>
-        ))}
-      </div>
+      <Segmented kind="radio" className="inline" aria-label={L("שפת ההודעה", "Message language")} value={lang} onChange={setLang}
+        options={[{ id: "he", label: "עברית" }, { id: "en", label: "English" }]} />
       <label className="field">
         <span>{L("שורה אישית בהתחלה (לא חובה)", "A personal first line (optional)")}</span>
         <input className="sp-note" type="text" maxLength={120} value={note} onChange={(e) => setNote(e.target.value)} placeholder={L("היי דנה,", "Hi Dana,")} />

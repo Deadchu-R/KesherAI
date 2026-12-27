@@ -251,7 +251,7 @@
      "wait": ".hub-row"
     },
     {
-     "click": ".hub-fit-filter .segmented button:last-child"
+     "click": ".hub-fit-filter .seg-pills button:last-child"
     },
     {
      "waitMs": 300
@@ -262,7 +262,7 @@
      "wait": ".hub-row"
     },
     {
-     "click": ".hub-fit-filter .segmented button:last-child"
+     "click": ".hub-fit-filter .seg-pills button:last-child"
     },
     {
      "waitMs": 300
@@ -291,7 +291,7 @@
      "wait": ".hub-row"
     },
     {
-     "click": ".hub-fit-filter .segmented button:last-child"
+     "click": ".hub-fit-filter .seg-pills button:last-child"
     },
     {
      "click": ".hub-row:nth-child(2) .hub-row-head"
@@ -308,7 +308,7 @@
      "wait": ".hub-row"
     },
     {
-     "click": ".hub-fit-filter .segmented button:last-child"
+     "click": ".hub-fit-filter .seg-pills button:last-child"
     },
     {
      "click": ".hub-row:nth-child(2) .hub-row-head"

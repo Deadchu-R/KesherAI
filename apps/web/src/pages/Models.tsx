@@ -267,13 +267,8 @@ function SetUpForMe(props: { models: Recommended[]; busy: boolean; onStarted: (s
       </div>
       <div className="row">
         <strong className="grow">{t("resourceUse")}</strong>
-        <div className="segmented" role="radiogroup" aria-label={t("resourceUse")}>
-          {LEVELS.map((l) => (
-            <Button key={l} type="button" role="radio" aria-checked={level === l} className={level === l ? "on" : ""} onClick={() => setLevel(l)}>
-              {t(`level-${l}`)}
-            </Button>
-          ))}
-        </div>
+        <Segmented kind="radio" className="inline" aria-label={t("resourceUse")} value={level} onChange={setLevel}
+          options={LEVELS.map((l) => ({ id: l, label: t(`level-${l}`) }))} />
       </div>
       <p className="muted">{t(`levelHint-${level}`)}</p>
       <div className="list">

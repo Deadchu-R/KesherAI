@@ -492,9 +492,8 @@ function FieldTools({ id, info, onChange }: { id: string; info: CourseInfo; onCh
     <SourcesCard courseId={id} lectures={info.lectures} />
     <Card as="section" variant="card" className="study-tools">
       <h2>{L("כלים לתחום", "Field tools")}</h2>
-      <div className="study-formats" role="radiogroup" aria-label={L("כלי", "Tool")}>
-        {tools.map((t) => <Button key={t.id} role="radio" aria-checked={pick === t.id} className={`chip${pick === t.id ? " on" : ""}`} onClick={() => { setPick(t.id); setOut(""); }}>{L(t.he, t.en)}</Button>)}
-      </div>
+      <Segmented kind="radio" className="wraps" aria-label={L("כלי", "Tool")} value={pick} onChange={(id) => { setPick(id); setOut(""); }}
+        options={tools.map((t) => ({ id: t.id, label: L(t.he, t.en) }))} />
       {tool.input === "text"
         ? <textarea rows={8} dir="auto" value={text} onChange={(e) => setText(e.target.value)} placeholder={tool.placeholder ? L(...tool.placeholder) : ""} aria-label={L(tool.he, tool.en)} />
         : tool.input === "both"
@@ -872,12 +871,10 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
   if (!quiz) return (
     <Card as="section" variant="card" className="study-quiz-setup">
       <h2>{only ? L(`בוחן על "${lectures.find((l) => l.id === only)?.title ?? ""}"`, `Quiz on "${lectures.find((l) => l.id === only)?.title ?? ""}"`) : L("בוחן על כל הקורס", "Quiz on the whole course")}</h2>
-      <div className="study-formats" role="radiogroup" aria-label={L("סוג השאלות", "Question type")}>
-        {([["choice", L("אמריקאיות", "Multiple choice")], ["open", L("פתוחות", "Open")], ["case", L("מקרה", "Case")]] as const).map(([k, n]) => <Button key={k} role="radio" aria-checked={kind === k} className={`chip${kind === k ? " on" : ""}`} onClick={() => setKind(k)}>{n}</Button>)}
-      </div>
-      <div className="study-formats" role="radiogroup" aria-label={L("רמת קושי", "Difficulty")}>
-        {([["auto", L("מותאם אליי", "Adapted to me")], ["easy", L("קל", "Easy")], ["normal", L("בינוני", "Medium")], ["hard", L("קשה", "Hard")]] as const).map(([k, n]) => <Button key={k} role="radio" aria-checked={level === k} className={`chip${level === k ? " on" : ""}`} onClick={() => setLevel(k)}>{n}</Button>)}
-      </div>
+      <Segmented kind="radio" className="wraps" aria-label={L("סוג השאלות", "Question type")} value={kind} onChange={setKind}
+        options={([["choice", L("אמריקאיות", "Multiple choice")], ["open", L("פתוחות", "Open")], ["case", L("מקרה", "Case")]] as const).map(([id, label]) => ({ id, label }))} />
+      <Segmented kind="radio" className="wraps" aria-label={L("רמת קושי", "Difficulty")} value={level} onChange={setLevel}
+        options={([["auto", L("מותאם אליי", "Adapted to me")], ["easy", L("קל", "Easy")], ["normal", L("בינוני", "Medium")], ["hard", L("קשה", "Hard")]] as const).map(([id, label]) => ({ id, label }))} />
       <label>{L("מספר שאלות", "Questions")} <Select className="ksel-field" value={count} onChange={(e) => setCount(Number(e.target.value))}>{(kind === "choice" ? [5, 10, 15, 20] : [3, 5, 10]).map((n) => <option key={n}>{n}</option>)}</Select></label>
       {kind !== "choice" && <p className="muted small">{kind === "case" ? L("כל שאלה מתחילה במקרה קצר מהתחום שלך, ואת עונה במילים שלך.", "Each question starts with a short case from your field; you answer in your words.") : L("עונים במילים שלך, והתשובה נבדקת מול ההרצאה.", "Answer in your words; it is checked against the lecture.")}</p>}
       <div className="study-actions">
