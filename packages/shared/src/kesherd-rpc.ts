@@ -442,8 +442,10 @@ export interface KesherdRunsCancel {
  * "part-seg", "work"}: splits the mesh saved at <app>/engines/p3sam/work/<work>/in.glb with the set-up parts engine;
  * one at a time (409). Or an engine with no window: {"kind": "godot-script", "project", "script": "res://….gd",
  * "checkOnly"?} or {"kind": "unreal-headless", "project": a .uproject, "mode": "bridge"|"play"}: the project under an
- * allowed folder; kesherd finds the editor and builds the command line. Content-Length up to 256 KiB, at most 256
- * folders, 4 runs at once (429).
+ * allowed folder; kesherd finds the editor and builds the command line. Or {"kind": "game-build", "engine":
+ * "unity"|"godot", "target"?, "project", "out"}: a web build or a night build, kesherd finds the program and builds
+ * the command line; out is the project's Builds/Web or a file under night-builds of the data or heavy folder; one per
+ * project and target (409). Content-Length up to 256 KiB, at most 256 folders, 4 runs at once (429).
  */
 export interface KesherdRunsStart {
   run: number;
@@ -463,8 +465,8 @@ export interface KesherdRunsQuery {
  * (null when stopped), and stdout and stderr for whisper, else tail}. A done calibrate-bench adds bench, {code,
  * stdout}. For a media-prep, step is proxy, sprite or peaks, folders the length in ms and bytes 1 for a video; done
  * adds prep, {status, cardFailed}. A done part-seg adds split, {code (null when stopped), tail}; the faces are in the
- * work folder's out/parts.json. A done godot-script or unreal-headless adds engine, {started, code, out, timedOut};
- * started false means nothing was run. Runs are kept in memory only: an unknown number is 404.
+ * work folder's out/parts.json. A done godot-script, unreal-headless or game-build adds engine, {started, code, out,
+ * timedOut}; started false means nothing was run. Runs are kept in memory only: an unknown number is 404.
  */
 export interface KesherdRuns {
   run: number;

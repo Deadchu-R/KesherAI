@@ -27,6 +27,7 @@ import { isRecord, writeJsonAtomic } from "../safe-json.js";
 import type { GameCheckpoint } from "../game-checkpoints.js";
 import { ValueQueue } from "../game-inspector.js";
 import { gameWebRoutes } from "./game-web.js";
+import { buildCliInKesherd, godotExportInKesherd } from "../kesherd-build.js";
 import { execFile } from "node:child_process";
 import { gameInspectorRoutes, syncValues, valueClashLines } from "./game-inspector.js";
 
@@ -202,9 +203,10 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
   gameWebRoutes(
     app,
     {
-      cliRaw: (args, ms) => s.unity.cliRaw(args, ms),
+      // kesherd runs the builds when it is on (kesherd-build.ts).
+      cliRaw: buildCliInKesherd(s, (args, ms) => s.unity.cliRaw(args, ms)),
       godotExe: async () => (await s.godot.findGodot())[0]?.path,
-      run: (exe, args, ms) => new Promise((done) => execFile(exe, args, { timeout: ms, windowsHide: true, maxBuffer: 8_000_000 }, (err, stdout, stderr) => done({ code: err ? (typeof err.code === "number" ? err.code : 1) : 0, stdout, stderr }))),
+      run: godotExportInKesherd(s, (exe, args, ms) => new Promise((done) => execFile(exe, args, { timeout: ms, windowsHide: true, maxBuffer: 8_000_000 }, (err, stdout, stderr) => done({ code: err ? (typeof err.code === "number" ? err.code : 1) : 0, stdout, stderr })))),
     },
     async (path) => (await found()).find((p) => typeof path === "string" && sameFolder(p.path, path)),
     s.webBuilds,

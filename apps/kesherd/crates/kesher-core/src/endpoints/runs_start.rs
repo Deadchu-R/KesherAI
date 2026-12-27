@@ -8,7 +8,7 @@ use crate::disk_index;
 use crate::drive_walk;
 use crate::download::{self, Curl};
 use crate::dupes;
-use crate::games::engine_run;
+use crate::games::{build_run, engine_run};
 use crate::json::Value;
 use crate::{media_export, media_prep};
 use crate::model_files;
@@ -126,6 +126,19 @@ fn start(body: &[u8], app: Option<&Path>) -> (u16, String) {
                 Ok(job) => RUNS.start(kind, move |control| Some(engine_run::run(&job, &app, &|| control.cancelled()))),
                 Err(message) => return (400, error_body(message)),
             }
+        }
+        // A game build: Unity's CLI or Godot's web export (docs/KESHERD.md, "Game builds").
+        Some("game-build") => {
+            let Some(app) = app.map(Path::to_path_buf) else { return (400, error_body("this kesherd has no app data folder")) };
+            let job = match build_run::parse(&body) {
+                Ok(job) => job,
+                Err(message) => return (400, error_body(message)),
+            };
+            let Some(turn) = build_run::claim(&job) else { return (409, error_body("this build is already running")) };
+            RUNS.start("game-build", move |control| {
+                let _turn = turn;
+                Some(build_run::run(&job, &app, &|| control.cancelled()))
+            })
         }
         // The chat model's training program, by name only (docs/KESHERD.md, "The voice runs", K101).
         Some("chat-train") => match train_runs::parse(&body, app) {

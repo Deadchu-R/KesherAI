@@ -121,10 +121,11 @@ pub fn unreal_command(engines: &[Engine], project: &Path, play: bool, platform: 
     Some(Command { program, args, env, limit_ms: 900_000, low_priority: !play })
 }
 
-fn answer(ran: Option<Ran>) -> Value {
+/// The answer of a run, keeping the last `kept` bytes of its output; `None` for one that was not started.
+pub(super) fn answer(ran: Option<Ran>, kept: usize) -> Value {
     let member = |k: &str, v: Value| (k.to_string(), v);
     let Some(ran) = ran else { return Value::Obj(vec![member("started", Value::Bool(false))]) };
-    let mut from = ran.out.len().saturating_sub(ANSWERED);
+    let mut from = ran.out.len().saturating_sub(kept);
     while !ran.out.is_char_boundary(from) {
         from += 1;
     }
@@ -142,7 +143,8 @@ pub fn run(job: &Job, app: &Path, cancelled: &dyn Fn() -> bool) -> Value {
         Job::Godot { project, script, check_only } => godot_command(&engine_find::godot(app), project, script, *check_only),
         Job::Unreal { project, play } => unreal_command(&engine_find::unreal_here(), project, *play, engine_find::platform()),
     };
-    answer(command.filter(|_| !cancelled()).map(|c| {
+    let ran = command.filter(|_| !cancelled()).map(|c| {
         headless::run(&Spawn { program: &c.program, args: &c.args, env: &c.env, limit_ms: c.limit_ms, low_priority: c.low_priority }, cancelled)
-    }))
+    });
+    answer(ran, ANSWERED)
 }

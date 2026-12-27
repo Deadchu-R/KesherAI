@@ -78,9 +78,11 @@ const lost = (why: string): EngineRan => ({ code: 1, out: why, timedOut: false }
  * @returns What the run left; undefined when nothing was started and the app must run it itself.
  * @throws Error when it is not known whether the run started.
  */
-export async function engineRunInKesherd(s: KesherdServices, body: { kind: "godot-script" | "unreal-headless"; project: string } & Record<string, unknown>, limitMs: number): Promise<EngineRan | undefined> {
+export async function engineRunInKesherd(s: KesherdServices, body: { kind: "godot-script" | "unreal-headless" | "game-build"; project: string } & Record<string, unknown>, limitMs: number): Promise<EngineRan | undefined> {
   if (s.config?.kesherd?.enabled !== true) return undefined;
   const started = await askKesherdStore("POST", "/v1/runs", body, s.paths.root, { enabled: true, target: kesherdTarget(s.config.kesherd, process.env), ...(s.kesherd ? { link: s.kesherd } : {}) });
+  // 409 (game-build): kesherd is already building this, so the app must not start a second one.
+  if (started?.status === 409) return lost("This build is already running in kesherd.");
   if (started?.status !== 200) return undefined;
   const run = (JSON.parse(started.body) as { run?: unknown }).run;
   if (typeof run !== "number") return undefined;

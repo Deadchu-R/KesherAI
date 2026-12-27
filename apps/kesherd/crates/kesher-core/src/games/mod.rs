@@ -19,6 +19,7 @@
 
 pub mod bp_ops;
 pub mod engine_find;
+pub mod build_run;
 pub mod engine_run;
 pub mod godot;
 pub mod headless;

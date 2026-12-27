@@ -170,6 +170,22 @@ fn every_run_kind_refuses_what_is_not_allowed() {
     assert!(!s.permits("POST", "/v1/runs", &[], r#"{"kind":"a-new-one","root":"/"}"#));
 }
 
+/// A game build writes into the project's `Builds/Web` or a `night-builds` folder of the app, nowhere else.
+#[test]
+fn a_game_build_writes_only_where_builds_go() {
+    let s = Setup::new("build-out");
+    let heavy = s.app.with_file_name("heavy");
+    fs::create_dir_all(heavy.join("night-builds")).unwrap();
+    write(&s.app.join("config.json"), &format!("{{\"heavyDir\":{}}}", Json::text(heavy.to_string_lossy()).write()));
+    let body = |out: &Path| format!("{{\"kind\":\"game-build\",\"project\":{},\"out\":{}}}", Json::text(s.project.to_string_lossy()).write(), Json::text(out.to_string_lossy()).write());
+    for good in [s.project.join("Builds").join("Web"), s.app.join("night-builds/g/1/g.exe"), heavy.join("night-builds/g/1/g.apk")] {
+        assert!(s.permits("POST", "/v1/runs", &[], &body(&good)), "{good:?}");
+    }
+    for bad in [s.outside.join("g.exe"), s.app.join("g.exe"), heavy.join("g.exe"), s.project.join("g.exe"), s.app.join("night-builds/../config.json")] {
+        assert!(!s.permits("POST", "/v1/runs", &[], &body(&bad)), "{bad:?}");
+    }
+}
+
 /// The voice runs take no path; the one that sets an engine up writes under `engines`, so the app does it itself.
 #[test]
 fn the_voice_runs_are_listed_and_the_setup_is_declined() {
