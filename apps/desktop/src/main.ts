@@ -11,7 +11,7 @@
  * server serves from `resources/web`.
  */
 import { virtualCamera } from "./virtual-camera.js";
-import { app, BrowserWindow, shell, dialog, ipcMain, powerSaveBlocker, globalShortcut, Tray, Menu, Notification, nativeImage, desktopCapturer, powerMonitor, safeStorage, screen as displays, utilityProcess } from "electron";
+import { app, BaseWindow, BrowserWindow, shell, dialog, ipcMain, powerSaveBlocker, globalShortcut, Tray, Menu, Notification, nativeImage, desktopCapturer, powerMonitor, safeStorage, screen as displays, utilityProcess } from "electron";
 import { join, resolve, sep } from "node:path";
 import { chmod, copyFile, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -39,6 +39,7 @@ import { wantSeparateProcess, type HostInit, type HostStatus } from "./server-pr
 import { hybridBox, SERVER_KEY_FILE } from "./server-secrets.js";
 import { startAutoUpdate, type AutoUpdateState } from "./auto-update.js";
 import { installerVersion, markInstallStarted, startInstallWatch } from "./install-watch.js";
+import { destroyWhenIdle, routeOf } from "./idle-window.js";
 import { showWhenReady } from "./first-show.js";
 import { isBackgroundStart, isRelaunchStart, relaunchArgs, takeLock } from "./single-instance.js";
 import { confirmParts, startParts, type ActiveParts } from "./parts-active.js";
@@ -484,8 +485,7 @@ function updateDownloaded(file: string): void {
     const n = new Notification({ title: `${branding.productName} ${upd.latestSeen ? `v${upd.latestSeen} ` : ""}is ready`, body: `${whatsNew ? `${whatsNew}\n` : ""}Click to see what's new and update.` });
     // Show what changed first (Settings → Updates lists it, with an Update button).
     n.on("click", () => {
-      showWindow();
-      void BrowserWindow.getAllWindows()[0]?.loadURL(`http://127.0.0.1:${corePort()}/#/settings`);
+      showWindow("/#/settings");
     });
     n.show();
   }
@@ -713,7 +713,39 @@ function rememberWindow(win: BrowserWindow): void {
 /** The app's main window (the lens's "continue in chat" opens there). */
 let mainWin: BrowserWindow | undefined;
 
-async function createWindow(url: string): Promise<void> {
+/** How long the app window stays hidden in the tray before it is closed to free its memory. */
+const MAIN_IDLE_MS = 10 * 60_000;
+/** The page the app window showed when it was closed for being idle; the next window opens there. */
+let idleRoute = "";
+
+/**
+ * Whether the hidden app window can be freed: nothing playing or loading, and the page says it holds no work
+ * (apps/web page-hold.ts). No answer keeps it.
+ *
+ * @param win - The app window.
+ */
+async function mainWindowFree(win: BrowserWindow): Promise<boolean> {
+  const wc = win.webContents;
+  if (quitting || wc.isLoading() || wc.isCurrentlyAudible() || wc.isDevToolsOpened()) return false;
+  const hold = await Promise.race([
+    wc.executeJavaScript('typeof window.kesherHold === "function" ? window.kesherHold() : "unknown"') as Promise<unknown>,
+    new Promise((done) => setTimeout(done, 5000, "no answer")),
+  ]);
+  return hold === "";
+}
+
+/** The app's address now (the server can come back on another port). */
+function appUrl(): string {
+  return process.env.KESHER_DEV_URL ?? `http://127.0.0.1:${corePort()}`;
+}
+
+/**
+ * Makes the app window.
+ *
+ * @param url - KesherAI's local address.
+ * @param route - The page to open on ("/#/…"), or "" for the start page.
+ */
+async function createWindow(url: string, route = ""): Promise<void> {
   const last = lastWindow();
   const win = new BrowserWindow({
     width: last?.width ?? 1440,
@@ -733,9 +765,21 @@ async function createWindow(url: string): Promise<void> {
     },
   });
   mainWin = win;
-  // Windows shutting down, restarting or signing out (powerMonitor's "shutdown" is Linux and macOS only): tell the
-  // phone and my other computers "off" before the session ends.
-  win.on("session-end", () => void announceAway?.());
+  idleRoute = "";
+  destroyWhenIdle(win, {
+    ms: MAIN_IDLE_MS,
+    canDestroy: () => mainWindowFree(win),
+    beforeDestroy: () => {
+      idleRoute = routeOf(win.webContents.getURL());
+      // The pane's tabs are taken out first: they live on without the window.
+      if (paneWin === win) paneWin = undefined;
+      pane?.detachWindow();
+      mainLog?.("[memory] app window closed after being hidden; it opens again from the tray");
+    },
+  });
+  win.on("closed", () => {
+    if (mainWin === win) mainWin = undefined;
+  });
 
   // Web permissions: only what KesherAI's own pages use (app-permissions.ts); the rest is denied and logged once per
   // permission and address, so a feature that needs one more shows up in main.log. The app's addresses are read at each
@@ -812,8 +856,11 @@ async function createWindow(url: string): Promise<void> {
     }
   });
 
-  await win.loadURL(url);
+  await win.loadURL(route ? `${url.replace(/\/$/, "")}${route}` : url);
 }
+
+/** Whether a chat answers or waits for her now (the tray's status check); the model's browser tabs stay then. */
+let chatsRunning = false;
 
 /** KesherAI's own browser pane in the app window (see browser-pane.ts). */
 let pane: BrowserPane | undefined;
@@ -852,6 +899,7 @@ function setupBrowserPane(): BrowserPane | undefined {
   pane = new BrowserPane(undefined, port, send, { attached: (id, t, painted) => bridge.attachCdpTab(id, t, painted), detached: (id) => bridge.detachCdpTab(id) }, file, log);
   log("browser pane ready in the background (no window needed)");
   const p = pane;
+  p.activity = () => ({ driving: !!bridge.driving(), chats: chatsRunning });
   const navWhat = (w: unknown) => (w === "forward" ? "forward" : w === "reload" ? "reload" : w === "stop" ? "stop" : "back");
   const idOf = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : undefined);
   // The model's browser tools and the phone's view of the pane go through the core's browser bridge.
@@ -874,6 +922,17 @@ function setupBrowserPane(): BrowserPane | undefined {
     return p.run(action, a);
   });
   return p;
+}
+
+/** How long a helper window stays hidden before it is closed; its key makes it again. */
+const HELPER_IDLE_MS = 5 * 60_000;
+/** The dictation bar stays loaded longer: making it again costs the first words. */
+const DICTATE_IDLE_MS = 10 * 60_000;
+const helperIdle = new WeakMap<BrowserWindow, { touch(): void }>();
+
+/** Frees a helper window left hidden (not while it still plays sound, as reading aloud does). */
+function freeWhenIdle(win: BrowserWindow, ms = HELPER_IDLE_MS): void {
+  helperIdle.set(win, destroyWhenIdle(win, { ms, canDestroy: () => !win.webContents.isCurrentlyAudible() }));
 }
 
 let gameWin: BrowserWindow | undefined;
@@ -900,7 +959,9 @@ async function toggleGameHelper(coreUrl: string): Promise<void> {
   if (!gameWin || gameWin.isDestroyed()) {
     gameWin = appWindow({ base, bounds, backgroundColor: "#121213", icon: appIcon() });
     gameWin.setAlwaysOnTop(true, "screen-saver");
+    freeWhenIdle(gameWin);
   } else gameWin.setBounds(bounds);
+  helperIdle.get(gameWin)?.touch();
   await gameWin.loadURL(`${base}/#/game/${encodeURIComponent(r.chatId)}${r.file ? `/${encodeURIComponent(r.file)}` : ""}`);
   gameWin.show();
   gameWin.focus();
@@ -936,7 +997,9 @@ async function toggleTextHelper(coreUrl: string): Promise<void> {
     textWin = appWindow({ base, bounds, backgroundColor: "#121213", icon: appIcon() });
     // Clicking back into the other app puts the helper away, as a popup should.
     textWin.on("blur", () => textWin?.hide());
+    freeWhenIdle(textWin);
   } else textWin.setBounds(bounds);
+  helperIdle.get(textWin)?.touch();
   await textWin.loadURL(`${base}/#/text/${encodeURIComponent(r.chatId)}/${encodeURIComponent(r.id)}`);
   textWin.show();
   textWin.focus();
@@ -960,7 +1023,7 @@ async function registerGlobalKeys(): Promise<Record<string, "ok" | "taken" | "of
     stopComputer: () => {
       void fetch(`${base}/api/computer/stop`, { method: "POST" }).catch(() => undefined);
       void fetch(`${base}/api/browser/stop`, { method: "POST" }).catch(() => undefined);
-      BrowserWindow.getAllWindows()[0]?.show();
+      showWindow();
     },
     gameHelper: () => void toggleGameHelper(base),
     textHelper: () => void toggleTextHelper(base),
@@ -1021,7 +1084,9 @@ async function toggleLens(coreUrl: string): Promise<void> {
   if (!lensWin || lensWin.isDestroyed()) {
     lensWin = appWindow({ base, bounds, backgroundColor: "#000000", icon: appIcon(), extra: { resizable: false, movable: false } });
     lensWin.setAlwaysOnTop(true, "screen-saver");
+    freeWhenIdle(lensWin);
   } else lensWin.setBounds(bounds);
+  helperIdle.get(lensWin)?.touch();
   await lensWin.loadURL(`${base}/#/lens/${encodeURIComponent(r.id)}?overlay=1`);
   lensWin.show();
   lensWin.focus();
@@ -1031,11 +1096,13 @@ async function toggleLens(coreUrl: string): Promise<void> {
 ipcMain.handle(IPC_CHANNELS.lens, async (event, cmd: unknown, arg: unknown) => {
   if (!fromApp(event) || !lensWin || lensWin.isDestroyed() || event.sender !== lensWin.webContents) return { error: "Not allowed." };
   lensWin.hide();
-  if (cmd === "open" && typeof arg === "string" && /^#\/c\/[\w-]{1,80}$/.test(arg) && mainWin && !mainWin.isDestroyed()) {
-    // The hash was checked above (a chat id only), so it is safe to set as text.
-    await mainWin.webContents.executeJavaScript(`location.hash = ${JSON.stringify(arg)}`).catch(() => undefined);
-    mainWin.show();
-    mainWin.focus();
+  if (cmd === "open" && typeof arg === "string" && /^#\/c\/[\w-]{1,80}$/.test(arg)) {
+    if (mainWin && !mainWin.isDestroyed()) {
+      // The hash was checked above (a chat id only), so it is safe to set as text.
+      await mainWin.webContents.executeJavaScript(`location.hash = ${JSON.stringify(arg)}`).catch(() => undefined);
+      mainWin.show();
+      mainWin.focus();
+    } else showWindow(`/${arg}`);
   }
   return { ok: true };
 });
@@ -1062,10 +1129,12 @@ async function toggleDictation(coreUrl: string): Promise<void> {
     // Never takes the focus (focusable: false): the app being typed in keeps it. Its page opens no links at all.
     dictWin = appWindow({ base, bounds, backgroundColor: "#18181a", icon: appIcon(), openLinks: false, extra: { resizable: false, focusable: false, transparent: false } });
     dictWin.setAlwaysOnTop(true, "screen-saver");
+    freeWhenIdle(dictWin, DICTATE_IDLE_MS);
     // The first time: load the bar (it starts listening as it opens). Later presses reuse it, already loaded, so
     // listening starts at once and the first words are not lost (a reload took about a second).
     await dictWin.loadURL(`${base}/#/dictate`);
   } else {
+    helperIdle.get(dictWin)?.touch();
     dictWin.setBounds(bounds);
     dictWin.webContents.send(IPC_CHANNELS.dictateStart);
   }
@@ -1120,17 +1189,22 @@ let quitting = false;
 let toldAboutTray = false;
 let tray: Tray | undefined;
 
-/** Shows the window again (from the tray, a notification, or a second launch). */
-function showWindow(): void {
-  const win = BrowserWindow.getAllWindows()[0];
-  if (!win) {
-    // Started without a window (--headless): make it now.
-    void createWindow(process.env.KESHER_DEV_URL ?? `http://127.0.0.1:${corePort()}`);
+/**
+ * Shows the app window again (from the tray, a notification, or a second launch).
+ *
+ * @param route - The page to go to ("/#/…"); else the window stays where it was.
+ */
+function showWindow(route?: string): void {
+  const win = mainWin;
+  if (!win || win.isDestroyed()) {
+    // Started without a window (--headless), or it was closed for being idle: make it now.
+    void createWindow(appUrl(), route ?? idleRoute).catch((err: Error) => mainLog?.(`[window] ${err.message}`));
     return;
   }
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
+  if (route) void win.loadURL(`${appUrl().replace(/\/$/, "")}${route}`);
 }
 
 /**
@@ -1148,8 +1222,7 @@ function researchNote(n: { title: string; body: string; path?: string; kind?: st
   const note = new Notification({ title: n.title, body: n.body, ...(icon.isEmpty() ? {} : { icon }) });
   const path = n.path?.startsWith("#/") ? n.path : "#/task-inbox?research";
   note.on("click", () => {
-    showWindow();
-    void BrowserWindow.getAllWindows()[0]?.loadURL(`http://127.0.0.1:${corePort()}/${path}`);
+    showWindow(`/${path}`);
   });
   note.show();
   return true;
@@ -1188,7 +1261,7 @@ function setupTray(coreUrl: string): void {
   };
   const menu = () =>
     Menu.buildFromTemplate([
-      { label: `Open ${branding.productName}`, click: showWindow },
+      { label: `Open ${branding.productName}`, click: () => showWindow() },
       ...(status ? [{ label: status, enabled: false }] : []),
       ...(recording ? [{ label: "● My day is recording the screen", enabled: false }, { label: "Pause My day for an hour", click: () => post("/api/journal/pause", { minutes: 60 }) }] : []),
       ...(phoneInControl ? [{ label: "📱 Your phone is controlling this computer", enabled: false }, { label: "Disconnect the phone", click: () => post("/api/remote-desktop/end") }] : []),
@@ -1197,7 +1270,7 @@ function setupTray(coreUrl: string): void {
       { label: "Quit (stops chats and downloads)", click: () => { quitting = true; app.quit(); } },
     ]);
   tray.setContextMenu(menu());
-  tray.on("click", showWindow);
+  tray.on("click", () => showWindow());
   refreshTrayMenu = () => tray?.setContextMenu(menu());
 
   let running: Record<string, string> = {};
@@ -1216,7 +1289,7 @@ function setupTray(coreUrl: string): void {
         if (!activity[id] && hidden && Notification.isSupported()) {
           const title = convs.find((c) => c.id === id)?.title ?? "A chat";
           const n = new Notification({ title: `${title}: done`, body: "The answer is ready." });
-          n.on("click", () => { showWindow(); void BrowserWindow.getAllWindows()[0]?.loadURL(`${base}/#/c/${id}`); });
+          n.on("click", () => showWindow(`/#/c/${id}`));
           n.show();
         }
         if (activity[id] === "waiting" && running[id] !== "waiting" && hidden && Notification.isSupported()) {
@@ -1231,6 +1304,7 @@ function setupTray(coreUrl: string): void {
         }
       }
       running = activity;
+      chatsRunning = Object.keys(activity).length > 0;
       downloading = active;
       const [day, rd] = await Promise.all([
         fetch(`${base}/api/journal`).then((r) => (r.ok ? (r.json() as Promise<{ settings: { enabled: boolean; pausedUntil?: number } }>) : null)).catch(() => null),
@@ -1512,7 +1586,9 @@ app.whenReady().then(async () => {
     // Quitting (closed, or Windows ending the session) and shutting down are "off"; sleep is "asleep".
     announceAway = () => announce("asleep", true);
     powerMonitor.on("suspend", () => void announce("asleep"));
-    // Linux and macOS; Windows sends the window's "session-end" instead (createWindow).
+    // Linux and macOS. Windows shutting down, restarting or signing out sends "session-end" to windows instead: a
+    // window never shown listens, so it works also while the app window is closed.
+    if (process.platform === "win32") new BaseWindow({ show: false, skipTaskbar: true }).on("session-end", () => void announceAway?.());
     powerMonitor.on("shutdown", () => void announce("asleep", true));
     // Back: at once (this computer's own server answers at once), and again a moment later for the computers and the
     // hub that the network, still coming up, missed the first time.
@@ -1531,12 +1607,7 @@ app.whenReady().then(async () => {
   } catch (err) {
     await rescue(err);
   }
-  app.on("activate", () => {
-    if (BrowserWindow.getAllWindows().length > 0) showWindow();
-    else {
-      void createWindow(process.env.KESHER_DEV_URL ?? `http://127.0.0.1:${corePort()}`);
-    }
-  });
+  app.on("activate", () => showWindow());
 });
 
 /**

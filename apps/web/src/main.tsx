@@ -26,10 +26,13 @@ import { startKeyboardInset } from "./ui/keyboard-inset";
 import { recoverFromStale, watchVersion } from "./stale-shell";
 import { PageBoundary, SlowLoading } from "./PageBoundary";
 import { confirmServerLink } from "./server-link-card";
+import { installPageHold } from "./page-hold";
 
 // The guest page is its own chunk: only a guest's browser loads it.
 const GuestApp = lazy(() => import("./GuestApp").then((m) => ({ default: m.GuestApp })));
 
+// The desktop app frees a window left hidden only when the page says it holds nothing (page-hold.ts).
+if ((window as unknown as { kesherDesktop?: unknown }).kesherDesktop) installPageHold(window);
 setLocale(getLocale());
 // Only the language in use is downloaded (i18n.ts): asked first, the first screen waits for it.
 const strings = loadStrings(getLocale());
