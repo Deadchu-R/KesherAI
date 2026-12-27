@@ -49,7 +49,7 @@ function area2(p, a, b, c) {
  *
  * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array}} mesh
  * @param {number} [distance] corners closer than this count as the same place (0 = exactly the same)
- * @returns {{corners: number, tris: number, doubles: number, degenerate: number, unused: number, flipped: number}}
+ * @returns {{corners: number, tris: number, doubles: number, degenerate: number, unused: number, flipped: number, nonManifoldEdges: number, bowTies: number}}
  *   `doubles`: corners that a merge would remove; `degenerate`: triangles with no area; `unused`: corners no triangle
  *   uses; `flipped`: triangles whose front side is turned the other way from their neighbours' (see `unifyWinding`)
  */
@@ -65,7 +65,8 @@ export function analyze(mesh, distance = 0) {
   for (let i = 0; i < idx.length; i++) used[idx[i]] = 1;
   let unused = 0;
   for (let i = 0; i < n; i++) if (!used[i]) unused++;
-  return { corners: n, tris: idx.length / 3, doubles: n - m.kept, degenerate, unused, flipped: unifyWinding(mesh.positions, idx, false).flipped };
+  const nm = findNonManifold(mesh);
+  return { corners: n, tris: idx.length / 3, doubles: n - m.kept, degenerate, unused, flipped: unifyWinding(mesh.positions, idx, false).flipped, nonManifoldEdges: nm.edges.length, bowTies: nm.corners.length };
 }
 
 /**
@@ -546,6 +547,7 @@ export function opFromWords(words) {
   if (/flip|invert|reverse|הפוך|היפוך|הפך/.test(w) && /normal|face|side|winding|נורמל|פאה|פאות|כיוון/.test(w)) return "flip";
   if (/recalc|recompute|fix|unify|consistent|outside|outward|תקן|חשב מחדש|אחד.*נורמל|נורמלים.*(החוצה|תקינ)/.test(w) && /normal|face|winding|נורמל|פאות|כיוון/.test(w)) return "recalc";
   if (/fill (the )?holes?|cap (the )?holes?|close (the )?holes?|סגור (את ה)?חור|מלא (את ה)?חור|חורים/.test(w)) return "fill";
+  if (/non-?manifold|manifold|bow-?tie|לא ?סעפתי|סעפת|עניבה/.test(w)) return "manifold";
   if (/loose|isolated|floating|stray|debris|מנותק|צף|פסולת/.test(w)) return "loose";
   if (/merge|weld|clean ?up|cleanup|remove doubles|degenerate|duplicate (vert|corner)|מזג|איחוד קודקודים|אחד קודקודים|ניקוי|נקה|כפולים/.test(w)) return "clean";
   return null;
