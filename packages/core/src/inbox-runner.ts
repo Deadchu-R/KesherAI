@@ -4,6 +4,7 @@ import { cleanStepEdit, STEP_EDIT_MAX, stepRulesOf, tierOfVerdict, withStepRule,
 import { createHash, randomBytes } from "node:crypto";
 import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
+import { hostname } from "node:os";
 import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { GHOSTCLI_MAX_PARALLEL, FailureWatch, NO_AUTO_ANTIGRAVITY, detectLimit, limitRows, limitSwitchLine, limitUntil, rememberLimit, withLimits, type LimitMemory, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, planRescue, rescueAsk, rescueKey, type RescuePlan, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, relayCheapFirst, matchRelayModel, safeForRelay, touchesSecurity, taskSensitivity, isTaskSensitivity, type TaskSensitivity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, pickClaudeModel, claudeQuotaBlock, codexSettingsOf, codexRunChoice, isCodexModel, type CodexSettings, type CodexState, type ClaudeCostMeasure, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, keepsFailing, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, serverDropNote, SERVER_DROPS_BEFORE_MOVE, handoffWorth, leftoverSize, pickHandoff, claudeKeeps, partialOnTwo, stoppedExecutors, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, lineOrder, lineReason, type LineInput, categoryIsGuessed, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, classifyStepError, isFailureStatus, summarizeFailures, type FailureSummary, RULE_STOP } from "@kesher/shared";
@@ -13,6 +14,7 @@ import { optionFor } from "./acp-chat.js";
 import { releaseStaleQuota } from "./quota-release.js";
 import { attentionNote, cleanBuiltNote, heldByHours, nextScheduleChange, normalizeSchedule, stuckMinutes, stuckNote, stuckOutcome, stuckStopActive, type StuckStopRecord, WINDOW_NOTE, validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
 import { InboxQueueStore } from "./inbox-queue-store.js";
+import { CLAIM_LEASE_MS, ClaimList, claimItem } from "./claim-list.js";
 import { restoredSaved } from "./inbox-saved.js";
 import { BATCH_POLL_MS, BatchRunner, cleanBatchSaved, type BatchSaved } from "./batch-runner.js";
 import type { BatchProvider } from "@kesher/providers";
@@ -59,7 +61,7 @@ import { alreadyBuilt, MAX_BUILT_IDS, saysAlreadyBuilt, capTasks, isClosedStatus
 import { CommitBatcher } from "./commit-batch.js";
 import { idDay, nextTaskId, raiseSeq, type IdSeq } from "./inbox-ids.js";
 import { applyDecision, cleanChangeNote, decisionRefusal, readReview } from "./task-review.js";
-import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, priorityOf, OWNER_HELD, ownerHold, pushRef, resultFileText, routeTask, runCheckOf, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
+import { agentPrompt, boardSizeFor, branchFor, checkParts, fileCap, INBOX_DEFAULTS, parseTaskFile, priorityOf, OWNER_HELD, ownerHold, pushInboxHead, pushRef, resultFileText, routeTask, runCheckOf, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
 import { workItemsCache } from "./one-list-inputs.js";
 
 /**
@@ -928,8 +930,24 @@ export class TaskInbox {
   /** The queue's file, written under its lock over what it holds now (inbox-queue-store.ts). */
   private readonly store: InboxQueueStore;
 
+  /** The claim list shared with cloud sessions (docs/INBOX.md); idle until the inbox branch has `claims/`. */
+  private readonly claims: ClaimList;
+  /** Items this runner took, and those whose start is still being decided (never closed meanwhile). */
+  private readonly myClaims = new Set<string>();
+  private readonly startingClaims = new Set<string>();
+  private settling: Promise<void> = Promise.resolve();
+
   /** @param d - What the inbox needs from KesherAI. */
   constructor(private readonly d: TaskInboxDeps) {
+    this.claims = new ClaimList({
+      git: (cwd, args) => this.d.git(cwd, args),
+      repo: () => this.repo(),
+      branch: () => this.branch(),
+      push: (wt, br) => pushInboxHead(this.d.git, wt, br),
+      author: AUTHOR,
+      holder: `pc-${createHash("sha256").update(`${hostname()}\n${d.file}`).digest("hex").slice(0, 8)}`,
+      now: () => this.now(),
+    });
     this.store = new InboxQueueStore(d.file, d.sharedQueue);
     this.commits = new CommitBatcher(
       (message) => this.commitNow(message),
@@ -2096,6 +2114,8 @@ export class TaskInbox {
     for (const cb of this.listeners) cb();
     this.noteRunEnds();
     this.noteClosedAsks();
+    const over = [...this.myClaims].some((item) => !this.startingClaims.has(item) && !this.saved.tasks.some((t) => claimItem(t.id, t.title) === item && this.holdsItem(t)));
+    if (over) void this.settleClaims();
     // A burst of saves while a write is out shares one next write, which takes the queue as it is when it starts: the
     // file (up to 300 tasks with their diffs and reports, several MB) is serialized once per write, not once per call
     // (06.12: dozens of saves a minute held the server's loop up). Every caller still settles only after a write that
@@ -2143,7 +2163,68 @@ export class TaskInbox {
    * @returns False when it must not start: changed meanwhile, or the file could not be written (the task is as before,
    *   and the answer comes after a pause so a pump does not spin on it).
    */
-  private async claim(t: InboxTaskView, runBy: InboxTaskView["runBy"], startedAt: number | undefined, take: () => unknown): Promise<boolean> {
+  private claim(t: InboxTaskView, runBy: InboxTaskView["runBy"], startedAt: number | undefined, take: () => unknown): Promise<boolean> {
+    return this.withSharedClaim(t, () => this.claimHere(t, runBy, startedAt, take));
+  }
+
+  /**
+   * Runs a start only while this runner holds the task's item in the shared list; without a list, just the start.
+   *
+   * @returns False when another holds the item (the task leaves the queue with a note), when the claim could not be
+   *   written (the task is as before; answered after a pause), or when `start` refused.
+   */
+  private async withSharedClaim(t: InboxTaskView, start: () => Promise<boolean>): Promise<boolean> {
+    if (!(await this.claims.enabled())) return start();
+    const item = claimItem(t.id, t.title);
+    this.startingClaims.add(item);
+    try {
+      const got = await this.claims.claim(item).catch((e: unknown) => void console.warn(`[task-inbox] ${t.id} not started, the claim could not be written: ${(e as Error).message.slice(0, 200)}`));
+      if (!got) {
+        await new Promise<void>((done) => setTimeout(done, this.d.claimRetryMs ?? 15_000));
+        return false;
+      }
+      if (!got.ok) {
+        t.unqueued = true;
+        t.note = `Not started: ${item} is taken by ${got.by.slice(0, 40)} (shared claim list).`;
+        this.lines.remove(t.id);
+        await this.save();
+        return false;
+      }
+      this.myClaims.add(item);
+      return await start();
+    } finally {
+      this.startingClaims.delete(item);
+    }
+  }
+
+  /** The tasks that keep an item taken: running, asking, or on self-work's board. */
+  private holdsItem(t: InboxTaskView): boolean {
+    if (t.status === "running" || t.status === "needs-approval" || t.status === "waiting-batch") return true;
+    return t.runBy === "local" && t.status === "queued" && (t.boardState === "open" || t.boardState === "claimed");
+  }
+
+  /** Ends this runner's claims whose run is over, and renews the ones still running. */
+  private settleClaims(): Promise<void> {
+    this.settling = this.settling
+      .then(async () => {
+        if (!(await this.claims.enabled())) return;
+        for (const e of await this.claims.held()) {
+          if (this.startingClaims.has(e.item)) continue;
+          const same = this.saved.tasks.filter((t) => claimItem(t.id, t.title) === e.item);
+          if (same.some((t) => this.holdsItem(t))) {
+            if (e.until - this.now() < CLAIM_LEASE_MS / 2) await this.claims.claim(e.item);
+            continue;
+          }
+          const last = same.sort((a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0))[0];
+          await this.claims.finish(e.item, last?.status === "done" ? "done" : "released");
+          this.myClaims.delete(e.item);
+        }
+      })
+      .catch((e: unknown) => console.warn(`[task-inbox] claim list: ${(e as Error).message.slice(0, 200)}`));
+    return this.settling;
+  }
+
+  private async claimHere(t: InboxTaskView, runBy: InboxTaskView["runBy"], startedAt: number | undefined, take: () => unknown): Promise<boolean> {
     let before: InboxTaskView | undefined;
     let failed = false;
     await this.underLock(() => {
@@ -2850,6 +2931,7 @@ export class TaskInbox {
       if (!this.saved.lastError) delete this.saved.lastError;
     } else {
       delete this.saved.lastError;
+      await this.settleClaims();
       const ls = await this.d.git(repo, ["ls-tree", "--name-only", `refs/remotes/origin/${br}`, "tasks/"]);
       // Every file is listed (ls-tree is cheap); only NEW ones are read, at most 200 per fetch. Capping the listing itself
       // (it was 200, alphabetical) hid every task past the 200th name once the branch grew (27.11: r-* tasks never came).
@@ -8482,6 +8564,12 @@ export class TaskInbox {
    * @throws Error when the queue file cannot be written (nothing is changed).
    */
   private async claimChatCode(t: InboxTaskView): Promise<ChatClaim | undefined> {
+    let claim: ChatClaim | undefined;
+    await this.withSharedClaim(t, async () => (claim = await this.claimChatCodeHere(t)) !== undefined);
+    return claim;
+  }
+
+  private async claimChatCodeHere(t: InboxTaskView): Promise<ChatClaim | undefined> {
     const { startedAt } = t;
     const tries = t.chat?.tries ?? 0;
     let before: InboxTaskView | undefined;
