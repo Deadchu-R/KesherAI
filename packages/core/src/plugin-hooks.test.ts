@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { claudeToolName, gateAskForGame, HOOK_INPUT_MAX, HOOK_KILL_GRACE_MS, HookRunner, matchesTool, promptHookText, readPromptVerdict, readVerdict, runHookCommand, type HookCommand, type HookExec, type HookResult } from "./plugin-hooks.js";
+import { claudeToolName, gateAskForGame, guardHookTools, HOOK_INPUT_MAX, HOOK_KILL_GRACE_MS, HookRunner, matchesTool, promptHookText, readPromptVerdict, readVerdict, runHookCommand, type HookCommand, type HookExec, type HookResult } from "./plugin-hooks.js";
 
 const hook = (over: Partial<HookCommand> = {}): HookCommand => ({ plugin: "acme", root: "/p/acme", event: "PreToolUse", command: "check", timeoutMs: 5000, ...over });
 const result = (over: Partial<HookResult> = {}): HookResult => ({ code: 0, stdout: "", stderr: "", timedOut: false, ...over });
@@ -240,4 +240,28 @@ test("a helper gets the tool hooks and SubagentStop, not the chat's message hook
   assert.match((await h.preTool!({ name: "read_file", input: {} })) as string, /not yet/);
   assert.match((await h.stop!(false)) as string, /not yet/);
   assert.deepEqual(seen, ["PreToolUse", "SubagentStop"]);
+});
+
+test("agent hook tool calls wait for approval and are refused when not approved", async () => {
+  const ran: string[] = [];
+  const run = async (c: { tool: string }) => (ran.push(c.tool), "done");
+  const asked: string[] = [];
+  const no = guardHookTools(async (c) => (asked.push(c.tool), false), run, 5000);
+  assert.deepEqual(await no({ plugin: "acme", tool: "run_command", input: {} }), { ok: false, text: "The call was not approved." });
+  assert.deepEqual(asked, ["run_command"]);
+  assert.deepEqual(ran, []);
+  const yes = guardHookTools(async () => true, run, 5000);
+  assert.deepEqual(await yes({ plugin: "acme", tool: "read_file", input: {} }), { ok: true, text: "done" });
+  const broken = guardHookTools(async () => { throw new Error("x"); }, run, 5000);
+  assert.equal((await broken({ plugin: "acme", tool: "write_file", input: {} })).ok, false);
+  assert.deepEqual(ran, ["read_file"]);
+});
+
+test("agent hook tool calls stop at the hook's time limit", async () => {
+  let ran = false;
+  const slow = guardHookTools(() => new Promise<boolean>(() => {}), async () => ((ran = true), "x"), 1000);
+  const r = await slow({ plugin: "acme", tool: "run_command", input: {} });
+  assert.equal(r.ok, false);
+  assert.match(r.text, /time limit/);
+  assert.equal(ran, false);
 });
