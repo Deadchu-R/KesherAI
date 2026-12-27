@@ -5,6 +5,8 @@ Planning only: "built" means found by a targeted search, not run or tested. Hour
 
 **Columns.** Part · Rows (the K number, task id or short row name in WORK_LIST) · Files (the only files the part writes,
 plus its own new tests) · Waits for · Done means · h · Max (agents on this part at once) · Who.
+**Cards:** each part gets a card in `parts/` (rule and template at the top of WORK_LIST); the first category's are
+written, the others are written when their part starts.
 **Who:** C = Claude only (security, keys, deleting, starting programs); G = GhostCLI or Codex, Claude reviews;
 L = local model is enough (small, no risk); P = runs on the owner's computer or phone; O = the owner.
 **One writer.** Parts of one category never write the same file at once. Shared files (this file, WORK_LIST,
@@ -16,23 +18,25 @@ a new screen has its design board and works on the phone over remote.
 
 Rows marked 🟨 "code done, waiting for a check" are not parts: they are in the category 1 table (checks).
 
-## 16 Rust (top priority; max 6 agents, then 1 for 6b)
-The full tables are "Parts per stage" in [KESHERD.md](KESHERD.md); this is only what seems left on this branch. Many
-K rows still marked ⬜ in WORK_LIST have landed (commits for 6A-6D, 6F, 6G, 6I-6K, 6M, 6N, 7A, 7B, 7G-7I, 8D-8F).
+## 16 Rust (top priority; max 1 agent, 2 during T2/T3 prep)
+From [KESHERD.md](KESHERD.md) ("Parts per stage" and the item table). Stages 5 to 8 have landed on this branch: what
+their rows still list is either built or stays in TypeScript with a reason, although many K rows are still marked ⬜ in
+WORK_LIST. The open code work is stage 6b (tools out of the core), now unblocked. Cards: [parts/](parts/).
 
 | Part | Rows | Files | Waits for | Done means | h | Max | Who |
 |---|---|---|---|---|---|---|---|
-| 6E | K137, K139 rest | `kc/games/unity_{cli,fast,hub}.rs`; `core/unity-cli.ts`, `unity-fast.ts`, `kesherd-unity.ts` | - | a real Unity run matches | 2 | 1 | C P |
-| 6H | K72 move and delete | `kc/port/` new models file; `core/routes/models.ts` | - | compared on a made-up model tree; checked on Windows | 4 | 1 | C P |
-| 7F | K92 rest | `kc/port/` new extensions file | - | registry lists match | 1 | 1 | G |
-| 8A | K49, K51 rest | `kc/port/docs.rs`, `import_read.rs` | - | what stays in the app is listed with the reason | 2 | 1 | G |
-| 8B | K52-K54 rest | `kc/port/journal_*.rs`, `skills_list.rs`, new personas file | - | file-only routes moved, identity tests | 4 | 1 | G |
-| 8C | K58 | `kc/port/` new study avatar file | - | fake programs: same argv | 4 | 1 | G |
-| W | wiring of the above | `kc/guard.rs`, `guard_tests.rs`, `rpc-v1.json`, `core/kesherd-port.ts`, `routes/*.ts`, KESHERD.md | each part | green together; every landed part is called | 4 | 1 | C |
-| T0-T4 | stage 6b (tools out of the core) | see KESHERD "Stage 6b" | all parts above merged | the core never names a tool | 19 | 1 (2 in T2/T3 prep) | C (T2, T3: G) |
+| [T0](parts/16-T0.md) | 6b shared base crate | new `crates/kesher-base` | no other Rust writer | base depends on nothing of ours | 4 | 1 | C |
+| [T1](parts/16-T1.md) | 6b traits and helpers into the core | `kc/agent/api.rs`, the helper users | T0 | those modules name no tool | 3 | 1 | C |
+| [T2](parts/16-T2.md) | 6b agent tools crate | new `crates/kesher-tools` | T1 | same tests pass | 5 | 1 | G |
+| [T3](parts/16-T3.md) | 6b game tools crate | new crate from `kc/games/` | T2 | `store` no longer names `games` | 4 | 1 | G |
+| [T4](parts/16-T4.md) | 6b close: the core never names a tool | `kc/port/`, `endpoints/`, `guard.rs`, `Cargo.toml`s, CI | T2, T3 | the compiler enforces it | 3 | 1 | C |
+| [V16](parts/16-V16.md) | kesherd checks that need the PC (K139, K72, K10) | none | a release with kesherd on | pass or fail per check | 2 | 1 | P O |
 
-Taken by the PC: K43, K40 tests. K10/K104: only the Windows CI check of the locked save is left (P).
-**Waits for the owner:** K84, K88, K89 stay in the app for now (decision 27.12).
+**Built already (checked in KESHERD's item table):** K49, K72 move and delete, K73 bench, K92 lists and settings,
+K53 prompts and memory, K54 personas file, K137 graph and queue route, K10 one queue owner.
+**Stays in the app unless decided otherwise (D2/D5):** K52-K54 routes, K58, K137/K139 live Unity (`games/unity_fast.rs`
+is built, not used), K104 runner (`tasks/run.rs` is a library nothing calls), K23 device frames.
+Taken by the PC: K43 writes, K40 tests. **Waits for the owner:** K84, K88, K89 stay in the app (decision 27.12).
 
 ## 0a Autonomy (max 6 agents)
 | Part | Rows | Files | Waits for | Done means | h | Max | Who |
@@ -259,7 +263,7 @@ computer typing (`computer_type`, covers r-35/r-39 as far as the search shows).
 ## Totals
 | Category | Parts | Hours | Max agents |
 |---|---|---|---|
-| 16 Rust | 8 | 40 | 6 |
+| 16 Rust | 6 | 21 | 1 |
 | 0a Autonomy | 8 | 29 | 6 |
 | 0b Remote control | 3 | 10 | 3 |
 | 16 Redesign, design alignment | 5 | 33 | 4 |
@@ -280,4 +284,4 @@ computer typing (`computer_type`, covers r-35/r-39 as far as the search shows).
 | 14 Study and personal tools | 2 | 16 | 1 |
 | 15 Platform, security and tests | 8 | 53.5 | 4 |
 | 17 Far future | 2 | 4 | 2 |
-| **All** | **86** | **483.5** | |
+| **All** | **84** | **464.5** | |

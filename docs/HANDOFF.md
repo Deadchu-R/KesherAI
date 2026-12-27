@@ -3,6 +3,27 @@
 A long chat makes Claude re-read everything on every message. Everything needed lives in git and in Claude's memory,
 so a new chat starts from a few small files.
 
+## Standing rule: parts and cards (owner, 27.12)
+Every category, and every new one added to WORK_LIST, is split into parallel parts in [WORK_PARTS.md](WORK_PARTS.md) (same
+change), so the number of agents can be chosen. Search first: built rows are listed apart, with where. No two parts of
+a category write the same file at once. Who: C Claude only (security, keys, deleting, starting programs), G GhostCLI or
+Codex, L local model (small, no risk), P the owner's computer or phone, O the owner.
+
+| Part | Rows | Files | Waits for | Done means | h | Max | Who |
+|---|---|---|---|---|---|---|---|
+
+Every part gets a card `docs/parts/<category>-<part>.md`, at most 40 lines, written by the time it starts. Its agent
+starts from the card without reading HANDOFF or WORK_LIST.
+
+    # <category> <part>: <title>
+    Base: <branch and sha>   Who: <C/G/L/P>   Hours: <guess>   Waits for: <part or ->
+    Files: <path: exact line ranges or symbols, one line each; new files marked new>
+    Do: <3-6 lines>
+    Not in this part: <neighbours' files>
+    Done means: <checks that can be run or seen>
+
+- Agents check long-running builds or tests at least every 4 minutes (so the prompt cache does not expire).
+
 ## Standing rules added 11-14.12 (also in AGENT_BRIEF for every agent)
 - Decisions update the WORK_LIST at once (Roee 21.12): every decision about priorities, order or scope is written into docs/WORK_LIST.md in the same turn, before the next step. If the category order changes, `TASK_CATEGORIES` (packages/shared/src/task-category.ts) changes with it. WORK_LIST and the task board are one list (see the 0a item "One list").
 - Urgent fixes ship at once (Roee 21.12): an urgent fix is done right away, tested and released in its own build; it is not held for the next set. Install on the PC (connector `kesher_updates` now) only when the user says so.
