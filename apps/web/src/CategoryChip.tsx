@@ -2,6 +2,7 @@ import { categoryLabel, TASK_CATEGORIES, TASK_CATEGORY_NAMES, type InboxTaskSumm
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -17,10 +18,10 @@ export function CategorySelect({ category, manual, onPick }: { category: TaskCat
   return (
     <label className="chip small tinbox-cat" title={L("קטגוריה (סדר העבודה של רועי); לשנות ידנית", "Category (Roee's order of work); change by hand")}>
       <span dir="auto">{categoryLabel(category, getLocale() === "he")}{manual ? " ✎" : ""}</span>
-      <select value={category} aria-label={L("קטגוריה", "Category")} onChange={(e) => onPick(e.target.value)} style={{ minWidth: 40, maxWidth: "2.5rem", opacity: 0.6 }}>
+      <Select className="ksel-field" value={category} aria-label={L("קטגוריה", "Category")} onChange={(e) => onPick(e.target.value)} style={{ minWidth: 40, maxWidth: "2.5rem", opacity: 0.6 }}>
         <option value="">{L("אוטומטי", "Automatic")}</option>
         {TASK_CATEGORIES.map((k) => <option key={k} value={k}>{categoryLabel(k, getLocale() === "he")}</option>)}
-      </select>
+      </Select>
     </label>
   );
 }

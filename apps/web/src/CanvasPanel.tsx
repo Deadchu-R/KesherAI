@@ -6,6 +6,7 @@ import { PBR_ORDER } from "./chat/result-actions";
 import { getLocale, he$ } from "./i18n";
 import { clipboardWrite } from "./clipboard";
 import { Button } from "./ui/Button";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 // The lit sphere loads three.js, so only when a PBR set is open.
@@ -182,9 +183,9 @@ function DiffCanvas({ item }: { item: Extract<CanvasItem, { kind: "diff" }> }) {
     <div className="canvas-diff">
       <div className="canvas-tools row wrap">
         {item.versions.length > 1 && (
-          <select value={at} onChange={(e) => setAt(Number(e.target.value))} aria-label={L("גרסה", "Version")}>
+          <Select className="ksel-field" value={at} onChange={(e) => setAt(Number(e.target.value))} aria-label={L("גרסה", "Version")}>
             {item.versions.map((_, i) => <option key={i} value={i}>{L(`שינוי ${i + 1} מתוך ${item.versions.length}`, `Change ${i + 1} of ${item.versions.length}`)}</option>)}
-          </select>
+          </Select>
         )}
         <span className="small"><span className="diff-add">+{added}</span> <span className="diff-del">−{removed}</span></span>
         <span className="grow" />

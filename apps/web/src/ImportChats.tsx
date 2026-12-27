@@ -4,6 +4,7 @@ import { refreshLibrary } from "./library";
 import { getLocale, he$ } from "./i18n";
 import { Select } from "./ui/Select";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const NAMES = { chatgpt: "ChatGPT", claude: "Claude", gemini: "Gemini", openwebui: "Open WebUI", lmstudio: "LM Studio", jan: "Jan" } as const;
@@ -306,7 +307,7 @@ export function ImportChats() {
   };
 
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("ייבוא צ'אטים", "Import chats")}</h2>
       <p className="muted">{L("הבא את היסטוריית הצ'אטים שלך מ-ChatGPT, Claude, Gemini, Open WebUI או LM Studio: ענפים, תמונות, קבצים וקוד נשמרים, והוראות אישיות הופכות לפרסונות. לפני הייבוא רואים מה יש בקובץ ובוחרים. הכול נשאר במחשב הזה, גם כששולחים מהטלפון.", "Bring your chat history from ChatGPT, Claude, Gemini, Open WebUI or LM Studio: branches, pictures, files and code are kept, and custom instructions become personas. You see what the file holds and pick before importing. Everything stays on this computer, also when sent from the phone.")}</p>
       <ul className="muted small">
@@ -331,6 +332,6 @@ export function ImportChats() {
       {preview && <ImportPreviewPanel preview={preview} onPreview={setPreview} onDone={done} onCancel={() => setPreview(null)} />}
       {result && <p className={result.ok ? "pill good" : "error"} role="status">{result.text}</p>}
       <ClaudeCodeSessions />
-    </section>
+    </Card>
   );
 }

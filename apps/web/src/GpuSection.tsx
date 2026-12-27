@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$, t } from "./i18n";
 import { Select } from "./ui/Select";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
 
 interface GpuInfo {
   index: number;
@@ -41,10 +42,10 @@ export function GpuSection() {
   }, []);
   if (!r || r.gpus.length === 0) {
     return (
-      <section className="card stack">
+      <Card as="section" variant="card" className="stack">
         <h2>{t("gpuTitle")}</h2>
         <p className="muted">{r ? t("gpuNone") : t("barChecking")}</p>
-      </section>
+      </Card>
     );
   }
   const set = async (body: Record<string, unknown>) => {
@@ -57,7 +58,7 @@ export function GpuSection() {
   const total = shares.reduce((a, b) => a + b, 0) || 1;
 
   return (
-    <section className="card stack gpus">
+    <Card as="section" variant="card" className="stack gpus">
       <h2>{t("gpuTitle")}</h2>
       <p className="muted small">{t("gpuIntro")}</p>
       <ul className="gpu-list">
@@ -140,7 +141,7 @@ export function GpuSection() {
         {r.current && <p className="small">{t("gpuNow")} <span className="muted" dir="ltr">{r.current}</span></p>}
       </div>
       <p className="muted small">{t("gpuNote")}</p>
-    </section>
+    </Card>
   );
 }
 
@@ -198,10 +199,10 @@ function VisionCard({ r, reload }: { r: Report; reload: () => Promise<unknown> }
   return (
     <label className="stack">
       <span>{L("כרטיס למודל הראייה (קריאת המסך)", "Card for the vision model (reading the screen)")}</span>
-      <select value={r.visionGpu ?? -1} disabled={busy} style={{ minHeight: 44, minWidth: 0, maxWidth: "100%" }} onChange={(e) => void choose(Number(e.target.value))}>
+      <Select className="ksel-field" value={r.visionGpu ?? -1} disabled={busy} style={{ minHeight: 44, minWidth: 0, maxWidth: "100%" }} onChange={(e) => void choose(Number(e.target.value))}>
         <option value={-1}>{L("כרגיל", "As usual")}</option>
         {r.gpus.map((g) => <option key={g.index} value={g.index}>{`${g.index}: ${short(g.name)}`}</option>)}
-      </select>
+      </Select>
     </label>
   );
 }

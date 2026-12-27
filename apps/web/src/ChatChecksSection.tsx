@@ -4,6 +4,8 @@ import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { startPolling } from "./poll";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -82,7 +84,7 @@ export function ChatChecksSection() {
   const secs = (ms?: number) => (ms ? `${Math.round(ms / 1000)} ${L("שנ'", "s")}` : "");
   const score = run ? scoreOf(run.results) : undefined;
   return (
-    <section className="card stack" id="settings-chat-checks">
+    <Card as="section" variant="card" className="stack" id="settings-chat-checks">
       <h2>{L("בדיקות צ'אט", "Chat checks")}</h2>
       <p className="muted small">{L("תרחישים שבודקים אם הצ'אט מתנהג כמו Claude (כלים נכונים, שאלה לפני עבודה יקרה, תשובה קצרה בשפה שלך). רצים כאן במחשב, בצ'אטים זמניים בגלישה בסתר שנמחקים אחר כך, עם המודל הנבחר; אישורים ניתנים רק לדפי הבדיקה המקומיים ולתיקייה הזמנית.", "Scenarios that check whether the chat behaves like Claude (the right tools, a question before costly work, a short answer in your language). They run here on the computer, in temporary incognito chats that are deleted afterwards, with the selected model; approvals are given only to the local test pages and the temporary folder.")}</p>
       <div className="row" style={{ flexWrap: "wrap" }}>
@@ -109,12 +111,12 @@ export function ChatChecksSection() {
               {when(run.startedAt)}
             </span>
             {info.runs.length > 1 && (
-              <select value={run.id} aria-label={L("הרצה", "Run")} onChange={(e) => setOpen(e.target.value)}>
+              <Select className="ksel-field" value={run.id} aria-label={L("הרצה", "Run")} onChange={(e) => setOpen(e.target.value)}>
                 {info.runs.map((r) => {
                   const s = scoreOf(r.results);
                   return <option key={r.id} value={r.id}>{`${when(r.startedAt)} · ${s.pass}/${s.of}`}</option>;
                 })}
-              </select>
+              </Select>
             )}
           </div>
           <ul className="plain-list">
@@ -149,6 +151,6 @@ export function ChatChecksSection() {
       ) : (
         <p className="muted small">{L("עוד לא הורצו בדיקות.", "No checks have run yet.")}</p>
       )}
-    </section>
+    </Card>
   );
 }

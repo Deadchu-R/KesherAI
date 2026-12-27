@@ -15,6 +15,8 @@ import { downloadPptx, printDeckPdf, SlidesPage, SlideView } from "./pages/Slide
 import { Segmented } from "./ui/Segmented";
 import "./doc-panel.page.css";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -54,14 +56,14 @@ export function ItemCard({ item, ver, live = false }: { item: PanelItem; ver?: n
     // Only when the card first shows: a later re-render must not open the panel again after she closed it.
   }, []);
   return (
-    <button type="button" className="item-card" onClick={() => openItem(item)} aria-label={`${L("פתיחה", "Open")}: ${item.title || L(he, en)}`}>
+    <Card as="button" variant="bare" type="button" className="item-card" onClick={() => openItem(item)} aria-label={`${L("פתיחה", "Open")}: ${item.title || L(he, en)}`}>
       <span className="item-card-icon" aria-hidden>{meta.icon}</span>
       <span className="item-card-text">
         <strong dir="auto">{item.title || L(he, en)}</strong>
         <small className="muted">{L(he, en)}{ver ? ` · v${ver}` : ""}</small>
       </span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 
@@ -245,12 +247,12 @@ export function ItemPanel({ item, full, onFull, onViewVer }: { item: PanelItem; 
         <span aria-hidden>{meta.icon}</span>
         <strong className="grow" dir="auto">{title}</strong>
         {!!data?.versions?.length && !edit && (
-          <select value={viewVer ?? ""} onChange={(e) => setViewVer(e.target.value ? Number(e.target.value) : null)} aria-label={L("גרסה", "Version")}>
+          <Select className="ksel-field" value={viewVer ?? ""} onChange={(e) => setViewVer(e.target.value ? Number(e.target.value) : null)} aria-label={L("גרסה", "Version")}>
             <option value="">{`v${current} · ${L("עכשיו", "now")}`}</option>
             {[...data.versions].reverse().filter((v) => v.ver).map((v) => (
               <option key={v.rev} value={v.ver}>{`v${v.ver} · ${new Date(v.at).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" })}`}</option>
             ))}
-          </select>
+          </Select>
         )}
         <Segmented className="inline" repick aria-label={L("תצוגה או עריכה", "View or edit")} value={edit ? "edit" : "view"}
           onChange={(id) => { if (id === "view") { setEdit(false); return; } setEdit(true); setViewVer(null); setPicked(""); }}

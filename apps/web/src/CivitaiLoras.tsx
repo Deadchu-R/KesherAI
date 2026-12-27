@@ -3,6 +3,9 @@ import { api, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -60,19 +63,19 @@ export function CivitaiLoras({ onDownloaded }: { onDownloaded: () => void }) {
   };
   const mb = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${Math.round(b / 1024 ** 2)} MB`);
   return (
-    <section className="card stack civitai">
+    <Card as="section" variant="card" className="stack civitai">
       <form className="row" onSubmit={(e) => { e.preventDefault(); void search(); }}>
         <input className="grow" type="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("חיפוש LoRA ב־CivitAI (סגנון, דמות, אפקט)", "Search CivitAI LoRAs (style, character, effect)")} aria-label={L("חיפוש LoRA", "Search LoRAs")} />
-        <select value={base} onChange={(e) => setBase(e.target.value)} aria-label={L("מודל בסיס", "Base model")}>
+        <Select className="ksel-field" value={base} onChange={(e) => setBase(e.target.value)} aria-label={L("מודל בסיס", "Base model")}>
           {BASES.map((b) => <option key={b} value={b}>{b || L("כל מודל בסיס", "Any base model")}</option>)}
-        </select>
+        </Select>
         <Button variant="primary" type="submit" disabled={busy}>{busy ? "…" : L("חפש", "Search")}</Button>
       </form>
-      <label className="row small check-row"><input type="checkbox" checked={nsfw} onChange={(e) => setNsfw(e.target.checked)} /><span className="grow">{L("כולל תוכן למבוגרים (התמונות שלו לא מוצגות)", "Include adult content (its pictures are not shown)")}</span></label>
+      <Switch checked={nsfw} onChange={(on) => setNsfw(on)} label={L("כולל תוכן למבוגרים (התמונות שלו לא מוצגות)", "Include adult content (its pictures are not shown)")} />
       {list && list.length === 0 && <p className="muted">{L("לא נמצא כלום. נסה מילים אחרות או מודל בסיס אחר.", "Nothing found. Try other words or another base model.")}</p>}
       <div className="civitai-grid">
         {list?.map((l) => (
-          <article key={l.versionId} className="civitai-card">
+          <Card as="article" variant="bare" key={l.versionId} className="civitai-card">
             {l.image ? <img src={withToken(`/api/civitai/image?url=${encodeURIComponent(l.image)}`)} alt="" loading="lazy" /> : <div className="civitai-noimg" aria-hidden="true">🎨</div>}
             <div className="stack" style={{ gap: "var(--sp-1)" }}>
               <b dir="auto">{l.name}</b>
@@ -80,9 +83,9 @@ export function CivitaiLoras({ onDownloaded }: { onDownloaded: () => void }) {
               {l.triggers.length > 0 && <span className="small" dir="auto">{L("מילות הפעלה: ", "Trigger words: ")}<code dir="ltr">{l.triggers.slice(0, 4).join(", ")}</code></span>}
               <button type="button" disabled={started.includes(l.versionId)} onClick={() => void download(l)}>{started.includes(l.versionId) ? L("מוריד…", "Downloading…") : L("הורד", "Download")}</button>
             </div>
-          </article>
+          </Card>
         ))}
       </div>
-    </section>
+    </Card>
   );
 }

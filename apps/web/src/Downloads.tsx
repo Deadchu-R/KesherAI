@@ -3,6 +3,8 @@ import { api, withToken } from "./api";
 import { getLocale, t, he$, type StringKey } from "./i18n";
 import { Select } from "./ui/Select";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 /** One download, as the server reports it. */
 export interface Job {
@@ -185,10 +187,7 @@ export function BusyBadge({ j }: { j: Job }) {
 /** The "Don't slow" switch of one download: it then ignores the chat and the game and runs at full speed. */
 export function DontSlowToggle({ j, onDone }: { j: Job; onDone?: () => void }) {
   return (
-    <label className="check small dl-dontslow">
-      <input type="checkbox" checked={!!j.dontSlow} onChange={(e) => void api(`/api/downloads/${j.id}/dont-slow`, { method: "POST", body: { on: e.target.checked } }).catch(() => undefined).then(() => onDone?.())} />
-      {L("אל תאט את ההורדה הזו", "Don't slow this one")}
-    </label>
+    <Switch checked={!!j.dontSlow} onChange={(on) => void api(`/api/downloads/${j.id}/dont-slow`, { method: "POST", body: { on } }).catch(() => undefined).then(() => onDone?.())} label={L("אל תאט את ההורדה הזו", "Don't slow this one")} />
   );
 }
 
@@ -333,7 +332,7 @@ export function DownloadsButton() {
     // shows there only while something downloads or failed (finished ones are on the Models page).
     <div className={`dl-corner${!active.length && !failed && !open ? " idle" : ""}`}>
       {open && (
-        <div className="dl-panel card" role="dialog" aria-label={t("downloads")}>
+        <Card variant="card" className="dl-panel" role="dialog" aria-label={t("downloads")}>
           <div className="row"><strong className="grow">{t("downloads")}</strong><a className="button small" href="#/downloads" onClick={() => setOpen(false)}>{L("פתח הכול", "Open all")}</a><Button type="button" onClick={() => setOpen(false)} aria-label={t("cancel")}>✕</Button></div>
           <TotalLine active={active} />
           <div className="list">
@@ -366,10 +365,8 @@ export function DownloadsButton() {
               ))}
             </Select>
           </label>
-          <label className="check small">
-            <input type="checkbox" checked={notify} onChange={(e) => changeNotify(e.target.checked)} /> {L("התראה כשהורדה גדולה (200MB ומעלה) מסתיימת", "Notify when big downloads end (200 MB and up)")}
-          </label>
-        </div>
+          <Switch checked={notify} onChange={(on) => changeNotify(on)} label={L("התראה כשהורדה גדולה (200MB ומעלה) מסתיימת", "Notify when big downloads end (200 MB and up)")} />
+        </Card>
       )}
       <button type="button" className="dl-button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label={`${t("downloads")} (${active.length})`}>
         <svg width="52" height="52" viewBox="0 0 52 52" aria-hidden>

@@ -5,6 +5,8 @@ import { getLocale, he$ } from "./i18n";
 import { modelsBackLine, whyGameLine, type ModelsBack, type WhyGame } from "./models-back";
 import { startPolling } from "./poll";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -92,7 +94,7 @@ export function LightProfileSection() {
   const why = whyGameLine(info.why, getLocale() === "he");
 
   return (
-    <section className="card has-head stack light-profile">
+    <Card as="section" variant="card" className="has-head stack light-profile">
       <CardHead icon="gamepad" title={L("פרופיל קל אוטומטי", "Automatic light profile")} state={info.on ? L("מצב משחק פעיל", "Game mode on") : s.enabled !== false ? L("מחכה למשחק", "Waiting for a game") : L("כבוי", "Off")} tone={info.on ? "warn" : "muted"} />
       {flag("enabled", "להפעיל פרופיל קל כשמשחק רץ", "Turn on the light profile while a game runs")}
       <p className={info.on ? "small" : "muted small"} dir="auto"><b>{lightLine(info)}</b>{lightDetail(info) && <span className="muted"> · <bdi>{lightDetail(info)}</bdi></span>}</p>
@@ -100,9 +102,9 @@ export function LightProfileSection() {
       <p className="muted small">{L("מצב משחק מלא: משחק, תוכנה במסך מלא או תוכנה שמעסיקה את כרטיס המסך מפעילים אותו מיד; הוא נגמר אחרי שהמשחק סגור מספר הדקות שבחרת, ודקה אחר כך מודל הצ'אט חוזר.", "Full game mode: a game, a full-screen program or a program working the graphics card turns it on at once; it ends once the game has been closed for the minutes you chose, and a minute later the chat model comes back.")}</p>
       <label className="row small wrap">
         <span>{L("לחזור אחרי שהמשחק סגור", "Come back once the game is closed for")}</span>
-        <select disabled={remote} value={s.releaseMinutes ?? 3} onChange={(e) => save({ releaseMinutes: Number(e.target.value) })}>
+        <Select className="ksel-field" disabled={remote} value={s.releaseMinutes ?? 3} onChange={(e) => save({ releaseMinutes: Number(e.target.value) })}>
           {[1, 3, 5, 10, 15].map((m) => <option key={m} value={m}>{L(`${m} דק'`, `${m} min`)}</option>)}
-        </select>
+        </Select>
       </label>
       {flag("unloadGpu", "לשחרר את המודלים מכרטיס המסך", "Unload the models from the graphics card")}
       {flag("keepCpuPool", "להשאיר את המודלים הקטנים על המעבד פועלים", "Keep the small models on the processor running", "כבוי: הם נפרקים וכלום לא רץ עליהם.", "Off: they are unloaded and nothing runs on them.")}
@@ -124,10 +126,10 @@ export function LightProfileSection() {
       {entries.map(([k, rule]) => (
         <div className="row small" key={k}>
           <b className="grow" dir="ltr">{k}</b>
-          <select value={rule} disabled={remote} onChange={(e) => setRule(k, e.target.value as Rule)}>
+          <Select className="ksel-field" value={rule} disabled={remote} onChange={(e) => setRule(k, e.target.value as Rule)}>
             <option value="light">{L("תמיד קל", "Always light")}</option>
             <option value="ignore">{L("להתעלם", "Ignore")}</option>
-          </select>
+          </Select>
           <Button type="button" disabled={remote} onClick={() => setRule(k)} aria-label={L("הסר", "Remove")}>✕</Button>
         </div>
       ))}
@@ -138,6 +140,6 @@ export function LightProfileSection() {
         </form>
       )}
       {error && <p className="small error" dir="auto">{error}</p>}
-    </section>
+    </Card>
   );
 }

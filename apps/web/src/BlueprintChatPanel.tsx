@@ -7,6 +7,7 @@ import { getLocale, he$ } from "./i18n";
 import { Select } from "./ui/Select";
 import { Segmented } from "./ui/Segmented";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -67,7 +68,7 @@ export function BlueprintChatPanel({ convId, refresh, onSend, onChange, busy }: 
     onSend(L(`בדוק את ה-Blueprint ${name}: הרץ אותו ב-Unreal עם unreal_test_blueprint, קרא את הלוג והתמונה, ותגיד אם הוא עושה מה שהוא אמור. אם יש בעיה — הסבר ותציע תיקון.`, `Test the Blueprint ${name}: run it in Unreal with unreal_test_blueprint, read the log and the picture, and tell me whether it does what it should. If something is wrong, explain and suggest a fix.`));
 
   return (
-    <div className="bp-chat-panel card">
+    <Card variant="card" className="bp-chat-panel">
       <div className="row bp-chat-head">
         <strong>🔷 Blueprint</strong>
         <Select className="grow" value={path} onChange={(e) => choose(e.target.value)} aria-label={L("ה-Blueprint המחובר לצ'אט", "The Blueprint connected to this chat")}>
@@ -90,6 +91,6 @@ export function BlueprintChatPanel({ convId, refresh, onSend, onChange, busy }: 
         </>
       )}
       {!path && <p className="muted small">{L("חברו Blueprint לצ'אט: הסוכן יוכל לקרוא, לשנות ולבדוק אותו, והגרף יוצג כאן.", "Connect a Blueprint to this chat: the agent can read, change and test it, and the graph shows here.")}</p>}
-    </div>
+    </Card>
   );
 }

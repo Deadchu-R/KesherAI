@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { Select } from "./ui/Select";
 import { Button } from "./ui/Button.js";
+import { Switch } from "./ui/Switch";
 
 /** Hebrew or English, for this component's own words. */
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -29,7 +30,7 @@ export function Entities() {
     <div className="stack">
       <div className="row wrap">
         <input className="grow" placeholder={L("סנן…", "Filter…")} value={q} onChange={(e) => setQ(e.target.value)} />
-        <label className="row small"><input type="checkbox" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />{L("הצג מוסתרים", "Show hidden")}</label>
+        <Switch checked={showHidden} onChange={(on) => setShowHidden(on)} label={L("הצג מוסתרים", "Show hidden")} />
         {picked.length > 1 && <Button variant="primary" type="button" onClick={() => edit(picked[0]!, { merge: picked.slice(1) })}>{L(`אחד ${picked.length} לאחד`, `Merge ${picked.length} into one`)}</Button>}
       </div>
       {!list.length && <p className="muted">{L("עוד אין. המודל מוסיף אנשים ופרויקטים כשהוא כותב את סיכום היום.", "None yet. The model adds people and projects when it writes up your day.")}</p>}

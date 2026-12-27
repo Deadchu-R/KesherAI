@@ -21,6 +21,7 @@ import { SceneDiffCard } from "./SceneDiffCard";
 import { ScheduleConfirmCard } from "./chat/ScheduleConfirmCard";
 import { parseSchedulePreview } from "./schedule-confirm";
 import { useNumberMatch } from "./chat/NumberMatch";
+import { Card } from "./ui/Look";
 
 /*
  * The cards a chat shows between messages: a tool the model ran (with its
@@ -78,7 +79,7 @@ export function ToolCard({ call, result, convId, pinned, acted }: { call: Ev<"to
   // Hidden characters removed from an instruction file: a badge, so the warning does not depend on the model repeating it.
   const note = result?.ok ? securityNote(result.output) : undefined;
   const card = (
-    <details className={`tool tool-card ${state}`}>
+    <Card as="details" variant="bare" className={`tool tool-card ${state}`}>
       <summary>
         <span className="tool-icon" aria-hidden>{info.icon}</span>
         <span className="tool-label" dir="auto">{pastTitle ?? toolLabel(call.name, he)}</span>
@@ -118,7 +119,7 @@ export function ToolCard({ call, result, convId, pinned, acted }: { call: Ev<"to
         </ol>
       )}
       {trip && (
-        <div className="travel-card">
+        <Card variant="bare" className="travel-card">
           <p className="travel-card-head small" dir="auto">{trip.head}</p>
           <div className="travel-scroll">
             <table className="travel-table">
@@ -130,7 +131,7 @@ export function ToolCard({ call, result, convId, pinned, acted }: { call: Ev<"to
           <div className="row" style={{ gap: "var(--sp-2)" }}>
             <button type="button" onClick={() => composeText(L("תעקוב אחרי המחיר של האפשרות הראשונה ותתריע לי בטלפון כשהוא יורד", "Watch the price of the first option and alert my phone when it drops"))}>{L("עקוב אחרי המחיר", "Watch this price")}</button>
           </div>
-        </div>
+        </Card>
       )}
       {/* Files the step made: chips (download, Drive, editor). */}
       {!!result?.files?.length && convId && (
@@ -145,7 +146,7 @@ export function ToolCard({ call, result, convId, pinned, acted }: { call: Ev<"to
           <pre className="code" dir="ltr">{out}</pre>
         </details>
       ) : <pre className="code" dir="ltr">{out}</pre>)}
-    </details>
+    </Card>
   );
   // Pictures the step made (a browser or screen shot, a render) as small thumbnails under the card, so they show
   // while the fold is open without opening each step; tap opens the picture large. A step that clicked, typed or
@@ -317,7 +318,7 @@ export function ApprovalCard({ convId, ev, pending, result }: { convId: string; 
   const asker = ev.helper ? helperAskerName(ev.helper) : undefined;
   const helperLine = ev.helper && asker ? `${ev.helper.title} (${asker.role}) ${L("מבקש", "asks to")} ${helperAction(ev.name, ev.input)}` : "";
   return (
-    <div className={`card approval${ev.helper ? " ap-helper" : ""}`} role="group" aria-label={helperLine || headline} data-guard="">
+    <Card variant="card" className={`approval${ev.helper ? " ap-helper" : ""}`} role="group" aria-label={helperLine || headline} data-guard="">
       {ev.helper && asker && (
         <p className="ap-asker" dir="auto">
           <span aria-hidden="true">{asker.icon}</span> <b>{ev.helper.title}</b> <span className="muted">({asker.role})</span> {L("מבקש", "asks to")} {helperAction(ev.name, ev.input)}
@@ -389,7 +390,7 @@ export function ApprovalCard({ convId, ev, pending, result }: { convId: string; 
           <span className="muted small">{t("alwaysNote")}</span>
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -401,7 +402,7 @@ export function QuestionCard({ convId, ev, pending, answer }: { convId: string; 
   if (ev.kind === "access") {
     // The agent asks for a folder or file outside its own: allow it, pick another, or refuse.
     return (
-      <div className={`card question access ${pending ? "" : "done"}`}>
+      <Card variant="card" className={`question access ${pending ? "" : "done"}`}>
         <strong>{t("accessRequest")}</strong>
         <p>{ev.question}</p>
         {pending ? (
@@ -417,12 +418,12 @@ export function QuestionCard({ convId, ev, pending, answer }: { convId: string; 
         ) : (
           <p className="muted mono" dir="ltr">{answer?.text ? `✓ ${answer.text}` : t("refused")}</p>
         )}
-      </div>
+      </Card>
     );
   }
   if (ev.items?.length) return <QuestionsCard ev={ev} pending={pending} answer={answer} send={send} />;
   return (
-    <div className={`card question ${pending ? "" : "done"}`}>
+    <Card variant="card" className={`question ${pending ? "" : "done"}`}>
       <strong>{ev.question}</strong>
       {pending ? (
         <>
@@ -441,7 +442,7 @@ export function QuestionCard({ convId, ev, pending, answer }: { convId: string; 
       ) : (
         <p className="muted">{answer?.text}</p>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -461,7 +462,7 @@ export function SignInCard({ info, pending, answer, send }: { info: NonNullable<
     ? done === "continue:auto" ? (tk ? L("✓ המסך המשיך מעצמו, ממשיך", "✓ It moved on by itself, continuing") : L("✓ ההתחברות הסתיימה, ממשיך", "✓ Signed in, continuing")) : L("✓ ממשיך", "✓ Continued")
     : done === "(timed out)" ? L("הזמן עבר, העבודה נעצרה", "Timed out; the work stopped") : L("בוטל", "Canceled");
   return (
-    <div className={`card question signin ${pending ? "" : "done"}`} role="group" aria-label={title} data-guard="">
+    <Card variant="card" className={`question signin ${pending ? "" : "done"}`} role="group" aria-label={title} data-guard="">
       <div className="row signin-top">
         <span className="signin-icon" aria-hidden="true">{info.wall === "captcha" ? "🤖" : "🔒"}</span>
         <strong className="grow">{title}</strong>
@@ -482,7 +483,7 @@ export function SignInCard({ info, pending, answer, send }: { info: NonNullable<
       ) : (
         <p className="muted small">{result}</p>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -502,13 +503,13 @@ function QuestionsCard({ ev, pending, answer, send }: { ev: Ev<"question">; pend
     setPicked((p) => p.map((x, j) => (j !== i ? x : multi ? (x.includes(label) ? x.filter((y) => y !== label) : [...x, label]) : [label])));
   if (!pending)
     return (
-      <div className="card question done">
+      <Card variant="card" className="question done">
         {items.map((q, i) => <p key={i} className="small"><span className="muted">{q.question}</span></p>)}
         <p className="muted" dir="auto">{answer?.text}</p>
-      </div>
+      </Card>
     );
   return (
-    <div className="card question questions" role="group" aria-label={ev.question}>
+    <Card variant="card" className="question questions" role="group" aria-label={ev.question}>
       <div className="row q-top">
         <strong>{he ? `${items.length} שאלות` : `${items.length} question${items.length > 1 ? "s" : ""}`}</strong>
         <span className="muted small">{he ? `${done} מתוך ${items.length} נענו` : `${done} of ${items.length} answered`}</span>
@@ -537,6 +538,6 @@ function QuestionsCard({ ev, pending, answer, send }: { ev: Ev<"question">; pend
         <button type="button" className="primary" disabled={!done} onClick={() => send(items.map((q, i) => `"${q.question}" = "${answers[i]!.join(", ") || (he ? "(בלי תשובה: תחליט אתה)" : "(no answer: decide yourself)")}"`).join("\n"))}>{he ? "שליחה" : "Send"}</button>
         <button type="button" className="ghost" onClick={() => send(he ? "(תחליט אתה, ותגיד מה בחרת)" : "(Decide yourself and say what you chose)")}>{he ? "דלג, תחליט אתה" : "Skip, you decide"}</button>
       </div>
-    </div>
+    </Card>
   );
 }
