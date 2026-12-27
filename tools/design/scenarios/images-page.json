@@ -1,0 +1,49 @@
+{
+  "group": "יצירה · Create",
+  "now": "2026-12-27T22:00:00Z",
+  "boards": [
+    {
+      "id": "ImagesPage",
+      "title": "מסך התמונות: יצירה עם מודל, פרומפט, LoRAs וגודל, ואז גלריה עם כפתורי הסרת רקע, הגדלה פי 4 והנפשה",
+      "titleEn": "Images page: create with a model, prompt, LoRAs and size, then a gallery with remove-background, 4x upscale and animate buttons",
+      "route": "#/images",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 1400, "phone": 2200, "chat": 640 },
+      "locale": "he",
+      "mocks": [
+        { "url": "**/api/models*", "method": "GET", "json": { "models": [
+          { "id": "sdcpp/qwen-image-2512", "providerId": "sdcpp", "providerModelId": "qwen-image-2512", "name": "Qwen-Image 2512", "category": "image", "location": "local" },
+          { "id": "sdcpp/sdxl-base", "providerId": "sdcpp", "providerModelId": "sdxl-base", "name": "SDXL base", "category": "image", "location": "local" }
+        ], "errors": [] } },
+        { "url": "**/api/loras", "method": "GET", "json": { "loras": [
+          { "name": "toon-water", "sizeMb": 42 },
+          { "name": "poster-red", "sizeMb": 18 }
+        ] } },
+        { "url": "**/api/civitai/triggers", "method": "GET", "json": { "toon-water": { "triggers": ["toon water style"] }, "poster-red": { "triggers": ["red poster"] } } },
+        { "url": "**/api/images", "method": "POST", "json": { "assets": [
+          { "id": "img-fox-1", "kind": "image", "mimeType": "image/png", "createdAt": "2026-12-27T21:40:00Z", "sourceModelId": "sdcpp/qwen-image-2512", "meta": { "prompt": "שועל אדום בסגנון פוסטר", "seed": 4242 } }
+        ] } },
+        { "url": "**/api/assets/img-fox-1*", "method": "GET", "body": "<svg xmlns='http://www.w3.org/2000/svg' width='512' height='512' viewBox='0 0 512 512'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#ff7a59'/><stop offset='1' stop-color='#7a3cff'/></linearGradient></defs><rect width='512' height='512' fill='url(#g)'/><circle cx='256' cy='230' r='120' fill='#ffffff22'/><text x='256' y='440' font-size='40' text-anchor='middle' fill='#fff' font-family='sans-serif'>fox v1</text></svg>", "contentType": "image/svg+xml" }
+      ],
+      "steps": [{ "wait": ".page" }]
+    },
+    {
+      "id": "ImagesPageEn",
+      "title": "Images page in English: model picker, prompt, LoRAs and size, then a gallery with remove-background, 4x upscale and animate buttons",
+      "titleEn": "Images page in English: model picker, prompt, LoRAs and size, then a gallery with remove-background, 4x upscale and animate buttons",
+      "route": "#/images",
+      "viewports": ["desktop", "phone"],
+      "height": { "desktop": 1400, "phone": 2200, "chat": 640 },
+      "locale": "en",
+      "mocks": [
+        { "url": "**/api/models*", "method": "GET", "json": { "models": [
+          { "id": "sdcpp/qwen-image-2512", "providerId": "sdcpp", "providerModelId": "qwen-image-2512", "name": "Qwen-Image 2512", "category": "image", "location": "local" }
+        ], "errors": [] } },
+        { "url": "**/api/loras", "method": "GET", "json": { "loras": [] } },
+        { "url": "**/api/civitai/triggers", "method": "GET", "json": {} },
+        { "url": "**/api/images", "method": "POST", "json": { "assets": [] } }
+      ],
+      "steps": [{ "wait": ".page" }]
+    }
+  ]
+}
