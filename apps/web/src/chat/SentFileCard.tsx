@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { fileCardIcon, fileCardPreview, fileCardSize, firstLines, firstPdfPage, type FileCardInfo } from "@kesher/shared";
-import { api } from "../api";
+import { api, withToken } from "../api";
 import { desktop } from "../library";
 import { getLocale, he$ } from "../i18n";
 import { CodeView } from "../ide/CodeView";
@@ -35,6 +35,19 @@ export function SentFileCard({ convId, card }: { convId: string; card: FileCardI
   const url = fileUrl(file);
   const [peek, setPeek] = useState<Peek | null>(null);
   const [error, setError] = useState("");
+  const [page, setPage] = useState<"loading" | "fallback" | string>("loading");
+  useEffect(() => {
+    if (!near || plan !== "pdf-page") return;
+    let live = true;
+    let made = "";
+    setPage("loading");
+    fetch(withToken(`/api/conversations/${encodeURIComponent(convId)}/files/page?path=${encodeURIComponent(card.path)}`)).then((r) => {
+      if (!live) return;
+      if (!r.ok) { setPage("fallback"); return; }
+      r.blob().then((b) => { if (live) { made = URL.createObjectURL(b); setPage(made); } }, () => live && setPage("fallback"));
+    }, () => live && setPage("fallback"));
+    return () => { live = false; if (made) URL.revokeObjectURL(made); };
+  }, [near, plan, convId, card.path]);
   useEffect(() => {
     if (!near || !["pdf-page", "markdown", "html", "lines"].includes(plan)) return;
     let live = true;
@@ -59,8 +72,10 @@ export function SentFileCard({ convId, card }: { convId: string; card: FileCardI
       {plan === "image" && near && <img className="sent-file-img" src={url} alt={card.caption ?? card.name} loading="lazy" />}
       {plan === "player" && near && (card.kind === "audio" || card.kind === "video") && <MediaView src={url} kind={card.kind} name={card.name} />}
       {plan === "table" && near && <div className="sent-file-body"><FilePreview convId={convId} path={card.path} /></div>}
-      {error && ["pdf-page", "markdown", "html", "lines"].includes(plan) && <p className="muted small" dir="auto">{L("אין תצוגה מקדימה לקובץ הזה. אפשר להוריד אותו.", "No preview for this file. You can download it.")}</p>}
-      {peek && "text" in peek && plan === "pdf-page" && <pre className="sent-file-text" dir="auto">{firstLines(firstPdfPage(text)).text}</pre>}
+      {error && (plan !== "pdf-page" || page === "fallback") && ["pdf-page", "markdown", "html", "lines"].includes(plan) && <p className="muted small" dir="auto">{L("אין תצוגה מקדימה לקובץ הזה. אפשר להוריד אותו.", "No preview for this file. You can download it.")}</p>}
+      {plan === "pdf-page" && near && page === "loading" && <div className="sent-file-page-wait" aria-hidden />}
+      {plan === "pdf-page" && near && typeof page === "string" && page !== "loading" && page !== "fallback" && <img className="sent-file-page" src={page} alt={card.caption ?? card.name} loading="lazy" />}
+      {plan === "pdf-page" && near && page === "fallback" && peek && "text" in peek && <pre className="sent-file-text" dir="auto">{firstLines(firstPdfPage(text)).text}</pre>}
       {peek && "text" in peek && plan === "markdown" && <div className="sent-file-body sent-file-md" dir="auto"><RichText text={text.slice(0, 20_000)} /></div>}
       {peek && "html" in peek && plan === "html" && <iframe className="sent-file-frame" sandbox="" srcDoc={framed(peek.html)} title={card.name} />}
       {shown && (languageOf(card.name) === "plaintext"

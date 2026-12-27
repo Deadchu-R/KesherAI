@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { unzipSync } from "fflate";
 import { createKesherServer } from "./server.js";
+import { pageRenderSize } from "./pdf-pages.js";
 
 test("a chat gets its own files folder that can be listed and downloaded", async () => {
   const s = await createKesherServer({ dataDir: await mkdtemp(join(tmpdir(), "kesher-files-")), autodetect: false, pluginRoots: [] });
@@ -47,6 +48,21 @@ test("a folder sent from the phone keeps its layout under shared/, never outside
     const tree = (await s.app.inject({ method: "GET", url: `/api/conversations/${c.id}/files/preview?path=${encodeURIComponent("shared/Game")}` })).json() as { kind: string; text: string };
     assert.equal(tree.kind, "text");
     assert.match(tree.text, /src\/\n {2}main\.ts \(1 B\)/);
+  } finally {
+    await s.close();
+  }
+});
+
+test("a PDF card's page route falls back quietly when the page cannot be drawn", async () => {
+  const s = await createKesherServer({ dataDir: await mkdtemp(join(tmpdir(), "kesher-files-")), autodetect: false, pluginRoots: [] });
+  try {
+    const c = (await s.app.inject({ method: "POST", url: "/api/conversations", payload: { kind: "chat", modelId: "x/y" } })).json() as { id: string };
+    await s.services.conversations.open(c.id);
+    const { folder } = (await s.app.inject({ method: "GET", url: `/api/conversations/${c.id}/files` })).json() as { folder: string };
+    await writeFile(join(folder, "report.pdf"), Buffer.from("%PDF-1.4 fake"));
+    const r = await s.app.inject({ method: "GET", url: `/api/conversations/${c.id}/files/page?path=${encodeURIComponent("report.pdf")}` });
+    assert.equal(r.statusCode, 404, "no page image off Windows or when Windows cannot open it: the card keeps its icon");
+    assert.equal(pageRenderSize(612, 792, 720)?.width, 720);
   } finally {
     await s.close();
   }

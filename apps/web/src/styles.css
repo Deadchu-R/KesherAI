@@ -4675,6 +4675,8 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .sent-file-name { overflow-wrap: anywhere; }
 .sent-file-caption { margin: 0; }
 .sent-file-img { max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 8px; align-self: flex-start; }
+.sent-file-page { max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 8px; align-self: flex-start; border: 1px solid var(--border); background: #fff; }
+.sent-file-page-wait { width: min(100%, 320px); height: 200px; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,.12)); }
 .sent-file-text { margin: 0; max-height: 280px; overflow: auto; padding: var(--sp-2) 10px; border-radius: 8px; background: var(--surface-2, rgba(127,127,127,.12)); font-size: var(--fs-2); white-space: pre-wrap; overflow-wrap: anywhere; }
 .sent-file-code { margin: 0; max-height: 280px; }
 .sent-file-body { max-height: 320px; overflow: auto; }
