@@ -5,6 +5,8 @@ import { toast } from "./library";
 import { Media } from "./MediaSpeed";
 import { OpenInChat } from "./chat/surface-ui";
 import { assetIdOf, formatDuration, mediaKindOf, type MediaKind } from "./chat/chat-inline";
+import { Button } from "./ui/Button";
+import { IconButton } from "./ui/IconButton";
 
 /*
  * What a chat shows inline for a file a tool made (like Claude's answers): one player for pictures, video and sound
@@ -74,9 +76,9 @@ export function MediaView({ src, kind, name = "", poster }: { src: string; kind:
       {!near ? (
         <div className="media-wait" aria-hidden />
       ) : kind === "image" ? (
-        <button type="button" className="media-img-btn" onClick={() => setFull(true)} aria-label={`${fullLabel}${name ? `: ${name}` : ""}`}>
+        <Button className="media-img-btn" onClick={() => setFull(true)} aria-label={`${fullLabel}${name ? `: ${name}` : ""}`}>
           <img src={src} alt={name} loading="lazy" className="asset" />
-        </button>
+        </Button>
       ) : kind === "video" ? (
         <Media ref={media} kind="video" src={src} controls playsInline preload="metadata" {...(poster ? { poster } : {})} onLoadedMetadata={meta} className="asset" />
       ) : (
@@ -88,13 +90,13 @@ export function MediaView({ src, kind, name = "", poster }: { src: string; kind:
       {near && (length || kind !== "audio") && (
         <div className="media-bar small muted">
           {length && <span className="media-len" dir="ltr">{length}</span>}
-          {kind !== "audio" && <button type="button" className="ghost small" onClick={goFull}>⛶ {fullLabel}</button>}
+          {kind !== "audio" && <Button variant="quiet" size="small" onClick={goFull}>⛶ {fullLabel}</Button>}
         </div>
       )}
       {full && (
         <div className="media-full" role="dialog" aria-modal="true" aria-label={name || fullLabel} onClick={() => setFull(false)}>
           <img src={src} alt={name} />
-          <button type="button" className="media-full-close" aria-label={L("סגירה", "Close")} onClick={() => setFull(false)}>✕</button>
+          <IconButton className="media-full-close" aria-label={L("סגירה", "Close")} onClick={() => setFull(false)}>✕</IconButton>
         </div>
       )}
     </div>
@@ -165,7 +167,7 @@ export function FileChips({ file, name, convId }: { file: FileRef; name: string;
       {driveOn && (link ? (
         <a className="chip-text" href={link} target="_blank" rel="noreferrer">↗ {L("פתח ב-Drive", "Open in Drive")}</a>
       ) : (
-        <button type="button" className="chip-text" disabled={!!busy} onClick={() => void save()}>{busy === "drive" ? L("שומר…", "Saving…") : `☁ ${L("שמירה ל-Drive", "Save to Drive")}`}</button>
+        <Button className="chip-text" disabled={!!busy} onClick={() => void save()}>{busy === "drive" ? L("שומר…", "Saving…") : `☁ ${L("שמירה ל-Drive", "Save to Drive")}`}</Button>
       ))}
       {chat && (busy === "edit" ? <span className="chip-text muted">{L("פותח…", "Opening…")}</span> : <OpenInChat convId={chat} name={"assetId" in file ? name : file.path} resolve={inChat} />)}
     </div>

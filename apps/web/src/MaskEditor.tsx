@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "./i18n";
+import { Button } from "./ui/Button";
 
 /** The starting picture for image to image, with the parts to repaint. */
 export interface StartImage {
@@ -135,8 +136,8 @@ export function MaskEditor({ max, from, onChange }: { max: number; from?: string
     <div className="stack mask-editor" style={{ gridColumn: "1 / -1", gap: 6 }}>
       <span className="row" hidden={!!from}>
         <span className="grow">{t("startFrom")}</span>
-        <button type="button" className="as-link" onClick={() => file.current?.click()}>{src ? t("startReplace") : t("startPick")}</button>
-        {src && <button type="button" className="as-link" onClick={() => { setSrc(null); onChange(undefined); }}>{t("remove")}</button>}
+        <Button className="as-link" onClick={() => file.current?.click()}>{src ? t("startReplace") : t("startPick")}</Button>
+        {src && <Button className="as-link" onClick={() => { setSrc(null); onChange(undefined); }}>{t("remove")}</Button>}
       </span>
       <input ref={file} type="file" accept="image/*" hidden onChange={(e) => { load(e.target.files?.[0]); e.target.value = ""; }} />
       {src && (
@@ -155,7 +156,7 @@ export function MaskEditor({ max, from, onChange }: { max: number; from?: string
             <span className="muted grow">{painted ? t("maskPainted") : t("maskHint")}</span>
             <label className="row">{t("maskBrush")} <input type="range" min={8} max={120} value={brush} onChange={(e) => setBrush(Number(e.target.value))} /></label>
             <label className="row">{t("strength")} <input type="range" min={0.1} max={1} step={0.05} value={strength} onChange={(e) => setStrength(Number(e.target.value))} /> <span dir="ltr">{strength.toFixed(2)}</span></label>
-            {painted && <button type="button" className="as-link" onClick={clear}>{t("maskClear")}</button>}
+            {painted && <Button className="as-link" onClick={clear}>{t("maskClear")}</Button>}
           </span>
         </>
       )}

@@ -9,6 +9,8 @@ import { estimateBytes, sizeText, type ExportChoice } from "./media-timeline";
 import { estimateSoundBytes } from "./media-sound";
 import type { SurfaceItem } from "./surfaces";
 import { Choices } from "./MediaChoices";
+import { Button } from "./ui/Button";
+import { IconButton } from "./ui/IconButton";
 
 /*
  * The export sheet of the phone editor, for video and for sound (design PhoneMediaExport): what the render looks like,
@@ -116,13 +118,13 @@ export function ExportSheet({ item, sources, seconds, audio = false, edit, onClo
   return (
     <div className="me-sheet me-export-sheet" role="dialog" aria-label={L("ייצוא", "Export")}>
       <div className="me-sheet-row">
-        <button type="button" className="ghost me-icon" onClick={onClose} disabled={running} aria-label={L("סגירה", "Close")}>✕</button>
+        <IconButton className="me-icon" onClick={onClose} disabled={running} aria-label={L("סגירה", "Close")}>✕</IconButton>
         <strong className="grow">{audio ? L("ייצוא סאונד", "Export sound") : L("ייצוא וידאו", "Export video")}</strong>
       </div>
       {st?.state === "done" ? (
         <>
           <p role="status">{audio ? L("הסאונד מוכן והוא ברשימת הגרסאות.", "The sound is ready, in the versions list.") : L("הסרטון מוכן והוא ברשימת הגרסאות.", "The video is ready, in the versions list.")}</p>
-          <button type="button" className="me-export" onClick={onClose}>{L("סיום", "Done")}</button>
+          <Button variant="primary" className="me-export" onClick={onClose}>{L("סיום", "Done")}</Button>
         </>
       ) : (
         <>
@@ -139,7 +141,7 @@ export function ExportSheet({ item, sources, seconds, audio = false, edit, onClo
           ) : (
             <>
               {resending && <p className="me-error" role="status" dir="auto">{L("אין חיבור למחשב. העריכה נשמרה כאן ותישלח שוב לבד.", "No connection to the PC. The edit is kept here and will be sent again by itself.")}</p>}
-              <button type="button" className="me-export" onClick={() => void start()} disabled={!!problem || resending}>{st?.state === "error" ? L("ניסיון חוזר", "Try again") : L("ייצוא", "Export")}</button>
+              <Button variant="primary" className="me-export" onClick={() => void start()} disabled={!!problem || resending}>{st?.state === "error" ? L("ניסיון חוזר", "Try again") : L("ייצוא", "Export")}</Button>
             </>
           )}
           {st?.state === "error" && <p className="me-error" role="alert">{st.error}</p>}

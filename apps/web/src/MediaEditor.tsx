@@ -11,6 +11,8 @@ import { laneLength, newText, putLane, putText, removeText } from "./media-sound
 import { editLen, fitPps, history, locate, push, redo, removeClip, setClip, setTransition, splitAt, starts, undo, wholeFile, type History } from "./media-timeline";
 import SoundEditor from "./SoundEditor";
 import type { SurfaceItem } from "./surfaces";
+import { Button } from "./ui/Button";
+import { IconButton } from "./ui/IconButton";
 import "./media-editor.css";
 
 /*
@@ -237,20 +239,20 @@ function VideoEditor({ item, info, peaks, title, onClose, onExported }: MediaEdi
   return (
     <div ref={root} className="media-editor" role="dialog" aria-modal="true" aria-label={`${L("עריכת וידאו", "Video editor")}: ${title}`} tabIndex={-1} onKeyDown={onKey}>
       <header className="me-top">
-        <button type="button" className="ghost me-icon" onClick={close} aria-label={L("סגירת העורך", "Close the editor")}>✕</button>
+        <IconButton className="me-icon" onClick={close} aria-label={L("סגירת העורך", "Close the editor")}>✕</IconButton>
         <strong className="grow" dir="auto">{title}</strong>
-        <button type="button" className="me-export" onClick={() => setExporting(true)} disabled={!total}>{L("ייצוא", "Export")}</button>
+        <Button variant="primary" className="me-export" onClick={() => setExporting(true)} disabled={!total}>{L("ייצוא", "Export")}</Button>
       </header>
       <div className="me-viewer" dir="ltr">
         <video ref={vid} src={withToken(`/api/media/${info.id}/proxy`)} playsInline preload="auto" aria-label={title} onEnded={() => undefined} />
         {shown.map((t, k) => <span key={k} className={`me-overlay-text pos-${t.pos} size-${t.size}`} dir="auto">{t.text}</span>)}
       </div>
       <div className="me-transport">
-        <button type="button" className="me-play" onClick={play} aria-label={playing ? L("השהיה", "Pause") : L("ניגון", "Play")}>{playing ? "❚❚" : "▶"}</button>
+        <IconButton className="me-play" onClick={play} aria-label={playing ? L("השהיה", "Pause") : L("ניגון", "Play")}>{playing ? "❚❚" : "▶"}</IconButton>
         <span className="me-clock" dir="ltr">{preciseClock(at)} <span className="muted">/ {preciseClock(total)}</span></span>
         <span className="grow" />
-        <button type="button" className="ghost me-icon" onClick={doUndo} disabled={!hist.past.length} aria-label={L("ביטול פעולה", "Undo")}>↶</button>
-        <button type="button" className="ghost me-icon" onClick={doRedo} disabled={!hist.future.length} aria-label={L("שחזור פעולה", "Redo")}>↷</button>
+        <IconButton className="me-icon" onClick={doUndo} disabled={!hist.past.length} aria-label={L("ביטול פעולה", "Undo")}>↶</IconButton>
+        <IconButton className="me-icon" onClick={doRedo} disabled={!hist.future.length} aria-label={L("שחזור פעולה", "Redo")}>↷</IconButton>
       </div>
       {pps > 0 && (
         <MediaTimeline
@@ -270,8 +272,8 @@ function VideoEditor({ item, info, peaks, title, onClose, onExported }: MediaEdi
       )}
       {!panel && !tool && (edit.texts?.length || edit.lanes.length) ? (
         <ul className="me-steps" aria-label={L("טקסטים ומוזיקה", "Texts and music")}>
-          {(edit.texts ?? []).map((t, i) => <li key={`t${i}`}><button type="button" onClick={() => { setAt(t.from); setPanel({ kind: "text", i, t }); }} dir="auto">T {t.text}</button></li>)}
-          {edit.lanes.map((_, i) => <li key={`m${i}`}><button type="button" onClick={() => setPanel({ kind: "music", i })}>♪ {L("מוזיקה", "Music")} {i + 1}</button></li>)}
+          {(edit.texts ?? []).map((t, i) => <li key={`t${i}`}><Button onClick={() => { setAt(t.from); setPanel({ kind: "text", i, t }); }} dir="auto">T {t.text}</Button></li>)}
+          {edit.lanes.map((_, i) => <li key={`m${i}`}><Button onClick={() => setPanel({ kind: "music", i })}>♪ {L("מוזיקה", "Music")} {i + 1}</Button></li>)}
         </ul>
       ) : null}
       {panel?.kind === "text" ? (
@@ -281,26 +283,26 @@ function VideoEditor({ item, info, peaks, title, onClose, onExported }: MediaEdi
       ) : tool ? (
         <div className="me-sheet" role="group" aria-label={tool.kind}>
           <div className="me-sheet-row">
-            <button type="button" className="ghost me-icon" onClick={cancelTool} aria-label={L("ביטול", "Cancel")}>✕</button>
+            <IconButton className="me-icon" onClick={cancelTool} aria-label={L("ביטול", "Cancel")}>✕</IconButton>
             <strong className="grow">
               {tool.kind === "speed" ? L("מהירות", "Speed") : tool.kind === "volume" ? L("עוצמה", "Volume") : L("מעבר מהקטע הקודם", "Fade in from the clip before")}
               {": "}
               <span dir="ltr">{tool.kind === "speed" ? `${tool.value.toFixed(2)}×` : tool.kind === "volume" ? `${Math.round(tool.value * 100)}%` : tool.value ? `${tool.value.toFixed(1)} s` : L("חיתוך ישר", "plain cut")}</span>
             </strong>
-            <button type="button" className="me-ok" onClick={applyTool} aria-label={L("אישור", "Apply")}>✓</button>
+            <IconButton className="me-ok" onClick={applyTool} aria-label={L("אישור", "Apply")}>✓</IconButton>
           </div>
           <input type="range" dir="ltr" {...RANGE[tool.kind]} value={tool.value} onChange={(e) => slide(Number(e.target.value))} aria-label={tool.kind} autoFocus />
           {tool.kind === "volume" && tool.value > 1 && <small className="muted">{L("מעל 100% נשמע רק בייצוא", "Above 100% is heard only in the export")}</small>}
         </div>
       ) : (
         <nav className="me-tools" aria-label={L("כלים", "Tools")}>
-          <button type="button" onClick={doSplit}><span aria-hidden>✂</span>{L("פיצול", "Split")}</button>
-          {sel && <button type="button" onClick={doDelete}><span aria-hidden>🗑</span>{L("מחיקה", "Delete")}</button>}
-          {sel && <button type="button" onClick={() => openTool("speed")}><span aria-hidden>⏱</span>{L("מהירות", "Speed")}</button>}
-          {sel && <button type="button" onClick={() => openTool("volume")}><span aria-hidden>🔊</span>{L("עוצמה", "Volume")}</button>}
-          {sel && <button type="button" onClick={() => openTool("fade")} disabled={selected === 0} title={selected === 0 ? L("אין קטע לפניו", "Nothing before the first clip") : ""}><span aria-hidden>◢</span>{L("מעבר", "Fade")}</button>}
-          <button type="button" onClick={() => setPanel({ kind: "text", i: -1, t: newText(at, total) })}><span aria-hidden>T</span>{L("טקסט", "Text")}</button>
-          <button type="button" onClick={() => setPanel({ kind: "music", i: -1 })}><span aria-hidden>♪</span>{L("מוזיקה", "Music")}</button>
+          <Button onClick={doSplit}><span aria-hidden>✂</span>{L("פיצול", "Split")}</Button>
+          {sel && <Button onClick={doDelete}><span aria-hidden>🗑</span>{L("מחיקה", "Delete")}</Button>}
+          {sel && <Button onClick={() => openTool("speed")}><span aria-hidden>⏱</span>{L("מהירות", "Speed")}</Button>}
+          {sel && <Button onClick={() => openTool("volume")}><span aria-hidden>🔊</span>{L("עוצמה", "Volume")}</Button>}
+          {sel && <Button onClick={() => openTool("fade")} disabled={selected === 0} title={selected === 0 ? L("אין קטע לפניו", "Nothing before the first clip") : ""}><span aria-hidden>◢</span>{L("מעבר", "Fade")}</Button>}
+          <Button onClick={() => setPanel({ kind: "text", i: -1, t: newText(at, total) })}><span aria-hidden>T</span>{L("טקסט", "Text")}</Button>
+          <Button onClick={() => setPanel({ kind: "music", i: -1 })}><span aria-hidden>♪</span>{L("מוזיקה", "Music")}</Button>
         </nav>
       )}
       {exporting && <ExportSheet item={item} sources={[info.id, ...extras.map((x) => x.id)]} seconds={editLen(hist.now)} edit={hist.now} onClose={() => setExporting(false)} onExported={(path) => { dropKept(keepStore(), info.id); onExported(path); }} />}
