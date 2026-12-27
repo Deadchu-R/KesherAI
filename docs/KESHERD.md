@@ -1721,7 +1721,7 @@ The TLS set was the only approval the port really needed.
 | K69 | 1 | - | queued moves (D2) |
 | K70 | 1.5 | - | part built: Godot scene list, scene and assets, Unreal log and source reads, level list from files; stays: editor link (D5): a level, its meshes, live Godot; scene writes (D2); 6G: nothing more moved, boundary test |
 | K71 | 1.5 | - | the C# server runs in kesherd (above). Done 25.12 (`port/engine_conversion.rs`): `POST /api/engine-plugins/converted/revert` (the app checks the project and Unreal first; kesherd removes only a marked copy, never through a link) and `GET /api/lsp/dotnet` (`dotnet --list-sdks`, `DOTNET_CLI_TELEMETRY_OPTOUT=1`, 20 s). Tests: fake `dotnet` script (argv, env, timeout; unix only) and an HTTP replay on a made-up project. Left in the app: the list, install and unity-compile routes (task inbox, git, live editor) and the .NET SDK install (D5). The csharp-ls install is moved too (26.12): `POST /api/lsp/csharp/install`, a fixed command line, only for a request of this computer |
-| K72 | 1.5 | - | move and delete built ("Model files"), and the own model folders' scan of the list; left: the list and folder routes (live state) |
+| K72 | 1.5 | - | move and delete built ("Model files"), and the own model folders' scan of the list, and `GET /api/models/folders` (`port/models.rs`, from `config.json`); left: the file list, phone list and folder change (live state, config writes) |
 | K73 | 2 | - | processor and light switches moved (D3); the MoE measuring run already runs as the `bench` program (`engine_proc.rs`, identity test with a fake llama-bench, unix only). Left in the app on purpose: pool unload, Hebrew check, CPU bench (live models) |
 | K74 | 1 | - | list and transfer built ("The download list"); left: ranged Repair, a check on Windows |
 | K75 | 4 | - | done as far as it goes without moving an installer (26.12): `GET /api/user`, `GET /api/figma` (`port/config_reads.rs`), the `user`, `onboarding` and `parts/simple` saves (`port/config_saves.rs`) and the parts engine's split ("The part split run"). There is no `port/installables.rs`. Stays in TypeScript: `/api/installables*` (ready, busy, size, progress and the chats waiting are the app's live state; its 400 and 404 are not worth a call, the app takes only a 200); package, engine and model installs (`dep-install.ts`, the lock, integrity and unpacking: one installer); `GET`/`PUT /api/parts` (the catalog is `shared/parts.ts`, not copied; the switch starts downloads and stops programs); `/api/onboarding` read (chats, Google); the looks, their pictures and Figma calls (the app's library and network); `/api/updates/*` (downloads, installs, restarts); the part engine's status, setup and stop |
@@ -2547,7 +2547,9 @@ With `kesherd.enabled` on, the delete and the move of model files run in kesherd
 `models-delete` and `models-move`), after the app's own checks and the user's confirmation. kesherd takes only a model
 file inside the app's models folder, or one of the folders `config.json` lists; it never writes over a different file
 (the app's move did on one drive) and leaves a key or password file where it is. Refused: the app does it as before.
-Once a move started it is not run again by the app. The list and the other folders' routes stay in TypeScript.
+Once a move started it is not run again by the app. `GET /api/models/folders` (`port/models.rs`) is answered from
+`config.json` alone (`modelsDir`, `<app>/models`, `modelFolders`); a setting of another shape declines and the app
+answers. The file list (speeds, hardware, the loaded model) and the change of the folders stay in TypeScript.
 
 ## K74, K43, K69, K100: what is left was looked at, not moved (24.12)
 The category 16 rows that wait for neither TLS nor more of D5 than downloads. Nothing was built.
