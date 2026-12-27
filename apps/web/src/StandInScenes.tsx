@@ -6,6 +6,7 @@ import { SceneLockChip, useSceneLocks } from "./SceneLockChip";
 import { sceneLockKey } from "./scene-lock";
 import { cmpVersion, installOf, orderProjects, pluginAtLeast, type InstallPoll, type StandInProject } from "./standin-levels";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 /** A file size on disk, short: 1.2 GB, 340 MB, 85 KB (levels and scenes show how heavy they are). */
 const fileSize = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : b >= 1024 ** 2 ? `${Math.round(b / 1024 ** 2)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
@@ -82,7 +83,7 @@ export function StandInScenes({ engine, connectedProject }: { engine: keyof type
     if (dir) { setProject(dir); list(dir); }
   };
   return (
-    <section className="card">
+    <Card as="section" variant="card">
       <strong>{L(`סצנה בלי ${e.name}`, `A scene without ${e.name}`)}</strong>
       <p className="small muted">{L(e.how[0], e.how[1])}</p>
       {found && found.length > 0 && (
@@ -110,7 +111,7 @@ export function StandInScenes({ engine, connectedProject }: { engine: keyof type
           <OwnerSceneLocks project={project} scenes={scenes} />
         </div>
       ) : <p className="muted small">{L("אין סצנות בפרויקט.", "No scenes in this project.")}{note && <span dir="auto"> {note}</span>}</p>)}
-    </section>
+    </Card>
   );
 }
 
@@ -197,7 +198,7 @@ export function StandInLevels() {
     </button>
   );
   return (
-    <section className="card">
+    <Card as="section" variant="card">
       <strong>{L("רמה בלי Unreal", "A level without Unreal")}</strong>
       <p className="small muted">{L(`פותחים רמה בעורך התלת ממד כתחליף, עם הצורות האמיתיות, ומזיזים. כש-Unreal פתוח השינויים נכנסים בצעד ביטול אחד; כשהוא סגור, עורך ברקע שומר אותם (תוסף ${NEED}).`, `Open a level in the 3D editor as a stand-in, with the real shapes, and move things. With Unreal open the moves go in as one undo step; with it closed, a background editor saves them (plugin ${NEED}).`)}</p>
       {projects && projects.length > 0 && (
@@ -206,14 +207,14 @@ export function StandInLevels() {
             const n = knownLevels.get(p.path);
             const status = [p.engine ? `Unreal ${p.engine}` : "", busy === p.path ? "…" : p.plugin ? (ready(p) ? L(`תוסף ${p.plugin}`, `plugin ${p.plugin}`) : L(`תוסף ${p.plugin} (ישן)`, `plugin ${p.plugin} (old)`)) : L("בלי תוסף", "no plugin"), n === undefined ? "" : n ? levelsWord(n) : L("בלי רמות", "no levels")].filter(Boolean).join(" · ");
             return (
-              <div key={p.path} role="listitem" className="standin-card">
+              <Card variant="bare" key={p.path} role="listitem" className="standin-card">
                 {/* The path is the computer's own: not shown on the phone. */}
                 <button type="button" className={`standin-open${p.path === chosen ? " on" : ""}`} {...(isRemote() ? {} : { title: p.path })} disabled={busy === p.path} onClick={() => open(p.path)}>
                   <b dir="auto">{p.name}</b>
                   <span className="muted small" dir="auto">{status}</span>
                 </button>
                 {(!p.plugin || p.plugin === "?" || cmpVersion(p.plugin, latest) < 0) && installBar(p)}
-              </div>
+              </Card>
             );
           })}
         </div>
@@ -245,6 +246,6 @@ export function StandInLevels() {
           </Button>
         </div>
       ))}
-    </section>
+    </Card>
   );
 }

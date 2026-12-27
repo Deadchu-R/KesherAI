@@ -6,6 +6,7 @@ import { HebrewVoicePicker, VoicePicker } from "./Speak";
 import { Select } from "./ui/Select";
 import { startPolling } from "./poll";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 interface Info {
   choice: string;
@@ -41,7 +42,7 @@ export function SpeechSection() {
   };
   const ready = info.local.engine && !!info.local.model;
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{t("spTitle")}</h2>
       <p className="muted small">{t("spIntro")}</p>
       <label className="stack">
@@ -87,6 +88,6 @@ export function SpeechSection() {
       <h3 className="sp-sub">{t("ttsTitle")}</h3>
       <VoicePicker clouds={info.ttsClouds ?? []} />
       <HebrewVoicePicker />
-    </section>
+    </Card>
   );
 }

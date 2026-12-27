@@ -9,6 +9,7 @@ import { ENGINE_TITLE, changeMarks, objectAskMessage, sceneModel, sceneSummary, 
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import "./scene-diff.css";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const KIND: Record<SceneObjectChange["kind"], [string, string]> = { added: ["נוסף", "Added"], removed: ["נמחק", "Removed"], changed: ["משתנה", "Changed"] };
@@ -48,7 +49,7 @@ export function ScenesCard({ item }: SurfaceCardProps) {
   const s = m ? sceneSummary(m) : undefined;
   const t = ENGINE_TITLE[engine];
   return (
-    <button type="button" className="item-card scenes-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L(t.he, t.en)}`}>
+    <Card as="button" variant="bare" type="button" className="item-card scenes-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L(t.he, t.en)}`}>
       <span className="item-card-text">
         <strong>{L(t.he, t.en)}{m?.scene ? <> · <code dir="ltr">{m.scene.split("/").pop()}</code></> : null}</strong>
         <small className="muted">
@@ -59,7 +60,7 @@ export function ScenesCard({ item }: SurfaceCardProps) {
         <span className="code-stat" dir="ltr">{s.added > 0 && <b className="plus">+{s.added}</b>}{s.removed > 0 && <b className="minus">−{s.removed}</b>}{s.changed > 0 && <b className="sd-changed">~{s.changed}</b>}</span>
       )}
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 

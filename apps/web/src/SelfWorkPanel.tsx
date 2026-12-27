@@ -6,6 +6,7 @@ import { TaskBoardView } from "./TaskBoardView";
 import { CooldownHandoffCard } from "./CooldownHandoff";
 import { Select } from "./ui/Select";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -121,7 +122,7 @@ export function SelfWorkPanel(p: { folder: string; startOpen?: boolean }) {
             <>
               {/* Approvals first: answered right here, from the computer or the phone (Roee: without leaving self-work). */}
               {log.waiting.map((w) => (
-                <div key={w.requestId} className="card approval self-work-approval" ref={(el) => { if (el && !seenAsk.current.has(w.requestId)) { seenAsk.current.add(w.requestId); el.scrollIntoView({ block: "center", behavior: "smooth" }); } }}>
+                <Card variant="card" key={w.requestId} className="approval self-work-approval" ref={(el) => { if (el && !seenAsk.current.has(w.requestId)) { seenAsk.current.add(w.requestId); el.scrollIntoView({ block: "center", behavior: "smooth" }); } }}>
                   <strong>✋ {L("מחכה לאישור שלך", "Waiting for your approval")}: <code>{w.name}</code></strong>
                   <p className="muted small">{w.reason}</p>
                   <pre className="code" dir="ltr">{w.preview}</pre>
@@ -129,7 +130,7 @@ export function SelfWorkPanel(p: { folder: string; startOpen?: boolean }) {
                     <Button type="button" variant="primary" onClick={() => void api("/api/self-work/approve", { method: "POST", body: { requestId: w.requestId, decision: "allow" } }).then(() => setLog((x) => ({ ...x, waiting: x.waiting.filter((y) => y.requestId !== w.requestId) })), (e: Error) => toast(e.message))}>{L("אשר", "Allow")}</Button>
                     <Button type="button" onClick={() => void api("/api/self-work/approve", { method: "POST", body: { requestId: w.requestId, decision: "deny" } }).then(() => setLog((x) => ({ ...x, waiting: x.waiting.filter((y) => y.requestId !== w.requestId) })), (e: Error) => toast(e.message))}>{L("דחה", "Deny")}</Button>
                   </div>
-                </div>
+                </Card>
               ))}
               {onTask && <p className="self-work-now" dir="auto">🔧 <strong>{L("עובד על", "Working on")} {onTask.id}:</strong> {onTask.title}</p>}
               <p className="muted small" dir="auto">{run.goal}</p>

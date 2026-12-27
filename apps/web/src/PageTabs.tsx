@@ -9,6 +9,8 @@ import { useNavItems } from "./Sidebar";
 import { useAppearance } from "./appearance";
 import { HOME, closeTab, openTab, pinTab, placeOf, readTabs, stepTab, type PageTab } from "./tabs-state";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Dialog } from "./ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const KEY = "kesher-tabs";
@@ -188,11 +190,11 @@ export function PageTabs({ hash }: { hash: string }) {
         {tabs.length + 1}
       </button>
       {quick && (
-        <span className="page-tabs-quick card" role="menu" onPointerLeave={() => setQuick(false)}>
+        <Card as="span" variant="card" className="page-tabs-quick" role="menu" onPointerLeave={() => setQuick(false)}>
           <button type="button" role="menuitem" onClick={() => { setQuick(false); void createConversation({ kind: "chat" }).then((id) => { if (id) location.hash = `#/c/${id}`; }); }}>＋ {L("צ'אט חדש", "New chat")}</button>
           {showing !== placeOf(HOME) && <button type="button" role="menuitem" onClick={() => { setQuick(false); close(hash); }}>✕ {L("סגירת הטאב הזה", "Close this tab")}</button>}
           {tabs.length > 1 && <button type="button" role="menuitem" onClick={() => { setQuick(false); update(tabs.filter((t) => placeOf(t.hash) === showing)); }}>⊟ {L("סגירת שאר הטאבים", "Close the other tabs")}</button>}
-        </span>
+        </Card>
       )}
     </span>
   );
@@ -208,34 +210,32 @@ export function PageTabs({ hash }: { hash: string }) {
       {grid && (
         // All the tabs as cards (Chrome's and Safari's tab switcher): full screen on a phone, two in a row; a card swiped
         // aside closes, as in Chrome.
-        <div className="dialog-backdrop" role="presentation" onClick={() => setGrid(false)}>
-          <div className="dialog card page-tabs-grid" role="dialog" aria-modal="true" aria-label={L("הטאבים הפתוחים", "Open tabs")} onClick={(e) => e.stopPropagation()}>
-            <header className="row">
-              <strong className="grow">{L(`${tabs.length + 1} טאבים`, `${tabs.length + 1} tabs`)}</strong>
-              <Button type="button" onClick={() => void createConversation({ kind: "chat" }).then((id) => { if (id) location.hash = `#/c/${id}`; })}>＋ {L("צ'אט חדש", "New chat")}</Button>
-            </header>
-            <div className="page-tabs-cards">
-              <a href={HOME} className={`card page-tab-card${showing === placeOf(HOME) ? " on" : ""}`}><span className="page-tab-card-head">⌂ {L("בית", "Home")}</span></a>
-              {tabs.map((tb) => {
-                const { icon, title } = titleOf(tb.hash);
-                return (
-                  <SwipeCard key={placeOf(tb.hash)} onClose={() => close(tb.hash)} className={`card page-tab-card${placeOf(tb.hash) === showing ? " on" : ""}${tb.preview ? " preview" : ""}`}>
-                    <span className="page-tab-card-head">
-                      <a href={tb.hash} dir="auto">{icon} <span className="page-tab-title">{title}</span></a>
-                      <button type="button" className="icon-btn" aria-label={L(`סגירת ${title}`, `Close ${title}`)} onClick={() => close(tb.hash)}>✕</button>
-                    </span>
-                    <a href={tb.hash} className="page-tab-card-body" tabIndex={-1} aria-hidden dir="auto"><span className="page-tab-card-icon">{icon}</span>{kindOf(tb.hash)}</a>
-                  </SwipeCard>
-                );
-              })}
-            </div>
-            <footer className="row">
-              {tabs.length > 0 && <Button type="button" className="ghost" onClick={() => { update([]); location.hash = HOME; }}>{L("סגירת הכל", "Close all")}</Button>}
-              <span className="grow" />
-              <Button variant="primary" type="button" onClick={() => setGrid(false)}>{L("סיום", "Done")}</Button>
-            </footer>
+        <Dialog open bare title={L("הטאבים הפתוחים", "Open tabs")} onClose={() => setGrid(false)} backdropClassName="dialog-backdrop" className="dialog card page-tabs-grid" boxProps={{ onClick: (e) => e.stopPropagation() }}>
+          <header className="row">
+            <strong className="grow">{L(`${tabs.length + 1} טאבים`, `${tabs.length + 1} tabs`)}</strong>
+            <Button type="button" onClick={() => void createConversation({ kind: "chat" }).then((id) => { if (id) location.hash = `#/c/${id}`; })}>＋ {L("צ'אט חדש", "New chat")}</Button>
+          </header>
+          <div className="page-tabs-cards">
+            <Card as="a" variant="card" href={HOME} className={`page-tab-card${showing === placeOf(HOME) ? " on" : ""}`}><span className="page-tab-card-head">⌂ {L("בית", "Home")}</span></Card>
+            {tabs.map((tb) => {
+              const { icon, title } = titleOf(tb.hash);
+              return (
+                <SwipeCard key={placeOf(tb.hash)} onClose={() => close(tb.hash)} className={`card page-tab-card${placeOf(tb.hash) === showing ? " on" : ""}${tb.preview ? " preview" : ""}`}>
+                  <span className="page-tab-card-head">
+                    <a href={tb.hash} dir="auto">{icon} <span className="page-tab-title">{title}</span></a>
+                    <button type="button" className="icon-btn" aria-label={L(`סגירת ${title}`, `Close ${title}`)} onClick={() => close(tb.hash)}>✕</button>
+                  </span>
+                  <a href={tb.hash} className="page-tab-card-body" tabIndex={-1} aria-hidden dir="auto"><span className="page-tab-card-icon">{icon}</span>{kindOf(tb.hash)}</a>
+                </SwipeCard>
+              );
+            })}
           </div>
-        </div>
+          <footer className="row">
+            {tabs.length > 0 && <Button type="button" className="ghost" onClick={() => { update([]); location.hash = HOME; }}>{L("סגירת הכל", "Close all")}</Button>}
+            <span className="grow" />
+            <Button variant="primary" type="button" onClick={() => setGrid(false)}>{L("סיום", "Done")}</Button>
+          </footer>
+        </Dialog>
       )}
     </>
   );

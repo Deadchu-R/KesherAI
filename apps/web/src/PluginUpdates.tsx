@@ -7,6 +7,9 @@ import { lastPassWords, UPDATE_HOURS, type AutoUpdateState } from "./plugin-upda
 import { PluginUpdatesLive } from "./PluginUpdatesCard";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -37,15 +40,12 @@ export function UpdatesSetting({ state, onChange }: { state: AutoUpdateState | n
   const hours = (UPDATE_HOURS as readonly number[]).includes(state.hours) ? [...UPDATE_HOURS] : [...UPDATE_HOURS, state.hours].sort((a, b) => a - b);
   return (
     <div className="stack updates-setting">
-      <label className="row" style={{ minHeight: 44, gap: 10 }}>
-        <input type="checkbox" checked={state.on} disabled={isRemote()} onChange={(e) => put({ on: e.target.checked })} />
-        <span dir="auto">{L("לעדכן תוספים מחנויות לבד", "Update plugins from marketplaces by themselves")}</span>
-      </label>
+      <Switch checked={state.on} disabled={isRemote()} onChange={(on) => put({ on: on })} label={L("לעדכן תוספים מחנויות לבד", "Update plugins from marketplaces by themselves")} />
       <label className="row small" style={{ gap: 10 }}>
         <span dir="auto">{L("בדיקה כל", "Check every")}</span>
-        <select value={state.hours} disabled={isRemote() || !state.on} aria-label={L("כל כמה שעות לבדוק", "Hours between checks")} onChange={(e) => put({ hours: Number(e.target.value) })}>
+        <Select className="ksel-field" value={state.hours} disabled={isRemote() || !state.on} aria-label={L("כל כמה שעות לבדוק", "Hours between checks")} onChange={(e) => put({ hours: Number(e.target.value) })}>
           {hours.map((h) => <option key={h} value={h}>{h >= 24 && h % 24 === 0 ? L(`${h / 24} ימים`, `${h / 24} d`) : L(`${h} שעות`, `${h} h`)}</option>)}
-        </select>
+        </Select>
       </label>
       <p className="muted small updates-last" dir="auto">{L(last.he, last.en)}. {L("תוסף שמשנה פקודות או שרתים עדיין מבקש את אישורכם.", "A plugin that changes its commands or servers still asks for your approval.")}</p>
       {!isRemote() && (
@@ -80,11 +80,11 @@ export function UpdatesCard({ item }: SurfaceCardProps) {
   return (
     <div className="stack">
       <PluginUpdatesLive />
-      <button type="button" className="item-card updates-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("עדכוני תוספים", "Plugin updates")}`}>
+      <Card as="button" variant="bare" type="button" className="item-card updates-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("עדכוני תוספים", "Plugin updates")}`}>
         <span className="item-card-icon" aria-hidden="true">🔄</span>
         <span className="item-card-text" dir="auto"><strong>{L("הגדרות עדכון", "Update settings")}</strong><small>{sub}</small></span>
         <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-      </button>
+      </Card>
     </div>
   );
 }

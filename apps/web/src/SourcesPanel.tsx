@@ -1,5 +1,6 @@
 import type { AnswerSources } from "./answerSources";
 import { getLocale, he$ } from "./i18n";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -11,13 +12,13 @@ export function SourcesPanel({ data, onClose }: { data: AnswerSources; onClose: 
   const read = data.sources.filter((s) => s.read);
   const found = data.sources.filter((s) => !s.read);
   const card = (s: AnswerSources["sources"][number]) => (
-    <li key={s.url} className="source-card">
+    <Card as="li" variant="bare" key={s.url} className="source-card">
       <a href={s.url} target="_blank" rel="noreferrer noopener">
         <span className="source-site" dir="ltr">{s.domain}</span>
         <span className="source-title" dir="auto">{s.title || s.url}</span>
       </a>
       {s.snippet && <p className="muted small" dir="auto">{s.snippet}</p>}
-    </li>
+    </Card>
   );
   return (
     <section className="sources-pane stack" aria-label={L("מקורות", "Sources")}>

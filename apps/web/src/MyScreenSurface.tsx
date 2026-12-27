@@ -7,6 +7,7 @@ import { RunningLine, useHomeLive, useRunning } from "./HomeRunning";
 import { HomeToday, useToday } from "./HomeToday";
 import { L, StatusPanel } from "./StatusSurfaceShell";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { Card } from "./ui/Look";
 
 const open = () => <a className="hm-open" href="#/">{L("פתח את המסך שלי", "Open my screen")}</a>;
 
@@ -16,13 +17,13 @@ export function MyScreenCard(_: SurfaceCardProps) {
   const [live, reload] = useHomeLive();
   const running = useRunning(live, reload);
   return (
-    <div className="card stack status-card home-cols home-narrow" data-surface="my-screen">
+    <Card variant="card" className="stack status-card home-cols home-narrow" data-surface="my-screen">
       <section>
         <RunningLine items={running} />
         <HomeNeeds needs={needs} withClaude={withClaude} refresh={refresh} />
         {open()}
       </section>
-    </div>
+    </Card>
   );
 }
 

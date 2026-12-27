@@ -4,6 +4,7 @@ import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -24,7 +25,7 @@ export function PhoneLogsSection() {
     void api<{ text?: string }>(`/api/phone/logs/${encodeURIComponent(name)}?as=json`).then((r) => setOpen({ name, text: r.text ?? "" }), (e: Error) => toast(e.message));
   };
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <div className="row">
         <h2 className="grow">{L("יומנים מהטלפון", "Logs from the phone")}</h2>
         <Button type="button" onClick={load}>{L("רענן", "Refresh")}</Button>
@@ -50,6 +51,6 @@ export function PhoneLogsSection() {
           ))}
         </ul>
       ) : <p className="muted">{L("עוד לא נשלח יומן.", "No log was sent yet.")}</p>}
-    </section>
+    </Card>
   );
 }

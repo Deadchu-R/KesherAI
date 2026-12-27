@@ -16,6 +16,7 @@ import { dayChip, dayName, scheduleSummary, type Lang } from "./schedule-view";
 import { SwitchRow, switchStateText } from "./ui/Rows";
 import "./weekly-schedule.css";
 import { Button } from "./ui/Button";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -66,10 +67,7 @@ function Row({ row, lang, onChange, onDuplicate, onDelete }: { row: ScheduleRow;
       <input type="text" className="wsched-label" dir="auto" maxLength={MAX_ROW_LABEL} value={row.label ?? ""} placeholder={L("שם לשורה (לא חובה)", "Row name (optional)")} aria-label={L("שם השורה", "Row name")}
         onChange={(e) => { const { label: _old, ...rest } = row; onChange(e.target.value ? { ...rest, label: e.target.value } : rest); }} />
       <div className="wsched-times">
-        <label className="wsched-switch">
-          <input type="checkbox" role="switch" checked={row.enabled} onChange={(e) => onChange({ ...row, enabled: e.target.checked })} aria-label={L("שורה פעילה", "Row on")} />
-          <span aria-hidden="true" />
-        </label>
+        <span style={{ display: "flex", flexDirection: "column", flexShrink: 0, minWidth: 44 }}><Switch checked={row.enabled} onChange={(on) => onChange({ ...row, enabled: on })} label="" showState={false} aria-label={L("שורה פעילה", "Row on")} /></span>
         {/* The switch's state as a word, never the knob alone. */}
         <span className="small muted wsched-state" dir="auto">{switchStateText(row.enabled, undefined, lang === "he")}</span>
         <label className="wsched-time"><span className="small muted">{L("מ-", "From")}</span><input type="time" dir="ltr" value={row.from} onChange={(e) => e.target.value && onChange({ ...row, from: e.target.value })} aria-label={L("שעת התחלה", "Start time")} /></label>

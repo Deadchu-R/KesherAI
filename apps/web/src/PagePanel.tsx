@@ -7,6 +7,7 @@ import { usePluginUi } from "./plugins";
 import { HealthChatCard, PluginFrame } from "./pages/conversation/lazyParts";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const StudyPage = lazy(() => import("./pages/StudyPage").then((m) => ({ default: m.StudyPage })));
 const CanvasPage = lazy(() => import("./pages/CanvasPage").then((m) => ({ default: m.CanvasPage })));
@@ -80,11 +81,11 @@ export function PageCard({ item }: SurfaceCardProps) {
   const title = item.title || pageTitle(page.kind, page.ref, getLocale() === "he" ? "he" : "en");
   if (page.ref === "#/health") return <HealthChatCard title={title} onOpen={() => openSurface(item)} />;
   return (
-    <button type="button" className="item-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${title}`}>
+    <Card as="button" variant="bare" type="button" className="item-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${title}`}>
       <span className="item-card-icon" aria-hidden>{ICON[page.kind]}</span>
       <span className="item-card-text"><strong dir="auto">{title}</strong><small className="muted" dir="ltr">{page.ref}</small></span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 
@@ -92,12 +93,12 @@ export function PageCard({ item }: SurfaceCardProps) {
 function PcOnlyCard({ route, title }: { route: string; title: string }) {
   const what = PC_ONLY_ON_PHONE[route];
   return (
-    <section className="card" role="status">
+    <Card as="section" variant="card" role="status">
       <h2 dir="auto">{title}</h2>
       {what && <p dir="auto">{getLocale() === "he" ? what.he : what.en}</p>}
       <p className="muted small" dir="auto">{L("העמוד עובד רק במחשב. פתח אותו שם, או בקש מהסוכן.", "Computer only. Open it there, or ask the agent.")}</p>
       <strong>{L("פתח במחשב", "Open on the PC")}</strong>
-    </section>
+    </Card>
   );
 }
 

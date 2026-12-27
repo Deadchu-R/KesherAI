@@ -3,6 +3,8 @@ import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { desktop, toast } from "./library";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -31,7 +33,7 @@ export function ResetSection() {
     }
   };
   return (
-    <section className="card stack reset">
+    <Card as="section" variant="card" className="stack reset">
       <h2>{L("איפוס והתקנה מחדש", "Reset and reinstall")}</h2>
       {info.justReset && <p className="good small">{L("KesherAI התחיל מאפס. הגיבוי של מה שהיה נמצא ב:", "KesherAI started over. The backup of what was there is in:")} <code dir="ltr">{info.justReset}</code></p>}
       <p className="muted small">{L("כל איפוס שומר גיבוי, ושום דבר לא נמחק.", "Every reset keeps a backup; nothing is deleted.")}</p>
@@ -54,7 +56,7 @@ export function ResetSection() {
         <div>
           <b>{L("להתחיל מאפס", "Start over")}</b>
           <p className="muted small">{L("כמו התקנה ראשונה. כל התיקייה הנוכחית (צ'אטים, הגדרות, קבצים) עוברת לגיבוי ליד, ואפשר להחזיר אותה.", "Like a first install. The whole current folder (chats, settings, files) moves to a backup next to it, and can be put back.")}</p>
-          <label className="row small"><input type="checkbox" checked={keepModels} onChange={(e) => setKeepModels(e.target.checked)} /> {L("לשמור את המודלים שהורדו (הם גדולים)", "Keep the downloaded models (they are big)")}</label>
+          <Switch checked={keepModels} onChange={(on) => setKeepModels(on)} label={L("לשמור את המודלים שהורדו (הם גדולים)", "Keep the downloaded models (they are big)")} />
         </div>
         {info.pending ? (
           <Button onClick={() => void go("cancel")}>{L("בטל (עוד לא קרה)", "Cancel (not done yet)")}</Button>
@@ -80,6 +82,6 @@ export function ResetSection() {
           <p className="muted small">{L("כדי לשחזר: סגור את KesherAI, והחזר את הקובץ או התיקייה למקום (config.json, או התיקייה ‎.kesher).", "To restore: close KesherAI and put the file or folder back (config.json, or the .kesher folder).")}</p>
         </details>
       )}
-    </section>
+    </Card>
   );
 }

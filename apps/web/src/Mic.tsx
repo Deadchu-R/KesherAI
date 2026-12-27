@@ -5,6 +5,8 @@ import { getLocale, t } from "./i18n";
 import { openMic } from "./mic-access";
 import { DetectedLang, type Detected } from "./DetectedLang";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Dialog } from "./ui/Dialog";
 
 interface SttInfo {
   choice: string;
@@ -186,33 +188,31 @@ export function Mic({ onText, label }: { onText: (text: string, seconds?: number
         {state === "recording" && <span className="mic-time" dir="ltr">{Math.floor(secs / 60)}:{String(secs % 60).padStart(2, "0")}</span>}
       </button>
       {detected && last.current && state !== "recording" && (
-        <div className="mic-detected card row">
+        <Card variant="card" className="mic-detected row">
           <DetectedLang d={detected} busy={state === "working"} onRedo={(l) => void send(last.current!, l)} />
           <Button variant="link" type="button" aria-label={t("cancel")} onClick={() => setDetected(null)}>✕</Button>
-        </div>
+        </Card>
       )}
       {setup && (
-        <div className="dialog-backdrop" role="presentation" onClick={() => setSetup(null)}>
-          <div className="dialog card stack" role="dialog" aria-modal="true" aria-label={t("micSetupTitle")} onClick={(e) => e.stopPropagation()}>
-            <strong>{t("micSetupTitle")}</strong>
-            {setup.local.localPossible ? (
-              <>
-                <p className="muted">{t("micSetupText", { model: setup.local.recommended.label, gb: setup.local.recommended.sizeGb.toFixed(1) })}</p>
-                {setup.local.busy && <p className="muted small">{t("micPreparing")}</p>}
-                {setup.local.error && <p className="error small">{setup.local.error}</p>}
-              </>
-            ) : (
-              <p className="muted">{t("micNoLocal")}</p>
-            )}
-            {setup.clouds.length > 0 && <p className="muted small">{t("micCloudAvailable", { list: setup.clouds.map((c) => c.label).join(", ") })}</p>}
-            <div className="row" style={{ justifyContent: "flex-end" }}>
-              <Button type="button" onClick={() => setSetup(null)}>{t("cancel")}</Button>
-              {setup.clouds.length > 0 && <Button type="button" onClick={() => void api("/api/speech/stt", { method: "PUT", body: { stt: setup.clouds[0]!.id } }).then(() => { setSetup(null); toast(t("micCloudChosen")); })}>{t("micUseCloud")}</Button>}
-              {setup.local.localPossible && <Button variant="primary" type="button" disabled={!!setup.local.busy} onClick={() => void prepare()}>{t("micDownload")}</Button>}
-              {!setup.local.localPossible && !setup.clouds.length && <a className="btn primary" href="#/connections">{t("micConnect")}</a>}
-            </div>
+        <Dialog open bare title={t("micSetupTitle")} onClose={() => setSetup(null)} backdropClassName="dialog-backdrop" className="dialog card stack" boxProps={{ onClick: (e) => e.stopPropagation() }}>
+          <strong>{t("micSetupTitle")}</strong>
+          {setup.local.localPossible ? (
+            <>
+              <p className="muted">{t("micSetupText", { model: setup.local.recommended.label, gb: setup.local.recommended.sizeGb.toFixed(1) })}</p>
+              {setup.local.busy && <p className="muted small">{t("micPreparing")}</p>}
+              {setup.local.error && <p className="error small">{setup.local.error}</p>}
+            </>
+          ) : (
+            <p className="muted">{t("micNoLocal")}</p>
+          )}
+          {setup.clouds.length > 0 && <p className="muted small">{t("micCloudAvailable", { list: setup.clouds.map((c) => c.label).join(", ") })}</p>}
+          <div className="row" style={{ justifyContent: "flex-end" }}>
+            <Button type="button" onClick={() => setSetup(null)}>{t("cancel")}</Button>
+            {setup.clouds.length > 0 && <Button type="button" onClick={() => void api("/api/speech/stt", { method: "PUT", body: { stt: setup.clouds[0]!.id } }).then(() => { setSetup(null); toast(t("micCloudChosen")); })}>{t("micUseCloud")}</Button>}
+            {setup.local.localPossible && <Button variant="primary" type="button" disabled={!!setup.local.busy} onClick={() => void prepare()}>{t("micDownload")}</Button>}
+            {!setup.local.localPossible && !setup.clouds.length && <a className="btn primary" href="#/connections">{t("micConnect")}</a>}
           </div>
-        </div>
+        </Dialog>
       )}
     </>
   );

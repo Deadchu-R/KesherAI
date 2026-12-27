@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -49,7 +50,7 @@ export function PhoneTargetsSection() {
     </label>
   );
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("טלפוני יעד לבילדים", "Target phones for builds")}</h2>
       <p className="muted">{L("סמנו את הטלפונים שהמשחק או האתר מיועדים להם. צ'אטים של Unity ו-Unreal יבנו ויבדקו לפיהם (הטלפון החלש, מסכים, קצב רענון, סוגי GPU), ובילד Android של Unity יבקש את קצב הפריימים המתאים.", "Tick the phones a game or site is for. Unity and Unreal chats build and test for them (the weakest phone, screens, refresh rates, GPU types), and Unity Android builds ask for the right frame rate.")}</p>
       <div className="row">
@@ -65,6 +66,6 @@ export function PhoneTargetsSection() {
       ))}
       <p className="muted small">{L("הערכים ברשימה הם של הדגם הנפוץ; טלפון שנקרא ב-USB מדויק.", "Catalog values are the usual model; a phone read over USB is exact.")}</p>
       {v.brief && <details><summary className="small">{L("מה המודל מקבל", "What the model gets")}</summary><p className="small" dir="ltr">{v.brief}</p></details>}
-    </section>
+    </Card>
   );
 }

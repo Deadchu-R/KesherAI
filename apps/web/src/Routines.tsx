@@ -8,6 +8,8 @@ import { startPolling } from "./poll";
 import { INBOX_SUMMARY_PATH } from "./inbox-delta";
 import { safeInboxSummary } from "@kesher/shared";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -83,7 +85,7 @@ export function RoutinesSection({ pipelines }: { pipelines: Array<{ id?: string;
     : s.kind === "download" ? L(`כשהורדה מסתיימת${s.match ? ` (${s.match})` : ""}`, `when a download finishes${s.match ? ` (${s.match})` : ""}`)
     : s.kind === "startup" ? L(`בכל הפעלה (+${s.delayMinutes ?? 3} דק׳)`, `each start (+${s.delayMinutes ?? 3} min)`) : s.kind === "every" ? L(`כל ${s.minutes} דקות`, `every ${s.minutes} min`) : `${s.days?.length && s.days.length < 7 ? s.days.map((d) => L(...DAYS[d]!)).join(" ") : L("כל יום", "daily")} ${s.time}`;
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <div className="row">
         <h2 className="grow">{L("שגרות", "Routines")}</h2>
         {!draft && <Button onClick={() => setDraft({ name: "", enabled: true, notify: true, schedule: { kind: "daily", time: "08:00", days: [0, 1, 2, 3, 4] }, action: { type: "prompt", prompt: "" } })}>{L("+ שגרה", "+ Routine")}</Button>}
@@ -183,7 +185,7 @@ export function RoutinesSection({ pipelines }: { pipelines: Array<{ id?: string;
                 )}
               </div>
               <textarea rows={2} dir="auto" value={draft.action.goal ?? ""} placeholder={L("מה לעשות (לא חובה; ריק = משימות פתוחות ברשימת העבודה)", "What to do (optional; empty = the open tasks of the work list)")} onChange={(e) => setWork({ goal: e.target.value || undefined })} />
-              <label className="check"><input type="checkbox" checked={!!draft.action.whenFree} onChange={(e) => setWork({ whenFree: e.target.checked })} /> {L("רק כשהמחשב פנוי (אין צ'אט, טעינת מודל או משחק; מחכה עד 4 שעות)", "Only when the computer is free (no chat, model load or game; waits up to 4 hours)")}</label>
+              <Switch checked={!!draft.action.whenFree} onChange={(on) => setWork({ whenFree: on })} label={L("רק כשהמחשב פנוי (אין צ'אט, טעינת מודל או משחק; מחכה עד 4 שעות)", "Only when the computer is free (no chat, model load or game; waits up to 4 hours)")} />
               <p className="muted small">{L("הפרויקט ופקודת הבדיקה הם של הריצה האחרונה שהתחלת בדף הקוד במחשב.", "The project and check are the last run you started on the Code page on the computer.")}</p>
             </>
           )}
@@ -216,20 +218,20 @@ export function RoutinesSection({ pipelines }: { pipelines: Array<{ id?: string;
             ));
           })()}
           {draft.action.type === "prompt" && (
-            <label className="check"><input type="checkbox" checked={!!draft.action.quiet} onChange={(e) => setDraft({ ...draft, action: { ...(draft.action as Extract<Action, { type: "prompt" }>), quiet: e.target.checked } })} /> {L("רק כשמשהו צריך אותי (בלי צ'אט ובלי התראה כשאין כלום)", "Only when something needs me (no chat and no notification when there is nothing)")}</label>
+            <Switch checked={!!draft.action.quiet} onChange={(on) => setDraft({ ...draft, action: { ...(draft.action as Extract<Action, { type: "prompt" }>), quiet: on } })} label={L("רק כשמשהו צריך אותי (בלי צ'אט ובלי התראה כשאין כלום)", "Only when something needs me (no chat and no notification when there is nothing)")} />
           )}
           {draft.action.type === "prompt" && (
             <>
-              <label className="check"><input type="checkbox" checked={!!draft.action.web} onChange={(e) => setPrompt({ web: e.target.checked })} /> {L("מותר לחפש באינטרנט", "May search the web")}</label>
-              <label className="check"><input type="checkbox" checked={!!draft.action.background} onChange={(e) => setPrompt({ background: e.target.checked })} /> {L("ברקע: מתחילה רק כשאף צ'אט לא עובד (לא מאטה אותך)", "In the background: starts only when no chat is working (never slows you)")}</label>
+              <Switch checked={!!draft.action.web} onChange={(on) => setPrompt({ web: on })} label={L("מותר לחפש באינטרנט", "May search the web")} />
+              <Switch checked={!!draft.action.background} onChange={(on) => setPrompt({ background: on })} label={L("ברקע: מתחילה רק כשאף צ'אט לא עובד (לא מאטה אותך)", "In the background: starts only when no chat is working (never slows you)")} />
               <div className="row">
                 <label className="pl-field grow">{L("תיקייה שהיא יכולה לכתוב בה (לא חובה)", "A folder it may write in (optional)")}<input dir="ltr" value={draft.action.folder ?? ""} onChange={(e) => setPrompt({ folder: e.target.value || undefined })} placeholder={L("למשל C:\\Users\\you\\Documents\\Research", "e.g. C:\\Users\\you\\Documents\\Research")} /></label>
                 {desktop()?.pickFolder && <Button onClick={() => void desktop()!.pickFolder().then((f) => f && setPrompt({ folder: f }))}>{L("בחר…", "Choose…")}</Button>}
               </div>
             </>
           )}
-          <label className="check"><input type="checkbox" checked={draft.notify} onChange={(e) => setDraft({ ...draft, notify: e.target.checked })} /> {L("התראה כשהיא מסתיימת (גם לטלפון, אם מוגדר)", "Notify when done (the phone too, if set up)")}</label>
-          <label className="check"><input type="checkbox" checked={!!draft.telegram} onChange={(e) => setDraft({ ...draft, telegram: e.target.checked })} /> {L("לשלוח גם לטלגרם (לא מוצפן מקצה לקצה)", "Also send to Telegram (not end-to-end encrypted)")}</label>
+          <Switch checked={draft.notify} onChange={(on) => setDraft({ ...draft, notify: on })} label={L("התראה כשהיא מסתיימת (גם לטלפון, אם מוגדר)", "Notify when done (the phone too, if set up)")} />
+          <Switch checked={!!draft.telegram} onChange={(on) => setDraft({ ...draft, telegram: on })} label={L("לשלוח גם לטלגרם (לא מוצפן מקצה לקצה)", "Also send to Telegram (not end-to-end encrypted)")} />
           <div className="row"><Button type="submit" variant="primary">{L("שמירה", "Save")}</Button><Button onClick={() => setDraft(null)}>{L("ביטול", "Cancel")}</Button></div>
         </form>
       )}
@@ -253,7 +255,7 @@ export function RoutinesSection({ pipelines }: { pipelines: Array<{ id?: string;
         </ul>
       )}
       <ChatTimers />
-    </section>
+    </Card>
   );
 }
 

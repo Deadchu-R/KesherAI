@@ -8,6 +8,7 @@ import { blobReader, decodeMvt, openPmtiles, type PmArchive, type VtLayer } from
 import { Segmented } from "./ui/Segmented";
 import "./place-map.css";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 /** The view before any pin or map file: Israel. */
 const HOME: MapView = { lon: 34.9, lat: 31.6, zoom: 7 };
@@ -78,7 +79,7 @@ function PinCard({ pin, onChange, onRemove }: { pin: PlacePin; onChange: (p: Pla
   useEffect(() => { setTags(pin.tags.join(", ")); setWhy(pin.why ?? ""); }, [pin]);
   const save = () => onChange({ ...pin, tags: cleanTags(tags.split(",")), ...(why.trim() ? { why: why.trim() } : { why: undefined }) });
   return (
-    <div className="pm-card">
+    <Card variant="bare" className="pm-card">
       <div className="fl-row">
         <b className="fl-grow"><bdi dir="auto">{pin.name}</bdi></b>
         <Segmented kind="pressed" className="inline" repick aria-label={L("מצב", "Status")} value={pin.status} onChange={(status) => onChange({ ...pin, status })}
@@ -91,7 +92,7 @@ function PinCard({ pin, onChange, onRemove }: { pin: PlacePin; onChange: (p: Pla
         <span className="fl-grow"><bdi>{pin.lat.toFixed(5)}, {pin.lon.toFixed(5)}</bdi></span>
         <Button type="button" className="ghost" onClick={onRemove}>{L("מחק", "Remove")}</Button>
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -106,7 +107,7 @@ function MergeReview({ pins, groups, onMerge, onNotSame }: { pins: PlacePin[]; g
       {groups.map((g) => {
         const lead = g[0] ?? "", k = g.join(","), chosen = keep[k] ?? lead, first = byId.get(lead)!;
         return (
-          <div key={k} className="pm-card">
+          <Card variant="bare" key={k} className="pm-card">
             {g.map((id) => {
               const p = byId.get(id)!;
               return (
@@ -122,7 +123,7 @@ function MergeReview({ pins, groups, onMerge, onNotSame }: { pins: PlacePin[]; g
               <Button variant="primary" type="button" onClick={() => onMerge(g, chosen)}>{L("אחד לסיכה אחת", "Merge into one pin")}</Button>
               <Button type="button" className="ghost" onClick={() => onNotSame(g)}>{L("לא אותו מקום", "Not the same place")}</Button>
             </div>
-          </div>
+          </Card>
         );
       })}
       <p className="small muted">{L("האיחוד שומר את השם והמיקום של הסיכה שבחרת, ומצרף את התגיות, ההערות והקישורים של כולן.", "Merging keeps the chosen pin's name and place and joins the tags, notes and links of all of them.")}</p>
@@ -309,7 +310,7 @@ export function PlaceMap() {
 
       <MergeReview pins={pins} groups={groups} onMerge={merge} onNotSame={markNotSame} />
 
-      <form className="pm-card" onSubmit={add}>
+      <Card as="form" variant="bare" className="pm-card" onSubmit={add}>
         <h3>{L("הוסף מקום", "Add a place")}</h3>
         <div className="travel-grid">
           <label className="travel-field">{L("שם", "Name")}<input dir="auto" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
@@ -320,7 +321,7 @@ export function PlaceMap() {
         <label className="travel-field">{L("למה שמרתי", "Why I saved it")}<textarea dir="auto" rows={2} value={form.why} onChange={(e) => setForm({ ...form, why: e.target.value })} /></label>
         {formErr && <p className="small pm-err" role="alert">{formErr}</p>}
         <Button variant="primary" type="submit">{L("הוסף סיכה", "Add pin")}</Button>
-      </form>
+      </Card>
     </section>
   );
 }

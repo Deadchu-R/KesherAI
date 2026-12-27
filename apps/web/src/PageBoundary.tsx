@@ -1,6 +1,7 @@
 import { Component, useEffect, useState, type ReactNode } from "react";
 import { getLocale, he$ } from "./i18n";
 import { SLOW_LOAD_MS, clearShell, errorDetails, isChunkError, recoverFromStale, reportClientError } from "./stale-shell";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -28,7 +29,7 @@ export function ErrorCard({ error, where, compact, onRetry }: { error: Error; wh
     void navigator.clipboard?.writeText(text).then(() => setCopied(true), () => undefined);
   };
   return (
-    <div className={compact ? "error-card compact" : "page error-card"} role="alert">
+    <Card variant="bare" className={compact ? "error-card compact" : "page error-card"} role="alert">
       <h1>{L("משהו השתבש בדף הזה", "Something went wrong in this page")}</h1>
       <p className="muted">
         {stale
@@ -48,7 +49,7 @@ export function ErrorCard({ error, where, compact, onRetry }: { error: Error; wh
         <summary className="small muted">{L("פרטים", "Details")}</summary>
         <p className="muted error-card-text" dir="ltr">{error.message}</p>
       </details>
-    </div>
+    </Card>
   );
 }
 
@@ -100,10 +101,10 @@ export function SlowLoading(): ReactNode {
   }, []);
   if (!slow) return <div className="page-loading" aria-busy="true" />;
   return (
-    <div className="page error-card" role="status">
+    <Card variant="bare" className="page error-card" role="status">
       <h1>{L("הדף הזה נטען לאט", "This page is slow to load")}</h1>
       <p className="muted">{L("אולי הקשר למחשב איטי או שהאפליקציה התעדכנה. אפשר לחכות עוד או לטעון מחדש.", "The link to the computer may be slow, or the app was updated. You can wait or reload.")}</p>
       <p className="row error-card-actions"><button type="button" className="primary" onClick={reload}>{L("טען מחדש", "Reload")}</button></p>
-    </div>
+    </Card>
   );
 }

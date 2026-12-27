@@ -5,6 +5,9 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
+import { Dialog } from "./ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -72,80 +75,75 @@ export function ProjectShare({ projectId, name, onClose }: { projectId: string; 
   const cancel = (id: string) => void api(`/api/projects/${encodeURIComponent(projectId)}/invites/${encodeURIComponent(id)}`, { method: "DELETE" }).then(load, (e: Error) => toast(e.message));
   const pending = (g?.invites ?? []).filter((i) => !i.usedAt && Date.parse(i.expiresAt) > Date.now());
   return (
-    <div className="dialog-backdrop" role="presentation" onClick={onClose}>
-      <div className="dialog card stack project-share" role="dialog" aria-modal="true" aria-label={L(`שיתוף "${name}"`, `Share "${name}"`)} onClick={(e) => e.stopPropagation()}>
-        <strong dir="auto">{L(`שיתוף הפרויקט "${name}"`, `Share the project "${name}"`)}</strong>
-        <p className="muted small">{L("רק הפרויקט הזה: הצ'אטים שלו. לא ההגדרות, לא המודלים, לא שאר הפרויקטים ולא המחשב. בצ'אטים של אורחים אין כלים ואין זיכרון.", "Only this project: its chats. Not Settings, models, other projects or the computer. Guests' chats have no tools and no memory.")}</p>
+    <Dialog open bare title={L(`שיתוף "${name}"`, `Share "${name}"`)} onClose={onClose} backdropClassName="dialog-backdrop" className="dialog card stack project-share" boxProps={{ onClick: (e) => e.stopPropagation() }}>
+      <strong dir="auto">{L(`שיתוף הפרויקט "${name}"`, `Share the project "${name}"`)}</strong>
+      <p className="muted small">{L("רק הפרויקט הזה: הצ'אטים שלו. לא ההגדרות, לא המודלים, לא שאר הפרויקטים ולא המחשב. בצ'אטים של אורחים אין כלים ואין זיכרון.", "Only this project: its chats. Not Settings, models, other projects or the computer. Guests' chats have no tools and no memory.")}</p>
 
-        <b className="small">{L("קישור הזמנה חד-פעמי", "A one-time invite link")}</b>
-        <Segmented aria-label={L("הרשאה", "Access")} value={role} onChange={setRole}
-          options={[{ id: "read", label: L("צפייה", "Read") }, { id: "edit", label: L("צפייה וכתיבה", "Read and write") }]} />
-        <Segmented aria-label={L("תוקף", "Works for")} value={String(hours)} onChange={(h) => setHours(Number(h))}
-          options={[{ id: "1", label: L("שעה", "1 hour") }, { id: "24", label: L("יום", "1 day") }, { id: "168", label: L("7 ימים", "7 days") }]} />
-        {anywhere === null && <p className="muted small">{L("כדי שמישהו מחוץ לבית יוכל להיכנס, צריך להפעיל \"גישה מכל מקום\" (הגדרות ← טלפון). בלי זה הקישור עובד רק ברשת הביתית.", "For someone outside your home to come in, turn on \"Access from anywhere\" (Settings → Phone). Without it the link works on your home network only.")}</p>}
-        <Button variant="primary" type="button" onClick={() => void make(false)}>{L("צור קישור והעתק", "Make a link and copy it")}</Button>
-        {link && <input readOnly value={link} dir="ltr" onFocus={(e) => e.target.select()} aria-label={L("קישור ההזמנה", "The invite link")} />}
-        <p className="muted small">{L("הראשון שפותח את הקישור כותב את שמו ומקבל גישה; אחר כך הקישור מפסיק לעבוד, ומקבלים התראה.", "The first person to open the link writes their name and gets access; then the link stops working, and you are told.")}</p>
+      <b className="small">{L("קישור הזמנה חד-פעמי", "A one-time invite link")}</b>
+      <Segmented aria-label={L("הרשאה", "Access")} value={role} onChange={setRole}
+        options={[{ id: "read", label: L("צפייה", "Read") }, { id: "edit", label: L("צפייה וכתיבה", "Read and write") }]} />
+      <Segmented aria-label={L("תוקף", "Works for")} value={String(hours)} onChange={(h) => setHours(Number(h))}
+        options={[{ id: "1", label: L("שעה", "1 hour") }, { id: "24", label: L("יום", "1 day") }, { id: "168", label: L("7 ימים", "7 days") }]} />
+      {anywhere === null && <p className="muted small">{L("כדי שמישהו מחוץ לבית יוכל להיכנס, צריך להפעיל \"גישה מכל מקום\" (הגדרות ← טלפון). בלי זה הקישור עובד רק ברשת הביתית.", "For someone outside your home to come in, turn on \"Access from anywhere\" (Settings → Phone). Without it the link works on your home network only.")}</p>}
+      <Button variant="primary" type="button" onClick={() => void make(false)}>{L("צור קישור והעתק", "Make a link and copy it")}</Button>
+      {link && <input readOnly value={link} dir="ltr" onFocus={(e) => e.target.select()} aria-label={L("קישור ההזמנה", "The invite link")} />}
+      <p className="muted small">{L("הראשון שפותח את הקישור כותב את שמו ומקבל גישה; אחר כך הקישור מפסיק לעבוד, ומקבלים התראה.", "The first person to open the link writes their name and gets access; then the link stops working, and you are told.")}</p>
 
-        <b className="small">{L("הזמנה לפי אימייל (כניסה עם Google)", "Invite by email (sign in with Google)")}</b>
-        {g?.google ? (
-          <form className="row wrap" onSubmit={(e) => { e.preventDefault(); if (email.trim()) void make(true); }}>
-            <input type="email" className="grow" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@gmail.com" dir="ltr" aria-label={L("אימייל", "Email")} />
-            <Button type="submit" disabled={!email.trim()}>{L("צור הזמנה", "Make the invite")}</Button>
-            <span className="muted small">{L("רק חשבון ה-Google הזה יוכל להיכנס (בתוקף 30 יום). ההרשאה לפי הבחירה למעלה.", "Only that Google account can come in (works 30 days). Access as chosen above.")}</span>
-          </form>
-        ) : (
-          <details className="small">
-            <summary>{L("להגדיר כניסה עם Google (פעם אחת)", "Set up sign-in with Google (once)")}</summary>
-            <p className="muted small">{L("ב-Google Cloud, בפרויקט KesherAI: APIs & Services ← Credentials ← Create credentials ← OAuth client ID ← סוג: TVs and Limited Input devices. העתק לכאן את ה-Client ID וה-Secret.", "In Google Cloud, in the KesherAI project: APIs & Services → Credentials → Create credentials → OAuth client ID → type: TVs and Limited Input devices. Copy its Client ID and secret here.")}</p>
-            <div className="stack">
-              <input value={client.clientId} onChange={(e) => setClient({ ...client, clientId: e.target.value })} placeholder="…apps.googleusercontent.com" dir="ltr" aria-label="Client ID" />
-              <input type="password" value={client.clientSecret} onChange={(e) => setClient({ ...client, clientSecret: e.target.value })} placeholder="Client secret" dir="ltr" aria-label="Client secret" autoComplete="off" />
-              <Button type="button" onClick={saveClient} disabled={!client.clientId || !client.clientSecret}>{L("שמור", "Save")}</Button>
-            </div>
-          </details>
-        )}
-
-        <b className="small">{L("מי יש לו גישה", "Who has access")}</b>
-        {g && g.people.length === 0 && <p className="muted small">{L("עוד אף אחד.", "No one yet.")}</p>}
-        {g?.people.map((p) => (
-          <div key={p.id} className="card row wrap project-share-person">
-            <b className="grow" dir="auto">{p.name.replace(/ \(guest\)$/, "")} · {p.role === "edit" ? L("צפייה וכתיבה", "read and write") : L("צפייה", "read")}</b>
-            <span className="muted small">{L("הצטרף", "joined")} {ago(p.joinedAt)} · {L("נראה", "seen")} {ago(p.lastSeen)} · {L(`נשארו היום ${p.left}`, `${p.left} left today`)}</span>
-            {p.email && <span className="muted small" dir="ltr">{p.email}</span>}
-            <Button type="button" className="ghost small" onClick={() => void remove(p.id, p.name)}>{L("הסר", "Remove")}</Button>
-            {p.email && <Button type="button" className="ghost small danger" onClick={() => void ban(p.id, p.name)}>{L("חסום", "Ban")}</Button>}
+      <b className="small">{L("הזמנה לפי אימייל (כניסה עם Google)", "Invite by email (sign in with Google)")}</b>
+      {g?.google ? (
+        <form className="row wrap" onSubmit={(e) => { e.preventDefault(); if (email.trim()) void make(true); }}>
+          <input type="email" className="grow" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@gmail.com" dir="ltr" aria-label={L("אימייל", "Email")} />
+          <Button type="submit" disabled={!email.trim()}>{L("צור הזמנה", "Make the invite")}</Button>
+          <span className="muted small">{L("רק חשבון ה-Google הזה יוכל להיכנס (בתוקף 30 יום). ההרשאה לפי הבחירה למעלה.", "Only that Google account can come in (works 30 days). Access as chosen above.")}</span>
+        </form>
+      ) : (
+        <details className="small">
+          <summary>{L("להגדיר כניסה עם Google (פעם אחת)", "Set up sign-in with Google (once)")}</summary>
+          <p className="muted small">{L("ב-Google Cloud, בפרויקט KesherAI: APIs & Services ← Credentials ← Create credentials ← OAuth client ID ← סוג: TVs and Limited Input devices. העתק לכאן את ה-Client ID וה-Secret.", "In Google Cloud, in the KesherAI project: APIs & Services → Credentials → Create credentials → OAuth client ID → type: TVs and Limited Input devices. Copy its Client ID and secret here.")}</p>
+          <div className="stack">
+            <input value={client.clientId} onChange={(e) => setClient({ ...client, clientId: e.target.value })} placeholder="…apps.googleusercontent.com" dir="ltr" aria-label="Client ID" />
+            <input type="password" value={client.clientSecret} onChange={(e) => setClient({ ...client, clientSecret: e.target.value })} placeholder="Client secret" dir="ltr" aria-label="Client secret" autoComplete="off" />
+            <Button type="button" onClick={saveClient} disabled={!client.clientId || !client.clientSecret}>{L("שמור", "Save")}</Button>
           </div>
-        ))}
-        {pending.length > 0 && (
-          <>
-            <b className="small">{L("הזמנות שעוד לא נפתחו", "Invites not opened yet")}</b>
-            {pending.map((i) => (
-              <div key={i.id} className="row wrap small">
-                <span className="grow">{i.email ? <span dir="ltr">{i.email} · </span> : null}{i.role === "edit" ? L("צפייה וכתיבה", "Read and write") : L("צפייה", "Read")} · {L("עד", "until")} {new Date(i.expiresAt).toLocaleString()}</span>
-                <Button type="button" className="ghost small" onClick={() => cancel(i.id)}>{L("בטל", "Cancel")}</Button>
-              </div>
-            ))}
-          </>
-        )}
-        {g && g.banned.length > 0 && (
-          <details className="small">
-            <summary>{L(`חסומים (${g.banned.length})`, `Banned (${g.banned.length})`)}</summary>
-            {g.banned.map((b) => (
-              <div key={b} className="row small"><span className="grow" dir="ltr">{b}</span><Button type="button" className="ghost small" onClick={() => void api(`/api/guests/banned/${encodeURIComponent(b)}`, { method: "DELETE" }).then(load, (e: Error) => toast(e.message))}>{L("בטל חסימה", "Lift the ban")}</Button></div>
-            ))}
-          </details>
-        )}
-        {g && <p className="muted small">{L(`עד ${g.dailyLimit} תשובות ביום לכל אורח (המחשב שלך עונה להם).`, `Up to ${g.dailyLimit} answers a day for each guest (your computer answers them).`)}</p>}
-        {g && (
-          <label className="row small">
-            <input type="checkbox" checked={g.nightAlert} onChange={(e) => void api("/api/guests/settings", { method: "PUT", body: { nightAlert: e.target.checked } }).then(load, (er: Error) => toast(er.message))} />
-            <span>{L("התראה כשאורח משתמש בשעות שקטות (23:00–07:00)", "Tell me when a guest uses it in quiet hours (23:00–07:00)")}</span>
-          </label>
-        )}
-        <p className="muted small">{L("תמיד מקבלים התראה כשמישהו מצטרף, מנסה לצאת מהפרויקט, נכנס מכתובת רשת חדשה או שולח הרבה בקשות.", "You are always told when someone joins, tries to go outside the project, comes from a new network address, or sends very many requests.")}</p>
-        <div className="row"><span className="grow" /><Button type="button" onClick={onClose}>{L("סגירה", "Close")}</Button></div>
-      </div>
-    </div>
+        </details>
+      )}
+
+      <b className="small">{L("מי יש לו גישה", "Who has access")}</b>
+      {g && g.people.length === 0 && <p className="muted small">{L("עוד אף אחד.", "No one yet.")}</p>}
+      {g?.people.map((p) => (
+        <Card variant="card" key={p.id} className="row wrap project-share-person">
+          <b className="grow" dir="auto">{p.name.replace(/ \(guest\)$/, "")} · {p.role === "edit" ? L("צפייה וכתיבה", "read and write") : L("צפייה", "read")}</b>
+          <span className="muted small">{L("הצטרף", "joined")} {ago(p.joinedAt)} · {L("נראה", "seen")} {ago(p.lastSeen)} · {L(`נשארו היום ${p.left}`, `${p.left} left today`)}</span>
+          {p.email && <span className="muted small" dir="ltr">{p.email}</span>}
+          <Button type="button" className="ghost small" onClick={() => void remove(p.id, p.name)}>{L("הסר", "Remove")}</Button>
+          {p.email && <Button type="button" className="ghost small danger" onClick={() => void ban(p.id, p.name)}>{L("חסום", "Ban")}</Button>}
+        </Card>
+      ))}
+      {pending.length > 0 && (
+        <>
+          <b className="small">{L("הזמנות שעוד לא נפתחו", "Invites not opened yet")}</b>
+          {pending.map((i) => (
+            <div key={i.id} className="row wrap small">
+              <span className="grow">{i.email ? <span dir="ltr">{i.email} · </span> : null}{i.role === "edit" ? L("צפייה וכתיבה", "Read and write") : L("צפייה", "Read")} · {L("עד", "until")} {new Date(i.expiresAt).toLocaleString()}</span>
+              <Button type="button" className="ghost small" onClick={() => cancel(i.id)}>{L("בטל", "Cancel")}</Button>
+            </div>
+          ))}
+        </>
+      )}
+      {g && g.banned.length > 0 && (
+        <details className="small">
+          <summary>{L(`חסומים (${g.banned.length})`, `Banned (${g.banned.length})`)}</summary>
+          {g.banned.map((b) => (
+            <div key={b} className="row small"><span className="grow" dir="ltr">{b}</span><Button type="button" className="ghost small" onClick={() => void api(`/api/guests/banned/${encodeURIComponent(b)}`, { method: "DELETE" }).then(load, (e: Error) => toast(e.message))}>{L("בטל חסימה", "Lift the ban")}</Button></div>
+          ))}
+        </details>
+      )}
+      {g && <p className="muted small">{L(`עד ${g.dailyLimit} תשובות ביום לכל אורח (המחשב שלך עונה להם).`, `Up to ${g.dailyLimit} answers a day for each guest (your computer answers them).`)}</p>}
+      {g && (
+        <Switch checked={g.nightAlert} onChange={(on) => void api("/api/guests/settings", { method: "PUT", body: { nightAlert: on } }).then(load, (er: Error) => toast(er.message))} label={L("התראה כשאורח משתמש בשעות שקטות (23:00–07:00)", "Tell me when a guest uses it in quiet hours (23:00–07:00)")} />
+      )}
+      <p className="muted small">{L("תמיד מקבלים התראה כשמישהו מצטרף, מנסה לצאת מהפרויקט, נכנס מכתובת רשת חדשה או שולח הרבה בקשות.", "You are always told when someone joins, tries to go outside the project, comes from a new network address, or sends very many requests.")}</p>
+      <div className="row"><span className="grow" /><Button type="button" onClick={onClose}>{L("סגירה", "Close")}</Button></div>
+    </Dialog>
   );
 }

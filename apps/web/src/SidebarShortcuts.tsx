@@ -12,6 +12,7 @@ import { toast } from "./library";
 import { NAV_ICONS, useNavItems } from "./Sidebar";
 import { Menu, MenuItem, MenuSeparator } from "./ui/Menu";
 import { Button } from "./ui/Button";
+import { Dialog } from "./ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -148,25 +149,23 @@ export function ShortcutForm({ initial, onSave, onClose }: { initial: Shortcut; 
       .finally(() => setFetching(false));
   };
   return (
-    <div className="dialog-backdrop on-top" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="dialog card stack shortcut-form" role="dialog" aria-modal="true" aria-label={L("קיצור דרך", "Shortcut")} onSubmit={(e) => { e.preventDefault(); if (s.label.trim() && s.href.trim()) onSave({ ...s, label: s.label.trim(), href: s.href.trim() }); }} onKeyDown={(e) => e.key === "Escape" && onClose()}>
-        <strong>{initial.label ? L("עריכת קיצור דרך", "Edit shortcut") : L("קיצור דרך חדש", "New shortcut")}</strong>
-        <label className="stack small">{L("שם", "Name")}<input autoFocus dir="auto" value={s.label} onChange={(e) => setS({ ...s, label: e.target.value })} /></label>
-        <label className="stack small">{L("כתובת (https://…) או דף של KesherAI (#/…)", "An address (https://…) or a KesherAI page (#/…)")}<input dir="ltr" value={s.href} onChange={(e) => setS({ ...s, href: e.target.value })} /></label>
-        <div className="stack small">
-          <span>{L("אייקון", "Icon")}</span>
-          <div className="row wrap shortcut-icons">
-            {s.image && <button type="button" className="on" title={L("האייקון של האתר (לחיצה מסירה)", "The site's icon (click to remove)")} onClick={() => setS({ ...s, image: undefined })}><img src={s.image} alt="" width={18} height={18} /></button>}
-            {EMOJIS.map((em) => <Button key={em} type="button" className={!s.image && s.icon === em ? "on" : ""} onClick={() => setS({ ...s, icon: em, image: undefined })}>{em}</Button>)}
-            <input className="shortcut-emoji" aria-label={L("אמוג'י אחר", "Another emoji")} placeholder="😀" value={s.image || EMOJIS.includes(s.icon ?? "") ? "" : s.icon ?? ""} onChange={(e) => setS({ ...s, icon: [...e.target.value.trim()].slice(-2).join("") || "⭐", image: undefined })} />
-          </div>
-          {web && <Button type="button" style={{ alignSelf: "start" }} disabled={fetching} onClick={fetchIcon}>{fetching ? L("מביא…", "Fetching…") : L("🌐 האייקון של האתר", "🌐 The site's own icon")}</Button>}
+    <Dialog open bare as="form" title={L("קיצור דרך", "Shortcut")} onClose={onClose} backdropClassName="dialog-backdrop on-top" className="dialog card stack shortcut-form" boxProps={{ onSubmit: (e) => { e.preventDefault(); if (s.label.trim() && s.href.trim()) onSave({ ...s, label: s.label.trim(), href: s.href.trim() }); } }}>
+      <strong>{initial.label ? L("עריכת קיצור דרך", "Edit shortcut") : L("קיצור דרך חדש", "New shortcut")}</strong>
+      <label className="stack small">{L("שם", "Name")}<input autoFocus dir="auto" value={s.label} onChange={(e) => setS({ ...s, label: e.target.value })} /></label>
+      <label className="stack small">{L("כתובת (https://…) או דף של KesherAI (#/…)", "An address (https://…) or a KesherAI page (#/…)")}<input dir="ltr" value={s.href} onChange={(e) => setS({ ...s, href: e.target.value })} /></label>
+      <div className="stack small">
+        <span>{L("אייקון", "Icon")}</span>
+        <div className="row wrap shortcut-icons">
+          {s.image && <button type="button" className="on" title={L("האייקון של האתר (לחיצה מסירה)", "The site's icon (click to remove)")} onClick={() => setS({ ...s, image: undefined })}><img src={s.image} alt="" width={18} height={18} /></button>}
+          {EMOJIS.map((em) => <Button key={em} type="button" className={!s.image && s.icon === em ? "on" : ""} onClick={() => setS({ ...s, icon: em, image: undefined })}>{em}</Button>)}
+          <input className="shortcut-emoji" aria-label={L("אמוג'י אחר", "Another emoji")} placeholder="😀" value={s.image || EMOJIS.includes(s.icon ?? "") ? "" : s.icon ?? ""} onChange={(e) => setS({ ...s, icon: [...e.target.value.trim()].slice(-2).join("") || "⭐", image: undefined })} />
         </div>
-        <div className="row">
-          <Button type="submit" variant="primary" disabled={!s.label.trim() || !s.href.trim()}>{L("שמור", "Save")}</Button>
-          <Button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</Button>
-        </div>
-      </form>
-    </div>
+        {web && <Button type="button" style={{ alignSelf: "start" }} disabled={fetching} onClick={fetchIcon}>{fetching ? L("מביא…", "Fetching…") : L("🌐 האייקון של האתר", "🌐 The site's own icon")}</Button>}
+      </div>
+      <div className="row">
+        <Button type="submit" variant="primary" disabled={!s.label.trim() || !s.href.trim()}>{L("שמור", "Save")}</Button>
+        <Button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</Button>
+      </div>
+    </Dialog>
   );
 }

@@ -6,6 +6,7 @@
  */
 import type { AgentEvent } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -48,7 +49,7 @@ export function currentSteps(events: AgentEvent[]): { steps: ShownStep[]; curren
 export function StepsPanel({ steps, busy, fallback, onClose }: { steps: ShownStep[]; busy: boolean; fallback: string[]; onClose: () => void }) {
   const done = steps.filter((s) => s.status === "done").length;
   return (
-    <section className="steps-panel card" aria-label={L("שלבים", "Steps")}>
+    <Card as="section" variant="card" className="steps-panel" aria-label={L("שלבים", "Steps")}>
       <div className="row steps-head">
         <strong className="grow">{L("שלבים", "Steps")}{steps.length > 0 && <span className="muted small"> · {done}/{steps.length}</span>}</strong>
         <button type="button" className="icon-btn" aria-label={L("סגור", "Close")} onClick={onClose}>✕</button>
@@ -77,6 +78,6 @@ export function StepsPanel({ steps, busy, fallback, onClose }: { steps: ShownSte
       ) : (
         <p className="muted small">{L("כשהמודל עובד על משימה עם כמה שלבים, הם מופיעים כאן ומסומנים תוך כדי העבודה.", "When the model works on a task with several steps, they show here and are ticked as the work goes.")}</p>
       )}
-    </section>
+    </Card>
   );
 }

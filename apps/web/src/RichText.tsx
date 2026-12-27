@@ -14,6 +14,7 @@ import { parseGraph } from "@kesher/shared";
 import { isolateRuns, textDir } from "./bidi";
 import { clipboardWrite } from "./clipboard";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 // A chart or a function graph in a message loads the first time one shows (most messages have none).
 const ChartView = lazy(() => import("./ChartView").then((m) => ({ default: m.ChartView })));
@@ -281,10 +282,10 @@ function LinkCard({ href }: { href: string }) {
     return <p dir="ltr">{href}</p>;
   }
   return (
-    <a className="md-link-card" href={href} target="_blank" rel="noreferrer">
+    <Card as="a" variant="bare" className="md-link-card" href={href} target="_blank" rel="noreferrer">
       <span className="md-link-icon" aria-hidden>🔗</span>
       <span className="md-link-text"><strong>{host}</strong><span className="muted small" dir="ltr">{href.replace(/^https?:\/\//, "").slice(0, 90)}</span></span>
-    </a>
+    </Card>
   );
 }
 

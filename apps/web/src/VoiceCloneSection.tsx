@@ -6,6 +6,9 @@ import { encodeWav } from "./Mic";
 import { openMic } from "./mic-access";
 import { startPolling } from "./poll";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 interface State { installed: boolean; phase?: string; message?: string; log: string[]; voices: string[]; langs: string[] }
@@ -77,7 +80,7 @@ export function VoiceCloneSection() {
   };
   if (!st) return null;
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("קול משלך", "A voice of your own")}</h2>
       <p className="muted">{L("KesherAI מדבר בקול שלך מקטע של 10–30 שניות, גם בעברית (Chatterbox, רישיון MIT). רץ במחשב בלבד.", "KesherAI speaks in your voice from a 10–30 second clip, Hebrew too (Chatterbox, MIT licence). It runs on this computer only.")}</p>
       {!st.installed ? (
@@ -92,13 +95,13 @@ export function VoiceCloneSection() {
             <label className="button">{L("קובץ WAV", "A WAV file")}<input type="file" hidden accept=".wav,audio/wav" disabled={!name.trim() || !consent} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void keep(f); }} /></label>
             <input value={name} dir="auto" placeholder={L("שם הקול", "The voice's name")} aria-label={L("שם הקול", "The voice's name")} onChange={(e) => setName(e.target.value)} />
           </div>
-          <label className="row small"><input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} /> {L("זה הקול שלי, או שיש לי אישור מבעל הקול", "This is my voice, or I have the speaker's permission")}</label>
+          <Switch checked={consent} onChange={(on) => setConsent(on)} label={L("זה הקול שלי, או שיש לי אישור מבעל הקול", "This is my voice, or I have the speaker's permission")} showState={false} />
           {st.voices.length > 0 && (
             <div className="stack">
               <textarea className="grow" rows={text.length > 120 ? 8 : 2} maxLength={10000} value={text} dir="auto" aria-label={L("מה לומר: משפט או תסריט שלם", "What to say: a line or a whole script")} placeholder={L("משפט, או תסריט שלם (עד 10,000 תווים; שורה ריקה = הפסקה ארוכה)", "A line, or a whole script (up to 10,000 characters; an empty line = a longer pause)")} onChange={(e) => setText(e.target.value)} />
               <div className="row wrap">
                 <span className="small muted grow">{text.trim().length > 200 ? L(`תסריט · כ-${Math.max(1, Math.round(text.trim().length / 900))} דק׳ דיבור · ${text.length}/10,000`, `A script · about ${Math.max(1, Math.round(text.trim().length / 900))} min of speech · ${text.length}/10,000`) : ""}</span>
-                <select value={lang} aria-label={L("שפה", "Language")} onChange={(e) => setLang(e.target.value)}>{st.langs.map((l) => <option key={l} value={l}>{l}</option>)}</select>
+                <Select className="ksel-field" value={lang} aria-label={L("שפה", "Language")} onChange={(e) => setLang(e.target.value)}>{st.langs.map((l) => <option key={l} value={l}>{l}</option>)}</Select>
               </div>
               {busy && st.message && <span className="small muted">{st.message}</span>}
             </div>
@@ -114,6 +117,6 @@ export function VoiceCloneSection() {
           {st.phase === "error" && <p className="error small">{st.message}</p>}
         </>
       )}
-    </section>
+    </Card>
   );
 }

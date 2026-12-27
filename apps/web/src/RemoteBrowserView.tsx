@@ -3,6 +3,7 @@ import { api, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { InstanceChip, InstanceSheet, TabSheet, type InstanceAction, type PaneInstances, type PaneTabInfo } from "./BrowserInstances";
 import { Button } from "./ui/Button";
+import { Dialog } from "./ui/Dialog";
 import "./remote-browser-view.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -255,7 +256,8 @@ export function RemoteBrowserView({ onEnd }: { onEnd: () => void }) {
                 : undefined;
 
   return (
-    <div className="rbrowser" role="dialog" aria-modal="true" aria-label={L("הדפדפן של המחשב", "The PC's browser")}>
+    // Escape belongs to the page on the PC, and only "End" closes this screen.
+    <Dialog open bare focusBox title={L("הדפדפן של המחשב", "The PC's browser")} onClose={() => undefined} closeOnBackdrop={false} className="rbrowser" boxProps={{ onKeyDown: (e) => { if (e.key === "Escape") e.preventDefault(); } }}>
       <div className="rbrowser-banner" role="status">
         <span className="grow">🖥 {L("אתה שולט בדפדפן של המחשב", "You are controlling the PC's browser")}</span>
         <Button className="danger" onClick={onEnd}>{L("סיום", "End")}</Button>
@@ -331,6 +333,6 @@ export function RemoteBrowserView({ onEnd }: { onEnd: () => void }) {
         }}
         onBlur={() => setKeyboard(false)}
       />
-    </div>
+    </Dialog>
   );
 }

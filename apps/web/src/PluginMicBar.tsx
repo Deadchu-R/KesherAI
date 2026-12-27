@@ -6,6 +6,7 @@ import { getLocale, he$ } from "./i18n";
 import { openMic } from "./mic-access";
 import { micChoices, micConstraints, type MicCapture, type MicChoice, type MicPhase, type OpenCapture } from "./plugin-mic";
 import { Button } from "./ui/Button";
+import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -127,9 +128,9 @@ export function PluginMicBar({ plugin, phase, onStart, onStop, onDiscard }: { pl
       </span>
       {phase === "recording" && <span className="plugin-mic-time" dir="ltr">{time}</span>}
       {phase === "asking" && mics.length > 1 && (
-        <select className="plugin-mic-pick" aria-label={L("איזה מיקרופון", "Which microphone")} value={mics.some((m) => m.id === micId) ? micId : ""} onChange={(e) => pick(e.target.value)}>
+        <Select className="plugin-mic-pick ksel-field" aria-label={L("איזה מיקרופון", "Which microphone")} value={mics.some((m) => m.id === micId) ? micId : ""} onChange={(e) => pick(e.target.value)}>
           {mics.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
-        </select>
+        </Select>
       )}
       <span className="plugin-mic-buttons">
         {phase === "asking" && <Button variant="primary" type="button" className="plugin-mic-start" disabled={!ready} onClick={onStart}>{L("להתחיל להקליט", "Start recording")}</Button>}

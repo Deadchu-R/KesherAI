@@ -3,6 +3,7 @@ import { ANDROID_APP_ORIGIN } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const EVENT = "kesher-reconnect";
@@ -78,7 +79,7 @@ export function Reconnecting() {
   if (!state) return null;
   return (
     <div className="dialog-backdrop" role="presentation">
-      <div className="dialog card stack" role="alertdialog" aria-modal="true" aria-live="polite">
+      <Card variant="card" className="dialog stack" role="alertdialog" aria-modal="true" aria-live="polite">
         <strong>{state.error ? L("לא הצלחתי להפעיל מחדש", "Could not restart") : state.update ? L("מעדכן את KesherAI במחשב…", "Updating KesherAI on the computer…") : L("מפעיל מחדש את KesherAI במחשב…", "Restarting KesherAI on the computer…")}</strong>
         <p className="muted">
           {state.error ?? (late ? L("זה לוקח יותר מהרגיל. אולי המחשב ישן או ש-KesherAI לא עלה.", "This is taking longer than usual. The computer may be asleep, or KesherAI did not start.") : gone ? L("המחשב בהפעלה מחדש. אתחבר מחדש לבד ברגע שהוא חוזר.", "The computer's app is restarting. I will reconnect by myself as soon as it is back.") : L("מחכה…", "Waiting…"))}
@@ -98,7 +99,7 @@ export function Reconnecting() {
             {!state.error && <Button variant="primary" onClick={() => void reconnect({ restart: true })}>{L("הפעל מחדש שוב", "Restart again")}</Button>}
           </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

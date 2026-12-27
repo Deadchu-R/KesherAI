@@ -8,6 +8,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -124,11 +125,11 @@ export function StremioHistory({ st, onChange }: { st: HistoryState; onChange: (
     }, 5000);
   };
   return (
-    <section className="card stack stremio-history">
+    <Card as="section" variant="card" className="stack stremio-history">
       <strong>{L("מה ראית", "What you watched")}</strong>
       <p className="muted small">{L("KesherAI לוקח מכאן מה כבר ראית, כדי לא להמליץ עליו ולהבין את הטעם שלך.", "KesherAI takes what you already watched from here, so it is not recommended again and your taste is clearer.")}</p>
 
-      <div className="card stack stremio-conn">
+      <Card variant="card" className="stack stremio-conn">
         <div className="row wrap"><b className="grow">🎬 Stremio</b>{st.stremio && <span className="pill small" dir="ltr">✓ {st.stremio.email}</span>}</div>
         {connected && <p className="small stremio-ok" role="status" dir="auto">{connected}</p>}
         {st.stremio ? (
@@ -141,7 +142,7 @@ export function StremioHistory({ st, onChange }: { st: HistoryState; onChange: (
           </>
         ) : !withEmail ? (
           link ? (
-            <div className="card trakt-code stack" role="status">
+            <Card variant="card" className="trakt-code stack" role="status">
               <span className="small">{L("פתח את הדף של Stremio, התחבר שם (גם עם Google או Facebook) ואשר את הקוד:", "Open Stremio's page, sign in there (Google or Facebook work too) and confirm the code:")}</span>
               <b className="trakt-user-code" dir="ltr">{link.code}</b>
               <a className="button primary" href={link.link} target="_blank" rel="noopener noreferrer" dir="ltr">{link.link.replace("https://", "")} ↗</a>
@@ -156,7 +157,7 @@ export function StremioHistory({ st, onChange }: { st: HistoryState; onChange: (
                 <Button type="button" disabled={!!busy} onClick={() => void run("s-link", () => { clearTimeout(pageTimer.current); return startLink(); })}>{busy === "s-link" ? "…" : L("↻ קוד חדש", "↻ New code")}</Button>
                 <Button type="button" className="ghost" onClick={() => { clearTimeout(pageTimer.current); setLink(null); }}>{L("ביטול", "Cancel")}</Button>
               </div>
-            </div>
+            </Card>
           ) : (
             <div className="row wrap">
               <Button type="button" variant="primary" disabled={!!busy} onClick={() => void run("s-link", startLink)}>{L("התחבר דרך האתר של Stremio", "Sign in on Stremio's site")}</Button>
@@ -173,9 +174,9 @@ export function StremioHistory({ st, onChange }: { st: HistoryState; onChange: (
             <span className="muted small">{L("הסיסמה עוברת רק ל-Stremio ולא נשמרת. נשמר רק מפתח כניסה, ו\"התנתק\" מבטל אותו.", "The password goes only to Stremio and is not kept: only a session key is, and \"Sign out\" ends it.")}</span>
           </form>
         )}
-      </div>
+      </Card>
 
-      <div className="card stack stremio-conn">
+      <Card variant="card" className="stack stremio-conn">
         <div className="row wrap"><b className="grow">📺 Trakt</b>{st.trakt?.connected && <span className="pill small">✓ {L("מחובר", "Connected")}</span>}</div>
         {st.trakt?.connected ? (
           <>
@@ -186,12 +187,12 @@ export function StremioHistory({ st, onChange }: { st: HistoryState; onChange: (
             </div>
           </>
         ) : code ? (
-          <div className="card trakt-code" role="status">
+          <Card variant="card" className="trakt-code" role="status">
             <span className="small">{L("היכנס ל-", "Go to ")}<a href={code.url} target="_blank" rel="noreferrer" dir="ltr">{code.url.replace(/^https:\/\//, "")}</a>{L(" והקלד:", " and type:")}</span>
             <b className="trakt-user-code" dir="ltr">{code.userCode}</b>
             <span className="muted small">{L("מחכה לאישור…", "Waiting for approval…")}</span>
             {code.endsAt && <span className="muted small">{((m) => L(`נותרו ${m} דקות`, `${m} minutes left`))(Math.max(0, Math.ceil((code.endsAt - Date.now()) / 60_000)))}</span>}
-          </div>
+          </Card>
         ) : (
           <>
             <span className="muted small">{L("ב-Stremio: הגדרות ← Trakt ← התחבר. כאן: אפליקציה ב-trakt.tv/oauth/applications (פעם אחת, Redirect URI: urn:ietf:wg:oauth:2.0:oob).", "In Stremio: Settings → Trakt → connect. Here: an app at trakt.tv/oauth/applications (once; Redirect URI: urn:ietf:wg:oauth:2.0:oob).")}</span>
@@ -202,7 +203,7 @@ export function StremioHistory({ st, onChange }: { st: HistoryState; onChange: (
             </div>
           </>
         )}
-      </div>
-    </section>
+      </Card>
+    </Card>
   );
 }

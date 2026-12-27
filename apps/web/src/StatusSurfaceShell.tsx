@@ -11,6 +11,7 @@ import type { LoadState } from "./status-surfaces-view";
 import type { SurfaceItem } from "./surfaces";
 import type { Tone } from "./ui/Rows";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 /** Hebrew or English by the app's language. */
 export const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -63,7 +64,7 @@ export function StatusCard({ item, icon, title, state, error, retry, empty, chil
   const open = <button type="button" className="ghost item-card-open" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${title}`}>{L("פתיחה", "Open")} ›</button>;
   const footer = !!action && state === "done";
   return (
-    <div className={`card has-head stack status-card status-${state}`} data-surface={item.surface}>
+    <Card variant="card" className={`has-head stack status-card status-${state}`} data-surface={item.surface}>
       <div className="card-head status-card-head">
         <span className="item-card-icon card-head-icon" aria-hidden="true">{icon}</span>
         <strong className="card-head-title status-card-title" dir="auto">{title}</strong>
@@ -77,7 +78,7 @@ export function StatusCard({ item, icon, title, state, error, retry, empty, chil
           {open}
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 

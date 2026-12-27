@@ -7,6 +7,8 @@ import { ItemPanel } from "./DocPanel";
 import { openSurface } from "./ArtifactPanel";
 import { wordConfirmLossy, wordExportPath, wordFileName, wordLossyNames, wordNeedsConfirm, wordSaveState } from "./word-file";
 import "./word-panel.css";
+import { Card } from "./ui/Look";
+import { Dialog } from "./ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -24,14 +26,14 @@ const imported = new Map<string, string>();
 export function WordCard({ item }: SurfaceCardProps) {
   const name = item.title || wordFileName(item.path) || L("קובץ Word", "Word file");
   return (
-    <button type="button" className="item-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${name}`}>
+    <Card as="button" variant="bare" type="button" className="item-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${name}`}>
       <span className="item-card-icon" aria-hidden>W</span>
       <span className="item-card-text">
         <strong dir="auto">{name}</strong>
         <small className="muted">{L("קובץ Word", "Word file")}</small>
       </span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 
@@ -126,16 +128,14 @@ export function WordPanel({ item, full, onFull }: SurfacePanelProps) {
       </div>
       <ItemPanel onViewVer={setViewVer} item={{ kind: "doc", id: docId, ...(item.convId ? { convId: item.convId } : {}), title: name }} full={full} onFull={onFull} />
       {showConfirm && (
-        <div className="word-confirm" role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) setShowConfirm(false); }}>
-          <div className="word-confirm-card">
-            <p dir="auto">{L(`בקובץ ה-Word יש ${wordLossyNames(lossy, "he")} שלא יישמרו.`, `This Word file has ${wordLossyNames(lossy, "en")} that will not be kept.`)}</p>
-            <div className="word-confirm-actions">
-              <button type="button" className="btn primary" onClick={() => doSave()}>{L("לשמור בכל זאת", "Save anyway")}</button>
-              <button type="button" className="btn" onClick={() => doSave(true)} disabled={!doc?.source?.path}>{L("לשמור עותק", "Save as a copy")}</button>
-              <button type="button" className="btn" onClick={() => setShowConfirm(false)}>{L("ביטול", "Cancel")}</button>
-            </div>
+        <Dialog open bare focusBox onClose={() => setShowConfirm(false)} backdropClassName="word-confirm" className="word-confirm-card">
+          <p dir="auto">{L(`בקובץ ה-Word יש ${wordLossyNames(lossy, "he")} שלא יישמרו.`, `This Word file has ${wordLossyNames(lossy, "en")} that will not be kept.`)}</p>
+          <div className="word-confirm-actions">
+            <button type="button" className="btn primary" onClick={() => doSave()}>{L("לשמור בכל זאת", "Save anyway")}</button>
+            <button type="button" className="btn" onClick={() => doSave(true)} disabled={!doc?.source?.path}>{L("לשמור עותק", "Save as a copy")}</button>
+            <button type="button" className="btn" onClick={() => setShowConfirm(false)}>{L("ביטול", "Cancel")}</button>
           </div>
-        </div>
+        </Dialog>
       )}
     </>
   );

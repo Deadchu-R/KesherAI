@@ -5,6 +5,8 @@ import { SheetHandle } from "./SheetHandle";
 import { clock, going, HelperCard, helperIcon, helperKindName, ModelChip, StateMark, stop, useNow } from "./Helpers";
 import { planCollapsed, type PlanView } from "./plan-view";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Dialog } from "./ui/Dialog";
 
 /**
  * The Plan card (docs/RESEARCH_LOG.md, "Gap list: agents and chat-first", A15 and A16; design boards PlanCard and
@@ -124,7 +126,7 @@ export function PlanCard({ view: v, convId, busy = false }: { view: PlanView; co
   const title = research ? L("מחקר מעמיק", "Deep research") : L("תוכנית", "Plan");
   const on = v.runs.filter((r) => !r.removed).length;
   return (
-    <div className={`hcard plan-card ${live ? "live" : ""}`} id={`plan-${v.plan.id}`}>
+    <Card variant="bare" className={`hcard plan-card ${live ? "live" : ""}`} id={`plan-${v.plan.id}`}>
       <div className="hd">
         {live ? <span className="hspin" aria-hidden /> : <span className={v.stage === "done" ? "good" : v.stage === "failed" ? "bad" : "muted"} aria-hidden>{v.stage === "done" ? "✓" : v.stage === "failed" ? "✕" : "■"}</span>}
         <span aria-hidden>{research ? "🔬" : "🗺️"}</span>
@@ -144,7 +146,7 @@ export function PlanCard({ view: v, convId, busy = false }: { view: PlanView; co
         <div className="plan-summary small muted">{stageText(v)} · {summary(v)}</div>
       )}
       <ReportDoc v={v} convId={convId} live={busy} />
-    </div>
+    </Card>
   );
 }
 
@@ -160,25 +162,23 @@ export function PlanCard({ view: v, convId, busy = false }: { view: PlanView; co
 export function PlanSheet({ view: v, convId, onOpen, onClose }: { view: PlanView; convId: string; onOpen: (r: HelperRunInfo) => void; onClose: () => void }) {
   const research = v.plan.kind === "research";
   return (
-    <div className="hsheet-wrap" onClick={onClose}>
-      <div className="hsheet" role="dialog" aria-modal="true" aria-label={`${research ? L("מחקר מעמיק", "Deep research") : L("תוכנית", "Plan")}: ${v.plan.goal}`} onClick={(e) => e.stopPropagation()}>
-        <SheetHandle onDismiss={onClose} />
-        <div className="hd">
-          <span aria-hidden>{research ? "🔬" : "🗺️"}</span>
-          <b>{research ? L("מחקר מעמיק", "Deep research") : L("תוכנית", "Plan")}</b>
-          <span className="grow" />
-          {!!v.plan.rev && <span className="htag t-run">✎ {L(`עודכנה ×${v.plan.rev}`, `revised ×${v.plan.rev}`)}</span>}
-          <span className="mono muted small">{v.done}/{v.runs.filter((r) => !r.removed).length}</span>
-        </div>
-        <div className="hsheet-task" dir="auto">{v.plan.goal}</div>
-        <div className={`plan-stage small ${v.stage === "failed" ? "bad" : "muted"}`}>{stageText(v)}{planCollapsed(v) ? ` · ${summary(v)}` : ""}</div>
-        <PlanRows v={v} convId={convId} onOpen={onOpen} />
-        <ReportDoc v={v} convId={convId} />
-        <div className="row hsheet-actions">
-          <Button type="button" onClick={() => { onClose(); setTimeout(() => document.getElementById(`plan-${v.plan.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 50); }}>{L("הצג בצ׳אט", "Show in chat")}</Button>
-          {v.going > 0 && <Button type="button" className="bad" onClick={() => v.runs.filter(going).forEach((r) => stop(convId, r.id))}>■ {L("עצור הכול", "Stop all")}</Button>}
-        </div>
+    <Dialog open bare title={`${research ? L("מחקר מעמיק", "Deep research") : L("תוכנית", "Plan")}: ${v.plan.goal}`} onClose={onClose} backdropClassName="hsheet-wrap" className="hsheet" boxProps={{ onClick: (e) => e.stopPropagation() }}>
+      <SheetHandle onDismiss={onClose} />
+      <div className="hd">
+        <span aria-hidden>{research ? "🔬" : "🗺️"}</span>
+        <b>{research ? L("מחקר מעמיק", "Deep research") : L("תוכנית", "Plan")}</b>
+        <span className="grow" />
+        {!!v.plan.rev && <span className="htag t-run">✎ {L(`עודכנה ×${v.plan.rev}`, `revised ×${v.plan.rev}`)}</span>}
+        <span className="mono muted small">{v.done}/{v.runs.filter((r) => !r.removed).length}</span>
       </div>
-    </div>
+      <div className="hsheet-task" dir="auto">{v.plan.goal}</div>
+      <div className={`plan-stage small ${v.stage === "failed" ? "bad" : "muted"}`}>{stageText(v)}{planCollapsed(v) ? ` · ${summary(v)}` : ""}</div>
+      <PlanRows v={v} convId={convId} onOpen={onOpen} />
+      <ReportDoc v={v} convId={convId} />
+      <div className="row hsheet-actions">
+        <Button type="button" onClick={() => { onClose(); setTimeout(() => document.getElementById(`plan-${v.plan.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 50); }}>{L("הצג בצ׳אט", "Show in chat")}</Button>
+        {v.going > 0 && <Button type="button" className="bad" onClick={() => v.runs.filter(going).forEach((r) => stop(convId, r.id))}>■ {L("עצור הכול", "Stop all")}</Button>}
+      </div>
+    </Dialog>
   );
 }

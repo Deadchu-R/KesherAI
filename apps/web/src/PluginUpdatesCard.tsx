@@ -3,6 +3,7 @@ import { updateRecords, updateStatus, type PluginUpdateRecord } from "@kesher/sh
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -37,19 +38,19 @@ export function PluginUpdatesCard({ view, actions }: { view: PluginUpdatesView; 
   const { phase, records, busy = false, confirm = false } = view;
   const open = records.filter((r) => updateStatus(r) === "update-available");
   const title = <strong dir="auto">🔄 {L("עדכוני תוספים", "Plugin updates")}</strong>;
-  if (phase === "loading") return <section className="pu-card" role="status" aria-busy="true">{title}<p className="muted small" dir="auto">{L("בודק…", "Checking…")}</p></section>;
+  if (phase === "loading") return <Card as="section" variant="bare" className="pu-card" role="status" aria-busy="true">{title}<p className="muted small" dir="auto">{L("בודק…", "Checking…")}</p></Card>;
   if (phase === "error") {
     return (
-      <section className="pu-card" role="alert">
+      <Card as="section" variant="bare" className="pu-card" role="alert">
         {title}
         <p className="small" dir="auto">{L("לא הצלחתי לקרוא את רשימת התוספים.", "Could not read the plugin list.")}</p>
         <button type="button" className="pu-btn" onClick={actions.onRetry}>{L("נסו שוב", "Try again")}</button>
-      </section>
+      </Card>
     );
   }
-  if (!records.length) return <section className="pu-card">{title}<p className="muted small" dir="auto">{L("אין תוספים מותקנים.", "No plugins installed.")}</p></section>;
+  if (!records.length) return <Card as="section" variant="bare" className="pu-card">{title}<p className="muted small" dir="auto">{L("אין תוספים מותקנים.", "No plugins installed.")}</p></Card>;
   return (
-    <section className="pu-card" aria-label={L("עדכוני תוספים", "Plugin updates")}>
+    <Card as="section" variant="bare" className="pu-card" aria-label={L("עדכוני תוספים", "Plugin updates")}>
       {title}
       {open.length === 0 && <p className="small pu-done" role="status" dir="auto">✓ {L("הכול מעודכן", "Everything is up to date")}</p>}
       <ul className="pu-list">
@@ -80,7 +81,7 @@ export function PluginUpdatesCard({ view, actions }: { view: PluginUpdatesView; 
           </>
         )}
       </div>
-    </section>
+    </Card>
   );
 }
 

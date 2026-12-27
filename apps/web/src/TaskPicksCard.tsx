@@ -11,6 +11,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import type { PickTask } from "@kesher/shared";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -54,7 +55,7 @@ export function TaskPicksCard() {
   }, []);
   if (!v) return null;
   return (
-    <section className="card stack task-picks" aria-label={L("המודל הטוב לכל משימה", "Best model for each job")}>
+    <Card as="section" variant="card" className="stack task-picks" aria-label={L("המודל הטוב לכל משימה", "Best model for each job")}>
       <h2>{L("המודל הטוב לכל משימה במחשב הזה", "The best model for each job on this computer")}</h2>
       <p className="small muted">{v.vramGb > 0 ? L(`כרטיס מסך ${v.vramGb} GB, זיכרון ${v.ramGb} GB. ההמלצות נכנסות כולן בזיכרון הכרטיס, כדי שלא יאטו.`, `Graphics card ${v.vramGb} GB, memory ${v.ramGb} GB. Picks fit entirely in the card's memory so they do not slow down.`) : L("אין כרטיס מסך: ההמלצות רצות על המעבד ויהיו איטיות.", "No graphics card: picks run on the processor and will be slow.")}</p>
       {note && <p className="small" role="status" dir="auto">{note}</p>}
@@ -74,6 +75,6 @@ export function TaskPicksCard() {
           </ol>
         </div>
       ))}
-    </section>
+    </Card>
   );
 }

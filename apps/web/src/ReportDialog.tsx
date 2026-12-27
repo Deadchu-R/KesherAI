@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Button } from "./ui/Button";
+import { Dialog } from "./ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -40,41 +41,39 @@ export function ReportDialog({ chat, onClose }: { chat?: string; onClose: () => 
     }
   };
   return createPortal(
-    <div className="dialog-backdrop on-top" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="dialog card stack report-dialog" role="dialog" aria-modal="true" aria-label={L("דיווח על תקלה", "Report a problem")} onKeyDown={(e) => e.key === "Escape" && onClose()}>
-        <strong>{L("דיווח על תקלה למפתחים", "Report a problem to the developers")}</strong>
-        {!r ? (
-          <p className="muted">…</p>
-        ) : (
-          <>
-            <label className="stack small">
-              {L("מה קרה? (במילים שלכם, לא חובה)", "What happened? (in your words, optional)")}
-              <textarea rows={3} dir="auto" value={what} onChange={(e) => setWhat(e.target.value)} />
-            </label>
-            <div className="stack small">
-              <span>{L("זה מה שיישלח. סיסמאות, מפתחות ונתיבים אישיים כבר הוסרו. אפשר להוריד שורות:", "This is what goes. Passwords, keys and personal paths are already removed. Untick lines to leave them out:")}</span>
-              <code dir="ltr" className="small">{r.version} · {r.system}</code>
-              <ul className="report-lines">
-                {r.faults.map((f) => (
-                  <li key={f}>
-                    <label className="check small">
-                      <input type="checkbox" checked={keep.has(f)} onChange={(e) => setKeep((k) => { const n = new Set(k); if (e.target.checked) n.add(f); else n.delete(f); return n; })} />
-                      <span dir="ltr">{f}</span>
-                    </label>
-                  </li>
-                ))}
-                {r.faults.length === 0 && <li className="muted small">{L("אין תקלות ביומן.", "No faults in the log.")}</li>}
-              </ul>
-            </div>
-            <div className="row wrap">
-              {r.canSend && <Button variant="primary" disabled={busy || (!what.trim() && keep.size === 0)} onClick={() => void send()}>{busy ? L("שולח…", "Sending…") : L("שלח (בלי חשבון)", "Send (no account needed)")}</Button>}
-              <a className="button" href={r.github} target="_blank" rel="noopener noreferrer">{L("או ב-GitHub", "Or on GitHub")}</a>
-              <Button onClick={onClose}>{L("ביטול", "Cancel")}</Button>
-            </div>
-          </>
-        )}
-      </div>
-    </div>,
+    <Dialog open bare title={L("דיווח על תקלה", "Report a problem")} onClose={onClose} backdropClassName="dialog-backdrop on-top" className="dialog card stack report-dialog">
+      <strong>{L("דיווח על תקלה למפתחים", "Report a problem to the developers")}</strong>
+      {!r ? (
+        <p className="muted">…</p>
+      ) : (
+        <>
+          <label className="stack small">
+            {L("מה קרה? (במילים שלכם, לא חובה)", "What happened? (in your words, optional)")}
+            <textarea rows={3} dir="auto" value={what} onChange={(e) => setWhat(e.target.value)} />
+          </label>
+          <div className="stack small">
+            <span>{L("זה מה שיישלח. סיסמאות, מפתחות ונתיבים אישיים כבר הוסרו. אפשר להוריד שורות:", "This is what goes. Passwords, keys and personal paths are already removed. Untick lines to leave them out:")}</span>
+            <code dir="ltr" className="small">{r.version} · {r.system}</code>
+            <ul className="report-lines">
+              {r.faults.map((f) => (
+                <li key={f}>
+                  <label className="check small">
+                    <input type="checkbox" checked={keep.has(f)} onChange={(e) => setKeep((k) => { const n = new Set(k); if (e.target.checked) n.add(f); else n.delete(f); return n; })} />
+                    <span dir="ltr">{f}</span>
+                  </label>
+                </li>
+              ))}
+              {r.faults.length === 0 && <li className="muted small">{L("אין תקלות ביומן.", "No faults in the log.")}</li>}
+            </ul>
+          </div>
+          <div className="row wrap">
+            {r.canSend && <Button variant="primary" disabled={busy || (!what.trim() && keep.size === 0)} onClick={() => void send()}>{busy ? L("שולח…", "Sending…") : L("שלח (בלי חשבון)", "Send (no account needed)")}</Button>}
+            <a className="button" href={r.github} target="_blank" rel="noopener noreferrer">{L("או ב-GitHub", "Or on GitHub")}</a>
+            <Button onClick={onClose}>{L("ביטול", "Cancel")}</Button>
+          </div>
+        </>
+      )}
+    </Dialog>,
     document.body,
   );
 }

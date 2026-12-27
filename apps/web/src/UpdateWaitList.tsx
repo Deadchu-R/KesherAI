@@ -20,6 +20,7 @@ import { startPolling } from "./poll";
 import { L } from "./StatusSurfaceShell";
 import "./update-waits.css";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 /**
  * Reads the list every few seconds while shown (paused while the page is hidden).
@@ -142,7 +143,7 @@ export function UpdateWaitChoice({ first, onWait, onForce, onClose, restartWhat 
   const w = useUpdateWaits(first);
   const holding = w?.holding ?? 0;
   return (
-    <div className="update-wait-choice card stack" role="alertdialog" aria-label={L("העדכון מחכה", "The update is waiting")}>
+    <Card variant="card" className="update-wait-choice stack" role="alertdialog" aria-label={L("העדכון מחכה", "The update is waiting")}>
       <strong>{holding ? L(`העדכון מחכה ל-${holding} דברים שרצים עכשיו`, `The update waits for ${holding} thing${holding === 1 ? "" : "s"} running now`) : L("העבודה הסתיימה: אפשר לעדכן", "The work ended: the update can go ahead")}</strong>
       <p className="small muted update-waits-why">
         {restartWhat === "server"
@@ -156,6 +157,6 @@ export function UpdateWaitChoice({ first, onWait, onForce, onClose, restartWhat 
         <Button onClick={onClose}>{L("סגור", "Close")}</Button>
       </div>
       {w && holding > 0 && !w.canForce && <p className="small muted">{L("עדכון כבר מותקן עכשיו, לכן אין \"עצור הכל ועדכן עכשיו\".", "An update is already installing, so there is no \"Stop everything and update now\".")}</p>}
-    </div>
+    </Card>
   );
 }
