@@ -92,7 +92,7 @@ Foundation, VideoToolbox, VA-API), so the picture never comes back to the CPU.
   capture output by physical size, reading order), `NativeLive` (opens/switches the monitor, three failures drop native).
   The live route (`routes/remote-desktop.ts`) sends native access units with the same `frame` + binary messages as the
   FFmpeg path, one session at a time owns the addon, `view.d = "all"` and any trouble use the JPEG path.
-  `main.ts` sets `KESHER_NATIVE_ADDON` for the server only when the addon passed the probe. CI builds the addon (also with
+  `main.ts` sets `KESHER_NATIVE_ADDON` for the server when the addon file is there (the server probes it). CI builds the addon (also with
   `--features fake`); the release builds it on Windows into `resources/native/` (never stops a release).
 - `apps/desktop/src/native-capture.ts` + `main.ts`: only tell the server where the addon file is, at
   `resources/native/kesher-remote-capture-<platform>-<arch>.node` (never a configurable path).
@@ -100,6 +100,8 @@ Foundation, VideoToolbox, VA-API), so the picture never comes back to the CPU.
   `KESHER_NATIVE_CAPTURE=1` forces it on). Loads the addon only when wanted, API version 1, the probe must find a
   working backend; otherwise JPEG with the reason shown in Settings. Three failures in a row drop native to JPEG
   until the switch is saved again. `capture-measure.ts`: the "Measure" run and its small results file.
+- `packages/core/src/native-capture-addon.test.ts`: the switch against the built binding (native or old path by the
+  setting). Run it with `KESHER_TEST_NATIVE_ADDON=<path of the --features fake library>`; skipped without it.
 - `packages/core/src/capture-meter.ts`: the JPEG path's baseline numbers, sent with every `pong` on the live socket.
 
 ### What is measured (on Roee's PC: RTX 3090, 2+ monitors; phone on the same Wi-Fi)
