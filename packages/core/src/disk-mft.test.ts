@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promis
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { buildIndexFast, buildIndexMft, driveLetterOf, elevateWithPowerShell, findDiskScanner, isDiskIndex, mftFiles, readGrowth, readLiveIndex, stopWatch, unsafeOutputReason, type Elevate } from "./disk-mft.js";
+import { buildIndexFast, buildIndexMft, driveLetterOf, elevateWithPowerShell, findDiskScanner, isDiskIndex, mftFiles, pinnedElevate, pinnedHelperScript, readGrowth, readLiveIndex, stopWatch, unsafeOutputReason, type Elevate } from "./disk-mft.js";
 import type { DiskIndex } from "./disk-index.js";
 
 /** What the helper writes for a tiny drive. */
@@ -155,4 +155,36 @@ test("disk-mft: a link planted in place of the output means no elevated start", 
   } finally {
     await rm(base, { recursive: true, force: true });
   }
+});
+
+const HEX = "a".repeat(64);
+
+test("disk-mft: the pinned start runs the copy from the protected folder after the hash matches", async () => {
+  const runs: Array<{ file: string; args: string[] }> = [];
+  const el = pinnedElevate({ adminDir: "C:\\PF\\KesherAI\\disk-scan", readText: async () => `${HEX}\n`, hashOf: async () => HEX, run: async (file, args) => (runs.push({ file, args }), 0) });
+  await el("C:\\app\\kesher-disk-scan.exe", ["index", "--root", "C:"]);
+  assert.equal(runs.length, 1);
+  const script = pinnedHelperScript("C:\\app\\kesher-disk-scan.exe", "C:\\PF\\KesherAI\\disk-scan", HEX, ["index", "--out", "C:\\d\\c.json"]);
+  assert.match(script, /Get-FileHash/);
+  assert.match(script, /Start-Process -FilePath \$to/);
+  assert.ok(script.includes(HEX));
+});
+
+test("disk-mft: a missing, malformed or different recorded hash means no prompt", async () => {
+  let ran = false;
+  const run = async () => ((ran = true), 0);
+  const base = { adminDir: "x", run, hashOf: async () => HEX };
+  await assert.rejects(pinnedElevate({ ...base, readText: () => Promise.reject(new Error("ENOENT")) })("x.exe", []), /no recorded/);
+  await assert.rejects(pinnedElevate({ ...base, readText: async () => "nothex" })("x.exe", []), /no recorded/);
+  await assert.rejects(pinnedElevate({ ...base, readText: async () => HEX, hashOf: async () => "b".repeat(64) })("x.exe", []), /does not match/);
+  await assert.rejects(pinnedElevate({ ...base, readText: async () => HEX, hashOf: () => Promise.reject(new Error("gone")) })("x.exe", []), /does not match/);
+  assert.equal(ran, false);
+});
+
+test("disk-mft: a mismatch in the elevated step or a declined prompt is refused", async () => {
+  const mk = (code: number) => pinnedElevate({ adminDir: "x", readText: async () => HEX, hashOf: async () => HEX, run: async () => code });
+  await assert.rejects(mk(3)("x.exe", []), /changed while/);
+  await assert.rejects(mk(1)("x.exe", []), /declined/);
+  await assert.rejects(mk(-2)("x.exe", []), /declined/);
+  await mk(0)("x.exe", []);
 });

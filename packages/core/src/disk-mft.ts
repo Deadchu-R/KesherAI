@@ -17,6 +17,7 @@ import { existsSync } from "node:fs";
 import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { elevatedCommand, HASH_MISMATCH_EXIT, PROMPT_WAIT_MS, promptOutcome, RUN_TIMED_OUT, sha256File } from "./cpu-temp.js";
 import { buildIndex, type DiskIndex, type IndexNode, type IndexProgress } from "./disk-index.js";
 
 /** The helper's file name. */
@@ -60,17 +61,80 @@ export function isDiskIndex(x: unknown): x is DiskIndex {
 /** Starts a program elevated. Resolves once it runs (the prompt was approved); rejects when declined. */
 export type Elevate = (exe: string, args: string[]) => Promise<void>;
 
+/** The file beside the helper that holds its SHA-256 (lowercase hex), written when the helper is built. */
+export const hashFileOf = (exe: string): string => `${exe}.sha256`;
+
+/** The administrators-only folder the helper runs from: `%ProgramFiles%\KesherAI\disk-scan` (writable by administrators only). */
+export function diskScanAdminDir(env: NodeJS.ProcessEnv = process.env): string {
+  return `${env.ProgramFiles || "C:\\Program Files"}\\KesherAI\\disk-scan`;
+}
+
 /**
- * Starts the helper through Windows' elevation prompt (PowerShell `Start-Process -Verb RunAs`). The program and its
- * arguments travel in environment variables, never inside the command text, so a path cannot inject a command.
+ * The PowerShell run once elevated: empties the admin folder, copies the helper there, checks the copy's SHA-256 against
+ * the recorded one (a mismatch removes the folder and exits {@link HASH_MISMATCH_EXIT}), then starts the copy.
+ *
+ * @param src - The helper in the app's (user-writable) folder.
+ * @param adminDir - The administrators-only folder.
+ * @param sha256 - The recorded hash (lowercase hex).
+ * @param args - The helper's arguments (no double quotes, checked by the caller).
  */
-export const elevateWithPowerShell: Elevate = (exe, args) => {
-  if (args.some((a) => a.includes('"') || a.endsWith("\\"))) return Promise.reject(new Error("unsafe argument"));
-  const command = "Start-Process -FilePath $env:KESHER_DS_EXE -ArgumentList $env:KESHER_DS_ARGS -Verb RunAs -WindowStyle Hidden";
-  return new Promise((ok, fail) => {
-    execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], { windowsHide: true, timeout: 120_000, env: { ...process.env, KESHER_DS_EXE: exe, KESHER_DS_ARGS: args.map((a) => `"${a}"`).join(" ") } }, (err) => (err ? fail(err) : ok()));
-  });
-};
+export function pinnedHelperScript(src: string, adminDir: string, sha256: string, args: string[]): string {
+  const q = (s: string) => s.replace(/'/g, "''");
+  if (!/^[0-9a-f]{64}$/.test(sha256)) throw new Error("The helper's recorded SHA-256 is not usable.");
+  return [
+    `$ErrorActionPreference = 'Stop'`,
+    `$dst = '${q(adminDir)}'`,
+    `$to = Join-Path $dst '${DISK_SCAN_EXE}'`,
+    `if (Test-Path -LiteralPath $dst) { Remove-Item -LiteralPath $dst -Recurse -Force }`,
+    `New-Item -ItemType Directory -Force -Path $dst | Out-Null`,
+    `Copy-Item -LiteralPath '${q(src)}' -Destination $to -Force`,
+    `if ((Get-FileHash -LiteralPath $to -Algorithm SHA256).Hash.ToLower() -ne '${sha256}') { Remove-Item -LiteralPath $dst -Recurse -Force; exit ${HASH_MISMATCH_EXIT} }`,
+    `Start-Process -FilePath $to -ArgumentList '${q(args.map((a) => `"${a}"`).join(" "))}' -WindowStyle Hidden`,
+  ].join("; ");
+}
+
+/** What {@link pinnedElevate} needs from outside (tests pass fakes). */
+export interface PinnedDeps {
+  /** The administrators-only folder (default {@link diskScanAdminDir}). */
+  adminDir?: string;
+  /** Runs a program and resolves with its exit code, never rejecting (default: a real run; never used in tests). */
+  run?: (file: string, args: string[]) => Promise<number>;
+  /** Reads a text file (default `readFile`). */
+  readText?: (p: string) => Promise<string>;
+  /** SHA-256 of a file (default {@link sha256File}). */
+  hashOf?: (p: string) => Promise<string>;
+}
+
+const runElevated = (file: string, args: string[]) => new Promise<number>((ok) => execFile(file, args, { windowsHide: true, timeout: PROMPT_WAIT_MS }, (e) => ok(e ? ((e as { killed?: boolean }).killed ? RUN_TIMED_OUT : typeof (e as { code?: unknown }).code === "number" ? (e as { code: number }).code : 1) : 0)));
+
+/**
+ * An {@link Elevate} that pins the helper: before the prompt it checks the helper against the SHA-256 recorded at build
+ * time (missing record or a different hash: refused); in the one elevated step it copies the helper to the
+ * administrators-only folder, checks the copy again and starts it from there, so a program of the user cannot swap the exe
+ * in the app's folder between the check and the prompt (same approach as cpu-temp.ts).
+ *
+ * @param d - The outside pieces (fakes in tests).
+ */
+export function pinnedElevate(d: PinnedDeps = {}): Elevate {
+  return async (exe, args) => {
+    if (args.some((a) => a.includes('"') || a.endsWith("\\"))) throw new Error("unsafe argument");
+    const recorded = (await (d.readText ?? ((p) => readFile(p, "utf8")))(hashFileOf(exe)).catch(() => "")).trim().toLowerCase();
+    if (!/^[0-9a-f]{64}$/.test(recorded)) throw new Error("The disk scan helper has no recorded SHA-256; it is not started.");
+    const actual = await (d.hashOf ?? sha256File)(exe).catch(() => "");
+    if (actual !== recorded) throw new Error("The disk scan helper does not match its recorded SHA-256; it is not started.");
+    const cmd = elevatedCommand(pinnedHelperScript(exe, d.adminDir ?? diskScanAdminDir(), recorded, args));
+    const code = await (d.run ?? runElevated)(cmd.file, cmd.args);
+    if (code === HASH_MISMATCH_EXIT) throw new Error("The disk scan helper changed while it was copied; it is not started.");
+    if (promptOutcome(code) !== "approved") throw new Error("The permission prompt was declined or not answered.");
+  };
+}
+
+/**
+ * Starts the helper through Windows' elevation prompt, pinned by SHA-256 and run from the protected folder
+ * ({@link pinnedElevate}). The helper's arguments travel inside the encoded script as quoted literals; a path with a
+ * double quote or a trailing backslash is refused.
+ */
+export const elevateWithPowerShell: Elevate = (exe, args) => pinnedElevate()(exe, args);
 
 /** How to run the helper. */
 export interface MftOptions {
