@@ -127,6 +127,10 @@ pub trait Host {
     fn run(&self, _program: &str, _args: &[String]) -> Result<(i32, String), String> {
         Err("no processes here".into())
     }
+    /// Starts a program and leaves it running (an editor); does not wait for it.
+    fn launch(&self, _program: &Path, _args: &[String]) -> Result<(), String> {
+        Err("no processes here".into())
+    }
 }
 
 /// A [`Host`] for tests: a data folder, and the events it was sent.

@@ -66,6 +66,10 @@ pub trait EngineTools {
     fn game_build(&self, body: &Value, app: PathBuf) -> Result<Option<RunWork>, &'static str>;
     /// One request of the Visual Scripting page with Unity closed, on `<data>/unity`: the status and the body.
     fn graph_page(&self, unity_dir: &Path, request: &Value) -> (u16, String);
+    /// The Unreal editor program of the engine at `engine`, when this build knows it (default: none).
+    fn unreal_editor(&self, _engine: &Path) -> Option<PathBuf> {
+        None
+    }
 }
 
 /// Everything the core asks of the game tools.

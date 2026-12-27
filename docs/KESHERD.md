@@ -491,6 +491,17 @@ text, a file that is not UTF-8 or over 256 KiB. `GET /api/unreal/projects` in `r
 the folders itself when kesherd is off or declines; what installs a plugin keeps the app's own search. Tests: the unit
 tests of the module, and `kesherd-port-projects.test.ts` (the route's answer with kesherd on and off).
 
+## Opening an Unreal project (K66, part)
+`POST /api/unreal/open-editor` (`port/unreal_open_editor.rs`): body `{project}`, sent with `x-kesher-projects`; answers
+`{ok: true, engine}` after it started the editor (`Host::launch`, detached) with the app's argv: the engine's editor
+program (`EngineTools::unreal_editor`), then the project's `.uproject` file. The engine is the one of the project's
+version, or the first when the project names none. The app checks the caller is on this computer first. Declined (the
+app answers its own 400s): no project in the found list, no engine of its version in kesherd's list (the app also knows
+folders the user pointed to), a missing editor program, a start that failed; nothing is started before these pass.
+Tests: the unit tests of the module (a recording host and a fake program file; nothing is started). Still the app's:
+`install` and `install-all` (the installer's running job and batch), `create` (needs the live bridge) and `queue` (the
+bridge's own queue), Unity `create` and `cli/*` (they drive Unity's CLI and a live job).
+
 **6D (27.12): what stays in TypeScript, and why.**
 - `install`, `install-all`, the install queue, `open-editor`, `create` and the POST `unity/cli/*` routes: they start
   programs, and the batch, the create job and the CLI's cache and PATH are in the app's memory.
@@ -1715,7 +1726,7 @@ The TLS set was the only approval the port really needed.
 | K63 | 3.5 | TLS | part built: rpc-server runs in kesherd; the routes stay (26.12: checked, none moved: `/api/cluster/status`, `/api/cluster/rpc*` and `/api/model-router/router*` decide from app state (`devices.share`, the paired peers and their tokens, `engines.llamaVersion`, the side engine, downloads, the chat's `runOn`), and the rpc gate's token and allowed addresses are the app's; kesherd has none of these and gets no new endpoint. Left for a later step: the gate's TCP relay, if kesherd is to own it) |
 | K64 | 5 | - | moved: engine finding, headless runs, kept play-test list (`port/unreal_graph.rs`); checked 26.12: every other route (blueprints, graph, graph/check, edit, apply, vars, translate, widget*) reads the app's kept graphs or queue or asks the editor link, so it stays for D5; 6B (27.12): a kept play test with text spelled with `\u` escapes beyond ASCII is left to the app |
 | K65 | 3 | - | part built: headless play tests; moved: the Functional Test stub (`GET /api/unreal/play-tests/stub`, port/unreal_tests.rs, both reading plans through `unreal_plan.rs`); stays: run and its live state, stop, keep, test, translate, Verse, the editor link (D5); 6C (27.12): nothing more can move, each needs the editor socket, a model, a checkpoint and write, or the run the app holds; `r-20261226-55` repeats the list and was not taken; text spelled with `\u` escapes beyond ASCII is now left to the app |
-| K66 | 5 | - | part built: the Unity script list and the Unreal project list are asked of kesherd; the rest is programs and install jobs (D5) |
+| K66 | 5 | - | part built: the Unity script list, the Unreal project list and Unreal `open-editor` are asked of kesherd; left in the app: `install`, `install-all` (the installer's job and batch state), Unreal `create` and `queue` (the bridge's live link and queue), Unity `create` and `cli/*` (D5) |
 | K67 | 4.5 | - | running games (D5) |
 | K68 | 3 | - | part built: the web builds and the Unity night build start in kesherd ("Game builds") |
 | K69 | 1 | - | queued moves (D2) |

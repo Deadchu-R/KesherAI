@@ -941,7 +941,12 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
    */
   app.post<{ Body: { project?: string } }>("/api/unreal/open-editor", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Open Unreal on the computer that runs KesherAI." });
-    const p = (await unrealProjects()).find((x) => x.path === req.body?.project);
+    // kesherd (K66) starts the editor itself when the project and its engine are in its own lists; else the app does.
+    if (typeof req.body?.project === "string") {
+      const text = await askKesherdFor("/api/unreal/open-editor", s, projectsHeader(s.unreal.projectFile ? { unrealFile: s.unreal.projectFile } : {}), { method: "POST", body: { project: req.body.project } });
+      if (text !== undefined) return reply.type("application/json; charset=utf-8").send(text);
+    }
+    const p =(await unrealProjects()).find((x) => x.path === req.body?.project);
     if (!p) return reply.code(400).send({ error: "Choose one of the projects found on this computer." });
     const engines = await findEngines();
     const e = engines.find((x) => x.version === p.engine) ?? (p.engine ? undefined : engines[0]);

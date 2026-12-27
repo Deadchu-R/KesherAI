@@ -105,6 +105,19 @@ impl Host for RequestHost {
             events.push((name.to_string(), data.clone()));
         }
     }
+    fn launch(&self, program: &Path, args: &[String]) -> Result<(), String> {
+        let mut command = std::process::Command::new(program);
+        command.args(args).stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+        // The app's own start (`detached`, `windowsHide: false`): the editor window shows.
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            const DETACHED_PROCESS: u32 = 0x0000_0008;
+            command.creation_flags(DETACHED_PROCESS);
+        }
+        // The child is not waited for; the editor outlives this request.
+        command.spawn().map(drop).map_err(|e| e.to_string())
+    }
 }
 
 /// A header's value as a full path, percent-encoded as `encodeURIComponent` writes it.

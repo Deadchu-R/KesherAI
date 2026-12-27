@@ -104,4 +104,8 @@ impl EngineTools for KesherGames {
     fn graph_page(&self, unity_dir: &Path, request: &Value) -> (u16, String) {
         graph_page::answer(unity_dir, request)
     }
+    fn unreal_editor(&self, engine: &Path) -> Option<PathBuf> {
+        let platform = if cfg!(windows) { "win32" } else if cfg!(target_os = "macos") { "darwin" } else { "linux" };
+        Some(super::unreal_install::editor_exe(engine, false, platform))
+    }
 }

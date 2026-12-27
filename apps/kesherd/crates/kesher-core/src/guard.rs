@@ -123,6 +123,8 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/games/inspect/files", &[FOLDER]),
     ("GET", "/api/games/found", &[Found]),
     ("GET", "/api/unreal/projects", &[Found]),
+    // Only a project of the found list is opened (its path is compared, never read from the body).
+    ("POST", "/api/unreal/open-editor", &[Found]),
     ("GET", "/api/unity/scripts", &[FOLDER]),
     ("GET", "/api/project-assets/list", &[FOLDER]),
     ("GET", "/api/project-assets/prefab", &[FOLDER, Inside("", "path")]),
