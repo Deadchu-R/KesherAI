@@ -14,6 +14,7 @@ import { GeminiBatchLimit } from "../pages/GeminiBatchLimit";
 import { parseReader, statusText, type ReaderData, type ReaderSettingsData } from "../research-reader-surface";
 import { clipboardWrite } from "../clipboard";
 import { startPolling } from "../poll";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const when = (ms?: number) => (ms ? new Date(ms).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "—");
@@ -63,7 +64,7 @@ export function ResearchPrompt({ topic = "", refText, compact }: { topic?: strin
       toast((e as Error).message);
     }
   };
-  if (!open) return <button type="button" className="ghost small" onClick={() => setOpen(true)}>✦ {L("פרומפט למחקר", "Research prompt")}</button>;
+  if (!open) return <Button type="button" className="ghost small" onClick={() => setOpen(true)}>✦ {L("פרומפט למחקר", "Research prompt")}</Button>;
   return (
     <div className="stack small gread-prompt" dir="auto">
       <b>✦ {L("פרומפט למחקר חדש ב-Gemini", "Research prompt for a new Gemini chat")}</b>
@@ -73,16 +74,16 @@ export function ResearchPrompt({ topic = "", refText, compact }: { topic?: strin
           <option value="research">{L("מחקר", "Research")}</option>
           <option value="plan">{L("תוכנית (סדר משימות)", "Plan (task order)")}</option>
         </select>
-        <button type="button" disabled={busy || (kind === "research" && !text.trim())} onClick={() => void build()}>{L("צור", "Make")}</button>
+        <Button type="button" disabled={busy || (kind === "research" && !text.trim())} onClick={() => void build()}>{L("צור", "Make")}</Button>
       </div>
       {made && (
         <>
           <div className="row wrap"><b>{L("כותרת", "Title")}:</b> <code dir="ltr" className="grow"><bdi>{made.title}</bdi></code></div>
           <textarea readOnly rows={5} dir="auto" value={made.prompt} aria-label={L("הפרומפט", "The prompt")} />
           <div className="row wrap">
-            <button type="button" onClick={() => void copy(made.prompt)}>{L("העתק פרומפט", "Copy prompt")}</button>
-            <button type="button" onClick={() => void copy(made.title)}>{L("העתק כותרת", "Copy title")}</button>
-            <button type="button" onClick={() => void openGemini()}>{L("פתח את Gemini", "Open Gemini")}</button>
+            <Button type="button" onClick={() => void copy(made.prompt)}>{L("העתק פרומפט", "Copy prompt")}</Button>
+            <Button type="button" onClick={() => void copy(made.title)}>{L("העתק כותרת", "Copy title")}</Button>
+            <Button type="button" onClick={() => void openGemini()}>{L("פתח את Gemini", "Open Gemini")}</Button>
           </div>
         </>
       )}
@@ -153,7 +154,7 @@ export function GeminiReaderCard({ initial }: { initial?: ReaderData }) {
         <b className={bad ? "danger" : ""}>{L(st.he, st.en)}</b>
         <span className="muted">· {L("נקרא לאחרונה", "Last read")}: <bdi>{when(d.lastRunAt)}</bdi></span>
         <span className="grow" />
-        <button type="button" disabled={d.running || !d.pane} onClick={() => void readNow()}>{d.running ? L("קורא…", "Reading…") : L("קרא עכשיו", "Read now")}</button>
+        <Button type="button" disabled={d.running || !d.pane} onClick={() => void readNow()}>{d.running ? L("קורא…", "Reading…") : L("קרא עכשיו", "Read now")}</Button>
       </div>
       {d.status === "sign-in-needed" && <p className="small">{L("יש להתחבר ל-Gemini בדפדפן של קשר (מהטלפון: הדפדפן המרוחק), ואז ללחוץ \"קרא עכשיו\".", "Sign in to Gemini in KesherAI's browser (from the phone: the remote browser), then press \"Read now\".")}</p>}
       {d.lastNote && <p className="small muted" dir="auto"><bdi>{d.lastNote}</bdi></p>}

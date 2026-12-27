@@ -10,6 +10,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { clipboardWrite } from "../clipboard";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const when = (ms?: number) => (ms ? new Date(ms).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "—");
@@ -140,12 +141,12 @@ export function GeminiConnectorCard() {
           <b>{L("הכתובת להדבקה ב-Gemini (מוצגת פעם אחת):", "The address to paste into Gemini (shown once):")}</b>
           <div className="row">
             <input className="grow" readOnly dir="ltr" value={url} aria-label={L("כתובת המחבר", "Connector address")} onFocus={(e) => e.currentTarget.select()} />
-            <button type="button" onClick={() => void copy(url)}>{L("העתק", "Copy")}</button>
+            <Button type="button" onClick={() => void copy(url)}>{L("העתק", "Copy")}</Button>
           </div>
           <span className="muted">{L("ב-Gemini: הגדרות › מחברים › \"התחברות לשרת MCP\" › הדביקו את הכתובת, בלי הגדרות נוספות. שמרו אותה כמו סיסמה; \"בטל\" עוצר אותה מיד.", "In Gemini: Settings › Connectors › \"Connect to an MCP server\" › paste the address, no additional settings. Keep it like a password; Revoke stops it at once.")}</span>
           <div className="row wrap">
             <span className="muted grow">{L("שורת הסיום לכל פרומפט מחקר:", "The last line of every research prompt:")}</span>
-            <button type="button" className="ghost small" onClick={() => void copy(SUBMIT_LINE)}>{L("העתק שורה", "Copy line")}</button>
+            <Button type="button" className="ghost small" onClick={() => void copy(SUBMIT_LINE)}>{L("העתק שורה", "Copy line")}</Button>
           </div>
         </div>
       )}

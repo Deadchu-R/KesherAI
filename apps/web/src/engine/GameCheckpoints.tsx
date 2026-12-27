@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { SheetHandle } from "../SheetHandle";
 import { toast } from "../library";
 import { Diff } from "../chat/Diff";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -102,7 +103,7 @@ export function GameCheckpoints({ project, onClose }: { project?: { engine: stri
         <SheetHandle onDismiss={onClose} />
         <div className="hd">
           <b className="grow" dir="auto">{L("נקודות שחזור", "Checkpoints")}{project ? ` · ${project.name}` : ""}</b>
-          <button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</button>
+          <Button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</Button>
         </div>
         <p className="muted small games-sub">{L("לפני כל כתיבה של KesherAI לפרויקט (צ'אט, סנכרון, שמירת קוד או סצנה) נשמרים הקבצים שהיא נוגעת בהם, גם קבצים בינאריים.", "Before each KesherAI write to a project (a chat, a sync, a code or scene save), the files it touches are kept, binaries too.")}</p>
         {!data ? <p className="muted small">…</p> : !data.checkpoints.length && <p className="muted small">{L("אין עדיין נקודות שחזור.", "No checkpoints yet.")}</p>}
@@ -141,7 +142,7 @@ export function GameCheckpoints({ project, onClose }: { project?: { engine: stri
                     ))}
                   </ul>
                   <div className="row wrap games-choices">
-                    <button type="button" className="primary" disabled={busy === c.id || c.files.every((f) => f.skipped)} onClick={() => restore(c)}>↺ {L("שחזר לנקודה הזו", "Restore this checkpoint")}</button>
+                    <Button variant="primary" type="button" disabled={busy === c.id || c.files.every((f) => f.skipped)} onClick={() => restore(c)}>↺ {L("שחזר לנקודה הזו", "Restore this checkpoint")}</Button>
                     {c.chatId && <a className="button" href={`#/c/${c.chatId}`}>{L("לצ'אט", "Open the chat")}</a>}
                   </div>
                 </div>
@@ -161,7 +162,7 @@ export function GameCheckpoints({ project, onClose }: { project?: { engine: stri
                 <span>{L("עד MB", "Up to MB")}</span>
                 <input type="number" inputMode="numeric" min={50} value={limits.maxMB} onChange={(e) => setLimits({ ...limits, maxMB: e.target.value })} />
               </label>
-              <button type="button" onClick={saveLimits}>{L("שמור ונקה", "Save and prune")}</button>
+              <Button type="button" onClick={saveLimits}>{L("שמור ונקה", "Save and prune")}</Button>
             </div>
             <p className="muted small games-sub">{L("נשמר בתיקייה לדברים כבדים (הגדרות → המחשב וכרטיס המסך). הישנות ביותר נמחקות ראשונות.", "Kept in the folder for heavy things (Settings → Computer and graphics card). The oldest go first.")}</p>
           </div>

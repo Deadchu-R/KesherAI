@@ -7,6 +7,7 @@ import { OpenInChat } from "./OpenInChat";
 import { graphPage, liveIntervalMs, nextWorkspaceTab, workspaceChatLine, WORKSPACE_TABS, type WorkspaceEngine, type WorkspaceTab } from "./workspace-line";
 import { Segmented } from "../ui/Segmented";
 import "./engine-workspace.page.css";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const TAB_LABEL: Record<WorkspaceTab, [string, string]> = { scene: ["סצנה", "Scene"], view: ["תצוגה", "View"], console: ["קונסולה", "Console"], materials: ["חומרים", "Materials"], animation: ["אנימציה", "Animation"], graphs: ["גרפים", "Graphs"], code: ["קוד", "Code"] };
@@ -58,7 +59,7 @@ function ViewPane({ engine, project }: { engine: WorkspaceEngine; project: strin
   return (
     <div className="ws-view">
       <div className="row wrap">
-        <button type="button" className="primary" disabled={busy || live} onClick={() => void refresh()}>{busy ? L("מצלם…", "Capturing…") : L("רענן תמונה", "Refresh picture")}</button>
+        <Button variant="primary" type="button" disabled={busy || live} onClick={() => void refresh()}>{busy ? L("מצלם…", "Capturing…") : L("רענן תמונה", "Refresh picture")}</Button>
         <button type="button" aria-pressed={live} className={live ? "on" : ""} onClick={() => setLive((v) => !v)}>{live ? L("עצור חי", "Stop live") : L("חי", "Live")}</button>
         <Segmented kind="pressed" className="inline" aria-label={L("מקור התמונה", "Picture source")} value={kind} onChange={setKind}
           options={[{ id: "scene", label: L("עורך", "Editor") }, { id: "game", label: L("משחק", "Game") }]} />
@@ -98,7 +99,7 @@ function ConsolePane({ engine, project }: { engine: WorkspaceEngine; project: st
   return (
     <div className="ws-console">
       <div className="row wrap">
-        <button type="button" className="primary" disabled={busy} onClick={() => void load(level)}>{busy ? L("טוען…", "Loading…") : L("רענן", "Refresh")}</button>
+        <Button variant="primary" type="button" disabled={busy} onClick={() => void load(level)}>{busy ? L("טוען…", "Loading…") : L("רענן", "Refresh")}</Button>
         <Segmented kind="pressed" className="inline" aria-label={L("רמה", "Level")} value={level} onChange={setLevel}
           options={LEVELS.map((lv) => ({ id: lv, label: L(...LEVEL_LABEL[lv]) }))} />
       </div>

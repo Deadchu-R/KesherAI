@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { SheetHandle } from "../SheetHandle";
 import { toast } from "../library";
 import { Segmented } from "../ui/Segmented";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -64,7 +65,7 @@ export function GameSearch({ project, initial = "", onOpen, onClose }: { project
         <SheetHandle onDismiss={onClose} />
         <div className="hd">
           <b className="grow">{L("חיפוש", "Search")}{project ? ` · ${project.name}` : L(" בכל הפרויקטים", " in all projects")}</b>
-          <button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</button>
+          <Button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</Button>
         </div>
         <input type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("מחלקה, סקריפט, סצנה, פריפאב, Blueprint…", "Class, script, scene, prefab, Blueprint…")} aria-label={L("מה לחפש", "What to find")} dir="auto" />
         <Segmented className="scrolls" aria-label={L("סוג", "Kind")} value={kind} onChange={setKind}

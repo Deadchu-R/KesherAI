@@ -10,6 +10,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { logLine } from "../dispatch-view";
 import { LoadingRows } from "../ui/StateViews";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -60,7 +61,7 @@ export function DispatcherCard({ s, put }: { s: InboxState; put: (body: Record<s
         <span className="grow"><b>{L("מודל על המעבד", "Model on the CPU")}</b><br /><span className="muted">{L("רץ על המעבד בלבד, בלי כרטיס המסך", "Runs on the CPU only, without the graphics card")}</span></span>
         <span className="row">
           <input dir="ltr" value={model} disabled={!dc.on} placeholder={L("ריק = כבוי", "empty = off")} aria-label={L("קובץ GGUF מתיקיית המודלים", "GGUF file from the models folder")} aria-invalid={!modelOk} onChange={(e) => setModel(e.target.value)} />
-          <button type="button" disabled={!dc.on || !modelOk || model.trim() === (dc.model ?? "")} onClick={() => put({ dispatch: { model: model.trim() } })}>{L("שמור", "Save")}</button>
+          <Button type="button" disabled={!dc.on || !modelOk || model.trim() === (dc.model ?? "")} onClick={() => put({ dispatch: { model: model.trim() } })}>{L("שמור", "Save")}</Button>
         </span>
         {!modelOk && <span className="small warn" role="alert" style={{ flexBasis: "100%" }}>{L("שם קובץ בלבד מתיקיית המודלים (בלי תיקיות).", "A file name from the models folder only (no folders).")}</span>}
         <span className="small muted" style={{ flexBasis: "100%" }}>{L("בלי מודל: הציון לבדו מחליט. עם מודל: הוא ממיין משימות, מכריע בין ציונים קרובים וכותב את הסיבה; אף פעם לא עוקף כלל קשיח.", "Without a model the score alone decides. With one, it classifies tasks, breaks near-ties and writes the reason; it never overrides a hard rule.")}</span>

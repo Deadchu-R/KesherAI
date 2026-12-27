@@ -4,6 +4,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { Diff } from "../chat/Diff";
 import { toast } from "../library";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -218,16 +219,16 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
           </span>
         )}
         <span className="grow" />
-        {st.behind > 0 && <button type="button" disabled={!!busy} onClick={() => void step("pull", () => api<GitResult>(`${base}/pull`, { method: "POST" }))}>{busy === "pull" ? "…" : L(`משיכה (${st.behind})`, `Pull (${st.behind})`)}</button>}
+        {st.behind > 0 && <Button type="button" disabled={!!busy} onClick={() => void step("pull", () => api<GitResult>(`${base}/pull`, { method: "POST" }))}>{busy === "pull" ? "…" : L(`משיכה (${st.behind})`, `Pull (${st.behind})`)}</Button>}
         {st.files.length > 0 && (
-          <button type="button" disabled={!!busy || review?.running} onClick={() => void runReview()} title={L("המודל עובר על השינויים ומעיר על שורות: באגים וסיכונים", "The model reads the changes and comments on lines: bugs and risks")}>
+          <Button type="button" disabled={!!busy || review?.running} onClick={() => void runReview()} title={L("המודל עובר על השינויים ומעיר על שורות: באגים וסיכונים", "The model reads the changes and comments on lines: bugs and risks")}>
             {review?.running ? L("סוקר…", "Reviewing…") : L("סקירת קוד", "Review code")}
-          </button>
+          </Button>
         )}
         {st.files.length > 0 ? (
-          <button type="button" className="primary" disabled={!!busy || writing} onClick={() => setWriting(true)}>Commit</button>
+          <Button variant="primary" type="button" disabled={!!busy || writing} onClick={() => setWriting(true)}>Commit</Button>
         ) : (
-          st.origin && (st.ahead > 0 || (!st.upstream && st.head)) && <button type="button" className="primary" disabled={!!busy} onClick={() => void push()}>{busy === "push" ? L("דוחף…", "Pushing…") : `Push${st.ahead ? ` (${st.ahead})` : ""}`}</button>
+          st.origin && (st.ahead > 0 || (!st.upstream && st.head)) && <Button variant="primary" type="button" disabled={!!busy} onClick={() => void push()}>{busy === "push" ? L("דוחף…", "Pushing…") : `Push${st.ahead ? ` (${st.ahead})` : ""}`}</Button>
         )}
       </div>
 
@@ -235,7 +236,7 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
         <div className="card stack git-branches">
           <div className="row wrap">
             <input dir="ltr" placeholder={L("ענף חדש מהנוכחי", "New branch from this one")} value={newBranch} onChange={(e) => setNewBranch(e.target.value.replace(/\s+/g, "-"))} />
-            <button type="button" disabled={!newBranch || !!busy} onClick={() => void switchTo(newBranch, true)}>{L("יצירה", "Create")}</button>
+            <Button type="button" disabled={!newBranch || !!busy} onClick={() => void switchTo(newBranch, true)}>{L("יצירה", "Create")}</Button>
           </div>
           {st.files.length > 0 && <p className="muted small">{L("יש שינויים שלא נשמרו: git יעביר אותם איתך, או יסרב אם הם מתנגשים.", "There are uncommitted changes: git carries them over, or refuses if they clash.")}</p>}
           <div className="list" dir="ltr">
@@ -253,14 +254,14 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
         <div className="card stack">
           <div className="row">
             <strong className="grow">{L("הודעת commit", "Commit message")}</strong>
-            <button type="button" disabled={!!busy} onClick={() => void writeMessage()} title={L("המודל של הצ'אט כותב לפי השינויים ובסגנון ה־commits האחרונים", "The chat's model writes it from the changes, in the style of the recent commits")}>
+            <Button type="button" disabled={!!busy} onClick={() => void writeMessage()} title={L("המודל של הצ'אט כותב לפי השינויים ובסגנון ה־commits האחרונים", "The chat's model writes it from the changes, in the style of the recent commits")}>
               {busy === "message" ? L("כותב…", "Writing…") : L("✨ כתיבה", "✨ Write it")}
-            </button>
+            </Button>
           </div>
           <textarea dir="auto" rows={Math.min(14, Math.max(4, message.split("\n").length + 1))} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={L("מה השתנה ולמה", "What changed and why")} />
           <div className="row">
-            <button type="button" className="primary" disabled={!message.trim() || !!busy} onClick={() => void commit()}>{busy === "commit" ? "…" : L(`שמירת ${st.files.length} קבצים`, `Commit ${st.files.length} files`)}</button>
-            <button type="button" onClick={() => setWriting(false)}>{L("ביטול", "Cancel")}</button>
+            <Button variant="primary" type="button" disabled={!message.trim() || !!busy} onClick={() => void commit()}>{busy === "commit" ? "…" : L(`שמירת ${st.files.length} קבצים`, `Commit ${st.files.length} files`)}</Button>
+            <Button type="button" onClick={() => setWriting(false)}>{L("ביטול", "Cancel")}</Button>
           </div>
         </div>
       )}
@@ -290,7 +291,7 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
               <div key={r.id} className="row">
                 <span className={`pill ${!done ? "warn" : good ? "good" : "bad"}`}>{!done ? L("רץ", "running") : good ? L("עבר", "passed") : L("נכשל", "failed")}</span>
                 <a className="grow" href={r.url} target="_blank" rel="noreferrer" dir="auto">{r.name}</a>
-                {done && !good && onFixInChat && <button type="button" onClick={() => onFixInChat(L(`ה־workflow "${r.name}" נכשל ב־GitHub (${r.url}). תבדוק את הלוג ותתקן.`, `The "${r.name}" workflow failed on GitHub (${r.url}). Check its log and fix it.`))}>{L("תיקון בצ'אט", "Fix in chat")}</button>}
+                {done && !good && onFixInChat && <Button type="button" onClick={() => onFixInChat(L(`ה־workflow "${r.name}" נכשל ב־GitHub (${r.url}). תבדוק את הלוג ותתקן.`, `The "${r.name}" workflow failed on GitHub (${r.url}). Check its log and fix it.`))}>{L("תיקון בצ'אט", "Fix in chat")}</Button>}
               </div>
             );
           })}
@@ -301,7 +302,7 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
         <div className="card stack review-box">
           <div className="row">
             <strong className="grow">{review.findings.length ? L(`סקירת קוד: ${review.findings.length} הערות`, `Code review: ${review.findings.length} comments`) : L("סקירת קוד: לא נמצאו בעיות.", "Code review: no problems found.")}</strong>
-            {review.findings.length > 0 && onFixInChat && <button type="button" className="primary" onClick={() => onFixInChat(fixText(review.findings))}>{L("תקן הכול", "Fix all")}</button>}
+            {review.findings.length > 0 && onFixInChat && <Button variant="primary" type="button" onClick={() => onFixInChat(fixText(review.findings))}>{L("תקן הכול", "Fix all")}</Button>}
             <button type="button" className="icon-btn" aria-label={L("סגור", "Close")} onClick={() => setReview(null)}>✕</button>
           </div>
           {review.findings.map((f, i) => (
@@ -309,7 +310,7 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
               <span className={`pill ${f.severity === "bug" ? "bad" : f.severity === "risk" ? "warn" : ""}`}>{f.severity === "bug" ? L("באג", "bug") : f.severity === "risk" ? L("סיכון", "risk") : L("קטן", "nit")}</span>
               <bdi className="mono small" dir="ltr">{f.file}{f.line ? `:${f.line}` : ""}</bdi>
               <span className="grow small" dir="auto">{f.note}</span>
-              {onFixInChat && <button type="button" onClick={() => onFixInChat(fixText([f]))}>{L("תקן", "Fix")}</button>}
+              {onFixInChat && <Button type="button" onClick={() => onFixInChat(fixText([f]))}>{L("תקן", "Fix")}</Button>}
             </div>
           ))}
         </div>
@@ -332,7 +333,7 @@ export function GitPanel({ convId, refresh, onFixInChat }: { convId: string; ref
                   <div className="diff-comment">
                     <p className="muted small mono" dir="ltr">{picked.line ? `L${picked.line}` : "del"} · {picked.text.trim() || "(empty line)"}</p>
                     <textarea rows={2} value={cNote} onChange={(e) => setCNote(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); comment(f.path); } }} placeholder={L("תגובה לשורה — Enter לשליחה לשיחה", "Comment on this line — Enter sends it to the chat")} />
-                    <button type="button" disabled={!cNote.trim()} onClick={() => comment(f.path)}>{L("תגובה", "Comment")}</button>
+                    <Button type="button" disabled={!cNote.trim()} onClick={() => comment(f.path)}>{L("תגובה", "Comment")}</Button>
                   </div>
                 )}
               </>

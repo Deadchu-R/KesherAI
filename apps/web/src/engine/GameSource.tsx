@@ -6,6 +6,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import type { CodeProblem } from "../ide/CodeEditor";
 import { Select } from "../ui/Select";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 // KesherAI's code editor (VS Code's on a computer, CodeMirror on a phone), loaded when this view opens.
@@ -185,12 +186,12 @@ export function GameSource({ engine, project: fixed, open: first }: { engine: So
         <div className="row wrap">
           <strong className="grow game-source-path" dir="ltr">{path || current?.name}</strong>
           {file && <span className="games-chip">{LANG_LABEL[lang] ?? lang}</span>}
-          <button type="button" disabled={!changed || saving} onClick={() => setText(file?.text ?? "")}>{L("בטל שינויים", "Discard changes")}</button>
-          <button type="button" disabled={!changed || saving} onClick={() => void save()}>{saving ? "…" : L("💾 שמור", "💾 Save")}</button>
+          <Button type="button" disabled={!changed || saving} onClick={() => setText(file?.text ?? "")}>{L("בטל שינויים", "Discard changes")}</Button>
+          <Button type="button" disabled={!changed || saving} onClick={() => void save()}>{saving ? "…" : L("💾 שמור", "💾 Save")}</Button>
           {compile && (
-            <button type="button" className="primary" disabled={build?.state === "running" || !project} onClick={() => void runCompile()} title={compileTitle}>
+            <Button variant="primary" type="button" disabled={build?.state === "running" || !project} onClick={() => void runCompile()} title={compileTitle}>
               {build?.state === "running" ? L("מקמפל…", "Compiling…") : compile === "unreal" && current?.open ? "⚡ Live Coding" : L("🔨 קמפל", "🔨 Compile")}
-            </button>
+            </Button>
           )}
         </div>
         {build && build.state !== "running" && compile === "unreal" && (

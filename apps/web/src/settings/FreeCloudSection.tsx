@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { LoadState } from "../ui/LoadState";
 import { startPolling } from "../poll";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -100,8 +101,8 @@ export function FreeCloudSection() {
             <span className={stateOf(p).cls}>{stateOf(p).text}</span>
             {!remote && (
               <>
-                <button type="button" disabled={i === 0} onClick={() => move(p.id, -1)} aria-label={L("למעלה", "Move up")}>↑</button>
-                <button type="button" disabled={i === ordered.length - 1} onClick={() => move(p.id, 1)} aria-label={L("למטה", "Move down")}>↓</button>
+                <Button type="button" disabled={i === 0} onClick={() => move(p.id, -1)} aria-label={L("למעלה", "Move up")}>↑</Button>
+                <Button type="button" disabled={i === ordered.length - 1} onClick={() => move(p.id, 1)} aria-label={L("למטה", "Move down")}>↓</Button>
               </>
             )}
           </li>
@@ -163,7 +164,7 @@ function ProviderCard({ p, s, remote, onToggle, onView, put }: { p: FreeProvider
           {p.needsAccountId && (
             <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
               <input dir="ltr" style={{ flex: "1 1 180px", minWidth: 0 }} value={account} onChange={(e) => setAccount(e.target.value)} placeholder="Account ID" aria-label={L("מזהה חשבון Cloudflare", "Cloudflare account id")} />
-              <button type="button" disabled={account === s.cloudflareAccountId} onClick={() => put({ cloudflareAccountId: account })}>{L("שמור", "Save")}</button>
+              <Button type="button" disabled={account === s.cloudflareAccountId} onClick={() => put({ cloudflareAccountId: account })}>{L("שמור", "Save")}</Button>
             </div>
           )}
           {p.id === "fc-zhipu" && (
@@ -177,14 +178,14 @@ function ProviderCard({ p, s, remote, onToggle, onView, put }: { p: FreeProvider
           )}
           <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
             <input dir="ltr" type="password" autoComplete="off" style={{ flex: "1 1 180px", minWidth: 0 }} value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={have ? "••••••••" : L("מפתח API", "API key")} aria-label={`${p.name} ${L("מפתח", "key")}`} />
-            <button type="button" disabled={!draft.trim()} onClick={() => saveKey(draft)}>{L("שמור", "Save")}</button>
-            {have && <button type="button" onClick={() => saveKey(null)}>{L("הסר", "Remove")}</button>}
+            <Button type="button" disabled={!draft.trim()} onClick={() => saveKey(draft)}>{L("שמור", "Save")}</Button>
+            {have && <Button type="button" onClick={() => saveKey(null)}>{L("הסר", "Remove")}</Button>}
           </div>
           <p className="muted small"><a href={p.keyLink} target="_blank" rel="noreferrer noopener">{L("יוצרים מפתח חינם כאן", "Make a free key here")}</a> · {L("נשמר מוצפן במחשב ולא מוצג שוב", "kept encrypted on this computer, never shown again")}</p>
           {have && (
             <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
-              <button type="button" disabled={busy} onClick={test}>{L("בדיקה", "Test")}</button>
-              <button type="button" disabled={busy} onClick={loadModels}>{L("הצג מודלים חינמיים", "Show free models")}</button>
+              <Button type="button" disabled={busy} onClick={test}>{L("בדיקה", "Test")}</Button>
+              <Button type="button" disabled={busy} onClick={loadModels}>{L("הצג מודלים חינמיים", "Show free models")}</Button>
               <span className="muted small" dir="ltr">{chosen || st?.model}</span>
             </div>
           )}

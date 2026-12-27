@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { inPane, type FilePane } from "./workspace-line";
 import "../storage-section-2.page.css";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -127,7 +128,7 @@ export function GameInspector({ engine, project, initialPath, only }: { engine: 
   return (
     <div className="games-inspector">
       <div className="row games-insp-head">
-        <button type="button" className="ghost" onClick={back} aria-label={trail.length ? L("חזרה לנכס הקודם", "Back to the previous asset") : L("חזרה לקבצים", "Back to the files")}>{getLocale() === "he" ? "→" : "←"}</button>
+        <Button type="button" className="ghost" onClick={back} aria-label={trail.length ? L("חזרה לנכס הקודם", "Back to the previous asset") : L("חזרה לקבצים", "Back to the files")}>{getLocale() === "he" ? "→" : "←"}</Button>
         <span className="mono small grow games-cp-path" dir="ltr">{view.path}</span>
       </div>
       {view.asset && <UnrealAssetView a={view.asset} onOpen={(path) => open(path, view.path)} />}
@@ -136,7 +137,7 @@ export function GameInspector({ engine, project, initialPath, only }: { engine: 
       {view.pending.length > 0 && (
         <div className="games-insp-pending" role="status">
           <span className="grow">{L(`${view.pending.length} ערכים מחכים לסנכרון`, `${view.pending.length} value(s) waiting to sync`)}{view.open ? ` · ${L(`סגור את ${ENGINE_NAME[engine]} כדי לכתוב אותם`, `close ${ENGINE_NAME[engine]} to write them`)}` : ""}</span>
-          <button type="button" className="primary" disabled={busy || view.open} onClick={syncNow}>{L("סנכרן עכשיו", "Sync now")}</button>
+          <Button variant="primary" type="button" disabled={busy || view.open} onClick={syncNow}>{L("סנכרן עכשיו", "Sync now")}</Button>
         </div>
       )}
       {view.objects.length > 8 && <input type="search" value={objQ} onChange={(e) => setObjQ(e.target.value)} placeholder={L("סינון: שם אובייקט או רכיב", "Filter: object or component name")} aria-label={L("סינון אובייקטים", "Filter objects")} />}
@@ -177,14 +178,14 @@ export function GameInspector({ engine, project, initialPath, only }: { engine: 
                                 {editing ? (
                                   <span className="row wrap games-insp-edit">
                                     <input autoFocus value={edit.value} onChange={(e) => setEdit({ ...edit, value: e.target.value })} onKeyDown={(e) => { if (e.key === "Enter") save(); if (e.key === "Escape") setEdit(null); }} aria-label={f.name} />
-                                    <button type="button" className="primary" disabled={busy} onClick={save}>{L("שמור", "Keep")}</button>
-                                    <button type="button" className="ghost" onClick={() => setEdit(null)}>{L("ביטול", "Cancel")}</button>
+                                    <Button variant="primary" type="button" disabled={busy} onClick={save}>{L("שמור", "Keep")}</Button>
+                                    <Button type="button" className="ghost" onClick={() => setEdit(null)}>{L("ביטול", "Cancel")}</Button>
                                   </span>
                                 ) : (
                                   <>
                                     {p ? <><s className="muted">{f.value}</s> → <b>{p.to}</b></> : f.value}
-                                    {!view.readOnly && !only && f.editable && <button type="button" className="ghost small" onClick={() => setEdit({ target: c.target, name: f.name, value: (p?.to ?? f.value).replace(/^"(.*)"$/, "$1"), from: p?.to ?? f.value })} aria-label={L(`שנה ${f.name}`, `Change ${f.name}`)}>✎</button>}
-                                    {p && <button type="button" className="ghost small" onClick={() => drop(p)} aria-label={L("בטל את השינוי", "Undo this change")}>✕</button>}
+                                    {!view.readOnly && !only && f.editable && <Button type="button" className="ghost small" onClick={() => setEdit({ target: c.target, name: f.name, value: (p?.to ?? f.value).replace(/^"(.*)"$/, "$1"), from: p?.to ?? f.value })} aria-label={L(`שנה ${f.name}`, `Change ${f.name}`)}>✎</Button>}
+                                    {p && <Button type="button" className="ghost small" onClick={() => drop(p)} aria-label={L("בטל את השינוי", "Undo this change")}>✕</Button>}
                                     {p?.clash && <span className="games-chip bad">{L("התנגשות", "Clash")}</span>}
                                   </>
                                 )}

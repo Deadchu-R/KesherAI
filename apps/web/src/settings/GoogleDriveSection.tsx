@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$, t } from "../i18n";
 import { LoadState } from "../ui/LoadState";
+import { Button } from "../ui/Button.js";
 
 interface GoogleStatus { configured: boolean; connected: boolean; email: string | null; lastSync: string | null; lastError: string | null; customClient: boolean; folder?: { id: string; name: string } | null }
 
@@ -35,7 +36,7 @@ function DriveFolderPick({ current, onChange }: { current: { id: string; name: s
       </label>
       <form className="row" style={{ flexWrap: "wrap" }} onSubmit={(e) => { e.preventDefault(); choose({ name }); }}>
         <input dir="auto" value={name} maxLength={100} placeholder="KesherAI" aria-label={L("שם לתיקייה חדשה", "New folder name")} onChange={(e) => setName(e.target.value)} />
-        <button type="submit" disabled={busy || !name.trim()}>{L("צור ובחר", "Create and use")}</button>
+        <Button type="submit" disabled={busy || !name.trim()}>{L("צור ובחר", "Create and use")}</Button>
       </form>
       <p className="muted small">{L("מוצגות רק תיקיות ש-KesherAI יצר. הסנכרון נשאר בתיקייה KesherAI.", "Only folders KesherAI made are listed. Sync stays in the KesherAI folder.")}</p>
       {error && <p className="error">{error}</p>}
@@ -97,13 +98,13 @@ export function GoogleDriveSection() {
           {g.lastError && <p className="error">{g.lastError}</p>}
           <DriveFolderPick current={g.folder ?? null} onChange={load} />
           <div className="row">
-            <button type="button" className="primary" onClick={() => void syncNow()}>{t("driveSyncNow")}</button>
-            <button type="button" onClick={() => void api("/api/google/disconnect", { method: "POST" }).then(load)}>{t("driveDisconnect")}</button>
+            <Button variant="primary" type="button" onClick={() => void syncNow()}>{t("driveSyncNow")}</Button>
+            <Button type="button" onClick={() => void api("/api/google/disconnect", { method: "POST" }).then(load)}>{t("driveDisconnect")}</Button>
           </div>
         </>
       ) : g.configured ? (
         <div className="row">
-          <button type="button" className="primary" onClick={() => void connect()}>{t("driveConnect")}</button>
+          <Button variant="primary" type="button" onClick={() => void connect()}>{t("driveConnect")}</Button>
           {waiting && <span className="muted">{t("driveWaiting")}</span>}
         </div>
       ) : (
