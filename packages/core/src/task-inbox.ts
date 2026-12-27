@@ -93,6 +93,17 @@ export async function pushRef(git: (cwd: string, args: string[]) => Promise<{ co
   if (r.code !== 0) throw new Error(`git push failed: ${r.out.slice(0, 300)}`);
 }
 
+/**
+ * Pushes a detached work folder's HEAD to the inbox branch (claim-list.ts), without force; never to any other branch.
+ *
+ * @throws When the branch is not allowed (nothing runs) or the push was refused.
+ */
+export async function pushInboxHead(git: (cwd: string, args: string[]) => Promise<{ code: number; out: string }>, worktree: string, inboxBranch: string): Promise<void> {
+  if (inboxBranch.includes("/") || !pushAllowed(inboxBranch, inboxBranch)) throw new Error(`Not an inbox branch; refused: ${inboxBranch.slice(0, 80)}`);
+  const r = await git(worktree, ["push", "--no-verify", "origin", `HEAD:refs/heads/${inboxBranch}`]);
+  if (r.code !== 0) throw new Error(`git push failed: ${r.out.slice(0, 300)}`);
+}
+
 /** Where a research task's report goes (Antigravity writes it there; the only file it may change). */
 export function researchPath(id: string): string {
   return `docs/research/${id}.md`;

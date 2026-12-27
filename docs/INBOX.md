@@ -18,6 +18,30 @@ Rules that the code enforces:
   A research report (`docs/research/*.md`) is redacted instead: the home folder becomes `~` and the user name in a
   path `<user>`; it is still refused for an email, a key or a token. Code files are never redacted, only refused.
 
+## Shared claim list (A2): one item, one worker
+
+So a PC runner and a cloud session do not take the same item. Code: packages/core/src/claim-list.ts, tools/claim.mjs.
+Git only; no new service or secret. (WORK_LIST first proposed a hub Durable Object; git needs no hub sign-in.)
+
+- **What is written, where.** One file per item on the inbox branch, `claims/<item>.json`: `item`, `holder`
+  (`pc-<8 hex>` or a `cloud-...` name), `state` (`held`, `done`, `released`), `at`, `until`. No titles, names or
+  paths (the repo may be public). The item is the board id that starts a task's title (`A2: ...`, `t26: ...`), else
+  the task id. Both sides must use the same id.
+- **Atomic.** Fetch, check, commit on the fetched tip in a temporary worktree, push without force. If another push
+  came first, git rejects this one; fetch and check again. Never force, never delete.
+- **On / off.** Off until `claims/` exists on the branch (the first `node tools/claim.mjs claim ...` makes it). Off:
+  the PC reads nothing more and pushes nothing new. The PC sees it from its next inbox fetch.
+- **When the PC pushes.** Only the inbox runner, only the inbox branch: at a task's start (claim), when the run is
+  over (`done` or `released`), and at a sync (renew a running one, close a stale one). Self-work agents never push:
+  the runner does this itself, as it already does for results. They must not run tools/claim.mjs.
+- **Cloud session.** `node tools/claim.mjs claim A2 cloud-<name>` before work (exit 1: taken, pick another),
+  the same again to renew, then `done` or `release`. It needs the right to push the inbox branch.
+- **Lease.** `held` lasts 6 hours; `done` blocks other holders for 14 days. After `until` the item is free.
+- **Refused or offline.** Taken by another: the task leaves the queue with a note and starts only when queued or run
+  again. Claim cannot be written (offline, no push right): the task stays and is tried again; it does not start.
+- **Not covered.** A task handed to a chat by hand, a research batch, and self-work board tasks that did not come
+  from the inbox. Tasks of one PC with the same board id share one claim.
+
 ## Template (`tasks/c-YYYYMMDD-NN.md`)
 
 ```
