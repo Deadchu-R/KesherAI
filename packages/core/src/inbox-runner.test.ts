@@ -76,7 +76,7 @@ async function setup(tasks: Record<string, string>) {
 }
 
 /** A fake `agy acp`: asks for a push (denied by the policy), an install (asked), edits a file in its folder. */
-function fakeAgy(write: Record<string, string>, seen: { prompts: number; push?: string; install?: string; mode?: string }) {
+function fakeAgy(write: Record<string, string>, seen: { prompts: number; push?: string; install?: string; mode?: string; cancels?: number }) {
   let cwd = "";
   return agent()
     .onRequest("initialize", () => ({ protocolVersion: 1, agentInfo: { name: "fake-agy" }, authMethods: [] }))
@@ -97,6 +97,8 @@ function fakeAgy(write: Record<string, string>, seen: { prompts: number; push?: 
       ];
       const push = await client.request("session/request_permission", { sessionId, toolCall: { toolCallId: "t1", title: "git push", kind: "execute", rawInput: { command: "git push origin HEAD" } }, options });
       seen.push = push.outcome.outcome === "selected" ? push.outcome.optionId : "cancelled";
+      // The real agy ends its turn "cancelled" after a refused step.
+      if (seen.cancels && seen.prompts <= seen.cancels) return { stopReason: "cancelled" };
       const install = await client.request("session/request_permission", { sessionId, toolCall: { toolCallId: "t2", title: "to filter the list", kind: "execute", rawInput: { command: "pnpm add fuse.js" } }, options });
       seen.install = install.outcome.outcome === "selected" ? install.outcome.optionId : "cancelled";
       const python = await client.request("session/request_permission", { sessionId, toolCall: { toolCallId: "t3", title: "a script", kind: "execute", rawInput: { command: "python gen.py" } }, options });
@@ -114,7 +116,7 @@ function fakeAgy(write: Record<string, string>, seen: { prompts: number; push?: 
 /** The heavy job the test pretends runs (heavy-gate.ts), if any. */
 let heavyNow: string | undefined;
 
-async function inboxFor(repo: string, root: string, write: Record<string, string>, seen: { prompts: number; push?: string; install?: string; mode?: string }, now = () => Date.now(), approvalMs = 300, run?: RunCmd) {
+async function inboxFor(repo: string, root: string, write: Record<string, string>, seen: { prompts: number; push?: string; install?: string; mode?: string; cancels?: number }, now = () => Date.now(), approvalMs = 300, run?: RunCmd) {
   const notes: string[] = [];
   const noteOpts: Array<{ path?: string; actions?: Array<{ label: string; path: string }>; ask?: { requestId: string; question: string; until: number } } | undefined> = [];
   const closed: string[] = [];
@@ -143,6 +145,25 @@ const settle = async (inbox: TaskInbox, id: string) => {
   await inbox.idle();
   return inbox.task(id);
 };
+
+test("inbox run: a turn that ends cancelled after a refused step continues; after three it fails naming the step", async () => {
+  for (const [cancels, status] of [[1, "done"], [3, "failed"]] as const) {
+    const id = `c-20261227-0${cancels}`;
+    const { root, repo } = await setup({ [id]: TASK(id) });
+    const seen = { prompts: 0, cancels } as { prompts: number; cancels: number };
+    const { inbox } = await inboxFor(repo, root, { "apps/a.ts": "export const a = 2;\n" }, seen);
+    try {
+      await inbox.sync();
+      await inbox.run(id, { here: true });
+      const t = await settle(inbox, id);
+      assert.equal(t.status, status, t.note);
+      assert.equal(seen.prompts, cancels === 1 ? 2 : 3, "at most two more prompts");
+      if (status === "failed") assert.match(t.note ?? "", /git push/, "the failure names the refused step");
+    } finally {
+      await rmRetry(root);
+    }
+  }
+});
 
 test("inbox run: Run on the PC, the policy, KesherAI's checks, one agy branch and the result pushed", async () => {
   const { root, origin, repo } = await setup({ "c-20261119-02": TASK("c-20261119-02") });

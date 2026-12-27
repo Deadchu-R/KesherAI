@@ -409,6 +409,8 @@ interface Active {
   why?: "stop" | StopReason;
   /** A rescue hint waiting to be sent as the next prompt (the turn was cancelled to send it). */
   hint?: string;
+  /** The last step KesherAI refused (the policy or the missing step ask), to name it when the turn ends "cancelled". */
+  refused?: { what: string; rule?: string };
   answer?: (decision: "allow" | "deny" | "timeout") => void;
   /** The hint is the owner's own words (an edited step), sent as it is rather than as a colleague's suggestion. */
   hintFrom?: "owner";
@@ -6541,6 +6543,13 @@ export class TaskInbox {
         delete a.hintFrom;
         stop = await agent.prompt(own ? hint : `A colleague suggests: ${hint}\n\nContinue the task with that in mind.`);
       }
+      // A turn that ends "cancelled" without KesherAI or the owner cancelling it usually followed a refused step: prompt the
+      // same session again (at most twice), naming that step; the refusal itself stays.
+      for (let again = 0; again < 2 && stop === "cancelled" && !a.why && !a.hint; again++) {
+        const r = a.refused;
+        const named = r ? `Your step \`${r.what}\` was refused${r.rule ? ` (rule: ${r.rule})` : ""}. ` : "";
+        stop = await agent.prompt(`${named}Do not retry it. Use another allowed way and continue the task.`);
+      }
       // A research agent sometimes gives up after one refused step and writes nothing: ask once more, in the same
       // session, for the report with what it has (two deep-research runs ended this way).
       const report = t.kind === "research" ? t.allowedPaths[0] : undefined;
@@ -6574,7 +6583,7 @@ export class TaskInbox {
       }
     } else if (quota) this.saved.quota = { ...quota, taskId: t.id };
     const ok = !error && stop === "end_turn" && !a.why;
-    const why = quota ? "Antigravity's quota ran out." : a.why === "stop" ? USER_STOP : a.why ? this.stopText(t, a.why) : error ? `The agent failed: ${error.slice(0, 300)}` : stop !== "end_turn" ? `The agent ended with ${stop || "no answer"}.` : "";
+    const why = quota ? "Antigravity's quota ran out." : a.why === "stop" ? USER_STOP : a.why ? this.stopText(t, a.why) : error ? `The agent failed: ${error.slice(0, 300)}` : stop === "cancelled" && a.refused ? `The agent ended with cancelled after a refused step: ${a.refused.what}${a.refused.rule ? ` (rule: ${a.refused.rule})` : ""}.` : stop !== "end_turn" ? `The agent ended with ${stop || "no answer"}.` : "";
     await this.finish(t, worktree, base, repo, ok, why, quota ? "deferred-quota" : undefined);
   }
 
@@ -6826,11 +6835,13 @@ export class TaskInbox {
     const rec = { at: this.now(), verdict: v.verdict, what: v.what, rule: v.rule, tier: tierOfVerdict(v.verdict) } as NonNullable<InboxTaskView["decisions"]>[number];
     t.decisions = [...(t.decisions ?? []), rec].slice(-60);
     if (v.verdict !== "ask") {
+      if (v.verdict !== "allow") a.refused = { what: v.what, rule: v.rule };
       void this.save();
       return optionFor(p, v.verdict === "allow" ? "allow" : "deny");
     }
     // One approval per task (the Run press): an unsure step is refused, not asked, unless the user wants step asks.
     if (a.why || !this.s.askSteps) {
+      a.refused = { what: v.what, rule: v.rule };
       rec.answer = "deny";
       void this.save();
       return optionFor(p, "deny");
