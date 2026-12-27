@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { t } from "../i18n";
 import { LoadState } from "../ui/LoadState";
+import { Button } from "../ui/Button";
 
 interface OneDriveStatus { configured: boolean; connected: boolean; email: string | null; lastSync: string | null; lastError: string | null; customClient: boolean }
 
@@ -56,21 +57,21 @@ export function OneDriveSection() {
           <p>{t("driveConnected", { email: o.email ?? "" })}{o.lastSync ? ` · ${t("driveLastSync", { time: new Date(o.lastSync).toLocaleString() })}` : ""}</p>
           {o.lastError && <p className="error">{o.lastError}</p>}
           <div className="row">
-            <button type="button" className="primary" onClick={() => void syncNow()}>{t("driveSyncNow")}</button>
-            <button type="button" onClick={() => void api("/api/onedrive/disconnect", { method: "POST" }).then(load)}>{t("driveDisconnect")}</button>
+            <Button variant="primary" type="button" onClick={() => void syncNow()}>{t("driveSyncNow")}</Button>
+            <Button type="button" onClick={() => void api("/api/onedrive/disconnect", { method: "POST" }).then(load)}>{t("driveDisconnect")}</Button>
           </div>
         </>
       ) : o.configured ? (
         <div className="row">
-          <button type="button" className="primary" onClick={() => void connect()}>{t("oneConnect")}</button>
+          <Button variant="primary" type="button" onClick={() => void connect()}>{t("oneConnect")}</Button>
           {waiting && <span className="muted">{t("driveWaiting")}</span>}
-          {o.customClient && <button type="button" onClick={() => void run(async () => { await api("/api/onedrive/client", { method: "PUT", body: {} }); load(); })}>{t("oneChangeId")}</button>}
+          {o.customClient && <Button type="button" onClick={() => void run(async () => { await api("/api/onedrive/client", { method: "PUT", body: {} }); load(); })}>{t("oneChangeId")}</Button>}
         </div>
       ) : (
         <form className="stack" onSubmit={(e) => { e.preventDefault(); void run(async () => { await api("/api/onedrive/client", { method: "PUT", body: { clientId } }); load(); }); }}>
           <p>{t("oneNeedsClient")} <a href="https://github.com/Deadchu-R/KesherAI/blob/main/docs/ONEDRIVE.md" target="_blank" rel="noreferrer">docs/ONEDRIVE.md</a></p>
           <label>Application (client) ID<input dir="ltr" value={clientId} placeholder="0a1b2c3d-…" onChange={(e) => setClientId(e.target.value)} /></label>
-          <button type="submit" className="primary" disabled={!clientId.trim()} style={{ alignSelf: "flex-start" }}>{t("save")}</button>
+          <Button variant="primary" type="submit" disabled={!clientId.trim()} style={{ alignSelf: "flex-start" }}>{t("save")}</Button>
         </form>
       )}
       {msg && <p className="pill good" style={{ alignSelf: "flex-start" }}>{msg}</p>}

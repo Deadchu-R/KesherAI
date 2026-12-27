@@ -10,6 +10,7 @@ import { HttpsCard } from "./HttpsCard";
 import { NumberMatchToggle } from "./NumberMatchToggle";
 import { BlockHighRiskToggle } from "./BlockHighRiskToggle";
 import { clipboardWrite } from "../clipboard";
+import { Button } from "../ui/Button";
 
 /** The newest Android app, published by .github/workflows/android.yml. */
 const APK_URL = "https://github.com/Deadchu-R/KesherAI/releases/download/android-latest/KesherAI-android.apk";
@@ -127,21 +128,21 @@ export function PhoneSection() {
           <figure className="qr">
             <img src={anyQr} alt={t("scanToConnect")} width={220} height={220} />
             <figcaption className="mono muted" dir="ltr">{remote.tunnel.url}</figcaption>
-            <button type="button" onClick={() => void clipboardWrite(anywhereLink).then(() => setCopied(anywhereLink), () => undefined)}>
+            <Button type="button" onClick={() => void clipboardWrite(anywhereLink).then(() => setCopied(anywhereLink), () => undefined)}>
               {copied === anywhereLink ? t("copied") : t("copyLink")}
-            </button>
+            </Button>
           </figure>
         )}
         {anyQr && <p className="muted small">{t("anywhereNote")}</p>}
         {remote.tunnel.url && (
           <p className="row">
             {/* A plain https link that opens the phone app and connects, from any messaging app (the key stays in the link's # part, which the browser never sends). */}
-            <button type="button" onClick={() => {
+            <Button type="button" onClick={() => {
               const link = `${remote.tunnel.url}/open#t=${encodeURIComponent(remote.token)}`;
               const text = getLocale() === "he" ? "לחיצה על הקישור בטלפון פותחת את KesherAI ומתחברת למחשב (לא לשתף עם אחרים)" : "Tap this on the phone to open KesherAI and connect (do not share it)";
               if (navigator.share) void navigator.share({ title: "KesherAI", text, url: link }).catch(() => undefined);
               else void clipboardWrite(link).then(() => setCopied(link), () => undefined);
-            }}>📲 {copied.endsWith("/open#t=" + encodeURIComponent(remote.token)) ? t("copied") : getLocale() === "he" ? "קישור לטלפון (לשלוח לעצמי)" : "A link for the phone (send it to yourself)"}</button>
+            }}>📲 {copied.endsWith("/open#t=" + encodeURIComponent(remote.token)) ? t("copied") : getLocale() === "he" ? "קישור לטלפון (לשלוח לעצמי)" : "A link for the phone (send it to yourself)"}</Button>
             <span className="muted small">{getLocale() === "he" ? "שולחים לעצמך בוואטסאפ או במייל, ולוחצים עליו בטלפון: האפליקציה נפתחת ומתחברת." : "Send it to yourself by WhatsApp or mail and tap it on the phone: the app opens and connects."}</span>
           </p>
         )}
@@ -152,9 +153,9 @@ export function PhoneSection() {
           <figure key={q.url} className="qr">
             <img src={q.image} alt={t("scanToConnect")} width={220} height={220} />
             <figcaption className="mono muted" dir="ltr">{q.url.split("/?")[0]}{q.tailscale ? " · Tailscale" : ""}</figcaption>
-            <button type="button" onClick={() => void clipboardWrite(q.url).then(() => setCopied(q.url), () => undefined)}>
+            <Button type="button" onClick={() => void clipboardWrite(q.url).then(() => setCopied(q.url), () => undefined)}>
               {copied === q.url ? t("copied") : t("copyLink")}
-            </button>
+            </Button>
           </figure>
         ))}
       </div>
@@ -188,7 +189,7 @@ function GamePortLine({ port }: { port: number }) {
   return (
     <p className="muted small row" style={{ flexWrap: "wrap", gap: 6 }}>
       <span>{he ? "משחקי ווב נפתחים בפורט נפרד" : "Web games open on their own port"}: <bdi className="mono">{port}</bdi></span>
-      {!isRemote() && <button type="button" onClick={allow}>{he ? "אפשר משחקים בחומת האש" : "Allow games through the firewall"}</button>}
+      {!isRemote() && <Button type="button" onClick={allow}>{he ? "אפשר משחקים בחומת האש" : "Allow games through the firewall"}</Button>}
       {note && <span role="status">{note}</span>}
     </p>
   );
