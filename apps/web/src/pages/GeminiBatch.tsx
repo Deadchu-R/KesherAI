@@ -21,6 +21,7 @@ import "./gemini-batch.css";
 import { startPolling } from "../poll";
 import { ChipRow } from "../ui/ChipRow";
 import { EmptyState, LoadingRows } from "../ui/StateViews";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -116,7 +117,7 @@ function GeminiGemSetup({ onChange }: { onChange: () => void }) {
         <>
           <span className="small muted" dir="auto">{L(`הדביקו פעם אחת בהוראות של Gem ב-Gemini (Gems › Gem חדש › הוראות), וסמנו "הגדרתי". מאז כל העתקה מכילה רק שורת הפניה והמשימות, בלי ${gem.chars.toLocaleString()} תווי הכללים. פתחו את הצ'אטים של המשימות בתוך ה-Gem.`, `Paste once into a Gem's instructions in Gemini (Gems › New Gem › Instructions), then tick "I set it up". From then on each copy holds only a pointer line and the tasks, without the ${gem.chars.toLocaleString()} characters of rules. Open the task chats inside that Gem.`)}</span>
           <div className="gbatch-copies">
-            <button type="button" onClick={copy}>📋 {L("העתק הוראות", "Copy instructions")}</button>
+            <Button type="button" onClick={copy}>📋 {L("העתק הוראות", "Copy instructions")}</Button>
           </div>
           <label className="small gbatch-row">
             <input type="checkbox" checked={gem.setUp} onChange={(e) => toggle(e.target.checked)} />
@@ -282,25 +283,25 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
               <span className="gbatch-title" dir="auto">{i + 1}. {num(r)}{r.title}</span>
               {chip(r.kind)}
               <span className="gbatch-actions">
-                <button type="button" aria-label={L("הזז למעלה", "Move up")} disabled={!i} onClick={() => move(k, -1)}>↑</button>
-                <button type="button" aria-label={L("הזז למטה", "Move down")} disabled={pool.indexOf(k) >= pool.length - 1} onClick={() => move(k, 1)}>↓</button>
+                <Button type="button" aria-label={L("הזז למעלה", "Move up")} disabled={!i} onClick={() => move(k, -1)}>↑</Button>
+                <Button type="button" aria-label={L("הזז למטה", "Move down")} disabled={pool.indexOf(k) >= pool.length - 1} onClick={() => move(k, 1)}>↓</Button>
               </span>
             </div>
           );
         })}
       </div>
       <div className="gbatch-copies">
-        <button type="button" className="primary" disabled={busy || !auto.keys.length} onClick={() => void make(auto.keys)}>📋 {busy ? L("בונה…", "Building…") : L(`העתק ל-Gemini (${auto.keys.length})`, `Copy for Gemini (${auto.keys.length})`)}</button>
+        <Button variant="primary" type="button" disabled={busy || !auto.keys.length} onClick={() => void make(auto.keys)}>📋 {busy ? L("בונה…", "Building…") : L(`העתק ל-Gemini (${auto.keys.length})`, `Copy for Gemini (${auto.keys.length})`)}</Button>
       </div>
       <b dir="auto">⏳ {L(`ממתינות (${waiting}) · בחירה ידנית, לא חובה`, `Waiting (${waiting}) · pick by hand, optional`)}</b>
       <div className="gbatch-tools" role="group" aria-label={L("בחירה מהירה", "Quick select")}>
-        <button type="button" disabled={!waiting || slotsFull} onClick={() => pick([...new Set([...ids, ...quickPickKeys(all, { scope: "all" }, shown)])])}>☑ {L("בחר הכול", "Select all")}</button>
-        <button type="button" disabled={!waiting || slotsFull} onClick={() => pick([...new Set([...ids, ...quickPickKeys(all, { scope: "waiting" }, shown)])])}>⏳ {L("רק הממתינים", "Only waiting")}</button>
+        <Button type="button" disabled={!waiting || slotsFull} onClick={() => pick([...new Set([...ids, ...quickPickKeys(all, { scope: "all" }, shown)])])}>☑ {L("בחר הכול", "Select all")}</Button>
+        <Button type="button" disabled={!waiting || slotsFull} onClick={() => pick([...new Set([...ids, ...quickPickKeys(all, { scope: "waiting" }, shown)])])}>⏳ {L("רק הממתינים", "Only waiting")}</Button>
         <select aria-label={L("בחר לפי קטגוריה", "Select by category")} value="" disabled={slotsFull} onChange={(e) => e.target.value && pick([...new Set([...ids, ...quickPickKeys(all, { scope: "category", category: e.target.value === "-" ? "" : e.target.value }, shown)])])}>
           <option value="">{L("לפי קטגוריה…", "By category…")}</option>
           {list.categories.map((c) => <option key={c.id || "-"} value={c.id || "-"}>{batchCategoryName(c.id, he)} ({c.count})</option>)}
         </select>
-        <button type="button" className="ghost" disabled={!ticked.length} onClick={() => pick([])}>{L("נקה", "Clear")}</button>
+        <Button type="button" className="ghost" disabled={!ticked.length} onClick={() => pick([])}>{L("נקה", "Clear")}</Button>
       </div>
       {note && <span className="small research-hint" role="status" dir="auto">{note}</span>}
       <div className="gbatch-list" style={compact ? { maxHeight: 220 } : undefined}>
@@ -316,12 +317,12 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
         ))}
       </div>
       <div className="gbatch-copies">
-        <button type="button" disabled={busy || !ids.length} onClick={() => void make(ids)}>📋 {busy ? L("בונה…", "Building…") : L(`העתק את הנבחרות (${ids.length})`, `Copy selected (${ids.length})`)}</button>
+        <Button type="button" disabled={busy || !ids.length} onClick={() => void make(ids)}>📋 {busy ? L("בונה…", "Building…") : L(`העתק את הנבחרות (${ids.length})`, `Copy selected (${ids.length})`)}</Button>
       </div>
       {lowNote && (
         <div className="gbatch-tools" role="status">
           <span className="small research-hint grow" dir="auto">{lowNote}</span>
-          <button type="button" onClick={resetPerCopy}>{L(`השתמש ב-${GEMINI_BATCH.maxItems}`, `Use ${GEMINI_BATCH.maxItems}`)}</button>
+          <Button type="button" onClick={resetPerCopy}>{L(`השתמש ב-${GEMINI_BATCH.maxItems}`, `Use ${GEMINI_BATCH.maxItems}`)}</Button>
         </div>
       )}
       {built && built.copies.length > 0 && (
@@ -365,9 +366,9 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
             <span className="tinbox-chip gbatch-chip" dir="auto">📨 {sentWhen(r.sentAt, he)}</span>
             <span className="tinbox-chip gbatch-chip" dir="auto">{r.claim === "unconfirmed" ? `⏳ ${L("ממתין לאישור", "awaiting claim")}` : `✓ ${L("Gemini לקח", "claimed")}`}</span>
             <span className="gbatch-actions">
-              <button type="button" onClick={() => void act([r.key], "done")}>✓ {L("סמן כהושלם", "Mark done")}</button>
-              <button type="button" onClick={() => void act([r.key], "waiting")}>↩ {L("החזר להמתנה", "Return to waiting")}</button>
-              <button type="button" disabled={busy} onClick={() => void make([r.key])}>⧉ {L("העתק שוב", "Copy again")}</button>
+              <Button type="button" onClick={() => void act([r.key], "done")}>✓ {L("סמן כהושלם", "Mark done")}</Button>
+              <Button type="button" onClick={() => void act([r.key], "waiting")}>↩ {L("החזר להמתנה", "Return to waiting")}</Button>
+              <Button type="button" disabled={busy} onClick={() => void make([r.key])}>⧉ {L("העתק שוב", "Copy again")}</Button>
             </span>
           </div>
         ))}

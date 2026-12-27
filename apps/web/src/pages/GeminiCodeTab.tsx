@@ -19,6 +19,7 @@ import { agoWords, EMPTY_FORM, formBody, gcodeLine, openLink, STATE_WORDS, type 
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { startPolling } from "../poll";
 import { EmptyState, LoadingRows } from "../ui/StateViews";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 const W = (w: Words) => L(w.he, w.en);
@@ -76,7 +77,7 @@ function AddForm({ onAdded }: { onAdded: () => void }) {
       {check && (check.ok
         ? <p className="small gcode-ok pu-text" role="status">✅ {L("מתאים לצ'אט של Gemini", "A Gemini chat may take this")}</p>
         : <p className="small warn pu-text" role="status">⚠ {L("לא מתאים: ", "Not eligible: ")}{L(check.whyHe, check.why)}</p>)}
-      <button type="button" className="primary" disabled={busy || !check?.ok} onClick={() => void add()}>{L("הוספה", "Add")}</button>
+      <Button variant="primary" type="button" disabled={busy || !check?.ok} onClick={() => void add()}>{L("הוספה", "Add")}</Button>
     </details>
   );
 }
@@ -97,8 +98,8 @@ function Agents({ v, now }: { v: ChatCodeView; now: number }) {
             </span>
           </div>
           <div className="row wrap">
-            <button type="button" onClick={() => copy(chatCodePrompts(a.letter).manual)}>{L("העתקת פרומפט לצ'אט", "Copy chat prompt")}</button>
-            <button type="button" onClick={() => copy(chatCodePrompts(a.letter).schedule)}>{L("העתקת פרומפט מתוזמן", "Copy scheduled prompt")}</button>
+            <Button type="button" onClick={() => copy(chatCodePrompts(a.letter).manual)}>{L("העתקת פרומפט לצ'אט", "Copy chat prompt")}</Button>
+            <Button type="button" onClick={() => copy(chatCodePrompts(a.letter).schedule)}>{L("העתקת פרומפט מתוזמן", "Copy scheduled prompt")}</Button>
           </div>
         </div>
       ))}
@@ -165,8 +166,8 @@ export function GeminiCodeTab({ initial }: { initial?: ChatCodeView }) {
             {t.reason && <div className="small warn pu-text">{L("הסיבה המדויקת", "Exact reason")}: {t.reason}</div>}
             {t.note && t.state === "failed" && <div className="small muted pu-text">{t.note}</div>}
             <div className="row wrap">
-              {t.state === "reserved" && <button type="button" disabled={busy === t.id} onClick={() => void act(t.id, "release")}>{L("שחרור שמירה", "Release")}</button>}
-              {t.state === "failed" && t.tries > 0 && <button type="button" disabled={busy === t.id} onClick={() => void act(t.id, "reoffer")}>{L("הצעה מחדש", "Offer again")}</button>}
+              {t.state === "reserved" && <Button type="button" disabled={busy === t.id} onClick={() => void act(t.id, "release")}>{L("שחרור שמירה", "Release")}</Button>}
+              {t.state === "failed" && t.tries > 0 && <Button type="button" disabled={busy === t.id} onClick={() => void act(t.id, "reoffer")}>{L("הצעה מחדש", "Offer again")}</Button>}
               {link && <a className="button" href={link} target="_blank" rel="noopener noreferrer">{L("פתיחה ב-GitHub", "Open on GitHub")}</a>}
             </div>
           </article>

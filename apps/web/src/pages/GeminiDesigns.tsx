@@ -22,6 +22,7 @@ import { FolderLine, PublishFolderButton, PublishFolderPanel } from "./DesignPub
 import { keepIfSame, startPolling } from "../poll";
 import { CardHead } from "../ui/Rows";
 import { LoadingRows } from "../ui/StateViews";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -81,9 +82,9 @@ export function ApprovedChoiceBox({ busy, onPick, onCancel }: { busy: boolean; o
       <CardHead icon="swap" level={3} title={L("כבר יש עיצוב מאושר", "An approved design exists")} state={L("בחרו", "Choose")} tone="warn" />
       <span className="small" dir="auto">{L("כבר יש עיצוב מאושר למסך ולמשימה האלה. מה לעשות?", "This screen and task already have an approved design. What now?")}</span>
       <div className="row wrap">
-        <button type="button" className="primary" autoFocus disabled={busy} onClick={() => onPick("replace")}>{L("החלף את המאושר", "Replace the approved one")}</button>
-        <button type="button" disabled={busy} onClick={() => onPick("keep")}>⧉ {L("השאר את שניהם", "Keep both")}</button>
-        <button type="button" className="ghost" disabled={busy} onClick={onCancel}>{L("ביטול", "Cancel")}</button>
+        <Button variant="primary" type="button" autoFocus disabled={busy} onClick={() => onPick("replace")}>{L("החלף את המאושר", "Replace the approved one")}</Button>
+        <Button type="button" disabled={busy} onClick={() => onPick("keep")}>⧉ {L("השאר את שניהם", "Keep both")}</Button>
+        <Button type="button" className="ghost" disabled={busy} onClick={onCancel}>{L("ביטול", "Cancel")}</Button>
       </div>
     </div>
   );
@@ -164,7 +165,7 @@ export function MarkAllPublishedButton({ count, reload }: { count: number; reloa
       .then((r) => { toast(L(`סומנו כפורסמו: ${r.marked.length}`, `Marked published: ${r.marked.length}`)); reload(); }, (e) => toast((e as Error).message))
       .finally(() => setBusy(false));
   };
-  return <button type="button" disabled={busy || !count} onClick={go}>📤 {L(`סמן הכול כפורסם (${count})`, `Mark all published (${count})`)}</button>;
+  return <Button type="button" disabled={busy || !count} onClick={go}>📤 {L(`סמן הכול כפורסם (${count})`, `Mark all published (${count})`)}</Button>;
 }
 
 /** The state chip of a proposal card. */
@@ -294,12 +295,12 @@ function DesignCard({ p, reload, all = [], older = [], arrivals = 1 }: { p: Prop
         )}
       </div>
       <div className="row wrap">
-        {p.state !== "accepted" && p.state !== "published" && p.state !== "folder" && <button type="button" className="primary" disabled={busy} onClick={() => void decide("accepted")}>✓ {L("אשר", "Accept")}</button>}
+        {p.state !== "accepted" && p.state !== "published" && p.state !== "folder" && <Button variant="primary" type="button" disabled={busy} onClick={() => void decide("accepted")}>✓ {L("אשר", "Accept")}</Button>}
         <PublishFolderButton p={p} reload={reload} />
-        {(p.state === "accepted" || p.state === "folder") && <button type="button" disabled={busy} onClick={publish}>📤 {L("סמן כפורסם", "Mark as published")}</button>}
-        <button type="button" disabled={busy} onClick={() => void decide("changes")}>✎ {L("צריך שינויים", "Needs changes")}</button>
-        {p.state !== "rejected" && <button type="button" disabled={busy} onClick={() => void decide("rejected")}>✕ {L("דחה", "Reject")}</button>}
-        {(p.render === "failed" || p.render === "no-browser") && <button type="button" onClick={again}>🔄 {L("צייר שוב", "Render again")}</button>}
+        {(p.state === "accepted" || p.state === "folder") && <Button type="button" disabled={busy} onClick={publish}>📤 {L("סמן כפורסם", "Mark as published")}</Button>}
+        <Button type="button" disabled={busy} onClick={() => void decide("changes")}>✎ {L("צריך שינויים", "Needs changes")}</Button>
+        {p.state !== "rejected" && <Button type="button" disabled={busy} onClick={() => void decide("rejected")}>✕ {L("דחה", "Reject")}</Button>}
+        {(p.render === "failed" || p.render === "no-browser") && <Button type="button" onClick={again}>🔄 {L("צייר שוב", "Render again")}</Button>}
       </div>
       {choosing && <ApprovedChoiceBox busy={busy} onPick={(c) => void decide("accepted", c)} onCancel={() => setChoosing(false)} />}
       <OlderVersions older={older} />
@@ -391,7 +392,7 @@ export function DesignPromptCard() {
       <textarea rows={2} value={goal} onChange={(e) => setGoal(e.target.value)} placeholder={L("מה הוא צריך לעשות? (רשות)", "What must it do? (optional)")} aria-label={L("מטרה", "Goal")} />
       {kind === "change" && <textarea rows={3} value={current} onChange={(e) => setCurrent(e.target.value)} placeholder={L("תיאור המסך כמו שהוא עכשיו, מלמעלה למטה (רשות)", "The screen as it is now, top to bottom (optional)")} aria-label={L("המסך עכשיו", "Current screen")} />}
       <div className="row wrap">
-        <button type="button" className="primary" disabled={!screen.trim()} onClick={() => void make()}>📋 {L("צור והעתק", "Make and copy")}</button>
+        <Button variant="primary" type="button" disabled={!screen.trim()} onClick={() => void make()}>📋 {L("צור והעתק", "Make and copy")}</Button>
         <a className="button" href="#/research/designs">🖼 {L("עיצובים שהתקבלו", "Received designs")}</a>
       </div>
       {prompt && <pre className="research-text" dir="ltr">{prompt}</pre>}

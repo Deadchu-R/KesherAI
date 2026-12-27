@@ -5,6 +5,7 @@ import { desktop, toast } from "../library";
 import { StandInScenes } from "../StandInScenes";
 import { GameSource } from "../engine/GameSource";
 import { startPolling } from "../poll";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -61,10 +62,10 @@ export function GodotPage() {
           <strong>{tree?.scene ? L(`הסצנה הפתוחה: ${tree.scene.replace(/^res:\/\//, "")}`, `Open scene: ${tree.scene.replace(/^res:\/\//, "")}`) : L("אין סצנה פתוחה", "No scene is open")}</strong>
           {tree?.root && <div className="mono small godot-tree" dir="ltr"><TreeLines n={tree.root} /></div>}
           <div className="row wrap">
-            <button type="button" className="primary" onClick={() => play("run")}>{L("הרץ את המשחק", "Run the game")}</button>
-            <button type="button" onClick={() => play("stop")}>{L("עצור", "Stop")}</button>
-            <button type="button" onClick={() => setShot(withToken(`/api/godot/screenshot?t=${Date.now()}`))}>{L("צילום מסך", "Screenshot")}</button>
-            <button type="button" onClick={() => void api<{ text: string }>("/api/godot/log").then((r) => setLog(r.text || L("(ריק)", "(empty)")), (er: Error) => toast(er.message))}>{L("הלוג של המשחק", "The game's log")}</button>
+            <Button variant="primary" type="button" onClick={() => play("run")}>{L("הרץ את המשחק", "Run the game")}</Button>
+            <Button type="button" onClick={() => play("stop")}>{L("עצור", "Stop")}</Button>
+            <Button type="button" onClick={() => setShot(withToken(`/api/godot/screenshot?t=${Date.now()}`))}>{L("צילום מסך", "Screenshot")}</Button>
+            <Button type="button" onClick={() => void api<{ text: string }>("/api/godot/log").then((r) => setLog(r.text || L("(ריק)", "(empty)")), (er: Error) => toast(er.message))}>{L("הלוג של המשחק", "The game's log")}</Button>
             <a className="button" href="#/">{L("לשאול בצ׳אט על הסצנה", "Ask the chat about the scene")}</a>
           </div>
           {shot && <img src={shot} alt={L("תצוגת העורך", "The editor view")} className="godot-shot" />}
@@ -79,8 +80,8 @@ export function GodotPage() {
         <p className="small">{L("KesherAI מוסיף לפרויקט את התוסף addons/kesher_bridge ומפעיל אותו. אפשר להסיר אותו מתי שרוצים, והפרויקט עובד גם בלעדיו.", "KesherAI adds the addon addons/kesher_bridge to the project and turns it on. Remove it any time; the project works without it.")}</p>
         {desktop() && !isRemote() ? (
           <div className="row wrap">
-            <button type="button" className="primary" onClick={() => void connect(false)}>{L("בחירת תיקיית פרויקט (GDScript)", "Pick a project folder (GDScript)")}</button>
-            <button type="button" onClick={() => void connect(true)}>{L("פרויקט C# (.NET)", "A C# (.NET) project")}</button>
+            <Button variant="primary" type="button" onClick={() => void connect(false)}>{L("בחירת תיקיית פרויקט (GDScript)", "Pick a project folder (GDScript)")}</Button>
+            <Button type="button" onClick={() => void connect(true)}>{L("פרויקט C# (.NET)", "A C# (.NET) project")}</Button>
           </div>
         ) : (
           <p className="muted small">{L("חיבור פרויקט נעשה במחשב עצמו. מכאן אפשר לבקש מהצ׳אט: \"חבר את הפרויקט ב-…\".", "Connecting a project is done on the computer itself; from here, ask the chat: \"connect the project in …\".")}</p>

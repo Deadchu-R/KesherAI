@@ -18,6 +18,7 @@ import { ApprovedChoiceBox, ArrivalsChip, decideProposal, MarkAllPublishedButton
 import { startPolling } from "../poll";
 import { mergeById, sameItems } from "../stable-rows";
 import { EmptyState } from "../ui/StateViews";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -85,7 +86,7 @@ function ProposalSheet({ p, onClose }: { p: Proposal; onClose: () => void }) {
       <div className={`fl-sheet dtab-sheet${vp === "desktop" ? " dtab-sheet-wide" : ""}${full ? " dtab-full" : ""}`} role="dialog" aria-modal="true" aria-label={p.title} dir="auto">
         <div className="row">
           <h2 className="grow" dir="auto">{p.title}</h2>
-          <button type="button" className="ghost" aria-label={L("סגור", "Close")} onClick={onClose} autoFocus>✕</button>
+          <Button type="button" className="ghost" aria-label={L("סגור", "Close")} onClick={onClose} autoFocus>✕</Button>
         </div>
         <div className="row wrap dtab-vp" role="group" aria-label={L("רוחב התצוגה", "Preview width")}>
           <button type="button" aria-pressed={vp === "phone"} className={vp === "phone" ? "on" : ""} onClick={() => setVp("phone")}>📱 {L("טלפון", "Phone")}</button>
@@ -93,10 +94,10 @@ function ProposalSheet({ p, onClose }: { p: Proposal; onClose: () => void }) {
         </div>
         <div className="row wrap dtab-zoom" role="group" aria-label={L("זום ומסך מלא", "Zoom and full screen")}>
           <button type="button" aria-pressed={full} className={full ? "on" : ""} onClick={() => setFull((f) => !f)} title={L("מסך מלא (F). Esc חוזר", "Full screen (F). Esc goes back")}>⛶ {full ? L("יציאה ממסך מלא", "Exit full screen") : L("מסך מלא", "Full screen")}</button>
-          <button type="button" aria-label={L("הקטנה", "Zoom out")} disabled={zoom <= PREVIEW_ZOOM.min} onClick={() => setZoom((z) => stepZoom(z, -1))}>−</button>
+          <Button type="button" aria-label={L("הקטנה", "Zoom out")} disabled={zoom <= PREVIEW_ZOOM.min} onClick={() => setZoom((z) => stepZoom(z, -1))}>−</Button>
           <span className="small dtab-zoom-pct" aria-live="polite">{Math.round(zoom * 100)}%</span>
-          <button type="button" aria-label={L("הגדלה", "Zoom in")} disabled={zoom >= PREVIEW_ZOOM.max} onClick={() => setZoom((z) => stepZoom(z, 1))}>+</button>
-          <button type="button" disabled={zoom === 1} onClick={() => setZoom(1)} title="0">{L("התאמה", "Fit")}</button>
+          <Button type="button" aria-label={L("הגדלה", "Zoom in")} disabled={zoom >= PREVIEW_ZOOM.max} onClick={() => setZoom((z) => stepZoom(z, 1))}>+</Button>
+          <Button type="button" disabled={zoom === 1} onClick={() => setZoom(1)} title="0">{L("התאמה", "Fit")}</Button>
         </div>
         <div ref={box} className="dtab-preview">
           <SandboxPreview id={p.id} width={width} scale={scale} height={full ? "calc(100dvh - 190px)" : "60vh"} />
@@ -195,19 +196,19 @@ const ProposalRow = memo(function ProposalRow({ p, reload, all = NO_ROWS, older 
       {asking && <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={L("מה לשנות?", "What should change?")} aria-label={L("הערה", "Note")} />}
       <div className="row wrap">
         {bucket === "ended" ? (
-          <button type="button" disabled={busy} onClick={() => void go("reopen")}>↺ {L("פתח מחדש", "Reopen")}</button>
+          <Button type="button" disabled={busy} onClick={() => void go("reopen")}>↺ {L("פתח מחדש", "Reopen")}</Button>
         ) : bucket === "published" ? (
           <>
             <PublishFolderButton p={p} reload={reload} />
-            <button type="button" disabled={busy} onClick={() => void go("return")}>✎ {L("החזר עם הערה", "Return with a note")}</button>
+            <Button type="button" disabled={busy} onClick={() => void go("return")}>✎ {L("החזר עם הערה", "Return with a note")}</Button>
           </>
         ) : (
           <>
-            {bucket === "waiting" && <button type="button" className="primary" disabled={busy} onClick={() => void go("approve")}>✓ {L("אשר לפרסום", "Approve for publishing")}</button>}
+            {bucket === "waiting" && <Button variant="primary" type="button" disabled={busy} onClick={() => void go("approve")}>✓ {L("אשר לפרסום", "Approve for publishing")}</Button>}
             {bucket === "publish" && <PublishFolderButton p={p} reload={reload} />}
-            {bucket === "publish" && <button type="button" className="primary" disabled={busy} onClick={() => void go("publish")}>📤 {L("סמן כפורסם", "Mark as published")}</button>}
-            <button type="button" disabled={busy} onClick={() => void go("return")}>✎ {L("החזר עם הערה", "Return with a note")}</button>
-            <button type="button" disabled={busy} onClick={() => void go("close")}>✕ {L("סגור", "Close")}</button>
+            {bucket === "publish" && <Button variant="primary" type="button" disabled={busy} onClick={() => void go("publish")}>📤 {L("סמן כפורסם", "Mark as published")}</Button>}
+            <Button type="button" disabled={busy} onClick={() => void go("return")}>✎ {L("החזר עם הערה", "Return with a note")}</Button>
+            <Button type="button" disabled={busy} onClick={() => void go("close")}>✕ {L("סגור", "Close")}</Button>
           </>
         )}
       </div>
@@ -262,7 +263,7 @@ function DesignPromptCard() {
             {[1, 2, 3, 5, 8, 10].map((x) => <option key={x} value={x}>{x}</option>)}
           </select>
         </label>
-        <button type="button" className="primary" onClick={() => void clipboardWrite(prompt).then(() => toast(L("הועתק", "Copied")), () => toast(L("ההעתקה נכשלה", "Copy failed")))}>⧉ {L("העתק", "Copy")}</button>
+        <Button variant="primary" type="button" onClick={() => void clipboardWrite(prompt).then(() => toast(L("הועתק", "Copied")), () => toast(L("ההעתקה נכשלה", "Copy failed")))}>⧉ {L("העתק", "Copy")}</Button>
       </div>
       <p className="small muted">{L("הרצה מתוזמנת: הקישור של הסוכן במחקר › סוכנים, עם", "Scheduled run: the agent's link in Research › Agents, with")} <bdi dir="ltr">/design</bdi> {L("בסוף.", "added at the end.")}</p>
     </div>

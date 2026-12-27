@@ -18,6 +18,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { actionText, executorName, pausingGames, scoreText, whyRows, type DispatchPreview } from "../dispatch-view";
 import { EmptyState, LoadingRows } from "../ui/StateViews";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const isHe = () => getLocale() === "he";
@@ -53,7 +54,7 @@ export function DispatchBar({ s, put, onChat }: { s: InboxSummaryState; put: Put
       </label>
       <span className="small muted grow tinbox-dispatch-text">{on ? L("סדר התור = דחיפות × סיכוי הצלחה × מכסה שנשארה. כל שורה מראה למה.", "Queue order = urgency × chance of success × quota left. Each row shows why.") : L("כבוי: התור לפי הסדר שבו המשימות הגיעו.", "Off: the queue keeps the order the tasks came in.")}</span>
       <span className="row wrap tinbox-dispatch-btns">
-        <button type="button" onClick={onChat}>💬 {L("שיחה עם המתזמן", "Chat with the dispatcher")}</button>
+        <Button type="button" onClick={onChat}>💬 {L("שיחה עם המתזמן", "Chat with the dispatcher")}</Button>
         <a className="chip-text" href="#/settings/inbox">⚙ {L("הגדרות", "Settings")}</a>
       </span>
     </div>
@@ -75,7 +76,7 @@ export function PausedStrip({ s, put }: { s: InboxSummaryState; put: Put }) {
         <b>⏸ {L("המתזמן מושהה: משחק פתוח", "The dispatcher is paused: a game is open")} (<bdi>{games.join(", ")}</bdi>)</b>
         <span className="small muted"> {L("כדי לא להאט את המשחק. הסדר האחרון נשמר, והמשימות נשארות בתור.", "so the game is not slowed. The last order is kept, and the tasks stay in the queue.")}</span>
       </span>
-      <button type="button" title={L("מכבה את 'לא בזמן משחק' בהגדרות התיבה", "Turns off 'not while a game runs' in the inbox settings")} onClick={() => put({ notWhileGame: false })}>{L("המשך בכל זאת", "Continue anyway")}</button>
+      <Button type="button" title={L("מכבה את 'לא בזמן משחק' בהגדרות התיבה", "Turns off 'not while a game runs' in the inbox settings")} onClick={() => put({ notWhileGame: false })}>{L("המשך בכל זאת", "Continue anyway")}</Button>
     </div>
   );
 }
@@ -303,7 +304,7 @@ export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s
                   : (
                     <div className="row wrap">
                       <button type="button" className={l.proposal.destructive ? "danger-btn" : "primary"} disabled={sending} onClick={() => void ask({ op: "apply", proposalId: l.proposal!.id, ...(l.proposal!.destructive ? { confirmBulk: true } : {}) })}>{l.proposal.destructive ? L(`אשר סגירה של ${l.proposal.actions.length} משימות`, `Confirm closing ${l.proposal.actions.length} tasks`) : L("החל", "Apply")}</button>
-                      <button type="button" disabled={sending} onClick={() => void ask({ op: "cancel", proposalId: l.proposal!.id })}>{L("בטל", "Cancel")}</button>
+                      <Button type="button" disabled={sending} onClick={() => void ask({ op: "cancel", proposalId: l.proposal!.id })}>{L("בטל", "Cancel")}</Button>
                       <span className="small muted">{L("שום דבר לא משתנה לפני ההחלה", "Nothing changes before Apply")}</span>
                     </div>
                   )}
@@ -353,7 +354,7 @@ export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s
       <form className="row tinbox-chat-send" onSubmit={(e) => (e.preventDefault(), send())}>
         <textarea ref={input} className="grow" rows={1} dir="auto" value={text} maxLength={600} placeholder={lead ? L("מה לעשות? שאלה, מחקר, עיצוב, קוד…", "What to do? A question, research, design, code…") : L("שאלו או בקשו שינוי בתור…", "Ask, or ask for a change in the queue…")} aria-label={lead ? L("הודעה לשיחת הניהול", "Message to the lead chat") : L("הודעה למתזמן", "Message to the dispatcher")}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), send())} />
-        <button type="submit" className="primary" disabled={sending || !text.trim()} aria-label={L("שלח", "Send")}>↑</button>
+        <Button variant="primary" type="submit" disabled={sending || !text.trim()} aria-label={L("שלח", "Send")}>↑</Button>
       </form>
     </aside>
   );

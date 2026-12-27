@@ -8,6 +8,7 @@ import { downloadDocx } from "../word-download";
 import { RichText } from "../RichText";
 import { clipboardWrite } from "../clipboard";
 import "./docs-page.page.css";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -96,7 +97,7 @@ function DocList() {
         <h1>📝 {L("מסמכים", "Documents")}</h1>
         <span className="grow" />
         <ImportFile accept=".docx,.pdf,.md,.txt" label={L("ייבוא Word / PDF", "Import Word / PDF")} />
-        <button type="button" className="primary" onClick={() => void create()}>＋ {L("מסמך חדש", "New document")}</button>
+        <Button variant="primary" type="button" onClick={() => void create()}>＋ {L("מסמך חדש", "New document")}</Button>
       </header>
       <p className="muted">{L("מסמכים שנשמרים ב-KesherAI: כותבים, עורכים ומורידים כ-PDF, בלי Word. אפשר גם לבקש מהצ'אט \"תכתוב לי מסמך על…\".", "Documents kept in KesherAI: write, edit and save as PDF, no Word needed. You can also ask a chat to \"write a document about…\".")}</p>
       {!docs ? <p className="muted">…</p> : !docs.length ? <p className="muted">{L("עוד אין מסמכים.", "No documents yet.")}</p> : (
@@ -242,9 +243,9 @@ function DocEditor({ id }: { id: string }) {
           </select>
         )}
         <span className="grow" />
-        <button type="button" onClick={() => printDoc(doc.title, view.current?.innerHTML ?? "")}>⬇ PDF</button>
-        <button type="button" onClick={download}>Markdown</button>
-        <button type="button" onClick={() => downloadDocx(doc.id)}>Word</button>
+        <Button type="button" onClick={() => printDoc(doc.title, view.current?.innerHTML ?? "")}>⬇ PDF</Button>
+        <Button type="button" onClick={download}>Markdown</Button>
+        <Button type="button" onClick={() => downloadDocx(doc.id)}>Word</Button>
         <button type="button" className="link small" onClick={() => void copyRich()}>{L("העתקה ל-Word / Google Docs", "Copy for Word / Google Docs")}</button>
       </div>
       <article className="docs-page" ref={view}>
@@ -252,7 +253,7 @@ function DocEditor({ id }: { id: string }) {
           <div key={i} className="docs-editing">
             <textarea ref={editor} className="docs-block-edit" dir="auto" autoFocus value={draft} readOnly={writing} rows={Math.max(2, draft.split("\n").length + 1)} onChange={(e) => setDraft(e.target.value)} onBlur={() => !writing && commit()} onKeyDown={(e) => { if (e.key === "Escape") commit(); }} />
             <div className="docs-write" onMouseDown={(e) => e.preventDefault()}>
-              {writing ? <span className="muted small">✨ {L("כותב…", "Writing…")}</span> : WRITE_ACTIONS.map(([k, he, en]) => <button key={k} type="button" className="ghost small" onClick={() => void writeWith(k)}>{L(he, en)}</button>)}
+              {writing ? <span className="muted small">✨ {L("כותב…", "Writing…")}</span> : WRITE_ACTIONS.map(([k, he, en]) => <Button key={k} type="button" className="ghost small" onClick={() => void writeWith(k)}>{L(he, en)}</Button>)}
             </div>
           </div>
         ) : (
@@ -263,13 +264,13 @@ function DocEditor({ id }: { id: string }) {
         {editing !== null && editing >= blocks.length && <textarea className="docs-block-edit" dir="auto" autoFocus value={draft} rows={3} onChange={(e) => setDraft(e.target.value)} onBlur={commit} />}
         {!blocks.length && editing === null && <p className="muted docs-empty" onClick={() => open(0, "")}>{L("לחצי כאן ותתחילי לכתוב…", "Click here and start writing…")}</p>}
         <div className="docs-add">
-          <button type="button" className="ghost" onClick={() => setAddAt(addAt === null ? blocks.length : null)}>＋</button>
-          {addAt !== null && NEW_BLOCKS.map(([t, he, en]) => <button key={he} type="button" className="ghost small" onClick={() => insert(addAt, t)}>{L(he, en)}</button>)}
+          <Button type="button" className="ghost" onClick={() => setAddAt(addAt === null ? blocks.length : null)}>＋</Button>
+          {addAt !== null && NEW_BLOCKS.map(([t, he, en]) => <Button key={he} type="button" className="ghost small" onClick={() => insert(addAt, t)}>{L(he, en)}</Button>)}
         </div>
       </article>
       <form className="slides-ask row" onSubmit={(e) => { e.preventDefault(); void askAi(); }}>
         <input dir="auto" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={`✨ ${L("לבקש מהמודל: \"תקצר את הסעיף על…\", \"תוסיף טבלת השוואה\"", "Ask the model: \"shorten the part on…\", \"add a comparison table\"")}`} />
-        <button type="submit" disabled={!ask.trim()}>{L("שליחה", "Send")}</button>
+        <Button type="submit" disabled={!ask.trim()}>{L("שליחה", "Send")}</Button>
       </form>
     </div>
   );

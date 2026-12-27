@@ -46,6 +46,7 @@ import { closePanel, openSurface } from "../ArtifactPanel";
 import { clipboardWrite } from "../clipboard";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import "./design-canvas.css";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 const when = (iso: string) => {
@@ -278,9 +279,9 @@ function ActionBar({ p, pending, busy, onAct, onUndo, onFolder, onHover, style }
   if (!acts.length) return null;
   return (
     <div className="dcv-bar" style={style} role="group" aria-label={p.title} dir="auto" data-testid={`dcv-bar-${p.id}`} {...(onHover ? { onPointerEnter: () => onHover(p.id), onPointerLeave: () => onHover(null) } : {})}>
-      {acts.includes("approve") && <button type="button" className="primary" data-testid={`dcv-approve-${p.id}`} disabled={busy} onClick={() => onAct(p, "approve")}>✓ {L("אשר", "Approve")}</button>}
+      {acts.includes("approve") && <Button variant="primary" type="button" data-testid={`dcv-approve-${p.id}`} disabled={busy} onClick={() => onAct(p, "approve")}>✓ {L("אשר", "Approve")}</Button>}
       {acts.includes("reject") && <button type="button" className="dcv-reject" disabled={busy} onClick={() => onAct(p, "reject")}>✕ {L("דחה", "Reject")}</button>}
-      {acts.includes("folder") && <button type="button" disabled={busy} onClick={() => onFolder(p)}>📁 {p.state === "folder" ? L("כתוב שוב לתיקייה", "Write to folder again") : L("פרסם לתיקייה", "Publish to folder")}</button>}
+      {acts.includes("folder") && <Button type="button" disabled={busy} onClick={() => onFolder(p)}>📁 {p.state === "folder" ? L("כתוב שוב לתיקייה", "Write to folder again") : L("פרסם לתיקייה", "Publish to folder")}</Button>}
     </div>
   );
 }
@@ -569,7 +570,7 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
                 {DESIGN_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{he ? c.he : c.en}</option>)}
               </select>
             </label>
-            {filtering && <button type="button" data-testid="dcv-filter-reset" onClick={() => setFilter(CANVAS_FILTER_ALL)}>✕ {L("נקה סינון", "Clear filters")}</button>}
+            {filtering && <Button type="button" data-testid="dcv-filter-reset" onClick={() => setFilter(CANVAS_FILTER_ALL)}>✕ {L("נקה סינון", "Clear filters")}</Button>}
           </div>
         )}
         {onOpenPanel && <button type="button" className="dcv-open" data-testid="dcv-open-panel" onClick={onOpenPanel}>⛶ {L("פתח בחלון הצד", "Open in the panel")}</button>}
@@ -634,9 +635,9 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
             <div className="card stack dcv-choose" role="group" aria-label={L("כבר יש עיצוב מאושר", "An approved design exists")}>
               <span className="small" dir="auto">{L("כבר יש עיצוב מאושר למסך ולמשימה האלה. מה לעשות?", "This screen and task already have an approved design. What now?")}</span>
               <div className="row wrap dcv-btns">
-                <button type="button" className="primary" autoFocus disabled={busy} onClick={() => pickApproved("replace")}>⇄ {L("החלף את המאושר", "Replace the approved one")}</button>
-                <button type="button" disabled={busy} onClick={() => pickApproved("keep")}>⧉ {L("השאר את שניהם", "Keep both")}</button>
-                <button type="button" className="ghost" disabled={busy} onClick={() => setChoose(null)}>{L("ביטול", "Cancel")}</button>
+                <Button variant="primary" type="button" autoFocus disabled={busy} onClick={() => pickApproved("replace")}>⇄ {L("החלף את המאושר", "Replace the approved one")}</Button>
+                <Button type="button" disabled={busy} onClick={() => pickApproved("keep")}>⧉ {L("השאר את שניהם", "Keep both")}</Button>
+                <Button type="button" className="ghost" disabled={busy} onClick={() => setChoose(null)}>{L("ביטול", "Cancel")}</Button>
               </div>
             </div>
           )}
@@ -651,23 +652,23 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
               {pendingList.slice(0, 3).map(([id, p]) => (
                 <div key={id} className="row dcv-undo-row">
                   <span className="grow" dir="auto">{p.action === "approve" ? L("אושר", "Approved") : L("נדחה", "Rejected")}: {p.title}</span>
-                  <button type="button" onClick={() => undo(id)}>↶ {L("בטל", "Undo")}</button>
+                  <Button type="button" onClick={() => undo(id)}>↶ {L("בטל", "Undo")}</Button>
                 </div>
               ))}
             </div>
           )}
           <div className="dcv-tools" role="toolbar" aria-label={L("זום", "Zoom")}>
-            <button type="button" aria-label={L("הקטנה", "Zoom out")} title="−" disabled={view.zoom <= CANVAS_ZOOM.min} onClick={() => zoomBtn(1 / CANVAS_ZOOM.step)}>−</button>
+            <Button type="button" aria-label={L("הקטנה", "Zoom out")} title="−" disabled={view.zoom <= CANVAS_ZOOM.min} onClick={() => zoomBtn(1 / CANVAS_ZOOM.step)}>−</Button>
             <button type="button" className="dcv-pct" data-testid="dcv-zoom-pct" aria-haspopup="menu" aria-expanded={presets} aria-label={L(`זום ${Math.round(view.zoom * 100)}%: בחירת זום`, `Zoom ${Math.round(view.zoom * 100)}%: pick a zoom`)} onClick={() => setPresets((o) => !o)}>{Math.round(view.zoom * 100)}%</button>
             {presets && (
               <div className="dcv-presets" role="menu">
                 {CANVAS_ZOOM_PRESETS.map((z) => <button key={z} type="button" role="menuitem" onClick={() => { const c = center(); setView(zoomTo(view, z, c.x, c.y), "step"); setPresets(false); }}>{Math.round(z * 100)}%</button>)}
-                <button type="button" role="menuitem" onClick={() => { setView(fitView(content, vp), "step"); setPresets(false); }}>⤢ {L("התאם הכול", "Fit all")}</button>
+                <Button type="button" role="menuitem" onClick={() => { setView(fitView(content, vp), "step"); setPresets(false); }}>⤢ {L("התאם הכול", "Fit all")}</Button>
               </div>
             )}
-            <button type="button" aria-label={L("הגדלה", "Zoom in")} title="+" disabled={view.zoom >= CANVAS_ZOOM.max} onClick={() => zoomBtn(CANVAS_ZOOM.step)}>+</button>
-            <button type="button" title="0" onClick={() => setView(fitView(content, vp), "step")}>⤢ {L("הכול", "Fit")}</button>
-            <button type="button" title="1" onClick={() => { const c = center(); setView(zoomTo(view, 1, c.x, c.y), "step"); }}>100%</button>
+            <Button type="button" aria-label={L("הגדלה", "Zoom in")} title="+" disabled={view.zoom >= CANVAS_ZOOM.max} onClick={() => zoomBtn(CANVAS_ZOOM.step)}>+</Button>
+            <Button type="button" title="0" onClick={() => setView(fitView(content, vp), "step")}>⤢ {L("הכול", "Fit")}</Button>
+            <Button type="button" title="1" onClick={() => { const c = center(); setView(zoomTo(view, 1, c.x, c.y), "step"); }}>100%</Button>
           </div>
         </div>
       </div>

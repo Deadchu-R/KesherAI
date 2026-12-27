@@ -16,6 +16,7 @@ import { GameDevTeam } from "../GameDevTeam";
 import { WebPlay } from "../engine/WebPlay";
 import { startPolling } from "../poll";
 import "../storage-section.page.css";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -122,7 +123,7 @@ export function GamesPage({ sync = false }: { sync?: boolean }) {
     return (
       <div className="page games-page">
         <div className="row games-code-head">
-          <button type="button" className="ghost" onClick={() => { setWork(null); load(); }} aria-label={L("חזרה לפרויקטים", "Back to the projects")}>{getLocale() === "he" ? "→" : "←"}</button>
+          <Button type="button" className="ghost" onClick={() => { setWork(null); load(); }} aria-label={L("חזרה לפרויקטים", "Back to the projects")}>{getLocale() === "he" ? "→" : "←"}</Button>
           <h1 className="grow" dir="auto">{L(`סביבת עבודה · ${work.name}`, `Workspace · ${work.name}`)}</h1>
           <span className="games-chip">{ENGINE[work.engine].label}</span>
         </div>
@@ -134,7 +135,7 @@ export function GamesPage({ sync = false }: { sync?: boolean }) {
     return (
       <div className="page games-page">
         <div className="row games-code-head">
-          <button type="button" className="ghost" onClick={() => { setInspect(null); load(); }} aria-label={L("חזרה לפרויקטים", "Back to the projects")}>{getLocale() === "he" ? "→" : "←"}</button>
+          <Button type="button" className="ghost" onClick={() => { setInspect(null); load(); }} aria-label={L("חזרה לפרויקטים", "Back to the projects")}>{getLocale() === "he" ? "→" : "←"}</Button>
           <h1 className="grow" dir="auto">{L(`מפקח · ${inspect.name}`, `Inspector · ${inspect.name}`)}</h1>
           <span className="games-chip">{ENGINE[inspect.engine].label}</span>
         </div>
@@ -146,7 +147,7 @@ export function GamesPage({ sync = false }: { sync?: boolean }) {
     return (
       <div className="page games-page">
         <div className="row games-code-head">
-          <button type="button" className="ghost" onClick={() => setCode(null)} aria-label={L("חזרה לפרויקטים", "Back to the projects")}>{getLocale() === "he" ? "→" : "←"}</button>
+          <Button type="button" className="ghost" onClick={() => setCode(null)} aria-label={L("חזרה לפרויקטים", "Back to the projects")}>{getLocale() === "he" ? "→" : "←"}</Button>
           <h1 className="grow" dir="auto">{L(`קוד · ${code.name}`, `Code · ${code.name}`)}</h1>
           <span className="games-chip">{ENGINE[code.engine].label}</span>
         </div>
@@ -163,7 +164,7 @@ export function GamesPage({ sync = false }: { sync?: boolean }) {
         <span className="muted grow">{L("חיפוש בכל הפרויקטים: מחלקה, סקריפט, סצנה, Blueprint…", "Search all projects: class, script, scene, Blueprint…")}</span>
       </button>
       <div className="row wrap games-top-links">
-        <button type="button" className="ghost small" onClick={() => setCps({})}>↺ {L("נקודות שחזור", "Checkpoints")}</button>
+        <Button type="button" className="ghost small" onClick={() => setCps({})}>↺ {L("נקודות שחזור", "Checkpoints")}</Button>
       </div>
       {!!list?.clashes && (
         <button type="button" className="games-clash-banner" onClick={() => setSheet({})}>
@@ -207,14 +208,14 @@ export function GamesPage({ sync = false }: { sync?: boolean }) {
               {p.cloudOnly ? <p className="small games-ue-warn" role="status">☁ {L(`${p.cloudOnly} קבצים נמצאים רק ב-OneDrive (לא הורדו למחשב) ולא נקראו`, `${p.cloudOnly} file${p.cloudOnly > 1 ? "s" : ""} only in OneDrive (not downloaded), not read`)}</p> : null}
               {p.problem && <p className="small games-problem" role="alert">{p.problem}</p>}
               <div className="row wrap games-actions">
-                {p.canSync && <button type="button" className="primary" disabled={p.running} onClick={() => syncNow(p)}>{L("סנכרן עכשיו", "Sync now")}</button>}
-                {(p.pending > 0 || p.clashes > 0) && <button type="button" onClick={() => setSheet({ project: p })}>{L("הצג ממתינים", "View pending")}</button>}
-                <button type="button" className="primary" onClick={() => setWork(p)}>🧩 {L("סביבת עבודה", "Workspace")}</button>
-                <button type="button" onClick={() => setCode({ engine: p.engine, path: p.path, name: p.name })}>{"</>"} {L("קוד", "Code")}</button>
-                <button type="button" onClick={() => setInspect(p)}>🔧 {L("מפקח", "Inspector")}</button>
-                <button type="button" onClick={() => setSearch({ project: p, q: "" })} aria-label={L(`חיפוש ב-${p.name}`, `Search ${p.name}`)}>🔍 {L("חיפוש", "Search")}</button>
-                <button type="button" onClick={() => setCps({ project: p })} aria-label={L(`נקודות שחזור של ${p.name}`, `Checkpoints of ${p.name}`)}>↺ {L("שחזור", "Restore")}</button>
-                <button type="button" onClick={() => setDraw(p)} aria-label={L(`לצייר שינוי ב-${p.name}`, `Draw a change in ${p.name}`)}>✎ {L("לצייר שינוי", "Draw a change")}</button>
+                {p.canSync && <Button variant="primary" type="button" disabled={p.running} onClick={() => syncNow(p)}>{L("סנכרן עכשיו", "Sync now")}</Button>}
+                {(p.pending > 0 || p.clashes > 0) && <Button type="button" onClick={() => setSheet({ project: p })}>{L("הצג ממתינים", "View pending")}</Button>}
+                <Button variant="primary" type="button" onClick={() => setWork(p)}>🧩 {L("סביבת עבודה", "Workspace")}</Button>
+                <Button type="button" onClick={() => setCode({ engine: p.engine, path: p.path, name: p.name })}>{"</>"} {L("קוד", "Code")}</Button>
+                <Button type="button" onClick={() => setInspect(p)}>🔧 {L("מפקח", "Inspector")}</Button>
+                <Button type="button" onClick={() => setSearch({ project: p, q: "" })} aria-label={L(`חיפוש ב-${p.name}`, `Search ${p.name}`)}>🔍 {L("חיפוש", "Search")}</Button>
+                <Button type="button" onClick={() => setCps({ project: p })} aria-label={L(`נקודות שחזור של ${p.name}`, `Checkpoints of ${p.name}`)}>↺ {L("שחזור", "Restore")}</Button>
+                <Button type="button" onClick={() => setDraw(p)} aria-label={L(`לצייר שינוי ב-${p.name}`, `Draw a change in ${p.name}`)}>✎ {L("לצייר שינוי", "Draw a change")}</Button>
                 <WebPlay project={p} />
                 <a className="button" href={p.page}>{L("לעמוד הפרויקט", "Project page")}</a>
               </div>
@@ -271,7 +272,7 @@ function SyncSheet({ project, onClose, onChange }: { project?: Project; onClose:
         <SheetHandle onDismiss={onClose} />
         <div className="hd">
           <b className="grow">{L("סנכרון והתנגשויות", "Sync and conflicts")}{project ? ` · ${project.name}` : ""}</b>
-          <button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</button>
+          <Button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</Button>
         </div>
         {!clashes ? <p className="muted small">…</p> : !clashes.length && !waiting.length && <p className="muted small">{L("אין שינויים ממתינים ואין התנגשויות.", "Nothing is waiting and nothing clashes.")}</p>}
         {clashes?.map((c) => (
@@ -303,9 +304,9 @@ function SyncSheet({ project, onClose, onChange }: { project?: Project; onClose:
               </div>
             </div>
             <div className="row wrap games-choices">
-              <button type="button" className="primary" disabled={busy === c.id} onClick={() => choose(c, "mine")}>{L("שמור את שלי", "Keep mine")}</button>
-              <button type="button" disabled={busy === c.id} onClick={() => choose(c, "engine")}>{L(`שמור את של ${app(c.engine)}`, `Keep ${app(c.engine)}'s`)}</button>
-              {c.decision !== "skip" && <button type="button" className="ghost" disabled={busy === c.id} onClick={() => choose(c, "skip")}>{L("דלג בינתיים", "Skip for now")}</button>}
+              <Button variant="primary" type="button" disabled={busy === c.id} onClick={() => choose(c, "mine")}>{L("שמור את שלי", "Keep mine")}</Button>
+              <Button type="button" disabled={busy === c.id} onClick={() => choose(c, "engine")}>{L(`שמור את של ${app(c.engine)}`, `Keep ${app(c.engine)}'s`)}</Button>
+              {c.decision !== "skip" && <Button type="button" className="ghost" disabled={busy === c.id} onClick={() => choose(c, "skip")}>{L("דלג בינתיים", "Skip for now")}</Button>}
             </div>
           </div>
         ))}

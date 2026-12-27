@@ -8,6 +8,7 @@ import { Entities } from "../Entities";
 import { Select } from "../ui/Select";
 import { startPolling } from "../poll";
 import "./day.page.css";
+import { Button } from "../ui/Button.js";
 
 /** Hebrew or English, for this page's own words. */
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -117,9 +118,9 @@ export function DayPage() {
         </span>
         <span className="grow" />
         <MeetingRecorder suggestedTitle={MEETING_WINDOW.test(`${info.status.last?.app ?? ""} ${info.status.last?.title ?? ""}`) ? info.status.last?.title : undefined} onDone={(d) => { setDay(d); void loadDay(); }} />
-        {s.enabled && (paused ? <button type="button" onClick={() => void save({ pausedUntil: 0 })}>{L("המשך", "Resume")}</button> : <button type="button" onClick={() => void api("/api/journal/pause", { method: "POST", body: { minutes: 30 } }).then(loadInfo)}>{L("השהה ל-30 דקות", "Pause 30 min")}</button>)}
+        {s.enabled && (paused ? <Button type="button" onClick={() => void save({ pausedUntil: 0 })}>{L("המשך", "Resume")}</Button> : <Button type="button" onClick={() => void api("/api/journal/pause", { method: "POST", body: { minutes: 30 } }).then(loadInfo)}>{L("השהה ל-30 דקות", "Pause 30 min")}</Button>)}
         {s.enabled && (
-          <button
+          <Button
             type="button"
             onClick={() =>
               void api<{ removed: number }>("/api/journal/forget-recent", { method: "POST", body: { minutes: 15 } }).then((r) => {
@@ -129,9 +130,9 @@ export function DayPage() {
             }
           >
             {L("מחק 15 דקות אחרונות", "Delete last 15 min")}
-          </button>
+          </Button>
         )}
-        <button type="button" onClick={() => setShowSettings(!showSettings)}>{L("הגדרות", "Settings")}</button>
+        <Button type="button" onClick={() => setShowSettings(!showSettings)}>{L("הגדרות", "Settings")}</Button>
       </header>
       {info.status.error && <p className="error small">{L("הצילום האחרון נכשל: ", "The last capture failed: ")}{info.status.error}</p>}
       {showSettings && <JournalSettingsCard info={info} save={save} />}
@@ -235,7 +236,7 @@ function DayView({ data, reload, onReplay }: { data: DayData; reload: () => void
       <section className="day-story">
         <div className="row">
           <h2 className="grow">{L("מה עשית", "What you did")}</h2>
-          <button type="button" disabled={busy} onClick={() => void summarize()}>{busy ? L("כותב…", "Writing…") : L("עדכן עכשיו", "Update now")}</button>
+          <Button type="button" disabled={busy} onClick={() => void summarize()}>{busy ? L("כותב…", "Writing…") : L("עדכן עכשיו", "Update now")}</Button>
         </div>
         {ins.error && <p className="error small">{ins.error}</p>}
         {!ins.observations.length && !ins.error && <p className="muted small">{L("המודל כותב סיכום כל רבע שעה. אפשר גם ללחוץ \"עדכן עכשיו\".", "The model writes a summary every 15 minutes, or press Update now.")}</p>}
@@ -341,11 +342,11 @@ function MeetingCard({ day, m, reload }: { day: string; m: Meeting; reload: () =
         />
       )}
       <div className="row small">
-        <button type="button" className="link-btn" onClick={() => setOpen(!open)}>{open ? L("הסתר תמלול", "Hide transcript") : L(`תמלול (${m.segments.length})`, `Transcript (${m.segments.length})`)}</button>
-        {(m.error || !m.summary) && <button type="button" className="link-btn" disabled={busy} onClick={() => { setBusy(true); void api(`/api/journal/meetings/${day}/${m.id}/finish`, { method: "POST", body: {} }).then(reload).finally(() => setBusy(false)); }}>{busy ? L("כותב…", "Writing…") : L("סכם שוב", "Write up again")}</button>}
-        {m.segments.length > 0 && <button type="button" className="link-btn" onClick={() => void askAbout(m)}>{L("שאל על הפגישה", "Ask about this meeting")}</button>}
-        {rec && <button type="button" className="link-btn" onClick={() => confirm(L("למחוק רק את ההקלטה? התמלול והסיכום נשארים.", "Delete only the recording? The transcript and summary stay.")) && void api(`/api/journal/meetings/${day}/${m.id}/recording`, { method: "DELETE" }).then(reload)}>{L("מחק הקלטה", "Delete recording")}</button>}
-        <button type="button" className="link-btn" onClick={() => void api(`/api/journal/meetings/${day}/${m.id}`, { method: "DELETE" }).then(reload)}>{L("מחק", "Delete")}</button>
+        <Button variant="link" type="button" onClick={() => setOpen(!open)}>{open ? L("הסתר תמלול", "Hide transcript") : L(`תמלול (${m.segments.length})`, `Transcript (${m.segments.length})`)}</Button>
+        {(m.error || !m.summary) && <Button variant="link" type="button" disabled={busy} onClick={() => { setBusy(true); void api(`/api/journal/meetings/${day}/${m.id}/finish`, { method: "POST", body: {} }).then(reload).finally(() => setBusy(false)); }}>{busy ? L("כותב…", "Writing…") : L("סכם שוב", "Write up again")}</Button>}
+        {m.segments.length > 0 && <Button variant="link" type="button" onClick={() => void askAbout(m)}>{L("שאל על הפגישה", "Ask about this meeting")}</Button>}
+        {rec && <Button variant="link" type="button" onClick={() => confirm(L("למחוק רק את ההקלטה? התמלול והסיכום נשארים.", "Delete only the recording? The transcript and summary stay.")) && void api(`/api/journal/meetings/${day}/${m.id}/recording`, { method: "DELETE" }).then(reload)}>{L("מחק הקלטה", "Delete recording")}</Button>}
+        <Button variant="link" type="button" onClick={() => void api(`/api/journal/meetings/${day}/${m.id}`, { method: "DELETE" }).then(reload)}>{L("מחק", "Delete")}</Button>
       </div>
       {open && (
         <ol className="transcript" ref={list}>
@@ -458,7 +459,7 @@ function ActionList({ actions, onChange }: { actions: Action[]; onChange: () => 
       {actions.map((a) => (
         <li key={a.id} className={a.state}>
           <label className="row"><input type="checkbox" checked={a.state === "done"} onChange={(e) => set(a, e.target.checked ? "done" : "open")} /><span className="grow">{a.text}{a.who && <span className="muted small"> · {a.who}</span>}</span></label>
-          {a.state === "open" && <button type="button" className="link-btn small" onClick={() => set(a, "dismissed")}>{L("לא רלוונטי", "Not relevant")}</button>}
+          {a.state === "open" && <Button variant="link" type="button" className="small" onClick={() => set(a, "dismissed")}>{L("לא רלוונטי", "Not relevant")}</Button>}
         </li>
       ))}
     </ul>
@@ -487,7 +488,7 @@ function Search({ onOpen }: { onOpen: (day: string, t: number) => void }) {
     <div className="stack">
       <form onSubmit={(e) => { e.preventDefault(); void run(q); }} className="row">
         <input className="grow" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("חפש בכל מה שראית ובכל השיחות…", "Search everything you saw and every conversation…")} />
-        <button type="submit" className="primary">{L("חפש", "Search")}</button>
+        <Button variant="primary" type="submit">{L("חפש", "Search")}</Button>
       </form>
       {res && (
         <>

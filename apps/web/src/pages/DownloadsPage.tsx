@@ -12,6 +12,7 @@ import { DOWNLOAD_STATES, countDownloadStates, filterDownloadGroups, type Downlo
 import { startPolling } from "../poll";
 import { useRowWindow } from "../list-window";
 import { ShowMoreRows } from "../ShowMoreRows";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -131,8 +132,8 @@ export function DownloadsPage() {
     <div className="page dl-page">
       <div className="row dl-page-head">
         <h1 className="grow">{t("downloads")}</h1>
-        {hasPause && <button type="button" onClick={() => void act("pause-all")}>{L("השהה הכול", "Pause all")}</button>}
-        {groups.paused.length > 0 && <button type="button" className="primary" onClick={() => void act("resume-all")}>{L("המשך הכול", "Resume all")}</button>}
+        {hasPause && <Button type="button" onClick={() => void act("pause-all")}>{L("השהה הכול", "Pause all")}</Button>}
+        {groups.paused.length > 0 && <Button variant="primary" type="button" onClick={() => void act("resume-all")}>{L("המשך הכול", "Resume all")}</Button>}
       </div>
 
       <section className="card dl-summary" aria-label={L("סיכום", "Summary")}>
@@ -201,8 +202,8 @@ export function DownloadsPage() {
               <JobMeters j={j} />
               {j.status === "downloading" && <DontSlowToggle j={j} onDone={() => void refreshDownloads()} />}
               <div className="row dl-actions">
-                <button type="button" onClick={() => void act(`${j.id}/pause`)}>{t("dlPause")}</button>
-                <button type="button" onClick={() => void act(j.id, undefined, "DELETE")}>{t("cancel")}</button>
+                <Button type="button" onClick={() => void act(`${j.id}/pause`)}>{t("dlPause")}</Button>
+                <Button type="button" onClick={() => void act(j.id, undefined, "DELETE")}>{t("cancel")}</Button>
               </div>
             </article>
           ))}
@@ -236,11 +237,11 @@ export function DownloadsPage() {
                 <JobMeters j={j} />
                 <DontSlowToggle j={j} onDone={() => void refreshDownloads()} />
                 <div className="row dl-actions">
-                  <button type="button" disabled={i === 0} onClick={() => void act(`${j.id}/move`, { to: "up" })} aria-label={L("הזז למעלה", "Move up")}>↑</button>
-                  <button type="button" disabled={i === queued.length - 1} onClick={() => void act(`${j.id}/move`, { to: "down" })} aria-label={L("הזז למטה", "Move down")}>↓</button>
-                  {i > 0 && <button type="button" onClick={() => void act(`${j.id}/move`, { to: "top" })}>{L("העבר לראש", "Move to top")}</button>}
-                  <button type="button" onClick={() => void act(`${j.id}/pause`)}>{t("dlPause")}</button>
-                  <button type="button" onClick={() => void act(j.id, undefined, "DELETE")}>{t("cancel")}</button>
+                  <Button type="button" disabled={i === 0} onClick={() => void act(`${j.id}/move`, { to: "up" })} aria-label={L("הזז למעלה", "Move up")}>↑</Button>
+                  <Button type="button" disabled={i === queued.length - 1} onClick={() => void act(`${j.id}/move`, { to: "down" })} aria-label={L("הזז למטה", "Move down")}>↓</Button>
+                  {i > 0 && <Button type="button" onClick={() => void act(`${j.id}/move`, { to: "top" })}>{L("העבר לראש", "Move to top")}</Button>}
+                  <Button type="button" onClick={() => void act(`${j.id}/pause`)}>{t("dlPause")}</Button>
+                  <Button type="button" onClick={() => void act(j.id, undefined, "DELETE")}>{t("cancel")}</Button>
                 </div>
               </li>
             ))}
@@ -250,8 +251,8 @@ export function DownloadsPage() {
               <Name j={j} />
               <JobMeters j={j} />
               <div className="row dl-actions">
-                <button type="button" className="primary" onClick={() => void act(`${j.id}/retry`)}>{t("dlResume")}</button>
-                <button type="button" onClick={() => void act(j.id, undefined, "DELETE")}>{t("cancel")}</button>
+                <Button variant="primary" type="button" onClick={() => void act(`${j.id}/retry`)}>{t("dlResume")}</Button>
+                <Button type="button" onClick={() => void act(j.id, undefined, "DELETE")}>{t("cancel")}</Button>
               </div>
             </article>
           ))}
@@ -268,8 +269,8 @@ export function DownloadsPage() {
               <div className="row dl-actions">
                 {j.total ? <span className="muted small mono grow" dir="ltr">{gb(j.total)}</span> : <span className="grow" />}
                 {/* The folder opens on the computer itself, so it is not offered on a phone (the server refuses it there too). */}
-                {!isRemote() && <button type="button" onClick={() => void act(`${j.id}/open-folder`)}>{L("פתח תיקייה", "Open folder")}</button>}
-                <button type="button" onClick={() => void act(j.id, undefined, "DELETE")} aria-label={t("remove")}>✕</button>
+                {!isRemote() && <Button type="button" onClick={() => void act(`${j.id}/open-folder`)}>{L("פתח תיקייה", "Open folder")}</Button>}
+                <Button type="button" onClick={() => void act(j.id, undefined, "DELETE")} aria-label={t("remove")}>✕</Button>
               </div>
             </article>
           ))}
@@ -289,8 +290,8 @@ export function DownloadsPage() {
                 </>
               ) : <StatusRow name={<span className="mono" dir="ltr" title={j.label}>{j.label}</span>} state={t(`dl-${j.status}` as StringKey)} tone="warn" detail={L("נעצרה. מה שירד נשמר.", "Stopped. What was downloaded is kept.")} />}
               <div className="row dl-actions">
-                {j.status === "cancelled" && <button type="button" className="primary" onClick={() => void act(`${j.id}/retry`)}>{t("retry")}</button>}
-                <button type="button" onClick={() => void act(j.id, undefined, "DELETE")} aria-label={t("remove")}>✕</button>
+                {j.status === "cancelled" && <Button variant="primary" type="button" onClick={() => void act(`${j.id}/retry`)}>{t("retry")}</Button>}
+                <Button type="button" onClick={() => void act(j.id, undefined, "DELETE")} aria-label={t("remove")}>✕</Button>
               </div>
             </article>
           ))}

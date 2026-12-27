@@ -13,6 +13,7 @@ import { clipboardWrite } from "../clipboard";
 import { closePanel } from "../ArtifactPanel";
 import type { SurfacePanelProps } from "../surfaces";
 import type { Proposal } from "./GeminiDesigns";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 const when = (iso: string) => new Date(iso).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { dateStyle: "short", timeStyle: "short" });
@@ -186,7 +187,7 @@ export function PublishAllBox({ approved, reload }: { approved: number; reload: 
   return (
     <div className="stack dpub-all" dir="auto">
       <div className="row wrap">
-        <button type="button" className="primary" disabled={busy || !approved} onClick={go}>📁 {busy ? L("כותב…", "Writing…") : L(`פרסם הכל לתיקייה (${approved})`, `Publish all to folder (${approved})`)}</button>
+        <Button variant="primary" type="button" disabled={busy || !approved} onClick={go}>📁 {busy ? L("כותב…", "Writing…") : L(`פרסם הכל לתיקייה (${approved})`, `Publish all to folder (${approved})`)}</Button>
         {info && !info.check.writable && <CheckLine check={info.check} />}
       </div>
       {err && <span className="small dpub-bad dpub-linetext" role="alert" dir="auto">⚠ {err}</span>}
@@ -237,7 +238,7 @@ export function PublishFolderButton({ p, reload }: { p: Proposal; reload: () => 
       .then((r) => { toast(L("נכתב לתיקייה", "Written to the folder") + (r.folder ? `: ${r.folder.path}` : "")); reload(); }, (e) => toast((e as Error).message))
       .finally(() => setBusy(false));
   };
-  return <button type="button" disabled={busy} onClick={go}>📁 {p.state === "folder" ? L("כתוב שוב לתיקייה", "Write to folder again") : L("פרסם לתיקייה", "Publish to folder")}</button>;
+  return <Button type="button" disabled={busy} onClick={go}>📁 {p.state === "folder" ? L("כתוב שוב לתיקייה", "Write to folder again") : L("פרסם לתיקייה", "Publish to folder")}</Button>;
 }
 
 /**
@@ -290,14 +291,14 @@ export function PublishFolderPanel({ approved, reload, withBatch = true }: { app
         <div className="stack">
           <input type="text" dir="ltr" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="~/.kesher/design-publish" aria-label={L("תיקיית פרסום", "Publish folder")} className="dpub-input" />
           <div className="row wrap">
-            <button type="button" className="primary" disabled={busy || !draft.trim()} onClick={() => save(draft)}>{L("שמור", "Save")}</button>
-            <button type="button" disabled={busy} onClick={() => save("")}>{L("ברירת מחדל", "Use default")}</button>
-            <button type="button" className="ghost" onClick={() => setEdit(false)}>{L("ביטול", "Cancel")}</button>
+            <Button variant="primary" type="button" disabled={busy || !draft.trim()} onClick={() => save(draft)}>{L("שמור", "Save")}</Button>
+            <Button type="button" disabled={busy} onClick={() => save("")}>{L("ברירת מחדל", "Use default")}</Button>
+            <Button type="button" className="ghost" onClick={() => setEdit(false)}>{L("ביטול", "Cancel")}</Button>
           </div>
         </div>
       ) : (
         <div className="row wrap">
-          <button type="button" onClick={() => { setDraft(info?.isDefault ? "" : info?.dir ?? ""); setEdit(true); }}>✎ {L("בחר תיקייה אחרת", "Pick another folder")}</button>
+          <Button type="button" onClick={() => { setDraft(info?.isDefault ? "" : info?.dir ?? ""); setEdit(true); }}>✎ {L("בחר תיקייה אחרת", "Pick another folder")}</Button>
         </div>
       )}
       {withBatch && <PublishAllBox approved={approved} reload={() => { reload(); load(); }} />}
@@ -309,7 +310,7 @@ export function PublishFolderPanel({ approved, reload, withBatch = true }: { app
             <span dir="auto" className="dpub-title">{b.title}{b.partial ? ` · ${L("חלקי", "partial")}` : ""}</span>
             {b.folder && <span className="small muted dpub-linetext" dir="auto">📁 {when(b.folder.at)} · <bdi dir="ltr">{b.folder.path}</bdi></span>}
           </div>
-          <button type="button" disabled={busy} onClick={() => one(b.file)}>📁 {b.folder ? L("כתוב שוב", "Write again") : L("פרסם לתיקייה", "Publish to folder")}</button>
+          <Button type="button" disabled={busy} onClick={() => one(b.file)}>📁 {b.folder ? L("כתוב שוב", "Write again") : L("פרסם לתיקייה", "Publish to folder")}</Button>
         </div>
       ))}
     </div>

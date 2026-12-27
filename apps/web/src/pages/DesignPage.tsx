@@ -6,6 +6,7 @@ import { toast } from "../library";
 import { DesignCanvas } from "./DesignCanvas";
 import "./design-page.css";
 import { Segmented } from "../ui/Segmented";
+import { Button } from "../ui/Button.js";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -101,9 +102,9 @@ function DesignBoards({ pills }: { pills: ReactNode }) {
     <div className="page design-page">
       <div className="row design-head">
         <h1 className="grow">{L("עיצוב", "Design")}</h1>
-        <button type="button" className="primary" disabled={!s.available || !!s.running} onClick={() => void render()}>
+        <Button variant="primary" type="button" disabled={!s.available || !!s.running} onClick={() => void render()}>
           {s.running ? L("מצלם…", "Rendering…") : L("צלם שוב", "Render again")}
-        </button>
+        </Button>
       </div>
       {pills}
       <p className="muted small">
@@ -190,8 +191,8 @@ function BoardView({ board, onClose, onSaved }: { board: Board; onClose: () => v
         </label>
         <div className="row design-view-actions">
           <span className="grow muted small" dir="ltr">{board.name}</span>
-          <button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</button>
-          <button type="button" className="primary" disabled={saving || note === board.note} onClick={() => void save()}>{L("שמור הערה", "Save note")}</button>
+          <Button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</Button>
+          <Button variant="primary" type="button" disabled={saving || note === board.note} onClick={() => void save()}>{L("שמור הערה", "Save note")}</Button>
         </div>
       </div>
     </div>
