@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ModelPanel — חלונית המודל התלת ממדי</title>
+<style>
+:root{--bg:#121213;--panel:#18181a;--panel-2:#1f1f22;--border:rgb(255 255 255 / .07);--border-strong:rgb(255 255 255 / .12);--text:#ededee;--text-2:#c6c6cb;--muted:#94949c;--accent:#98a3ff;--accent-soft:rgb(152 163 255 / .13);--radius:16px;--sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text)}body{font:15px/1.5 system-ui,"Segoe UI",Arial,sans-serif;overflow-x:hidden}
+main{max-width:1280px;margin:0 auto;padding:20px 16px 48px}h1{font-size:22px;margin:0 0 4px}h2{font-size:18px;margin:0 0 12px}h4{margin:var(--sp-1) 0;font-size:13px}p{margin:0 0 12px;color:var(--text-2)}section.board{margin-top:28px}
+.phone{max-width:390px}.frame{min-width:0}.pair{display:grid;gap:var(--sp-4);grid-template-columns:1fr}
+.muted{color:var(--muted)}.model-sf{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);display:flex;flex-direction:column;gap:var(--sp-2);padding-bottom:var(--sp-2);min-width:0}
+.model-sf-tools{display:flex;flex-wrap:wrap;gap:var(--sp-2);padding:var(--sp-2);align-items:center}
+.old-btn{font:inherit;color:var(--text-2);background:var(--panel-2);border:1px solid var(--border-strong);border-radius:8px;padding:4px 10px;min-height:32px}
+.old-btn.on{background:var(--accent-soft);color:var(--accent)}.old-btn.ghost{background:transparent;border-color:transparent}.old-btn.primary{background:var(--accent);color:var(--bg)}
+.ui-btn{font:inherit;color:var(--text);background:var(--panel-2);border:1px solid var(--border-strong);border-radius:10px;padding:0 var(--sp-3);min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+.ui-btn.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}.ui-btn-quiet{background:transparent;border-color:transparent;color:var(--text-2)}.ui-btn-primary{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.sel{padding:4px 10px;border:1px solid var(--border-strong);border-radius:8px;color:var(--text-2);min-height:44px;display:inline-flex;align-items:center}
+.model-sf-stage{min-height:120px;display:flex;align-items:center;justify-content:center;margin:0 var(--sp-2);background:var(--panel-2);border-radius:12px}
+.model-sf-lists{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-2);padding:0 var(--sp-2)}.model-sf-lists ul{list-style:none;margin:0;padding:0}.model-sf-lists section{min-width:0}
+.tree-row{font:inherit;width:100%;text-align:start;background:transparent;color:var(--text-2);border:0;border-radius:8px;padding:6px 8px;min-height:44px;display:flex;gap:6px;align-items:center}.tree-row.on{background:var(--accent-soft);color:var(--accent)}
+.sw{width:12px;height:12px;border-radius:50%;background:var(--accent);flex:none}
+.model-sf-ask{display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap;padding:0 var(--sp-2)}.inp{flex:1 1 120px;min-width:0;border:1px solid var(--border-strong);border-radius:8px;padding:8px;color:var(--muted)}
+.chat{max-width:560px;display:flex;flex-direction:column;gap:10px}.msg{background:var(--panel-2);border-radius:12px;padding:10px 14px;max-width:85%}.msg.me{align-self:flex-start;background:var(--accent-soft)}
+@media (min-width:900px){main{padding:32px 32px 64px}}
+</style>
+</head>
+<body>
+<main>
+<h1>ModelPanel — חלונית המודל התלת ממדי</h1>
+<p>כפתורי סיבוב, רשת, תצוגה, עריכה, שורות החלקים והחומרים וכפתור השאלה עברו לכפתור האחיד (Button). אותם מטפלים, תפקידים ומצב לחוץ; גובה המגע הוא 44 פיקסלים.</p>
+
+<section class="board" id="phone-he" lang="he" dir="rtl">
+<h2>טלפון 390 בעברית: חלונית המודל, לפני ואחרי, כל הכפתורים בכפתור האחיד</h2>
+<div class="phone"><div class="pair">
+<div class="frame"><h4>לפני</h4>
+<div class="model-sf">
+<div class="model-sf-tools"><button type="button" class="old-btn on" aria-pressed="true">⟳ סיבוב</button><button type="button" class="old-btn" aria-pressed="false">▦ רשת</button><span class="sel">תאורה: סטודיו</span><button type="button" class="old-btn">תמונה סטטית</button><button type="button" class="old-btn ghost">✎ עריכה בעורך התלת ממד</button></div>
+<div class="model-sf-stage"><span class="muted">המודל החי (3D)</span></div>
+<div class="model-sf-lists"><section><h4>חלקים (3)<small class="muted"> · 2,400 משולשים</small></h4><ul><li><button type="button" class="tree-row on" dir="ltr">Body</button></li><li><button type="button" class="tree-row" dir="ltr">Tail</button></li></ul></section><section><h4>חומרים (2)</h4><ul><li><button type="button" class="tree-row" dir="ltr"><i class="sw"></i>Fur</button></li><li><button type="button" class="tree-row" dir="ltr"><i class="sw"></i>Eyes</button></li></ul></section></div>
+<div class="model-sf-ask"><b dir="ltr">Body · Fur</b><span class="inp">שאלו על החלק הזה…</span><button type="button" class="old-btn primary">שאלה</button></div>
+</div></div>
+<div class="frame"><h4>אחרי</h4>
+<div class="model-sf">
+<div class="model-sf-tools"><button type="button" class="btn ui-btn on" aria-pressed="true">⟳ סיבוב</button><button type="button" class="btn ui-btn" aria-pressed="false">▦ רשת</button><span class="sel">תאורה: סטודיו</span><button type="button" class="btn ui-btn">תמונה סטטית</button><button type="button" class="btn ui-btn ui-btn-quiet">✎ עריכה בעורך התלת ממד</button></div>
+<div class="model-sf-stage"><span class="muted">המודל החי (3D)</span></div>
+<div class="model-sf-lists"><section><h4>חלקים (3)<small class="muted"> · 2,400 משולשים</small></h4><ul><li><button type="button" class="tree-row on" dir="ltr">Body</button></li><li><button type="button" class="tree-row" dir="ltr">Tail</button></li></ul></section><section><h4>חומרים (2)</h4><ul><li><button type="button" class="tree-row" dir="ltr"><i class="sw"></i>Fur</button></li><li><button type="button" class="tree-row" dir="ltr"><i class="sw"></i>Eyes</button></li></ul></section></div>
+<div class="model-sf-ask"><b dir="ltr">Body · Fur</b><span class="inp">שאלו על החלק הזה…</span><button type="button" class="btn ui-btn ui-btn-primary">שאלה</button></div>
+</div></div>
+</div></div>
+</section>
+
+<section class="board" id="phone-en" lang="en" dir="ltr">
+<h2>Phone 390 in English: the model panel, before and after, every button on the shared Button</h2>
+<div class="phone"><div class="pair">
+<div class="frame"><h4>Before</h4>
+<div class="model-sf">
+<div class="model-sf-tools"><button type="button" class="old-btn on" aria-pressed="true">⟳ Turntable</button><button type="button" class="old-btn" aria-pressed="false">▦ Wireframe</button><span class="sel">Light: Studio</span><button type="button" class="old-btn">Static picture</button><button type="button" class="old-btn ghost">✎ Edit in the 3D editor</button></div>
+<div class="model-sf-stage"><span class="muted">Live model (3D)</span></div>
+<div class="model-sf-lists"><section><h4>Parts (3)<small class="muted"> · 2,400 triangles</small></h4><ul><li><button type="button" class="tree-row on" dir="ltr">Body</button></li><li><button type="button" class="tree-row" dir="ltr">Tail</button></li></ul></section><section><h4>Materials (2)</h4><ul><li><button type="button" class="tree-row" dir="ltr"><i class="sw"></i>Fur</button></li><li><button type="button" class="tree-row" dir="ltr"><i class="sw"></i>Eyes</button></li></ul></section></div>
+<div class="model-sf-ask"><b dir="ltr">Body · Fur</b><span class="inp">Ask about this part…</span><button type="button" class="old-btn primary">Ask</button></div>
+</div></div>
+<div class="frame"><h4>After</h4>
+<div class="model-sf">
+<div class="model-sf-tools"><button type="button" class="btn ui-btn on" aria-pressed="true">⟳ Turntable</button><button type="button" class="btn ui-btn" aria-pressed="false">▦ Wireframe</button><span class="sel">Light: Studio</span><button type="button" class="btn ui-btn">Static picture</button><button type="button" class="btn ui-btn ui-btn-quiet">✎ Edit in the 3D editor</button></div>
+<div class="model-sf-stage"><span class="muted">Live model (3D)</span></div>
+<div class="model-sf-lists"><section><h4>Parts (3)<small class="muted"> · 2,400 triangles</small></h4><ul><li><button type="button" class="tree-row on" dir="ltr">Body</button></li><li><button type="button" class="tree-row" dir="ltr">Tail</button></li></ul></section><section><h4>Materials (2)</h4><ul><li><button type="button" class="tree-row" dir="ltr"><i class="sw"></i>Fur</button></li><li><button type="button" class="tree-row" dir="ltr"><i class="sw"></i>Eyes</button></li></ul></section></div>
+<div class="model-sf-ask"><b dir="ltr">Body · Fur</b><span class="inp">Ask about this part…</span><button type="button" class="btn ui-btn ui-btn-primary">Ask</button></div>
+</div></div>
+</div></div>
+</section>
+
+<section class="board" id="in-chat" lang="he" dir="rtl">
+<h2>בתוך הצ'אט בעברית: חלונית המודל בפאנל הצד, אותם כפתורים בגובה 44 פיקסלים</h2>
+<div class="chat"><div class="msg me">מה החומר של הזנב?</div>
+<div class="model-sf">
+<div class="model-sf-tools"><button type="button" class="btn ui-btn on" aria-pressed="true">⟳ סיבוב</button><button type="button" class="btn ui-btn" aria-pressed="false">▦ רשת</button><span class="sel">תאורה: סטודיו</span><button type="button" class="btn ui-btn">תמונה סטטית</button><button type="button" class="btn ui-btn ui-btn-quiet">✎ עריכה בעורך התלת ממד</button></div>
+<div class="model-sf-stage"><span class="muted">המודל החי (3D)</span></div>
+<div class="model-sf-lists"><section><h4>חלקים (3)</h4><ul><li><button type="button" class="tree-row on" dir="ltr">Tail</button></li></ul></section><section><h4>חומרים (2)</h4><ul><li><button type="button" class="tree-row" dir="ltr"><i class="sw"></i>Fur</button></li></ul></section></div>
+<div class="model-sf-ask"><b dir="ltr">Tail · Fur</b><span class="inp">שאלו על החלק הזה…</span><button type="button" class="btn ui-btn ui-btn-primary">שאלה</button></div>
+</div></div>
+</section>
+
+<section class="board" id="in-chat-en" lang="en" dir="ltr">
+<h2>In the chat in English: the model panel in the side panel, the same buttons at 44 px</h2>
+<div class="chat"><div class="msg me">What is the tail material?</div>
+<div class="model-sf">
+<div class="model-sf-tools"><button type="button" class="btn ui-btn on" aria-pressed="true">⟳ Turntable</button><button type="button" class="btn ui-btn" aria-pressed="false">▦ Wireframe</button><span class="sel">Light: Studio</span><button type="button" class="btn ui-btn">Static picture</button><button type="button" class="btn ui-btn ui-btn-quiet">✎ Edit in the 3D editor</button></div>
+<div class="model-sf-stage"><span class="muted">Live model (3D)</span></div>
+<div class="model-sf-lists"><section><h4>Parts (3)</h4><ul><li><button type="button" class="tree-row on" dir="ltr">Tail</button></li></ul></section><section><h4>Materials (2)</h4><ul><li><button type="button" class="tree-row" dir="ltr"><i class="sw"></i>Fur</button></li></ul></section></div>
+<div class="model-sf-ask"><b dir="ltr">Tail · Fur</b><span class="inp">Ask about this part…</span><button type="button" class="btn ui-btn ui-btn-primary">Ask</button></div>
+</div></div>
+</section>
+</main>
+</body>
+</html>
