@@ -4,7 +4,6 @@
 "BlueprintCanvas.tsx": {"dialog":2},
 "BlueprintPanel.tsx": {"checkbox":1},
 "BusinessSection.tsx": {"checkbox":1},
-"ChatBar.tsx": {"checkbox":2},
 "ChatCards.tsx": {"checkbox":1},
 "ClaudeExtensions.tsx": {"checkbox":2},
 "CodeAiBubble.tsx": {"dialog":1},
