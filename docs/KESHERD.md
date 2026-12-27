@@ -1136,6 +1136,12 @@ Read-only, asked only while `kesherd.enabled` is on; the app walks whatever is n
 Stage 7, looked at again (25.12): no other part moves without the live state, a program run or a delete. The Noctalia
 status (K81) is a few file checks against the app's own environment: asking over HTTP would cost more than it saves.
 
+**7G, GitHub, Google and OneDrive (K94, 27.12): no `port/github.rs`.** The one fetch-only read, the account's repository
+list, is already kesherd's (`web-read` above), and the clone picker and the clone's "does this account reach it" check
+use it. The rest stays in TypeScript: connect, cancel, disconnect, switch and the client id change the sign-in state the
+app holds (and Git Credential Manager is a program the app runs), the clone runs git and adds a project, and Google and
+OneDrive need their OAuth state. Identity test: `packages/core/src/kesherd-github.test.ts`.
+
 ## Work moved into kesherd: plain settings and the saved places (25.12)
 Asked only while `kesherd.enabled` is on, after the app's own checks; the app answers on anything but a 200. A new
 setting is one line in a table. Identity test: `packages/core/src/kesherd-port-plain.test.ts` (with `KESHERD_BIN`).
