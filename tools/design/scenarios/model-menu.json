@@ -1,0 +1,198 @@
+{
+ "group": "מודלים · Models",
+ "now": "2026-12-27T21:34:00Z",
+ "boards": [
+  {
+   "id": "ModelMenuHe",
+   "title": "תפריט המודל בצ'אט: כפתורים אחידים (Button) — חיפוש, אוטומטי, קבוצות לפי מקום, ורגליים; אותו טיפול ומצב נבחר",
+   "titleEn": "Chat model menu: unified Button controls — search, Auto, groups by where the model runs, and footer actions; same handlers and selected state",
+   "route": "#/c/c1",
+   "viewports": [
+    "phone",
+    "desktop"
+   ],
+   "height": {
+    "phone": 1500,
+    "desktop": 900
+   },
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/models",
+     "method": "GET",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.6-27B-Q4_K_M",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.6-27B-Q4_K_M",
+        "name": "Qwen3.6-27B-Q4_K_M",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "google/gemini-flash-latest",
+        "providerId": "google",
+        "providerModelId": "gemini-flash-latest",
+        "name": "Gemini Flash (latest)",
+        "category": "chat",
+        "location": "cloud"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/providers",
+     "method": "GET",
+     "json": [
+      {
+       "id": "llamacpp",
+       "name": "llama.cpp"
+      },
+      {
+       "id": "google",
+       "name": "Google"
+      }
+     ]
+    },
+    {
+     "url": "**/api/gate",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "status": {
+       "model": "Qwen3.5 2B",
+       "state": "ready"
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".model-chip"
+    },
+    {
+     "click": ".model-chip",
+     "force": true
+    },
+    {
+     "wait": ".model-pop"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "ModelMenuEn",
+   "title": "Chat model menu: unified Button controls — search, Auto, groups by where the model runs, and footer actions; same handlers and selected state",
+   "titleEn": "Chat model menu: unified Button controls — search, Auto, groups by where the model runs, and footer actions; same handlers and selected state",
+   "route": "#/c/c1",
+   "viewports": [
+    "phone",
+    "desktop"
+   ],
+   "height": {
+    "phone": 1500,
+    "desktop": 900
+   },
+   "locale": "en",
+   "mocks": [
+    {
+     "url": "**/api/models",
+     "method": "GET",
+     "json": {
+      "models": [
+       {
+        "id": "llamacpp/Qwen3.6-27B-Q4_K_M",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.6-27B-Q4_K_M",
+        "name": "Qwen3.6-27B-Q4_K_M",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "llamacpp/Qwen3.8-27B-Q4",
+        "providerId": "llamacpp",
+        "providerModelId": "Qwen3.8-27B-Q4",
+        "name": "Qwen3.8 27B",
+        "category": "chat",
+        "location": "local"
+       },
+       {
+        "id": "google/gemini-flash-latest",
+        "providerId": "google",
+        "providerModelId": "gemini-flash-latest",
+        "name": "Gemini Flash (latest)",
+        "category": "chat",
+        "location": "cloud"
+       }
+      ],
+      "errors": []
+     }
+    },
+    {
+     "url": "**/api/providers",
+     "method": "GET",
+     "json": [
+      {
+       "id": "llamacpp",
+       "name": "llama.cpp"
+      },
+      {
+       "id": "google",
+       "name": "Google"
+      }
+     ]
+    },
+    {
+     "url": "**/api/gate",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "status": {
+       "model": "Qwen3.5 2B",
+       "state": "ready"
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher-token",
+      "value": "design"
+     }
+    },
+    {
+     "wait": ".model-chip"
+    },
+    {
+     "click": ".model-chip",
+     "force": true
+    },
+    {
+     "wait": ".model-pop"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}
