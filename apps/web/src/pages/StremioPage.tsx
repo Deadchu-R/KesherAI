@@ -4,6 +4,7 @@ import { api, isRemote, withToken } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { clipboardWrite } from "../clipboard";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -71,7 +72,7 @@ export function StremioPage() {
           <select value={stars} aria-label={L("כוכבים", "Stars")} onChange={(e) => setStars(Number(e.target.value))}>
             {[5, 4.5, 4, 3.5, 3, 2.5, 2, 1.5, 1, 0.5].map((n) => <option key={n} value={n}>{`${n}★`}</option>)}
           </select>
-          <button type="button" disabled={!title.trim() || !!busy} onClick={() => void run("rate", api("/api/stremio/rate", { method: "POST", body: { title, rating: stars } }).then(() => setTitle("")))}>{L("דירוג", "Rate")}</button>
+          <Button type="button" disabled={!title.trim() || !!busy} onClick={() => void run("rate", api("/api/stremio/rate", { method: "POST", body: { title, rating: stars } }).then(() => setTitle("")))}>{L("דירוג", "Rate")}</Button>
         </div>
         <p className="muted small">{L("ב-Letterboxd: הגדרות ← Import & Export ← Export your data, ובקובץ: ratings.csv.", "In Letterboxd: Settings → Import & Export → Export your data; the file ratings.csv.")}</p>
         <div className="row wrap stremio-rate">
@@ -84,22 +85,22 @@ export function StremioPage() {
           </label>
           <input value={malUser} dir="ltr" placeholder={L("או שם משתמש ב-MAL", "or a MAL user name")} aria-label={L("שם משתמש ב-MyAnimeList", "MyAnimeList user name")} onChange={(e) => setMalUser(e.target.value)} />
           {!st.malClient && <input value={malId} dir="ltr" placeholder="Client ID" aria-label={L("Client ID של MyAnimeList", "MyAnimeList client id")} onChange={(e) => setMalId(e.target.value)} />}
-          <button type="button" disabled={!malUser.trim() || (!st.malClient && !malId.trim()) || !!busy} onClick={() => void run("mal", api<{ added: number; total: number }>("/api/stremio/mal", { method: "POST", body: { username: malUser.trim(), ...(malId.trim() ? { clientId: malId.trim() } : {}) } }).then((r) => toast(L(`נוספו ${r.added} כותרי אנימה, סה״כ ${r.total}`, `${r.added} anime added, ${r.total} in all`))))}>{busy === "mal" ? "…" : L("ייבוא לפי שם", "Import by name")}</button>
+          <Button type="button" disabled={!malUser.trim() || (!st.malClient && !malId.trim()) || !!busy} onClick={() => void run("mal", api<{ added: number; total: number }>("/api/stremio/mal", { method: "POST", body: { username: malUser.trim(), ...(malId.trim() ? { clientId: malId.trim() } : {}) } }).then((r) => toast(L(`נוספו ${r.added} כותרי אנימה, סה״כ ${r.total}`, `${r.added} anime added, ${r.total} in all`))))}>{busy === "mal" ? "…" : L("ייבוא לפי שם", "Import by name")}</Button>
         </div>
         <p className="muted small">{L("ב-MyAnimeList: פרופיל ← Export ← My Anime List (קובץ ‎.gz, אפשר להעלות כמו שהוא). לפי שם: הרשימה ציבורית, ו-Client ID פעם אחת מ-myanimelist.net/apiconfig.", "In MyAnimeList: Profile → Export → My Anime List (a .gz file, upload it as it is). By name: a public list, and a Client ID once from myanimelist.net/apiconfig.")}</p>
       </section>
       <section className="card">
         <div className="row wrap">
           <strong className="grow">{L("ההמלצות", "Recommendations")}</strong>
-          <button type="button" className="primary" disabled={!!busy || !st.rated} onClick={() => void run("refresh", api("/api/stremio/refresh", { method: "POST" }))}>{busy === "refresh" ? L("כותב המלצות…", "Writing recommendations…") : L("המלצות חדשות", "New recommendations")}</button>
-          {!isRemote() && <button type="button" disabled={!!busy} onClick={() => void makeAddon().catch((e: Error) => toast(e.message))}>{L("להוסיף ל-Stremio", "Add to Stremio")}</button>}
+          <Button type="button" variant="primary" disabled={!!busy || !st.rated} onClick={() => void run("refresh", api("/api/stremio/refresh", { method: "POST" }))}>{busy === "refresh" ? L("כותב המלצות…", "Writing recommendations…") : L("המלצות חדשות", "New recommendations")}</Button>
+          {!isRemote() && <Button type="button" disabled={!!busy} onClick={() => void makeAddon().catch((e: Error) => toast(e.message))}>{L("להוסיף ל-Stremio", "Add to Stremio")}</Button>}
         </div>
         {addon && (
           <div className="snippet">
             <pre dir="ltr">{addon}</pre>
             <div className="row">
               <a className="button primary" href={addon.replace(/^https?:/, "stremio:")}>{L("לפתוח ב-Stremio", "Open in Stremio")}</a>
-              <button type="button" onClick={() => void clipboardWrite(addon).catch(() => undefined)}>{L("העתק", "Copy")}</button>
+              <Button type="button" onClick={() => void clipboardWrite(addon).catch(() => undefined)}>{L("העתק", "Copy")}</Button>
             </div>
             <p className="muted small">{L("ב-Stremio תופיע שורה \"KesherAI: for you\". הכתובת כוללת מפתח שאפשר לבטל בהגדרות ← למפתחים.", "Stremio shows a \"KesherAI: for you\" row (and \"anime for you\" with MyAnimeList). The address holds a key you can revoke in Settings → For developers.")}</p>
           </div>

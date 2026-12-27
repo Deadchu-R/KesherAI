@@ -5,6 +5,7 @@ import { toast } from "./library";
 import { TaskBoardView } from "./TaskBoardView";
 import { CooldownHandoffCard } from "./CooldownHandoff";
 import { Select } from "./ui/Select";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -125,8 +126,8 @@ export function SelfWorkPanel(p: { folder: string; startOpen?: boolean }) {
                   <p className="muted small">{w.reason}</p>
                   <pre className="code" dir="ltr">{w.preview}</pre>
                   <div className="row">
-                    <button type="button" className="primary" onClick={() => void api("/api/self-work/approve", { method: "POST", body: { requestId: w.requestId, decision: "allow" } }).then(() => setLog((x) => ({ ...x, waiting: x.waiting.filter((y) => y.requestId !== w.requestId) })), (e: Error) => toast(e.message))}>{L("אשר", "Allow")}</button>
-                    <button type="button" onClick={() => void api("/api/self-work/approve", { method: "POST", body: { requestId: w.requestId, decision: "deny" } }).then(() => setLog((x) => ({ ...x, waiting: x.waiting.filter((y) => y.requestId !== w.requestId) })), (e: Error) => toast(e.message))}>{L("דחה", "Deny")}</button>
+                    <Button type="button" variant="primary" onClick={() => void api("/api/self-work/approve", { method: "POST", body: { requestId: w.requestId, decision: "allow" } }).then(() => setLog((x) => ({ ...x, waiting: x.waiting.filter((y) => y.requestId !== w.requestId) })), (e: Error) => toast(e.message))}>{L("אשר", "Allow")}</Button>
+                    <Button type="button" onClick={() => void api("/api/self-work/approve", { method: "POST", body: { requestId: w.requestId, decision: "deny" } }).then(() => setLog((x) => ({ ...x, waiting: x.waiting.filter((y) => y.requestId !== w.requestId) })), (e: Error) => toast(e.message))}>{L("דחה", "Deny")}</Button>
                   </div>
                 </div>
               ))}
@@ -169,7 +170,7 @@ export function SelfWorkPanel(p: { folder: string; startOpen?: boolean }) {
                 </details>
               )}
               <div className="row">
-                <button type="button" onClick={stop}>{L("עצור", "Stop")}</button>
+                <Button type="button" onClick={stop}>{L("עצור", "Stop")}</Button>
               </div>
             </>
           ) : (
@@ -178,23 +179,23 @@ export function SelfWorkPanel(p: { folder: string; startOpen?: boolean }) {
               {run && <p className="small">{L("הריצה הקודמת", "Last run")}: {L(...STATUS[run.status])}{run.note ? ` · ${run.note}` : ""} · {run.items.length} {L("הושלמו", "done")} · <span dir="ltr">{run.branch}</span></p>}
               {run && run.status !== "done" && (
                 <div className="row wrap">
-                  <button type="button" onClick={resume} title={L("ממשיך את אותה ריצה מאיפה שעצרה: אותו ענף, אותו צ'אט, הפריטים שכבר נעשו נשארים", "Goes on with the same run where it ended: same branch and chat; finished items stay")}>{L("↻ המשך מאיפה שעצר", "↻ Resume where it stopped")}</button>
+                  <Button type="button" onClick={resume} title={L("ממשיך את אותה ריצה מאיפה שעצרה: אותו ענף, אותו צ'אט, הפריטים שכבר נעשו נשארים", "Goes on with the same run where it ended: same branch and chat; finished items stay")}>{L("↻ המשך מאיפה שעצר", "↻ Resume where it stopped")}</Button>
                 </div>
               )}
               <textarea dir="auto" rows={3} value={goal} placeholder={L("על מה לעבוד? למשל: לתקן את כל אזהרות ה-lint בתיקיית apps/web", "What to work on? e.g. fix every lint warning in apps/web")} onChange={(e) => setGoal(e.target.value)} />
               <div className="row wrap">
                 <label className="small">{L("שעות", "Hours")} <Select value={hours} onChange={(e) => setHours(Number(e.target.value))}>{[0.5, 1, 2, 4, 8].map((h) => <option key={h} value={h}>{h}</option>)}</Select></label>
                 <input dir="ltr" className="grow" value={check} placeholder={L("בדיקה אחרי כל פריט, למשל pnpm test", "Check after each item, e.g. pnpm test")} onChange={(e) => setCheck(e.target.value)} />
-                <button type="button" className="primary" disabled={busy || !goal.trim() || !p.folder} onClick={() => void start()} title={p.folder ? p.folder : L("בחרו תיקייה למעלה", "Choose a folder above")}>{L("התחל", "Start")}</button>
+                <Button type="button" variant="primary" disabled={busy || !goal.trim() || !p.folder} onClick={() => void start()} title={p.folder ? p.folder : L("בחרו תיקייה למעלה", "Choose a folder above")}>{L("התחל", "Start")}</Button>
               </div>
               <div className="row wrap">
                 <label className="small">{L("או כל לילה בשעה", "Or every night at")} <input type="time" value={nightly} onChange={(e) => setNightly(e.target.value)} /></label>
-                <button type="button" disabled={!goal.trim() || !p.folder} onClick={saveNightly} title={L("שומר את זה כשגרה: מתחיל לבד כל לילה (אם קשר פועל), עם התראה", "Saves it as a routine: starts by itself every night (while KesherAI runs), with a notification")}>{L("שמירה כשגרה", "Save as a routine")}</button>
+                <Button type="button" disabled={!goal.trim() || !p.folder} onClick={saveNightly} title={L("שומר את זה כשגרה: מתחיל לבד כל לילה (אם קשר פועל), עם התראה", "Saves it as a routine: starts by itself every night (while KesherAI runs), with a notification")}>{L("שמירה כשגרה", "Save as a routine")}</Button>
               </div>
               {copies !== null && (
                 <div className="row wrap">
                   <label className="small grow">{L("איפה לשמור את העותקים (למשל כונן גדול)", "Where to keep the copies (e.g. a big drive)")} <input dir="ltr" value={copies} placeholder={L("ליד הפרויקט", "Next to the project")} onChange={(e) => setCopies(e.target.value)} /></label>
-                  <button type="button" onClick={saveCopies}>{L("שמירה", "Save")}</button>
+                  <Button type="button" onClick={saveCopies}>{L("שמירה", "Save")}</Button>
                 </div>
               )}
             </>

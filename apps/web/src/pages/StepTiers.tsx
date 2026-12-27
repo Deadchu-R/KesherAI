@@ -9,6 +9,7 @@ import { useState } from "react";
 import { cleanStepEdit, STEP_EDIT_MAX, type InboxApprovalAsk, type StepRule, type StepTier } from "@kesher/shared";
 import { getLocale, he$ } from "../i18n";
 import "./step-tiers.css";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -57,17 +58,17 @@ export function StepApprovalCard({ pending, ruleText, left, busy, onAnswer }: { 
       {pending.why && <p className="small" dir="auto"><b>{L("למה הוא מבקש:", "Why it asks:")}</b> “{pending.why}”</p>}
       <p className="small" dir="auto"><b>{L("מה KesherAI אומר:", "What KesherAI says:")}</b> {ruleText} → {L("נשאל אותך.", "so you are asked.")}</p>
       <div className="row wrap step-answers">
-        <button type="button" className="primary" disabled={busy} onClick={() => onAnswer("allow")}>✓ {L("אשר פעם אחת", "Allow once")}</button>
-        <button type="button" disabled={busy} onClick={() => onAnswer("deny")}>✕ {L("דחה", "Deny")}</button>
-        {pending.editable && draft === undefined && <button type="button" disabled={busy} onClick={() => setDraft(pending.what)}>✎ {L("ערוך", "Edit")}</button>}
+        <Button type="button" variant="primary" disabled={busy} onClick={() => onAnswer("allow")}>✓ {L("אשר פעם אחת", "Allow once")}</Button>
+        <Button type="button" disabled={busy} onClick={() => onAnswer("deny")}>✕ {L("דחה", "Deny")}</Button>
+        {pending.editable && draft === undefined && <Button type="button" disabled={busy} onClick={() => setDraft(pending.what)}>✎ {L("ערוך", "Edit")}</Button>}
       </div>
       {pending.editable && draft !== undefined && (
         <div className="stack step-edit">
           <label className="small" dir="auto" htmlFor={`step-edit-${pending.requestId}`}>{L("הפקודה שתרוץ במקום (שורה אחת). KesherAI בודק אותה באותם כללים:", "The command to run instead (one line). KesherAI checks it by the same rules:")}</label>
           <textarea id={`step-edit-${pending.requestId}`} className="step-edit-text" dir="ltr" rows={3} maxLength={STEP_EDIT_MAX} spellCheck={false} value={draft} onChange={(e) => setDraft(e.target.value.replace(/[\r\n\t]+/g, " "))} />
           <div className="row wrap step-answers">
-            <button type="button" className="primary" disabled={busy || !edited || edited === pending.what} onClick={() => edited && onAnswer("edit", edited)}>✓ {L("אשר את הגרסה הערוכה", "Allow the edited step")}</button>
-            <button type="button" disabled={busy} onClick={() => setDraft(undefined)}>{L("ביטול", "Cancel")}</button>
+            <Button type="button" variant="primary" disabled={busy || !edited || edited === pending.what} onClick={() => edited && onAnswer("edit", edited)}>✓ {L("אשר את הגרסה הערוכה", "Allow the edited step")}</Button>
+            <Button type="button" disabled={busy} onClick={() => setDraft(undefined)}>{L("ביטול", "Cancel")}</Button>
           </div>
         </div>
       )}
@@ -75,8 +76,8 @@ export function StepApprovalCard({ pending, ruleText, left, busy, onAnswer }: { 
         <div className="stack step-always">
           <p className="small muted" dir="auto">{L("זוכר את סוג הצעד הזה:", "Remember this kind of step:")} <bdi>{kindHe}</bdi> <code dir="ltr" className="step-key">{kindWhat}</code></p>
           <div className="row wrap">
-            <button type="button" disabled={busy} onClick={() => onAnswer("allow-always")}>{L("אשר תמיד את הסוג הזה", "Always allow this kind")}</button>
-            <button type="button" className="danger" disabled={busy} onClick={() => onAnswer("deny-always")}>{L("חסום את הסוג הזה", "Block this kind")}</button>
+            <Button type="button" disabled={busy} onClick={() => onAnswer("allow-always")}>{L("אשר תמיד את הסוג הזה", "Always allow this kind")}</Button>
+            <Button type="button" className="danger" disabled={busy} onClick={() => onAnswer("deny-always")}>{L("חסום את הסוג הזה", "Block this kind")}</Button>
           </div>
         </div>
       )}
@@ -105,7 +106,7 @@ export function StepRulesList({ rules, onRemove, busy }: { rules: readonly StepR
                 return (
                   <li key={r.key} className="row wrap step-rule-row">
                     <span className="grow step-rule-text"><span className="muted small" dir="auto">{kind} </span><code dir="ltr" className="step-key">{what}</code></span>
-                    <button type="button" disabled={busy} onClick={() => onRemove(r.key)} aria-label={`${L("הסר", "Remove")}: ${what}`}>{L("הסר", "Remove")}</button>
+                    <Button type="button" disabled={busy} onClick={() => onRemove(r.key)} aria-label={`${L("הסר", "Remove")}: ${what}`}>{L("הסר", "Remove")}</Button>
                   </li>
                 );
               })}

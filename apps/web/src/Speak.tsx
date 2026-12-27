@@ -5,6 +5,7 @@ import { toast } from "./library";
 import { Select } from "./ui/Select";
 import { LineIcon } from "./ui/Glyph";
 import { startPolling } from "./poll";
+import { Button } from "./ui/Button";
 
 const VOICE_KEY = "kesher-tts-voice"; // "system:<voiceURI>" | "cloud:openai:<voice>" | ""
 // A new key (0.5.47): reading aloud by itself starts off for everyone; turn it on in Settings → Accessibility.
@@ -327,10 +328,10 @@ export function VoicePicker({ clouds }: { clouds: string[] }) {
       {local && !local.ready && (
         <p className="row small">
           <span className="grow muted">{local.busy ? t("ttsLocalPreparing") : t("ttsLocalOffer", { mb: local.sizeMb })}</span>
-          {!local.busy && <button type="button" onClick={() => void fetch(withToken("/api/speech/tts/local/setup"), { method: "POST" }).then(() => setLocal({ ...local, busy: true }))}>{t("micDownload")}</button>}
+          {!local.busy && <Button type="button" onClick={() => void fetch(withToken("/api/speech/tts/local/setup"), { method: "POST" }).then(() => setLocal({ ...local, busy: true }))}>{t("micDownload")}</Button>}
         </p>
       )}
-      <button type="button" onClick={() => void speak(getLocale() === "he" ? "שלום, ככה אני נשמע." : "Hello, this is how I sound.")}>{t("ttsTry")}</button>
+      <Button type="button" onClick={() => void speak(getLocale() === "he" ? "שלום, ככה אני נשמע." : "Hello, this is how I sound.")}>{t("ttsTry")}</Button>
     </>
   );
 }
@@ -382,12 +383,12 @@ export function HebrewVoicePicker() {
           <span className="grow muted">
             {busy ? (f5.message ?? L("מתקין…", "Setting up…")) : L(`קול עברי טבעי שרץ על המחשב (F5-TTS, כרטיס NVIDIA מומלץ). הורדה חד-פעמית של כ-${f5.sizeGb} GB.`, `A natural Hebrew voice that runs on this computer (F5-TTS; an NVIDIA card is best). A one-time download of about ${f5.sizeGb} GB.`)}
           </span>
-          {!busy && <button type="button" className="small" onClick={setUp}>{L("הגדר", "Set it up")}</button>}
+          {!busy && <Button type="button" className="small" onClick={setUp}>{L("הגדר", "Set it up")}</Button>}
         </p>
       )}
       {f5.phase === "error" && f5.message && <p className="error small" style={{ overflowWrap: "anywhere" }}>{f5.message}</p>}
       {info.zonos.found.length > 0 && <p className="muted small">Zonos: {he ? he$(info.zonos.note.he) : info.zonos.note.en}</p>}
-      {info.engine === "f5" && <button type="button" onClick={() => void speak("שלום, ככה נשמע הקול העברי שלי.")}>{L("נסה את הקול העברי", "Try the Hebrew voice")}</button>}
+      {info.engine === "f5" && <Button type="button" onClick={() => void speak("שלום, ככה נשמע הקול העברי שלי.")}>{L("נסה את הקול העברי", "Try the Hebrew voice")}</Button>}
     </div>
   );
 }

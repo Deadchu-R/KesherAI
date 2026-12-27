@@ -29,6 +29,7 @@ import { Select } from "./ui/Select";
 import { Menu, MenuItem, MenuSeparator } from "./ui/Menu";
 import { reorderOver } from "./list-order";
 import { WindowedRows } from "./ShowMoreRows";
+import { Button } from "./ui/Button";
 
 // The sharing dialog loads when it is opened, not with the first paint.
 const ProjectShare = lazy(() => import("./ProjectShare").then((m) => ({ default: m.ProjectShare })));
@@ -102,9 +103,9 @@ function NewDialog({ kind, onClose }: { kind: "code" | "project"; onClose: () =>
             <div className="row">
               <input className="grow" dir="ltr" required={kind === "code"} placeholder={t("folderHint")} value={folder} onChange={(e) => setFolder(e.target.value)} />
               {desktop() && (
-                <button type="button" onClick={() => void desktop()!.pickFolder().then((f) => f && setFolder(f))}>
+                <Button type="button" onClick={() => void desktop()!.pickFolder().then((f) => f && setFolder(f))}>
                   {t("browse")}
-                </button>
+                </Button>
               )}
             </div>
           </label>
@@ -119,12 +120,12 @@ function NewDialog({ kind, onClose }: { kind: "code" | "project"; onClose: () =>
         )}
         {error && <p className="error">{error}</p>}
         <div className="row" style={{ justifyContent: "flex-end" }}>
-          <button type="button" onClick={onClose}>
+          <Button type="button" onClick={onClose}>
             {t("cancel")}
-          </button>
-          <button type="submit" className="primary">
+          </Button>
+          <Button type="submit" variant="primary">
             {t("create")}
-          </button>
+          </Button>
         </div>
       </form>
     </div>,
@@ -652,13 +653,13 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
               </div>
               {expanded && (
                 <div className="project-items">
-                  <button
+                  <Button
                     type="button"
-                    className="link-btn"
+                    variant="link"
                     onClick={() => void createConversation({ kind: p.workspace ? "code" : "chat", projectId: p.id }).catch((e: Error) => toast(e.message))}
                   >
                     + {p.workspace ? t("newCode") : t("newChat")}
-                  </button>
+                  </Button>
                   {items.map((c) => (
                     <ConversationLink key={c.id} c={c} active={c.id === activeId} />
                   ))}
@@ -710,26 +711,26 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
 
         {appHome() && (
           // Inside the Android app: the chat with a model on the phone itself.
-          <button type="button" onClick={() => (location.href = `${appHome()!.replace(/\/$/, "")}/local.html?chat=1`)}>
+          <Button type="button" onClick={() => (location.href = `${appHome()!.replace(/\/$/, "")}/local.html?chat=1`)}>
             {t("phoneChat")}
-          </button>
+          </Button>
         )}
         {appHome() && (
           // Inside the Android app: back to its list of computers, without reconnecting.
-          <button type="button" onClick={() => (location.href = `${appHome()!.replace(/\/$/, "")}/?switch=1`)}>
+          <Button type="button" onClick={() => (location.href = `${appHome()!.replace(/\/$/, "")}/?switch=1`)}>
             {t("switchComputer")}
-          </button>
+          </Button>
         )}
         {(appHome() || isRemote()) && (
-          <button type="button" className="danger" onClick={() => confirm(t("disconnectSure")) && disconnectComputer()}>
+          <Button type="button" className="danger" onClick={() => confirm(t("disconnectSure")) && disconnectComputer()}>
             {t("disconnectComputer")}
-          </button>
+          </Button>
         )}
         {appHome() && (
           // The app's own update check lives on its home screen.
-          <button type="button" onClick={() => (location.href = `${appHome()!.replace(/\/$/, "")}/?switch=1&update=1`)}>
+          <Button type="button" onClick={() => (location.href = `${appHome()!.replace(/\/$/, "")}/?switch=1&update=1`)}>
             {t("appUpdates")}
-          </button>
+          </Button>
         )}
       </div>
       {dialog && <NewDialog kind={dialog} onClose={() => setDialog(null)} />}

@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { chipState, secondsLeft, type SceneLock } from "./scene-lock";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -35,18 +36,18 @@ export function SceneLockChip({ lockKey, locks, you, canEdit, isOwner, send }: {
       {st.kind === "free" ? (
         <>
           <span className="pill small muted">{L("פנויה", "Free")}</span>
-          {st.canTake && <button type="button" className="small" onClick={() => void send("take", lockKey)}>🔒 {L("נעל לעריכה", "Lock to edit")}</button>}
+          {st.canTake && <Button type="button" className="small" onClick={() => void send("take", lockKey)}>🔒 {L("נעל לעריכה", "Lock to edit")}</Button>}
         </>
       ) : st.kind === "mine" ? (
         <>
           <span className="pill small guest-live">🔒 {L("נעול על ידך", "Locked by you")} · {secondsLeft(st.lock)}s</span>
-          <button type="button" className="small" onClick={() => void send("release", lockKey)}>{L("שחרר", "Release")}</button>
+          <Button type="button" className="small" onClick={() => void send("release", lockKey)}>{L("שחרר", "Release")}</Button>
         </>
       ) : (
         <>
           <span className="pill small" dir="auto">🔒 {st.lock.owner}</span>
-          {st.canTakeOver && <button type="button" className="small" onClick={() => void send("take", lockKey)}>{L("קח שליטה", "Take over")}</button>}
-          {st.canTakeOver && <button type="button" className="small" onClick={() => void send("release", lockKey)}>{L("שחרר", "Release")}</button>}
+          {st.canTakeOver && <Button type="button" className="small" onClick={() => void send("take", lockKey)}>{L("קח שליטה", "Take over")}</Button>}
+          {st.canTakeOver && <Button type="button" className="small" onClick={() => void send("release", lockKey)}>{L("שחרר", "Release")}</Button>}
         </>
       )}
     </span>

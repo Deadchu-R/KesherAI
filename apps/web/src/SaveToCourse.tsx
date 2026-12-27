@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -99,8 +100,8 @@ export function SaveToCourse({ clip, onClose }: { clip: WebClip; onClose: () => 
         )}
         {error && <p className="error small">{error}</p>}
         <div className="row">
-          <button type="submit" className="primary" disabled={busy || !course}>{busy ? "…" : L("שמירה", "Save")}</button>
-          <button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</button>
+          <Button type="submit" variant="primary" disabled={busy || !course}>{busy ? "…" : L("שמירה", "Save")}</Button>
+          <Button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</Button>
         </div>
         <p className="muted small">{L("נשמר עם הקישור למקור. הסיכום, הכרטיסיות והבחנים משתמשים בו כמו בכל הרצאה.", "Saved with a link to the page. Summaries, cards and quizzes use it like any lecture.")}</p>
       </form>

@@ -5,6 +5,7 @@ import { desktop, toast } from "./library";
 import { SceneLockChip, useSceneLocks } from "./SceneLockChip";
 import { sceneLockKey } from "./scene-lock";
 import { cmpVersion, installOf, orderProjects, pluginAtLeast, type InstallPoll, type StandInProject } from "./standin-levels";
+import { Button } from "./ui/Button";
 
 /** A file size on disk, short: 1.2 GB, 340 MB, 85 KB (levels and scenes show how heavy they are). */
 const fileSize = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : b >= 1024 ** 2 ? `${Math.round(b / 1024 ** 2)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
@@ -96,11 +97,11 @@ export function StandInScenes({ engine, connectedProject }: { engine: keyof type
       {found && found.length > 0 && <p className="muted small">{L(`נמצאו ${found.length} פרויקטים במחשב`, `${found.length} projects found on the computer`)}</p>}
       {found && !found.length && <p className="muted small">{isRemote() ? L(`לא מצאתי פרויקטים של ${e.name} במחשב. פתח אחד במחשב פעם אחת, והוא יופיע כאן.`, `No ${e.name} projects found on the computer. Open one there once and it shows here.`) : L(`לא מצאתי פרויקטים של ${e.name} במחשב. אפשר לכתוב תיקייה:`, `No ${e.name} projects found on the computer. Type a folder:`)}</p>}
       {/* From the phone only the projects found on the computer (the server checks too); a folder by path is for the computer. */}
-      {isRemote() ? null : found && found.length > 0 && !typing ? <button type="button" className="link small" onClick={() => setTyping(true)}>{L("תיקייה אחרת…", "Another folder…")}</button> : (
+      {isRemote() ? null : found && found.length > 0 && !typing ? <Button type="button" className="link small" onClick={() => setTyping(true)}>{L("תיקייה אחרת…", "Another folder…")}</Button> : (
       <div className="row wrap">
         <input className="grow" dir="ltr" value={project} onChange={(ev) => setProject(ev.target.value)} placeholder={L(e.folder[0], e.folder[1])} aria-label={L("תיקיית הפרויקט", "The project folder")} style={{ minWidth: 0 }} />
-        {desktop() && !isRemote() && <button type="button" onClick={() => void pick()}>{L("בחירה…", "Pick…")}</button>}
-        <button type="button" className="primary" onClick={() => list(project)}>{L("הצג סצנות", "Show scenes")}</button>
+        {desktop() && !isRemote() && <Button type="button" onClick={() => void pick()}>{L("בחירה…", "Pick…")}</Button>}
+        <Button type="button" variant="primary" onClick={() => list(project)}>{L("הצג סצנות", "Show scenes")}</Button>
       </div>
       )}
       {scenes && (scenes.length ? (
@@ -239,9 +240,9 @@ export function StandInLevels() {
       ) : (
         <div className="standin-need" role="status">
           <p className="small" dir="auto">{L("כדי לראות מה יש ברמה הזו, KesherAI צריך את התוסף שלו בפרויקט.", "To see this level's contents KesherAI needs its plugin in this project.")}</p>
-          <button type="button" className="primary" disabled={!!installing} onClick={() => install(chosenProject.path)}>
+          <Button type="button" variant="primary" disabled={!!installing} onClick={() => install(chosenProject.path)}>
             {installing === chosenProject.path ? L("מתקין… (כמה דקות)", "Installing… (a few minutes)") : L("להתקין (כמה דקות)", "Install (a few minutes)")}
-          </button>
+          </Button>
         </div>
       ))}
     </section>

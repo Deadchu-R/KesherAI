@@ -4,6 +4,7 @@ import { fillCommandArgs, fillPromptFields, promptFields, usesCommandArgs, type 
 import { memberStateWords } from "./who-waits-view";
 import { getLocale, he$ } from "./i18n";
 import { loadExtensionSnapshot, promptsFromSnapshot, syncExtensions } from "./extension-sync-cache";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -199,8 +200,8 @@ export const PromptTextarea = forwardRef<HTMLTextAreaElement, Props>(function Pr
             return <label key={f.name} className="prompt-field">{label}<input autoFocus={i === 0} dir="auto" type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"} min={f.min} max={f.max} value={String(v ?? "")} placeholder={f.placeholder} onChange={(e) => set(e.target.value)} /></label>;
           })}
           <div className="row">
-            <button type="submit" className="primary small" disabled={fillMissing.length > 0}>{L("הכנס", "Insert")}</button>
-            <button type="button" className="ghost small" onClick={() => setFill(null)}>{L("ביטול", "Cancel")}</button>
+            <Button type="submit" variant="primary" className="small" disabled={fillMissing.length > 0}>{L("הכנס", "Insert")}</Button>
+            <Button type="button" className="ghost small" onClick={() => setFill(null)}>{L("ביטול", "Cancel")}</Button>
           </div>
         </form>
       )}
