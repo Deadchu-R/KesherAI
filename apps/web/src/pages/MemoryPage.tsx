@@ -5,6 +5,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import "./memory-page.page.css";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -78,7 +79,7 @@ export function MemoryPage() {
         <section className="card stack memory-recap" aria-label={L("סיכום חודשי", "Monthly recap")}>
           <div className="row">
             <h2 className="grow">{L("מה למדתי עליך החודש", "What I learned about you this month")}</h2>
-            <button type="button" className="ghost" onClick={() => void call(() => api<Memory>("/api/memory/recap/dismiss", { method: "POST" }))}>{L("הבנתי", "Got it")}</button>
+            <Button type="button" className="ghost" onClick={() => void call(() => api<Memory>("/api/memory/recap/dismiss", { method: "POST" }))}>{L("הבנתי", "Got it")}</Button>
           </div>
           <p className="muted small">{L("משהו לא נכון או לא רצוי? הסר אותו כאן.", "Anything wrong or unwanted? Remove it here.")}</p>
           <ul className="memory-list">
@@ -132,26 +133,26 @@ export function MemoryPage() {
               {Object.entries(m.projects).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
             </select>
           )}
-          <button type="submit" className="primary" disabled={!text.trim()}>{L("הוסף", "Add")}</button>
+          <Button variant="primary" type="submit" disabled={!text.trim()}>{L("הוסף", "Add")}</Button>
         </form>
       </section>
 
       <section className="card stack">
         {importText === null ? (
-          <button type="button" style={{ alignSelf: "start" }} onClick={() => setImportText("")}>{L("ייבוא זיכרון מעוזר אחר…", "Import memory from another assistant…")}</button>
+          <Button type="button" style={{ alignSelf: "start" }} onClick={() => setImportText("")}>{L("ייבוא זיכרון מעוזר אחר…", "Import memory from another assistant…")}</Button>
         ) : (
           <>
             <h2>{L("ייבוא זיכרון", "Import memory")}</h2>
             <p className="muted small">{L("בקש מ-ChatGPT או מ-Claude: \"כתוב רשימה של כל מה שאתה זוכר עליי, שורה לכל פרט\", והדבק כאן. שורה בצורה \"נושא: פרט\" נשמרת תחת הנושא. סיסמאות ומספרים רגישים מדולגים.", "Ask ChatGPT or Claude: \"List everything you remember about me, one fact per line\", and paste it here. A \"Topic: fact\" line keeps its topic. Passwords and sensitive numbers are skipped.")}</p>
             <textarea rows={6} value={importText} onChange={(e) => setImportText(e.target.value)} dir="auto" aria-label={L("הטקסט לייבוא", "Text to import")} />
             <div className="row">
-              <button type="button" className="primary" disabled={!importText.trim()} onClick={() => void call(async () => {
+              <Button variant="primary" type="button" disabled={!importText.trim()} onClick={() => void call(async () => {
                 const r = await api<Memory & { added: number; skipped: number }>("/api/memory/import", { method: "POST", body: { text: importText } });
                 toast(L(`יובאו ${r.added} פרטים${r.skipped ? `, ${r.skipped} דולגו` : ""}.`, `Imported ${r.added} facts${r.skipped ? `, skipped ${r.skipped}` : ""}.`));
                 setImportText(null);
                 return r;
-              })}>{L("ייבוא", "Import")}</button>
-              <button type="button" onClick={() => setImportText(null)}>{L("ביטול", "Cancel")}</button>
+              })}>{L("ייבוא", "Import")}</Button>
+              <Button type="button" onClick={() => setImportText(null)}>{L("ביטול", "Cancel")}</Button>
             </div>
           </>
         )}
@@ -193,8 +194,8 @@ export function MemoryPage() {
                       {editing?.topic === t.id && editing.i === i ? (
                         <form className="row grow" onSubmit={(e) => { e.preventDefault(); void call(() => api<Memory>(`/api/memory/topics/${t.id}/facts/${i}`, { method: "PUT", body: { text: editing.text } })).then(() => setEditing(null)); }}>
                           <input className="grow" autoFocus value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} dir="auto" />
-                          <button type="submit" className="primary">{L("שמור", "Save")}</button>
-                          <button type="button" onClick={() => setEditing(null)}>{L("ביטול", "Cancel")}</button>
+                          <Button variant="primary" type="submit">{L("שמור", "Save")}</Button>
+                          <Button type="button" onClick={() => setEditing(null)}>{L("ביטול", "Cancel")}</Button>
                         </form>
                       ) : (
                         <>

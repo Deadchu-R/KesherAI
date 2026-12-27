@@ -39,8 +39,8 @@ export function ApprovalCard({ a }: { a: LeadApproval }) {
       <div><b><bdi>{a.title}</bdi></b> <span className="muted small"><bdi>{a.tool}</bdi></span></div>
       <p className="small"><bdi>{a.preview.slice(0, 200)}</bdi></p>
       <div className="row">
-        <button type="button" className="primary" disabled={busy} onClick={() => answer("allow")}>{L("אשר", "Approve")}</button>
-        <button type="button" disabled={busy} onClick={() => answer("deny")}>{L("דחה", "Deny")}</button>
+        <Button variant="primary" type="button" disabled={busy} onClick={() => answer("allow")}>{L("אשר", "Approve")}</Button>
+        <Button type="button" disabled={busy} onClick={() => answer("deny")}>{L("דחה", "Deny")}</Button>
       </div>
     </li>
   );
@@ -90,7 +90,7 @@ function ProactiveCard({ c, later }: { c: LeadProactive; later: (id: string) => 
       {body}
       <div className="row">
         {buttons}
-        <button type="button" disabled={busy} onClick={() => later(c.id)}>{L("אחר כך", "Later")}</button>
+        <Button type="button" disabled={busy} onClick={() => later(c.id)}>{L("אחר כך", "Later")}</Button>
       </div>
     </li>
   );
@@ -159,9 +159,9 @@ export function MorningCards({ proposals }: { proposals: MorningProposal[] }) {
           <a href={`#/task-inbox?task=${encodeURIComponent(p.task.id)}`} className="lead-row"><bdi>{p.task.title}</bdi></a>
           <p className="small muted"><bdi>{L(p.reason.he, p.reason.en)}</bdi></p>
           <div className="row">
-            <button type="button" className="primary" disabled={busy === p.id} onClick={() => answer(p.id, "approve")}>{yes[p.kind]}</button>
-            <button type="button" disabled={busy === p.id} onClick={() => answer(p.id, "reject")}>{L("דחה", "Reject")}</button>
-            <button type="button" disabled={busy === p.id} onClick={() => answer(p.id, "later")}>{L("אחר כך", "Later")}</button>
+            <Button variant="primary" type="button" disabled={busy === p.id} onClick={() => answer(p.id, "approve")}>{yes[p.kind]}</Button>
+            <Button type="button" disabled={busy === p.id} onClick={() => answer(p.id, "reject")}>{L("דחה", "Reject")}</Button>
+            <Button type="button" disabled={busy === p.id} onClick={() => answer(p.id, "later")}>{L("אחר כך", "Later")}</Button>
           </div>
         </li>
       ))}

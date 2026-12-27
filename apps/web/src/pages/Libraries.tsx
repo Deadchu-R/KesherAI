@@ -6,6 +6,7 @@ import { toast } from "../library";
 import { Segmented } from "../ui/Segmented";
 import { categoryStyle } from "../category-hue";
 import { groupLibraries, type LibFilter } from "../library-groups";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -93,11 +94,11 @@ export function LibrariesPage() {
                     <span className="small"><span className="spinner" aria-hidden /> {L("מוריד ומכין…", "Downloading and preparing…")}</span>
                   ) : c.installed ? (
                     <>
-                      <button type="button" onClick={() => void install({ id: c.id })}>{L("עדכן", "Update")}</button>
-                      <button type="button" onClick={() => void remove(c.id)}>{L("הסר", "Remove")}</button>
+                      <Button type="button" onClick={() => void install({ id: c.id })}>{L("עדכן", "Update")}</Button>
+                      <Button type="button" onClick={() => void remove(c.id)}>{L("הסר", "Remove")}</Button>
                     </>
                   ) : (
-                    <button type="button" className="primary" onClick={() => void install({ id: c.id })}>{c.local ? L("הוסף", "Add") : L("הורד", "Download")}</button>
+                    <Button variant="primary" type="button" onClick={() => void install({ id: c.id })}>{c.local ? L("הוסף", "Add") : L("הורד", "Download")}</Button>
                   )}
                 </div>
               </div>
@@ -112,12 +113,12 @@ export function LibrariesPage() {
           <input dir="ltr" value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="owner/repository" />
           <input dir="ltr" value={ref} onChange={(e) => setRef(e.target.value)} placeholder="refs/tags/v1.0" />
           <input dir="ltr" value={path} onChange={(e) => setPath(e.target.value)} placeholder="docs" />
-          <button type="button" className="primary" disabled={!/^[\w.-]+\/[\w.-]+$/.test(repo)} onClick={() => void install({ repo, ref, path, name: repo })}>{L("הורד", "Download")}</button>
+          <Button variant="primary" type="button" disabled={!/^[\w.-]+\/[\w.-]+$/.test(repo)} onClick={() => void install({ repo, ref, path, name: repo })}>{L("הורד", "Download")}</Button>
         </div>
         {(data?.custom ?? []).map((c) => (
           <div key={c.id} className="row">
             <span className="grow" dir="ltr">{c.name} ({c.version}) · {c.files} {L("קבצים", "files")} · {mb(c.bytes)}</span>
-            <button type="button" onClick={() => void remove(c.id)}>{L("הסר", "Remove")}</button>
+            <Button type="button" onClick={() => void remove(c.id)}>{L("הסר", "Remove")}</Button>
           </div>
         ))}
       </section>

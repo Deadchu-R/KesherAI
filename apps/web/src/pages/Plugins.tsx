@@ -124,7 +124,7 @@ export function PluginsPage() {
         <h2>{t("plInstallTitle")}</h2>
         <form className="row" onSubmit={(e) => { e.preventDefault(); if (source.trim()) void check(source.trim()); }}>
           <input className="grow" dir="ltr" placeholder="owner/repo  ·  https://github.com/owner/repo" value={source} onChange={(e) => setSource(e.target.value)} aria-label={t("plInstallTitle")} />
-          <button type="submit" className="primary" disabled={!source.trim() || !!busy}>{busy.startsWith("install:") ? t("plInstalling") : t("plInstall")}</button>
+          <Button variant="primary" type="submit" disabled={!source.trim() || !!busy}>{busy.startsWith("install:") ? t("plInstalling") : t("plInstall")}</Button>
         </form>
         <p className="muted small">{t("plInstallNote")}</p>
         {error && <p className="error">{error}</p>}
@@ -145,8 +145,8 @@ export function PluginsPage() {
             )}
             {preview.url && <a href={preview.url} target="_blank" rel="noopener noreferrer">{he ? "לראות את הקוד ב-GitHub" : "See the code on GitHub"}</a>}
             <div className="row">
-              <button type="button" onClick={() => setPreview(null)}>{he ? "ביטול" : "Cancel"}</button>
-              <button type="button" className="primary" disabled={!!busy} onClick={() => void install(preview.source).then(() => setSource(""))}>{he ? "התקן (כבוי)" : "Install (turned off)"}</button>
+              <Button type="button" onClick={() => setPreview(null)}>{he ? "ביטול" : "Cancel"}</Button>
+              <Button variant="primary" type="button" disabled={!!busy} onClick={() => void install(preview.source).then(() => setSource(""))}>{he ? "התקן (כבוי)" : "Install (turned off)"}</Button>
             </div>
           </div>
         )}
@@ -218,7 +218,7 @@ export function PluginsPage() {
                 {installedIds.has(c.repo.split("/")[1] ?? "") ? (
                   <span className="muted small">{t("plInstalledTag")}</span>
                 ) : (
-                  <button type="button" disabled={!!busy} onClick={() => void check(c.repo)}>{busy === `install:${c.repo}` ? t("plInstalling") : t("plInstall")}</button>
+                  <Button type="button" disabled={!!busy} onClick={() => void check(c.repo)}>{busy === `install:${c.repo}` ? t("plInstalling") : t("plInstall")}</Button>
                 )}
               </div>
             </li>

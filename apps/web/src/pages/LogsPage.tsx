@@ -10,6 +10,7 @@ import { UsageLogView } from "./UsageLogView";
 import "./logs-page.css";
 import { Segmented } from "../ui/Segmented";
 import { EmptyState } from "../ui/StateViews";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -271,9 +272,9 @@ export function LogsPage() {
     <div className="page logs-page">
       <div className="row logs-head">
         <h1 className="grow">{L("יומנים", "Logs")}</h1>
-        <button type="button" className="primary" disabled={summary === "loading"} onClick={summarize}>{summary === "loading" ? L("מסכם…", "Summarizing…") : L("✨ סכם את השגיאות של השעה האחרונה", "✨ Summarize the last hour's errors")}</button>
-        <button type="button" aria-pressed={usageView} className={usageView ? "on" : ""} onClick={() => setUsageView((x) => !x)}>{usageView ? L("חזרה ליומנים", "Back to logs") : L("📈 יומן שימוש", "📈 Usage log")}</button>
-        <button type="button" disabled={busy} onClick={() => { loadSources(); load(); }}>{L("רענן", "Refresh")}</button>
+        <Button variant="primary" type="button" disabled={summary === "loading"} onClick={summarize}>{summary === "loading" ? L("מסכם…", "Summarizing…") : L("✨ סכם את השגיאות של השעה האחרונה", "✨ Summarize the last hour's errors")}</Button>
+        <Button type="button" aria-pressed={usageView} className={usageView ? "on" : ""} onClick={() => setUsageView((x) => !x)}>{usageView ? L("חזרה ליומנים", "Back to logs") : L("📈 יומן שימוש", "📈 Usage log")}</Button>
+        <Button type="button" disabled={busy} onClick={() => { loadSources(); load(); }}>{L("רענן", "Refresh")}</Button>
       </div>
       <p className="muted small">{L("כל היומנים של KesherAI, המנועים, הסוכנים ו-Unreal/Unity במקום אחד: חיפוש, קיבוץ לתבניות והסבר עם המודל המקומי. רק קריאה; שום יומן לא נשלח לענן אלא אם בחרת מודל ענן.", "Every log of KesherAI, the engines, the agents and Unreal/Unity in one place: search, grouping into patterns, and Explain with the local model. Read only; no log goes to the cloud unless you pick a cloud model.")}</p>
       <LogAlertToggle />
@@ -312,7 +313,7 @@ export function LogsPage() {
           {!isRemote() && (
             <div className="logs-add stack">
               <input dir="ltr" value={addPath} onChange={(e) => setAddPath(e.target.value)} placeholder={L("נתיב מלא לקובץ יומן", "Full path of a log file")} aria-label={L("הוסף קובץ יומן", "Add a log file")} />
-              <button type="button" disabled={!addPath.trim()} onClick={addFile}>{L("＋ הוסף קובץ", "＋ Add a file")}</button>
+              <Button type="button" disabled={!addPath.trim()} onClick={addFile}>{L("＋ הוסף קובץ", "＋ Add a file")}</Button>
               <span className="muted small">{L("רק קבצים בתיקיית הבית, לא קבצי מפתחות או סיסמאות.", "Only files in your home folder, never key or password files.")}</span>
             </div>
           )}

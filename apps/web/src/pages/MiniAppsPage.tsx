@@ -3,6 +3,7 @@ import { MINI_APP_IFRAME_SANDBOX, type MiniAppManifest, type MiniAppPermission, 
 import { api, withToken } from "../api";
 import { toast } from "../library";
 import { L } from "../disk-ui";
+import { Button } from "../ui/Button";
 
 /** One installed app as `GET /api/mini-apps` sends it (routes/mini-apps.ts `MiniAppView`). */
 interface MiniAppView {
@@ -123,12 +124,12 @@ export function MiniAppsPage() {
             ))}
           </ul>
           <div className="row">
-            <button type="button" className="primary" onClick={() => void use(ask.app, ask.version, ask.changes, true)}>
+            <Button variant="primary" type="button" onClick={() => void use(ask.app, ask.version, ask.changes, true)}>
               {L("לאשר ולעדכן", "Approve and update")}
-            </button>
-            <button type="button" onClick={() => setAsk(undefined)}>
+            </Button>
+            <Button type="button" onClick={() => setAsk(undefined)}>
               {L("לא עכשיו", "Not now")}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -149,23 +150,23 @@ export function MiniAppsPage() {
                 {L(`גרסה ${app.pending.version} מוכנה`, `Version ${app.pending.version} is ready`)}
                 {app.pending.changes.length ? L(" (מבקשת עוד הרשאות)", " (asks for more permissions)") : ""}
               </span>
-              <button type="button" className="primary" onClick={() => void use(app, app.pending!.version, app.pending!.changes)}>
+              <Button variant="primary" type="button" onClick={() => void use(app, app.pending!.version, app.pending!.changes)}>
                 {L("לעדכן", "Update")}
-              </button>
+              </Button>
             </div>
           )}
           <div className="row">
             {app.manifest.pages.map((p) => (
-              <button type="button" key={p.id} style={{ height: "auto", minHeight: 40, maxWidth: "100%", overflowWrap: "anywhere" }} onClick={() => setOpen(open?.id === app.id && open.page === p.id ? undefined : { id: app.id, page: p.id })}>
+              <Button type="button" key={p.id} style={{ height: "auto", minHeight: 40, maxWidth: "100%", overflowWrap: "anywhere" }} onClick={() => setOpen(open?.id === app.id && open.page === p.id ? undefined : { id: app.id, page: p.id })}>
                 {p.title}
-              </button>
+              </Button>
             ))}
-            <button type="button" onClick={() => void showVersions(app.id)}>
+            <Button type="button" onClick={() => void showVersions(app.id)}>
               {L("גרסאות", "Versions")}
-            </button>
-            <button type="button" className="danger" onClick={() => void uninstall(app)}>
+            </Button>
+            <Button type="button" className="danger" onClick={() => void uninstall(app)}>
               {L("הסרה", "Uninstall")}
-            </button>
+            </Button>
           </div>
           {versions?.id === app.id && (
             <ul>
@@ -177,9 +178,9 @@ export function MiniAppsPage() {
                   {v.version === app.currentVersion ? (
                     <span className="muted">{L("בשימוש", "In use")}</span>
                   ) : (
-                    <button type="button" onClick={() => void use(app, v.version, v.changes)}>
+                    <Button type="button" onClick={() => void use(app, v.version, v.changes)}>
                       {v.version < app.currentVersion ? L("לחזור לגרסה הזו", "Roll back to this") : L("לעבור לגרסה הזו", "Use this version")}
-                    </button>
+                    </Button>
                   )}
                 </li>
               ))}

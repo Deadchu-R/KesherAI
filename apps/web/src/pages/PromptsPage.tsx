@@ -8,6 +8,7 @@ import { groupByKind, promptKind, PROMPT_KINDS, type PromptKind } from "../edita
 import { refreshPrompts, usePrompts, type SavedPrompt } from "../SlashMenu";
 import { useRowWindow } from "../list-window";
 import { ShowMoreRows } from "../ShowMoreRows";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Draft = Omit<SavedPrompt, "id"> & { id?: string };
@@ -57,12 +58,12 @@ export function PromptsPage() {
           </div>
           <label>{L("הפרומפט", "The prompt")}<textarea rows={7} dir="auto" value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })} placeholder={"…\n\n{{input}}"} /></label>
           <div className="row">
-            <button type="submit" className="primary" disabled={!draft.command.trim() || !draft.text.trim()}>{L("שמור", "Save")}</button>
-            <button type="button" onClick={() => setDraft(null)}>{L("ביטול", "Cancel")}</button>
+            <Button variant="primary" type="submit" disabled={!draft.command.trim() || !draft.text.trim()}>{L("שמור", "Save")}</Button>
+            <Button type="button" onClick={() => setDraft(null)}>{L("ביטול", "Cancel")}</Button>
           </div>
         </form>
       ) : (
-        <div className="row"><button type="button" className="primary" onClick={() => setDraft({ command: "", title: "", text: "" })}>{L("+ פרומפט חדש", "+ New prompt")}</button></div>
+        <div className="row"><Button variant="primary" type="button" onClick={() => setDraft({ command: "", title: "", text: "" })}>{L("+ פרומפט חדש", "+ New prompt")}</Button></div>
       )}
       {prompts.length > 1 && (
         <Segmented aria-label={L("סינון פרומפטים", "Filter prompts")} value={kind} onChange={setKind} options={[
@@ -79,8 +80,8 @@ export function PromptsPage() {
                 <strong className="slash-cmd" dir="ltr">/{p.command}</strong>
                 <span className="muted small" dir="auto">{p.title}</span>
                 <span className="grow" />
-                <button type="button" onClick={() => setDraft(p)}>{L("עריכה", "Edit")}</button>
-                <button type="button" onClick={() => void remove(p)}>{L("מחיקה", "Delete")}</button>
+                <Button type="button" onClick={() => setDraft(p)}>{L("עריכה", "Edit")}</Button>
+                <Button type="button" onClick={() => void remove(p)}>{L("מחיקה", "Delete")}</Button>
               </div>
               <p className="muted small persona-text" dir="auto">{p.text.length > 240 ? `${p.text.slice(0, 240)}…` : p.text}</p>
             </section>
