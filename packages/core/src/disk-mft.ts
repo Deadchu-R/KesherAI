@@ -17,7 +17,8 @@ import { existsSync } from "node:fs";
 import { lstat, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildIndex, type DiskIndex, type IndexNode, type IndexProgress } from "./disk-index.js";
+import { pinDiskScanner, type DiskScanPin } from "./disk-scan-pin.js";
+import { buildIndex,type DiskIndex, type IndexNode, type IndexProgress } from "./disk-index.js";
 
 /** The helper's file name. */
 export const DISK_SCAN_EXE = "kesher-disk-scan.exe";
@@ -88,6 +89,8 @@ export interface MftOptions {
   stopWaitMs?: number;
   /** Starts it elevated (tests replace it). */
   elevate?: Elevate;
+  /** When given, the helper is copied to the protected folder and checked against the shipped hash before the prompt (disk-scan-pin.ts); a mismatch means no elevated start. */
+  pin?: DiskScanPin;
 }
 
 /**
@@ -146,9 +149,18 @@ export async function buildIndexMft(root: string, o: MftOptions): Promise<DiskIn
   // The helper writes with the highest rights: never through a link planted in its folder (checked again below).
   const outputs = [f.out, f.error, f.growth, f.stop];
   if (await unsafeOutputReason(o.dir, outputs)) return undefined;
+  // The exe is pinned before any prompt: a swapped helper is never started elevated (the walker does the scan).
+  let binary = o.binary;
+  if (o.pin) {
+    try {
+      binary = await pinDiskScanner(o.binary, o.pin);
+    } catch {
+      return undefined;
+    }
+  }
   const started = Date.now();
   try {
-    await (o.elevate ?? elevateWithPowerShell)(o.binary, ["index", "--root", `${letter}:`, "--out", f.out, "--watch-minutes", String(o.watchMinutes ?? 0)]);
+    await (o.elevate ?? elevateWithPowerShell)(binary, ["index", "--root", `${letter}:`, "--out", f.out, "--watch-minutes", String(o.watchMinutes ?? 0)]);
   } catch {
     return undefined; // declined, or the prompt could not be shown
   }
