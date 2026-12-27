@@ -10,6 +10,8 @@ import { api } from "./api";
 import { ModelTeamCheck } from "./ModelTeamCheck";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -28,8 +30,8 @@ export function DebateCard() {
   if (!v) return null;
   const put = (body: Partial<DebateView>) => void api<DebateView>("/api/chat/debate", { method: "PUT", body }).then(setV, (e: Error) => toast(e.message));
   return (
-    <section className="card stack" aria-label={L("בדיקת צוות", "Team check")}>
-      <label className="row check-row"><input type="checkbox" checked={v.on} onChange={(e) => put({ on: e.target.checked })} /><span className="grow"><strong>{L("בדיקת צוות לתשובות", "Team check for answers")}</strong></span></label>
+    <Card as="section" variant="card" className="stack" aria-label={L("בדיקת צוות", "Team check")}>
+      <Switch checked={v.on} onChange={(on) => put({ on })} label={<strong>{L("בדיקת צוות לתשובות", "Team check for answers")}</strong>} />
       <p className="muted small">{L("מתכנן כותב תוכנית קצרה, המודל עונה, ומבקר בודק ומבקש תיקון אחד לכל היותר. התשובה מופיעה רק אחרי הבדיקה, לכן היא איטית יותר. תשובות שקוראות לכלים לא נבדקות.", "A planner writes a short plan, the model answers, and a critic checks it and asks for at most one fix. The answer appears only after the check, so it is slower. Answers that call tools are not checked.")}</p>
       {v.on && (
         <div className="stack">
@@ -44,6 +46,6 @@ export function DebateCard() {
             options={BUDGETS.map((n) => ({ id: String(n), label: String(n) }))} />
         </div>
       )}
-    </section>
+    </Card>
   );
 }

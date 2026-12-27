@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { BarPopover } from "./ui/BarPopover";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -85,7 +86,7 @@ export function ChatBarButton({ kind, bar, onChange }: { kind: string; bar: Reco
 export function ChatBarSection() {
   const global = useBarDefaults();
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("כפתורים בצ'אט", "Buttons in a chat")}</h2>
       <p className="muted">{L("מה יופיע בסרגל של כל צ'אט. בכל צ'אט אפשר לשנות לעצמו דרך ⚙.", "What every chat's bar shows. Each chat can change its own with ⚙.")}</p>
       {BAR_BUTTONS.map((b) => (
@@ -94,6 +95,6 @@ export function ChatBarSection() {
           {L(b.he, b.en)}
         </label>
       ))}
-    </section>
+    </Card>
   );
 }

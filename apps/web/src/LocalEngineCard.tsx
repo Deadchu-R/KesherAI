@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -60,7 +61,7 @@ export function LocalEngineCard({ onAdded }: { onAdded: () => void }) {
 
   const why = probe && !probe.ok ? WHY[probe.why ?? ""] : undefined;
   return (
-    <section className="card" style={{ display: "flex", flexDirection: "column", gap: "var(--sp-3)", minWidth: 0 }}>
+    <Card as="section" variant="card" style={{ display: "flex", flexDirection: "column", gap: "var(--sp-3)", minWidth: 0 }}>
       <h2>{L("מנוע מקומי חיצוני", "External local engine")}</h2>
       <p className="muted small" style={{ overflowWrap: "anywhere" }}>
         {L("שרת תואם OpenAI שהפעלת בעצמך, במחשב הזה או ברשת הביתית. KesherAI לא מפעיל אותו ולא טוען ממנו מודל בזמן משחק.", "An OpenAI-compatible server you run yourself, on this computer or your home network. KesherAI never starts it, and sends it nothing while a game runs.")}
@@ -81,6 +82,6 @@ export function LocalEngineCard({ onAdded }: { onAdded: () => void }) {
       )}
       {why && <p className="error small" style={{ overflowWrap: "anywhere" }}>{L(...why)}</p>}
       {error && <p className="error small" style={{ overflowWrap: "anywhere" }}>{error}</p>}
-    </section>
+    </Card>
   );
 }

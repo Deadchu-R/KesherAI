@@ -9,6 +9,8 @@ import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { useModels } from "./useModels";
 import { Button } from "./ui/Button";
 import "./image-panel.page.css";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const asset = (id: string) => withToken(`/api/assets/${id}`);
@@ -32,7 +34,7 @@ export function ImageCard({ item }: SurfaceCardProps) {
   }, [item.id]);
   const line = [info?.width && info.height ? `${info.width}×${info.height}` : "", info ? formatSize(info.bytes) : "", info?.model ?? ""].filter(Boolean).join(" · ");
   return (
-    <button type="button" className="item-card image-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("תמונה", "Picture")}`}>
+    <Card as="button" variant="bare" type="button" className="item-card image-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("תמונה", "Picture")}`}>
       <img className="image-card-thumb" src={asset(item.id)} alt="" loading="lazy" />
       <span className="item-card-text">
         <strong>{item.title || L("תמונה", "Picture")}{info && info.version > 1 ? ` · v${info.version}` : ""}</strong>
@@ -40,7 +42,7 @@ export function ImageCard({ item }: SurfaceCardProps) {
         {info?.prompt && <small className="muted image-card-prompt" dir="auto">{info.prompt}</small>}
       </span>
       <span className="item-card-open">{L("עריכה", "Edit")} ›</span>
-    </button>
+    </Card>
   );
 }
 
@@ -256,7 +258,7 @@ export function ImagePanel({ item, full, onFull }: SurfacePanelProps) {
             <div className="row wrap" dir="ltr">
               <label className="row">{L("רוחב", "W")} <input type="number" inputMode="numeric" min={1} max={8192} value={dims.w} onChange={(e) => setDims(resizeDims(size, { side: "w", value: Number(e.target.value) }, lock))} /></label>
               <label className="row">{L("גובה", "H")} <input type="number" inputMode="numeric" min={1} max={8192} value={dims.h} onChange={(e) => setDims(resizeDims(size, { side: "h", value: Number(e.target.value) }, lock))} /></label>
-              <label className="row small"><input type="checkbox" checked={lock} onChange={(e) => setLock(e.target.checked)} /> {L("שמירת יחס", "Keep ratio")}</label>
+              <Switch checked={lock} onChange={(on) => setLock(on)} label={L("שמירת יחס", "Keep ratio")} />
             </div>
             <span className="muted small" dir="ltr">{size.w}×{size.h} → {dims.w}×{dims.h}</span>
             <Button variant="primary" disabled={!!busy || !dims.w || !dims.h || (dims.w === size.w && dims.h === size.h)} onClick={() => void resize()}>{busy === "resize" ? "…" : L("שינוי גודל ושמירה כגרסה", "Resize and save as a version")}</Button>

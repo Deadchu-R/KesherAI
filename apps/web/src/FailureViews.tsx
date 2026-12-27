@@ -9,6 +9,7 @@ import { EXECUTOR_NAMES, FAILURE_HINTS, FAILURE_SIDES, type FailureCode, type Fa
 import { api } from "./api";
 import { codeName, SIDE_TEXT } from "./failure-words";
 import { getLocale, he$ } from "./i18n";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -56,7 +57,7 @@ export function WhyTasksFail() {
   }, [days]);
   const name = (ex: string) => (EXECUTOR_NAMES as Record<string, string>)[ex] ?? ex;
   return (
-    <section className="card stack fail-panel" aria-label={L("למה נכשלו", "Why tasks fail")}>
+    <Card as="section" variant="card" className="stack fail-panel" aria-label={L("למה נכשלו", "Why tasks fail")}>
       <div className="row wrap">
         <b className="grow">{L("למה נכשלו", "Why tasks fail")}</b>
         {[7, 30].map((d) => (
@@ -102,6 +103,6 @@ export function WhyTasksFail() {
           </table>
         </>
       )}
-    </section>
+    </Card>
   );
 }

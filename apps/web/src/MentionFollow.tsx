@@ -11,6 +11,7 @@ import { getLocale, he$ } from "./i18n";
 import { FOLLOW_STEPS, followStep, sameGoal } from "./who-waits-view";
 import { StepApprovalCard, type StepAnswer } from "./pages/StepTiers";
 import { stepRuleText } from "./pages/step-rule-text";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -76,7 +77,7 @@ export function MentionFollow({ text }: { text: string }) {
   };
   const minutes = pending ? Math.max(0, Math.round((pending.until - Date.now()) / 60_000)) : 0;
   return (
-    <div className="card stack mention-follow" data-testid="mention-follow">
+    <Card variant="card" className="stack mention-follow" data-testid="mention-follow">
       <strong dir="auto">{L(`${found.member.name.he} קיבל משימה`, `${found.member.name.en} got a task`)}</strong>
       <span className="muted small" dir="ltr">{found.task.id}</span>
       {waits && <span className="small" dir="auto" data-testid="mention-follow-waits"><span className="pill warn">{L("מחכה לך", "Waiting for you")}</span> {waits}</span>}
@@ -89,6 +90,6 @@ export function MentionFollow({ text }: { text: string }) {
       {pending?.requestId && <StepApprovalCard key={pending.requestId} pending={pending} ruleText={stepRuleText(pending.rule)} left={L(`בעוד ${minutes} דק׳`, `in ${minutes} min`)} busy={busy} onAnswer={(d, edited) => void answer(d, edited)} />}
       {problem && <span className="small" dir="auto" role="alert">{problem}</span>}
       <a className="small" href={`#/task-inbox/${found.task.id}`}>{L("פתח את המשימה", "Open the task")}</a>
-    </div>
+    </Card>
   );
 }

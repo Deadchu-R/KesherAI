@@ -6,6 +6,7 @@
 import { getLocale, he$ } from "./i18n";
 import { GATE_QUESTIONS, type GateAnswer, type GateQuestion, type GateSummary } from "@kesher/shared";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -33,7 +34,7 @@ const ACTION = { "fix-now": () => L("לתקן עכשיו", "Fix now"), review: (
 export function FindingGateCard({ state, summaries = [], onRetry }: FindingGateCardProps) {
   const title = L("בדיקת ממצאי אבטחה", "Security finding gate");
   return (
-    <section className="card stack finding-gate" aria-label={title} aria-busy={state === "loading"}>
+    <Card as="section" variant="card" className="stack finding-gate" aria-label={title} aria-busy={state === "loading"}>
       <h3>{title}</h3>
       {state === "loading" && <p className="small muted" role="status">{L("בודק ממצאים…", "Checking findings…")}</p>}
       {state === "error" && (
@@ -59,6 +60,6 @@ export function FindingGateCard({ state, summaries = [], onRetry }: FindingGateC
           </ul>
         </article>
       ))}
-    </section>
+    </Card>
   );
 }

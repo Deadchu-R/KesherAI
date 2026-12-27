@@ -3,6 +3,7 @@ import { api, withToken } from "./api";
 import { desktop } from "./library";
 import { t } from "./i18n";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
 
 interface FileItem { path: string; size: number; modifiedAt: string }
 
@@ -62,7 +63,7 @@ export function FilesPanel({ convId, refresh, onCount }: { convId: string; refre
     </div>
   );
   return (
-    <aside className="files-panel card stack" aria-label={t("files")}>
+    <Card as="aside" variant="card" className="files-panel stack" aria-label={t("files")}>
       <div className="row">
         <strong className="grow">{t("files")}</strong>
         {data.files.length > 0 && <a className="button" href={withToken(`${base}/zip`)} download>{t("downloadAll")}</a>}
@@ -78,6 +79,6 @@ export function FilesPanel({ convId, refresh, onCount }: { convId: string; refre
         </div>
       )}
       <div className="list">{others.map(row)}</div>
-    </aside>
+    </Card>
   );
 }

@@ -7,6 +7,8 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -22,9 +24,9 @@ export function EffortCard() {
   if (!v) return null;
   const put = (on: boolean) => void api<EffortView>("/api/chat/effort", { method: "PUT", body: { on } }).then(setV, (e: Error) => toast(e.message));
   return (
-    <section className="card stack" aria-label={L("מאמץ מכויל", "Calibrated effort")}>
-      <label className="row check-row"><input type="checkbox" checked={v.on} onChange={(e) => put(e.target.checked)} /><span className="grow"><strong>{L("מאמץ חשיבה מכויל", "Calibrated thinking effort")}</strong></span></label>
+    <Card as="section" variant="card" className="stack" aria-label={L("מאמץ מכויל", "Calibrated effort")}>
+      <Switch checked={v.on} onChange={(on) => put(on)} label={<strong>{L("מאמץ חשיבה מכויל", "Calibrated thinking effort")}</strong>} />
       <p className="muted small">{L("כל צעד מתחיל בחשיבה קלה ונבדק בקוד פשוט. רק תשובה שנכשלה רצה שוב בחשיבה גבוהה. חל על מודלים מקומיים שחושבים, ולא על צ'אט שבחרת בו רמת חשיבה בעצמך.", "Each step starts with light thinking and is checked by plain code. Only a failed answer runs again with high thinking. It applies to local models that think, and not to a chat where you chose a thinking level yourself.")}</p>
-    </section>
+    </Card>
   );
 }

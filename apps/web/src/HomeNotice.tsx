@@ -8,6 +8,7 @@ import { ResumeList, useResume } from "./ResumeCard";
 import { UpdatedDetails, useUpdated } from "./UpdatedCard";
 import { Button } from "./ui/Button";
 import { IconButton } from "./ui/IconButton";
+import { Card } from "./ui/Look";
 
 /** @returns The notice, or nothing when there is no news and nothing was cut off. */
 export function HomeNotice() {
@@ -32,8 +33,8 @@ export function HomeNotice() {
         <Button variant="link" aria-expanded={open} onClick={() => setOpen(!open)}>{waiting ? L("המשך", "Continue") : L("מה חדש", "What's new")}</Button>
         <IconButton aria-label={L("סגירה", "Close")} onClick={close}>✕</IconButton>
       </div>
-      {open && waiting > 0 && <div className="card stack resume-body"><ResumeList resume={resume} /></div>}
-      {open && card && <div className="card stack updated-body"><UpdatedDetails card={card} remote={updated.remote} close={updated.close} /></div>}
+      {open && waiting > 0 && <Card variant="card" className="stack resume-body"><ResumeList resume={resume} /></Card>}
+      {open && card && <Card variant="card" className="stack updated-body"><UpdatedDetails card={card} remote={updated.remote} close={updated.close} /></Card>}
     </section>
   );
 }

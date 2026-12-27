@@ -3,6 +3,8 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { startPolling } from "./poll";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -35,7 +37,7 @@ export function CopilotSection() {
     }
   };
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>Microsoft 365 Copilot</h2>
       <p className="muted small">{L(
         "Copilot של הארגון כמודל צ'אט: התשובות מגיעות מ-Copilot בתוך הגבולות של Microsoft 365 של הארגון, על סמך המיילים, הקבצים, הפגישות והצ'אטים — כל אחד רק עם ההרשאות שלו. צריך חשבון עבודה או לימודים עם רישיון Microsoft 365 Copilot. (ה-API של מיקרוסופט עדיין בתצוגה מקדימה.)",
@@ -44,7 +46,7 @@ export function CopilotSection() {
       {c.connected ? (
         <>
           <p>{L("מחובר בתור", "Connected as")} {c.email}</p>
-          <label className="biz-toggle"><input type="checkbox" checked={c.web} onChange={(e) => void run(() => api("/api/copilot", { method: "PUT", body: { web: e.target.checked } }))} /> {L("לאפשר ל-Copilot לחפש גם באינטרנט", "Let Copilot search the web too")}</label>
+          <Switch checked={c.web} onChange={(on) => void run(() => api("/api/copilot", { method: "PUT", body: { web: on } }))} label={L("לאפשר ל-Copilot לחפש גם באינטרנט", "Let Copilot search the web too")} />
           <div className="row"><Button type="button" onClick={() => void run(() => api("/api/copilot/disconnect", { method: "POST" }))}>{L("התנתק", "Disconnect")}</Button></div>
         </>
       ) : c.configured ? (
@@ -61,7 +63,7 @@ export function CopilotSection() {
       )}
       {c.lastError && <p className="error">{c.lastError}</p>}
       {error && <p className="error">{error}</p>}
-    </section>
+    </Card>
   );
 }
 
@@ -83,10 +85,10 @@ export function BusinessSection() {
   };
   const toggle = (id: string, on: boolean) => void save({ allowed: on ? [...b.allowed, id] : b.allowed.filter((x) => x !== id) });
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <div className="row">
         <h2 className="grow">{L("מצב עסקי", "Business mode")}</h2>
-        <label className="biz-toggle"><input type="checkbox" checked={b.enabled} disabled={b.managed} onChange={(e) => void save({ enabled: e.target.checked })} /> {L("פעיל", "On")}</label>
+        <Switch checked={b.enabled} disabled={b.managed} showState={false} onChange={(on) => void save({ enabled: on })} label={L("פעיל", "On")} />
       </div>
       <p className="muted small">{L(
         "כשהמצב פעיל, רק החיבורים שמסומנים כאן זמינים — כל שאר המודלים, מקומיים וענניים, כבויים ולא מופיעים ברשימות. למשל: רק Microsoft 365 Copilot. מנהל מערכת יכול לנעול את זה עם קובץ policy.json בתיקיית הנתונים.",
@@ -107,6 +109,6 @@ export function BusinessSection() {
       </ul>
       <p className="muted small">{L("כדי לכבות גם חלקים אחרים (תמונות, קול, דפדפן…) — עמוד החלקים.", "To also turn off other parts (pictures, voice, browser…) — the Parts page.")} <a href="#/parts">{L("חלקים", "Parts")}</a></p>
       {error && <p className="error">{error}</p>}
-    </section>
+    </Card>
   );
 }

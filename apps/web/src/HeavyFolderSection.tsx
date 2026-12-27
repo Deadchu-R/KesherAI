@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { startPolling } from "./poll";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -62,7 +63,7 @@ export function HeavyFolderSection() {
     }
   };
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("תיקייה לדברים כבדים", "Folder for heavy things")}</h2>
       <p className="muted small">{L("מנועים, הורדות ותוצרים גדולים נשמרים כאן, לא בכונן של Windows. הנתיבים הישנים ממשיכים לעבוד (קיצור דרך לתיקייה החדשה).", "Engines, downloads and big outputs are kept here, not on the Windows drive. The old paths keep working (a link to the new folder).")}</p>
       <input dir="ltr" value={dir} onChange={(e) => setDir(e.target.value)} placeholder="E:\KesherAI" aria-label={L("התיקייה לדברים כבדים", "Folder for heavy things")} />
@@ -91,6 +92,6 @@ export function HeavyFolderSection() {
           ? <Button onClick={() => void restart(false)}>{L("הפעל מחדש כדי לסיים", "Restart to finish")}</Button>
           : <span className="muted small">{L("הפעל מחדש את KesherAI כדי לסיים.", "Restart KesherAI to finish.")}</span>)}
       </div>
-    </section>
+    </Card>
   );
 }

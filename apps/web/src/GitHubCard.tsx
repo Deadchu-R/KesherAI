@@ -6,6 +6,7 @@ import { clipboardWrite } from "./clipboard";
 import { startPolling } from "./poll";
 import { GitHubClonePicker } from "./GitHubClonePicker";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -91,7 +92,7 @@ export function GitHubCard() {
   const scopes = (st.scopes ?? "").split(/[\s,]+/).filter(Boolean);
 
   return (
-    <section className="card stack gh-card">
+    <Card as="section" variant="card" className="stack gh-card">
       <div className="row wrap">
         <h2 className="grow">GitHub</h2>
         <span className={`pill ${st.connected ? "good" : "warn"}`} dir="auto">{st.connected ? L(`מחובר${st.login ? ` · ${st.login}` : ""}`, `Signed in${st.login ? ` · ${st.login}` : ""}`) : L("לא מחובר", "Not signed in")}</span>
@@ -172,6 +173,6 @@ export function GitHubCard() {
           <p className="small muted" dir="auto">{L("ההרשאות: repo (המאגרים, issues ו-PR), read:org (הארגונים), workflow (קובצי Actions).", "Permissions: repo (repositories, issues and PRs), read:org (organisations), workflow (Actions files).")}</p>
         </>
       )}
-    </section>
+    </Card>
   );
 }

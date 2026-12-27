@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import type { ClusterStatus, NodeState } from "@kesher/shared";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -56,7 +57,7 @@ export function ClusterStatusCard() {
   }, []);
   if (!s) return null;
   return (
-    <section className="card stack cluster-status" aria-label={L("המחשבים שלי", "My computers")}>
+    <Card as="section" variant="card" className="stack cluster-status" aria-label={L("המחשבים שלי", "My computers")}>
       <h3>{L("המחשבים שלי", "My computers")}</h3>
       <ul className="task-picks-list">
         {s.rows.map((r) => (
@@ -72,6 +73,6 @@ export function ClusterStatusCard() {
       </ul>
       {s.refused && <p className="small warn" dir="auto" role="status" style={{ overflowWrap: "anywhere" }}>{refusedText(s)}</p>}
       {s.multi ? <p className="small" dir="auto">{summary(s)}</p> : <p className="small muted" dir="auto">{L("יש כאן רק המחשב הזה. חיבור מחשב שני יאפשר להריץ מודלים גדולים יותר ביחד.", "Only this computer is here. Connecting a second computer will let bigger models run together.")}</p>}
-    </section>
+    </Card>
   );
 }

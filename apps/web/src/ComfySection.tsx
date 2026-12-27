@@ -3,6 +3,8 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { desktop } from "./library";
 import { startPolling } from "./poll";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -34,7 +36,7 @@ export function ComfySection() {
   };
   const busy = s.phase === "installing" || s.phase === "starting";
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <div className="row">
         <h2 className="grow">ComfyUI</h2>
         {s.running ? <span className="pill good">{L("פועל", "Running")}</span> : s.installed ? <span className="pill">{L("מותקן", "Installed")}</span> : null}
@@ -52,7 +54,7 @@ export function ComfySection() {
         {s.ownFolder && <button type="button" className="as-link" onClick={() => void act("", { folder: null })}>{L("להשתמש בעותק של KesherAI", "Use KesherAI's copy")}</button>}
       </div>
       {s.installed && (
-        <label className="check"><input type="checkbox" checked={s.autoStart} onChange={(e) => void act("", { autoStart: e.target.checked })} /> {L("להפעיל יחד עם KesherAI", "Start with KesherAI")}</label>
+        <Switch checked={s.autoStart} onChange={(on) => void act("", { autoStart: on })} label={L("להפעיל יחד עם KesherAI", "Start with KesherAI")} />
       )}
       {s.message && <p className={s.phase === "error" ? "error small" : "muted small"}>{s.message}</p>}
       {error && <p className="error small">{error}</p>}
@@ -62,6 +64,6 @@ export function ComfySection() {
           <pre className="ctx-text" dir="ltr">{s.log.join("\n")}</pre>
         </details>
       )}
-    </section>
+    </Card>
   );
 }

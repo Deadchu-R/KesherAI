@@ -6,6 +6,7 @@ import { getLocale, he$ } from "./i18n";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import "./engine-agent.css";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
 
 /**
  * The engine agent step card (design board EngineAgentStepCard, desktop + phone): a specialised agent's job in the
@@ -71,7 +72,7 @@ export function EngineAgentStepCard({ item }: SurfaceCardProps) {
   if (!d) return null;
   const last = d.steps.slice(-4);
   return (
-    <section className="item-card ea-card" aria-label={L("כרטיס סוכן מנוע", "Engine agent card")}>
+    <Card as="section" variant="bare" className="item-card ea-card" aria-label={L("כרטיס סוכן מנוע", "Engine agent card")}>
       <Head d={d} />
       <p className="ea-job" dir="auto">{d.job}</p>
       {last.length > 0 && (
@@ -86,7 +87,7 @@ export function EngineAgentStepCard({ item }: SurfaceCardProps) {
         </span>
         <Button type="button" className="ghost small" onClick={() => openSurface(item)}>{L("פרטים", "Details")} ›</Button>
       </div>
-    </section>
+    </Card>
   );
 }
 

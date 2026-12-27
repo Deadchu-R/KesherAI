@@ -12,6 +12,7 @@ import { EmptyState, ErrorRetry, LoadingRows } from "./ui/StateViews";
 import { ago } from "./logs-view";
 import { figmaHref, fileNameOf, filtered, threadsOf, type Comment, type Filter, type Thread } from "./figma-comments-view";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
 
 /** Hebrew or English by the app's language. */
 export const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -90,9 +91,9 @@ function Line({ c }: { c: Comment }) {
 function ThreadCard({ t, link, reload }: { t: Thread; link: string; reload: () => void }) {
   const [replying, setReplying] = useState(false);
   const href = figmaHref(link, t.node);
-  const replies = t.replies.map((r) => <div key={r.id} className="card stack"><Line c={r} /></div>);
+  const replies = t.replies.map((r) => <Card variant="card" key={r.id} className="stack"><Line c={r} /></Card>);
   return (
-    <div className="card stack">
+    <Card variant="card" className="stack">
       <Line c={t} />
       <span className={`pill${t.resolved ? " good" : " warn"}`} style={{ alignSelf: "flex-start" }}>{t.resolved ? L("נפתר", "Resolved") : L("פתוח", "Open")}</span>
       {t.replies.length === 1 && replies}
@@ -107,7 +108,7 @@ function ThreadCard({ t, link, reload }: { t: Thread; link: string; reload: () =
         {href && <a className="button" href={href} target="_blank" rel="noreferrer">{L("פתח ב-Figma", "Open in Figma")}</a>}
       </div>
       {replying && <Compose link={link} replyTo={t.id} onSent={() => { setReplying(false); reload(); }} />}
-    </div>
+    </Card>
   );
 }
 
@@ -159,10 +160,10 @@ export function FigmaCommentsBody({ initialLink }: { initialLink?: string }) {
       ) : (
         <>
           {fileNameOf(link) && <span className="muted small" dir="ltr" style={{ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{fileNameOf(link)}</span>}
-          <div className="card stack">
+          <Card variant="card" className="stack">
             <strong>{L("תגובה חדשה בקובץ", "New comment on the file")}</strong>
             <Compose link={link} onSent={reload} />
-          </div>
+          </Card>
           <Segmented<Filter>
             aria-label={L("אילו תגובות", "Which comments")}
             value={filter}

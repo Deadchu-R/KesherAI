@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { Button } from "./ui/Button.js";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -44,7 +45,7 @@ export function EngineDiagnosticsCard() {
   };
 
   return (
-    <section className="card stack engine-diag">
+    <Card as="section" variant="card" className="stack engine-diag">
       <div className="row" style={{ flexWrap: "wrap" }}>
         <h2 className="grow" style={{ minWidth: 0, overflowWrap: "anywhere" }}>{L("מנועים וכלים", "Engines and tools")}</h2>
         <Button type="button" disabled={busy} onClick={() => load(true)}>{busy ? L("בודק…", "Checking…") : L("בדוק שוב", "Check again")}</Button>
@@ -64,6 +65,6 @@ export function EngineDiagnosticsCard() {
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }

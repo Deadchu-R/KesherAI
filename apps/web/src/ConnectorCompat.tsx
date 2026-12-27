@@ -5,6 +5,7 @@ import { closePanel, openSurface } from "./ArtifactPanel";
 import { kindWords, reasonWords, summaryWords, todoWords, verdictBadge, type CompatItem, type CompatReport } from "./connector-compat-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const pick = (w: { he: string; en: string }) => L(w.he, w.en);
@@ -74,11 +75,11 @@ export function CompatCard({ item }: SurfaceCardProps) {
   const { report } = useCompat();
   const sub = report ? pick(summaryWords(report.summary)) : L("בודק…", "Checking…");
   return (
-    <button type="button" className="item-card compat-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("בדיקת מחברים ותוספים", "Connector check")}`}>
+    <Card as="button" variant="bare" type="button" className="item-card compat-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("בדיקת מחברים ותוספים", "Connector check")}`}>
       <span className="item-card-icon" aria-hidden="true">🔌</span>
       <span className="item-card-text" dir="auto"><strong>{L("בדיקת מחברים ותוספים", "Connector check")}</strong><small>{sub}</small></span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 

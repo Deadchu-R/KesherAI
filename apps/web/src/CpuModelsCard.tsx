@@ -6,6 +6,8 @@ import { toast } from "./library";
 import { benchLines, type BenchView } from "./cpu-bench-view";
 import { startPolling } from "./poll";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
+import { Switch } from "./ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -66,7 +68,7 @@ export function CpuModelsCard() {
   const s = v.settings;
   const roles = (v.roles ?? []).filter((r) => r.model || r.role !== "chat");
   return (
-    <section className="card stack cpu-models">
+    <Card as="section" variant="card" className="stack cpu-models">
       <div className="row wrap">
         <h2 className="grow">{L("מודלים על המעבד", "CPU models")}</h2>
         <span className="muted small" dir="auto">
@@ -98,7 +100,7 @@ export function CpuModelsCard() {
       <details>
         <summary>{L("הגדרות", "Settings")}</summary>
         <div className="stack cpu-settings">
-          <label className="row"><input type="checkbox" checked={s.enabled} onChange={(e) => put({ enabled: e.target.checked })} /> <span className="grow">{L("מאגר אחד לכל המודלים הקטנים", "One pool for all small models")}</span></label>
+          <Switch checked={s.enabled} onChange={(on) => put({ enabled: on })} label={L("מאגר אחד לכל המודלים הקטנים", "One pool for all small models")} />
           <div className="stack">
             <span className="small">{L("המתרגם רץ על", "The translator runs on")}</span>
             <Segmented aria-label={L("המתרגם רץ על", "The translator runs on")} value={s.translatorDevice} onChange={(k) => put({ translatorDevice: k })}
@@ -118,12 +120,12 @@ export function CpuModelsCard() {
             <input type="number" min={0} step={512} style={{ width: 88 }} defaultValue={s.ramBudgetMb} onBlur={(e) => put({ ramBudgetMb: Number(e.target.value) })} />
           </label>
           {v.pinnable && (
-            <label className="row small"><input type="checkbox" checked={s.pinCcd ?? true} onChange={(e) => put({ pinCcd: e.target.checked })} /> <span className="grow">{L("רק על הליבות בלי המטמון הנוסף (X3D, ליבות 8–15), כדי שהמשחקים יקבלו את ליבות המטמון", "Only on the cores without the extra cache (X3D, cores 8–15), so games keep the cache cores")}</span></label>
+            <Switch checked={s.pinCcd ?? true} onChange={(on) => put({ pinCcd: on })} label={L("רק על הליבות בלי המטמון הנוסף (X3D, ליבות 8–15), כדי שהמשחקים יקבלו את ליבות המטמון", "Only on the cores without the extra cache (X3D, cores 8–15), so games keep the cache cores")} />
           )}
           <p className="muted small">{L(`עד ⁦${v.threadsBudget ?? 0}⁩ ליבות לכולם, בעדיפות נמוכה. שער › צ'אט › שומר › מתרגם › חיפוש. מנוע: ${v.engine === "router" ? "llama.cpp במצב נתב" : "llama.cpp לכל מודל"}.`, `Up to ${v.threadsBudget ?? 0} threads for all, at low priority. Gate › chat › watchdog › translator › search. Engine: ${v.engine === "router" ? "llama.cpp router mode" : "one llama.cpp per model"}.`)}</p>
         </div>
       </details>
-    </section>
+    </Card>
   );
 }
 

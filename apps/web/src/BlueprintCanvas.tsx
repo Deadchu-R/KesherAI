@@ -24,6 +24,7 @@ import { Minimap } from "./GraphMinimap";
 import { nearest } from "./gamepad";
 import { clipboardWrite } from "./clipboard";
 import { Segmented } from "./ui/Segmented";
+import { Switch } from "./ui/Switch";
 
 type Op = Record<string, unknown>;
 /** What a variable row of the variables panel carries when it is dragged onto a graph ({ name, type }). */
@@ -1191,8 +1192,8 @@ export function BlueprintCanvas({ nodes, path, graph, editable, unity = false, o
               <input type="range" min={0} max={30} value={wl.radius} onChange={(e) => setWires2({ radius: Number(e.target.value) })} aria-label={L("עיגול פינות", "Round corners")} />
             </label>
           ) : null}
-          <label className="check small"><input type="checkbox" checked={wl.ribbon} onChange={(e) => setWires2({ ribbon: e.target.checked })} />{L("לפרוש חוטים מקבילים (שלא יעלו זה על זה)", "Spread parallel wires (so they do not overlap)")}</label>
-          <label className="check small"><input type="checkbox" checked={wl.bubbles} onChange={(e) => setWires2({ bubbles: e.target.checked })} />{L("נקודות זורמות על החוטים של מה שנבחר", "Flowing dots on the chosen node's wires")}</label>
+          <Switch checked={wl.ribbon} onChange={(on) => setWires2({ ribbon: on })} label={L("לפרוש חוטים מקבילים (שלא יעלו זה על זה)", "Spread parallel wires (so they do not overlap)")} />
+          <Switch checked={wl.bubbles} onChange={(on) => setWires2({ bubbles: on })} label={L("נקודות זורמות על החוטים של מה שנבחר", "Flowing dots on the chosen node's wires")} />
           <p className="muted small">{L("כמו התוסף Electronic Nodes. נשמר לכל הגרפים, גם בטלפון.", "Like the Electronic Nodes plugin. Saved for every graph, on the phone too.")}</p>
         </div>
       )}
@@ -1314,21 +1315,14 @@ function ActionMenu({ engine, path, menu, local, onPick, onClose }: { engine: st
       <div className="row">
         <strong className="grow small">{menu.from ? L(`מ-${menu.from.pin}`, `From ${menu.from.pin}`) : local ? L("כל הפעולות לסקריפט הזה", "All Actions for this script") : engine === "unity" ? L("הוספת נוד לגרף הזה", "Add a node to this graph") : L("כל הפעולות ל-Blueprint הזה", "All Actions for this Blueprint")}</strong>
         {fromPin && (
-          <label className="row small bp-ctx" title={L("רק נודים שמתחברים לפין שממנו גררתם (Unreal: Context Sensitive)", "Only nodes that connect to the pin you dragged from (Unreal: Context Sensitive)")}>
-            <input
-              type="checkbox"
-              checked={ctx}
-              onChange={(e) => {
-                setCtx(e.target.checked);
+          <Switch checked={ctx} title={L("רק נודים שמתחברים לפין שממנו גררתם (Unreal: Context Sensitive)", "Only nodes that connect to the pin you dragged from (Unreal: Context Sensitive)")} onChange={(on) => {
+                setCtx(on);
                 try {
-                  localStorage.setItem("kesher-bp-context", e.target.checked ? "1" : "0");
+                  localStorage.setItem("kesher-bp-context", on ? "1" : "0");
                 } catch {
                   /* this page only */
                 }
-              }}
-            />
-            Context Sensitive
-          </label>
+              }} label="Context Sensitive" />
         )}
         <button type="button" className="icon-btn" onClick={onClose} aria-label={L("סגור", "Close")}>✕</button>
       </div>

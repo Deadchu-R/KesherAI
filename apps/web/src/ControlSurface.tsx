@@ -8,6 +8,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 /** The computer-control surface (design ChatControlSurface): a card in the message, and the live view in the panel. */
 
@@ -68,7 +69,7 @@ function ControlStepStrip() {
       }),
     );
   return (
-    <div className="item-card control-steps" role="group" aria-label={L("שליטה בצעדים", "Step control")}>
+    <Card variant="bare" className="item-card control-steps" role="group" aria-label={L("שליטה בצעדים", "Step control")}>
       <p className={`cl-now${st.paused ? " paused" : now ? " on" : ""}`} role="status" dir="auto">
         <span className="cl-k">{st.paused ? L("מושהה", "Paused") : st.takenOver ? L("אצלך", "Yours") : L("עכשיו", "Now")}</span>{" "}
         {now ? lineText(now) : L("עוד אין צעדים.", "No steps yet.")}
@@ -85,20 +86,20 @@ function ControlStepStrip() {
           ))}
         </ol>
       )}
-    </div>
+    </Card>
   );
 }
 
 /** The card's Open row: "Computer control", one line, Open. */
 function ControlCardOpen({ item, live }: SurfaceCardProps) {
   return (
-    <button type="button" className="item-card control-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("שליטה במחשב", "Computer control")}`}>
+    <Card as="button" variant="bare" type="button" className="item-card control-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("שליטה במחשב", "Computer control")}`}>
       <span className="item-card-text">
         <strong>🖥 {L("שליטה במחשב", "Computer control")}</strong>
         <small className="muted">{live ? L("הסוכן עובד במחשב עכשיו: צפייה חיה ועצירה", "The agent is working on the computer: live view and Stop") : L("הצעדים והמסך של הסוכן", "The agent's steps and screen")}</small>
       </span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 

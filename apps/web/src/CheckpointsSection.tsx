@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -40,7 +41,7 @@ export function CheckpointsSection() {
     }
   };
   return (
-    <section className="card stack checkpoints-card">
+    <Card as="section" variant="card" className="stack checkpoints-card">
       <h3>{L("נקודות שחזור של צ'אטי קוד", "Coding checkpoints")}</h3>
       <p className="muted small">
         {L(`תופסות ${size(info.bytes)} בכונן (${info.checkpoints} נקודות). קבצים זהים נשמרים פעם אחת לכל תיקיית פרויקט; קבצים מעל 50MB ותיקיות מטמון/בנייה לא נשמרים. כשנשארים פחות מ-20GB פנויים השמירה נעצרת.`, `Taking ${size(info.bytes)} on the drive (${info.checkpoints} points). Identical files are stored once per project folder; files over 50 MB and cache/build folders are skipped. Below 20 GB free, saving pauses.`)}
@@ -54,6 +55,6 @@ export function CheckpointsSection() {
         <input type="number" inputMode="decimal" min={0.5} max={500} step={0.5} style={{ width: 80 }} defaultValue={info.maxGb} onBlur={(e) => save({ maxGb: Number(e.target.value) })} />
       </label>
       <Button type="button" disabled={busy} onClick={() => void clean()}>{busy ? L("מנקה…", "Cleaning…") : L("נקה נקודות שחזור ישנות", "Clean old checkpoints")}</Button>
-    </section>
+    </Card>
   );
 }

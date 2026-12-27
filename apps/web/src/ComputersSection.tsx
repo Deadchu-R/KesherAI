@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { desktop, toast } from "./library";
 import { clipboardWrite } from "./clipboard";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -48,7 +49,7 @@ export function ComputersSection() {
   const load = () => void d?.computers?.().then(setList, () => undefined);
   useEffect(load, []);
   return (
-    <section className="card stack" id="computers">
+    <Card as="section" variant="card" className="stack" id="computers">
       <h2>{L("התחבר למחשב אחר", "Connect to another computer")}</h2>
       {d?.connectComputer && !isRemote() ? (
         <>
@@ -83,6 +84,6 @@ export function ComputersSection() {
         <p className="muted small">{d ? L("עדכן את האפליקציה במחשב הזה כדי להתחבר ממנה למחשב אחר.", "Update the app on this computer to connect from it to another computer.") : L("מתוך אפליקציית KesherAI למחשב אפשר להתחבר למחשב אחר. בדפדפן: פתח את הקישור ישירות.", "From the KesherAI desktop app you can connect to another computer. In a browser, just open the link.")}</p>
       )}
       <InviteDevice />
-    </section>
+    </Card>
   );
 }
