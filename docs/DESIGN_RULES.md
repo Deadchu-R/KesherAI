@@ -87,3 +87,15 @@ Board pointers use the board id (find it with `grep -l '"id": "<id>"' tools/desi
 - Text leaving its box at 390 or 1280 px (long names wrap or truncate with the full text reachable);
   colour as the only status; emoji in titles; pure black or white; hard-coded hex values and one-off radii or sizes;
   shadows on flat cards; collapsed sections that hide the main fields; a chat message for what a button can do.
+
+## 8. Learn from Apple, Claude and Antigravity (owner, 27.12; applies to R1-R4 and every later screen)
+Where a design board differs, the board still wins.
+- Symmetry: equal start and end padding in a card; equal heights in a row of buttons or cards.
+- No text ever leaves its container: check 390 and 1280, he/en, with long names; side-by-side items stack and rows grow.
+- One shared component per pattern, never a hand-made copy.
+- Buttons: same action in the same place on every page; at most two prominent ones per view, the preferred differs by
+  style not size; a destructive action is never primary; a slow one shows progress inside; on a computer no critical
+  control only at the bottom edge of the window.
+- Categories: most important at the top and leading side; group with space or a container; less at first, the rest opens
+  in place; same order on phone and computer; finished work leaves the active list.
+- Keep quota and usage, and agent output, visible: nothing buried in submenus or appearing only sometimes.
