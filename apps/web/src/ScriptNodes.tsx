@@ -11,6 +11,7 @@ import { VariablesPanel, type PanelType, type PanelVar } from "./VariablesPanel"
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Select } from "./ui/Select";
+import { Segmented } from "./ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -645,10 +646,8 @@ export function ScriptNodes() {
           <>
             <div className="row wrap">
               <strong className="grow" dir="ltr">{cls ? `${cls.name}${cls.base ? ` : ${cls.base}` : ""}` : path}</strong>
-              <span className="row bp-code-lang" role="tablist">
-                <button type="button" role="tab" aria-selected={show === "nodes"} className={show === "nodes" ? "on" : ""} onClick={() => setShow("nodes")}>{L("נודים", "Nodes")}</button>
-                <button type="button" role="tab" aria-selected={show === "code"} className={show === "code" ? "on" : ""} onClick={() => setShow("code")}>C#</button>
-              </span>
+              <Segmented className="inline" aria-label={L("מה להציג", "What to show")} value={show} onChange={setShow}
+                options={[{ id: "nodes", label: L("נודים", "Nodes") }, { id: "code", label: "C#" }]} />
               <button type="button" disabled={!changed || saving} onClick={() => open(path)}>{L("בטל שינויים", "Discard changes")}</button>
               <button type="button" className="primary" disabled={!changed || saving} onClick={() => void save()} title={L(`כותב את השינויים לתוך ${path.split("/").pop() ?? ""}: רק המתודות ששונו נכתבות מחדש`, `Writes the changes into ${path.split("/").pop() ?? ""}: only the methods you changed are rewritten`)}>{saving ? "…" : L("✓ החל על הסקריפט", "✓ Apply to the script")}</button>
             </div>
@@ -660,10 +659,11 @@ export function ScriptNodes() {
                 </Select>
               </label>
             )}
-            <div className="row wrap script-methods" role="tablist" aria-label={L("פונקציות", "Methods")}>
-              {(cls?.methods ?? []).map((x) => (
-                <button key={x.id} type="button" role="tab" aria-selected={x.id === method} className={x.id === method ? "on" : ""} onClick={() => { setMethod(x.id); setSel(""); }} dir="ltr">{x.name}</button>
-              ))}
+            <div className="row wrap script-methods">
+              {!!cls?.methods.length && (
+                <Segmented className="wraps" repick aria-label={L("פונקציות", "Methods")} value={method} onChange={(id) => { setMethod(id); setSel(""); }}
+                  options={cls.methods.map((x) => ({ id: x.id, label: <bdi dir="ltr">{x.name}</bdi> }))} />
+              )}
               {show !== "code" && (
                 <label className="row small script-pure" title={L("כל ערך שצעד מקבל (חשבון, משתנה, קריאה לפונקציה) מוצג כנודים בלי חיבורי זרימה, כמו ב-Unreal. כבוי: הערך מוצג כטקסט על הכניסה.", "Each value a step takes (math, a variable, a function call) is drawn as nodes without flow pins, as in Unreal. Off: the value is text on the input.")}>
                   <input

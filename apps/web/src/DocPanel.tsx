@@ -12,6 +12,7 @@ import { SpanEdit } from "./SpanEdit";
 import { DocsPage, printDoc, saveOffice } from "./pages/DocsPage";
 import { SheetsPage } from "./pages/SheetsPage";
 import { downloadPptx, printDeckPdf, SlidesPage, SlideView } from "./pages/SlidesPage";
+import { Segmented } from "./ui/Segmented";
 import "./doc-panel.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -250,10 +251,9 @@ export function ItemPanel({ item, full, onFull, onViewVer }: { item: PanelItem; 
             ))}
           </select>
         )}
-        <div className="artifact-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={!edit} className={!edit ? "on" : ""} onClick={() => setEdit(false)}>{L("תצוגה", "View")}</button>
-          <button type="button" role="tab" aria-selected={edit} className={edit ? "on" : ""} onClick={() => { setEdit(true); setViewVer(null); setPicked(""); }}>✎ {L("עריכה", "Edit")}</button>
-        </div>
+        <Segmented className="inline" repick aria-label={L("תצוגה או עריכה", "View or edit")} value={edit ? "edit" : "view"}
+          onChange={(id) => { if (id === "view") { setEdit(false); return; } setEdit(true); setViewVer(null); setPicked(""); }}
+          options={[{ id: "view", label: L("תצוגה", "View") }, { id: "edit", label: `✎ ${L("עריכה", "Edit")}` }]} />
         <details className="doc-panel-menu">
           <summary className="ghost" title={L("הורדה", "Download")} aria-label={L("הורדה", "Download")}>⬇</summary>
           <div className="doc-panel-menu-list">

@@ -39,3 +39,18 @@ test("Segmented with no or an unknown value lights nothing and takes a wrapper c
   assert.match(draw("pc", { className: "logs-tabs" }), /class="seg-pills logs-tabs"/);
   assert.equal(renderToStaticMarkup(createElement(Segmented, { options: [], value: undefined, onChange: () => undefined, "aria-label": "x" })).includes("<button"), false);
 });
+
+test("Segmented keeps radio and pressed rows' own roles, and a spoken name", () => {
+  const radio = draw("pc", { kind: "radio" });
+  assert.match(radio, /role="radiogroup"/);
+  assert.equal(radio.match(/role="radio"/g)?.length, 3);
+  assert.equal(radio.match(/aria-checked="true"/g)?.length, 1);
+  assert.doesNotMatch(radio, /aria-selected|role="tab/);
+  const pressed = draw("pc", { kind: "pressed" });
+  assert.match(pressed, /role="group"/);
+  assert.equal(pressed.match(/aria-pressed="true"/g)?.length, 1);
+  assert.equal(pressed.match(/aria-pressed="false"/g)?.length, 2);
+  assert.doesNotMatch(pressed, /role="(tab|radio)"/);
+  const named = renderToStaticMarkup(createElement(Segmented, { options: [{ id: "1", label: "1", name: "Monitor 1" }], value: "1", onChange: () => undefined, "aria-label": "Monitors" }));
+  assert.match(named, /aria-label="Monitor 1"/);
+});

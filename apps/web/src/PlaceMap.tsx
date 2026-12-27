@@ -5,6 +5,7 @@ import {
   type MapView, type PinFilter, type PinStatus, type PlacePin,
 } from "./place-map";
 import { blobReader, decodeMvt, openPmtiles, type PmArchive, type VtLayer } from "./pmtiles-lite";
+import { Segmented } from "./ui/Segmented";
 import "./place-map.css";
 
 /** The view before any pin or map file: Israel. */
@@ -79,9 +80,8 @@ function PinCard({ pin, onChange, onRemove }: { pin: PlacePin; onChange: (p: Pla
     <div className="pm-card">
       <div className="fl-row">
         <b className="fl-grow"><bdi dir="auto">{pin.name}</bdi></b>
-        <div className="fl-seg" role="group" aria-label={L("מצב", "Status")}>
-          {(["to-try", "tried"] as const).map((s) => <button key={s} type="button" className={pin.status === s ? "on" : ""} aria-pressed={pin.status === s} onClick={() => onChange({ ...pin, status: s })}>{s === "to-try" ? L("לנסות", "To try") : L("ניסיתי", "Tried")}</button>)}
-        </div>
+        <Segmented kind="pressed" className="inline" repick aria-label={L("מצב", "Status")} value={pin.status} onChange={(status) => onChange({ ...pin, status })}
+          options={(["to-try", "tried"] as const).map((s) => ({ id: s, label: s === "to-try" ? L("לנסות", "To try") : L("ניסיתי", "Tried") }))} />
       </div>
       <label className="travel-field">{L("תגיות (בפסיקים)", "Tags (comma separated)")}<input dir="auto" value={tags} onChange={(e) => setTags(e.target.value)} onBlur={save} /></label>
       <label className="travel-field">{L("למה שמרתי", "Why I saved it")}<textarea dir="auto" rows={2} value={why} onChange={(e) => setWhy(e.target.value)} onBlur={save} /></label>
@@ -293,9 +293,8 @@ export function PlaceMap() {
       </div>
 
       <div className="fl-row pm-filters">
-        <div className="fl-seg" role="group" aria-label={L("מצב", "Status")}>
-          {(["all", "to-try", "tried"] as Array<PinStatus | "all">).map((s) => <button key={s} type="button" className={filter.status === s ? "on" : ""} aria-pressed={filter.status === s} onClick={() => setFilter({ ...filter, status: s })}>{s === "all" ? L("הכל", "All") : s === "to-try" ? L("לנסות", "To try") : L("ניסיתי", "Tried")}</button>)}
-        </div>
+        <Segmented kind="pressed" className="inline" aria-label={L("מצב", "Status")} value={filter.status} onChange={(status) => setFilter({ ...filter, status })}
+          options={(["all", "to-try", "tried"] as Array<PinStatus | "all">).map((s) => ({ id: s, label: s === "all" ? L("הכל", "All") : s === "to-try" ? L("לנסות", "To try") : L("ניסיתי", "Tried") }))} />
         <input className="fl-grow" dir="auto" type="search" value={filter.text} placeholder={L("חיפוש בשם או בהערה", "Search name or note")} aria-label={L("חיפוש", "Search")} onChange={(e) => setFilter({ ...filter, text: e.target.value })} />
       </div>
       {!!tags.length && (

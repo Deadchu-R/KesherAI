@@ -9,6 +9,7 @@ import {
 import { ALLIANCE_NAMES } from "./airline-alliances";
 import { L, dayText, openLabel, openPage } from "./travel-ui";
 import { SaveFlight } from "./SaveButton";
+import { Segmented } from "./ui/Segmented";
 import "./flights.css";
 import "./flight-offers.css";
 
@@ -172,8 +173,9 @@ export function FlightOffers({ data, second }: { data: FlightRowsData; second?: 
   if (!data.rows.length) return <p className="muted small" dir="auto">{L("לא נמצאו טיסות בתאריכים האלה.", "No flights were found for these days.")}</p>;
   return (
     <section className="fo" aria-label={L("טיסות לתאריכים שבחרת", "Flights for your days")}>
-      <div className="fl-row fo-sort" role="group" aria-label={L("מיון", "Order")}>
-        <span className="fl-seg">{(Object.keys(SORT_TEXT) as SortBy[]).map((k) => <button key={k} type="button" className={by === k ? "on" : ""} aria-pressed={by === k} onClick={() => setBy(k)}>{SORT_TEXT[k]()}</button>)}</span>
+      <div className="fl-row fo-sort">
+        <Segmented kind="pressed" className="inline" aria-label={L("מיון", "Order")} value={by} onChange={setBy}
+          options={(Object.keys(SORT_TEXT) as SortBy[]).map((k) => ({ id: k, label: SORT_TEXT[k]() }))} />
       </div>
       <div className="fl-row" role="group" aria-label={L("סינון", "Filters")}>
         <button type="button" className={`fl-chip${f.direct ? " on" : ""}`} aria-pressed={f.direct} onClick={() => set({ direct: !f.direct })}>{L("ישירות בלבד", "Direct only")}</button>

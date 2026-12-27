@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getAddress, getLocale, he$, setAddress } from "./i18n";
 import type { HebrewAddress } from "@kesher/shared";
+import { Segmented } from "./ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -56,10 +57,9 @@ export function AboutYou({ compact, onDone }: { compact?: boolean; onDone?: () =
         <input value={name} onChange={(e) => setName(e.target.value)} onBlur={() => name !== (u.name ?? "") && void save({ name })} placeholder={L("השם שלך", "Your name")} dir="auto" maxLength={60} />
       </label>
       <p className="muted small">{L("ובעברית, איך לפנות אלייך?", "And in Hebrew, how should I address you?")}</p>
-      <div className="study-actions" role="radiogroup" aria-label={L("פנייה", "Address")}>
-        {CHOICES.map(([a, he, en]) => (
-          <button key={a} type="button" role="radio" aria-checked={u.address === a} className={u.address === a ? "primary" : ""} onClick={() => void save({ name, address: a })}>{getLocale() === "he" ? he : en}</button>
-        ))}
+      <div className="study-actions">
+        <Segmented kind="radio" className="inline wraps" repick aria-label={L("פנייה", "Address")} value={u.address} onChange={(address) => void save({ name, address })}
+          options={CHOICES.map(([a, he, en]) => ({ id: a, label: getLocale() === "he" ? he : en }))} />
         {compact && <button type="button" className="ghost" onClick={() => { try { localStorage.setItem("kesher-about-later", "1"); } catch { /* fine */ } onDone?.(); }}>{L("אחר כך", "Later")}</button>}
       </div>
       <p className="muted small">{L("גם המודלים בצ׳אט יקבלו את השם ואת צורת הפנייה. משתנה בכל רגע בהגדרות ← כללי.", "The chat models get the name and the form of address too. Change it any time in Settings → General.")}</p>

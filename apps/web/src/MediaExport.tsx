@@ -8,6 +8,7 @@ import { netFailure } from "./net-errors";
 import { estimateBytes, sizeText, type ExportChoice } from "./media-timeline";
 import { estimateSoundBytes } from "./media-sound";
 import type { SurfaceItem } from "./surfaces";
+import { Segmented } from "./ui/Segmented";
 
 /*
  * The export sheet of the phone editor, for video and for sound (design PhoneMediaExport): what the render looks like,
@@ -36,12 +37,11 @@ interface ExportState {
 /** One row of choices in the export sheet. */
 function Choices<T extends string | number>({ label, value, options, text, onPick }: { label: string; value: T; options: readonly T[]; text: (v: T) => string; onPick: (v: T) => void }) {
   return (
-    <div className="me-choice" role="radiogroup" aria-label={label}>
+    <div className="me-choice">
       <span className="muted small">{label}</span>
-      <div className="me-seg" dir="ltr">
-        {options.map((o) => (
-          <button key={o} type="button" role="radio" aria-checked={o === value} className={o === value ? "on" : ""} onClick={() => onPick(o)}>{text(o)}</button>
-        ))}
+      <div dir="ltr">
+        <Segmented kind="radio" aria-label={label} value={String(value)} options={options.map((o) => ({ id: String(o), label: text(o) }))}
+          onChange={(id) => { const o = options.find((x) => String(x) === id); if (o !== undefined) onPick(o); }} />
       </div>
     </div>
   );

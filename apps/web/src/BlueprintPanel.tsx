@@ -7,6 +7,7 @@ import { acceptMessage, askNodeMessage, cardLine, comparable, diffMarks, graphTi
 import { summarizeChange } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { Segmented } from "./ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const narrow = () => matchMedia("(max-width: 1099px)").matches;
@@ -125,7 +126,11 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
         ))}
       </div>
     );
-  const tabBtn = (t: Tab, he: string, en: string, on: boolean) => on && <button type="button" role="tab" aria-selected={tab === t} className={`chip-text${tab === t ? " on" : ""}`} onClick={() => setTab(t)}>{L(he, en)}</button>;
+  const tabs: Array<{ id: Tab; label: string }> = [
+    { id: "graph", label: L("גרף", "Graph") },
+    ...(change ? [{ id: "diff" as const, label: L("שינויים", "Changes") }] : []),
+    ...(proposal ? [{ id: "proposal" as const, label: L(`הצעה (${proposal.items.length})`, `Proposal (${proposal.items.length})`) }] : []),
+  ];
   const accept = proposal ? acceptedInput(proposal, accepted) : undefined;
 
   return (
@@ -146,10 +151,8 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
           </select>
         </label>
       )}
-      <div className="bp-sf-tabs" role="tablist" aria-label={L("תצוגות", "Views")}>
-        {tabBtn("graph", "גרף", "Graph", true)}
-        {tabBtn("diff", "שינויים", "Changes", !!change)}
-        {tabBtn("proposal", `הצעה (${proposal?.items.length ?? 0})`, `Proposal (${proposal?.items.length ?? 0})`, !!proposal)}
+      <div className="bp-sf-tabs">
+        <Segmented className="inline" aria-label={L("תצוגות", "Views")} value={tab} onChange={setTab} options={tabs} />
         {doc && doc.graphs.length > 1 && (
           <select className="bp-sf-graphs" value={graph?.name} onChange={(e) => setGraphName(e.target.value)} aria-label={L("הגרף", "Graph")}>{doc.graphs.map((g) => <option key={g.name}>{g.name}</option>)}</select>
         )}

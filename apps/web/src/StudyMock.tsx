@@ -6,6 +6,7 @@ import { toast } from "./library";
 import { celebrate } from "./celebrate";
 import { QuestionCheck } from "./StudyQuestionCheck";
 import { OpenGradeView } from "./pages/study/OpenGradeView";
+import { Segmented } from "./ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const EXTRA_KEY = "kesher-mock-extra";
@@ -215,27 +216,25 @@ export function StudyMock({ courseId, lectures, pastExams, clinical, history, on
     );
   }
 
-  const chip = <T extends string | number>(v: T, cur: T, set: (x: T) => void, label: string) => (
-    <button key={String(v)} type="button" role="radio" aria-checked={cur === v} className={`chip${cur === v ? " on" : ""}`} onClick={() => { set(v); setMinutes(null); }}>{label}</button>
+  const choiceRow = <T extends string | number>(name: string, shown: string, cur: T, set: (x: T) => void, choices: ReadonlyArray<readonly [T, string]>) => (
+    <div className="study-formats">
+      <span className="small">{shown}</span>
+      <Segmented kind="radio" className="inline wraps" repick aria-label={name} value={String(cur)} options={choices.map(([v, label]) => ({ id: String(v), label }))}
+        onChange={(id) => { const hit = choices.find(([v]) => String(v) === id); if (hit) { set(hit[0]); setMinutes(null); } }} />
+    </div>
   );
+  const counts = (ns: number[]) => ns.map((n) => [n, String(n)] as const);
   return (
     <section className="card study-mock">
       <h2>📝 {L("מבחן דמה", "Mock exam")}</h2>
       <p className="muted small">{L("כמו ביום המבחן: שעון, בלי רמזים ובלי תשובות עד ההגשה, ציון בסוף.", "Like the day of the exam: a clock, no hints or answers until you hand in, a grade at the end.")}</p>
-      <div className="study-formats" role="radiogroup" aria-label={L("שאלות אמריקאיות", "Multiple-choice questions")}>
-        <span className="small">{L("אמריקאיות", "Multiple choice")}</span>{[10, 20, 30, 40].map((n) => chip(n, choice, setChoice, String(n)))}
-      </div>
-      <div className="study-formats" role="radiogroup" aria-label={L("שאלות פתוחות", "Open questions")}>
-        <span className="small">{L(style === "licensing" ? "מקרים" : "פתוחות", style === "licensing" ? "Cases" : "Open")}</span>{[0, 2, 4].map((n) => chip(n, open, setOpen, String(n)))}
-      </div>
-      {(pastExams > 0 || clinical) && (
-        <div className="study-formats" role="radiogroup" aria-label={L("סגנון", "Style")}>
-          <span className="small">{L("סגנון", "Style")}</span>
-          {chip<Style>("plain", style, setStyle, L("רגיל", "Plain"))}
-          {pastExams > 0 && chip<Style>("past", style, setStyle, L("כמו המבחנים הקודמים", "Like the past exams"))}
-          {clinical && chip<Style>("licensing", style, setStyle, L("בחינת רישוי", "Licensing exam"))}
-        </div>
-      )}
+      {choiceRow(L("שאלות אמריקאיות", "Multiple-choice questions"), L("אמריקאיות", "Multiple choice"), choice, setChoice, counts([10, 20, 30, 40]))}
+      {choiceRow(L("שאלות פתוחות", "Open questions"), L(style === "licensing" ? "מקרים" : "פתוחות", style === "licensing" ? "Cases" : "Open"), open, setOpen, counts([0, 2, 4]))}
+      {(pastExams > 0 || clinical) && choiceRow<Style>(L("סגנון", "Style"), L("סגנון", "Style"), style, setStyle, [
+        ["plain", L("רגיל", "Plain")],
+        ...(pastExams > 0 ? [["past", L("כמו המבחנים הקודמים", "Like the past exams")] as const] : []),
+        ...(clinical ? [["licensing", L("בחינת רישוי", "Licensing exam")] as const] : []),
+      ])}
       <div className="row study-mock-time">
         <label className="small">{L("זמן (דקות)", "Time (minutes)")} <input type="number" min={5} max={300} value={time} onChange={(e) => setMinutes(Math.max(5, Math.min(300, Number(e.target.value) || 5)))} /></label>
         <label className="small"><input type="checkbox" checked={extra} onChange={(e) => setExtra(e.target.checked)} /> {L("הארכת זמן (25%)", "Extra time (25%)")}{extra ? ` → ${mockTime({ minutes: time, extra: true })} ${L("דק׳", "min")}` : ""}</label>

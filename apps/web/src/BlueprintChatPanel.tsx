@@ -5,6 +5,7 @@ import { BlueprintCanvas, type GNode } from "./BlueprintCanvas";
 import { chatBlueprint } from "./blueprint-chat";
 import { getLocale, he$ } from "./i18n";
 import { Select } from "./ui/Select";
+import { Segmented } from "./ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -80,9 +81,8 @@ export function BlueprintChatPanel({ convId, refresh, onSend, onChange, busy }: 
       {path && g && (
         <>
           {g.graphs.length > 1 && (
-            <div className="ue-tabs" role="tablist">
-              {g.graphs.map((x) => <button key={x.name} type="button" role="tab" aria-selected={x.name === graph?.name} className={x.name === graph?.name ? "on" : ""} onClick={() => setGraphName(x.name)}>{x.name}</button>)}
-            </div>
+            <Segmented className="scrolls" aria-label={L("גרפים", "Graphs")} value={graph?.name} onChange={setGraphName}
+              options={g.graphs.map((x) => ({ id: x.name, label: x.name }))} />
           )}
           <div className="ue-canvas bp-chat-canvas">{graph && <BlueprintCanvas nodes={graph.nodes} path={path} graph={graph.name} editable={connected} onChanged={load} />}</div>
           <p className="muted small">{L("כל הודעה בצ'אט הזה יודעת על ה-Blueprint המחובר: אפשר לבקש שינויים ובדיקות במילים.", "Every message in this chat knows the connected Blueprint: ask for changes and tests in words.")}</p>

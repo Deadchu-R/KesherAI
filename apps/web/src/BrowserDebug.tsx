@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { Segmented } from "./ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -143,19 +144,12 @@ export function BrowserDebug(p: { native: boolean; picking: boolean; setPicking:
   return (
     <section className="browser-debug" aria-label={L("ניפוי באגים", "Debug")}>
       <div className="browser-debug-tools">
-        <div className="browser-debug-seg" role="tablist" aria-label={L("לשוניות ניפוי", "Debug tabs")}>
-          <button type="button" role="tab" aria-selected={tab === "console"} className={tab === "console" ? "on" : ""} onClick={() => setTab("console")}>
-            {L("קונסול", "Console")}
-            {errorCount > 0 && <span className="pill bad">{errorCount}</span>}
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "network"} className={tab === "network" ? "on" : ""} onClick={() => setTab("network")}>
-            {L("רשת", "Network")}
-            {failedCount > 0 && <span className="pill bad">{failedCount}</span>}
-          </button>
-          <button type="button" role="tab" aria-selected={tab === "elements"} className={tab === "elements" ? "on" : ""} onClick={() => setTab("elements")}>
-            {L("רכיבים", "Elements")}
-          </button>
-        </div>
+        <Segmented className="inline" aria-label={L("לשוניות ניפוי", "Debug tabs")} value={tab} onChange={setTab}
+          options={[
+            { id: "console", label: <>{L("קונסול", "Console")}{errorCount > 0 && <span className="pill bad">{errorCount}</span>}</> },
+            { id: "network", label: <>{L("רשת", "Network")}{failedCount > 0 && <span className="pill bad">{failedCount}</span>}</> },
+            { id: "elements", label: L("רכיבים", "Elements") },
+          ]} />
         <div className="browser-debug-seg" role="group" aria-label={L("תצוגה", "View")}>
           <button type="button" aria-pressed={view.device === "phone"} className={view.device === "phone" ? "on" : ""} onClick={() => emulate({ device: view.device === "phone" ? "none" : "phone" })} title={L("הדף בטלפון ברוחב 390 פיקסלים", "The page on a 390 px phone")}>
             📱 390
