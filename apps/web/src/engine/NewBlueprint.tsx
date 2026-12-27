@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { Select } from "../ui/Select";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -17,7 +18,7 @@ export function NewBlueprint({ connected, onMade }: { connected: boolean; onMade
   const [parent, setParent] = useState("Actor");
   const [folder, setFolder] = useState("/Game/Blueprints");
   const [busy, setBusy] = useState(false);
-  if (!open) return <button type="button" onClick={() => setOpen(true)}>{L("+ Blueprint חדש", "+ New Blueprint")}</button>;
+  if (!open) return <Button type="button" onClick={() => setOpen(true)}>{L("+ Blueprint חדש", "+ New Blueprint")}</Button>;
   const make = () => {
     setBusy(true);
     void api<{ path: string; queued: boolean }>("/api/unreal/create", { method: "POST", body: { name, parent, folder } })
@@ -43,8 +44,8 @@ export function NewBlueprint({ connected, onMade }: { connected: boolean; onMade
       <label>{L("תיקייה", "Folder")}<input dir="ltr" value={folder} onChange={(e) => setFolder(e.target.value)} /></label>
       {!connected && <p className="muted">{L("Unreal סגור: ה-Blueprint ייווצר כשהפרויקט ייפתח עם הפלאגין, ושינויים שתעשו בו עד אז יחולו אחריו.", "Unreal is closed: it is made when the project opens with the plugin, and changes you make to it meanwhile apply after it.")}</p>}
       <div className="row">
-        <button type="button" onClick={() => setOpen(false)}>{L("ביטול", "Cancel")}</button>
-        <button type="submit" className="primary" disabled={busy}>{busy ? "…" : L("צור", "Create")}</button>
+        <Button type="button" onClick={() => setOpen(false)}>{L("ביטול", "Cancel")}</Button>
+        <Button variant="primary" type="submit" disabled={busy}>{busy ? "…" : L("צור", "Create")}</Button>
       </div>
     </form>
   );

@@ -4,6 +4,7 @@ import { toast } from "./library";
 import { groupPlaces, mapsUrl, toSave, type FindAnswer, type FindStatus, type SavedPlaceRow } from "./places-view";
 import { L, openPage } from "./travel-ui";
 import "./travel-page.css";
+import { Button } from "./ui/Button";
 
 /**
  * "Saved places": paste a link or a text, tick the places found in it and save; the saved ones grouped by country, city
@@ -118,8 +119,8 @@ export function PlacesTab({ initialText }: { initialText?: string | undefined })
                   {k.places.map((p) => (
                     <div key={p.id} className="places-row">
                       <b className="fl-grow" dir="auto"><bdi>{p.name}</bdi></b>
-                      <button type="button" onClick={() => openPage(mapsUrl(p))}>{L("פתח במפות", "Open in Maps")}</button>
-                      <button type="button" className="danger" onClick={() => (sure === p.id ? remove(p.id) : setSure(p.id))}>{sure === p.id ? L("בטוח? מחיקה", "Sure? Delete") : L("מחיקה", "Delete")}</button>
+                      <Button type="button" onClick={() => openPage(mapsUrl(p))}>{L("פתח במפות", "Open in Maps")}</Button>
+                      <Button type="button" className="danger" onClick={() => (sure === p.id ? remove(p.id) : setSure(p.id))}>{sure === p.id ? L("בטוח? מחיקה", "Sure? Delete") : L("מחיקה", "Delete")}</Button>
                     </div>
                   ))}
                 </div>

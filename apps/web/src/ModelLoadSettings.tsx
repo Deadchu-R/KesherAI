@@ -6,6 +6,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Segmented } from "./ui/Segmented";
 import { TuneForThisPc } from "./MoeTune";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -139,7 +140,7 @@ function LoadSettingsDialog({ path, name, onClose }: { path: string; name: strin
             {/* A ready-made set for an RTX 3090: fills the fields above, saved only with the buttons below. */}
             <div className="stack" data-testid="gpu-preset">
               <div className="row wrap gpu-preset-row">
-                <button type="button" disabled={busy} onClick={applyPreset}>{L("טען הגדרות RTX 3090", "Use RTX 3090 settings")}</button>
+                <Button type="button" disabled={busy} onClick={applyPreset}>{L("טען הגדרות RTX 3090", "Use RTX 3090 settings")}</Button>
               </div>
               <span className="muted small" dir="auto">{L("הצעה, לא כפייה: Flash attention, זיכרון הקשר 8 ביט וקבוצות של 2048/512. אפשר לשנות לפני השמירה.", "A suggestion, never forced: flash attention, 8-bit context memory and batches of 2048/512. Change anything before saving.")}</span>
               {marks.size > 0 && (
@@ -167,19 +168,19 @@ function LoadSettingsDialog({ path, name, onClose }: { path: string; name: strin
               )}
               {!isRemote() && sampling.label && samplingState !== "custom" && (
                 <div className="row wrap">
-                  <button type="button" disabled={busy} onClick={() => setS({ ...s, samplingOff: s.samplingOff ? undefined : true })}>
+                  <Button type="button" disabled={busy} onClick={() => setS({ ...s, samplingOff: s.samplingOff ? undefined : true })}>
                     {s.samplingOff ? L("השתמש בערכים המומלצים", "Use the recommended values") : L("השתמש בברירות המחדל של llama.cpp", "Use llama.cpp defaults")}
-                  </button>
+                  </Button>
                 </div>
               )}
               {samplingState !== "none" && <span className="muted small">{isRemote() ? L("משנים במחשב.", "Change it on the computer.") : L("לערכים משלך: --temp, --top-p ועוד בארגומנטים למעלה.", "For your own values: --temp, --top-p and more in the arguments above.")}</span>}
             </div>
             <div className="row wrap">
-              <button type="submit" className="primary" disabled={busy || !!extraWrong}>{L("שמור וטען מחדש", "Save and reload")}</button>
-              <button type="button" disabled={busy || !!extraWrong} onClick={() => void save(current(), false)}>{L("שמור", "Save")}</button>
-              <button type="button" disabled={busy} onClick={() => void save({}, true)}>{L("איפוס", "Reset")}</button>
+              <Button variant="primary" type="submit" disabled={busy || !!extraWrong}>{L("שמור וטען מחדש", "Save and reload")}</Button>
+              <Button type="button" disabled={busy || !!extraWrong} onClick={() => void save(current(), false)}>{L("שמור", "Save")}</Button>
+              <Button type="button" disabled={busy} onClick={() => void save({}, true)}>{L("איפוס", "Reset")}</Button>
               <span className="grow" />
-              <button type="button" className="ghost" onClick={onClose}>{L("סגירה", "Close")}</button>
+              <Button type="button" className="ghost" onClick={onClose}>{L("סגירה", "Close")}</Button>
             </div>
           </>
         )}

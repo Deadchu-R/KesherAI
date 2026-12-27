@@ -5,6 +5,7 @@ import { executorName } from "../dispatch-view";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { refreshLead, useLeadLive } from "../lead-live";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const ICON: Record<LeadCard["kind"], string> = { started: "▶", step: "⋯", done: "✅", failed: "❌", partial: "◐", quota: "⏳", retry: "↻", info: "•" };
@@ -38,8 +39,8 @@ export function ApprovalCard({ a }: { a: LeadApproval }) {
       <div><b><bdi>{a.title}</bdi></b> <span className="muted small"><bdi>{a.tool}</bdi></span></div>
       <p className="small"><bdi>{a.preview.slice(0, 200)}</bdi></p>
       <div className="row">
-        <button type="button" className="primary" disabled={busy} onClick={() => answer("allow")}>{L("אשר", "Approve")}</button>
-        <button type="button" disabled={busy} onClick={() => answer("deny")}>{L("דחה", "Deny")}</button>
+        <Button variant="primary" type="button" disabled={busy} onClick={() => answer("allow")}>{L("אשר", "Approve")}</Button>
+        <Button type="button" disabled={busy} onClick={() => answer("deny")}>{L("דחה", "Deny")}</Button>
       </div>
     </li>
   );
@@ -68,20 +69,20 @@ function ProactiveCard({ c, later }: { c: LeadProactive; later: (id: string) => 
   if (c.kind === "stuck") {
     head = L(`⏱ משימה רצה ${c.minutes} דקות בלי לסיים`, `⏱ A task has run ${c.minutes} minutes without ending`);
     body = <a href={`#/task-inbox?task=${encodeURIComponent(c.task.id)}`} className="lead-row"><bdi>{c.task.title}</bdi> <span className="muted small">{exName(c.task.executor)}</span></a>;
-    buttons = <button type="button" className="primary" disabled={busy} onClick={() => act(`${task(c.task.id)}/stop`)}>{L("עצור", "Stop")}</button>;
+    buttons = <Button variant="primary" type="button" disabled={busy} onClick={() => act(`${task(c.task.id)}/stop`)}>{L("עצור", "Stop")}</Button>;
   } else if (c.kind === "release") {
     head = c.gaveUpUntil ? L("⬇ גרסה חדשה מחכה: ההתקנה האוטומטית ויתרה להיום", "⬇ A new version waits: the automatic install gave up for today") : L(`⬇ גרסה חדשה מחכה מ-${hhmm(c.since ?? Date.now())} לרגע פנוי`, `⬇ A new version has waited since ${hhmm(c.since ?? Date.now())} for a free moment`);
     body = c.blockedBy.length ? <p className="small muted"><bdi>{L("מחכה ל: ", "Waiting for: ")}{c.blockedBy.join(", ")}</bdi></p> : null;
     buttons = (
       <>
-        <button type="button" className="primary" disabled={busy} onClick={() => act("/api/updates/apply", { force: true })}>{L("התקן עכשיו", "Install now")}</button>
+        <Button variant="primary" type="button" disabled={busy} onClick={() => act("/api/updates/apply", { force: true })}>{L("התקן עכשיו", "Install now")}</Button>
         <a className="button" href="#/updates">{L("פרטים", "Details")}</a>
       </>
     );
   } else {
     head = L(`⏳ המכסה השבועית של קלוד מתאפסת ב-${hhmm(c.resetsAt)} וכבר בשימוש רק ${c.used}%`, `⏳ Claude's weekly quota resets at ${hhmm(c.resetsAt)} and only ${c.used}% is used`);
     body = <p className="small"><bdi>{L(`${c.waiting} משימות מחכות לקלוד. להריץ את הבאה: `, `${c.waiting} tasks wait for Claude. Run the next: `)}{c.next.title}</bdi></p>;
-    buttons = <button type="button" className="primary" disabled={busy} onClick={() => act(`${task(c.next.id)}/run`)}>{L("הרץ", "Run")}</button>;
+    buttons = <Button variant="primary" type="button" disabled={busy} onClick={() => act(`${task(c.next.id)}/run`)}>{L("הרץ", "Run")}</Button>;
   }
   return (
     <li className={`lead-approval lead-proactive card ${c.kind}`}>
@@ -89,7 +90,7 @@ function ProactiveCard({ c, later }: { c: LeadProactive; later: (id: string) => 
       {body}
       <div className="row">
         {buttons}
-        <button type="button" disabled={busy} onClick={() => later(c.id)}>{L("אחר כך", "Later")}</button>
+        <Button type="button" disabled={busy} onClick={() => later(c.id)}>{L("אחר כך", "Later")}</Button>
       </div>
     </li>
   );
@@ -158,9 +159,9 @@ export function MorningCards({ proposals }: { proposals: MorningProposal[] }) {
           <a href={`#/task-inbox?task=${encodeURIComponent(p.task.id)}`} className="lead-row"><bdi>{p.task.title}</bdi></a>
           <p className="small muted"><bdi>{L(p.reason.he, p.reason.en)}</bdi></p>
           <div className="row">
-            <button type="button" className="primary" disabled={busy === p.id} onClick={() => answer(p.id, "approve")}>{yes[p.kind]}</button>
-            <button type="button" disabled={busy === p.id} onClick={() => answer(p.id, "reject")}>{L("דחה", "Reject")}</button>
-            <button type="button" disabled={busy === p.id} onClick={() => answer(p.id, "later")}>{L("אחר כך", "Later")}</button>
+            <Button variant="primary" type="button" disabled={busy === p.id} onClick={() => answer(p.id, "approve")}>{yes[p.kind]}</Button>
+            <Button type="button" disabled={busy === p.id} onClick={() => answer(p.id, "reject")}>{L("דחה", "Reject")}</Button>
+            <Button type="button" disabled={busy === p.id} onClick={() => answer(p.id, "later")}>{L("אחר כך", "Later")}</Button>
           </div>
         </li>
       ))}

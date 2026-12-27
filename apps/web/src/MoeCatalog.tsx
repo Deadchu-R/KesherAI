@@ -14,6 +14,7 @@ import { StatusCard, StatusPanel } from "./StatusSurfaceShell";
 import { loadState } from "./status-surfaces-view";
 import { moeCatalogBadge, moeCatalogSize, moeDownloadState, type MoeCatalogView, type MoeJob } from "./moe-tune-text";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { Button } from "./ui/Button";
 
 interface Room {
   fitsDisk: boolean;
@@ -103,15 +104,15 @@ function Row({ r, jobs, started }: { r: MoeCatalogView; jobs: MoeJob[]; started:
           </span>
           <span className="small" dir="auto">{he ? "הרישיון אינו רישיון קוד פתוח רגיל. כדאי לקרוא אותו קודם." : "This is not a standard open-source licence. Read it first."}</span>
           <div className="row wrap">
-            <button type="button" className="primary" disabled={busy} onClick={() => void download()}>{busy ? "…" : he ? "הורד" : "Download"}</button>
+            <Button variant="primary" type="button" disabled={busy} onClick={() => void download()}>{busy ? "…" : he ? "הורד" : "Download"}</Button>
             <a className="button" href={card} target="_blank" rel="noopener noreferrer">{he ? "קרא רישיון" : "Read licence"}</a>
-            <button type="button" onClick={() => setAsking(false)}>{he ? "ביטול" : "Cancel"}</button>
+            <Button type="button" onClick={() => setAsking(false)}>{he ? "ביטול" : "Cancel"}</Button>
           </div>
         </div>
       ) : r.tooBig ? null : (
         <>
           <div className="row wrap">
-            <button type="button" className="primary" data-testid="moe-download" disabled={busy || noRoom} onClick={() => (r.licenseOpen ? void download() : setAsking(true))}>{busy ? "…" : `${he ? "הורד" : "Download"} · ${gb(r.sizeGb)}`}</button>
+            <Button variant="primary" type="button" data-testid="moe-download" disabled={busy || noRoom} onClick={() => (r.licenseOpen ? void download() : setAsking(true))}>{busy ? "…" : `${he ? "הורד" : "Download"} · ${gb(r.sizeGb)}`}</Button>
           </div>
           {noRoom && <span className="small muted" dir="auto">{he ? "✕ אין מספיק מקום" : "✕ Not enough space"}{room?.freeGb !== undefined ? (he ? `: פנוי ${gb(room.freeGb)}.` : `: ${gb(room.freeGb)} free.`) : "."}</span>}
         </>

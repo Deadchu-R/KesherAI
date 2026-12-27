@@ -4,6 +4,7 @@ import { startVisiblePoll } from "./visible-poll";
 import { getLocale } from "./i18n";
 import { toast } from "./library";
 import { moeTuneLine, type MoeTuningView } from "./moe-tune-text";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -82,8 +83,8 @@ export function TuneForThisPc({ path, name, onTuned }: { path: string; name: str
   return (
     <div className="stack" data-testid="moe-tune">
       <div className="row wrap">
-        <button type="button" disabled={busy || running} onClick={() => void tune()}>{running ? L(`מודד… ${run!.step}/${run!.steps}`, `Measuring… ${run!.step}/${run!.steps}`) : L("כוונון למחשב הזה", "Tune for this PC")}</button>
-        {running && <button type="button" className="ghost" onClick={stop}>{L("עצירה", "Stop")}</button>}
+        <Button type="button" disabled={busy || running} onClick={() => void tune()}>{running ? L(`מודד… ${run!.step}/${run!.steps}`, `Measuring… ${run!.step}/${run!.steps}`) : L("כוונון למחשב הזה", "Tune for this PC")}</Button>
+        {running && <Button type="button" className="ghost" onClick={stop}>{L("עצירה", "Stop")}</Button>}
         <label className="row small">
           <input type="checkbox" checked={sweep} disabled={busy || running} onChange={(e) => setSweep(e.target.checked)} />
           <span>{L("למדוד גם (כמה דקות)", "Also measure (a few minutes)")}</span>

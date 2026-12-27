@@ -5,6 +5,7 @@ import { encodeWav } from "./Mic";
 import { toast } from "./library";
 import { openMic } from "./mic-access";
 import { startPolling } from "./poll";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const PIECE_SEC = 30;
@@ -133,7 +134,7 @@ export function MeetingRecorder({ suggestedTitle, onDone }: { suggestedTitle?: s
   if (state === "idle")
     return (
       <>
-        <button type="button" onClick={() => { setTitle(suggestedTitle ?? ""); setState("asking"); }}>{L("הקלט פגישה", "Record a meeting")}</button>
+        <Button type="button" onClick={() => { setTitle(suggestedTitle ?? ""); setState("asking"); }}>{L("הקלט פגישה", "Record a meeting")}</Button>
         {error && <span className="error small">{error}</span>}
       </>
     );
@@ -149,8 +150,8 @@ export function MeetingRecorder({ suggestedTitle, onDone }: { suggestedTitle?: s
           <label className="stack"><span>{L("שם הפגישה", "Meeting name")}</span><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={L("למשל: סנכרון שבועי", "e.g. Weekly sync")} /></label>
           {error && <p className="error small">{error}</p>}
           <div className="row" style={{ justifyContent: "flex-end" }}>
-            <button type="button" onClick={() => setState("idle")}>{L("ביטול", "Cancel")}</button>
-            <button type="submit" className="primary">{L("התחל להקליט", "Start recording")}</button>
+            <Button type="button" onClick={() => setState("idle")}>{L("ביטול", "Cancel")}</Button>
+            <Button variant="primary" type="submit">{L("התחל להקליט", "Start recording")}</Button>
           </div>
         </form>
       </div>
@@ -163,7 +164,7 @@ export function MeetingRecorder({ suggestedTitle, onDone }: { suggestedTitle?: s
         {state === "finishing" ? L("כותב את הסיכום…", "Writing it up…") : callSound ? L("מקליט אותך ואת השיחה", "Recording you and the call") : L("מקליט רק את המיקרופון", "Recording the microphone only")}
         {pieces.sent > pieces.done ? L(` · מתמלל ${pieces.sent - pieces.done}`, ` · transcribing ${pieces.sent - pieces.done}`) : ""}
       </span>
-      {state === "recording" && <button type="button" className="primary" onClick={() => void rec.current?.stop()}>{L("עצור וסכם", "Stop and write up")}</button>}
+      {state === "recording" && <Button variant="primary" type="button" onClick={() => void rec.current?.stop()}>{L("עצור וסכם", "Stop and write up")}</Button>}
       {error && <span className="error small">{error}</span>}
     </div>
   );
@@ -221,7 +222,7 @@ function SpeakersOption() {
             : st.busy
               ? L("מוריד את מודל הפרדת הדוברים… אפשר לעקוב בעיגול ההורדות.", "Downloading the speaker model… follow it in the downloads circle.")
               : L(`צריך פעם אחת מודל קטן (בערך ${st.sizeMb} MB). `, `Needs a small model once (about ${st.sizeMb} MB). `)}
-          {!st.ready && !st.busy && <button type="button" className="link-btn" onClick={() => void api("/api/journal/speakers/setup", { method: "POST" }).then(() => setSt({ ...st, busy: true }))}>{L("הורד", "Download")}</button>}
+          {!st.ready && !st.busy && <Button variant="link" type="button" onClick={() => void api("/api/journal/speakers/setup", { method: "POST" }).then(() => setSt({ ...st, busy: true }))}>{L("הורד", "Download")}</Button>}
         </p>
       )}
     </div>

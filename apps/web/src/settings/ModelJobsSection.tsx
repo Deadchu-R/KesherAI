@@ -13,6 +13,7 @@ import { getLocale, he$ } from "../i18n";
 import { useDownloads } from "../Downloads";
 import { toast } from "../library";
 import { startPolling } from "../poll";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -140,7 +141,7 @@ export function ModelJobsSection() {
         <h2 className="grow">{L("מודל לכל תפקיד", "Models per job")}</h2>
         {counted.length > 0 && <span className={`pill settings-wide ${ready === counted.length ? "good" : "warn"}`}>{L(`${ready} מתוך ${counted.length}`, `${ready} of ${counted.length}`)}</span>}
         {d.plan.ids.length > 0 && !asking && (
-          <button type="button" className="primary small" disabled={!!busy} onClick={() => setAsking(true)}>{L("הגדר את כל מה שחסר", "Set up everything missing")}</button>
+          <Button variant="primary" type="button" className="small" disabled={!!busy} onClick={() => setAsking(true)}>{L("הגדר את כל מה שחסר", "Set up everything missing")}</Button>
         )}
       </div>
       <p className="muted small">{L("לכל תפקיד המודל שהוא משתמש בו. כשאין מודל, KesherAI מציע את המתאים ביותר למחשב הזה. שום דבר לא יורד בלי לחיצה שלך.", "The model each job uses. When a job has none, KesherAI suggests the best fit for this computer. Nothing downloads until you tap.")}</p>
@@ -155,8 +156,8 @@ export function ModelJobsSection() {
           </ul>
           {d.freeGb !== undefined && <span className={lowDisk ? "error small" : "muted small"}>{L(`פנוי בכונן המודלים: ${d.freeGb} GB`, `Free on the models drive: ${d.freeGb} GB`)}{lowDisk ? L(" (לא מספיק)", " (not enough)") : ""}</span>}
           <div className="row" style={{ gap: "var(--sp-2)", flexWrap: "wrap" }}>
-            <button type="button" className="primary" disabled={lowDisk} onClick={() => void all()}>{L("הורד והשתמש", "Download and use")}</button>
-            <button type="button" onClick={() => setAsking(false)}>{L("ביטול", "Cancel")}</button>
+            <Button variant="primary" type="button" disabled={lowDisk} onClick={() => void all()}>{L("הורד והשתמש", "Download and use")}</Button>
+            <Button type="button" onClick={() => setAsking(false)}>{L("ביטול", "Cancel")}</Button>
           </div>
         </div>
       )}
@@ -184,7 +185,7 @@ export function ModelJobsSection() {
                     {L("מוצע:", "Suggested:")} <b dir="ltr">{s.name}</b> · {s.onComputer ? fitText(s) : <>{s.sizeGb} GB{fitText(s) ? ` · ${fitText(s)}` : ""}</>}
                   </span>
                   {s.canSetup ? (
-                    <button type="button" className="small" disabled={!!busy} onClick={() => void one(j)}>{busy === j.id ? "…" : s.onComputer ? L("השתמש", "Use it") : L("הורד והשתמש", "Download and use")}</button>
+                    <Button type="button" className="small" disabled={!!busy} onClick={() => void one(j)}>{busy === j.id ? "…" : s.onComputer ? L("השתמש", "Use it") : L("הורד והשתמש", "Download and use")}</Button>
                   ) : (
                     <span className="muted small">{j.id === "embedding" ? L("אפשר להגדיר רק במחשב עצמו", "Can be set up only on the computer") : j.id === "router" ? L("אחרי שמנוע הצ'אט מותקן", "After the chat engine is installed") : L("המנוע עסוק, נסה שוב עוד רגע", "The engine is busy; try again soon")}</span>
                   )}

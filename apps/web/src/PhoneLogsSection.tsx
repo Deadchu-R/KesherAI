@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -26,7 +27,7 @@ export function PhoneLogsSection() {
     <section className="card stack">
       <div className="row">
         <h2 className="grow">{L("יומנים מהטלפון", "Logs from the phone")}</h2>
-        <button type="button" onClick={load}>{L("רענן", "Refresh")}</button>
+        <Button type="button" onClick={load}>{L("רענן", "Refresh")}</Button>
       </div>
       <p className="muted small">{L("מה אפליקציית הטלפון עשתה ומה נכשל, בלי תוכן הצ'אטים ובלי מפתחות. שולחים מהטלפון: הגדרות ← יומן הטלפון. נשמרים 20 האחרונים.", "What the phone app did and what failed, without chat text or keys. Send it from the phone: Settings, Phone log. The last 20 are kept.")}</p>
       {logs.length ? (
@@ -35,13 +36,13 @@ export function PhoneLogsSection() {
             <li key={l.name} className="stack">
               <div className="row">
                 <span className="grow" dir="ltr">{l.head || l.name}</span>
-                <button type="button" aria-expanded={open?.name === l.name} onClick={() => show(l.name)}>{open?.name === l.name ? L("סגור", "Close") : L("הצג", "Show")}</button>
+                <Button type="button" aria-expanded={open?.name === l.name} onClick={() => show(l.name)}>{open?.name === l.name ? L("סגור", "Close") : L("הצג", "Show")}</Button>
               </div>
               {open?.name === l.name && (
                 <>
                   <pre dir="ltr" style={{ maxHeight: 320, overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{open.text}</pre>
                   <div className="row">
-                    <button type="button" onClick={() => void navigator.clipboard.writeText(open.text).then(() => toast(L("הועתק.", "Copied.")), (e: Error) => toast(e.message))}>{L("העתק", "Copy")}</button>
+                    <Button type="button" onClick={() => void navigator.clipboard.writeText(open.text).then(() => toast(L("הועתק.", "Copied.")), (e: Error) => toast(e.message))}>{L("העתק", "Copy")}</Button>
                   </div>
                 </>
               )}

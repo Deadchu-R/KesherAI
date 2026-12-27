@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import type { Job } from "./types";
 import { toast } from "../library";
 import { startPolling } from "../poll";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -25,7 +26,7 @@ export function PluginUpdate({ latest, now, download }: { latest: string; now: s
   return (
     <div className="card row plugin-update">
       <span className="grow small">{L(`גרסה חדשה של הפלאגין: ${latest} (מותקנת ${now}).`, `A newer plugin: ${latest} (installed ${now}).`)} {step && <strong dir="auto">{step}</strong>}</span>
-      {!running && job?.state !== "done" && <button type="button" className="primary" onClick={start}>{L("עדכן אוטומטית", "Update automatically")}</button>}
+      {!running && job?.state !== "done" && <Button variant="primary" type="button" onClick={start}>{L("עדכן אוטומטית", "Update automatically")}</Button>}
       <a className="small" href={download}>{L("הורדה ידנית", "Download")}</a>
     </div>
   );

@@ -3,6 +3,7 @@ import { safeFlightUrl } from "./travel-price";
 import type { MultiData } from "./multi-city-surface";
 import { L, dayText, openLabel, openPage } from "./travel-ui";
 import "./flights.css";
+import { Button } from "./ui/Button";
 
 /** The multi-city result: a price for each leg, the total, and a warning before any page is opened. */
 
@@ -36,8 +37,8 @@ function Confirm({ warnings, url, onClose }: { warnings: string[]; url: string; 
         <ul>{warnings.map((w) => WARNINGS[w] && <li key={w} className="small">{WARNINGS[w]()}</li>)}</ul>
         <p className="small muted">{L("KesherAI לא מזמין ולא מקליד פרטי תשלום.", "KesherAI never books or types payment details.")}</p>
         <div className="fl-row">
-          <button type="button" className="primary fl-grow" onClick={() => { openPage(url); onClose(); }}>{openLabel()}</button>
-          <button ref={ref} type="button" className="fl-grow" onClick={onClose}>{L("ביטול", "Cancel")}</button>
+          <Button variant="primary" type="button" className="fl-grow" onClick={() => { openPage(url); onClose(); }}>{openLabel()}</Button>
+          <Button ref={ref} type="button" className="fl-grow" onClick={onClose}>{L("ביטול", "Cancel")}</Button>
         </div>
       </div>
     </div>
@@ -61,7 +62,7 @@ export function MultiCityResultView({ data }: { data: MultiData }) {
             {l.price !== undefined ? <span><b><bdi>{l.ils !== undefined ? ils(l.ils) : usd(l.price)}</bdi></b>{l.ils !== undefined && <small className="fl-sub"><bdi>{usd(l.price)}</bdi></small>}</span> : <span className="muted small">{L("אין מחיר", "No price")}</span>}
           </div>
           {l.price !== undefined && <div className="small muted"><bdi dir="ltr">{[l.airline, l.source].filter(Boolean).join(" · ")}</bdi>{l.stops !== undefined && <> · {l.stops ? L(`${l.stops} עצירות`, `${l.stops} stop(s)`) : L("ישירה", "direct")}</>}</div>}
-          {safeFlightUrl(l.url) && <button type="button" onClick={() => open(safeFlightUrl(l.url))}>{openLabel()}</button>}
+          {safeFlightUrl(l.url) && <Button type="button" onClick={() => open(safeFlightUrl(l.url))}>{openLabel()}</Button>}
         </div>
       ))}
       <div className="fl-opt">

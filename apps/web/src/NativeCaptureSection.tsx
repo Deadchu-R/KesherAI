@@ -5,6 +5,7 @@ import { startPolling } from "./poll";
 import { toast } from "./library";
 import { SwitchRow, StatusRow } from "./ui/Rows";
 import { measureNotes, measureProgress, measureRows, nativeStateLine, verdictText, type NativeView } from "./native-capture-view";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -57,9 +58,9 @@ export function NativeCaptureSection() {
       />
       {v.forcedByEnv && <p className="muted small" dir="auto">{L("מופעל בכוח על ידי משתנה הסביבה KESHER_NATIVE_CAPTURE, ולכן המתג נעול.", "Forced on by the KESHER_NATIVE_CAPTURE environment variable, so the switch is locked.")}</p>}
       <div className="row wrap">
-        <button type="button" className="primary" disabled={running} onClick={measure}>
+        <Button variant="primary" type="button" disabled={running} onClick={measure}>
           {running ? L("מודד…", "Measuring…") : L("מדידה", "Measure")}
-        </button>
+        </Button>
         <span className="muted small grow nc-hint" dir="auto">{L("בודק קליטה מהירה ואז JPEG, כמה שניות כל אחד, ומשווה. גללו משהו על מסך המחשב בזמן המדידה. אי אפשר בזמן שהטלפון צופה.", "Tests faster capture, then JPEG, a few seconds each, and compares. Scroll something on the PC's screen while it runs. Not while the phone is watching.")}</span>
       </div>
       {v.job.state === "running" && (

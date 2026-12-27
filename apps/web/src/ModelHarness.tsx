@@ -10,6 +10,7 @@ import { startVisiblePoll } from "./visible-poll";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { harnessRows, type HarnessResultView } from "./harness-view";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -41,7 +42,7 @@ export function HarnessButton({ path, name }: { path: string; name: string }) {
   const short = name.replace(/\.gguf$/i, "");
   return (
     <>
-      <button type="button" className="harness-open" onClick={() => setOpen(true)} title={L("בדיקת המודל הזה במחשב: מהירות, קריאות כלים, עברית וזיכרון הכרטיס", "Test this model on this computer: speed, tool calls, Hebrew and video memory")}>{L("בדוק מודל", "Test model")}</button>
+      <Button type="button" className="harness-open" onClick={() => setOpen(true)} title={L("בדיקת המודל הזה במחשב: מהירות, קריאות כלים, עברית וזיכרון הכרטיס", "Test this model on this computer: speed, tool calls, Hebrew and video memory")}>{L("בדוק מודל", "Test model")}</Button>
       {open && (
         <div className="dialog-backdrop" role="presentation" onClick={() => setOpen(false)}>
           <div className="dialog card stack harness-dialog" role="dialog" aria-modal="true" aria-label={L(`בדיקת מודל: ${short}`, `Model test: ${short}`)} onClick={(e) => e.stopPropagation()}>
@@ -62,8 +63,8 @@ export function HarnessButton({ path, name }: { path: string; name: string }) {
             )}
             <div className="row">
               <span className="grow" />
-              <button type="button" onClick={() => setOpen(false)}>{L("סגור", "Close")}</button>
-              <button type="button" className="primary" disabled={st.state === "running"} onClick={start}>{st.state === "done" || st.state === "error" ? L("בדוק שוב", "Test again") : L("התחל בדיקה", "Start test")}</button>
+              <Button type="button" onClick={() => setOpen(false)}>{L("סגור", "Close")}</Button>
+              <Button variant="primary" type="button" disabled={st.state === "running"} onClick={start}>{st.state === "done" || st.state === "error" ? L("בדוק שוב", "Test again") : L("התחל בדיקה", "Start test")}</Button>
             </div>
           </div>
         </div>

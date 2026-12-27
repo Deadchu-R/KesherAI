@@ -5,6 +5,7 @@ import { toast } from "./library";
 import { startGamepad } from "./gamepad";
 import { consoleOn, markConsoleOffered, shouldOfferConsole } from "./console-mode";
 import { switchConsole, watchGameWhileAway } from "./console-switch";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -104,8 +105,8 @@ export function PadHints() {
     <div className="console-offer" role="dialog" aria-label={L("מצב קונסולה", "Console mode")}>
       <p>{L(`זוהה ${offer}. לעבור למצב קונסולה עם כפתורים גדולים ועוזר משחק? (אפשר גם להחזיק ⧉+≡)`, `${offer} found. Switch to console mode, with big buttons and a game helper? (Or hold ⧉+≡)`)}</p>
       <div className="row">
-        <button type="button" className="primary" onClick={() => answer(true)}>{L("למצב קונסולה", "Console mode")}</button>
-        <button type="button" onClick={() => answer(false)}>{L("לא עכשיו", "Not now")}</button>
+        <Button variant="primary" type="button" onClick={() => answer(true)}>{L("למצב קונסולה", "Console mode")}</Button>
+        <Button type="button" onClick={() => answer(false)}>{L("לא עכשיו", "Not now")}</Button>
       </div>
     </div>
   ) : null;

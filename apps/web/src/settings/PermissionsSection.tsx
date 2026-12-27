@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, t, he$ } from "../i18n";
 import { Select } from "../ui/Select";
 import { toast, useLibrary } from "../library";
+import { Button } from "../ui/Button";
 
 interface Rule { tool: string; scope: "conversation" | "model" | "everywhere"; conversationId?: string; modelId?: string; createdAt?: string; until?: string; command?: string; target?: string }
 /** One grant still in force (GET /api/permissions/active): its place in the whole list, the agent kind, time left. */
@@ -125,7 +126,7 @@ export function PermissionsSection({ conversationId, modelId }: { conversationId
                 <option value={-1}>{L("⏱ זמן…", "⏱ Time…")}</option>
                 {durations().map(([m, label]) => <option key={label} value={m}>{label}</option>)}
               </Select>
-              <button type="button" onClick={() => revoke(g)}>{L("בטל", "Revoke")}</button>
+              <Button type="button" onClick={() => revoke(g)}>{L("בטל", "Revoke")}</Button>
             </div>
           );
         })}

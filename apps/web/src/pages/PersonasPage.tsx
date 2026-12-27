@@ -11,6 +11,7 @@ import { categoryStyle } from "../category-hue";
 import { groupByKind, personaKind, PERSONA_KINDS, type PersonaKind } from "../editable-groups";
 import { useRowWindow } from "../list-window";
 import { ShowMoreRows } from "../ShowMoreRows";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Draft = Omit<Persona, "id"> & { id?: string };
@@ -109,7 +110,7 @@ export function PersonasPage() {
           {draft.sources?.length || draft.id ? (
             <div className="persona-refresh stack">
               <input dir="auto" value={topic} maxLength={300} onChange={(e) => setTopic(e.target.value)} placeholder={L("מה לחפש מחדש (לא חובה)", "What to look up again (optional)")} aria-label={L("נושא לרענון", "Topic to refresh")} />
-              <button type="button" disabled={refreshing || !draft.name.trim() || !draft.instructions.trim()} onClick={() => void refreshResearch()}>{refreshing ? L("קורא ברשת…", "Reading the web…") : L("🔄 רענון מחקר מהרשת", "🔄 Refresh web research")}</button>
+              <Button type="button" disabled={refreshing || !draft.name.trim() || !draft.instructions.trim()} onClick={() => void refreshResearch()}>{refreshing ? L("קורא ברשת…", "Reading the web…") : L("🔄 רענון מחקר מהרשת", "🔄 Refresh web research")}</Button>
               <span className="muted small">{L("מוסיף בסוף ההוראות בלוק \"Web notes\" חדש במקום הישן, ומוסיף מקורות. שום דבר לא נשמר עד ששומרים.", "Puts a new \"Web notes\" block at the end of the instructions in place of the old one, and adds sources. Nothing is saved until you press Save.")}</span>
             </div>
           ) : null}
@@ -154,8 +155,8 @@ export function PersonasPage() {
             </label>
           </details>
           <div className="row">
-            <button type="submit" className="primary" disabled={!draft.name.trim() || !draft.instructions.trim()}>{L("שמור", "Save")}</button>
-            <button type="button" onClick={() => setDraft(null)}>{L("ביטול", "Cancel")}</button>
+            <Button variant="primary" type="submit" disabled={!draft.name.trim() || !draft.instructions.trim()}>{L("שמור", "Save")}</Button>
+            <Button type="button" onClick={() => setDraft(null)}>{L("ביטול", "Cancel")}</Button>
           </div>
         </form>
       ) : (
@@ -166,10 +167,10 @@ export function PersonasPage() {
           <label className="row small check-row"><input type="checkbox" checked={web} onChange={(e) => setWeb(e.target.checked)} /><span className="grow">{L("לחפש קודם באינטרנט (סגנון, מונחים, עובדות) ולהשתמש במה שנמצא", "Search the web first (style, terms, facts) and use what it finds")}</span></label>
           <div className="row">
             <span className="muted small grow">{L("מודל הצ'אט כותב שם, הוראות, טמפרטורה והצעות פתיחה, ובוחר מודל ומאגר ידע מתאימים. תראה הכול ותוכל לשנות לפני שמירה.", "The chat model writes a name, instructions, a temperature and opening suggestions, and picks a fitting model and knowledge base. You see it all and can change it before saving.")}</span>
-            <button type="submit" className="primary" disabled={building || !describe.trim()}>{building ? (web ? L("מחפש וכותב…", "Searching and writing…") : L("בונה…", "Building…")) : L("בנה עוזר", "Build it")}</button>
+            <Button variant="primary" type="submit" disabled={building || !describe.trim()}>{building ? (web ? L("מחפש וכותב…", "Searching and writing…") : L("בונה…", "Building…")) : L("בנה עוזר", "Build it")}</Button>
           </div>
         </form>
-        <div className="row"><button type="button" className="primary" onClick={() => setDraft({ name: "", instructions: "" })}>{L("+ פרסונה חדשה", "+ New persona")}</button></div>
+        <div className="row"><Button variant="primary" type="button" onClick={() => setDraft({ name: "", instructions: "" })}>{L("+ פרסונה חדשה", "+ New persona")}</Button></div>
         </>
       )}
       {personas.length > 1 && (
@@ -189,9 +190,9 @@ export function PersonasPage() {
                 {p.agentWhen && <span className="pill small" title={p.agentWhen}>{L("סוכן", "Agent")}</span>}
                 <span className="muted small">{[p.modelId?.split("/").slice(-1)[0], p.knowledge && `${L("ידע", "Knowledge")}: ${p.knowledge}`].filter(Boolean).join(" · ")}</span>
                 <span className="grow" />
-                <button type="button" className="primary" onClick={() => void chat(p)}>{L("שיחה חדשה", "New chat")}</button>
-                <button type="button" onClick={() => setDraft(p)}>{L("עריכה", "Edit")}</button>
-                <button type="button" onClick={() => void remove(p)}>{L("מחיקה", "Delete")}</button>
+                <Button variant="primary" type="button" onClick={() => void chat(p)}>{L("שיחה חדשה", "New chat")}</Button>
+                <Button type="button" onClick={() => setDraft(p)}>{L("עריכה", "Edit")}</Button>
+                <Button type="button" onClick={() => void remove(p)}>{L("מחיקה", "Delete")}</Button>
               </div>
               <p className="muted small persona-text" dir="auto">{p.instructions.length > 220 ? `${p.instructions.slice(0, 220)}…` : p.instructions}</p>
             </section>
@@ -265,7 +266,7 @@ function FoundPersonas() {
           </li>
         ))}
       </ul>
-      <div className="row"><button type="button" className="primary" disabled={!picked.size || busy} onClick={() => void add()}>{L(`הוסף ${picked.size || ""}`, `Add ${picked.size || ""}`)}</button></div>
+      <div className="row"><Button variant="primary" type="button" disabled={!picked.size || busy} onClick={() => void add()}>{L(`הוסף ${picked.size || ""}`, `Add ${picked.size || ""}`)}</Button></div>
     </section>
   );
 }
@@ -328,7 +329,7 @@ function PersonaFile() {
   return (
     <section className="card row">
       <span className="grow muted small">{L("יש לכם סוכן מ-LobeHub, מודלים שייצאתם מ-Open WebUI, או כרטיס דמות (SillyTavern, קובץ PNG או JSON)? ייבאו אותם כפרסונות, עם ההוראות וההגדרות שלהם.", "Have an agent from LobeHub, models you exported from Open WebUI, or a character card (SillyTavern, a PNG or JSON file)? Import them as personas, with their instructions and settings.")}</span>
-      <button type="button" disabled={busy} onClick={() => input.current?.click()}>{busy ? L("מייבא…", "Importing…") : L("ייבוא מקובץ", "Import a file")}</button>
+      <Button type="button" disabled={busy} onClick={() => input.current?.click()}>{busy ? L("מייבא…", "Importing…") : L("ייבוא מקובץ", "Import a file")}</Button>
       <input ref={input} type="file" accept=".json,application/json,.png,image/png" hidden onChange={(e) => e.target.files?.[0] && void pick(e.target.files[0])} />
     </section>
   );

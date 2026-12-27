@@ -4,6 +4,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { TrainTag } from "../privacy";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -52,7 +53,7 @@ export function PrivacySection() {
         {L("לעולם לא לשלוח (מילים, קבצים או תיקיות, שורה לכל אחד)", "Never send (words, files or folders, one per line)")}
         <textarea dir="auto" rows={4} value={list} onChange={(e) => setList(e.target.value)} placeholder={L("שם הפרויקט הסודי\nsalary.xlsx\nclients/", "Secret project name\nsalary.xlsx\nclients/")} />
       </label>
-      <button type="button" style={{ alignSelf: "start" }} onClick={() => save({ neverSend: list.split("\n").map((x) => x.trim()).filter(Boolean) })}>{L("שמור את הרשימה", "Save the list")}</button>
+      <Button type="button" style={{ alignSelf: "start" }} onClick={() => save({ neverSend: list.split("\n").map((x) => x.trim()).filter(Boolean) })}>{L("שמור את הרשימה", "Save the list")}</Button>
       <div className="stack small">
         <strong>{L("שירותים מחוברים שעשויים לאמן", "Connected services that may train")}</strong>
         {training.length === 0 && <span className="muted">{L("אין כאלה כרגע.", "None right now.")}</span>}

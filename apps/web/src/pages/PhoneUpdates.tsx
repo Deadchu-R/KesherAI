@@ -5,6 +5,7 @@
  */
 import { useEffect, useState } from "react";
 import { getLocale, t } from "../i18n";
+import { Button } from "../ui/Button";
 
 type PhoneUpdater = {
   check(o: { url: string }): Promise<{ available: boolean; currentName: string; latestName: string; apkUrl?: string; changes?: Array<{ subject: string; he?: string }> }>;
@@ -52,8 +53,8 @@ export function PhoneAppUpdates() {
       <h2>{t("phoneAppUpdates")}</h2>
       <p className="mono">{info ? `v${info.currentName}` : ""}</p>
       <div className="row">
-        <button type="button" onClick={() => void check()} disabled={pct >= 0}>{t("checkUpdates")}</button>
-        {info?.available && <button type="button" className="primary" disabled={pct >= 0} onClick={() => void install()}>{pct >= 0 ? `${pct}%` : t("installUpdate")}</button>}
+        <Button type="button" onClick={() => void check()} disabled={pct >= 0}>{t("checkUpdates")}</Button>
+        {info?.available && <Button variant="primary" type="button" disabled={pct >= 0} onClick={() => void install()}>{pct >= 0 ? `${pct}%` : t("installUpdate")}</Button>}
       </div>
       {info && !info.available && <p className="pill good" style={{ alignSelf: "flex-start" }}>{t("upToDate")}</p>}
       {info?.available && <p>{t("phoneUpdateAvailable", { v: info.latestName })}</p>}
@@ -108,8 +109,8 @@ export function PhoneUpdateBanner() {
         <span className="phone-update-pct"><span className="bar"><span style={{ width: `${Math.max(0, pct)}%` }} /></span> {Math.max(0, pct)}%</span>
       ) : (
         <>
-          <button type="button" className="primary" onClick={() => void install()}>{he ? "עדכן עכשיו" : "Update now"}</button>
-          <button type="button" onClick={() => { setHidden(true); try { sessionStorage.setItem("kesher-phone-update-later", "1"); } catch { /* fine */ } }}>{he ? "אחר כך" : "Later"}</button>
+          <Button variant="primary" type="button" onClick={() => void install()}>{he ? "עדכן עכשיו" : "Update now"}</Button>
+          <Button type="button" onClick={() => { setHidden(true); try { sessionStorage.setItem("kesher-phone-update-later", "1"); } catch { /* fine */ } }}>{he ? "אחר כך" : "Later"}</Button>
         </>
       )}
     </div>

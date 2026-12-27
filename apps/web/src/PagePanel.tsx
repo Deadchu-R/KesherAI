@@ -6,6 +6,7 @@ import { PC_ONLY_ON_PHONE, pageTitle, parsePageRef, phoneDecision, type PageKind
 import { usePluginUi } from "./plugins";
 import { HealthChatCard, PluginFrame } from "./pages/conversation/lazyParts";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { Button } from "./ui/Button";
 
 const StudyPage = lazy(() => import("./pages/StudyPage").then((m) => ({ default: m.StudyPage })));
 const CanvasPage = lazy(() => import("./pages/CanvasPage").then((m) => ({ default: m.CanvasPage })));
@@ -148,7 +149,7 @@ export function PagePanel({ item, full, onFull }: SurfacePanelProps) {
       <div className="artifact-bar">
         <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
         <strong className="grow" dir="auto">{title}</strong>
-        {page && page.kind !== "plugin-panel" && phoneDecision(page.ref, isRemote()) !== "open-on-pc" && <button type="button" className="ghost" title={L("פתיחה בעמוד מלא", "Open full page")} aria-label={L("פתיחה בעמוד מלא", "Open full page")} onClick={() => { location.hash = page.ref; }}>↗</button>}
+        {page && page.kind !== "plugin-panel" && phoneDecision(page.ref, isRemote()) !== "open-on-pc" && <Button type="button" className="ghost" title={L("פתיחה בעמוד מלא", "Open full page")} aria-label={L("פתיחה בעמוד מלא", "Open full page")} onClick={() => { location.hash = page.ref; }}>↗</Button>}
         <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
         <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
       </div>

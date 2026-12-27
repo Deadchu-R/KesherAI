@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -82,7 +83,7 @@ export function ProjectShare({ projectId, name, onClose }: { projectId: string; 
         <Segmented aria-label={L("תוקף", "Works for")} value={String(hours)} onChange={(h) => setHours(Number(h))}
           options={[{ id: "1", label: L("שעה", "1 hour") }, { id: "24", label: L("יום", "1 day") }, { id: "168", label: L("7 ימים", "7 days") }]} />
         {anywhere === null && <p className="muted small">{L("כדי שמישהו מחוץ לבית יוכל להיכנס, צריך להפעיל \"גישה מכל מקום\" (הגדרות ← טלפון). בלי זה הקישור עובד רק ברשת הביתית.", "For someone outside your home to come in, turn on \"Access from anywhere\" (Settings → Phone). Without it the link works on your home network only.")}</p>}
-        <button type="button" className="primary" onClick={() => void make(false)}>{L("צור קישור והעתק", "Make a link and copy it")}</button>
+        <Button variant="primary" type="button" onClick={() => void make(false)}>{L("צור קישור והעתק", "Make a link and copy it")}</Button>
         {link && <input readOnly value={link} dir="ltr" onFocus={(e) => e.target.select()} aria-label={L("קישור ההזמנה", "The invite link")} />}
         <p className="muted small">{L("הראשון שפותח את הקישור כותב את שמו ומקבל גישה; אחר כך הקישור מפסיק לעבוד, ומקבלים התראה.", "The first person to open the link writes their name and gets access; then the link stops working, and you are told.")}</p>
 
@@ -90,7 +91,7 @@ export function ProjectShare({ projectId, name, onClose }: { projectId: string; 
         {g?.google ? (
           <form className="row wrap" onSubmit={(e) => { e.preventDefault(); if (email.trim()) void make(true); }}>
             <input type="email" className="grow" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@gmail.com" dir="ltr" aria-label={L("אימייל", "Email")} />
-            <button type="submit" disabled={!email.trim()}>{L("צור הזמנה", "Make the invite")}</button>
+            <Button type="submit" disabled={!email.trim()}>{L("צור הזמנה", "Make the invite")}</Button>
             <span className="muted small">{L("רק חשבון ה-Google הזה יוכל להיכנס (בתוקף 30 יום). ההרשאה לפי הבחירה למעלה.", "Only that Google account can come in (works 30 days). Access as chosen above.")}</span>
           </form>
         ) : (
@@ -100,7 +101,7 @@ export function ProjectShare({ projectId, name, onClose }: { projectId: string; 
             <div className="stack">
               <input value={client.clientId} onChange={(e) => setClient({ ...client, clientId: e.target.value })} placeholder="…apps.googleusercontent.com" dir="ltr" aria-label="Client ID" />
               <input type="password" value={client.clientSecret} onChange={(e) => setClient({ ...client, clientSecret: e.target.value })} placeholder="Client secret" dir="ltr" aria-label="Client secret" autoComplete="off" />
-              <button type="button" onClick={saveClient} disabled={!client.clientId || !client.clientSecret}>{L("שמור", "Save")}</button>
+              <Button type="button" onClick={saveClient} disabled={!client.clientId || !client.clientSecret}>{L("שמור", "Save")}</Button>
             </div>
           </details>
         )}
@@ -112,8 +113,8 @@ export function ProjectShare({ projectId, name, onClose }: { projectId: string; 
             <b className="grow" dir="auto">{p.name.replace(/ \(guest\)$/, "")} · {p.role === "edit" ? L("צפייה וכתיבה", "read and write") : L("צפייה", "read")}</b>
             <span className="muted small">{L("הצטרף", "joined")} {ago(p.joinedAt)} · {L("נראה", "seen")} {ago(p.lastSeen)} · {L(`נשארו היום ${p.left}`, `${p.left} left today`)}</span>
             {p.email && <span className="muted small" dir="ltr">{p.email}</span>}
-            <button type="button" className="ghost small" onClick={() => void remove(p.id, p.name)}>{L("הסר", "Remove")}</button>
-            {p.email && <button type="button" className="ghost small danger" onClick={() => void ban(p.id, p.name)}>{L("חסום", "Ban")}</button>}
+            <Button type="button" className="ghost small" onClick={() => void remove(p.id, p.name)}>{L("הסר", "Remove")}</Button>
+            {p.email && <Button type="button" className="ghost small danger" onClick={() => void ban(p.id, p.name)}>{L("חסום", "Ban")}</Button>}
           </div>
         ))}
         {pending.length > 0 && (
@@ -122,7 +123,7 @@ export function ProjectShare({ projectId, name, onClose }: { projectId: string; 
             {pending.map((i) => (
               <div key={i.id} className="row wrap small">
                 <span className="grow">{i.email ? <span dir="ltr">{i.email} · </span> : null}{i.role === "edit" ? L("צפייה וכתיבה", "Read and write") : L("צפייה", "Read")} · {L("עד", "until")} {new Date(i.expiresAt).toLocaleString()}</span>
-                <button type="button" className="ghost small" onClick={() => cancel(i.id)}>{L("בטל", "Cancel")}</button>
+                <Button type="button" className="ghost small" onClick={() => cancel(i.id)}>{L("בטל", "Cancel")}</Button>
               </div>
             ))}
           </>
@@ -131,7 +132,7 @@ export function ProjectShare({ projectId, name, onClose }: { projectId: string; 
           <details className="small">
             <summary>{L(`חסומים (${g.banned.length})`, `Banned (${g.banned.length})`)}</summary>
             {g.banned.map((b) => (
-              <div key={b} className="row small"><span className="grow" dir="ltr">{b}</span><button type="button" className="ghost small" onClick={() => void api(`/api/guests/banned/${encodeURIComponent(b)}`, { method: "DELETE" }).then(load, (e: Error) => toast(e.message))}>{L("בטל חסימה", "Lift the ban")}</button></div>
+              <div key={b} className="row small"><span className="grow" dir="ltr">{b}</span><Button type="button" className="ghost small" onClick={() => void api(`/api/guests/banned/${encodeURIComponent(b)}`, { method: "DELETE" }).then(load, (e: Error) => toast(e.message))}>{L("בטל חסימה", "Lift the ban")}</Button></div>
             ))}
           </details>
         )}
@@ -143,7 +144,7 @@ export function ProjectShare({ projectId, name, onClose }: { projectId: string; 
           </label>
         )}
         <p className="muted small">{L("תמיד מקבלים התראה כשמישהו מצטרף, מנסה לצאת מהפרויקט, נכנס מכתובת רשת חדשה או שולח הרבה בקשות.", "You are always told when someone joins, tries to go outside the project, comes from a new network address, or sends very many requests.")}</p>
-        <div className="row"><span className="grow" /><button type="button" onClick={onClose}>{L("סגירה", "Close")}</button></div>
+        <div className="row"><span className="grow" /><Button type="button" onClick={onClose}>{L("סגירה", "Close")}</Button></div>
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import { toast } from "./library";
 import { stepView, type StepState } from "./cpu-temp-steps";
 import { ModelLifecycle, type LifecycleView } from "./ModelLifecycle";
 import { startPolling } from "./poll";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -97,7 +98,7 @@ function InstallSteps({ t, remote, onGo }: { t: TempStatus; remote: boolean; onG
       {remote && <p className="small" dir="auto"><b>{L("את ההתקנה עושים מול המחשב עצמו.", "This is done at the computer itself.")}</b> {L("תזכורת: כשתגיעו למחשב, פתחו כאן והתקינו.", "Reminder: when you are at the computer, open this card and install.")}</p>}
       {PHASE_TEXT[v.phase] && <p className="small" role="status" dir="auto">{PHASE_TEXT[v.phase]!()}</p>}
       {v.hint && !remote && <p className="muted small" dir="auto">{L("החלון לא הופיע? בדקו בשורת המשימות אם יש מגן מהבהב — ייתכן שהוא מאחורי חלונות אחרים.", "The window did not appear? Check the taskbar for a flashing shield; it may be behind other windows.")}</p>}
-      {!remote && (v.phase === "idle" || v.retry) && <button type="button" className="primary" onClick={onGo}>{v.retry ? L("ניסיון נוסף", "Try again") : L("מתחילים", "Start")}</button>}
+      {!remote && (v.phase === "idle" || v.retry) && <Button variant="primary" type="button" onClick={onGo}>{v.retry ? L("ניסיון נוסף", "Try again") : L("מתחילים", "Start")}</Button>}
     </div>
   );
 }
@@ -183,9 +184,9 @@ export function ProcessorCard() {
       )}
       {t?.supported && !remote && (
         <div className="row wrap">
-          {!t.installed && !steps && <button type="button" className="primary" disabled={!!t.busy} onClick={() => setSteps(true)}>{L("התקנת קורא טמפרטורת מעבד", "Install processor temperature reader")}</button>}
-          {t.installed && !t.running && !steps && <button type="button" className="primary" disabled={!!t.busy} onClick={() => setSteps(true)}>{L("הפעלת הקורא", "Start the reader")}</button>}
-          {t.installed && <button type="button" disabled={!!t.busy} onClick={() => act("remove")}>{L("הסרה", "Remove")}</button>}
+          {!t.installed && !steps && <Button variant="primary" type="button" disabled={!!t.busy} onClick={() => setSteps(true)}>{L("התקנת קורא טמפרטורת מעבד", "Install processor temperature reader")}</Button>}
+          {t.installed && !t.running && !steps && <Button variant="primary" type="button" disabled={!!t.busy} onClick={() => setSteps(true)}>{L("הפעלת הקורא", "Start the reader")}</Button>}
+          {t.installed && <Button type="button" disabled={!!t.busy} onClick={() => act("remove")}>{L("הסרה", "Remove")}</Button>}
         </div>
       )}
 
@@ -218,7 +219,7 @@ export function ProcessorCard() {
         )}
         {(c.maxCpuPercent || c.maxCpuTemp || auto) ? L("לפני העצירה המודלים עוברים לחצי מהליבות.", "Before stopping, the models drop to half their threads.") : ""}
         {!remote && g.cpuLimits && (
-          !auto && <> <button type="button" className="link" onClick={() => setTemp({ cpuTempAuto: true })}>{L("אוטומטי", "Automatic")}</button></>
+          !auto && <> <Button type="button" className="link" onClick={() => setTemp({ cpuTempAuto: true })}>{L("אוטומטי", "Automatic")}</Button></>
         )}
       </p>
       {/* The field is always open (no hidden "Change" step); remote shows it but cannot change it. */}

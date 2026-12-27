@@ -9,6 +9,7 @@ import { clipboardWrite } from "./clipboard";
 import { startVisiblePoll } from "./visible-poll";
 import { startPolling } from "./poll";
 import "./mcp-section.page.css";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -47,7 +48,7 @@ function PinChanged({ id, change, remote, onDone }: { id: string; change: { adde
       {!change.added.length && !change.removed.length && <span className="muted">{L("תיאור של כלי או הקלט שלו השתנה.", "A tool's description or input changed.")}</span>}
       {remote ? <span className="muted">{L("אפשר לאשר רק במחשב.", "Approve it on the computer.")}</span> : (
         <div className="row wrap">
-          <button type="button" onClick={() => void api(`/api/mcp/servers/${encodeURIComponent(id)}/approve-tools`, { method: "POST" }).then(onDone, (e: Error) => toast(e.message))}>{L("בדקתי, לאשר את הכלים", "I checked: approve the tools")}</button>
+          <Button type="button" onClick={() => void api(`/api/mcp/servers/${encodeURIComponent(id)}/approve-tools`, { method: "POST" }).then(onDone, (e: Error) => toast(e.message))}>{L("בדקתי, לאשר את הכלים", "I checked: approve the tools")}</Button>
         </div>
       )}
     </div>
@@ -113,11 +114,11 @@ export function McpSection() {
               {s.status.error && /needs (Node\.js|uv)/.test(s.status.error) && <InstallRuntime tool={/needs uv/.test(s.status.error) ? "uv" : "node"} onDone={load} />}
               <div className="row wrap">
                 <label className="row small"><input type="checkbox" checked={s.enabled} onChange={(e) => void save({ ...s, enabled: e.target.checked })} />{t("mcpOn")}</label>
-                {s.status.tools.length > 0 && <button type="button" className="link-btn" onClick={() => setOpen(open === s.id ? null : s.id)}>{open === s.id ? t("mcpHideTools") : t("mcpShowTools")}</button>}
+                {s.status.tools.length > 0 && <Button variant="link" type="button" onClick={() => setOpen(open === s.id ? null : s.id)}>{open === s.id ? t("mcpHideTools") : t("mcpShowTools")}</Button>}
                 <span className="grow" />
-                <button type="button" onClick={() => void api(`/api/mcp/servers/${s.id}/reconnect`, { method: "POST" }).then(load)}>{t("mcpReconnect")}</button>
-                {s.signedIn && <button type="button" onClick={() => void api<{ tokens?: string }>(`/api/mcp/servers/${s.id}/sign-out`, { method: "POST" }).then((r) => { toast(r.tokens === "revoked" ? L("התנתקתם, והשירות ביטל את ההרשאה.", "Signed out, and the service cancelled the access.") : L("התנתקתם. השירות לא מציע ביטול מרחוק, אז ההרשאה נשכחה רק כאן.", "Signed out. The service has no remote revoke, so the access was only forgotten here.")); return load(); })}>{t("mcpSignOut")}</button>}
-                <button type="button" onClick={() => void api(`/api/mcp/servers/${s.id}`, { method: "DELETE" }).then(load)}>{t("remove")}</button>
+                <Button type="button" onClick={() => void api(`/api/mcp/servers/${s.id}/reconnect`, { method: "POST" }).then(load)}>{t("mcpReconnect")}</Button>
+                {s.signedIn && <Button type="button" onClick={() => void api<{ tokens?: string }>(`/api/mcp/servers/${s.id}/sign-out`, { method: "POST" }).then((r) => { toast(r.tokens === "revoked" ? L("התנתקתם, והשירות ביטל את ההרשאה.", "Signed out, and the service cancelled the access.") : L("התנתקתם. השירות לא מציע ביטול מרחוק, אז ההרשאה נשכחה רק כאן.", "Signed out. The service has no remote revoke, so the access was only forgotten here.")); return load(); })}>{t("mcpSignOut")}</Button>}
+                <Button type="button" onClick={() => void api(`/api/mcp/servers/${s.id}`, { method: "DELETE" }).then(load)}>{t("remove")}</Button>
               </div>
               {open === s.id && (
                 <ul className="mcp-tools">
@@ -153,8 +154,8 @@ export function McpSection() {
         </div>
       )}
       <div className="row">
-        <button type="button" className="mcp-add-url" onClick={() => setAdding("custom")}>{L("הוסף מחבר לפי כתובת", "Add a connector by URL")}</button>
-        <button type="button" onClick={() => setAdding("import")}>{t("mcpImport")}</button>
+        <Button type="button" className="mcp-add-url" onClick={() => setAdding("custom")}>{L("הוסף מחבר לפי כתובת", "Add a connector by URL")}</Button>
+        <Button type="button" onClick={() => setAdding("import")}>{t("mcpImport")}</Button>
       </div>
       <FoundInOtherApps onAdded={load} />
       <GoogleApps />
@@ -291,8 +292,8 @@ function AddDialog({ what, onClose, onDone }: { what: Preset | "custom" | "impor
         )}
         {error && <p className="error small">{error}</p>}
         <div className="row" style={{ justifyContent: "flex-end" }}>
-          <button type="button" onClick={onClose}>{t("cancel")}</button>
-          <button type="submit" className="primary" disabled={busy}>{preset?.signIn ? t("mcpAddAndSignIn") : t("add")}</button>
+          <Button type="button" onClick={onClose}>{t("cancel")}</Button>
+          <Button variant="primary" type="submit" disabled={busy}>{preset?.signIn ? t("mcpAddAndSignIn") : t("add")}</Button>
         </div>
       </form>
     </div>
@@ -338,7 +339,7 @@ function GoogleApps() {
             {on ? (
               <span className="muted small">{g.email}</span>
             ) : g.configured ? (
-              <button type="button" className="primary" onClick={() => void connect(a.id)}>{waiting === a.id ? t("driveWaiting") : t("mcpGoogleConnect")}</button>
+              <Button variant="primary" type="button" onClick={() => void connect(a.id)}>{waiting === a.id ? t("driveWaiting") : t("mcpGoogleConnect")}</Button>
             ) : (
               <span className="muted small">{t("mcpGoogleNoClient")} <a href="#/settings/accounts">{t("settings")}</a></span>
             )}
@@ -390,7 +391,7 @@ function GitHubDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
         {code ? (
           <>
             <p className="gh-code" dir="ltr">{code.userCode}</p>
-            <button type="button" className="primary" onClick={() => void openGitHub()}>{t("ghOpen")}</button>
+            <Button variant="primary" type="button" onClick={() => void openGitHub()}>{t("ghOpen")}</Button>
             <p className="muted small">{t("ghWaiting")}</p>
           </>
         ) : !error ? (
@@ -400,11 +401,11 @@ function GitHubDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
         {error && (
           <form className="stack" onSubmit={(e) => { e.preventDefault(); void api("/api/github/client", { method: "PUT", body: { clientId } }).then(() => setAttempt((n) => n + 1)); }}>
             <label className="stack"><span className="small">{t("ghClientId")}</span><input dir="ltr" placeholder="Ov23li…" value={clientId} onChange={(e) => setClientId(e.target.value)} /></label>
-            <button type="submit" className="primary" disabled={!clientId.trim()} style={{ alignSelf: "flex-start" }}>{t("ghRetry")}</button>
+            <Button variant="primary" type="submit" disabled={!clientId.trim()} style={{ alignSelf: "flex-start" }}>{t("ghRetry")}</Button>
           </form>
         )}
         <div className="row" style={{ justifyContent: "flex-end" }}>
-          <button type="button" onClick={() => { void api("/api/github/cancel", { method: "POST" }); onClose(); }}>{t("cancel")}</button>
+          <Button type="button" onClick={() => { void api("/api/github/cancel", { method: "POST" }); onClose(); }}>{t("cancel")}</Button>
         </div>
       </div>
     </div>
@@ -426,9 +427,9 @@ function InstallRuntime({ tool, onDone }: { tool: "node" | "uv"; onDone: () => v
   }, [busy]);
   return (
     <div className="row small">
-      <button type="button" className="primary" disabled={busy} onClick={() => { setError(""); setBusy(true); void api(`/api/runtimes/${tool}/install`, { method: "POST" }).catch((e: Error) => { setBusy(false); setError(e.message); }); }}>
+      <Button variant="primary" type="button" disabled={busy} onClick={() => { setError(""); setBusy(true); void api(`/api/runtimes/${tool}/install`, { method: "POST" }).catch((e: Error) => { setBusy(false); setError(e.message); }); }}>
         {busy ? t("rtInstalling", { name }) : t("rtInstall", { name })}
-      </button>
+      </Button>
       <span className="muted">{t("rtNote")}</span>
       {error && <span className="error">{error}</span>}
     </div>
@@ -494,7 +495,7 @@ function FoundInOtherApps({ onAdded }: { onAdded: () => Promise<void> }) {
           {L("להעתיק גם את ערכי המפתחות (בלי זה תמלאו אותם כאן)", "Copy the keys' values too (otherwise you fill them in here)")}
         </label>
       )}
-      <div className="row"><button type="button" className="primary" disabled={!picked.size || busy} onClick={() => void add()}>{L(`הוסף ${picked.size || ""}`, `Add ${picked.size || ""}`)}</button></div>
+      <div className="row"><Button variant="primary" type="button" disabled={!picked.size || busy} onClick={() => void add()}>{L(`הוסף ${picked.size || ""}`, `Add ${picked.size || ""}`)}</Button></div>
     </details>
   );
 }

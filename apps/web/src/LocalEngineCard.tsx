@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -70,8 +71,8 @@ export function LocalEngineCard({ onAdded }: { onAdded: () => void }) {
         <label>{L("מפתח (לא חובה)", "Key (optional)")}<input dir="ltr" type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} /></label>
       </div>
       <div className="row" style={{ flexWrap: "wrap" }}>
-        <button type="button" disabled={busy || !url.trim()} onClick={() => void test()}>{L("בדוק חיבור", "Test connection")}</button>
-        <button type="button" className="primary" disabled={busy || !url.trim()} onClick={() => void add()}>{L("הוסף", "Add")}</button>
+        <Button type="button" disabled={busy || !url.trim()} onClick={() => void test()}>{L("בדוק חיבור", "Test connection")}</Button>
+        <Button variant="primary" type="button" disabled={busy || !url.trim()} onClick={() => void add()}>{L("הוסף", "Add")}</Button>
       </div>
       {probe?.ok && (
         <p className="good small" style={{ overflowWrap: "anywhere" }}>

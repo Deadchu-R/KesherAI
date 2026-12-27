@@ -7,6 +7,7 @@ import { api } from "../api";
 import { DepInstallCard } from "../DepInstallCard";
 import type { InstallView } from "../chat/InstallOffer";
 import "../dep-install.css";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -59,10 +60,10 @@ export function PartsPage() {
           aria-label={L("מצב פשוט", "Simple mode")}
         />
       </label>
-      {simple && <button type="button" className="primary" disabled={!!busy} onClick={() => { setBusy("simple"); void setSimple(false).catch((err: Error) => toast(err.message)).finally(() => setBusy("")); }}>{L("הצג הכל", "Show everything")}</button>}
+      {simple && <Button variant="primary" type="button" disabled={!!busy} onClick={() => { setBusy("simple"); void setSimple(false).catch((err: Error) => toast(err.message)).finally(() => setBusy("")); }}>{L("הצג הכל", "Show everything")}</Button>}
       <div className="row">
-        <button type="button" disabled={!!busy} onClick={() => void change({ preset: "chat" }, "chat")}>{L("צ'אט בלבד (לכבות הכל)", "Only the chat (turn everything off)")}</button>
-        <button
+        <Button type="button" disabled={!!busy} onClick={() => void change({ preset: "chat" }, "chat")}>{L("צ'אט בלבד (לכבות הכל)", "Only the chat (turn everything off)")}</Button>
+        <Button
           type="button"
           disabled={!!busy}
           onClick={() => {
@@ -70,7 +71,7 @@ export function PartsPage() {
             if (gb >= 1 && !confirm(L(`להדליק הכל? זה מוריד כ-${gb.toFixed(0)} GB.`, `Turn everything on? It downloads about ${gb.toFixed(0)} GB.`))) return;
             void change({ preset: "all" }, "all");
           }}
-        >{L("להדליק הכל", "Turn everything on")}</button>
+        >{L("להדליק הכל", "Turn everything on")}</Button>
       </div>
       <div className="parts-grid">
         {parts.map((p) => (

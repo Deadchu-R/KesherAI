@@ -4,6 +4,7 @@ import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { clipboardWrite } from "./clipboard";
 import { Segmented } from "./ui/Segmented";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -50,11 +51,11 @@ function ConnectorLink() {
     <div className="stack">
       <h3>{L("חיבור Claude מכל מקום (גם מהטלפון)", "Connect Claude from anywhere (the phone too)")}</h3>
       <p className="muted small">{L("קישור למחבר מותאם באפליקציית Claude, דרך קישור \"גישה מכל מקום\". המפתח שבקישור פותח רק את שרת ה-MCP (לא את שאר KesherAI), מופיע ב\"מכשירים מחוברים\" ואפשר להסיר אותו לבד. הקישור משתנה אם קישור הגישה מכל מקום מתחיל מחדש (למשל אחרי הפעלה מחדש של המחשב).", "A link for a custom connector in the Claude app, through the access-from-anywhere link. Its key opens only the MCP server (not the rest of KesherAI), shows under paired devices and can be removed alone. The link changes if the access-from-anywhere link starts again (after the computer restarts, say).")}</p>
-      {!link ? <button type="button" onClick={make}>{L("צור קישור ל-Claude", "Make a link for Claude")}</button> : (
+      {!link ? <Button type="button" onClick={make}>{L("צור קישור ל-Claude", "Make a link for Claude")}</Button> : (
         <>
           <div className="snippet">
             <pre dir="ltr" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>{link}</pre>
-            <button type="button" onClick={() => void clipboardWrite(link).then(() => setCopied(true), () => undefined)}>{copied ? L("הועתק", "Copied") : L("העתק", "Copy")}</button>
+            <Button type="button" onClick={() => void clipboardWrite(link).then(() => setCopied(true), () => undefined)}>{copied ? L("הועתק", "Copied") : L("העתק", "Copy")}</Button>
           </div>
           <ol className="small">
             <li>{L("באפליקציית Claude: הגדרות ← Connectors (מחברים) ← Add custom connector.", "In the Claude app: Settings → Connectors → Add custom connector.")}</li>
@@ -108,7 +109,7 @@ export function McpServerSection() {
           {current.key === "claudeDesktop" && info.extension && <ClaudeDesktopExtension />}
           <div className="snippet">
             <pre dir="ltr">{snippet}</pre>
-            <button type="button" onClick={() => void clipboardWrite(snippet).then(() => setCopied(true), () => undefined)}>{copied ? L("הועתק", "Copied") : L("העתק", "Copy")}</button>
+            <Button type="button" onClick={() => void clipboardWrite(snippet).then(() => setCopied(true), () => undefined)}>{copied ? L("הועתק", "Copied") : L("העתק", "Copy")}</Button>
           </div>
           <label className="check">
             <input type="checkbox" checked={!!info.allowApprovals} onChange={(e) => void api<{ allowApprovals: boolean }>("/api/mcp-server", { method: "PUT", body: { allowApprovals: e.target.checked } }).then((r) => setInfo({ ...info, allowApprovals: r.allowApprovals }))} />

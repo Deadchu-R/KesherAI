@@ -7,6 +7,7 @@ import {
 import { blobReader, decodeMvt, openPmtiles, type PmArchive, type VtLayer } from "./pmtiles-lite";
 import { Segmented } from "./ui/Segmented";
 import "./place-map.css";
+import { Button } from "./ui/Button";
 
 /** The view before any pin or map file: Israel. */
 const HOME: MapView = { lon: 34.9, lat: 31.6, zoom: 7 };
@@ -88,7 +89,7 @@ function PinCard({ pin, onChange, onRemove }: { pin: PlacePin; onChange: (p: Pla
       {!!pin.sources?.length && <ul className="small pm-sources">{pin.sources.map((s) => <li key={s}><a href={s} target="_blank" rel="noreferrer"><bdi>{s}</bdi></a></li>)}</ul>}
       <div className="fl-row small muted">
         <span className="fl-grow"><bdi>{pin.lat.toFixed(5)}, {pin.lon.toFixed(5)}</bdi></span>
-        <button type="button" className="ghost" onClick={onRemove}>{L("מחק", "Remove")}</button>
+        <Button type="button" className="ghost" onClick={onRemove}>{L("מחק", "Remove")}</Button>
       </div>
     </div>
   );
@@ -118,8 +119,8 @@ function MergeReview({ pins, groups, onMerge, onNotSame }: { pins: PlacePin[]; g
               );
             })}
             <div className="fl-row">
-              <button type="button" className="primary" onClick={() => onMerge(g, chosen)}>{L("אחד לסיכה אחת", "Merge into one pin")}</button>
-              <button type="button" className="ghost" onClick={() => onNotSame(g)}>{L("לא אותו מקום", "Not the same place")}</button>
+              <Button variant="primary" type="button" onClick={() => onMerge(g, chosen)}>{L("אחד לסיכה אחת", "Merge into one pin")}</Button>
+              <Button type="button" className="ghost" onClick={() => onNotSame(g)}>{L("לא אותו מקום", "Not the same place")}</Button>
             </div>
           </div>
         );
@@ -318,7 +319,7 @@ export function PlaceMap() {
         </div>
         <label className="travel-field">{L("למה שמרתי", "Why I saved it")}<textarea dir="auto" rows={2} value={form.why} onChange={(e) => setForm({ ...form, why: e.target.value })} /></label>
         {formErr && <p className="small pm-err" role="alert">{formErr}</p>}
-        <button type="submit" className="primary">{L("הוסף סיכה", "Add pin")}</button>
+        <Button variant="primary" type="submit">{L("הוסף סיכה", "Add pin")}</Button>
       </form>
     </section>
   );

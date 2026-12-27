@@ -12,6 +12,7 @@ import { toast } from "../library";
 import { L, StateNote, StatusCard, StatusPanel, useLive } from "../StatusSurfaceShell";
 import { loadState } from "../status-surfaces-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
+import { Button } from "../ui/Button";
 
 interface OwnNetwork { tailnet: string }
 
@@ -52,7 +53,7 @@ export function OwnNetworkForm({ saved, onSaved }: { saved: string; onSaved: (t:
         ? <span className="small" role="alert" dir="auto" style={{ color: "var(--danger, #c0392b)" }}>{L("זה לא שם של רשת Tailscale. אותיות, ספרות ומקפים, כמו tail1234.", "That is not a Tailscale network name. Letters, digits and hyphens, like tail1234.")}</span>
         : parsed && parsed !== draft.trim().toLowerCase() && <span className="small muted" dir="auto">{L("יישמר כ", "Will be saved as")} <bdi dir="ltr" className="mono">{parsed}</bdi></span>}
       <div className="row wrap">
-        <button type="button" style={{ minHeight: 44 }} disabled={busy || parsed === null || parsed === saved} onClick={save}>{parsed === "" && saved ? L("נקה", "Clear") : L("שמור", "Save")}</button>
+        <Button type="button" style={{ minHeight: 44 }} disabled={busy || parsed === null || parsed === saved} onClick={save}>{parsed === "" && saved ? L("נקה", "Clear") : L("שמור", "Save")}</Button>
       </div>
     </div>
   );

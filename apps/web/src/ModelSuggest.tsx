@@ -10,6 +10,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import type { ModelScore, ModelSuggestion, ModelTool } from "@kesher/shared";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /** A score with its parts on hover. */
@@ -72,9 +73,9 @@ export function ModelSuggest({ tool }: { tool: ModelTool }) {
               <span className="muted">({o.sizeGb} GB · {o.kind === "switch" ? L("כבר במחשב", "on the computer") : L("להורדה", "to download")} · {where(o.score.fitsGpu)})</span>
             </span>
             {o.kind === "switch" ? (
-              <button type="button" className="primary small" disabled={busy} onClick={() => void run(() => api("/api/engines/llamacpp/load", { method: "POST", body: { modelPath: o.path } }), L(`${o.name} נטען.`, `${o.name} loaded.`))}>{L("החלף", "Switch")}</button>
+              <Button variant="primary" type="button" className="small" disabled={busy} onClick={() => void run(() => api("/api/engines/llamacpp/load", { method: "POST", body: { modelPath: o.path } }), L(`${o.name} נטען.`, `${o.name} loaded.`))}>{L("החלף", "Switch")}</Button>
             ) : (
-              <button type="button" className="small" disabled={busy} onClick={() => void run(() => api(`/api/models/recommended/${encodeURIComponent(o.id)}/run`, { method: "POST" }), L("ההורדה התחילה. אפשר לעקוב בעיגול ההורדות.", "The download started; follow it in the downloads circle."))}>{L("הורד והחלף", "Download and switch")}</button>
+              <Button type="button" className="small" disabled={busy} onClick={() => void run(() => api(`/api/models/recommended/${encodeURIComponent(o.id)}/run`, { method: "POST" }), L("ההורדה התחילה. אפשר לעקוב בעיגול ההורדות.", "The download started; follow it in the downloads circle."))}>{L("הורד והחלף", "Download and switch")}</Button>
             )}
           </div>
         ))}
@@ -85,7 +86,7 @@ export function ModelSuggest({ tool }: { tool: ModelTool }) {
           </div>
         )}
       </div>
-      <button type="button" className="ghost small" onClick={keep} title={L("לא להציע שוב לכלי ולמודל האלה", "Don't suggest again for this tool and model")}>{L("השאר", "Keep")}</button>
+      <Button type="button" className="ghost small" onClick={keep} title={L("לא להציע שוב לכלי ולמודל האלה", "Don't suggest again for this tool and model")}>{L("השאר", "Keep")}</Button>
     </div>
   );
 }

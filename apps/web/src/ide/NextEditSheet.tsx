@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getLocale, he$ } from "../i18n";
 import { SheetHandle } from "../SheetHandle";
 import { editPreview, editStats, type NextEdit } from "./next-edit";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -71,9 +72,9 @@ export default function NextEditSheet(p: { path: string; doc: string; edit: Next
       </pre>
       {why && <p className="next-edit-why">{whyText(p.edit, added, removed)}</p>}
       <div className="next-edit-actions">
-        <button type="button" className="primary" onClick={p.onApply}>✓ {L("החל", "Accept")}</button>
-        <button type="button" onClick={p.onDismiss}>✕ {L("דלג", "Skip")}</button>
-        <button type="button" aria-expanded={why} onClick={() => setWhy(!why)}>? {L("למה", "Why")}</button>
+        <Button variant="primary" type="button" onClick={p.onApply}>✓ {L("החל", "Accept")}</Button>
+        <Button type="button" onClick={p.onDismiss}>✕ {L("דלג", "Skip")}</Button>
+        <Button type="button" aria-expanded={why} onClick={() => setWhy(!why)}>? {L("למה", "Why")}</Button>
       </div>
     </div>
   );

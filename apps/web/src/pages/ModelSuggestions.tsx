@@ -9,6 +9,7 @@ import { ACTIVE, DownloadBar, useDownloads } from "../Downloads";
 import type { Estimate } from "../Estimate";
 import { getLocale, t, he$ } from "../i18n";
 import { toast } from "../library";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -54,11 +55,11 @@ export function ModelSuggestions({ models, code, busy, onRun }: { models: Sugges
                 {job ? (
                   <>
                     <span className="pill">{L("יורד", "Downloading")}{job.total ? ` ${Math.floor((100 * job.received) / job.total)}%` : ""}</span>
-                    <button type="button" onClick={() => void api(`/api/downloads/${job.id}`, { method: "DELETE" })}>{t("cancel")}</button>
+                    <Button type="button" onClick={() => void api(`/api/downloads/${job.id}`, { method: "DELETE" })}>{t("cancel")}</Button>
                   </>
                 ) : (
                   <>
-                    <button type="button" className="primary" disabled={busy} onClick={() => onRun(m.id)}>{t("downloadAndRun")}</button>
+                    <Button variant="primary" type="button" disabled={busy} onClick={() => onRun(m.id)}>{t("downloadAndRun")}</Button>
                     <button type="button" disabled={asking === m.id} onClick={() => {
                       setAsking(m.id);
                       void downloadOnly(m).catch((e: Error) => toast(e.message)).finally(() => setAsking(""));

@@ -4,6 +4,7 @@ import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { modelsBackLine, whyGameLine, type ModelsBack, type WhyGame } from "./models-back";
 import { startPolling } from "./poll";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -127,13 +128,13 @@ export function LightProfileSection() {
             <option value="light">{L("תמיד קל", "Always light")}</option>
             <option value="ignore">{L("להתעלם", "Ignore")}</option>
           </select>
-          <button type="button" disabled={remote} onClick={() => setRule(k)} aria-label={L("הסר", "Remove")}>✕</button>
+          <Button type="button" disabled={remote} onClick={() => setRule(k)} aria-label={L("הסר", "Remove")}>✕</Button>
         </div>
       ))}
       {!remote && (
         <form className="row" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { setRule(name.trim().replace(/\.exe$/i, "").toLowerCase(), "light"); setName(""); } }}>
           <input className="grow" dir="auto" value={name} maxLength={120} placeholder={L("שם תוכנה, למשל blender", "Program name, e.g. blender")} onChange={(e) => setName(e.target.value)} />
-          <button type="submit">{L("הוסף", "Add")}</button>
+          <Button type="submit">{L("הוסף", "Add")}</Button>
         </form>
       )}
       {error && <p className="small error" dir="auto">{error}</p>}

@@ -14,6 +14,7 @@ import { partsBusy, partsLine, partsPercent, type PartsView } from "./parts-upda
 import "./parts-update.css";
 import { UpdateWaitChoice } from "./UpdateWaitList";
 import type { UpdateWaits } from "@kesher/shared";
+import { Button } from "./ui/Button";
 
 /**
  * The box.
@@ -100,9 +101,9 @@ export function PartsUpdateBox({ compact = false }: { compact?: boolean }) {
         />
       )}
       <div className="row parts-update-buttons">
-        <button type="button" disabled={working} onClick={() => void act("/api/updates/parts/check")}>{L("בדוק", "Check")}</button>
-        {v.phase === "ready" && v.offer?.action === "parts" && <button type="button" className="primary" disabled={working} onClick={() => void act("/api/updates/parts/apply")}>{L("עדכן רק את החלק שהשתנה", "Update only the changed part")}</button>}
-        {reload && <button type="button" className="primary" onClick={() => location.reload()}>{L("טען מחדש את הדף", "Reload the page")}</button>}
+        <Button type="button" disabled={working} onClick={() => void act("/api/updates/parts/check")}>{L("בדוק", "Check")}</Button>
+        {v.phase === "ready" && v.offer?.action === "parts" && <Button variant="primary" type="button" disabled={working} onClick={() => void act("/api/updates/parts/apply")}>{L("עדכן רק את החלק שהשתנה", "Update only the changed part")}</Button>}
+        {reload && <Button variant="primary" type="button" onClick={() => location.reload()}>{L("טען מחדש את הדף", "Reload the page")}</Button>}
       </div>
     </div>
   );

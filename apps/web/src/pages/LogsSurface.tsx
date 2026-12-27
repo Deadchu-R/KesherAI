@@ -14,6 +14,7 @@ import { L, StateNote, StatusCard, StatusPanel, useLive } from "../StatusSurface
 import { loadState } from "../status-surfaces-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import "./logs-surface.css";
+import { Button } from "../ui/Button";
 
 /** A log source as `/api/logs/sources` sends it (the part read here). */
 interface SourceLite { id: string; name: string; nameHe: string; group: string }
@@ -83,9 +84,9 @@ function Row({ p, source, surging, done }: { p: LogPatternLite; source: string; 
     <li className="stack logs-surface-item">
       <div className="row wrap logs-surface-row"><PatternText p={p} />{surging && <b className="error">{surgeText(p.surgeRatio, he)}</b>}</div>
       <div className="row wrap logs-surface-actions">
-        {surging && <button type="button" disabled={busy} onClick={() => label("ignore", true)}>{L("המשך להתעלם", "Keep ignoring")}</button>}
-        {surging && <button type="button" disabled={busy} onClick={() => label(null, false)}>{L("הפסק להתעלם", "Stop ignoring")}</button>}
-        <button type="button" className="ghost" onClick={lines ? () => setLines(null) : show} aria-expanded={!!lines}>{lines ? L("הסתר שורות", "Hide lines") : L("הצג שורות", "Show lines")}</button>
+        {surging && <Button type="button" disabled={busy} onClick={() => label("ignore", true)}>{L("המשך להתעלם", "Keep ignoring")}</Button>}
+        {surging && <Button type="button" disabled={busy} onClick={() => label(null, false)}>{L("הפסק להתעלם", "Stop ignoring")}</Button>}
+        <Button type="button" className="ghost" onClick={lines ? () => setLines(null) : show} aria-expanded={!!lines}>{lines ? L("הסתר שורות", "Hide lines") : L("הצג שורות", "Show lines")}</Button>
       </div>
       {lines && <pre className="logs-surface-lines small" dir="auto">{lines.join("\n") || L("אין שורות.", "No lines.")}</pre>}
     </li>

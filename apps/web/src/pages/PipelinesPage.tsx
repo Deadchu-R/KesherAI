@@ -10,6 +10,7 @@ import { toast } from "../library";
 import { usePersonas } from "../Personas";
 import { RoutinesSection } from "../Routines";
 import { Select } from "../ui/Select";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -184,7 +185,7 @@ function RunView({ runId, onClose }: { runId: string; onClose: () => void }) {
         <strong>{run.name}</strong>
         <span className={`pill ${run.status === "done" ? "good" : run.status === "error" ? "bad" : ""}`}>{{ running: L("רץ…", "Running…"), done: L("הסתיים", "Done"), error: L("שגיאה", "Error"), stopped: L("נעצר", "Stopped") }[run.status]}</span>
         <span className="grow" />
-        {run.status === "running" && <button type="button" onClick={() => void api(`/api/pipelines/runs/${run.id}/stop`, { method: "POST" })}>■ {L("עצירה", "Stop")}</button>}
+        {run.status === "running" && <Button type="button" onClick={() => void api(`/api/pipelines/runs/${run.id}/stop`, { method: "POST" })}>■ {L("עצירה", "Stop")}</Button>}
         <button type="button" className="as-link" onClick={onClose}>{L("סגירה", "Close")}</button>
       </div>
       {run.error && <p className="error">{run.error}</p>}
@@ -266,15 +267,14 @@ export function PipelinesPage() {
                   <button type="button" className="as-link" onClick={() => setEdit({ ...edit, inputs: edit.inputs.filter((_, j) => j !== i) })}>✕</button>
                 </div>
               ))}
-              <div className="row"><button type="button" onClick={() => setEdit({ ...edit, inputs: [...edit.inputs, { name: `input${edit.inputs.length + 1}` }] })}>{L("+ קלט", "+ Input")}</button><span className="muted small">{L("בצעדים כותבים {{name}} כדי להשתמש בערך.", "Write {{name}} in steps to use the value.")}</span></div>
+              <div className="row"><Button type="button" onClick={() => setEdit({ ...edit, inputs: [...edit.inputs, { name: `input${edit.inputs.length + 1}` }] })}>{L("+ קלט", "+ Input")}</Button><span className="muted small">{L("בצעדים כותבים {{name}} כדי להשתמש בערך.", "Write {{name}} in steps to use the value.")}</span></div>
             </div>
             <Steps steps={edit.steps} onChange={(steps) => setEdit({ ...edit, steps })} depth={0} inLoop={false} />
           </>
         )}
         <div className="row">
-          <button
+          <Button variant="primary"
             type="button"
-            className="primary"
             onClick={() => {
               if (json === null) return void save(edit);
               try {
@@ -283,8 +283,8 @@ export function PipelinesPage() {
                 toast((e as Error).message);
               }
             }}
-          >{L("שמירה", "Save")}</button>
-          <button type="button" onClick={() => { setEdit(null); setJson(null); }}>{L("ביטול", "Cancel")}</button>
+          >{L("שמירה", "Save")}</Button>
+          <Button type="button" onClick={() => { setEdit(null); setJson(null); }}>{L("ביטול", "Cancel")}</Button>
         </div>
       </div>
     );
@@ -296,7 +296,7 @@ export function PipelinesPage() {
         <h1>{L("תהליכי עבודה", "Pipelines")}</h1>
         <p className="muted">{L("משימות של כמה צעדים שרצות ברקע: מודלים, ידע, תמונות ותמלול — עם תנאים ולולאות. למשל: לתמלל פגישה, לסכם, ולכתוב מייל לכל משימה.", "Multi-step jobs that run in the background: models, knowledge, images and transcription — with conditions and loops. For example: transcribe a meeting, summarize it, and write an email for each action item.")}</p>
       </div>
-      <div className="row"><button type="button" className="primary" onClick={() => setEdit({ name: "", inputs: [], steps: [] })}>{L("+ תהליך חדש", "+ New pipeline")}</button></div>
+      <div className="row"><Button variant="primary" type="button" onClick={() => setEdit({ name: "", inputs: [], steps: [] })}>{L("+ תהליך חדש", "+ New pipeline")}</Button></div>
       {runId && <RunView runId={runId} onClose={() => { setRunId(null); load(); }} />}
       <RoutinesSection pipelines={list} />
       {list.map((p) => (
@@ -305,9 +305,9 @@ export function PipelinesPage() {
             <strong>{p.name}</strong>
             <span className="muted small">{L(`${p.steps.length} צעדים`, `${p.steps.length} steps`)}</span>
             <span className="grow" />
-            <button type="button" className="primary" onClick={() => { setRunFor(p); setInputs({}); }}>▶ {L("הרצה", "Run")}</button>
-            <button type="button" onClick={() => setEdit(p)}>{L("עריכה", "Edit")}</button>
-            <button type="button" onClick={() => confirm(L(`למחוק את "${p.name}"?`, `Delete "${p.name}"?`)) && void api(`/api/pipelines/${p.id}`, { method: "DELETE" }).then(load)}>{L("מחיקה", "Delete")}</button>
+            <Button variant="primary" type="button" onClick={() => { setRunFor(p); setInputs({}); }}>▶ {L("הרצה", "Run")}</Button>
+            <Button type="button" onClick={() => setEdit(p)}>{L("עריכה", "Edit")}</Button>
+            <Button type="button" onClick={() => confirm(L(`למחוק את "${p.name}"?`, `Delete "${p.name}"?`)) && void api(`/api/pipelines/${p.id}`, { method: "DELETE" }).then(load)}>{L("מחיקה", "Delete")}</Button>
           </div>
           {p.description && <p className="muted small">{p.description}</p>}
           {runFor?.id === p.id && (
@@ -317,7 +317,7 @@ export function PipelinesPage() {
                   {inp.long ? <textarea rows={4} dir="auto" value={inputs[inp.name] ?? ""} onChange={(e) => setInputs({ ...inputs, [inp.name]: e.target.value })} /> : <input dir="auto" value={inputs[inp.name] ?? ""} onChange={(e) => setInputs({ ...inputs, [inp.name]: e.target.value })} />}
                 </label>
               ))}
-              <div className="row"><button type="submit" className="primary">▶ {L("התחלה", "Start")}</button><button type="button" onClick={() => setRunFor(null)}>{L("ביטול", "Cancel")}</button></div>
+              <div className="row"><Button variant="primary" type="submit">▶ {L("התחלה", "Start")}</Button><Button type="button" onClick={() => setRunFor(null)}>{L("ביטול", "Cancel")}</Button></div>
             </form>
           )}
         </section>
@@ -340,7 +340,7 @@ export function PipelinesPage() {
       <section className="card">
         <h3>{L("להתחיל מתבנית", "Start from a template")}</h3>
         <div className="persona-templates">
-          {templates.map(localTemplate).map((tp) => <button key={tp.name} type="button" title={tp.description} onClick={() => setEdit({ ...tp })}>{tp.name}</button>)}
+          {templates.map(localTemplate).map((tp) => <Button key={tp.name} type="button" title={tp.description} onClick={() => setEdit({ ...tp })}>{tp.name}</Button>)}
         </div>
       </section>
     </div>

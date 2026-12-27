@@ -7,6 +7,7 @@ import { startPolling } from "../poll";
 import { Segmented } from "../ui/Segmented";
 import { categoryStyle } from "../category-hue";
 import { countByState, filterByState, pluginState, type PluginFilter } from "../plugin-store-filter";
+import { Button } from "../ui/Button";
 
 /** One plugin in the store index (plugins/index.json), with what is installed here. */
 interface StoreItem {
@@ -120,8 +121,8 @@ export function PluginStore() {
             <strong>{L(`בקשה מהטלפון: להתקין את "${name(item)}"`, `Request from the phone: install "${name(item)}"`)}</strong>
             <PermList list={item.permissions} />
             <div className="row">
-              <button type="button" onClick={() => void run(`d:${r.id}`, () => api(`/api/plugins/store/requests/${r.id}`, { method: "DELETE" }), L("הבקשה נדחתה.", "Request declined."))}>{L("דחה", "Decline")}</button>
-              <button type="button" className="primary" disabled={!!busy} onClick={() => void approve(item, r.id)}>{L("אשר והתקן (כבוי)", "Approve and install (off)")}</button>
+              <Button type="button" onClick={() => void run(`d:${r.id}`, () => api(`/api/plugins/store/requests/${r.id}`, { method: "DELETE" }), L("הבקשה נדחתה.", "Request declined."))}>{L("דחה", "Decline")}</Button>
+              <Button variant="primary" type="button" disabled={!!busy} onClick={() => void approve(item, r.id)}>{L("אשר והתקן (כבוי)", "Approve and install (off)")}</Button>
             </div>
           </div>
         );
@@ -147,9 +148,9 @@ export function PluginStore() {
             </div>
             <div className="pl-actions">
               {p.installedVersion && !p.updateAvailable && <span className="muted small">{L("מותקן", "Installed")} v{p.installedVersion}</span>}
-              {p.updateAvailable && <button type="button" disabled={!!busy} onClick={() => setOpen({ item: p })}>{L(`עדכון ל-v${p.version}`, `Update to v${p.version}`)}</button>}
-              {!p.installedVersion && <button type="button" disabled={!!busy} onClick={() => setOpen({ item: p })}>{L("התקנה", "Install")}</button>}
-              {p.installedVersion && <button type="button" className="link-btn" disabled={!!busy} onClick={() => void run(`rm:${p.id}`, () => api(`/api/plugins/${p.id}`, { method: "DELETE" }), L("הוסר.", "Removed."))}>{L("הסרה", "Remove")}</button>}
+              {p.updateAvailable && <Button type="button" disabled={!!busy} onClick={() => setOpen({ item: p })}>{L(`עדכון ל-v${p.version}`, `Update to v${p.version}`)}</Button>}
+              {!p.installedVersion && <Button type="button" disabled={!!busy} onClick={() => setOpen({ item: p })}>{L("התקנה", "Install")}</Button>}
+              {p.installedVersion && <Button variant="link" type="button" disabled={!!busy} onClick={() => void run(`rm:${p.id}`, () => api(`/api/plugins/${p.id}`, { method: "DELETE" }), L("הוסר.", "Removed."))}>{L("הסרה", "Remove")}</Button>}
             </div>
           </li>
         ))}
@@ -162,11 +163,11 @@ export function PluginStore() {
           <PermList list={open.item.permissions} />
           <a className="small" dir="ltr" href={`https://github.com/${open.item.repo}`} target="_blank" rel="noopener noreferrer">github.com/{open.item.repo}</a>
           <div className="row">
-            <button type="button" onClick={() => setOpen(null)}>{L("ביטול", "Cancel")}</button>
+            <Button type="button" onClick={() => setOpen(null)}>{L("ביטול", "Cancel")}</Button>
             {remote ? (
-              <button type="button" className="primary" disabled={!!busy} onClick={() => void run(`r:${open.item.id}`, () => api("/api/plugins/store/requests", { method: "POST", body: { id: open.item.id } }), L("הבקשה נשלחה. המחשב צריך לאשר.", "Request sent. The computer has to approve."))}>{L("בקש מהמחשב להתקין", "Ask the computer to install")}</button>
+              <Button variant="primary" type="button" disabled={!!busy} onClick={() => void run(`r:${open.item.id}`, () => api("/api/plugins/store/requests", { method: "POST", body: { id: open.item.id } }), L("הבקשה נשלחה. המחשב צריך לאשר.", "Request sent. The computer has to approve."))}>{L("בקש מהמחשב להתקין", "Ask the computer to install")}</Button>
             ) : (
-              <button type="button" className="primary" disabled={!!busy} onClick={() => void approve(open.item)}>{open.item.permissions.length ? L("אני מאשר, התקן (כבוי)", "I allow this, install (off)") : L("התקן (כבוי)", "Install (off)")}</button>
+              <Button variant="primary" type="button" disabled={!!busy} onClick={() => void approve(open.item)}>{open.item.permissions.length ? L("אני מאשר, התקן (כבוי)", "I allow this, install (off)") : L("התקן (כבוי)", "Install (off)")}</Button>
             )}
           </div>
         </div>

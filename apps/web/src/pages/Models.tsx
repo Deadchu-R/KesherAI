@@ -29,6 +29,7 @@ import { standbyText, useStandby } from "../standby";
 import { Segmented } from "../ui/Segmented";
 import { ModelSuggestions, type Suggested } from "./ModelSuggestions";
 import "./models-wide.css";
+import { Button } from "../ui/Button";
 
 /** The catalog with its Download buttons; also the chat's card, so it is its own chunk. */
 const MoeCatalogCard = lazy(() => import("../MoeCatalog").then((m) => ({ default: m.MoeCatalogCard })));
@@ -127,10 +128,10 @@ function StartHere({ onChange, code, wide }: { onChange: () => void; code?: bool
         {engine?.running && modelName && <span className="pill good">{t("running", { model: modelName })}</span>}
         {standby && <span className="pill play-standby-note" role="status">🎮 {standbyText(standby)}</span>}
         {engine?.running && (
-          <button type="button" onClick={() => void api<EngineStatus>("/api/engines/llamacpp/stop", { method: "POST" }).then(setEngine)}>{t("stopEngine")}</button>
+          <Button type="button" onClick={() => void api<EngineStatus>("/api/engines/llamacpp/stop", { method: "POST" }).then(setEngine)}>{t("stopEngine")}</Button>
         )}
         {!engine?.installed && !busy && (
-          <button type="button" onClick={() => void api<EngineStatus>("/api/engines/llamacpp/install", { method: "POST" }).then(setEngine)}>{t("installEngine")}</button>
+          <Button type="button" onClick={() => void api<EngineStatus>("/api/engines/llamacpp/install", { method: "POST" }).then(setEngine)}>{t("installEngine")}</Button>
         )}
         {engine?.installed && <ChatsAtOnce />}
         {engine?.installed && (
@@ -181,9 +182,9 @@ function StartHere({ onChange, code, wide }: { onChange: () => void; code?: bool
             <p className="muted">{m.note[getLocale()] ?? m.note.en}</p>
             <div className="row">{m.goodForCode && <span className="pill">{t("goodForCode")}</span>}</div>
             <EstimateDetails e={m.estimate} />
-            <button type="button" className={m.estimate.rating === "too-big" ? "" : "primary"} disabled={busy} onClick={() => void run(m.id)}>
+            <Button type="button" className={m.estimate.rating === "too-big" ? "" : "primary"} disabled={busy} onClick={() => void run(m.id)}>
               {m.downloaded ? t("run") : t("downloadAndRun")}
-            </button>
+            </Button>
             {!m.downloaded && <DownloadBar repo={m.repo} />}
           </div>
         ))}
@@ -210,7 +211,7 @@ function StartHere({ onChange, code, wide }: { onChange: () => void; code?: bool
 function BenchButton({ path, onDone }: { path: string; onDone: () => void }) {
   const [state, setState] = useState<"idle" | "busy" | string>("idle");
   return (
-    <button
+    <Button
       type="button"
       disabled={state === "busy"}
       title={t("benchHint")}
@@ -223,7 +224,7 @@ function BenchButton({ path, onDone }: { path: string; onDone: () => void }) {
       }}
     >
       {state === "busy" ? t("benchRunning") : state === "idle" ? t("bench") : state}
-    </button>
+    </Button>
   );
 }
 
@@ -273,15 +274,15 @@ function SetUpForMe(props: { models: Recommended[]; busy: boolean; onStarted: (s
           <h2>{t("setupTitle")}</h2>
           <p className="muted">{t("setupHint")}</p>
         </div>
-        <button type="button" className="primary" disabled={props.busy || (!order.length && !extras.speech && !extras.meaning && !extras.image && !extras.video)} onClick={() => void start()}>{t("setupStart")}</button>
+        <Button variant="primary" type="button" disabled={props.busy || (!order.length && !extras.speech && !extras.meaning && !extras.image && !extras.video)} onClick={() => void start()}>{t("setupStart")}</Button>
       </div>
       <div className="row">
         <strong className="grow">{t("resourceUse")}</strong>
         <div className="segmented" role="radiogroup" aria-label={t("resourceUse")}>
           {LEVELS.map((l) => (
-            <button key={l} type="button" role="radio" aria-checked={level === l} className={level === l ? "on" : ""} onClick={() => setLevel(l)}>
+            <Button key={l} type="button" role="radio" aria-checked={level === l} className={level === l ? "on" : ""} onClick={() => setLevel(l)}>
               {t(`level-${l}`)}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -411,9 +412,9 @@ export function ModelsPage() {
   };
   const isLoaded = (f: LocalFile) => loaded.split("\n").includes(f.path);
   const loadButton = (f: LocalFile) => (wide && isLoaded(f) ? (
-    <button type="button" className="model-unload" onClick={() => unload.current.get(f.path)?.()}>{L("פרוק", "Unload")}</button>
+    <Button type="button" className="model-unload" onClick={() => unload.current.get(f.path)?.()}>{L("פרוק", "Unload")}</Button>
   ) : (
-    <button type="button" className="model-load" disabled={!!loadingPath} onClick={() => void loadInLlama(f.path, f.source === "Ollama" ? f.name : undefined)}>{loadingPath === f.path ? t("loading") : t("load")}</button>
+    <Button type="button" className="model-load" disabled={!!loadingPath} onClick={() => void loadInLlama(f.path, f.source === "Ollama" ? f.name : undefined)}>{loadingPath === f.path ? t("loading") : t("load")}</Button>
   ));
 
   /** Vision (chat models) and delete, for the files KesherAI itself keeps. */
@@ -626,7 +627,7 @@ function LoadedNow({ local, onLoaded }: { local: LocalFile[]; onLoaded: (rows: A
               <span className="muted small">{r.label}{measured ? ` · ${Math.round(measured.tps)} ${L("טוקנים/שנ׳", "tokens/s")}` : ""}</span>
               {r.why && <span className="muted small loaded-why">{r.why}</span>}
             </div>
-            <button type="button" className="small" onClick={r.stop}>{L("פרוק", "Unload")}</button>
+            <Button type="button" className="small" onClick={r.stop}>{L("פרוק", "Unload")}</Button>
           </div>
         );
       })}
@@ -653,7 +654,7 @@ const BESIDE_EVENT = "kesher:beside";
 function BesideButton({ path }: { path: string }) {
   const [busy, setBusy] = useState(false);
   return (
-    <button
+    <Button
       type="button"
       disabled={busy}
       title={L("טוען את המודל במנוע שני, לצד המודל הראשי (שניהם בזיכרון; מתאים למודל קטן ומהיר)", "Loads the model in a second engine beside the main one (both stay in memory; best for a small fast model)")}
@@ -665,7 +666,7 @@ function BesideButton({ path }: { path: string }) {
       }}
     >
       {busy ? t("loading") : L("טען לצד", "Load beside")}
-    </button>
+    </Button>
   );
 }
 
@@ -721,9 +722,9 @@ function ImageStartHere() {
               <p className="muted">{m.note[getLocale() as "he"] ?? m.note.en}</p>
               {missing.length > 0 && <p className="muted small">{t("imageExtras", { gb: missing.reduce((n, e) => n + e.sizeGb, 0).toFixed(1) })}</p>}
               {m.downloaded ? (
-                active === idOf(m) ? <span className="pill good" style={{ alignSelf: "flex-start" }}>{t("imageActive")}</span> : <button type="button" className="primary" onClick={() => void use(m)}>{t("imageUse")}</button>
+                active === idOf(m) ? <span className="pill good" style={{ alignSelf: "flex-start" }}>{t("imageActive")}</span> : <Button variant="primary" type="button" onClick={() => void use(m)}>{t("imageUse")}</Button>
               ) : (
-                <button type="button" className="primary" onClick={() => void download(m)}>{t("download")}</button>
+                <Button variant="primary" type="button" onClick={() => void download(m)}>{t("download")}</Button>
               )}
               {!m.downloaded && <DownloadBar repo={m.repo} file={m.file} />}
             </div>

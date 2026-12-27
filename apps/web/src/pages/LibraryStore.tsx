@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { refreshPersonas } from "../Personas";
 import { refreshPrompts } from "../SlashMenu";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -61,7 +62,7 @@ export function LibraryStore({ kind }: { kind: "prompts" | "skills" }) {
               </div>
               <p className="store-desc" dir="auto">{p.text.replace("{{input}}", "…").slice(0, 160)}</p>
               <div className="store-actions">
-                {p.have ? <span className="muted small">✓ {L("מוסף", "Added")}</span> : <button type="button" className="primary" disabled={!!busy} onClick={() => void run(p.command, async () => { await api("/api/prompts", { method: "POST", body: p }); await refreshPrompts(); }, L(`נוסף: /${p.command}`, `Added /${p.command}`))}>{L("הוספה", "Add")}</button>}
+                {p.have ? <span className="muted small">✓ {L("מוסף", "Added")}</span> : <Button variant="primary" type="button" disabled={!!busy} onClick={() => void run(p.command, async () => { await api("/api/prompts", { method: "POST", body: p }); await refreshPrompts(); }, L(`נוסף: /${p.command}`, `Added /${p.command}`))}>{L("הוספה", "Add")}</Button>}
               </div>
             </article>
           ))}
@@ -76,7 +77,7 @@ export function LibraryStore({ kind }: { kind: "prompts" | "skills" }) {
               </div>
               <p className="store-desc" dir="auto">{p.instructions.slice(0, 180)}</p>
               <div className="store-actions">
-                {p.have ? <span className="muted small">✓ {L("מוסף", "Added")}</span> : <button type="button" className="primary" disabled={!!busy} onClick={() => void run(p.name, async () => { await api("/api/personas", { method: "POST", body: p }); await refreshPersonas(); }, L(`נוספה הפרסונה ${p.name}`, `Added ${p.name}`))}>{L("הוספה", "Add")}</button>}
+                {p.have ? <span className="muted small">✓ {L("מוסף", "Added")}</span> : <Button variant="primary" type="button" disabled={!!busy} onClick={() => void run(p.name, async () => { await api("/api/personas", { method: "POST", body: p }); await refreshPersonas(); }, L(`נוספה הפרסונה ${p.name}`, `Added ${p.name}`))}>{L("הוספה", "Add")}</Button>}
               </div>
             </article>
           ))}
@@ -97,7 +98,7 @@ export function LibraryStore({ kind }: { kind: "prompts" | "skills" }) {
               <li key={k.name} className="row">
                 <strong dir="ltr">{k.name}</strong>
                 <span className="muted small grow" dir="auto">{k.description}</span>
-                {k.own && <button type="button" onClick={() => void run(k.name, () => api(`/api/skills/${encodeURIComponent(k.name)}`, { method: "DELETE" }), L("המיומנות נמחקה.", "Skill deleted."))}>{L("מחיקה", "Delete")}</button>}
+                {k.own && <Button type="button" onClick={() => void run(k.name, () => api(`/api/skills/${encodeURIComponent(k.name)}`, { method: "DELETE" }), L("המיומנות נמחקה.", "Skill deleted."))}>{L("מחיקה", "Delete")}</Button>}
               </li>
             ))}
           </ul>
@@ -105,7 +106,7 @@ export function LibraryStore({ kind }: { kind: "prompts" | "skills" }) {
       )}
       <form className="row" onSubmit={(e) => { e.preventDefault(); if (source.trim()) setWarn(source.trim()); }}>
         <input className="grow" dir="ltr" value={source} onChange={(e) => setSource(e.target.value)} placeholder="owner/repo/skills/name  ·  https://github.com/…" />
-        <button type="submit" disabled={!source.trim() || !!busy}>{L("התקנה מ-GitHub", "Install from GitHub")}</button>
+        <Button type="submit" disabled={!source.trim() || !!busy}>{L("התקנה מ-GitHub", "Install from GitHub")}</Button>
       </form>
       <h2>{L("מהספרייה של KesherAI", "From KesherAI's library")}</h2>
       <div className="store-grid">
@@ -113,7 +114,7 @@ export function LibraryStore({ kind }: { kind: "prompts" | "skills" }) {
           <article key={k.source} className="store-card official">
             <div className="store-card-top"><div className="store-card-name"><strong dir="ltr">{k.name}</strong></div><span className="pill good">✓ {L("רשמי", "Official")}</span></div>
             <p className="store-desc">{k.description}</p>
-            <div className="store-actions">{k.have ? <span className="muted small">✓ {L("מותקן", "Installed")}</span> : <button type="button" className="primary" disabled={!!busy} onClick={() => void installSkill(k.source)}>{busy === k.source ? L("מתקין…", "Installing…") : L("התקנה", "Install")}</button>}</div>
+            <div className="store-actions">{k.have ? <span className="muted small">✓ {L("מותקן", "Installed")}</span> : <Button variant="primary" type="button" disabled={!!busy} onClick={() => void installSkill(k.source)}>{busy === k.source ? L("מתקין…", "Installing…") : L("התקנה", "Install")}</Button>}</div>
           </article>
         ))}
       </div>
@@ -127,7 +128,7 @@ export function LibraryStore({ kind }: { kind: "prompts" | "skills" }) {
               <div className="store-card-top"><div className="store-card-name"><strong dir="ltr">{k.name}</strong><span className="muted small" dir="ltr">{k.author}</span></div><span className="pill">★ {k.stars}</span></div>
               <p className="store-desc" dir="auto">{k.description}</p>
               <div className="store-actions">
-                {k.have ? <span className="muted small">✓ {L("מותקן", "Installed")}</span> : <button type="button" className="primary" disabled={!!busy} onClick={() => setWarn(k.source)}>{L("התקנה", "Install")}</button>}
+                {k.have ? <span className="muted small">✓ {L("מותקן", "Installed")}</span> : <Button variant="primary" type="button" disabled={!!busy} onClick={() => setWarn(k.source)}>{L("התקנה", "Install")}</Button>}
                 <a href={k.url} target="_blank" rel="noreferrer">{L("צפייה", "View")}</a>
               </div>
             </article>
@@ -141,8 +142,8 @@ export function LibraryStore({ kind }: { kind: "prompts" | "skills" }) {
             <p dir="ltr" className="mono small">{warn}</p>
             <p>{L("מיומנות היא הוראות למודל. KesherAI מעתיק רק את הקבצים ולא מריץ כלום, אבל הוראות זדוניות יכולות לנסות לגרום למודל לעשות דברים שלא ביקשתם. התקינו רק ממקור שאתם סומכים עליו.", "A skill is instructions for the model. KesherAI only copies its files and runs nothing, but bad instructions could try to make the model do things you did not ask for. Install only from sources you trust.")}</p>
             <div className="row" style={{ justifyContent: "flex-end" }}>
-              <button type="button" onClick={() => setWarn(null)}>{L("ביטול", "Cancel")}</button>
-              <button type="button" className="primary" disabled={!!busy} onClick={() => { const s = warn; setSource(""); void installSkill(s); }}>{L("התקנה", "Install")}</button>
+              <Button type="button" onClick={() => setWarn(null)}>{L("ביטול", "Cancel")}</Button>
+              <Button variant="primary" type="button" disabled={!!busy} onClick={() => { const s = warn; setSource(""); void installSkill(s); }}>{L("התקנה", "Install")}</Button>
             </div>
           </div>
         </div>

@@ -7,6 +7,7 @@ import { api } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { staleCount, whyWords } from "../status-surfaces-view";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -41,8 +42,8 @@ export function PrRow({ p, act, busy }: { p: AutonomyPr; act: (n: number, a: "me
       {p.why.length > 0 && p.stage !== "merged" && <div className="small code-pr-why">{L("למה לא מוזג לבד", "Why it did not merge by itself")}: {p.why.map((w) => { const x = whyWords(w, p.reviewTries); return L(x.he, x.en); }).join(" · ")}</div>}
       {open && (
         <div className="row wrap">
-          <button type="button" className="primary" disabled={busy} onClick={() => act(p.number, "merge")}>{L("מיזוג", "Merge")}</button>
-          <button type="button" disabled={busy} onClick={() => act(p.number, "close")}>{L("סגירה", "Close")}</button>
+          <Button variant="primary" type="button" disabled={busy} onClick={() => act(p.number, "merge")}>{L("מיזוג", "Merge")}</Button>
+          <Button type="button" disabled={busy} onClick={() => act(p.number, "close")}>{L("סגירה", "Close")}</Button>
         </div>
       )}
     </div>
@@ -67,7 +68,7 @@ export function StaleBar({ prs, done }: { prs: AutonomyPr[]; done: () => void })
   return (
     <div className="row wrap small code-stale-bar">
       <span className="grow" dir="auto">{L(`${n} בקשות מיזוג ישנות (מעל 14 יום, CI נכשל)`, `${n} stale pull requests (over 14 days, CI failed)`)}</span>
-      <button type="button" onClick={close}>{L("סגירת כל הישנות", "Close all stale")}</button>
+      <Button type="button" onClick={close}>{L("סגירת כל הישנות", "Close all stale")}</Button>
     </div>
   );
 }
@@ -81,5 +82,5 @@ export function PlanNowButton({ done }: { done: () => void }) {
   const go = () => void api<{ version: string }>("/api/autonomy/plan-now", { method: "POST", body: {} })
     .then((r) => toast(L(`התוכנית עודכנה: ${r.version}`, `Plan updated: ${r.version}`)), (e: Error) => toast(e.message))
     .finally(done);
-  return <button type="button" onClick={go}>{L("תכנן עכשיו", "Plan now")}</button>;
+  return <Button type="button" onClick={go}>{L("תכנן עכשיו", "Plan now")}</Button>;
 }

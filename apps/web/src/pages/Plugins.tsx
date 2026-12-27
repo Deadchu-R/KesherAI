@@ -4,6 +4,7 @@ import { refreshPluginUi } from "../plugins";
 import { getLocale, t } from "../i18n";
 import { toast } from "../library";
 import { PluginStore } from "./PluginStore";
+import { Button } from "../ui/Button";
 
 interface Installed {
   id: string;
@@ -123,7 +124,7 @@ export function PluginsPage() {
         <h2>{t("plInstallTitle")}</h2>
         <form className="row" onSubmit={(e) => { e.preventDefault(); if (source.trim()) void check(source.trim()); }}>
           <input className="grow" dir="ltr" placeholder="owner/repo  ·  https://github.com/owner/repo" value={source} onChange={(e) => setSource(e.target.value)} aria-label={t("plInstallTitle")} />
-          <button type="submit" className="primary" disabled={!source.trim() || !!busy}>{busy.startsWith("install:") ? t("plInstalling") : t("plInstall")}</button>
+          <Button variant="primary" type="submit" disabled={!source.trim() || !!busy}>{busy.startsWith("install:") ? t("plInstalling") : t("plInstall")}</Button>
         </form>
         <p className="muted small">{t("plInstallNote")}</p>
         {error && <p className="error">{error}</p>}
@@ -144,8 +145,8 @@ export function PluginsPage() {
             )}
             {preview.url && <a href={preview.url} target="_blank" rel="noopener noreferrer">{he ? "לראות את הקוד ב-GitHub" : "See the code on GitHub"}</a>}
             <div className="row">
-              <button type="button" onClick={() => setPreview(null)}>{he ? "ביטול" : "Cancel"}</button>
-              <button type="button" className="primary" disabled={!!busy} onClick={() => void install(preview.source).then(() => setSource(""))}>{he ? "התקן (כבוי)" : "Install (turned off)"}</button>
+              <Button type="button" onClick={() => setPreview(null)}>{he ? "ביטול" : "Cancel"}</Button>
+              <Button variant="primary" type="button" disabled={!!busy} onClick={() => void install(preview.source).then(() => setSource(""))}>{he ? "התקן (כבוי)" : "Install (turned off)"}</Button>
             </div>
           </div>
         )}
@@ -217,7 +218,7 @@ export function PluginsPage() {
                 {installedIds.has(c.repo.split("/")[1] ?? "") ? (
                   <span className="muted small">{t("plInstalledTag")}</span>
                 ) : (
-                  <button type="button" disabled={!!busy} onClick={() => void check(c.repo)}>{busy === `install:${c.repo}` ? t("plInstalling") : t("plInstall")}</button>
+                  <Button type="button" disabled={!!busy} onClick={() => void check(c.repo)}>{busy === `install:${c.repo}` ? t("plInstalling") : t("plInstall")}</Button>
                 )}
               </div>
             </li>
@@ -262,13 +263,13 @@ function DevFolders({ onChange }: { onChange: () => void }) {
       <p className="muted small">{he ? "תיקייה עם kesher-plugin.json נטענת מהמקום שלה ונטענת מחדש בכל שמירה. ליצירת תיקייה: pnpm create-plugin <id> --dir <תיקייה>." : "A folder with kesher-plugin.json loads from where it is and reloads on every save. To make one: pnpm create-plugin <id> --dir <folder>."}</p>
       <form className="row" onSubmit={(e) => { e.preventDefault(); if (folder.trim()) void send({ folder: folder.trim() }); }}>
         <input dir="ltr" value={folder} onChange={(e) => setFolder(e.target.value)} placeholder={"C:\\dev\\my-plugin"} aria-label={he ? "נתיב התיקייה" : "Folder path"} style={{ flex: 1, minWidth: 0 }} />
-        <button type="submit" disabled={!folder.trim()}>{he ? "טעינה" : "Load"}</button>
+        <Button type="submit" disabled={!folder.trim()}>{he ? "טעינה" : "Load"}</Button>
       </form>
       {error && <p className="small" role="alert">{error}</p>}
       {folders.map((f) => (
         <div key={f} className="row small">
           <span dir="ltr" className="mono grow" style={{ overflowWrap: "anywhere" }}>{f}</span>
-          <button type="button" className="small" onClick={() => void send({ folder: f, remove: true })}>{he ? "הסרה" : "Remove"}</button>
+          <Button type="button" className="small" onClick={() => void send({ folder: f, remove: true })}>{he ? "הסרה" : "Remove"}</Button>
         </div>
       ))}
     </div>

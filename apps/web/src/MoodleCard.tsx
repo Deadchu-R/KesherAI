@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { planDue } from "./StudyPlans";
 import "./moodle-card.page.css";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -45,7 +46,7 @@ export function MoodleCard({ courses, onAdded }: { courses: Array<{ id: string; 
         <p className="muted small">{L("הקורסים, קבצי ההרצאות ומה שצריך להגיש נכנסים לקשר לבד. רק קריאה: קשר לא מגיש ולא משנה כלום במודל.", "Courses, lecture files and what is due come into KesherAI by themselves. Read only: KesherAI never submits or changes anything in Moodle.")}</p>
         <form className="row" onSubmit={(e) => { e.preventDefault(); void run("site", async () => { await api("/api/moodle/site", { method: "POST", body: { base: addr } }); load(); }); }}>
           <input className="grow" dir="ltr" value={addr} onChange={(e) => setAddr(e.target.value)} placeholder="moodle.university.ac.il" aria-label={L("כתובת המודל", "Moodle address")} />
-          <button type="submit" className="primary" disabled={!addr.trim() || !!busy}>{L("חבר", "Connect")}</button>
+          <Button variant="primary" type="submit" disabled={!addr.trim() || !!busy}>{L("חבר", "Connect")}</Button>
         </form>
       </section>
     );
@@ -56,9 +57,9 @@ export function MoodleCard({ courses, onAdded }: { courses: Array<{ id: string; 
       <div className="row wrap">
         <span className="moodle-logo" aria-hidden>M</span>
         <div className="grow"><b dir="ltr">Moodle · {st.base.replace(/^https:\/\//, "")}</b><div className="muted small">{c ? L(`עודכן ${new Date(c.at).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" })}`, `Updated ${new Date(c.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}`) : L("עוד לא נקרא", "Not read yet")}</div></div>
-        {!isRemote() && st.pane && <button type="button" onClick={() => void run("signin", async () => { await api("/api/moodle/signin", { method: "POST" }); toast(L("המודל נפתח בדפדפן של קשר. היכנס שם, ואז לחץ ↻.", "Moodle opened in KesherAI's browser. Sign in there, then press ↻.")); })}>{L("כניסה", "Sign in")}</button>}
-        <button type="button" disabled={!!busy} onClick={() => void refresh()} aria-label={L("עדכן עכשיו", "Refresh now")}>{busy === "refresh" ? "…" : "↻"}</button>
-        <button type="button" className="ghost small" onClick={() => { if (confirm(L("לנתק את המודל מקשר?", "Disconnect Moodle from KesherAI?"))) void api("/api/moodle/site", { method: "POST", body: { base: null } }).then(load); }}>{L("נתק", "Disconnect")}</button>
+        {!isRemote() && st.pane && <Button type="button" onClick={() => void run("signin", async () => { await api("/api/moodle/signin", { method: "POST" }); toast(L("המודל נפתח בדפדפן של קשר. היכנס שם, ואז לחץ ↻.", "Moodle opened in KesherAI's browser. Sign in there, then press ↻.")); })}>{L("כניסה", "Sign in")}</Button>}
+        <Button type="button" disabled={!!busy} onClick={() => void refresh()} aria-label={L("עדכן עכשיו", "Refresh now")}>{busy === "refresh" ? "…" : "↻"}</Button>
+        <Button type="button" className="ghost small" onClick={() => { if (confirm(L("לנתק את המודל מקשר?", "Disconnect Moodle from KesherAI?"))) void api("/api/moodle/site", { method: "POST", body: { base: null } }).then(load); }}>{L("נתק", "Disconnect")}</Button>
       </div>
       {!st.pane && <p className="muted small">{L("המודל נקרא דרך הדפדפן של קשר באפליקציה במחשב. מהטלפון רואים את מה שנקרא שם.", "Moodle is read through KesherAI's browser in the desktop app. The phone sees what was read there.")}</p>}
       {c && (
@@ -76,11 +77,11 @@ export function MoodleCard({ courses, onAdded }: { courses: Array<{ id: string; 
                     {courses.map((k) => <option key={k.id} value={k.id}>→ {k.name}</option>)}
                     <option value="new">{L("→ קורס חדש בשם הזה", "→ A new course with this name")}</option>
                   </select>
-                  {to && <button type="button" className="primary small" disabled={!!busy} onClick={() => void run(`imp${mc.id}`, async () => {
+                  {to && <Button variant="primary" type="button" className="small" disabled={!!busy} onClick={() => void run(`imp${mc.id}`, async () => {
                     const r = await api<{ added: string[]; skipped: string[] }>(`/api/moodle/courses/${mc.id}/import`, { method: "POST" });
                     toast(r.added.length ? L(`נוספו ${r.added.length} הרצאות`, `${r.added.length} lectures added`) : L("אין קבצים חדשים", "No new files"));
                     if (r.added.length) onAdded();
-                  })}>{busy === `imp${mc.id}` ? "…" : L("הבא קבצים חדשים", "Bring new files")}</button>}
+                  })}>{busy === `imp${mc.id}` ? "…" : L("הבא קבצים חדשים", "Bring new files")}</Button>}
                 </div>
               );
             })}
@@ -94,7 +95,7 @@ export function MoodleCard({ courses, onAdded }: { courses: Array<{ id: string; 
                 <a key={d.id} className="moodle-due" href={d.url} target="_blank" rel="noreferrer" style={{ borderInlineStartColor: w.tone }}>
                   <span className="grow"><span dir="auto">{d.name}</span><span className="muted small" dir="auto">{d.course}</span></span>
                   <span className="moodle-when" style={{ color: w.tone, borderColor: w.tone }}>{w.text}</span>
-                  <button type="button" className="ghost small" title={L("פרק לשלבים בשבוע", "Break into steps in the week")} disabled={!!busy} onClick={(ev) => { ev.preventDefault(); void run(`plan${d.id}`, async () => { await planDue(d.name, d.course, d.due); toast(L("תוכנן ✓ ראה \"השבוע שלי\"", "Planned ✓ see \"My week\"")); }); }}>{busy === `plan${d.id}` ? "…" : "📅"}</button>
+                  <Button type="button" className="ghost small" title={L("פרק לשלבים בשבוע", "Break into steps in the week")} disabled={!!busy} onClick={(ev) => { ev.preventDefault(); void run(`plan${d.id}`, async () => { await planDue(d.name, d.course, d.due); toast(L("תוכנן ✓ ראה \"השבוע שלי\"", "Planned ✓ see \"My week\"")); }); }}>{busy === `plan${d.id}` ? "…" : "📅"}</Button>
                 </a>
               );
             })}
@@ -102,7 +103,7 @@ export function MoodleCard({ courses, onAdded }: { courses: Array<{ id: string; 
           </div>
         </div>
       )}
-      {!c && st.pane && <button type="button" className="primary" disabled={!!busy} onClick={() => void refresh()}>{L("קרא את המודל", "Read Moodle")}</button>}
+      {!c && st.pane && <Button variant="primary" type="button" disabled={!!busy} onClick={() => void refresh()}>{L("קרא את המודל", "Read Moodle")}</Button>}
     </section>
   );
 }

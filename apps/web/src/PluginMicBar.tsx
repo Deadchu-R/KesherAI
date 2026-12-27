@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { getLocale, he$ } from "./i18n";
 import { openMic } from "./mic-access";
 import { micChoices, micConstraints, type MicCapture, type MicChoice, type MicPhase, type OpenCapture } from "./plugin-mic";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -131,9 +132,9 @@ export function PluginMicBar({ plugin, phase, onStart, onStop, onDiscard }: { pl
         </select>
       )}
       <span className="plugin-mic-buttons">
-        {phase === "asking" && <button type="button" className="primary plugin-mic-start" disabled={!ready} onClick={onStart}>{L("להתחיל להקליט", "Start recording")}</button>}
-        {phase === "recording" && <button type="button" className="primary plugin-mic-stop" onClick={onStop}>⏹ {L("לעצור ולהשתמש", "Stop and use")}</button>}
-        <button type="button" className="plugin-mic-discard" onClick={onDiscard}>{phase === "asking" ? L("ביטול", "Cancel") : L("למחוק", "Discard")}</button>
+        {phase === "asking" && <Button variant="primary" type="button" className="plugin-mic-start" disabled={!ready} onClick={onStart}>{L("להתחיל להקליט", "Start recording")}</Button>}
+        {phase === "recording" && <Button variant="primary" type="button" className="plugin-mic-stop" onClick={onStop}>⏹ {L("לעצור ולהשתמש", "Stop and use")}</Button>}
+        <Button type="button" className="plugin-mic-discard" onClick={onDiscard}>{phase === "asking" ? L("ביטול", "Cancel") : L("למחוק", "Discard")}</Button>
       </span>
     </div>,
     document.body,
