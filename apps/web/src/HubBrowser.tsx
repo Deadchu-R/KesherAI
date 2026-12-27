@@ -178,27 +178,27 @@ export function HubBrowser({ onDownloaded, fixedCategory, initialQuery }: { onDo
       {tasks.length > 1 && (
         <div className="hub-chips" role="group" aria-label={L("משימה", "Task")}>
           {tasks.map((x) => (
-            <button key={x.id} type="button" className={`chip-text ${taskOn === x.id ? "on" : ""}`} aria-pressed={taskOn === x.id} onClick={() => pickTask(x.id)}>{L(x.he, x.en)}</button>
+            <Button key={x.id} className={`chip-text ${taskOn === x.id ? "on" : ""}`} aria-pressed={taskOn === x.id} onClick={() => pickTask(x.id)}>{L(x.he, x.en)}</Button>
           ))}
         </div>
       )}
       <div className="hub-chips" role="group" aria-label={L("גודל ורישיון", "Size and licence")}>
         {SIZES.map((g) => (
-          <button key={g} type="button" className={`chip-text ${maxGb === g ? "on" : ""}`} aria-pressed={maxGb === g} onClick={() => setMaxGb(g)}>
+          <Button key={g} className={`chip-text ${maxGb === g ? "on" : ""}`} aria-pressed={maxGb === g} onClick={() => setMaxGb(g)}>
             {g ? L(`עד ${g} GB`, `Up to ${g} GB`) : L("כל גודל", "Any size")}
-          </button>
+          </Button>
         ))}
-        <button type="button" className={`chip-text ${openOnly ? "on" : ""}`} aria-pressed={openOnly} onClick={() => setOpenOnly(!openOnly)} title={L("Apache, MIT ודומים: מותר גם לשימוש מסחרי", "Apache, MIT and similar: free also for commercial use")}>
+        <Button className={`chip-text ${openOnly ? "on" : ""}`} aria-pressed={openOnly} onClick={() => setOpenOnly(!openOnly)} title={L("Apache, MIT ודומים: מותר גם לשימוש מסחרי", "Apache, MIT and similar: free also for commercial use")}>
           {L("רישיון פתוח", "Open licence")}
-        </button>
+        </Button>
       </div>
       <div className="row hub-fit-filter" role="group" aria-label={L("לפי החומרה שלך", "By your hardware")}>
         <span className="muted small">{L("מה להראות:", "Show:")}</span>
         <div className="segmented">
           {(["fast", "runs", "all"] as const).map((v) => (
-            <button key={v} type="button" className={fitFilter === v ? "on" : ""} aria-pressed={fitFilter === v} onClick={() => chooseFilter(v)}>
+            <Button key={v} className={fitFilter === v ? "on" : ""} aria-pressed={fitFilter === v} onClick={() => chooseFilter(v)}>
               {v === "fast" ? L("🟢 נכנס לכרטיס", "🟢 Fits my GPU") : v === "runs" ? L("🟡 ירוץ", "🟡 Runs") : L("הכול", "All")}
-            </button>
+            </Button>
           ))}
         </div>
         {hw && <span className="muted small grow" dir="auto">{L("זוהה", "Detected")}: {hw.gpus.length ? hw.gpus.map((g) => `${g.name ?? "GPU"} ${(g.vramTotal / 1024 ** 3).toFixed(0)} GB`).join(", ") : L("בלי כרטיס מסך", "no graphics card")} · RAM {(hw.ramTotal / 1024 ** 3).toFixed(0)} GB</span>}
@@ -256,7 +256,7 @@ function HubRow({ m, fit, open, onToggle, label, onDownloaded, onlyRuns }: { m: 
 
   return (
     <div className={`hub-row ${open ? "open" : ""}`}>
-      <button type="button" className="hub-row-head" onClick={onToggle} aria-expanded={open}>
+      <Button className="hub-row-head" onClick={onToggle} aria-expanded={open}>
         <span className="hub-row-name" dir="ltr"><strong>{name}</strong> <span className="muted">{author}</span></span>
         <span className="hub-row-stats muted" dir="ltr">
           <span title={t("sort-likes")}>♥ {compact(m.likes)}</span>
@@ -268,7 +268,7 @@ function HubRow({ m, fit, open, onToggle, label, onDownloaded, onlyRuns }: { m: 
           {facts.join(" · ")}
           {m.gated ? <span className="pill warn">{t("gated")}</span> : null}
         </span>
-      </button>
+      </Button>
       {open && (
         <div className="hub-body stack">
           {summary === null ? <p className="muted">{t("loading")}</p> : summary ? <p className="hub-summary" dir="auto">{summary}</p> : <p className="muted">{t("noDescription")}</p>}

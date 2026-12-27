@@ -43,7 +43,7 @@ function EmptyStart({ calendar, onPick, onSkip }: { calendar: boolean; onPick: (
       <b className="hm-title">{L("למה המסך הזה ישמש אותך?", "What do you need here?")}</b>
       <p className="hm-muted">{L("אפשר לשנות בכל רגע. שום דבר לא זז בלי שאמרת.", "You can change this any time. Nothing moves without your yes.")}</p>
       <div className="hm-chips">
-        {PRESETS.map((p) => <button key={p.id} type="button" className="hm-chip" aria-pressed={picked === p.id} onClick={() => setPicked(p.id)}>{L(...p.title)}</button>)}
+        {PRESETS.map((p) => <Button key={p.id} className="hm-chip" aria-pressed={picked === p.id} onClick={() => setPicked(p.id)}>{L(...p.title)}</Button>)}
       </div>
       <div className="hm-row">
         <Button variant="primary" disabled={!preset} onClick={() => preset && onPick(preset.layout)}>{L("בנה לי מסך", "Build my screen")}</Button>

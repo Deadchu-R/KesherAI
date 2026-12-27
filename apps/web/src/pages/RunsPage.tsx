@@ -151,7 +151,7 @@ export function RunsPage({ id }: { id?: string }) {
                     const shown = expanded.has(r.id);
                     return (
                       <div key={r.id} className="runs-item">
-                        <button type="button" className={`runs-row${r.id === picked ? " on" : ""}`} aria-pressed={r.id === picked} onClick={() => open(r.id)}>
+                        <Button className={`runs-row${r.id === picked ? " on" : ""}`} aria-pressed={r.id === picked} onClick={() => open(r.id)}>
                           <span className="runs-row-top">
                             <b className="grow" dir="auto">{r.title}</b>
                             <span className="small muted runs-time">{elapsed(r, now)}</span>
@@ -160,25 +160,25 @@ export function RunsPage({ id }: { id?: string }) {
                           {r.failure && <FailureChip f={r.failure} flat />}
                           <RunProgress run={r} />
                           {r.branch && <span className="small muted runs-branch" dir="ltr">⎇ {r.branch}</span>}
-                        </button>
+                        </Button>
                         {!!g.attempts.length && (
                           <>
-                            <button type="button" className="ghost small runs-attempts-toggle" aria-expanded={shown} aria-controls={`runs-att-${r.id}`} onClick={() => toggle(r.id)}>
+                            <Button variant="quiet" size="small" className="runs-attempts-toggle" aria-expanded={shown} aria-controls={`runs-att-${r.id}`} onClick={() => toggle(r.id)}>
                               {/* A line chevron that points to the reading side (▸ pointed backwards in Hebrew) and turns down when open. */}
                               <svg className="runs-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
                               {L(`${g.attempts.length} ניסיונות קודמים`, `${g.attempts.length} earlier ${g.attempts.length === 1 ? "attempt" : "attempts"}`)}
-                            </button>
+                            </Button>
                             {shown && (
                               <div id={`runs-att-${r.id}`} className="runs-attempts" role="group" aria-label={L("ניסיונות קודמים", "Earlier attempts")}>
                                 {g.attempts.map((a) => (
-                                  <button key={a.id} type="button" className={`runs-row runs-attempt${a.id === picked ? " on" : ""}`} aria-pressed={a.id === picked} onClick={() => open(a.id)}>
+                                  <Button key={a.id} className={`runs-row runs-attempt${a.id === picked ? " on" : ""}`} aria-pressed={a.id === picked} onClick={() => open(a.id)}>
                                     <span className="runs-row-top">
                                       <span className={`runs-dot ${STATE_TEXT[a.state].cls}`} aria-hidden />
                                       <span className="small grow runs-who" dir="ltr">{agentName(a.executor)} · {modelName(a.model)}</span>
                                       <span className="small muted runs-time">{L(STATE_ONE[a.state].he, STATE_ONE[a.state].en)} · {elapsed(a, now)}</span>
                                     </span>
                                     {a.failure && <FailureChip f={a.failure} flat />}
-                                  </button>
+                                  </Button>
                                 ))}
                               </div>
                             )}

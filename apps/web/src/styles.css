@@ -414,6 +414,7 @@ button.on { border-color: var(--accent); }
 .hm-block:empty { display: none; }
 .hm-notice { width: min(720px, 100%); }
 .hm-line { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-width: 0; min-height: 44px; height: auto; padding: 0 var(--sp-3); border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); background: var(--panel); color: var(--text); font-weight: 400; text-align: start; justify-content: flex-start; }
+.hm-line.ui-btn { justify-content: flex-start; }
 .hm-one { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hm-notice .hm-one { white-space: normal; }
 .hm-note { flex: 0 1 auto; min-width: 0; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1777,6 +1778,7 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .resume-actions { display: flex; gap: 6px; flex: none; margin-inline-start: auto; }
 .resume-all { padding: var(--sp-2) var(--sp-3); }
 .resume-pull { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; background: none; border: 0; padding: var(--sp-1) 0; color: inherit; font: inherit; cursor: pointer; text-align: start; }
+.resume-pull.ui-btn { justify-content: flex-start; }
 .resume-pull > b, .resume-pull > .muted { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .resume-chev { margin-inline-start: auto; opacity: .7; }
 .resume-body { max-height: min(50vh, 420px); overflow-y: auto; overscroll-behavior: contain; gap: var(--sp-2); }
@@ -2678,6 +2680,7 @@ button.game-ask.ui-btn { justify-content: flex-start; height: auto; min-height: 
 .console-offer { position: fixed; z-index: 80; inset-inline: 12px; bottom: 70px; max-width: 520px; margin-inline: auto; padding: 14px var(--sp-4); border-radius: 14px; border: 1px solid var(--border); background: var(--panel, var(--bg)); box-shadow: 0 6px 24px rgb(0 0 0 / 0.3); }
 .console-offer p { margin: 0 0 10px; }
 .spoiler { padding: 0 var(--sp-2); min-height: 0; border-radius: 6px; font-size: 0.9em; background: var(--border); }
+button.spoiler.ui-btn { min-height: 0; }
 .phone-numbers { margin: 0; display: grid; gap: 2px; }
 .phone-numbers > div { gap: var(--sp-3); padding: 3px 0; border-bottom: 1px solid var(--border); }
 .phone-numbers dd { margin: 0; font-variant-numeric: tabular-nums; }
@@ -4077,6 +4080,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .hchip { display: flex; align-items: center; gap: var(--sp-1); padding: 3px var(--sp-1) 3px 3px; border-radius: 11px; background: var(--panel-2); border: 1px solid var(--border); flex: none; font-size: 13px; }
 .hchip.waiting { opacity: .8; }
 .hchip-open { display: flex; align-items: center; gap: 7px; background: none; border: none; height: 28px; padding: 0 6px; font-size: 13px; color: var(--text); cursor: pointer; white-space: nowrap; }
+.hchip-open.ui-btn { justify-content: flex-start; }
 .hchip-name { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .hx { width: 22px; height: 22px; min-height: 0; padding: 0; border-radius: 7px; font-size: 10px; color: #ff9a9a; display: inline-flex; align-items: center; justify-content: center; }
 .hdone { white-space: nowrap; padding: 0 var(--sp-1); }
@@ -4803,6 +4807,7 @@ button.games-cp-head.ui-btn { align-items: stretch; justify-content: flex-start;
 .remote-card-wake button { min-height: 44px; }
 .remote-card-wake small { min-width: 0; overflow-wrap: anywhere; }
 .remote-wake-note .remote-wake-cloud { flex: 1 1 100%; text-align: start; }
+.remote-wake-note .remote-wake-cloud.ui-btn { justify-content: flex-start; height: auto; min-height: 40px; }
 
 /* In-chat usage log card (UsageLogCard): fits a chat bubble, buttons 44 px. */
 .usage-log-card { max-width: 560px; width: 100%; box-sizing: border-box; }
@@ -4924,6 +4929,8 @@ button.games-cp-head.ui-btn { align-items: stretch; justify-content: flex-start;
   .research-queue-meta > * { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; min-width: 0; flex: 0 1 auto; }
   .research-queue-actions { flex-wrap: wrap; margin-inline-start: 0; gap: 6px; }
   .research-queue-actions button { min-height: 44px; min-width: 44px; justify-content: center; }
+  .research-queue-item > .grow { flex: none; }
+  .research-queue-meta { flex-shrink: 0; }
   .research-deep-steps button, .research-design-row button, .research-design-row .button { min-height: 44px; }
 }
 /* "Move to deep / regular research": a 44 px target whose text wraps inside the card instead of escaping it. */

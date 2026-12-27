@@ -10,6 +10,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { checkedAgo } from "./task-search";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -72,7 +73,7 @@ export function RefreshNow({ onRefreshed, lastChecked }: { onRefreshed?: () => v
   const ago = checkedAgo(last, now);
   return (
     <span className="row refresh-now">
-      <button type="button" disabled={busy} aria-busy={busy} onClick={() => void refresh()}>{busy ? `⏳ ${L("בודק…", "Checking…")}` : `🔄 ${L("רענן עכשיו", "Refresh now")}`}</button>
+      <Button disabled={busy} aria-busy={busy} onClick={() => void refresh()}>{busy ? `⏳ ${L("בודק…", "Checking…")}` : `🔄 ${L("רענן עכשיו", "Refresh now")}`}</Button>
       <span className="small muted refresh-ago" aria-live="polite">{L(ago.he, ago.en)}</span>
     </span>
   );

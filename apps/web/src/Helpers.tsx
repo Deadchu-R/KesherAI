@@ -12,6 +12,7 @@ import { plansOf } from "./plan-view";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
 import { Dialog } from "./ui/Dialog";
+import { IconButton } from "./ui/IconButton";
 
 /**
  * Sub-agents in the chat (docs/RESEARCH_LOG.md, "Helper agents in the chat"; design boards HelpersStrip,
@@ -203,7 +204,7 @@ function HelperTalk({ r, convId }: { r: HelperRunInfo; convId: string }) {
   if (!live && !open) {
     return (
       <div className="htalk-row">
-        <button type="button" className="hbtn" onClick={() => setOpen(true)}>↪ {L("המשך עם…", "Continue with…")}</button>
+        <Button className="hbtn" onClick={() => setOpen(true)}>↪ {L("המשך עם…", "Continue with…")}</Button>
       </div>
     );
   }
@@ -452,7 +453,7 @@ export function DiffReview({ r, convId }: { r: HelperRunInfo; convId: string }) 
       <div className="hrev-top">
         {files.some(open) && files.length > 1 && <span className="muted small">{L("כל הקבצים:", "Every file:")}</span>}
         <span className="hrev-btns">
-          {undoStack.length > 0 && <button type="button" className="small" disabled={busy} onClick={undoLast} title={L("בטל את ההחלטה האחרונה", "Undo last decision")}>{L("↩ בטל", "↩ Undo")} <span className="muted">({undoStack.length})</span></button>}
+          {undoStack.length > 0 && <Button size="small" disabled={busy} onClick={undoLast} title={L("בטל את ההחלטה האחרונה", "Undo last decision")}><span>{L("↩ בטל", "↩ Undo")} <span className="muted">({undoStack.length})</span></span></Button>}
           {files.some(open) && files.length > 1 && <Buttons all />}
         </span>
       </div>
@@ -516,9 +517,9 @@ export function HelperCard({ run: r, convId }: { run: HelperRunInfo; convId: str
         <ResumedTag r={r} />
         <ContinuedTag r={r} />
         <StateTag r={r} now={now} />
-        <button type="button" className="hbtn" aria-expanded={editing} aria-label={L("שם והערה לסוכן", "The agent's name and note")} title={L("שם והערה", "Name and note")} onClick={() => setEditing((e) => !e)}>✎ <span className="hbtn-t">{r.name || r.note ? L("ערוך", "Edit") : L("שם והערה", "Name & note")}</span></button>
+        <Button className="hbtn" aria-expanded={editing} aria-label={L("שם והערה לסוכן", "The agent's name and note")} title={L("שם והערה", "Name and note")} onClick={() => setEditing((e) => !e)}>✎ <span className="hbtn-t">{r.name || r.note ? L("ערוך", "Edit") : L("שם והערה", "Name & note")}</span></Button>
         {going(r) ? (
-          <button type="button" className="hbtn" onClick={() => stop(convId, r.id)}>■ {L("עצור", "Stop")}</button>
+          <Button className="hbtn" onClick={() => stop(convId, r.id)}>■ {L("עצור", "Stop")}</Button>
         ) : r.steps.length > 0 ? (
           <Button className="link muted small" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? L("הסתר צעדים", "Hide steps") : L("הצג צעדים ›", "Show steps ›")}</Button>
         ) : null}
@@ -562,33 +563,33 @@ export function HelpersStrip({ runs, convId, onOpen }: { runs: HelperRunInfo[]; 
       <div className="hchips">
         {plans.map((v) => (
           <div key={v.plan.id} className="hchip hchip-plan">
-            <button type="button" className="hchip-open" onClick={() => onOpen(v.runs.find(going) ?? v.runs[0]!)} title={v.plan.goal}>
+            <Button className="hchip-open" onClick={() => onOpen(v.runs.find(going) ?? v.runs[0]!)} title={v.plan.goal}>
               <span className="hspin" aria-hidden />
               <span aria-hidden>{v.plan.kind === "research" ? "🔬" : "🗺️"}</span>
               <span className="hchip-name">{v.plan.kind === "research" ? L("מחקר מעמיק", "Deep research") : L("תוכנית", "Plan")}<span className="hchip-task">: {v.plan.goal}</span></span>
               <span className="mono muted">{v.done}/{v.runs.filter((r) => !r.removed).length}</span>
-            </button>
+            </Button>
           </div>
         ))}
         {live.filter((r) => !r.plan).map((r) => {
           const t = elapsed(r, now);
           return (
             <div key={r.id} className={`hchip ${r.state === "waiting" ? "waiting" : ""}`}>
-              <button type="button" className="hchip-open" onClick={() => onOpen(r)} title={[r.name, r.title, r.note, r.usage ? `↑${kTokens(r.usage.input)} ↓${kTokens(r.usage.output)}` : ""].filter(Boolean).join(" · ")}>
+              <Button className="hchip-open" onClick={() => onOpen(r)} title={[r.name, r.title, r.note, r.usage ? `↑${kTokens(r.usage.input)} ↓${kTokens(r.usage.output)}` : ""].filter(Boolean).join(" · ")}>
                 <StateMark r={r} />
                 <span aria-hidden>{helperIcon(r)}</span>
                 <span className="hchip-name">{r.name || helperKindName(r)}<span className="hchip-task">: {r.name ? words(helperDoing(r)) || r.title : r.title}</span></span>
                 <span className="hmodel">{r.model}</span>
                 {r.state === "waiting" && r.restart === "paused" ? <span className="warn small">{L("הושהה", "paused")}</span> : r.state === "waiting" ? <span className="warn small">{L("בתור", "queued")}</span> : r.state === "asking" ? <span className="ask small">{L("שואל", "asking")}</span> : <span className="mono muted">{t === undefined ? "" : clock(t)}</span>}
-              </button>
-              <button type="button" className="hx" aria-label={L("עצור", "Stop")} title={L("עצור", "Stop")} onClick={() => stop(convId, r.id)}>■</button>
+              </Button>
+              <IconButton className="hx" aria-label={L("עצור", "Stop")} title={L("עצור", "Stop")} onClick={() => stop(convId, r.id)}>■</IconButton>
             </div>
           );
         })}
         {done > 0 && <span className="hdone small good">✓ {done}</span>}
       </div>
       {live.length > 1 && (
-        <button type="button" className="hbtn bad hstop-all" onClick={() => void api(`/api/conversations/${convId}/helpers/stop`, { method: "POST" }).catch(() => undefined)}>■ {L("עצור הכול", "Stop all")}</button>
+        <Button className="hbtn bad hstop-all" onClick={() => void api(`/api/conversations/${convId}/helpers/stop`, { method: "POST" }).catch(() => undefined)}>■ {L("עצור הכול", "Stop all")}</Button>
       )}
     </div>
   );
@@ -620,7 +621,7 @@ export function HelperSheet({ run: r, convId, onClose }: { run: HelperRunInfo; c
       </div>
       <div className="row">
         <div className="hsheet-task grow" dir="auto">{helperName(r)}</div>
-        <button type="button" className="hbtn" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>✎ {r.name || r.note ? L("ערוך", "Edit") : L("שם והערה", "Name & note")}</button>
+        <Button className="hbtn" aria-expanded={editing} onClick={() => setEditing((e) => !e)}>✎ {r.name || r.note ? L("ערוך", "Edit") : L("שם והערה", "Name & note")}</Button>
       </div>
       <AgentLabelLines title={r.title} name={r.name} note={r.note} doing={r.state === "running" ? helperDoing(r) : undefined} />
       {editing && <AgentLabelEditor title={r.title} label={{ name: r.name, note: r.note }} save={(l) => saveLabel(convId, r.id, l)} onClose={() => setEditing(false)} />}

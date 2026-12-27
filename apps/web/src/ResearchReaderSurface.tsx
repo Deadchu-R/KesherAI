@@ -5,6 +5,8 @@ import { parseReader, statusText } from "./research-reader-surface";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { GeminiReaderCard } from "./settings/GeminiReaderCard";
 import { Card } from "./ui/Look";
+import { Button } from "./ui/Button";
+import { IconButton } from "./ui/IconButton";
 
 // The two research lists (library, designs, agents: ~25 KB gzip) load only when the panel opens, not with the chat card.
 const ResearchTab = lazy(() => import("./pages/ResearchTab").then((m) => ({ default: m.ResearchTab })));
@@ -44,10 +46,10 @@ export function ReaderPanel({ item, full, onFull }: SurfacePanelProps) {
   return (
     <div className="fl-sf">
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button variant="quiet" className="artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">✦ {L("קורא מחקרי Gemini", "Gemini research reader")}</strong>
-        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton className="artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       <div className="fl-body">
         <GeminiReaderCard {...(parseReader(safe(item.data)) ? { initial: parseReader(safe(item.data))! } : {})} />

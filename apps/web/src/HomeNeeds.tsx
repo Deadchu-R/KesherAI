@@ -54,8 +54,8 @@ export function NeedCard({ need, refresh }: { need: Need; refresh: () => void })
         <a className="hm-muted" href={a.kind === "chat" ? `#/c/${a.conversationId}` : "#/self-work"} dir="auto">{a.title || L("שיחה", "Chat")} · {took(need.minutes)} · {waitedWords(Date.parse(a.at) || 0, Date.now(), he)}</a>
         {a.preview && <pre className="hm-pre" dir="ltr" tabIndex={0}>{a.preview}</pre>}
         <div className="hm-row">
-          <button type="button" className="primary" onClick={() => answer("allow")}>{L("אשר", "Allow")}</button>
-          <button type="button" onClick={() => answer("deny")}>{L("דחה", "Deny")}</button>
+          <Button variant="primary" onClick={() => answer("allow")}>{L("אשר", "Allow")}</Button>
+          <Button onClick={() => answer("deny")}>{L("דחה", "Deny")}</Button>
         </div>
       </Card>
     );
@@ -68,7 +68,7 @@ export function NeedCard({ need, refresh }: { need: Need; refresh: () => void })
       <b className="hm-title" dir="auto">{waitKindWords(q.what, he)}: {q.ask?.question ?? q.title}</b>
       <a className="hm-muted" href={q.link}>{q.ask && <><bdi>{q.title || L("שיחה", "Chat")}</bdi> · </>}{took(need.minutes)} · {waitedWords(q.since, Date.now(), he)}</a>
       <div className="hm-row">
-        {q.ask?.options?.map((o) => <button key={o} type="button" dir="auto" onClick={() => reply(o)}>{o}</button>)}
+        {q.ask?.options?.map((o) => <Button key={o} dir="auto" onClick={() => reply(o)}>{o}</Button>)}
         <a className="hm-open" href={q.link}>{q.what === "question" ? L("ענה", "Answer") : L("פתח", "Open")}</a>
       </div>
     </Card>
@@ -90,7 +90,7 @@ function NeedRow({ need, refresh, lead }: { need: Need; refresh: () => void; lea
   return (
     <>
       <div className="hm-need">
-        <button type="button" className="hm-need-title" aria-expanded={open} onClick={() => setOpen(!open)}><b>{label}:</b><span dir="auto">{text}</span></button>
+        <Button className="hm-need-title" aria-expanded={open} onClick={() => setOpen(!open)}><b>{label}:</b><span dir="auto">{text}</span></Button>
         <span className="hm-muted hm-note">{waitedWords(since, Date.now(), he)}</span>
         {a ? <Button variant={lead ? "primary" : "normal"} onClick={() => void answerApproval(a, "allow").then(refresh)}>{L("אשר", "Allow")}</Button>
           : q!.what === "question" && q!.ask ? <Button aria-expanded={open} onClick={() => setOpen(!open)}>{L("ענה", "Answer")}</Button>
@@ -128,15 +128,15 @@ export function HomeNeeds({ needs, withClaude, refresh, top = TOP_NEEDS }: { nee
         <div className="hm-chips">
           {KINDS.map(([k, he, en]) => {
             const count = needs.filter((n) => n.kind === k).length;
-            return count > 0 && <button key={k} type="button" className="hm-chip" aria-pressed={picked === k} onClick={() => setKind(picked === k ? undefined : k)}>{L(he, en)} <b>{count}</b></button>;
+            return count > 0 && <Button key={k} className="hm-chip" aria-pressed={picked === k} onClick={() => setKind(picked === k ? undefined : k)}><span>{L(he, en)} <b>{count}</b></span></Button>;
           })}
-          <button type="button" className="hm-chip" aria-pressed={quick} onClick={() => setQuick(!quick)}>{L("יש לי 5 דקות", "I have 5 minutes")}</button>
+          <Button className="hm-chip" aria-pressed={quick} onClick={() => setQuick(!quick)}>{L("יש לי 5 דקות", "I have 5 minutes")}</Button>
         </div>
       )}
       {all && quick && needs.length > 0 && <p className="hm-muted">{L("מוצג רק מה שלוקח עד 5 דקות (הערכה).", "Showing only what takes up to 5 minutes (an estimate).")}</p>}
       {!needs.length && <Card><p className="hm-muted">{L("אין כרגע מה לאשר או לענות.", "Nothing to approve or answer right now.")}</p></Card>}
       {shown.length > 0 && <div className="hm-needs">{shown.map((n, i) => <NeedRow key={n.key} need={n} refresh={refresh} lead={i === 0} />)}</div>}
-      {more > 0 && <button type="button" className="hm-chip" aria-expanded={all} onClick={() => setAll(!all)}>{all ? L("להציג פחות", "Show less") : L(`עוד ${more}`, `${more} more`)}</button>}
+      {more > 0 && <Button className="hm-chip" aria-expanded={all} onClick={() => setAll(!all)}>{all ? L("להציג פחות", "Show less") : L(`עוד ${more}`, `${more} more`)}</Button>}
       {withClaude > 0 && <p className="hm-muted"><a href="#/task-inbox">{L(`תוצאות חלקיות ש־Claude בודק: ${withClaude}`, `Partial results Claude reviews: ${withClaude}`)}</a></p>}
     </>
   );

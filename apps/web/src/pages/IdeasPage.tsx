@@ -13,6 +13,7 @@ import { RecNote } from "../RecNote";
 import { Button } from "../ui/Button";
 import "./ideas-page.page.css";
 import { Card } from "../ui/Look";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Row = Omit<IdeaSession, "transcript" | "ideas"> & { count: number; good: number; titles?: string[] };
@@ -69,11 +70,11 @@ export function IdeasPage() {
               <ul className="ideas-sessions">
                 {sessions.map((s) => (
                   <li key={s.id}>
-                    <button type="button" className="ideas-session-row" onClick={() => setOpen(s.id)}>
+                    <Button className="ideas-session-row" onClick={() => setOpen(s.id)}>
                       <b>{new Date(s.t).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}</b>
                       <span className="muted small">{s.seconds ? `${Math.round(s.seconds / 60)} ${L("דק׳", "min")} · ` : ""}{s.status === "done" ? L(`${s.count} פריטים, ${s.good} טובים`, `${s.count} items, ${s.good} good`) : s.status === "error" ? L("נכשל", "Failed") : L("ממיין…", "Sorting…")}</span>
                       {!!s.titles?.length && <span className="ideas-session-titles small" dir="auto">{s.titles.join(" · ")}</span>}
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -187,10 +188,10 @@ function Recorder({ onDone }: { onDone: (id: string) => void }) {
       <b>{L("הקלטה", "Recording")}</b>
       <span className="muted small">{L("שב בנוח, דבר כל מה שעולה. אפשר לחזור על עצמך, לקפוץ בין נושאים ולשתוק.", "Sit back and say whatever comes. Repeat yourself, jump between topics, be quiet a while.")}</span>
       {state === "idle" ? (
-        <button type="button" className="ideas-dial ideas-big" onClick={() => void start()} aria-label={L("להתחיל להקליט", "Start recording")}>
+        <Button className="ideas-dial ideas-big" onClick={() => void start()} aria-label={L("להתחיל להקליט", "Start recording")}>
           <span className="ideas-big-mic" aria-hidden="true">🎙</span>
           <b>{L("להקליט", "Record")}</b>
-        </button>
+        </Button>
       ) : (
         <div className={`ideas-dial ${state === "recording" ? "rec" : "paused"}`} style={{ ["--p" as string]: String(pct) }}>
           <b dir="ltr">{clock(long.secs)}</b>
@@ -201,7 +202,7 @@ function Recorder({ onDone }: { onDone: (id: string) => void }) {
       <RecNote status={long.status} native={long.native} />
       {state === "idle" && (
         <div className="ideas-mins" role="radiogroup" aria-label={L("כמה זמן", "How long")}>
-          {MINUTES.map((m) => <button type="button" key={m} role="radio" aria-checked={minutes === m} className={minutes === m ? "on" : ""} onClick={() => setMinutes(m)}>{L(`${m} דק׳`, `${m} min`)}</button>)}
+          {MINUTES.map((m) => <Button key={m} role="radio" aria-checked={minutes === m} className={minutes === m ? "on" : ""} onClick={() => setMinutes(m)}>{L(`${m} דק׳`, `${m} min`)}</Button>)}
         </div>
       )}
       <div className="row">
@@ -324,7 +325,7 @@ function SessionView({ id, onBack }: { id: string; onBack: () => void }) {
         {(s.status === "done" || s.status === "error") && !!s.transcript && <Button title={L("קורא את התמלול שוב, כל פעם לעומק גדול יותר; הרעיונות שכבר יש נשמרים", "Reads the transcript again, a level deeper each time; the ideas you have are kept")} onClick={() => void act("/deeper", "POST")}>🔎 {L("פענוח שוב", "Analyse again")} · {L("עומק", "depth")} {(s.depth ?? 1) + 1}</Button>}
         {(s.status === "done" || s.status === "error") && !!s.transcript && !!(s.ideas?.length || s.depth) && <Button title={L("מוחק את הרעיונות שנמצאו וקורא את התמלול מחדש מההתחלה", "Drops the ideas found and reads the transcript again from the start")} onClick={() => { if (confirm(L("למחוק את הרעיונות שנמצאו ולפענח מחדש מההתחלה?", "Drop the ideas found and analyse again from the start?"))) void act("/reset", "POST"); }}>↺ {L("להתחיל מחדש", "Start over")}</Button>}
         {s.status === "done" && <Button variant={s.researchAll ? "normal" : "primary"} onClick={() => void all()}>{s.researchAll ? `⏹ ${L("לעצור את המחקר ברצף", "Stop researching")}` : `🔬 ${L("מחקר על הכל ברצף", "Research all in a row")}`} ({researched}/{s.ideas.length})</Button>}
-        <button type="button" className="icon-btn" title={L("מחיקת הסשן", "Delete the session")} aria-label={L("מחיקת הסשן", "Delete the session")} onClick={async () => { if (confirm(L("למחוק את הסשן? צ'אטי המחקר, ההערות והמשימות נשארים.", "Delete the session? Research chats, notes and tasks stay."))) { await api(`/api/ideas/${id}`, { method: "DELETE" }); onBack(); } }}>🗑</button>
+        <IconButton title={L("מחיקת הסשן", "Delete the session")} aria-label={L("מחיקת הסשן", "Delete the session")} onClick={async () => { if (confirm(L("למחוק את הסשן? צ'אטי המחקר, ההערות והמשימות נשארים.", "Delete the session? Research chats, notes and tasks stay."))) { await api(`/api/ideas/${id}`, { method: "DELETE" }); onBack(); } }}>🗑</IconButton>
       </div>
       {(s.status === "done" || s.status === "error") && !!s.recording && <RecordingRow s={s} act={act} />}
       {s.redoError && <p className="error">{L("התמלול מחדש נכשל; התמלול והרעיונות הקודמים נשמרו: ", "Transcribing again failed; your earlier transcript and ideas are kept: ")}{errorText(s.redoError)}</p>}
@@ -335,7 +336,7 @@ function SessionView({ id, onBack }: { id: string; onBack: () => void }) {
       {s.status === "done" && (
         <>
           <div className="ideas-filters" role="tablist">
-            {pills.filter(([f, , c]) => f === "all" || c > 0).map(([f, label, c]) => <button type="button" key={f} role="tab" aria-selected={filter === f} className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>{label} {c}</button>)}
+            {pills.filter(([f, , c]) => f === "all" || c > 0).map(([f, label, c]) => <Button key={f} role="tab" aria-selected={filter === f} className={filter === f ? "on" : ""} onClick={() => setFilter(f)}>{label} {c}</Button>)}
           </div>
           {picked.length > 0 && (
             <div className="ideas-mergebar" role="status">

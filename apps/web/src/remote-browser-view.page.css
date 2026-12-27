@@ -17,6 +17,7 @@
 .rbrowser-keys button { flex: 1; min-width: 0; padding: var(--sp-2) 0; font-size: 1.05em; }
 .rbrowser-tabs { display: flex; align-items: center; gap: 6px; padding: 6px var(--sp-2) 0; }
 .rbrowser-tab-btn { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; padding: var(--sp-1) var(--sp-2); border-radius: 8px; border: 1px solid var(--border); background: none; color: inherit; font-size: .85em; }
+.rbrowser-tab-btn.ui-btn { justify-content: flex-start; }
 .rbrowser-tab-count { flex: none; min-width: 20px; height: 20px; padding: 0 var(--sp-1); border: 1.5px solid currentColor; border-radius: 5px; font-size: .8em; font-weight: 700; line-height: 17px; text-align: center; }
 .rbrowser-tab-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rbrowser-watch { margin: var(--sp-1) 10px 0; padding: 6px 10px; border-radius: 8px; background: rgba(79,140,255,.14); border: 1px solid rgba(79,140,255,.5); }

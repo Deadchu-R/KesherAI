@@ -11,6 +11,7 @@ import { Button } from "./ui/Button";
 import "./image-panel.page.css";
 import { Card } from "./ui/Look";
 import { Switch } from "./ui/Switch";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const asset = (id: string) => withToken(`/api/assets/${id}`);
@@ -212,24 +213,24 @@ export function ImagePanel({ item, full, onFull }: SurfacePanelProps) {
 
   const pick = (m: Mode) => { setMode(mode === m ? "view" : m); setRegion(undefined); setMsg(""); };
   const tool = (m: Mode, icon: string, he: string, en: string) => (
-    <button type="button" className={`chip-text${mode === m ? " on" : ""}`} aria-pressed={mode === m} disabled={!head || !!busy} onClick={() => pick(m)}>{icon} {L(he, en)}</button>
+    <Button className={`chip-text${mode === m ? " on" : ""}`} aria-pressed={mode === m} disabled={!head || !!busy} onClick={() => pick(m)}>{icon} {L(he, en)}</Button>
   );
   return (
     <div className="img-sf">
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button variant="quiet" className="artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">{item.title || item.path?.split("/").pop() || L("תמונה", "Picture")}{chain.length > 1 ? ` · v${chain.length}` : ""}</strong>
-        <button type="button" className="ghost" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       <div className="img-sf-tools" role="toolbar" aria-label={L("כלי התמונה", "Picture tools")}>
         {tool("crop", "✂", "חיתוך", "Crop")}
-        <button type="button" className="chip-text" disabled={!head || !!busy} onClick={() => void rotate()}>⟳ {L("סיבוב", "Rotate")}</button>
+        <Button className="chip-text" disabled={!head || !!busy} onClick={() => void rotate()}>⟳ {L("סיבוב", "Rotate")}</Button>
         {tool("size", "⤢", "גודל", "Resize")}
         {tool("mask", "🖌", "שינוי אזור", "Change area")}
         {tool("ask", "💬", "שאלה על אזור", "Ask about an area")}
-        <button type="button" className="chip-text" disabled={!head || !!busy} onClick={() => void variations()}>⧉ {L("וריאציות", "Variations")}</button>
-        {item.path && <button type="button" className="chip-text" onClick={() => openSurface({ ...item, surface: "image-editor" })}>◧ {L("העורך המלא", "Full editor")}</button>}
+        <Button className="chip-text" disabled={!head || !!busy} onClick={() => void variations()}>⧉ {L("וריאציות", "Variations")}</Button>
+        {item.path && <Button className="chip-text" onClick={() => openSurface({ ...item, surface: "image-editor" })}>◧ {L("העורך המלא", "Full editor")}</Button>}
       </div>
       <div className="img-sf-main">
         {!head ? <p className="muted small" role="status">{msg || "…"}</p> : mode === "view" || !info ? (

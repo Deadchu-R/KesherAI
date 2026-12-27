@@ -161,8 +161,8 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
       )}
       {device === "pc" && (
         <nav className="tabs" role="tablist" aria-label={L("בריאות המחשב", "PC Health")}>
-          <button type="button" role="tab" aria-selected={tab === "overview"} className={tab === "overview" ? "on" : ""} onClick={() => setTab("overview")}>{L("סקירה", "Overview")}</button>
-          <button type="button" role="tab" aria-selected={tab === "storage"} className={tab === "storage" ? "on" : ""} onClick={() => setTab("storage")}>{L("אחסון ותוכנות", "Storage and programs")}</button>
+          <Button role="tab" aria-selected={tab === "overview"} className={tab === "overview" ? "on" : ""} onClick={() => setTab("overview")}>{L("סקירה", "Overview")}</Button>
+          <Button role="tab" aria-selected={tab === "storage"} className={tab === "storage" ? "on" : ""} onClick={() => setTab("storage")}>{L("אחסון ותוכנות", "Storage and programs")}</Button>
         </nav>
       )}
       {device === "pc" && loadError && (

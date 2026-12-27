@@ -101,9 +101,9 @@ function Spoiler({ text }: { text: string }) {
   const [shown, setShown] = useState(false);
   if (shown) return <span className="spoiler-open">{inline(text, "sp")}</span>;
   return (
-    <button type="button" className="spoiler" onClick={() => setShown(true)} aria-label={L("ספוילר: להצגה", "Spoiler: show")}>
+    <Button className="spoiler" onClick={() => setShown(true)} aria-label={L("ספוילר: להצגה", "Spoiler: show")}>
       {L("ספוילר · להצגה", "Spoiler · show")}
-    </button>
+    </Button>
   );
 }
 
@@ -315,7 +315,7 @@ function AnswerImage({ src, alt }: { src: string; alt: string }) {
   } catch {
     return <>{alt}</>;
   }
-  if (!show) return <button type="button" className="md-img-ask" onClick={() => setShow(true)}>🖼️ {L(`תמונה מ-${host}: הצג`, `A picture from ${host}: show`)}{alt ? ` · ${alt}` : ""}</button>;
+  if (!show) return <Button className="md-img-ask" onClick={() => setShow(true)}>🖼️ {L(`תמונה מ-${host}: הצג`, `A picture from ${host}: show`)}{alt ? ` · ${alt}` : ""}</Button>;
   // The app loads pictures only from itself: another site's picture comes through KesherAI (on this tap only).
   const shown = own ? src : withToken(`/api/web/image?url=${encodeURIComponent(src)}`);
   return <a href={src} target="_blank" rel="noreferrer"><img className="md-img" src={shown} alt={alt} loading="lazy" referrerPolicy="no-referrer" /></a>;

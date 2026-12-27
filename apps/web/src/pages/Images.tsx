@@ -13,6 +13,7 @@ import { phaseText } from "../chat/ChatLive";
 import type { JobProgress } from "@kesher/shared";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -140,9 +141,7 @@ export function ImagesPage() {
           {t("prompt")}
           <textarea rows={3} dir="auto" value={prompt} onChange={(e) => setPrompt(e.target.value)} />
           <span className="row">
-            <button
-              type="button"
-              className="as-link"
+            <Button className="as-link"
               disabled={!prompt.trim() || enhancing}
               title={t("enhanceHint")}
               onClick={() => {
@@ -153,13 +152,13 @@ export function ImagesPage() {
               }}
             >
               ✨ {enhancing ? "…" : t("enhancePrompt")}
-            </button>
+            </Button>
           </span>
         </label>
         <div className="stack" style={{ gridColumn: "1 / -1", gap: 6 }}>
           <span className="row">
             <span className="grow">{t("loras")}</span>
-            <button type="button" className="as-link" onClick={() => setFindLoras(!findLoras)}>{findLoras ? t("lorasHide") : t("lorasFind")}</button>
+            <Button className="as-link" onClick={() => setFindLoras(!findLoras)}>{findLoras ? t("lorasHide") : t("lorasFind")}</Button>
           </span>
           {loras.length === 0 ? (
             <span className="muted small">{t("lorasNone")}</span>
@@ -174,7 +173,7 @@ export function ImagesPage() {
                       <span dir="ltr" title={triggers[l.name]?.triggers.length ? triggers[l.name]!.triggers.join(", ") : undefined}>{l.name}{triggers[l.name]?.triggers.length ? " ✦" : ""}</span>
                     </label>
                     {on && <input type="number" min={-2} max={2} step={0.1} value={chosen[l.name]} aria-label={t("loraWeight")} title={t("loraWeight")} style={{ width: 58 }} onChange={(e) => setChosen((c) => ({ ...c, [l.name]: Number(e.target.value) }))} />}
-                    <button type="button" className="as-link" aria-label={t("remove")} title={t("remove")} onClick={() => void api(`/api/loras/${encodeURIComponent(l.name)}`, { method: "DELETE" }).then(() => { setChosen((c) => { const n = { ...c }; delete n[l.name]; return n; }); loadLoras(); })}>✕</button>
+                    <IconButton className="as-link" aria-label={t("remove")} title={t("remove")} onClick={() => void api(`/api/loras/${encodeURIComponent(l.name)}`, { method: "DELETE" }).then(() => { setChosen((c) => { const n = { ...c }; delete n[l.name]; return n; }); loadLoras(); })}>✕</IconButton>
                   </span>
                 );
               })}
@@ -195,8 +194,8 @@ export function ImagesPage() {
       {findLoras && (
         <>
           <div className="tabs" role="tablist">
-            <button type="button" role="tab" aria-selected={findFrom === "civitai"} className={findFrom === "civitai" ? "on" : ""} onClick={() => setFindFrom("civitai")}>CivitAI</button>
-            <button type="button" role="tab" aria-selected={findFrom === "hf"} className={findFrom === "hf" ? "on" : ""} onClick={() => setFindFrom("hf")}>Hugging Face</button>
+            <Button role="tab" aria-selected={findFrom === "civitai"} className={findFrom === "civitai" ? "on" : ""} onClick={() => setFindFrom("civitai")}>CivitAI</Button>
+            <Button role="tab" aria-selected={findFrom === "hf"} className={findFrom === "hf" ? "on" : ""} onClick={() => setFindFrom("hf")}>Hugging Face</Button>
           </div>
           {findFrom === "civitai" ? <CivitaiLoras onDownloaded={() => setWatching((w) => w + 1)} /> : <HubBrowser fixedCategory="image" initialQuery="lora" onDownloaded={loadLoras} />}
         </>
@@ -210,9 +209,9 @@ export function ImagesPage() {
             <figcaption className="row wrap small" style={{ gap: 6, marginTop: 6 }}>
               <span className="muted grow">seed {String(a.meta?.seed ?? "")}</span>
               {/* Picture lanes (F4): one press sends this picture to the tool, ready to run. */}
-              <button type="button" className="chip" onClick={() => { try { sessionStorage.setItem("kesher-batch-in", JSON.stringify({ assets: [a.id], action: "remove-bg" })); } catch { /* fine */ } location.hash = "#/batch"; }}>{t("batchRemoveBg")}</button>
-              <button type="button" className="chip" onClick={() => { try { sessionStorage.setItem("kesher-batch-in", JSON.stringify({ assets: [a.id], action: "upscale" })); } catch { /* fine */ } location.hash = "#/batch"; }}>{t("batchUpscale")}</button>
-              <button type="button" className="chip" onClick={() => { try { sessionStorage.setItem("kesher-nodes-open", JSON.stringify({ flow: "video-wan22-ti2v", asset: a.id })); } catch { /* fine */ } location.hash = "#/nodes"; }}>{getLocale() === "he" ? "🎬 הנפש" : "🎬 Animate"}</button>
+              <Button className="chip" onClick={() => { try { sessionStorage.setItem("kesher-batch-in", JSON.stringify({ assets: [a.id], action: "remove-bg" })); } catch { /* fine */ } location.hash = "#/batch"; }}>{t("batchRemoveBg")}</Button>
+              <Button className="chip" onClick={() => { try { sessionStorage.setItem("kesher-batch-in", JSON.stringify({ assets: [a.id], action: "upscale" })); } catch { /* fine */ } location.hash = "#/batch"; }}>{t("batchUpscale")}</Button>
+              <Button className="chip" onClick={() => { try { sessionStorage.setItem("kesher-nodes-open", JSON.stringify({ flow: "video-wan22-ti2v", asset: a.id })); } catch { /* fine */ } location.hash = "#/nodes"; }}>{getLocale() === "he" ? "🎬 הנפש" : "🎬 Animate"}</Button>
             </figcaption>
           </figure>
         ))}

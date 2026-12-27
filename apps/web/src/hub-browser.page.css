@@ -6,6 +6,7 @@
 .hub-row { border-top: 1px solid var(--border); }
 /* Rows wrap instead of clipping: name (own line when long), then stats, then fit badge + facts. Classes are hub-row-* so they never collide with the computer popup's .hub-head/.hub-facts. */
 .hub-row-head { width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name stats" "facts facts"; gap: var(--sp-1) var(--sp-3); align-items: start; text-align: start; background: none; border: 0; border-radius: 0; padding: 10px var(--sp-1); height: auto; color: var(--text); cursor: pointer; }
+button.hub-row-head.ui-btn { justify-content: normal; align-items: start; }
 .hub-row-head:hover { background: rgba(255,255,255,.03); }
 .hub-row-name { grid-area: name; min-width: 0; overflow-wrap: anywhere; text-align: start; }
 .hub-row-facts { grid-area: facts; min-width: 0; font-size: 13px; display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); align-items: center; overflow-wrap: anywhere; }

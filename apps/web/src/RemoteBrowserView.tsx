@@ -5,16 +5,17 @@ import { InstanceChip, InstanceSheet, TabSheet, type InstanceAction, type PaneIn
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
 import "./remote-browser-view.page.css";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /** The keys of the row above the phone's keyboard (remote-browser.ts KEYS). */
-const KEY_ROW: Array<[string, string, string]> = [
-  ["Tab", "⇥", "Tab"],
-  ["ArrowLeft", "←", "Left"],
-  ["ArrowRight", "→", "Right"],
-  ["Backspace", "⌫", "Backspace"],
-  ["Enter", "⏎", "Enter"],
+const KEY_ROW: Array<[string, string, string, string]> = [
+  ["Tab", "⇥", "Tab", "Tab"],
+  ["ArrowLeft", "←", "שמאלה", "Left"],
+  ["ArrowRight", "→", "ימינה", "Right"],
+  ["Backspace", "⌫", "מחיקה לאחור", "Backspace"],
+  ["Enter", "⏎", "Enter", "Enter"],
 ];
 
 /** No message from the PC for this long on an open connection: it is treated as dropped and opened again. */
@@ -265,11 +266,11 @@ export function RemoteBrowserView({ onEnd }: { onEnd: () => void }) {
       {/* Tabs and instances: a compact row at 390 px (the tab button opens the tab sheet, the chip the instance sheet). */}
       <div className="rbrowser-tabs">
         <InstanceChip instances={tabs.instances} onOpen={() => setSheet("instances")} />
-        <button type="button" className="rbrowser-tab-btn grow" onClick={() => setSheet("tabs")} aria-haspopup="dialog" title={L("לשוניות", "Tabs")}>
+        <Button className="rbrowser-tab-btn grow" onClick={() => setSheet("tabs")} aria-haspopup="dialog" title={L("לשוניות", "Tabs")}>
           <span className="rbrowser-tab-count" aria-label={L(`${tabs.tabs.length} לשוניות`, `${tabs.tabs.length} tabs`)}>{tabs.tabs.length || 1}</span>
           <span className="rbrowser-tab-title" dir="auto">{tabs.watchOnly ? "🤖 " : ""}{shown?.title || L("לשונית חדשה", "New tab")}</span>
-        </button>
-        <button type="button" className="icon-btn" aria-label={L("לשונית חדשה", "New tab")} title={L("לשונית חדשה", "New tab")} onClick={() => send({ type: "tab", op: "new" })}>＋</button>
+        </Button>
+        <IconButton aria-label={L("לשונית חדשה", "New tab")} title={L("לשונית חדשה", "New tab")} onClick={() => send({ type: "tab", op: "new" })}>＋</IconButton>
       </div>
       {tabs.watchOnly && <p className="rbrowser-watch small" role="status" dir="auto">🤖 {L("זו לשונית של המודל: אפשר לצפות בה. כדי לגלוש, עברו ללשונית שלכם.", "This is the model's tab: you can watch it. To browse, switch to one of your own tabs.")}</p>}
       {/* Browser controls read left to right in every language, as in every browser. */}
@@ -282,11 +283,11 @@ export function RemoteBrowserView({ onEnd }: { onEnd: () => void }) {
           if (addr.trim()) send({ type: "go", url: addr.trim() });
         }}
       >
-        <button type="button" className="icon-btn" aria-label={L("אחורה", "Back")} onClick={() => send({ type: "nav", what: "back" })}>‹</button>
-        <button type="button" className="icon-btn" aria-label={L("רענן", "Reload")} onClick={() => send({ type: "nav", what: "reload" })}>↻</button>
+        <IconButton aria-label={L("אחורה", "Back")} onClick={() => send({ type: "nav", what: "back" })}>‹</IconButton>
+        <IconButton aria-label={L("רענן", "Reload")} onClick={() => send({ type: "nav", what: "reload" })}>↻</IconButton>
         <input dir="ltr" value={addr} inputMode="url" autoCapitalize="off" autoCorrect="off" spellCheck={false} onFocus={() => setEditing(true)} onBlur={() => setEditing(false)} onChange={(e) => setAddr(e.target.value)} placeholder={L("כתובת או חיפוש", "Address or search")} aria-label={L("כתובת", "Address")} />
-        <button type="button" className={`icon-btn${zoom !== 1 ? " on" : ""}`} aria-pressed={zoom !== 1} aria-label={L("הגדלה", "Zoom")} title={L("הגדלה פי 2 (גוררים כדי לזוז)", "Zoom 2x (drag to move around)")} onClick={() => setZoom(zoom === 1 ? 2 : 1)}>{zoom === 1 ? "🔍" : "1×"}</button>
-        <button type="button" className={`icon-btn${keyboard ? " on" : ""}`} aria-pressed={keyboard} aria-label={L("מקלדת", "Keyboard")} title={L("מקלדת: מקלידים לשדה שנלחץ בדף", "Keyboard: types into the field you tapped on the page")} onClick={openKeyboard}>⌨</button>
+        <IconButton className={`icon-btn${zoom !== 1 ? " on" : ""}`} aria-pressed={zoom !== 1} aria-label={L("הגדלה", "Zoom")} title={L("הגדלה פי 2 (גוררים כדי לזוז)", "Zoom 2x (drag to move around)")} onClick={() => setZoom(zoom === 1 ? 2 : 1)}>{zoom === 1 ? "🔍" : "1×"}</IconButton>
+        <IconButton className={`icon-btn${keyboard ? " on" : ""}`} aria-pressed={keyboard} aria-label={L("מקלדת", "Keyboard")} title={L("מקלדת: מקלידים לשדה שנלחץ בדף", "Keyboard: types into the field you tapped on the page")} onClick={openKeyboard}>⌨</IconButton>
       </form>
       {error && <p className="error small rbrowser-error" dir="auto">{error}</p>}
       <div className={`rbrowser-view${zoom !== 1 ? " zoomed" : ""}${src ? "" : " empty"}`}>
@@ -302,10 +303,10 @@ export function RemoteBrowserView({ onEnd }: { onEnd: () => void }) {
       </div>
       {keyboard && (
         <div className="rbrowser-keys" dir="ltr">
-          {KEY_ROW.map(([key, sign, en]) => (
-            <button key={key} type="button" aria-label={en} onPointerDown={(e) => e.preventDefault()} onClick={() => send({ type: "key", key })}>{sign}</button>
+          {KEY_ROW.map(([key, sign, he, en]) => (
+            <IconButton key={key} aria-label={L(he, en)} onPointerDown={(e) => e.preventDefault()} onClick={() => send({ type: "key", key })}>{sign}</IconButton>
           ))}
-          <button type="button" className="link" onClick={() => (setKeyboard(false), keys.current?.blur())}>{L("סגור", "Close")}</button>
+          <Button variant="link" className="link" onClick={() => (setKeyboard(false), keys.current?.blur())}>{L("סגור", "Close")}</Button>
         </div>
       )}
       {sheet === "tabs" && (

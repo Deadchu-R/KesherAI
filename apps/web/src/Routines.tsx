@@ -10,6 +10,7 @@ import { safeInboxSummary } from "@kesher/shared";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
 import { Switch } from "./ui/Switch";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -136,11 +137,11 @@ export function RoutinesSection({ pipelines }: { pipelines: Array<{ id?: string;
                     const s = draft.schedule as Extract<Schedule, { kind: "daily" }>;
                     const on = !s.days?.length || s.days.includes(i);
                     return (
-                      <button key={i} type="button" className={on ? "on" : ""} aria-pressed={on} onClick={() => {
+                      <Button key={i} className={on ? "on" : ""} aria-pressed={on} onClick={() => {
                         const cur = s.days?.length ? s.days : [0, 1, 2, 3, 4, 5, 6];
                         const next = on ? cur.filter((x) => x !== i) : [...cur, i].sort();
                         setDraft({ ...draft, schedule: { ...s, days: next.length ? next : [i] } });
-                      }}>{L(...d)}</button>
+                      }}>{L(...d)}</Button>
                     );
                   })}
                 </div>
@@ -249,7 +250,7 @@ export function RoutinesSection({ pipelines }: { pipelines: Array<{ id?: string;
               </span>
               <Button disabled={r.running} onClick={() => void api(`/api/routines/${r.id}/run`, { method: "POST" }).then(() => setTimeout(() => void load(), 500))}>▶ {L("עכשיו", "Now")}</Button>
               <Button onClick={() => setDraft(r)}>{L("עריכה", "Edit")}</Button>
-              <button type="button" onClick={() => confirm(L(`למחוק את "${r.name}"?`, `Delete "${r.name}"?`)) && void api(`/api/routines/${r.id}`, { method: "DELETE" }).then(load)}>✕</button>
+              <IconButton aria-label={L(`מחיקת "${r.name}"`, `Delete "${r.name}"`)} onClick={() => confirm(L(`למחוק את "${r.name}"?`, `Delete "${r.name}"?`)) && void api(`/api/routines/${r.id}`, { method: "DELETE" }).then(load)}>✕</IconButton>
             </li>
           ))}
         </ul>
