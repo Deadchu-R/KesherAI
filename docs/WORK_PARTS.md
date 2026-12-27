@@ -49,6 +49,11 @@ Taken by the PC: K43 writes, K40 tests. **Waits for the owner:** K84, K88, K89 s
 | A6 | Delete a rejected review branch after 14 days | `core/` task review module (`keepUntil` reader) | - | only rejected, expired branches go (test) | 2 | 1 | C |
 | A7 | Policy line on the autonomy board; effort, budget, Companion boards | `tools/design/scenarios/*.json` (one per board) | - | boards render, he/en, 390 and 1280 | 3 | 3 | G L |
 | A8 | Research (no code): Antigravity cloud automation | RESEARCH_LOG.md | - | answer with sources | 1 | 1 | G |
+| A9 | 1.1 test/check command of the project | new `core/project-check.ts`; `core/config.ts` (`baseCheck`), `web/settings/TaskInboxSection.tsx` | a default it changes waits for A12; not beside A12 | a task in a Python project with pytest ends "done" | 5 | 1 | C |
+| A10 | 1.2 main branch and allowed folders | `core/autonomy.ts` (`BASE`), `core/task-inbox.ts` (`allowedPaths`) | A9, A12; not beside A11 | a task runs in a project whose branch is master and code is in src | 5 | 1 | C |
+| A11 | 1.3 agent instructions without KesherAI's documents | `core/task-inbox.ts` (prompt text), `core/self-work.ts`, `core/work-feeder.ts`, `core/server/build-extras.ts` | A9 | they mention only files that exist in the project | 2 | 1 | G |
+| A12 | 2.1 installed users keep their values | new `core/config-keep.ts`; hook in `core/config.ts` | before any default change | after an update their settings do not change | 2 | 1 | C |
+| A13 | 2.2 careful defaults and a question per project | `core/config.ts`, `core/privacy-guard.ts`, `core/routes/projects.ts`, the web project picker | A9, A12; not beside A10 | a new install sends and merges nothing without an answer | 5 | 1 | C |
 
 **Built already:** r-236 Anthropic Batch (`packages/providers/src/batch-anthropic.ts`) and Boomerang (`core/delegate.ts`);
 update and jobs MCP views (`apps/hub/src/connector-views.ts`); `.kesher/automerge.yml` (`core/automerge-policy.ts`).
@@ -237,6 +242,9 @@ downloads (3D from words, textures, video continue, sound effects); all device c
 | Q6 | PF-7 macOS control (Swift helper); macOS fast disk scan | new native folder | a Mac | click and type on a Mac | 16 | 1 | C P |
 | Q7 | Native modules for every platform and processor | `.github/workflows/`, desktop packaging | not beside P2 | CI builds the matrix, TS fallback kept | 6 | 1 | C |
 | Q8 | Release review: `pnpm scan:diff` and the human part | report only | each 5 releases | findings become rows | 2 | 1 | C |
+| Q9 | 3.1 first language follows the computer | `web/i18n.ts`, `apps/desktop/src/main.ts` | A12 (0a) | an English computer opens in English | 2 | 1 | G |
+| Q10 | 3.2 notifications in the chosen language | `core/notify.ts`, `core/run-notify.ts`, `core/research-notify.ts`, other senders of notifications | A11 (0a), Q9; not beside Q11 | no Hebrew notification appears with English | 5 | 1 | G |
+| Q11 | 3.3 "waiting for you" instead of the owner's name | shown texts in `web/`, `core` tool descriptions and messages | not beside A11 or Q10 | a search for the name in shown texts finds nothing | 2 | 1 | G |
 
 **Built already:** FFmpeg `protocol_whitelist` (media export); extension store packaging and jobs; parts manifest
 signing key and the CI `parts` job, one build for all systems (`release.yml`, `apps/desktop/src/update-keys.ts`);
@@ -264,7 +272,7 @@ computer typing (`computer_type`, covers r-35/r-39 as far as the search shows).
 | Category | Parts | Hours | Max agents |
 |---|---|---|---|
 | 16 Rust | 6 | 21 | 1 |
-| 0a Autonomy | 8 | 29 | 6 |
+| 0a Autonomy | 13 | 48 | 6 |
 | 0b Remote control | 3 | 10 | 3 |
 | 16 Redesign, design alignment | 5 | 33 | 4 |
 | 0c Watch approvals | 0 | 0 | 1 |
@@ -282,6 +290,6 @@ computer typing (`computer_type`, covers r-35/r-39 as far as the search shows).
 | 12 Models and agents | 7 | 40 | 4 |
 | 13 Editors and media | 8 | 74 | 5 |
 | 14 Study and personal tools | 2 | 16 | 1 |
-| 15 Platform, security and tests | 8 | 53.5 | 4 |
+| 15 Platform, security and tests | 11 | 62.5 | 4 |
 | 17 Far future | 2 | 4 | 2 |
-| **All** | **84** | **464.5** | |
+| **All** | **92** | **492.5** | |
