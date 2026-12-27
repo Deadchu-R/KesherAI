@@ -22,6 +22,7 @@ import { axisFlags, lockFromKey, tapAxis } from "./axis-lock.js";
 import { BooleanError, booleanMeshes, loadBoolean } from "./boolean-op.js";
 import { addSkinToGlb, boneBranch, bonePoses, cleanBones, mirrorBones, poseSkin, removeBoneKeepChildren, setBoneParent, skinSummary, skinWeights } from "./skin.js";
 import { cleanMode, cleanPickMode, isAtOrigin, nearestVertex, originFromWords, originPoint, recentre, tapMarks } from "./origin.js";
+import { LONG_PRESS_MS, CURSOR_KEY, cleanCursor, cursorFromJson, cursorToJson, longPress, placeAt, resetCursor, selectionCenter, snapToVertex } from "./cursor3d.js";
 import { relaxUV, seamsByAngle, unwrapBySeams } from "./uv-unwrap.js";
 import { SEAMS_EXTRA, packSeams, tapSeamPath, unpackSeams } from "./seam-store.js";
 import { AXES as UV_AXES, MODES as UV_MODES, UvError, checkerPixels, packUV, projectUV, uvFromWords, uvStats } from "./uv-project.js";
@@ -186,6 +187,7 @@ let checkerOn = false, checkerMat = null;
 (function loop() {
   controls.update();
   matGraph.tick(performance.now() / 1000);
+  if (cursorObj) cursorObj.scale.setScalar(Math.max(camera.position.distanceTo(cursorObj.position), 0.05) * 0.04); // the same size on screen, near or far
   const giveBack = swapChecker();
   if (!quad) renderer.render(scene, camera);
   else {
@@ -294,6 +296,7 @@ function setModel(root) {
   if (model) { choose(null); model.removeFromParent(); }
   model = root; isolated = null; $("isolate").classList.remove("on");
   adoptSeams(root);
+  setCursor(cursorFromJson(root.userData)); // the 3D cursor saved in the file
   setBones(adoptBones(root), -1); // the bones this editor saved in the file come back as bones (not as extra parts)
   projectAsset = null;
   scene.add(model);
@@ -1455,6 +1458,11 @@ renderer.domElement.addEventListener("pointerup", (e) => {
   const ui = hits.filter((h) => h.object.userData.uiOrder !== undefined && h.object.material?.visible !== false);
   const hit = picking || edging || seaming || originArm || !ui.length ? hits[0] : ui.reduce((a, b) => (b.object.userData.uiOrder > a.object.userData.uiOrder ? b : a));
   if (originArm) { // the origin menu asked for a tap: a corner or a face of the chosen part
+    if (originArm === "cursorVertex") { // the 3D cursor to a tapped corner (any part)
+      originArm = null;
+      if (hit && hit.faceIndex !== undefined) { placeCursorAt(e, true); } else msg(T("originTapMiss", "Tap the chosen part (or choose the option again)"), true);
+      return;
+    }
     if (hit && hit.faceIndex !== undefined && hit.object === meshOfChosen()) { const m = originArm; originArm = null; showOriginMarks(); originChosen(m, hit); } else msg(T("originTapMiss", "Tap the chosen part (or choose the option again)"), true);
     return;
   }
@@ -2579,7 +2587,8 @@ function originChosen(mode, hit) {
   a.updateMatrix();
   const world = new THREE.Vector3().applyMatrix4(new THREE.Matrix4().copy(a.matrix).invert()); // the parent's origin, in the part's own coordinates
   const index = g.index ? g.index.array : null;
-  const pick = hit ? (mode === "vertex" ? { vertex: nearestVertex(raw, a.worldToLocal(hit.point.clone()).toArray(), { tri: hit.faceIndex, index }) } : { face: hit.faceIndex }) : {};
+  a.updateWorldMatrix(true, false);
+  const pick = mode === "cursor" ? { cursor: a.worldToLocal(new THREE.Vector3(...cursor3)).toArray() } : hit ? (mode === "vertex" ? { vertex: nearestVertex(raw, a.worldToLocal(hit.point.clone()).toArray(), { tri: hit.faceIndex, index }) } : { face: hit.faceIndex }) : {};
   const point = originPoint(raw, mode, { world: world.toArray(), index, ...pick });
   if (!point) return msg(T("originBad", "This part's origin cannot be moved"), true);
   if (isAtOrigin(raw, point)) return msg(T("originSame", "The origin is already there"));
@@ -2616,10 +2625,75 @@ function showOriginMarks() {
   originDots.userData.generated = true;
   mesh.add(originDots);
 }
+// ---------- The 3D cursor (cursor3d.js; Blender's cursor): a point placed by a long-press (or Shift + click) on the part, snapped, reset, saved in the file; "Origin to 3D cursor" moves the origin there ----------
+/** The cursor's place in the scene, and the cross that shows it (kept out of the file and the part list). */
+var cursor3 = [0, 0, 0], cursorObj = null, cursorTap = null;
+function setCursor(c) {
+  cursor3 = cleanCursor(c) ?? resetCursor();
+  if (!cursorObj) {
+    const pts = [-1, 0, 0, 1, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, -1, 0, 0, 1];
+    for (let i = 0; i < 64; i++) { const a = (i / 64) * Math.PI * 2, b = ((i + 1) / 64) * Math.PI * 2; pts.push(Math.cos(a) * 0.6, Math.sin(a) * 0.6, 0, Math.cos(b) * 0.6, Math.sin(b) * 0.6, 0); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pts), 3));
+    cursorObj = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xff3050, depthTest: false, transparent: true }));
+    cursorObj.renderOrder = 998;
+    cursorObj.userData.generated = true;
+    cursorObj.raycast = () => {}; // never picked
+    scene.add(cursorObj);
+  }
+  cursorObj.position.set(...cursor3);
+}
+/**
+ * Puts the 3D cursor on the surface under a long-press or click at `e`.
+ * @param {{clientX: number, clientY: number}} e  @param {boolean} snap  true: at the nearest corner of the triangle hit instead of the exact point
+ * @returns {boolean} whether the pointer was over a part
+ */
+function placeCursorAt(e, snap) {
+  if (!model || quad) return false;
+  const hit = rayAt(e).intersectObjects(meshes.filter((p) => p.mesh.visible && !isGenerated(p.mesh)).map((p) => p.mesh), false)[0];
+  if (!hit) return false;
+  let at = hit.point.toArray();
+  if (snap && hit.faceIndex !== undefined) {
+    const g = hit.object.geometry, pos = g.getAttribute("position"), ix = g.index, corners = [];
+    for (let k = 0; k < 3; k++) { const i = ix ? ix.getX(hit.faceIndex * 3 + k) : hit.faceIndex * 3 + k, v = new THREE.Vector3().fromBufferAttribute(pos, i); hit.object.localToWorld(v); corners.push(...v.toArray()); }
+    at = snapToVertex(corners, at) ?? at;
+  }
+  setCursor(placeAt(cursor3, at));
+  msg(T("cursorPlaced", "3D cursor placed"));
+  return true;
+}
+{ // touch: hold a finger still on the part; mouse: the same, or Shift + click (to the nearest corner)
+  const lp = longPress(), view = renderer.domElement;
+  view.addEventListener("pointerdown", (e) => {
+    if (!e.isPrimary) return lp.cancel();
+    lp.down(e.clientX, e.clientY, performance.now());
+    cursorTap = { clientX: e.clientX, clientY: e.clientY };
+    setTimeout(() => { if (lp.due(performance.now()) && placeCursorAt(cursorTap, false)) down = null; }, LONG_PRESS_MS + 30); // down = null: the lifted finger is not also a choose-tap
+  });
+  view.addEventListener("pointermove", (e) => lp.move(e.clientX, e.clientY));
+  view.addEventListener("pointerup", (e) => { lp.up(); if (e.shiftKey && e.pointerType === "mouse" && down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) <= 4 && placeCursorAt(e, true)) down = null; }, { capture: true });
+  view.addEventListener("pointercancel", () => lp.cancel());
+}
+/** The cursor actions are extra rows of the Origin menu (so the page needs no new control and the phone gets them too). */
+for (const [value, key, text] of [["cursor", "oCursor", "3D cursor"], ["cursorSel", "cursorSel", "Put the 3D cursor at the selection's center"], ["cursorVertex", "cursorVertex", "Put the 3D cursor at a tapped corner…"], ["cursorReset", "cursorReset", "Reset the 3D cursor to world zero"]]) {
+  const o = document.createElement("option");
+  o.value = value; o.textContent = T(key, text);
+  $("originTo").append(o);
+}
 $("originTo").onchange = () => {
   const v = $("originTo").value, m = cleanMode(v), pm = cleanPickMode(v);
   $("originTo").value = "";
-  if (m) { originArm = null; showOriginMarks(); originChosen(m); } else if (pm === "vertex" || pm === "face") {
+  if (v === "cursorReset") { setCursor(resetCursor()); return msg(T("cursorReset", "3D cursor at world zero")); }
+  if (v === "cursorSel") {
+    const part = meshOfChosen() ?? chosen;
+    const box = part ? new THREE.Box3().setFromObject(part) : null;
+    const at = box && !box.isEmpty() ? selectionCenter([...box.min.toArray(), ...box.max.toArray()]) : null;
+    if (!at) return msg(T("originNeed", "Choose a part"), true);
+    setCursor(at);
+    return msg(T("cursorPlaced", "3D cursor placed"));
+  }
+  if (v === "cursorVertex") { originArm = "cursorVertex"; msg(T("originTap", "Tap the part where the origin should go")); return; }
+  if (m || pm === "cursor") { originArm = null; showOriginMarks(); originChosen(m ?? pm); } else if (pm === "vertex" || pm === "face") {
     if (!meshOfChosen()) return msg(T("originNeed", "Choose a part"), true);
     originArm = pm;
     showOriginMarks();
@@ -3914,6 +3988,8 @@ async function glb() {
     model.traverse((o) => { if (o.userData.reference && o.visible) { refs.push(o); o.visible = false; } });
     try {
       const clip = bakeClip();
+      const kept = cursorToJson(cursor3);
+      if (kept) model.userData[CURSOR_KEY] = kept; else delete model.userData[CURSOR_KEY]; // the 3D cursor goes in the file's extras
       const seamed = markSeams(); // the seams go in the file's extras under their own name
       const marked = markSkin(); // the bones go in the file's extras, and the skinned parts are marked for the skin builder
       try {

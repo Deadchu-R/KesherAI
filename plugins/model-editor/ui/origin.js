@@ -9,9 +9,9 @@ export const MODES = ["center", "bottom", "top", "mass", "world"];
 
 /**
  * The origins that need a place to be given (a tap in the editor, a point in the chat tool): the corner `vertex`, the middle of
- * the triangle `face`, or an exact `point`. They are kept apart from MODES (the five that need nothing else).
+ * the triangle `face`, an exact `point`, or the 3D `cursor` (cursor3d.js; given in the part's own coordinates). They are kept apart from MODES (the five that need nothing else).
  */
-export const PICK_MODES = ["vertex", "face", "point"];
+export const PICK_MODES = ["vertex", "face", "point", "cursor"];
 
 /**
  * The box around corners.
@@ -37,7 +37,7 @@ export function bounds(positions) {
  * @param {ArrayLike<number>} positions x,y,z per corner
  * @param {string} mode one of MODES or PICK_MODES: "center" (middle of the box), "bottom" / "top" (middle of the lowest / highest
  *   face, y up), "mass" (average of the corners that triangles use), "world" (the point of `world`)
- * @param {{world?: number[], index?: ArrayLike<number> | null, vertex?: number, face?: number, point?: number[]}} [o] `vertex` / `face` / `point` give the place for those modes; `world`: the parent's origin as the part sees it
+ * @param {{world?: number[], index?: ArrayLike<number> | null, vertex?: number, face?: number, point?: number[], cursor?: number[]}} [o] `vertex` / `face` / `point` / `cursor` give the place for those modes; `world`: the parent's origin as the part sees it
  *   (needed for "world"); `index`: the triangles, so that unused corners do not pull the average
  * @returns {number[] | null} x, y, z, or null when the mode is unknown, a needed point is missing or the mesh is empty
  */
@@ -66,6 +66,7 @@ export function originPoint(positions, mode, o = {}) {
       return [0, 1, 2].map((a) => (positions[c[0] * 3 + a] + positions[c[1] * 3 + a] + positions[c[2] * 3 + a]) / 3);
     }
     case "point": return o.point?.length === 3 && o.point.every(Number.isFinite) ? [...o.point] : null;
+    case "cursor": return o.cursor?.length === 3 && o.cursor.every(Number.isFinite) ? [...o.cursor] : null;
     case "world": return o.world?.length === 3 && o.world.every(Number.isFinite) ? [...o.world] : null;
     default: return null;
   }
@@ -156,7 +157,7 @@ export function nearestFace(positions, index, point) {
 /** A mode from anything (a model's JSON): the mode when it is one of MODES, else null. */
 export const cleanMode = (m) => (MODES.includes(m) ? m : null);
 
-/** A pick mode from anything: "vertex", "face" or "point" when it is one, else null. */
+/** A pick mode from anything: "vertex", "face", "point" or "cursor" when it is one, else null. */
 export const cleanPickMode = (m) => (PICK_MODES.includes(m) ? m : null);
 
 /** The most dots drawn while a tap is awaited (more would only be a solid cloud, and slow on a phone). */

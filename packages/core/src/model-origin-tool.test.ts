@@ -109,6 +109,22 @@ test("vertex, face and point origins keep the shape and the child in place", () 
   assert.deepEqual(Array.from(pos.subarray(6, 9)), [0, 0, 0], "corner 2 is the origin now");
 });
 
+test("cursor origin keeps the shape and the child in place; the cursor may come from the file", () => {
+  const before = worldOf(cubeGlb());
+  // the cursor in the scene = the world place of the cube's corner (0.25, 0.5, 0.75) under the node's transform
+  const t = [5, 1, -2], c = rot(Q90Y, [0.5, 1, 1.5]).map((v, i) => v + t[i]!);
+  const r = originGlb(origin, glb, cubeGlb(), "cursor", undefined, { cursor: c });
+  if ("error" in r) throw new Error(r.error);
+  close(worldOf(r.bytes).corners, before.corners);
+  close([worldOf(r.bytes).child], [before.child]);
+  const nt = worldOf(r.bytes).json.nodes![0]!.translation as number[];
+  close([nt], [c]); // the node now sits at the cursor
+  const saved = originGlb(origin, glb, cubeGlb({ extras: { cursor3d: c } }), "cursor");
+  if ("error" in saved) throw new Error(saved.error);
+  close([saved.bytes.length ? (worldOf(saved.bytes).json.nodes![0]!.translation as number[]) : []], [c]);
+  assert.match((originGlb(origin, glb, cubeGlb(), "cursor") as { error: string }).error, /cursor/);
+});
+
 test("vertex, face and point need their place", () => {
   assert.match((originGlb(origin, glb, cubeGlb(), "vertex") as { error: string }).error, /near/);
   assert.match((originGlb(origin, glb, cubeGlb(), "face", undefined, { near: [0, 0] }) as { error: string }).error, /near/);
