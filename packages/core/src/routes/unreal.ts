@@ -34,7 +34,7 @@ import { findGameProjects, listUnityScripts, unityProjectMenu } from "../game-pr
 import { readFile as readFileFs } from "node:fs/promises";
 import { unrealLogRoute } from "./unreal-log.js";
 import { askKesherdFor, sendFromKesherd } from "../kesherd-port.js";
-import { findGameProjectsFor } from "../kesherd-projects.js";
+import { findGameProjectsFor, projectsHeader } from "../kesherd-projects.js";
 
 /** The plugin and package versions that edit variables. */
 const VARS_UNREAL = "0.1.9";
@@ -876,7 +876,12 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
   };
   // The page's list may be found by kesherd; what writes to a project (below) keeps the app's own search.
   const listed = async () => (await findGameProjectsFor(s, { ...(s.unreal.projectFile ? { unrealFile: s.unreal.projectFile } : {}) })).filter((p) => p.kind === "unreal");
-  app.get("/api/unreal/projects", async () => ({ latest: BRIDGE_VERSION, projects: await projectsWithPlugin(listed) }));
+  app.get("/api/unreal/projects", async (_req, reply) => {
+    // The whole answer from kesherd (K66), with each project's plugin version; else the app reads it.
+    const headers = { ...projectsHeader(s.unreal.projectFile ? { unrealFile: s.unreal.projectFile } : {}), "x-kesher-bridge": BRIDGE_VERSION };
+    if (await sendFromKesherd((url) => askKesherdFor(url, s, headers), "/api/unreal/projects", reply)) return reply;
+    return { latest: BRIDGE_VERSION, projects: await projectsWithPlugin(listed) };
+  });
   // Updates by component (autonomy loop 4/5): the plugin in each project that has it updates at a free moment, never
   // while an Unreal editor runs (unsaved changes cannot be told from outside). Windows only, like "Install in all".
   if (process.platform === "win32")

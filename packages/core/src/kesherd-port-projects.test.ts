@@ -6,8 +6,11 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import Fastify from "fastify";
 import { findGameProjects, listUnityScripts } from "./game-projects.js";
 import { askKesherdRoute, type KesherdPortOptions } from "./kesherd-port.js";
+import { unrealRoutes } from "./routes/unreal.js";
+import type { KesherServices } from "./services.js";
 import { kesherdData } from "./test-utils.js";
 
 const TOKEN = "test-token-0123456789";
@@ -85,4 +88,64 @@ test("projects found: kesherd's answer equals the app's", { skip: !process.env.K
   assert.equal(await ask({ unity: ["relative"] }), undefined);
   await put(hub, list("relative"));
   assert.equal(await ask(known), undefined);
+});
+
+test("Unreal projects: the route answers the same with kesherd on and off", { skip: !process.env.KESHERD_BIN }, async (t) => {
+  const home = await mkdtemp(join(tmpdir(), "kesherd-unreal "));
+  const port = await freePort();
+  const data = join(home, "KesherAI");
+  const appData = join(home, "AppData", "Roaming");
+  const roots = [join(home, "Documents")];
+  const child = spawn(process.env.KESHERD_BIN!, ["--port", String(port)], { env: { ...process.env, KESHERD_TOKEN: TOKEN, HOME: home, USERPROFILE: home, APPDATA: appData, ...(await kesherdData(data, roots)) }, stdio: "ignore" });
+  // The route walks this process's home folder, so the made-up one stands in for it here too.
+  const before = ["HOME", "USERPROFILE", "APPDATA", "KESHERD_TOKEN"].map((name) => [name, process.env[name]] as const);
+  Object.assign(process.env, { HOME: home, USERPROFILE: home, APPDATA: appData, KESHERD_TOKEN: TOKEN });
+  t.after(async () => {
+    child.kill();
+    for (const [name, value] of before) {
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    }
+    await rm(home, { recursive: true, force: true });
+  });
+
+  const under = join(home, "Documents", "Unreal Projects");
+  const plugins: Array<[string, string, string | undefined]> = [
+    ["None", "5.4", undefined],
+    ["Marked", "5.8", "\uFEFF" + JSON.stringify({ VersionName: "0.1.33" })],
+    ["Unnamed", "4.27", "{}"],
+    ["Broken", "5.0", "{"],
+    ["Empty", "{0A1B-2C}", ""],
+  ];
+  for (const [name, engine, plugin] of plugins) {
+    await mkdir(join(under, name), { recursive: true });
+    await writeFile(join(under, name, `${name}.uproject`), JSON.stringify({ EngineAssociation: engine }));
+    if (plugin === undefined) continue;
+    await mkdir(join(under, name, "Plugins", "KesherAIBridge"), { recursive: true });
+    await writeFile(join(under, name, "Plugins", "KesherAIBridge", "KesherAIBridge.uplugin"), plugin);
+  }
+
+  const url = `http://127.0.0.1:${port}`;
+  const route = async (enabled: boolean) => {
+    const app = Fastify();
+    const unreal = { projectFile: join(under, "Marked", "Marked.uproject") };
+    await unrealRoutes(app, { unreal, config: { kesherd: { enabled, url } }, paths: { root: data } } as unknown as KesherServices);
+    const answer = await app.inject("/api/unreal/projects");
+    await app.close();
+    assert.equal(answer.statusCode, 200, answer.body);
+    return answer.body;
+  };
+  const headers = { "x-kesher-projects": JSON.stringify({ unrealFile: join(under, "Marked", "Marked.uproject"), home, appData }), "x-kesher-bridge": "0.0.0" };
+  const options: KesherdPortOptions = { enabled: true, target: { url, token: TOKEN } };
+  const ask = () => askKesherdRoute("/api/unreal/projects", data, options, headers);
+  for (let i = 0; i < 100 && (await ask()) === undefined; i++) await new Promise((r) => setTimeout(r, 50));
+  // kesherd does answer, so the equality below compares its answer and not the app's twice.
+  assert.ok(await ask());
+  const own = await route(false);
+  assert.equal((JSON.parse(own) as { projects: unknown[] }).projects.length, plugins.length);
+  assert.equal(await route(true), own);
+  // A name that is not text is left to the app, which still answers.
+  await writeFile(join(under, "Unnamed", "Plugins", "KesherAIBridge", "KesherAIBridge.uplugin"), JSON.stringify({ VersionName: 5 }));
+  assert.equal(await ask(), undefined);
+  assert.equal(await route(true), await route(false));
 });

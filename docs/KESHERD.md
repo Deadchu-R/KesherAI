@@ -469,9 +469,19 @@ UTF-8, over 4 s. One script's read and write stay in the app. Identity: `package
 `plugin` (the `VersionName` of `Plugins/KesherAIBridge/KesherAIBridge.uplugin`, `null` without it, `"?"` when it is not
 JSON), `open` (the editor's `.uproject` is in the folder) and `support` (`unrealSupport`: 5.1+, full 5.8+). The app sends
 `x-kesher-projects` (with `unrealFile`) and `x-kesher-bridge` (its plugin version). Declined: a `VersionName` that is not
-text, a file that is not UTF-8 or over 256 KiB. `routes/unreal.ts` does not ask for it yet (it still lists by itself).
-The install queue, `open-editor`, `install`, `install-all` and `create` stay in the app for a later task. Tests: the
-unit tests of the module (fixtures written by hand from `engine-support.ts`).
+text, a file that is not UTF-8 or over 256 KiB. `GET /api/unreal/projects` in `routes/unreal.ts` asks for it and reads
+the folders itself when kesherd is off or declines; what installs a plugin keeps the app's own search. Tests: the unit
+tests of the module, and `kesherd-port-projects.test.ts` (the route's answer with kesherd on and off).
+
+**6D (27.12): what stays in TypeScript, and why.**
+- `install`, `install-all`, the install queue, `open-editor`, `create` and the POST `unity/cli/*` routes: they start
+  programs, and the batch, the create job and the CLI's cache and PATH are in the app's memory.
+- `GET /api/unity/cli`: built in `port/unreal_projects.rs`, not asked: without the app's PATH and its cache it could
+  answer differently.
+- Undo, redo and changes with the editor closed (K141): `unreal/queue.json` is written by the app's sync, edits,
+  "create" and level design. A second writer could lose a waiting change, and the redo stacks are in the app's memory.
+  `games/unreal_pages.rs` stays a library (`tests/games_unreal_pages.rs` checks it against what the TypeScript writes)
+  until the whole queue moves.
 
 ## The projects found (K146, part)
 `GET /api/games/found` (`port/unity_projects.rs`), not a route of the app's server: `findGameProjects`' walk of the
@@ -1565,7 +1575,7 @@ The TLS set was the only approval the port really needed.
 | K63 | 3.5 | TLS | part built: rpc-server runs in kesherd; the routes stay (26.12: checked, none moved: `/api/cluster/status`, `/api/cluster/rpc*` and `/api/model-router/router*` decide from app state (`devices.share`, the paired peers and their tokens, `engines.llamaVersion`, the side engine, downloads, the chat's `runOn`), and the rpc gate's token and allowed addresses are the app's; kesherd has none of these and gets no new endpoint. Left for a later step: the gate's TCP relay, if kesherd is to own it) |
 | K64 | 5 | - | moved: engine finding, headless runs, kept play-test list (`port/unreal_graph.rs`); checked 26.12: every other route (blueprints, graph, graph/check, edit, apply, vars, translate, widget*) reads the app's kept graphs or queue or asks the editor link, so it stays for D5 |
 | K65 | 3 | - | part built: headless play tests; moved: the Functional Test stub (`GET /api/unreal/play-tests/stub`, port/unreal_tests.rs, both reading plans through `unreal_plan.rs`); stays: run, test, list, keep, translate, Verse, the editor link (D5) |
-| K66 | 5 | - | programs and install jobs (D5) |
+| K66 | 5 | - | part built: the Unity script list and the Unreal project list are asked of kesherd; the rest is programs and install jobs (D5) |
 | K67 | 4.5 | - | running games (D5) |
 | K68 | 3 | - | part built: the web builds and the Unity night build start in kesherd ("Game builds") |
 | K69 | 1 | - | queued moves (D2) |
@@ -1609,7 +1619,7 @@ The TLS set was the only approval the port really needed.
 | K136 | 1 | TLS (downloads) | built as a library (`engines/router.rs`, `engines/jobs.rs`, golden tests); the route is done (26.12): `POST /v1/model-jobs` (`endpoints/model_jobs.rs`) takes the facts `routes/model-jobs.ts` gathers and answers jobs and plan; the app picks itself when kesherd is off (identity: `kesherd-port-model-jobs.test.ts`, with `KESHERD_BIN`); a tap still posts the job's own setup route, so downloads stay in the list kesherd owns |
 | K137 | 1.5 | - | which editors run is read by kesherd on Windows; asking Unity and the queue's sync (running Unity, D5) and the live window. The graph operations, saved copies and the queue with Unity closed (`games/vs_ops.rs`, `games/unity_graphs.rs`) are now `POST /v1/unity-graphs` (`endpoints/unity_graphs.rs`, ops graph, check, queue, enqueue, undo, redo; a refused change is a 409 `{error}`); `unity-cli.ts` asks it through `kesherd-unity.ts` while kesherd is on and does it itself otherwise (24.12: not run on Windows with a real Unity) |
 | K139 | 1 | - | unity-fast.ts's warm editor and link: a running program (D5). The app asks kesherd for the Unity editors and their templates (25.12; the fast path's new project and editor start, the tool diagnostics; it looks itself when kesherd is off or declines). The check that offers the Unity tools to a chat stays local (it cannot wait). The other parts (`games/unity_fast.rs`, the rest of `games/unity_hub.rs`) are built, not yet used by the app |
-| K141 | 0.5 | - | play: the headless test run is in kesherd (24.12, "Game engines"). The page's changes with the editor closed (queue, undo, redo) are built in `games/unreal_pages.rs`, not yet used by the app |
+| K141 | 0.5 | - | play: the headless test run is in kesherd (24.12, "Game engines"). The page's changes with the editor closed (queue, undo, redo) are built in `games/unreal_pages.rs`; they stay in the app while it writes the queue file ("6D") |
 
 **K137, K139, K141 (24.12): what stays and why.** What is left of each starts or talks to a program that stays
 running: the Unity CLI and the queue's sync (K137), the warm batch editor and its loopback link (`unity-fast.ts`,
@@ -1862,7 +1872,7 @@ in its own place (a file and its fixtures) and no shared file.
 | K63 | cluster and router setup routes | M | 5 | Claude | port/engine_cluster.rs | routes/engine.ts (/api/cluster/*, /api/model-router/router*; cluster-rpc.ts, cluster-nodes.ts, harness-run.ts) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K29 |
 | K64 | Unreal blueprint and graph routes | M | 6 | Claude | port/unreal_graph.rs | routes/unreal.ts (blueprints, graph, edit, vars, widget*; widget-edit.ts, figma-umg.ts) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K35 |
 | K65 | Unreal play tests, translate and Verse routes | M | 4 | Claude | port/unreal_tests.rs | routes/unreal.ts (test, play, play-tests*, translate, verse; unity-test.ts) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K35 |
-| K66 | Unreal projects, scripts, CLI and install routes (part built: the Unity script list, the projects found, and the Unreal project list with the plugin version; left: `create`, the POST `cli/*` routes, `open-editor`, `install`, `install-all`, `queue`, kesherd's host running programs with the app's PATH, and the app asking for `/api/unreal/projects` and `/api/unity/cli`) | M | 6 | Claude | port/unreal_projects.rs | routes/unreal.ts (projects, scripts, cli, create, open-editor, install, queue) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K35 |
+| K66 | Unreal projects, scripts, CLI and install routes (part built: the Unity script list, the projects found, and the Unreal project list with the plugin version; left: `create`, the POST `cli/*` routes, `open-editor`, `install`, `install-all`, `queue`, kesherd's host running programs with the app's PATH, and the app asking for `/api/unity/cli`) | M | 6 | Claude | port/unreal_projects.rs | routes/unreal.ts (projects, scripts, cli, create, open-editor, install, queue) | HTTP replay with a fake program: argv, env, stdin, answer | K30, K35 |
 | K67 | games, game helper and game inspector routes | M | 5 | Claude | port/games.rs | routes/games.ts, routes/game.ts, routes/game-inspector.ts; capture-bench.ts, game-console.ts, phone-frame.ts | HTTP replay: status, body, files; capture stays in TypeScript | K30 |
 | | | | | | | | **K67 so far:** `GET /api/games/search` (`port/game_source.rs`) and `GET /api/games/inspect/files` for Unity and Godot (`port/games.rs`; Unreal, a list cut at 3000 or by time are declined). **Left:** the Game Helper routes (picture waiting in the app's memory, window in front, chat store), `/api/games` (live editor state), `/console`, `/screenshot*`, `/sync`, `/conflicts`, `/checkpoints/:id/*` writes (capture, live editors or writes), and `/api/games/inspect` and `/inspect/value` (the Unity YAML and Godot `.tscn` readers of game-inspector.ts are not in Rust yet). | |
 | K68 | game source, web build and night build routes | M | 4 | Claude | port/game_source.rs, port/night_builds.rs, games/web_builds.rs | routes/game-source.ts, routes/game-web.ts, routes/night-builds.ts; game-backups.ts, night-build-runners.ts. Done: source files and definition, search, the night build log. kesherd starts the web builds and the Unity night build (`games/build_run.rs`); what stays is listed under "Game builds" above | HTTP replay with a fake program: argv, env, stdin, answer | K30 |
