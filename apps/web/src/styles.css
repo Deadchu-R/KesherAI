@@ -2727,10 +2727,15 @@ html.handheld .palette-list button { min-height: 44px; }
 .seg-pills .seg-label { overflow: hidden; text-overflow: ellipsis; max-width: 60vw; }
 .seg-pills button:disabled { opacity: .45; cursor: not-allowed; }
 /* How a row sits: beside other controls, on several lines, or sideways when there are many choices. */
-.seg-pills.inline { width: auto; flex: none; }
+.seg-pills.inline { width: auto; flex: 0 1 auto; flex-wrap: wrap; }
 .seg-pills.inline button { flex: 0 0 auto; }
 .seg-pills.scrolls button, .seg-pills.wraps button { flex: 1 0 auto; justify-content: center; }
 .seg-pills.wraps { flex-wrap: wrap; }
+/* A row with a pill in it: its buttons and fields are as tall as the pill (DESIGN_RULES 8). */
+:is(.row, .study-actions, .artifact-bar):has(> .seg-pills.inline) > :is(button, input, select), .browser-debug-tools > div { align-self: stretch; height: auto; min-height: 40px; }
+@media (pointer: coarse) { :is(.row, .study-actions, .artifact-bar):has(> .seg-pills.inline) > :is(button, input, select), .browser-debug-tools > div { min-height: 44px; } }
+/* The monitor strip scrolls sideways as one line. */
+.remote-mons .seg-pills.inline { flex: none; flex-wrap: nowrap; }
 
 /* PC and phone health: the score on top (redesign 2026-11). */
 .health-score { display: flex; flex-direction: row; align-items: center; gap: var(--sp-4); border-color: var(--border-strong); }

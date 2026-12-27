@@ -662,7 +662,7 @@ export function ScriptNodes() {
             <div className="row wrap script-methods">
               {!!cls?.methods.length && (
                 <Segmented className="wraps" repick aria-label={L("פונקציות", "Methods")} value={method} onChange={(id) => { setMethod(id); setSel(""); }}
-                  options={cls.methods.map((x) => ({ id: x.id, label: <bdi dir="ltr">{x.name}</bdi> }))} />
+                  options={cls.methods.map((x) => ({ id: x.id, label: <bdi className="seg-label" dir="ltr">{x.name}</bdi> }))} />
               )}
               {show !== "code" && (
                 <label className="row small script-pure" title={L("כל ערך שצעד מקבל (חשבון, משתנה, קריאה לפונקציה) מוצג כנודים בלי חיבורי זרימה, כמו ב-Unreal. כבוי: הערך מוצג כטקסט על הכניסה.", "Each value a step takes (math, a variable, a function call) is drawn as nodes without flow pins, as in Unreal. Off: the value is text on the input.")}>
