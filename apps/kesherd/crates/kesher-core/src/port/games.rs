@@ -85,3 +85,23 @@ fn inspect_files(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
     let files = walk.out.into_iter().map(|(path, size)| Json::Obj(vec![("path".into(), Json::text(path)), ("size".into(), Json::number(size as f64))]));
     Some(Response::ok(&Json::Obj(vec![("files".into(), Json::Arr(files.collect()))])))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::kinds;
+
+    #[test]
+    fn unity_kinds() {
+        assert_eq!(kinds("unity"), Some(&["unity", "prefab", "asset", "mat", "anim", "controller"][..]));
+    }
+
+    #[test]
+    fn godot_kinds() {
+        assert_eq!(kinds("godot"), Some(&["tscn", "tres"][..]));
+    }
+
+    #[test]
+    fn unknown_engine_has_no_kinds() {
+        assert_eq!(kinds("unreal"), None);
+    }
+}
