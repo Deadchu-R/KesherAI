@@ -17,7 +17,7 @@ test("Revoke link: the old key is refused, a live stream closes within 200 ms, a
   const id = devices[0]!.id;
   const sent: string[] = [];
   const app = Fastify();
-  registerRemoteAuth(app, () => "the-shared-token-123", {}, undefined, {
+  registerRemoteAuth(app, () => s.config.remote.token, {}, undefined, {
     find: (k) => keys.find(k),
     seen: (d, a) => keys.seen(d as DeviceKey, a),
     devicesOnly: () => false,
@@ -31,7 +31,8 @@ test("Revoke link: the old key is refused, a live stream closes within 200 ms, a
     reply.raw.write("data: hello\n\n");
   });
   app.get("/api/test-ping", async () => ({ ok: true }));
-  const s = { config: { remote: { token: "the-shared-token-123", devices, blocked, anywhereDevicesOnly: false, anywhereIdleDays: 0 } }, notifier: { send: async (n: { title: string }) => void sent.push(n.title) }, tunnel: { status: () => ({}) } } as unknown as KesherServices;
+  let saves = 0;
+  const s = { saveConfig: async () => void saves++, config: { remote: { token: "the-shared-token-123", devices, blocked, anywhereDevicesOnly: false, anywhereIdleDays: 0 } }, notifier: { send: async (n: { title: string }) => void sent.push(n.title) }, tunnel: { status: () => ({}) } } as unknown as KesherServices;
   await remoteDeviceRoutes(app, s, keys, { list: () => [], clear: async () => undefined } as unknown as AccessLog);
   await app.listen({ port: 0, host: "127.0.0.1" });
   const port = (app.server.address() as AddressInfo).port;
@@ -67,12 +68,19 @@ test("Revoke link: the old key is refused, a live stream closes within 200 ms, a
   // The old key is now just a wrong key.
   const old = await app.inject({ url: "/api/test-ping", remoteAddress: "203.0.113.7", headers: outside(key) });
   assert.equal(old.statusCode, 401);
+  // The shared token changed with the revoke and was saved: the copy the device may have kept opens nothing.
+  const token = s.config.remote.token!;
+  assert.notEqual(token, "the-shared-token-123");
+  assert.ok(token.length >= 32);
+  assert.equal(saves, 1);
+  const kept = await app.inject({ url: "/api/test-ping", remoteAddress: "203.0.113.7", headers: outside("the-shared-token-123") });
+  assert.equal(kept.statusCode, 401);
   // Trading the shared token for a new key under the same name (or from the same address) is refused: only a pairing
   // the user allows lets it back.
-  const back = await app.inject({ method: "POST", url: "/api/remote/devices/exchange", remoteAddress: "203.0.113.8", headers: outside("the-shared-token-123"), payload: { device: "Test phone" } });
+  const back = await app.inject({ method: "POST", url: "/api/remote/devices/exchange", remoteAddress: "203.0.113.8", headers: outside(token), payload: { device: "Test phone" } });
   assert.equal(back.statusCode, 403);
   // Another device is not affected.
-  const other = await app.inject({ method: "POST", url: "/api/remote/devices/exchange", remoteAddress: "203.0.113.9", headers: { ...outside("the-shared-token-123"), "cf-connecting-ip": "203.0.113.9" }, payload: { device: "Laptop" } });
+  const other = await app.inject({ method: "POST", url: "/api/remote/devices/exchange", remoteAddress: "203.0.113.9", headers: { ...outside(token), "cf-connecting-ip": "203.0.113.9" }, payload: { device: "Laptop" } });
   assert.equal(other.statusCode, 200);
   // After the user allows a pairing, the block is lifted.
   await keys.unblock("Test phone");

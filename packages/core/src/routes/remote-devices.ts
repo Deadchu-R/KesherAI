@@ -4,7 +4,7 @@
  * announced), removing a device and the "only paired devices" rule (on this computer only), and the access log.
  */
 import type { FastifyInstance } from "fastify";
-import { timingSafeEqual } from "node:crypto";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { AccessLog } from "../access-log.js";
 import type { DeviceKeys } from "../device-keys.js";
 import { clientAddress, isLocalRequest } from "../auth.js";
@@ -80,13 +80,20 @@ export async function remoteDeviceRoutes(app: FastifyInstance, s: KesherServices
   });
   /**
    * "Revoke link" (one tap in Settings → Phone, on this computer): the key stops working, the device's open streams and
-   * websockets close at once, and it is blocked, so it can come back only through a pairing the user allows.
+   * websockets close at once, and it is blocked, so it can come back only through a pairing the user allows. The shared
+   * token changes too, so a copy the device kept opens nothing; devices with their own key are not affected.
    */
   app.post<{ Params: { id: string } }>("/api/remote/devices/:id/revoke", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Devices are revoked on the computer that runs KesherAI." });
     const r = await deviceKeys.revoke(req.params.id);
     if (!r) return reply.code(404).send({ error: "No such device (it may have been removed already)." });
-    void s.notifier.send({ title: "A device's link was revoked", body: `"${r.name}" was disconnected and blocked. It can come back only if you allow its pairing on the computer.`, path: "#/settings/phone", tags: ["key"], priority: 3, phone: true }).catch(() => undefined);
+    if (s.config.remote.token) {
+      s.config.remote.token = randomBytes(24).toString("base64url");
+      await s.saveConfig();
+      // The user's other computers learn the new token from the device list in their Google account.
+      void s.devices?.sync().catch(() => undefined);
+    }
+    void s.notifier.send({ title: "A device's link was revoked", body: `"${r.name}" was disconnected and blocked. It can come back only if you allow its pairing on the computer. The shared token and the QR code changed too.`, path: "#/settings/phone", tags: ["key"], priority: 3, phone: true }).catch(() => undefined);
     return { ok: true, closed: r.closed };
   });
   app.put<{ Body: { devicesOnly?: boolean; idleDays?: number } }>("/api/remote/devices", async (req, reply) => {
