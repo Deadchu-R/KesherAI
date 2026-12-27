@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import * as React from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { register } from "node:module";
 
 (globalThis as { React?: unknown }).React = React;
 const store = new Map<string, string>();
@@ -13,6 +14,8 @@ g.localStorage ??= { getItem: (k: string) => store.get(k) ?? null, setItem: (k: 
 g.sessionStorage ??= g.localStorage;
 g.window ??= globalThis;
 g.document ??= { documentElement: {} };
+// ui/Button imports ui/base.css, which node cannot load: an empty module, as in ui/base.test.ts.
+register(`data:text/javascript,${encodeURIComponent('export async function load(u, c, next) { return u.endsWith(".css") ? { format: "module", source: "", shortCircuit: true } : next(u, c); }')}`);
 
 const { ComputerProblems } = await import("./ComputerProblems.js");
 const { setLocale } = await import("./i18n.js");
