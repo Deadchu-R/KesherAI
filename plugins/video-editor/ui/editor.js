@@ -2155,12 +2155,38 @@
     if (document.activeElement !== $("tkValue")) $("tkValue").value = String(v);
     $("tkLabel").textContent = p === "o" || p === "s" ? `${Math.round(v * 100)}%` : `${v > 0 ? "+" : ""}${Math.round(v * 100)}%`;
     $("tkDel").disabled = !window.KTextKeys.hasKeyAt(t.keys, p, tkRel(t));
+    // The ease of the key at the playhead (the same names as the clip keyframes); hidden when there is no key there.
+    const tkEase = $("tkEase");
+    if (tkEase) {
+      const key = (t.keys?.[p] ?? []).find((k) => Math.abs(k.t - tkRel(t)) <= 0.2);
+      tkEase.hidden = !key;
+      if (key) tkEase.value = key.ease ?? "linear";
+    }
   }
   const setTextKey = (value) => setChosenText((t) => { t.keys = window.KTextKeys.setKey(t.keys, tkProp(), tkRel(t), value, t.end - t.start); if (!Object.keys(t.keys).length) delete t.keys; });
   $("tkProp").onchange = showTextKeys;
   $("tkAdd").onclick = () => { const t = tkText(); if (t) setTextKey(window.KTextKeys.at(t.keys, tkRel(t))[tkProp()]); };
   $("tkValue").oninput = () => setTextKey(Number($("tkValue").value));
   $("tkDel").onclick = () => setChosenText((t) => { t.keys = window.KTextKeys.removeKey(t.keys, tkProp(), tkRel(t), t.end - t.start); if (!Object.keys(t.keys).length) delete t.keys; });
+  // The ease row (built here, so the HTML stays as it is): the same names as the clip keyframes, Hebrew and English.
+  const tkEaseRow = document.createElement("label");
+  tkEaseRow.className = "row";
+  tkEaseRow.id = "tkEaseRow";
+  tkEaseRow.hidden = true;
+  const tkEaseLabel = document.createElement("span");
+  tkEaseLabel.textContent = T("keyEase", "From this key");
+  const tkEase = document.createElement("select");
+  tkEase.id = "tkEase";
+  tkEase.setAttribute("aria-label", T("keyEase", "From this key"));
+  for (const [value, key, en] of [["linear", "eLinear", "Straight"], ["ease", "eEase", "Smooth"], ["hold", "eHold", "Hold"]]) {
+    const opt = document.createElement("option");
+    opt.value = value;
+    opt.textContent = T(key, en);
+    tkEase.append(opt);
+  }
+  tkEaseRow.append(tkEaseLabel, tkEase);
+  $("tkValue").closest(".row")?.after(tkEaseRow);
+  tkEase.onchange = () => setChosenText((t) => { t.keys = window.KTextKeys.setEase(t.keys, tkProp(), tkRel(t), tkEase.value, t.end - t.start); if (!Object.keys(t.keys).length) delete t.keys; });
   // Start and end in seconds: kept inside the edit, the end at least 0.2 s after the start.
   $("textStart").onchange = () => setChosenText((t) => { const v = Number($("textStart").value); if (Number.isFinite(v)) t.start = Math.max(0, Math.min(v, t.end - 0.2)); $("textStart").value = t.start.toFixed(1); });
   $("textEnd").onchange = () => setChosenText((t) => { const v = Number($("textEnd").value); if (Number.isFinite(v)) t.end = Math.min(total(), Math.max(v, t.start + 0.2)); $("textEnd").value = t.end.toFixed(1); });

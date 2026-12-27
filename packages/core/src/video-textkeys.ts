@@ -1,7 +1,8 @@
 /**
- * Keyframes for a text over the video: its opacity, size and place over time, linear between keys (CapCut's and
- * Premiere's text keyframes). The page (plugins/video-editor/ui/textkeys.js) edits and previews them; this file checks
- * what the page sent and writes the FFmpeg expressions, so the export moves the text as the player did.
+ * Keyframes for a text over the video: its opacity, size and place over time, between keys as the key's ease says
+ * (linear by default, "ease" smooth, "hold" until the next key). The page (plugins/video-editor/ui/textkeys.js) edits
+ * and previews them; this file checks what the page sent and writes the FFmpeg expressions, so the export moves the
+ * text as the player did.
  *
  * Key times are seconds from the text's own start (so moving the text moves its keys with it).
  */
@@ -26,8 +27,8 @@ export type TextKeyProp = keyof TextKeys;
 export const TEXT_KEY_RANGES: Record<TextKeyProp, readonly [number, number, number]> = { o: [0, 1, 1], s: [0.1, 4, 1], x: [-1, 1, 0], y: [-1, 1, 0] };
 
 /**
- * Safe text keys from anything sent: every curve checked (values in range, linear, sorted), keys inside the text's time,
- * a curve that does nothing dropped.
+ * Safe text keys from anything sent: every curve checked (values in range, eases kept, sorted), keys inside the
+ * text's time, a curve that does nothing dropped.
  *
  * @param given - Untrusted input.
  * @param duration - How long the text shows, in seconds.
@@ -38,7 +39,7 @@ export function cleanTextKeys(given: unknown, duration: number): TextKeys {
   const out: TextKeys = {};
   for (const p of Object.keys(TEXT_KEY_RANGES) as TextKeyProp[]) {
     const [min, max, rest] = TEXT_KEY_RANGES[p];
-    const keys = cleanKeys(g[p], min, max).filter((k) => !Number.isFinite(duration) || k.t <= duration).map((k) => ({ t: k.t, v: k.v }));
+    const keys = cleanKeys(g[p], min, max).filter((k) => !Number.isFinite(duration) || k.t <= duration);
     if (keys.some((k) => k.v !== rest)) out[p] = keys;
   }
   return out;
