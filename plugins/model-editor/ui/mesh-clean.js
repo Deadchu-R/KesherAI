@@ -415,8 +415,125 @@ export function removeLoose(mesh, o = {}) {
   return { positions, index: Uint32Array.from(keepTris, (i) => keep[i]), ...(uv ? { uv } : {}), ...(nm ? { normals: nm } : {}), pieces: size.size, removed: drop.size, trisRemoved };
 }
 
+const EDGE_K = 2 ** 26;
+
+/** The triangles on each edge, by corner identity `vid` (corners at one place share a vid): Map of a*K+b (a < b) to triangles. */
+function edgeFaces(idx, vid) {
+  const m = new Map();
+  for (let t = 0; t < idx.length / 3; t++) {
+    for (let k = 0; k < 3; k++) {
+      const a = vid[idx[t * 3 + k]], b = vid[idx[t * 3 + (k + 1) % 3]];
+      if (a === b) continue;
+      const key = Math.min(a, b) * EDGE_K + Math.max(a, b), l = m.get(key);
+      if (l) { if (l[l.length - 1] !== t) l.push(t); } else m.set(key, [t]);
+    }
+  }
+  return m;
+}
+
+/** Vertices whose triangles fall into more than one fan (groups joined by shared edges): Map of vid to groups (arrays of triangles). */
+function bowTieFans(idx, vid) {
+  const around = new Map();
+  for (let t = 0; t < idx.length / 3; t++) {
+    for (let k = 0; k < 3; k++) {
+      const v = vid[idx[t * 3 + k]], l = around.get(v);
+      if (l) { if (l[l.length - 1] !== t) l.push(t); } else around.set(v, [t]);
+    }
+  }
+  const out = new Map();
+  for (const [v, tris] of around) {
+    if (tris.length < 2) continue;
+    const parent = tris.map((_, i) => i);
+    const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+    const byOther = new Map();
+    tris.forEach((t, i) => {
+      for (let k = 0; k < 3; k++) {
+        const o = vid[idx[t * 3 + k]];
+        if (o === v) continue;
+        const j = byOther.get(o);
+        if (j === undefined) byOther.set(o, i); else parent[find(i)] = find(j);
+      }
+    });
+    const groups = new Map();
+    tris.forEach((t, i) => { const r = find(i); if (groups.has(r)) groups.get(r).push(t); else groups.set(r, [t]); });
+    if (groups.size > 1) out.set(v, [...groups.values()]);
+  }
+  return out;
+}
+
+/**
+ * Finds the places where a mesh is not a clean surface (Blender's Select Non Manifold), without changing anything:
+ * edges that more than two triangles share, and bow-tie corners (a corner where two or more fans of triangles touch
+ * only at that point). Corners at the same place count as one point, so a texture seam is not a fault.
+ *
+ * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array, normals?: Float32Array}} mesh
+ * @returns {{edges: {a: number, b: number, faces: number}[], corners: {corner: number, fans: number}[]}}
+ *   `a`, `b`, `corner`: a corner index at that place; `faces`: triangles on the edge; `fans`: separate fans at the corner
+ * @throws {CleanError} for an unusable or too big mesh
+ */
+export function findNonManifold(mesh) {
+  const idx = check(mesh), n = mesh.positions.length / 3, vid = weld(mesh.positions, n);
+  const edges = [];
+  for (const [key, tris] of edgeFaces(idx, vid)) if (tris.length > 2) edges.push({ a: Math.floor(key / EDGE_K), b: key % EDGE_K, faces: tris.length });
+  const corners = [];
+  for (const [v, groups] of bowTieFans(idx, vid)) corners.push({ corner: v, fans: groups.length });
+  return { edges, corners };
+}
+
+/**
+ * Makes a mesh manifold by splitting: of an edge on more than two triangles, two stay and each other triangle gets its
+ * own copies of the edge's two corners; a bow-tie corner gets one copy of the corner for each fan after the first.
+ * The copies keep position, uv and normal, and no triangle is added or removed.
+ *
+ * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array, normals?: Float32Array}} mesh
+ * @returns {{positions: Float32Array, index: Uint32Array, uv?: Float32Array, normals?: Float32Array, edges: number, corners: number, added: number}}
+ *   `edges`, `corners`: faults found before; `added`: corners added by the splits
+ * @throws {CleanError} for an unusable or too big mesh
+ */
+export function repairNonManifold(mesh) {
+  const idx0 = check(mesh), n = mesh.positions.length / 3, idx = Uint32Array.from(idx0);
+  const vid = Array.from(weld(mesh.positions, n)), source = [];
+  let next = n, edges = 0, corners = 0;
+  const copy = (c) => { source.push(c); vid.push(next++); return n + source.length - 1; };
+  for (;;) {
+    const touched = new Set(), bad = [...edgeFaces(idx, vid)].filter(([, tris]) => tris.length > 2);
+    if (!bad.length) break;
+    if (!edges) edges = bad.length;
+    for (const [key, tris] of bad) {
+      if (tris.some((t) => touched.has(t))) continue;
+      const a = Math.floor(key / EDGE_K), b = key % EDGE_K;
+      tris.forEach((t) => touched.add(t));
+      for (const t of tris.slice(2)) for (let k = 0; k < 3; k++) if (vid[idx[t * 3 + k]] === a || vid[idx[t * 3 + k]] === b) idx[t * 3 + k] = copy(idx[t * 3 + k]);
+    }
+  }
+  for (const [v, groups] of bowTieFans(idx, vid)) {
+    corners++;
+    for (const g of groups.slice(1)) {
+      const made = new Map();
+      for (const t of g) for (let k = 0; k < 3; k++) {
+        const c = idx[t * 3 + k];
+        if (vid[c] !== v) continue;
+        if (!made.has(c)) made.set(c, copy(c));
+        idx[t * 3 + k] = made.get(c);
+      }
+    }
+  }
+  if (!source.length) return { positions: mesh.positions, index: idx, ...(mesh.uv ? { uv: mesh.uv } : {}), ...(mesh.normals ? { normals: mesh.normals } : {}), edges, corners, added: 0 };
+  const total = n + source.length, positions = new Float32Array(total * 3);
+  positions.set(mesh.positions);
+  const uv = mesh.uv ? new Float32Array(total * 2) : null, nm = mesh.normals ? new Float32Array(total * 3) : null;
+  if (uv) uv.set(mesh.uv);
+  if (nm) nm.set(mesh.normals);
+  source.forEach((c, i) => {
+    positions.set(mesh.positions.subarray(c * 3, c * 3 + 3), (n + i) * 3);
+    if (uv) uv.set(mesh.uv.subarray(c * 2, c * 2 + 2), (n + i) * 2);
+    if (nm) nm.set(mesh.normals.subarray(c * 3, c * 3 + 3), (n + i) * 3);
+  });
+  return { positions, index: idx, ...(uv ? { uv } : {}), ...(nm ? { normals: nm } : {}), edges, corners, added: source.length };
+}
+
 /** The operations the panel and the chat tool offer, in the order of the panel. */
-export const OPS = ["clean", "recalc", "flip", "fill", "loose"];
+export const OPS = ["clean", "recalc", "flip", "fill", "loose", "manifold"];
 
 /**
  * The operation a sentence asks for ("merge by distance", "flip normals", "fix the normals", "אחד קודקודים"), or null
