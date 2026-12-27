@@ -27,6 +27,7 @@ import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import type { AskJson } from "./tool-router.js";
 import type { RunNoteKind } from "./run-notify.js";
 import { driveStopped } from "./remove-folder.js";
+import { deleteExpiredRejected, deletedBranchLine } from "./rejected-branches.js";
 import { cleanupWorktrees, recoverWorktree, type CleanupResult, type RecoverResult, type ListedWorktree } from "./worktree-cleanup.js";
 import { createSessionWorktree, dropRebuildable, excludeWorktrees, getWorktreesRoot, removeWorktree, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git, type SweptWorktree } from "./session-worktrees.js";
 import { isOwnWorktree, type GitText } from "./worktree-guard.js";
@@ -7537,6 +7538,11 @@ export class TaskInbox {
     };
     // Asked at each folder: a task may start while the cleanup runs. The inbox's own two folders may be in use any time.
     const isBusy = (p: string) => ["inbox", "research-main"].includes(basename(p)) || [...ids, ...this.openMarks()].some((id) => `-${basename(p)}-`.includes(id)) || this.pool.isBusy(p);
+    // A rejected task's branch goes once its kept days are over (rejected-branches.ts); the commit id is logged first.
+    await deleteExpiredRejected(this.repo(), git, this.saved.tasks, {
+      now: this.now(),
+      onDelete: (d) => void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: deletedBranchLine(d) }),
+    }).catch(() => []);
     const plan = await cleanupWorktrees(this.repo(), git, { dryRun: true, isBusy, now: this.now(), list: this.worktreeLister() });
     if (!plan.removed.length) {
       this.saved.cleanup = { at: plan.at, removed: 0, merged: 0, empty: 0, duplicate: 0, kept: plan.kept };
