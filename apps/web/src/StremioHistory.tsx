@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -134,8 +135,8 @@ export function StremioHistory({ st, onChange }: { st: HistoryState; onChange: (
           <>
             <span className="muted small">{L(`${st.stremio.count} סרטים וסדרות שראית`, `${st.stremio.count} films and series watched`)}{st.stremio.synced ? ` · ${L("עודכן", "updated")} ${when(st.stremio.synced)}` : ""}</span>
             <div className="row wrap">
-              <button type="button" disabled={!!busy} onClick={() => void run("s-sync", () => api<{ added: number; total: number }>("/api/stremio/account/sync", { method: "POST" }).then(done))}>{busy === "s-sync" ? "…" : L("↻ עדכן", "↻ Update")}</button>
-              <button type="button" className="ghost" disabled={!!busy} onClick={() => void run("s-out", () => api("/api/stremio/account", { method: "DELETE" }).then(() => undefined))}>{L("התנתק", "Sign out")}</button>
+              <Button type="button" disabled={!!busy} onClick={() => void run("s-sync", () => api<{ added: number; total: number }>("/api/stremio/account/sync", { method: "POST" }).then(done))}>{busy === "s-sync" ? "…" : L("↻ עדכן", "↻ Update")}</Button>
+              <Button type="button" className="ghost" disabled={!!busy} onClick={() => void run("s-out", () => api("/api/stremio/account", { method: "DELETE" }).then(() => undefined))}>{L("התנתק", "Sign out")}</Button>
             </div>
           </>
         ) : !withEmail ? (
@@ -152,14 +153,14 @@ export function StremioHistory({ st, onChange }: { st: HistoryState; onChange: (
                 <span className="muted small" role="status">{L("מחכה לאישור שלך באתר של Stremio… קשר בודק כל כמה שניות ויזהה את זה לבד. הקוד תקף כמה דקות; אם Stremio כותב שהוא פג, קחו קוד חדש.", "Waiting for your approval on Stremio's site… KesherAI checks every few seconds and notices by itself. The code lasts a few minutes; if Stremio says it expired, get a new one.")}</span>
               )}
               <div className="row wrap">
-                <button type="button" disabled={!!busy} onClick={() => void run("s-link", () => { clearTimeout(pageTimer.current); return startLink(); })}>{busy === "s-link" ? "…" : L("↻ קוד חדש", "↻ New code")}</button>
-                <button type="button" className="ghost" onClick={() => { clearTimeout(pageTimer.current); setLink(null); }}>{L("ביטול", "Cancel")}</button>
+                <Button type="button" disabled={!!busy} onClick={() => void run("s-link", () => { clearTimeout(pageTimer.current); return startLink(); })}>{busy === "s-link" ? "…" : L("↻ קוד חדש", "↻ New code")}</Button>
+                <Button type="button" className="ghost" onClick={() => { clearTimeout(pageTimer.current); setLink(null); }}>{L("ביטול", "Cancel")}</Button>
               </div>
             </div>
           ) : (
             <div className="row wrap">
-              <button type="button" className="primary" disabled={!!busy} onClick={() => void run("s-link", startLink)}>{L("התחבר דרך האתר של Stremio", "Sign in on Stremio's site")}</button>
-              <button type="button" className="ghost small" onClick={() => setWithEmail(true)}>{L("או עם אימייל וסיסמה", "Or with email and password")}</button>
+              <Button type="button" variant="primary" disabled={!!busy} onClick={() => void run("s-link", startLink)}>{L("התחבר דרך האתר של Stremio", "Sign in on Stremio's site")}</Button>
+              <Button type="button" className="ghost small" onClick={() => setWithEmail(true)}>{L("או עם אימייל וסיסמה", "Or with email and password")}</Button>
             </div>
           )
         ) : (
@@ -167,7 +168,7 @@ export function StremioHistory({ st, onChange }: { st: HistoryState; onChange: (
             <div className="row wrap">
               <input type="email" autoComplete="username" dir="ltr" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={L("אימייל של Stremio", "Stremio email")} aria-label={L("אימייל של Stremio", "Stremio email")} />
               <input type="password" autoComplete="current-password" dir="ltr" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder={L("סיסמה", "Password")} aria-label={L("סיסמה של Stremio", "Stremio password")} />
-              <button type="submit" className="primary" disabled={!!busy}>{busy === "s-in" ? "…" : L("התחבר", "Sign in")}</button>
+              <Button type="submit" variant="primary" disabled={!!busy}>{busy === "s-in" ? "…" : L("התחבר", "Sign in")}</Button>
             </div>
             <span className="muted small">{L("הסיסמה עוברת רק ל-Stremio ולא נשמרת. נשמר רק מפתח כניסה, ו\"התנתק\" מבטל אותו.", "The password goes only to Stremio and is not kept: only a session key is, and \"Sign out\" ends it.")}</span>
           </form>
@@ -180,8 +181,8 @@ export function StremioHistory({ st, onChange }: { st: HistoryState; onChange: (
           <>
             <span className="muted small">{L(`${st.trakt.count} סרטים וסדרות`, `${st.trakt.count} films and shows`)}{st.trakt.synced ? ` · ${L("עודכן", "updated")} ${when(st.trakt.synced)}` : ""}</span>
             <div className="row wrap">
-              <button type="button" disabled={!!busy} onClick={() => void run("t-sync", () => api<{ added: number; total: number }>("/api/stremio/trakt/sync", { method: "POST" }).then(done))}>{busy === "t-sync" ? "…" : L("↻ עדכן", "↻ Update")}</button>
-              <button type="button" className="ghost" disabled={!!busy} onClick={() => void run("t-out", () => api("/api/stremio/trakt", { method: "DELETE" }).then(() => undefined))}>{L("התנתק", "Disconnect")}</button>
+              <Button type="button" disabled={!!busy} onClick={() => void run("t-sync", () => api<{ added: number; total: number }>("/api/stremio/trakt/sync", { method: "POST" }).then(done))}>{busy === "t-sync" ? "…" : L("↻ עדכן", "↻ Update")}</Button>
+              <Button type="button" className="ghost" disabled={!!busy} onClick={() => void run("t-out", () => api("/api/stremio/trakt", { method: "DELETE" }).then(() => undefined))}>{L("התנתק", "Disconnect")}</Button>
             </div>
           </>
         ) : code ? (
@@ -197,7 +198,7 @@ export function StremioHistory({ st, onChange }: { st: HistoryState; onChange: (
             <div className="row wrap">
               {!st.trakt?.hasApp && <input dir="ltr" value={clientId} onChange={(e) => setClientId(e.target.value)} placeholder="Client ID" aria-label="Trakt Client ID" />}
               {!st.trakt?.hasApp && <input dir="ltr" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="Client Secret" aria-label="Trakt Client Secret" />}
-              <button type="button" className="primary" disabled={!!busy || (!st.trakt?.hasApp && (!clientId.trim() || !secret.trim()))} onClick={() => void run("t-in", () => api<{ userCode: string; url: string; expiresIn?: number }>("/api/stremio/trakt", { method: "POST", body: st.trakt?.hasApp ? {} : { clientId, clientSecret: secret } }).then((r) => { setCode({ userCode: r.userCode, url: r.url, ...(r.expiresIn ? { endsAt: Date.now() + r.expiresIn * 1000 } : {}) }); setSecret(""); wait(); }))}>{busy === "t-in" ? "…" : L("התחבר", "Connect")}</button>
+              <Button type="button" variant="primary" disabled={!!busy || (!st.trakt?.hasApp && (!clientId.trim() || !secret.trim()))} onClick={() => void run("t-in", () => api<{ userCode: string; url: string; expiresIn?: number }>("/api/stremio/trakt", { method: "POST", body: st.trakt?.hasApp ? {} : { clientId, clientSecret: secret } }).then((r) => { setCode({ userCode: r.userCode, url: r.url, ...(r.expiresIn ? { endsAt: Date.now() + r.expiresIn * 1000 } : {}) }); setSecret(""); wait(); }))}>{busy === "t-in" ? "…" : L("התחבר", "Connect")}</Button>
             </div>
           </>
         )}

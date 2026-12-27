@@ -4,6 +4,7 @@ import { clipboardWrite } from "../clipboard";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import "./student-pack.css";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -23,7 +24,7 @@ export function StudentPackCard() {
       <p className="muted small">{L("הודעה מוכנה עם כל מה שצריך: מה זה, מאיפה להוריד ושלוש הפעולות הראשונות. שום דבר לא נשלח מעצמו.", "A ready message with everything needed: what it is, where to download, and the first three taps. Nothing is sent by itself.")}</p>
       <div className="goal-opts" role="radiogroup" aria-label={L("שפת ההודעה", "Message language")}>
         {(["he", "en"] as const).map((l) => (
-          <button type="button" key={l} role="radio" aria-checked={lang === l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>{l === "he" ? "עברית" : "English"}</button>
+          <Button type="button" key={l} role="radio" aria-checked={lang === l} className={lang === l ? "on" : ""} onClick={() => setLang(l)}>{l === "he" ? "עברית" : "English"}</Button>
         ))}
       </div>
       <label className="field">
@@ -32,8 +33,8 @@ export function StudentPackCard() {
       </label>
       <pre className="sp-preview" dir={lang === "he" ? "rtl" : "ltr"} lang={lang}>{pack.message}</pre>
       <div className="sp-actions">
-        <button type="button" onClick={() => void clipboardWrite(pack.message).then(() => toast(L("הועתק", "Copied")), () => toast(L("ההעתקה נכשלה", "Copy failed")))}>{L("העתק", "Copy")}</button>
-        {canShare && <button type="button" onClick={() => void navigator.share({ title: pack.title, text: pack.message }).catch(() => undefined)}>{L("שתף…", "Share…")}</button>}
+        <Button type="button" onClick={() => void clipboardWrite(pack.message).then(() => toast(L("הועתק", "Copied")), () => toast(L("ההעתקה נכשלה", "Copy failed")))}>{L("העתק", "Copy")}</Button>
+        {canShare && <Button type="button" onClick={() => void navigator.share({ title: pack.title, text: pack.message }).catch(() => undefined)}>{L("שתף…", "Share…")}</Button>}
         <a className="button" href={whatsappLink(pack.message)} target="_blank" rel="noreferrer noopener">WhatsApp</a>
         <a className="button" href={mailtoLink(pack)}>{L("מייל", "E-mail")}</a>
       </div>

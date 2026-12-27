@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -89,13 +90,13 @@ export function StudyPapers({ courseId, courseName }: { courseId: string; course
         <h2>🔎 {L("חיפוש מאמרים", "Find papers")}</h2>
         <form className="row study-papers-search" onSubmit={(e) => { e.preventDefault(); void search(); }}>
           <input type="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("נושא או שאלה באנגלית, או DOI", "A topic or question, or a DOI")} aria-label={L("חיפוש מאמרים", "Find papers")} />
-          <button type="submit" className="primary" disabled={!q.trim() || busy === "search"}>{busy === "search" ? "…" : L("חיפוש", "Search")}</button>
+          <Button type="submit" variant="primary" disabled={!q.trim() || busy === "search"}>{busy === "search" ? "…" : L("חיפוש", "Search")}</Button>
         </form>
         <p className="muted small">{L("מאמרים אמיתיים מ-OpenAlex (מאגר פתוח של מאות מיליוני מאמרים). רק מילות החיפוש יוצאות מהמחשב. רוב המאמרים באנגלית, אז כדאי לחפש באנגלית.", "Real papers from OpenAlex (an open index of hundreds of millions of papers). Only the search words leave the computer.")}</p>
         {found && !found.length && <p className="muted">{L("לא נמצאו מאמרים. נסי מילים אחרות, או באנגלית.", "No papers found. Try other words.")}</p>}
         {found && withAbstract.length > 1 && (
           <div className="study-papers-say">
-            <button type="button" disabled={busy === "say"} onClick={() => void studiesSay()}>{busy === "say" ? L("קורא את התקצירים…", "Reading the abstracts…") : L("💡 מה המחקרים אומרים?", "💡 What do the studies say?")}</button>
+            <Button type="button" disabled={busy === "say"} onClick={() => void studiesSay()}>{busy === "say" ? L("קורא את התקצירים…", "Reading the abstracts…") : L("💡 מה המחקרים אומרים?", "💡 What do the studies say?")}</Button>
             {say && <p dir="auto" className="study-papers-answer">{say}</p>}
             {say && <p className="muted small">{L("מבוסס רק על התקצירים של המאמרים הממוספרים כאן. כדאי לפתוח את המאמר לפני שמצטטים.", "Based only on the abstracts of the numbered papers here. Open the paper before citing it.")}</p>}
           </div>
@@ -113,7 +114,7 @@ export function StudyPapers({ courseId, courseName }: { courseId: string; course
                   <span className="muted small" dir="auto">{byline(p)}{p.cited ? L(` · צוטט ${p.cited} פעמים`, ` · cited ${p.cited} times`) : ""}</span>
                   {p.abstract && <details><summary className="small">{L("תקציר", "Abstract")}</summary><p dir="auto" className="small">{p.abstract}</p></details>}
                   <div className="row study-paper-actions">
-                    <button type="button" className="small" disabled={saved(p)} onClick={() => void keep(p)}>{saved(p) ? L("✓ במקורות", "✓ In sources") : L("שמירה למקורות", "Save to sources")}</button>
+                    <Button type="button" className="small" disabled={saved(p)} onClick={() => void keep(p)}>{saved(p) ? L("✓ במקורות", "✓ In sources") : L("שמירה למקורות", "Save to sources")}</Button>
                     {p.pdf && <a className="button small" href={p.pdf} target="_blank" rel="noopener noreferrer">{L("PDF חינמי ↗", "Free PDF ↗")}</a>}
                   </div>
                 </li>
@@ -138,9 +139,9 @@ export function StudyPapers({ courseId, courseName }: { courseId: string; course
         {!lib.length ? <p className="muted small">{L("מאמרים ששומרים מהחיפוש מגיעים לכאן, עם הפניה מוכנה ב-APA 7 או Chicago.", "Papers you save from the search come here, with an APA 7 or Chicago reference ready.")}</p> : (
           <>
             <div className="row study-paper-actions">
-              <button type="button" className="small" onClick={() => copy(sorted.map(ref).join("\n"))}>{L(`העתקת רשימת המקורות (${style === "chicago" ? "Chicago" : "APA"})`, `Copy the reference list (${style === "chicago" ? "Chicago" : "APA"})`)}</button>
-              <button type="button" className="small" onClick={() => save(toBibtex(sorted), `${file}.bib`, "application/x-bibtex;charset=utf-8")}>BibTeX</button>
-              <button type="button" className="small" onClick={() => save(toRis(sorted), `${file}.ris`, "application/x-research-info-systems;charset=utf-8")}>RIS</button>
+              <Button type="button" className="small" onClick={() => copy(sorted.map(ref).join("\n"))}>{L(`העתקת רשימת המקורות (${style === "chicago" ? "Chicago" : "APA"})`, `Copy the reference list (${style === "chicago" ? "Chicago" : "APA"})`)}</Button>
+              <Button type="button" className="small" onClick={() => save(toBibtex(sorted), `${file}.bib`, "application/x-bibtex;charset=utf-8")}>BibTeX</Button>
+              <Button type="button" className="small" onClick={() => save(toRis(sorted), `${file}.ris`, "application/x-research-info-systems;charset=utf-8")}>RIS</Button>
             </div>
             <p className="muted small">{L("את BibTeX ו-RIS אפשר לייבא ל-Zotero, ל-Mendeley או ל-EndNote.", "BibTeX and RIS import into Zotero, Mendeley or EndNote.")}</p>
             <ul className="study-papers-refs">
@@ -148,10 +149,10 @@ export function StudyPapers({ courseId, courseName }: { courseId: string; course
                 <li key={s.id}>
                   <p dir="ltr" className="study-paper-ref">{ref(s)}</p>
                   <div className="row study-paper-actions">
-                    <button type="button" className="small" onClick={() => copy(ref(s))}>{L("העתקת ההפניה", "Copy the reference")}</button>
+                    <Button type="button" className="small" onClick={() => copy(ref(s))}>{L("העתקת ההפניה", "Copy the reference")}</Button>
                     <button type="button" className="small" onClick={() => copy(cite(s))} title={L("הציטוט בתוך הטקסט", "The in-text citation")}>{cite(s)}</button>
                     {s.pdf && <a className="button small" href={s.pdf} target="_blank" rel="noopener noreferrer">PDF ↗</a>}
-                    <button type="button" className="ghost small" aria-label={L("להסיר מהמקורות", "Remove from sources")} onClick={() => void drop(s.id)}>✕</button>
+                    <Button type="button" className="ghost small" aria-label={L("להסיר מהמקורות", "Remove from sources")} onClick={() => void drop(s.id)}>✕</Button>
                   </div>
                 </li>
               ))}

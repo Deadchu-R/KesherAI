@@ -78,6 +78,7 @@ import { isRemote } from "../api";
 import { getLocale, t } from "../i18n";
 import { ChatsAtOnce } from "../ChatsAtOnce";
 import "./settings.page.css";
+import { Button } from "../ui/Button";
 
 
 /**
@@ -140,7 +141,7 @@ export function SettingsPage({ section }: { section?: string }) {
   const found = terms.length ? SETTINGS_CATS.filter((c) => terms.every((w) => `${c.he} ${c.en} ${c.words}`.toLowerCase().includes(w))) : [];
   return (
     <div className="page settings-page">
-      <div className="row"><h1>{t("settings")}</h1>{missingModel && <span className="pill warn settings-wide">{missingModel}</span>}<span className="grow" /><button type="button" onClick={openWelcome}>{he ? "הצג את מסך הפתיחה שוב" : "Show the welcome again"}</button></div>
+      <div className="row"><h1>{t("settings")}</h1>{missingModel && <span className="pill warn settings-wide">{missingModel}</span>}<span className="grow" /><Button type="button" onClick={openWelcome}>{he ? "הצג את מסך הפתיחה שוב" : "Show the welcome again"}</Button></div>
       <div className="settings-search">
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={he ? "חיפוש בהגדרות (למשל: פריקה, התראות, טלפון)" : "Search settings (e.g. unload, notifications, phone)"} aria-label={he ? "חיפוש בהגדרות" : "Search settings"} />
         {terms.length > 0 && (

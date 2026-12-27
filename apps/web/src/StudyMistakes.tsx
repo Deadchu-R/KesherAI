@@ -6,6 +6,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { RichText } from "./RichText";
 import "./study-mistakes.page.css";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Item = { key: string; card?: StudyCard; q?: StudyQuestion & { t: number }; right: number };
@@ -39,13 +40,13 @@ export function StudyMistakes({ courseId, courseName, onClose, quick }: { course
   if (!items.length) return (
     <section className="card mistakes-done">
       <b>{quick ? L("עוד אין כרטיסיות או בחנים בקורס. סכמי הרצאה וצרי כרטיסיות קודם.", "No cards or quizzes in the course yet. Summarize a lecture and make cards first.") : `🎉 ${L("אין טעויות מהזמן האחרון!", "No recent mistakes!")}`}</b>
-      <button type="button" onClick={onClose}>{L("חזרה", "Back")}</button>
+      <Button type="button" onClick={onClose}>{L("חזרה", "Back")}</Button>
     </section>
   );
   if (!left.length) return (
     <section className="card mistakes-done">
       <b>{quick ? `🎉 ${L("השיעור הקצר הושלם! 5 דקות טובות.", "The quick lesson is done! 5 good minutes.")}` : `🏆 ${L(`כל ${items.length} הטעויות נכונות עכשיו פעמיים`, `All ${items.length} mistakes are now right twice`)}`}</b>
-      <button type="button" className="primary" onClick={onClose}>{L("סיום", "Done")}</button>
+      <Button type="button" variant="primary" onClick={onClose}>{L("סיום", "Done")}</Button>
     </section>
   );
   const cur = left[i % left.length]!;
@@ -67,7 +68,7 @@ export function StudyMistakes({ courseId, courseName, onClose, quick }: { course
       <div className="mistakes-head">
         <b>{quick ? `⏱ ${L("שיעור של 5 דקות", "A 5-minute lesson")}` : `❌ ${L("הטעויות שלי", "My mistakes")}`} · {courseName}</b>
         <span className="muted small">{quick ? L(`${done} מתוך ${items.length}`, `${done} of ${items.length}`) : L(`${done} מתוך ${items.length} נכונות פעמיים`, `${done} of ${items.length} right twice`)}</span>
-        <button type="button" className="link" onClick={onClose}>{L("לעצור", "Stop")}</button>
+        <Button type="button" className="link" onClick={onClose}>{L("לעצור", "Stop")}</Button>
       </div>
       <div className="mistakes-bar"><span style={{ width: `${(done / items.length) * 100}%` }} /></div>
       <div className="card mistakes-item">
@@ -79,11 +80,11 @@ export function StudyMistakes({ courseId, courseName, onClose, quick }: { course
               <>
                 <div dir="auto" className="mistakes-back"><RichText text={cur.card.back} /></div>
                 <div className="row">
-                  <button type="button" className="primary" onClick={() => void answer(true)}>✓ {L("ידעתי", "I knew it")}</button>
-                  <button type="button" onClick={() => void answer(false)}>✗ {L("לא ידעתי", "I didn't")}</button>
+                  <Button type="button" variant="primary" onClick={() => void answer(true)}>✓ {L("ידעתי", "I knew it")}</Button>
+                  <Button type="button" onClick={() => void answer(false)}>✗ {L("לא ידעתי", "I didn't")}</Button>
                 </div>
               </>
-            ) : <button type="button" className="primary" onClick={() => setShown(true)}>{L("להראות תשובה", "Show the answer")}</button>}
+            ) : <Button type="button" variant="primary" onClick={() => setShown(true)}>{L("להראות תשובה", "Show the answer")}</Button>}
           </>
         ) : (
           <>
@@ -96,7 +97,7 @@ export function StudyMistakes({ courseId, courseName, onClose, quick }: { course
             {picked !== null && (
               <>
                 {cur.q!.explain && <p className="small" dir="auto">{cur.q!.explain}</p>}
-                <button type="button" className="primary" onClick={() => void answer(picked === cur.q!.answer)}>{L("הבא ›", "Next ›")}</button>
+                <Button type="button" variant="primary" onClick={() => void answer(picked === cur.q!.answer)}>{L("הבא ›", "Next ›")}</Button>
               </>
             )}
           </>

@@ -3,6 +3,7 @@ import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -25,7 +26,7 @@ export function SshFolder({ onPath }: { onPath: (path: string) => void }) {
   const load = () => void api<Ready>("/api/ssh").then(setReady, () => setReady(null));
   useEffect(() => { if (open) load(); }, [open]);
   if (isRemote()) return null;
-  if (!open) return <button type="button" className="link small" onClick={() => setOpen(true)}>{L("פרויקט במחשב אחר (SSH)…", "A project on another computer (SSH)…")}</button>;
+  if (!open) return <Button type="button" className="link small" onClick={() => setOpen(true)}>{L("פרויקט במחשב אחר (SSH)…", "A project on another computer (SSH)…")}</Button>;
   if (!ready) return <p className="muted small">{L("בודק…", "Checking…")}</p>;
   if (!ready.windows) return <p className="muted small">{L("כרגע רק ב-Windows (דרך SSHFS-Win).", "Windows only for now (through SSHFS-Win).")}</p>;
   const act = async (what: string, fn: () => Promise<void>) => {
@@ -53,20 +54,20 @@ export function SshFolder({ onPath }: { onPath: (path: string) => void }) {
       </div>
       <ul className="plain small stack">
         <li className="row"><span className="grow">{L("SSHFS-Win (מציג את הקבצים כאילו הם כאן)", "SSHFS-Win (shows the files as if they were here)")}</span>
-          {ready.sshfs ? <span className="good">{L("מותקן ✓", "Installed ✓")}</span> : <button type="button" disabled={!!busy} onClick={() => void act("install", async () => { await api("/api/ssh/install", { method: "POST" }); load(); })}>{busy === "install" ? L("מתקין…", "Installing…") : L("התקן (חינם, קוד פתוח)", "Install (free, open source)")}</button>}</li>
+          {ready.sshfs ? <span className="good">{L("מותקן ✓", "Installed ✓")}</span> : <Button type="button" disabled={!!busy} onClick={() => void act("install", async () => { await api("/api/ssh/install", { method: "POST" }); load(); })}>{busy === "install" ? L("מתקין…", "Installing…") : L("התקן (חינם, קוד פתוח)", "Install (free, open source)")}</Button>}</li>
         <li className="row"><span className="grow">{L("מפתח SSH במחשב הזה", "An SSH key on this computer")}</span>
-          {ready.key ? <span className="good">{L("יש ✓", "Ready ✓")}</span> : <button type="button" disabled={!!busy} onClick={() => void act("key", async () => { await api("/api/ssh/key", { method: "POST" }); load(); })}>{L("צור מפתח", "Make a key")}</button>}</li>
+          {ready.key ? <span className="good">{L("יש ✓", "Ready ✓")}</span> : <Button type="button" disabled={!!busy} onClick={() => void act("key", async () => { await api("/api/ssh/key", { method: "POST" }); load(); })}>{L("צור מפתח", "Make a key")}</Button>}</li>
         {check && <li className="row"><span className="grow" dir="auto">{L(`חיבור ל-${target}`, `Connection to ${target}`)}</span><span className={check.ok ? "good" : "warn"}>{check.ok ? L("עובד ✓", "Works ✓") : L("לא עובד", "Not working")}</span></li>}
       </ul>
       {why && <p className="small">{why}</p>}
       {ready.publicKey && check && !check.ok && check.why === "key" && (
         <>
           <pre className="code small" dir="ltr" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>{ready.publicKey}</pre>
-          <button type="button" onClick={() => void clipboardWrite(ready.publicKey).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתק", "Copy")}</button>
+          <Button type="button" onClick={() => void clipboardWrite(ready.publicKey).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתק", "Copy")}</Button>
         </>
       )}
       <div className="row">
-        <button type="button" disabled={!target || !ready.sshfs || !ready.key || !!busy} onClick={() => void tryIt()}>{busy === "check" ? L("בודק…", "Checking…") : check ? L("בדוק שוב", "Check again") : L("בדוק חיבור", "Check the connection")}</button>
+        <Button type="button" disabled={!target || !ready.sshfs || !ready.key || !!busy} onClick={() => void tryIt()}>{busy === "check" ? L("בודק…", "Checking…") : check ? L("בדוק שוב", "Check again") : L("בדוק חיבור", "Check the connection")}</Button>
       </div>
     </fieldset>
   );

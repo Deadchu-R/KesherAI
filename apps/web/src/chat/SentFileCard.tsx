@@ -9,6 +9,7 @@ import { MediaView, fileUrl, useNear } from "../MediaView";
 import { RichText } from "../RichText";
 import { FilePreview, framed } from "./Attachments";
 import { OpenInChat } from "./surface-ui";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -66,8 +67,8 @@ export function SentFileCard({ convId, card }: { convId: string; card: FileCardI
         ? <pre className="sent-file-text" dir="auto">{shown.text}{shown.more > 0 && `\n… +${shown.more}`}</pre>
         : <CodeView className="sent-file-code" language={card.name} code={`${shown.text}${shown.more > 0 ? `\n… +${shown.more}` : ""}`} />)}
       <div className="sent-file-actions">
-        <button type="button" onClick={() => (desktop()?.openPath ? void absolute().then((p) => desktop()!.openPath!(p)) : window.open(url, "_blank", "noopener"))}>{L("פתח", "Open")}</button>
-        {desktop()?.openPath && <button type="button" onClick={() => void absolute().then((p) => desktop()!.openPath!(p.replace(/[\\/][^\\/]+$/, "")))}>{L("הצג בתיקייה", "Show in folder")}</button>}
+        <Button type="button" onClick={() => (desktop()?.openPath ? void absolute().then((p) => desktop()!.openPath!(p)) : window.open(url, "_blank", "noopener"))}>{L("פתח", "Open")}</Button>
+        {desktop()?.openPath && <Button type="button" onClick={() => void absolute().then((p) => desktop()!.openPath!(p.replace(/[\\/][^\\/]+$/, "")))}>{L("הצג בתיקייה", "Show in folder")}</Button>}
         <a className="button" href={url} download={card.name}>{L("הורד", "Download")}</a>
         <OpenInChat convId={convId} name={card.name} path={card.path} />
       </div>

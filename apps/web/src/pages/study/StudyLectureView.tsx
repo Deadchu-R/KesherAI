@@ -25,6 +25,7 @@ import { L, LectureRow, askChat, call, fmtName, go } from "./common";
 import { Segmented } from "../../ui/Segmented";
 import { StudyAids } from "./StudyAids";
 import { StudyAudioOverview } from "./StudyAudioOverview";
+import { Button } from "../../ui/Button";
 
 /** A lecture's flowchart as boxes and arrows (or its source, when it is not a simple flowchart). */
 function FlowView({ src }: { src: string }) {
@@ -106,27 +107,27 @@ function LectureAudio({ courseId, lecture, player, startAt, onRemoved, onTime }:
     <div className="study-audio">
       <audio ref={player} controls preload="metadata" src={src} onLoadedMetadata={(e) => { e.currentTarget.playbackRate = rate; if (startAt !== undefined && e.currentTarget.currentTime < 1) e.currentTarget.currentTime = startAt; }} onTimeUpdate={(e) => onTime?.(e.currentTarget.currentTime)} />
       <div className="row study-audio-tools" dir="ltr">
-        <button type="button" className="ghost small" onClick={() => skip(-10)} aria-label={L("10 שניות אחורה", "Back 10 seconds")}>↺ 10</button>
-        <button type="button" className="ghost small" onClick={() => skip(10)} aria-label={L("10 שניות קדימה", "Forward 10 seconds")}>10 ↻</button>
+        <Button type="button" className="ghost small" onClick={() => skip(-10)} aria-label={L("10 שניות אחורה", "Back 10 seconds")}>↺ 10</Button>
+        <Button type="button" className="ghost small" onClick={() => skip(10)} aria-label={L("10 שניות קדימה", "Forward 10 seconds")}>10 ↻</Button>
         <span className="grow" />
         <SpeedSelect rate={rate} onRate={setRate} />
       </div>
       <div className="row small">
         <span className="muted">{L(`ההקלטה נשמרה במחשב (${mb}MB). לחיצה על דקה בטקסט המלא מנגנת משם.`, `The recording is kept on the computer (${mb} MB). A minute in the full text plays from there.`)}</span>
-        <button type="button" className="small ghost" onClick={async () => {
+        <Button type="button" className="small ghost" onClick={async () => {
           if (!confirm(L("למחוק את ההקלטה? התמלול נשאר. אי אפשר לבטל.", "Delete the recording? The transcript stays. This cannot be undone."))) return;
           if (await call(api(`/api/study/courses/${courseId}/lectures/${lecture.id}/recording`, { method: "DELETE" }))) onRemoved();
-        }}>{L("מחיקת ההקלטה", "Delete the recording")}</button>
+        }}>{L("מחיקת ההקלטה", "Delete the recording")}</Button>
       </div>
       {settings && !settings.asked && (
         <div className="card study-rec-ask">
           <strong>{L("ההקלטות נשמרות", "Recordings are kept")}</strong>
           <p className="small">{L("הרצאה של שעה וחצי היא בערך 20MB. למחוק אותן אוטומטית?", "A 90-minute lecture is about 20 MB. Delete them automatically?")}</p>
           <div className="row wrap">
-            <button type="button" className="primary" onClick={() => void choose("never")}>{L("לא למחוק אף פעם", "Never delete")}</button>
-            <button type="button" onClick={() => void choose("30")}>{L("אחרי 30 יום", "After 30 days")}</button>
-            <button type="button" onClick={() => void choose("90")}>{L("אחרי 90 יום", "After 90 days")}</button>
-            <button type="button" onClick={() => void choose("semester")}>{L("אחרי סוף הסמסטר", "After the semester ends")}</button>
+            <Button type="button" variant="primary" onClick={() => void choose("never")}>{L("לא למחוק אף פעם", "Never delete")}</Button>
+            <Button type="button" onClick={() => void choose("30")}>{L("אחרי 30 יום", "After 30 days")}</Button>
+            <Button type="button" onClick={() => void choose("90")}>{L("אחרי 90 יום", "After 90 days")}</Button>
+            <Button type="button" onClick={() => void choose("semester")}>{L("אחרי סוף הסמסטר", "After the semester ends")}</Button>
           </div>
           <p className="muted small">{L("סוף הסמסטר לכל קורס: לפי המבחן האחרון בסילבוס או תאריך המבחן, או תאריך שתכתבי בקורס. אפשר לשנות בהגדרות ← לימודים.", "Each course's semester end: its syllabus's last exam or its exam date, or a date you write on the course. Change it in Settings → Study.")}</p>
         </div>
@@ -257,7 +258,7 @@ export function LectureView({ courseId, lectureId, courseField, startAt, onChang
           : !l.summary ? (
             <div className="study-empty">
               <p className="muted">{L("עוד לא סוכם. הסיכום, המונחים והתרשים נכתבים מהטקסט של ההרצאה בלבד.", "Not summarized yet. The summary, terms and diagram come from the lecture's text only.")}</p>
-              <button type="button" className="primary" disabled={!!busy} onClick={() => void summarize()}>{busy === "summary" ? L("מסכם… (הרצאה ארוכה לוקחת כמה דקות)", "Summarizing… (a long lecture takes a few minutes)") : L("סכם את ההרצאה", "Summarize the lecture")}</button>
+              <Button type="button" variant="primary" disabled={!!busy} onClick={() => void summarize()}>{busy === "summary" ? L("מסכם… (הרצאה ארוכה לוקחת כמה דקות)", "Summarizing… (a long lecture takes a few minutes)") : L("סכם את ההרצאה", "Summarize the lecture")}</Button>
             </div>
           ) : view === "summary" ? <>{l.summaryOffline && <OfflineNote />}{l.summaryOffline && <StudyAudioOverview summary={l.summary} />}<ReadAlong text={l.summary} /></>
           : view === "terms" ? <>{l.summaryOffline && <OfflineNote />}<TermList terms={l.terms ?? []} courseId={courseId} /></>
@@ -269,43 +270,43 @@ export function LectureView({ courseId, lectureId, courseField, startAt, onChang
         <div className="study-explain" aria-live="polite">
           <p className="muted small" dir="auto">{L("נבחר: ", "Selected: ")}“{sel.length > 140 ? `${sel.slice(0, 140)}…` : sel}”</p>
           <div className="study-actions">
-            {(["explain", "simple", "example"] as const).map((k) => <button key={k} type="button" disabled={explaining} onClick={() => void explainSel(k)}>{{ explain: L("הסבר", "Explain"), simple: L("בפשטות", "Simpler"), example: L("דוגמה", "Example") }[k]}</button>)}
-            {explained && <button type="button" onClick={() => void selToCard()}>{L("לכרטיסייה", "To a card")}</button>}
-            <button type="button" className="ghost" onClick={() => { setSel(""); setExplained(""); }}>{L("סגירה", "Close")}</button>
+            {(["explain", "simple", "example"] as const).map((k) => <Button key={k} type="button" disabled={explaining} onClick={() => void explainSel(k)}>{{ explain: L("הסבר", "Explain"), simple: L("בפשטות", "Simpler"), example: L("דוגמה", "Example") }[k]}</Button>)}
+            {explained && <Button type="button" onClick={() => void selToCard()}>{L("לכרטיסייה", "To a card")}</Button>}
+            <Button type="button" className="ghost" onClick={() => { setSel(""); setExplained(""); }}>{L("סגירה", "Close")}</Button>
           </div>
           {explaining && <p className="muted">{L("מסבירה…", "Explaining…")}</p>}
           {explained && <div dir="auto"><RichText text={explained} /></div>}
         </div>
       )}
       <div className="study-actions">
-        <button type="button" className={playing ? "primary" : ""} disabled={busy === "audio"} onClick={() => void listen()}>{busy === "audio" ? L("כותב סקירה קולית…", "Writing the audio review…") : playing ? L("⏹ עצירה", "⏹ Stop") : L("🎧 האזנה לסקירה (כ-3 דקות)", "🎧 Listen to a review (about 3 minutes)")}</button>
-        <button type="button" className={talkLine !== null ? "primary" : ""} disabled={busy === "podcast"} onClick={() => void podcast()}>{busy === "podcast" ? L("כותב שיחה בין שני מגישים…", "Writing a talk between two hosts…") : talkLine !== null ? L("⏹ עצירה", "⏹ Stop") : L("🎙 פודקאסט בשני קולות", "🎙 A two-voice podcast")}</button>
+        <Button type="button" className={playing ? "primary" : ""} disabled={busy === "audio"} onClick={() => void listen()}>{busy === "audio" ? L("כותב סקירה קולית…", "Writing the audio review…") : playing ? L("⏹ עצירה", "⏹ Stop") : L("🎧 האזנה לסקירה (כ-3 דקות)", "🎧 Listen to a review (about 3 minutes)")}</Button>
+        <Button type="button" className={talkLine !== null ? "primary" : ""} disabled={busy === "podcast"} onClick={() => void podcast()}>{busy === "podcast" ? L("כותב שיחה בין שני מגישים…", "Writing a talk between two hosts…") : talkLine !== null ? L("⏹ עצירה", "⏹ Stop") : L("🎙 פודקאסט בשני קולות", "🎙 A two-voice podcast")}</Button>
         <SpeedSelect rate={speakRate} onRate={setSpeakRate} />
       </div>
       {!l.youtube && !l.videoFile && <StudyTopicVideos key={`videos-${l.id}`} courseId={courseId} topic={`${l.title} ${(l.terms ?? []).slice(0, 2).map((t) => t.term).join(" ")}`.trim()} />}
       {talkLine !== null && l.podcast && (() => { const line = parsePodcast(l.podcast)[talkLine]; return line ? <p className={`study-podcast-line host${line.host}`} dir="auto"><b>{line.host ? L("איתי", "Itai") : L("נועה", "Noa")}:</b> {line.text}</p> : null; })()}
-      {l.summary && view !== "text" && <button type="button" className="small ghost" disabled={!!busy} onClick={() => void summarize()}>{busy === "summary" ? "…" : L("סכם מחדש", "Summarize again")}</button>}
+      {l.summary && view !== "text" && <Button type="button" className="small ghost" disabled={!!busy} onClick={() => void summarize()}>{busy === "summary" ? "…" : L("סכם מחדש", "Summarize again")}</Button>}
       <h3>{L("להפוך לכרטיסיות, בפורמט:", "Make cards, studied as:")}</h3>
       <div className="study-formats" role="radiogroup" aria-label={L("פורמט", "Format")}>
         {STUDY_FORMATS.map((f) => <button key={f} type="button" role="radio" aria-checked={format === f} className={`chip${format === f ? " on" : ""}`} onClick={() => setFormat(f)}>{fmtName(f)}</button>)}
       </div>
       <div className="study-actions">
-        <button type="button" className="primary" disabled={!!busy} onClick={() => void makeCards()}>{busy === "cards" ? L("יוצר כרטיסיות…", "Making cards…") : L("צור 12 כרטיסיות", "Make 12 cards")}</button>
-        <button type="button" disabled={!!busy} aria-expanded={occ} onClick={() => setOcc(!occ)}>🖼 {L("כרטיסיות הסתרה על תמונה", "Image occlusion cards")}</button>
-        <button type="button" disabled={!!busy} onClick={() => void makeCards(true)}>{busy === "cloze" ? L("יוצר…", "Making…") : L("השלמת משפטים (_____)", "Fill in the blank (_____)")}</button>
+        <Button type="button" variant="primary" disabled={!!busy} onClick={() => void makeCards()}>{busy === "cards" ? L("יוצר כרטיסיות…", "Making cards…") : L("צור 12 כרטיסיות", "Make 12 cards")}</Button>
+        <Button type="button" disabled={!!busy} aria-expanded={occ} onClick={() => setOcc(!occ)}>🖼 {L("כרטיסיות הסתרה על תמונה", "Image occlusion cards")}</Button>
+        <Button type="button" disabled={!!busy} onClick={() => void makeCards(true)}>{busy === "cloze" ? L("יוצר…", "Making…") : L("השלמת משפטים (_____)", "Fill in the blank (_____)")}</Button>
         <a className="button" href={`#/study/${courseId}/quiz?l=${l.id}`}>{L("בוחן על ההרצאה", "Quiz on this lecture")}</a>
-        <button type="button" onClick={() => askChat(L(
+        <Button type="button" onClick={() => askChat(L(
           `מצא 3–5 סרטונים ומאמרים טובים על "${l.title}"${l.terms?.length ? ` (${l.terms.slice(0, 6).map((t) => t.en || t.term).join(", ")})` : ""}: עדיף בעברית, אחרת באנגלית, ממקורות אמינים (אוניברסיטאות, ארגוני בריאות, ספרות מקצועית). לכל אחד: קישור, מקור, אורך, ומשפט למה הוא עוזר.`,
           `Find 3–5 good videos and articles about "${l.title}"${l.terms?.length ? ` (${l.terms.slice(0, 6).map((t) => t.en || t.term).join(", ")})` : ""} from reliable sources (universities, health bodies, professional literature). For each: link, source, length, and one line on why it helps.`,
-        ))}>{L("מצא סרטונים ומאמרים", "Find videos and articles")}</button>
-        {clinicalField(courseField) && <button type="button" disabled={!!busy} onClick={() => void run("drugs", async () => {
+        ))}>{L("מצא סרטונים ומאמרים", "Find videos and articles")}</Button>
+        {clinicalField(courseField) && <Button type="button" disabled={!!busy} onClick={() => void run("drugs", async () => {
           const r = await call(api<{ drugs: StudyDrug[] }>(`${base}/drugs`, { method: "POST" }));
           if (r) { toast(L("כרטיסי התרופות עודכנו", "Drug cards updated")); onChange(); go(`#/study/${courseId}/drugs`); }
-        })}>{busy === "drugs" ? L("כותב כרטיסי תרופות…", "Writing drug cards…") : L("כרטיסי תרופות מההרצאה", "Drug cards from this lecture")}</button>}
-        <button type="button" className="ghost" onClick={async () => {
+        })}>{busy === "drugs" ? L("כותב כרטיסי תרופות…", "Writing drug cards…") : L("כרטיסי תרופות מההרצאה", "Drug cards from this lecture")}</Button>}
+        <Button type="button" className="ghost" onClick={async () => {
           if (!confirm(L("למחוק את ההרצאה? הכרטיסיות שלה נשארות.", "Delete this lecture? Its cards stay."))) return;
           if (await call(api(base, { method: "DELETE" }))) { onChange(); go(`#/study/${courseId}`); }
-        }}>{L("מחק הרצאה", "Delete lecture")}</button>
+        }}>{L("מחק הרצאה", "Delete lecture")}</Button>
       </div>
       {occ && <OcclusionEditor courseId={courseId} lectureId={l.id} onDone={(n) => { setOcc(false); toast(L(`נוצרו ${n} כרטיסיות הסתרה`, `${n} occlusion cards made`)); onChange(); }} />}
     </article>
@@ -368,7 +369,7 @@ function LectureNotes({ base, notes }: { base: string; notes: string }) {
       {(() => {
         const n = noteCards(text).length;
         return n ? (
-          <button type="button" className="small" onClick={async () => { await api(base, { method: "PATCH", body: { notes: text } }).catch(() => undefined); const r = await call(api<{ added: number }>(`${base}/note-cards`, { method: "POST" })); if (r) toast(r.added ? L(`נוספו ${r.added} כרטיסיות`, `${r.added} cards added`) : L("כל השורות כבר כרטיסיות", "Every line is a card already")); }}>📇 {L(`להפוך ${n} שורות עם :: לכרטיסיות`, `Make cards from ${n} lines with ::`)}</button>
+          <Button type="button" className="small" onClick={async () => { await api(base, { method: "PATCH", body: { notes: text } }).catch(() => undefined); const r = await call(api<{ added: number }>(`${base}/note-cards`, { method: "POST" })); if (r) toast(r.added ? L(`נוספו ${r.added} כרטיסיות`, `${r.added} cards added`) : L("כל השורות כבר כרטיסיות", "Every line is a card already")); }}>📇 {L(`להפוך ${n} שורות עם :: לכרטיסיות`, `Make cards from ${n} lines with ::`)}</Button>
         ) : <span className="muted small">{L("טיפ: שורה כמו \"ברדיקרדיה :: דופק מתחת ל-60\" הופכת לכרטיסייה.", "Tip: a line like \"bradycardia :: a pulse under 60\" becomes a card.")}</span>;
       })()}
     </details>
@@ -384,7 +385,7 @@ function TermList({ terms, courseId }: { terms: StudyTerm[]; courseId?: string }
         <div key={i}>
           <dt dir="auto">{t.term}{t.en && t.en !== t.term ? <span className="muted" dir="ltr"> · {t.en}</span> : null}</dt>
           <dd dir="auto">{t.explain}</dd>
-          {courseId && <dd><button type="button" className="ghost small" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>🔎 {L("איפה עוד המונח מופיע", "Where else it appears")}</button></dd>}
+          {courseId && <dd><Button type="button" className="ghost small" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>🔎 {L("איפה עוד המונח מופיע", "Where else it appears")}</Button></dd>}
           {courseId && open === i && <dd><WhereTerm courseId={courseId} term={t.term} {...(t.en ? { en: t.en } : {})} /></dd>}
         </div>
       ))}

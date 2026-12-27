@@ -8,6 +8,7 @@ import { openMic } from "./mic-access";
 import { useLongRecorder } from "./long-recorder";
 import { RecNote } from "./RecNote";
 import type { RecGap } from "./rec-store";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const PIECE_SEC = 30;
@@ -320,8 +321,8 @@ export function StudyRecorder({ onDone, onCancel, courseId }: { onDone: (text: s
         {error && <p className="error small">{error}</p>}
         <div className="study-actions">
           <button type="button" className="primary study-rec-big" onClick={() => void start(true)}>▶ {L("להמשיך להקליט", "Resume recording")}</button>
-          <button type="button" onClick={() => void finishKept()}>{L("לסיים ולשמור הרצאה", "Finish and save the lecture")}</button>
-          <button type="button" className="ghost" onClick={() => confirm(L("למחוק את ההקלטה?", "Delete the recording?")) && void long.done()}>{L("למחוק", "Delete")}</button>
+          <Button type="button" onClick={() => void finishKept()}>{L("לסיים ולשמור הרצאה", "Finish and save the lecture")}</Button>
+          <Button type="button" className="ghost" onClick={() => confirm(L("למחוק את ההקלטה?", "Delete the recording?")) && void long.done()}>{L("למחוק", "Delete")}</Button>
         </div>
       </section>
     );
@@ -344,7 +345,7 @@ export function StudyRecorder({ onDone, onCancel, courseId }: { onDone: (text: s
         {error && <p className="error small">{error}</p>}
         <div className="study-actions">
           <button type="button" className="primary study-rec-big" onClick={() => void start(false)}>{L("התחל הקלטה", "Start recording")}</button>
-          <button type="button" className="ghost" onClick={onCancel}>{L("ביטול", "Cancel")}</button>
+          <Button type="button" className="ghost" onClick={onCancel}>{L("ביטול", "Cancel")}</Button>
         </div>
       </section>
     );
@@ -360,17 +361,17 @@ export function StudyRecorder({ onDone, onCancel, courseId }: { onDone: (text: s
           {answers.slice(-3).map((x, i) => <p key={i} className="small" dir="auto"><b>{x.q}</b><br />{x.a ?? L("מחפש בתמלול…", "Looking in the transcript…")}</p>)}
           <form className="row" onSubmit={(e) => { e.preventDefault(); void askLive(); }}>
             <input dir="auto" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("לשאול על מה שנאמר: \"מה הוא אמר על…?\"", "Ask about what was said: \"what did he say about…?\"")} aria-label={L("שאלה על השיעור", "A question about the class")} />
-            <button type="submit" disabled={!q.trim() || !lines.length}>{L("לשאול", "Ask")}</button>
+            <Button type="submit" disabled={!q.trim() || !lines.length}>{L("לשאול", "Ask")}</Button>
           </form>
         </div>
       )}
       {error && <p className="error small">{error}</p>}
       {state !== "finishing" && (
         <div className="study-actions">
-          <button type="button" onClick={() => rec.current?.mark()}>⭐ {L("חשוב", "Important")}</button>
-          <button type="button" onClick={() => slideInput.current?.click()}>📸 {slides ? L(`שקף (${slides})`, `Slide (${slides})`) : L("צילום שקף", "Photo of a slide")}</button>
+          <Button type="button" onClick={() => rec.current?.mark()}>⭐ {L("חשוב", "Important")}</Button>
+          <Button type="button" onClick={() => slideInput.current?.click()}>📸 {slides ? L(`שקף (${slides})`, `Slide (${slides})`) : L("צילום שקף", "Photo of a slide")}</Button>
           <input ref={slideInput} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) rec.current?.slide(f); }} />
-          <button type="button" onClick={() => pauseToggle.current()}>{state === "paused" ? L("המשך", "Resume") : L("השהה", "Pause")}</button>
+          <Button type="button" onClick={() => pauseToggle.current()}>{state === "paused" ? L("המשך", "Resume") : L("השהה", "Pause")}</Button>
           <button type="button" className="danger study-rec-big" onClick={() => void rec.current?.stop()}>{L("סיים הקלטה", "Finish recording")}</button>
         </div>
       )}

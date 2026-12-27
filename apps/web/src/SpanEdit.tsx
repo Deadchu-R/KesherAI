@@ -3,6 +3,7 @@ import { appliedSpan, bubblePlace, isEditShortcut, QUICK_ACTIONS, quickActionIns
 import { streamPost } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -187,9 +188,9 @@ export function SpanEdit({ source, span, kind, language, title, fenced, askAt, o
         role="toolbar"
         aria-label={L("עריכת החלק שנבחר", "Edit the selected part")}
       >
-        <button type="button" className="primary" title={L("ערוך את זה (Ctrl+K)", "Edit this (Ctrl+K)")} onClick={() => setStage("ask")}>✎ {L("ערוך את זה", "Edit this")}</button>
-        {onAsk && <button type="button" className="ghost" onClick={onAsk}>💬 {L("לשאול", "Ask")}</button>}
-        <button type="button" className="ghost" aria-label={L("ביטול", "Cancel")} onClick={onClose}>✕</button>
+        <Button type="button" variant="primary" title={L("ערוך את זה (Ctrl+K)", "Edit this (Ctrl+K)")} onClick={() => setStage("ask")}>✎ {L("ערוך את זה", "Edit this")}</Button>
+        {onAsk && <Button type="button" className="ghost" onClick={onAsk}>💬 {L("לשאול", "Ask")}</Button>}
+        <Button type="button" className="ghost" aria-label={L("ביטול", "Cancel")} onClick={onClose}>✕</Button>
         <div className="span-edit-quick" role="group" aria-label={L("פעולות מהירות", "Quick actions")}>
           {QUICK_ACTIONS.map((a) => <button key={a.id} type="button" className="chip-text" onClick={() => runQuick(a.id)}>{L(a.he, a.en)}</button>)}
         </div>
@@ -201,8 +202,8 @@ export function SpanEdit({ source, span, kind, language, title, fenced, askAt, o
       <div className="doc-panel-ask span-edit" role="status">
         <div className="row">
           <span className="grow">✓ {L("נשמר כגרסה חדשה", "Saved as a new version")}</span>
-          <button type="button" onClick={() => void undo()}>↶ {L("ביטול השינוי", "Undo")}</button>
-          <button type="button" className="ghost" aria-label={L("סגירה", "Close")} onClick={onClose}>✕</button>
+          <Button type="button" onClick={() => void undo()}>↶ {L("ביטול השינוי", "Undo")}</Button>
+          <Button type="button" className="ghost" aria-label={L("סגירה", "Close")} onClick={onClose}>✕</Button>
         </div>
       </div>
     );
@@ -211,7 +212,7 @@ export function SpanEdit({ source, span, kind, language, title, fenced, askAt, o
     <form className="doc-panel-ask span-edit" onSubmit={(e) => { e.preventDefault(); rewrite(); }}>
       <div className="row">
         <q className="muted small grow" dir={dir}>{short.length > 120 ? `${short.slice(0, 120)}…` : short}</q>
-        <button type="button" className="ghost small" aria-label={L("ביטול", "Cancel")} onClick={() => { stop.current?.abort(); onClose(); }}>✕</button>
+        <Button type="button" className="ghost small" aria-label={L("ביטול", "Cancel")} onClick={() => { stop.current?.abort(); onClose(); }}>✕</Button>
       </div>
       {stage === "diff" && (
         <div className={`span-edit-diff${kind === "code" ? " code" : ""}`} dir={dir} aria-label={L("השינוי המוצע", "The proposed change")}>
@@ -244,18 +245,18 @@ export function SpanEdit({ source, span, kind, language, title, fenced, askAt, o
         {stage === "working" ? (
           <>
             <span className="muted small grow" role="status">{L("כותב מחדש…", "Rewriting…")}</span>
-            <button type="button" className="ghost" onClick={cancel}>{L("עצור", "Stop")}</button>
+            <Button type="button" className="ghost" onClick={cancel}>{L("עצור", "Stop")}</Button>
           </>
         ) : stage === "diff" ? (
           <>
-            <button type="button" className="primary" autoFocus={!coarse} onClick={() => void accept()}>✓ {L("אישור", "Accept")}</button>
-            <button type="button" onClick={onClose}>✕ {L("דחייה", "Reject")}</button>
-            <button type="submit" className="ghost" disabled={!quick && !text.trim()}>↻ {L("שוב", "Try again")}</button>
+            <Button type="button" variant="primary" autoFocus={!coarse} onClick={() => void accept()}>✓ {L("אישור", "Accept")}</Button>
+            <Button type="button" onClick={onClose}>✕ {L("דחייה", "Reject")}</Button>
+            <Button type="submit" className="ghost" disabled={!quick && !text.trim()}>↻ {L("שוב", "Try again")}</Button>
           </>
         ) : (
           <>
-            {onAsk && <button type="button" className="ghost" onClick={onAsk}>💬 {L("לשאול בצ'אט", "Ask in chat")}</button>}
-            <button type="submit" className="primary" disabled={!text.trim()}>✨ {L("לכתוב מחדש", "Rewrite")}</button>
+            {onAsk && <Button type="button" className="ghost" onClick={onAsk}>💬 {L("לשאול בצ'אט", "Ask in chat")}</Button>}
+            <Button type="submit" variant="primary" disabled={!text.trim()}>✨ {L("לכתוב מחדש", "Rewrite")}</Button>
           </>
         )}
       </div>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Web = { nodes: Array<{ id: string; title: string }>; edges: Array<{ a: string; b: string; terms: string[] }> };
@@ -46,7 +47,7 @@ export function StudyWeb({ courseId }: { courseId: string }) {
         })}
       </svg>
       <ol className="study-web-list">
-        {web.nodes.map((node) => <li key={node.id} className={sel === node.id ? "sel" : ""}><button type="button" className="ghost small" onClick={() => setSel(sel === node.id ? null : node.id)} dir="auto">{node.title}</button></li>)}
+        {web.nodes.map((node) => <li key={node.id} className={sel === node.id ? "sel" : ""}><Button type="button" className="ghost small" onClick={() => setSel(sel === node.id ? null : node.id)} dir="auto">{node.title}</Button></li>)}
       </ol>
       {sel && (
         <div className="study-web-sel">

@@ -3,6 +3,7 @@ import { hasVoiceFor, overviewScript, speechChunks } from "@kesher/shared";
 import { SpeedSelect, useSpeed } from "../../MediaSpeed";
 import { speak, stopSpeaking } from "../../Speak";
 import { L } from "./common";
+import { Button } from "../../ui/Button";
 
 /** The phone app's own voice plugin, when the page runs inside the app (Speak.tsx talks to it). */
 const hasNativeVoice = (): boolean => !!(window as unknown as { Capacitor?: { Plugins?: { KesherSpeech?: unknown } } }).Capacitor?.Plugins?.KesherSpeech;
@@ -73,9 +74,9 @@ export function StudyAudioOverview({ summary }: { summary: string }) {
       <p className="muted small" dir="auto">{L("הסיכום מוקרא בקול של המכשיר. בלי מודל ובלי הורדה.", "The summary is read in the device's own voice. No model, no download.")}</p>
       <div className="study-actions">
         {state === "playing"
-          ? <button type="button" className="primary" onClick={() => halt("paused")}>{L("⏸ השהיה", "⏸ Pause")}</button>
-          : <button type="button" className="primary" disabled={noVoice} onClick={() => play(state === "paused" ? at : 0)}>{state === "paused" ? L("▶ המשך", "▶ Resume") : L("▶ השמעה", "▶ Play")}</button>}
-        {state !== "idle" && <button type="button" onClick={() => halt("idle")}>{L("⏹ עצירה", "⏹ Stop")}</button>}
+          ? <Button type="button" variant="primary" onClick={() => halt("paused")}>{L("⏸ השהיה", "⏸ Pause")}</Button>
+          : <Button type="button" variant="primary" disabled={noVoice} onClick={() => play(state === "paused" ? at : 0)}>{state === "paused" ? L("▶ המשך", "▶ Resume") : L("▶ השמעה", "▶ Play")}</Button>}
+        {state !== "idle" && <Button type="button" onClick={() => halt("idle")}>{L("⏹ עצירה", "⏹ Stop")}</Button>}
         <SpeedSelect rate={rate} onRate={changeRate} />
         <span className="muted small" dir="ltr">{state === "idle" ? "" : `${at + 1} / ${chunks.length}`}</span>
       </div>

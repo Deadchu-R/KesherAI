@@ -19,6 +19,7 @@ import { MoodleCard } from "../../MoodleCard";
 import { StudyPlans } from "../../StudyPlans";
 import { CourseRow, L, LIFE, LIFE_RULE, askChat, call, go } from "./common";
 import "./study-home-cards.page.css";
+import { Button } from "../../ui/Button";
 
 /** In simple mode, a "More tools" fold; otherwise the children as they are. */
 function MoreTools({ simple, children }: { simple: boolean; children: React.ReactNode }) {
@@ -49,9 +50,9 @@ function BackOnTrack({ courses }: { courses: CourseRow[] }) {
       <p>{L(`מחכות ${plan.due} כרטיסיות. בלי לחץ: לא צריך הכול היום.`, `${plan.due} cards are waiting. No pressure: not all today.`)}</p>
       <div className="study-welcome-opts" role="radiogroup" aria-label={L("קצב", "Pace")}>
         {(["gentle", "steady"] as const).map((p) => (
-          <button type="button" key={p} role="radio" aria-checked={pace === p} className={pace === p ? "on" : ""} onClick={() => pick(p)}>
+          <Button type="button" key={p} role="radio" aria-checked={pace === p} className={pace === p ? "on" : ""} onClick={() => pick(p)}>
             {pace === p ? "✓ " : ""}{p === "gentle" ? L("🐢 בנחת", "🐢 Gentle") : L("🚶 בקצב", "🚶 Steady")} · {L(`${c.backlog![p].perDay} ביום`, `${c.backlog![p].perDay} a day`)}
-          </button>
+          </Button>
         ))}
       </div>
       <p className="muted small">{L(`ביום רגיל את עושה בערך ${plan.usual}. ככה חוזרים למסלול עד ${day(plan.finish)}; החדשות ממשיכות כרגיל, וקודם הכרטיסיות שלמדת לאחרונה.`, `On a usual day you do about ${plan.usual}. This way you are back on track by ${day(plan.finish)}; new cards go on as usual, and the ones you learned lately come first.`)}</p>
@@ -166,7 +167,7 @@ export function StudyHome() {
       </label>
       <form className="study-add" onSubmit={(e) => { e.preventDefault(); void add(); }}>
         <input value={name} onChange={(e) => setName(e.target.value)} placeholder={L("שם קורס חדש, למשל פרמקולוגיה", "New course name, e.g. Pharmacology")} aria-label={L("שם קורס", "Course name")} dir="auto" />
-        <button type="submit" disabled={!name.trim()}>{L("+ קורס", "+ Course")}</button>
+        <Button type="submit" disabled={!name.trim()}>{L("+ קורס", "+ Course")}</Button>
       </form>
       {!courses ? <p className="muted">…</p> : (
         <ul className="study-courses">
@@ -275,7 +276,7 @@ function NextStep() {
         <div className="study-stuck" role="status">
           <p dir="auto"><b>{L("צעד של 2 דקות:", "A 2-minute step:")}</b> {tiny}</p>
           <p className="muted small">{L("זה הכל. אחרי 5 דקות אפשר להפסיק בלי רגשות אשם, או להמשיך אם זה זורם.", "That's all. After 5 minutes you can stop, no guilt, or go on if it flows.")}</p>
-          <button type="button" className="primary" onClick={startSmall}>▶ {L("רק 5 דקות", "Just 5 minutes")}</button>
+          <Button type="button" variant="primary" onClick={startSmall}>▶ {L("רק 5 דקות", "Just 5 minutes")}</Button>
         </div>
       )}
     </section>
@@ -373,7 +374,7 @@ function GoalCard() {
       <b>{L("איך את היום?", "How are you today?")}</b>
       <div className="row">
         {([["high", "🔋", "מלאה אנרגיה", "Full of energy"], ["ok", "🙂", "בסדר", "OK"], ["low", "🪫", "עייפה", "Tired"]] as const).map(([k, icon, he, en]) => (
-          <button type="button" key={k} className={p.today.energy === k ? "on" : ""} aria-pressed={p.today.energy === k} onClick={() => void energy(k)}>{icon} {L(he, en)}</button>
+          <Button type="button" key={k} className={p.today.energy === k ? "on" : ""} aria-pressed={p.today.energy === k} onClick={() => void energy(k)}>{icon} {L(he, en)}</Button>
         ))}
       </div>
       {p.today.energy === "low" && <span className="small">{p.goal.on ? L("יום קל: חצי מהיעד מספיק היום, והרצף נשמר 💜", "A light day: half the goal is enough today, and the streak stays 💜") : L("יום קל. גם 10 דקות זה הרבה 💜", "A light day. Even 10 minutes is a lot 💜")}</span>}
@@ -515,13 +516,13 @@ function FocusCard({ courses }: { courses: CourseRow[] }) {
         <div className="study-focus-run">
           <strong className="study-focus-clock" aria-live="off">{mm}:{ss}</strong>
           <span className="muted small">{courses.find((c) => c.id === running.courseId)?.name}</span>
-          <button type="button" onClick={() => void finish(running, true)}>{L("עצירה", "Stop")}</button>
+          <Button type="button" onClick={() => void finish(running, true)}>{L("עצירה", "Stop")}</Button>
         </div>
       ) : null}
       <div className="focus-comfort">
         <div className="focus-sounds" role="radiogroup" aria-label={L("צליל רקע", "Background sound")}>
           {([["off", "🔇", "שקט", "Quiet"], ["brown", "🟤", "רעש חום", "Brown noise"], ["rain", "🌧", "גשם", "Rain"], ["waves", "🌊", "גלים", "Waves"]] as const).map(([k, icon, he, en]) => (
-            <button type="button" key={k} role="radio" aria-checked={sound === k} className={sound === k ? "on" : ""} onClick={() => { setSound(k); remember("kesher-focus-sound", k); }}>{icon} {L(he, en)}</button>
+            <Button type="button" key={k} role="radio" aria-checked={sound === k} className={sound === k ? "on" : ""} onClick={() => { setSound(k); remember("kesher-focus-sound", k); }}>{icon} {L(he, en)}</Button>
           ))}
           {sound !== "off" && <input type="range" min={0} max={1} step={0.05} value={vol} aria-label={L("עוצמה", "Volume")} onChange={(e) => { setVol(Number(e.target.value)); remember("kesher-focus-volume", e.target.value); }} />}
         </div>
@@ -530,9 +531,9 @@ function FocusCard({ courses }: { courses: CourseRow[] }) {
       {running ? null : (
         <div className="study-actions">
           <select value={courseId} onChange={(e) => setCourseId(e.target.value)} aria-label={L("קורס", "Course")}>{courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-          {[25, 50].map((m) => <button key={m} type="button" className={minutes === m ? "on" : ""} aria-pressed={minutes === m} onClick={() => setMinutes(m)}>{m} {L("דק׳", "min")}</button>)}
+          {[25, 50].map((m) => <Button key={m} type="button" className={minutes === m ? "on" : ""} aria-pressed={minutes === m} onClick={() => setMinutes(m)}>{m} {L("דק׳", "min")}</Button>)}
           <input type="number" min={5} max={180} value={minutes} onChange={(e) => setMinutes(Math.min(180, Math.max(5, Number(e.target.value) || 25)))} aria-label={L("דקות", "Minutes")} style={{ width: 72 }} />
-          <button type="button" className="primary" onClick={() => { const now = Date.now(); keep({ courseId, minutes, start: now, end: now + minutes * 60000 }); }}>{L("התחלה", "Start")}</button>
+          <Button type="button" variant="primary" onClick={() => { const now = Date.now(); keep({ courseId, minutes, start: now, end: now + minutes * 60000 }); }}>{L("התחלה", "Start")}</Button>
         </div>
       )}
     </section>
@@ -551,7 +552,7 @@ export function Benefits() {
   return (
     <section className="study-benefits">
       <p className="muted small">{L("הטבות משתנות: בכל אחת כתוב מתי נבדקה, ותמיד כדאי לאשר בעמוד הרשמי לפני שמפעילים.", "Benefits change: each says when it was checked; always confirm on the official page before turning it on.")}</p>
-      <button type="button" className="primary" onClick={check}>{L("בדוק מה חדש עכשיו (חיפוש ברשת)", "Check what is new now (web search)")}</button>
+      <Button type="button" variant="primary" onClick={check}>{L("בדוק מה חדש עכשיו (חיפוש ברשת)", "Check what is new now (web search)")}</Button>
       <ul className="study-list">
         {list.map((b) => (
           <li key={b.id}>
@@ -644,7 +645,7 @@ export function ModelWait() {
       <p className="small">{w.why === "chat"
         ? L(`צ׳אט עונה עכשיו עם ${now}. כשיסיים, ${want} ייטען, ואחר כך המודל הקודם יחזור.`, `A chat is answering with ${now}. When it ends, ${want} loads, and the earlier model comes back after.`)
         : L(`המחשב משתמש עכשיו ב-${now} לעבודה עצמית. כשיתפנה, ${want} ייטען, ואחר כך המודל הקודם יחזור.`, `The computer is using ${now} for self-work. When it is free, ${want} loads, and the earlier model comes back after.`)}</p>
-      <div className="row"><button type="button" className="primary" onClick={() => void api("/api/study/model/now", { method: "POST" }).then(() => toast(L("מחליף…", "Switching…")), (e: Error) => toast(e.message))}>{L("להחליף עכשיו", "Switch now")}</button></div>
+      <div className="row"><Button type="button" variant="primary" onClick={() => void api("/api/study/model/now", { method: "POST" }).then(() => toast(L("מחליף…", "Switching…")), (e: Error) => toast(e.message))}>{L("להחליף עכשיו", "Switch now")}</Button></div>
     </div>
   );
 }

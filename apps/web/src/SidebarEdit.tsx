@@ -11,6 +11,7 @@ import { DEFAULT_PINS, NAV_ICONS, setPinOrder, useNavItems, usePins } from "./Si
 import { ShortcutForm, describeShortcut, saveShortcuts, useShortcuts, type Shortcut } from "./SidebarShortcuts";
 import { createPortal } from "react-dom";
 import { ToolIcon } from "./ToolIcon";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -106,7 +107,7 @@ export function SidebarEdit({ onDone }: { onDone: () => void }) {
     <div className="side-edit">
       <div className="section-head">
         <span>{L("עריכת התפריט", "Edit the menu")}</span>
-        <button type="button" className="primary small" onClick={onDone}>{L("סיום", "Done")}</button>
+        <Button type="button" variant="primary" className="small" onClick={onDone}>{L("סיום", "Done")}</Button>
       </div>
       <p className="muted small side-edit-hint">{L("גררו מהידית ⠿ או השתמשו בחצים לשינוי הסדר. ✕ מסתיר מהתפריט ולא מוחק דבר.", "Drag by the ⠿ handle or use the arrows to change the order. ✕ hides from the menu and deletes nothing.")}</p>
       <div className="side-edit-title">{L("כלים בתפריט", "Tools in the menu")}</div>

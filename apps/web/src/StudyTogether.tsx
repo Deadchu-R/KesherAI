@@ -7,6 +7,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
 import "./study-together.page.css";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const mmss = (n: number) => { const s = Math.max(0, Math.round(n)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
@@ -71,7 +72,7 @@ function FocusRoomCard({ courseName }: { courseName: string }) {
           <label>{L("ריכוז", "Focus")} <select value={focus} onChange={(e) => setFocus(Number(e.target.value))}>{[25, 45, 50, 90].map((n) => <option key={n} value={n}>{L(`${n} דק׳`, `${n} min`)}</option>)}</select></label>
           <label>{L("הפסקה", "Break")} <select value={rest} onChange={(e) => setRest(Number(e.target.value))}>{[5, 10, 15].map((n) => <option key={n} value={n}>{L(`${n} דק׳`, `${n} min`)}</option>)}</select></label>
         </div>
-        <div className="study-actions"><button type="button" className="primary" onClick={() => void open()}>{L("לפתוח חדר", "Open a room")}</button></div>
+        <div className="study-actions"><Button type="button" variant="primary" onClick={() => void open()}>{L("לפתוח חדר", "Open a room")}</Button></div>
       </section>
     );
   const left = v ? (v.running ? v.left - (Date.now() - got) / 1000 : v.left) : 0;
@@ -79,21 +80,21 @@ function FocusRoomCard({ courseName }: { courseName: string }) {
     <section className="card study-room">
       <div className="row study-live-head">
         <h2>👥 {L("חדר ריכוז משותף", "Shared focus room")}</h2>
-        <button type="button" className="ghost small" onClick={() => void close()}>{L("לסגור את החדר", "Close the room")}</button>
+        <Button type="button" className="ghost small" onClick={() => void close()}>{L("לסגור את החדר", "Close the room")}</Button>
       </div>
       <div className="study-room-clock">
         <span className={v?.phase === "break" ? "brk" : ""}>{v?.phase === "break" ? L("☕ הפסקה", "☕ Break") : L("⏳ זמן ריכוז", "⏳ Focus")}{v && !v.running ? L(" · מושהה", " · paused") : ""}</span>
         <b dir="ltr">{mmss(left)}</b>
         <div className="row">
-          {v?.running ? <button type="button" onClick={() => void timer(false)}>{L("השהיה", "Pause")}</button> : <button type="button" className="primary" onClick={() => void timer(true)}>{L("להתחיל", "Start")}</button>}
-          <button type="button" className="ghost" onClick={() => void timer(!!v?.running, true)}>{L("מההתחלה", "From the start")}</button>
+          {v?.running ? <Button type="button" onClick={() => void timer(false)}>{L("השהיה", "Pause")}</Button> : <Button type="button" variant="primary" onClick={() => void timer(true)}>{L("להתחיל", "Start")}</Button>}
+          <Button type="button" className="ghost" onClick={() => void timer(!!v?.running, true)}>{L("מההתחלה", "From the start")}</Button>
         </div>
       </div>
       <div className="study-live-join">
         {room.qr && <img src={room.qr} alt={L("קוד QR לחדר", "QR code for the room")} width={168} height={168} />}
         <div>
           <p dir="ltr" className="study-live-link"><code>{room.link}</code></p>
-          <button type="button" className="small" onClick={() => void clipboardWrite(room.link).then(() => toast(L("הקישור הועתק", "Link copied")), () => undefined)}>{L("העתקת הקישור", "Copy the link")}</button>
+          <Button type="button" className="small" onClick={() => void clipboardWrite(room.link).then(() => toast(L("הקישור הועתק", "Link copied")), () => undefined)}>{L("העתקת הקישור", "Copy the link")}</Button>
           {!room.anywhere && <p className="muted small">{L("הקישור עובד רק ברשת של הבית. כדי שחברים מכל מקום יוכלו להצטרף, הפעילי \"גישה מכל מקום\" בהגדרות.", "This link works on your home network only. Turn on \"Access from anywhere\" in Settings so friends anywhere can join.")}</p>}
         </div>
       </div>
@@ -130,7 +131,7 @@ function GroupLinks({ courseId, groups, onChange }: { courseId: string; groups: 
           {groups.map((g, i) => (
             <li key={i}>
               <a className="button" href={g.url} target="_blank" rel="noopener noreferrer" dir="auto">{g.name} ↗</a>
-              <button type="button" className="ghost small" aria-label={L(`להסיר את ${g.name}`, `Remove ${g.name}`)} onClick={() => void save(groups.filter((_, j) => j !== i))}>✕</button>
+              <Button type="button" className="ghost small" aria-label={L(`להסיר את ${g.name}`, `Remove ${g.name}`)} onClick={() => void save(groups.filter((_, j) => j !== i))}>✕</Button>
             </li>
           ))}
         </ul>
@@ -138,7 +139,7 @@ function GroupLinks({ courseId, groups, onChange }: { courseId: string; groups: 
       <div className="study-groups-add">
         <input dir="auto" value={name} onChange={(e) => setName(e.target.value)} placeholder={L("שם (למשל: וואטסאפ של המחזור)", "Name (e.g. the class WhatsApp)")} aria-label={L("שם הקבוצה", "Group name")} />
         <input dir="ltr" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://chat.whatsapp.com/…" aria-label={L("הקישור", "The link")} onKeyDown={(e) => { if (e.key === "Enter") void add(); }} />
-        <button type="button" disabled={!url.trim()} onClick={() => void add()}>{L("להוסיף", "Add")}</button>
+        <Button type="button" disabled={!url.trim()} onClick={() => void add()}>{L("להוסיף", "Add")}</Button>
       </div>
     </section>
   );
@@ -182,7 +183,7 @@ function ProjectBoard({ courseId, courseName }: { courseId: string; courseName: 
           <li key={t.id} className={t.done ? "done" : ""}>
             <label className="study-check"><input type="checkbox" checked={!!t.done} onChange={() => void save({ ...board, tasks: board.tasks.map((x) => (x.id === t.id ? (x.done ? (({ done: _d, ...rest }) => rest)(x) : { ...x, done: true }) : x)) })} /> <span dir="auto">{t.text}</span></label>
             <span className="muted small" dir="auto">{t.who ? `👤 ${t.who}` : L("אף אחד עוד לא לקח", "Nobody has it yet")}{t.due ? ` · ${L("עד", "by")} ${t.due.split("-").reverse().join(".")}` : ""}</span>
-            <button type="button" className="ghost small" aria-label={L("להסיר", "Remove")} onClick={() => void save({ ...board, tasks: board.tasks.filter((x) => x.id !== t.id) })}>✕</button>
+            <Button type="button" className="ghost small" aria-label={L("להסיר", "Remove")} onClick={() => void save({ ...board, tasks: board.tasks.filter((x) => x.id !== t.id) })}>✕</Button>
           </li>
         ))}
       </ul>
@@ -190,7 +191,7 @@ function ProjectBoard({ courseId, courseName }: { courseId: string; courseName: 
         <input dir="auto" value={text} onChange={(e) => setText(e.target.value)} placeholder={L("משימה (למשל: סקירת ספרות)", "A task (e.g. the literature review)")} onKeyDown={(e) => { if (e.key === "Enter") add(); }} aria-label={L("משימה", "Task")} />
         <input dir="auto" value={who} onChange={(e) => setWho(e.target.value)} placeholder={L("מי", "Who")} aria-label={L("מי", "Who")} className="study-project-who" />
         <input type="date" value={due} onChange={(e) => setDue(e.target.value)} aria-label={L("עד מתי", "By when")} />
-        <button type="button" disabled={!text.trim()} onClick={add}>{L("להוסיף", "Add")}</button>
+        <Button type="button" disabled={!text.trim()} onClick={add}>{L("להוסיף", "Add")}</Button>
       </div>
       {link ? (
         <div className="study-live-join">
@@ -198,13 +199,13 @@ function ProjectBoard({ courseId, courseName }: { courseId: string; courseName: 
           <div>
             <p dir="ltr" className="study-live-link"><code>{link.url}</code></p>
             <div className="row">
-              <button type="button" className="small" onClick={() => void clipboardWrite(link.url).then(() => toast(L("הקישור הועתק", "Link copied")), () => undefined)}>{L("העתקת הקישור", "Copy the link")}</button>
-              <button type="button" className="ghost small" onClick={() => void share(false)}>{L("להפסיק לשתף", "Stop sharing")}</button>
+              <Button type="button" className="small" onClick={() => void clipboardWrite(link.url).then(() => toast(L("הקישור הועתק", "Link copied")), () => undefined)}>{L("העתקת הקישור", "Copy the link")}</Button>
+              <Button type="button" className="ghost small" onClick={() => void share(false)}>{L("להפסיק לשתף", "Stop sharing")}</Button>
             </div>
             {!link.anywhere && <p className="muted small">{L("הקישור עובד רק ברשת של הבית. כדי שהשותפים יוכלו להיכנס מכל מקום, הפעילי \"גישה מכל מקום\".", "This link works on your home network only. Turn on \"Access from anywhere\".")}</p>}
           </div>
         </div>
-      ) : <button type="button" className="small" onClick={() => void share(true)}>🔗 {L("לשתף עם השותפים (קישור בלי חשבון)", "Share with teammates (a link, no account)")}</button>}
+      ) : <Button type="button" className="small" onClick={() => void share(true)}>🔗 {L("לשתף עם השותפים (קישור בלי חשבון)", "Share with teammates (a link, no account)")}</Button>}
     </section>
   );
 }

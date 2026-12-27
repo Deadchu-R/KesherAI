@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import "./study-writing.page.css";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const STAGES: Array<[WritingStage, string, string]> = [
@@ -76,15 +77,15 @@ export function StudyWriting({ courseId }: { courseId: string }) {
   return (
     <section className="study-writing">
       <div className="writing-stages" role="tablist" aria-label={L("שלבים", "Stages")}>
-        {STAGES.map(([k, he, en]) => <button type="button" key={k} role="tab" aria-selected={stage === k} className={stage === k ? "on" : ""} onClick={() => { setStage(k); setFb(null); }}>{L(he, en)}</button>)}
+        {STAGES.map(([k, he, en]) => <Button type="button" key={k} role="tab" aria-selected={stage === k} className={stage === k ? "on" : ""} onClick={() => { setStage(k); setFb(null); }}>{L(he, en)}</Button>)}
       </div>
       <p className="muted small">{stage === "assignment" ? L("הדביקי את המטלה. המאמן יפרק מה היא באמת מבקשת, ויבדוק שהבנת.", "Paste the assignment. The coach breaks down what it really asks and checks you understood.") : stage === "outline" ? L("כתבי את הטענה המרכזית ונקודות השלד. המאמן יבדוק שהן מחזיקות.", "Write your main claim and outline points. The coach checks they hold up.") : stage === "draft" ? L("הדביקי את הטיוטה. המשוב לפי חלקים, עם הערות על המשפטים שלך וראיות מההרצאות.", "Paste your draft. Feedback by part, with comments on your sentences and evidence from your lectures.") : L("אחרי שתיקנת: המאמן יגיד מה השתפר ומה עוד צריך.", "After revising: the coach says what improved and what still needs work.")}</p>
       {fb && fb.comments.length > 0 && body.trim() ? <Marked text={body} quotes={fb.comments.map((c) => c.quote)} on={on} pick={setOn} /> : (
         <textarea dir="auto" rows={stage === "assignment" ? 6 : 12} value={body} onChange={(e) => (stage === "assignment" ? setAssignment(e.target.value) : setText(e.target.value))} placeholder={stage === "assignment" ? L("טקסט המטלה…", "The assignment's text…") : L("הטקסט שלך…", "Your text…")} />
       )}
       <div className="row">
-        <button type="button" className="primary" disabled={busy || body.trim().length < 30} onClick={() => void ask()}>{busy ? L("קורא…", "Reading…") : L("משוב", "Get feedback")}</button>
-        {fb && <button type="button" onClick={() => { setFb(null); setOn(null); }}>✏️ {L("לחזור לעריכה", "Back to editing")}</button>}
+        <Button type="button" variant="primary" disabled={busy || body.trim().length < 30} onClick={() => void ask()}>{busy ? L("קורא…", "Reading…") : L("משוב", "Get feedback")}</Button>
+        {fb && <Button type="button" onClick={() => { setFb(null); setOn(null); }}>✏️ {L("לחזור לעריכה", "Back to editing")}</Button>}
       </div>
       {fb && (
         <div className="writing-feedback">

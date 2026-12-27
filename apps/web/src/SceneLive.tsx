@@ -5,6 +5,7 @@ import { getLocale, he$ } from "./i18n";
 import { onFrameSend, setPendingFrame, setFramePair } from "./scene-frame";
 import { FRAME_LONG_EDGE, frameDownscale, imageCostText, imageTokens, isLocalLocation, liveViewDefault, modelSeesDefault, stepBudget, tokenProvider, type FrameSize } from "./scene-live";
 import { useModels } from "./useModels";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /** Pause between one frame arriving and the next being asked for: about 3 frames a second at most. */
@@ -218,7 +219,7 @@ function BenchButton({ engine }: { engine: SceneEngine }) {
   };
   return (
     <div className="small">
-      <button type="button" disabled={busy} onClick={() => void run()}>{busy ? L("מודד…", "Measuring…") : L("מדוד לכידה", "Measure capture")}</button>
+      <Button type="button" disabled={busy} onClick={() => void run()}>{busy ? L("מודד…", "Measuring…") : L("מדוד לכידה", "Measure capture")}</Button>
       {line ? <p className="muted small" dir="auto" role="status"><bdi>{line}</bdi></p> : null}
     </div>
   );

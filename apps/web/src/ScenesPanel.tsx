@@ -8,6 +8,7 @@ import { SceneLive } from "./SceneLive";
 import { ENGINE_TITLE, changeMarks, objectAskMessage, sceneModel, sceneSummary, type HNode, type SceneEvent, type SceneModel } from "./scene-surface";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import "./scene-diff.css";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const KIND: Record<SceneObjectChange["kind"], [string, string]> = { added: ["נוסף", "Added"], removed: ["נמחק", "Removed"], changed: ["משתנה", "Changed"] };
@@ -121,10 +122,10 @@ export function ScenesPanel({ item }: SurfacePanelProps) {
       </header>
       <SceneLive conv={conv} engine={engine} />
       <div className="scenes-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "tree"} className={tab === "tree" ? "on" : ""} onClick={() => setTab("tree")}>{L("היררכיה", "Hierarchy")}</button>
-        <button type="button" role="tab" aria-selected={tab === "diff"} className={tab === "diff" ? "on" : ""} onClick={() => setTab("diff")}>
+        <Button type="button" role="tab" aria-selected={tab === "tree"} className={tab === "tree" ? "on" : ""} onClick={() => setTab("tree")}>{L("היררכיה", "Hierarchy")}</Button>
+        <Button type="button" role="tab" aria-selected={tab === "diff"} className={tab === "diff" ? "on" : ""} onClick={() => setTab("diff")}>
           {L("שינויים", "Changes")}{counts && counts.added + counts.removed + counts.changed > 0 ? ` (${counts.added + counts.removed + counts.changed})` : ""}
-        </button>
+        </Button>
       </div>
       <div className="scenes-body">
         {!m ? <p className="muted small">…</p> : tab === "tree" ? (
@@ -158,7 +159,7 @@ export function ScenesPanel({ item }: SurfacePanelProps) {
       <div className="scenes-ask" dir="auto">
         {sel ? <b dir="ltr" className="scenes-picked">{sel.path}</b> : <span className="muted small">{L("בחרו אובייקט ברשימה כדי לשאול עליו", "Pick an object in the list to ask about it")}</span>}
         <input value={ask} disabled={!sel} onChange={(e) => setAsk(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void send(); }} placeholder={L("שאלו על האובייקט הזה…", "Ask about this object…")} aria-label={L("שאלה על האובייקט שנבחר", "Question about the picked object")} />
-        <button type="button" className="primary" disabled={!sel || !ask.trim()} onClick={() => void send()}>{L("שאלה", "Ask")}</button>
+        <Button type="button" variant="primary" disabled={!sel || !ask.trim()} onClick={() => void send()}>{L("שאלה", "Ask")}</Button>
       </div>
     </div>
   );

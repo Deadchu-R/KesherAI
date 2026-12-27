@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { RichText } from "./RichText";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -38,7 +39,7 @@ function Bite({ it, courseId, i, n }: { it: FeedItem; courseId: string; i: numbe
           <b className="study-bite-big" dir="auto">{it.term}</b>
           {it.en && it.en !== it.term && <span className="muted study-bite-en" dir="ltr">{it.en}</span>}
           <p dir="auto">{it.explain}</p>
-          <button type="button" className="small" disabled={saved} onClick={() => void api(`/api/study/courses/${courseId}/cards`, { method: "POST", body: { front: it.term, back: it.explain } }).then(() => { setSaved(true); toast(L("נוסף לכרטיסיות", "Added to your cards")); }, (e: Error) => toast(e.message))}>{saved ? L("✓ בכרטיסיות", "✓ In your cards") : L("💾 לכרטיסיות", "💾 To my cards")}</button>
+          <Button type="button" className="small" disabled={saved} onClick={() => void api(`/api/study/courses/${courseId}/cards`, { method: "POST", body: { front: it.term, back: it.explain } }).then(() => { setSaved(true); toast(L("נוסף לכרטיסיות", "Added to your cards")); }, (e: Error) => toast(e.message))}>{saved ? L("✓ בכרטיסיות", "✓ In your cards") : L("💾 לכרטיסיות", "💾 To my cards")}</Button>
         </>
       )}
       {it.kind === "card" && (

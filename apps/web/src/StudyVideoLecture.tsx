@@ -6,6 +6,7 @@ import { api, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import "./study-video-lecture.page.css";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const clock = (s: number) => {
@@ -125,9 +126,9 @@ export function StudyVideoLecture({ base, lecture, startAt, onLecture }: { base:
               ))}
               {picked !== null && q.explain && <p className="muted small" dir="auto">{q.explain}</p>}
               <div className="row wrap">
-                <button type="button" className="primary" onClick={() => { done(asking); seek(chapters[asking]!.end + 0.5); }}>{L("המשך ▶", "Continue ▶")}</button>
-                {picked !== null && picked !== q.answer && <button type="button" onClick={() => { done(asking); seek(chapters[asking]!.start); }}>⏪ {L(`חזור לתחילת הפרק (${clock(chapters[asking]!.start)})`, `Back to the chapter's start (${clock(chapters[asking]!.start)})`)}</button>}
-                {picked === null && <button type="button" className="ghost" onClick={() => { done(asking); seek(chapters[asking]!.end + 0.5); }}>{L("דלג", "Skip")}</button>}
+                <Button type="button" variant="primary" onClick={() => { done(asking); seek(chapters[asking]!.end + 0.5); }}>{L("המשך ▶", "Continue ▶")}</Button>
+                {picked !== null && picked !== q.answer && <Button type="button" onClick={() => { done(asking); seek(chapters[asking]!.start); }}>⏪ {L(`חזור לתחילת הפרק (${clock(chapters[asking]!.start)})`, `Back to the chapter's start (${clock(chapters[asking]!.start)})`)}</Button>}
+                {picked === null && <Button type="button" className="ghost" onClick={() => { done(asking); seek(chapters[asking]!.end + 0.5); }}>{L("דלג", "Skip")}</Button>}
               </div>
             </div>
           </div>
@@ -139,7 +140,7 @@ export function StudyVideoLecture({ base, lecture, startAt, onLecture }: { base:
         {!chapters.length && (
           <div className="stack">
             <p className="muted small">{L("קשר יחלק את הסרטון לפרקים לפי הנושאים, עם סיכום קצר ושאלה בסוף כל פרק. הסרטון יעצור לשאול.", "KesherAI splits the video into chapters by topic, with a short summary and a question at the end of each. The video stops to ask.")}</p>
-            <button type="button" className="primary" disabled={busy} onClick={make}>{busy ? L("מחלק לפרקים… (כמה דקות)", "Splitting into chapters… (a few minutes)") : L("חלק לפרקים עם שאלות", "Split into chapters with questions")}</button>
+            <Button type="button" variant="primary" disabled={busy} onClick={make}>{busy ? L("מחלק לפרקים… (כמה דקות)", "Splitting into chapters… (a few minutes)") : L("חלק לפרקים עם שאלות", "Split into chapters with questions")}</Button>
           </div>
         )}
         {chapters.map((c, i) => (

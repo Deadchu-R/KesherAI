@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const KINDS: Array<[LetterKind, string, string, string]> = [
@@ -41,7 +42,7 @@ export function StudyLetter({ courseId, onClose }: { courseId: string; onClose: 
     <section className="card study-letter">
       <div className="row study-live-head">
         <h2>✉️ {L("מכתב למרצה או למזכירות", "A letter to the lecturer or the secretariat")}</h2>
-        <button type="button" className="ghost small" onClick={onClose}>{L("סגירה", "Close")}</button>
+        <Button type="button" className="ghost small" onClick={onClose}>{L("סגירה", "Close")}</Button>
       </div>
       <div className="study-formats" role="radiogroup" aria-label={L("סוג המכתב", "Kind of letter")}>
         {KINDS.map(([k, he, en]) => <button key={k} type="button" role="radio" aria-checked={kind === k} className={`chip${kind === k ? " on" : ""}`} onClick={() => setKind(k)}>{L(he, en)}</button>)}
@@ -51,13 +52,13 @@ export function StudyLetter({ courseId, onClose }: { courseId: string; onClose: 
         <label className="small">{L("השם שלך", "Your name")} <input dir="auto" value={name} onChange={(e) => setName(e.target.value)} /></label>
       </div>
       <label className="small">{L("הפרטים", "The details")} <textarea rows={3} dir="auto" value={details} onChange={(e) => setDetails(e.target.value)} placeholder={L(hint[3], "What to ask, and why")} /></label>
-      <div className="study-actions"><button type="button" className="primary" disabled={busy} onClick={() => void write()}>{busy ? L("כותב…", "Writing…") : letter ? L("לכתוב שוב", "Write again") : L("לכתוב טיוטה", "Write a draft")}</button></div>
+      <div className="study-actions"><Button type="button" variant="primary" disabled={busy} onClick={() => void write()}>{busy ? L("כותב…", "Writing…") : letter ? L("לכתוב שוב", "Write again") : L("לכתוב טיוטה", "Write a draft")}</Button></div>
       {letter && (
         <div className="study-letter-out">
           <label className="small">{L("נושא", "Subject")} <input dir="auto" value={letter.subject} onChange={(e) => setLetter({ ...letter, subject: e.target.value })} /></label>
           <textarea rows={10} dir="auto" value={letter.body} onChange={(e) => setLetter({ ...letter, body: e.target.value })} aria-label={L("המכתב", "The letter")} />
           <div className="row study-paper-actions">
-            <button type="button" className="small" onClick={() => void clipboardWrite(`${letter.subject}\n\n${letter.body}`).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתקה", "Copy")}</button>
+            <Button type="button" className="small" onClick={() => void clipboardWrite(`${letter.subject}\n\n${letter.body}`).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתקה", "Copy")}</Button>
             <a className="button small" href={`mailto:?subject=${encodeURIComponent(letter.subject)}&body=${encodeURIComponent(letter.body)}`}>{L("לפתוח בתוכנת המייל", "Open in my mail app")}</a>
           </div>
           <p className="muted small">{L("זו טיוטה: כדאי לקרוא ולתקן לפני השליחה. KesherAI לא שולח אותה בשבילך.", "This is a draft: read and fix it before sending. KesherAI does not send it for you.")}</p>

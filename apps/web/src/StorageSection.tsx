@@ -7,6 +7,7 @@ import { startPolling } from "./poll";
 import { Segmented } from "./ui/Segmented";
 import "./storage-section-2.page.css";
 import "./storage-section.page.css";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -85,7 +86,7 @@ function FilesDialog({ title, files, compress, onClose, onChanged }: { title: st
       <div className="dialog card stack storage-dialog" role="dialog" aria-modal="true" aria-label={title} onKeyDown={(e) => e.key === "Escape" && onClose()}>
         <div className="row wrap">
           <strong className="grow">{title}</strong>
-          <button type="button" disabled={!safe.length && !pick.size} onClick={() => setPick(allPicked || !safe.length ? new Set() : new Set(safe.map((f) => f.id)))}>{allPicked || (!safe.length && pick.size) ? L("נקה בחירה", "Clear") : L("בחר הכל", "Select all")}</button>
+          <Button type="button" disabled={!safe.length && !pick.size} onClick={() => setPick(allPicked || !safe.length ? new Set() : new Set(safe.map((f) => f.id)))}>{allPicked || (!safe.length && pick.size) ? L("נקה בחירה", "Clear") : L("בחר הכל", "Select all")}</Button>
         </div>
         <ul className="storage-files">
           {files.map((f) => (
@@ -104,11 +105,11 @@ function FilesDialog({ title, files, compress, onClose, onChanged }: { title: st
         </ul>
         <div className="row wrap">
           {compress ? (
-            <button type="button" className="primary" disabled={busy || !pick.size} onClick={() => void shrink()}>{L(`הקטן (${pick.size})`, `Make smaller (${pick.size})`)}</button>
+            <Button type="button" variant="primary" disabled={busy || !pick.size} onClick={() => void shrink()}>{L(`הקטן (${pick.size})`, `Make smaller (${pick.size})`)}</Button>
           ) : (
-            <button type="button" className="primary" disabled={busy || !pick.size} onClick={() => void trash()}>{pick.size ? L(`לסל המיחזור (⁦${size(total)}⁩)`, `To the Recycle Bin (${size(total)})`) : L("לסל המיחזור", "To the Recycle Bin")}</button>
+            <Button type="button" variant="primary" disabled={busy || !pick.size} onClick={() => void trash()}>{pick.size ? L(`לסל המיחזור (⁦${size(total)}⁩)`, `To the Recycle Bin (${size(total)})`) : L("לסל המיחזור", "To the Recycle Bin")}</Button>
           )}
-          <button type="button" onClick={onClose}>{L("סגור", "Close")}</button>
+          <Button type="button" onClick={onClose}>{L("סגור", "Close")}</Button>
         </div>
       </div>
     </div>,
@@ -154,7 +155,7 @@ function SpeedUp() {
     <div className="stack speed-up">
       <div className="row wrap">
         <strong className="grow">{L("שיפור ביצועים: קאש וקבצים זמניים", "Speed up: caches and temporary files")}</strong>
-        <button type="button" className={spots ? "" : "primary"} disabled={busy} onClick={measure}>{busy && !spots ? L("בודק…", "Checking…") : spots ? L("בדוק שוב", "Check again") : L("בדוק מה אפשר לנקות", "See what can be cleaned")}</button>
+        <Button type="button" className={spots ? "" : "primary"} disabled={busy} onClick={measure}>{busy && !spots ? L("בודק…", "Checking…") : spots ? L("בדוק שוב", "Check again") : L("בדוק מה אפשר לנקות", "See what can be cleaned")}</Button>
       </div>
       {spots && (
         <>
@@ -171,7 +172,7 @@ function SpeedUp() {
               </li>
             ))}
           </ul>
-          {spots.every((x) => !x.bytes) ? <p className="muted small">{L("הכל נקי.", "All clean.")}</p> : <button type="button" className="primary" style={{ alignSelf: "flex-start" }} disabled={busy || !pick.size} onClick={() => void clean()}>{busy ? "…" : L(`נקה ⁦${size(total)}⁩`, `Clean ${size(total)}`)}</button>}
+          {spots.every((x) => !x.bytes) ? <p className="muted small">{L("הכל נקי.", "All clean.")}</p> : <Button type="button" variant="primary" style={{ alignSelf: "flex-start" }} disabled={busy || !pick.size} onClick={() => void clean()}>{busy ? "…" : L(`נקה ⁦${size(total)}⁩`, `Clean ${size(total)}`)}</Button>}
         </>
       )}
     </div>
@@ -220,24 +221,24 @@ function Boost() {
     <div className="stack speed-up">
       <div className="row wrap">
         <strong className="grow">{L("פינוי זיכרון, סל המיחזור ועדכוני Windows", "Free memory, Recycle Bin and Windows updates")}</strong>
-        <button type="button" className={d ? "" : "primary"} disabled={busy === "load"} onClick={load}>{busy === "load" ? L("בודק…", "Checking…") : d ? L("בדוק שוב", "Check again") : L("בדוק", "Check")}</button>
+        <Button type="button" className={d ? "" : "primary"} disabled={busy === "load"} onClick={load}>{busy === "load" ? L("בודק…", "Checking…") : d ? L("בדוק שוב", "Check again") : L("בדוק", "Check")}</Button>
       </div>
       {d && (
         <>
           <div className="row wrap">
             <span className="grow" dir="auto">{L("סל המיחזור", "Recycle Bin")} <span className="muted" dir="ltr">{size(d.bin.bytes)}</span> <span className="muted small">{L(`(${d.bin.items} פריטים)`, `(${d.bin.items} items)`)}</span></span>
-            <button type="button" disabled={!d.bin.items || !!busy} onClick={() => void act("bin", L(`לרוקן את סל המיחזור (${size(d.bin.bytes)})? אי אפשר לשחזר אחר כך.`, `Empty the Recycle Bin (${size(d.bin.bytes)})? It cannot be undone.`), "/api/storage/recycle-bin/empty")}>{L("רוקן", "Empty")}</button>
+            <Button type="button" disabled={!d.bin.items || !!busy} onClick={() => void act("bin", L(`לרוקן את סל המיחזור (${size(d.bin.bytes)})? אי אפשר לשחזר אחר כך.`, `Empty the Recycle Bin (${size(d.bin.bytes)})? It cannot be undone.`), "/api/storage/recycle-bin/empty")}>{L("רוקן", "Empty")}</Button>
           </div>
           <div className="row wrap">
             <span className="grow stack" style={{ gap: 2 }}>
               <span dir="auto">{L("קאש של Windows Update", "Windows Update cache")} <span className="muted" dir="ltr">{d.updateCache !== undefined ? size(d.updateCache) : L("גודל לא ידוע", "size unknown")}</span></span>
               <span className="muted small" dir="auto">{L("עדכונים שכבר הותקנו. Windows יבקש אישור מנהל במחשב.", "Updates already installed. Windows asks for the administrator on the computer.")}</span>
             </span>
-            <button type="button" disabled={!!busy || d.updateCache === 0} onClick={() => void act("wu", L("לנקות את הקאש של Windows Update? Windows יקפיץ חלון אישור מנהל במחשב.", "Clear the Windows Update cache? Windows shows an administrator prompt on the computer."), "/api/storage/update-cache/clear", undefined, (r) => (r.ok ? L("נוקה.", "Cleared.") : r.message ?? ""))}>{busy === "wu" ? L("ממתין לאישור במחשב…", "Waiting for the prompt on the computer…") : L("נקה", "Clear")}</button>
+            <Button type="button" disabled={!!busy || d.updateCache === 0} onClick={() => void act("wu", L("לנקות את הקאש של Windows Update? Windows יקפיץ חלון אישור מנהל במחשב.", "Clear the Windows Update cache? Windows shows an administrator prompt on the computer."), "/api/storage/update-cache/clear", undefined, (r) => (r.ok ? L("נוקה.", "Cleared.") : r.message ?? ""))}>{busy === "wu" ? L("ממתין לאישור במחשב…", "Waiting for the prompt on the computer…") : L("נקה", "Clear")}</Button>
           </div>
           <div className="row wrap">
             <span className="grow" dir="auto">{L("המודלים של KesherAI (זיכרון וכרטיס מסך)", "KesherAI's models (memory and graphics card)")}</span>
-            <button type="button" disabled={!!busy} onClick={() => void act("models", L("לשחרר את המודלים של KesherAI? הם ייטענו שוב כשצ׳אט יצטרך אותם.", "Free KesherAI's models? They load again when a chat needs them."), "/api/storage/free-models")}>{L("שחרר", "Free")}</button>
+            <Button type="button" disabled={!!busy} onClick={() => void act("models", L("לשחרר את המודלים של KesherAI? הם ייטענו שוב כשצ׳אט יצטרך אותם.", "Free KesherAI's models? They load again when a chat needs them."), "/api/storage/free-models")}>{L("שחרר", "Free")}</Button>
           </div>
           {d.programs.length > 0 && (
             <details>
@@ -249,7 +250,7 @@ function Boost() {
                       <span dir="auto">{p.title || p.name} <span className="muted" dir="ltr">{size(p.bytes)}</span></span>
                       {p.title && <span className="muted small" dir="ltr">{p.name}</span>}
                     </span>
-                    <button type="button" disabled={!!busy} onClick={() => void close(p)}>{busy === p.name ? "…" : L("סגור", "Close")}</button>
+                    <Button type="button" disabled={!!busy} onClick={() => void close(p)}>{busy === p.name ? "…" : L("סגור", "Close")}</Button>
                   </li>
                 ))}
               </ul>
@@ -258,7 +259,7 @@ function Boost() {
           {d.startup.length > 0 && (
             <div className="row wrap">
               <button type="button" className="as-link grow" style={{ textAlign: "start" }} onClick={() => setShowStartup(!showStartup)}>{L(`עולות עם המחשב (${d.startup.length})`, `Start with Windows (${d.startup.length})`)}</button>
-              <button type="button" onClick={() => void api("/api/storage/games/open", { method: "POST", body: { url: "ms-settings:startupapps" } }).then(() => toast(L("ההגדרות נפתחו במחשב.", "Settings opened on the computer.")), (e: Error) => toast(e.message))}>{L("נהל ב־Windows", "Manage in Windows")}</button>
+              <Button type="button" onClick={() => void api("/api/storage/games/open", { method: "POST", body: { url: "ms-settings:startupapps" } }).then(() => toast(L("ההגדרות נפתחו במחשב.", "Settings opened on the computer.")), (e: Error) => toast(e.message))}>{L("נהל ב־Windows", "Manage in Windows")}</Button>
             </div>
           )}
           {showStartup && <ul className="small">{d.startup.map((x) => <li key={`${x.name}${x.where}`} dir="auto">{x.name}</li>)}</ul>}
@@ -344,12 +345,12 @@ function AppsDialog({ onClose }: { onClose: () => void }) {
                   <span dir="auto" className="storage-name">{a.name}{a.drive ? <> <span className="storage-tag" dir="ltr" title={L(`מותקן בכונן ${a.drive}`, `Installed on drive ${a.drive}`)}>{a.drive}</span></> : null}</span>
                   <span className="muted small">{a.bytes ? <span dir="ltr">{size(a.bytes)}</span> : L("גודל לא ידוע", "size unknown")}{SOURCE_NAME[a.source] ? ` · ${SOURCE_NAME[a.source]}` : ""}{a.publisher ? ` · ${a.publisher}` : ""}{a.installed ? ` · ${a.installed}` : ""}{a.lastPlayed ? L(` · שוחק ${a.lastPlayed}`, ` · played ${a.lastPlayed}`) : ""}</span>
                 </span>
-                {a.canUninstall ? <button type="button" onClick={() => void remove(a)}>{L("הסר", "Uninstall")}</button> : a.source === "dpkg" ? <span className="muted small" dir="ltr">sudo apt remove</span> : null}
+                {a.canUninstall ? <Button type="button" onClick={() => void remove(a)}>{L("הסר", "Uninstall")}</Button> : a.source === "dpkg" ? <span className="muted small" dir="ltr">sudo apt remove</span> : null}
               </li>
             ))}
           </ul>
         )}
-        <div className="row"><button type="button" onClick={onClose}>{L("סגור", "Close")}</button></div>
+        <div className="row"><Button type="button" onClick={onClose}>{L("סגור", "Close")}</Button></div>
       </div>
     </div>,
     document.body,
@@ -500,9 +501,9 @@ export function StorageSection() {
       {apps && <AppsDialog onClose={() => setApps(false)} />}
       <div className="row wrap">
         <h2 className="grow">{L("אחסון", "Storage")}</h2>
-        <button type="button" onClick={() => setApps(true)}>{L("תוכנות", "Programs")}</button>
-        <button type="button" className={scan || driveScans.length ? "" : "primary"} disabled={busy || drivesBusy || (drives.length > 0 && pick.size === 0)} onClick={scanAll}>{busy || drivesBusy ? L("סורק…", "Scanning…") : scan || driveScans.length ? L("סרוק שוב", "Scan again") : L("סרוק את הקבצים שלי", "Scan my files")}</button>
-        {drivesBusy && <button type="button" onClick={cancelDrives}>{L("עצור", "Stop")}</button>}
+        <Button type="button" onClick={() => setApps(true)}>{L("תוכנות", "Programs")}</Button>
+        <Button type="button" className={scan || driveScans.length ? "" : "primary"} disabled={busy || drivesBusy || (drives.length > 0 && pick.size === 0)} onClick={scanAll}>{busy || drivesBusy ? L("סורק…", "Scanning…") : scan || driveScans.length ? L("סרוק שוב", "Scan again") : L("סרוק את הקבצים שלי", "Scan my files")}</Button>
+        {drivesBusy && <Button type="button" onClick={cancelDrives}>{L("עצור", "Stop")}</Button>}
       </div>
       {drives.length > 1 && (
         <div className="drive-pick" role="group" aria-label={L("כוננים לסריקה", "Drives to scan")}>
@@ -523,11 +524,11 @@ export function StorageSection() {
         <div className="stack storage-compress">
           {comp.running && <p className="small" dir="auto">{L(`מכווץ: ${comp.running.name} · ⁦${comp.running.percent}%⁩`, `Compressing: ${comp.running.name} · ${comp.running.percent}%`)}{comp.queue.length ? L(` (עוד ${comp.queue.length} בתור)`, ` (${comp.queue.length} more waiting)`) : ""}</p>}
           {comp.checking && <p className="small muted">{L("בודק סרטונים שכווצו קודם…", "Checking videos compressed earlier…")}</p>}
-          {!!comp.originals?.count && <button type="button" className="primary" onClick={() => void trashAllOriginals()}>{L(`כל המקורות לסל (${comp.originals.count}, ⁦${size(comp.originals.bytes)}⁩)`, `Move all originals to the bin (${comp.originals.count}, ${size(comp.originals.bytes)})`)}</button>}
+          {!!comp.originals?.count && <Button type="button" variant="primary" onClick={() => void trashAllOriginals()}>{L(`כל המקורות לסל (${comp.originals.count}, ⁦${size(comp.originals.bytes)}⁩)`, `Move all originals to the bin (${comp.originals.count}, ${size(comp.originals.bytes)})`)}</Button>}
           {comp.done.map((d) => (
             <div key={d.result.id} className="row wrap small">
               <span className="grow" dir="auto">✅ {d.result.name} · {L(`נחסכו ⁦${size(d.saved)}⁩`, `${size(d.saved)} saved`)}</span>
-              {d.originalGone ? <span className="muted">{L("המקור בסל", "Original in the bin")}</span> : <button type="button" onClick={() => void trashOriginal(d.original.id)}>{L("מקור לסל המיחזור", "Original to the bin")}</button>}
+              {d.originalGone ? <span className="muted">{L("המקור בסל", "Original in the bin")}</span> : <Button type="button" onClick={() => void trashOriginal(d.original.id)}>{L("מקור לסל המיחזור", "Original to the bin")}</Button>}
             </div>
           ))}
           {comp.failed.map((f, i) => <p key={i} className="small muted" dir="auto">⚠️ {f.name}: {f.error}</p>)}
@@ -536,7 +537,7 @@ export function StorageSection() {
       {tabs.length > 1 && (
         <div className="drive-tabs" role="tablist" aria-label={L("תוצאות לפי כונן", "Results by drive")}>
           {tabs.map((id) => (
-            <button key={id} type="button" role="tab" aria-selected={id === shown} className={id === shown ? "on" : ""} onClick={() => setTab(id)} dir="ltr">{id}</button>
+            <Button key={id} type="button" role="tab" aria-selected={id === shown} className={id === shown ? "on" : ""} onClick={() => setTab(id)} dir="ltr">{id}</Button>
           ))}
         </div>
       )}

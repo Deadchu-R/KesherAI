@@ -5,6 +5,7 @@ import { langName, SPEECH_LANGS } from "./DetectedLang";
 import { HebrewVoicePicker, VoicePicker } from "./Speak";
 import { Select } from "./ui/Select";
 import { startPolling } from "./poll";
+import { Button } from "./ui/Button";
 
 interface Info {
   choice: string;
@@ -73,13 +74,13 @@ export function SpeechSection() {
       {info.local.localPossible && (
         <p className="small">
           {ready ? `✓ ${t("spReady", { model: info.local.recommended.label })}` : info.local.busy ? t("micPreparing") : t("spNotReady", { gb: info.local.recommended.sizeGb.toFixed(1) })}{" "}
-          {!ready && !info.local.busy && <button type="button" className="link-btn" onClick={() => void api("/api/speech/stt/setup", { method: "POST" }).then(load)}>{t("micDownload")}</button>}
+          {!ready && !info.local.busy && <Button type="button" variant="link" onClick={() => void api("/api/speech/stt/setup", { method: "POST" }).then(load)}>{t("micDownload")}</Button>}
         </p>
       )}
       {ready && !info.local.busy && info.local.gpuUpgrade && (
         <p className="small">
           {t("spGpuUpgrade", { gb: info.local.gpuUpgrade.toFixed(2) })}{" "}
-          <button type="button" className="link-btn" onClick={() => void api("/api/speech/stt/upgrade-gpu", { method: "POST" }).then(load)}>{t("spGpuNow")}</button>
+          <Button type="button" variant="link" onClick={() => void api("/api/speech/stt/upgrade-gpu", { method: "POST" }).then(load)}>{t("spGpuNow")}</Button>
         </p>
       )}
       {info.local.error && <p className="error small">{info.local.error}</p>}

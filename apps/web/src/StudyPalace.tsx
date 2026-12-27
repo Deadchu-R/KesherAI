@@ -3,6 +3,7 @@ import { PALACE_SPOTS_HE, type StudyPalace as Palace, type StudyTerm } from "@ke
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const SPOTS_EN = ["The front door", "The hallway", "The sofa", "The TV", "The dining table", "The fridge", "The kitchen sink", "The bed", "The wardrobe", "The shower"];
@@ -51,11 +52,11 @@ export function StudyPalace({ courseId, terms }: { courseId: string; terms: Stud
           {spots.map((s, i) => (
             <li key={i} className="row">
               <input dir="auto" value={s} onChange={(e) => setSpots(spots.map((x, j) => (j === i ? e.target.value : x)))} aria-label={L(`פינה ${i + 1}`, `Spot ${i + 1}`)} />
-              <button type="button" className="ghost small" aria-label={L("להסיר", "Remove")} onClick={() => setSpots(spots.filter((_, j) => j !== i))}>✕</button>
+              <Button type="button" className="ghost small" aria-label={L("להסיר", "Remove")} onClick={() => setSpots(spots.filter((_, j) => j !== i))}>✕</Button>
             </li>
           ))}
         </ol>
-        {spots.length < 12 && <button type="button" className="ghost small" onClick={() => setSpots([...spots, ""])}>＋ {L("פינה", "Spot")}</button>}
+        {spots.length < 12 && <Button type="button" className="ghost small" onClick={() => setSpots([...spots, ""])}>＋ {L("פינה", "Spot")}</Button>}
         <b className="small">{L(`המונחים (${picked.length} נבחרו)`, `The terms (${picked.length} chosen)`)}</b>
         <div className="study-palace-terms">
           {terms.slice(0, 60).map((t, i) => (
@@ -66,8 +67,8 @@ export function StudyPalace({ courseId, terms }: { courseId: string; terms: Stud
           ))}
         </div>
         <div className="study-actions">
-          <button type="button" className="primary" disabled={busy || n < 2} onClick={() => void build()}>{busy ? L("בונה את הארמון…", "Building the palace…") : L(`לבנות ארמון עם ${n} מונחים`, `Build a palace with ${n} terms`)}</button>
-          {palace && <button type="button" className="ghost" onClick={() => setBuilding(false)}>{L("ביטול", "Cancel")}</button>}
+          <Button type="button" variant="primary" disabled={busy || n < 2} onClick={() => void build()}>{busy ? L("בונה את הארמון…", "Building the palace…") : L(`לבנות ארמון עם ${n} מונחים`, `Build a palace with ${n} terms`)}</Button>
+          {palace && <Button type="button" className="ghost" onClick={() => setBuilding(false)}>{L("ביטול", "Cancel")}</Button>}
         </div>
       </section>
     );
@@ -80,8 +81,8 @@ export function StudyPalace({ courseId, terms }: { courseId: string; terms: Stud
         <section className="card study-palace">
           <h2>🏛 {L(`זכרת ${walk.got} מתוך ${palace.items.length}`, `You recalled ${walk.got} of ${palace.items.length}`)}</h2>
           <div className="study-actions">
-            <button type="button" className="primary" onClick={() => setWalk({ i: 0, shown: false, got: 0 })}>{L("עוד הליכה", "Walk again")}</button>
-            <button type="button" className="ghost" onClick={() => setWalk(null)}>{L("לראות את הארמון", "See the palace")}</button>
+            <Button type="button" variant="primary" onClick={() => setWalk({ i: 0, shown: false, got: 0 })}>{L("עוד הליכה", "Walk again")}</Button>
+            <Button type="button" className="ghost" onClick={() => setWalk(null)}>{L("לראות את הארמון", "See the palace")}</Button>
           </div>
         </section>
       );
@@ -96,11 +97,11 @@ export function StudyPalace({ courseId, terms }: { courseId: string; terms: Stud
             <b dir="auto">{it.term}</b>
             <span className="small" dir="auto">{it.explain}</span>
             <div className="study-actions">
-              <button type="button" className="primary" onClick={() => setWalk({ i: walk.i + 1, shown: false, got: walk.got + 1 })}>{L("זכרתי ✓", "I recalled it ✓")}</button>
-              <button type="button" onClick={() => setWalk({ i: walk.i + 1, shown: false, got: walk.got })}>{L("לא זכרתי", "I did not")}</button>
+              <Button type="button" variant="primary" onClick={() => setWalk({ i: walk.i + 1, shown: false, got: walk.got + 1 })}>{L("זכרתי ✓", "I recalled it ✓")}</Button>
+              <Button type="button" onClick={() => setWalk({ i: walk.i + 1, shown: false, got: walk.got })}>{L("לא זכרתי", "I did not")}</Button>
             </div>
           </>
-        ) : <div className="study-actions"><button type="button" className="primary" onClick={() => setWalk({ ...walk, shown: true })}>{L("לגלות", "Reveal")}</button></div>}
+        ) : <div className="study-actions"><Button type="button" variant="primary" onClick={() => setWalk({ ...walk, shown: true })}>{L("לגלות", "Reveal")}</Button></div>}
       </section>
     );
   }
@@ -109,7 +110,7 @@ export function StudyPalace({ courseId, terms }: { courseId: string; terms: Stud
     <section className="card study-palace">
       <div className="row study-live-head">
         <h2 dir="auto">🏛 {palace.place}</h2>
-        <button type="button" className="ghost small" onClick={() => setBuilding(true)}>{L("ארמון חדש", "New palace")}</button>
+        <Button type="button" className="ghost small" onClick={() => setBuilding(true)}>{L("ארמון חדש", "New palace")}</Button>
       </div>
       <p className="muted small">{L("עברי על הפינות לפי הסדר ודמייני כל סצנה לכמה שניות. אחר כך \"ללכת ולהיזכר\".", "Go through the spots in order and picture each scene for a few seconds. Then \"Walk and recall\".")}</p>
       <ol className="study-palace-list">
@@ -120,7 +121,7 @@ export function StudyPalace({ courseId, terms }: { courseId: string; terms: Stud
           </li>
         ))}
       </ol>
-      <div className="study-actions"><button type="button" className="primary" onClick={() => setWalk({ i: 0, shown: false, got: 0 })}>{L("ללכת ולהיזכר", "Walk and recall")}</button></div>
+      <div className="study-actions"><Button type="button" variant="primary" onClick={() => setWalk({ i: 0, shown: false, got: 0 })}>{L("ללכת ולהיזכר", "Walk and recall")}</Button></div>
     </section>
   );
 }

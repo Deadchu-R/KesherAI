@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -95,8 +96,8 @@ export function ShareReplies({ convId }: { convId: string }) {
               <span className="grow share-guest-name" dir="auto">
                 {g.name} <span className="muted small">· {g.role === "edit" ? L("כתיבה", "write") : L("צפייה", "read")}{g.muted ? ` · ${L("מושתק", "muted")}` : ""}</span>
               </span>
-              <button type="button" className="ghost small" onClick={() => mute(g.id, !g.muted)}>{g.muted ? L("בטל השתקה", "Unmute") : L("השתק", "Mute")}</button>
-              <button type="button" className="ghost small danger-text" onClick={() => remove(g.id, g.name)}>{L("הוצא", "Remove")}</button>
+              <Button type="button" className="ghost small" onClick={() => mute(g.id, !g.muted)}>{g.muted ? L("בטל השתקה", "Unmute") : L("השתק", "Mute")}</Button>
+              <Button type="button" className="ghost small danger-text" onClick={() => remove(g.id, g.name)}>{L("הוצא", "Remove")}</Button>
             </li>
           ))}
         </ul>
@@ -108,7 +109,7 @@ export function ShareReplies({ convId }: { convId: string }) {
             {room.messages.map((m) => (
               <li key={m.seq} className="row share-guest-msg">
                 <span className="grow small" dir="auto"><b>{m.name}:</b> {m.text}</span>
-                <button type="button" className="ghost small danger-text" onClick={() => drop(m.seq)} aria-label={L(`מחק את ההודעה של ${m.name}`, `Delete ${m.name}'s message`)}>{L("מחק", "Delete")}</button>
+                <Button type="button" className="ghost small danger-text" onClick={() => drop(m.seq)} aria-label={L(`מחק את ההודעה של ${m.name}`, `Delete ${m.name}'s message`)}>{L("מחק", "Delete")}</Button>
               </li>
             ))}
           </ul>

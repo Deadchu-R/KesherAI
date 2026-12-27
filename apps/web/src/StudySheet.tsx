@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { StudyLecture } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -33,7 +34,7 @@ export function StudySheet({ lecture, diagram }: { lecture: StudyLecture; diagra
   };
   return (
     <div className="study-sheet-wrap">
-      <div className="study-actions"><button type="button" onClick={print}>⬇ PDF / {L("הדפסה", "Print")}</button></div>
+      <div className="study-actions"><Button type="button" onClick={print}>⬇ PDF / {L("הדפסה", "Print")}</Button></div>
       <article className="study-sheet" dir="auto">
         <header>
           <h2>{lecture.title}</h2>

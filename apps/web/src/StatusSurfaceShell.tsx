@@ -10,6 +10,7 @@ import { EmptyState, ErrorRetry, LoadingRows } from "./ui/StateViews";
 import type { LoadState } from "./status-surfaces-view";
 import type { SurfaceItem } from "./surfaces";
 import type { Tone } from "./ui/Rows";
+import { Button } from "./ui/Button";
 
 /** Hebrew or English by the app's language. */
 export const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -72,7 +73,7 @@ export function StatusCard({ item, icon, title, state, error, retry, empty, chil
       {state === "done" ? children : <StateNote state={state} empty={empty} error={error} retry={retry} />}
       {footer && (
         <div className="status-card-actions">
-          <button type="button" className="primary" disabled={action.busy} onClick={action.onClick}>{action.label}</button>
+          <Button type="button" variant="primary" disabled={action.busy} onClick={action.onClick}>{action.label}</Button>
           {open}
         </div>
       )}

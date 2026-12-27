@@ -7,6 +7,7 @@ import { toast } from "../library";
 import { ImportFile } from "../ImportFile";
 import { clipboardWrite } from "../clipboard";
 import "./sheets-page.page.css";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const safeName = (t: string) => t.replace(/[\\/:*?"<>|]+/g, "").slice(0, 80) || "sheet";
@@ -43,7 +44,7 @@ function SheetList() {
         <h1>📊 {L("גיליונות", "Sheets")}</h1>
         <span className="grow" />
         <ImportFile accept=".xlsx,.csv" label={L("ייבוא Excel / CSV", "Import Excel / CSV")} />
-        <button type="button" className="primary" onClick={() => void create({ title: L("גיליון חדש", "New sheet") })}>＋ {L("גיליון חדש", "New sheet")}</button>
+        <Button type="button" variant="primary" onClick={() => void create({ title: L("גיליון חדש", "New sheet") })}>＋ {L("גיליון חדש", "New sheet")}</Button>
       </header>
       <p className="muted">{L("טבלאות עם נוסחאות שנשמרות ב-KesherAI, בלי Excel: תקציב, ציונים, מעקב. אפשר גם לבקש מהצ'אט \"תבנה לי טבלה של…\".", "Tables with formulas kept in KesherAI, no Excel needed: a budget, grades, a tracker. You can also ask a chat to \"make a table of…\".")}</p>
       {!sheets ? <p className="muted">…</p> : !sheets.length ? <p className="muted">{L("עוד אין גיליונות.", "No sheets yet.")}</p> : (
@@ -178,8 +179,8 @@ function SheetEditor({ id }: { id: string }) {
           </select>
         )}
         <span className="grow" />
-        <button type="button" onClick={download}>⬇ CSV</button>
-        <button type="button" onClick={() => saveOffice(xlsxFiles(sheet), `${safeName(sheet.title)}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}>Excel</button>
+        <Button type="button" onClick={download}>⬇ CSV</Button>
+        <Button type="button" onClick={() => saveOffice(xlsxFiles(sheet), `${safeName(sheet.title)}.xlsx`, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")}>Excel</Button>
       </div>
       <div className="row sheets-fx">
         <span className="chip" dir="ltr">{cur}</span>
@@ -209,15 +210,15 @@ function SheetEditor({ id }: { id: string }) {
           </tbody>
         </table>
       </div>
-      {sheet.rows > shownRows && <button type="button" className="ghost small" onClick={() => setShownRows((n) => n + 200)}>{L(`להציג עוד שורות (${sheet.rows - shownRows} נוספות)`, `Show more rows (${sheet.rows - shownRows} more)`)}</button>}
+      {sheet.rows > shownRows && <Button type="button" className="ghost small" onClick={() => setShownRows((n) => n + 200)}>{L(`להציג עוד שורות (${sheet.rows - shownRows} נוספות)`, `Show more rows (${sheet.rows - shownRows} more)`)}</Button>}
       <p className="muted small sheets-tip">{L("לחיצה על תא בוחרת אותו, ולחיצה נוספת (או הקלדה) פותחת אותו לעריכה. נוסחה מתחילה ב-=.", "Tap a cell to pick it; tap again (or type) to edit. A formula starts with =.")}</p>
       <div className="row sheets-more">
-        <button type="button" className="ghost small" onClick={() => grow("rows")}>＋ {L("10 שורות", "10 rows")}</button>
-        <button type="button" className="ghost small" onClick={() => grow("cols")}>＋ {L("עמודה", "Column")}</button>
+        <Button type="button" className="ghost small" onClick={() => grow("rows")}>＋ {L("10 שורות", "10 rows")}</Button>
+        <Button type="button" className="ghost small" onClick={() => grow("cols")}>＋ {L("עמודה", "Column")}</Button>
       </div>
       <form className="slides-ask row" onSubmit={(e) => { e.preventDefault(); void askAi(); }}>
         <input dir="auto" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={`✨ ${L("לבקש מהמודל: \"תוסיף עמודה של ציון מבוקש\", \"תמיין לפי ציון\"", "Ask the model: \"add a column for the grade I need\", \"sort by grade\"")}`} />
-        <button type="submit" disabled={!ask.trim()}>{L("שליחה", "Send")}</button>
+        <Button type="submit" disabled={!ask.trim()}>{L("שליחה", "Send")}</Button>
       </form>
     </div>
   );

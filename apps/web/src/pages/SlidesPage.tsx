@@ -5,6 +5,7 @@ import { api, withToken } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { ImportFile } from "../ImportFile";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const LAYOUT_NAMES: Record<SlideLayout, [string, string]> = { title: ["כותרת", "Title"], bullets: ["נקודות", "Bullets"], two: ["שתי עמודות", "Two columns"], quote: ["ציטוט", "Quote"], picture: ["תמונה", "Picture"] };
@@ -162,7 +163,7 @@ function DeckList() {
         <h1>📑 {L("מצגות", "Slides")}</h1>
         <span className="grow" />
         <ImportFile accept=".pptx" label={L("ייבוא PowerPoint", "Import PowerPoint")} />
-        <button type="button" className="primary" onClick={() => void create()}>＋ {L("מצגת חדשה", "New deck")}</button>
+        <Button type="button" variant="primary" onClick={() => void create()}>＋ {L("מצגת חדשה", "New deck")}</Button>
       </header>
       <p className="muted">{L("מצגות שנשמרות ב-KesherAI: עורכים, מציגים ומורידים כ-PDF, בלי PowerPoint. אפשר גם לבקש מהצ'אט \"תכין לי מצגת על…\".", "Decks kept in KesherAI: edit, present and save as PDF, no PowerPoint needed. You can also ask a chat to \"make slides about…\".")}</p>
       {!decks ? <p className="muted">…</p> : !decks.length ? <p className="muted">{L("עוד אין מצגות.", "No decks yet.")}</p> : (
@@ -265,9 +266,9 @@ function DeckEditor({ id }: { id: string }) {
         <select aria-label={L("ערכה", "Theme")} value={deck.theme} onChange={(e) => save({ ...deck, theme: e.target.value as DeckTheme })}>
           {(Object.keys(DECK_THEMES) as DeckTheme[]).map((t) => <option key={t} value={t}>🎨 {L(DECK_THEMES[t].he, DECK_THEMES[t].en)}</option>)}
         </select>
-        <button type="button" className="primary" onClick={() => setPresent(true)}>🖥 {L("להציג", "Present")}</button>
-        <button type="button" onClick={() => printDeckPdf(deck)}>⬇ PDF</button>
-        <button type="button" className="link small" onClick={() => downloadPptx(deck)}>PowerPoint</button>
+        <Button type="button" variant="primary" onClick={() => setPresent(true)}>🖥 {L("להציג", "Present")}</Button>
+        <Button type="button" onClick={() => printDeckPdf(deck)}>⬇ PDF</Button>
+        <Button type="button" className="link small" onClick={() => downloadPptx(deck)}>PowerPoint</Button>
       </div>
       <div className="slides-work">
         <ol className="slides-thumbs" aria-label={L("שקופיות", "Slides")}>
@@ -313,7 +314,7 @@ function DeckEditor({ id }: { id: string }) {
             </label>
             <form className="slides-ask row" onSubmit={(e) => { e.preventDefault(); void askAi(); }}>
               <input dir="auto" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={`✨ ${L("לבקש מהמודל לשנות את השקופית הזו…", "Ask the model to change this slide…")}`} />
-              <button type="submit" disabled={!ask.trim()}>{L("שליחה", "Send")}</button>
+              <Button type="submit" disabled={!ask.trim()}>{L("שליחה", "Send")}</Button>
             </form>
           </div>
         )}

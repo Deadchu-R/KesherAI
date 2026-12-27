@@ -12,6 +12,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Select } from "./ui/Select";
 import { Segmented } from "./ui/Segmented";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -629,7 +630,7 @@ export function ScriptNodes() {
         {scripts === null ? <p className="muted small">…</p> : !scripts.length ? (
           <div className="stack small">
             <p className="muted">{searched.error ?? L(`לא נמצאו קבצי .cs בתיקיית Assets (נבדקו ${searched.folders} תיקיות).`, `No .cs files in Assets (${searched.folders} folders looked at).`)}</p>
-            <button type="button" onClick={loadScripts}>{L("חפש שוב", "Search again")}</button>
+            <Button type="button" onClick={loadScripts}>{L("חפש שוב", "Search again")}</Button>
           </div>
         ) : (
           <ul>
@@ -648,8 +649,8 @@ export function ScriptNodes() {
               <strong className="grow" dir="ltr">{cls ? `${cls.name}${cls.base ? ` : ${cls.base}` : ""}` : path}</strong>
               <Segmented className="inline" aria-label={L("מה להציג", "What to show")} value={show} onChange={setShow}
                 options={[{ id: "nodes", label: L("נודים", "Nodes") }, { id: "code", label: "C#" }]} />
-              <button type="button" disabled={!changed || saving} onClick={() => open(path)}>{L("בטל שינויים", "Discard changes")}</button>
-              <button type="button" className="primary" disabled={!changed || saving} onClick={() => void save()} title={L(`כותב את השינויים לתוך ${path.split("/").pop() ?? ""}: רק המתודות ששונו נכתבות מחדש`, `Writes the changes into ${path.split("/").pop() ?? ""}: only the methods you changed are rewritten`)}>{saving ? "…" : L("✓ החל על הסקריפט", "✓ Apply to the script")}</button>
+              <Button type="button" disabled={!changed || saving} onClick={() => open(path)}>{L("בטל שינויים", "Discard changes")}</Button>
+              <Button type="button" variant="primary" disabled={!changed || saving} onClick={() => void save()} title={L(`כותב את השינויים לתוך ${path.split("/").pop() ?? ""}: רק המתודות ששונו נכתבות מחדש`, `Writes the changes into ${path.split("/").pop() ?? ""}: only the methods you changed are rewritten`)}>{saving ? "…" : L("✓ החל על הסקריפט", "✓ Apply to the script")}</Button>
             </div>
             {classes.length > 1 && (
               <label className="row small">
@@ -686,12 +687,12 @@ export function ScriptNodes() {
               <Fullscreen className="script-fs" label={L("הקוד במסך מלא", "The code, full screen")}>
               <div className="script-code-wrap">
                 <div className="row wrap script-code-bar">
-                  <button type="button" disabled={checking} onClick={() => void check()} title={L("Unity מקמפל את כל הסקריפטים ומסמן את השגיאות בשורות", "Unity compiles every script and the errors are marked on their lines")}>{checking ? L("בודק…", "Checking…") : L("🔎 בדוק קומפילציה", "🔎 Check compile")}</button>
+                  <Button type="button" disabled={checking} onClick={() => void check()} title={L("Unity מקמפל את כל הסקריפטים ומסמן את השגיאות בשורות", "Unity compiles every script and the errors are marked on their lines")}>{checking ? L("בודק…", "Checking…") : L("🔎 בדוק קומפילציה", "🔎 Check compile")}</Button>
                   <span className="muted small">{L("Ctrl+Space: השלמה · Ctrl+.: תיקון מהיר · F12: הגדרה · F2: שינוי שם · Ctrl+S: שמירה", "Ctrl+Space: suggestions · Ctrl+.: quick fix · F12: definition · F2: rename · Ctrl+S: save")}</span>
                   {lsp && (lsp.installed && lsp.solution ? (
                     <span className={`pill ${lspStatus === "ready" ? "good" : ""}`} title={L("שרת שפה של C# (Roslyn) מכיר את כל הפרויקט והספריות", "A C# language server (Roslyn) that knows the whole project and its libraries")}>{lspStatus === "ready" ? L("🧠 מצב Rider", "🧠 Rider mode") : lspStatus.startsWith("error") ? L("מצב Rider: שגיאה", "Rider mode: error") : L("🧠 מצב Rider נטען…", "🧠 Rider mode loading…")}</span>
                   ) : !lsp.installed ? (
-                    <button type="button" disabled={installing || !lsp.dotnet} onClick={() => void installLsp()} title={lsp.dotnet ? L("מתקין את csharp-ls (כלי של .NET למשתמש שלך) להשלמות ושגיאות של כל הפרויקט", "Installs csharp-ls (a .NET tool for your user) for suggestions and errors from the whole project") : L("צריך .NET SDK 8 ומעלה (dot.net)", "Needs the .NET SDK 8 or newer (dot.net)")}>{installing ? L("מתקין…", "Installing…") : L("🧠 התקן מצב Rider", "🧠 Install Rider mode")}</button>
+                    <Button type="button" disabled={installing || !lsp.dotnet} onClick={() => void installLsp()} title={lsp.dotnet ? L("מתקין את csharp-ls (כלי של .NET למשתמש שלך) להשלמות ושגיאות של כל הפרויקט", "Installs csharp-ls (a .NET tool for your user) for suggestions and errors from the whole project") : L("צריך .NET SDK 8 ומעלה (dot.net)", "Needs the .NET SDK 8 or newer (dot.net)")}>{installing ? L("מתקין…", "Installing…") : L("🧠 התקן מצב Rider", "🧠 Install Rider mode")}</Button>
                   ) : (
                     <span className="muted small">{L("למצב Rider: ב-Unity, Preferences → External Tools → Regenerate project files", "For Rider mode: in Unity, Preferences → External Tools → Regenerate project files")}</span>
                   ))}
@@ -732,16 +733,16 @@ export function ScriptNodes() {
                 <aside className="script-edit card">
                   <div className="row wrap script-add" aria-label={L("הוספת צעד", "Add a step")}>
                     <span className="muted small">{st ? L("הוסף אחרי:", "Add after:") : L("הוסף בסוף:", "Add at the end:")}</span>
-                    <button type="button" onClick={() => add("call")}>+ {L("פעולה", "Action")}</button>
-                    <button type="button" onClick={() => add("set")}>+ {L("שינוי ערך", "Change a value")}</button>
-                    <button type="button" onClick={() => add("if")}>+ {L("תנאי", "Condition")}</button>
-                    <button type="button" onClick={() => add("local")}>+ {L("משתנה", "Variable")}</button>
+                    <Button type="button" onClick={() => add("call")}>+ {L("פעולה", "Action")}</Button>
+                    <Button type="button" onClick={() => add("set")}>+ {L("שינוי ערך", "Change a value")}</Button>
+                    <Button type="button" onClick={() => add("if")}>+ {L("תנאי", "Condition")}</Button>
+                    <Button type="button" onClick={() => add("local")}>+ {L("משתנה", "Variable")}</Button>
                   </div>
                   {st && (st.kind === "if" || st.kind === "loop") && (
                     <div className="row wrap script-add" aria-label={L("הוספה בפנים", "Add inside")}>
                       <span className="muted small">{st.kind === "loop" ? L("הוסף בפנים הלולאה:", "Add inside the loop:") : L("הוסף בתנאי:", "Add inside the condition:")}</span>
-                      <button type="button" onClick={() => addInside("then")}>+ {st.kind === "loop" ? L("בלולאה", "In the loop") : L("כשהתנאי נכון", "When true")}</button>
-                      {st.kind === "if" && <button type="button" onClick={() => addInside("else")}>+ {L("אחרת", "Otherwise")}</button>}
+                      <Button type="button" onClick={() => addInside("then")}>+ {st.kind === "loop" ? L("בלולאה", "In the loop") : L("כשהתנאי נכון", "When true")}</Button>
+                      {st.kind === "if" && <Button type="button" onClick={() => addInside("else")}>+ {L("אחרת", "Otherwise")}</Button>}
                     </div>
                   )}
                   {!st ? (
@@ -775,9 +776,9 @@ export function ScriptNodes() {
                       {st.kind === "return" && <Field label={L("מחזיר", "Returns")} value={st.value} onChange={(v) => edit((s) => s.kind === "return" && (s.value = v))} />}
                       {st.kind === "code" && <Field label={L("הקוד", "The code")} value={st.src} multiline onChange={(v) => edit((s) => s.kind === "code" && (s.src = v))} />}
                       <div className="row wrap">
-                        <button type="button" onClick={() => move(-1)} disabled={!found || found.index === 0} title={L("הזז למעלה", "Move up")}>↑</button>
-                        <button type="button" onClick={() => move(1)} disabled={!found || found.index >= found.list.length - 1} title={L("הזז למטה", "Move down")}>↓</button>
-                        <button type="button" onClick={remove} title={L("מחק את הצעד", "Remove this step")}>🗑 {L("מחק", "Remove")}</button>
+                        <Button type="button" onClick={() => move(-1)} disabled={!found || found.index === 0} title={L("הזז למעלה", "Move up")}>↑</Button>
+                        <Button type="button" onClick={() => move(1)} disabled={!found || found.index >= found.list.length - 1} title={L("הזז למטה", "Move down")}>↓</Button>
+                        <Button type="button" onClick={remove} title={L("מחק את הצעד", "Remove this step")}>🗑 {L("מחק", "Remove")}</Button>
                       </div>
                     </>
                   )}

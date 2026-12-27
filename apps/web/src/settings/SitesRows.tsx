@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { removeSitePath, SITES_PATH, type SitesInfo } from "./sites-view";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -45,7 +46,7 @@ export function AllowedSitesRows(p: { info: SitesInfo; apply: (info: SitesInfo) 
                 <code dir="ltr" style={WRAP}>{e.site}</code>
                 <span className="muted small" dir="auto"> · {e.level === "open" ? L("פתיחה וקריאה בלבד", "Open and read only") : L("פתיחה, לחיצה והקלדה", "Open, click and type")}{e.at ? ` · ${L("מאז", "since")} ${day(e.at)}` : ""}</span>
               </span>
-              <button type="button" aria-label={`${L("הסר", "Remove")} ${e.site}`} onClick={() => remove(e.site)}>{L("הסר", "Remove")}</button>
+              <Button type="button" aria-label={`${L("הסר", "Remove")} ${e.site}`} onClick={() => remove(e.site)}>{L("הסר", "Remove")}</Button>
             </li>
           ))}
         </ul>
@@ -60,7 +61,7 @@ export function AllowedSitesRows(p: { info: SitesInfo; apply: (info: SitesInfo) 
               <option value="act">{L("פתיחה, לחיצה והקלדה", "Open, click and type")}</option>
               <option value="open">{L("פתיחה וקריאה בלבד", "Open and read only")}</option>
             </select>
-            <button type="button" disabled={!host.trim()} onClick={add}>{L("הוסף אתר", "Add site")}</button>
+            <Button type="button" disabled={!host.trim()} onClick={add}>{L("הוסף אתר", "Add site")}</Button>
           </div>
           <p className="muted small" dir="auto">{L("שם האתר בלבד, בלי כתובת או נתיב. \"*.\" בהתחלה כולל גם תת-אתרים.", "Only the site's name, no address or path. A leading \"*.\" also covers its subdomains.")}</p>
         </div>

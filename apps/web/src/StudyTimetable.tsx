@@ -3,6 +3,7 @@ import { attendanceFor, CLASS_KINDS, classesOn, classesToMark, classNow, type At
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const DAYS: Array<[string, string]> = [["א׳", "Sun"], ["ב׳", "Mon"], ["ג׳", "Tue"], ["ד׳", "Wed"], ["ה׳", "Thu"], ["ו׳", "Fri"], ["ש׳", "Sat"]];
@@ -93,7 +94,7 @@ export function StudyTimetable({ courses, part, onCourses }: { courses: Course[]
           {t.remind && <label className="small"><input type="checkbox" checked={!!t.phone} onChange={(e) => save({ ...t, phone: e.target.checked })} /> {L("גם לטלפון", "Also to the phone")}</label>}
           <span className="grow" />
           <PhotoButton onRead={setRead} />
-          <button type="button" className="ghost small" disabled={!courses.length} onClick={() => setEdit({ id: newId(), courseId: courses[0]!.id, day: now.getDay() === 6 ? 0 : now.getDay(), start: "10:00", end: "12:00", kind: "lecture" })}>＋ {L("שיעור", "Class")}</button>
+          <Button type="button" className="ghost small" disabled={!courses.length} onClick={() => setEdit({ id: newId(), courseId: courses[0]!.id, day: now.getDay() === 6 ? 0 : now.getDay(), start: "10:00", end: "12:00", kind: "lecture" })}>＋ {L("שיעור", "Class")}</Button>
         </div>
         {read && <ReadClasses read={read} courses={courses} onCancel={() => setRead(null)} onApply={async (picked) => {
           const made = new Map<string, string>();
@@ -151,9 +152,9 @@ function SlotForm({ slot, courses, onSave, onCancel, onDelete }: { slot: ClassSl
       <label className="small">{L("חדר", "Room")} <input dir="auto" value={s.room ?? ""} maxLength={40} onChange={(e) => { const { room: _, ...rest } = s; setS(e.target.value ? { ...rest, room: e.target.value } : rest); }} /></label>
       {!ok && <p className="small warn">{L("שעת הסיום צריכה להיות אחרי ההתחלה.", "The end must be after the start.")}</p>}
       <div className="study-actions">
-        <button type="submit" className="primary" disabled={!ok}>{L("שמירה", "Save")}</button>
-        <button type="button" className="ghost" onClick={onCancel}>{L("ביטול", "Cancel")}</button>
-        {onDelete && <button type="button" className="ghost" onClick={onDelete}>{L("להסיר", "Remove")}</button>}
+        <Button type="submit" variant="primary" disabled={!ok}>{L("שמירה", "Save")}</Button>
+        <Button type="button" className="ghost" onClick={onCancel}>{L("ביטול", "Cancel")}</Button>
+        {onDelete && <Button type="button" className="ghost" onClick={onDelete}>{L("להסיר", "Remove")}</Button>}
       </div>
     </form>
   );
@@ -206,8 +207,8 @@ function ReadClasses({ read, courses, onApply, onCancel }: { read: ReadClass[]; 
         </div>
       ))}
       <div className="study-actions">
-        <button type="button" className="primary" onClick={() => onApply(read.flatMap((c, i) => (pick[i] ? [{ c, courseId: pick[i]! }] : [])))}>{L("להוסיף למערכת", "Add to the timetable")}</button>
-        <button type="button" className="ghost" onClick={onCancel}>{L("ביטול", "Cancel")}</button>
+        <Button type="button" variant="primary" onClick={() => onApply(read.flatMap((c, i) => (pick[i] ? [{ c, courseId: pick[i]! }] : [])))}>{L("להוסיף למערכת", "Add to the timetable")}</Button>
+        <Button type="button" className="ghost" onClick={onCancel}>{L("ביטול", "Cancel")}</Button>
       </div>
     </div>
   );
@@ -232,7 +233,7 @@ function MarkClasses({ t, save, name, max }: { t: Timetable; save: (t: Timetable
         <div key={x.key} className="study-attend-row">
           <span className="small" dir="auto">{name(x.slot.courseId)}{x.slot.kind ? ` · ${L(...KIND[x.slot.kind])}` : ""} · {when(x.date)} <span dir="ltr">{x.slot.start}</span></span>
           <span className="study-attend-btns">
-            {(["here", "absent", "cancelled"] as const).map((m) => <button key={m} type="button" className="small" onClick={() => save({ ...t, attendance: { ...t.attendance, [x.key]: m } })}>{L(...MARK[m])}</button>)}
+            {(["here", "absent", "cancelled"] as const).map((m) => <Button key={m} type="button" className="small" onClick={() => save({ ...t, attendance: { ...t.attendance, [x.key]: m } })}>{L(...MARK[m])}</Button>)}
           </span>
         </div>
       ))}
@@ -251,7 +252,7 @@ function Attendance({ t, save, courses, name }: { t: Timetable; save: (t: Timeta
     <div className="study-attend">
       <b className="small">✋ {L("נוכחות", "Attendance")}</b>
       <p className="muted small">{L("בקורסים עם חובת נוכחות: אחרי כל שיעור תישאלי אם היית, ותראי כמה חיסורים נשארו.", "For courses that require attendance: after each class you are asked whether you were there, and see how many absences are left.")}</p>
-      <button type="button" className="small" onClick={() => save({ ...t, trackSince: Date.now() })}>{L("לעקוב אחרי נוכחות", "Track attendance")}</button>
+      <Button type="button" className="small" onClick={() => save({ ...t, trackSince: Date.now() })}>{L("לעקוב אחרי נוכחות", "Track attendance")}</Button>
     </div>
   );
   const setLimit = (id: string, v: string) => {
@@ -288,9 +289,9 @@ function Attendance({ t, save, courses, name }: { t: Timetable; save: (t: Timeta
               {rule === c.id ? (
                 <form className="study-attend-rule" onSubmit={(e) => { e.preventDefault(); setLimit(c.id, String(new FormData(e.currentTarget).get("v") ?? "")); }}>
                   <input name="v" defaultValue={lim ? (lim.absences !== undefined ? String(lim.absences) : `${lim.percent}%`) : ""} placeholder={L("3 או 80%", "3 or 80%")} aria-label={L("מותר עד כמה חיסורים, או אחוז חובה (למשל 80%)", "Absences allowed, or a required percent (e.g. 80%)")} size={6} autoFocus />
-                  <button type="submit" className="small">{L("שמירה", "Save")}</button>
+                  <Button type="submit" className="small">{L("שמירה", "Save")}</Button>
                 </form>
-              ) : <button type="button" className="link small" onClick={() => setRule(c.id)}>{lim ? L("לשנות", "Change") : L("+ חובת נוכחות", "+ Attendance rule")}</button>}
+              ) : <Button type="button" className="link small" onClick={() => setRule(c.id)}>{lim ? L("לשנות", "Change") : L("+ חובת נוכחות", "+ Attendance rule")}</Button>}
             </span>
           </div>
         );
