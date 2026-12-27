@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { desktop } from "../library";
 import { t } from "../i18n";
+import { Button } from "../ui/Button";
 
 interface Settings { activeModels: Record<string, string>; syncFolder: string | null }
 
@@ -36,17 +37,17 @@ export function Sync() {
         <div className="row">
           <span className="muted small">{t("syncFound")}</span>
           {clouds.map((c) => (
-            <button key={c.folder} type="button" className={current === c.folder ? "primary" : ""} title={c.folder} onClick={() => { setFolder(c.folder); void save(c.folder); }}>
+            <Button key={c.folder} type="button" className={current === c.folder ? "primary" : ""} title={c.folder} onClick={() => { setFolder(c.folder); void save(c.folder); }}>
               {current === c.folder ? "✓ " : ""}{c.service}
-            </button>
+            </Button>
           ))}
         </div>
       )}
       <div className="row">
         <input className="grow" dir="ltr" value={folder} placeholder="G:\My Drive" onChange={(e) => setFolder(e.target.value)} aria-label={t("syncFolder")} />
-        {desktop() && <button type="button" onClick={() => void desktop()!.pickFolder().then((f) => f && setFolder(f))}>{t("browse")}</button>}
-        <button type="button" className="primary" disabled={!folder} onClick={() => void save(folder)}>{t("save")}</button>
-        {current && <button type="button" onClick={() => { setFolder(""); void save(null); }}>{t("syncOff")}</button>}
+        {desktop() && <Button type="button" onClick={() => void desktop()!.pickFolder().then((f) => f && setFolder(f))}>{t("browse")}</Button>}
+        <Button type="button" variant="primary" disabled={!folder} onClick={() => void save(folder)}>{t("save")}</Button>
+        {current && <Button type="button" onClick={() => { setFolder(""); void save(null); }}>{t("syncOff")}</Button>}
       </div>
       {msg && <p className="pill good" style={{ alignSelf: "flex-start" }}>{msg}</p>}
       {error && <p className="error">{error}</p>}

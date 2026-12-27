@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { shareBase, untilText, type ShareInfo } from "../chat/ShareDialog";
 import { clipboardWrite } from "../clipboard";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -27,8 +28,8 @@ export function SharesSection() {
           <li key={s.id} className="row">
             <a className="grow" href={`#/c/${s.convId}`} dir="auto">{s.title}</a>
             <span className="muted small">{L(`נפתח ${s.views} פעמים · ${untilText(s.expiresAt)}`, `opened ${s.views} times · ${untilText(s.expiresAt)}`)}</span>
-            <button type="button" className="ghost small" onClick={() => void clipboardWrite(`${base}${s.path}`).then(() => toast(L("הקישור הועתק", "Link copied")), () => undefined)}>{L("העתק", "Copy")}</button>
-            <button type="button" className="danger-btn small" onClick={() => stop(s.id)}>{L("הפסק", "Stop")}</button>
+            <Button type="button" className="ghost small" onClick={() => void clipboardWrite(`${base}${s.path}`).then(() => toast(L("הקישור הועתק", "Link copied")), () => undefined)}>{L("העתק", "Copy")}</Button>
+            <Button type="button" variant="danger" className="small" onClick={() => stop(s.id)}>{L("הפסק", "Stop")}</Button>
           </li>
         ))}
       </ul>

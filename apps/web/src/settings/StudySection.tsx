@@ -5,6 +5,7 @@ import { toast } from "../library";
 import { muteStudySounds, studySoundsMuted } from "../celebrate";
 import { StudentPackCard } from "./StudentPackCard";
 import { GOAL_KINDS, type GoalKind, type StudyGoal } from "@kesher/shared";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type RecordingSettings = { keep: boolean; deleteAfter: "never" | "30" | "90" | "semester"; asked?: boolean };
@@ -36,7 +37,7 @@ function GoalSettings() {
               <span>{L(GOAL_NAMES[k][0], GOAL_NAMES[k][1])}</span>
               <div className="goal-opts" role="radiogroup" aria-label={L(GOAL_NAMES[k][0], GOAL_NAMES[k][1])}>
                 {[0, ...GOAL_NAMES[k][2]].map((v) => (
-                  <button type="button" key={v} role="radio" aria-checked={(g.targets[k] ?? 0) === v} className={(g.targets[k] ?? 0) === v ? "on" : ""} onClick={() => save({ targets: { [k]: v } })}>{v || L("לא", "Off")}</button>
+                  <Button type="button" key={v} role="radio" aria-checked={(g.targets[k] ?? 0) === v} className={(g.targets[k] ?? 0) === v ? "on" : ""} onClick={() => save({ targets: { [k]: v } })}>{v || L("לא", "Off")}</Button>
                 ))}
               </div>
             </div>

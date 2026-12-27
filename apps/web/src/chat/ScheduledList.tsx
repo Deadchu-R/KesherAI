@@ -13,6 +13,7 @@ import {
   type PlanItem, type RepeatKind, type RepeatParts, type ScheduledFilter, type ScheduledRow, type TaskItem, type TimerItem, type WatchItem,
 } from "./scheduled-merge";
 import { bilingualError } from "./gate-view";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -234,8 +235,8 @@ function ChangeTime({ row, onSave, onClose }: { row: ScheduledRow; onSave: (body
           {!(row.source === "plan" && afterFree) && <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} aria-label={L("תאריך ושעה", "Date and time")} />}
         </>
       )}
-      <button type="button" className="primary" onClick={() => void save()}>{L("שמירה", "Save")}</button>
-      <button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</button>
+      <Button type="button" variant="primary" onClick={() => void save()}>{L("שמירה", "Save")}</Button>
+      <Button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</Button>
       {err && <span className="small scheduled-err" role="alert">{err}</span>}
     </div>
   );
@@ -279,12 +280,12 @@ export function ScheduledSection() {
             </div>
           </div>
           <div className="scheduled-actions">
-            {(x.source === "task" || x.source === "watch") && <button type="button" onClick={() => act(x, x.paused ? "resume" : "pause")}>{x.paused ? L("המשך", "Resume") : L("השהיה", "Pause")}</button>}
-            {(x.source === "task" || x.source === "watch") && <button type="button" onClick={() => act(x, "run")}>{L("הרץ עכשיו", "Run now")}</button>}
-            <button type="button" aria-expanded={editing === x.key} onClick={() => setEditing(editing === x.key ? undefined : x.key)}>{L("שינוי זמן", "Change time")}</button>
-            <button type="button" className="danger" onClick={() => (sure === x.key ? (setSure(undefined), act(x, "delete")) : setSure(x.key))}>
+            {(x.source === "task" || x.source === "watch") && <Button type="button" onClick={() => act(x, x.paused ? "resume" : "pause")}>{x.paused ? L("המשך", "Resume") : L("השהיה", "Pause")}</Button>}
+            {(x.source === "task" || x.source === "watch") && <Button type="button" onClick={() => act(x, "run")}>{L("הרץ עכשיו", "Run now")}</Button>}
+            <Button type="button" aria-expanded={editing === x.key} onClick={() => setEditing(editing === x.key ? undefined : x.key)}>{L("שינוי זמן", "Change time")}</Button>
+            <Button type="button" className="danger" onClick={() => (sure === x.key ? (setSure(undefined), act(x, "delete")) : setSure(x.key))}>
               {sure === x.key ? L("בטוח? ביטול", "Sure? Cancel it") : L("ביטול", "Cancel")}
-            </button>
+            </Button>
           </div>
           {editing === x.key && <ChangeTime row={x} onSave={(b) => change(x, b)} onClose={() => setEditing(undefined)} />}
         </div>
