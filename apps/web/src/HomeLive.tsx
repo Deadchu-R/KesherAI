@@ -16,7 +16,7 @@ import { TOOL_BLOCKS } from "./HomeToolBlocks";
 import { compact, isShown, loadLayout, moved, PRESETS, resized, saveLayout, shownAs, sorted, started, type HomeLayout, type LayoutBlock } from "./home-layout";
 import { dismiss, loadDismissed, loadUses, suggestion, used } from "./home-suggest";
 import { RunningLine, useHomeLive, useRunning } from "./HomeRunning";
-import { HomeStrip } from "./HomeStrip";
+import { HomeStrip, PcCard } from "./HomeStrip";
 import { ContinueBlock, NowBlock } from "./HomeNow";
 import { Editing, PartSwitches, type Part } from "./HomeEdit";
 import { useDragOrder } from "./useDragOrder";
@@ -33,6 +33,12 @@ interface Block extends LayoutBlock {
 }
 
 const SECTION_NAMES: Record<HomeSection, [string, string]> = { ideas: ["הצעות להתחלה", "Starter ideas"], recent: ["שיחות אחרונות", "Recent chats"], pins: ["כלים נעוצים", "Pinned tools"] };
+
+/** How the phone reaches the computer, by the address it opened. */
+function routeWords(host: string): string {
+  if (host.endsWith(".ts.net")) return "Tailscale";
+  return /^(localhost$|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|\.local$/.test(host) ? L("ברשת הביתית", "home network") : L("דרך האינטרנט", "over the internet");
+}
 
 /** A new user's first screen: pick what it is for, or leave it empty. Shown until answered. */
 function EmptyStart({ calendar, onPick, onSkip }: { calendar: boolean; onPick: (layout: HomeLayout) => void; onSkip: () => void }) {
@@ -68,9 +74,10 @@ function Suggest({ name, onYes, onNo }: { name: string; onYes: () => void; onNo:
 /**
  * The personal blocks under the Home's message box, in the user's saved order, else the calm default.
  *
- * @param props - `head`, the header's place for "Edit screen" and the connection pill.
+ * @param props - `head`, the header's place for "Edit screen" and the connection pill; `phone`, the phone on the
+ * computer: the computer's card first and each waiting thing as a card.
  */
-export function HomeLive({ head }: { head?: HTMLElement | null }) {
+export function HomeLive({ head, phone }: { head?: HTMLElement | null; phone?: boolean }) {
   const [live, refresh] = useHomeLive();
   const running = useRunning(live, refresh);
   const { needs, withClaude, refresh: refreshNeeds } = useNeeds();
@@ -91,8 +98,8 @@ export function HomeLive({ head }: { head?: HTMLElement | null }) {
     { id: "suggest", optIn: true, title: ["הצעות לסידור", "Layout suggestions"], why: ["שאלה אחת כשפותחים את אותו בלוק שוב ושוב. שום דבר לא זז בלי כן.", "One question when you keep opening the same block. Nothing moves without your yes."], node: () => null },
     { id: "now", optIn: true, canShrink: true, title: ["עכשיו", "Now"], why: ["הדבר הכי שימושי עכשיו: מה שמחכה לך, ואחריו הפריט הבא היום.", "The most useful thing now: what waits for you, then today's next item."], node: (small) => <NowBlock needs={needs} next={schedule?.today.find((r) => (r.at ?? 0) > Date.now())} refresh={again} small={small} /> },
     { id: "running", title: ["רץ עכשיו", "Running now"], why: ["כי משהו רץ במחשב; כשלא רץ כלום השורה נעלמת.", "Because something runs on the computer; the line goes away when nothing does."], node: () => <RunningLine items={running} /> },
-    { id: "needs", canShrink: true, title: ["מחכה לך", "Waiting for you"], why: ["כי סוכנים ושיחות מחכים לתשובה שלך.", "Because agents and chats wait for your answer."], node: (small) => <HomeNeeds needs={needs} withClaude={withClaude} refresh={again} {...(small ? { top: 1 } : {})} /> },
-    { id: "today", ids: ["today", "computer"], title: ["מחשב והיום", "PC and today"], why: ["מצב המחשב ולוח הזמנים של היום בשורה אחת, שנפתחת כשרוצים.", "The computer's state and today's schedule in one line, opened when you want."], node: () => <HomeStrip live={live} schedule={schedule} pc={!hidden.includes("computer")} today={!hidden.includes("today")} /> },
+    { id: "needs", canShrink: true, title: ["מחכה לך", "Waiting for you"], why: ["כי סוכנים ושיחות מחכים לתשובה שלך.", "Because agents and chats wait for your answer."], node: (small) => <HomeNeeds needs={needs} withClaude={withClaude} refresh={again} {...(phone ? { cards: true, top: 2 } : {})} {...(small ? { top: 1 } : {})} /> },
+    { id: "today", ids: ["today", "computer"], title: ["מחשב והיום", "PC and today"], why: ["מצב המחשב ולוח הזמנים של היום בשורה אחת, שנפתחת כשרוצים.", "The computer's state and today's schedule in one line, opened when you want."], node: () => <HomeStrip live={live} schedule={schedule} pc={!phone && !hidden.includes("computer")} today={!hidden.includes("today")} /> },
     { id: "continue", optIn: true, canShrink: true, title: ["המשך מאיפה שעצרת", "Continue"], why: ["המקומות שעבדת בהם לאחרונה.", "Where you worked last."], node: (small) => <ContinueBlock small={small} /> },
     ...TOOL_BLOCKS.filter((t) => !t.part || on(t.part)).map((t): Block => ({ id: t.id, optIn: true, canShrink: true, title: t.title, why: t.why, node: (small) => <t.Block small={small} /> })),
   ];
@@ -140,7 +147,7 @@ export function HomeLive({ head }: { head?: HTMLElement | null }) {
     <div className="home-cols home-live">
       {head && createPortal(
         <>
-          {!!live.pc && <span className="pill good hm-wide-only">● {L("מחובר", "Connected")}{isRemote() ? "" : ` · ${L("המחשב הזה", "this computer")}`}</span>}
+          {!!live.pc && <span className={phone ? "pill good" : "pill good hm-wide-only"}>● {L("מחובר", "Connected")}{phone ? ` · ${routeWords(location.hostname)}` : isRemote() ? "" : ` · ${L("המחשב הזה", "this computer")}`}</span>}
           {!draft && <Button variant="quiet" className="hm-edit-open" onClick={edit}>{L("עריכת מסך", "Edit screen")}</Button>}
         </>, head)}
       <section>
@@ -154,6 +161,7 @@ export function HomeLive({ head }: { head?: HTMLElement | null }) {
         )}
         {fresh && !draft && <EmptyStart calendar={schedule.calendar} onPick={save} onSkip={() => { saveLayout(null); setAsked(true); }} />}
         {offer && <Suggest name={L(...offer.title)} onYes={() => save({ ...(layout ?? { order: [], hidden: [] }), order: [offer.id, ...ids.filter((i) => i !== offer.id)] })} onNo={() => { dismiss(offer.id); setDismissed(loadDismissed()); }} />}
+        {phone && !draft && !hidden.includes("computer") && <PcCard live={live} />}
         {shown.map(show)}
         {draft && <PartSwitches parts={parts} />}
       </section>

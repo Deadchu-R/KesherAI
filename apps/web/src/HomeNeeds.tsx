@@ -111,8 +111,9 @@ const KINDS: ReadonlyArray<[WaitKind, string, string]> = [
 /**
  * The block: the few most important as thin rows (`top` of them); "N more" opens the rest, with the categories that have
  * something (each a filter) and the 5-minute filter. `withClaude` results are not the user's to review, only linked.
+ * `cards` shows each as its whole card (the phone on the computer).
  */
-export function HomeNeeds({ needs, withClaude, refresh, top = TOP_NEEDS }: { needs: Need[]; withClaude: number; refresh: () => void; top?: number }) {
+export function HomeNeeds({ needs, withClaude, refresh, top = TOP_NEEDS, cards }: { needs: Need[]; withClaude: number; refresh: () => void; top?: number; cards?: boolean }) {
   const [all, setAll] = useState(false);
   const [kind, setKind] = useState<WaitKind>();
   const [quick, setQuick] = useState(false);
@@ -135,7 +136,7 @@ export function HomeNeeds({ needs, withClaude, refresh, top = TOP_NEEDS }: { nee
       )}
       {all && quick && needs.length > 0 && <p className="hm-muted">{L("מוצג רק מה שלוקח עד 5 דקות (הערכה).", "Showing only what takes up to 5 minutes (an estimate).")}</p>}
       {!needs.length && <Card><p className="hm-muted">{L("אין כרגע מה לאשר או לענות.", "Nothing to approve or answer right now.")}</p></Card>}
-      {shown.length > 0 && <div className="hm-needs">{shown.map((n, i) => <NeedRow key={n.key} need={n} refresh={refresh} lead={i === 0} />)}</div>}
+      {shown.length > 0 && <div className={cards ? "hm-needs hm-cards" : "hm-needs"}>{shown.map((n, i) => (cards ? <NeedCard key={n.key} need={n} refresh={refresh} /> : <NeedRow key={n.key} need={n} refresh={refresh} lead={i === 0} />))}</div>}
       {more > 0 && <Button className="hm-chip" aria-expanded={all} onClick={() => setAll(!all)}>{all ? L("להציג פחות", "Show less") : L(`עוד ${more}`, `${more} more`)}</Button>}
       {withClaude > 0 && <p className="hm-muted"><a href="#/task-inbox">{L(`תוצאות חלקיות ש־Claude בודק: ${withClaude}`, `Partial results Claude reviews: ${withClaude}`)}</a></p>}
     </>
