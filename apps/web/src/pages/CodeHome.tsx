@@ -199,9 +199,9 @@ export function CodeHome() {
                 )}
                 {/* Worktree: the session works in its own copy and branch, so the folder itself is not touched
                     and sessions do not collide (like Claude Code's and Codex's worktrees). */}
-                <button type="button" className={`model-chip${worktree ? " on" : ""}`} aria-pressed={worktree} onClick={toggleWorktree} title={L("worktree: הסשן עובד בעותק ובענף משלו (kesher/…), כך שהתיקייה שלכם לא משתנה וכמה סשנים לא מתנגשים. דורש פרויקט git.", "Worktree: the session works in its own copy and branch (kesher/…), so your folder is not changed and sessions do not collide. Needs a git project.")}>
+                <Button className={`model-chip${worktree ? " on" : ""}`} aria-pressed={worktree} onClick={toggleWorktree} title={L("worktree: הסשן עובד בעותק ובענף משלו (kesher/…), כך שהתיקייה שלכם לא משתנה וכמה סשנים לא מתנגשים. דורש פרויקט git.", "Worktree: the session works in its own copy and branch (kesher/…), so your folder is not changed and sessions do not collide. Needs a git project.")}>
                   ⑂ {worktree ? L("worktree", "Worktree") : L("בתיקייה", "In the folder")}
-                </button>
+                </Button>
                 {folder && (
                   <>
                     {/* Which environment the new session gets: this folder's, a named one, or none (like Codex). */}

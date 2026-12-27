@@ -7,6 +7,7 @@ import { getLocale, he$ } from "./i18n";
 import { clipboardWrite } from "./clipboard";
 import { Button } from "./ui/Button";
 import { Select } from "./ui/Select";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 // The lit sphere loads three.js, so only when a PBR set is open.
@@ -45,10 +46,10 @@ export function CanvasPanel({ item, full, onFull, onClose }: { item: CanvasItem;
   return (
     <>
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={onClose}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button variant="quiet" className="artifact-back" onClick={onClose}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">{title}</strong>
         <Button type="button" className="ghost" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</Button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={onClose}>✕</button>
+        <IconButton className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={onClose}>✕</IconButton>
       </div>
       {item.kind === "image" ? <ImageCanvas key={item.assetId} item={item} /> : item.kind === "pbr" ? <PbrCanvas item={item} /> : <DiffCanvas key={item.title} item={item} />}
     </>
@@ -118,9 +119,9 @@ export function ImageCanvas({ item }: { item: Extract<CanvasItem, { kind: "image
         <Button type="button" className="ghost small" onClick={() => setZoom(1 / Math.max(1, devicePixelRatio))}>1:1</Button>
         <span className="grow" />
         {item.history.length > 1 && (
-          <button type="button" className={`chip-text${other ? " on" : ""}`} aria-pressed={!!other} onClick={() => setOther(other ? null : item.history[at > 0 ? at - 1 : 1] ?? null)}>
+          <Button className={`chip-text${other ? " on" : ""}`} aria-pressed={!!other} onClick={() => setOther(other ? null : item.history[at > 0 ? at - 1 : 1] ?? null)}>
             ⇆ {L("השוואה", "Compare")}
-          </button>
+          </Button>
         )}
         <a className="chip-text" href={asset(id)} download={`kesher-image-${id.slice(0, 8)}.png`}>⤓ {L("הורדה", "Download")}</a>
       </div>
@@ -137,9 +138,9 @@ export function ImageCanvas({ item }: { item: Extract<CanvasItem, { kind: "image
       {item.history.length > 1 && (
         <div className="canvas-history" role="list" aria-label={L("היסטוריית התמונות בצ'אט", "Pictures in this chat")}>
           {item.history.map((h, i) => (
-            <button
+            <Button
               key={h}
-              type="button"
+              
               role="listitem"
               className={`canvas-thumb${h === id ? " on" : ""}${h === other ? " other" : ""}`}
               aria-label={L(`תמונה ${i + 1}`, `Picture ${i + 1}`)}
@@ -147,7 +148,7 @@ export function ImageCanvas({ item }: { item: Extract<CanvasItem, { kind: "image
               onClick={() => (other ? (h === id ? undefined : setOther(h)) : show(h))}
             >
               <img src={asset(h)} alt="" loading="lazy" />
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -189,7 +190,7 @@ function DiffCanvas({ item }: { item: Extract<CanvasItem, { kind: "diff" }> }) {
         )}
         <span className="small"><span className="diff-add">+{added}</span> <span className="diff-del">−{removed}</span></span>
         <span className="grow" />
-        <button type="button" className="chip-text" onClick={() => void clipboardWrite(diff).catch(() => undefined)}>⧉ {L("העתקה", "Copy")}</button>
+        <Button className="chip-text" onClick={() => void clipboardWrite(diff).catch(() => undefined)}>⧉ {L("העתקה", "Copy")}</Button>
       </div>
       <div className="canvas-diff-body"><Diff diff={diff} /></div>
     </div>

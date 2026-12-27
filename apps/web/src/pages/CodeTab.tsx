@@ -16,6 +16,7 @@ import { startPolling } from "../poll";
 import { LoadingRows } from "../ui/StateViews";
 import { Card } from "../ui/Look";
 import { Switch } from "../ui/Switch";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -103,7 +104,7 @@ export function CodeTab() {
         <div className="row wrap">
           <span>{L("גרסה אוטומטית", "Self-release")}:</span>
           {(["off", "dry-run", "on"] as const).map((m) => (
-            <button key={m} type="button" className={`chip-text${s.release === m ? " on" : ""}`} aria-pressed={s.release === m} onClick={() => void set({ release: m })}>{L(...RELEASE[m])}</button>
+            <Button key={m} className={`chip-text${s.release === m ? " on" : ""}`} aria-pressed={s.release === m} onClick={() => void set({ release: m })}>{L(...RELEASE[m])}</Button>
           ))}
         </div>
         <div className="small muted">{L(`אחרי ${s.releaseAfter} מיזוגים או כל ${s.releaseHours} שעות, כש-CI על main ירוק. "אמיתי" מופעל רק מהמחשב.`, `After ${s.releaseAfter} merges or every ${s.releaseHours} hours, with CI on main green. "On" can be turned on only on the computer.`)}</div>

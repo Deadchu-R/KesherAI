@@ -8,6 +8,8 @@ import { desktop, toast } from "./library";
 import { ComputersPanel } from "./ComputersMenu";
 import { startPolling } from "./poll";
 import { Card } from "./ui/Look";
+import { Button } from "./ui/Button";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -124,7 +126,7 @@ function PcLoad() {
         </Card>
       ))}
       {busyNow && <p className="muted small" dir="auto">{busyNow}</p>}
-      <button type="button" className="danger hub-terminate" disabled={busy} onClick={() => void terminate()}>⏻ {L("Terminate: לעצור הכל ולהפעיל מחדש", "Terminate: stop everything and restart")}</button>
+      <Button variant="danger" className="hub-terminate" disabled={busy} onClick={() => void terminate()}>⏻ {L("Terminate: לעצור הכל ולהפעיל מחדש", "Terminate: stop everything and restart")}</Button>
       <a className="muted small" href="#/settings/computer">{L("מתי מודל שלא בשימוש נפרק לבד (הגדרות)", "When an unused model unloads by itself (settings)")}</a>
     </div>
   );
@@ -209,11 +211,11 @@ export function ComputerHub({ online, status, icon }: { online: boolean | null; 
       onPointerEnter={(e) => { if (e.pointerType !== "mouse") return; clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(true), 180); }}
       onPointerLeave={(e) => { if (e.pointerType !== "mouse") return; clearTimeout(timer.current); timer.current = setTimeout(() => setOpen(false), 260); }}
     >
-      <button type="button" className={`bar-status ${online ? "ok" : online === false ? "off" : ""}`} aria-label={path ? `${status} · ${pathText}` : status} {...(path ? { title: pathText } : {})} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <IconButton className={`bar-status ${online ? "ok" : online === false ? "off" : ""}`} aria-label={path ? `${status} · ${pathText}` : status} {...(path ? { title: pathText } : {})} aria-expanded={open} onClick={() => setOpen(!open)}>
         {icon}
         <span className="dot" aria-hidden="true" />
         {path && <span className="bar-path" aria-hidden="true">{path.icon}</span>}
-      </button>
+      </IconButton>
       {open && (
         <div className="hub-pop" role="dialog" aria-label={t("pcHubTitle")}>
           <div className="hub-head">
@@ -248,11 +250,11 @@ export function ComputerHub({ online, status, icon }: { online: boolean | null; 
             <div className="hub-others">
               <span className="muted small">{L("מחשבים אחרים", "Other computers")}</span>
               {others.map((o) => (
-                <button key={o.key} type="button" disabled={!o.online} title={o.online ? L("נפתח בחלון משלו, כמו לשונית של המחשב ההוא", "Opens in its own window, like a tab of that computer") : L("לא זמין כרגע", "Not reachable now")} onClick={() => void o.open().then((r) => (r.error ? toast(r.error) : setOpen(false)), (e: Error) => toast(e.message))}>
+                <Button key={o.key} disabled={!o.online} title={o.online ? L("נפתח בחלון משלו, כמו לשונית של המחשב ההוא", "Opens in its own window, like a tab of that computer") : L("לא זמין כרגע", "Not reachable now")} onClick={() => void o.open().then((r) => (r.error ? toast(r.error) : setOpen(false)), (e: Error) => toast(e.message))}>
                   <span className={`hub-led ${o.online ? "ok" : "off"}`} aria-hidden />
                   <span className="grow" dir="auto">{o.name}</span>
                   <span className="muted small">{o.online ? L("פתח בחלון ↗", "Open in a window ↗") : L("לא זמין", "Offline")}</span>
-                </button>
+                </Button>
               ))}
             </div>
           )}

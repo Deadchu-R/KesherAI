@@ -63,7 +63,7 @@ export function CompanionPhoneLink() {
         </div>
       )}
       <div className="row" style={{ gap: "var(--sp-2)", flexWrap: "wrap" }}>
-        {!s.linked && !s.pairing && <button className="primary" disabled={busy} onClick={() => void call("pair")}>{L("חבר לטלפון", "Connect to the phone")}</button>}
+        {!s.linked && !s.pairing && <Button variant="primary" disabled={busy} onClick={() => void call("pair")}>{L("חבר לטלפון", "Connect to the phone")}</Button>}
         {s.linked && <Button disabled={busy} onClick={() => void call("unlink")}>{L("נתק", "Disconnect")}</Button>}
       </div>
     </Card>

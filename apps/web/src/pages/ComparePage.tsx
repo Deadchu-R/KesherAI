@@ -8,6 +8,7 @@ import { useModels } from "../useModels";
 import { RichText } from "../RichText";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -69,7 +70,7 @@ function Pane({ id, model, onRemove, best, onBest }: { id: string; model: string
         <a href={`#/c/${id}`} dir="ltr" title={L("פתיחה כשיחה רגילה", "Open as a normal chat")}>{model.split("/").slice(-1)[0]}</a>
         <span className="grow" />
         {busy ? <span className="muted small">{speed && speed.chars > 20 ? `~${Math.round(speed.chars / 4 / Math.max(0.5, (Date.now() - speed.t0) / 1000))} tok/s` : L("כותב…", "Writing…")}</span> : took ? <span className="muted small">{took}</span> : null}
-        {onRemove && <button type="button" className="as-link" onClick={onRemove} aria-label={L("הסרה", "Remove")}>✕</button>}
+        {onRemove && <IconButton className="as-link" onClick={onRemove} aria-label={L("הסרה", "Remove")}>✕</IconButton>}
       </div>
       <div className="cmp-body">
         {turns.map((t) => (t.role === "user" ? <div key={t.seq} className="msg user">{t.text}</div> : <div key={t.seq} className="msg"><RichText text={t.text} /></div>))}
@@ -157,7 +158,7 @@ export function ComparePage() {
               <span key={i} className="row cmp-pick">
                 <ModelMenu models={models} value={m} onChange={(id) => setPicked(picked.map((x, j) => (j === i ? id : x)))} />
                 {wins[m] ? <span className="muted small" title={L("כמה פעמים בחרת בו כהכי טוב כאן", "How often you picked it as best here")}>🏆 {wins[m]}</span> : null}
-                {picked.length > 2 && <button type="button" className="as-link" onClick={() => setPicked(picked.filter((_, j) => j !== i))}>✕</button>}
+                {picked.length > 2 && <IconButton className="as-link" onClick={() => setPicked(picked.filter((_, j) => j !== i))} aria-label={L("הסרה", "Remove")}>✕</IconButton>}
               </span>
             ))}
             {picked.length < 4 && models.length > picked.length && <Button type="button" onClick={() => setPicked([...picked, models.find((m) => !picked.includes(m.id))?.id ?? models[0]!.id])}>{L("+ מודל", "+ Model")}</Button>}
@@ -172,7 +173,7 @@ export function ComparePage() {
       <form className="composer" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <div className="box">
           <PromptTextarea rows={2} value={text} onValue={setText} placeholder={L("שאלה לכל המודלים…", "A question for all the models…")} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }} />
-          <div className="box-bar"><span className="grow muted small">{L(`נשלח ל־${panes.length || picked.length} מודלים`, `Goes to ${panes.length || picked.length} models`)}</span><button type="submit" className="primary send" disabled={!text.trim() || busy || picked.length < 2} aria-label={L("שליחה", "Send")}>↑</button></div>
+          <div className="box-bar"><span className="grow muted small">{L(`נשלח ל־${panes.length || picked.length} מודלים`, `Goes to ${panes.length || picked.length} models`)}</span><IconButton type="submit" className="primary send" disabled={!text.trim() || busy || picked.length < 2} aria-label={L("שליחה", "Send")}>↑</IconButton></div>
         </div>
       </form>
     </div>

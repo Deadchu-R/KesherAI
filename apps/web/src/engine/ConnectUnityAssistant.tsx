@@ -2,6 +2,7 @@ import { useState } from "react";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -14,8 +15,7 @@ export function ConnectUnityAssistant() {
   const [busy, setBusy] = useState(false);
   if (isRemote()) return null;
   return (
-    <button
-      type="button"
+    <Button
       disabled={busy}
       title={L("מוסיף את KesherAI לשרתי ה-MCP של Unity AI Assistant בפרויקט: העוזר של Unity יוכל להשתמש במודלים המקומיים שלך, ביצירת תמונות ובמאגר הידע.", "Adds KesherAI to the project's Unity AI Assistant MCP servers: Unity's assistant can use your local models, image generation and knowledge base.")}
       onClick={() => {
@@ -26,6 +26,6 @@ export function ConnectUnityAssistant() {
       }}
     >
       🔌 {L("חבר ל-Unity AI Assistant", "Connect to Unity AI Assistant")}
-    </button>
+    </Button>
   );
 }

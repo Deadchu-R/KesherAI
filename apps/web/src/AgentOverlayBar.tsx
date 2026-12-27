@@ -82,10 +82,10 @@ export function AgentOverlayBar() {
   const head = L(view.headHe, view.headEn);
   if (mode === "dot") {
     return (
-      <button type="button" className="ao-pip" role="status" onClick={() => choose("row")} aria-label={`${head}: ${L("הרחב", "Expand")}`} title={head}>
+      <Button className="ao-pip" role="status" onClick={() => choose("row")} aria-label={`${head}: ${L("הרחב", "Expand")}`} title={head}>
         <span className="ao-dot" aria-hidden="true" />
         <bdi>{view.rows.length + view.more}</bdi>
-      </button>
+      </Button>
     );
   }
   return (

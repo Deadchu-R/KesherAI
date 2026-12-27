@@ -5,6 +5,7 @@ const CodeEditor = lazy(() => import("./ide/CodeEditor"));
 import { blueprintToCode, blueprintToVerse, codeText, type CodeNode } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
 import { Segmented } from "./ui/Segmented";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -53,13 +54,13 @@ export function BlueprintCode({ nodes, selected, onPick, onApply, editable, busy
             ]} />
         )}
         {translate && lang !== "code" && (
-          <button type="button" disabled={translating} onClick={() => { const l = lang; setTranslating(true); void translate.run(l, l === "verse" ? text : "").then((c) => setAi((a) => ({ ...a, [l]: c })), () => undefined).finally(() => setTranslating(false)); }}>{translating ? L("מתרגם…", "Translating…") : `✨ ${ai[lang] ? L("תרגם שוב", "Translate again") : L(`תרגום ל-${LANG_NAME[lang]} עם AI`, `Translate to ${LANG_NAME[lang]} with AI`)}`}</button>
+          <Button disabled={translating} onClick={() => { const l = lang; setTranslating(true); void translate.run(l, l === "verse" ? text : "").then((c) => setAi((a) => ({ ...a, [l]: c })), () => undefined).finally(() => setTranslating(false)); }}>{translating ? L("מתרגם…", "Translating…") : `✨ ${ai[lang] ? L("תרגם שוב", "Translate again") : L(`תרגום ל-${LANG_NAME[lang]} עם AI`, `Translate to ${LANG_NAME[lang]} with AI`)}`}</Button>
         )}
-        {editable && !editing && lang === "code" && <button type="button" onClick={() => setEditing(true)}>{L("עריכה", "Edit")}</button>}
+        {editable && !editing && lang === "code" && <Button onClick={() => setEditing(true)}>{L("עריכה", "Edit")}</Button>}
         {editing && (
           <>
-            <button type="button" onClick={() => { setEditing(false); setDraft(text); }}>{L("ביטול", "Cancel")}</button>
-            <button type="button" className="primary" disabled={busy || draft === text} onClick={() => { onApply(draft, text); setEditing(false); }}>{busy ? L("המודל עובד…", "Working…") : L("✨ החל על הגרף", "✨ Apply to the graph")}</button>
+            <Button onClick={() => { setEditing(false); setDraft(text); }}>{L("ביטול", "Cancel")}</Button>
+            <Button variant="primary" disabled={busy || draft === text} onClick={() => { onApply(draft, text); setEditing(false); }}>{busy ? L("המודל עובד…", "Working…") : L("✨ החל על הגרף", "✨ Apply to the graph")}</Button>
           </>
         )}
       </div>

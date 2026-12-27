@@ -9,6 +9,7 @@ import { LineIcon } from "../ui/Glyph";
 import { CONSOLE_TILES, gamePrompt, gridCols, gridMove, type ConsoleTile, type GameAsk, type PadDir } from "../console-mode";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
+import { IconButton } from "../ui/IconButton";
 // The chat loads when the console's game chat opens.
 const ConversationPage = lazy(() => import("./Conversation").then((m) => ({ default: m.ConversationPage })));
 
@@ -109,9 +110,9 @@ function ConsoleHome() {
     <main className="console" aria-label={L("מצב קונסולה", "Console mode")}>
       <header className="row console-head">
         <span className="console-title grow">KesherAI</span>
-        <button type="button" className="console-leave" onClick={() => switchConsole(false)}>
+        <Button className="console-leave" onClick={() => switchConsole(false)}>
           {L("יציאה ממצב קונסולה", "Leave console mode")}
-        </button>
+        </Button>
       </header>
       <div
         className="console-grid"
@@ -133,10 +134,10 @@ function ConsoleHome() {
           </a>
         )}
         {CONSOLE_TILES.map((t, i) => (
-          <button key={t.id} ref={(el) => void (tiles.current[i] = el)} type="button" className="console-tile" onFocus={() => setAt(i)} onClick={() => void open(t)}>
+          <Button key={t.id} ref={(el) => void (tiles.current[i] = el)} className="console-tile" onFocus={() => setAt(i)} onClick={() => void open(t)}>
             <LineIcon name={t.icon} size={44} />
             <span>{L(t.he, t.en)}</span>
-          </button>
+          </Button>
         ))}
       </div>
       <footer className="console-hints" role="note" aria-label={L("כפתורי השלט", "Controller buttons")}>
@@ -219,9 +220,9 @@ function ConsoleGame() {
   return (
     <main className="console console-game" aria-label={L("עוזר משחק", "Game helper")}>
       <header className="row console-head">
-        <button type="button" className="console-back" onClick={() => (location.hash = "#/console")} aria-label={L("חזרה", "Back")}>
+        <IconButton className="console-back" onClick={() => (location.hash = "#/console")} aria-label={L("חזרה", "Back")}>
           <span className="pad-btn b" aria-hidden="true">B</span>
-        </button>
+        </IconButton>
         <span className="console-title grow" dir="auto">
           {chat?.game ? `🎮 ${chat.game}` : L("עוזר משחק", "Game helper")}
         </span>
@@ -229,10 +230,10 @@ function ConsoleGame() {
       {chat && !chat.game && <p className="muted">{L("לא זוהה משחק פתוח. אפשר לשאול בכל זאת.", "No running game found. You can still ask.")}</p>}
       <div className="row console-asks">
         {ASKS.map((q) => (
-          <button key={q.kind} type="button" className="console-ask" disabled={!chat || busy} onClick={() => void ask(q.kind)}>
+          <Button key={q.kind} className="console-ask" disabled={!chat || busy} onClick={() => void ask(q.kind)}>
             <span className={`pad-btn ${q.cls}`} aria-hidden="true">{q.pad}</span>
             {q.label}
-          </button>
+          </Button>
         ))}
         {shot && chat && <img className="console-shot" src={`/api/game-helper/${encodeURIComponent(chat.chatId)}/shot/${encodeURIComponent(shot)}`} alt={L("התמונה מהמשחק שתישלח עם השאלה", "The picture of the game sent with the question")} />}
       </div>

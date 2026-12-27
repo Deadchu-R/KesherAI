@@ -7,6 +7,8 @@ import NextEditSheet from "./NextEditSheet";
 import { applyNextEdit, type NextEdit } from "./next-edit";
 import { chooseIde, chosenIde, ides, openInChosenIde, type IdeInfo } from "./ide-look";
 import { Select } from "../ui/Select";
+import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 export type { CodeProblem } from "./editor-types";
 
@@ -114,14 +116,14 @@ export default function CodeEditor(p: EditorProps) {
     <div className="code-editor-wrap">
       {!p.readOnly && (
         <div className="row code-toolbar" dir="ltr" role="toolbar" aria-label={L("כלי עריכה", "Editing tools")}>
-          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ref.current?.suggest()} title={L("השלמה (Ctrl+Space)", "Suggestions (Ctrl+Space)")}>💡 {L("השלמה", "Suggest")}</button>
-          <button type="button" onMouseDown={(e) => e.preventDefault()} disabled={completing} onClick={() => void complete()} title={L("המודל ממשיך את הקוד מהסמן", "The model continues the code at the cursor")}>{completing ? "…" : `✨ ${L("השלם", "Complete")}`}</button>
-          <button type="button" onMouseDown={(e) => e.preventDefault()} disabled={asking} onClick={() => void askNextEdit()} title={L("המודל מציע את העריכה הבאה", "The model suggests the next edit")}>{asking ? "…" : `🪄 ${L("עריכה הבאה", "Next edit")}`}</button>
-          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ref.current?.insert("    ")} title="Tab">⇥</button>
-          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ref.current?.undo()} title={L("בטל (Ctrl+Z)", "Undo (Ctrl+Z)")} aria-label={L("בטל", "Undo")}>↶</button>
-          <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ref.current?.redo()} title={L("חזור (Ctrl+Y)", "Redo (Ctrl+Y)")} aria-label={L("חזור", "Redo")}>↷</button>
+          <Button onMouseDown={(e) => e.preventDefault()} onClick={() => ref.current?.suggest()} title={L("השלמה (Ctrl+Space)", "Suggestions (Ctrl+Space)")}>💡 {L("השלמה", "Suggest")}</Button>
+          <Button onMouseDown={(e) => e.preventDefault()} disabled={completing} onClick={() => void complete()} title={L("המודל ממשיך את הקוד מהסמן", "The model continues the code at the cursor")}>{completing ? "…" : `✨ ${L("השלם", "Complete")}`}</Button>
+          <Button onMouseDown={(e) => e.preventDefault()} disabled={asking} onClick={() => void askNextEdit()} title={L("המודל מציע את העריכה הבאה", "The model suggests the next edit")}>{asking ? "…" : `🪄 ${L("עריכה הבאה", "Next edit")}`}</Button>
+          <IconButton onMouseDown={(e) => e.preventDefault()} onClick={() => ref.current?.insert(" ")} title="Tab" aria-label={L("הזחה (Tab)", "Indent (Tab)")}>⇥</IconButton>
+          <IconButton onMouseDown={(e) => e.preventDefault()} onClick={() => ref.current?.undo()} title={L("בטל (Ctrl+Z)", "Undo (Ctrl+Z)")} aria-label={L("בטל", "Undo")}>↶</IconButton>
+          <IconButton onMouseDown={(e) => e.preventDefault()} onClick={() => ref.current?.redo()} title={L("חזור (Ctrl+Y)", "Redo (Ctrl+Y)")} aria-label={L("חזור", "Redo")}>↷</IconButton>
           {p.onDefinition && (
-            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => p.onDefinition!(wordAtCursor())} title={L("עבור להגדרה של המילה שבסמן", "Go to the definition of the word at the cursor")}>↪ {L("הגדרה", "Definition")}</button>
+            <Button onMouseDown={(e) => e.preventDefault()} onClick={() => p.onDefinition!(wordAtCursor())} title={L("עבור להגדרה של המילה שבסמן", "Go to the definition of the word at the cursor")}>↪ {L("הגדרה", "Definition")}</Button>
           )}
           {editors.length > 0 && !onTouch && (
             <Select className="code-look ksel-field" value={lookOf} onChange={(e) => { setLookOf(e.target.value); void chooseIde(e.target.value); }} title={L("המראה של הקוד: כמו בעורך שלך", "How the code looks: like your editor")} aria-label={L("מראה הקוד", "Code look")}>
@@ -130,7 +132,7 @@ export default function CodeEditor(p: EditorProps) {
             </Select>
           )}
           {p.fullPath && target && (
-            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => void openThere()} title={L(`פתח את הקובץ ב-${target.name} בשורה של הסמן`, `Open the file in ${target.name} at the cursor's line`)}>↗ {target.name}</button>
+            <Button onMouseDown={(e) => e.preventDefault()} onClick={() => void openThere()} title={L(`פתח את הקובץ ב-${target.name} בשורה של הסמן`, `Open the file in ${target.name} at the cursor's line`)}>↗ {target.name}</Button>
           )}
         </div>
       )}

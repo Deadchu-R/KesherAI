@@ -11,6 +11,7 @@ import { Segmented } from "./ui/Segmented";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
 import { Select } from "./ui/Select";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const narrow = () => matchMedia("(max-width: 1099px)").matches;
@@ -125,7 +126,7 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
       <div className="bp-sf-group">
         <strong className="small">{title} ({list.length})</strong>
         {list.map((n) => (
-          <button key={n.id} type="button" className="bp-sf-row" disabled={!canFocus} onClick={() => focus(n)}><span dir="auto">{n.title}</span><small className="muted" dir="ltr">{n.class.replace(/^K2Node_/, "")}</small></button>
+          <Button key={n.id} className="bp-sf-row" disabled={!canFocus} onClick={() => focus(n)}><span dir="auto">{n.title}</span><small className="muted" dir="ltr">{n.class.replace(/^K2Node_/, "")}</small></Button>
         ))}
       </div>
     );
@@ -140,10 +141,10 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
     <div className="bp-sf" data-bp-sf>
       {marks.size > 0 && <style>{marksCss("[data-bp-sf]", marks)}</style>}
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button variant="quiet" className="artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">{fileMode ? "🎨" : "🔷"} {item.title || graphTitle(item.id)}{graph ? ` · ${graph.name}` : ""}</strong>
         <Button type="button" className="ghost" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</Button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       {fileMode && files.length > 0 && (
         <label className="bp-sf-compare small">
@@ -186,7 +187,7 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
             <div className="row wrap">
               <Button type="button" className="ghost" onClick={() => setAccepted(new Set(proposal.items.map((_, i) => i)))}>{L("אשר הכול", "Accept all")}</Button>
               <Button type="button" className="ghost" onClick={() => setAccepted(new Set())}>{L("דחה הכול", "Reject all")}</Button>
-              <button type="button" className="primary" disabled={!accept || !conv} onClick={() => { const t = acceptMessage(tool, proposal, accepted, getLocale() === "he"); if (t) void send(t); }}>{L(`שליחה לאישור (${accept?.ops.length ?? 0})`, `Send for approval (${accept?.ops.length ?? 0})`)}</button>
+              <Button variant="primary" disabled={!accept || !conv} onClick={() => { const t = acceptMessage(tool, proposal, accepted, getLocale() === "he"); if (t) void send(t); }}>{L(`שליחה לאישור (${accept?.ops.length ?? 0})`, `Send for approval (${accept?.ops.length ?? 0})`)}</Button>
             </div>
             <p className="muted small">{L("השינויים עוברים דרך כלי הכתיבה של ה-Blueprint, עם בקשת אישור. כאן לא נכתב כלום.", "The changes go through the Blueprint write tool, with its approval. Nothing is written here.")}</p>
           </div>

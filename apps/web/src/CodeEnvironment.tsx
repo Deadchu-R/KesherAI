@@ -5,6 +5,7 @@ import { toast } from "./library";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
 import { Select } from "./ui/Select";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -158,7 +159,7 @@ export function EnvironmentEditor({ folder, onClose, which: first = "", onSaved 
     <Card as="section" variant="card" className="stack env-editor" role="dialog" aria-label={L("סביבת קוד", "Code environment")}>
       <div className="row">
         <h2 className="grow">{L("סביבות קוד", "Code environments")}</h2>
-        <button type="button" className="icon-btn" aria-label={L("סגור", "Close")} onClick={onClose}>✕</button>
+        <IconButton aria-label={L("סגור", "Close")} onClick={onClose}>✕</IconButton>
       </div>
       <label className="stack small">
         {L("מה לערוך", "Edit")}
@@ -190,7 +191,7 @@ export function EnvironmentEditor({ folder, onClose, which: first = "", onSaved 
           <div key={i} className="row env-action">
             <input value={a.name} placeholder={L("שם", "Name")} aria-label={L("שם הפעולה", "Action name")} onChange={(e) => setAction(i, { name: e.target.value })} />
             <input dir="ltr" className="grow" value={a.command} placeholder="npm run dev" aria-label={L("הפקודה", "Command")} onChange={(e) => setAction(i, { command: e.target.value })} />
-            <button type="button" className="icon-btn" aria-label={L("הסר", "Remove")} onClick={() => setEnv({ ...env, actions: actions.filter((_, j) => j !== i) })}>✕</button>
+            <IconButton aria-label={L("הסר", "Remove")} onClick={() => setEnv({ ...env, actions: actions.filter((_, j) => j !== i) })}>✕</IconButton>
           </div>
         ))}
         {actions.length < 10 && <Button type="button" onClick={() => setEnv({ ...env, actions: [...actions, { name: "", command: "" }] })}>＋ {L("פעולה", "Action")}</Button>}

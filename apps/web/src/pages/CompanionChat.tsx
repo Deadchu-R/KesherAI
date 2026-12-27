@@ -121,7 +121,7 @@ export function CompanionChat() {
             <>
               <span className="small">{L("על המחשב הופיעה הודעה עם מספר. בחרו אותו כדי לאשר:", "A notice with a number appeared on the PC. Pick it to approve:")}</span>
               <div className="companion-numbers">
-                {(p.choices ?? []).map((n) => <button key={n} type="button" onClick={() => void send("chat-approve", { id: p.id, allow: true, code: n })}>{n}</button>)}
+                {(p.choices ?? []).map((n) => <Button key={n} onClick={() => void send("chat-approve", { id: p.id, allow: true, code: n })}>{n}</Button>)}
               </div>
               <Button type="button" onClick={() => void send("chat-approve", { id: p.id, allow: false })}>{L("דחה", "Deny")}</Button>
             </>

@@ -10,6 +10,8 @@ import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import { startPolling } from "../poll";
 import { Card } from "../ui/Look";
 import { Switch } from "../ui/Switch";
+import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -97,11 +99,11 @@ export function CompanionPanel({ full, onFull }: SurfacePanelProps) {
   return (
     <div className="fl-sf companion-panel">
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button variant="quiet" className="artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">🛟 Kesher Companion</strong>
         <a className="button" href="#/companion" onClick={closePanel}>{L("לעמוד", "Open the page")}</a>
-        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton className="artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       <div className="fl-body"><CompanionBody /></div>
     </div>
@@ -164,9 +166,9 @@ function CompanionBody() {
       )}
       <div className="companion-buttons">
         {BUTTONS.map((b) => (
-          <button key={b.id} className={b.primary ? "primary" : ""} style={b.wide ? { gridColumn: "1 / -1" } : undefined} disabled={!!busy || gone || (b.needsApp && !up)} onClick={() => void run(b.id)}>
+          <Button key={b.id} variant={b.primary ? "primary" : "normal"} style={b.wide ? { gridColumn: "1 / -1" } : undefined} disabled={!!busy || gone || (b.needsApp && !up)} onClick={() => void run(b.id)}>
             {busy === b.id ? "…" : L(b.he, b.en)}
-          </button>
+          </Button>
         ))}
       </div>
       {s && (

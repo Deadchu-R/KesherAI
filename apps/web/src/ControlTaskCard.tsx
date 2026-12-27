@@ -113,9 +113,9 @@ export function ControlTaskCard({ task, enabled, onChange }: { task: ControlTask
           </span>
         </div>
         {live && (
-          <button type="button" className="ct-stop" disabled={busy} onClick={() => void stop()}>
+          <Button className="ct-stop" disabled={busy} onClick={() => void stop()}>
             ■ {L("עצור", "Stop")}
-          </button>
+          </Button>
         )}
       </div>
 

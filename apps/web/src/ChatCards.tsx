@@ -22,6 +22,7 @@ import { ScheduleConfirmCard } from "./chat/ScheduleConfirmCard";
 import { parseSchedulePreview } from "./schedule-confirm";
 import { useNumberMatch } from "./chat/NumberMatch";
 import { Card } from "./ui/Look";
+import { Button } from "./ui/Button";
 
 /*
  * The cards a chat shows between messages: a tool the model ran (with its
@@ -129,7 +130,7 @@ export function ToolCard({ call, result, convId, pinned, acted }: { call: Ev<"to
           </div>
           {trip.foot.map((f, i) => <p key={i} className="travel-foot muted small" dir="auto">{f}</p>)}
           <div className="row" style={{ gap: "var(--sp-2)" }}>
-            <button type="button" onClick={() => composeText(L("תעקוב אחרי המחיר של האפשרות הראשונה ותתריע לי בטלפון כשהוא יורד", "Watch the price of the first option and alert my phone when it drops"))}>{L("עקוב אחרי המחיר", "Watch this price")}</button>
+            <Button onClick={() => composeText(L("תעקוב אחרי המחיר של האפשרות הראשונה ותתריע לי בטלפון כשהוא יורד", "Watch the price of the first option and alert my phone when it drops"))}>{L("עקוב אחרי המחיר", "Watch this price")}</Button>
           </div>
         </Card>
       )}
@@ -204,10 +205,10 @@ function PinResult({ convId, callId, pinned }: { convId: string; callId: string;
       .finally(() => setBusy(false));
   };
   return (
-    <button type="button" className={`ghost small tool-pin${pinned ? " on" : ""}`} disabled={busy} onClick={toggle} aria-pressed={pinned}
+    <Button variant="quiet" size="small" className={`tool-pin${pinned ? " on" : ""}`} disabled={busy} onClick={toggle} aria-pressed={pinned}
       title={L("תוצאות ישנות נשלחות למודל כשורת סיכום כדי לחסוך טוקנים. תוצאה נעוצה נשלחת תמיד במלואה.", "Older results go to the model as a summary line to save tokens. A pinned result is always sent in full.")}>
       📌 {pinned ? L("נעוץ למודל", "Pinned for the model") : L("נעיצה למודל", "Pin for the model")}
-    </button>
+    </Button>
   );
 }
 
@@ -356,11 +357,11 @@ export function ApprovalCard({ convId, ev, pending, result }: { convId: string; 
       <div className="row">
         {/* Allow, and for how long: this time, this chat, 1 hour, or until revoked in Settings › Approvals. */}
         {/* Settings › Phone › block high-risk approvals: a HIGH-risk ask on the phone offers Deny only. */}
-        {!nm.denyOnly && <button type="button" className="primary" disabled={busy || nm.blocked} onClick={() => void decide("allow", undefined, canGrant ? grant : "once")}>{allowLabel(canGrant ? grant : "once")}</button>}
+        {!nm.denyOnly && <Button variant="primary" disabled={busy || nm.blocked} onClick={() => void decide("allow", undefined, canGrant ? grant : "once")}>{allowLabel(canGrant ? grant : "once")}</Button>}
         {canGrant && !nm.denyOnly && <GrantPicker value={grant} onChange={setGrant} helper={!!ev.helper} {...(where ? { where } : {})} />}
         {/* More choices (for this model, everywhere, other times) for tools without a narrower place. */}
-        {!ev.scope && !danger && !nm.denyOnly && <button type="button" disabled={busy || nm.blocked} aria-expanded={scopeOpen} onClick={() => setScopeOpen(!scopeOpen)}>{L("עוד", "More")} ▾</button>}
-        <button type="button" disabled={busy} onClick={() => void decide("deny")}>{t("deny")}</button>
+        {!ev.scope && !danger && !nm.denyOnly && <Button disabled={busy || nm.blocked} aria-expanded={scopeOpen} onClick={() => setScopeOpen(!scopeOpen)}>{L("עוד", "More")} ▾</Button>}
+        <Button disabled={busy} onClick={() => void decide("deny")}>{t("deny")}</Button>
       </div>
       {canGrant && !nm.denyOnly && grant !== "once" && where && <p className="muted small grant-where" dir="auto">{L(`רק ${where}`, `Only ${where}`)}{grant === "revoke" ? L(" · אפשר לבטל בהגדרות › אישורים", " · Revoke in Settings › Approvals") : ""}</p>}
       {scopeOpen && !nm.denyOnly && (
@@ -383,10 +384,10 @@ export function ApprovalCard({ convId, ev, pending, result }: { convId: string; 
               <input dir="ltr" value={prefix} disabled={!onlyCmd} onChange={(e) => setPrefix(e.target.value)} aria-label={L("תחילת הפקודה", "The command's start")} />
             </label>
           )}
-          {!ev.scope && <button type="button" role="menuitem" disabled={busy} onClick={() => void decide("always", "conversation")}>{t("alwaysChat", { tool: ev.name })}</button>}
+          {!ev.scope && <Button role="menuitem" disabled={busy} onClick={() => void decide("always", "conversation")}>{t("alwaysChat", { tool: ev.name })}</Button>}
           {/* A sub-agent runs on its own model: "for this model" would not mean the chat's, so it is not offered. */}
-          {!ev.scope && !ev.helper && <button type="button" role="menuitem" disabled={busy} onClick={() => void decide("always", "model")}>{t("alwaysModel", { tool: ev.name })}</button>}
-          {!ev.scope && <button type="button" role="menuitem" disabled={busy} onClick={() => void decide("always", "everywhere")}>{t("alwaysEverywhere", { tool: ev.name })}</button>}
+          {!ev.scope && !ev.helper && <Button role="menuitem" disabled={busy} onClick={() => void decide("always", "model")}>{t("alwaysModel", { tool: ev.name })}</Button>}
+          {!ev.scope && <Button role="menuitem" disabled={busy} onClick={() => void decide("always", "everywhere")}>{t("alwaysEverywhere", { tool: ev.name })}</Button>}
           <span className="muted small">{t("alwaysNote")}</span>
         </div>
       )}
@@ -409,10 +410,10 @@ export function QuestionCard({ convId, ev, pending, answer }: { convId: string; 
           <>
             <input className="mono" dir="ltr" value={text} onChange={(e) => setText(e.target.value)} placeholder="C:\Users\…" aria-label={t("accessPath")} />
             <div className="row">
-              <button type="button" className="primary" disabled={!text.trim()} onClick={() => send(text.trim())}>{t("allowAccess")}</button>
-              {desktop() && <button type="button" onClick={() => void desktop()!.pickFolder().then((f) => f && send(f))}>{t("chooseFolder")}</button>}
-              {desktop()?.pickFiles && <button type="button" onClick={() => void desktop()!.pickFiles!().then((f) => f[0] && send(f[0]))}>{t("chooseFile")}</button>}
-              <button type="button" onClick={() => send("")}>{t("refuse")}</button>
+              <Button variant="primary" disabled={!text.trim()} onClick={() => send(text.trim())}>{t("allowAccess")}</Button>
+              {desktop() && <Button onClick={() => void desktop()!.pickFolder().then((f) => f && send(f))}>{t("chooseFolder")}</Button>}
+              {desktop()?.pickFiles && <Button onClick={() => void desktop()!.pickFiles!().then((f) => f[0] && send(f[0]))}>{t("chooseFile")}</Button>}
+              <Button onClick={() => send("")}>{t("refuse")}</Button>
             </div>
           </>
         ) : (
@@ -430,13 +431,13 @@ export function QuestionCard({ convId, ev, pending, answer }: { convId: string; 
           {ev.options && (
             <div className="row">
               {ev.options.map((o) => (
-                <button key={o} type="button" onClick={() => send(o)}>{o}</button>
+                <Button key={o} onClick={() => send(o)}>{o}</Button>
               ))}
             </div>
           )}
           <form className="row" onSubmit={(e) => { e.preventDefault(); if (text.trim()) send(text.trim()); }}>
             <input className="grow" value={text} onChange={(e) => setText(e.target.value)} aria-label={t("answer")} />
-            <button type="submit" className="primary">{t("answer")}</button>
+            <Button variant="primary" type="submit">{t("answer")}</Button>
           </form>
         </>
       ) : (
@@ -476,8 +477,8 @@ export function SignInCard({ info, pending, answer, send }: { info: NonNullable<
           </p>
           <p className="muted small">{tk === "human" ? L("השתמשת בעכבר או במקלדת, אז KesherAI עצר ולא שלח שום הקלדה או לחיצה. ממשיך כשתלחץ המשך.", "You used the mouse or keyboard, so KesherAI stopped and sent no typing or click. It goes on when you press Continue.") : tk ? L("KesherAI עצר לפני השלב הזה ולא שלח שום הקלדה או לחיצה. ממשיך כשתלחץ המשך.", "KesherAI stopped before this step and sent no typing or click. It goes on when you press Continue.") : L("KesherAI לא מקליד סיסמאות או קודים. ממשיך לבד כשהדף עובר הלאה.", "KesherAI never types passwords or codes. It goes on by itself when the page moves on.")}</p>
           <div className="row">
-            <button type="button" className="primary" onClick={() => send("continue")}>{L("המשך", "Continue")}</button>
-            <button type="button" onClick={() => send("cancel")}>{L("ביטול", "Cancel")}</button>
+            <Button variant="primary" onClick={() => send("continue")}>{L("המשך", "Continue")}</Button>
+            <Button onClick={() => send("cancel")}>{L("ביטול", "Cancel")}</Button>
           </div>
         </>
       ) : (
@@ -525,18 +526,18 @@ function QuestionsCard({ ev, pending, answer, send }: { ev: Ev<"question">; pend
           {q.options.map((o) => {
             const on = picked[i]!.includes(o.label);
             return (
-              <button key={o.label} type="button" role={q.multiSelect ? "checkbox" : "radio"} aria-checked={on} className={`q-opt ${on ? "on" : ""}`} onClick={() => toggle(i, o.label, q.multiSelect)}>
+              <Button key={o.label} role={q.multiSelect ? "checkbox" : "radio"} aria-checked={on} className={`q-opt ${on ? "on" : ""}`} onClick={() => toggle(i, o.label, q.multiSelect)}>
                 <span className="q-mark" aria-hidden>{q.multiSelect ? (on ? "☑" : "☐") : on ? "◉" : "○"}</span>
                 <span className="q-label"><span dir="auto">{o.label}</span>{o.description && <span className="muted small" dir="auto">{o.description}</span>}</span>
-              </button>
+              </Button>
             );
           })}
           <input value={other[i]} dir="auto" placeholder={he ? "תשובה אחרת…" : "Another answer…"} aria-label={he ? "תשובה אחרת" : "Another answer"} onChange={(e) => setOther((x) => x.map((y, j) => (j === i ? e.target.value : y)))} />
         </fieldset>
       ))}
       <div className="row">
-        <button type="button" className="primary" disabled={!done} onClick={() => send(items.map((q, i) => `"${q.question}" = "${answers[i]!.join(", ") || (he ? "(בלי תשובה: תחליט אתה)" : "(no answer: decide yourself)")}"`).join("\n"))}>{he ? "שליחה" : "Send"}</button>
-        <button type="button" className="ghost" onClick={() => send(he ? "(תחליט אתה, ותגיד מה בחרת)" : "(Decide yourself and say what you chose)")}>{he ? "דלג, תחליט אתה" : "Skip, you decide"}</button>
+        <Button variant="primary" disabled={!done} onClick={() => send(items.map((q, i) => `"${q.question}" = "${answers[i]!.join(", ") || (he ? "(בלי תשובה: תחליט אתה)" : "(no answer: decide yourself)")}"`).join("\n"))}>{he ? "שליחה" : "Send"}</Button>
+        <Button variant="quiet" onClick={() => send(he ? "(תחליט אתה, ותגיד מה בחרת)" : "(Decide yourself and say what you chose)")}>{he ? "דלג, תחליט אתה" : "Skip, you decide"}</Button>
       </div>
     </Card>
   );

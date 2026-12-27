@@ -13,6 +13,7 @@ import { Glyph } from "../ui/Glyph";
 import { useRoleIds } from "../Welcome";
 import { RESEARCH_HREF, useResearchWaiting } from "../research-waiting";
 import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 const pick = <T,>(v: { en: T; he: T }) => (getLocale() === "he" ? v.he : v.en);
 
@@ -157,7 +158,7 @@ export function AppsPage() {
     return i.part && !i.part.on ? (
       <Button type="button" className="app-tile-on" onClick={() => void turnOn(i.part!.id)}>{t("toolTurnOn")}</Button>
     ) : (
-      <button type="button" className={`app-tile-pin${pinned ? " on" : ""}`} aria-pressed={pinned} title={pinned ? t("unpinTool") : t("pinTool")} aria-label={pinned ? t("unpinTool") : t("pinTool")} onClick={() => togglePin(i.href)}>{pinned ? "★" : "☆"}</button>
+      <IconButton className={`app-tile-pin${pinned ? " on" : ""}`} aria-pressed={pinned} title={pinned ? t("unpinTool") : t("pinTool")} aria-label={pinned ? t("unpinTool") : t("pinTool")} onClick={() => togglePin(i.href)}>{pinned ? "★" : "☆"}</IconButton>
     );
   };
   const name = (i: (typeof items)[number]) => (
@@ -227,9 +228,9 @@ export function AppsPage() {
         </section>
       ))}
       {!wide && (hiddenCats > 0 || (all && !query && cats.some((c) => !c.first))) && (
-        <button type="button" className="apps-show-all" aria-expanded={all} onClick={() => setAll(!all)}>
+        <Button className="apps-show-all" aria-expanded={all} onClick={() => setAll(!all)}>
           {all ? (getLocale() === "he" ? "הצג רק את שלי" : "Show only mine") : getLocale() === "he" ? `הצג הכל (עוד ${hiddenCats} קטגוריות)` : `Show all (${hiddenCats} more categories)`}
-        </button>
+        </Button>
       )}
       {!q.trim() && background.length > 0 && (
         <section className="apps-group">

@@ -4,6 +4,8 @@ import "./browser-instances.page.css";
 import { Switch } from "./ui/Switch";
 import { Select } from "./ui/Select";
 import { Dialog } from "./ui/Dialog";
+import { Button } from "./ui/Button";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -81,11 +83,11 @@ export function TabIcon({ tab }: { tab: PaneTabInfo }) {
 export function InstanceChip({ instances, onOpen }: { instances?: PaneInstances; onOpen: () => void }) {
   const cur = instances?.list.find((x) => x.id === instances.current) ?? instances?.list[0];
   return (
-    <button type="button" className="binst-chip" onClick={onOpen} aria-haspopup="dialog" title={L("מופע הדפדפן: עוגיות והתחברויות משלו. לחיצה למעבר או לניהול", "Browser instance: its own cookies and sign-ins. Tap to switch or manage")}>
+    <Button className="binst-chip" onClick={onOpen} aria-haspopup="dialog" title={L("מופע הדפדפן: עוגיות והתחברויות משלו. לחיצה למעבר או לניהול", "Browser instance: its own cookies and sign-ins. Tap to switch or manage")}>
       <span className="binst-dot" style={{ background: cur?.color ?? INSTANCE_COLORS[0] }} />
       <span className="binst-name" dir="auto">{instanceName(cur)}</span>
       <span aria-hidden="true">▾</span>
-    </button>
+    </Button>
   );
 }
 
@@ -131,7 +133,7 @@ export function InstanceSheet({ instances, onAction, onClose, settings = true }:
     <Dialog open bare title={L("מופעי הדפדפן", "Browser instances")} onClose={onClose} backdropClassName="binst-backdrop" className="binst-sheet" boxProps={{ onClick: (e) => e.stopPropagation() }}>
       <div className="binst-head">
         <strong className="grow">{L("מופעי הדפדפן", "Browser instances")}</strong>
-        <button type="button" className="icon-btn" aria-label={L("סגור", "Close")} onClick={onClose}>×</button>
+        <IconButton aria-label={L("סגור", "Close")} onClick={onClose}>×</IconButton>
       </div>
       <p className="muted small" dir="auto">{L("לכל מופע עוגיות והתחברויות משלו — למשל שני חשבונות גוגל זה לצד זה.", "Each instance has its own cookies and sign-ins — for example two Google accounts side by side.")}</p>
       <ul className="binst-list">
@@ -139,27 +141,27 @@ export function InstanceSheet({ instances, onAction, onClose, settings = true }:
           <li key={i.id} className={i.id === instances.current ? "on" : ""}>
             {editing === i.id ? null : (
               <>
-                <button type="button" className="binst-use" onClick={() => (onAction({ op: "use", id: i.id }), onClose())} aria-current={i.id === instances.current}>
+                <Button className="binst-use" onClick={() => (onAction({ op: "use", id: i.id }), onClose())} aria-current={i.id === instances.current}>
                   <span className="binst-dot" style={{ background: i.color }} />
                   <span className="grow" dir="auto">{instanceName(i)}</span>
                   {i.id === instances.current && <span aria-label={L("פעיל", "In use")}>✓</span>}
-                </button>
-                <button type="button" className="icon-btn" aria-label={L("שינוי שם וצבע", "Rename and colour")} onClick={() => startEdit(i)}>✎</button>
-                {i.id !== "default" && <button type="button" className="icon-btn" aria-label={L("מחיקה", "Delete")} onClick={() => setConfirmDel(i.id)}>🗑</button>}
+                </Button>
+                <IconButton aria-label={L("שינוי שם וצבע", "Rename and colour")} onClick={() => startEdit(i)}>✎</IconButton>
+                {i.id !== "default" && <IconButton aria-label={L("מחיקה", "Delete")} onClick={() => setConfirmDel(i.id)}>🗑</IconButton>}
               </>
             )}
             {confirmDel === i.id && (
               <div className="binst-confirm" role="alert" dir="auto">
                 <span>{L(`למחוק את "${instanceName(i)}"? הלשוניות שלו ייסגרו וכל ההתחברויות והעוגיות שלו יימחקו.`, `Delete "${instanceName(i)}"? Its tabs close and all its sign-ins and cookies are wiped.`)}</span>
-                <button type="button" className="danger" onClick={() => (onAction({ op: "delete", id: i.id }), setConfirmDel(null))}>{L("מחיקה", "Delete")}</button>
-                <button type="button" onClick={() => setConfirmDel(null)}>{L("ביטול", "Cancel")}</button>
+                <Button variant="danger" onClick={() => (onAction({ op: "delete", id: i.id }), setConfirmDel(null))}>{L("מחיקה", "Delete")}</Button>
+                <Button onClick={() => setConfirmDel(null)}>{L("ביטול", "Cancel")}</Button>
               </div>
             )}
             {editing === i.id && editor()}
           </li>
         ))}
       </ul>
-      {editing === "new" ? editor() : <button type="button" className="binst-add" onClick={() => startEdit(null)}>＋ {L("מופע חדש", "New instance")}</button>}
+      {editing === "new" ? editor() : <Button className="binst-add" onClick={() => startEdit(null)}>＋ {L("מופע חדש", "New instance")}</Button>}
       {settings && (
         <div className="binst-settings">
           {pick("model", L("כלי הדפדפן של המודל משתמשים ב:", "The model's browser tools use:"), instances.model)}
@@ -177,12 +179,12 @@ export function InstanceSheet({ instances, onAction, onClose, settings = true }:
         <input dir="auto" autoFocus maxLength={40} value={name} onChange={(e) => setName(e.target.value)} placeholder={L("שם, למשל: עבודה", "Name, e.g. Work")} aria-label={L("שם המופע", "Instance name")} />
         <div className="binst-colors" role="radiogroup" aria-label={L("צבע", "Colour")}>
           {INSTANCE_COLORS.map((c) => (
-            <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={c} className={`binst-swatch${color === c ? " on" : ""}`} style={{ background: c }} onClick={() => setColor(c)} />
+            <IconButton key={c} role="radio" aria-checked={color === c} aria-label={c} className={`binst-swatch${color === c ? " on" : ""}`} style={{ background: c }} onClick={() => setColor(c)} />
           ))}
         </div>
         <div className="binst-edit-actions">
-          <button type="submit" className="primary" disabled={editing === "new" && !name.trim()}>{editing === "new" ? L("הוספה", "Add") : L("שמירה", "Save")}</button>
-          <button type="button" onClick={() => setEditing(null)}>{L("ביטול", "Cancel")}</button>
+          <Button variant="primary" type="submit" disabled={editing === "new" && !name.trim()}>{editing === "new" ? L("הוספה", "Add") : L("שמירה", "Save")}</Button>
+          <Button onClick={() => setEditing(null)}>{L("ביטול", "Cancel")}</Button>
         </div>
       </form>
     );
@@ -207,21 +209,21 @@ export function TabSheet({ tabs, current, instances, onSelect, onClose, onNew, o
     <Dialog open bare title={L("לשוניות", "Tabs")} onClose={onDone} backdropClassName="binst-backdrop" className="binst-sheet" boxProps={{ onClick: (e) => e.stopPropagation() }}>
       <div className="binst-head">
         <strong className="grow">{L("לשוניות", "Tabs")}</strong>
-        <button type="button" className="primary" onClick={() => (onNew(), onDone())}>＋ {L("לשונית חדשה", "New tab")}</button>
-        <button type="button" className="icon-btn" aria-label={L("סגור", "Close")} onClick={onDone}>×</button>
+        <Button variant="primary" onClick={() => (onNew(), onDone())}>＋ {L("לשונית חדשה", "New tab")}</Button>
+        <IconButton aria-label={L("סגור", "Close")} onClick={onDone}>×</IconButton>
       </div>
       <ul className="btab-list">
         {tabs.map((t) => (
           <li key={t.id} className={`${t.id === current ? "on" : ""}${t.owner === "agent" ? " agent" : ""}`}>
-            <button type="button" className="btab-pick" onClick={() => (onSelect(t.id), onDone())} aria-current={t.id === current}>
+            <Button className="btab-pick" onClick={() => (onSelect(t.id), onDone())} aria-current={t.id === current}>
               <span className="binst-dot" style={{ background: colorOf(t) ?? "transparent" }} />
               <TabIcon tab={t} />
               <span className="grow btab-text">
                 <span className="btab-title" dir="auto">{t.title || L("לשונית חדשה", "New tab")}</span>
                 <span className="muted small btab-sub" dir="auto">{t.owner === "agent" ? L("של המודל — צפייה בלבד", "The model's — watch only") : t.private ? L("פרטית", "Private") : (t.url || "").replace(/^https?:\/\//, "")}</span>
               </span>
-            </button>
-            <button type="button" className="icon-btn" aria-label={L("סגור לשונית", "Close tab")} onClick={() => onClose(t.id)}>×</button>
+            </Button>
+            <IconButton aria-label={L("סגור לשונית", "Close tab")} onClick={() => onClose(t.id)}>×</IconButton>
           </li>
         ))}
       </ul>

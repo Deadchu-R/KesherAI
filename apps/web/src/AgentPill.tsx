@@ -1,4 +1,5 @@
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -29,11 +30,11 @@ const ICON: Record<AgentPillStatus, string> = { working: "●", waiting: "◐", 
  */
 export function AgentPill({ status, label, count, expanded, onToggle }: AgentPillProps) {
   return (
-    <button type="button" className={`ao-head ao-pill ao-pill-${status}`} aria-expanded={expanded} onClick={onToggle} aria-label={`${label}: ${expanded ? L("מזער", "Minimize") : L("הרחב", "Expand")}`}>
+    <Button className={`ao-head ao-pill ao-pill-${status}`} aria-expanded={expanded} onClick={onToggle} aria-label={`${label}: ${expanded ? L("מזער", "Minimize") : L("הרחב", "Expand")}`}>
       <span className={`ao-dot ao-icon-${status}`} aria-hidden="true">{ICON[status]}</span>
       <span className="ao-count" dir="auto">{label}</span>
       {count !== undefined && <bdi className="ao-num">{count}</bdi>}
       <span className="ao-chev" aria-hidden="true">{expanded ? "▾" : "▴"}</span>
-    </button>
+    </Button>
   );
 }

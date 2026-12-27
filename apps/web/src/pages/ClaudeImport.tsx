@@ -110,7 +110,7 @@ function SettingsHooks() {
       {rows && rows.length > 0 && (
         <div className="row claude-import-bar">
           {!confirm
-            ? <button type="button" className="primary" disabled={!picked.size || busy} onClick={() => setConfirm(true)}>{L(`סקירה ושמירה (${picked.size})`, `Review and save (${picked.size})`)}</button>
+            ? <Button variant="primary" disabled={!picked.size || busy} onClick={() => setConfirm(true)}>{L(`סקירה ושמירה (${picked.size})`, `Review and save (${picked.size})`)}</Button>
             : <>
                 <Button variant="primary" type="button" disabled={busy} onClick={() => void save()}>{busy ? L("שומר…", "Saving…") : L("אישור ושמירה", "Confirm and save")}</Button>
                 <Button type="button" disabled={busy} onClick={() => setConfirm(false)}>{L("ביטול", "Cancel")}</Button>
@@ -202,7 +202,7 @@ export function ClaudeImportPage() {
       {Object.keys(results).length > 0 && <p className="small" role="status">{L(`${counts.works ?? 0} עובדים · ${counts.partly ?? 0} חלקית · ${counts.not ?? 0} לא יובאו`, `${counts.works ?? 0} work · ${counts.partly ?? 0} partly · ${counts.not ?? 0} not imported`)}</p>}
       {!remote && (items?.length ?? 0) > 0 && (
         <div className="row claude-import-bar">
-          <button type="button" className="primary" disabled={!picked.size || busy} onClick={() => void run()}>{busy ? L("מייבא…", "Importing…") : L(`ייבוא ${picked.size}`, `Import ${picked.size}`)}</button>
+          <Button variant="primary" disabled={!picked.size || busy} onClick={() => void run()}>{busy ? L("מייבא…", "Importing…") : L(`ייבוא ${picked.size}`, `Import ${picked.size}`)}</Button>
           <Button type="button" disabled={busy} onClick={() => setPicked(new Set((items ?? []).filter((i) => !i.have).map((i) => i.id)))}>{L("בחירת החדשים", "Select the new ones")}</Button>
           <Button type="button" disabled={busy} onClick={() => setPicked(new Set())}>{L("ניקוי", "Clear")}</Button>
         </div>

@@ -2,6 +2,7 @@
    Moved from styles.css where no other rule of equal specificity depends on the order. */
 .chat-reports .cr-main { flex: 1; min-width: 0; }
 .cr-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: start; padding: var(--sp-2) 10px; border-radius: var(--radius-sm); background: transparent; border: 0; color: inherit; }
+.cr-item.ui-btn { align-items: flex-start; justify-content: flex-start; height: auto; min-height: 36px; }
 .cr-item.active { background: var(--surface-2, rgb(255 255 255 / 0.06)); }
 .cr-drop { border: 1px dashed var(--border-strong, var(--border)); border-radius: var(--radius-sm); padding: 22px 14px; background: transparent; color: var(--text-2); text-align: center; line-height: 1.5; }
 .cr-wizard { max-width: 520px; }

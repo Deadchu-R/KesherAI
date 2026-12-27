@@ -5,6 +5,7 @@ import { getLocale, t, type StringKey } from "../i18n";
 import { LibraryStore } from "./LibraryStore";
 import { Card } from "../ui/Look";
 import { Switch } from "../ui/Switch";
+import { Button } from "../ui/Button";
 
 /** One store item (a GitHub repository with a kesher-plugin.json). */
 export interface StoreItem {
@@ -30,7 +31,7 @@ export function CommunityPage() {
   const kinds = (
     <div className="tabs store-kinds" role="tablist">
       {([["plugins", he ? "תוספים ומודים" : "Plugins and mods"], ["prompts", he ? "פרומפטים ופרסונות" : "Prompts and personas"], ["skills", he ? "מיומנויות" : "Skills"]] as const).map(([k, label]) => (
-        <button key={k} type="button" role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{label}</button>
+        <Button key={k} role="tab" aria-selected={kind === k} className={kind === k ? "on" : ""} onClick={() => setKind(k)}>{label}</Button>
       ))}
     </div>
   );
@@ -99,12 +100,12 @@ function PluginStore({ kinds }: { kinds: React.ReactNode }) {
       {kinds}
 
       <div className="store-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "official"} className={tab === "official" ? "on" : ""} onClick={() => setTab("official")}>
+        <Button role="tab" aria-selected={tab === "official"} className={tab === "official" ? "on" : ""} onClick={() => setTab("official")}>
           <span className="seal" aria-hidden>✓</span> {t("stOfficial")} {data ? <span className="count">{data.official.length}</span> : null}
-        </button>
-        <button type="button" role="tab" aria-selected={tab === "community"} className={tab === "community" ? "on" : ""} onClick={() => setTab("community")}>
+        </Button>
+        <Button role="tab" aria-selected={tab === "community"} className={tab === "community" ? "on" : ""} onClick={() => setTab("community")}>
           {t("stCommunity")} {data ? <span className="count">{data.community.length}</span> : null}
-        </button>
+        </Button>
       </div>
 
       {tab === "community" && (
@@ -118,7 +119,7 @@ function PluginStore({ kinds }: { kinds: React.ReactNode }) {
         <input className="grow" placeholder={t("stSearch")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("stSearch")} />
         <div className="store-cats" role="group" aria-label={t("stCategory")}>
           {CATEGORIES.map((c) => (
-            <button key={c} type="button" className={cat === c ? "on" : ""} onClick={() => setCat(c)}>{t(`stCat_${c}` as StringKey)}</button>
+            <Button key={c} className={cat === c ? "on" : ""} onClick={() => setCat(c)}>{t(`stCat_${c}` as StringKey)}</Button>
           ))}
         </div>
       </div>
@@ -166,9 +167,9 @@ function PluginStore({ kinds }: { kinds: React.ReactNode }) {
               {isInstalled(it) ? (
                 <span className="muted small">✓ {t("plInstalledTag")}</span>
               ) : (
-                <button type="button" className="primary" disabled={!!busy} onClick={() => (it.official ? void install(it) : setConfirm(it))}>
+                <Button variant="primary" disabled={!!busy} onClick={() => (it.official ? void install(it) : setConfirm(it))}>
                   {busy === it.repo ? t("plInstalling") : t("plInstall")}
-                </button>
+                </Button>
               )}
               <a href={it.url} target="_blank" rel="noreferrer">{t("stViewCode")}</a>
             </div>
@@ -187,8 +188,8 @@ function PluginStore({ kinds }: { kinds: React.ReactNode }) {
             <a href={confirm.url} target="_blank" rel="noreferrer">{t("stViewCode")}</a>
             <Switch checked={understood} onChange={setUnderstood} label={t("stUnderstand")} />
             <div className="row" style={{ justifyContent: "flex-end" }}>
-              <button type="button" onClick={() => setConfirm(null)}>{t("cancel")}</button>
-              <button type="button" className="primary" disabled={!understood || !!busy} onClick={() => void install(confirm)}>{t("stInstallAnyway")}</button>
+              <Button onClick={() => setConfirm(null)}>{t("cancel")}</Button>
+              <Button variant="primary" disabled={!understood || !!busy} onClick={() => void install(confirm)}>{t("stInstallAnyway")}</Button>
             </div>
           </div>
         </div>

@@ -5,6 +5,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Switch } from "./ui/Switch";
+import { Button } from "./ui/Button";
 
 /**
  * "Who does it" (Roee, 2026-11-20; boards InboxAssign, PhoneInboxAssign): a button that opens the list of executors
@@ -91,9 +92,9 @@ export function AssignPicker({ id, current, label, onDone, model, only, codex }:
   };
   return (
     <span className="assign">
-      <button type="button" aria-expanded={open} aria-haspopup="true" disabled={busy} onClick={() => setOpen((o) => !o)}>
+      <Button aria-expanded={open} aria-haspopup="true" disabled={busy} onClick={() => setOpen((o) => !o)}>
         👤 {label ?? L("מי עושה", "Who does it")} ▾
-      </button>
+      </Button>
       {open && (
         <span className="assign-list" role="group" aria-label={L("למי לתת את המשימה", "Who to give the task to")}>
           <b className="small">{L("בחירה למשימת קוד", "Coding presets")}</b>
@@ -102,14 +103,14 @@ export function AssignPicker({ id, current, label, onDone, model, only, codex }:
             return (
               <Fragment key={c.to}>
                 {index === coding.length && <b className="small">{L("סוכנים נוספים", "Other agents")}</b>}
-                <button type="button" className={`assign-opt${c.to === current ? " on" : ""}`} aria-pressed={c.to === current} disabled={busy} onClick={() => void send(c.to)}>
+                <Button className={`assign-opt${c.to === current ? " on" : ""}`} aria-pressed={c.to === current} disabled={busy} onClick={() => void send(c.to)}>
                   <span aria-hidden>{c.icon}</span>
                   <span className="assign-t">
                     <b>{L(c.he, c.en)}</b>
                     <span className="small muted">{c.to === current ? L("אצלו עכשיו", "Has it now") : L(c.noteHe, c.noteEn)}</span>
                     {hint && <span className="small" role="status">⚠ {L(hint.he, hint.en)}</span>}
                   </span>
-                </button>
+                </Button>
               </Fragment>
             );
           })}
@@ -122,13 +123,13 @@ export function AssignPicker({ id, current, label, onDone, model, only, codex }:
           {model && current === "antigravity" && (
             <span className="assign-models" role="group" aria-label={L("מודל ב-Antigravity", "Model in Antigravity")}>
               <span className="small muted">{L("מודל", "Model")}</span>
-              <button type="button" className={`chip-text${!model.pick ? " on" : ""}`} aria-pressed={!model.pick} disabled={busy} onClick={() => void pickModel("")}>
-                {L("אוטומטי", "Auto")} <span className="muted">({KNOWN_MODELS[model.auto].replace(/\s*\(.*\)$/, "")})</span>
-              </button>
+              <Button className={`chip-text${!model.pick ? " on" : ""}`} aria-pressed={!model.pick} disabled={busy} onClick={() => void pickModel("")}>
+                <span>{L("אוטומטי", "Auto")} <span className="muted">({KNOWN_MODELS[model.auto].replace(/\s*\(.*\)$/, "")})</span></span>
+              </Button>
               {model.list.map((m) => (
-                <button type="button" key={m.id} className={`chip-text${model.pick === m.name ? " on" : ""}`} aria-pressed={model.pick === m.name} disabled={busy} onClick={() => void pickModel(m.name)} dir="ltr">
+                <Button key={m.id} className={`chip-text${model.pick === m.name ? " on" : ""}`} aria-pressed={model.pick === m.name} disabled={busy} onClick={() => void pickModel(m.name)} dir="ltr">
                   {m.name}
-                </button>
+                </Button>
               ))}
             </span>
           )}
@@ -145,9 +146,9 @@ function CodexChoices({ pick, busy, onPick }: { pick: string; busy: boolean; onP
   // A model typed through the connector or the chat is not in the list: it still shows as the chosen one.
   const ids = [...CODEX_MODELS.map((m) => m.id), ...(model && !CODEX_MODELS.some((m) => m.id === model) ? [model] : [])];
   const chip = (on: boolean, value: string, text: string, key: string, dir?: "ltr") => (
-    <button type="button" key={key} className={`chip-text${on ? " on" : ""}`} aria-pressed={on} disabled={busy} onClick={() => onPick(value)} dir={dir}>
+    <Button key={key} className={`chip-text${on ? " on" : ""}`} aria-pressed={on} disabled={busy} onClick={() => onPick(value)} dir={dir}>
       {text}
-    </button>
+    </Button>
   );
   return (
     <>
@@ -191,9 +192,9 @@ export function CodexPick({ id, pick, label, onDone }: { id: string; pick: strin
   };
   return (
     <span className="assign model-pick">
-      <button type="button" className="chip-text tinbox-model" dir="auto" aria-expanded={open} aria-haspopup="true" disabled={busy} title={L("בחר מודל ורמת חשיבה ל-Codex", "Pick Codex's model and reasoning")} onClick={() => setOpen((o) => !o)}>
+      <Button className="chip-text tinbox-model" dir="auto" aria-expanded={open} aria-haspopup="true" disabled={busy} title={L("בחר מודל ורמת חשיבה ל-Codex", "Pick Codex's model and reasoning")} onClick={() => setOpen((o) => !o)}>
         {pick || label || L("מודל לפי ההגדרות", "Model from Settings")} ▾
-      </button>
+      </Button>
       {open && (
         <span className="assign-list">
           <CodexChoices pick={pick} busy={busy} onPick={(v) => void save(v)} />
@@ -231,18 +232,18 @@ export function ModelPick({ id, label, model, onDone }: { id: string; label: str
   const auto = KNOWN_MODELS[model.auto].replace(/\s*\(.*\)$/, "");
   return (
     <span className="assign model-pick">
-      <button type="button" className="chip-text tinbox-model" dir="ltr" aria-expanded={open} aria-haspopup="true" disabled={busy} title={L("בחר מודל של Antigravity", "Pick Antigravity's model")} onClick={() => setOpen((o) => !o)}>
+      <Button className="chip-text tinbox-model" dir="ltr" aria-expanded={open} aria-haspopup="true" disabled={busy} title={L("בחר מודל של Antigravity", "Pick Antigravity's model")} onClick={() => setOpen((o) => !o)}>
         {label || `${L("אוטומטי", "Auto")} (${auto})`} ▾
-      </button>
+      </Button>
       {open && (
         <span className="assign-list assign-models" role="group" aria-label={L("מודל ב-Antigravity", "Model in Antigravity")}>
-          <button type="button" className={`chip-text${!model.pick ? " on" : ""}`} aria-pressed={!model.pick} disabled={busy} onClick={() => void pick("")}>
-            {L("אוטומטי", "Auto")} <span className="muted">({auto})</span>
-          </button>
+          <Button className={`chip-text${!model.pick ? " on" : ""}`} aria-pressed={!model.pick} disabled={busy} onClick={() => void pick("")}>
+            <span>{L("אוטומטי", "Auto")} <span className="muted">({auto})</span></span>
+          </Button>
           {model.list.map((m) => (
-            <button type="button" key={m.id} className={`chip-text${model.pick === m.name ? " on" : ""}`} aria-pressed={model.pick === m.name} disabled={busy} onClick={() => void pick(m.name)} dir="ltr">
+            <Button key={m.id} className={`chip-text${model.pick === m.name ? " on" : ""}`} aria-pressed={model.pick === m.name} disabled={busy} onClick={() => void pick(m.name)} dir="ltr">
               {m.name}
-            </button>
+            </Button>
           ))}
         </span>
       )}

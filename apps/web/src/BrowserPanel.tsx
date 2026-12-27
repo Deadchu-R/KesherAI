@@ -6,6 +6,7 @@ import type { WebClip } from "./SaveToCourse";
 import { BrowserDebug } from "./BrowserDebug";
 import { InstanceChip, InstanceSheet, TabIcon, type InstanceAction, type PaneInstances } from "./BrowserInstances";
 import { Button } from "./ui/Button";
+import { IconButton } from "./ui/IconButton";
 
 /** The phone's live view loads only when it is opened (scan 29.11: it was in every chat page's bundle). */
 const RemoteBrowserView = lazy(() => import("./RemoteBrowserView").then((m) => ({ default: m.RemoteBrowserView })));
@@ -268,14 +269,14 @@ export function BrowserPanel() {
           >
             {t.private && <PrivateBadge />}
             <TabIcon tab={t} />
-            <button type="button" className="browser-tab-title" onClick={() => void cmd("select", t.id)} title={t.owner === "agent" ? `${L("לשונית של המודל (נפתחה ברקע)", "The model's tab (opened in the background)")} · ${t.url}` : t.url}>
+            <Button className="browser-tab-title" onClick={() => void cmd("select", t.id)} title={t.owner === "agent" ? `${L("לשונית של המודל (נפתחה ברקע)", "The model's tab (opened in the background)")} · ${t.url}` : t.url}>
               {t.loading ? "⏳ " : ""}
               {t.title || L("לשונית חדשה", "New tab")}
-            </button>
-            <button type="button" className="icon-btn" aria-label={L("סגור לשונית", "Close tab")} onClick={() => void cmd("close", t.id)}>×</button>
+            </Button>
+            <IconButton aria-label={L("סגור לשונית", "Close tab")} onClick={() => void cmd("close", t.id)}>×</IconButton>
           </div>
         ))}
-        <button type="button" className="icon-btn" aria-label={L("לשונית חדשה", "New tab")} title={L("לשונית חדשה", "New tab")} onClick={() => void cmd("new")}>＋</button>
+        <IconButton aria-label={L("לשונית חדשה", "New tab")} title={L("לשונית חדשה", "New tab")} onClick={() => void cmd("new")}>＋</IconButton>
       </div>
       {/* Browser controls read left to right in every language, as in every browser. */}
       <form
@@ -287,13 +288,13 @@ export function BrowserPanel() {
           if (addr.trim()) void cmd("go", addr.trim());
         }}
       >
-        <button type="button" className="icon-btn" disabled={!active?.canBack} aria-label={L("אחורה", "Back")} onClick={() => void cmd("nav", "back")}>‹</button>
-        <button type="button" className="icon-btn" disabled={!active?.canForward} aria-label={L("קדימה", "Forward")} onClick={() => void cmd("nav", "forward")}>›</button>
-        <button type="button" className="icon-btn" disabled={!active} aria-label={active?.loading ? L("עצור", "Stop") : L("רענן", "Reload")} onClick={() => void cmd("nav", active?.loading ? "stop" : "reload")}>{active?.loading ? "✕" : "↻"}</button>
+        <IconButton disabled={!active?.canBack} aria-label={L("אחורה", "Back")} onClick={() => void cmd("nav", "back")}>‹</IconButton>
+        <IconButton disabled={!active?.canForward} aria-label={L("קדימה", "Forward")} onClick={() => void cmd("nav", "forward")}>›</IconButton>
+        <IconButton disabled={!active} aria-label={active?.loading ? L("עצור", "Stop") : L("רענן", "Reload")} onClick={() => void cmd("nav", active?.loading ? "stop" : "reload")}>{active?.loading ? "✕" : "↻"}</IconButton>
         {active?.private && <PrivateBadge />}
         {st.instances && <InstanceChip instances={st.instances} onOpen={() => setInstOpen(true)} />}
         <input dir="ltr" value={addr} onFocus={() => setEditing(true)} onBlur={() => setEditing(false)} onChange={(e) => setAddr(e.target.value)} placeholder={L("כתובת או חיפוש", "Address or search")} aria-label={L("כתובת", "Address")} />
-        <button type="button" className={`icon-btn${debugOpen ? " on" : ""}`} disabled={!active} aria-pressed={debugOpen} aria-label={L("ניפוי באגים: קונסול, רשת ורכיבים", "Debug: console, network and elements")} title={L("ניפוי באגים: קונסול, רשת ורכיבים", "Debug: console, network and elements")} onClick={() => setDebugOpen(!debugOpen)}>🐞</button>
+        <IconButton className={debugOpen ? "on" : ""} disabled={!active} aria-pressed={debugOpen} aria-label={L("ניפוי באגים: קונסול, רשת ורכיבים", "Debug: console, network and elements")} title={L("ניפוי באגים: קונסול, רשת ורכיבים", "Debug: console, network and elements")} onClick={() => setDebugOpen(!debugOpen)}>🐞</IconButton>
         <Button type="button" className="browser-to-course" disabled={!active} title={L("שמירת הדף, או מה שסימנת בו, לקורס", "Save the page, or what you selected on it, to a course")} onClick={() => void toCourse()}>🎓 {L("לקורס", "To course")}</Button>
       </form>
       {st.remote && (

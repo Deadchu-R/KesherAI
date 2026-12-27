@@ -81,7 +81,7 @@ export function CivitaiLoras({ onDownloaded }: { onDownloaded: () => void }) {
               <b dir="auto">{l.name}</b>
               <span className="muted small" dir="auto">{[l.baseModel, l.version, mb(l.sizeBytes), l.downloads !== undefined ? `⬇ ${l.downloads.toLocaleString()}` : ""].filter(Boolean).join(" · ")}</span>
               {l.triggers.length > 0 && <span className="small" dir="auto">{L("מילות הפעלה: ", "Trigger words: ")}<code dir="ltr">{l.triggers.slice(0, 4).join(", ")}</code></span>}
-              <button type="button" disabled={started.includes(l.versionId)} onClick={() => void download(l)}>{started.includes(l.versionId) ? L("מוריד…", "Downloading…") : L("הורד", "Download")}</button>
+              <Button disabled={started.includes(l.versionId)} onClick={() => void download(l)}>{started.includes(l.versionId) ? L("מוריד…", "Downloading…") : L("הורד", "Download")}</Button>
             </div>
           </Card>
         ))}

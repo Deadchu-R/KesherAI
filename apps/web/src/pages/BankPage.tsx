@@ -201,7 +201,7 @@ export function BankPage() {
   });
   const card = (it: BankItem, note?: string) => (
     <Card variant="bare" key={it.id} className={`bank-card${sel.has(it.id) ? " sel" : ""}`}>
-      <button type="button" className="bank-thumb" onClick={() => setView(it)} aria-label={L(`תצוגה של ${it.name}`, `Preview ${it.name}`)}><Thumb it={it} /></button>
+      <Button className="bank-thumb" onClick={() => setView(it)} aria-label={L(`תצוגה של ${it.name}`, `Preview ${it.name}`)}><Thumb it={it} /></Button>
       <label className="bank-check"><input type="checkbox" checked={sel.has(it.id)} onChange={() => toggle(it.id)} aria-label={L("בחר", "Select")} /></label>
       <div className="bank-cap">
         <b dir="auto" title={it.prompt ?? it.name}>{it.name}</b>
@@ -221,8 +221,8 @@ export function BankPage() {
       </header>
       {!dups && (
         <div className="bank-filters" role="group" aria-label={L("סוג", "Kind")}>
-          <button type="button" className={`chip-text${kind === "" ? " on" : ""}`} onClick={() => setKind("")}>{L("הכל", "All")}</button>
-          {KINDS.map(([k, ic, he, en]) => <button key={k} type="button" className={`chip-text${kind === k ? " on" : ""}`} onClick={() => setKind(k)}>{ic} {L(he, en)} {(items ?? []).filter((i) => i.kind === k).length}</button>)}
+          <Button className={`chip-text${kind === "" ? " on" : ""}`} onClick={() => setKind("")}>{L("הכל", "All")}</Button>
+          {KINDS.map(([k, ic, he, en]) => <Button key={k} className={`chip-text${kind === k ? " on" : ""}`} onClick={() => setKind(k)}>{ic} {L(he, en)} {(items ?? []).filter((i) => i.kind === k).length}</Button>)}
           <span className="grow" />
           <Select className="ksel-field" value={age} onChange={(e) => setAge(Number(e.target.value))} aria-label={L("גיל", "Age")}>
             <option value={0}>{L("מכל זמן", "Any time")}</option>
@@ -230,7 +230,7 @@ export function BankPage() {
             <option value={30}>{L("ישן מחודש", "Older than a month")}</option>
             <option value={90}>{L("ישן משלושה חודשים", "Older than 3 months")}</option>
           </Select>
-          {shown.length > 0 && <button type="button" onClick={() => setSel(new Set(shown.map((i) => i.id)))}>{L(`בחר את כל ${shown.length} המוצגים`, `Select all ${shown.length} shown`)}</button>}
+          {shown.length > 0 && <Button onClick={() => setSel(new Set(shown.map((i) => i.id)))}>{L(`בחר את כל ${shown.length} המוצגים`, `Select all ${shown.length} shown`)}</Button>}
           <Select className="ksel-field" value={order} onChange={(e) => setOrder(e.target.value as "new" | "big")} aria-label={L("סדר", "Order")}>
             <option value="new">{L("חדש קודם", "Newest first")}</option>
             <option value="big">{L("גדול קודם (לפנות מקום)", "Biggest first (free space)")}</option>

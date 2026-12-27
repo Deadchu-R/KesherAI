@@ -7,6 +7,8 @@ import { Select } from "../ui/Select";
 import { startPolling } from "../poll";
 import "./batch-images.page.css";
 import { Card } from "../ui/Look";
+import { Button } from "../ui/Button";
+import { IconButton } from "../ui/IconButton";
 
 /** How many images one batch takes. */
 const MAX = 50;
@@ -167,7 +169,7 @@ export function BatchImagesPage() {
       <p className="muted">{t("batchIntro", { n: MAX })}</p>
       <Card variant="card" className="stack">
         <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
-          <button type="button" onClick={() => fileInput.current?.click()} disabled={running || items.length >= MAX}>{t("batchAdd")}</button>
+          <Button onClick={() => fileInput.current?.click()} disabled={running || items.length >= MAX}>{t("batchAdd")}</Button>
           <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
           <Select value={action} onChange={(e) => setAction(e.target.value as Action)} disabled={running} aria-label={t("batchAction")}>
             <option value="remove-bg">{t("batchRemoveBg")}</option>
@@ -176,17 +178,17 @@ export function BatchImagesPage() {
           </Select>
           <span className="grow muted small">{items.length}/{MAX}</span>
           {running ? (
-            <button type="button" onClick={() => (stop.current = true)}>{t("batchStop")}</button>
+            <Button onClick={() => (stop.current = true)}>{t("batchStop")}</Button>
           ) : (
-            <button type="button" className="primary" disabled={!items.length || blocked || items.every((i) => i.status === "done")} onClick={() => void run()}>{t("batchRun")}</button>
+            <Button variant="primary" disabled={!items.length || blocked || items.every((i) => i.status === "done")} onClick={() => void run()}>{t("batchRun")}</Button>
           )}
-          {done > 0 && !running && <button type="button" onClick={() => void downloadAll()}>{t("batchZip", { n: done })}</button>}
-          {items.length > 0 && !running && <button type="button" className="as-link" onClick={() => setItems([])}>{t("batchClear")}</button>}
+          {done > 0 && !running && <Button onClick={() => void downloadAll()}>{t("batchZip", { n: done })}</Button>}
+          {items.length > 0 && !running && <Button variant="link" onClick={() => setItems([])}>{t("batchClear")}</Button>}
         </div>
         {blocked && (
           <p className="row small">
             <span className="grow muted">{upscaler!.busy ? t("batchUpscalerPreparing") : t("batchUpscalerNeeded", { mb: upscaler!.modelMb })}</span>
-            {!upscaler!.busy && <button type="button" className="primary" onClick={() => void api("/api/images/upscale/setup", { method: "POST" }).then(() => setUpscaler({ ...upscaler!, busy: true }))}>{t("micDownload")}</button>}
+            {!upscaler!.busy && <Button variant="primary" onClick={() => void api("/api/images/upscale/setup", { method: "POST" }).then(() => setUpscaler({ ...upscaler!, busy: true }))}>{t("micDownload")}</Button>}
           </p>
         )}
         {action !== "upscale" && <p className="muted small">{modelPct !== null ? t("batchModelLoading", { pct: Math.round(modelPct) }) : t("batchBgNote")}</p>}
@@ -205,7 +207,7 @@ export function BatchImagesPage() {
               <span className="grow batch-name" dir="ltr" title={i.error ?? i.name}>{i.status === "failed" ? `⚠ ${i.error}` : i.name}</span>
               {i.status === "working" && <span className="spinner" aria-hidden />}
               {i.outUrl && <a href={i.outUrl} download={outName(i.name)} aria-label={t("batchSave")} title={t("batchSave")}>⬇</a>}
-              {!running && <button type="button" className="as-link" aria-label={t("remove")} onClick={() => setItems((prev) => prev.filter((x) => x.id !== i.id))}>✕</button>}
+              {!running && <IconButton className="as-link" aria-label={t("remove")} onClick={() => setItems((prev) => prev.filter((x) => x.id !== i.id))}>✕</IconButton>}
             </figcaption>
           </figure>
         ))}

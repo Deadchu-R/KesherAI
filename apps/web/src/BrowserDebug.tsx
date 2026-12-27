@@ -259,14 +259,16 @@ export function BrowserDebug(p: { native: boolean; picking: boolean; setPicking:
               {(st?.network ?? []).length ? (
                 [...(st?.network ?? [])].reverse().map((r) => (
                   <li key={r.n} className={r.failed || (r.status ?? 0) >= 400 ? "lvl-error" : ""}>
-                    <button type="button" className="link" onClick={() => void run("request", async () => setDetail({ n: r.n, text: (await api<{ text: string }>(`/api/browser/debug/request?n=${r.n}`)).text }))}>
-                      <span className="mono">
-                        {r.method} {r.failed ? "✕" : r.status ?? "…"}
-                      </span>{" "}
-                      {r.url}
-                      {r.type ? <span className="muted"> · {r.type}</span> : null}
-                      {r.size !== undefined ? <span className="muted"> · {Math.round(r.size / 102.4) / 10} KB</span> : null}
-                    </button>
+                    <Button variant="link" onClick={() => void run("request", async () => setDetail({ n: r.n, text: (await api<{ text: string }>(`/api/browser/debug/request?n=${r.n}`)).text }))}>
+                      <span>
+                        <span className="mono">
+                          {r.method} {r.failed ? "✕" : r.status ?? "…"}
+                        </span>{" "}
+                        {r.url}
+                        {r.type ? <span className="muted"> · {r.type}</span> : null}
+                        {r.size !== undefined ? <span className="muted"> · {Math.round(r.size / 102.4) / 10} KB</span> : null}
+                      </span>
+                    </Button>
                   </li>
                 ))
               ) : (
@@ -318,9 +320,11 @@ export function BrowserDebug(p: { native: boolean; picking: boolean; setPicking:
               return (
                 <li key={i} style={{ paddingInlineStart: `${Math.min(depth, 12) * 10}px` }}>
                   {ref ? (
-                    <button type="button" className="link" onClick={() => inspect({ ref })}>
-                      {text}
-                    </button>
+                    <Button variant="link" onClick={() => inspect({ ref })}>
+                      <span>
+                        {text}
+                      </span>
+                    </Button>
                   ) : (
                     <span className="muted">{text}</span>
                   )}

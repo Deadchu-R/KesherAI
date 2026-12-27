@@ -175,9 +175,9 @@ export function ClaudeExtensions() {
 
       <h3>{L("הרחבות (.mcpb)", "Extensions (.mcpb)")}</h3>
       {!remote && (
-        <button type="button" className={`claude-drop${drag ? " on" : ""}`} disabled={busy === "install"} onClick={() => file.current?.click()} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); install(e.dataTransfer.files[0]); }}>
+        <Button className={`claude-drop${drag ? " on" : ""}`} disabled={busy === "install"} onClick={() => file.current?.click()} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); install(e.dataTransfer.files[0]); }}>
           {busy === "install" ? L("מתקין…", "Installing…") : L("גררו קובץ .mcpb לכאן, או לחצו לבחירה", "Drop a .mcpb file here, or tap to pick one")}
-        </button>
+        </Button>
       )}
       <input ref={file} type="file" accept=".mcpb,.dxt" hidden onChange={(e) => { install(e.target.files?.[0]); e.target.value = ""; }} />
       {exts.length === 0 && <p className="muted small">{L("עוד לא הותקנו הרחבות.", "No extensions installed yet.")}</p>}
@@ -392,7 +392,7 @@ function PluginView({ plugin: p, remote, onClose, onChanged }: { plugin: Plug; r
             </>
           )}
           {approved && <div className="row"><span className="pill good">{L("אושרו", "Approved")}</span>{!remote && <Button type="button" onClick={() => void call({ approve: false })}>{L("בטל אישור", "Withdraw approval")}</Button>}</div>}
-          {needs && (remote ? <p className="muted small">{L("האישור נעשה במחשב.", "Approval happens on the PC.")}</p> : <div className="row"><button type="button" className="primary" onClick={() => void call({ approve: true, ...(used.length > 0 ? { hash: p.hooksHash } : {}), ...(p.mcp !== "none" ? { mcpHash: p.mcpHash } : {}) })}>{L("אשר הרצה של מה שמופיע כאן", "Approve running what is shown here")}</button></div>)}
+          {needs && (remote ? <p className="muted small">{L("האישור נעשה במחשב.", "Approval happens on the PC.")}</p> : <div className="row"><Button variant="primary" onClick={() => void call({ approve: true, ...(used.length > 0 ? { hash: p.hooksHash } : {}), ...(p.mcp !== "none" ? { mcpHash: p.mcpHash } : {}) })}>{L("אשר הרצה של מה שמופיע כאן", "Approve running what is shown here")}</Button></div>)}
         </div>
       )}
       {!!p.fields?.length && (

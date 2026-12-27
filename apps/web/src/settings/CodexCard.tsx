@@ -6,6 +6,7 @@ import { toast } from "../library";
 import { codexHead, codexTrialNumbers, type CodexTrialNumbers } from "./codex-trial";
 import { Select } from "../ui/Select";
 import { Switch } from "../ui/Switch";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -67,7 +68,7 @@ export function CodexCard({ s, put }: { s: InboxState; put: (body: Record<string
       <p className="small muted">{L("ניסיון ChatGPT Plus (מ-14.12): משימות קוד בלי מידע רגיש רצות ב-Codex במחשב, עם החשבון שלך. ChatGPT עלול ללמוד מהן אם \"שיפור המודל לכולם\" פעיל, לכן רק משימות שמותר לשלוח לשירות כזה. העבודה בענף codex/*, אף פעם לא ב-main.", "ChatGPT Plus trial (from 14.12): code tasks without sensitive content run in Codex on this PC, with your account. ChatGPT may train on them while \"Improve the model for everyone\" is on, so only tasks that may go to such a service. Work goes to a codex/* branch, never main.")}</p>
       {h && <p className={`small ${h[2]}`} dir="auto">{L(h[0], h[1])}</p>}
       {st.blocked && head === "ready" && <p className="small tinbox-err" dir="auto">⏸ {st.blocked.why}</p>}
-      <button type="button" className="chip-text" disabled={busy} onClick={check}>{busy ? L("בודק…", "Checking…") : L("בדוק שוב", "Check again")}</button>
+      <Button className="chip-text" disabled={busy} onClick={check}>{busy ? L("בודק…", "Checking…") : L("בדוק שוב", "Check again")}</Button>
       <label className="row wrap small">
         <span className="grow">{L(`סף יומי (היום ${st.used})`, `Daily limit (today ${st.used})`)}</span>
         <Select className="ksel-field" value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-Codex", "Codex daily limit")}>

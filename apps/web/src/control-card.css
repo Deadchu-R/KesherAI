@@ -43,6 +43,7 @@
 /* The live view of browser and computer control (ControlLive.tsx, the inbox's #/watch tab). Works at 390 px. */
 .cl-live { gap: var(--sp-3); }
 .cl-stop { width: 100%; min-height: 52px; font-size: 17px; font-weight: 700; border-radius: 14px; border: 1px solid #b4232a; background: rgb(180 35 42 / 0.18); color: var(--text); }
+.cl-stop.ui-btn { height: auto; min-height: 52px; }
 .cl-stop.on { background: #d6363e; color: #fff; }
 .cl-toggles { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .cl-seg { display: inline-flex; border: 1px solid var(--border, rgba(127,127,127,.3)); border-radius: 999px; overflow: hidden; }

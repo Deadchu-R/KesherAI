@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { getLocale, he$ } from "./i18n";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -198,16 +199,16 @@ export function Annotator({ src, onDone, doneLabel }: { src: string; onDone: (r:
       <div className="annot-bar row">
         <div className="annot-tools row" role="toolbar" aria-label={L("כלים", "Tools")}>
           {tools.map(([t, icon, label]) => (
-            <button key={t} type="button" className={tool === t ? "on" : ""} aria-pressed={tool === t} title={label} aria-label={label} onClick={() => setTool(t)}>{icon}</button>
+            <IconButton key={t} className={tool === t ? "on" : ""} aria-pressed={tool === t} title={label} aria-label={label} onClick={() => setTool(t)}>{icon}</IconButton>
           ))}
         </div>
         <div className="annot-colors row" role="radiogroup" aria-label={L("צבע", "Colour")}>
-          {COLORS.map((c) => <button key={c} type="button" role="radio" aria-checked={color === c} aria-label={c} className={color === c ? "on" : ""} style={{ background: c }} onClick={() => setColor(c)} />)}
+          {COLORS.map((c) => <IconButton key={c} role="radio" aria-checked={color === c} aria-label={c} className={color === c ? "on" : ""} style={{ background: c }} onClick={() => setColor(c)} />)}
         </div>
         <Button type="button" onClick={undo} disabled={!marks.length} title={L("בטל", "Undo")} aria-label={L("בטל", "Undo")}>↶</Button>
         <span className="grow" />
-        <button type="button" onClick={() => onDone(null)}>{L("ביטול", "Cancel")}</button>
-        <button type="button" className="primary" disabled={!img || busy} onClick={save}>{busy ? "…" : doneLabel ?? L("צרף לצ'אט", "Attach")}</button>
+        <Button onClick={() => onDone(null)}>{L("ביטול", "Cancel")}</Button>
+        <Button variant="primary" disabled={!img || busy} onClick={save}>{busy ? "…" : doneLabel ?? L("צרף לצ'אט", "Attach")}</Button>
       </div>
       {error && <p className="error">{error}</p>}
       <div className="annot-stage">
@@ -217,7 +218,7 @@ export function Annotator({ src, onDone, doneLabel }: { src: string; onDone: (r:
       {textAt && (
         <form className="row annot-text" onSubmit={(e) => { e.preventDefault(); const text = textValue.trim().slice(0, 80); if (text) setMarks((m) => [...m, { kind: "text", color, at: textAt, text }]); setTextAt(null); }}>
           <input className="grow" dir="auto" autoFocus value={textValue} onChange={(e) => setTextValue(e.target.value)} placeholder={L("הטקסט שיופיע על התמונה", "The text to put on the picture")} />
-          <button type="submit" className="primary">{L("הוסף", "Add")}</button>
+          <Button variant="primary" type="submit">{L("הוסף", "Add")}</Button>
           <Button type="button" onClick={() => setTextAt(null)}>✕</Button>
         </form>
       )}

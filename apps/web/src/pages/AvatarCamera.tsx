@@ -122,7 +122,7 @@ export function AvatarCamera() {
     <div className="study-avatar">
       <ol className="avatar-steps" aria-label={L("שלבי ההגדרה", "Setup steps")}>
         {STEPS.map(([h, e], i) => (
-          <li key={e}><button type="button" className={i === step ? "on" : i < step ? "done" : ""} aria-current={i === step ? "step" : undefined} disabled={!!rec || (i > 1 && !info.clip)} onClick={() => setStep(i)}>{i < step ? "✓ " : `${i + 1}. `}{L(h, e)}</button></li>
+          <li key={e}><Button className={i === step ? "on" : i < step ? "done" : ""} aria-current={i === step ? "step" : undefined} disabled={!!rec || (i > 1 && !info.clip)} onClick={() => setStep(i)}>{i < step ? "✓ " : `${i + 1}. `}{L(h, e)}</Button></li>
         ))}
       </ol>
 
@@ -138,7 +138,7 @@ export function AvatarCamera() {
             <li><b>{L("שקט ולבד", "Quiet and alone")}</b> — {L("שאף אחד לא ייכנס לפריים. הקול לא מוקלט.", "nobody walks into the picture. No sound is recorded.")}</li>
           </ul>
           <div className="study-actions">
-            <button type="button" className="primary" onClick={() => { setStep(1); void openCamera(); }}>{L("פתחי מצלמה כדי להמשיך", "Open the camera to continue")}</button>
+            <Button variant="primary" onClick={() => { setStep(1); void openCamera(); }}>{L("פתחי מצלמה כדי להמשיך", "Open the camera to continue")}</Button>
           </div>
         </Card>
       )}
@@ -156,9 +156,9 @@ export function AvatarCamera() {
           {rec && <progress max={300} value={secs} aria-label={L("זמן הקלטה", "Recording time")} />}
           <div className="study-actions">
             {rec ? (
-              <button type="button" className={secs >= 180 ? "primary" : "danger"} onClick={() => stop.current()}>
+              <Button variant={secs >= 180 ? "primary" : "danger"} onClick={() => stop.current()}>
                 {secs >= 180 ? L(`סיימתי (${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")})`, `Done (${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")})`) : L(`עצור (עוד ${Math.ceil((180 - secs) / 60)} דק׳ למינימום)`, `Stop (${Math.ceil((180 - secs) / 60)} min to the minimum)`)}
-              </button>
+              </Button>
             ) : (
               <>
                 {!preview && <Button type="button" onClick={() => void openCamera()}>{L("פתחי מצלמה", "Open the camera")}</Button>}
@@ -342,7 +342,7 @@ function DirectCamera() {
         <li>{L("ב-Zoom: הגדרות ← וידאו ← מצלמה ← DirectShow Softcam.", "In Zoom: Settings → Video → Camera → DirectShow Softcam.")}</li>
       </ol>
       <div className="study-actions">
-        {!st.installed ? <button type="button" className="primary" disabled={busy} onClick={() => void act("install")}>{L("הוסף את המצלמה ל-Windows", "Add the camera to Windows")}</button>
+        {!st.installed ? <Button variant="primary" disabled={busy} onClick={() => void act("install")}>{L("הוסף את המצלמה ל-Windows", "Add the camera to Windows")}</Button>
           : st.running ? <Button type="button" className="danger" disabled={busy} onClick={() => void act("stop")}>{L("כבה את מצלמת האווטאר", "Turn the avatar camera off")}</Button>
           : <Button variant="primary" type="button" disabled={busy} onClick={() => void act("start")}>{L("הפעל את מצלמת האווטאר", "Turn the avatar camera on")}</Button>}
         {st.running && <span className="good small">{L("פועלת", "On")}</span>}

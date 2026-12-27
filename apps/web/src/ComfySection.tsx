@@ -5,6 +5,7 @@ import { desktop } from "./library";
 import { startPolling } from "./poll";
 import { Card } from "./ui/Look";
 import { Switch } from "./ui/Switch";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -44,14 +45,14 @@ export function ComfySection() {
       <p className="muted">{L("ComfyUI הוא מנוע תמונות ווידאו חזק עם תהליכי עבודה. KesherAI יכול להתקין אותו בשבילכם (כמה GB), להפעיל ולכבות אותו, ולהשתמש בו ליצירת תמונות. הוא רואה גם את המודלים שבתיקיית המודלים של KesherAI.", "ComfyUI is a powerful image and video engine with workflows. KesherAI can install it for you (a few GB), start and stop it, and use it to make images. It also sees the models in KesherAI's models folder.")}</p>
       {s.installed && <p className="muted small" dir="ltr">{s.folder}</p>}
       <div className="row">
-        {!s.installed && <button type="button" className="primary" disabled={busy} onClick={() => void act("/install")}>{L("התקנה (ComfyUI + Python + PyTorch)", "Install (ComfyUI + Python + PyTorch)")}</button>}
-        {s.installed && !s.running && <button type="button" className="primary" disabled={busy} onClick={() => void act("/start")}>▶ {L("הפעלה", "Start")}</button>}
-        {s.running && <button type="button" onClick={() => void act("/stop")}>■ {L("עצירה", "Stop")}</button>}
+        {!s.installed && <Button variant="primary" disabled={busy} onClick={() => void act("/install")}>{L("התקנה (ComfyUI + Python + PyTorch)", "Install (ComfyUI + Python + PyTorch)")}</Button>}
+        {s.installed && !s.running && <Button variant="primary" disabled={busy} onClick={() => void act("/start")}>▶ {L("הפעלה", "Start")}</Button>}
+        {s.running && <Button onClick={() => void act("/stop")}>■ {L("עצירה", "Stop")}</Button>}
         {s.running && <a href={s.url} target="_blank" rel="noreferrer">{L("פתיחת ComfyUI", "Open ComfyUI")}</a>}
         {desktop() && (
-          <button type="button" disabled={busy} onClick={() => void desktop()!.pickFolder().then((f) => { if (f) void act("", { folder: f }); })}>{L("יש לי ComfyUI — בחירת התיקייה", "I have ComfyUI — choose its folder")}</button>
+          <Button disabled={busy} onClick={() => void desktop()!.pickFolder().then((f) => { if (f) void act("", { folder: f }); })}>{L("יש לי ComfyUI — בחירת התיקייה", "I have ComfyUI — choose its folder")}</Button>
         )}
-        {s.ownFolder && <button type="button" className="as-link" onClick={() => void act("", { folder: null })}>{L("להשתמש בעותק של KesherAI", "Use KesherAI's copy")}</button>}
+        {s.ownFolder && <Button variant="link" onClick={() => void act("", { folder: null })}>{L("להשתמש בעותק של KesherAI", "Use KesherAI's copy")}</Button>}
       </div>
       {s.installed && (
         <Switch checked={s.autoStart} onChange={(on) => void act("", { autoStart: on })} label={L("להפעיל יחד עם KesherAI", "Start with KesherAI")} />

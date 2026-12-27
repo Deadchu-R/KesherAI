@@ -10,6 +10,7 @@ import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
 import { Switch } from "./ui/Switch";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /** Monaco, the full editor: its chunk loads only when the user presses Edit on a computer. */
@@ -219,16 +220,16 @@ export function CodePanel({ item, full, onFull }: SurfacePanelProps) {
   return (
     <div className="code-sf" onKeyDown={onKey}>
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button variant="quiet" className="artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="ltr">{base(cur)}</strong>
         <span className="muted small artifact-wide-only">{language}</span>
-        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton className="artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       <div className="code-sf-tabs" role="tablist" dir="ltr">
         {tabs.map((p) => (
           <span key={p} className={`code-sf-tab${p === cur ? " on" : ""}`}>
-            <button type="button" role="tab" aria-selected={p === cur} onClick={() => openFile(p)} title={p}>{base(p)}{dirty(p) ? " ●" : ""}</button>
+            <Button role="tab" aria-selected={p === cur} onClick={() => openFile(p)} title={p}>{base(p)}{dirty(p) ? " ●" : ""}</Button>
             <Button type="button" className="code-sf-x" aria-label={`${L("סגירת לשונית", "Close tab")}: ${base(p)}`} onClick={() => closeTab(p)}>×</Button>
           </span>
         ))}
@@ -241,7 +242,7 @@ export function CodePanel({ item, full, onFull }: SurfacePanelProps) {
         {!editing && list.length > 0 && (
           <span className="code-sf-seg" role="group">
             <Button type="button" className={view === "code" ? "on" : ""} aria-pressed={view === "code"} onClick={() => setView("code")}>{L("קוד", "Code")}</Button>
-            <button type="button" className={view === "diff" ? "on" : ""} aria-pressed={view === "diff"} onClick={() => setView("diff")}>{L("שינויים", "Changes")} {list.length}</button>
+            <Button className={view === "diff" ? "on" : ""} aria-pressed={view === "diff"} onClick={() => setView("diff")}>{L("שינויים", "Changes")} {list.length}</Button>
           </span>
         )}
         {editing ? (
@@ -257,15 +258,15 @@ export function CodePanel({ item, full, onFull }: SurfacePanelProps) {
         {side && (
           <nav className="code-sf-side" aria-label={L("צד הקוד", "Code sidebar")} dir="ltr">
             {side === "tree" && (files.length ? <Tree nodes={tree} open={open} cur={cur} onToggle={(p) => setOpen((s) => { const n = new Set(s); if (!n.delete(p)) n.add(p); return n; })} onOpen={openFile} depth={0} /> : <p className="muted small">{L("אין קבצים בתיקייה", "No files in the folder")}</p>)}
-            {side === "outline" && (outline.length ? outline.map((s) => <button key={`${s.line}:${s.name}`} type="button" className="tree-row file" onClick={() => goTo(s.line)}><span className="code-kind">{s.kind[0]}</span> {s.name}<span className="muted code-ln-n">{s.line}</span></button>) : <p className="muted small">{L("אין מבנה לשפה הזאת", "No outline for this language")}</p>)}
+            {side === "outline" && (outline.length ? outline.map((s) => <Button key={`${s.line}:${s.name}`} className="tree-row file" onClick={() => goTo(s.line)}><span className="code-kind">{s.kind[0]}</span> {s.name}<span className="muted code-ln-n">{s.line}</span></Button>) : <p className="muted small">{L("אין מבנה לשפה הזאת", "No outline for this language")}</p>)}
             {side === "search" && (
               <div className="code-sf-search">
                 <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("חיפוש…", "Search…")} aria-label={L("חיפוש", "Search")} dir="auto" />
                 <Switch checked={folderSearch} onChange={(on) => setFolderSearch(on)} label={L("בכל התיקייה", "In the whole folder")} />
                 {(folderSearch ? hits : found.map((f) => ({ path: cur, ...f }))).map((h) => (
-                  <button key={`${h.path}:${h.line}`} type="button" className="tree-row file code-hit" onClick={() => openFile(h.path, h.line)}>
+                  <Button key={`${h.path}:${h.line}`} className="tree-row file code-hit" onClick={() => openFile(h.path, h.line)}>
                     <span className="muted code-ln-n">{folderSearch ? `${base(h.path)}:${h.line}` : h.line}</span> {h.text}
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
@@ -305,13 +306,13 @@ function Tree({ nodes, open, cur, onToggle, onOpen, depth }: { nodes: TreeNode[]
     <>
       {nodes.map((n) => n.children ? (
         <div key={n.path}>
-          <button type="button" className="tree-row" style={{ paddingInlineStart: 8 + depth * 14 }} aria-expanded={open.has(n.path)} onClick={() => onToggle(n.path)}>
+          <Button className="tree-row" style={{ paddingInlineStart: 8 + depth * 14 }} aria-expanded={open.has(n.path)} onClick={() => onToggle(n.path)}>
             <span className={`chev ${open.has(n.path) ? "down" : ""}`} aria-hidden /> {n.name}
-          </button>
+          </Button>
           {open.has(n.path) && <Tree nodes={n.children} open={open} cur={cur} onToggle={onToggle} onOpen={onOpen} depth={depth + 1} />}
         </div>
       ) : (
-        <button key={n.path} type="button" className={`tree-row file${cur === n.path ? " on" : ""}`} style={{ paddingInlineStart: 22 + depth * 14 }} onClick={() => onOpen(n.path)}>{n.name}</button>
+        <Button key={n.path} className={`tree-row file${cur === n.path ? " on" : ""}`} style={{ paddingInlineStart: 22 + depth * 14 }} onClick={() => onOpen(n.path)}>{n.name}</Button>
       ))}
     </>
   );
