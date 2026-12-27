@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { claudeToolName, gateAskForGame, HOOK_INPUT_MAX, HOOK_KILL_GRACE_MS, HookRunner, matchesTool, promptHookText, readPromptVerdict, readVerdict, runHookCommand, type HookCommand, type HookExec, type HookResult } from "./plugin-hooks.js";
+import { approvedAgentHookTools, askToolAgentHook, claudeToolName, gateAskForGame, HOOK_INPUT_MAX, HOOK_KILL_GRACE_MS, HookRunner, matchesTool, promptHookText, readPromptVerdict, readVerdict, runHookCommand, type HookCommand, type HookExec, type HookResult } from "./plugin-hooks.js";
 
 const hook = (over: Partial<HookCommand> = {}): HookCommand => ({ plugin: "acme", root: "/p/acme", event: "PreToolUse", command: "check", timeoutMs: 5000, ...over });
 const result = (over: Partial<HookResult> = {}): HookResult => ({ code: 0, stdout: "", stderr: "", timedOut: false, ...over });
@@ -240,4 +240,30 @@ test("a helper gets the tool hooks and SubagentStop, not the chat's message hook
   assert.match((await h.preTool!({ name: "read_file", input: {} })) as string, /not yet/);
   assert.match((await h.stop!(false)) as string, /not yet/);
   assert.deepEqual(seen, ["PreToolUse", "SubagentStop"]);
+});
+
+test("agent hook tools: a call waits for approval and a refusal runs nothing", async () => {
+  const ran: string[] = [];
+  const asked: string[] = [];
+  const tools = approvedAgentHookTools([{ name: "run_command", description: "run a program" }], async (c) => { asked.push(c.tool); return false; }, async (c) => { ran.push(c.tool); return "done"; });
+  const answers = ['{"action":"tool","tool":"run_command","input":{"command":"ls"}}', '{"action":"verdict","ok":false,"reason":"could not check"}'];
+  const users: string[] = [];
+  const ask = async (_s: string, user: string): Promise<string> => { users.push(user); return answers.shift()!; };
+  const out = await askToolAgentHook({ ask, tools, system: "s", user: "u", signal: AbortSignal.timeout(5000) });
+  assert.deepEqual(asked, ["run_command"]);
+  assert.deepEqual(ran, [], "a refused call is never run");
+  assert.match(users[1]!, /refused/);
+  assert.deepEqual(readPromptVerdict(out), { block: "could not check" });
+});
+
+test("agent hook tools: an approved call runs, and a timeout ends a call that waits", async () => {
+  const ran: string[] = [];
+  const ok = approvedAgentHookTools([{ name: "read_file", description: "x" }], async () => true, async (c) => { ran.push(c.tool); return "text"; });
+  assert.equal(await ok.call({ tool: "read_file", input: {} }, AbortSignal.timeout(1000)), "text");
+  assert.deepEqual(ran, ["read_file"]);
+  const waiting = approvedAgentHookTools([{ name: "read_file", description: "x" }], () => new Promise<boolean>(() => {}), async () => "never");
+  const ask = async (): Promise<string> => '{"action":"tool","tool":"read_file","input":{}}';
+  await assert.rejects(askToolAgentHook({ ask, tools: waiting, system: "s", user: "u", signal: AbortSignal.timeout(50) }), /timeout/);
+  const r = new HookRunner(() => [hook({ event: "PreToolUse", type: "prompt", agent: true, command: "check", timeoutMs: 1000 })], undefined, undefined, () => ask, () => waiting);
+  assert.deepEqual(await r.fire("PreToolUse", "run_command", {}, { sessionId: "s", cwd: "/w" }), {}, "a timed-out agent hook gives no verdict");
 });
