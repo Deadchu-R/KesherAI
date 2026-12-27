@@ -1,73 +1,145 @@
-{
- "group": "מודלים · Models",
- "now": "2026-12-28T00:25:00Z",
- "boards": [
-  {
-   "id": "HubBrowserHe",
-   "title": "HubBrowser: חיפוש Hugging Face עם כפתורי שפה משותפים, סינון התאמה, שורות מודלים וקבצים",
-   "titleEn": "HubBrowser: Hugging Face search with shared language buttons, fit filter, model rows and files",
-   "route": "#/models",
-   "viewports": ["desktop", "phone"],
-   "locale": "he",
-   "shot": { "desktop": "section.hub" },
-   "mocks": [],
-   "steps": [
-    { "wait": ".hub-row" },
-    { "click": ".hub-fit-filter .segmented button:last-child" },
-    { "waitMs": 300 }
-   ],
-   "phoneSteps": [
-    { "wait": ".hub-row" },
-    { "click": ".hub-fit-filter .segmented button:last-child" },
-    { "waitMs": 300 },
-    { "top": "section.hub" },
-    { "waitMs": 300 }
-   ],
-   "height": { "desktop": 1250, "phone": 1350 }
-  },
-  {
-   "id": "HubBrowserEn",
-   "title": "HubBrowser: Hugging Face search with shared language buttons, fit filter, model rows and files",
-   "titleEn": "HubBrowser: Hugging Face search with shared language buttons, fit filter, model rows and files",
-   "route": "#/models",
-   "viewports": ["desktop", "phone"],
-   "locale": "en",
-   "shot": { "desktop": "section.hub" },
-   "mocks": [],
-   "steps": [
-    { "wait": ".hub-row" },
-    { "click": ".hub-fit-filter .segmented button:last-child" },
-    { "waitMs": 300 }
-   ],
-   "phoneSteps": [
-    { "wait": ".hub-row" },
-    { "click": ".hub-fit-filter .segmented button:last-child" },
-    { "waitMs": 300 },
-    { "top": "section.hub" },
-    { "waitMs": 300 }
-   ],
-   "height": { "desktop": 1250, "phone": 1350 }
-  },
-  {
-   "id": "HubBrowserChatHe",
-   "title": "HubBrowser בתוך הצ'אט: חיפוש מודלים מהצ'אט, שורות וקבצים ב-390px",
-   "titleEn": "HubBrowser inside the chat: model search from the chat, rows and files at 390px",
-   "route": "#/models",
-   "viewports": ["phone"],
-   "locale": "he",
-   "shot": { "desktop": "section.hub" },
-   "mocks": [],
-   "steps": [
-    { "wait": ".hub-row" },
-    { "waitMs": 300 }
-   ],
-   "phoneSteps": [
-    { "wait": ".hub-row" },
-    { "waitMs": 300 },
-    { "top": "section.hub" },
-    { "waitMs": 300 }
-   ],
-   "height": { "phone": 1350 }
-  }
- ]
+﻿{
+    "group":  "×ž×•×“×œ×™× Â· Models",
+    "now":  "2026-12-28T00:40:00Z",
+    "boards":  [
+                   {
+                       "id":  "HubBrowserHe",
+                       "title":  "HubBrowser: ×—×™×¤×•×© Hugging Face ×¢× ×›×¤×ª×•×¨×™ ×©×¤×” ×ž×©×•×ª×¤×™×, ×¡×™× ×•×Ÿ ×”×ª××ž×”, ×©×•×¨×•×ª ×ž×•×“×œ×™× ×•×§×‘×¦×™×",
+                       "titleEn":  "HubBrowser: Hugging Face search with shared language buttons, fit filter, model rows and files",
+                       "route":  "#/models",
+                       "viewports":  [
+                                         "desktop",
+                                         "phone"
+                                     ],
+                       "locale":  "he",
+                       "shot":  {
+                                    "desktop":  "section.hub"
+                                },
+                       "mocks":  [
+
+                                 ],
+                       "steps":  [
+                                     {
+                                         "wait":  ".hub-row"
+                                     },
+                                     {
+                                         "click":  ".hub-fit-filter .segmented button:last-child"
+                                     },
+                                     {
+                                         "waitMs":  300
+                                     }
+                                 ],
+                       "phoneSteps":  [
+                                          {
+                                              "wait":  ".hub-row"
+                                          },
+                                          {
+                                              "click":  ".hub-fit-filter .segmented button:last-child"
+                                          },
+                                          {
+                                              "waitMs":  300
+                                          },
+                                          {
+                                              "top":  "section.hub"
+                                          },
+                                          {
+                                              "waitMs":  300
+                                          }
+                                      ],
+                       "height":  {
+                                      "desktop":  1250,
+                                      "phone":  1350
+                                  }
+                   },
+                   {
+                       "id":  "HubBrowserEn",
+                       "title":  "HubBrowser: Hugging Face search with shared language buttons, fit filter, model rows and files",
+                       "titleEn":  "HubBrowser: Hugging Face search with shared language buttons, fit filter, model rows and files",
+                       "route":  "#/models",
+                       "viewports":  [
+                                         "desktop",
+                                         "phone"
+                                     ],
+                       "locale":  "en",
+                       "shot":  {
+                                    "desktop":  "section.hub"
+                                },
+                       "mocks":  [
+
+                                 ],
+                       "steps":  [
+                                     {
+                                         "wait":  ".hub-row"
+                                     },
+                                     {
+                                         "click":  ".hub-fit-filter .segmented button:last-child"
+                                     },
+                                     {
+                                         "waitMs":  300
+                                     }
+                                 ],
+                       "phoneSteps":  [
+                                          {
+                                              "wait":  ".hub-row"
+                                          },
+                                          {
+                                              "click":  ".hub-fit-filter .segmented button:last-child"
+                                          },
+                                          {
+                                              "waitMs":  300
+                                          },
+                                          {
+                                              "top":  "section.hub"
+                                          },
+                                          {
+                                              "waitMs":  300
+                                          }
+                                      ],
+                       "height":  {
+                                      "desktop":  1250,
+                                      "phone":  1350
+                                  }
+                   },
+                   {
+                       "id":  "HubBrowserChatHe",
+                       "title":  "HubBrowser ×‘×ª×•×š ×”×¦\u0027××˜: ×—×™×¤×•×© ×ž×•×“×œ×™× ×ž×”×¦\u0027××˜, ×©×•×¨×•×ª ×•×§×‘×¦×™× ×‘-390px",
+                       "titleEn":  "HubBrowser inside the chat: model search from the chat, rows and files at 390px",
+                       "route":  "#/models",
+                       "viewports":  [
+                                         "phone"
+                                     ],
+                       "locale":  "he",
+                       "shot":  {
+                                    "desktop":  "section.hub"
+                                },
+                       "mocks":  [
+
+                                 ],
+                       "steps":  [
+                                     {
+                                         "wait":  ".hub-row"
+                                     },
+                                     {
+                                         "waitMs":  300
+                                     }
+                                 ],
+                       "phoneSteps":  [
+                                          {
+                                              "wait":  ".hub-row"
+                                          },
+                                          {
+                                              "waitMs":  300
+                                          },
+                                          {
+                                              "top":  "section.hub"
+                                          },
+                                          {
+                                              "waitMs":  300
+                                          }
+                                      ],
+                       "height":  {
+                                      "phone":  1350
+                                  }
+                   }
+               ]
 }
