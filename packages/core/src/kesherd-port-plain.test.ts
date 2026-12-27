@@ -42,6 +42,7 @@ function settings(): KesherConfig {
     privacy: { mode: "auto-hide", neverSend: ["x"], ownTailnet: "tail1.ts.net" },
     coach: { modelId: "m" },
     downloadLimitMBps: 2.5,
+    figma: { token: "planted-figma-token-0123456789" },
   });
 }
 
