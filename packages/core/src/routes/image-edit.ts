@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
+import { askKesherdFor } from "../kesherd-port.js";
 import { imageSize, resizeImage, versionMeta, type SharpLoader } from "../image-ops.js";
 
 /** Tests put a fake `sharp` here; nothing else touches it. */
@@ -23,6 +24,9 @@ const ADOPT_WINDOW_MS = 60 * 60_000;
  */
 export async function imageEditRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
   app.get<{ Params: { id: string } }>("/api/images/:id/info", async (req, reply) => {
+    // kesherd reads the record and the file's header when it is on (port/image_edit.rs); every other case is answered here.
+    const read = ID.test(req.params.id) ? await askKesherdFor("/api/images/info", s, undefined, { method: "POST", body: { dir: s.paths.assets, id: req.params.id } }) : undefined;
+    if (read !== undefined) return JSON.parse(read) as Record<string, unknown>;
     const found = ID.test(req.params.id) ? await s.assets.get(req.params.id) : undefined;
     if (!found || found.asset.kind !== "image") return reply.code(404).send({ error: "Picture not found" });
     const { asset, data } = found;
