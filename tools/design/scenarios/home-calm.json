@@ -1,0 +1,63 @@
+{
+ "group": "מחשב · Desktop",
+ "target": "hub",
+ "now": "2026-12-26T09:00:00Z",
+ "boards": [
+  {
+   "id": "HomeCalm",
+   "title": "בית רגוע: ברכה ותיבת הודעה, מחכה לך ב-3 שורות דקות, רץ עכשיו בשורה, פס מצב המחשב",
+   "titleEn": "Calm home: greeting and message box, 3 thin waiting rows, one running line, one PC strip",
+   "route": "/design/home-calm",
+   "replaces": "DesktopRedesignHome",
+   "hub": {},
+   "locale": "he",
+   "height": 800,
+   "steps": [{ "wait": ".bd" }],
+   "mocks": [
+    {
+     "url": "**/design/home-calm",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang='he' dir='rtl'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>:root{--bg:#121213;--fg:#ededee;--panel:#18181a;--raised:#1f1f22;--line:#2a2a2e;--edge:#38383d;--soft:#29292d;--mut:#94949c;--side:#c6c6cb;--acc:#98a3ff;--onacc:#121213;--sel:rgba(152,163,255,.13);--good:#8fe0a8}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 Rubik,Heebo,system-ui,sans-serif;overflow-wrap:anywhere}h1{font-size:24px;font-weight:500;margin:0}h3{font-size:13px;margin:0;color:var(--mut);font-weight:500}.app{display:flex;min-height:100vh}.side{width:220px;flex:none;background:var(--panel);border-inline-end:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:4px}.side b{padding:8px 12px;font-size:18px}.side span{padding:9px 12px;border-radius:9px;color:var(--side)}.side span.on{background:var(--sel);color:var(--fg)}.main{flex:1;min-width:0;padding:24px;display:flex;flex-direction:column;gap:14px;max-width:760px;margin:0 auto}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}.row{display:flex;align-items:center;gap:8px;min-width:0}.grow{flex:1;min-width:0}.m{color:var(--mut);font-size:13px;white-space:nowrap}.t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.btn{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;border-radius:10px;border:1px solid var(--edge);background:var(--raised);font-weight:500;white-space:nowrap}.btn.p{background:var(--acc);color:var(--onacc);border-color:var(--acc)}.lnk{color:var(--acc);min-height:44px;display:inline-flex;align-items:center;padding:0 4px}.line{border:1px solid var(--line);border-radius:12px;padding:0 14px;min-height:44px;display:flex;align-items:center;gap:10px;min-width:0}.rows{padding:0 14px;gap:0}.rows .row{min-height:52px;border-top:1px solid var(--line)}.rows .row:first-child{border:0}.dot{width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none}.field{min-height:56px;color:var(--mut);padding:4px 2px}.chip{min-height:36px;display:inline-flex;align-items:center;padding:4px 14px;border-radius:999px;border:1px solid var(--line);font-size:13px;color:var(--mut)}.ltr{direction:ltr;unicode-bidi:isolate;display:inline-block}.x{color:var(--mut);min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}@media (max-width:760px){.side{display:none}.main{padding:16px 12px}.hide{display:none}}</style></head><body><div class='bd'><div class='app'><div class='side'><b>KesherAI</b><span class='on'>בית</span><span>צ׳אט ראשי</span><span>＋ צ׳אט חדש</span><span>קוד חדש</span><span>כל הכלים</span><span>משימות</span><span>הגדרות</span></div><div class='main'><div class='row'><h1 class='grow'>צהריים טובים</h1><span class='m'>עריכת מסך</span></div><div class='line'><span class='t grow'>עודכן לגרסה 0.6.690 · אפשר להמשיך את מה שרץ</span><span class='lnk'>המשך</span><span class='x' aria-label='סגירה'>✕</span></div><div class='card'><div class='field'>מה נכין?</div><div class='row'><span class='btn' aria-label='צירוף'>＋</span><span class='grow'></span><span class='btn p'>שליחה</span></div></div><div class='row'><span class='chip t'>בנה לי מחשבון</span><span class='chip t hide'>צייר מגדלור</span><span class='chip t hide'>הצע שיפורים לפרויקט</span></div><div class='line'><span class='dot'></span><span class='t grow'>רץ עכשיו · סוכן: כתיבת בדיקות</span><span class='m'>עוד 4 דק׳</span></div><h3>מחכה לך · 208</h3><div class='card rows'><div class='row'><span class='t grow'>אישור: למחוק 14 קבצים ישנים</span><span class='m'>2 דק׳</span><span class='btn p'>אשר</span></div><div class='row'><span class='t grow'>שאלה: איזה ענף לבדוק קודם?</span><span class='m'>1 דק׳</span><span class='btn'>ענה</span></div><div class='row'><span class='t grow'>סקירה: שינוי בהתחברות</span><span class='m'>5 דק׳</span><span class='btn'>פתח</span></div></div><span class='lnk'>עוד 205 ←</span><div class='line'><span class='m'>מחשב</span><span class='t grow'>כרטיס מסך <b class='ltr'>34%</b> · זיכרון וידאו <b class='ltr'>6.1/12 GB</b> · <span class='hide'>הבא: 14:00</span></span><span class='m'>פרטים ›</span></div></div></div></div></body></html>"
+    }
+   ],
+   "viewports": ["desktop", "phone"]
+  },
+  {
+   "id": "HomeCalmEn",
+   "title": "בית רגוע באנגלית: אותו מסך משמאל לימין, 3 שורות מחכה לך ופס מצב המחשב",
+   "titleEn": "Calm home in English: the same screen LTR, 3 thin waiting rows and one PC strip",
+   "route": "/design/home-calm-en",
+   "replaces": "DesktopRedesignHomeEn",
+   "hub": {},
+   "locale": "en",
+   "height": 800,
+   "steps": [{ "wait": ".bd" }],
+   "mocks": [
+    {
+     "url": "**/design/home-calm-en",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang='en' dir='ltr'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>:root{--bg:#121213;--fg:#ededee;--panel:#18181a;--raised:#1f1f22;--line:#2a2a2e;--edge:#38383d;--soft:#29292d;--mut:#94949c;--side:#c6c6cb;--acc:#98a3ff;--onacc:#121213;--sel:rgba(152,163,255,.13);--good:#8fe0a8}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 Rubik,Heebo,system-ui,sans-serif;overflow-wrap:anywhere}h1{font-size:24px;font-weight:500;margin:0}h3{font-size:13px;margin:0;color:var(--mut);font-weight:500}.app{display:flex;min-height:100vh}.side{width:220px;flex:none;background:var(--panel);border-inline-end:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:4px}.side b{padding:8px 12px;font-size:18px}.side span{padding:9px 12px;border-radius:9px;color:var(--side)}.side span.on{background:var(--sel);color:var(--fg)}.main{flex:1;min-width:0;padding:24px;display:flex;flex-direction:column;gap:14px;max-width:760px;margin:0 auto}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}.row{display:flex;align-items:center;gap:8px;min-width:0}.grow{flex:1;min-width:0}.m{color:var(--mut);font-size:13px;white-space:nowrap}.t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.btn{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;border-radius:10px;border:1px solid var(--edge);background:var(--raised);font-weight:500;white-space:nowrap}.btn.p{background:var(--acc);color:var(--onacc);border-color:var(--acc)}.lnk{color:var(--acc);min-height:44px;display:inline-flex;align-items:center;padding:0 4px}.line{border:1px solid var(--line);border-radius:12px;padding:0 14px;min-height:44px;display:flex;align-items:center;gap:10px;min-width:0}.rows{padding:0 14px;gap:0}.rows .row{min-height:52px;border-top:1px solid var(--line)}.rows .row:first-child{border:0}.dot{width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none}.field{min-height:56px;color:var(--mut);padding:4px 2px}.chip{min-height:36px;display:inline-flex;align-items:center;padding:4px 14px;border-radius:999px;border:1px solid var(--line);font-size:13px;color:var(--mut)}.x{color:var(--mut);min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center}@media (max-width:760px){.side{display:none}.main{padding:16px 12px}.hide{display:none}}</style></head><body><div class='bd'><div class='app'><div class='side'><b>KesherAI</b><span class='on'>Home</span><span>Main chat</span><span>+ New chat</span><span>New code</span><span>All tools</span><span>Tasks</span><span>Settings</span></div><div class='main'><div class='row'><h1 class='grow'>Good afternoon</h1><span class='m'>Edit screen</span></div><div class='line'><span class='t grow'>Updated to 0.6.690 · you can continue what was running</span><span class='lnk'>Continue</span><span class='x' aria-label='Close'>✕</span></div><div class='card'><div class='field'>What shall we make?</div><div class='row'><span class='btn' aria-label='Attach'>+</span><span class='grow'></span><span class='btn p'>Send</span></div></div><div class='row'><span class='chip t'>Build me a calculator</span><span class='chip t hide'>Draw a lighthouse</span><span class='chip t hide'>Suggest project fixes</span></div><div class='line'><span class='dot'></span><span class='t grow'>Running now · Agent: writing tests</span><span class='m'>4 min left</span></div><h3>Waiting for you · 208</h3><div class='card rows'><div class='row'><span class='t grow'>Approval: delete 14 old files</span><span class='m'>2 min</span><span class='btn p'>Approve</span></div><div class='row'><span class='t grow'>Question: which branch first?</span><span class='m'>1 min</span><span class='btn'>Answer</span></div><div class='row'><span class='t grow'>Review: login change</span><span class='m'>5 min</span><span class='btn'>Open</span></div></div><span class='lnk'>205 more →</span><div class='line'><span class='m'>PC</span><span class='t grow'>GPU <b>34%</b> · video memory <b>6.1/12 GB</b> · <span class='hide'>next: 14:00</span></span><span class='m'>Details ›</span></div></div></div></div></body></html>"
+    }
+   ],
+   "viewports": ["desktop", "phone"]
+  },
+  {
+   "id": "HomeCalmChat",
+   "title": "בית רגוע בצ'אט: כרטיס אחד קטן עם שורת רץ עכשיו, 3 שורות מחכה לך וכפתור ראשי אחד",
+   "titleEn": "Calm home in chat: one small card with a running line, 3 waiting rows and one primary button",
+   "route": "/design/home-calm-chat",
+   "hub": {},
+   "locale": "he",
+   "height": 800,
+   "steps": [{ "wait": ".bd" }],
+   "mocks": [
+    {
+     "url": "**/design/home-calm-chat",
+     "contentType": "text/html; charset=utf-8",
+     "body": "<!DOCTYPE html><html lang='he' dir='rtl'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><style>:root{--bg:#121213;--fg:#ededee;--panel:#18181a;--raised:#1f1f22;--line:#2a2a2e;--edge:#38383d;--mut:#94949c;--acc:#98a3ff;--onacc:#121213}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.45 Rubik,Heebo,system-ui,sans-serif;overflow-wrap:anywhere}.main{max-width:640px;margin:0 auto;padding:24px 12px;display:flex;flex-direction:column;gap:12px}.me{align-self:flex-start;background:var(--raised);border:1px solid var(--line);border-radius:14px;padding:10px 14px}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 16px;display:flex;flex-direction:column;gap:6px;min-width:0}.row{display:flex;align-items:center;gap:8px;min-width:0;min-height:48px;border-top:1px solid var(--line)}.row.f{border:0}.grow{flex:1;min-width:0}.m{color:var(--mut);font-size:13px;white-space:nowrap}.t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.btn{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 14px;border-radius:10px;border:1px solid var(--edge);background:var(--raised);font-weight:500;white-space:nowrap}.btn.p{background:var(--acc);color:var(--onacc);border-color:var(--acc)}.lnk{color:var(--acc);min-height:44px;display:inline-flex;align-items:center}.dot{width:8px;height:8px;border-radius:50%;background:var(--acc);flex:none}h3{font-size:13px;margin:0;color:var(--mut);font-weight:500}</style></head><body><div class='bd'><div class='main'><div class='me'>מה מחכה לי?</div><div class='card'><div class='row f'><span class='dot'></span><span class='t grow'>רץ עכשיו · כתיבת בדיקות</span><span class='m'>עוד 4 דק׳</span></div><h3>מחכה לך · 208</h3><div class='row f'><span class='t grow'>אישור: למחוק 14 קבצים ישנים</span><span class='m'>2 דק׳</span><span class='btn p'>אשר</span></div><div class='row'><span class='t grow'>שאלה: איזה ענף לבדוק קודם?</span><span class='m'>1 דק׳</span><span class='btn'>ענה</span></div><div class='row'><span class='t grow'>סקירה: שינוי בהתחברות</span><span class='m'>5 דק׳</span><span class='btn'>פתח</span></div><span class='lnk'>עוד 205 ←</span></div></div></div></body></html>"
+    }
+   ],
+   "viewports": ["desktop", "phone"]
+  }
+ ]
+}
