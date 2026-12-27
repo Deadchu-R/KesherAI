@@ -1,0 +1,80 @@
+{
+  "group": "סוכנים · Agents",
+  "now": "2026-12-27T23:38:00Z",
+  "mocks": [
+    {
+      "url": "**/api/gemini-reader/agents",
+      "method": "GET",
+      "json": {
+        "on": true,
+        "agents": 4,
+        "leaseHours": 6,
+        "everyHours": 6,
+        "slots": [
+          { "agent": "A", "state": "working", "title": "Voice cloning for local TTS", "id": 41, "since": 1764475200000, "lastPullAt": 1764475200000 },
+          { "agent": "B", "state": "idle", "lastPullAt": 1764471600000, "lastSubmitAt": 1764471600000, "lastTitle": "GitHub OAuth device flow" },
+          { "agent": "C", "state": "idle" },
+          { "agent": "D", "state": "idle" }
+        ],
+        "queue": [
+          { "id": 42, "title": "KesherAI#42 Local image cost per provider", "topic": "Local image cost per provider", "category": "research", "state": "waiting" },
+          { "id": 43, "title": "KesherAI#43 Shared travel key", "topic": "Shared travel key", "category": "research", "state": "paused" },
+          { "id": 44, "title": "KesherAI#44 Voice cloning for local TTS", "topic": "Voice cloning for local TTS", "category": "research", "state": "held" }
+        ],
+        "removed": [
+          { "id": 37, "title": "KesherAI#37 Image cost per provider" }
+        ],
+        "prompts": [
+          { "agent": "A", "manual": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nOutput rule: Answer as a report... (kesher_submit_research)" },
+          { "agent": "B", "manual": "KesherAI#40 GitHub OAuth device flow\n\nResearch topic: GitHub OAuth device flow\n\nOutput rule: Answer as a report... (kesher_submit_research)" }
+        ],
+        "addressKnown": true,
+        "refill": { "on": true, "addedToday": 2, "low": 2, "fill": 4, "dailyCap": 6, "nextAt": 1764478800000 }
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "ResearchAgentsSharedButtonsHe",
+      "title": "משימות › מחקרים: סוכני מחקר A–D עם כפתורי העתק, השהיה והוצאה מהמשותפים (U6 G3)",
+      "titleEn": "Tasks › Research: research agents A–D with copy, pause and remove buttons from the shared pieces (U6 G3)",
+      "route": "#/task-inbox?research",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 2300, "phone": 3600 },
+      "steps": [
+        { "wait": ".research-agents" },
+        { "waitMs": 600 }
+      ],
+      "shot": ".research-agents"
+    },
+    {
+      "id": "ResearchAgentsSharedButtonsEn",
+      "title": "Tasks › Research: research agents A–D with copy, pause and remove buttons from the shared pieces (U6 G3)",
+      "titleEn": "Tasks › Research: research agents A–D with copy, pause and remove buttons from the shared pieces (U6 G3)",
+      "route": "#/task-inbox?research",
+      "viewports": ["desktop", "phone"],
+      "locale": "en",
+      "height": { "desktop": 2300, "phone": 3600 },
+      "steps": [
+        { "wait": ".research-agents" },
+        { "waitMs": 600 }
+      ],
+      "shot": ".research-agents"
+    },
+    {
+      "id": "ResearchAgentsInChatHe",
+      "title": "סוכני מחקר בתוך הצ'אט: אותו לוח כרטיסים, כפתורים משותפים, בטלפון עמודה אחת",
+      "titleEn": "Research agents inside a chat: the same card board, shared buttons, one column on the phone",
+      "route": "#/c/c301",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 1200, "phone": 1600 },
+      "steps": [
+        { "wait": ".research-agents" },
+        { "waitMs": 600 }
+      ],
+      "shot": ".research-agents"
+    }
+  ]
+}
