@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { clipboardWrite } from "./clipboard";
+import { Segmented } from "./ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -101,11 +102,8 @@ export function McpServerSection() {
       </label>
       {info.enabled && (
         <>
-          <div className="row seg" role="tablist">
-            {shown.map((a) => (
-              <button key={a.key} type="button" role="tab" aria-selected={a.key === current.key} className={a.key === current.key ? "on" : ""} onClick={() => { setApp(a.key); setCopied(false); }}>{a.name}</button>
-            ))}
-          </div>
+          <Segmented className="wraps" repick aria-label={L("אפליקציה", "App")} value={current.key} onChange={(key) => { setApp(key); setCopied(false); }}
+            options={shown.map((a) => ({ id: a.key, label: a.name }))} />
           <p className="muted small">{L(...current.where)}</p>
           {current.key === "claudeDesktop" && info.extension && <ClaudeDesktopExtension />}
           <div className="snippet">

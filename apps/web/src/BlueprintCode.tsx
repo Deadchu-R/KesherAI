@@ -4,6 +4,7 @@ import { CodeView } from "./ide/CodeView";
 const CodeEditor = lazy(() => import("./ide/CodeEditor"));
 import { blueprintToCode, blueprintToVerse, codeText, type CodeNode } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
+import { Segmented } from "./ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -45,10 +46,11 @@ export function BlueprintCode({ nodes, selected, onPick, onApply, editable, busy
       <div className="row bp-code-bar">
         <strong className="grow small">{translate?.unity ? L("הגרף כקוד", "The graph as code") : L("ה-Blueprint כקוד", "The Blueprint as code")}</strong>
         {langs.length > 0 && !editing && (
-          <span className="row bp-code-lang" role="tablist" aria-label={L("שפה", "Language")}>
-            <button type="button" role="tab" aria-selected={lang === "code"} className={lang === "code" ? "on" : ""} onClick={() => setLang("code")} title={L("הגרף כקוד פשוט לקריאה", "The graph as simple code to read")}>{L("קריאה", "Read")}</button>
-            {langs.map((l) => <button key={l} type="button" role="tab" aria-selected={lang === l} className={lang === l ? "on" : ""} onClick={() => setLang(l)} title={l === "verse" ? L("Verse: שפת ה-gameplay של Unreal 6 ו-UEFN", "Verse: the gameplay language of Unreal 6 and UEFN") : undefined}>{LANG_NAME[l]}</button>)}
-          </span>
+          <Segmented className="inline" aria-label={L("שפה", "Language")} value={lang} onChange={setLang}
+            options={[
+              { id: "code" as const, label: L("קריאה", "Read"), title: L("הגרף כקוד פשוט לקריאה", "The graph as simple code to read") },
+              ...langs.map((l) => ({ id: l, label: LANG_NAME[l], title: l === "verse" ? L("Verse: שפת ה-gameplay של Unreal 6 ו-UEFN", "Verse: the gameplay language of Unreal 6 and UEFN") : undefined })),
+            ]} />
         )}
         {translate && lang !== "code" && (
           <button type="button" disabled={translating} onClick={() => { const l = lang; setTranslating(true); void translate.run(l, l === "verse" ? text : "").then((c) => setAi((a) => ({ ...a, [l]: c })), () => undefined).finally(() => setTranslating(false)); }}>{translating ? L("מתרגם…", "Translating…") : `✨ ${ai[lang] ? L("תרגם שוב", "Translate again") : L(`תרגום ל-${LANG_NAME[lang]} עם AI`, `Translate to ${LANG_NAME[lang]} with AI`)}`}</button>

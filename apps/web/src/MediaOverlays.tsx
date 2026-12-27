@@ -5,6 +5,7 @@ import { L, preciseClock } from "./MediaExport";
 import { musicLane, musicSettings, type MusicSettings } from "./media-sound";
 import { SOUND_FILES, type PrepInfo } from "./media-surface";
 import type { SurfaceItem } from "./surfaces";
+import { Choices } from "./MediaChoices";
 
 /*
  * The Text and Music sheets of the phone video editor (design PhoneMediaEditorText). A text is a line over the picture
@@ -12,20 +13,6 @@ import type { SurfaceItem } from "./surfaces";
  * the chat laid under the picture with a volume and a fade in and out, mixed by the PC (amix). Both only fill in a
  * value and call back; the edit itself is changed by `media-sound.ts` in the editor.
  */
-
-/** One row of segmented choices (the look of the export sheet's rows). */
-function Seg<T extends string>({ label, value, options, text, onPick }: { label: string; value: T; options: readonly T[]; text: (v: T) => string; onPick: (v: T) => void }) {
-  return (
-    <div className="me-choice" role="radiogroup" aria-label={label}>
-      <span className="muted small">{label}</span>
-      <div className="me-seg">
-        {options.map((o) => (
-          <button key={o} type="button" role="radio" aria-checked={o === value} className={o === value ? "on" : ""} onClick={() => onPick(o)}>{text(o)}</button>
-        ))}
-      </div>
-    </div>
-  );
-}
 
 /** A labelled slider with its value. */
 function Slide({ label, value, min, max, step, show, onChange }: { label: string; value: number; min: number; max: number; step: number; show: string; onChange: (v: number) => void }) {
@@ -57,8 +44,8 @@ export function TextSheet(p: { t: TextOverlay; total: number; isNew: boolean; on
         <button type="button" className="me-ok" onClick={p.onApply} disabled={!t.text.trim()} aria-label={L("אישור", "Apply")}>✓</button>
       </div>
       <input className="me-text-input" dir="auto" value={t.text} maxLength={MAX_TEXT_CHARS} onChange={(e) => set({ text: e.target.value })} placeholder={L("מה לכתוב?", "What should it say?")} aria-label={L("תוכן הטקסט", "Text content")} autoFocus />
-      <Seg label={L("גודל", "Size")} value={t.size} options={TEXT_SIZES} text={(v) => L(...SIZE_TEXT[v])} onPick={(size) => set({ size })} />
-      <Seg label={L("מיקום", "Position")} value={t.pos} options={TEXT_POSITIONS} text={(v) => L(...POS_TEXT[v])} onPick={(pos) => set({ pos })} />
+      <Choices label={L("גודל", "Size")} value={t.size} options={TEXT_SIZES} text={(v) => L(...SIZE_TEXT[v])} onPick={(size) => set({ size })} />
+      <Choices label={L("מיקום", "Position")} value={t.pos} options={TEXT_POSITIONS} text={(v) => L(...POS_TEXT[v])} onPick={(pos) => set({ pos })} />
       <Slide label={L("התחלה", "Start")} value={t.from} min={0} max={Math.max(0.1, p.total - 0.1)} step={0.1} show={preciseClock(t.from)} onChange={(from) => set({ from, to: Math.max(t.to, Math.min(p.total, from + 0.5)) })} />
       <Slide label={L("סוף", "End")} value={t.to} min={0.1} max={Math.max(0.2, p.total)} step={0.1} show={preciseClock(t.to)} onChange={(to) => set({ to, from: Math.min(t.from, Math.max(0, to - 0.5)) })} />
     </div>

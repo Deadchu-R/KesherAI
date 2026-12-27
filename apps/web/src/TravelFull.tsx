@@ -11,6 +11,7 @@ import { today } from "./travel-page";
 import { L, openPage, readNoteText } from "./travel-ui";
 import "./flights.css";
 import "./travel-sites.css";
+import { Segmented } from "./ui/Segmented";
 
 /**
  * The full compare view (Travel page, tab "full"): the flight list, the date grid and the stay list of one trip behind
@@ -114,9 +115,8 @@ export function TravelFull({ origin, init }: { origin: string; init?: Partial<Fu
         <>
           <div className="tfull-wide"><Filters f={filters} set={setF} /></div>
           <div className="tfull-narrow fl-row">
-            <span className="fl-seg fl-grow" role="group" aria-label={L("תצוגה", "View")}>
-              {VIEWS.map(([v, label]) => <button key={v} type="button" className={view === v ? "on" : ""} aria-pressed={view === v} onClick={() => setView(v)}>{label()}</button>)}
-            </span>
+            <Segmented kind="pressed" className="inline fl-grow" aria-label={L("תצוגה", "View")} value={view} onChange={setView}
+              options={VIEWS.map(([v, label]) => ({ id: v, label: label() }))} />
             <button type="button" aria-haspopup="dialog" onClick={() => setSheet(true)}>{L("סינון", "Filters")}{fullFiltersOn(filters) ? ` · ${fullFiltersOn(filters)}` : ""}</button>
           </div>
           <div className="tfull-body">

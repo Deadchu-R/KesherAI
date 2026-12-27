@@ -6,6 +6,7 @@ import { findSurface, type SurfaceItem, type SurfacePanelProps } from "./surface
 import type { CanvasItem } from "./chat/canvas-items";
 import { getLocale, he$ } from "./i18n";
 import { noteOpen, noteShown, timedLoader } from "./surface-timing";
+import { Segmented } from "./ui/Segmented";
 
 const DesignBoard = lazy(() => import("./DesignBoard").then((m) => ({ default: m.DesignBoard })));
 // A surface's panel (documents, sheets, decks, editors…; surfaces.ts), loaded the first time that surface opens.
@@ -279,11 +280,9 @@ export function ArtifactPanel() {
             {versions.map((_, i) => <option key={i} value={i}>{L(`גרסה ${i + 1}`, `Version ${i + 1}`)}</option>)}
           </select>
         )}
-        <div className="artifact-tabs" role="tablist">
-          <button type="button" role="tab" aria-selected={tab === "preview"} className={tab === "preview" ? "on" : ""} onClick={() => setTab("preview")}>{L("תצוגה", "Preview")}</button>
-          <button type="button" role="tab" aria-selected={tab === "code"} className={tab === "code" ? "on" : ""} onClick={() => setTab("code")}>{L("קוד", "Code")}</button>
-          <button type="button" role="tab" aria-selected={tab === "canvas"} className={tab === "canvas" ? "on" : ""} onClick={() => { setTab("canvas"); setFull(true); }}>🎨 {L("קנבס", "Canvas")}</button>
-        </div>
+        <Segmented className="inline" repick aria-label={L("מה להציג", "What to show")} value={tab}
+          onChange={(id) => { setTab(id); if (id === "canvas") setFull(true); }}
+          options={[{ id: "preview", label: L("תצוגה", "Preview") }, { id: "code", label: L("קוד", "Code") }, { id: "canvas", label: `🎨 ${L("קנבס", "Canvas")}` }]} />
         <button type="button" className="ghost" title={L("טען מחדש", "Reload")} aria-label={L("טען מחדש", "Reload")} onClick={() => setReload((n) => n + 1)}>↻</button>
         <button type="button" className="ghost" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} onClick={() => setFull((f) => !f)}>⛶</button>
         <button type="button" className="ghost" title={L("הורד HTML", "Download HTML")} aria-label={L("הורד HTML", "Download HTML")} onClick={download}>⬇</button>

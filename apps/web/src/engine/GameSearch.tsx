@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { SheetHandle } from "../SheetHandle";
 import { toast } from "../library";
+import { Segmented } from "../ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -66,13 +67,8 @@ export function GameSearch({ project, initial = "", onOpen, onClose }: { project
           <button type="button" className="ghost small" onClick={onClose} aria-label={L("סגור", "Close")}>✕</button>
         </div>
         <input type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("מחלקה, סקריפט, סצנה, פריפאב, Blueprint…", "Class, script, scene, prefab, Blueprint…")} aria-label={L("מה לחפש", "What to find")} dir="auto" />
-        <div className="games-kinds" role="tablist" aria-label={L("סוג", "Kind")}>
-          {KINDS.map((k) => (
-            <button key={k.id} type="button" role="tab" aria-selected={kind === k.id} className={`games-chip${kind === k.id ? " on" : ""}`} onClick={() => setKind(k.id)}>
-              {k.icon ? `${k.icon} ` : ""}{L(k.he, k.en)}{results && q.trim() ? ` ${k.id ? counts[k.id] ?? 0 : total}` : ""}
-            </button>
-          ))}
-        </div>
+        <Segmented className="scrolls" aria-label={L("סוג", "Kind")} value={kind} onChange={setKind}
+          options={KINDS.map((k) => ({ id: k.id, label: `${k.icon ? `${k.icon} ` : ""}${L(k.he, k.en)}${results && q.trim() ? ` ${k.id ? counts[k.id] ?? 0 : total}` : ""}` }))} />
         <p className="muted small games-search-note">{busy ? L("מחפש…", "Searching…") : L("מהאינדקס של הפרויקט: עובד גם כשהמנוע סגור.", "From the project's index: works with the engine closed too.")}</p>
         {results && !q.trim() && project && results[0] && (
           <p className="small">{L(`${results[0].counts.script} סקריפטים · ${results[0].counts.code} מחלקות ופונקציות · ${results[0].counts.scene} סצנות · ${results[0].counts.prefab} פריפאבים ו-Blueprints · ${results[0].counts.asset} נכסים`, `${results[0].counts.script} scripts · ${results[0].counts.code} classes and functions · ${results[0].counts.scene} scenes · ${results[0].counts.prefab} prefabs and Blueprints · ${results[0].counts.asset} assets`)}</p>

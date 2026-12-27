@@ -9,6 +9,7 @@ import { getLocale } from "./i18n";
 import { L, dayText, openLabel, openPage } from "./travel-ui";
 import "./flights.css";
 import "./flight-grid.css";
+import { Segmented } from "./ui/Segmented";
 
 /**
  * The date grid of a return trip (design board TravelFlightsGrid, desktop + phone), like Skyscanner's and Google Flights':
@@ -134,9 +135,8 @@ export function FlightGridView({ grid, from, to, second, onPick }: { grid: Fligh
         {busy && <span className="muted small fg-busy" role="status" aria-live="polite">{L("טוען…", "Loading…")}</span>}
         <span className="fl-grow" />
         {sec && (
-          <span className="fl-seg" role="group" aria-label={L("מטבע", "Currency")}>
-            {(["usd", "second"] as const).map((m) => <button key={m} type="button" className={mode === m ? "on" : ""} aria-pressed={mode === m} onClick={() => setMode(m)}><bdi>{m === "usd" ? "USD" : sec.currency}</bdi></button>)}
-          </span>
+          <Segmented kind="pressed" className="inline" aria-label={L("מטבע", "Currency")} value={mode} onChange={setMode}
+            options={(["usd", "second"] as const).map((m) => ({ id: m, label: <bdi>{m === "usd" ? "USD" : sec.currency}</bdi> }))} />
         )}
       </div>
       <div className="fl-row fg-head">
@@ -145,9 +145,8 @@ export function FlightGridView({ grid, from, to, second, onPick }: { grid: Fligh
         )}
         <Stepper label={L("נוסעים", "Passengers")} value={adults} min={1} max={9} onChange={(n) => setView(withAdults(view, n))} />
         {view.mode === "around" && (
-          <span className="fl-seg" role="group" aria-label={L("טווח סביב התאריכים", "Days around")}>
-            {[3, 5, 7].map((n) => <button key={n} type="button" className={view.spread === n ? "on" : ""} aria-pressed={view.spread === n} disabled={busy} onClick={() => void go(withSpread(view, n))}>±<bdi>{n}</bdi></button>)}
-          </span>
+          <Segmented kind="pressed" className="inline" repick aria-label={L("טווח סביב התאריכים", "Days around")} value={String(view.spread)} onChange={(n) => void go(withSpread(view, Number(n)))}
+            options={[3, 5, 7].map((n) => ({ id: String(n), label: <>±<bdi>{n}</bdi></>, disabled: busy }))} />
         )}
       </div>
       {error && <p className="travel-err small" role="alert" dir="auto">{error}</p>}

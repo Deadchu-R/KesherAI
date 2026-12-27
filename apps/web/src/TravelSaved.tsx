@@ -7,6 +7,7 @@ import { COMPARE_MAX, checkDeltas, parseSaved, savedName, sparkPath, trackBody, 
 import { getLocale } from "./i18n";
 import { today } from "./travel-page";
 import "./travel-saved.css";
+import { Segmented } from "./ui/Segmented";
 
 /**
  * The Travel page's "שמורים / Saved" tab (design boards TravelSaved, TravelSavedCompare, TravelSavedTrack; desktop +
@@ -106,10 +107,8 @@ function TrackEditor({ s, onDone }: { s: SavedData; onDone: () => void }) {
   };
   return (
     <div className="ts-track">
-      <div className="fl-seg" role="group" aria-label={L("תדירות", "How often")}>
-        <button type="button" className={f.mode === "every" ? "on" : ""} aria-pressed={f.mode === "every"} onClick={() => set({ mode: "every" })}>{L("כל כמה שעות", "Every N hours")}</button>
-        <button type="button" className={f.mode === "daily" ? "on" : ""} aria-pressed={f.mode === "daily"} onClick={() => set({ mode: "daily" })}>{L("פעם ביום", "Daily")}</button>
-      </div>
+      <Segmented kind="pressed" className="inline" aria-label={L("תדירות", "How often")} value={f.mode} onChange={(mode) => set({ mode })}
+        options={[{ id: "every", label: L("כל כמה שעות", "Every N hours") }, { id: "daily", label: L("פעם ביום", "Daily") }]} />
       <div className="travel-grid">
         {f.mode === "every" ? (
           <label className="travel-field">{L("כל (שעות)", "Every (hours)")}<input type="number" min={1} max={168} inputMode="numeric" value={f.hours} onChange={(e) => set({ hours: Number(e.target.value) })} /></label>

@@ -5,6 +5,7 @@ import { toast } from "./library";
 import { DrawChange } from "./DrawChange";
 import { edgePush, neighbour, clampView, fitSize, fitView, followCursor, followMonitor, pullMessage, isTap, retryIn, wakeStep, WAKE_ON_MS, WAKE_WAIT_MS, type WakeEvent, type WakeState, moveCursor, onPicture, pair, panBy, toPicture, wheelSteps, zoomAround, type Edge, type FollowState, type Pt, type Size, type View } from "./remote-view";
 import { startPolling } from "./poll";
+import { Segmented } from "./ui/Segmented";
 import "./remote-viewer.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -108,11 +109,9 @@ function MonitorPicker({ token, monitors, current, onPick, defaultId, onDefault 
   const name = (m: Monitor) => `${m.index}${m.primary ? " ★" : ""}`;
   return (
     <div className="remote-mons">
-      <div className="row" role="tablist" aria-label={L("מסכים", "Monitors")}>
-        {monitors.map((m) => (
-          <button key={m.id} type="button" role="tab" aria-selected={current === m.id} className={current === m.id ? "primary" : ""} title={m.label} aria-label={L(`מסך ${m.index}`, `Monitor ${m.index}`)} onClick={() => pick(m.id)}>{name(m)}</button>
-        ))}
-        <button type="button" role="tab" aria-selected={current === "all"} className={current === "all" ? "primary" : ""} onClick={() => pick("all")}>{L("הכל", "All")}</button>
+      <div className="row">
+        <Segmented className="inline" repick aria-label={L("מסכים", "Monitors")} value={current} onChange={pick}
+          options={[...monitors.map((m) => ({ id: m.id, label: name(m), title: m.label, name: L(`מסך ${m.index}`, `Monitor ${m.index}`) })), { id: "all", label: L("הכל", "All") }]} />
         <button type="button" className="ghost" aria-expanded={open} aria-label={L("תמונות של המסכים", "Pictures of the monitors")} onClick={() => setOpen(!open)}>▦</button>
       </div>
       <div className="remote-mon-tools">
@@ -840,10 +839,8 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
 
   const bar = (
     <div className="remote-keys row wrap">
-      <div className="row remote-modes" role="tablist" aria-label={L("מצב קלט", "Input mode")}>
-        <button type="button" role="tab" aria-selected={mode === "touch"} className={mode === "touch" ? "primary" : ""} onClick={() => setMode("touch")}>{L("מגע", "Touch")}</button>
-        <button type="button" role="tab" aria-selected={mode === "trackpad"} className={mode === "trackpad" ? "primary" : ""} onClick={() => setMode("trackpad")}>{L("משטח עקיבה", "Trackpad")}</button>
-      </div>
+      <Segmented className="inline" aria-label={L("מצב קלט", "Input mode")} value={mode} onChange={setMode}
+        options={[{ id: "touch", label: L("מגע", "Touch") }, { id: "trackpad", label: L("משטח עקיבה", "Trackpad") }]} />
       <button type="button" aria-pressed={kbd} aria-label={L("מקלדת", "Keyboard")} className={kbd ? "primary" : ""} onClick={openKeyboard}>⌨</button>
       {zoomed && <button type="button" onClick={fitToScreen}>{L("התאם למסך", "Fit")}</button>}
       <button type="button" aria-label={full ? L("יציאה ממסך מלא", "Exit full screen") : L("מסך מלא", "Full screen")} onClick={toggleFull}>{full ? "⤡" : "⤢"}</button>

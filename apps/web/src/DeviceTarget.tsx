@@ -10,6 +10,7 @@ import { L, StateNote, StatusCard, StatusPanel, useLive } from "./StatusSurfaceS
 import { loadState } from "./status-surfaces-view";
 import { kindText, profileLine, runChoiceOf, TARGET_KINDS, targetSentence, type ProfileView, type TargetKind, type TargetView } from "./device-target-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { Segmented } from "./ui/Segmented";
 
 interface DeviceRow { id: string; name: string; me: boolean; online: boolean; asleepSince?: string; profile?: ProfileView }
 
@@ -68,21 +69,18 @@ export function DeviceTargetPanel({ item, full, onFull }: SurfacePanelProps) {
   return (
     <StatusPanel icon="⚡" title={title()} full={full} onFull={onFull} className="device-target-panel">
       <p className="small muted" dir="auto">{L("מחשב נייד על סוללה, או מחשב בלי מספיק זיכרון גרפי, לא מריץ עבודה כבדה בעצמו: היא עוברת למחשב החזק.", "A laptop on battery, or a computer short of GPU memory, never runs heavy work itself: it goes to the strong computer.")}</p>
-      <div className="row wrap device-target-kinds" role="radiogroup" aria-label={L("סוג עבודה", "Kind of work")}>
-        {TARGET_KINDS.map((k) => (
-          <button key={k} type="button" role="radio" aria-checked={k === kind} className={k === kind ? "on" : ""} onClick={() => pick(k)}>{kindText(k, L)}</button>
-        ))}
-      </div>
+      <Segmented kind="radio" className="wraps device-target-kinds" repick aria-label={L("סוג עבודה", "Kind of work")} value={kind} onChange={pick}
+        options={TARGET_KINDS.map((k) => ({ id: k, label: kindText(k, L) }))} />
       {item.convId && (
         <div className="stack small device-target-choice">
           <span className="muted">{L("איפה העבודה הכבדה של הצ'אט הזה רצה", "Where this chat's heavy work runs")}</span>
-          <div className="row wrap device-target-kinds" role="radiogroup" aria-label={L("המחשב לעבודה כבדה", "Computer for heavy work")}>
-            <button type="button" role="radio" aria-checked={!t?.runOn} className={!t?.runOn ? "on" : ""} disabled={saving} onClick={() => choose(null)}>{L("אוטומטי", "Auto")}</button>
-            <button type="button" role="radio" aria-checked={t?.runOn === "here"} className={t?.runOn === "here" ? "on" : ""} disabled={saving} onClick={() => choose("here")}>{L("המחשב הזה", "This computer")}</button>
-            {others.map((d) => (
-              <button key={d.id} type="button" role="radio" aria-checked={t?.runOn === runChoiceOf(d.id)} className={t?.runOn === runChoiceOf(d.id) ? "on" : ""} disabled={saving} onClick={() => choose(runChoiceOf(d.id))}><bdi>{d.name}</bdi></button>
-            ))}
-          </div>
+          <Segmented kind="radio" className="wraps device-target-kinds" repick aria-label={L("המחשב לעבודה כבדה", "Computer for heavy work")} value={t?.runOn || "auto"}
+            onChange={(id) => choose(id === "auto" ? null : id)}
+            options={[
+              { id: "auto", label: L("אוטומטי", "Auto"), disabled: saving },
+              { id: "here", label: L("המחשב הזה", "This computer"), disabled: saving },
+              ...others.map((d) => ({ id: runChoiceOf(d.id), label: d.name, disabled: saving })),
+            ]} />
           {failed && <span className="warn" role="alert">{L("לא הצלחתי לשמור את הבחירה. נסו שוב.", "Could not save the choice. Try again.")}</span>}
         </div>
       )}

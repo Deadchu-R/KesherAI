@@ -5,6 +5,7 @@ import { GameInspector } from "./GameInspector";
 import { GameSource } from "./GameSource";
 import { OpenInChat } from "./OpenInChat";
 import { graphPage, liveIntervalMs, nextWorkspaceTab, workspaceChatLine, WORKSPACE_TABS, type WorkspaceEngine, type WorkspaceTab } from "./workspace-line";
+import { Segmented } from "../ui/Segmented";
 import "./engine-workspace.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -59,8 +60,8 @@ function ViewPane({ engine, project }: { engine: WorkspaceEngine; project: strin
       <div className="row wrap">
         <button type="button" className="primary" disabled={busy || live} onClick={() => void refresh()}>{busy ? L("מצלם…", "Capturing…") : L("רענן תמונה", "Refresh picture")}</button>
         <button type="button" aria-pressed={live} className={live ? "on" : ""} onClick={() => setLive((v) => !v)}>{live ? L("עצור חי", "Stop live") : L("חי", "Live")}</button>
-        <button type="button" aria-pressed={kind === "scene"} className={kind === "scene" ? "on" : ""} onClick={() => setKind("scene")}>{L("עורך", "Editor")}</button>
-        <button type="button" aria-pressed={kind === "game"} className={kind === "game" ? "on" : ""} onClick={() => setKind("game")}>{L("משחק", "Game")}</button>
+        <Segmented kind="pressed" className="inline" aria-label={L("מקור התמונה", "Picture source")} value={kind} onChange={setKind}
+          options={[{ id: "scene", label: L("עורך", "Editor") }, { id: "game", label: L("משחק", "Game") }]} />
       </div>
       {err && <p className="small games-problem" role="alert">{err}</p>}
       {url ? <img className="ws-shot" src={url} alt={L("תמונה מהעורך", "A picture from the editor")} /> : !err && <p className="small muted">{L("לחץ על ״רענן תמונה״. העורך צריך להיות פתוח עם הגשר של KesherAI.", "Tap Refresh picture. The editor must be open with the KesherAI bridge.")}</p>}
@@ -98,7 +99,8 @@ function ConsolePane({ engine, project }: { engine: WorkspaceEngine; project: st
     <div className="ws-console">
       <div className="row wrap">
         <button type="button" className="primary" disabled={busy} onClick={() => void load(level)}>{busy ? L("טוען…", "Loading…") : L("רענן", "Refresh")}</button>
-        {LEVELS.map((lv) => <button key={lv} type="button" aria-pressed={level === lv} className={level === lv ? "on" : ""} onClick={() => setLevel(lv)}>{L(...LEVEL_LABEL[lv])}</button>)}
+        <Segmented kind="pressed" className="inline" aria-label={L("רמה", "Level")} value={level} onChange={setLevel}
+          options={LEVELS.map((lv) => ({ id: lv, label: L(...LEVEL_LABEL[lv]) }))} />
       </div>
       {err && <p className="small games-problem" role="alert">{err}</p>}
       {lines && (lines.length ? (

@@ -27,6 +27,7 @@ import type { BpCompileMessage } from "@kesher/shared";
 import { startPolling } from "../poll";
 import "../code-ai-bubble.page.css";
 import "./unreal-page.page.css";
+import { Segmented } from "../ui/Segmented";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -411,11 +412,12 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
             <>
               <AddUnityPackage compact {...(st.active ? { project: st.active } : {})} />
               <ConnectUnityAssistant />
-              <span className="row bp-code-lang" role="tablist" aria-label={L("מה להציג", "What to show")}>
-                <button type="button" role="tab" aria-selected={source === "graphs"} className={source === "graphs" ? "on" : ""} onClick={() => setSource("graphs")}>{L("גרפים", "Graphs")}</button>
-                <button type="button" role="tab" aria-selected={source === "scripts"} className={source === "scripts" ? "on" : ""} onClick={() => setSource("scripts")} title={L("סקריפטי C# כנודים, לעבודה בלי קוד", "C# scripts as nodes, to work without code")}>{L("סקריפטים C#", "C# scripts")}</button>
-                <button type="button" role="tab" aria-selected={source === "code"} className={source === "code" ? "on" : ""} onClick={() => setSource("code")} title={L("קוד ה-C# של הפרויקט, גם כש-Unity סגור", "The project's C# code, also with Unity closed")}>{L("קוד", "Code")}</button>
-              </span>
+              <Segmented className="inline" aria-label={L("מה להציג", "What to show")} value={source} onChange={setSource}
+                options={[
+                  { id: "graphs", label: L("גרפים", "Graphs") },
+                  { id: "scripts", label: L("סקריפטים C#", "C# scripts"), title: L("סקריפטי C# כנודים, לעבודה בלי קוד", "C# scripts as nodes, to work without code") },
+                  { id: "code", label: L("קוד", "Code"), title: L("קוד ה-C# של הפרויקט, גם כש-Unity סגור", "The project's C# code, also with Unity closed") },
+                ]} />
               {!st.connected && <span className="muted small">{L("Unity סגור: כל פעולה תריץ את Unity ברקע (איטי יותר).", "Unity is closed: each action runs Unity in the background (slower).")}</span>}
             </>
           )}
@@ -431,10 +433,11 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
 
       {!unity && (
         <div className="row ue-projects">
-          <span className="row bp-code-lang" role="tablist" aria-label={L("מה להציג", "What to show")}>
-            <button type="button" role="tab" aria-selected={source !== "code"} className={source !== "code" ? "on" : ""} onClick={() => setSource("graphs")}>Blueprints</button>
-            <button type="button" role="tab" aria-selected={source === "code"} className={source === "code" ? "on" : ""} onClick={() => setSource("code")} title={L("קוד ה-C++ וה-Verse של הפרויקט, גם כש-Unreal סגור", "The project's C++ and Verse code, also with Unreal closed")}>{L("קוד", "Code")}</button>
-          </span>
+          <Segmented className="inline" aria-label={L("מה להציג", "What to show")} value={source === "code" ? "code" : "graphs"} onChange={setSource}
+            options={[
+              { id: "graphs", label: "Blueprints" },
+              { id: "code", label: L("קוד", "Code"), title: L("קוד ה-C++ וה-Verse של הפרויקט, גם כש-Unreal סגור", "The project's C++ and Verse code, also with Unreal closed") },
+            ]} />
         </div>
       )}
       {source === "code" && (unity ? st.active && <GameSource key={st.active} engine="unity" project={st.active} /> : <GameSource engine="unreal" />)}
@@ -474,13 +477,8 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
                   <button type="button" disabled={!ready} onClick={() => void call("save")}>{L("שמור", "Save")}</button>
                   <button type="button" className="primary" disabled={!st.connected || testing} onClick={() => void test()} title={unity ? L("מריץ את הסצנה ב-Play Mode כמה שניות, אוסף את ה-Console ותמונה, והמודל בודק אם הגרף עובד", "Plays the scene in Play Mode for a few seconds, collects the Console and a picture, and the model checks whether the graph works") : L("מריץ את המשחק ב-Unreal כמה שניות, אוסף את הלוג ותמונה, והמודל בודק אם ה-Blueprint עובד", "Plays the game in Unreal for a few seconds, collects the log and a picture, and the model checks whether the Blueprint works")}>{testing ? L("בודק…", "Testing…") : `🧪 ${L("בדיקה", "Test")}`}</button>
                 </div>
-                <div className="ue-tabs" role="tablist">
-                  {bp.graph.graphs.map((g) => (
-                    <button key={g.name} type="button" role="tab" aria-selected={g.name === graph?.name} className={g.name === graph?.name ? "on" : ""} onClick={() => setGraphName(g.name)}>
-                      {g.kind === "function" ? "ƒ " : g.kind === "macro" ? "⧉ " : ""}{g.name}{bp.compile?.messages.some((m) => m.graph === g.name && m.severity === "error") ? " ⛔" : ""}
-                    </button>
-                  ))}
-                </div>
+                <Segmented className="scrolls" aria-label={L("גרפים", "Graphs")} value={graph?.name} onChange={setGraphName}
+                  options={bp.graph.graphs.map((g) => ({ id: g.name, label: `${g.kind === "function" ? "ƒ " : g.kind === "macro" ? "⧉ " : ""}${g.name}${bp.compile?.messages.some((m) => m.graph === g.name && m.severity === "error") ? " ⛔" : ""}` }))} />
                 <div className="ue-views" role="tablist" aria-label={L("תצוגה", "View")}>
                   {(isWidget && !unity ? (["design", "graph", "code", "both"] as const) : (["graph", "code", "both"] as const)).map((v) => (
                     <button key={v} type="button" role="tab" aria-selected={shownView === v} className={shownView === v ? "on" : ""} onClick={() => chooseView(v)}>
