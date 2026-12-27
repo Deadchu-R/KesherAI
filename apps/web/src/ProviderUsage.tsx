@@ -98,6 +98,13 @@ export function ProviderUsage({ initial }: { initial?: UsageData }) {
   );
 }
 
+/** "Not read lately" with the reading's age (an old Antigravity reading is never shown as out). */
+function staleWords(ageMs: number): string {
+  const h = Math.max(1, Math.floor(ageMs / 3_600_000));
+  const d = Math.floor(h / 24);
+  return d >= 1 ? L(`לא נקרא לאחרונה (לפני ${d} ימים)`, `Not read lately (${d} day${d === 1 ? "" : "s"} ago)`) : L(`לא נקרא לאחרונה (לפני ${h} שעות)`, `Not read lately (${h} h ago)`);
+}
+
 /** One provider's card: state, bars, the "nothing starts before" time, and its failures by side. */
 function UsageRow({ q, sum, now }: { q: ProviderQuota; sum: FailureSummary | undefined; now: number }) {
   const fails = failuresOf(sum, q.id);
@@ -122,7 +129,8 @@ function UsageRow({ q, sum, now }: { q: ProviderQuota; sum: FailureSummary | und
         );
       })}
       {batchWords(q) && <span className="small muted pu-text">{W(batchWords(q)!)}</span>}
-      {!q.bars.length && !batchWords(q) && <span className="small muted pu-text">{q.model ? <bdi>{q.model}</bdi> : L("אין מונה לספק הזה", "No counter for this provider")}</span>}
+      {q.stale && q.readAt !== undefined && <span className="small muted pu-text">{staleWords(now - q.readAt)}</span>}
+      {!q.stale && !q.bars.length && !batchWords(q) && <span className="small muted pu-text">{q.model ? <bdi>{q.model}</bdi> : L("אין מונה לספק הזה", "No counter for this provider")}</span>}
       {tokensToday(q.tokensToday) && <span className="small muted pu-text">{W(tokensToday(q.tokensToday)!)}</span>}
       {weekWords(q) && <span className="small muted pu-text">{W(weekWords(q)!)}</span>}
       {q.sources?.length ? <span className="small muted pu-text" dir="auto">{q.sources.map((s) => `${s.label} ${Math.round(s.share * 100)}%`).join(" · ")}</span> : null}

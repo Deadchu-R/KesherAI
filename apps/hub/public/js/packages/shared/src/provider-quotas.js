@@ -1,3 +1,4 @@
+import { antigravityReadingStale } from "./task-inbox.js";
 import { EXECUTOR_NAMES } from "./quota-failover.js";
 /** Limits of the snapshot (the cleaner enforces them on what arrives). */
 export const QUOTA_LIMITS = { items: 24, bars: 8, nameChars: 60, labelChars: 40, moves: 6, sources: 8 };
@@ -59,6 +60,8 @@ export function buildProviderQuotas(input) {
     const later = (t) => (t !== undefined && t > now ? t : undefined);
     // Antigravity: one bar per model group (the lowest share of the group, the earliest reset).
     const ag = inbox.agQuota;
+    // An old reading (reset time passed, or over 6 hours without one, or a run succeeded since) is "not read lately", never "out".
+    const agStale = !!ag && antigravityReadingStale(ag, now, inbox.agOkAt);
     const groups = new Map();
     for (const m of ag?.models ?? []) {
         const label = antigravityGroup(m.name);
@@ -73,9 +76,9 @@ export function buildProviderQuotas(input) {
                 g.resetAt = resetAt;
         }
     }
-    const agBars = [...groups.values()];
+    const agBars = agStale ? [] : [...groups.values()];
     const agUntil = later(inbox.quota?.until);
-    out.push({ id: "antigravity", kind: "antigravity", group: "tasks", name: "Antigravity", state: agUntil ? "out" : stateOf(agBars), bars: agBars, ...(agUntil ? { until: agUntil } : {}), ...(ag ? { readAt: ag.at } : {}) });
+    out.push({ id: "antigravity", kind: "antigravity", group: "tasks", name: "Antigravity", state: agUntil ? "out" : stateOf(agBars), bars: agBars, ...(agUntil ? { until: agUntil } : {}), ...(ag ? { readAt: ag.at } : {}), ...(agStale && !agUntil ? { stale: true } : {}) });
     // GhostCLI: no quota is published; its health check and its run counts say whether "unlimited" holds.
     const r = inbox.relay;
     if (r) {
@@ -368,6 +371,7 @@ export function cleanProviderQuotas(x) {
             ...opt("lastRateLimitAt", n0(q.lastRateLimitAt) || undefined),
             ...opt("model", model || undefined),
             ...opt("readAt", n0(q.readAt) || undefined),
+            ...opt("stale", q.stale === true ? true : undefined),
             ...opt("offWhy", OFF_WHY.includes(q.offWhy) ? q.offWhy : undefined),
             ...opt("movedTo", cleanMoves(q.movedTo)),
         });

@@ -269,3 +269,39 @@ test("quotas: the Batch API row carries its counters through the hub's reader an
   assert.match(quotasText([clean]), /Batch API: ok · batch: 3000000 tokens, saved about \$4\.50 \(about 50% off the normal price\)/);
   assert.equal(buildProviderQuotas({ now: 1_000, inbox: {} }).some((r) => r.id === "batch-api"), false);
 });
+
+// An old Antigravity reading is "not read lately", never "out" (r-20261227-166).
+const agRow = (inbox: Parameters<typeof buildProviderQuotas>[0]["inbox"], now: number) => buildProviderQuotas({ now, inbox }).find((r) => r.id === "antigravity")!;
+const outModels = (resetAt?: number) => [{ name: "Gemini 3 Pro", left: 0, ...(resetAt ? { resetAt } : {}) }];
+
+test("antigravity: a fresh reading with nothing left is out", () => {
+  const r = agRow({ agQuota: { at: NOW - MIN, models: outModels(NOW + 60 * MIN) } }, NOW);
+  assert.equal(r.state, "out");
+  assert.equal(r.stale, undefined);
+});
+
+test("antigravity: an old reading without a reset time shows unknown with its age", () => {
+  const r = agRow({ agQuota: { at: NOW - 72 * 60 * MIN, models: outModels() } }, NOW);
+  assert.equal(r.state, "unknown");
+  assert.equal(r.stale, true);
+  assert.equal(r.readAt, NOW - 72 * 60 * MIN);
+  assert.deepEqual(r.bars, []);
+});
+
+test("antigravity: a reading whose reset time passed shows unknown", () => {
+  const r = agRow({ agQuota: { at: NOW - 30 * MIN, models: outModels(NOW - MIN) } }, NOW);
+  assert.equal(r.state, "unknown");
+  assert.equal(r.stale, true);
+});
+
+test("antigravity: a successful run after the reading clears it", () => {
+  const q = { at: NOW - 30 * MIN, models: outModels(NOW + 60 * MIN) };
+  assert.equal(agRow({ agQuota: q }, NOW).state, "out");
+  assert.equal(agRow({ agQuota: q, agOkAt: NOW - 5 * MIN }, NOW).state, "unknown");
+});
+
+test("antigravity: a real quota error keeps it out until its time", () => {
+  const r = agRow({ agQuota: { at: NOW - 72 * 60 * MIN, models: outModels() }, quota: { until: NOW + 60 * MIN } }, NOW);
+  assert.equal(r.state, "out");
+  assert.equal(r.until, NOW + 60 * MIN);
+});

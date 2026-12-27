@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { buildProviderQuotas, quotasText } from "@kesher/shared";
+import { buildProviderQuotas, lastAntigravityOkAt, quotasText } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import type { TaskInbox } from "../inbox-runner.js";
 import { answerStatus, classifyQuestion, contextFor, planRoute, promptFor, taskFromQuestion, vetAnswer, type AskEnv, type AskLogEntry, type AskRoute } from "../question-router.js";
@@ -141,7 +141,7 @@ export function askDepsFor(s: KesherServices, inbox: TaskInbox): AskDeps {
     } } : {}),
     quotas: async () => {
       const st = await inbox.state(false);
-      const items = buildProviderQuotas({ now: Date.now(), inbox: { agQuota: st.agQuota, relay: st.relay, opencode: st.opencode, geminiCode: st.geminiCode, geminiChat: st.geminiChat } });
+      const items = buildProviderQuotas({ now: Date.now(), inbox: { agQuota: st.agQuota, agOkAt: lastAntigravityOkAt(st.tasks), relay: st.relay, opencode: st.opencode, geminiCode: st.geminiCode, geminiChat: st.geminiChat } });
       return quotasText(items) || undefined;
     },
   };
