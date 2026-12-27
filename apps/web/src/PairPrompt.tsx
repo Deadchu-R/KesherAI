@@ -3,6 +3,7 @@ import { api, isRemote } from "./api";
 import { startPolling } from "./poll";
 import { getLocale, he$ } from "./i18n";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -36,7 +37,7 @@ export function PairPrompt() {
   const answer = (allow: boolean) => void api(`/api/pair/${r.id}`, { method: "POST", body: { allow } }).finally(() => setReqs((x) => x.filter((y) => y.id !== r.id)));
   return (
     <div className="dialog-backdrop" role="presentation">
-      <div className="dialog card stack" role="alertdialog" aria-modal="true" aria-labelledby="pair-title">
+      <Card variant="card" className="dialog stack" role="alertdialog" aria-modal="true" aria-labelledby="pair-title">
         <strong id="pair-title">{L(`"${r.device}" רוצה להתחבר למחשב הזה`, `"${r.device}" wants to connect to this computer`)}</strong>
         <p className="muted small">{L(`מהרשת: ${r.from}. אשר רק אם זה הטלפון שלך ומופיע עליו אותו קוד.`, `From the network: ${r.from}. Allow only if it is your phone and it shows the same code.`)}</p>
         {r.blocked && <p className="small danger-text" role="alert">{L("את הקישור של המכשיר הזה ניתקת וחסמת קודם. אשר רק אם אתה רוצה להחזיר אותו.", "You revoked this device's link earlier. Allow it only if you want it back.")}</p>}
@@ -45,7 +46,7 @@ export function PairPrompt() {
           <Button type="button" onClick={() => answer(false)}>{L("דחה", "Deny")}</Button>
           <Button variant="primary" type="button" onClick={() => answer(true)}>{L("אשר", "Allow")}</Button>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

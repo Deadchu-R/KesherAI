@@ -11,6 +11,7 @@ import { getLocale, he$ } from "./i18n";
 import { StatusCard, StatusPanel } from "./StatusSurfaceShell";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -57,7 +58,7 @@ export function QuestionBox() {
   };
 
   return (
-    <form className="card stack qbox" onSubmit={(e) => { e.preventDefault(); void send(q, false); }}>
+    <Card as="form" variant="card" className="stack qbox" onSubmit={(e) => { e.preventDefault(); void send(q, false); }}>
       <div className="row">
         <input className="grow qbox-input" value={q} maxLength={500} onChange={(e) => setQ(e.target.value)} placeholder={L("שאל: מה רץ? מה תקוע? t12? מכסות?", "Ask: what's running? stuck? t12? quotas?")} aria-label={L("שאלה", "Question")} />
         <Button type="submit" variant="primary" disabled={busy || !q.trim()}>{busy ? "…" : L("שאל", "Ask")}</Button>
@@ -71,7 +72,7 @@ export function QuestionBox() {
           {reply.canAskStronger && <Button disabled={busy} onClick={() => void send(asked, true)}>{L("שאל מודל חזק יותר", "Ask a stronger model")}</Button>}
         </div>
       )}
-    </form>
+    </Card>
   );
 }
 

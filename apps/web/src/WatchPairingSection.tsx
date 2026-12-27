@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const when = (ms: number) => new Date(ms).toLocaleString(getLocale() === "he" ? "he-IL" : undefined, { dateStyle: "short", timeStyle: "short" });
@@ -44,7 +45,7 @@ export function WatchPairingSection() {
   const revokeAll = () => confirm(L("לבטל את כל השעונים? כל אחד יצטרך להתחבר מחדש.", "Revoke every watch? Each must pair again.")) && void api("/api/watch/devices", { method: "DELETE" }).then(load, (e: Error) => toast(e.message));
   if (!watches) return null;
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("שעונים", "Watches")}</h2>
       <p className="muted small">{L("שעון שמתחבר מקבל מפתח משלו שפותח רק את האישורים הממתינים: אישור או דחייה של פעולות בסיכון נמוך, ודחייה בלבד של פעולות בסיכון גבוה. המפתח נשמר במחשב מוצפן בהגנה של המערכת, ומפסיק לעבוד אחרי 30 ימים בלי שימוש.", "A watch that pairs gets a key of its own that opens only the waiting approvals: Approve or Deny on low-risk ones, Deny only on high-risk ones. The computer keeps it sealed with the system's own protection, and it stops working after 30 days unused.")}</p>
       {pairing ? (
@@ -79,6 +80,6 @@ export function WatchPairingSection() {
           <Button className="danger" onClick={revokeAll}>{L("בטל את כל השעונים", "Revoke every watch")}</Button>
         </div>
       ) : null}
-    </section>
+    </Card>
   );
 }

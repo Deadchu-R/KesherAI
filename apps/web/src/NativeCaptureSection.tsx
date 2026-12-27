@@ -6,6 +6,7 @@ import { toast } from "./library";
 import { SwitchRow, StatusRow } from "./ui/Rows";
 import { measureNotes, measureProgress, measureRows, nativeStateLine, verdictText, type NativeView } from "./native-capture-view";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -40,7 +41,7 @@ export function NativeCaptureSection() {
   const measure = () => void api<NativeView>("/api/remote-desktop/native/measure", { method: "POST", body: {} }).then(setV, (e: Error) => toast(e.message));
   const last = v.measures.at(-1);
   return (
-    <section className="card stack native-capture" aria-label={L("קליטה מהירה (ניסיוני)", "Faster capture (experimental)")}>
+    <Card as="section" variant="card" className="stack native-capture" aria-label={L("קליטה מהירה (ניסיוני)", "Faster capture (experimental)")}>
       <SwitchRow
         checked={v.enabled || v.forcedByEnv}
         defaultChecked={false}
@@ -87,6 +88,6 @@ export function NativeCaptureSection() {
           {measureNotes(last, he).map((n) => <p key={n} className="muted" dir="auto">{n}</p>)}
         </div>
       )}
-    </section>
+    </Card>
   );
 }

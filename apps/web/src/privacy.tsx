@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { LEAK_LABEL, connectionTrainingRisk, trainingRiskOf, type LeakKind, type PrivacyMode, type TrainingRisk } from "@kesher/shared";
 import { api, type ModelInfo } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -119,7 +120,7 @@ export function PrivacyHitHost() {
   const blocked = req.check.mode === "block-training-providers";
   return (
     <div className="dialog-backdrop on-top" role="presentation" onClick={() => done(null)}>
-      <div className="dialog card privacy-hit" role="alertdialog" aria-modal="true" aria-labelledby="privacy-hit-title" onClick={(e) => e.stopPropagation()}>
+      <Card variant="card" className="dialog privacy-hit" role="alertdialog" aria-modal="true" aria-labelledby="privacy-hit-title" onClick={(e) => e.stopPropagation()}>
         <h2 id="privacy-hit-title">🛡 {L("נמצא מידע רגיש", "Sensitive info found")}</h2>
         <p className="muted">
           {L("ההודעה נשלחת לשירות שעשוי לאמן על מה שנשלח אליו. מצאנו בה:", "This message goes to a service that may train on what it is sent. It holds:")}
@@ -146,7 +147,7 @@ export function PrivacyHitHost() {
           <button type="button" onClick={() => done(null)}>{L("ביטול", "Cancel")}</button>
         </div>
         <a className="small" href="#/settings/privacy" onClick={() => done(null)}>{L("הגדרות פרטיות", "Privacy settings")}</a>
-      </div>
+      </Card>
     </div>
   );
 }

@@ -15,6 +15,7 @@ import { loadState } from "./status-surfaces-view";
 import { moeCatalogBadge, moeCatalogSize, moeDownloadState, type MoeCatalogView, type MoeJob } from "./moe-tune-text";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 interface Room {
   fitsDisk: boolean;
@@ -95,7 +96,7 @@ function Row({ r, jobs, started }: { r: MoeCatalogView; jobs: MoeJob[]; started:
       ) : d.state === "done" ? (
         <span className="pill good">{he ? "✓ ירד" : "✓ Downloaded"}</span>
       ) : asking ? (
-        <div className="card stack" role="group" aria-label={he ? "אישור הורדה" : "Confirm download"}>
+        <Card variant="card" className="stack" role="group" aria-label={he ? "אישור הורדה" : "Confirm download"}>
           <strong>{he ? `להוריד ${gb(r.sizeGb)}?` : `Download ${gb(r.sizeGb)}?`}</strong>
           <span className="muted small" dir="auto">
             {he ? `${r.parts} קבצים` : `${r.parts} file(s)`}
@@ -108,7 +109,7 @@ function Row({ r, jobs, started }: { r: MoeCatalogView; jobs: MoeJob[]; started:
             <a className="button" href={card} target="_blank" rel="noopener noreferrer">{he ? "קרא רישיון" : "Read licence"}</a>
             <Button type="button" onClick={() => setAsking(false)}>{he ? "ביטול" : "Cancel"}</Button>
           </div>
-        </div>
+        </Card>
       ) : r.tooBig ? null : (
         <>
           <div className="row wrap">
@@ -138,10 +139,10 @@ export function MoeCatalogCard() {
   const { rows, jobs, readJobs } = useCatalog();
   if (!rows?.length) return null;
   return (
-    <section className="card stack moe-catalog" data-testid="moe-catalog">
+    <Card as="section" variant="card" className="stack moe-catalog" data-testid="moe-catalog">
       <h2>{title()}</h2>
       <Rows rows={rows} jobs={jobs} started={readJobs} />
-    </section>
+    </Card>
   );
 }
 

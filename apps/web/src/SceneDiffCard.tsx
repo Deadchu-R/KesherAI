@@ -2,6 +2,7 @@ import { useState } from "react";
 import { sceneCounts, type SceneDiff, type SceneObjectChange, type ScenePlan } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
 import "./scene-diff.css";
+import { Card } from "./ui/Look";
 
 /*
  * What a Unity, Unreal or Godot tool will change in a scene, on its approval card (shared/scene-diff.ts): the objects
@@ -71,7 +72,7 @@ export function SceneDiffCard({ diff }: { diff: SceneDiff }) {
   const shown = all ? diff.objects : diff.objects.slice(0, FIRST);
   const [he, en] = ENGINE[diff.engine];
   return (
-    <div className="sd-card" role="group" aria-label={L("מה ישתנה בסצנה", "What changes in the scene")}>
+    <Card variant="bare" className="sd-card" role="group" aria-label={L("מה ישתנה בסצנה", "What changes in the scene")}>
       <p className="sd-head">
         <b>{L(he, en)}</b>
         {diff.scene && <> · <code dir="ltr">{diff.scene}</code></>}
@@ -121,6 +122,6 @@ export function SceneDiffCard({ diff }: { diff: SceneDiff }) {
       )}
       {!diff.readBefore && <p className="muted small">{L("העורך לא ענה, אז מוצגים רק הערכים החדשים.", "The editor did not answer, so only the new values are shown.")}</p>}
       <p className="sd-undo muted small">↺ {undoText(diff)}</p>
-    </div>
+    </Card>
   );
 }

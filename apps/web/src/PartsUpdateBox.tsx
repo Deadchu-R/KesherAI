@@ -15,6 +15,7 @@ import "./parts-update.css";
 import { UpdateWaitChoice } from "./UpdateWaitList";
 import type { UpdateWaits } from "@kesher/shared";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 /**
  * The box.
@@ -79,7 +80,7 @@ export function PartsUpdateBox({ compact = false }: { compact?: boolean }) {
     : v.phase === "ready" ? { word: L("יש עדכון", "Update ready"), tone: "good" }
     : { word: L("עדכני", "Up to date"), tone: "muted" };
   return (
-    <div className={compact ? "parts-update stack small" : "card stack parts-update has-head"}>
+    <Card variant={compact ? "bare" : "card"} className={compact ? "parts-update stack small" : "stack parts-update has-head"}>
       {!compact && <CardHead icon="puzzle" title={L("עדכון בחלקים", "Update in parts")} state={head.word} tone={head.tone} />}
       <p className="small muted parts-update-text">{L("כשרק חלק מ-KesherAI השתנה, מורידים רק אותו (כמה MB במקום ההתקנה המלאה) ומפעילים מחדש רק את השרת.", "When only part of KesherAI changed, only that part is downloaded (a few MB instead of the full installer) and only the server restarts.")}</p>
       {v.running && <p className="small parts-update-text"><bdi className="mono">{v.running.version}</bdi>{v.running.fromParts ? L(" · מחלקים מעודכנים", " · from updated parts") : ""}</p>}
@@ -105,6 +106,6 @@ export function PartsUpdateBox({ compact = false }: { compact?: boolean }) {
         {v.phase === "ready" && v.offer?.action === "parts" && <Button variant="primary" type="button" disabled={working} onClick={() => void act("/api/updates/parts/apply")}>{L("עדכן רק את החלק שהשתנה", "Update only the changed part")}</Button>}
         {reload && <Button variant="primary" type="button" onClick={() => location.reload()}>{L("טען מחדש את הדף", "Reload the page")}</Button>}
       </div>
-    </div>
+    </Card>
   );
 }

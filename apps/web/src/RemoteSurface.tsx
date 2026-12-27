@@ -8,6 +8,7 @@ import { RemoteWakeNote } from "./RemoteWakeNote";
 import { REMOTE_TOKEN_KEY, cardCanWake, remoteCardLine, type RemoteCardStatus } from "./remote-surface";
 import { WAKE_ON_MS, WAKE_WAIT_MS, wakeStep, type WakeEvent, type WakeState } from "./remote-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { Card } from "./ui/Look";
 
 /** The remote-control surface: a card in the message, and the page (monitor picker, live picture, taps) in the panel. */
 
@@ -83,11 +84,11 @@ export function RemoteCard({ item, onCloud, cloudName }: SurfaceCardProps) {
   const openLabel = screensOff ? L("פתיחת הצפייה", "Open viewer") : L("פתיחה", "Open");
   return (
     <div className="remote-card-wrap">
-      <button type="button" className="item-card remote-card" onClick={() => openSurface(item)} aria-label={`${openLabel}: ${L("שליטה במחשב מהטלפון", "Control the computer from the phone")}`}>
+      <Card as="button" variant="bare" type="button" className="item-card remote-card" onClick={() => openSurface(item)} aria-label={`${openLabel}: ${L("שליטה במחשב מהטלפון", "Control the computer from the phone")}`}>
         <span className="item-card-icon" aria-hidden="true">{screensOff ? "🌙" : "📱"}</span>
         <span className="item-card-text" dir="auto"><strong>{L("שליטה במחשב מהטלפון", "Control the computer")}</strong><small>{remoteCardLine(st, monitors, getLocale() === "he")}</small></span>
         <span className="item-card-open">{openLabel} ›</span>
-      </button>
+      </Card>
       {showWake && <RemoteWakeNote state={wake === "waking" ? "loading" : wake === "on" ? "done" : wake === "failed" ? "error" : "empty"} onWake={wakeScreen} {...(onCloud ? { onCloud } : {})} {...(cloudName ? { cloudName } : {})} />}
     </div>
   );

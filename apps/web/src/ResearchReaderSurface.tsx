@@ -4,6 +4,7 @@ import { getLocale } from "./i18n";
 import { parseReader, statusText } from "./research-reader-surface";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { GeminiReaderCard } from "./settings/GeminiReaderCard";
+import { Card } from "./ui/Look";
 
 // The two research lists (library, designs, agents: ~25 KB gzip) load only when the panel opens, not with the chat card.
 const ResearchTab = lazy(() => import("./pages/ResearchTab").then((m) => ({ default: m.ResearchTab })));
@@ -23,14 +24,14 @@ export function ReaderCard({ item }: SurfaceCardProps) {
   const st = statusText(d);
   const last = d.results.at(-1);
   return (
-    <button type="button" className="item-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("קורא מחקרי Gemini", "Gemini research reader")}`}>
+    <Card as="button" variant="bare" type="button" className="item-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("קורא מחקרי Gemini", "Gemini research reader")}`}>
       <span className="item-card-icon" aria-hidden="true">✦</span>
       <span className="item-card-text" dir="auto">
         <strong>{L("קורא מחקרי Gemini", "Gemini research reader")}</strong>
         <small>{L(st.he, st.en)}{last ? <> · <bdi>{last.title}</bdi></> : null}</small>
       </span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 

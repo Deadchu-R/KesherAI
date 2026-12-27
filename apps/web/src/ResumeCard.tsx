@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { LineIcon } from "./ui/Glyph";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -137,7 +138,7 @@ export function ResumeCard() {
   };
   if (later || !items.length) return null;
   return (
-    <section className={`card stack resume-all${open ? " open" : ""}`} role="region" aria-label={L("המשך את מה שרץ", "Continue what was running")}>
+    <Card as="section" variant="card" className={`stack resume-all${open ? " open" : ""}`} role="region" aria-label={L("המשך את מה שרץ", "Continue what was running")}>
       <div className="row resume-all-head">
         <button type="button" className="resume-pull grow" aria-expanded={open} onClick={toggle}>
           <LineIcon name="refresh" size={18} />
@@ -148,6 +149,6 @@ export function ResumeCard() {
         <button type="button" className="ghost small" onClick={hide}>{L("אחר כך", "Later")}</button>
       </div>
       {open && <div className="resume-body stack"><ResumeList resume={resume} /></div>}
-    </section>
+    </Card>
   );
 }

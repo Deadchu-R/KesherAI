@@ -11,6 +11,7 @@ import { L, StatusCard, StatusPanel, useLive } from "./StatusSurfaceShell";
 import { loadState } from "./status-surfaces-view";
 import { memberStateWords, waitedWords, waitKindWords } from "./who-waits-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { Card } from "./ui/Look";
 
 const read = async () => {
   const [waits, members] = await Promise.all([api<WaitItem[]>("/api/inbox/waits"), api<InboxMember[]>("/api/inbox/members")]);
@@ -23,10 +24,10 @@ const active = (members: readonly InboxMember[]) => members.filter((m) => m.stat
 function WaitCard({ w }: { w: WaitItem }) {
   const he = getLocale() === "he";
   return (
-    <a className="card stack" href={w.link}>
+    <Card as="a" variant="card" className="stack" href={w.link}>
       <strong dir="auto">{waitKindWords(w.what, he)}: {w.title}</strong>
       <span className="muted small">{waitedWords(w.since, Date.now(), he)}</span>
-    </a>
+    </Card>
   );
 }
 
@@ -37,7 +38,7 @@ function Agents({ members }: { members: readonly InboxMember[] }) {
   return (
     <>
       {rows.map((m) => (
-        <div key={m.id} className="card row wrap">
+        <Card variant="card" key={m.id} className="row wrap">
           <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: "50%", background: `hsl(${m.hue} 70% 65%)` }} />
           <div className="stack grow" style={{ gap: 2, minWidth: 0 }}>
             <strong dir="auto">{he ? m.name.he : m.name.en}</strong>
@@ -50,7 +51,7 @@ function Agents({ members }: { members: readonly InboxMember[] }) {
             </span>
           </div>
           <span className={`pill${m.state === "free" ? " good" : m.state === "busy" ? "" : " warn"}`}>{memberStateWords(m, he)}</span>
-        </div>
+        </Card>
       ))}
     </>
   );

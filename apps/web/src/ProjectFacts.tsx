@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -27,7 +28,7 @@ export function ProjectFacts(p: { folder: string }) {
       (e: Error) => toast(e.message),
     );
   return (
-    <details className="card project-facts">
+    <Card as="details" variant="card" className="project-facts">
       <summary>{L(`מה KesherAI למד על הפרויקט (${facts.length})`, `What KesherAI learned about this project (${facts.length})`)}</summary>
       <p className="muted small">{L("נלמד מפקודות שנכשלו ותוקנו בצ'אטים קודמים. עובדה נמסרת לכל צ'אט חדש בפרויקט אחרי ש־3 צ'אטים הראו אותה.", "Learned from commands that failed and were fixed in earlier chats. A fact is told to every new chat here once 3 chats showed it.")}</p>
       <ul className="list">
@@ -39,6 +40,6 @@ export function ProjectFacts(p: { folder: string }) {
           </li>
         ))}
       </ul>
-    </details>
+    </Card>
   );
 }

@@ -3,6 +3,7 @@ import { getLocale, he$ } from "./i18n";
 import { ago } from "./logs-view";
 import { exportEntriesJson, numbersText, recentEntries, type UsageEntry } from "./usage-log-view";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -26,7 +27,7 @@ export function UsageLogCard(p: { entries: readonly UsageEntry[]; limit?: number
     URL.revokeObjectURL(a.href);
   };
   return (
-    <div className="usage-log-card card stack" role="region" aria-label={L("יומן שימוש", "Usage log")}>
+    <Card variant="card" className="usage-log-card stack" role="region" aria-label={L("יומן שימוש", "Usage log")}>
       <div className="row wrap">
         <button type="button" className={`chip-text lvl-chip usage-lvl-error${errorsOnly ? " on" : ""}`} aria-pressed={errorsOnly} onClick={() => setErrorsOnly((v) => !v)}>{L("שגיאות בלבד", "Errors only")}</button>
         <Button className="ghost" disabled={!rows.length} onClick={exportJson}>⬇ {L("ייצוא", "Export")}</Button>
@@ -41,6 +42,6 @@ export function UsageLogCard(p: { entries: readonly UsageEntry[]; limit?: number
           {e.why && <span className="usage-why" dir="auto">{e.why}</span>}
         </div>
       ))}
-    </div>
+    </Card>
   );
 }

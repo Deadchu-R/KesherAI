@@ -17,6 +17,7 @@ import { barView, batchWords, failuresOf, inWords, otherFailures, parseUsage, to
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { LoadingRows } from "./ui/StateViews";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const W = (w: Words) => L(w.he, w.en);
@@ -100,7 +101,7 @@ export function ProviderUsage({ initial }: { initial?: UsageData }) {
 function UsageRow({ q, sum, now }: { q: ProviderQuota; sum: FailureSummary | undefined; now: number }) {
   const fails = failuresOf(sum, q.id);
   return (
-    <article className={`card stack pu-row ${q.state}`}>
+    <Card as="article" variant="card" className={`stack pu-row ${q.state}`}>
       <div className="row wrap pu-row-head">
         <strong className="grow pu-text" dir="auto">{q.name}</strong>
         <span className={`tinbox-chip pu-state ${q.state}`}>{W(STATE_TEXT[q.state])}</span>
@@ -134,7 +135,7 @@ function UsageRow({ q, sum, now }: { q: ProviderQuota; sum: FailureSummary | und
           <span className="small muted pu-text">{L("הכי נפוץ:", "Most common:")} {codeName(fails.topCode)}</span>
         </div>
       )}
-    </article>
+    </Card>
   );
 }
 
@@ -156,14 +157,14 @@ export function UsageCard({ item }: SurfaceCardProps) {
   const d = safe(item.data);
   if (!d) return null;
   return (
-    <button type="button" className="item-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("שימוש בספקים", "Provider usage")}`}>
+    <Card as="button" variant="bare" type="button" className="item-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("שימוש בספקים", "Provider usage")}`}>
       <span className="item-card-icon" aria-hidden="true">📊</span>
       <span className="item-card-text" dir="auto">
         <strong>{L("שימוש בספקים", "Provider usage")}</strong>
         <small>{W(usageLine(d.items))}</small>
       </span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
-    </button>
+    </Card>
   );
 }
 

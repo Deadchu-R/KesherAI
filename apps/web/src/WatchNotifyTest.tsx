@@ -6,6 +6,7 @@ import { answerRows, shouldPoll, stepRows, type TestView } from "./watch-notify-
 import type { AskAnswerRecord } from "@kesher/shared";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -151,13 +152,13 @@ export function AnswersList() {
  */
 export function WatchNotifyTestCard({ item }: SurfaceCardProps) {
   return (
-    <section className="card watch-notify-test-card" style={{ maxWidth: 560, width: "100%", boxSizing: "border-box", margin: "6px 0", minWidth: 0 }} aria-label={L("בדיקת התראה לשעון", "Watch notification test")}>
+    <Card as="section" variant="card" className="watch-notify-test-card" style={{ maxWidth: 560, width: "100%", boxSizing: "border-box", margin: "6px 0", minWidth: 0 }} aria-label={L("בדיקת התראה לשעון", "Watch notification test")}>
       <div className="row" style={{ gap: "var(--sp-2)", alignItems: "center", flexWrap: "nowrap" }}>
         <strong className="grow" dir="auto" style={fit}>⌚ {L("בדיקת התראה לשעון", "Watch notification test")}</strong>
         <Button className="ghost small" style={{ flexShrink: 0, minHeight: 44 }} onClick={() => openSurface(item)}>{L("פתיחה", "Open")} ›</Button>
       </div>
       <WatchNotifyTest compact />
-    </section>
+    </Card>
   );
 }
 

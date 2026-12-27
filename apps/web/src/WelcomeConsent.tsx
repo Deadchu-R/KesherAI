@@ -9,6 +9,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Button } from "./ui/Button";
+import { Card } from "./ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const gb = (n: number) => `⁦${n < 10 ? n.toFixed(1) : Math.round(n)} GB⁩`;
@@ -55,7 +56,7 @@ export function WelcomeConsentStep({ onBack, onNext }: { onBack: () => void; onN
         ))}
       </div>
       {view && (
-        <div className="card stack" role="status" aria-live="polite">
+        <Card variant="card" className="stack" role="status" aria-live="polite">
           {view.model === "ask-first" ? (
             <span className="muted small">{L("כרגע: לא יורד כלום. כפתורי ״הורד״ מהשלב הקודם ממשיכים לעבוד.", "Now: nothing downloads. The Download buttons of the step before keep working.")}</span>
           ) : view.model === "have-model" ? (
@@ -72,7 +73,7 @@ export function WelcomeConsentStep({ onBack, onNext }: { onBack: () => void; onN
               <span className="muted small" dir="auto">{L(`יירד בדקות הקרובות${where}.${left} אם משחק רץ, זה מחכה.`, `Downloads in the next minutes${where}.${left} If a game is running, it waits.`)}</span>
             </>
           )}
-        </div>
+        </Card>
       )}
       <div className="welcome-actions">
         <Button onClick={onBack}>{L("חזרה", "Back")}</Button>
