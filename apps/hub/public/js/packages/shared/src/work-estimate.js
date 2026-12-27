@@ -1,5 +1,5 @@
 import { needReason, needsYouList } from "./needs-you.js";
-import { minutesText, median, isRealRun } from "./time-estimates.js";
+import { accuracyFactor, minutesText, median, isRealRun } from "./time-estimates.js";
 import { itemCategory, itemName, ITEM_ID, NEEDS_PERSON, TITLE_NUMBERS } from "./one-list-sync.js";
 import { categoryRank, classifyCategory, TASK_CATEGORY_NAMES } from "./task-category.js";
 import { workListLines } from "./work-list.js";
@@ -123,6 +123,13 @@ export function openWorkItems(markdown) {
         return [{ id: i.id, category, name: itemName(i.title), text: i.text, section: i.section, size: partial ? "S" : (size ?? DEFAULT_ITEM_SIZE), marked: partial || size !== undefined, waits, ...(why ? { why } : {}) }];
     });
 }
+/**
+ * The correction for items with no task, from the same accuracy records as the tasks', so categories and tasks agree.
+ * An item has no provider yet (it counts as `provider`'s, Claude by default) and no kind, so its group is provider + size.
+ */
+export function itemCorrection(records, provider = "claude") {
+    return (size) => accuracyFactor(records, { provider, size });
+}
 /** Task statuses whose work still has to be done (their time is in the total). */
 export const ROLLUP_OPEN = new Set(["running", "waiting", "queued", "held", "deferred-quota", "waiting-batch"]);
 const norm = (s) => s.toLowerCase().replace(/\s+/g, " ").trim();
@@ -214,14 +221,14 @@ function taskUnit(t, pace, providers) {
  * @param providers - Per-provider pace.
  * @param left - Minutes left of the running tasks.
  */
-export function planUnits(items, tasks, pace, providers = {}, left = new Map()) {
+export function planUnits(items, tasks, pace, providers = {}, left = new Map(), itemFactor = () => 1) {
     const own = tasks.filter((t) => ROLLUP_OPEN.has(t.status)).map((t) => {
         const u = taskUnit(t, pace, providers);
         const running = t.status === "running";
         const minutes = running ? (left.get(t.id) ?? u.median) : u.median;
         return { id: t.id, category: t.category ?? "other", provider: t.provider ?? "claude", minutes: Math.round(minutes), minutes90: Math.round(u.median ? (minutes * u.p90) / u.median : u.p90), ...(running ? { running } : {}) };
     });
-    const rest = uncoveredItems(items, tasks).filter((i) => !i.waits).map((i) => ({ id: i.id, category: i.category, provider: "claude", minutes: Math.round(pace[i.size].minutes), minutes90: Math.round(pace[i.size].p90), noTask: true }));
+    const rest = uncoveredItems(items, tasks).filter((i) => !i.waits).map((i) => ({ id: i.id, category: i.category, provider: "claude", minutes: Math.round(pace[i.size].minutes * itemFactor(i.size)), minutes90: Math.round(pace[i.size].p90 * itemFactor(i.size)), noTask: true }));
     return [...own, ...rest].sort((a, b) => categoryRank(a.category) - categoryRank(b.category));
 }
 /**
@@ -234,7 +241,7 @@ export function planUnits(items, tasks, pace, providers = {}, left = new Map()) 
  * @param now - ms.
  * @param providers - Per-provider pace for the sizes it has enough runs of.
  */
-export function workRollup(items, tasks, pace, now, providers = {}) {
+export function workRollup(items, tasks, pace, now, providers = {}, itemFactor = () => 1) {
     const by = new Map();
     const units = new Map();
     const row = (c) => by.get(c) ?? by.set(c, empty(c)).get(c);
@@ -259,7 +266,8 @@ export function workRollup(items, tasks, pace, now, providers = {}) {
         const r = row(i.category);
         const p = pace[i.size];
         r.items[i.size]++;
-        add(i.category, { task: false, median: p.minutes, mean: p.mean, variance: p.variance, p90: p.p90 });
+        const k = itemFactor(i.size);
+        add(i.category, { task: false, median: p.minutes * k, mean: p.mean * k, variance: p.variance * k * k, p90: p.p90 * k });
         if (p.basis !== "measured")
             r.guess = true;
         if (ROUGH_COVER[i.category]?.test(i.text))

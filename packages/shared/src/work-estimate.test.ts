@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseConnectorQuery } from "./hub-connector.js";
 import { parseCategorySet } from "./task-category.js";
-import { DEFAULT_SIZE_MINUTES, heldDrafts, itemWaits, markedSize, openWorkItems, rollupText, sizePace, sumRows, uncoveredItems, workRollup } from "./work-estimate.js";
+import { DEFAULT_SIZE_MINUTES, heldDrafts, itemCorrection, itemWaits, markedSize, openWorkItems, planUnits, rollupText, sizePace, sumRows, uncoveredItems, workRollup, type OpenWorkItem } from "./work-estimate.js";
 
 const LIST = `## Order of work by whole categories
 - ⬜ cat 0a – autonomy Build the queue card for the phone.
@@ -99,4 +99,19 @@ test("held drafts: only the timed items, and none again once a held task names i
   assert.equal(drafts.length, 5);
   const tasks = drafts.map((d, n) => ({ id: `t${n}`, status: "held", title: d.title, goal: d.goal }));
   assert.equal(heldDrafts(items, tasks).length, 0);
+});
+
+test("items with no task use the same learned correction as tasks", () => {
+  const records = Array.from({ length: 10 }, () => ({ estMs: 10 * 60_000, actualMs: 30 * 60_000, provider: "claude", size: "M" }));
+  const f = itemCorrection(records);
+  assert.equal(f("M"), 3);
+  assert.equal(itemCorrection([])("M"), 1);
+  const item = { id: "i1", category: "other", name: "a long enough name", text: "x", section: "s", size: "M", marked: true, waits: false } as unknown as OpenWorkItem;
+  const pace = sizePace([]);
+  const plain = workRollup([item], [], pace, 0).total;
+  const learned = workRollup([item], [], pace, 0, {}, f).total;
+  assert.equal(learned.itemMinutes, Math.round(pace.M.mean * 3));
+  assert.equal(plain.itemMinutes, Math.round(pace.M.mean));
+  assert.ok(learned.highMinutes > plain.highMinutes);
+  assert.equal(planUnits([item], [], pace, {}, new Map(), f)[0]!.minutes, Math.round(pace.M.minutes * 3));
 });

@@ -16,6 +16,7 @@ const pick = <T>(list: readonly T[]): T => list[rand(list.length)]!;
 const maybe = (key: string, value: unknown) => (rand(2) ? { [key]: value } : {});
 
 const NOW = 1_800_000_000_000;
+const STEPS = 10;
 const cases: unknown[] = [];
 const dir = mkdtempSync(join(tmpdir(), "k11-"));
 for (let run = 0; run < 60; run++) {
@@ -30,20 +31,21 @@ for (let run = 0; run < 60; run++) {
       ...maybe("modelUsed", pick(["m1", "m2", ""])),
       ...maybe("model", pick(["m1", "m3"])),
       ...maybe("category", pick(["a", "b"])),
+      ...maybe("size", pick(["S", "M", "L"])),
     } as EtaInput["t"],
     kind: pick(["code", "design", "task"]),
     ...maybe("queuePos", rand(5)),
     ...maybe("estSteps", rand(40)),
   }));
   const steps: unknown[] = [];
-  for (let step = 0; step < 6; step++) {
+  for (let step = 0; step < STEPS; step++) {
     const now = NOW + step * 1_000_000 + rand(1000);
     for (const i of tasks) {
       if (rand(3)) continue;
-      const status = pick(["queued", "running", "done", "partial", "deferred-quota", "waiting-batch"]);
+      const status = pick(["queued", "running", "running", "done", "done", "partial", "failed", "skipped", "deferred-quota", "waiting-batch"]);
       i.t = { ...i.t, status } as EtaInput["t"];
       if (status === "running") i.t.startedAt = now - rand(900_000);
-      if (status === "done" || status === "partial") {
+      if (status === "done" || status === "partial" || status === "failed" || status === "skipped") {
         i.t.startedAt ??= now - 30_000 - rand(3_000_000);
         i.t.endedAt = now - rand(20_000);
         if (rand(3)) i.t.steps = rand(50);
