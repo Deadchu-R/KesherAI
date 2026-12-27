@@ -265,8 +265,18 @@ test("inbox run: a second Run on a task that is already starting is a quiet no-o
   }
 });
 
-/** Three Antigravity tasks: A runs, B and C are pressed Run while A runs (they queue). */
-async function queuedThree(ask = true, now?: () => number, approvalMs?: number) {
+/** A clock stopped at the moment it was made. */
+function frozen(): () => number {
+  const at = Date.now();
+  return () => at;
+}
+
+/**
+ * Three Antigravity tasks: A runs, B and C are pressed Run while A runs (they queue). The inbox's clock stands still
+ * unless a test gives its own: an ask lives `approvalMs` (300 ms here) on that clock, and on a loaded PC more than
+ * that passed between the ask and the test's answer, so the ask was already expired.
+ */
+async function queuedThree(ask = true, now: () => number = frozen(), approvalMs?: number) {
   const ids = ["c-20261122-01", "c-20261122-02", "c-20261122-03"];
   const { root, repo } = await setup(Object.fromEntries(ids.map((id) => [id, TASK(id)])));
   const seen = { prompts: 0 };
@@ -353,7 +363,7 @@ test("inbox queue: Clear empties the line, its tasks go back to waiting for Run,
 });
 
 test("inbox queue: an ask nobody answers expires and clears the line (nothing starts later)", async () => {
-  const { inbox, ids, root } = await queuedThree();
+  const { inbox, ids, root } = await queuedThree(true, Date.now);
   try {
     assert.ok((await inbox.task(ids[1]!)).runAsk);
     await waitFor(async () => inbox.openAsks().length === 0 && /queue was cleared/.test((await inbox.task(ids[2]!)).note ?? ""));
