@@ -3,6 +3,8 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -126,7 +128,7 @@ export function WebFilterSection() {
   const save = (next: Partial<Filter>) =>
     void api<Filter>("/api/web-filter", { method: "PUT", body: { ...f, ...next } }).then((x) => { setF(x); setBlocked(x.blocked.join("\n")); toast(L("נשמר.", "Saved.")); }, (e: Error) => toast(e.message));
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("חיפוש באינטרנט: סינון", "Web search: filtering")}</h2>
       <p className="muted">{L("חל על החיפוש והקריאה של המודל בכל הצ'אטים. לכל צ'אט יש גם הגדרות משלו (⚙ ליד הגלובוס).", "Applies to the model's web search and reading in every chat. Each chat has its own settings too (⚙ beside the globe).")}</p>
       <fieldset className="stack small" disabled={remote}>
@@ -135,10 +137,7 @@ export function WebFilterSection() {
           <label key={v} className="check"><input type="radio" name="safe" checked={f.safeSearch === v} onChange={() => save({ safeSearch: v })} />{label}</label>
         ))}
       </fieldset>
-      <label className="check">
-        <input type="checkbox" checked={f.onion} disabled={remote} onChange={(e) => save({ onion: e.target.checked })} />
-        {L("לאפשר אתרי .onion (Dark Web) דרך Tor", "Allow .onion (dark web) sites through Tor")}
-      </label>
+      <Switch checked={f.onion} disabled={remote} onChange={(on) => save({ onion: on })} label={L("לאפשר אתרי .onion (Dark Web) דרך Tor", "Allow .onion (dark web) sites through Tor")} />
       {f.onion && !tor && <p className="muted small">{L("צריך להתקין Tor: בהגדרות החיפוש של צ'אט (⚙ ליד הגלובוס).", "Tor is needed: install it from a chat's web settings (⚙ beside the globe).")}</p>}
       {f.onion && <p className="muted small">{L("שימו לב: באתרים כאלה יש גם תוכן בלתי חוקי ומסוכן. המודל עדיין מסרב לדברים לא חוקיים, והאחריות על השימוש שלכם.", "Note: such sites also hold illegal and dangerous content. The model still refuses illegal things, and how it is used is up to you.")}</p>}
       <label className="stack small">
@@ -149,6 +148,6 @@ export function WebFilterSection() {
       {remote && <p className="muted small">{L("משנים את זה במחשב.", "Changed on the computer.")}</p>}
       <SearchEngine />
       <SearchKeys />
-    </section>
+    </Card>
   );
 }

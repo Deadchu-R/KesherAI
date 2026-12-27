@@ -6,6 +6,7 @@ import "../control-card.css";
 import "./vision-models.css";
 import { startPolling } from "../poll";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -85,7 +86,7 @@ export function VisionModelsSection({ compact = false }: { compact?: boolean }) 
   const installed = s.models.filter((m) => m.installed);
   const last = s.runs.at(-1);
   return (
-    <section className="card stack vision-models">
+    <Card as="section" variant="card" className="stack vision-models">
       <h2>{L("ראייה למחשב ולדפדפן", "Computer & browser vision")}</h2>
       <p className="muted small" dir="auto">
         {L(
@@ -177,6 +178,6 @@ export function VisionModelsSection({ compact = false }: { compact?: boolean }) 
         </div>
       )}
       {msg && <p className="error small" dir="auto">{msg}</p>}
-    </section>
+    </Card>
   );
 }

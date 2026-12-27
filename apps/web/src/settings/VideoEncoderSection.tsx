@@ -4,6 +4,8 @@ import { surfaceTimes, type SurfaceTime } from "../surface-timing";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -50,18 +52,18 @@ export function VideoEncoderSection() {
   const options = ["auto", "libx264", ...r.tried.map((t) => t.id)];
   if (!options.includes(r.setting)) options.push(r.setting);
   return (
-    <section className="card stack video-encoder">
+    <Card as="section" variant="card" className="stack video-encoder">
       <h2>{L("קידוד וידאו", "Video encoding")}</h2>
       <p className="muted">{L("מה מכין את עותקי התצוגה והייצוא של עורך הווידאו (גם בטלפון). כרטיס המסך מהיר יותר ומשאיר את המעבד פנוי בזמן משחק; המעבד עובד בכל מחשב. אם הכרטיס נכשל, הקידוד חוזר למעבד לבד.", "What makes the video editor's preview copies and exports (the phone's too). The graphics card is faster and leaves the processor free while a game runs; the processor works on every computer. If the card fails, the encode goes back to the processor by itself.")}</p>
       <label className="stack" style={{ gap: "var(--sp-1)" }}>
         <span className="small">{L("מקודד", "Encoder")}</span>
-        <select value={r.setting} disabled={busy} onChange={(e) => choose(e.target.value)} style={{ maxWidth: "100%" }}>
+        <Select className="ksel-field" value={r.setting} disabled={busy} onChange={(e) => choose(e.target.value)} style={{ maxWidth: "100%" }}>
           {options.map((id) => (
             <option key={id} value={id}>
               {id === "auto" ? L(`אוטומטי (עכשיו: ${nameOf(r.picked)})`, `Automatic (now: ${nameOf(r.picked)})`) : nameOf(id) + (id === "libx264" || works.has(id) ? "" : L(" — לא עובד במחשב הזה", " — does not work on this computer"))}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {r.noFfmpeg ? (
         <p className="muted small">{L("FFmpeg עוד לא הותקן: הוא יורד בפעם הראשונה שפותחים וידאו בעורך, ואז אפשר לבדוק את הכרטיס.", "FFmpeg is not installed yet: it downloads the first time a video opens in the editor; then the card can be checked.")}</p>
@@ -74,7 +76,7 @@ export function VideoEncoderSection() {
       {!r.noFfmpeg && <Button style={{ alignSelf: "start" }} disabled={busy} onClick={() => load(true)}>{L("בדוק שוב (דרייבר או כרטיס חדש)", "Check again (new driver or card)")}</Button>}
       {!r.noFfmpeg && !isRemote() && <EncoderBench name={nameOf} />}
       <SurfaceTimes />
-    </section>
+    </Card>
   );
 }
 

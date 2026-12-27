@@ -3,6 +3,8 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -84,7 +86,7 @@ export function TravelSection() {
     const t = window.setInterval(() => !document.hidden && load(), 30_000);
     return () => window.clearInterval(t);
   }, [load]);
-  if (!st) return <section className="card travel-page"><h3>{L("טיסות ומלונות", "Travel")}</h3><p className="muted">…</p></section>;
+  if (!st) return <Card as="section" variant="card" className="travel-page"><h3>{L("טיסות ומלונות", "Travel")}</h3><p className="muted">…</p></Card>;
   const put = (body: Record<string, unknown>, clear?: string[]) =>
     void api("/api/travel", { method: "PUT", body }).then(() => (setDraft((d) => ({ ...d, ...Object.fromEntries((clear ?? []).map((k) => [k, ""])) })), toast(L("נשמר.", "Saved.")), load()), (e: Error) => toast(e.message));
   /** Sets (or with null clears) the Travelpayouts token for the month price calendar; the answer is only "set" or not. */
@@ -93,7 +95,7 @@ export function TravelSection() {
   const watchAct = (id: string, action: "pause" | "resume" | "delete") =>
     void (action === "delete" ? api(`/api/travel/watches/${encodeURIComponent(id)}`, { method: "DELETE" }) : api(`/api/travel/watches/${encodeURIComponent(id)}/${action}`, { method: "POST" })).then(load, (e: Error) => toast(e.message));
   return (
-    <section className="card travel-page stack">
+    <Card as="section" variant="card" className="travel-page stack">
       <h3>{L("טיסות ומלונות", "Travel")}</h3>
       <p className="muted small">{L("חיפוש בלבד: KesherAI לא מזמין ולא משלם. המחירים מומרים ל-₪ לפי שער בנק ישראל, והחיפוש רץ על המחשב שלך עם המפתח החינמי שלך.", "Search only: KesherAI never books or pays. Prices are converted to ₪ at the Bank of Israel rate, and the search runs on your computer with your own free key.")}</p>
 
@@ -131,10 +133,10 @@ export function TravelSection() {
       {!st.keys.amadeus && !st.keys.duffel && !st.keys.travelpayouts && <p className="small travel-nokey">{L("אין עדיין מפתח: הוסף מפתח חינמי כדי לחפש טיסות.", "No key yet: add a free key to search flights.")}</p>}
       <label className="row small" style={{ gap: "var(--sp-2)", alignItems: "center" }}>
         {L("שרת Amadeus", "Amadeus host")}
-        <select disabled={remote} value={st.amadeusHost} onChange={(e) => put({ amadeusHost: e.target.value })}>
+        <Select className="ksel-field" disabled={remote} value={st.amadeusHost} onChange={(e) => put({ amadeusHost: e.target.value })}>
           <option value="test">{L("מבחן (נתוני דוגמה)", "Test (sample data)")}</option>
           <option value="production">{L("אמיתי (מחירים אמיתיים)", "Production (real fares)")}</option>
-        </select>
+        </Select>
       </label>
 
       <h4>{L("שער ל-₪", "Shekel rate")}</h4>
@@ -179,6 +181,6 @@ export function TravelSection() {
         );
       })}
       {remote && <p className="muted small">{L("מפתחות וברירות מחדל משנים במחשב.", "Keys and defaults are changed on the computer.")}</p>}
-    </section>
+    </Card>
   );
 }

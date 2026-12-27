@@ -5,6 +5,7 @@ import { ACTION_COPY, DEBUG_OFF_REMINDER, actionSends, diagnose, installAction, 
 import { SavedWatches } from "./SavedWatches";
 import { loadWatches, rememberWatch, type SavedWatch } from "./wear-saved";
 import "./wear-install.css";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -79,17 +80,17 @@ export function WearInstallSection() {
 
   if (!p) {
     return (
-      <div className="card wear-install">
+      <Card variant="card" className="wear-install">
         <h3>{L("התקנה בשעון", "Install on watch")}</h3>
         <p className="muted" dir="auto">
           {L("את אפליקציית השעון מתקינים מאפליקציית KesherAI בטלפון אנדרואיד: הגדרות > שעון. בלי מחשב ובלי חנות.",
             "The watch app is installed from the KesherAI app on an Android phone: Settings > Watch. No computer and no store needed.")}
         </p>
         <p className="muted small" dir="auto">{L("שעונים: Wear OS 3 ומעלה. הדרך הישנה מהמחשב (adb) עדיין ב-docs/WEAR_INSTALL.md.", "Watches: Wear OS 3 or newer. The older way from a computer (adb) is still in docs/WEAR_INSTALL.md.")}</p>
-      </div>
+      </Card>
     );
   }
-  if (!s) return <div className="card wear-install"><p className="muted">{L("טוען…", "Loading…")}</p></div>;
+  if (!s) return <Card variant="card" className="wear-install"><p className="muted">{L("טוען…", "Loading…")}</p></Card>;
 
   if (watches.length > 0 && !guide) {
     return (
@@ -121,7 +122,7 @@ export function WearInstallSection() {
   const done = s.status === "DONE";
 
   return (
-    <div className="card wear-install" dir={he ? "rtl" : "ltr"}>
+    <Card variant="card" className="wear-install" dir={he ? "rtl" : "ltr"}>
       <h3>{L("התקנה בשעון", "Install on watch")}</h3>
       {watches.length > 0 && <button className="wear-link" onClick={() => setGuide(false)}>{L("חזרה לשעונים שלי", "Back to my watches")}</button>}
       {!s.phoneSupported && <p className="wear-problem" role="alert">{problemText("OLD_PHONE", he)}</p>}
@@ -255,6 +256,6 @@ export function WearInstallSection() {
               {s.step === "DEVELOPER" || s.step === "WIRELESS" ? L("עשיתי, הבא", "Done, next") : L("הבא", "Next")}
             </button>}
       </div>
-    </div>
+    </Card>
   );
 }
