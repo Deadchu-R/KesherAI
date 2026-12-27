@@ -2128,13 +2128,66 @@
     }
    ],
    "steps": [
-    {
-     "wait": ".lead-surface-card"
+     {
+      "wait": ".lead-surface-card"
+     },
+     {
+      "waitMs": 400
+     }
+    ]
+   },
+   {
+    "id": "LeadSurfacePanelButtons",
+    "title": "שיחת ניהול בפאנל: שורת הכותרת עם Button/IconButton — חזרה שקטה, מסך מלא וסגירה",
+    "titleEn": "Lead chat panel: the header row with Button/IconButton: quiet back, full screen and close",
+    "route": "#/chat?surface=lead-status&full=1",
+    "viewports": [
+     "desktop",
+     "phone"
+    ],
+    "locale": "he",
+    "height": {
+     "desktop": 920,
+     "phone": 1100
     },
-    {
-     "waitMs": 400
-    }
+    "replaces": "LeadSurfacePanel",
+    "steps": [
+     {
+      "wait": ".fl-sf"
+     },
+     {
+      "wait": ".artifact-bar"
+     },
+     {
+      "waitMs": 400
+     }
+    ]
+   },
+   {
+    "id": "LeadSurfacePanelButtonsEn",
+    "title": "שיחת ניהול בפאנל באנגלית: שורת הכותרת עם Button/IconButton — חזרה שקטה, מסך מלא וסגירה",
+    "titleEn": "Lead chat panel in English: the header row with Button/IconButton: quiet back, full screen and close",
+    "route": "#/chat?surface=lead-status&full=1",
+    "viewports": [
+     "desktop",
+     "phone"
+    ],
+    "locale": "en",
+    "height": {
+     "desktop": 920,
+     "phone": 1100
+    },
+    "steps": [
+     {
+      "wait": ".fl-sf"
+     },
+     {
+      "wait": ".artifact-bar"
+     },
+     {
+      "waitMs": 400
+     }
+    ]
+   }
    ]
-  }
- ]
-}
+   }
