@@ -1,0 +1,132 @@
+{
+ "group": "צ׳אט · Chat",
+ "now": "2026-12-27T20:46:00Z",
+ "mocks": [
+  {
+   "url": "**/api/conversations/c2/helpers",
+   "json": {
+    "runs": [],
+    "agents": []
+   }
+  },
+  {
+   "url": "**/api/conversations/c2/quick-actions",
+   "json": {
+    "names": [
+     "generate_image",
+     "remove_background",
+     "transcribe_audio",
+     "unity_create_pbr_material",
+     "unity_import_sprite",
+     "upscale_image"
+    ]
+   }
+  },
+  {
+   "url": "**/api/engines/image/progress",
+   "json": {}
+  },
+  {
+   "url": "**/api/assets/2f8fad5b-d9cb-469f-a165-70867728950e*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"512\" height=\"512\" viewBox=\"0 0 512 512\"><rect width=\"512\" height=\"512\" fill=\"#8080ff\"/><circle cx=\"256\" cy=\"230\" r=\"120\" fill=\"#ffffff22\"/><text x=\"256\" y=\"440\" font-size=\"40\" text-anchor=\"middle\" fill=\"#fff\" font-family=\"sans-serif\">normal</text></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/conversations/c2",
+   "json": {
+    "id": "c2",
+    "kind": "code",
+    "mode": "ask",
+    "modelId": "qwen3",
+    "projectId": null,
+    "pendingApprovals": [],
+    "pendingQuestions": [],
+    "canUndo": false,
+    "grants": [],
+    "queued": [],
+    "title": "תיקון מסך ההתחברות",
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "20m"
+      },
+      "type": "user",
+      "text": "תצייר שועל אדום בסגנון פוסטר"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "19m"
+      },
+      "type": "tool_call",
+      "callId": "g1",
+      "name": "generate_image",
+      "input": {
+       "prompt": "a red fox, poster style, bold shapes",
+       "width": 1024,
+       "height": 1024
+      }
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "18m"
+      },
+      "type": "tool_result",
+      "callId": "g1",
+      "name": "generate_image",
+      "ok": true,
+      "output": "Generated 1 image(s).",
+      "assetIds": [
+       "2f8fad5b-d9cb-469f-a165-70867728950e"
+      ]
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "ResultActionsHe",
+   "title": "פעולות תוצאה: כפתורי התוצאה בכפתור המשותף (dec343c)",
+   "titleEn": "Result actions: result buttons on the shared Button (dec343c)",
+   "route": "#/c/c2",
+   "locale": "he",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "replaces": "ChatQuickActions",
+   "steps": [
+    {
+     "wait": ".quick-actions"
+    }
+   ]
+  },
+  {
+   "id": "ResultActionsEn",
+   "title": "Result actions: result buttons on the shared Button (dec343c)",
+   "titleEn": "Result actions: result buttons on the shared Button (dec343c)",
+   "route": "#/c/c2",
+   "locale": "en",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".quick-actions"
+    }
+   ]
+  }
+ ]
+}
