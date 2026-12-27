@@ -105,6 +105,23 @@ in 78 files against 95 shared `Select`; 76 `role="dialog"` in 68 files.
 
 **Waits for the owner or another agent:** phone app redesign (row says another agent; R2 does not touch `apps/android`).
 
+### 16 Remote (phone connected to the PC): new design first (27.12)
+
+Remote is the same `apps/web` build, served by the PC and opened by the Android app's connect screen with `?token=`
+(`isRemote()`, `appHome()` in `web/api.ts`). First list, from reading the code; no screenshots yet. These parts share
+no file with each other. R1 to R3 above also name `App.tsx` and `styles.css`: run them after RM1 and RM2. The phone
+boards are `tools/design/scenarios/phone-redesign.json`, so no new board is needed unless a row says so.
+
+| Part | What is old | Files | Done means | h | By 04:30 | Executor |
+|---|---|---|---|---|---|---|
+| RM1 Bottom bar and More | the web bar is Chats/New/Tools/Settings; the phone app has Home/Chat/On phone/More | `web/PhoneTabs.tsx`, `web/MoreMenu.tsx`, `.phone-tabs` rules in `web/styles.css`, new `web/phone-tabs.render.test.ts` | in remote the bar has the phone's four items, More reaches every entry it had, test passes | 3 | yes | CLOUD |
+| RM2 Home | composer-first home, not the phone's home cards | `web/App.tsx` (`Home()` moved to new `web/Home.tsx`), new `web/home-remote.css` | at 390 the remote home matches the phone board; computer home unchanged | 4 | yes | CLOUD |
+| RM3 Top bar in remote | two "where it runs" controls (`bar-where` and `device-seg`) and hand-made svg buttons | `web/AppBar.tsx` (after the change now being committed) | one control at 390, nothing lost | 2 | no | CLOUD |
+| RM4 Chat header switches | two raw checkboxes | `web/ChatBar.tsx`, new `web/chat-bar.render.test.ts` | shared `Switch`, baseline lowered, test passes | 1 | no | AGY |
+| RM5 Connect screen | own header and page styles, not the shared cards | `apps/android/www/index.html`, `connect-why.js` | computer list and errors use the `look.css` cards at 390; `phone-app-check.mjs` passes | 3 | no (APK) | PC-CLAUDE |
+| RM6 Cloud screen | own header and page styles | `apps/android/www/cloud.html` | cards and rows from `look.css`; `phone-app-check.mjs` passes | 2 | no (APK) | GHOST |
+| RM7 Remote desktop viewer controls | to be judged from screenshots | `web/RemoteViewer.tsx`, `web/remote-viewer.page.css`, `web/RemoteSurface.tsx` | controls reachable at 390, 44 px targets; needs a board | 5 | no | PC-CLAUDE |
+
 ## 0c Watch approvals (max 1 agent)
 No code part left. Checks only (category 1): watch approvals, watch chats, watch app install from the phone (P O).
 
