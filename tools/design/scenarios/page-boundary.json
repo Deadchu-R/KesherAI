@@ -248,6 +248,66 @@
      "waitMs": 600
     }
    ]
-  }
- ]
-}
+   },
+   {
+   "id": "PageBoundaryRetry",
+   "title": "שגיאה רגילה בדף (לא קובץ שלא נטען): \"נסה שוב\" כפתור ראשי, \"טען מחדש\" רגיל, העתק פרטים, לדף הבית, פרטים סגור",
+   "titleEn": "A plain page error (not a missing code file): Try again is the primary button, Reload is normal, Copy details, Home, Details closed",
+   "route": "#/claude-import",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/assets/ClaudeImport-*.js",
+     "body": "export function ClaudeImportPage(){ throw new Error(\"Cannot read properties of undefined (reading 'trim')\"); }",
+     "contentType": "text/javascript"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".error-card"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+   },
+   {
+   "id": "PageBoundaryRetryEn",
+   "title": "A plain page error in English: Try again is the primary button, Reload is normal, Copy details, Home, Details closed",
+   "titleEn": "A plain page error in English: Try again is the primary button, Reload is normal, Copy details, Home, Details closed",
+   "route": "#/claude-import",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/assets/ClaudeImport-*.js",
+     "body": "export function ClaudeImportPage(){ throw new Error(\"Cannot read properties of undefined (reading 'trim')\"); }",
+     "contentType": "text/javascript"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".error-card"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+   }
+   ]
+   }
