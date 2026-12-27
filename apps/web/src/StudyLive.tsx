@@ -5,6 +5,7 @@ import { shareBase } from "./chat/ShareDialog";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -73,8 +74,8 @@ export function StudyLive({ courseId, lectureIds, onClose }: { courseId: string;
           <label>{L("שניות לשאלה", "Seconds each")} <select value={seconds} onChange={(e) => setSeconds(Number(e.target.value))}>{[10, 20, 30, 60].map((n) => <option key={n}>{n}</option>)}</select></label>
         </div>
         <div className="study-actions">
-          <button type="button" className="primary" disabled={busy} onClick={() => void start()}>{busy ? L("כותב שאלות…", "Writing questions…") : L("לפתוח חדר", "Open a room")}</button>
-          <button type="button" className="ghost" onClick={onClose}>{L("ביטול", "Cancel")}</button>
+          <Button type="button" variant="primary" disabled={busy} onClick={() => void start()}>{busy ? L("כותב שאלות…", "Writing questions…") : L("לפתוח חדר", "Open a room")}</Button>
+          <Button type="button" className="ghost" onClick={onClose}>{L("ביטול", "Cancel")}</Button>
         </div>
       </section>
     );
@@ -84,14 +85,14 @@ export function StudyLive({ courseId, lectureIds, onClose }: { courseId: string;
     <section className="card study-live">
       <div className="row study-live-head">
         <h2>🎮 {v?.title ?? ""}</h2>
-        <button type="button" className="ghost small" onClick={() => void end()}>{L("לסיים את החדר", "Close the room")}</button>
+        <Button type="button" className="ghost small" onClick={() => void end()}>{L("לסיים את החדר", "Close the room")}</Button>
       </div>
       {stage === "lobby" && (
         <div className="study-live-join">
           {room.qr && <img src={room.qr} alt={L("קוד QR לקישור", "QR code for the link")} width={200} height={200} />}
           <div>
             <p dir="ltr" className="study-live-link"><code>{room.link}</code></p>
-            <button type="button" className="small" onClick={() => void clipboardWrite(room.link).then(() => toast(L("הקישור הועתק", "Link copied")), () => undefined)}>{L("העתקת הקישור", "Copy the link")}</button>
+            <Button type="button" className="small" onClick={() => void clipboardWrite(room.link).then(() => toast(L("הקישור הועתק", "Link copied")), () => undefined)}>{L("העתקת הקישור", "Copy the link")}</Button>
             {!room.anywhere && <p className="muted small">{L("הקישור עובד רק ברשת של הבית. כדי שחברים מכל מקום יוכלו להצטרף, הפעילי \"גישה מכל מקום\" בהגדרות.", "This link works on your home network only. Turn on \"Access from anywhere\" in Settings so friends anywhere can join.")}</p>}
           </div>
         </div>
@@ -112,10 +113,10 @@ export function StudyLive({ courseId, lectureIds, onClose }: { courseId: string;
         </div>
       ) : null}
       <div className="study-actions">
-        {stage === "lobby" && <button type="button" className="primary" disabled={!v?.players} onClick={() => void next()}>{L("להתחיל", "Start")}</button>}
-        {stage === "question" && <button type="button" className="primary" onClick={() => void next()}>{L("לחשוף את התשובה", "Reveal the answer")}</button>}
-        {stage === "reveal" && <button type="button" className="primary" onClick={() => void next()}>{v && v.qi + 1 >= v.count ? L("לתוצאה הסופית", "Final result") : L("לשאלה הבאה", "Next question")}</button>}
-        {stage === "end" && <button type="button" className="primary" onClick={() => void end()}>{L("סיום", "Done")}</button>}
+        {stage === "lobby" && <Button type="button" variant="primary" disabled={!v?.players} onClick={() => void next()}>{L("להתחיל", "Start")}</Button>}
+        {stage === "question" && <Button type="button" variant="primary" onClick={() => void next()}>{L("לחשוף את התשובה", "Reveal the answer")}</Button>}
+        {stage === "reveal" && <Button type="button" variant="primary" onClick={() => void next()}>{v && v.qi + 1 >= v.count ? L("לתוצאה הסופית", "Final result") : L("לשאלה הבאה", "Next question")}</Button>}
+        {stage === "end" && <Button type="button" variant="primary" onClick={() => void end()}>{L("סיום", "Done")}</Button>}
       </div>
     </section>
   );

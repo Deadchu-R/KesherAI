@@ -4,6 +4,7 @@ import { api, isRemote } from "./api";
 import { getAddress, getLocale, he$ } from "./i18n";
 import { AboutYou } from "./AboutYou";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -78,12 +79,12 @@ function ModelCheck({ st, reload }: { st: ModelStatus | null; reload: () => void
           <>
             <span className="small" dir="auto">{st.chat.name}{st.chat.hebrew ? L(" — מצוין בעברית", " — excellent in Hebrew") : L(" — עובד.", " — works.")}</span>
             {st.hebrew && <><span className="small">{L(`לעברית הכי טובה: ${st.hebrew.name} של דיקטה · ‏${st.hebrew.sizeGb}GB, ירוץ טוב במחשב הזה.`, `For the best Hebrew: Dicta's ${st.hebrew.name} · ${st.hebrew.sizeGb} GB; it runs well on this computer.`)}</span>
-              <button type="button" disabled={started.includes("hebrew")} onClick={() => void start("hebrew", `/api/models/recommended/${st.hebrew!.id}/run`)}>{started.includes("hebrew") ? L("✓ יורד ברקע", "✓ Downloading") : L(`⬇ להוסיף את DictaLM (${st.hebrew.sizeGb}GB)`, `⬇ Add DictaLM (${st.hebrew.sizeGb} GB)`)}</button></>}
+              <Button type="button" disabled={started.includes("hebrew")} onClick={() => void start("hebrew", `/api/models/recommended/${st.hebrew!.id}/run`)}>{started.includes("hebrew") ? L("✓ יורד ברקע", "✓ Downloading") : L(`⬇ להוסיף את DictaLM (${st.hebrew.sizeGb}GB)`, `⬇ Add DictaLM (${st.hebrew.sizeGb} GB)`)}</Button></>}
           </>
         ) : st.suggest ? (
           <>
             <span className="small">{/dictalm/i.test(st.suggest.id) ? L(`מוצע: ${st.suggest.name} של דיקטה, הכי טוב בעברית · ‏${st.suggest.sizeGb}GB. ירוץ טוב במחשב הזה.`, `Suggested: Dicta's ${st.suggest.name}, the best in Hebrew · ${st.suggest.sizeGb} GB. It runs well on this computer.`) : L(`מוצע: ${st.suggest.name} · ‏${st.suggest.sizeGb}GB. ירוץ טוב במחשב הזה.`, `Suggested: ${st.suggest.name} · ${st.suggest.sizeGb} GB. It runs well on this computer.`)}</span>
-            <button type="button" disabled={started.includes("chat")} onClick={() => void start("chat", `/api/models/recommended/${st.suggest!.id}/run`)}>{started.includes("chat") ? L("✓ יורד ברקע", "✓ Downloading") : L(`⬇ להוריד (${st.suggest.sizeGb}GB)`, `⬇ Download (${st.suggest.sizeGb} GB)`)}</button>
+            <Button type="button" disabled={started.includes("chat")} onClick={() => void start("chat", `/api/models/recommended/${st.suggest!.id}/run`)}>{started.includes("chat") ? L("✓ יורד ברקע", "✓ Downloading") : L(`⬇ להוריד (${st.suggest.sizeGb}GB)`, `⬇ Download (${st.suggest.sizeGb} GB)`)}</Button>
           </>
         ) : (
           <a className="small" href="#/models">{L("לבחור מודל בעמוד המודלים ›", "Choose a model on the Models page ›")}</a>
@@ -95,7 +96,7 @@ function ModelCheck({ st, reload }: { st: ModelStatus | null; reload: () => void
           {st.stt.ready ? <span className="small">{st.stt.name}</span> : st.stt.busy || started.includes("stt") ? <span className="small">{L("✓ יורד ברקע", "✓ Downloading")}</span> : st.stt.setup ? (
             <>
               <span className="small">{L(`כדי להקליט הרצאות ולקבל טקסט. ${st.stt.name} · ‏${Math.round(st.stt.sizeGb * 10) / 10}GB`, `To record lectures and get the text. ${st.stt.name} · ${Math.round(st.stt.sizeGb * 10) / 10} GB`)}</span>
-              <button type="button" onClick={() => void start("stt", st.stt!.setup!)}>{L(`⬇ להוריד (${Math.round(st.stt.sizeGb * 10) / 10}GB)`, `⬇ Download (${Math.round(st.stt.sizeGb * 10) / 10} GB)`)}</button>
+              <Button type="button" onClick={() => void start("stt", st.stt!.setup!)}>{L(`⬇ להוריד (${Math.round(st.stt.sizeGb * 10) / 10}GB)`, `⬇ Download (${Math.round(st.stt.sizeGb * 10) / 10} GB)`)}</Button>
             </>
           ) : <span className="small muted">{L("לא זמין במחשב הזה; אפשר להעלות קבצים וטקסט.", "Not available on this computer; files and text still work.")}</span>}
         </div>
@@ -109,7 +110,7 @@ function ModelCheck({ st, reload }: { st: ModelStatus | null; reload: () => void
 function DownloadButton({ url, sizeGb, onStarted }: { url: string; sizeGb: number; onStarted: () => void }) {
   const [on, setOn] = useState(false);
   if (on) return <span className="small">{L("✓ יורד ברקע", "✓ Downloading")}</span>;
-  return <button type="button" onClick={() => void api(url, { method: "POST" }).then(() => { setOn(true); window.setTimeout(onStarted, 4000); }, (e: Error) => toast(e.message))}>{L(`⬇ להוריד (${sizeGb}GB)`, `⬇ Download (${sizeGb} GB)`)}</button>;
+  return <Button type="button" onClick={() => void api(url, { method: "POST" }).then(() => { setOn(true); window.setTimeout(onStarted, 4000); }, (e: Error) => toast(e.message))}>{L(`⬇ להוריד (${sizeGb}GB)`, `⬇ Download (${sizeGb} GB)`)}</Button>;
 }
 
 /**
@@ -201,8 +202,8 @@ export function StudyWelcome({ prefs, onPrefs, onSkip, onDone }: { prefs: StudyP
   const total = SETUP_STEPS.length;
   const nav = (next: () => void, nextLabel: string, skip: SetupStep, disabled = false) => (
     <div className="row wrap study-setup-nav">
-      <button type="button" className="primary" disabled={disabled || busy} onClick={next}>{busy ? "…" : nextLabel}</button>
-      {step > 0 && <button type="button" className="link" onClick={() => go(step - 1)}>{L("‹ חזרה", "‹ Back")}</button>}
+      <Button type="button" variant="primary" disabled={disabled || busy} onClick={next}>{busy ? "…" : nextLabel}</Button>
+      {step > 0 && <Button type="button" className="link" onClick={() => go(step - 1)}>{L("‹ חזרה", "‹ Back")}</Button>}
       <button type="button" className="link study-setup-skip" onClick={() => (step === total - 1 ? void finish("later") : go(step + 1, skip))}>{L("לדלג על השלב (יישאר ברשימה)", "Skip this step (it stays on the list)")}</button>
     </div>
   );
@@ -211,7 +212,7 @@ export function StudyWelcome({ prefs, onPrefs, onSkip, onDone }: { prefs: StudyP
       <div className="study-setup-progress">
         <span className="muted small" aria-live="polite">{L(`שלב ${step + 1} מתוך ${total}`, `Step ${step + 1} of ${total}`)}</span>
         <ol aria-hidden="true">{SETUP_STEPS.map((s, i) => <li key={s} className={i <= step ? "on" : ""} />)}</ol>
-        <button type="button" className="link small" onClick={onSkip}>{L("לסגור, אסתדר לבד", "Close, I'll find my way")}</button>
+        <Button type="button" className="link small" onClick={onSkip}>{L("לסגור, אסתדר לבד", "Close, I'll find my way")}</Button>
       </div>
       {step === 0 && askAddress && <AboutYou compact onDone={() => setAskAddress(false)} />}
       {step === 0 && (
@@ -222,11 +223,11 @@ export function StudyWelcome({ prefs, onPrefs, onSkip, onDone }: { prefs: StudyP
             {STUDY_FIELDS.filter((f) => moreFields || FIRST_FIELDS.includes(f.id) || f.id === field).map((f) => (
               <button type="button" key={f.id} role="radio" aria-checked={field === f.id} className={field === f.id ? "on" : ""} onClick={() => setField(f.id)}>{field === f.id ? "✓ " : ""}{FIELD_ICONS[f.id] ?? "📘"} {getLocale() === "he" ? f.he : f.en}</button>
             ))}
-            {!moreFields && <button type="button" className="link" onClick={() => setMoreFields(true)}>{L("עוד תחומים…", "More fields…")}</button>}
+            {!moreFields && <Button type="button" className="link" onClick={() => setMoreFields(true)}>{L("עוד תחומים…", "More fields…")}</Button>}
           </div>
           <span className="small">{L("באיזו שנה? (לא חובה)", "Which year? (optional)")}</span>
           <div className="study-welcome-opts" role="radiogroup" aria-label={L("שנה", "Year")}>
-            {[1, 2, 3, 4].map((y) => <button type="button" key={y} role="radio" aria-checked={year === y} className={year === y ? "on" : ""} onClick={() => setYear(year === y ? 0 : y)}>{year === y ? "✓ " : ""}{L(["א׳", "ב׳", "ג׳", "ד׳ ומעלה"][y - 1]!, ["1st", "2nd", "3rd", "4th+"][y - 1]!)}</button>)}
+            {[1, 2, 3, 4].map((y) => <Button type="button" key={y} role="radio" aria-checked={year === y} className={year === y ? "on" : ""} onClick={() => setYear(year === y ? 0 : y)}>{year === y ? "✓ " : ""}{L(["א׳", "ב׳", "ג׳", "ד׳ ומעלה"][y - 1]!, ["1st", "2nd", "3rd", "4th+"][y - 1]!)}</Button>)}
           </div>
           {nav(() => { void save({ ...(field ? { field } : {}), ...(year ? { year } : {}) }); go(1, field ? undefined : "field"); }, L("הבא ›", "Next ›"), "field")}
         </div>
@@ -268,7 +269,7 @@ export function StudyWelcome({ prefs, onPrefs, onSkip, onDone }: { prefs: StudyP
             <button type="button" className="study-welcome-choice" disabled={busy} onClick={() => void finish("later")}><b>🕐 {L("בשיעור הבא", "In the next class")}</b><span className="muted small">{L("הכול מוכן. ברשימת \"מתחילים\" יחכה לך הצעד הבא.", "All set. The \"Getting started\" list keeps the next step for you.")}</span></button>
           </div>
           {!courses.length && <p className="small">{L("כדי להוסיף הרצאה צריך קורס אחד לפחות (שלב 2).", "A lecture needs at least one course (step 2).")}</p>}
-          <div className="row wrap study-setup-nav"><button type="button" className="link" onClick={() => go(2)}>{L("‹ חזרה", "‹ Back")}</button></div>
+          <div className="row wrap study-setup-nav"><Button type="button" className="link" onClick={() => go(2)}>{L("‹ חזרה", "‹ Back")}</Button></div>
         </div>
       )}
     </section>
@@ -293,7 +294,7 @@ export function StudySetupChecklist({ prefs, onPrefs, courses }: { prefs: StudyP
   const set = (change: Partial<StudyPrefs>) => void api<StudyPrefs>("/api/study/prefs", { method: "PUT", body: change }).then(onPrefs, (e: Error) => toast(e.message));
   const firstLecture = courses.some((c) => c.lectures > 0);
   const items: Array<{ id: string; done: boolean; title: string; why: string; act?: React.ReactNode }> = [
-    { id: "field", done: !!prefs.field, title: prefs.field ? L(`התחום: ${STUDY_FIELDS.find((f) => f.id === prefs.field)?.he ?? ""}`, `Field: ${STUDY_FIELDS.find((f) => f.id === prefs.field)?.en ?? ""}`) : L("התחום שלך", "Your field"), why: L("כלים ומילים שמתאימים לתחום", "Tools and words that fit your field"), act: <button type="button" onClick={() => setFieldOpen((v) => !v)}>{L("לבחור", "Choose")}</button> },
+    { id: "field", done: !!prefs.field, title: prefs.field ? L(`התחום: ${STUDY_FIELDS.find((f) => f.id === prefs.field)?.he ?? ""}`, `Field: ${STUDY_FIELDS.find((f) => f.id === prefs.field)?.en ?? ""}`) : L("התחום שלך", "Your field"), why: L("כלים ומילים שמתאימים לתחום", "Tools and words that fit your field"), act: <Button type="button" onClick={() => setFieldOpen((v) => !v)}>{L("לבחור", "Choose")}</Button> },
     { id: "courses", done: courses.length > 0, title: L("הקורסים", "Your courses"), why: L("לכל קורס הרצאות וכרטיסיות משלו", "Each course has its own lectures and cards") },
     { id: "model", done: models.chat.ready, title: L("מודל שמבין ועונה", "A model that answers"), why: models.suggest ? L(`בלעדיו אין סיכום, כרטיסיות ובוחן. מוצע: ${models.suggest.name}`, `Without it there is no summary, cards or quiz. Suggested: ${models.suggest.name}`) : L("בלעדיו אין סיכום, כרטיסיות ובוחן", "Without it there is no summary, cards or quiz"),
       act: models.suggest ? <DownloadButton url={`/api/models/recommended/${models.suggest.id}/run`} sizeGb={models.suggest.sizeGb} onStarted={reloadModels} /> : <a className="button" href="#/models">{L("לבחור", "Choose")}</a> },
@@ -301,7 +302,7 @@ export function StudySetupChecklist({ prefs, onPrefs, courses }: { prefs: StudyP
       act: models.stt.busy ? <span className="small">{L("✓ יורד ברקע", "✓ Downloading")}</span> : models.stt.setup ? <DownloadButton url={models.stt.setup} sizeGb={Math.round(models.stt.sizeGb * 10) / 10} onStarted={reloadModels} /> : undefined }] : []),
     { id: "lecture", done: firstLecture, title: L("ההרצאה הראשונה", "The first lecture"), why: L("ממנה נעשים סיכום, כרטיסיות ובוחן", "It becomes a summary, cards and a quiz"), ...(courses[0] ? { act: <a className="button" href={`#/study/${courses[0].id}`}>{L("להוסיף", "Add")}</a> } : {}) },
     ...(phones !== null && !isRemote() ? [{ id: "phone", done: phones > 0, title: L("לחבר את הטלפון", "Connect the phone"), why: L("ללמוד ולהקליט מהטלפון, גם מחוץ לבית", "Study and record from the phone, also away from home"), act: <a className="button" href="#/settings/phone">{L("QR לחיבור", "Connect with a QR")}</a> }] : []),
-    ...(goalOn !== null ? [{ id: "goal", done: goalOn, title: L("יעד יומי ותזכורת", "A daily goal and reminder"), why: L("10–15 דקות ביום מספיקות לחזרה", "10–15 minutes a day is enough for review"), act: <button type="button" onClick={() => void api("/api/study/goal", { method: "PUT", body: { on: true, targets: { minutes: 15, cards: 0 }, remind: "20:30" } }).then(() => setGoalOn(true), (e: Error) => toast(e.message))}>{L("15 דקות, תזכורת ב־20:30", "15 minutes, reminder at 20:30")}</button> }] : []),
+    ...(goalOn !== null ? [{ id: "goal", done: goalOn, title: L("יעד יומי ותזכורת", "A daily goal and reminder"), why: L("10–15 דקות ביום מספיקות לחזרה", "10–15 minutes a day is enough for review"), act: <Button type="button" onClick={() => void api("/api/study/goal", { method: "PUT", body: { on: true, targets: { minutes: 15, cards: 0 }, remind: "20:30" } }).then(() => setGoalOn(true), (e: Error) => toast(e.message))}>{L("15 דקות, תזכורת ב־20:30", "15 minutes, reminder at 20:30")}</Button> }] : []),
   ];
   const done = items.filter((i) => i.done).length;
   // All done: hidden for good, so the model check (a hardware and disk scan) does not run on every visit.
@@ -313,7 +314,7 @@ export function StudySetupChecklist({ prefs, onPrefs, courses }: { prefs: StudyP
     <section className="card study-setup-list" aria-label={L("מתחילים", "Getting started")}>
       <div className="row">
         <h2 className="grow">🧭 {L(`מתחילים: ${done} מתוך ${items.length}`, `Getting started: ${done} of ${items.length}`)}</h2>
-        <button type="button" className="link small" onClick={() => set({ checklistHidden: true })}>{L("להסתיר", "Hide")}</button>
+        <Button type="button" className="link small" onClick={() => set({ checklistHidden: true })}>{L("להסתיר", "Hide")}</Button>
       </div>
       <div className="study-setup-bar" role="progressbar" aria-valuemin={0} aria-valuemax={items.length} aria-valuenow={done} aria-label={L("התקדמות", "Progress")}><span style={{ width: `${(done / items.length) * 100}%` }} /></div>
       <ul className="study-setup-items">

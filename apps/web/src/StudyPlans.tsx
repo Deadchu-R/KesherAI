@@ -3,6 +3,7 @@ import { cleanTimetable, freeSlots, type Timetable } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -56,13 +57,13 @@ export function StudyPlans() {
   const keys = [...days.keys()].sort().slice(0, 10);
   return (
     <section className="card stack study-plans">
-      <div className="row"><h2 className="grow">📅 {L("השבוע שלי", "My week")}</h2><button type="button" onClick={() => setAdding((a) => !a)}>{L("+ הגשה", "+ Assignment")}</button></div>
+      <div className="row"><h2 className="grow">📅 {L("השבוע שלי", "My week")}</h2><Button type="button" onClick={() => setAdding((a) => !a)}>{L("+ הגשה", "+ Assignment")}</Button></div>
       {adding && (
         <form className="row wrap" onSubmit={(e) => { e.preventDefault(); void run("add", async () => { await api("/api/study/plans", { method: "POST", body: { title: form.title, course: form.course, due: new Date(`${form.date}T23:59`).getTime(), lang: getLocale() === "he" ? "he" : "en" } }); setAdding(false); setForm({ title: "", course: "", date: "" }); }); }}>
           <input className="grow" dir="auto" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder={L("מה צריך להגיש", "What is due")} aria-label={L("מה צריך להגיש", "What is due")} />
           <input dir="auto" value={form.course} onChange={(e) => setForm({ ...form, course: e.target.value })} placeholder={L("קורס", "Course")} aria-label={L("קורס", "Course")} />
           <input type="date" value={form.date} onChange={(e) => setForm({ ...form, date: e.target.value })} aria-label={L("תאריך הגשה", "Due date")} />
-          <button type="submit" className="primary" disabled={!form.title.trim() || !form.date || !!busy}>{busy === "add" ? L("מתכנן…", "Planning…") : L("תכנן", "Plan it")}</button>
+          <Button type="submit" variant="primary" disabled={!form.title.trim() || !form.date || !!busy}>{busy === "add" ? L("מתכנן…", "Planning…") : L("תכנן", "Plan it")}</Button>
         </form>
       )}
       {data.plans.length === 0 && !adding && <p className="muted small">{L("הגשה שמוסיפים (או \"תכנן\" ליד הגשה במודל) מתפרקת לשלבים לפני התאריך, בלי להעמיס יום אחד.", "An assignment you add (or \"Plan\" next to one from Moodle) is broken into steps before its date, without overloading a day.")}</p>}
@@ -87,9 +88,9 @@ export function StudyPlans() {
       {data.plans.map((p, n) => (
         <div key={p.id} className="row wrap plan-row" style={{ borderInlineStartColor: TONES[n % TONES.length] }}>
           <span className="grow" dir="auto"><b>{p.title}</b> <span className="muted small">{p.course} · {L("להגשה", "due")} {new Date(p.due).toLocaleDateString(getLocale() === "he" ? "he-IL" : "en-GB")}</span></span>
-          {data.calendar && <button type="button" className="small" disabled={!!busy || p.calendar} onClick={() => void run(`c${p.id}`, () => api(`/api/study/plans/${p.id}/calendar`, { method: "POST" }))}>{p.calendar ? L("ביומן ✓", "On the calendar ✓") : L("📅 ליומן Google", "📅 To Google Calendar")}</button>}
-          <button type="button" className="ghost small" disabled={!!busy} onClick={() => void run(`r${p.id}`, () => api(`/api/study/plans/${p.id}/replan`, { method: "POST" }))}>↻ {L("תכנן מחדש", "Plan again")}</button>
-          <button type="button" className="ghost small" onClick={() => { if (confirm(L("למחוק את התכנון?", "Delete this plan?"))) void run(`d${p.id}`, () => api(`/api/study/plans/${p.id}`, { method: "DELETE" })); }}>✕</button>
+          {data.calendar && <Button type="button" className="small" disabled={!!busy || p.calendar} onClick={() => void run(`c${p.id}`, () => api(`/api/study/plans/${p.id}/calendar`, { method: "POST" }))}>{p.calendar ? L("ביומן ✓", "On the calendar ✓") : L("📅 ליומן Google", "📅 To Google Calendar")}</Button>}
+          <Button type="button" className="ghost small" disabled={!!busy} onClick={() => void run(`r${p.id}`, () => api(`/api/study/plans/${p.id}/replan`, { method: "POST" }))}>↻ {L("תכנן מחדש", "Plan again")}</Button>
+          <Button type="button" className="ghost small" onClick={() => { if (confirm(L("למחוק את התכנון?", "Delete this plan?"))) void run(`d${p.id}`, () => api(`/api/study/plans/${p.id}`, { method: "DELETE" })); }}>✕</Button>
         </div>
       ))}
     </section>

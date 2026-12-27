@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Mic } from "./Mic";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -48,7 +49,7 @@ export function StudyRehearse({ courseId }: { courseId: string }) {
           </div>
           <details><summary className="small">{L("מה נשמע", "What was heard")}</summary><p className="small" dir="auto">{take.text}</p></details>
           {feedback ? <div className="study-rehearse-feedback" dir="auto">{feedback}</div>
-            : <button type="button" className="primary" disabled={busy} onClick={() => void ask()}>{busy ? L("מקשיב שוב…", "Listening again…") : L("💬 הערות על התוכן והמבנה", "💬 Notes on content and structure")}</button>}
+            : <Button type="button" variant="primary" disabled={busy} onClick={() => void ask()}>{busy ? L("מקשיב שוב…", "Listening again…") : L("💬 הערות על התוכן והמבנה", "💬 Notes on content and structure")}</Button>}
         </>
       )}
     </section>

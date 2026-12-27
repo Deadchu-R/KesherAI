@@ -3,6 +3,7 @@ import type { StudyCard } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -47,9 +48,9 @@ export function StudyLeeches({ courseId, onChange }: { courseId: string; onChang
               <span className="small" dir="auto">{card.back.slice(0, 300)}</span>
               <span className="muted small">{L(`נשכחה ${lapses} פעמים`, `forgotten ${lapses} times`)}</span>
               <div className="row study-paper-actions">
-                <button type="button" className="small" disabled={!!busy} onClick={() => void fix(card.id, "simpler")}>{busy === `${card.id}:simpler` ? "…" : L("✏️ ניסוח פשוט יותר", "✏️ Simpler")}</button>
-                <button type="button" className="small" disabled={!!busy} onClick={() => void fix(card.id, "split")}>{busy === `${card.id}:split` ? "…" : L("✂️ לפצל לקטנות", "✂️ Split")}</button>
-                <button type="button" className="small" disabled={!!busy} onClick={() => void fix(card.id, "hook")}>{busy === `${card.id}:hook` ? "…" : L("🪝 להוסיף דרך לזכור", "🪝 Add a memory hook")}</button>
+                <Button type="button" className="small" disabled={!!busy} onClick={() => void fix(card.id, "simpler")}>{busy === `${card.id}:simpler` ? "…" : L("✏️ ניסוח פשוט יותר", "✏️ Simpler")}</Button>
+                <Button type="button" className="small" disabled={!!busy} onClick={() => void fix(card.id, "split")}>{busy === `${card.id}:split` ? "…" : L("✂️ לפצל לקטנות", "✂️ Split")}</Button>
+                <Button type="button" className="small" disabled={!!busy} onClick={() => void fix(card.id, "hook")}>{busy === `${card.id}:hook` ? "…" : L("🪝 להוסיף דרך לזכור", "🪝 Add a memory hook")}</Button>
               </div>
             </div>
           ))}

@@ -3,6 +3,7 @@ import type { OcclusionBox, StudyOcclusion } from "@kesher/shared";
 import { api, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const pct = (n: number) => `${n * 100}%`;
@@ -75,12 +76,12 @@ export function OcclusionEditor({ courseId, lectureId, onDone }: { courseId: str
         <div key={i} className="row study-occ-row">
           <b>{i + 1}</b>
           <input dir="auto" value={b.label ?? ""} onChange={(e) => setBoxes((bs) => bs.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))} placeholder={L("מה מוסתר כאן", "What is hidden here")} aria-label={L(`תיבה ${i + 1}`, `Box ${i + 1}`)} />
-          <button type="button" className="ghost small" onClick={() => setBoxes((bs) => bs.filter((_, j) => j !== i))} aria-label={L("להסיר", "Remove")}>✕</button>
+          <Button type="button" className="ghost small" onClick={() => setBoxes((bs) => bs.filter((_, j) => j !== i))} aria-label={L("להסיר", "Remove")}>✕</Button>
         </div>
       ))}
       <div className="study-actions">
-        <button type="button" className="primary" disabled={busy || !boxes.length} onClick={() => void save()}>{busy ? "…" : L(`ליצור ${boxes.length} כרטיסיות`, `Make ${boxes.length} cards`)}</button>
-        <button type="button" className="ghost" onClick={() => { setPic(null); setBoxes([]); }}>{L("תמונה אחרת", "Another picture")}</button>
+        <Button type="button" variant="primary" disabled={busy || !boxes.length} onClick={() => void save()}>{busy ? "…" : L(`ליצור ${boxes.length} כרטיסיות`, `Make ${boxes.length} cards`)}</Button>
+        <Button type="button" className="ghost" onClick={() => { setPic(null); setBoxes([]); }}>{L("תמונה אחרת", "Another picture")}</Button>
       </div>
     </div>
   );

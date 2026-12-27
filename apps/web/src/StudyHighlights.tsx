@@ -3,6 +3,7 @@ import { pageAt, type StudyCard, type StudyHighlight } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const newId = () => `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -81,8 +82,8 @@ export function StudyHighlights({ base, text, initial, onCards }: { base: string
       </div>
       {sel && (
         <div className="study-hl-bar" onMouseDown={(e) => e.preventDefault()}>
-          <button type="button" className="primary small" onClick={() => add(false)}>🖍 {L("להדגיש", "Highlight")}</button>
-          <button type="button" className="small" onClick={() => add(true)}>📝 {L("עם הערה", "With a note")}</button>
+          <Button type="button" variant="primary" className="small" onClick={() => add(false)}>🖍 {L("להדגיש", "Highlight")}</Button>
+          <Button type="button" className="small" onClick={() => add(true)}>📝 {L("עם הערה", "With a note")}</Button>
         </div>
       )}
       <aside className="study-hl-list">
@@ -94,16 +95,16 @@ export function StudyHighlights({ base, text, initial, onCards }: { base: string
             {noteFor === h.id ? (
               <form className="row" onSubmit={(e) => { e.preventDefault(); save(hs.map((x) => (x.id === h.id ? { ...x, ...(note.trim() ? { note: note.trim() } : {}) } : x))); setNoteFor(null); }}>
                 <input dir="auto" autoFocus value={note} onChange={(e) => setNote(e.target.value)} placeholder={L("ההערה שלך", "Your note")} aria-label={L("הערה", "Note")} />
-                <button type="submit" className="small">{L("שמירה", "Save")}</button>
+                <Button type="submit" className="small">{L("שמירה", "Save")}</Button>
               </form>
             ) : h.note ? <span className="muted small" dir="auto">{L("הערה", "Note")}: {h.note}</span> : null}
             <span className="row">
-              {noteFor !== h.id && <button type="button" className="link small" onClick={() => { setNoteFor(h.id); setNote(h.note ?? ""); }}>{h.note ? L("לערוך הערה", "Edit note") : L("להוסיף הערה", "Add a note")}</button>}
-              <button type="button" className="link small" onClick={() => save(hs.filter((x) => x.id !== h.id))}>{L("להסיר", "Remove")}</button>
+              {noteFor !== h.id && <Button type="button" className="link small" onClick={() => { setNoteFor(h.id); setNote(h.note ?? ""); }}>{h.note ? L("לערוך הערה", "Edit note") : L("להוסיף הערה", "Add a note")}</Button>}
+              <Button type="button" className="link small" onClick={() => save(hs.filter((x) => x.id !== h.id))}>{L("להסיר", "Remove")}</Button>
             </span>
           </div>
         ))}
-        {fresh > 0 && <button type="button" className="primary" disabled={busy} onClick={() => void toCards()}>{busy ? L("יוצר כרטיסיות…", "Making cards…") : L(`להפוך ${fresh} הדגשות לכרטיסיות`, `Make ${fresh} highlights into cards`)}</button>}
+        {fresh > 0 && <Button type="button" variant="primary" disabled={busy} onClick={() => void toCards()}>{busy ? L("יוצר כרטיסיות…", "Making cards…") : L(`להפוך ${fresh} הדגשות לכרטיסיות`, `Make ${fresh} highlights into cards`)}</Button>}
       </aside>
     </div>
   );

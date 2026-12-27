@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Mic } from "./Mic";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -58,11 +59,11 @@ export function StudyTeachBack({ base, lecture }: { base: string; lecture: Study
           {r.covered.map((c, i) => <div key={`c${i}`} className="teach-row good-row" dir="auto">✓ {c}</div>)}
           {r.missing.map((m, i) => (
             <div key={`m${i}`} className="teach-row warn-row" dir="auto">! {m.point}
-              {m.card && (added.has(i) ? <span className="muted small"> · {L("נוסף ✓", "Added ✓")}</span> : <button type="button" className="ghost small" onClick={() => void addCards(i)}>{L("+ כרטיסייה", "+ Card")}</button>)}
+              {m.card && (added.has(i) ? <span className="muted small"> · {L("נוסף ✓", "Added ✓")}</span> : <Button type="button" className="ghost small" onClick={() => void addCards(i)}>{L("+ כרטיסייה", "+ Card")}</Button>)}
             </div>
           ))}
           {r.wrong.map((w, i) => <div key={`w${i}`} className="teach-row bad-row" dir="auto">✕ {L("אמרת:", "You said:")} {w.said} — {L("בהרצאה:", "The lecture:")} {w.right}</div>)}
-          {r.missing.some((m, i) => m.card && !added.has(i)) && <button type="button" onClick={() => void addCards()}>{L(`+ כל הכרטיסיות מהפערים (${r.missing.filter((m, i) => m.card && !added.has(i)).length})`, `+ All cards from the gaps (${r.missing.filter((m, i) => m.card && !added.has(i)).length})`)}</button>}
+          {r.missing.some((m, i) => m.card && !added.has(i)) && <Button type="button" onClick={() => void addCards()}>{L(`+ כל הכרטיסיות מהפערים (${r.missing.filter((m, i) => m.card && !added.has(i)).length})`, `+ All cards from the gaps (${r.missing.filter((m, i) => m.card && !added.has(i)).length})`)}</Button>}
         </div>
       )}
     </div>

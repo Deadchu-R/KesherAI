@@ -7,6 +7,7 @@ import { celebrate } from "./celebrate";
 import { QuestionCheck } from "./StudyQuestionCheck";
 import { OpenGradeView } from "./pages/study/OpenGradeView";
 import { Segmented } from "./ui/Segmented";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const EXTRA_KEY = "kesher-mock-extra";
@@ -145,9 +146,9 @@ export function StudyMock({ courseId, lectures, pastExams, clinical, history, on
         {wrong > 0 && <p className="muted small">{L("השאלות שטעית בהן נכנסו ל\"הטעויות שלי\".", "The ones you got wrong are in \"My mistakes\".")}</p>}
         {history.length > 0 && <p className="muted small" dir="auto">{L("התוצאות הקודמות", "Earlier results")}: {[...history.map((h) => h.grade), ...(r ? [r.grade] : [])].slice(-6).join(" · ")}</p>}
         <div className="study-actions">
-          <button type="button" onClick={() => setReview(!review)}>{review ? L("להסתיר את השאלות", "Hide the questions") : L("לראות את השאלות", "See the questions")}</button>
-          <button type="button" className="primary" onClick={() => { setDone(null); setParts(null); setReview(false); }}>{L("מבחן דמה נוסף", "Another mock exam")}</button>
-          <button type="button" className="ghost" onClick={onClose}>{L("סגירה", "Close")}</button>
+          <Button type="button" onClick={() => setReview(!review)}>{review ? L("להסתיר את השאלות", "Hide the questions") : L("לראות את השאלות", "See the questions")}</Button>
+          <Button type="button" variant="primary" onClick={() => { setDone(null); setParts(null); setReview(false); }}>{L("מבחן דמה נוסף", "Another mock exam")}</Button>
+          <Button type="button" className="ghost" onClick={onClose}>{L("סגירה", "Close")}</Button>
         </div>
         {review && (
           <ol className="study-quiz-review">
@@ -207,11 +208,11 @@ export function StudyMock({ courseId, lectures, pastExams, clinical, history, on
           </div>
         )}
         <div className="study-actions">
-          {i > 0 && <button type="button" onClick={() => setI(i - 1)}>‹ {L("הקודמת", "Previous")}</button>}
-          <button type="button" onClick={() => setFlags((f) => { const n = new Set(f); if (n.has(i)) n.delete(i); else n.add(i); return n; })}>{flags.has(i) ? L("✓ בלי דגל", "✓ Unflag") : L("🚩 לחזור אליה", "🚩 Come back to it")}</button>
-          {i + 1 < total ? <button type="button" className="primary" onClick={() => setI(i + 1)}>{L("הבאה", "Next")} ›</button> : <button type="button" className="primary" disabled={sending} onClick={handIn}>{sending ? L("בודק…", "Checking…") : L("הגשה", "Hand in")}</button>}
+          {i > 0 && <Button type="button" onClick={() => setI(i - 1)}>‹ {L("הקודמת", "Previous")}</Button>}
+          <Button type="button" onClick={() => setFlags((f) => { const n = new Set(f); if (n.has(i)) n.delete(i); else n.add(i); return n; })}>{flags.has(i) ? L("✓ בלי דגל", "✓ Unflag") : L("🚩 לחזור אליה", "🚩 Come back to it")}</Button>
+          {i + 1 < total ? <Button type="button" variant="primary" onClick={() => setI(i + 1)}>{L("הבאה", "Next")} ›</Button> : <Button type="button" variant="primary" disabled={sending} onClick={handIn}>{sending ? L("בודק…", "Checking…") : L("הגשה", "Hand in")}</Button>}
         </div>
-        {i + 1 < total && <button type="button" className="link small" disabled={sending} onClick={handIn}>{L("להגיש עכשיו", "Hand in now")}</button>}
+        {i + 1 < total && <Button type="button" className="link small" disabled={sending} onClick={handIn}>{L("להגיש עכשיו", "Hand in now")}</Button>}
       </section>
     );
   }
@@ -240,8 +241,8 @@ export function StudyMock({ courseId, lectures, pastExams, clinical, history, on
         <label className="small"><input type="checkbox" checked={extra} onChange={(e) => setExtra(e.target.checked)} /> {L("הארכת זמן (25%)", "Extra time (25%)")}{extra ? ` → ${mockTime({ minutes: time, extra: true })} ${L("דק׳", "min")}` : ""}</label>
       </div>
       <div className="study-actions">
-        <button type="button" className="primary" disabled={!!making || !lectures.length} onClick={() => void start()}>{making || L("התחלת המבחן", "Start the exam")}</button>
-        <button type="button" className="ghost" disabled={!!making} onClick={onClose}>{L("ביטול", "Cancel")}</button>
+        <Button type="button" variant="primary" disabled={!!making || !lectures.length} onClick={() => void start()}>{making || L("התחלת המבחן", "Start the exam")}</Button>
+        <Button type="button" className="ghost" disabled={!!making} onClick={onClose}>{L("ביטול", "Cancel")}</Button>
       </div>
       {making && <p className="muted small">{L("כתיבת מבחן ארוך לוקחת כמה דקות. השעון יתחיל רק כשהשאלות מוכנות.", "A long exam takes a few minutes to write. The clock starts only when the questions are ready.")}</p>}
       {history.length > 0 && <p className="muted small" dir="auto">{L("התוצאות הקודמות", "Earlier results")}: {history.map((h) => h.grade).join(" · ")}</p>}

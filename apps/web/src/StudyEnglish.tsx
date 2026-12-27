@@ -3,6 +3,7 @@ import type { EnglishPractice } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -50,7 +51,7 @@ export function StudyEnglish({ courses }: { courses: Array<{ id: string; name: s
       {open && (
         <>
           <textarea rows={5} dir="ltr" value={text} onChange={(e) => setText(e.target.value)} placeholder={L("הדביקי כאן טקסט באנגלית: מאמר, פסקה מספר, או תקציר מהמקורות שלך", "Paste an English text: an article, a book paragraph, or an abstract from your sources")} aria-label={L("טקסט באנגלית", "English text")} />
-          <div className="study-actions"><button type="button" className="primary" disabled={busy || text.trim().length < 200} onClick={() => void make()}>{busy ? L("כותב שאלות…", "Writing questions…") : L("לתרגל על הטקסט", "Practise on this text")}</button></div>
+          <div className="study-actions"><Button type="button" variant="primary" disabled={busy || text.trim().length < 200} onClick={() => void make()}>{busy ? L("כותב שאלות…", "Writing questions…") : L("לתרגל על הטקסט", "Practise on this text")}</Button></div>
           {p && (
             <>
               <ol className="study-english-qs">
@@ -74,7 +75,7 @@ export function StudyEnglish({ courses }: { courses: Array<{ id: string; name: s
                   {courses.length > 0 && (
                     <div className="row">
                       <select value={course} onChange={(e) => setCourse(e.target.value)} aria-label={L("לאיזה קורס", "Which course")}>{courses.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-                      <button type="button" className="small" onClick={() => void toCards()}>📇 {L("המילים לכרטיסיות", "Words into cards")}</button>
+                      <Button type="button" className="small" onClick={() => void toCards()}>📇 {L("המילים לכרטיסיות", "Words into cards")}</Button>
                     </div>
                   )}
                 </div>

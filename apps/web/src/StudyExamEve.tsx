@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const CHECK: Array<[string, string]> = [
@@ -53,7 +54,7 @@ export function StudyExamEve({ courseId, examDate, lectures }: { courseId: strin
         {CHECK.map(([he, en], i) => <label key={i} className="study-check"><input type="checkbox" checked={done.includes(i)} onChange={() => tick(i)} /> {L(he, en)}</label>)}
       </div>
       <div className="row study-eve-breath">
-        <button type="button" onClick={() => setBreath(breath ? 0 : 1)}>{breath ? L("לעצור", "Stop") : L("🫁 דקה של נשימה רגועה", "🫁 A minute of calm breathing")}</button>
+        <Button type="button" onClick={() => setBreath(breath ? 0 : 1)}>{breath ? L("לעצור", "Stop") : L("🫁 דקה של נשימה רגועה", "🫁 A minute of calm breathing")}</Button>
         {breath > 0 && <span className={`study-eve-ball ${(breath - 1) % 14 < 4 ? "in" : (breath - 1) % 14 < 8 ? "hold" : "out"}`} aria-hidden="true" />}
         {breath > 0 && <span className="small" aria-live="polite">{phase}</span>}
       </div>

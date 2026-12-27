@@ -3,6 +3,7 @@ import type { StudySlide } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
@@ -42,8 +43,8 @@ export function StudySlides({ base, slides, heard, onSeek, onSlides, hasRecordin
   return (
     <div className="study-slides">
       <div className="row study-actions">
-        <button type="button" disabled={busy} onClick={() => input.current?.click()}>{busy ? L("קורא את השקפים…", "Reading the slides…") : slides.length ? L("להחליף שקפים", "Replace the slides") : L("הוספת שקפי ההרצאה (PowerPoint / PDF)", "Add the lecture's slides (PowerPoint / PDF)")}</button>
-        {!!slides.length && <button type="button" className="ghost small" disabled={busy} onClick={() => void api(`${base}/slides`, { method: "DELETE" }).then(() => onSlides(undefined), (e: Error) => toast(e.message))}>{L("להסיר", "Remove")}</button>}
+        <Button type="button" disabled={busy} onClick={() => input.current?.click()}>{busy ? L("קורא את השקפים…", "Reading the slides…") : slides.length ? L("להחליף שקפים", "Replace the slides") : L("הוספת שקפי ההרצאה (PowerPoint / PDF)", "Add the lecture's slides (PowerPoint / PDF)")}</Button>
+        {!!slides.length && <Button type="button" className="ghost small" disabled={busy} onClick={() => void api(`${base}/slides`, { method: "DELETE" }).then(() => onSlides(undefined), (e: Error) => toast(e.message))}>{L("להסיר", "Remove")}</Button>}
         <input ref={input} type="file" hidden accept=".pptx,.pdf" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void add(f); }} />
       </div>
       {!slides.length && <p className="muted small">{L("כל שקף יותאם לדקה בהקלטה שבה דיברו עליו. לחיצה על השקף מנגנת משם.", "Each slide is matched to the minute of the recording where it is talked about. Tap a slide to play from there.")}</p>}
@@ -55,7 +56,7 @@ export function StudySlides({ base, slides, heard, onSeek, onSlides, hasRecordin
               <div className="row">
                 <b dir="auto">{s.n}. {title ?? ""}</b>
                 <span className="grow" />
-                {s.sec !== undefined && (hasRecording ? <button type="button" className="ghost small" dir="ltr" onClick={() => onSeek(s.sec!)}>▶ {mmss(s.sec)}</button> : <span className="muted small" dir="ltr">{mmss(s.sec)}</span>)}
+                {s.sec !== undefined && (hasRecording ? <Button type="button" className="ghost small" dir="ltr" onClick={() => onSeek(s.sec!)}>▶ {mmss(s.sec)}</Button> : <span className="muted small" dir="ltr">{mmss(s.sec)}</span>)}
               </div>
               {rest.length > 0 && <p className="small muted" dir="auto">{rest.slice(0, 6).join(" · ")}</p>}
             </li>

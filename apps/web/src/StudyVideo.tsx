@@ -7,6 +7,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { speak, stopSpeaking } from "./Speak";
 import "./study-video.page.css";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const TONES = ["#a5b4ff", "#7fd8a8", "#f0a830", "#e88ad8", "#6ac0d0", "#f07a5a"];
@@ -60,7 +61,7 @@ export function StudyVideo({ base, lecture, onLecture }: { base: string; lecture
     return (
       <div className="study-empty">
         <p className="muted">{L("סרטון קצר של שקפים עם קריינות, מתוך ההרצאה בלבד. נוצר פעם אחת ונשמר.", "A short video of narrated slides, from the lecture only. Made once and kept.")}</p>
-        <button type="button" className="primary" disabled={busy} onClick={() => { setBusy(true); void api<StudyLecture>(`${base}/video`, { method: "POST" }).then(onLecture, (e: Error) => toast(e.message)).finally(() => setBusy(false)); }}>{busy ? L("מכין שקפים… (כמה דקות)", "Making slides… (a few minutes)") : L("🎬 צור סרטון סקירה", "🎬 Make a video overview")}</button>
+        <Button type="button" variant="primary" disabled={busy} onClick={() => { setBusy(true); void api<StudyLecture>(`${base}/video`, { method: "POST" }).then(onLecture, (e: Error) => toast(e.message)).finally(() => setBusy(false)); }}>{busy ? L("מכין שקפים… (כמה דקות)", "Making slides… (a few minutes)") : L("🎬 צור סרטון סקירה", "🎬 Make a video overview")}</Button>
       </div>
     );
   }
@@ -85,11 +86,11 @@ export function StudyVideo({ base, lecture, onLecture }: { base: string; lecture
           )}
         </div>
         <div className="video-bar">
-          <button type="button" className="ghost" aria-label={playing ? L("עצור", "Pause") : L("נגן", "Play")} onClick={() => (playing ? pause() : play(at))}>{playing ? "⏸" : "▶"}</button>
-          <button type="button" className="ghost" aria-label={L("הקודמת", "Previous")} disabled={at === 0} onClick={() => (playing ? play(at - 1) : setAt(at - 1))}>⏮</button>
+          <Button type="button" className="ghost" aria-label={playing ? L("עצור", "Pause") : L("נגן", "Play")} onClick={() => (playing ? pause() : play(at))}>{playing ? "⏸" : "▶"}</Button>
+          <Button type="button" className="ghost" aria-label={L("הקודמת", "Previous")} disabled={at === 0} onClick={() => (playing ? play(at - 1) : setAt(at - 1))}>⏮</Button>
           <span className="video-progress"><span style={{ width: `${((at + 1) / slides.length) * 100}%` }} /></span>
           <SpeedSelect rate={rate} onRate={setRate} />
-          <button type="button" className="ghost" aria-label={L("הבאה", "Next")} disabled={at >= slides.length - 1} onClick={() => (playing ? play(at + 1) : setAt(at + 1))}>⏭</button>
+          <Button type="button" className="ghost" aria-label={L("הבאה", "Next")} disabled={at >= slides.length - 1} onClick={() => (playing ? play(at + 1) : setAt(at + 1))}>⏭</Button>
         </div>
       </div>
       <ol className="video-chapters">
@@ -97,10 +98,10 @@ export function StudyVideo({ base, lecture, onLecture }: { base: string; lecture
       </ol>
       <p className="muted small video-say" dir="auto">{s.say}</p>
       <div className="row video-deck">
-        <button type="button" className="primary" onClick={() => void stage.current?.requestFullscreen?.().catch(() => undefined)}>🖥 {L("להציג (מסך מלא)", "Present (full screen)")}</button>
-        <button type="button" onClick={() => printDeck(lecture.title, slides)}>⬇ PDF</button>
-        <button type="button" onClick={() => void api<{ id: string }>("/api/decks", { method: "POST", body: { title: lecture.title, slides: [{ layout: "title", title: lecture.title, bullets: [] }, ...slides.map((x) => ({ layout: "bullets", title: x.title, bullets: x.bullets, notes: x.say }))] } }).then((d) => { location.hash = `#/slides/${d.id}`; }, (e: Error) => toast(e.message))}>📑 {L("לעריכה במצגות", "Edit in Slides")}</button>
-        <button type="button" className="link small" onClick={() => downloadDeck(lecture.title, slides)}>{L("גם כקובץ PowerPoint (לא חובה)", "Also as a PowerPoint file (optional)")}</button>
+        <Button type="button" variant="primary" onClick={() => void stage.current?.requestFullscreen?.().catch(() => undefined)}>🖥 {L("להציג (מסך מלא)", "Present (full screen)")}</Button>
+        <Button type="button" onClick={() => printDeck(lecture.title, slides)}>⬇ PDF</Button>
+        <Button type="button" onClick={() => void api<{ id: string }>("/api/decks", { method: "POST", body: { title: lecture.title, slides: [{ layout: "title", title: lecture.title, bullets: [] }, ...slides.map((x) => ({ layout: "bullets", title: x.title, bullets: x.bullets, notes: x.say }))] } }).then((d) => { location.hash = `#/slides/${d.id}`; }, (e: Error) => toast(e.message))}>📑 {L("לעריכה במצגות", "Edit in Slides")}</Button>
+        <Button type="button" className="link small" onClick={() => downloadDeck(lecture.title, slides)}>{L("גם כקובץ PowerPoint (לא חובה)", "Also as a PowerPoint file (optional)")}</Button>
       </div>
     </div>
   );

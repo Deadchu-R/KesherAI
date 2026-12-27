@@ -3,6 +3,7 @@ import { lineAt, type StudyHighlight, type StudyLecture } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -56,15 +57,15 @@ export function StudyTimeNotes({ base, lecture, now, onSeek, onLecture }: { base
     <div className="study-tnotes">
       <div className="row study-tnotes-head">
         <b>📝 {L("הערות על רגעים", "Notes on moments")}{notes.length ? ` (${notes.length})` : ""}</b>
-        {at === null && <button type="button" className="small primary" onClick={() => setAt(Math.floor(now))}>{L(`הערה ברגע הזה (${clockOf(now)})`, `A note here (${clockOf(now)})`)}</button>}
+        {at === null && <Button type="button" variant="primary" className="small" onClick={() => setAt(Math.floor(now))}>{L(`הערה ברגע הזה (${clockOf(now)})`, `A note here (${clockOf(now)})`)}</Button>}
       </div>
       {at !== null && (
         <div className="study-tnotes-new">
           <span className="study-stamp" dir="ltr">{clockOf(at)}</span>
           <textarea rows={2} dir="auto" autoFocus value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void add(); } if (e.key === "Escape") setAt(null); }} placeholder={L("מה לזכור מהרגע הזה", "What to remember from this moment")} aria-label={L("ההערה", "The note")} />
           <div className="row">
-            <button type="button" className="small primary" disabled={busy || !text.trim()} onClick={() => void add()}>{L("לשמור", "Save")}</button>
-            <button type="button" className="small ghost" onClick={() => setAt(null)}>{L("ביטול", "Cancel")}</button>
+            <Button type="button" variant="primary" className="small" disabled={busy || !text.trim()} onClick={() => void add()}>{L("לשמור", "Save")}</Button>
+            <Button type="button" className="small ghost" onClick={() => setAt(null)}>{L("ביטול", "Cancel")}</Button>
           </div>
         </div>
       )}
@@ -74,7 +75,7 @@ export function StudyTimeNotes({ base, lecture, now, onSeek, onLecture }: { base
             <li key={n.id} className={n.id === current ? "now" : ""}>
               <button type="button" className="study-stamp" dir="ltr" title={L("לנגן מכאן", "Play from here")} onClick={() => onSeek(n.at!)}>{clockOf(n.at!)}</button>
               <span dir="auto">{n.note ?? n.text}</span>
-              <button type="button" className="ghost small" aria-label={L("למחוק את ההערה", "Delete the note")} onClick={() => void save(all.filter((h) => h.id !== n.id))}>✕</button>
+              <Button type="button" className="ghost small" aria-label={L("למחוק את ההערה", "Delete the note")} onClick={() => void save(all.filter((h) => h.id !== n.id))}>✕</Button>
             </li>
           ))}
         </ul>

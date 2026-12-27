@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { celebrate, chime } from "./celebrate";
 import type { StudyTerm } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const PAIRS = 6;
@@ -115,7 +116,7 @@ export function StudyMatch({ courseId, courseName, terms }: { courseId: string; 
           <b>{finished === best ? L("🏆 שיא חדש!", "🏆 New best!") : L("✓ כל הזוגות", "✓ All pairs")}</b>
           <span dir="ltr">{time(finished)}</span>
           {penalty > 0 && <span className="muted small">{L(`כולל ${penalty / 1000} שניות על טעויות`, `incl. ${penalty / 1000}s for mistakes`)}</span>}
-          <button type="button" className="primary" onClick={again}>{L("עוד סיבוב", "Play again")}</button>
+          <Button type="button" variant="primary" onClick={again}>{L("עוד סיבוב", "Play again")}</Button>
         </div>
       ) : (
         <div className="study-match-grid">

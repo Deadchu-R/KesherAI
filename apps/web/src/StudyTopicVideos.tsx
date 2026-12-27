@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { clockOf } from "./StudyTimeNotes";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 interface Found { id: string; title: string; channel?: string; duration?: number }
@@ -39,12 +40,12 @@ export function StudyTopicVideos({ courseId, topic }: { courseId: string; topic:
       setBusy("");
     }
   };
-  if (!open) return <button type="button" className="ghost small" onClick={() => { setOpen(true); void search(); }}>🎬 {L("סרטונים על הנושא", "Videos on this topic")}</button>;
+  if (!open) return <Button type="button" className="ghost small" onClick={() => { setOpen(true); void search(); }}>🎬 {L("סרטונים על הנושא", "Videos on this topic")}</Button>;
   return (
     <section className="study-videos">
       <form className="row study-papers-search" onSubmit={(e) => { e.preventDefault(); void search(); }}>
         <input type="search" dir="auto" value={q} onChange={(e) => setQ(e.target.value)} aria-label={L("חיפוש סרטונים", "Find videos")} />
-        <button type="submit" disabled={!q.trim() || busy === "search"}>{busy === "search" ? "…" : L("חיפוש", "Search")}</button>
+        <Button type="submit" disabled={!q.trim() || busy === "search"}>{busy === "search" ? "…" : L("חיפוש", "Search")}</Button>
       </form>
       {found && !found.length && <p className="muted small">{L("לא נמצאו סרטונים. נסי מילים אחרות.", "No videos found. Try other words.")}</p>}
       {found?.map((v) => (
@@ -55,7 +56,7 @@ export function StudyTopicVideos({ courseId, topic }: { courseId: string; topic:
           </div>
           <div className="row study-paper-actions">
             <a className="button small" href={`https://www.youtube.com/watch?v=${v.id}`} target="_blank" rel="noopener noreferrer">▶ {L("לצפייה", "Watch")}</a>
-            <button type="button" className="small" disabled={!!busy} onClick={() => void add(v)}>{busy === v.id ? L("מוסיף…", "Adding…") : L("➕ כהרצאה", "➕ As a lecture")}</button>
+            <Button type="button" className="small" disabled={!!busy} onClick={() => void add(v)}>{busy === v.id ? L("מוסיף…", "Adding…") : L("➕ כהרצאה", "➕ As a lecture")}</Button>
           </div>
         </div>
       ))}

@@ -8,6 +8,7 @@ import { api } from "../../api";
 import { CourseInfo, L, call } from "./common";
 import { Segmented } from "../../ui/Segmented";
 import "./study-clinical.page.css";
+import { Button } from "../../ui/Button";
 
 /** The course's drug cards: the list, adding one from the material, and each card's fields. */
 export function Drugs({ courseId, info, onChange }: { courseId: string; info: CourseInfo; onChange: () => void }) {
@@ -30,7 +31,7 @@ export function Drugs({ courseId, info, onChange }: { courseId: string; info: Co
               {open === d.id && (
                 <dl className="study-drug-body">
                   {rows.filter(([k]) => d[k]).map(([k, n]) => <div key={k}><dt>{L(...n)}</dt><dd dir="auto">{String(d[k])}</dd></div>)}
-                  <button type="button" className="small ghost" onClick={async () => { if (confirm(L(`להסיר את ${d.name}?`, `Remove ${d.name}?`)) && (await call(api(`/api/study/courses/${courseId}/drugs/${d.id}`, { method: "DELETE" })))) onChange(); }}>{L("הסר", "Remove")}</button>
+                  <Button type="button" className="small ghost" onClick={async () => { if (confirm(L(`להסיר את ${d.name}?`, `Remove ${d.name}?`)) && (await call(api(`/api/study/courses/${courseId}/drugs/${d.id}`, { method: "DELETE" })))) onChange(); }}>{L("הסר", "Remove")}</Button>
                 </dl>
               )}
             </li>
@@ -115,7 +116,7 @@ export function CalcPractice() {
         <form className="study-calc-answer" onSubmit={(e) => { e.preventDefault(); setChecked(calcCorrect(Number(answer.replace(",", ".")), p.result)); }}>
           <input inputMode="decimal" value={answer} onChange={(e) => { setAnswer(e.target.value); setChecked(null); }} aria-label={L("התשובה שלך", "Your answer")} dir="ltr" />
           <span className="muted" dir="ltr">{p.result.unit}</span>
-          <button type="submit" className="primary" disabled={!answer.trim()}>{L("בדוק", "Check")}</button>
+          <Button type="submit" variant="primary" disabled={!answer.trim()}>{L("בדוק", "Check")}</Button>
         </form>
         {checked !== null && (
           <div className={`study-calc-result ${checked ? "good" : "bad"}`}>
@@ -123,7 +124,7 @@ export function CalcPractice() {
             <ol dir="ltr">{p.result.steps.map((s, k) => <li key={k}>{s}</li>)}</ol>
           </div>
         )}
-        <button type="button" onClick={() => next()}>{L("תרגיל נוסף", "Another problem")}</button>
+        <Button type="button" onClick={() => next()}>{L("תרגיל נוסף", "Another problem")}</Button>
       </div>
     </section>
   );

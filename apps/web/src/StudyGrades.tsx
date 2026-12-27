@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import "./study-grades.page.css";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const newId = () => `g${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -52,7 +53,7 @@ export function StudyGrades({ courses }: { courses: Array<{ id: string; name: st
                 <label className="small">{L('נק"ז', "Credits")} <input type="number" min={0} max={30} step={0.5} value={val(r.credits)} onChange={(e) => setRow(r.id, { credits: parse(e.target.value) ?? 0 })} /></label>
                 <span className="grow" />
                 <b className="study-grade-final">{r.binary ? (r.passed === undefined ? "—" : r.passed ? L("עבר", "Pass") : L("נכשל", "Fail")) : grade ?? (sofar !== undefined ? <span className="muted small">{L(`עד עכשיו ${sofar}`, `so far ${sofar}`)}</span> : "—")}</b>
-                <button type="button" className="ghost small" aria-label={L("להסיר", "Remove")} onClick={() => confirm(L(`להסיר את "${r.name}" מהציונים?`, `Remove "${r.name}" from the grades?`)) && save({ ...g, rows: g.rows.filter((x) => x.id !== r.id) })}>✕</button>
+                <Button type="button" className="ghost small" aria-label={L("להסיר", "Remove")} onClick={() => confirm(L(`להסיר את "${r.name}" מהציונים?`, `Remove "${r.name}" from the grades?`)) && save({ ...g, rows: g.rows.filter((x) => x.id !== r.id) })}>✕</Button>
               </div>
               {g.kinds?.length ? <label className="small study-grade-kind">{L("נחשב בתואר כ:", "Counts as:")} <select value={r.kind ?? ""} onChange={(e) => { const { kind: _, ...rest } = r; save({ ...g, rows: g.rows.map((x) => (x.id === r.id ? { ...rest, ...(e.target.value ? { kind: e.target.value } : {}) } : x)) }); }} aria-label={L("נחשב בתואר כ", "Counts in the degree as")}><option value="">{L("סוג…", "Kind…")}</option>{g.kinds.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}</select></label> : null}
               {r.binary ? (
@@ -64,11 +65,11 @@ export function StudyGrades({ courses }: { courses: Array<{ id: string; name: st
                       <input dir="auto" value={p.name} placeholder={L("רכיב", "Part")} onChange={(e) => setRow(r.id, { parts: r.parts.map((x, j) => (j === k ? { ...x, name: e.target.value } : x)) })} aria-label={L("שם הרכיב", "Part name")} />
                       <label className="small"><input type="number" min={0} max={100} value={val(p.weight)} onChange={(e) => setRow(r.id, { parts: r.parts.map((x, j) => (j === k ? { ...x, weight: parse(e.target.value) ?? 0 } : x)) })} aria-label={L("משקל באחוזים", "Weight in percent")} />%</label>
                       <input type="number" min={0} max={100} value={val(p.score)} placeholder={L("ציון", "Score")} onChange={(e) => { const s = parse(e.target.value); setRow(r.id, { parts: r.parts.map((x, j) => (j === k ? { name: x.name, weight: x.weight, ...(s !== undefined ? { score: s } : {}) } : x)) }); }} aria-label={L("הציון", "Score")} />
-                      <button type="button" className="ghost small" aria-label={L("להסיר רכיב", "Remove part")} onClick={() => setRow(r.id, { parts: r.parts.filter((_, j) => j !== k) })}>✕</button>
+                      <Button type="button" className="ghost small" aria-label={L("להסיר רכיב", "Remove part")} onClick={() => setRow(r.id, { parts: r.parts.filter((_, j) => j !== k) })}>✕</Button>
                     </div>
                   ))}
                   <div className="row study-grade-more">
-                    <button type="button" className="ghost small" onClick={() => setRow(r.id, { parts: [...r.parts, { name: "", weight: 0 }] })}>＋ {L("רכיב", "Part")}</button>
+                    <Button type="button" className="ghost small" onClick={() => setRow(r.id, { parts: [...r.parts, { name: "", weight: 0 }] })}>＋ {L("רכיב", "Part")}</Button>
                     <label className="small">{L("מינימום לעבור במבחן", "Exam pass mark")} <input type="number" min={0} max={100} value={val(r.minExam)} onChange={(e) => { const { minExam: _, ...rest } = r; const m = parse(e.target.value); save({ ...g, rows: g.rows.map((x) => (x.id === r.id ? { ...rest, ...(m !== undefined ? { minExam: m } : {}) } : x)) }); }} /></label>
                     <label className="small">{L("רוצה לסיים עם", "Want to finish with")} <input type="number" min={0} max={100} value={val(r.want)} placeholder={String(g.target ?? 85)} onChange={(e) => { const { want: _, ...rest } = r; const w = parse(e.target.value); save({ ...g, rows: g.rows.map((x) => (x.id === r.id ? { ...rest, ...(w !== undefined ? { want: w } : {}) } : x)) }); }} /></label>
                   </div>
@@ -89,8 +90,8 @@ export function StudyGrades({ courses }: { courses: Array<{ id: string; name: st
           );
         })}
         <div className="study-actions">
-          {missing.map((c) => <button key={c.id} type="button" className="ghost small" onClick={() => save({ ...g, rows: [...g.rows, { id: newId(), courseId: c.id, name: c.name, credits: 0, parts: DEFAULT_PARTS() }] })}>＋ {c.name}</button>)}
-          <button type="button" className="ghost small" onClick={() => save({ ...g, rows: [...g.rows, { id: newId(), name: L("קורס קודם", "Earlier course"), credits: 0, parts: [], final: 80 }] })}>＋ {L("קורס קודם", "Earlier course")}</button>
+          {missing.map((c) => <Button key={c.id} type="button" className="ghost small" onClick={() => save({ ...g, rows: [...g.rows, { id: newId(), courseId: c.id, name: c.name, credits: 0, parts: DEFAULT_PARTS() }] })}>＋ {c.name}</Button>)}
+          <Button type="button" className="ghost small" onClick={() => save({ ...g, rows: [...g.rows, { id: newId(), name: L("קורס קודם", "Earlier course"), credits: 0, parts: [], final: 80 }] })}>＋ {L("קורס קודם", "Earlier course")}</Button>
         </div>
         <div className="row study-grade-target">
           <label className="small">{L("יעד ממוצע", "Target average")} <input type="number" min={0} max={100} value={val(g.target)} onChange={(e) => { const { target: _, ...rest } = g; const t = parse(e.target.value); save({ ...rest, ...(t !== undefined ? { target: t } : {}) }); }} /></label>
@@ -132,7 +133,7 @@ function DegreeProgress({ g, save }: { g: Grades; save: (g: Grades) => void }) {
       <div className="row degree-head">
         <b>🎓 {L("התקדמות בתואר", "Degree progress")}</b>
         <span className="grow" />
-        <button type="button" className="ghost small" aria-expanded={edit} onClick={() => setEdit(!edit)}>{edit ? L("סיום", "Done") : kinds.length || g.total ? L("דרישות התואר", "Requirements") : L("להגדיר דרישות", "Set requirements")}</button>
+        <Button type="button" className="ghost small" aria-expanded={edit} onClick={() => setEdit(!edit)}>{edit ? L("סיום", "Done") : kinds.length || g.total ? L("דרישות התואר", "Requirements") : L("להגדיר דרישות", "Set requirements")}</Button>
       </div>
       {!kinds.length && !g.total && !edit && <p className="muted small">{L("כמה נק\"ז צריך מכל סוג (חובה, בחירה, כלליים, אנגלית), ומה כבר עשית. את הדרישות כותבים פעם אחת, מהידיעון של המוסד.", "How many credits each kind needs (required, electives, general, English) and what you have done. Write the requirements once, from your institution's catalog.")}</p>}
       {edit && (
@@ -141,12 +142,12 @@ function DegreeProgress({ g, save }: { g: Grades; save: (g: Grades) => void }) {
             <div key={k.id} className="row degree-kind">
               <input dir="auto" value={k.name} onChange={(e) => setKinds(kinds.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} aria-label={L("סוג", "Kind")} />
               <label className="small"><input type="number" min={0} max={400} value={val(k.need)} onChange={(e) => setKinds(kinds.map((x, j) => (j === i ? { ...x, need: parse(e.target.value) ?? 0 } : x)))} aria-label={L('נק"ז נדרשות', "Credits needed")} /> {L('נק"ז', "credits")}</label>
-              <button type="button" className="ghost small" aria-label={L("להסיר", "Remove")} onClick={() => setKinds(kinds.filter((_, j) => j !== i))}>✕</button>
+              <Button type="button" className="ghost small" aria-label={L("להסיר", "Remove")} onClick={() => setKinds(kinds.filter((_, j) => j !== i))}>✕</Button>
             </div>
           ))}
           <div className="row degree-more">
-            {!kinds.length && <button type="button" className="small" onClick={() => setKinds(STARTER())}>{L("התחלה מהירה: חובה, בחירה, כלליים, אנגלית", "Quick start: required, electives, general, English")}</button>}
-            <button type="button" className="ghost small" onClick={() => setKinds([...kinds, { id: `k${Date.now().toString(36)}`, name: "", need: 0 }])}>＋ {L("סוג", "Kind")}</button>
+            {!kinds.length && <Button type="button" className="small" onClick={() => setKinds(STARTER())}>{L("התחלה מהירה: חובה, בחירה, כלליים, אנגלית", "Quick start: required, electives, general, English")}</Button>}
+            <Button type="button" className="ghost small" onClick={() => setKinds([...kinds, { id: `k${Date.now().toString(36)}`, name: "", need: 0 }])}>＋ {L("סוג", "Kind")}</Button>
           </div>
           <div className="row degree-more">
             <label className="small">{L('סה"כ נק"ז בתואר', "Degree total")} <input type="number" min={0} max={600} value={val(g.total)} onChange={(e) => { const { total: _, ...rest } = g; const t = parse(e.target.value); save({ ...rest, ...(t !== undefined ? { total: t } : {}) }); }} /></label>
@@ -168,7 +169,7 @@ function DegreeProgress({ g, save }: { g: Grades; save: (g: Grades) => void }) {
           ))}
           {unassigned > 0 && <p className="muted small">{L(`${unassigned} קורסים עוד לא משויכים לסוג. בוחרים את הסוג ליד הנק"ז של כל קורס.`, `${unassigned} courses have no kind yet; pick it next to each course's credits.`)}</p>}
           {p.failed > 0 && <p className="muted small">{L(`${p.failed} נק"ז בקורסים מתחת לציון עובר לא נספרים.`, `${p.failed} credits in courses below the pass mark are not counted.`)}</p>}
-          {g.remaining === undefined && p.total.missing > 0 && <button type="button" className="ghost small" onClick={() => save({ ...g, remaining: p.total.missing })}>{L(`להשתמש ב-${p.total.missing} כנק"ז שנשארו לחישוב הממוצע`, `Use ${p.total.missing} as the credits to come`)}</button>}
+          {g.remaining === undefined && p.total.missing > 0 && <Button type="button" className="ghost small" onClick={() => save({ ...g, remaining: p.total.missing })}>{L(`להשתמש ב-${p.total.missing} כנק"ז שנשארו לחישוב הממוצע`, `Use ${p.total.missing} as the credits to come`)}</Button>}
         </>
       )}
     </div>

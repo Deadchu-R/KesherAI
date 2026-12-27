@@ -35,6 +35,7 @@ import { clipboardWrite } from "../clipboard";
 import { Segmented } from "../ui/Segmented";
 import "./study-page-2.page.css";
 import "./study-page.page.css";
+import { Button } from "../ui/Button";
 
 /**
  * Study (students): courses and their lectures, summaries, flashcards on a spaced-repetition schedule, quizzes,
@@ -147,10 +148,10 @@ function CoursePage({ id, tab, lectureId, startAt }: { id: string; tab: string; 
           <span>{L("מבחן", "Exam")}</span>
           <input type="date" value={info.course.examDate ?? ""} onChange={async (e) => { if (await call(api(`/api/study/courses/${id}`, { method: "PATCH", body: { examDate: e.target.value } }))) load(); }} />
         </label>
-        <button type="button" className="small" onClick={() => void shareCourseFile(id, info.course.name)}>{L("שיתוף הקורס", "Share the course")}</button>
-        <button type="button" className="small" aria-expanded={letter} onClick={() => setLetter(!letter)}>✉️ {L("מכתב למרצה", "Letter to the lecturer")}</button>
-        {info.cards > 0 && <button type="button" className="small" title={L("קובץ טקסט שנכנס ל-Anki (ייבוא ← הערות בטקסט פשוט) ול-Quizlet", "A text file for Anki (Import → Notes in plain text) and Quizlet")} onClick={() => void ankiFile(id, info.course.name)}>{L("ייצוא ל-Anki / Quizlet", "Export to Anki / Quizlet")}</button>}
-        {info.cards > 0 && <button type="button" className="small" title={L("הכרטיסיות עם ההתקדמות (לוח החזרות וההיסטוריה) בקובץ JSON, לגיבוי או להעברה לטלפון", "The cards with their progress (schedule and history) as a JSON file, for a backup or a move to the phone")} onClick={() => void deckFile(id, info.course.name, info.lectures, deckPics)}>{L("ייצוא חפיסה עם התקדמות", "Export deck with progress")}</button>}
+        <Button type="button" className="small" onClick={() => void shareCourseFile(id, info.course.name)}>{L("שיתוף הקורס", "Share the course")}</Button>
+        <Button type="button" className="small" aria-expanded={letter} onClick={() => setLetter(!letter)}>✉️ {L("מכתב למרצה", "Letter to the lecturer")}</Button>
+        {info.cards > 0 && <Button type="button" className="small" title={L("קובץ טקסט שנכנס ל-Anki (ייבוא ← הערות בטקסט פשוט) ול-Quizlet", "A text file for Anki (Import → Notes in plain text) and Quizlet")} onClick={() => void ankiFile(id, info.course.name)}>{L("ייצוא ל-Anki / Quizlet", "Export to Anki / Quizlet")}</Button>}
+        {info.cards > 0 && <Button type="button" className="small" title={L("הכרטיסיות עם ההתקדמות (לוח החזרות וההיסטוריה) בקובץ JSON, לגיבוי או להעברה לטלפון", "The cards with their progress (schedule and history) as a JSON file, for a backup or a move to the phone")} onClick={() => void deckFile(id, info.course.name, info.lectures, deckPics)}>{L("ייצוא חפיסה עם התקדמות", "Export deck with progress")}</Button>}
         {info.cards > 0 && <label className="study-field study-deck-pics" title={L("מוסיף לקובץ את התמונות שצירפת למונחים (מוקטנות, נשמרות במכשיר הזה בלבד)", "Adds the pictures you attached to terms (shrunk; they are kept on this device only)")}><input type="checkbox" checked={deckPics} onChange={(e) => setDeckPics(e.target.checked)} /> <span>{L("כולל תמונות של מונחים", "Include term pictures")}</span></label>}
         <label className="button small" title={L("קובץ חפיסה של KesherAI (JSON עם התקדמות)", "A KesherAI deck file (JSON with progress)")}>{L("ייבוא חפיסה", "Import deck")}
           <input type="file" hidden accept=".json,application/json" onChange={async (e) => {
@@ -176,10 +177,10 @@ function CoursePage({ id, tab, lectureId, startAt }: { id: string; tab: string; 
             if (r) { toast(L(`נוספו ${r.added} כרטיסיות${r.skipped ? ` (${r.skipped} כבר היו)` : ""}`, `${r.added} cards added${r.skipped ? ` (${r.skipped} already there)` : ""}`)); load(); }
           }} />
         </label>
-        <button type="button" className="small ghost" onClick={async () => {
+        <Button type="button" className="small ghost" onClick={async () => {
           if (!confirm(L(`למחוק את הקורס "${info.course.name}" עם כל ההרצאות והכרטיסיות? אי אפשר לבטל.`, `Delete "${info.course.name}" with all its lectures and cards? This cannot be undone.`))) return;
           if (await call(api(`/api/study/courses/${id}`, { method: "DELETE" }))) go("#/study");
-        }}>{L("מחק קורס", "Delete course")}</button>
+        }}>{L("מחק קורס", "Delete course")}</Button>
       </div>
       {letter && <StudyLetter courseId={id} onClose={() => setLetter(false)} />}
       {!lectureId && <StudyExamEve courseId={id} {...(info.course.examDate ? { examDate: info.course.examDate } : {})} lectures={info.lectures.map((l) => ({ id: l.id, title: l.title }))} />}
@@ -276,7 +277,7 @@ function AskCourse({ courseId, hasLectures }: { courseId: string; hasLectures: b
       {(
         <label className="study-check"><input type="checkbox" checked={oral} onChange={(e) => { setOral(e.target.checked); if (!e.target.checked) stopSpeaking(); }} /> 🗣 {mode === "study" ? L("בעל פה: השאלות מוקראות ועונים בקול, כמו מבחן בעל פה", "Oral: questions read aloud, you answer by voice, like an oral exam") : L("בקול: שואלים במיקרופון ושומעים את התשובה", "By voice: ask with the microphone and hear the answer")}</label>
       )}
-      {mode === "study" && turns.length === 0 && !busy && <button type="button" className="primary" onClick={() => void send(true)}>{L("התחלת תרגול", "Start practising")}</button>}
+      {mode === "study" && turns.length === 0 && !busy && <Button type="button" variant="primary" onClick={() => void send(true)}>{L("התחלת תרגול", "Start practising")}</Button>}
       <div className="study-ask-turns" aria-live="polite">
         {turns.map((t, i) => (
           <div key={i} className={`study-ask-turn ${t.role}`} dir="auto">
@@ -288,17 +289,17 @@ function AskCourse({ courseId, hasLectures }: { courseId: string; hasLectures: b
       </div>
       {mode === "homework" && turns.length > 0 && !busy && (
         <div className="study-actions">
-          <button type="button" onClick={() => void send(false, L("רמז, בבקשה", "A hint, please"))}>{L("רמז", "Hint")}</button>
-          <button type="button" onClick={() => void send(false, L("הצג את הפתרון המלא, צעד אחר צעד", "Show me the full solution, step by step"))}>{L("פתרון מלא", "Full solution")}</button>
+          <Button type="button" onClick={() => void send(false, L("רמז, בבקשה", "A hint, please"))}>{L("רמז", "Hint")}</Button>
+          <Button type="button" onClick={() => void send(false, L("הצג את הפתרון המלא, צעד אחר צעד", "Show me the full solution, step by step"))}>{L("פתרון מלא", "Full solution")}</Button>
           <button type="button" onClick={() => void send(false, `${SIMILAR_MARK} ${L("תרגיל דומה לתרגול, בבקשה (בלי הפתרון)", "A similar problem to practice, please (without the solution)")}`)}>{SIMILAR_MARK} {L("תרגיל דומה", "A similar problem")}</button>
-          <button type="button" onClick={() => void send(false, L("הצג דרך אחרת לפתור את אותו תרגיל (שיטה אחרת), צעד אחר צעד, ומתי כדאי כל דרך", "Show me another way to solve the same problem (a different method), step by step, and when each way is better"))}>🔀 {L("דרך אחרת", "Another way")}</button>
+          <Button type="button" onClick={() => void send(false, L("הצג דרך אחרת לפתור את אותו תרגיל (שיטה אחרת), צעד אחר צעד, ומתי כדאי כל דרך", "Show me another way to solve the same problem (a different method), step by step, and when each way is better"))}>🔀 {L("דרך אחרת", "Another way")}</Button>
         </div>
       )}
       <form className="study-add" onSubmit={(e) => { e.preventDefault(); void send(); }}>
         <input value={q} onChange={(e) => setQ(e.target.value)} dir={q ? "auto" : getLocale() === "he" ? "rtl" : "ltr"} aria-label={mode === "study" ? L("התשובה שלך", "Your answer") : L("שאלה", "Question")} placeholder={mode === "homework" ? (turns.length ? L("הצעד שעשית, או שאלה", "Your step, or a question") : L("התרגיל (להדביק את הנוסח)", "The exercise (paste it)")) : mode === "study" ? L("התשובה שלך, או \"רמז\"", "Your answer, or \"hint\"") : L("למשל: מה ההבדל בין סוג 1 לסוג 2?", "e.g. What is the difference between type 1 and type 2?")} />
         {oral && <Mic onText={(t) => { stopSpeaking(); void send(false, t); }} />}
         {mode !== "study" && <label className="button study-photo" title={L("צילום של התרגיל או השאלה", "A photo of the exercise or question")} aria-disabled={busy || reading}>{reading ? "…" : "📷"}<input type="file" accept="image/*" hidden disabled={busy || reading} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void fromPhoto(f); }} /></label>}
-        <button type="submit" className="primary" disabled={busy || !q.trim()}>{mode === "study" ? L("שליחת תשובה", "Answer") : mode === "homework" ? L("שליחה", "Send") : L("שאלה", "Ask")}</button>
+        <Button type="submit" variant="primary" disabled={busy || !q.trim()}>{mode === "study" ? L("שליחת תשובה", "Answer") : mode === "homework" ? L("שליחה", "Send") : L("שאלה", "Ask")}</Button>
       </form>
     </section>
   );
@@ -330,7 +331,7 @@ function QuizTalk({ courseId, quizId }: { courseId: string; quizId: string }) {
     if (r) setText(r.text);
   };
   return text ? <div className="card study-quiz-talk" dir="auto"><b>💬 {L("מה ללמוד מזה", "What to learn from this")}</b><p>{text}</p></div>
-    : <button type="button" disabled={busy} onClick={() => void ask()}>{busy ? L("קורא את הטעויות…", "Reading the mistakes…") : L("💬 מה ללמוד מזה?", "💬 What should I learn from this?")}</button>;
+    : <Button type="button" disabled={busy} onClick={() => void ask()}>{busy ? L("קורא את הטעויות…", "Reading the mistakes…") : L("💬 מה ללמוד מזה?", "💬 What should I learn from this?")}</Button>;
 }
 
 /** The plan toward the exam: the days left, the day's cards, what has nothing to study from yet, the test week. */
@@ -358,12 +359,12 @@ function SyllabusCard({ id, syllabus, onChange }: { id: string; syllabus: StudyS
   if (draft) return (
     <section className="card study-syllabus">
       <h2>{L("זה מה שמצאתי בסילבוס. נכון?", "This is what I found in the syllabus. Right?")}</h2>
-      {draft.exams.length > 0 && <><h3>{L("מבחנים", "Exams")}</h3><ul>{draft.exams.map((e, i) => <li key={i} dir="auto">{fmt(e.date)} · {e.title} <button type="button" className="ghost small" aria-label={L("הסרה", "Remove")} onClick={() => setDraft({ ...draft, exams: draft.exams.filter((_, k) => k !== i) })}>✕</button></li>)}</ul></>}
-      {draft.assignments.length > 0 && <><h3>{L("מטלות", "Assignments")}</h3><ul>{draft.assignments.map((e, i) => <li key={i} dir="auto">{fmt(e.date)} · {e.title} <button type="button" className="ghost small" aria-label={L("הסרה", "Remove")} onClick={() => setDraft({ ...draft, assignments: draft.assignments.filter((_, k) => k !== i) })}>✕</button></li>)}</ul></>}
+      {draft.exams.length > 0 && <><h3>{L("מבחנים", "Exams")}</h3><ul>{draft.exams.map((e, i) => <li key={i} dir="auto">{fmt(e.date)} · {e.title} <Button type="button" className="ghost small" aria-label={L("הסרה", "Remove")} onClick={() => setDraft({ ...draft, exams: draft.exams.filter((_, k) => k !== i) })}>✕</Button></li>)}</ul></>}
+      {draft.assignments.length > 0 && <><h3>{L("מטלות", "Assignments")}</h3><ul>{draft.assignments.map((e, i) => <li key={i} dir="auto">{fmt(e.date)} · {e.title} <Button type="button" className="ghost small" aria-label={L("הסרה", "Remove")} onClick={() => setDraft({ ...draft, assignments: draft.assignments.filter((_, k) => k !== i) })}>✕</Button></li>)}</ul></>}
       {draft.weeks.length > 0 && <><h3>{L("נושאים לפי שבוע", "Topics by week")}</h3><ul>{draft.weeks.map((w, i) => <li key={i} dir="auto">{L(`שבוע ${w.week}`, `Week ${w.week}`)}{w.date ? ` (${fmt(w.date)})` : ""} · {w.topic}</li>)}</ul></>}
       <div className="study-actions">
-        <button type="button" className="primary" onClick={() => void save(draft)}>{L("שמירה", "Save")}</button>
-        <button type="button" className="ghost" onClick={() => setDraft(null)}>{L("ביטול", "Cancel")}</button>
+        <Button type="button" variant="primary" onClick={() => void save(draft)}>{L("שמירה", "Save")}</Button>
+        <Button type="button" className="ghost" onClick={() => setDraft(null)}>{L("ביטול", "Cancel")}</Button>
       </div>
       <p className="muted small">{L("המבחן הקרוב יהפוך לתאריך המבחן של הקורס (אם עוד לא קבעת). כדאי להשוות לסילבוס עצמו.", "The next exam becomes the course's exam date (if you have not set one). Compare with the syllabus itself.")}</p>
     </section>
@@ -384,7 +385,7 @@ function SyllabusCard({ id, syllabus, onChange }: { id: string; syllabus: StudyS
         <label className="button">{busy || (syllabus ? L("סילבוס חדש", "A new syllabus") : L("הוספת סילבוס (PDF, Word או צילום)", "Add the syllabus (PDF, Word or photo)"))}
           <input type="file" hidden accept=".pdf,.docx,.pptx,.txt,image/*" disabled={!!busy} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void read(f); }} />
         </label>
-        {syllabus && <button type="button" className="ghost" onClick={() => void save(null)}>{L("הסרת הסילבוס", "Remove the syllabus")}</button>}
+        {syllabus && <Button type="button" className="ghost" onClick={() => void save(null)}>{L("הסרת הסילבוס", "Remove the syllabus")}</Button>}
       </div>
     </section>
   );
@@ -420,7 +421,7 @@ function CourseSummary({ id, info, onChange }: { id: string; info: CourseInfo; o
       <h2>{L("סיכום הקורס לפי נושאים", "The course by topic")}</h2>
       {!summarized.length ? <p className="muted">{L("סכמי לפחות הרצאה אחת, והסיכום של כל הקורס ייבנה ממנה ויגדל עם כל הרצאה.", "Summarize at least one lecture; the course summary is built from it and grows with each lecture.")}</p> : (
         <div className="study-actions">
-          {(!s || missing > 0) && <button type="button" className="primary" disabled={!!busy} onClick={() => void grow()}>{busy || (s ? L(`הוספת ${missing} הרצאות חדשות לסיכום`, `Add ${missing} new lectures to the summary`) : L("כתיבת סיכום הקורס", "Write the course summary"))}</button>}
+          {(!s || missing > 0) && <Button type="button" variant="primary" disabled={!!busy} onClick={() => void grow()}>{busy || (s ? L(`הוספת ${missing} הרצאות חדשות לסיכום`, `Add ${missing} new lectures to the summary`) : L("כתיבת סיכום הקורס", "Write the course summary"))}</Button>}
           {s && <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder={L("חיפוש בסיכום", "Search the summary")} aria-label={L("חיפוש בסיכום", "Search the summary")} />}
         </div>
       )}
@@ -456,8 +457,8 @@ function SourcesCard({ courseId, lectures }: { courseId: string; lectures: Lectu
       <summary><b>📚 {L("המקורות של הקורס", "The course's sources")}</b> <span className="muted small">{rows.length}</span></summary>
       <ul>{rows.map((r) => <li key={r.id}><a href={`#/study/${courseId}/l/${r.id}`} dir="auto">{r.title}</a> · <a href={r.url} target="_blank" rel="noopener noreferrer" dir="ltr" className="small">{r.url.replace(/^https?:\/\//, "").slice(0, 60)}</a></li>)}</ul>
       <div className="row">
-        <button type="button" disabled={busy} onClick={() => void make()}>{busy ? "…" : L("רשימה ביבליוגרפית APA 7", "APA 7 reference list")}</button>
-        {apa && <button type="button" className="ghost" onClick={() => void clipboardWrite(apa).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתקה", "Copy")}</button>}
+        <Button type="button" disabled={busy} onClick={() => void make()}>{busy ? "…" : L("רשימה ביבליוגרפית APA 7", "APA 7 reference list")}</Button>
+        {apa && <Button type="button" className="ghost" onClick={() => void clipboardWrite(apa).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתקה", "Copy")}</Button>}
       </div>
       {apa && <div dir="auto" className="study-summary-text"><RichText text={apa} /></div>}
     </details>
@@ -497,11 +498,11 @@ function FieldTools({ id, info, onChange }: { id: string; info: CourseInfo; onCh
         ? <input dir="auto" value={text} onChange={(e) => setText(e.target.value)} placeholder={tool.placeholder ? L(...tool.placeholder) : ""} aria-label={L(tool.he, tool.en)} />
         : <p className="muted small">{L(`נכתב מ-${info.lectures.length} ההרצאות של הקורס.`, `Written from the course's ${info.lectures.length} lectures.`)}</p>}
       <div className="study-actions">
-        <button type="button" className="primary" disabled={busy || (tool.input === "text" ? text.trim().length < 10 : !info.lectures.length) || (tool.id === "compare" && text.trim().length < 3)} onClick={() => void run()}>{busy ? L("עובד…", "Working…") : L(tool.he, tool.en)}</button>
-        {out && <button type="button" onClick={() => void keep()}>{L("שמירה כהרצאה בקורס", "Keep as a lecture")}</button>}
-        {out && <button type="button" className="ghost" onClick={() => void clipboardWrite(out).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתקה", "Copy")}</button>}
+        <Button type="button" variant="primary" disabled={busy || (tool.input === "text" ? text.trim().length < 10 : !info.lectures.length) || (tool.id === "compare" && text.trim().length < 3)} onClick={() => void run()}>{busy ? L("עובד…", "Working…") : L(tool.he, tool.en)}</Button>
+        {out && <Button type="button" onClick={() => void keep()}>{L("שמירה כהרצאה בקורס", "Keep as a lecture")}</Button>}
+        {out && <Button type="button" className="ghost" onClick={() => void clipboardWrite(out).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתקה", "Copy")}</Button>}
         {out && markdownTableCsv(out) && (
-          <button type="button" onClick={() => void api<{ id: string }>("/api/sheets", { method: "POST", body: { title: `${info.course.name}: ${tool ? L(tool.he, tool.en) : ""}${text.trim() ? ` · ${text.trim().slice(0, 60)}` : ""}`, csv: markdownTableCsv(out) } }).then((r) => { location.hash = `#/sheets/${r.id}`; }, (e: Error) => toast(e.message))}>📊 {L("פתיחה כגיליון", "Open as a sheet")}</button>
+          <Button type="button" onClick={() => void api<{ id: string }>("/api/sheets", { method: "POST", body: { title: `${info.course.name}: ${tool ? L(tool.he, tool.en) : ""}${text.trim() ? ` · ${text.trim().slice(0, 60)}` : ""}`, csv: markdownTableCsv(out) } }).then((r) => { location.hash = `#/sheets/${r.id}`; }, (e: Error) => toast(e.message))}>📊 {L("פתיחה כגיליון", "Open as a sheet")}</Button>
         )}
       </div>
       {out && <div dir="auto" className="study-summary-text"><RichText text={out} /></div>}
@@ -662,27 +663,27 @@ function Lectures({ courseId, info, onChange }: { courseId: string; info: Course
           <textarea value={text} onChange={(e) => setText(e.target.value)} rows={8} dir="auto" aria-label={L("טקסט ההרצאה", "Lecture text")}
             placeholder={L("אפשר להדביק כאן את התמלול או הסיכום, או להוסיף מצגת, PDF או צילום (אפשר כמה צילומים להרצאה אחת).", "Paste the transcript or your notes, or add slides, a PDF or photos (several photos can go into one lecture).")} />
           <div className="study-actions">
-            <button type="button" className="primary" disabled={busy || !text.trim()} onClick={() => void save()}>{busy ? L("קורא את הקובץ…", "Reading the file…") : L("שמור הרצאה", "Save lecture")}</button>
-            <button type="button" disabled={busy} onClick={() => file.current?.click()}>{L("מקובץ: מצגת, PDF, Word", "From a file: slides, PDF, Word")}</button>
-            <button type="button" disabled={busy} onClick={() => photo.current?.click()}>{L("📷 צילום לוח או מחברת", "📷 Photo of the board or notebook")}</button>
+            <Button type="button" variant="primary" disabled={busy || !text.trim()} onClick={() => void save()}>{busy ? L("קורא את הקובץ…", "Reading the file…") : L("שמור הרצאה", "Save lecture")}</Button>
+            <Button type="button" disabled={busy} onClick={() => file.current?.click()}>{L("מקובץ: מצגת, PDF, Word", "From a file: slides, PDF, Word")}</Button>
+            <Button type="button" disabled={busy} onClick={() => photo.current?.click()}>{L("📷 צילום לוח או מחברת", "📷 Photo of the board or notebook")}</Button>
             <input ref={file} type="file" accept=".pdf,.pptx,.docx,.epub,.odt,.odp,.txt,.md,.srt,.vtt,image/*" hidden onChange={(e) => void fromFile(e.target.files?.[0], e.target)} />
             <input ref={photo} type="file" accept="image/*" capture="environment" hidden onChange={(e) => void fromFile(e.target.files?.[0], e.target)} />
-            <button type="button" onClick={() => { setAdding(false); setRecording(true); }}>{L("או: הקלט הרצאה", "Or: record a lecture")}</button>
-            {info.lectures.length > 0 && <button type="button" className="ghost" onClick={() => setAdding(false)}>{L("ביטול", "Cancel")}</button>}
+            <Button type="button" onClick={() => { setAdding(false); setRecording(true); }}>{L("או: הקלט הרצאה", "Or: record a lecture")}</Button>
+            {info.lectures.length > 0 && <Button type="button" className="ghost" onClick={() => setAdding(false)}>{L("ביטול", "Cancel")}</Button>}
           </div>
           <form className="row study-youtube" onSubmit={(e) => { e.preventDefault(); void fromYoutube(); }}>
             <span aria-hidden className="yt-mark">▶</span>
             <input className="grow" dir="ltr" value={yt} onChange={(e) => setYt(e.target.value)} placeholder={L("קישור: YouTube, Panopto, Kaltura, Vimeo…", "A link: YouTube, Panopto, Kaltura, Vimeo…")} aria-label={L("קישור להרצאה בווידאו", "A video lecture link")} />
-            <button type="submit" disabled={busy || !yt.trim()}>{busy && yt ? L("מביא את ההרצאה…", "Getting the lecture…") : L("הרצאה מקישור", "Lecture from a link")}</button>
-            <button type="button" disabled={busy} onClick={() => videoFile.current?.click()}>🎞 {L("קובץ וידאו", "A video file")}</button>
+            <Button type="submit" disabled={busy || !yt.trim()}>{busy && yt ? L("מביא את ההרצאה…", "Getting the lecture…") : L("הרצאה מקישור", "Lecture from a link")}</Button>
+            <Button type="button" disabled={busy} onClick={() => videoFile.current?.click()}>🎞 {L("קובץ וידאו", "A video file")}</Button>
             <input ref={videoFile} type="file" accept="video/*,.mp4,.mkv,.mov,.webm" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void fromVideoFile(f); }} />
           </form>
           <p className="muted small">{L("הסרטון נכנס כהרצאה עם הכתוביות שלו (או הדיבור, כשאין), ואפשר לחלק אותו לפרקים עם שאלות. Panopto ו-Kaltura של המודל: צריך להיכנס פעם אחת בדפדפן של KesherAI. בפעם הראשונה KesherAI מוריד את yt-dlp (חינם, קוד פתוח).", "The video becomes a lecture with its captions (or its speech, when there are none), and can be split into chapters with questions. Your Moodle's Panopto or Kaltura: sign in once in KesherAI's browser. The first time, KesherAI downloads yt-dlp (free, open source).")}</p>
         </section>
       ) : (
         <div className="study-actions">
-          <button type="button" className="primary" onClick={() => setRecording(true)}>{L("הקלט הרצאה", "Record a lecture")}</button>
-          <button type="button" onClick={() => setAdding(true)}>{L("+ הרצאה מקובץ או צילום", "+ Lecture from file/photo")}</button>
+          <Button type="button" variant="primary" onClick={() => setRecording(true)}>{L("הקלט הרצאה", "Record a lecture")}</Button>
+          <Button type="button" onClick={() => setAdding(true)}>{L("+ הרצאה מקובץ או צילום", "+ Lecture from file/photo")}</Button>
         </div>
       )}
       <ul className="study-list">
@@ -770,8 +771,8 @@ function Review({ courseId, courseName, onChange }: { courseId: string; courseNa
       {!shown && (
         <div className="study-sure" role="group" aria-label={L("כמה את בטוחה?", "How sure are you?")}>
           <span className="muted small">{L("לפני שרואים: כמה את בטוחה?", "Before you look: how sure are you?")}</span>
-          <button type="button" className="ghost small" onClick={() => { setSure(true); setShown(true); }}>🙂 {L("בטוחה", "Sure")}</button>
-          <button type="button" className="ghost small" onClick={() => { setSure(false); setShown(true); }}>🤔 {L("לא בטוחה", "Not sure")}</button>
+          <Button type="button" className="ghost small" onClick={() => { setSure(true); setShown(true); }}>🙂 {L("בטוחה", "Sure")}</Button>
+          <Button type="button" className="ghost small" onClick={() => { setSure(false); setShown(true); }}>🤔 {L("לא בטוחה", "Not sure")}</Button>
         </div>
       )}
       {shown && (
@@ -809,7 +810,7 @@ function PastExams({ courseId, exams, onChange }: { courseId: string; exams: Non
       {exams.map((e) => (
         <div key={e.id} className="study-past-row">
           <span dir="auto">{e.title}</span>
-          <button type="button" className="ghost small" aria-label={L("הסרה", "Remove")} onClick={() => void call(api(`/api/study/courses/${courseId}/past-exams/${e.id}`, { method: "DELETE" })).then(onChange)}>✕</button>
+          <Button type="button" className="ghost small" aria-label={L("הסרה", "Remove")} onClick={() => void call(api(`/api/study/courses/${courseId}/past-exams/${e.id}`, { method: "DELETE" })).then(onChange)}>✕</Button>
         </div>
       ))}
       <label className="button">{busy ? L("קורא את המבחן…", "Reading the exam…") : L("הוספת מבחן קודם (PDF, Word או צילום)", "Add a past exam (PDF, Word or photo)")}
@@ -877,10 +878,10 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
       <label>{L("מספר שאלות", "Questions")} <select value={count} onChange={(e) => setCount(Number(e.target.value))}>{(kind === "choice" ? [5, 10, 15, 20] : [3, 5, 10]).map((n) => <option key={n}>{n}</option>)}</select></label>
       {kind !== "choice" && <p className="muted small">{kind === "case" ? L("כל שאלה מתחילה במקרה קצר מהתחום שלך, ואת עונה במילים שלך.", "Each question starts with a short case from your field; you answer in your words.") : L("עונים במילים שלך, והתשובה נבדקת מול ההרצאה.", "Answer in your words; it is checked against the lecture.")}</p>}
       <div className="study-actions">
-        <button type="button" className="primary" disabled={busy} onClick={() => void make(false)}>{busy ? L("כותב שאלות…", "Writing questions…") : L("התחל בוחן", "Start quiz")}</button>
-        {!only && <button type="button" disabled={busy} onClick={() => void make(true)}>{L("על הנושאים החלשים", "On weak topics")}</button>}
-        {!only && <button type="button" disabled={busy} onClick={() => setMock(true)}>📝 {L("מבחן דמה מתוזמן", "Timed mock exam")}</button>}
-        <button type="button" disabled={busy} onClick={() => setLive(true)}>🎮 {L("בוחן חי עם חברים", "Live quiz with friends")}</button>
+        <Button type="button" variant="primary" disabled={busy} onClick={() => void make(false)}>{busy ? L("כותב שאלות…", "Writing questions…") : L("התחל בוחן", "Start quiz")}</Button>
+        {!only && <Button type="button" disabled={busy} onClick={() => void make(true)}>{L("על הנושאים החלשים", "On weak topics")}</Button>}
+        {!only && <Button type="button" disabled={busy} onClick={() => setMock(true)}>📝 {L("מבחן דמה מתוזמן", "Timed mock exam")}</Button>}
+        <Button type="button" disabled={busy} onClick={() => setLive(true)}>🎮 {L("בוחן חי עם חברים", "Live quiz with friends")}</Button>
       </div>
       {!only && <PastExams courseId={courseId} exams={pastExams} onChange={onChange} />}
       <p className="muted small">{kind === "choice" ? L("השאלות נכתבות מהחומר שלך בלבד, והבדיקה נעשית בקוד.", "Questions come from your material only; grading is done by code.") : L("השאלות נכתבות מהחומר שלך בלבד. כשתלחצי על בדיקה, המודל נותן ציון ומראה אילו נקודות כיסית ואילו חסרות; בלי מודל, הבדיקה היא לפי מילות מפתח והיא מסומנת כך.", "Questions come from your material only. When you press Grade, the model scores the answer and shows which points you covered and which are missing; with no model the check is by key terms and says so.")}</p>
@@ -900,7 +901,7 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
         ))}
       </ol>
       {quiz.score < quiz.questions.length && !quiz.offline && <QuizTalk courseId={courseId} quizId={quiz.id} />}
-      <button type="button" className="primary" onClick={() => setQuiz(null)}>{L("בוחן נוסף", "Another quiz")}</button>
+      <Button type="button" variant="primary" onClick={() => setQuiz(null)}>{L("בוחן נוסף", "Another quiz")}</Button>
     </section>
   );
   if (quiz.kind) {
@@ -913,9 +914,9 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
         <h2 dir="auto" style={{ whiteSpace: "pre-wrap" }}>{q.q}</h2>
         <textarea rows={5} dir="auto" value={texts[i] ?? ""} onChange={(e) => setTexts((t) => { const n = [...t]; n[i] = e.target.value; return n; })} placeholder={L("התשובה שלך, במילים שלך", "Your answer, in your words")} aria-label={L("התשובה שלך", "Your answer")} />
         <div className="study-actions">
-          {i > 0 && <button type="button" onClick={() => setI(i - 1)}>{L("לשאלה הקודמת", "Previous")}</button>}
-          {!last ? <button type="button" className="primary" onClick={() => setI(i + 1)}>{L("לשאלה הבאה", "Next question")}</button>
-            : <button type="button" className="primary" disabled={busy} onClick={() => void finish()}>{busy ? L("בודק את התשובות…", "Grading the answers…") : L("סיום ובדיקת התשובות", "Finish and grade")}</button>}
+          {i > 0 && <Button type="button" onClick={() => setI(i - 1)}>{L("לשאלה הקודמת", "Previous")}</Button>}
+          {!last ? <Button type="button" variant="primary" onClick={() => setI(i + 1)}>{L("לשאלה הבאה", "Next question")}</Button>
+            : <Button type="button" variant="primary" disabled={busy} onClick={() => void finish()}>{busy ? L("בודק את התשובות…", "Grading the answers…") : L("סיום ובדיקת התשובות", "Finish and grade")}</Button>}
         </div>
       </section>
     );
@@ -937,7 +938,7 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
         ))}
       </ol>
       {quiz.score < quiz.questions.length && <QuizTalk courseId={courseId} quizId={quiz.id} />}
-      <button type="button" className="primary" onClick={() => setQuiz(null)}>{L("בוחן נוסף", "Another quiz")}</button>
+      <Button type="button" variant="primary" onClick={() => setQuiz(null)}>{L("בוחן נוסף", "Another quiz")}</Button>
     </section>
   );
   const q = quiz.questions[i]!;
@@ -958,7 +959,7 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
       </div>
       {picked !== undefined && exam && (
         <div className="study-actions">
-          {i + 1 < quiz.questions.length && left > 0 ? <button type="button" className="primary" onClick={() => setI(i + 1)}>{L("לשאלה הבאה", "Next question")}</button> : <button type="button" className="primary" onClick={() => void finish()}>{L("סיום ובדיקה", "Finish")}</button>}
+          {i + 1 < quiz.questions.length && left > 0 ? <Button type="button" variant="primary" onClick={() => setI(i + 1)}>{L("לשאלה הבאה", "Next question")}</Button> : <Button type="button" variant="primary" onClick={() => void finish()}>{L("סיום ובדיקה", "Finish")}</Button>}
         </div>
       )}
       {picked !== undefined && !exam && (
@@ -966,7 +967,7 @@ function Quiz({ courseId, lectures, pastExams, clinical, mocks, onChange }: { co
           <p dir="auto"><b>{picked === q.answer ? L("✓ נכון.", "✓ Right.") : L("לא נכון.", "Not right.")}</b> {q.explain}</p>
           {src && <a href={`#/study/${courseId}/l/${src.id}`} className="small">{L("מקור", "Source")}: {src.title}</a>}
           <div className="study-actions">
-            {i + 1 < quiz.questions.length ? <button type="button" className="primary" onClick={() => setI(i + 1)}>{L("לשאלה הבאה", "Next question")}</button> : <button type="button" className="primary" onClick={() => void finish()}>{L("סיום ובדיקה", "Finish")}</button>}
+            {i + 1 < quiz.questions.length ? <Button type="button" variant="primary" onClick={() => setI(i + 1)}>{L("לשאלה הבאה", "Next question")}</Button> : <Button type="button" variant="primary" onClick={() => void finish()}>{L("סיום ובדיקה", "Finish")}</Button>}
           </div>
         </div>
       )}
@@ -1030,7 +1031,7 @@ function RetentionCard({ r, courseId, onChange }: { r: RetentionSuggestion; cour
       <p dir="auto">{L(`היעד עכשיו ${pct(r.current)}.`, `The target now is ${pct(r.current)}.`)}{r.n > 0 && L(` זכרת בפועל ${pct(r.observed)} (${r.n} חזרות).`, ` You actually remembered ${pct(r.observed)} (${r.n} reviews).`)}</p>
       <p dir="auto"><b>{L("הצעה", "Suggestion")}:</b> {L(...text[r.change])}</p>
       <div className="row study-retention-actions">
-        {actionable && <button type="button" className="primary small" onClick={() => set(r.suggested)}>{L(`החלת ההצעה (${pct(r.suggested)})`, `Apply suggestion (${pct(r.suggested)})`)}</button>}
+        {actionable && <Button type="button" variant="primary" className="small" onClick={() => set(r.suggested)}>{L(`החלת ההצעה (${pct(r.suggested)})`, `Apply suggestion (${pct(r.suggested)})`)}</Button>}
         <label className="study-field">
           <span>{L("יעד לקורס", "Course target")}</span>
           <select value={r.current} onChange={(e) => set(Number(e.target.value))}>

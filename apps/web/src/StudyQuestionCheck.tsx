@@ -3,6 +3,7 @@ import type { StudyQuiz } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -39,13 +40,13 @@ export function QuestionCheck({ courseId, quizId, index, mine, onQuiz }: { cours
     if (r.check.verdict !== "right") toast(line);
     onQuiz(r.quiz);
   };
-  if (!open) return <button type="button" className="small" onClick={() => setOpen(true)}>⚠️ {L("נראה לי שהשאלה שגויה", "I think this question is wrong")}</button>;
+  if (!open) return <Button type="button" className="small" onClick={() => setOpen(true)}>⚠️ {L("נראה לי שהשאלה שגויה", "I think this question is wrong")}</Button>;
   return (
     <div className="study-qcheck" aria-live="polite">
       <span className="small">{L("המודל יכול לטעות. בודקים מול ההרצאה, או מסמנים שהתשובה שלך היא הנכונה.", "The model can be wrong. Check it against the lecture, or mark your answer as the right one.")}</span>
       {!said && <div className="study-actions">
-        <button type="button" className="primary" disabled={busy} onClick={() => void run({})}>{busy ? L("בודק מול ההרצאה…", "Checking the lecture…") : `🔎 ${L("לבדוק מול ההרצאה", "Check against the lecture")}`}</button>
-        {mine !== undefined && mine >= 0 && <button type="button" disabled={busy} onClick={() => void run({ mine })}>✓ {L("התשובה שלי נכונה", "My answer is right")}</button>}
+        <Button type="button" variant="primary" disabled={busy} onClick={() => void run({})}>{busy ? L("בודק מול ההרצאה…", "Checking the lecture…") : `🔎 ${L("לבדוק מול ההרצאה", "Check against the lecture")}`}</Button>
+        {mine !== undefined && mine >= 0 && <Button type="button" disabled={busy} onClick={() => void run({ mine })}>✓ {L("התשובה שלי נכונה", "My answer is right")}</Button>}
       </div>}
       {said && <span className="small" dir="auto">{said}</span>}
     </div>
