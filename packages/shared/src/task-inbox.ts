@@ -1093,6 +1093,8 @@ export interface InboxSettings {
    */
   askSteps?: boolean;
   allowedPaths: string[];
+  /** While allowedPaths is unset: take the project's code folders (off for installs from before the detection). */
+  detectPaths?: boolean;
   forbiddenPaths: string[];
   /** Commands the agent may run without asking, and the only ones KesherAI runs as a task's check. */
   commands: string[];

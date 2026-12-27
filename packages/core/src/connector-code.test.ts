@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { CODE_LIMITS, type ConnectorQuery } from "@kesher/shared";
 import { INBOX_DEFAULTS } from "./task-inbox.js";
-import { geminiNote, planCodeTask } from "./connector-code.js";
+import { codeLimitsOf, geminiNote, planCodeTask } from "./connector-code.js";
+import { dataPaths, loadConfig } from "./config.js";
 
 const limits = { allowedPaths: INBOX_DEFAULTS.allowedPaths, forbiddenPaths: INBOX_DEFAULTS.forbiddenPaths };
 const q = (over: Partial<ConnectorQuery> = {}): ConnectorQuery => ({ queryId: "q-1", op: "add", kind: "code", title: "Fix the label", goal: "Change the button label in the list.", executor: "auto", ...over });
@@ -46,4 +50,26 @@ test("code plan: paths outside the allowed ones or inside forbidden ones are ref
   assert.ok(!outside.ok && /outside the task inbox's allowed paths/.test(outside.text));
   assert.ok(planCodeTask(q({ paths: ["packages/core/src/**"] }), limits).ok, "a glob inside the allowed paths");
   assert.ok(!planCodeTask(q({ paths: ["apps/**"] }), { allowedPaths: ["docs/**"], forbiddenPaths: [] }).ok);
+});
+
+test("code limits: with no saved list a named path is refused, for a new install and an installed one", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-limits-"));
+  try {
+    const old = dataPaths(join(root, "old"));
+    await loadConfig(old, []);
+    const file = JSON.parse(await readFile(old.config, "utf8")) as { defaultsKept?: number; taskInbox: Record<string, unknown> };
+    // A file from before the detection: neither the flag nor a list.
+    delete file.defaultsKept;
+    delete file.taskInbox.detectPaths;
+    await writeFile(old.config, JSON.stringify(file));
+    for (const [paths, detects] of [[old, false], [dataPaths(join(root, "new")), true]] as const) {
+      const { taskInbox } = await loadConfig(paths);
+      assert.deepEqual([taskInbox.allowedPaths, taskInbox.detectPaths], [undefined, detects]);
+      const plan = planCodeTask(q({ paths: ["apps/web/src/list.ts"] }), codeLimitsOf(taskInbox));
+      assert.ok(!plan.ok);
+      assert.match(plan.text, /outside the task inbox's allowed paths/);
+    }
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });

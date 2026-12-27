@@ -106,3 +106,15 @@ test("a task runs in a project whose branch is master and code is in src, and ma
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("an install from before the detection keeps the standing list", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kesher-kept-"));
+  try {
+    mkdirSync(join(root, "src"), { recursive: true });
+    const paths = async (more: Record<string, unknown>) => (await inboxFor(root, root, undefined, more).inbox.state(true)).settings.allowedPaths;
+    assert.deepEqual(await paths({}), ["src/**"]);
+    assert.deepEqual(await paths({ detectPaths: false }), INBOX_DEFAULTS.allowedPaths);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

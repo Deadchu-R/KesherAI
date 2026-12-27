@@ -964,7 +964,7 @@ export class TaskInbox {
     const codex = codexSettingsOf(given.codex);
     const out = { ...INBOX_DEFAULTS, ...given, askBeforeNext: ask, opencode, ghostcli, geminiCode, geminiChat, claude, codex, failover, dispatch } as InboxSettings;
     // Unset: the project's own code folders (project-layout.ts), else the standing list; read only when asked for.
-    if (given.allowedPaths === undefined) {
+    if (given.allowedPaths === undefined && given.detectPaths !== false) {
       Object.defineProperty(out, "allowedPaths", {
         enumerable: true,
         get: () => {

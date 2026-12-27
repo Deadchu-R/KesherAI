@@ -26,8 +26,9 @@ export const KEPT_DEFAULTS: readonly KeptDefault[] = [
   { since: 2, path: ["taskInbox", "geminiCode", "freeTrainingOk"], before: true },
   { since: 2, path: ["taskInbox", "autonomy", "autoMerge"], before: true },
   { since: 2, path: ["quickAsk", "daytime"], before: true },
-  // Unset now means "detect the project's code folders" (project-layout.ts).
-  { since: 3, path: ["taskInbox", "allowedPaths"], before: ["apps/**", "packages/*/src/**", "plugins/**", "docs/**", "tools/design/scenarios/**"] },
+  // An unset allowedPaths now takes the project's code folders (project-layout.ts). The list itself stays unset: the
+  // hub's code tasks (connector-code.ts codeLimitsOf) refuse a named path while it is.
+  { since: 3, path: ["taskInbox", "detectPaths"], before: false },
 ];
 
 /**
