@@ -66,6 +66,8 @@ export interface ReaderSettings {
   megaChatIds: string[];
   /** How many of a standing chat's last prompts are read per run (a speed limit, 2 to 50; default {@link MEGA_TAIL}). */
   megaTail: number;
+  /** Off by default: a title (only) of a Gemini notification on the owner's phone starts one read now (gemini-title.ts). */
+  phoneTitle?: boolean;
 }
 
 /** The defaults. */
@@ -1055,6 +1057,7 @@ export function cleanSettings(raw: unknown, base: ReaderSettings = READER_DEFAUL
     planOn: typeof o.planOn === "boolean" ? o.planOn : base.planOn,
     planPrefix: text("planPrefix", 60, base.planPrefix),
     notifyOn: typeof o.notifyOn === "boolean" ? o.notifyOn : base.notifyOn,
+    phoneTitle: typeof o.phoneTitle === "boolean" ? o.phoneTitle : base.phoneTitle ?? false,
     megaChatIds: Array.isArray(o.megaChatIds) ? [...new Set(o.megaChatIds.filter((x): x is string => typeof x === "string" && /^[\w-]{1,64}$/.test(x)))].slice(0, MAX_MEGA_CHATS) : [...base.megaChatIds],
     megaTail: Number.isFinite(Number(o.megaTail)) && Number(o.megaTail) > 0 ? Math.min(50, Math.max(2, Math.round(Number(o.megaTail)))) : base.megaTail,
     // A folder: absolute, no `..`, no control characters; empty means the default place.

@@ -662,6 +662,24 @@ public class NotifyPlugin extends Plugin {
         });
     }
 
+    /**
+     * { on }: turns on or off telling the computer the TITLE of a Gemini notification (off until the owner turns it on).
+     * While on and the page is alive, a `geminiTitle` event { title } goes to the page, which seals it to the computer.
+     */
+    @PluginMethod
+    public void geminiTitleSet(PluginCall call) {
+        onOwnPage(call, () -> {
+            boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+            Prefs.of(getContext()).edit().putBoolean("geminiTitle", on).apply();
+            OtherNotes.onGeminiTitle = on ? (t) -> {
+                JSObject o = new JSObject();
+                o.put("title", t);
+                notifyListeners("geminiTitle", o);
+            } : null;
+            call.resolve();
+        });
+    }
+
     /** Forgets the kept notifications. */
     @PluginMethod
     public void otherClear(PluginCall call) {

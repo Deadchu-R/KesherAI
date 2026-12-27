@@ -1225,7 +1225,7 @@ export class Hub {
     // An approval answer or a command (Run, Cancel) goes from a paired phone (or the hub page) to a PC only, at a human pace.
     if ((env.kind === "command_result" || env.kind === "taskchat_answer" || env.kind === "taskchat_partial") && (from.kind !== "pc" || to.kind !== "phone")) return refuse("not-allowed", env.id);
     // The task chat (sealed, the hub never reads it): from a paired phone or the hub page to a PC, at a human pace.
-    if (env.kind === "approval_answer" || env.kind === "command" || env.kind === "taskchat") {
+    if (env.kind === "approval_answer" || env.kind === "command" || env.kind === "taskchat" || env.kind === "gemini_title") {
       if (from.kind !== "phone" || to.kind !== "pc") return refuse("not-allowed", env.id);
       if (!this.limits.take(`command:${from.id}`, LIMITS.command)) return refuse("rate-limited", env.id);
     }

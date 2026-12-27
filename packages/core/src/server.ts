@@ -165,6 +165,7 @@ import { F5Hebrew, classifySpeechModels, vocabBeside } from "./hebrew-tts.js";
 import { speechModelsOnComputer } from "./routes/speech.js";
 import { buildTravel, type PageRead } from "./travel/index.js";
 import { GeminiReader, readerTools } from "./gemini-reader.js";
+import { geminiTitleTrigger } from "./gemini-title.js";
 import { usageTools } from "./provider-usage-tool.js";
 import { tuneTools } from "./moe-tune-tool.js";
 import { pluginSandboxTools } from "./plugin-sandbox-tool.js";
@@ -1752,6 +1753,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
     // The research agents: the outbox the hub hands out, and its lease events back (gemini-reader.ts).
     researchAgents: { outbox: () => geminiReader.researchOutbox(), leases: (events) => geminiReader.leaseEvents(events) },
+    // A Gemini notification's title from the phone starts one read, if the owner turned that on (gemini-title.ts).
+    geminiTitle: geminiTitleTrigger({ enabled: async () => (await geminiReader.view()).settings.phoneTitle === true, run: () => geminiReader.runNow() }),
     addTask: (t) => taskInbox.add(t.executor === "gemini" ? { ...t, kind: "research" } : t),
     codeLimits: () => ({ allowedPaths: config.taskInbox.allowedPaths ?? [], forbiddenPaths: config.taskInbox.forbiddenPaths ?? [] }),
     geminiBatch: { list: async () => services.geminiBatches!.list(), build: async (sel) => services.geminiBatches!.build(sel), claim: async (a) => services.geminiBatches!.claim(a), finish: async (a) => services.geminiBatches!.finish(a), get: async (a) => services.geminiBatches!.get(a) },

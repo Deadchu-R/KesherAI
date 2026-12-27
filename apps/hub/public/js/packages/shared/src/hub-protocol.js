@@ -92,7 +92,7 @@ export const HUB_LIMITS = {
 export function cleanDeviceKind(x) {
     return x === "phone" || x === "claude-chat" || x === "companion" ? x : "pc";
 }
-const SEALED_KINDS = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "time_left", "relays", "providers", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "taskchat_partial", "research_part", "research_outbox", "research_lease", "companion_cmd", "companion_result"];
+const SEALED_KINDS = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "time_left", "relays", "providers", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "taskchat_partial", "research_part", "research_outbox", "research_lease", "gemini_title", "companion_cmd", "companion_result"];
 /** The opt-in a new PC starts with. */
 export const DEFAULT_OPT_IN = { appear: true, acceptTasks: false, acceptLocal: false, acceptAntigravity: false, reportLinks: false, reportActivity: false, reportFileNames: false, connector: false };
 const EXECUTORS = ["auto", "claude-cloud", "pc-local", "pc-antigravity", "pc-any"];
@@ -176,6 +176,7 @@ export const BODY_FOR_KIND = {
     taskchat: "taskchat",
     taskchat_answer: "taskchat_answer",
     taskchat_partial: "taskchat_partial",
+    gemini_title: "gemini_title",
     research_part: "research_part",
     research_outbox: "research_outbox",
     research_lease: "research_lease",
@@ -471,6 +472,8 @@ export function parseSealedBody(x, kind) {
             return Array.isArray(b.items) ? { type: "quotas", items: cleanProviderQuotas(b.items), at: num(b.at) } : null;
         case "claude_work":
             return Array.isArray(b.sessions) ? { type: "claude_work", sessions: b.sessions.slice(0, 30).map(cleanClaudeSession).filter((x) => !!x), running: cleanClaudeRunning(b.running), at: num(b.at) } : null;
+        case "gemini_title":
+            return typeof b.title === "string" && b.title.trim() && typeof b.at === "number" ? { type: "gemini_title", title: b.title.slice(0, 200), at: b.at } : null;
         case "research_part": {
             const parts = b.parts;
             const part = b.part;

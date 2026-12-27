@@ -295,6 +295,8 @@ export interface HubClientDeps {
    * reader's `researchOutbox`), `leases` takes the hub's lease events (its `leaseEvents`).
    */
   researchAgents?: { outbox: () => Promise<ResearchOutbox>; leases: (events: unknown) => Promise<unknown> };
+  /** A Gemini notification's title from the owner's phone (gemini-title.ts); it starts one read if the setting is on. */
+  geminiTitle?: (title: string) => Promise<boolean>;
   /**
    * The hub's diagnostics (`GET /api/diag`), fetched after a failed connect and every 10 minutes while connected;
    * the app saves them to `logs/hub-diag.json` and the newest error to `main.log` (hub-diag.ts).
@@ -1749,6 +1751,12 @@ export class HubClient {
         });
         await this.sendSealed(env.from, "taskchat_answer", { type: "taskchat_answer", ...a }, HUB_LIMITS.approvalTtl);
         return;
+      }
+      case "gemini_title": {
+        // A paired phone only. The title is never logged or kept.
+        const kind = this.devices.find((d) => d.id === env.from)?.kind;
+        if (kind === "phone") await this.deps.geminiTitle?.(body.title).catch(() => false);
+        return ack();
       }
       case "command": {
         // Run / Cancel from the owner's paired phone or hub page only (the same check as an approval answer).

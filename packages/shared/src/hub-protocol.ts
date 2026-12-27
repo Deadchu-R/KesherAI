@@ -104,9 +104,9 @@ export function cleanDeviceKind(x: unknown): HubDeviceKind {
 }
 
 /** What a sealed envelope carries (the hub routes by this; the content stays sealed). */
-export type SealedKind = "task" | "progress" | "result" | "cancel" | "approval_request" | "approval_answer" | "cloud" | "cloud_started" | "agent_event" | "inbox_task" | "approvals" | "command" | "command_result" | "ask_note" | "board" | "time_left" | "relays" | "providers" | "quotas" | "claude_work" | "connector_query" | "connector_answer" | "taskchat" | "taskchat_answer" | "taskchat_partial" | "research_part" | "research_outbox" | "research_lease" | "companion_cmd" | "companion_result";
+export type SealedKind = "task" | "progress" | "result" | "cancel" | "approval_request" | "approval_answer" | "cloud" | "cloud_started" | "agent_event" | "inbox_task" | "approvals" | "command" | "command_result" | "ask_note" | "board" | "time_left" | "relays" | "providers" | "quotas" | "claude_work" | "connector_query" | "connector_answer" | "taskchat" | "taskchat_answer" | "taskchat_partial" | "research_part" | "research_outbox" | "research_lease" | "gemini_title" | "companion_cmd" | "companion_result";
 
-const SEALED_KINDS: readonly SealedKind[] = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "time_left", "relays", "providers", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "taskchat_partial", "research_part", "research_outbox", "research_lease", "companion_cmd", "companion_result"];
+const SEALED_KINDS: readonly SealedKind[] = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "time_left", "relays", "providers", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "taskchat_partial", "research_part", "research_outbox", "research_lease", "gemini_title", "companion_cmd", "companion_result"];
 
 /** A message the hub relays without reading: `ct` is AES-GCM under a key only the two devices can derive. */
 export interface SealedEnvelope {
@@ -318,6 +318,8 @@ export type SealedBody =
   | ({ type: "taskchat_answer" } & TaskChatAnswer)
   /** The model's reply so far, while it writes (live only, never kept by the hub; the answer above replaces it). */
   | ({ type: "taskchat_partial" } & TaskChatPartial)
+  /** Phone to its PC: the TITLE of a Gemini-app notification (never its text), so the PC reads the research now (gemini-title.ts). */
+  | { type: "gemini_title"; title: string; at: number }
   /**
    * Hub to the PC that made the Gemini connector address: one part of a research submission (research-submit.ts),
    * packed and cut so each part fits one envelope. `subId` ties the parts together; `part` counts from 0.
@@ -600,6 +602,7 @@ export const BODY_FOR_KIND: Record<SealedKind, SealedBody["type"]> = {
   taskchat: "taskchat",
   taskchat_answer: "taskchat_answer",
   taskchat_partial: "taskchat_partial",
+  gemini_title: "gemini_title",
   research_part: "research_part",
   research_outbox: "research_outbox",
   research_lease: "research_lease",
@@ -874,6 +877,8 @@ export function parseSealedBody(x: unknown, kind: SealedKind): SealedBody | null
       return Array.isArray(b.items) ? { type: "quotas", items: cleanProviderQuotas(b.items), at: num(b.at) } : null;
     case "claude_work":
       return Array.isArray(b.sessions) ? { type: "claude_work", sessions: b.sessions.slice(0, 30).map(cleanClaudeSession).filter((x): x is HubClaudeSession => !!x), running: cleanClaudeRunning(b.running), at: num(b.at) } : null;
+    case "gemini_title":
+      return typeof b.title === "string" && b.title.trim() && typeof b.at === "number" ? { type: "gemini_title", title: b.title.slice(0, 200), at: b.at } : null;
     case "research_part": {
       const parts = b.parts;
       const part = b.part;

@@ -23,9 +23,31 @@ public class OtherNotes extends NotificationListenerService {
     static final int CHARS = 400;
     private static final ArrayDeque<JSONObject> LAST = new ArrayDeque<>();
 
+    /** The Gemini app's package: the only app whose title is told to the computer. */
+    static final String GEMINI = "com.google.android.apps.bard";
+    /** Notifications closer together than this tell the computer once. */
+    static final long GEMINI_WINDOW_MS = 60_000L;
+    private static long geminiAt = 0;
+    /** Set by the plugin while the page is alive: gets the title only. */
+    static volatile java.util.function.Consumer<String> onGeminiTitle;
+
+    /** Whether a Gemini title may be told now (the setting is on, and none was told in the last minute). */
+    static boolean geminiDue(boolean on, long now) {
+        if (!on || now - geminiAt < GEMINI_WINDOW_MS) return false;
+        geminiAt = now;
+        return true;
+    }
+
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         try {
+            if (sbn != null && GEMINI.equals(sbn.getPackageName()) && Prefs.of(this).getBoolean("geminiTitle", false)) {
+                // Title only, never the text; nothing is logged or kept.
+                Notification g = sbn.getNotification();
+                CharSequence gt = g == null ? null : g.extras.getCharSequence(Notification.EXTRA_TITLE);
+                java.util.function.Consumer<String> to = onGeminiTitle;
+                if (gt != null && !gt.toString().trim().isEmpty() && to != null && geminiDue(true, System.currentTimeMillis())) to.accept(cut(gt));
+            }
             if (sbn == null || getPackageName().equals(sbn.getPackageName())) return;
             Notification n = sbn.getNotification();
             if (n == null || (n.flags & (Notification.FLAG_ONGOING_EVENT | Notification.FLAG_GROUP_SUMMARY)) != 0) return;
