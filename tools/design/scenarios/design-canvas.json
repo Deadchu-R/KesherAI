@@ -941,7 +941,113 @@
          {
           "waitMs": 600
          }
-        ]
-       }
- ]
-}
+         ]
+         },
+         {
+         "id": "DesignCanvasSharedButtons",
+         "title": "קנבס אישורים: כפתורי הסיידבר, סרגל הפעולות והזום בעיצוב משותף אחד (Button/IconButton)",
+         "titleEn": "Approvals canvas: sidebar, action bar and zoom buttons use the shared Button/IconButton design",
+         "route": "#/design",
+         "viewports": [
+         "desktop",
+         "phone"
+         ],
+         "locale": "he",
+         "height": {
+         "desktop": 1300,
+         "phone": 844
+         },
+         "replaces": "DesignCanvasCategory",
+         "steps": [
+         {
+          "wait": ".dcv-side"
+         },
+         {
+          "wait": ".dcv-filters"
+         },
+         {
+          "wait": ".dcv-sidebtn.ui-btn"
+         },
+         {
+          "wait": "[data-testid=dcv-bar-d-20261207-a1]"
+         },
+         {
+          "wait": "[data-testid=dcv-zoom-pct]"
+         },
+         {
+          "waitMs": 600
+         }
+         ],
+         "phoneSteps": [
+         {
+          "wait": ".dcv-menu-btn"
+         },
+         {
+          "click": ".dcv-menu-btn"
+         },
+         {
+          "wait": ".dcv-side.open"
+         },
+         {
+          "wait": ".dcv-sidebtn.ui-btn"
+         },
+         {
+          "waitMs": 300
+         }
+         ]
+         },
+         {
+         "id": "DesignCanvasSharedButtonsEn",
+         "title": "Approvals canvas in English: sidebar, action bar and zoom buttons use the shared Button/IconButton design",
+         "titleEn": "Approvals canvas in English: sidebar, action bar and zoom buttons use the shared Button/IconButton design",
+         "route": "#/design",
+         "viewports": [
+         "desktop",
+         "phone"
+         ],
+         "locale": "en",
+         "height": {
+         "desktop": 1300,
+         "phone": 844
+         },
+         "replaces": "DesignCanvasCategoryEn",
+         "steps": [
+         {
+          "wait": ".dcv-side"
+         },
+         {
+          "wait": ".dcv-filters"
+         },
+         {
+          "wait": ".dcv-sidebtn.ui-btn"
+         },
+         {
+          "wait": "[data-testid=dcv-bar-d-20261207-a1]"
+         },
+         {
+          "wait": "[data-testid=dcv-zoom-pct]"
+         },
+         {
+          "waitMs": 600
+         }
+         ],
+         "phoneSteps": [
+         {
+          "wait": ".dcv-menu-btn"
+         },
+         {
+          "click": ".dcv-menu-btn"
+         },
+         {
+          "wait": ".dcv-side.open"
+         },
+         {
+          "wait": ".dcv-sidebtn.ui-btn"
+         },
+         {
+          "waitMs": 300
+         }
+         ]
+         }
+         ]
+         }
