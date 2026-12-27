@@ -25,7 +25,7 @@ button.ideas-session-row.ui-btn { justify-content: flex-start; align-items: base
 .ideas-paste textarea { width: 100%; margin: 6px 0; }
 .ideas-transcript { margin-top: var(--sp-3); }
 /* Open mind: the big record button, search, review and the four ways on (390 px: buttons wrap, text never cut). */
-.ideas-big { cursor: pointer; border: 2px solid #ff7a7a; width: 156px; height: 156px; gap: var(--sp-1); color: var(--text); background: radial-gradient(circle, rgba(255, 122, 122, 0.18), transparent 70%); }
+.ideas-big { cursor: pointer; aspect-ratio: 1; border: 2px solid #ff7a7a; width: 156px; height: 156px; gap: var(--sp-1); color: var(--text); background: radial-gradient(circle, rgba(255, 122, 122, 0.18), transparent 70%); }
 .ideas-big:hover, .ideas-big:focus-visible { background: radial-gradient(circle, rgba(255, 122, 122, 0.32), transparent 70%); }
 .ideas-big-mic { font-size: 44px; line-height: 1; }
 .ideas-big b { font-size: var(--fs-5); }

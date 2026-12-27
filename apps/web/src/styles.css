@@ -348,6 +348,7 @@ button.on { border-color: var(--accent); }
 
 /* Models screen */
 .page-head { display: flex; flex-direction: column; gap: var(--sp-1); }
+.page-head.row { flex-direction: row; flex-wrap: wrap; }
 .hw-line { margin: 0; }
 /* Tabs (redesign 2026-11): calm pills in a row; the chosen one sits on a lighter surface with a hairline. One look
    for every page's tabs (models, inbox, health, customize, images…). */
@@ -1361,7 +1362,7 @@ button.bp-minimap-toggle.ui-icon-btn { background: var(--panel-2); border-color:
 .ue-body.wide { grid-template-columns: minmax(0, 1fr); }
 .ue-body.wide .ue-list { max-height: none; }
 .ue-body.wide .ue-list ul, .ue-body.wide .ue-list > input { display: none; }
-.ue-body.wide .ue-select { display: block; width: 100%; }
+.ue-body.wide .ue-select { display: inline-flex; width: 100%; }
 .bp-code { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .bp-code-bar { gap: 6px; align-items: center; }
 .bp-code-lines { list-style: none; margin: 0; padding: 6px 0; max-height: min(62dvh, 640px); overflow: auto; background: #111214; border-radius: 10px; font: 12.5px/1.55 ui-monospace, SFMono-Regular, Consolas, monospace; }
@@ -1400,7 +1401,7 @@ button.bp-minimap-toggle.ui-icon-btn { background: var(--panel-2); border-color:
   .ue-canvas { height: 58dvh; }
   .ue-list { max-height: none; }
   .ue-list ul, .ue-list > input { display: none; }
-  .ue-select { display: block; width: 100%; }
+  .ue-select { display: inline-flex; width: 100%; }
   .ue-ask { flex-wrap: wrap; }
   .ue-ask input { flex-basis: 100%; }
 }
@@ -4313,6 +4314,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 /* The lead chat is a page, not a floating panel (Dispatcher.tsx `DispatchChat lead`). */
 .tinbox-chat.lead-chat { position: static; inset: auto; width: auto; max-width: 760px; min-height: min(70vh, 640px); box-shadow: none; }
 .lead-live { max-width: 760px; margin-bottom: var(--sp-3); }
+.lead-panel > summary > b { margin-inline-end: var(--sp-2); }
 .lead-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .lead-row, .lead-card a { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); align-items: baseline; padding: var(--sp-2) var(--sp-1); min-height: 40px; text-decoration: none; color: inherit; overflow-wrap: anywhere; }
 .lead-card { border-inline-start: 3px solid var(--border); padding-inline-start: 6px; }
@@ -4517,7 +4519,7 @@ button.games-cp-head.ui-btn { align-items: stretch; justify-content: flex-start;
 .canvas-stage img { grid-area: 1 / 1; max-width: 100%; max-height: 100%; object-fit: contain; transform-origin: center; user-select: none; -webkit-user-drag: none; }
 .canvas-split { display: flex; flex-direction: column; gap: 2px; }
 .canvas-history { display: flex; gap: 6px; overflow-x: auto; padding-bottom: var(--sp-1); }
-.canvas-thumb { flex: 0 0 auto; width: 64px; height: 64px; padding: 0; border-radius: calc(8px * var(--r-scale, 1)); overflow: hidden; border: 2px solid transparent; background: var(--raised); }
+.canvas-thumb { flex: 0 0 auto; width: 64px; height: 64px; aspect-ratio: 1; padding: 0; border-radius: calc(8px * var(--r-scale, 1)); overflow: hidden; border: 2px solid transparent; background: var(--raised); }
 .canvas-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .canvas-thumb.on { border-color: var(--accent); }
 .canvas-thumb.other { border-color: var(--text-2); border-style: dashed; }

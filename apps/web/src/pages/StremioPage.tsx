@@ -93,7 +93,7 @@ export function StremioPage() {
       </Card>
       <Card as="section" variant="card">
         <div className="row wrap">
-          <strong className="grow">{L("ההמלצות", "Recommendations")}</strong>
+          <strong className="grow" style={{ flexBasis: "auto" }}>{L("ההמלצות", "Recommendations")}</strong>
           <Button type="button" variant="primary" disabled={!!busy || !st.rated} onClick={() => void run("refresh", api("/api/stremio/refresh", { method: "POST" }))}>{busy === "refresh" ? L("כותב המלצות…", "Writing recommendations…") : L("המלצות חדשות", "New recommendations")}</Button>
           {!isRemote() && <Button type="button" disabled={!!busy} onClick={() => void makeAddon().catch((e: Error) => toast(e.message))}>{L("להוסיף ל-Stremio", "Add to Stremio")}</Button>}
         </div>
