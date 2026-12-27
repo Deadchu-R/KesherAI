@@ -6,6 +6,7 @@ import { desktop, toast } from "../library";
 import { ConvertWithAI, unsupportedOf, type Unsupported } from "./ConvertWithAI";
 import { ConvertedCopy } from "./ConvertedCopy";
 import { startPolling } from "../poll";
+import { Button } from "../ui/Button";
 
 /** One project in "Install in all projects" (packages/core/src/unreal-install.ts, BatchItem). */
 interface BatchItem { name: string; path: string; engine?: string; state: "queued" | "installing" | "done" | "skipped" | "unsupported" | "failed"; message?: string; errors?: string[]; mcp?: boolean }
@@ -92,7 +93,7 @@ export function InstallIntoProject() {
     <div className="stack ue-install">
       {found && found.projects.length > 1 && (
         <div className="row wrap">
-          <button type="button" className="primary" disabled={running || needing === 0} onClick={() => void installAll()}>⇊ {L("התקן בכל הפרויקטים", "Install in all projects")}</button>
+          <Button variant="primary" disabled={running || needing === 0} onClick={() => void installAll()}>⇊ {L("התקן בכל הפרויקטים", "Install in all projects")}</Button>
           <span className="muted small">{needing ? L(`${needing} פרויקטים צריכים את הפלאגין ${found.latest}; פרויקטים שכבר מעודכנים מדולגים.`, `${needing} projects need plugin ${found.latest}; projects already on it are skipped.`) : L("כל הפרויקטים מעודכנים.", "Every project is up to date.")}</span>
         </div>
       )}
@@ -103,7 +104,7 @@ export function InstallIntoProject() {
               <span className="grow" dir="auto" title={b.path}>{({ queued: "…", installing: "⚙", done: "✅", skipped: "↷", unsupported: "⚠", failed: "⛔" } as const)[b.state]} {b.name}{b.engine ? <span className="muted small" dir="ltr"> UE {b.engine}</span> : null}</span>
               <span className="muted small">{({ queued: L("בתור", "Queued"), installing: L("בונה ומתקין…", "Building and installing…"), done: L("הותקן", "Installed"), skipped: L("דולג", "Skipped"), unsupported: L("גרסה לא נתמכת", "Version not supported"), failed: L("נכשל", "Failed") } as const)[b.state]}{b.message && b.state === "failed" ? ` · ${b.message}` : ""}</span>
               {(b.state === "unsupported" || (b.state === "failed" && b.errors?.length)) && b.engine && <ConvertWithAI engine="unreal" version={b.engine} project={b.name} {...(b.errors ? { errors: b.errors } : {})} />}
-              {b.mcp && b.state === "done" && !isRemote() && <button type="button" onClick={() => void mcpFor(b.path)}>🤖 {L("חבר MCP (5.8+)", "Connect MCP (5.8+)")}</button>}
+              {b.mcp && b.state === "done" && !isRemote() && <Button onClick={() => void mcpFor(b.path)}>🤖 {L("חבר MCP (5.8+)", "Connect MCP (5.8+)")}</Button>}
             </li>
           ))}
         </ul>
@@ -116,10 +117,10 @@ export function InstallIntoProject() {
               <li key={p.path} className="row">
                 <span className="grow" dir="auto" title={p.path}>◆ {p.name}{p.engine ? <span className="muted small"> UE {p.engine}</span> : null}</span>
                 <span className="muted small">{p.plugin ? (current ? `✅ ${L("מותקן", "Installed")} ${p.plugin}` : `${L("מותקן", "Installed")} ${p.plugin}`) : L("בלי הפלאגין", "No plugin")}</span>
-                {!current && !p.open && p.support?.supported !== false && <button type="button" className="primary" disabled={running} onClick={() => void installTo(p.path)}>{p.plugin ? L("עדכן", "Update") : L("התקן בלחיצה", "Install")}</button>}
+                {!current && !p.open && p.support?.supported !== false && <Button variant="primary" disabled={running} onClick={() => void installTo(p.path)}>{p.plugin ? L("עדכן", "Update") : L("התקן בלחיצה", "Install")}</Button>}
                 {p.support?.supported === false && p.engine && <ConvertWithAI engine="unreal" version={p.engine} project={p.name} />}
-                {p.support?.full && !isRemote() && <button type="button" onClick={() => void mcpFor(p.path)} title={L("שרת ה-MCP הרשמי של Unreal 5.8+", "Unreal 5.8+'s own MCP server")}>🤖 MCP</button>}
-                {!p.open && !isRemote() && <button type="button" disabled={running} onClick={() => void api("/api/unreal/open-editor", { method: "POST", body: { project: p.path } }).then(() => toast(L("Unreal נפתח… (בפעם הראשונה זה לוקח דקה ומעלה)", "Opening Unreal… (a minute or more the first time)")), (e: Error) => toast(e.message))}>{L("פתח ב-Unreal", "Open in Unreal")}</button>}
+                {p.support?.full && !isRemote() && <Button onClick={() => void mcpFor(p.path)} title={L("שרת ה-MCP הרשמי של Unreal 5.8+", "Unreal 5.8+'s own MCP server")}>🤖 MCP</Button>}
+                {!p.open && !isRemote() && <Button disabled={running} onClick={() => void api("/api/unreal/open-editor", { method: "POST", body: { project: p.path } }).then(() => toast(L("Unreal נפתח… (בפעם הראשונה זה לוקח דקה ומעלה)", "Opening Unreal… (a minute or more the first time)")), (e: Error) => toast(e.message))}>{L("פתח ב-Unreal", "Open in Unreal")}</Button>}
                 {!current && p.open && <span className="muted small">{p.plugin ? L("פתוח: \"עדכן אוטומטית\" למעלה", "Open: use \"Update automatically\" above") : L("סגרו את Unreal ואז התקינו", "Close Unreal, then install")}</span>}
               </li>
             );
@@ -128,12 +129,12 @@ export function InstallIntoProject() {
       )}
       {found && found.projects.length > 0 && <ConvertedCopy engine="unreal" projects={found.projects.filter((p) => !p.open)} />}
       <div className="row">
-        {bridge && <button type="button" onClick={() => void pickMcp()}>🤖 {L("חבר את הצ'אטים ל-Unreal 5.8+ (MCP)…", "Connect chats to Unreal 5.8+ (MCP)…")}</button>}
+        {bridge && <Button onClick={() => void pickMcp()}>🤖 {L("חבר את הצ'אטים ל-Unreal 5.8+ (MCP)…", "Connect chats to Unreal 5.8+ (MCP)…")}</Button>}
         <span className="muted small">{L("מפעיל בפרויקט את שרת ה-MCP הרשמי של Unreal (כלים לשחקנים, Blueprints, חומרים, Niagara, Sequencer ועוד), כך שכל צ'אט יכול לעבוד בעורך הפתוח.", "Turns on Unreal's official MCP server in the project (tools for actors, Blueprints, materials, Niagara, Sequencer and more), so any chat can work in the open editor.")}</span>
       </div>
       {mcpMsg && <p className="pill">{mcpMsg}</p>}
       <div className="row">
-        {bridge && <button type="button" disabled={running} onClick={() => void pick()}>📁 {L("התקן לתוך פרויקט אחר…", "Install into another project…")}</button>}
+        {bridge && <Button disabled={running} onClick={() => void pick()}>📁 {L("התקן לתוך פרויקט אחר…", "Install into another project…")}</Button>}
         <span className="muted small">{L("עובד גם בפרויקט Blueprint בלבד, בלי \u2066C++\u2069. ", "Works in Blueprint-only projects too, no C++. ")}{info.engines.length ? `${L("נמצאו", "Found")}: UE ${info.engines.map((e) => e.version).join(", ")}` : L("לא נמצא Unreal במחשב.", "No Unreal found on this computer.")}</span>
       </div>
       {job && (

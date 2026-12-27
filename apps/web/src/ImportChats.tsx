@@ -3,6 +3,7 @@ import { api, isRemote, withToken } from "./api";
 import { refreshLibrary } from "./library";
 import { getLocale, he$ } from "./i18n";
 import { Select } from "./ui/Select";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const NAMES = { chatgpt: "ChatGPT", claude: "Claude", gemini: "Gemini", openwebui: "Open WebUI", lmstudio: "LM Studio", jan: "Jan" } as const;
@@ -43,7 +44,7 @@ function ClaudeCodeSessions() {
         {list.slice(0, 8).map((x) => (
           <li key={x.file} className="row wrap">
             <span className="grow" dir="auto"><strong>{x.title}</strong><br /><span className="muted small" dir="ltr">{x.cwd ?? ""}</span> <span className="muted small">· {new Date(x.updatedAt).toLocaleString(getLocale() === "he" ? "he-IL" : undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span></span>
-            <button type="button" disabled={!!busy} onClick={() => void go(x)}>{busy === x.file ? "…" : L("המשך בקשר", "Continue here")}</button>
+            <Button disabled={!!busy} onClick={() => void go(x)}>{busy === x.file ? "…" : L("המשך בקשר", "Continue here")}</Button>
           </li>
         ))}
       </ul>
@@ -174,8 +175,8 @@ function ImportPreviewPanel({ preview, onPreview, onDone, onCancel }: { preview:
       )}
       <div className="row wrap import-tools">
         <input type="search" className="import-filter grow" value={filter} onChange={(e) => { setFilter(e.target.value); setShown(PAGE); }} placeholder={L("חיפוש לפי שם", "Search by name")} aria-label={L("חיפוש לפי שם", "Search by name")} dir="auto" />
-        <button type="button" className="small" onClick={() => setAll(list.map((c) => c.key), true)}>{L("בחר הכול", "Select all")}</button>
-        <button type="button" className="small" onClick={() => setAll(list.map((c) => c.key), false)}>{L("נקה", "None")}</button>
+        <Button className="small" onClick={() => setAll(list.map((c) => c.key), true)}>{L("בחר הכול", "Select all")}</Button>
+        <Button className="small" onClick={() => setAll(list.map((c) => c.key), false)}>{L("נקה", "None")}</Button>
       </div>
       <ul className="import-list">
         {list.slice(0, shown).map((c) => (
@@ -195,7 +196,7 @@ function ImportPreviewPanel({ preview, onPreview, onDone, onCancel }: { preview:
           </li>
         ))}
       </ul>
-      {list.length > shown && <button type="button" className="small" onClick={() => setShown(shown + PAGE)}>{L(`הצג עוד (${list.length - shown})`, `Show more (${list.length - shown})`)}</button>}
+      {list.length > shown && <Button className="small" onClick={() => setShown(shown + PAGE)}>{L(`הצג עוד (${list.length - shown})`, `Show more (${list.length - shown})`)}</Button>}
       {preview.personas.length > 0 && (
         <div className="stack">
           <h4>{L("הוראות שנמצאו: להוסיף כפרסונות", "Instructions found: add as personas")}</h4>
@@ -217,10 +218,10 @@ function ImportPreviewPanel({ preview, onPreview, onDone, onCancel }: { preview:
       )}
       {err && <p className="error small">{err}</p>}
       <div className="row wrap">
-        <button type="button" className="primary" disabled={busy || (!picked.size && !personas.size)} onClick={() => void go()}>
+        <Button variant="primary" disabled={busy || (!picked.size && !personas.size)} onClick={() => void go()}>
           {busy ? L("מייבא…", "Importing…") : L(`ייבוא ${picked.size} צ'אטים`, `Import ${picked.size} chats`)}
-        </button>
-        <button type="button" disabled={busy} onClick={() => void cancel()}>{L("ביטול", "Cancel")}</button>
+        </Button>
+        <Button disabled={busy} onClick={() => void cancel()}>{L("ביטול", "Cancel")}</Button>
       </div>
     </div>
   );
@@ -316,14 +317,14 @@ export function ImportChats() {
         <li><strong>Gemini</strong>: {L("ב-takeout.google.com בחר רק ב-My Activity, ובתוכו Gemini Apps. אפשר להעלות את קובץ ה-zip שמתקבל, או את MyActivity.html (ברירת המחדל של Google) או MyActivity.json מתוכו.", "At takeout.google.com choose only My Activity, with Gemini Apps inside it. Upload the zip you get, or the MyActivity.html (Google's default) or MyActivity.json inside it.")}</li>
       </ul>
       <div className="row">
-        <button type="button" className="primary" disabled={busy} onClick={() => input.current?.click()}>{sent !== null ? L(`שולח למחשב… ${sent}%`, `Sending to the computer… ${sent}%`) : busy ? L("קורא…", "Reading…") : L("בחר קובץ zip, json או html", "Choose the zip, json or html file")}</button>
-        {jan > 0 && <button type="button" disabled={busy} onClick={() => void fromJan()}>{L(`ייבוא ${jan} צ'אטים מ-Jan במחשב הזה`, `Import ${jan} chats from Jan on this computer`)}</button>}
+        <Button variant="primary" disabled={busy} onClick={() => input.current?.click()}>{sent !== null ? L(`שולח למחשב… ${sent}%`, `Sending to the computer… ${sent}%`) : busy ? L("קורא…", "Reading…") : L("בחר קובץ zip, json או html", "Choose the zip, json or html file")}</Button>
+        {jan > 0 && <Button disabled={busy} onClick={() => void fromJan()}>{L(`ייבוא ${jan} צ'אטים מ-Jan במחשב הזה`, `Import ${jan} chats from Jan on this computer`)}</Button>}
         <input ref={input} type="file" accept=".zip,.json,.html,.htm,application/zip,application/json,text/html" hidden disabled={!!preview} onChange={(e) => e.target.files?.[0] && void pick(e.target.files[0])} />
       </div>
       {(Object.keys(counts) as Array<keyof typeof NAMES>).filter((k) => counts[k]! > 0 && k in NAMES && !isRemote()).length > 0 && (
         <div className="row wrap">
           {(Object.keys(counts) as Array<keyof typeof NAMES>).filter((k) => counts[k]! > 0 && k in NAMES).map((k) => (
-            <button key={k} type="button" className="danger small" disabled={busy} onClick={() => void removeImported(k)}>{L(`מחק ${counts[k]} צ'אטים שיובאו מ-${NAMES[k]}`, `Delete ${counts[k]} chats imported from ${NAMES[k]}`)}</button>
+            <Button key={k} className="danger small" disabled={busy} onClick={() => void removeImported(k)}>{L(`מחק ${counts[k]} צ'אטים שיובאו מ-${NAMES[k]}`, `Delete ${counts[k]} chats imported from ${NAMES[k]}`)}</Button>
           ))}
         </div>
       )}

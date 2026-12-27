@@ -20,6 +20,7 @@ import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { clipboardWrite } from "../clipboard";
 import { startPolling } from "../poll";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -109,7 +110,7 @@ export function ResearchAgents() {
             )}</span>
             <div className="row wrap">
               <input className="grow" dir="ltr" type="password" autoComplete="off" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="https://…/mcp/gemini/…" aria-label={L("כתובת מחבר Gemini", "Gemini connector address")} />
-              <button type="button" disabled={!address.trim()} onClick={() => { put({ address: address.trim() }); setAddress(""); }}>{L("שמור", "Save")}</button>
+              <Button disabled={!address.trim()} onClick={() => { put({ address: address.trim() }); setAddress(""); }}>{L("שמור", "Save")}</Button>
             </div>
           </div>
         )}
@@ -126,7 +127,7 @@ export function ResearchAgents() {
                 {s.state === "working" && <span className="small" dir="auto">{s.title} · {L("מאז", "since")} {time(s.since)}</span>}
                 {!!s.lastPullAt && <span className="small muted">{L("משך לאחרונה:", "Last pulled:")} {time(s.lastPullAt)}</span>}
                 <span className="small muted">{s.lastSubmitAt ? `${L("נשלח לאחרונה:", "Last submitted:")} ${time(s.lastSubmitAt)}${s.lastTitle ? ` · ${s.lastTitle}` : ""}` : L("עוד לא שלח מחקר", "No research sent yet")}</span>
-                <button type="button" disabled={!p?.prompt} onClick={() => p?.prompt && copy(p.prompt)} title={p?.prompt ? L("פעולה מתוזמנת בלי כלים: פותחת את הקישור של הסוכן וכותבת את הדוח בצ'אט", "Scheduled action without tools: opens the agent's link and writes the report in the chat") : L("הדביקו קודם את כתובת המחבר", "Paste the connector address first")}>📋 {L("העתק פעולה מתוזמנת", "Copy scheduled action")}</button>
+                <Button disabled={!p?.prompt} onClick={() => p?.prompt && copy(p.prompt)} title={p?.prompt ? L("פעולה מתוזמנת בלי כלים: פותחת את הקישור של הסוכן וכותבת את הדוח בצ'אט", "Scheduled action without tools: opens the agent's link and writes the report in the chat") : L("הדביקו קודם את כתובת המחבר", "Paste the connector address first")}>📋 {L("העתק פעולה מתוזמנת", "Copy scheduled action")}</Button>
                 <button type="button" className="chip-text small" onClick={() => p && copy(p.manual)} title={p?.manual}>{L("צ'אט ידני (עם האפליקציה KesherAI)", "Manual chat (with the KesherAI app)")}</button>
                 <div className="row wrap research-agent-batch">
                   <span className="small muted">{L("כמה מחקרים בצ'אט אחד:", "Several researches in one chat:")}</span>

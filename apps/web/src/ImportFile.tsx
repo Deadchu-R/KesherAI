@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -33,7 +34,7 @@ export function ImportFile({ accept, label }: { accept: string; label: string })
     }
   };
   return <>
-    <button type="button" disabled={busy} onClick={() => input.current?.click()}>{busy ? L("מייבא…", "Bringing in…") : label}</button>
+    <Button disabled={busy} onClick={() => input.current?.click()}>{busy ? L("מייבא…", "Bringing in…") : label}</Button>
     <input ref={input} type="file" accept={accept} hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void pick(f); }} />
   </>;
 }

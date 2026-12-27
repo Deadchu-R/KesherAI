@@ -7,6 +7,7 @@ import { getLocale, he$ } from "./i18n";
 import { formatSize, regionFromDrag, regionMessage, resizeDims, toImagePoint, versionChain, type ImageInfo, type Region } from "./image-surface";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { useModels } from "./useModels";
+import { Button } from "./ui/Button";
 import "./image-panel.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -237,15 +238,15 @@ export function ImagePanel({ item, full, onFull }: SurfacePanelProps) {
             {mode === "crop" ? (
               <div className="row wrap">
                 <span className="muted small grow" dir="ltr">{region ? `${region.w}×${region.h}` : L("גררו על התמונה לסימון החיתוך", "Drag on the picture to mark the crop")}</span>
-                <button type="button" className="primary" disabled={!region || !!busy} onClick={() => void crop()}>{busy === "crop" ? "…" : L("חיתוך ושמירה כגרסה", "Crop and save as a version")}</button>
+                <Button variant="primary" disabled={!region || !!busy} onClick={() => void crop()}>{busy === "crop" ? "…" : L("חיתוך ושמירה כגרסה", "Crop and save as a version")}</Button>
               </div>
             ) : (
               <div className="stack" style={{ gap: 6 }}>
                 <span className="muted small">{region ? <span dir="ltr">{`${region.w}×${region.h} @ ${region.x},${region.y}`}</span> : L("גררו על התמונה לסימון האזור", "Drag on the picture to mark the area")}</span>
                 <input dir="auto" value={ask} onChange={(e) => setAsk(e.target.value)} placeholder={L("מה לשאול או לשנות באזור הזה?", "What to ask or change in this area?")} aria-label={L("הבקשה על האזור", "Your request about the area")} />
                 <div className="row wrap">
-                  <button type="button" className="ghost" disabled={!region || !ask.trim() || !!busy} onClick={() => void sendAsk(false)}>💬 {L("לשאול על זה", "Ask about this")}</button>
-                  <button type="button" className="primary" disabled={!region || !ask.trim() || !!busy} onClick={() => void sendAsk(true)}>✎ {L("לשנות רק את זה", "Change only this")}</button>
+                  <Button className="ghost" disabled={!region || !ask.trim() || !!busy} onClick={() => void sendAsk(false)}>💬 {L("לשאול על זה", "Ask about this")}</Button>
+                  <Button variant="primary" disabled={!region || !ask.trim() || !!busy} onClick={() => void sendAsk(true)}>✎ {L("לשנות רק את זה", "Change only this")}</Button>
                 </div>
               </div>
             )}
@@ -258,13 +259,13 @@ export function ImagePanel({ item, full, onFull }: SurfacePanelProps) {
               <label className="row small"><input type="checkbox" checked={lock} onChange={(e) => setLock(e.target.checked)} /> {L("שמירת יחס", "Keep ratio")}</label>
             </div>
             <span className="muted small" dir="ltr">{size.w}×{size.h} → {dims.w}×{dims.h}</span>
-            <button type="button" className="primary" disabled={!!busy || !dims.w || !dims.h || (dims.w === size.w && dims.h === size.h)} onClick={() => void resize()}>{busy === "resize" ? "…" : L("שינוי גודל ושמירה כגרסה", "Resize and save as a version")}</button>
+            <Button variant="primary" disabled={!!busy || !dims.w || !dims.h || (dims.w === size.w && dims.h === size.h)} onClick={() => void resize()}>{busy === "resize" ? "…" : L("שינוי גודל ושמירה כגרסה", "Resize and save as a version")}</Button>
           </div>
         ) : (
           <div className="img-sf-edit stack" style={{ gap: "var(--sp-2)" }}>
             <MaskEditor from={asset(head)} max={1024} onChange={setStart} />
             <input dir="auto" value={change} onChange={(e) => setChange(e.target.value)} placeholder={L("מה לצייר באזור שסימנתם?", "What to paint in the marked area?")} aria-label={L("מה לצייר באזור", "What to paint in the area")} />
-            <button type="button" className="primary" disabled={!start?.mask || !change.trim() || !!busy} onClick={() => void inpaint()}>{busy === "inpaint" ? "…" : L("שינוי האזור ושמירה כגרסה", "Change the area and save as a version")}</button>
+            <Button variant="primary" disabled={!start?.mask || !change.trim() || !!busy} onClick={() => void inpaint()}>{busy === "inpaint" ? "…" : L("שינוי האזור ושמירה כגרסה", "Change the area and save as a version")}</Button>
           </div>
         )}
         {busy && busy !== "ask" && <p className="muted small" role="status">{L("עובד…", "Working…")}</p>}

@@ -1,6 +1,7 @@
 /** The "Build your own hub" wizard: its step states, and both languages (render test, no network). */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { register } from "node:module";
 import * as React from "react";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -13,6 +14,9 @@ g.localStorage ??= { getItem: (k: string) => store.get(k) ?? null, setItem: (k: 
 g.sessionStorage ??= g.localStorage;
 g.window ??= globalThis;
 g.document ??= { documentElement: {} };
+
+// The components import ui/Button, which imports a stylesheet node cannot load.
+register(`data:text/javascript,${encodeURIComponent('export async function load(u, c, next) { return u.endsWith(".css") ? { format: "module", source: "", shortCircuit: true } : next(u, c); }')}`);
 
 const { HubWizardView } = await import("./HubWizard.js");
 const { HUB_STEPS, hubStepState } = await import("./hub-wizard-view.js");

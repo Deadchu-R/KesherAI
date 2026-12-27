@@ -9,6 +9,7 @@ import { RichText } from "./RichText";
 import { toast } from "./library";
 import { kTokens } from "./chat-status";
 import { plansOf } from "./plan-view";
+import { Button } from "./ui/Button";
 
 /**
  * Sub-agents in the chat (docs/RESEARCH_LOG.md, "Helper agents in the chat"; design boards HelpersStrip,
@@ -231,8 +232,8 @@ function HelperTalk({ r, convId }: { r: HelperRunInfo; convId: string }) {
         onKeyDown={(e) => { if (e.key === "Escape" && !live) setOpen(false); }}
         autoFocus={!live}
       />
-      <button type="submit" className="primary" disabled={!text.trim() || busy}>{live ? L("שלח", "Send") : L("המשך", "Continue")}</button>
-      {!live && <button type="button" onClick={() => setOpen(false)}>{L("ביטול", "Cancel")}</button>}
+      <Button type="submit" variant="primary" disabled={!text.trim() || busy}>{live ? L("שלח", "Send") : L("המשך", "Continue")}</Button>
+      {!live && <Button onClick={() => setOpen(false)}>{L("ביטול", "Cancel")}</Button>}
     </form>
   );
 }
@@ -303,8 +304,8 @@ function RunAskRow({ r }: { r: HelperRunInfo }) {
       <span className="hask-text">{ask.text}</span>
       <span className="small muted">{L(`נשארו היום: ${ask.left} · פג תוקף בעוד ${min} דק׳ · לחיצה אחת = הודעה אחת`, `Left today: ${ask.left} · expires in ${min} min · one tap = one message`)}</span>
       <div className="row">
-        <button type="button" className="primary" onClick={() => answer("allow")}>▶ {L("הפעל", "Run")}</button>
-        <button type="button" onClick={() => answer("deny")}>{L("לא עכשיו", "Not now")}</button>
+        <Button variant="primary" onClick={() => answer("allow")}>▶ {L("הפעל", "Run")}</Button>
+        <Button onClick={() => answer("deny")}>{L("לא עכשיו", "Not now")}</Button>
       </div>
     </div>
   );
@@ -317,8 +318,8 @@ function AskRow({ r, convId }: { r: HelperRunInfo; convId: string }) {
     <div className="hask">
       <span>☁ {L(`הסוכן רץ בענן (${r.model}). לתת לו לקרוא את קבצי הפרויקט הזה? נשאל פעם אחת לכל פרויקט.`, `This agent runs in the cloud (${r.model}). Let it read this project's files? Asked once per project.`)}</span>
       <div className="row">
-        <button type="button" className="primary" onClick={() => answer(true)}>{L("כן, בפרויקט הזה", "Yes, in this project")}</button>
-        <button type="button" onClick={() => answer(false)}>{L("רק השאלה, בלי קבצים", "The question only, no files")}</button>
+        <Button variant="primary" onClick={() => answer(true)}>{L("כן, בפרויקט הזה", "Yes, in this project")}</Button>
+        <Button onClick={() => answer(false)}>{L("רק השאלה, בלי קבצים", "The question only, no files")}</Button>
       </div>
     </div>
   );
@@ -351,7 +352,7 @@ function Report({ r, convId }: { r: HelperRunInfo; convId: string }) {
     <div className="hrep">
       <RichText text={full ?? r.report ?? L("(אין תשובה)", "(no answer)")} />
       {r.cut && !full && (
-        <button type="button" className="link acc" onClick={() => void api<{ full?: string }>(`/api/conversations/${convId}/helpers/${r.id}`).then((x) => setFull(x.full ?? r.report ?? ""), () => undefined)}>{L("הצג הכול ›", "Show all ›")}</button>
+        <Button className="link acc" onClick={() => void api<{ full?: string }>(`/api/conversations/${convId}/helpers/${r.id}`).then((x) => setFull(x.full ?? r.report ?? ""), () => undefined)}>{L("הצג הכול ›", "Show all ›")}</Button>
       )}
       {r.diff !== undefined && (
         <details className="hdiff">
@@ -440,8 +441,8 @@ export function DiffReview({ r, convId }: { r: HelperRunInfo; convId: string }) 
   };
   const Buttons = ({ path, hunk, all }: { path?: string; hunk?: number; all?: boolean }) => (
     <span className="hrev-btns">
-      <button type="button" className="small primary" disabled={busy} onClick={() => void send("accepted", path, hunk)}>{all ? L("אישור הכול", "Accept all") : L("אישור", "Accept")}</button>
-      <button type="button" className="small" disabled={busy} onClick={() => void send("rejected", path, hunk)}>{all ? L("דחיית הכול", "Reject all") : L("דחייה", "Reject")}</button>
+      <Button variant="primary" className="small" disabled={busy} onClick={() => void send("accepted", path, hunk)}>{all ? L("אישור הכול", "Accept all") : L("אישור", "Accept")}</Button>
+      <Button className="small" disabled={busy} onClick={() => void send("rejected", path, hunk)}>{all ? L("דחיית הכול", "Reject all") : L("דחייה", "Reject")}</Button>
     </span>
   );
   return (
@@ -517,7 +518,7 @@ export function HelperCard({ run: r, convId }: { run: HelperRunInfo; convId: str
         {going(r) ? (
           <button type="button" className="hbtn" onClick={() => stop(convId, r.id)}>■ {L("עצור", "Stop")}</button>
         ) : r.steps.length > 0 ? (
-          <button type="button" className="link muted small" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? L("הסתר צעדים", "Hide steps") : L("הצג צעדים ›", "Show steps ›")}</button>
+          <Button className="link muted small" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? L("הסתר צעדים", "Hide steps") : L("הצג צעדים ›", "Show steps ›")}</Button>
         ) : null}
       </div>
       {note && (going(r) || open) && <div className="hnote muted small">{note}</div>}
@@ -634,8 +635,8 @@ export function HelperSheet({ run: r, convId, onClose }: { run: HelperRunInfo; c
         <Report r={r} convId={convId} />
         <HelperTalk r={r} convId={convId} />
         <div className="row hsheet-actions">
-          <button type="button" onClick={() => { onClose(); setTimeout(() => document.getElementById(`helper-${r.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 50); }}>{L("הצג בצ׳אט", "Show in chat")}</button>
-          {going(r) && <button type="button" className="bad" onClick={() => stop(convId, r.id)}>■ {L("עצור את הסוכן", "Stop the agent")}</button>}
+          <Button onClick={() => { onClose(); setTimeout(() => document.getElementById(`helper-${r.id}`)?.scrollIntoView({ block: "center", behavior: "smooth" }), 50); }}>{L("הצג בצ׳אט", "Show in chat")}</Button>
+          {going(r) && <Button className="bad" onClick={() => stop(convId, r.id)}>■ {L("עצור את הסוכן", "Stop the agent")}</Button>}
         </div>
       </div>
     </div>
@@ -669,7 +670,7 @@ export function HelperSwapNotice({ runs, convId }: { runs: HelperRunInfo[]; conv
           <span className="mono">{clock(t)} / ~{clock(guess)}</span>
         </div>
       )}
-      {s.phase === "loading" && <button type="button" onClick={() => stop(convId, r.id)}>{L("ביטול", "Cancel")}</button>}
+      {s.phase === "loading" && <Button onClick={() => stop(convId, r.id)}>{L("ביטול", "Cancel")}</Button>}
     </div>
   );
 }

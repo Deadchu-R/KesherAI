@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { desktop, toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -37,7 +38,7 @@ export function ResetSection() {
       {!isRemote() && desktop()?.openPath && (
         <div className="row">
           <span className="muted small grow">{L("יומן האפליקציה (main.log): מה קרה ולמה האפליקציה נסגרה, אם נסגרה.", "The app log (main.log): what happened, and why the app closed if it did.")}</span>
-          <button type="button" className="ghost" onClick={() => void api<{ folder: string }>("/api/logs/folder").then((r) => desktop()!.openPath!(r.folder), (e: Error) => toast(e.message))}>{L("פתח את תיקיית היומן", "Open the log folder")}</button>
+          <Button className="ghost" onClick={() => void api<{ folder: string }>("/api/logs/folder").then((r) => desktop()!.openPath!(r.folder), (e: Error) => toast(e.message))}>{L("פתח את תיקיית היומן", "Open the log folder")}</Button>
         </div>
       )}
 
@@ -46,7 +47,7 @@ export function ResetSection() {
           <b>{L("איפוס הגדרות", "Reset the settings")}</b>
           <p className="muted small">{L("ההגדרות חוזרות לברירת מחדל. הצ'אטים, המודלים והקבצים נשארים. נוצר טוקן חדש, אז צריך לחבר שוב את הטלפון.", "Settings go back to default; chats, models and files stay. A new token is made, so phones pair again.")}</p>
         </div>
-        <button type="button" onClick={() => void go("settings", L("לאפס את ההגדרות? הטלפון יצטרך להתחבר מחדש. ההגדרות הישנות נשמרות בגיבוי.", "Reset the settings? Phones will need to pair again. The old settings are kept in a backup."))}>{L("אפס הגדרות", "Reset settings")}</button>
+        <Button onClick={() => void go("settings", L("לאפס את ההגדרות? הטלפון יצטרך להתחבר מחדש. ההגדרות הישנות נשמרות בגיבוי.", "Reset the settings? Phones will need to pair again. The old settings are kept in a backup."))}>{L("אפס הגדרות", "Reset settings")}</Button>
       </div>
 
       <div className="reset-row">
@@ -56,9 +57,9 @@ export function ResetSection() {
           <label className="row small"><input type="checkbox" checked={keepModels} onChange={(e) => setKeepModels(e.target.checked)} /> {L("לשמור את המודלים שהורדו (הם גדולים)", "Keep the downloaded models (they are big)")}</label>
         </div>
         {info.pending ? (
-          <button type="button" onClick={() => void go("cancel")}>{L("בטל (עוד לא קרה)", "Cancel (not done yet)")}</button>
+          <Button onClick={() => void go("cancel")}>{L("בטל (עוד לא קרה)", "Cancel (not done yet)")}</Button>
         ) : (
-          <button type="button" className="danger" onClick={() => void go("everything", L("להתחיל מאפס? KesherAI יופעל מחדש כמו בהתקנה ראשונה. כל מה שיש עכשיו נשמר בגיבוי.", "Start over? KesherAI restarts like a first install. Everything there now is kept in a backup."))}>{L("התחל מאפס", "Start over")}</button>
+          <Button className="danger" onClick={() => void go("everything", L("להתחיל מאפס? KesherAI יופעל מחדש כמו בהתקנה ראשונה. כל מה שיש עכשיו נשמר בגיבוי.", "Start over? KesherAI restarts like a first install. Everything there now is kept in a backup."))}>{L("התחל מאפס", "Start over")}</Button>
         )}
       </div>
 
@@ -68,7 +69,7 @@ export function ResetSection() {
             <b>{L("התקנה מחדש", "Install again")}</b>
             <p className="muted small">{L("מוריד את הגרסה האחרונה ומתקין אותה מעל הקיימת, גם אם היא כבר מותקנת. מתאים כשמשהו נשבר. הצ'אטים וההגדרות נשארים.", "Downloads the latest version and installs it over this one, even if it is already installed — for when something broke. Chats and settings stay.")}</p>
           </div>
-          <button type="button" onClick={() => void go("reinstall", L("להוריד ולהתקין מחדש את הגרסה האחרונה?", "Download and install the latest version again?"))}>{L("התקן מחדש", "Install again")}</button>
+          <Button onClick={() => void go("reinstall", L("להוריד ולהתקין מחדש את הגרסה האחרונה?", "Download and install the latest version again?"))}>{L("התקן מחדש", "Install again")}</Button>
         </div>
       )}
 

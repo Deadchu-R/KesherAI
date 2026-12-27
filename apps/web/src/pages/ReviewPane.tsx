@@ -15,6 +15,7 @@ import { L, useLive } from "../StatusSurfaceShell";
 import { decisionLine, diffLineClass, fileStatusWord } from "../review-view";
 import { CardHead, WarnBox } from "../ui/Rows";
 import { EmptyState, ErrorRetry } from "../ui/StateViews";
+import { Button } from "../ui/Button";
 import "./review-pane.css";
 
 /** The review of one task, from the PC (or, in remote, through the relay). */
@@ -90,17 +91,17 @@ export function ReviewPane({ id, compact, onChanged }: { id: string; compact?: b
       {data.totalFiles > data.files.length && <p className="small muted" dir="auto">{L(`ועוד ${data.totalFiles - data.files.length} קבצים`, `+${data.totalFiles - data.files.length} more files`)}</p>}
       {(can.approve || can.reject || can.changes) && !ask && (
         <div className="review-actions">
-          {can.approve && <button type="button" className="primary" disabled={busy} onClick={() => setAsk("approve")}>{L("אישור", "Approve")}</button>}
-          {can.changes && <button type="button" disabled={busy} onClick={() => setAsk("changes")}>{L("בקשת שינויים", "Ask for changes")}</button>}
-          {can.reject && <button type="button" className="danger" disabled={busy} onClick={() => setAsk("reject")}>{L("דחייה", "Reject")}</button>}
+          {can.approve && <Button variant="primary" disabled={busy} onClick={() => setAsk("approve")}>{L("אישור", "Approve")}</Button>}
+          {can.changes && <Button disabled={busy} onClick={() => setAsk("changes")}>{L("בקשת שינויים", "Ask for changes")}</Button>}
+          {can.reject && <Button className="danger" disabled={busy} onClick={() => setAsk("reject")}>{L("דחייה", "Reject")}</Button>}
         </div>
       )}
       {(ask === "approve" || ask === "reject") && (
         <div className="stack review-confirm" role="group" aria-label={confirmText}>
           <p dir="auto">{confirmText}</p>
           <div className="review-actions">
-            <button type="button" className={ask === "approve" ? "primary" : "danger"} disabled={busy} onClick={() => void send(ask)}>{busy ? L("שולח…", "Sending…") : ask === "approve" ? L("כן, לאשר", "Yes, approve") : L("כן, לדחות", "Yes, reject")}</button>
-            <button type="button" disabled={busy} onClick={() => setAsk(null)}>{L("ביטול", "Cancel")}</button>
+            <Button className={ask === "approve" ? "primary" : "danger"} disabled={busy} onClick={() => void send(ask)}>{busy ? L("שולח…", "Sending…") : ask === "approve" ? L("כן, לאשר", "Yes, approve") : L("כן, לדחות", "Yes, reject")}</Button>
+            <Button disabled={busy} onClick={() => setAsk(null)}>{L("ביטול", "Cancel")}</Button>
           </div>
         </div>
       )}
@@ -109,8 +110,8 @@ export function ReviewPane({ id, compact, onChanged }: { id: string; compact?: b
           <label className="stack"><span className="small muted">{L("מה לשנות", "What to change")}</span>
             <textarea rows={3} value={note} maxLength={REVIEW_LIMITS.noteChars} onChange={(e) => setNote(e.target.value)} dir="auto" /></label>
           <div className="review-actions">
-            <button type="button" className="primary" disabled={busy || !note.trim()} onClick={() => void send("changes")}>{busy ? L("שולח…", "Sending…") : L("שליחה לסוכן", "Send to the agent")}</button>
-            <button type="button" disabled={busy} onClick={() => setAsk(null)}>{L("ביטול", "Cancel")}</button>
+            <Button variant="primary" disabled={busy || !note.trim()} onClick={() => void send("changes")}>{busy ? L("שולח…", "Sending…") : L("שליחה לסוכן", "Send to the agent")}</Button>
+            <Button disabled={busy} onClick={() => setAsk(null)}>{L("ביטול", "Cancel")}</Button>
           </div>
         </div>
       )}

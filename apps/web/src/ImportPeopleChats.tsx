@@ -8,6 +8,7 @@ import { useRef, useState } from "react";
 import { unzip } from "fflate";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -100,7 +101,7 @@ export function ImportPeopleChats() {
         <li><strong>Instagram</strong>: {L("הגדרות ← מרכז החשבונות ← המידע וההרשאות שלך ← הורדת המידע שלך, רק \"הודעות\", בפורמט JSON. העלו את ה-zip ובחרו שיחה, או את קובצי message_1.json של שיחה אחת.", "Settings → Accounts Center → Your information and permissions → Download your information, only \"Messages\", in JSON format. Upload the zip and choose a chat, or one chat's message_1.json files.")}</li>
       </ul>
       <div className="row">
-        <button type="button" className="primary" disabled={busy} onClick={() => input.current?.click()}>{busy ? L("מייבא…", "Importing…") : L("בחר קובץ (txt, zip, json)", "Choose a file (txt, zip, json)")}</button>
+        <Button variant="primary" disabled={busy} onClick={() => input.current?.click()}>{busy ? L("מייבא…", "Importing…") : L("בחר קובץ (txt, zip, json)", "Choose a file (txt, zip, json)")}</Button>
         <input ref={input} type="file" multiple accept=".txt,.zip,.json,text/plain,application/zip,application/json" hidden onChange={(e) => e.target.files?.length && void pick([...e.target.files])} />
       </div>
       {threads.length > 0 && (
@@ -112,7 +113,7 @@ export function ImportPeopleChats() {
               <div key={t.folder} className="row">
                 <span className="grow" dir="auto">{t.folder.replace(/_\d+$/, "")}</span>
                 <span className="muted small" dir="ltr">{t.bytes > 1024 * 1024 ? `${(t.bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(t.bytes / 1024))} KB`}</span>
-                <button type="button" disabled={busy} onClick={() => void importThread(t)}>{L("ייבא", "Import")}</button>
+                <Button disabled={busy} onClick={() => void importThread(t)}>{L("ייבא", "Import")}</Button>
               </div>
             ))}
           </div>

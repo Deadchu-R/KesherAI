@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ANDROID_APP_ORIGIN } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const EVENT = "kesher-reconnect";
@@ -92,9 +93,9 @@ export function Reconnecting() {
         {!state.error && !late && step?.pct === undefined && <div className="spinner" aria-hidden />}
         {(late || state.error || step?.error) && (
           <div className="row" style={{ justifyContent: "flex-end" }}>
-            <button type="button" onClick={() => setState(null)}>{L("סגור", "Close")}</button>
-            <button type="button" onClick={() => location.reload()}>{L("התחבר מחדש", "Reconnect")}</button>
-            {!state.error && <button type="button" className="primary" onClick={() => void reconnect({ restart: true })}>{L("הפעל מחדש שוב", "Restart again")}</button>}
+            <Button onClick={() => setState(null)}>{L("סגור", "Close")}</Button>
+            <Button onClick={() => location.reload()}>{L("התחבר מחדש", "Reconnect")}</Button>
+            {!state.error && <Button variant="primary" onClick={() => void reconnect({ restart: true })}>{L("הפעל מחדש שוב", "Restart again")}</Button>}
           </div>
         )}
       </div>

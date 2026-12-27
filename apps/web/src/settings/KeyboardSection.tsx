@@ -4,6 +4,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { desktop, toast } from "../library";
 import { setKeyboard, useKeyboard } from "../keyboard";
+import { Button } from "../ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const isMac = () => /Mac|iPhone|iPad/.test(navigator.platform);
@@ -74,14 +75,14 @@ export function KeyboardSection() {
             <kbd className={`kbd-combo${combo ? "" : " off"}${taken ? " taken" : ""}`} dir="ltr">{combo ?? L("כבוי", "Off")}</kbd>
           )}
           {taken && <span className="small fit-bad">{L("תוכנה אחרת תופסת אותו", "Another program holds it")}</span>}
-          <button type="button" onClick={() => setRecording(recording === s.id ? null : s.id)}>{L("שינוי", "Change")}</button>
-          {combo && <button type="button" onClick={() => void save({ ...k.shortcuts, [s.id]: null })}>{L("כיבוי", "Off")}</button>}
+          <Button onClick={() => setRecording(recording === s.id ? null : s.id)}>{L("שינוי", "Change")}</Button>
+          {combo && <Button onClick={() => void save({ ...k.shortcuts, [s.id]: null })}>{L("כיבוי", "Off")}</Button>}
           {changed && (
-            <button type="button" onClick={() => {
+            <Button onClick={() => {
               const next = { ...k.shortcuts };
               delete next[s.id];
               void save(next);
-            }}>{L("ברירת מחדל", "Default")}</button>
+            }}>{L("ברירת מחדל", "Default")}</Button>
           )}
         </div>
       );
@@ -104,7 +105,7 @@ export function KeyboardSection() {
         <label className="row small"><input type="checkbox" checked={!k.off} onChange={(e) => void save(k.shortcuts, !e.target.checked)} />{L("פעיל", "On")}</label>
       </h3>
       {!k.off && row("app")}
-      {Object.keys(k.shortcuts).length > 0 && <button type="button" onClick={() => void save({})}>{L("הכל לברירת המחדל", "Everything back to the defaults")}</button>}
+      {Object.keys(k.shortcuts).length > 0 && <Button onClick={() => void save({})}>{L("הכל לברירת המחדל", "Everything back to the defaults")}</Button>}
     </section>
   );
 }

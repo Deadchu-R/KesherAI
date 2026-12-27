@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isTableRule } from "./RichText.js";
+import { register } from "node:module";
+
+// The components import ui/Button, which imports a stylesheet node cannot load.
+register(`data:text/javascript,${encodeURIComponent('export async function load(u, c, next) { return u.endsWith(".css") ? { format: "module", source: "", shortCircuit: true } : next(u, c); }')}`);
+
+const { isTableRule } = await import("./RichText.js");
 
 test("the line under a table's header is recognised (and other lines are not)", () => {
   assert.ok(isTableRule("|-------|---------------------------|--------------------------|-------|"));

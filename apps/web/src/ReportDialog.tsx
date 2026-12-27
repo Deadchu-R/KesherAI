@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -66,9 +67,9 @@ export function ReportDialog({ chat, onClose }: { chat?: string; onClose: () => 
               </ul>
             </div>
             <div className="row wrap">
-              {r.canSend && <button type="button" className="primary" disabled={busy || (!what.trim() && keep.size === 0)} onClick={() => void send()}>{busy ? L("שולח…", "Sending…") : L("שלח (בלי חשבון)", "Send (no account needed)")}</button>}
+              {r.canSend && <Button variant="primary" disabled={busy || (!what.trim() && keep.size === 0)} onClick={() => void send()}>{busy ? L("שולח…", "Sending…") : L("שלח (בלי חשבון)", "Send (no account needed)")}</Button>}
               <a className="button" href={r.github} target="_blank" rel="noopener noreferrer">{L("או ב-GitHub", "Or on GitHub")}</a>
-              <button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</button>
+              <Button onClick={onClose}>{L("ביטול", "Cancel")}</Button>
             </div>
           </>
         )}

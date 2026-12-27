@@ -10,6 +10,7 @@ import { openWithDraft } from "../phone";
 import { openMic } from "../mic-access";
 import { nativeRec, useLongRecorder } from "../long-recorder";
 import { RecNote } from "../RecNote";
+import { Button } from "../ui/Button";
 import "./ideas-page.page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -203,16 +204,16 @@ function Recorder({ onDone }: { onDone: (id: string) => void }) {
         </div>
       )}
       <div className="row">
-        {live && <button type="button" onClick={() => void long.pause(state !== "paused")} disabled={state === "silenced"}>{state === "paused" ? `▶ ${L("להמשיך", "Resume")}` : `⏸ ${L("השהיה", "Pause")}`}</button>}
-        {state === "interrupted" && <button type="button" onClick={() => void start(true)}>▶ {L("להמשיך להקליט", "Resume recording")}</button>}
-        {(live || state === "interrupted") && <button type="button" className="primary" onClick={() => void finish()}>⏹ {L("לסיים ולמיין", "Finish and sort")}</button>}
-        {state === "interrupted" && <button type="button" className="ghost" onClick={() => confirm(L("למחוק את ההקלטה?", "Delete the recording?")) && void long.done()}>{L("למחוק", "Delete")}</button>}
+        {live && <Button onClick={() => void long.pause(state !== "paused")} disabled={state === "silenced"}>{state === "paused" ? `▶ ${L("להמשיך", "Resume")}` : `⏸ ${L("השהיה", "Pause")}`}</Button>}
+        {state === "interrupted" && <Button onClick={() => void start(true)}>▶ {L("להמשיך להקליט", "Resume recording")}</Button>}
+        {(live || state === "interrupted") && <Button variant="primary" onClick={() => void finish()}>⏹ {L("לסיים ולמיין", "Finish and sort")}</Button>}
+        {state === "interrupted" && <Button className="ghost" onClick={() => confirm(L("למחוק את ההקלטה?", "Delete the recording?")) && void long.done()}>{L("למחוק", "Delete")}</Button>}
         {(state === "sending" || state === "finishing") && <span className="muted">{state === "sending" && sendMb ? L(`שולח ${sendMb} MB למחשב…`, `Sending ${sendMb} MB to the computer…`) : L("שולח…", "Sending…")}</span>}
       </div>
       {failed && (
         <p className="small">
           {L("ההקלטה לא נשלחה, אבל היא שמורה כאן:", "The recording was not sent, but it is kept here:")}{" "}
-          <button type="button" className="link" onClick={() => void send(failed.blob, failed.seconds)}>{L("לנסות שוב", "Try again")}</button>{" · "}
+          <Button className="link" onClick={() => void send(failed.blob, failed.seconds)}>{L("לנסות שוב", "Try again")}</Button>{" · "}
           <a href={URL.createObjectURL(failed.blob)} download={`ideas-${new Date().toISOString().slice(0, 16)}.${failed.blob.type.includes("wav") ? "wav" : "webm"}`}>{L("להוריד", "Download")}</a>
         </p>
       )}
@@ -228,7 +229,7 @@ function PasteText({ onDone }: { onDone: (id: string) => void }) {
     <details className="ideas-paste">
       <summary>{L("או להדביק טקסט / תמלול", "Or paste text / a transcript")}</summary>
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={5} dir="auto" placeholder={L("כל מה שחשבת, כמו שזה…", "Everything you thought, as it came…")} />
-      <button type="button" disabled={busy || !text.trim()} onClick={async () => {
+      <Button disabled={busy || !text.trim()} onClick={async () => {
         setBusy(true);
         try {
           const s = await api<IdeaSession>("/api/ideas/text", { method: "POST", body: { text } });
@@ -239,7 +240,7 @@ function PasteText({ onDone }: { onDone: (id: string) => void }) {
         } finally {
           setBusy(false);
         }
-      }}>{L("למיין", "Sort")}</button>
+      }}>{L("למיין", "Sort")}</Button>
     </details>
   );
 }
@@ -316,12 +317,12 @@ function SessionView({ id, onBack }: { id: string; onBack: () => void }) {
   return (
     <div className="ideas-session">
       <div className="row ideas-session-head">
-        <button type="button" className="link" onClick={onBack}>‹ {L("כל הסשנים", "All sessions")}</button>
+        <Button className="link" onClick={onBack}>‹ {L("כל הסשנים", "All sessions")}</Button>
         <b>{new Date(s.t).toLocaleString(lang === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" })}{s.seconds ? ` · ${Math.round(s.seconds / 60)} ${L("דקות", "min")}` : ""}</b>
         <span className="grow" />
-        {(s.status === "done" || s.status === "error") && !!s.transcript && <button type="button" title={L("קורא את התמלול שוב, כל פעם לעומק גדול יותר; הרעיונות שכבר יש נשמרים", "Reads the transcript again, a level deeper each time; the ideas you have are kept")} onClick={() => void act("/deeper", "POST")}>🔎 {L("פענוח שוב", "Analyse again")} · {L("עומק", "depth")} {(s.depth ?? 1) + 1}</button>}
-        {(s.status === "done" || s.status === "error") && !!s.transcript && !!(s.ideas?.length || s.depth) && <button type="button" title={L("מוחק את הרעיונות שנמצאו וקורא את התמלול מחדש מההתחלה", "Drops the ideas found and reads the transcript again from the start")} onClick={() => { if (confirm(L("למחוק את הרעיונות שנמצאו ולפענח מחדש מההתחלה?", "Drop the ideas found and analyse again from the start?"))) void act("/reset", "POST"); }}>↺ {L("להתחיל מחדש", "Start over")}</button>}
-        {s.status === "done" && <button type="button" className={s.researchAll ? "" : "primary"} onClick={() => void all()}>{s.researchAll ? `⏹ ${L("לעצור את המחקר ברצף", "Stop researching")}` : `🔬 ${L("מחקר על הכל ברצף", "Research all in a row")}`} ({researched}/{s.ideas.length})</button>}
+        {(s.status === "done" || s.status === "error") && !!s.transcript && <Button title={L("קורא את התמלול שוב, כל פעם לעומק גדול יותר; הרעיונות שכבר יש נשמרים", "Reads the transcript again, a level deeper each time; the ideas you have are kept")} onClick={() => void act("/deeper", "POST")}>🔎 {L("פענוח שוב", "Analyse again")} · {L("עומק", "depth")} {(s.depth ?? 1) + 1}</Button>}
+        {(s.status === "done" || s.status === "error") && !!s.transcript && !!(s.ideas?.length || s.depth) && <Button title={L("מוחק את הרעיונות שנמצאו וקורא את התמלול מחדש מההתחלה", "Drops the ideas found and reads the transcript again from the start")} onClick={() => { if (confirm(L("למחוק את הרעיונות שנמצאו ולפענח מחדש מההתחלה?", "Drop the ideas found and analyse again from the start?"))) void act("/reset", "POST"); }}>↺ {L("להתחיל מחדש", "Start over")}</Button>}
+        {s.status === "done" && <Button variant={s.researchAll ? "normal" : "primary"} onClick={() => void all()}>{s.researchAll ? `⏹ ${L("לעצור את המחקר ברצף", "Stop researching")}` : `🔬 ${L("מחקר על הכל ברצף", "Research all in a row")}`} ({researched}/{s.ideas.length})</Button>}
         <button type="button" className="icon-btn" title={L("מחיקת הסשן", "Delete the session")} aria-label={L("מחיקת הסשן", "Delete the session")} onClick={async () => { if (confirm(L("למחוק את הסשן? צ'אטי המחקר, ההערות והמשימות נשארים.", "Delete the session? Research chats, notes and tasks stay."))) { await api(`/api/ideas/${id}`, { method: "DELETE" }); onBack(); } }}>🗑</button>
       </div>
       {(s.status === "done" || s.status === "error") && !!s.recording && <RecordingRow s={s} act={act} />}
@@ -338,8 +339,8 @@ function SessionView({ id, onBack }: { id: string; onBack: () => void }) {
           {picked.length > 0 && (
             <div className="ideas-mergebar" role="status">
               <span>{L(`נבחרו ${picked.length}`, `${picked.length} chosen`)}</span>
-              <button type="button" className="primary" disabled={picked.length < 2} onClick={() => void merge()}>🔗 {L("לאחד", "Merge")}</button>
-              <button type="button" className="link" onClick={() => setPicked([])}>{L("ביטול", "Cancel")}</button>
+              <Button variant="primary" disabled={picked.length < 2} onClick={() => void merge()}>🔗 {L("לאחד", "Merge")}</Button>
+              <Button className="link" onClick={() => setPicked([])}>{L("ביטול", "Cancel")}</Button>
             </div>
           )}
           <ul className="ideas-list">
@@ -460,7 +461,7 @@ function RecordingRow({ s, act }: { s: IdeaSession; act: (path: string, method: 
         {others.map((c) => <option key={c} value={c}>{langName(c)}</option>)}
         <option value="auto">{L("זיהוי אוטומטי", "Detect automatically")}</option>
       </Select>
-      <button type="button" className="link" onClick={() => { if (confirm(L("למחוק את ההקלטה? התמלול והרעיונות נשארים, אבל אי אפשר יהיה לתמלל שוב.", "Delete the recording? The transcript and ideas stay, but you will not be able to transcribe again."))) void act("/recording", "DELETE", undefined, L("ההקלטה נמחקה", "Recording deleted")); }}>{L("מחיקת ההקלטה", "Delete recording")}</button>
+      <Button className="link" onClick={() => { if (confirm(L("למחוק את ההקלטה? התמלול והרעיונות נשארים, אבל אי אפשר יהיה לתמלל שוב.", "Delete the recording? The transcript and ideas stay, but you will not be able to transcribe again."))) void act("/recording", "DELETE", undefined, L("ההקלטה נמחקה", "Recording deleted")); }}>{L("מחיקת ההקלטה", "Delete recording")}</Button>
     </div>
   );
 }
@@ -518,8 +519,8 @@ function IdeaCard({ idea: i, picked, onPick, act, onResearch, onChat, lang }: { 
           <label>{L("הפרומפט", "The prompt")}<textarea value={draft.prompt} onChange={(e) => setDraft({ ...draft, prompt: e.target.value })} dir="auto" rows={4} /></label>
           <label>{L("הצעד הבא", "Next step")}<input value={draft.next} onChange={(e) => setDraft({ ...draft, next: e.target.value })} dir="auto" /></label>
           <div className="row">
-            <button type="submit" className="primary" disabled={busy}>{L("לשמור", "Save")}</button>
-            <button type="button" onClick={() => setMode("view")}>{L("ביטול", "Cancel")}</button>
+            <Button type="submit" variant="primary" disabled={busy}>{L("לשמור", "Save")}</Button>
+            <Button onClick={() => setMode("view")}>{L("ביטול", "Cancel")}</Button>
           </div>
         </form>
       ) : mode === "split" ? (
@@ -528,8 +529,8 @@ function IdeaCard({ idea: i, picked, onPick, act, onResearch, onChat, lang }: { 
             <textarea value={parts} onChange={(e) => setParts(e.target.value)} dir="auto" rows={4} />
           </label>
           <div className="row">
-            <button type="button" className="primary" disabled={busy} onClick={() => void run(() => act("/split", "POST", { parts: parts.split("\n") }, L("פוצל", "Split")))}>{busy ? "…" : `✂ ${L("לפצל", "Split")}`}</button>
-            <button type="button" onClick={() => setMode("view")}>{L("ביטול", "Cancel")}</button>
+            <Button variant="primary" disabled={busy} onClick={() => void run(() => act("/split", "POST", { parts: parts.split("\n") }, L("פוצל", "Split")))}>{busy ? "…" : `✂ ${L("לפצל", "Split")}`}</Button>
+            <Button onClick={() => setMode("view")}>{L("ביטול", "Cancel")}</Button>
           </div>
         </div>
       ) : (
@@ -551,17 +552,17 @@ function IdeaCard({ idea: i, picked, onPick, act, onResearch, onChat, lang }: { 
       {mode === "view" && (
         <>
           <div className="idea-actions">
-            <button type="button" onClick={onChat}>💬 {L("לצ'אט", "Chat")}</button>
-            <button type="button" className={i.research?.status === "done" ? "primary" : ""} onClick={onResearch}>
+            <Button onClick={onChat}>💬 {L("לצ'אט", "Chat")}</Button>
+            <Button variant={i.research?.status === "done" ? "primary" : "normal"} onClick={onResearch}>
               {i.research?.status === "done" ? `📄 ${L("הדוח מוכן", "Report ready")}` : i.research?.status === "running" ? `⏳ ${L("חוקר…", "Researching…")}` : i.research?.status === "error" ? `↻ ${L("שוב מחקר", "Retry research")}` : `🔬 ${L("מחקר מעמיק", "Deep research")}`}
-            </button>
-            <button type="button" disabled={busy || !!i.task} onClick={() => void run(() => act("/task", "POST", undefined, L("נוסף לתיבת המשימות", "Added to the task inbox")))}>{i.task ? `✓ ${L("בתיבת המשימות", "In the task inbox")}` : `📥 ${L("לתיבת המשימות", "To the task inbox")}`}</button>
-            <button type="button" disabled={busy || !!i.note} onClick={() => void run(() => act("/note", "POST", { lang }, L("נשמר כהערה בידע", "Saved as a note in Knowledge")))}>{i.note ? `✓ ${L("שמור בידע", "In Knowledge")}` : `📝 ${L("הערה לידע", "Note to Knowledge")}`}</button>
+            </Button>
+            <Button disabled={busy || !!i.task} onClick={() => void run(() => act("/task", "POST", undefined, L("נוסף לתיבת המשימות", "Added to the task inbox")))}>{i.task ? `✓ ${L("בתיבת המשימות", "In the task inbox")}` : `📥 ${L("לתיבת המשימות", "To the task inbox")}`}</Button>
+            <Button disabled={busy || !!i.note} onClick={() => void run(() => act("/note", "POST", { lang }, L("נשמר כהערה בידע", "Saved as a note in Knowledge")))}>{i.note ? `✓ ${L("שמור בידע", "In Knowledge")}` : `📝 ${L("הערה לידע", "Note to Knowledge")}`}</Button>
           </div>
           <div className="idea-review">
-            <button type="button" className="link" onClick={() => { setDraft({ title: i.title, prompt: i.prompt, quote: i.quote ?? "", next: i.next ?? "", kind }); setMode("edit"); }}>✎ {L("עריכה", "Edit")}</button>
-            <button type="button" className="link" onClick={() => { setParts(""); setMode("split"); }}>✂ {L("פיצול", "Split")}</button>
-            <button type="button" className="link danger" onClick={() => { if (confirm(L("למחוק את הפריט?", "Delete this item?"))) void act("", "DELETE", undefined, L("נמחק", "Deleted")); }}>🗑 {L("מחיקה", "Delete")}</button>
+            <Button className="link" onClick={() => { setDraft({ title: i.title, prompt: i.prompt, quote: i.quote ?? "", next: i.next ?? "", kind }); setMode("edit"); }}>✎ {L("עריכה", "Edit")}</Button>
+            <Button className="link" onClick={() => { setParts(""); setMode("split"); }}>✂ {L("פיצול", "Split")}</Button>
+            <Button className="link danger" onClick={() => { if (confirm(L("למחוק את הפריט?", "Delete this item?"))) void act("", "DELETE", undefined, L("נמחק", "Deleted")); }}>🗑 {L("מחיקה", "Delete")}</Button>
           </div>
         </>
       )}

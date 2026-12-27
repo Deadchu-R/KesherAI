@@ -10,6 +10,7 @@ import { getLocale, t, type StringKey, he$ } from "./i18n";
 import { RatingBadge, type Estimate } from "./Estimate";
 import { DownloadBar, useDownloads } from "./Downloads";
 import { Select } from "./ui/Select";
+import { Button } from "./ui/Button";
 import "./hub-browser.page.css";
 
 interface HubModel {
@@ -171,7 +172,7 @@ export function HubBrowser({ onDownloaded, fixedCategory, initialQuery }: { onDo
         <Select value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label={t("sortBy")}>
           {SORTS.map((s) => <option key={s} value={s}>{t(`sort-${s}`)}</option>)}
         </Select>
-        <button type="submit" className="primary">{t("search")}</button>
+        <Button type="submit" variant="primary">{t("search")}</Button>
       </form>
       {tasks.length > 1 && (
         <div className="hub-chips" role="group" aria-label={L("משימה", "Task")}>
@@ -294,9 +295,9 @@ function HubRow({ m, fit, open, onToggle, label, onDownloaded, onlyRuns }: { m: 
                 {f.estimate && f.fit?.fit !== "too-big" && <RatingBadge e={f.estimate} />}
                 {/\.(ckpt|bin|pt|pth)$/i.test(f.path) && <span className="pill bad" title={t("pickleWarning")}>pickle</span>}
                 {/(^|[-_./ ])mlx([-_./ ]|$)/i.test(`${m.repo}/${f.path}`) && <span className="pill bad" title={t("planMlx")}>{t("macOnly")}</span>}
-                <button type="button" className={started.includes(f.path) ? "" : "primary"} disabled={started.includes(f.path)} onClick={() => void askDownload(f)}>
+                <Button variant={started.includes(f.path) ? "normal" : "primary"} disabled={started.includes(f.path)} onClick={() => void askDownload(f)}>
                   {started.includes(f.path) ? t("dl-queued") : t("download")}
-                </button>
+                </Button>
                 <DownloadBar repo={m.repo} file={f.path} />
                 {f.kind === "llm" && !/-0000[2-9]-of-|-000[1-9]\d-of-/i.test(f.path) && <UseInChat repo={m.repo} file={f.path} />}
               </div>
@@ -374,13 +375,13 @@ function PlanBox({ plan, onDrive, onCancel, onConfirm }: { plan?: Plan; onDrive:
             ? L(`ההורדה צריכה ${plan.needGb.toFixed(1)} GB פנויים (הגודל, עוד 10% ועוד 2 GB מרווח) ואין מספיק בכונן הזה.`, `This download needs ${plan.needGb.toFixed(1)} GB free (its size, 10% more and 2 GB of room) and this drive has too little.`)
             : t("planNoSpace")}</p>
           {plan.suggestDrive
-            ? <button type="button" onClick={() => onDrive(plan.suggestDrive!)}>{L(`זה נכנס ב${plan.suggestDrive === "heavy" ? "כונן הנתונים הכבדים" : "תיקיית ההורדות"}: עבור אליו`, `It fits on the ${plan.suggestDrive === "heavy" ? "heavy-data drive" : "download folder"}: switch to it`)}</button>
+            ? <Button onClick={() => onDrive(plan.suggestDrive!)}>{L(`זה נכנס ב${plan.suggestDrive === "heavy" ? "כונן הנתונים הכבדים" : "תיקיית ההורדות"}: עבור אליו`, `It fits on the ${plan.suggestDrive === "heavy" ? "heavy-data drive" : "download folder"}: switch to it`)}</Button>
             : <p className="muted small">{t("planNoSpace")}</p>}
         </div>
       )}
       <div className="row">
-        <button type="button" className="primary" disabled={!plan.fitsDisk} onClick={onConfirm}>{t("planDownload", { size: size(plan.totalGb) })}</button>
-        <button type="button" onClick={onCancel}>{t("cancel")}</button>
+        <Button variant="primary" disabled={!plan.fitsDisk} onClick={onConfirm}>{t("planDownload", { size: size(plan.totalGb) })}</Button>
+        <Button onClick={onCancel}>{t("cancel")}</Button>
       </div>
     </div>
   );
@@ -468,7 +469,7 @@ function UseInChat({ repo, file }: { repo: string; file: string }) {
   };
   return (
     <>
-      <button type="button" className="primary" disabled={busy} onClick={() => void use()}>{busy ? t("loading") : L("להשתמש בצ'אט", "Use in chat")}</button>
+      <Button variant="primary" disabled={busy} onClick={() => void use()}>{busy ? t("loading") : L("להשתמש בצ'אט", "Use in chat")}</Button>
       {error && <span className="error small">{error}</span>}
     </>
   );
