@@ -14,7 +14,7 @@ const { IconButton } = await import("./IconButton.js");
 const { Switch, switchStateText } = await import("./Switch.js");
 const Rows = await import("./Rows.js");
 const { Card } = await import("./Look.js");
-const { Dialog } = await import("./Dialog.js");
+const { Dialog, trapTarget } = await import("./Dialog.js");
 const draw = (el: React.ReactElement) => renderToStaticMarkup(el);
 
 test("Button maps variants to the old classes", () => {
@@ -51,4 +51,20 @@ test("Dialog draws a modal dialog only when open", () => {
   assert.match(html, /role="dialog"/);
   assert.match(html, /aria-modal="true"/);
   assert.match(html, /aria-label="Title"/);
+});
+
+test("a Dialog with a title that is not plain text is still named", () => {
+  const html = draw(createElement(Dialog, { open: true, onClose: () => undefined, title: createElement("b", null, "T") }));
+  const id = /aria-labelledby="([^"]+)"/.exec(html)?.[1];
+  assert.ok(id && html.includes(`<h2 id="${id}"`));
+});
+
+test("Tab stays inside the Dialog", () => {
+  const list = ["a", "b", "c"];
+  assert.equal(trapTarget(list, "c", false, false), "a");
+  assert.equal(trapTarget(list, "a", false, true), "c");
+  assert.equal(trapTarget(list, "b", false, false), undefined);
+  assert.equal(trapTarget(list, "body", true, false), "a");
+  assert.equal(trapTarget(list, "box", true, true), "c");
+  assert.equal(trapTarget([], "a", false, false), null);
 });
