@@ -1,0 +1,115 @@
+{
+ "group": "קוד · Git",
+ "now": "2026-12-28T00:30:00Z",
+ "mocks": [
+  {
+   "url": "**/api/conversations/gp1/git",
+   "method": "GET",
+   "json": {
+    "repo": true,
+    "branch": "main",
+    "upstream": "origin/main",
+    "ahead": 1,
+    "behind": 0,
+    "origin": true,
+    "github": "kesherai/kesherai",
+    "head": {
+     "sha": "624770e",
+     "subject": "U6 G2: disk, game, git, panel and settings buttons use the shared Button/IconButton"
+    },
+    "files": [
+     {
+      "path": "apps/web/src/ide/GitPanel.tsx",
+      "state": "M",
+      "added": 42,
+      "removed": 18
+     },
+     {
+      "path": "apps/web/src/ui/Button.tsx",
+      "state": "M",
+      "added": 6,
+      "removed": 2
+     },
+     {
+      "path": "apps/web/src/ui/IconButton.tsx",
+      "state": "A",
+      "added": 38,
+      "removed": 0
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/gp1/git/diff*",
+   "method": "GET",
+   "json": {
+    "diff": "diff --git a/apps/web/src/ide/GitPanel.tsx b/apps/web/src/ide/GitPanel.tsx\n--- a/apps/web/src/ide/GitPanel.tsx\n+++ b/apps/web/src/ide/GitPanel.tsx\n@@ -1,6 +1,8 @@\n import { PrSection } from \"./PrSection\";\n import { useEffect, useRef, useState } from \"react\";\n import { api } from \"../api\";\n+import { Button } from \"../ui/Button.js\";\n+import { IconButton } from \"../ui/IconButton\";\n \n const L = (he: string, en: string) => (getLocale() === \"he\" ? he$(he) : en);\n@@ -210,7 +212,7 @@\n-          <button type=\"button\" className=\"pill mono\" onClick={() => openBranches()}>\n+          <Button type=\"button\" className=\"pill mono\" onClick={() => openBranches()}>",
+    "cut": false
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "GitPanelHe",
+   "title": "GitPanel: ענף main עם ↑1, 3 קבצים שונו עם diff, כפתורי Commit וסקירת קוד המשותפים",
+   "titleEn": "GitPanel: main branch with ↑1, 3 changed files with diff, shared Commit and Review code buttons",
+   "route": "#/c/gp1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [],
+   "steps": [
+    {
+     "wait": ".git-panel"
+    },
+    {
+     "click": ".git-file",
+     "optional": true
+    },
+    {
+     "waitMs": 400
+    },
+    {
+     "top": ".git-panel"
+    }
+   ]
+  },
+  {
+   "id": "GitPanelEn",
+   "title": "GitPanel: main branch with ↑1, 3 changed files with diff, shared Commit and Review code buttons",
+   "titleEn": "GitPanel: main branch with ↑1, 3 changed files with diff, shared Commit and Review code buttons",
+   "route": "#/c/gp1",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [],
+   "steps": [
+    {
+     "wait": ".git-panel"
+    },
+    {
+     "click": ".git-file",
+     "optional": true
+    },
+    {
+     "waitMs": 400
+    },
+    {
+     "top": ".git-panel"
+    }
+   ]
+  }
+ ]
+}
