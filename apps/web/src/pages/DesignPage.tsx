@@ -7,6 +7,8 @@ import { DesignCanvas } from "./DesignCanvas";
 import "./design-page.css";
 import { Segmented } from "../ui/Segmented";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
+import { Dialog } from "../ui/Dialog";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -111,10 +113,10 @@ function DesignBoards({ pills }: { pills: ReactNode }) {
         {L("הלוחות של מסמך העיצוב, מצולמים מהממשק האמיתי עם נתוני דוגמה. Claude מפרסם את אותם לוחות למסמך שלו.", "The design doc's boards, shot from the real interface with sample data. Claude publishes the same boards to his doc.")}
       </p>
       {!s.available && (
-        <div className="card small">{L("אין תרחישי עיצוב: גם בהתקנה הזו אין עותק מובנה, וגם תיקיית הקוד שנבחרה אין בה tools/design/scenarios. בחר תיקיית קוד עדכנית בהגדרות ← תיבת משימות.", "No design scenarios: this install has no built-in copy, and the chosen code folder has no tools/design/scenarios. Choose an up-to-date code folder in Settings → Task inbox.")}</div>
+        <Card variant="card" className="small">{L("אין תרחישי עיצוב: גם בהתקנה הזו אין עותק מובנה, וגם תיקיית הקוד שנבחרה אין בה tools/design/scenarios. בחר תיקיית קוד עדכנית בהגדרות ← תיבת משימות.", "No design scenarios: this install has no built-in copy, and the chosen code folder has no tools/design/scenarios. Choose an up-to-date code folder in Settings → Task inbox.")}</Card>
       )}
-      {s.running && <div className="card small design-status" role="status">⏳ {L("מצלם", "Rendering")} <bdi dir="ltr">{s.running.step}</bdi></div>}
-      {s.error && <div className="card small design-error" role="alert">{s.error}</div>}
+      {s.running && <Card variant="card" className="small design-status" role="status">⏳ {L("מצלם", "Rendering")} <bdi dir="ltr">{s.running.step}</bdi></Card>}
+      {s.error && <Card variant="card" className="small design-error" role="alert">{s.error}</Card>}
       {s.last && !s.running && (
         <p className="small muted design-last">
           {L("צילום אחרון", "Last render")}: {when(s.last.at)} · {L(`${s.last.diff.added.length} חדשים, ${s.last.diff.changed.length} השתנו`, `${s.last.diff.added.length} new, ${s.last.diff.changed.length} changed`)}
@@ -137,7 +139,7 @@ function DesignBoards({ pills }: { pills: ReactNode }) {
           <h2 dir="auto">{g}</h2>
           <div className="design-grid">
             {list.map((b) => (
-              <button type="button" key={b.name} className={`design-board card${b.newest ? " newest" : ""}`} onClick={() => setOpen(b)} aria-label={b.title}>
+              <Card as="button" variant="card" type="button" key={b.name} className={`design-board${b.newest ? " newest" : ""}`} onClick={() => setOpen(b)} aria-label={b.title}>
                 <span className="design-thumb"><img src={shot(b)} alt="" loading="lazy" /></span>
                 <span className="design-meta">
                   {b.newest && <span className="design-new">🆕 {L("הכי חדש", "Newest")}</span>}
@@ -145,7 +147,7 @@ function DesignBoards({ pills }: { pills: ReactNode }) {
                   <span className="muted small">{b.viewport === "phone" ? L("טלפון", "Phone") : L("מחשב", "Computer")} · {when(b.changedAt)}</span>
                   {b.note && <span className="small design-note-line" dir="auto">💬 {b.note}</span>}
                 </span>
-              </button>
+              </Card>
             ))}
           </div>
         </section>
@@ -178,23 +180,21 @@ function BoardView({ board, onClose, onSaved }: { board: Board; onClose: () => v
     }
   };
   return (
-    <div className="dialog-backdrop design-view-backdrop" role="presentation" onClick={onClose}>
-      <div className="dialog card design-view" role="dialog" aria-modal="true" aria-label={board.title} onClick={(e) => e.stopPropagation()}>
-        <div className="row">
-          <strong className="grow" dir="auto">{board.title}</strong>
-          <button type="button" className="icon-btn" aria-label={L("סגור", "Close")} onClick={onClose}>✕</button>
-        </div>
-        <div className={`design-full ${board.viewport}`}><img src={shot(board)} alt={board.title} /></div>
-        <label className="stack small">
-          <span>{L("הערה ללוח (תופיע ליד הלוח במסמך העיצוב)", "Note on this board (shows beside it in the design doc)")}</span>
-          <textarea rows={2} value={note} maxLength={2000} dir="auto" onChange={(e) => setNote(e.target.value)} placeholder={L("למשל: הכפתור קטן מדי בטלפון", "For example: the button is too small on the phone")} />
-        </label>
-        <div className="row design-view-actions">
-          <span className="grow muted small" dir="ltr">{board.name}</span>
-          <Button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</Button>
-          <Button variant="primary" type="button" disabled={saving || note === board.note} onClick={() => void save()}>{L("שמור הערה", "Save note")}</Button>
-        </div>
+    <Dialog open bare title={board.title} onClose={onClose} backdropClassName="dialog-backdrop design-view-backdrop" className="dialog card design-view">
+      <div className="row">
+        <strong className="grow" dir="auto">{board.title}</strong>
+        <button type="button" className="icon-btn" aria-label={L("סגור", "Close")} onClick={onClose}>✕</button>
       </div>
-    </div>
+      <div className={`design-full ${board.viewport}`}><img src={shot(board)} alt={board.title} /></div>
+      <label className="stack small">
+        <span>{L("הערה ללוח (תופיע ליד הלוח במסמך העיצוב)", "Note on this board (shows beside it in the design doc)")}</span>
+        <textarea rows={2} value={note} maxLength={2000} dir="auto" onChange={(e) => setNote(e.target.value)} placeholder={L("למשל: הכפתור קטן מדי בטלפון", "For example: the button is too small on the phone")} />
+      </label>
+      <div className="row design-view-actions">
+        <span className="grow muted small" dir="ltr">{board.name}</span>
+        <Button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</Button>
+        <Button variant="primary" type="button" disabled={saving || note === board.note} onClick={() => void save()}>{L("שמור הערה", "Save note")}</Button>
+      </div>
+    </Dialog>
   );
 }

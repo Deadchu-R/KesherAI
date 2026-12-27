@@ -10,6 +10,9 @@ import { filterBankRows, groupBankRows } from "./bank-rows";
 import { useScrollRows } from "./scroll-rows";
 import "./bank-page.page.css";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Dialog } from "../ui/Dialog";
+import { Select } from "../ui/Select";
 
 const ModelViewer = lazy(() => import("../ModelViewer"));
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -187,7 +190,8 @@ export function BankPage() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
-      if (el?.closest?.("input, textarea, select, [contenteditable]") || document.querySelector(".dialog-backdrop")) return;
+      // The drop-downs (ui/Select) count as typing, and an Escape that closed one is used up.
+      if (e.defaultPrevented || el?.closest?.("input, textarea, select, [role=combobox], [contenteditable]") || document.querySelector(".dialog-backdrop")) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a" && shown.length) { e.preventDefault(); setSel(new Set(shown.map((i) => i.id))); }
       else if ((e.key === "Delete" || e.key === "Backspace") && sel.size) { e.preventDefault(); void remove([...sel]); }
       else if (e.key === "Escape") { if (view) setView(null); else setSel(new Set()); }
@@ -196,14 +200,14 @@ export function BankPage() {
     return () => removeEventListener("keydown", onKey);
   });
   const card = (it: BankItem, note?: string) => (
-    <div key={it.id} className={`bank-card${sel.has(it.id) ? " sel" : ""}`}>
+    <Card variant="bare" key={it.id} className={`bank-card${sel.has(it.id) ? " sel" : ""}`}>
       <button type="button" className="bank-thumb" onClick={() => setView(it)} aria-label={L(`תצוגה של ${it.name}`, `Preview ${it.name}`)}><Thumb it={it} /></button>
       <label className="bank-check"><input type="checkbox" checked={sel.has(it.id)} onChange={() => toggle(it.id)} aria-label={L("בחר", "Select")} /></label>
       <div className="bank-cap">
         <b dir="auto" title={it.prompt ?? it.name}>{it.name}</b>
         <small className="muted" dir="auto">{note ?? `${icon(it.kind)} ${size(it.size)}${it.chat ? ` · ${it.chat.title}` : it.model ? ` · ${it.model.split("/").pop()}` : ""}`}</small>
       </div>
-    </div>
+    </Card>
   );
 
   return (
@@ -220,17 +224,17 @@ export function BankPage() {
           <button type="button" className={`chip-text${kind === "" ? " on" : ""}`} onClick={() => setKind("")}>{L("הכל", "All")}</button>
           {KINDS.map(([k, ic, he, en]) => <button key={k} type="button" className={`chip-text${kind === k ? " on" : ""}`} onClick={() => setKind(k)}>{ic} {L(he, en)} {(items ?? []).filter((i) => i.kind === k).length}</button>)}
           <span className="grow" />
-          <select value={age} onChange={(e) => setAge(Number(e.target.value))} aria-label={L("גיל", "Age")}>
+          <Select className="ksel-field" value={age} onChange={(e) => setAge(Number(e.target.value))} aria-label={L("גיל", "Age")}>
             <option value={0}>{L("מכל זמן", "Any time")}</option>
             <option value={7}>{L("ישן משבוע", "Older than a week")}</option>
             <option value={30}>{L("ישן מחודש", "Older than a month")}</option>
             <option value={90}>{L("ישן משלושה חודשים", "Older than 3 months")}</option>
-          </select>
+          </Select>
           {shown.length > 0 && <button type="button" onClick={() => setSel(new Set(shown.map((i) => i.id)))}>{L(`בחר את כל ${shown.length} המוצגים`, `Select all ${shown.length} shown`)}</button>}
-          <select value={order} onChange={(e) => setOrder(e.target.value as "new" | "big")} aria-label={L("סדר", "Order")}>
+          <Select className="ksel-field" value={order} onChange={(e) => setOrder(e.target.value as "new" | "big")} aria-label={L("סדר", "Order")}>
             <option value="new">{L("חדש קודם", "Newest first")}</option>
             <option value="big">{L("גדול קודם (לפנות מקום)", "Biggest first (free space)")}</option>
-          </select>
+          </Select>
         </div>
       )}
       {!items && <p className="muted">{L("טוען…", "Loading…")}</p>}
@@ -249,10 +253,10 @@ export function BankPage() {
             items={duplicateRows}
             groupOf={(row) => row.group}
             renderGroup={(g, rows) => (
-              <section key={g.hash} className="card bank-group">
+              <Card as="section" variant="card" key={g.hash} className="bank-group">
                 <b>{g.looks ? L("נראות אותו דבר", "Look the same") : L("אותו קובץ בדיוק", "The same file")}</b> <span className="muted">· {g.items.length} · {size(g.bytes)}</span>
                 <div className="bank-grid">{rows.map(({ item, kept }) => card(item, kept ? L("✔ נשמר (הכי ישן)", "✔ Kept (oldest)") : L("עותק", "Copy")))}</div>
-              </section>
+              </Card>
             )}
           />
         </div>
@@ -273,18 +277,17 @@ export function BankPage() {
       {sel.size > 0 && (
         <div className="bank-bar" role="toolbar">
           <b>{L(`${sel.size} נבחרו`, `${sel.size} selected`)}</b>
-          <select value="" onChange={(e) => void toChat(e.target.value)} aria-label={L("הוסף לצ'אט", "Add to a chat")}>
+          <Select className="ksel-field" value="" onChange={(e) => void toChat(e.target.value)} aria-label={L("הוסף לצ'אט", "Add to a chat")}>
             <option value="">{L("➕ הוסף לצ'אט…", "➕ Add to a chat…")}</option>
             {chats.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-          </select>
+          </Select>
           {sel.size === 1 && <a className="button" href={bankFileUrl([...sel][0]!)} download>{L("⬇ הורד", "⬇ Download")}</a>}
           <Button type="button" className="danger" onClick={() => void remove([...sel])}>{L("🗑 מחק", "🗑 Delete")}</Button>
           <Button type="button" onClick={() => setSel(new Set())}>{L("ביטול", "Clear")}</Button>
         </div>
       )}
       {view && (
-        <div className="bank-view" role="dialog" aria-modal="true" aria-label={view.name} onClick={() => setView(null)}>
-          <div className="card stack" onClick={(e) => e.stopPropagation()}>
+        <Dialog open bare title={view.name} onClose={() => setView(null)} backdropClassName="bank-view" className="card stack">
             <div className="row"><b dir="auto">{view.name}</b><span className="grow" /><Button type="button" onClick={() => setView(null)} aria-label={L("סגור", "Close")}>✕</Button></div>
             {view.kind === "image" && <img src={bankFileUrl(view.id)} alt={view.prompt ?? view.name} />}
             {view.kind === "video" && <video src={bankFileUrl(view.id)} controls autoPlay playsInline />}
@@ -298,16 +301,15 @@ export function BankPage() {
               {view.chat && <a className="button" href={`#/c/${view.chat.id}`}>{L("פתח את הצ'אט", "Open the chat")}</a>}
               {view.chat
                 ? <a className="button" href={editorHref(view.kind, view.chat.id, chatPathOf(view.id))}>✎ {L("ערוך בעורך", "Edit in the editor")}</a>
-                : <select value="" onChange={(e) => void editIn(view, e.target.value)} aria-label={L("ערוך בעורך, בצ'אט…", "Edit in the editor, in a chat…")}>
+                : <Select className="ksel-field" value="" onChange={(e) => void editIn(view, e.target.value)} aria-label={L("ערוך בעורך, בצ'אט…", "Edit in the editor, in a chat…")}>
                   <option value="">✎ {L("ערוך בעורך, בצ'אט…", "Edit in the editor, in a chat…")}</option>
                   {chats.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-                </select>}
+                </Select>}
               <a className="button" href={bankFileUrl(view.id)} download>{L("⬇ הורד", "⬇ Download")}</a>
               <span className="grow" />
               <Button type="button" className="danger" onClick={() => { const id = view.id; setView(null); void remove([id]); }}>{L("🗑 מחק", "🗑 Delete")}</Button>
             </div>
-          </div>
-        </div>
+          </Dialog>
       )}
     </div>
   );

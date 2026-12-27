@@ -19,6 +19,9 @@ import { startPolling } from "../poll";
 import { mergeById, sameItems } from "../stable-rows";
 import { EmptyState } from "../ui/StateViews";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
+import { Dialog } from "../ui/Dialog";
+import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -46,7 +49,7 @@ function ProposalSheet({ p, onClose }: { p: Proposal; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
-      if (e.key === "Escape") return full ? setFull(false) : onClose();
+      if (e.key === "Escape") return; // the Dialog's: leaves full screen first, then closes
       if (e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
       if (e.key === "+" || e.key === "=") setZoom((z) => stepZoom(z, 1));
       else if (e.key === "-") setZoom((z) => stepZoom(z, -1));
@@ -82,37 +85,35 @@ function ProposalSheet({ p, onClose }: { p: Proposal; onClose: () => void }) {
   const width = PROPOSAL_VIEWPORT_WIDTH[vp];
   const scale = proposalPreviewScale(avail, width) * zoom;
   return (
-    <div className="fl-sheet-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`fl-sheet dtab-sheet${vp === "desktop" ? " dtab-sheet-wide" : ""}${full ? " dtab-full" : ""}`} role="dialog" aria-modal="true" aria-label={p.title} dir="auto">
-        <div className="row">
-          <h2 className="grow" dir="auto">{p.title}</h2>
-          <Button type="button" className="ghost" aria-label={L("סגור", "Close")} onClick={onClose} autoFocus>✕</Button>
-        </div>
-        <div className="row wrap dtab-vp" role="group" aria-label={L("רוחב התצוגה", "Preview width")}>
-          <button type="button" aria-pressed={vp === "phone"} className={vp === "phone" ? "on" : ""} onClick={() => setVp("phone")}>📱 {L("טלפון", "Phone")}</button>
-          <button type="button" aria-pressed={vp === "desktop"} className={vp === "desktop" ? "on" : ""} onClick={() => setVp("desktop")}>🖥️ {L("דסקטופ", "Desktop")}</button>
-        </div>
-        <div className="row wrap dtab-zoom" role="group" aria-label={L("זום ומסך מלא", "Zoom and full screen")}>
-          <button type="button" aria-pressed={full} className={full ? "on" : ""} onClick={() => setFull((f) => !f)} title={L("מסך מלא (F). Esc חוזר", "Full screen (F). Esc goes back")}>⛶ {full ? L("יציאה ממסך מלא", "Exit full screen") : L("מסך מלא", "Full screen")}</button>
-          <Button type="button" aria-label={L("הקטנה", "Zoom out")} disabled={zoom <= PREVIEW_ZOOM.min} onClick={() => setZoom((z) => stepZoom(z, -1))}>−</Button>
-          <span className="small dtab-zoom-pct" aria-live="polite">{Math.round(zoom * 100)}%</span>
-          <Button type="button" aria-label={L("הגדלה", "Zoom in")} disabled={zoom >= PREVIEW_ZOOM.max} onClick={() => setZoom((z) => stepZoom(z, 1))}>+</Button>
-          <Button type="button" disabled={zoom === 1} onClick={() => setZoom(1)} title="0">{L("התאמה", "Fit")}</Button>
-        </div>
-        <div ref={box} className="dtab-preview">
-          <SandboxPreview id={p.id} width={width} scale={scale} height={full ? "calc(100dvh - 190px)" : "60vh"} />
-        </div>
-        <span className="small muted" dir="auto">{L("מסך", "Screen")}: {p.screen} · {p.kind === "change" ? L("שינוי", "Change") : L("חדש", "New")}</span>
-        {p.notes && (
-          <div className="stack">
-            <button type="button" className="dtab-notes-btn" aria-expanded={notesOpen} aria-controls="dtab-notes" onClick={() => setNotesOpen((o) => !o)}>
-              📝 {L("הקשר: מה עוצב", "Context: what was designed")} {notesOpen ? "▴" : "▾"}
-            </button>
-            {notesOpen && <p id="dtab-notes" className="small dtab-notes" dir="auto">{p.notes}</p>}
-          </div>
-        )}
+    <Dialog open bare title={p.title} onClose={() => (full ? setFull(false) : onClose())} backdropClassName="fl-sheet-bg" className={`fl-sheet dtab-sheet${vp === "desktop" ? " dtab-sheet-wide" : ""}${full ? " dtab-full" : ""}`} boxProps={{ dir: "auto" }}>
+      <div className="row">
+        <h2 className="grow" dir="auto">{p.title}</h2>
+        <Button type="button" className="ghost" aria-label={L("סגור", "Close")} onClick={onClose} autoFocus>✕</Button>
       </div>
-    </div>
+      <div className="row wrap dtab-vp" role="group" aria-label={L("רוחב התצוגה", "Preview width")}>
+        <button type="button" aria-pressed={vp === "phone"} className={vp === "phone" ? "on" : ""} onClick={() => setVp("phone")}>📱 {L("טלפון", "Phone")}</button>
+        <button type="button" aria-pressed={vp === "desktop"} className={vp === "desktop" ? "on" : ""} onClick={() => setVp("desktop")}>🖥️ {L("דסקטופ", "Desktop")}</button>
+      </div>
+      <div className="row wrap dtab-zoom" role="group" aria-label={L("זום ומסך מלא", "Zoom and full screen")}>
+        <button type="button" aria-pressed={full} className={full ? "on" : ""} onClick={() => setFull((f) => !f)} title={L("מסך מלא (F). Esc חוזר", "Full screen (F). Esc goes back")}>⛶ {full ? L("יציאה ממסך מלא", "Exit full screen") : L("מסך מלא", "Full screen")}</button>
+        <Button type="button" aria-label={L("הקטנה", "Zoom out")} disabled={zoom <= PREVIEW_ZOOM.min} onClick={() => setZoom((z) => stepZoom(z, -1))}>−</Button>
+        <span className="small dtab-zoom-pct" aria-live="polite">{Math.round(zoom * 100)}%</span>
+        <Button type="button" aria-label={L("הגדלה", "Zoom in")} disabled={zoom >= PREVIEW_ZOOM.max} onClick={() => setZoom((z) => stepZoom(z, 1))}>+</Button>
+        <Button type="button" disabled={zoom === 1} onClick={() => setZoom(1)} title="0">{L("התאמה", "Fit")}</Button>
+      </div>
+      <div ref={box} className="dtab-preview">
+        <SandboxPreview id={p.id} width={width} scale={scale} height={full ? "calc(100dvh - 190px)" : "60vh"} />
+      </div>
+      <span className="small muted" dir="auto">{L("מסך", "Screen")}: {p.screen} · {p.kind === "change" ? L("שינוי", "Change") : L("חדש", "New")}</span>
+      {p.notes && (
+        <div className="stack">
+          <button type="button" className="dtab-notes-btn" aria-expanded={notesOpen} aria-controls="dtab-notes" onClick={() => setNotesOpen((o) => !o)}>
+            📝 {L("הקשר: מה עוצב", "Context: what was designed")} {notesOpen ? "▴" : "▾"}
+          </button>
+          {notesOpen && <p id="dtab-notes" className="small dtab-notes" dir="auto">{p.notes}</p>}
+        </div>
+      )}
+    </Dialog>
   );
 }
 
@@ -169,7 +170,7 @@ const ProposalRow = memo(function ProposalRow({ p, reload, all = NO_ROWS, older 
     }
   };
   return (
-    <div className={`card stack gdesign-card gdesign-${p.state} dtab-row`}>
+    <Card variant="card" className={`stack gdesign-card gdesign-${p.state} dtab-row`}>
       <div className="row wrap">
         <button type="button" className="dtab-thumb-btn" aria-label={proposalOpenLabel(p.title, getLocale() === "he")} onClick={() => setView(true)}>
           {p.render === "done" ? (
@@ -214,7 +215,7 @@ const ProposalRow = memo(function ProposalRow({ p, reload, all = NO_ROWS, older 
       </div>
       {choosing && <ApprovedChoiceBox busy={busy} onPick={(c) => void approve(c)} onCancel={() => setChoosing(false)} />}
       <OlderVersions older={older} />
-    </div>
+    </Card>
   );
 }, (a, b) => a.p === b.p && a.reload === b.reload && a.arrivals === b.arrivals && sameItems(a.older, b.older)
   // The row looks at `all` only for the design its proposal updates.
@@ -234,11 +235,11 @@ const PUBLISHED_SHOWN = 5;
 /** A design task's row: its title, who is doing it and where it stands. */
 function TaskRow({ t }: { t: InboxTaskSummary }) {
   return (
-    <a className="card row wrap dtab-task" href={`#/task-inbox/${encodeURIComponent(t.id)}`}>
+    <Card as="a" variant="card" className="row wrap dtab-task" href={`#/task-inbox/${encodeURIComponent(t.id)}`}>
       <span className="grow" dir="auto">{t.label?.name || t.title}</span>
       <span className="tinbox-chip">{EXECUTOR_NAMES[t.runBy] ?? t.runBy}</span>
       <span className="small muted">{t.status}</span>
-    </a>
+    </Card>
   );
 }
 
@@ -253,20 +254,20 @@ function DesignPromptCard() {
   const [n, setN] = useState(1);
   const prompt = manualDesignPrompt("A", n);
   return (
-    <div className="card stack dtab-prompt">
+    <Card variant="card" className="stack dtab-prompt">
       <b>{L("בקשו מ-Gemini לעצב", "Ask Gemini to design")}</b>
       <p className="small muted">{L("הדביקו בצ'אט של Gemini שהמחבר של KesherAI מחובר בו. הוא לוקח משימת עיצוב ומחזיר את העיצוב לכאן.", "Paste it into a Gemini chat that has the KesherAI connector on. It takes a design task and sends the design back here.")}</p>
       <textarea readOnly rows={5} value={prompt} dir="auto" aria-label={L("הנחיה ל-Gemini", "Prompt for Gemini")} onFocus={(e) => e.currentTarget.select()} />
       <div className="row wrap">
         <label className="small row">{L("משימות", "Tasks")}
-          <select value={n} onChange={(e) => setN(Number(e.target.value))} aria-label={L("כמה משימות", "How many tasks")}>
+          <Select className="ksel-field" value={n} onChange={(e) => setN(Number(e.target.value))} aria-label={L("כמה משימות", "How many tasks")}>
             {[1, 2, 3, 5, 8, 10].map((x) => <option key={x} value={x}>{x}</option>)}
-          </select>
+          </Select>
         </label>
         <Button variant="primary" type="button" onClick={() => void clipboardWrite(prompt).then(() => toast(L("הועתק", "Copied")), () => toast(L("ההעתקה נכשלה", "Copy failed")))}>⧉ {L("העתק", "Copy")}</Button>
       </div>
       <p className="small muted">{L("הרצה מתוזמנת: הקישור של הסוכן במחקר › סוכנים, עם", "Scheduled run: the agent's link in Research › Agents, with")} <bdi dir="ltr">/design</bdi> {L("בסוף.", "added at the end.")}</p>
-    </div>
+    </Card>
   );
 }
 
