@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { onReach, serverReach, type ServerReach } from "./server-busy";
 import { Card } from "./ui/Look";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -50,7 +51,7 @@ export function ServerBusy() {
     >
       <span className="spinner" aria-hidden style={{ width: 14, height: 14, flex: "none" }} />
       <span style={{ minWidth: 0 }}>{text}</span>
-      <button type="button" className="chip-text" onClick={retry} disabled={checking} style={{ flex: "none" }}>{L("נסה עכשיו", "Try now")}</button>
+      <Button className="chip-text" onClick={retry} disabled={checking} style={{ flex: "none" }}>{L("נסה עכשיו", "Try now")}</Button>
     </Card>
   );
 }

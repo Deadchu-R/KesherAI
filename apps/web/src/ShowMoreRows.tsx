@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { getLocale, he$ } from "./i18n";
 import { useRowWindow } from "./list-window";
+import { Button } from "./ui/Button";
 
 /**
  * A long list drawn a part at a time with its "show more" button (list-window.ts), for places where a hook cannot go
@@ -34,8 +35,8 @@ export function ShowMoreRows({ hidden, onMore, className }: { hidden: number; on
   if (hidden <= 0) return null;
   const text = getLocale() === "he" ? he$(`הצג עוד (${hidden} נוספים)`) : `Show more (${hidden} more)`;
   return (
-    <button type="button" className={`link-btn show-more-rows${className ? ` ${className}` : ""}`} onClick={onMore}>
+    <Button variant="link" className={`show-more-rows${className ? ` ${className}` : ""}`} onClick={onMore}>
       {text}
-    </button>
+    </Button>
   );
 }

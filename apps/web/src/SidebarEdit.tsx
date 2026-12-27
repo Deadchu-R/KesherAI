@@ -12,6 +12,7 @@ import { ShortcutForm, describeShortcut, saveShortcuts, useShortcuts, type Short
 import { createPortal } from "react-dom";
 import { ToolIcon } from "./ToolIcon";
 import { Button } from "./ui/Button";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -72,10 +73,10 @@ function Row(p: { id: string; dragging: boolean; handle: React.HTMLAttributes<HT
       <span className="side-edit-grip" aria-hidden="true" title={L("גררו לשינוי הסדר", "Drag to reorder")} {...p.handle}>⠿</span>
       <span className="nav-ico" aria-hidden="true">{p.icon}</span>
       <span className="grow side-edit-name" dir="auto">{p.label}</span>
-      <button type="button" className="icon-btn" disabled={p.first} aria-label={L(`${p.label}: למעלה`, `${p.label}: up`)} title={L("למעלה", "Up")} onClick={() => p.onMove(-1)}>↑</button>
-      <button type="button" className="icon-btn" disabled={p.last} aria-label={L(`${p.label}: למטה`, `${p.label}: down`)} title={L("למטה", "Down")} onClick={() => p.onMove(1)}>↓</button>
-      {p.onEdit && <button type="button" className="icon-btn" aria-label={L(`${p.label}: עריכה`, `${p.label}: edit`)} title={L("עריכה", "Edit")} onClick={p.onEdit}>✏</button>}
-      <button type="button" className="icon-btn" aria-label={`${p.label}: ${p.hideLabel}`} title={p.hideLabel} onClick={p.onHide}>✕</button>
+      <IconButton disabled={p.first} aria-label={L(`${p.label}: למעלה`, `${p.label}: up`)} title={L("למעלה", "Up")} onClick={() => p.onMove(-1)}>↑</IconButton>
+      <IconButton disabled={p.last} aria-label={L(`${p.label}: למטה`, `${p.label}: down`)} title={L("למטה", "Down")} onClick={() => p.onMove(1)}>↓</IconButton>
+      {p.onEdit && <IconButton aria-label={L(`${p.label}: עריכה`, `${p.label}: edit`)} title={L("עריכה", "Edit")} onClick={p.onEdit}>✏</IconButton>}
+      <IconButton aria-label={`${p.label}: ${p.hideLabel}`} title={p.hideLabel} onClick={p.onHide}>✕</IconButton>
     </li>
   );
 }
@@ -124,8 +125,8 @@ export function SidebarEdit({ onDone }: { onDone: () => void }) {
         ))}
       </ul>
       <div className="side-edit-add">
-        <button type="button" className="pill-btn" onClick={() => setCutForm({ i: -1, s: { id: "", label: "", icon: "🔗", href: "https://" } })}>+ {L("קיצור דרך", "Shortcut")}</button>
-        <button type="button" className="pill-btn" onClick={() => void describeShortcut(nav)}>✨ {L("לתאר ל-AI", "Describe to the AI")}</button>
+        <Button className="pill-btn" onClick={() => setCutForm({ i: -1, s: { id: "", label: "", icon: "🔗", href: "https://" } })}>+ {L("קיצור דרך", "Shortcut")}</Button>
+        <Button className="pill-btn" onClick={() => void describeShortcut(nav)}>✨ {L("לתאר ל-AI", "Describe to the AI")}</Button>
       </div>
       {cutForm && createPortal(<ShortcutForm initial={cutForm.s} onClose={() => setCutForm(null)} onSave={(next) => { void saveShortcuts(cutForm.i < 0 ? [...cuts, next] : cuts.map((x, j) => (j === cutForm.i ? next : x))); setCutForm(null); }} />, document.body)}
       {hidden.length > 0 && (
@@ -133,14 +134,16 @@ export function SidebarEdit({ onDone }: { onDone: () => void }) {
           <div className="side-edit-title">{L("הוספה לתפריט", "Add to the menu")}</div>
           <div className="side-edit-add">
             {hidden.map((n) => (
-              <button key={n.href} type="button" className="pill-btn" onClick={() => toggle(n.href)} aria-label={L(`הוסף: ${n.label}`, `Add: ${n.label}`)}>
-                <span aria-hidden="true">+ {NAV_ICONS[n.href] ?? ""}</span> {n.label}
-              </button>
+              <Button key={n.href} className="pill-btn" onClick={() => toggle(n.href)} aria-label={L(`הוסף: ${n.label}`, `Add: ${n.label}`)}>
+                <span>
+                  <span aria-hidden="true">+ {NAV_ICONS[n.href] ?? ""}</span> {n.label}
+                </span>
+              </Button>
             ))}
           </div>
         </>
       )}
-      <button type="button" className="link-btn side-edit-reset" onClick={() => setPinOrder(DEFAULT_PINS)}>{L("חזרה לברירת המחדל", "Back to the default")}</button>
+      <Button variant="link" className="side-edit-reset" onClick={() => setPinOrder(DEFAULT_PINS)}>{L("חזרה לברירת המחדל", "Back to the default")}</Button>
     </div>
   );
 }

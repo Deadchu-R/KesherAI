@@ -192,7 +192,7 @@ export function SpanEdit({ source, span, kind, language, title, fenced, askAt, o
         {onAsk && <Button type="button" className="ghost" onClick={onAsk}>💬 {L("לשאול", "Ask")}</Button>}
         <Button type="button" className="ghost" aria-label={L("ביטול", "Cancel")} onClick={onClose}>✕</Button>
         <div className="span-edit-quick" role="group" aria-label={L("פעולות מהירות", "Quick actions")}>
-          {QUICK_ACTIONS.map((a) => <button key={a.id} type="button" className="chip-text" onClick={() => runQuick(a.id)}>{L(a.he, a.en)}</button>)}
+          {QUICK_ACTIONS.map((a) => <Button key={a.id} className="chip-text" onClick={() => runQuick(a.id)}>{L(a.he, a.en)}</Button>)}
         </div>
       </div>
     );
@@ -238,7 +238,7 @@ export function SpanEdit({ source, span, kind, language, title, fenced, askAt, o
       />
       {stage === "ask" && (
         <div className="span-edit-quick" role="group" aria-label={L("פעולות מהירות", "Quick actions")}>
-          {QUICK_ACTIONS.map((a) => <button key={a.id} type="button" className="chip-text" onClick={() => runQuick(a.id)}>{L(a.he, a.en)}</button>)}
+          {QUICK_ACTIONS.map((a) => <Button key={a.id} className="chip-text" onClick={() => runQuick(a.id)}>{L(a.he, a.en)}</Button>)}
         </div>
       )}
       <div className="row">

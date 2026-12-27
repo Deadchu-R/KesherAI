@@ -258,7 +258,7 @@ function Boost() {
           )}
           {d.startup.length > 0 && (
             <div className="row wrap">
-              <button type="button" className="as-link grow" style={{ textAlign: "start" }} onClick={() => setShowStartup(!showStartup)}>{L(`עולות עם המחשב (${d.startup.length})`, `Start with Windows (${d.startup.length})`)}</button>
+              <Button className="grow" style={{ textAlign: "start" }} onClick={() => setShowStartup(!showStartup)}>{L(`עולות עם המחשב (${d.startup.length})`, `Start with Windows (${d.startup.length})`)}</Button>
               <Button type="button" onClick={() => void api("/api/storage/games/open", { method: "POST", body: { url: "ms-settings:startupapps" } }).then(() => toast(L("ההגדרות נפתחו במחשב.", "Settings opened on the computer.")), (e: Error) => toast(e.message))}>{L("נהל ב־Windows", "Manage in Windows")}</Button>
             </div>
           )}
@@ -384,7 +384,7 @@ function DriveView({ d, onOpen }: { d: DriveScan; onOpen: (o: { title: string; f
           ))}
         </ul>
       )}
-      {d.top.length > 0 && <button type="button" className="drive-top" onClick={() => onOpen({ title: L(`הקבצים הגדולים ב-${d.id}`, `Biggest files on ${d.id}`), files: d.top })}>{L("הקבצים הגדולים", "Biggest files")} ({d.top.length})</button>}
+      {d.top.length > 0 && <Button className="drive-top" onClick={() => onOpen({ title: L(`הקבצים הגדולים ב-${d.id}`, `Biggest files on ${d.id}`), files: d.top })}>{L("הקבצים הגדולים", "Biggest files")} ({d.top.length})</Button>}
       {d.cards.length === 0 ? (
         <p className="muted">{L("אין הצעות לניקוי בכונן הזה.", "Nothing to clean on this drive.")}</p>
       ) : (
@@ -506,11 +506,11 @@ export function StorageSection() {
       {drives.length > 1 && (
         <div className="drive-pick" role="group" aria-label={L("כוננים לסריקה", "Drives to scan")}>
           {drives.map((d) => (
-            <button key={d.id} type="button" className={`drive-chip${pick.has(d.id) ? " on" : ""}`} aria-pressed={pick.has(d.id)} onClick={() => toggle(d.id)} title={d.totalBytes ? L(`פנוי ${size(d.freeBytes)} מתוך ${size(d.totalBytes)}`, `${size(d.freeBytes)} free of ${size(d.totalBytes)}`) : undefined}>
+            <Button key={d.id} className={`drive-chip${pick.has(d.id) ? " on" : ""}`} aria-pressed={pick.has(d.id)} onClick={() => toggle(d.id)} title={d.totalBytes ? L(`פנוי ${size(d.freeBytes)} מתוך ${size(d.totalBytes)}`, `${size(d.freeBytes)} free of ${size(d.totalBytes)}`) : undefined}>
               <span dir="ltr">{pick.has(d.id) ? "✓ " : ""}{driveName(d)}</span>
               {d.totalBytes > 0 && <span className="muted small" dir="ltr">{size(d.freeBytes)} / {size(d.totalBytes)}</span>}
               {kindTag(d.kind) && <span className="storage-tag">{kindTag(d.kind)}</span>}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -548,9 +548,9 @@ export function StorageSection() {
           <ul className="storage-kinds">
             {KINDS.filter((k) => scan.kinds[k] > 0).map((k) => (
               <li key={k}>
-                <button type="button" className="link-like" onClick={() => setOpen({ title: kindName(k), files: scan.top[k] })}>
+                <Button className="link-like" onClick={() => setOpen({ title: kindName(k), files: scan.top[k] })}>
                   <span className={`dot ${k}`} /> {kindName(k)} <span className="muted" dir="ltr">{size(scan.kinds[k])}</span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>

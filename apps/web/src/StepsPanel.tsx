@@ -7,6 +7,7 @@
 import type { AgentEvent } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
 import { Card } from "./ui/Look";
+import { IconButton } from "./ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -52,7 +53,7 @@ export function StepsPanel({ steps, busy, fallback, onClose }: { steps: ShownSte
     <Card as="section" variant="card" className="steps-panel" aria-label={L("שלבים", "Steps")}>
       <div className="row steps-head">
         <strong className="grow">{L("שלבים", "Steps")}{steps.length > 0 && <span className="muted small"> · {done}/{steps.length}</span>}</strong>
-        <button type="button" className="icon-btn" aria-label={L("סגור", "Close")} onClick={onClose}>✕</button>
+        <IconButton aria-label={L("סגור", "Close")} onClick={onClose}>✕</IconButton>
       </div>
       {steps.length > 0 ? (
         <>

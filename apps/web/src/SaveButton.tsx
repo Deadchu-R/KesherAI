@@ -6,6 +6,7 @@ import { flightSaveBody, staySaveBody, tourSaveBody } from "./travel-save-body";
 import type { FlightRowData, FlightRowsData } from "./flight-filters";
 import type { StayCardData, StaysData } from "./stays-surface";
 import type { TourCardData, ToursData } from "./tours-surface";
+import { Button } from "./ui/Button";
 
 /**
  * "☆ Save" for a card: saves through `POST /api/travel/saved` (computer and phone, in the page and in the chat).
@@ -16,7 +17,7 @@ export function SaveButton({ body }: { body: Record<string, unknown> | undefined
   const [done, setDone] = useState(false);
   if (!body) return null;
   const save = () => void api("/api/travel/saved", { method: "POST", body }).then(() => (setDone(true), toast(L("נשמר בשמורים", "Saved"))), (e: Error) => toast(e.message));
-  return <button type="button" className="ghost ts-save" aria-pressed={done} onClick={save}>{done ? "★" : "☆"} {done ? L("נשמר", "Saved") : L("שמור", "Save")}</button>;
+  return <Button variant="quiet" className="ts-save" aria-pressed={done} onClick={save}>{done ? "★" : "☆"} {done ? L("נשמר", "Saved") : L("שמור", "Save")}</Button>;
 }
 
 /** "☆ Save" for a flight option (the Travel page's cards and details sheet). */

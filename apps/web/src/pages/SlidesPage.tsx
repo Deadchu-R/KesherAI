@@ -8,6 +8,7 @@ import { ImportFile } from "../ImportFile";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
 import { Select } from "../ui/Select";
+import { IconButton } from "../ui/IconButton";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const LAYOUT_NAMES: Record<SlideLayout, [string, string]> = { title: ["כותרת", "Title"], bullets: ["נקודות", "Bullets"], two: ["שתי עמודות", "Two columns"], quote: ["ציטוט", "Quote"], picture: ["תמונה", "Picture"] };
@@ -276,10 +277,10 @@ function DeckEditor({ id }: { id: string }) {
         <ol className="slides-thumbs" aria-label={L("שקופיות", "Slides")}>
           {slides.map((s, i) => (
             <li key={s.id}>
-              <button type="button" className={i === at ? "on" : ""} onClick={() => setAt(i)} aria-label={`${i + 1}. ${s.title}`}>
+              <Button className={i === at ? "on" : ""} onClick={() => setAt(i)} aria-label={`${i + 1}. ${s.title}`}>
                 <span className="muted small">{i + 1}</span>
                 <SlideView slide={s} theme={deck.theme} small />
-              </button>
+              </Button>
             </li>
           ))}
         </ol>
@@ -293,9 +294,9 @@ function DeckEditor({ id }: { id: string }) {
                 <option value="">＋ {L("שקופית", "Slide")}</option>
                 {SLIDE_LAYOUTS.map((l) => <option key={l} value={l}>{L(...LAYOUT_NAMES[l])}</option>)}
               </Select>
-              <button type="button" className="icon-btn" aria-label={L("להזיז אחורה", "Move back")} disabled={at === 0} onClick={() => move(-1)}>↑</button>
-              <button type="button" className="icon-btn" aria-label={L("להזיז קדימה", "Move forward")} disabled={at >= slides.length - 1} onClick={() => move(1)}>↓</button>
-              <button type="button" className="icon-btn" aria-label={L("למחוק שקופית", "Delete slide")} disabled={slides.length <= 1} onClick={remove}>🗑</button>
+              <IconButton aria-label={L("להזיז אחורה", "Move back")} disabled={at === 0} onClick={() => move(-1)}>↑</IconButton>
+              <IconButton aria-label={L("להזיז קדימה", "Move forward")} disabled={at >= slides.length - 1} onClick={() => move(1)}>↓</IconButton>
+              <IconButton aria-label={L("למחוק שקופית", "Delete slide")} disabled={slides.length <= 1} onClick={remove}>🗑</IconButton>
             </div>
             <SlideView slide={cur} theme={deck.theme} edit onChange={change} />
             {cur.layout === "picture" && (

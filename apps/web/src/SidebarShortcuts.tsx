@@ -156,7 +156,7 @@ export function ShortcutForm({ initial, onSave, onClose }: { initial: Shortcut; 
       <div className="stack small">
         <span>{L("אייקון", "Icon")}</span>
         <div className="row wrap shortcut-icons">
-          {s.image && <button type="button" className="on" title={L("האייקון של האתר (לחיצה מסירה)", "The site's icon (click to remove)")} onClick={() => setS({ ...s, image: undefined })}><img src={s.image} alt="" width={18} height={18} /></button>}
+          {s.image && <Button className="on" aria-label={L("הסרת האייקון של האתר", "Remove the site's icon")} title={L("האייקון של האתר (לחיצה מסירה)", "The site's icon (click to remove)")} onClick={() => setS({ ...s, image: undefined })}><img src={s.image} alt="" width={18} height={18} /></Button>}
           {EMOJIS.map((em) => <Button key={em} type="button" className={!s.image && s.icon === em ? "on" : ""} onClick={() => setS({ ...s, icon: em, image: undefined })}>{em}</Button>)}
           <input className="shortcut-emoji" aria-label={L("אמוג'י אחר", "Another emoji")} placeholder="😀" value={s.image || EMOJIS.includes(s.icon ?? "") ? "" : s.icon ?? ""} onChange={(e) => setS({ ...s, icon: [...e.target.value.trim()].slice(-2).join("") || "⭐", image: undefined })} />
         </div>

@@ -89,9 +89,9 @@ export function StandInScenes({ engine, connectedProject }: { engine: keyof type
       {found && found.length > 0 && (
         <div className="standin-projects" role="list" aria-label={L("הפרויקטים במחשב", "Projects on the computer")}>
           {found.map((p) => (
-            <button key={p.path} type="button" role="listitem" className={p.path === project ? "on" : ""} title={p.path} onClick={() => { setProject(p.path); list(p.path); }}>
+            <Button key={p.path} role="listitem" className={p.path === project ? "on" : ""} title={p.path} onClick={() => { setProject(p.path); list(p.path); }}>
               <b dir="auto">{p.name}</b>{p.engine && <span className="muted small" dir="ltr">{p.engine}</span>}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -193,9 +193,9 @@ export function StandInLevels() {
   const installLabel = (p: StandInProject) => (p.plugin ? L(`לעדכן לגרסה ${latest}`, `Update to ${latest}`) : L("להתקין תוסף", "Install plugin"));
   const levelHref = (l: string) => `#/p/model-editor/editor?ul=${encodeURIComponent(l)}&upj=${encodeURIComponent(chosen)}`;
   const installBar = (p: StandInProject) => (
-    <button type="button" className="standin-install small" disabled={!!installing} onClick={() => install(p.path)}>
+    <Button size="small" className="standin-install" disabled={!!installing} onClick={() => install(p.path)}>
       {installing === p.path ? L("מתקין…", "Installing…") : installLabel(p)}
-    </button>
+    </Button>
   );
   return (
     <Card as="section" variant="card">
@@ -209,10 +209,10 @@ export function StandInLevels() {
             return (
               <Card variant="bare" key={p.path} role="listitem" className="standin-card">
                 {/* The path is the computer's own: not shown on the phone. */}
-                <button type="button" className={`standin-open${p.path === chosen ? " on" : ""}`} {...(isRemote() ? {} : { title: p.path })} disabled={busy === p.path} onClick={() => open(p.path)}>
+                <Button className={`standin-open${p.path === chosen ? " on" : ""}`} {...(isRemote() ? {} : { title: p.path })} disabled={busy === p.path} onClick={() => open(p.path)}>
                   <b dir="auto">{p.name}</b>
                   <span className="muted small" dir="auto">{status}</span>
-                </button>
+                </Button>
                 {(!p.plugin || p.plugin === "?" || cmpVersion(p.plugin, latest) < 0) && installBar(p)}
               </Card>
             );

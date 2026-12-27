@@ -31,6 +31,7 @@ import { Menu, MenuItem, MenuSeparator } from "./ui/Menu";
 import { WindowedRows } from "./ShowMoreRows";
 import { Button } from "./ui/Button";
 import { Dialog } from "./ui/Dialog";
+import { IconButton } from "./ui/IconButton";
 
 // The sharing dialog loads when it is opened, not with the first paint.
 const ProjectShare = lazy(() => import("./ProjectShare").then((m) => ({ default: m.ProjectShare })));
@@ -281,11 +282,11 @@ function TestChatsSection({ chats, activeId }: { chats: ConversationSummary[]; a
   return (
     <div className={`side-tests${shown ? " open" : ""}`}>
       <div className="section-head side-tests-head">
-        <button type="button" className="side-tests-toggle" aria-expanded={shown} onClick={toggle}>
+        <Button className="side-tests-toggle" aria-expanded={shown} onClick={toggle}>
           <span aria-hidden="true">{shown ? "▾" : "▸"}</span> {he ? "בדיקות" : "Tests"} <span className="count-badge">{chats.length}</span>
-        </button>
+        </Button>
         {shown && chats.some((c) => !c.pinned) && (
-          <button type="button" className="link-btn side-tests-clean" onClick={() => void clean()}>{he ? "נקה בדיקות" : "Clean tests"}</button>
+          <Button variant="link" className="side-tests-clean" onClick={() => void clean()}>{he ? "נקה בדיקות" : "Clean tests"}</Button>
         )}
       </div>
       {shown && <WindowedRows items={chats} keep={(c) => c.id === activeId} moreClassName="side-more" render={(c) => <ConversationLink key={c.id} c={c} active={c.id === activeId} />} />}
@@ -345,20 +346,20 @@ function TaskRunsSection({ activeId, library }: { activeId: string; library: Con
   return (
     <div className="side-tests">
       <div className="section-head side-tests-head">
-        <button type="button" className="side-tests-toggle" aria-expanded={shown} onClick={toggle}>
+        <Button className="side-tests-toggle" aria-expanded={shown} onClick={toggle}>
           <span aria-hidden="true">{shown ? "▾" : "▸"}</span> {shown ? (he ? "הסתרת ריצות משימות" : "Hide task runs") : he ? "הצגת ריצות משימות" : "Show task runs"}
           {shown && runs && <span className="count-badge">{runs.length}</span>}
-        </button>
+        </Button>
       </div>
       {shown && runs?.length === 0 && <p className="muted" style={{ padding: "0 12px" }}>{he ? "אין ריצות משימות." : "No task runs."}</p>}
       {shown && runs?.map((c) => <ConversationLink key={c.id} c={c} active={c.id === activeId} />)}
       {shown && loaded && loaded.runs.length === loaded.limit && loaded.limit < RUNS_MAX && (
-        <button type="button" className="link-btn show-more-rows side-more" disabled={loadingMore} onClick={() => {
+        <Button variant="link" className="show-more-rows side-more" disabled={loadingMore} onClick={() => {
           setLoadingMore(true);
           setRequest({ limit: Math.min(loaded.limit + RUNS_STEP, RUNS_MAX) });
         }}>
           {he ? "הצג עוד" : "Show more"}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -527,9 +528,9 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
               <span className="plus" aria-hidden="true"><Glyph of="+" size={15} /></span> {e.label}
             </a>
           ) : e.run ? (
-            <button key={e.key} type="button" className="nav-link as-link" onClick={e.run}>
+            <Button key={e.key} className="nav-link as-link" onClick={e.run}>
               <span className="nav-ico" aria-hidden><Glyph of={e.icon} /></span> {e.label}
-            </button>
+            </Button>
           ) : (
             <a key={e.key} className={`nav-link${e.key === "new-chat" ? " new-chat" : ""}`} href={e.href} aria-current={hash === e.href ? "page" : undefined}>
               <span className={e.icon === "+" ? "plus" : "nav-ico"} aria-hidden="true"><Glyph of={e.icon} href={e.href} {...(e.icon === "+" ? { size: 15 } : {})} /></span> {e.label}
@@ -559,9 +560,9 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
         {!searching && (<>
         <div className="section-head">
           <span>{t("projects")}</span>
-          <button type="button" className="icon-btn" aria-label={t("newProject")} onClick={() => setDialog("project")}>
+          <IconButton aria-label={t("newProject")} onClick={() => setDialog("project")}>
             +
-          </button>
+          </IconButton>
         </div>
         {projects.map((p) => {
           const items = listed.filter((c) => c.projectId === p.id);
@@ -569,10 +570,12 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
           return (
             <div key={p.id}>
               <div className="row project-row">
-                <button type="button" className="project-btn grow" aria-expanded={expanded} onClick={() => setOpen({ ...open, [p.id]: !expanded })}>
-                  <span aria-hidden="true">{expanded ? "▾" : "▸"}</span> {p.name}
-                </button>
-                <button type="button" className="icon-btn project-share-btn" aria-label={getLocale() === "he" ? `שיתוף ${p.name}` : `Share ${p.name}`} title={getLocale() === "he" ? "שיתוף הפרויקט" : "Share the project"} onClick={() => setSharing({ id: p.id, name: p.name })}>⇪</button>
+                <Button className="project-btn grow" aria-expanded={expanded} onClick={() => setOpen({ ...open, [p.id]: !expanded })}>
+                  <span>
+                    <span aria-hidden="true">{expanded ? "▾" : "▸"}</span> {p.name}
+                  </span>
+                </Button>
+                <IconButton className="project-share-btn" aria-label={getLocale() === "he" ? `שיתוף ${p.name}` : `Share ${p.name}`} title={getLocale() === "he" ? "שיתוף הפרויקט" : "Share the project"} onClick={() => setSharing({ id: p.id, name: p.name })}>⇪</IconButton>
               </div>
               {expanded && (
                 <div className="project-items">
@@ -620,11 +623,11 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
       <div className="sidebar-foot">
       <div className="foot-row">
         <AccountButton />
-        <button type="button" className={`icon-btn foot-btn${editing ? " on" : ""}`} title={getLocale() === "he" ? "עריכת התפריט" : "Edit the menu"} aria-label={getLocale() === "he" ? "עריכת התפריט" : "Edit the menu"} aria-pressed={editing} onClick={() => setEditing(!editing)}>
+        <IconButton className={`foot-btn${editing ? " on" : ""}`} title={getLocale() === "he" ? "עריכת התפריט" : "Edit the menu"} aria-label={getLocale() === "he" ? "עריכת התפריט" : "Edit the menu"} aria-pressed={editing} onClick={() => setEditing(!editing)}>
           <svg width="16" height="16" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 15l.7-3.2L12.2 3.3a1.4 1.4 0 0 1 2 0l.5.5a1.4 1.4 0 0 1 0 2L6.2 14.3z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" fill="none" /></svg>
-        </button>
+        </IconButton>
         <a className="icon-btn foot-btn" href="#/updates" title={t("updatesNav")} aria-label={t("updatesNav")}>⬆{newVersion && <span className="update-dot" aria-hidden="true">●</span>}</a>
-        <button type="button" className="icon-btn foot-btn" title={t("language")} aria-label={t("language")} onClick={() => { void switchLocale(getLocale() === "he" ? "en" : "he").then(onLocale); }}>{getLocale() === "he" ? "EN" : "ע"}</button>
+        <IconButton className="foot-btn" title={t("language")} aria-label={t("language")} onClick={() => { void switchLocale(getLocale() === "he" ? "en" : "he").then(onLocale); }}>{getLocale() === "he" ? "EN" : "ע"}</IconButton>
         <a className="icon-btn foot-btn" href="#/settings" title={t("settings")} aria-label={t("settings")} aria-current={hash.startsWith("#/settings") ? "page" : undefined}>⚙</a>
       </div>
       <div className={`brand small-brand${online === false ? " off" : ""}`}>
