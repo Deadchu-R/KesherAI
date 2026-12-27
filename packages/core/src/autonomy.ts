@@ -48,7 +48,6 @@ export const VERSION_FILES = ["package.json", "apps/desktop/package.json", "apps
  */
 export const FOLLOW_VERSION_FILES: ReadonlySet<string> = new Set(["packages/companion/package.json"]);
 
-/** The base branch PRs go to. */
 /** Why a change for another main branch (`master`) stays with the owner. */
 const OTHER_BRANCH_WHY = `auto-merge is only for a branch named ${AUTO_MERGE_BRANCH}`;
 
