@@ -20,6 +20,10 @@ owner's yes, and no test is skipped to meet a time.
 | Wed 30.12 evening | 13 editors, 14 study |
 | Thu 31.12 morning | 15 platform |
 
+**Claude's weekly quota (owner, 27.12):** keep the last 20% of the week. Work fast until then; near or at 80% used,
+slow down, keep Claude for merges, tests and releases, and give other code to GhostCLI, Codex and Antigravity.
+Security parts never go to GhostCLI or Codex.
+
 ## Standing rule: parts and cards (owner, 27.12)
 Every category, and every new one added here, is split into parallel parts in [WORK_PARTS.md](WORK_PARTS.md) (same
 change), so the number of agents can be chosen. Search first: built rows are listed apart, with where. No two parts of
