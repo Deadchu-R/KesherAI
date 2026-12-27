@@ -69,3 +69,69 @@ fn item(req: &Request<'_>, host: &dyn Host) -> Result<Response, Response> {
     let item = found.ok_or_else(|| Response::error(404, "Not in the history."))?;
     Ok(Response::ok(&item.to_value()))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kind_of_maps_each_kind_text() {
+        assert_eq!(kind_of("chat"), Ok(HistoryKind::Chat));
+        assert_eq!(kind_of("task"), Ok(HistoryKind::Task));
+        assert_eq!(kind_of("research"), Ok(HistoryKind::Research));
+    }
+
+    #[test]
+    fn kind_of_declines_an_unknown_text() {
+        let err = kind_of("nope").unwrap_err();
+        assert_eq!(err.status, 503);
+        assert_eq!(err.body, r#"{"error":"left to the app"}"#);
+    }
+
+    #[test]
+    fn with_backend_puts_backend_first_then_the_members() {
+        let response = with_backend(vec![
+            ("items".to_string(), Json::Arr(vec![])),
+            ("next".to_string(), Json::number(7.0)),
+        ]);
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, r#"{"backend":"sqlite","items":[],"next":7}"#);
+    }
+
+    fn head_with_query(query: &str) -> crate::protocol::Request {
+        crate::protocol::Request {
+            method: "GET".into(),
+            path: "/api/history".into(),
+            query: query.into(),
+            headers: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn number_is_none_when_missing() {
+        let head = head_with_query("");
+        let request = Request { head: &head, params: Vec::new(), body: Vec::new() };
+        assert_eq!(number(&request, "limit"), Ok(None));
+    }
+
+    #[test]
+    fn number_reads_plain_digits() {
+        let head = head_with_query("limit=42");
+        let request = Request { head: &head, params: Vec::new(), body: Vec::new() };
+        assert_eq!(number(&request, "limit"), Ok(Some(42)));
+    }
+
+    #[test]
+    fn number_declines_a_non_number() {
+        let head = head_with_query("limit=abc");
+        let request = Request { head: &head, params: Vec::new(), body: Vec::new() };
+        assert!(number(&request, "limit").is_err());
+    }
+
+    #[test]
+    fn number_reads_empty_as_zero() {
+        let head = head_with_query("limit=");
+        let request = Request { head: &head, params: Vec::new(), body: Vec::new() };
+        assert_eq!(number(&request, "limit"), Ok(Some(0)));
+    }
+}

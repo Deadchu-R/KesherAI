@@ -12,6 +12,7 @@ import { askKesherdFor } from "./kesherd-port.js";
 import { changeFromKesherd } from "./kesherd-settings.js";
 import { agentOverlayRoutes } from "./routes/agent-overlay.js";
 import { apiKeyRoutes } from "./routes/api-keys.js";
+import { browserRoutes } from "./routes/browser.js";
 import { coachRoutes } from "./routes/coach.js";
 import { downloadRoutes } from "./routes/downloads.js";
 import { guestRoutes } from "./routes/guests.js";
@@ -36,6 +37,10 @@ const skip = !process.env.KESHERD_BIN;
 function settings(): KesherConfig {
   return KesherConfigSchema.parse({
     browserKey: "planted-secret",
+    controlMode: "auto",
+    controlSkipActs: true,
+    controlStepBudget: 25,
+    controlBlocked: ["bank.example"],
     remote: { token: "planted-token" },
     notifications: { ntfy: { topic: "planted-topic" } },
     user: { name: "רון", address: "m" },
@@ -75,6 +80,7 @@ async function routes(app: FastifyInstance, s: KesherServices): Promise<void> {
   privacyRoutes(app, s);
   await agentOverlayRoutes(app, s);
   await apiKeyRoutes(app, s, stub());
+  await browserRoutes(app, s);
   await coachRoutes(app, s);
   await guestRoutes(app, s);
   await remoteDeviceRoutes(app, s, stub(), stub());
@@ -104,6 +110,7 @@ const CASES: Case[] = [
   ["GET", "/api/figma", undefined, true],
   ["GET", "/api/privacy", undefined, true],
   ["GET", "/api/own-network", undefined, true],
+  ["GET", "/api/control/settings", undefined, true],
   ["GET", "/api/travel/places", undefined, true],
   ["PUT", "/api/downloads/busy", { on: false, share: 0.25 }, true],
   ["PUT", "/api/downloads/busy", { share: 2 }, false],

@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { timingSafeEqual } from "node:crypto";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
+import { askKesherdFor, kesherdOr, sendFromKesherd } from "../kesherd-port.js";
 import { builtInSensitiveHosts } from "../control-policy.js";
 import { addSite, listSites, removeSite, validateSiteHost } from "../site-permissions.js";
 import { browserDebugRoutes } from "./browser-debug.js";
@@ -151,7 +152,9 @@ export async function browserRoutes(app: FastifyInstance, s: KesherServices): Pr
     helperAlways: s.config.browserHelperAlways === true,
     browserPreferred: s.config.browserPreferred,
   });
-  app.get("/api/control/settings", async () => controlSettings());
+  app.get("/api/control/settings", async (req, reply) =>
+    kesherdOr(sendFromKesherd((url) => askKesherdFor(url, s), req.url, reply), reply, controlSettings),
+  );
   app.put<{ Body: { browserPreferred?: string; mode?: string; helperMode?: string; skipAllowed?: boolean; skipActs?: boolean; stepBudget?: number; js?: string; sensitive?: unknown; blocked?: unknown } }>("/api/control/settings", async (req, reply) => {
     const b = req.body ?? {};
     const refused = controlSkipRefusal(b, isLocalRequest(req));

@@ -354,6 +354,7 @@ const RULES: &[(&str, &str, &[Src])] = &[
     ("GET", "/api/downloads/notify", &[]),
     ("GET", "/api/ideas/audio-settings", &[]),
     ("GET", "/api/privacy", &[]),
+    ("GET", "/api/control/settings", &[]),
     ("GET", "/api/own-network", &[]),
     ("GET", "/api/user", &[]),
     ("GET", "/api/figma", &[]),

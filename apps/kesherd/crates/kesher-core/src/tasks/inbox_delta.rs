@@ -85,3 +85,73 @@ impl InboxDeltas {
         answer
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn task(id: &str, v: &str) -> Value {
+        Value::Obj(vec![
+            ("id".to_string(), Value::text(id)),
+            ("v".to_string(), Value::text(v)),
+        ])
+    }
+
+    fn rest() -> Value {
+        Value::Obj(vec![])
+    }
+
+    #[test]
+    fn short_hash_is_stable_and_distinct() {
+        assert_eq!(short_hash("same"), short_hash("same"));
+        assert_ne!(short_hash("one"), short_hash("two"));
+        assert_eq!(short_hash("anything").len(), 22);
+    }
+
+    #[test]
+    fn with_fields_keeps_only_the_listed_fields() {
+        assert_eq!(with_fields("{}", "\"a\":1"), "{\"a\":1}");
+        assert_eq!(with_fields("{\"x\":1}", "\"a\":1"), "{\"x\":1,\"a\":1}");
+    }
+
+    #[test]
+    fn first_call_without_since_returns_all_tasks() {
+        let mut deltas = InboxDeltas::new(16);
+        let answer = deltas.answer(&rest(), &[task("a", "1"), task("b", "1")], None);
+        assert!(!answer.delta);
+        assert!(answer.body.contains("\"id\":\"a\""));
+        assert!(answer.body.contains("\"id\":\"b\""));
+    }
+
+    #[test]
+    fn second_call_with_the_returned_point_returns_only_changed_tasks() {
+        let mut deltas = InboxDeltas::new(16);
+        let first = deltas.answer(&rest(), &[task("a", "1"), task("b", "1")], None);
+        let second = deltas.answer(&rest(), &[task("a", "1"), task("b", "2")], Some(&first.rev));
+        assert!(second.delta);
+        assert!(second.body.contains("\"id\":\"b\""));
+        assert!(!second.body.contains("\"id\":\"a\""));
+    }
+
+    #[test]
+    fn unknown_since_returns_the_full_list() {
+        let mut deltas = InboxDeltas::new(16);
+        let _ = deltas.answer(&rest(), &[task("a", "1")], None);
+        let answer = deltas.answer(&rest(), &[task("a", "1"), task("b", "1")], Some("no-such-rev"));
+        assert!(!answer.delta);
+        assert!(answer.body.contains("\"id\":\"a\""));
+        assert!(answer.body.contains("\"id\":\"b\""));
+    }
+
+    #[test]
+    fn points_older_than_keep_are_dropped() {
+        let mut deltas = InboxDeltas::new(2);
+        let first = deltas.answer(&rest(), &[task("a", "1")], None);
+        let _ = deltas.answer(&rest(), &[task("a", "2")], None);
+        let _ = deltas.answer(&rest(), &[task("a", "3")], None);
+        // The first point fell out of the ring of two, so it is unknown again.
+        let answer = deltas.answer(&rest(), &[task("a", "3")], Some(&first.rev));
+        assert!(!answer.delta);
+        assert!(answer.body.contains("\"id\":\"a\""));
+    }
+}

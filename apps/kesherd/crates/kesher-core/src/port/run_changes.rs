@@ -108,3 +108,75 @@ fn diff(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     }
     answer(vec![("files", Json::Arr(files))])
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A file whose `diff` is `kept` plus the cut marker.
+    fn cut_file(kept: &str) -> Json {
+        Json::Obj(vec![("diff".to_string(), Json::text(format!("{kept}\n… (cut: the diff is too long to show here)")))])
+    }
+
+    #[test]
+    fn cut_in_pair_empty_list() {
+        assert!(!cut_in_pair(&[]));
+    }
+
+    #[test]
+    fn cut_in_pair_short_diff_without_marker() {
+        let files = vec![Json::Obj(vec![("diff".to_string(), Json::text("a short diff"))])];
+        assert!(!cut_in_pair(&files));
+    }
+
+    #[test]
+    fn cut_in_pair_marker_but_room_not_reached() {
+        // The kept text is far short of the 400_000-unit room.
+        assert!(!cut_in_pair(&[cut_file("ab")]));
+    }
+
+    #[test]
+    fn cut_in_pair_at_full_room() {
+        // Kept text of 399_999 units plus the marker: units(kept) + 1 == 400_000.
+        let kept = "a".repeat(399_999);
+        assert!(cut_in_pair(&[cut_file(&kept)]));
+    }
+
+    #[test]
+    fn cut_in_pair_room_shrinks_after_each_file() {
+        // The first file spends one unit of room, so the second file's kept text
+        // needs only 399_998 units to reach the remaining room.
+        let first = Json::Obj(vec![("diff".to_string(), Json::text("x"))]);
+        let second = cut_file(&"b".repeat(399_998));
+        assert!(cut_in_pair(&[first, second]));
+    }
+
+    #[test]
+    fn cut_in_pair_ignores_non_objects_and_missing_diff() {
+        let files = vec![
+            Json::text("not an object"),
+            Json::Obj(vec![("path".to_string(), Json::text("a.rs"))]),
+            Json::Obj(vec![("diff".to_string(), Json::Bool(true))]),
+        ];
+        assert!(!cut_in_pair(&files));
+    }
+
+    #[test]
+    fn answer_ok_status_and_body() {
+        let response = answer(vec![("files", Json::Arr(vec![]))]).expect("a plain answer");
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, r#"{"files":[]}"#);
+    }
+
+    #[test]
+    fn answer_writes_members_as_json() {
+        let response = answer(vec![("k", Json::text("v"))]).expect("a plain answer");
+        assert_eq!(response.status, 200);
+        assert_eq!(response.body, r#"{"k":"v"}"#);
+    }
+
+    #[test]
+    fn answer_declines_when_body_holds_replacement_char() {
+        assert!(answer(vec![("k", Json::text("\u{fffd}"))]).is_none());
+    }
+}

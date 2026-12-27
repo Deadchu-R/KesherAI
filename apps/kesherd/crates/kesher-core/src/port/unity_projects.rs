@@ -79,3 +79,48 @@ pub(super) fn known_projects(req: &Request<'_>) -> Option<(Vec<GameProject>, Kno
     let list = find_game_projects(&known, &home, app_data.as_deref());
     Some((list, known))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// An absolute path as a JSON string, built from the current folder so it is absolute on any platform.
+    fn absolute_json(name: &str) -> Json {
+        let path = std::env::current_dir().unwrap().join(name);
+        Json::text(path.to_str().unwrap().to_string())
+    }
+
+    #[test]
+    fn full_string_becomes_path() {
+        let path = std::env::current_dir().unwrap().join("Game");
+        assert_eq!(full(&absolute_json("Game")), Some(path));
+    }
+
+    #[test]
+    fn full_non_string_is_none() {
+        assert_eq!(full(&Json::number(1.0)), None);
+        assert_eq!(full(&Json::Bool(true)), None);
+    }
+
+    #[test]
+    fn fulls_missing_key_is_empty() {
+        let known = Json::Obj(vec![]);
+        assert_eq!(fulls(&known, "unity"), Some(Vec::new()));
+    }
+
+    #[test]
+    fn fulls_array_of_strings() {
+        let known = Json::Obj(vec![("unity".into(), Json::Arr(vec![absolute_json("A"), absolute_json("B")]))]);
+        let expected = vec![
+            std::env::current_dir().unwrap().join("A"),
+            std::env::current_dir().unwrap().join("B"),
+        ];
+        assert_eq!(fulls(&known, "unity"), Some(expected));
+    }
+
+    #[test]
+    fn fulls_array_with_non_string_item_is_none() {
+        let known = Json::Obj(vec![("unity".into(), Json::Arr(vec![absolute_json("A"), Json::number(1.0)]))]);
+        assert_eq!(fulls(&known, "unity"), None);
+    }
+}
