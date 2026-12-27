@@ -68,7 +68,7 @@ export function MultiCityResultView({ data }: { data: MultiData }) {
       </div>
       <ul className="small muted">{data.warnings.map((w) => WARNINGS[w] && <li key={w}>{WARNINGS[w]()}</li>)}</ul>
       <div className="fl-row">
-        {data.links.map((l) => safeFlightUrl(l.url) && <button key={l.site} type="button" className="fl-grow" onClick={() => open(safeFlightUrl(l.url))}><bdi>{SITE[l.site] ?? l.site}</bdi></button>)}
+        {data.links.map((l) => safeFlightUrl(l.url) && <Button key={l.site} className="fl-grow" onClick={() => open(safeFlightUrl(l.url))}><bdi>{SITE[l.site] ?? l.site}</bdi></Button>)}
       </div>
       <p className="small muted">{L("קישורי החיפוש לא נבדקו בכל האתרים: ודאו שם שהקטעים והתאריכים נכונים.", "The search links are not checked on every site: make sure the legs and dates are right there.")}</p>
       {data.errors.length > 0 && <p className="small muted" dir="auto">{data.errors.join("; ")}</p>}

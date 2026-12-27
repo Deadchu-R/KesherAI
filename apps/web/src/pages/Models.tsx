@@ -32,6 +32,7 @@ import "./models-wide.css";
 import { Button } from "../ui/Button";
 import { Card } from "../ui/Look";
 import { Switch } from "../ui/Switch";
+import { IconButton } from "../ui/IconButton";
 
 /** The catalog with its Download buttons; also the chat's card, so it is its own chunk. */
 const MoeCatalogCard = lazy(() => import("../MoeCatalog").then((m) => ({ default: m.MoeCatalogCard })));
@@ -64,7 +65,7 @@ function EngineUpdate({ onStarted }: { onStarted: (s: EngineStatus) => void }) {
   return (
     <p className="muted small">
       {t("engineUpdate", { from: u.installed ?? "", to: u.latest })}{" "}
-      <button type="button" className="as-link" onClick={() => void api<EngineStatus>("/api/engines/llamacpp/update", { method: "POST" }).then((s) => { onStarted(s); setU(null); })}>{t("engineUpdateNow")}</button>
+      <Button className="as-link" onClick={() => void api<EngineStatus>("/api/engines/llamacpp/update", { method: "POST" }).then((s) => { onStarted(s); setU(null); })}>{t("engineUpdateNow")}</Button>
     </p>
   );
 }
@@ -111,7 +112,7 @@ function StartHere({ onChange, code, wide }: { onChange: () => void; code?: bool
         <p className={engine.job.phase === "error" ? "error" : "muted"}>
           {engine.job.message}
           {engine.job.phase === "downloading-model" && /^Downloading/.test(engine.job.message) && (
-            <> <button type="button" className="as-link" onClick={() => void api<EngineStatus>("/api/models/setup/skip", { method: "POST" }).then(setEngine, (e: Error) => setError(e.message))}>{t("skipForNow")}</button></>
+            <> <Button className="as-link" onClick={() => void api<EngineStatus>("/api/models/setup/skip", { method: "POST" }).then(setEngine, (e: Error) => setError(e.message))}>{t("skipForNow")}</Button></>
           )}
         </p>
       )}
@@ -394,9 +395,9 @@ export function ModelsPage() {
   const fileTools = (f: LocalFile) => (!f.source || f.source === "KesherAI") && (
     <>
       {f.gguf && /[\\/]chat[\\/]/.test(f.path) && (
-        <button type="button" className="icon-btn model-tool" title={L("ראייה: שהמודל יראה תמונות (מוריד את קובץ ה-mmproj של המודל)", "Vision: let the model see pictures (downloads its mmproj file)")} aria-label={L(`ראייה ל-${f.name}`, `Vision for ${f.name}`)} onClick={() => void addVision(f)}><span className="models-narrow">👁</span><span className="models-wide">{L("ראייה", "Vision")}</span></button>
+        <IconButton className="model-tool" title={L("ראייה: שהמודל יראה תמונות (מוריד את קובץ ה-mmproj של המודל)", "Vision: let the model see pictures (downloads its mmproj file)")} aria-label={L(`ראייה ל-${f.name}`, `Vision for ${f.name}`)} onClick={() => void addVision(f)}><span className="models-narrow">👁</span><span className="models-wide">{L("ראייה", "Vision")}</span></IconButton>
       )}
-      <button type="button" className="icon-btn model-tool delete" title={L("מחיקת הקובץ מהדיסק", "Delete the file from the disk")} aria-label={L(`מחיקת ${f.name}`, `Delete ${f.name}`)} onClick={() => void removeModel(f)}><span className="models-narrow">🗑</span><span className="models-wide">{L("מחק", "Delete")}</span></button>
+      <IconButton className="model-tool delete" title={L("מחיקת הקובץ מהדיסק", "Delete the file from the disk")} aria-label={L(`מחיקת ${f.name}`, `Delete ${f.name}`)} onClick={() => void removeModel(f)}><span className="models-narrow">🗑</span><span className="models-wide">{L("מחק", "Delete")}</span></IconButton>
     </>
   );
   const statePill = (f: LocalFile) => <span className={`pill models-wide model-state${isLoaded(f) ? " good" : ""}`}>{isLoaded(f) ? L("✓ טעון", "✓ Loaded") : L("מותקן", "Installed")}</span>;
@@ -512,10 +513,12 @@ export function ModelsPage() {
       {!wide && router}
       <nav className="tabs" role="tablist" aria-label={t("models")}>
         {groups.map((g) => (
-          <button key={g.id} type="button" role="tab" aria-selected={group.id === g.id} className={`cat-coded${group.id === g.id ? " on" : ""}`} style={categoryStyle(g.id, document.documentElement.dataset.light === "1")} onClick={() => setTab(g.kinds[0]!)}>
-            {g.label}
-            {g.id === "storage" && local.length > 0 && <span className="tab-count">{local.length}</span>}
-          </button>
+          <Button key={g.id} role="tab" aria-selected={group.id === g.id} className={`cat-coded${group.id === g.id ? " on" : ""}`} style={categoryStyle(g.id, document.documentElement.dataset.light === "1")} onClick={() => setTab(g.kinds[0]!)}>
+            <span>
+              {g.label}
+              {g.id === "storage" && local.length > 0 && <span className="tab-count">{local.length}</span>}
+            </span>
+          </Button>
         ))}
       </nav>
       {group.kinds.length > 1 && (

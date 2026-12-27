@@ -149,10 +149,10 @@ export function McpSection() {
       {unused.length > 0 && (
         <div className="mcp-presets">
           {unused.map((p) => (
-            <button key={p.id} type="button" className="mcp-preset" onClick={() => (p.id === "github" && gh?.connected ? void addGitHub() : p.id === "github" && gh?.configured ? setGhDialog(true) : setAdding(p))} title={getLocale() === "he" ? p.he : p.en}>
+            <Button key={p.id} className="mcp-preset" onClick={() => (p.id === "github" && gh?.connected ? void addGitHub() : p.id === "github" && gh?.configured ? setGhDialog(true) : setAdding(p))} title={getLocale() === "he" ? p.he : p.en}>
               <strong>{p.name}</strong>
               <span className="muted small">{getLocale() === "he" ? p.he : p.en}</span>
-            </button>
+            </Button>
           ))}
         </div>
       )}

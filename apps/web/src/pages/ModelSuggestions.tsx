@@ -61,10 +61,10 @@ export function ModelSuggestions({ models, code, busy, onRun }: { models: Sugges
                 ) : (
                   <>
                     <Button variant="primary" type="button" disabled={busy} onClick={() => onRun(m.id)}>{t("downloadAndRun")}</Button>
-                    <button type="button" disabled={asking === m.id} onClick={() => {
+                    <Button disabled={asking === m.id} onClick={() => {
                       setAsking(m.id);
                       void downloadOnly(m).catch((e: Error) => toast(e.message)).finally(() => setAsking(""));
-                    }}>{t("download")} · <bdi dir="ltr">{m.sizeGb} GB</bdi></button>
+                    }}><span>{t("download")} · <bdi dir="ltr">{m.sizeGb} GB</bdi></span></Button>
                   </>
                 )}
               </div>
