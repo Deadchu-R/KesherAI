@@ -1366,6 +1366,444 @@
      "waitMs": 400
     }
    ]
+  },
+  {
+   "id": "ProviderUsageStale",
+   "title": "ספקים: קריאת Antigravity ישנה — לא ידוע, לא נגמר, עם \"לא נקרא לאחרונה (לפני 2 ימים)\"",
+   "titleEn": "Providers: an old Antigravity reading is unknown, not out, with \"Not read lately (2 days ago)\"",
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/provider-quotas",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "id": "antigravity",
+        "kind": "antigravity",
+        "group": "tasks",
+        "name": "Antigravity",
+        "state": "unknown",
+        "bars": [],
+        "stale": true,
+        "readAt": {
+         "$agoMs": "2d"
+        }
+       },
+       {
+        "id": "opencode",
+        "kind": "opencode",
+        "group": "tasks",
+        "name": "OpenCode Go",
+        "state": "low",
+        "bars": [
+         {
+          "label": "week",
+          "left": 0.18,
+          "resetAt": {
+           "$inMs": "31h"
+          },
+          "outAt": {
+           "$inMs": "4h"
+          },
+          "pace": 0.04
+         }
+        ]
+       },
+       {
+        "id": "ghostcli",
+        "kind": "ghostcli",
+        "group": "tasks",
+        "name": "GhostCLI",
+        "state": "out",
+        "bars": [
+         {
+          "label": "day",
+          "used": 50,
+          "limit": 50,
+          "left": 0,
+          "resetAt": {
+           "$inMs": "9h"
+          }
+         }
+        ],
+        "until": {
+         "$inMs": "9h"
+        },
+        "movedTo": [
+         {
+          "name": "OpenCode Go",
+          "tasks": 3
+         },
+         {
+          "name": "Antigravity",
+          "tasks": 1
+         }
+        ]
+       },
+       {
+        "id": "claude",
+        "kind": "claude",
+        "group": "tasks",
+        "name": "Claude",
+        "state": "unknown",
+        "bars": []
+       }
+      ]
+     }
+    }
+   ],
+   "route": "#/task-inbox?usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "steps": [
+    {
+     "wait": ".pu-row"
+    },
+    {
+     "top": ".pu"
+    }
+   ]
+  },
+  {
+   "id": "ProviderUsageStaleEn",
+   "title": "ספקים באנגלית: קריאת Antigravity ישנה — לא ידוע, לא נגמר, עם \"Not read lately (2 days ago)\"",
+   "titleEn": "Providers in English: an old Antigravity reading is unknown, not out, with \"Not read lately (2 days ago)\"",
+   "locale": "en",
+   "mocks": [
+    {
+     "url": "**/api/provider-quotas",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "id": "antigravity",
+        "kind": "antigravity",
+        "group": "tasks",
+        "name": "Antigravity",
+        "state": "unknown",
+        "bars": [],
+        "stale": true,
+        "readAt": {
+         "$agoMs": "2d"
+        }
+       },
+       {
+        "id": "opencode",
+        "kind": "opencode",
+        "group": "tasks",
+        "name": "OpenCode Go",
+        "state": "low",
+        "bars": [
+         {
+          "label": "week",
+          "left": 0.18,
+          "resetAt": {
+           "$inMs": "31h"
+          },
+          "outAt": {
+           "$inMs": "4h"
+          },
+          "pace": 0.04
+         }
+        ]
+       },
+       {
+        "id": "ghostcli",
+        "kind": "ghostcli",
+        "group": "tasks",
+        "name": "GhostCLI",
+        "state": "out",
+        "bars": [
+         {
+          "label": "day",
+          "used": 50,
+          "limit": 50,
+          "left": 0,
+          "resetAt": {
+           "$inMs": "9h"
+          }
+         }
+        ],
+        "until": {
+         "$inMs": "9h"
+        },
+        "movedTo": [
+         {
+          "name": "OpenCode Go",
+          "tasks": 3
+         },
+         {
+          "name": "Antigravity",
+          "tasks": 1
+         }
+        ]
+       },
+       {
+        "id": "claude",
+        "kind": "claude",
+        "group": "tasks",
+        "name": "Claude",
+        "state": "unknown",
+        "bars": []
+       }
+      ]
+     }
+    }
+   ],
+   "route": "#/task-inbox?usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "steps": [
+    {
+     "wait": ".pu-row"
+    },
+    {
+     "top": ".pu"
+    }
+   ]
+  },
+  {
+   "id": "ProviderUsageStaleBefore",
+   "title": "ספקים לפני: קריאת Antigravity ישנה הראתה \"נגמר\" (המראה הישן)",
+   "titleEn": "Providers before: an old Antigravity reading showed \"out\" (the old look)",
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/provider-quotas",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "id": "antigravity",
+        "kind": "antigravity",
+        "group": "tasks",
+        "name": "Antigravity",
+        "state": "out",
+        "bars": [
+         {
+          "label": "Gemini Pro",
+          "left": 0,
+          "resetAt": {
+           "$inMs": "3h"
+          }
+         },
+         {
+          "label": "Claude",
+          "left": 0,
+          "resetAt": {
+           "$inMs": "3h"
+          }
+         }
+        ]
+       },
+       {
+        "id": "opencode",
+        "kind": "opencode",
+        "group": "tasks",
+        "name": "OpenCode Go",
+        "state": "low",
+        "bars": [
+         {
+          "label": "week",
+          "left": 0.18,
+          "resetAt": {
+           "$inMs": "31h"
+          },
+          "outAt": {
+           "$inMs": "4h"
+          },
+          "pace": 0.04
+         }
+        ]
+       },
+       {
+        "id": "ghostcli",
+        "kind": "ghostcli",
+        "group": "tasks",
+        "name": "GhostCLI",
+        "state": "out",
+        "bars": [
+         {
+          "label": "day",
+          "used": 50,
+          "limit": 50,
+          "left": 0,
+          "resetAt": {
+           "$inMs": "9h"
+          }
+         }
+        ],
+        "until": {
+         "$inMs": "9h"
+        },
+        "movedTo": [
+         {
+          "name": "OpenCode Go",
+          "tasks": 3
+         },
+         {
+          "name": "Antigravity",
+          "tasks": 1
+         }
+        ]
+       },
+       {
+        "id": "claude",
+        "kind": "claude",
+        "group": "tasks",
+        "name": "Claude",
+        "state": "unknown",
+        "bars": []
+       }
+      ]
+     }
+    }
+   ],
+   "route": "#/task-inbox?usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "steps": [
+    {
+     "wait": ".pu-row"
+    },
+    {
+     "top": ".pu"
+    }
+   ]
+  },
+  {
+   "id": "ProviderUsageStaleBeforeEn",
+   "title": "ספקים באנגלית לפני: קריאת Antigravity ישנה הראתה \"out\" (המראה הישן)",
+   "titleEn": "Providers in English before: an old Antigravity reading showed \"out\" (the old look)",
+   "locale": "en",
+   "mocks": [
+    {
+     "url": "**/api/provider-quotas",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "id": "antigravity",
+        "kind": "antigravity",
+        "group": "tasks",
+        "name": "Antigravity",
+        "state": "out",
+        "bars": [
+         {
+          "label": "Gemini Pro",
+          "left": 0,
+          "resetAt": {
+           "$inMs": "3h"
+          }
+         },
+         {
+          "label": "Claude",
+          "left": 0,
+          "resetAt": {
+           "$inMs": "3h"
+          }
+         }
+        ]
+       },
+       {
+        "id": "opencode",
+        "kind": "opencode",
+        "group": "tasks",
+        "name": "OpenCode Go",
+        "state": "low",
+        "bars": [
+         {
+          "label": "week",
+          "left": 0.18,
+          "resetAt": {
+           "$inMs": "31h"
+          },
+          "outAt": {
+           "$inMs": "4h"
+          },
+          "pace": 0.04
+         }
+        ]
+       },
+       {
+        "id": "ghostcli",
+        "kind": "ghostcli",
+        "group": "tasks",
+        "name": "GhostCLI",
+        "state": "out",
+        "bars": [
+         {
+          "label": "day",
+          "used": 50,
+          "limit": 50,
+          "left": 0,
+          "resetAt": {
+           "$inMs": "9h"
+          }
+         }
+        ],
+        "until": {
+         "$inMs": "9h"
+        },
+        "movedTo": [
+         {
+          "name": "OpenCode Go",
+          "tasks": 3
+         },
+         {
+          "name": "Antigravity",
+          "tasks": 1
+         }
+        ]
+       },
+       {
+        "id": "claude",
+        "kind": "claude",
+        "group": "tasks",
+        "name": "Claude",
+        "state": "unknown",
+        "bars": []
+       }
+      ]
+     }
+    }
+   ],
+   "route": "#/task-inbox?usage",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "steps": [
+    {
+     "wait": ".pu-row"
+    },
+    {
+     "top": ".pu"
+    }
+   ]
   }
  ]
 }
