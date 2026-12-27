@@ -5714,3 +5714,47 @@ crates into the Cargo cache outside the repository.
 https://rustsec.org/advisories/RUSTSEC-2025-0007 (read through a search summary);
 https://github.com/openai/codex/blob/main/codex-rs/Cargo.toml ,
 https://github.com/block/goose/blob/main/Cargo.toml , https://github.com/zed-industries/zed/blob/main/Cargo.toml
+
+## 2026-12-27 — Antigravity Cloud Automation: can it take a kesher-inbox task with the PC off? (A8, research only)
+
+**Answer.** Probably yes on a paid Google AI plan, not proven. Test it once by hand before building anything.
+- Remote Agents run in a Google-managed cloud and go on with the computer off. `/automation` on Antigravity Web runs there
+  on a 5-field cron (`CRON_TZ=<zone>`), each run in a new conversation, and starts paused until enabled.
+- Cloud automations need a paid tier (AI Pro, Ultra, eligible team or Workspace pay-as-you-go). Remote Agents themselves
+  opened to Free and Plus on 20.12, but without scheduled automations. Google publishes no quota numbers.
+- A GitHub repository is attached by OAuth (not on Workspace accounts) and cloned into the cloud workspace. Environment:
+  `/env-setup` and `.agents/environment.json`, network secrets, variables.
+- No GitHub event trigger found: a `kesher-inbox` task would be picked up by polling on the cron.
+- **Not found:** that an unattended run may `git push` a new `agy/*` branch (the documented push is the person's button in
+  Review Changes; a pull request is mentioned as an external action), the shortest interval, run logs and retries (a forum
+  request asks for them, so assume a run can be missed silently).
+- **Terms:** Google rewrote the Antigravity Additional Terms on 1.12: per secondary reports, other tools may call the
+  unmodified harness (ACP or headless CLI); taking the login token or proxying or reselling quota stays banned. This may
+  change the 10.11 decision above ("no Antigravity in unattended loops"). Read Google's own text first. A Cloud
+  Automation is Google's own scheduler, so it does not wrap `agy` at all.
+- **Another route:** the Gemini API's Antigravity agent has cron triggers, a remote environment, a network allowlist and
+  stored GitHub credentials, with a free tier quota (API key, billed apart from the subscription; preview).
+
+**Fit with the inbox.** Claim: the run's first commit sets the task's claim on `kesher-inbox` and pushes without force, so
+a rejected push means the PC or another runner took it; this needs the shared claim list (A2). Result: `agy/<id>-<slug>`
+and `results/<id>.md`. Nothing may push `main`: protect it in GitHub, not only in the prompt.
+
+**Tasks.**
+1. Owner, about 15 minutes: one paused automation on a throwaway repository that commits and pushes `agy/test`; run it
+   once with the PC off. Record push allowed or refused, approval prompts, time and quota used.
+2. Owner: read the 1.12 terms on antigravity.google and decide whether the 10.11 rule changes.
+3. Only if 1 passes, after A2: a prompt template in `docs/INBOX.md` for the automation (no code in the app).
+
+**Language and weight.** Nothing runs on the PC or phone: the runner is Google's cloud on every platform. A2's claim is
+one git push in TypeScript; a native module gains nothing. Measure first: quota used by an empty poll (a cron run that
+finds no task still costs a model turn), which sets the interval.
+
+**How this was checked.** This cloud session could not open antigravity.google, thenewstack.io or thepracticalbot.com
+(network settings), so everything above is from search summaries of these pages, not from reading them.
+**Sources:** https://antigravity.google/docs/remote-agents/ , https://antigravity.google/docs/commands/automation/ ,
+https://antigravity.google/docs/projects/ , https://ai.google.dev/gemini-api/docs/antigravity-agent ,
+https://ai.google.dev/gemini-api/docs/agent-credentials ,
+https://i10x.ai/news/antigravity-remote-agents-free-plan-weekly-quota-automations-pro-only ,
+https://dev.to/fujikophd/can-you-call-the-antigravity-cli-from-another-agent-the-dec-1-terms-revision-says-yes-with-limits-3n9a ,
+https://thenewstack.io/google-antigravity-orchestration-terms/ ,
+https://discuss.ai.google.dev/t/two-issues-to-fix-for-remote-agents-cloud/209539
