@@ -87,7 +87,9 @@ test("queue: move reorders, bad moves are refused, Stop and send next sends the 
     assert.ok(!heard.includes("a") && !heard.includes("b"), "cleared messages are never sent");
   } finally {
     release();
-    await server.app.close();
+    // The server, not only its app: the chat's save waits 300 ms after a change, and closing the app alone left it to
+    // write into the folder while it was being removed (ENOTEMPTY on a loaded PC).
+    await server.close();
     await rm(dataDir, { recursive: true, force: true });
   }
 });
