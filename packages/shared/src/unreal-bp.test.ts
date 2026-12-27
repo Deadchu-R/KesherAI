@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import { actionPins, applyBpOps, bpNodeKind, canConnectBp, COMMON_BP_ACTIONS, diffBpGraphs, isChildClass, isPureNode, mapCompileMessages, parseBpDoc, searchBpActions, serializeBpDoc, unrealPinsFit, type BpDoc } from "./unreal-bp.js";
 
@@ -292,4 +293,81 @@ test("offline palette: vector, rotator, actor, damage and array nodes (second ba
   const ops = ["KismetMathLibrary:Dot_VectorVector", "Actor:SetActorScale3D", "KismetArrayLibrary:Array_Shuffle", "GameplayStatics:ApplyDamage"].map((fn, i) => ({ op: "add", type: "call", function: fn, ref: `$n${i}` }));
   const { results } = applyBpOps(fixture(), "EventGraph", ops);
   assert.ok(results.every((r) => r.ok), JSON.stringify(results));
+});
+
+test("offline palette: flow, interp, rotator, integer, actor and timer nodes (third batch) round-trip", () => {
+  const newNodes: Array<{ title: string; type: "macro" | "call"; key: string; pure?: boolean }> = [
+    { title: "For Each Loop with Break", type: "macro", key: "ForEachLoopWithBreak" },
+    { title: "Retriggerable Delay", type: "call", key: "KismetSystemLibrary:RetriggerableDelay" },
+    { title: "VInterp To", type: "call", key: "KismetMathLibrary:VInterpTo", pure: true },
+    { title: "RInterp To", type: "call", key: "KismetMathLibrary:RInterpTo", pure: true },
+    { title: "FInterp To", type: "call", key: "KismetMathLibrary:FInterpTo", pure: true },
+    { title: "Find Look at Rotation", type: "call", key: "KismetMathLibrary:FindLookAtRotation", pure: true },
+    { title: "Lerp (vector)", type: "call", key: "KismetMathLibrary:VLerp", pure: true },
+    { title: "Lerp (rotator)", type: "call", key: "KismetMathLibrary:RLerp", pure: true },
+    { title: "Break Rotator", type: "call", key: "KismetMathLibrary:BreakRotator", pure: true },
+    { title: "Clamp (integer)", type: "call", key: "KismetMathLibrary:Clamp", pure: true },
+    { title: "Min (integer)", type: "call", key: "KismetMathLibrary:Min", pure: true },
+    { title: "Max (integer)", type: "call", key: "KismetMathLibrary:Max", pure: true },
+    { title: "Abs (integer)", type: "call", key: "KismetMathLibrary:Abs_Int", pure: true },
+    { title: "Get Actor Transform", type: "call", key: "Actor:GetTransform", pure: true },
+    { title: "Set Actor Transform", type: "call", key: "Actor:K2_SetActorTransform" },
+    { title: "Add Actor Local Offset", type: "call", key: "Actor:K2_AddActorLocalOffset" },
+    { title: "Add Actor Local Rotation", type: "call", key: "Actor:K2_AddActorLocalRotation" },
+    { title: "Set Timer by Event", type: "call", key: "KismetSystemLibrary:K2_SetTimerDelegate" },
+    { title: "Clear and Invalidate Timer by Handle", type: "call", key: "KismetSystemLibrary:K2_ClearAndInvalidateTimerHandle" },
+    { title: "Pause Timer by Handle", type: "call", key: "KismetSystemLibrary:K2_PauseTimerHandle" },
+    { title: "Unpause Timer by Handle", type: "call", key: "KismetSystemLibrary:K2_UnPauseTimerHandle" },
+    { title: "Is Timer Active by Handle", type: "call", key: "KismetSystemLibrary:K2_IsTimerActiveHandle", pure: true },
+  ];
+  assert.ok(newNodes.length >= 15);
+  for (const n of newNodes) {
+    const action = COMMON_BP_ACTIONS.find((a) => a.title === n.title);
+    assert.ok(action, `missing action ${n.title}`);
+    assert.equal(action.type, n.type, n.title);
+    assert.equal(n.type === "macro" ? action.macro : action.function, n.key, n.title);
+    assert.ok(searchBpActions(COMMON_BP_ACTIONS, n.title).some((a) => a.title === n.title), `search ${n.title}`);
+    const pins = actionPins(action) ?? [];
+    assert.equal(pins.some((p) => p.type === "exec"), !n.pure, `pure/exec mismatch for ${n.title}`);
+  }
+  const ops = newNodes.map((n, i) => (
+    n.type === "macro"
+      ? { op: "add", type: "macro", macro: n.key, ref: `$b${i}` }
+      : { op: "add", type: "call", function: n.key, ref: `$b${i}` }
+  ));
+  const { doc, results } = applyBpOps(fixture(), "EventGraph", ops, { newId: (k) => `e4_${k}` });
+  assert.ok(results.every((r) => r.ok), JSON.stringify(results));
+  const text = serializeBpDoc(doc);
+  const parsed = parseBpDoc(text);
+  assert.equal(serializeBpDoc(parsed), text);
+  assert.equal(diffBpGraphs(doc, parsed).same, true);
+  for (const n of newNodes) {
+    const added = tab(parsed).nodes.find((x) => x.title === n.title);
+    assert.ok(added, `round-tripped node missing: ${n.title}`);
+    const expected = actionPins(COMMON_BP_ACTIONS.find((a) => a.title === n.title)!) ?? [];
+    assert.deepEqual(added.pins, expected, `pins changed after round-trip: ${n.title}`);
+  }
+  // Timer handle output fits timer handle inputs; Break Rotator exposes Roll, Pitch, Yaw.
+  assert.equal(unrealPinsFit("struct:TimerHandle", "struct:TimerHandle").ok, true);
+  const timerOut = searchBpActions(COMMON_BP_ACTIONS, "", { type: "struct:TimerHandle", dir: "out" }).map((a) => a.title);
+  assert.ok(timerOut.includes("Clear and Invalidate Timer by Handle") && timerOut.includes("Pause Timer by Handle") && timerOut.includes("Unpause Timer by Handle") && timerOut.includes("Is Timer Active by Handle"));
+  const brkRot = COMMON_BP_ACTIONS.find((a) => a.title === "Break Rotator")!;
+  assert.deepEqual((actionPins(brkRot) ?? []).filter((p) => p.dir === "out").map((p) => p.name), ["Roll", "Pitch", "Yaw"]);
+  // Macro loop kind check and Break pin check.
+  const loopBreak = tab(parsed).nodes.find((x) => x.title === "For Each Loop with Break")!;
+  assert.equal(bpNodeKind(loopBreak), "loop");
+  assert.ok(loopBreak.pins.some((p) => p.name === "Break" && p.dir === "in" && p.type === "exec"));
+});
+
+test("offline palette: timer clear and component location nodes round-trip; every palette node is one the plugin can create", async () => {
+  const titles = ["Clear Timer by Handle", "Get World Location (component)", "Set World Location (component)", "Set Relative Location (component)"];
+  const actions = titles.map((title) => COMMON_BP_ACTIONS.find((a) => a.title === title)!);
+  const { doc, results } = applyBpOps(fixture(), "EventGraph", actions.map((a) => ({ op: "add", type: "call", function: a.function })), { newId: (k) => `c_${k}` });
+  assert.ok(results.every((r) => r.ok), JSON.stringify(results));
+  const back = parseBpDoc(serializeBpDoc(doc));
+  for (const a of actions) assert.deepEqual(tab(back).nodes.find((n) => n.title === a.title)?.pins, actionPins(a), a.title);
+  assert.equal(new Set(COMMON_BP_ACTIONS.map((a) => a.title)).size, COMMON_BP_ACTIONS.length, "no title twice");
+  const cpp = await readFile(new URL("../../../integrations/unreal/KesherAIBridge/Source/KesherAIBridge/Private/KesherGraph.cpp", import.meta.url), "utf8");
+  const made = new Set([...cpp.matchAll(/Type == TEXT\("(\w+)"\)/g)].map((m) => m[1]));
+  for (const a of COMMON_BP_ACTIONS) assert.ok(made.has(a.type), `${a.title}: the plugin has no "${a.type}" node`);
 });
