@@ -14,7 +14,8 @@ Nothing here approves other libraries, large model downloads, installs on the ow
 6. The phone keeps messages written while the PC is off and sends them later: yes (9).
 7. More Rust libraries for zip and images: no; K51, K79 and K123 stay in TypeScript (16, decided).
 8. A setting that lets models stay on during an update, and the same for providers, with a way to turn it off. The
-   app's working-hours rule wins over it, and the setting's text says so. Suggested off by default; a model left on
+   app's working-hours rule wins only over local models (they load the PC), and the setting's text says so; providers
+   are not held by the local working hours (no separate provider hours for now). Suggested off by default; a model left on
    must be found again or closed after the update (row a-04). Not in tonight's version. (12)
 9. Firefox add-on id: kesherai@deadchu-r.github.io (15).
 
