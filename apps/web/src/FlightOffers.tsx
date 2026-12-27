@@ -121,7 +121,7 @@ function Sheet({ r, data, second, onClose }: { r: FlightRowData; data: FlightRow
       </div>
       <ul className="fo-notes small muted">{d.notes.map((n) => <li key={n}>{NOTE[n]}</li>)}</ul>
       <div className="fl-row">
-        {d.links.map((l) => <button key={l.url} type="button" className="fl-grow" onClick={() => openPage(l.url)}>{openLabel()} · <bdi>{l.label}</bdi></button>)}
+        {d.links.map((l) => <Button key={l.url} type="button" className="fl-grow" onClick={() => openPage(l.url)}><span>{openLabel()} · <bdi>{l.label}</bdi></span></Button>)}
         <SaveFlight r={r} data={data} />
       </div>
     </Dialog>
@@ -175,11 +175,11 @@ export function FlightOffers({ data, second }: { data: FlightRowsData; second?: 
           options={(Object.keys(SORT_TEXT) as SortBy[]).map((k) => ({ id: k, label: SORT_TEXT[k]() }))} />
       </div>
       <div className="fl-row" role="group" aria-label={L("סינון", "Filters")}>
-        <button type="button" className={`fl-chip${f.direct ? " on" : ""}`} aria-pressed={f.direct} onClick={() => set({ direct: !f.direct })}>{L("ישירות בלבד", "Direct only")}</button>
-        {([1, 2] as const).map((k) => <button key={k} type="button" className={`fl-chip${!f.direct && f.maxStops === k ? " on" : ""}`} aria-pressed={!f.direct && f.maxStops === k} disabled={f.direct} onClick={() => set({ maxStops: f.maxStops === k ? undefined : k })}>{L(`עד ${k} עצירות`, `Up to ${k} stop${k > 1 ? "s" : ""}`)}</button>)}
-        <button type="button" className={`fl-chip${f.adventurer ? " on" : ""}`} aria-pressed={!!f.adventurer} title={L("עצירה של 12–72 שעות בעיר אחת: ביקור בונוס", "A 12–72 h stopover in one city: a bonus visit")} onClick={() => set({ adventurer: !f.adventurer })}>🏙 {L("הרפתקן", "Adventurer")}</button>
-        <button type="button" className={`fl-chip${f.bags ? " on" : ""}`} aria-pressed={!!f.bags} title={hasBags ? undefined : L("המקורות כאן לא אומרים מה כלול", "These sources do not say what is included")} onClick={() => set({ bags: !f.bags })}>🧳 {L("מזוודה כלולה", "Checked bag")}</button>
-        <button type="button" className={`fl-chip${more ? " on" : ""}`} aria-expanded={more} onClick={() => setMore(!more)}>{L("עוד סינונים", "More filters")}{n ? <> · <bdi>{n}</bdi></> : null}</button>
+        <Button type="button" className={`fl-chip${f.direct ? " on" : ""}`} aria-pressed={f.direct} onClick={() => set({ direct: !f.direct })}>{L("ישירות בלבד", "Direct only")}</Button>
+        {([1, 2] as const).map((k) => <Button key={k} type="button" className={`fl-chip${!f.direct && f.maxStops === k ? " on" : ""}`} aria-pressed={!f.direct && f.maxStops === k} disabled={f.direct} onClick={() => set({ maxStops: f.maxStops === k ? undefined : k })}>{L(`עד ${k} עצירות`, `Up to ${k} stop${k > 1 ? "s" : ""}`)}</Button>)}
+        <Button type="button" className={`fl-chip${f.adventurer ? " on" : ""}`} aria-pressed={!!f.adventurer} title={L("עצירה של 12–72 שעות בעיר אחת: ביקור בונוס", "A 12–72 h stopover in one city: a bonus visit")} onClick={() => set({ adventurer: !f.adventurer })}>🏙 {L("הרפתקן", "Adventurer")}</Button>
+        <Button type="button" className={`fl-chip${f.bags ? " on" : ""}`} aria-pressed={!!f.bags} title={hasBags ? undefined : L("המקורות כאן לא אומרים מה כלול", "These sources do not say what is included")} onClick={() => set({ bags: !f.bags })}>🧳 {L("מזוודה כלולה", "Checked bag")}</Button>
+        <Button type="button" className={`fl-chip${more ? " on" : ""}`} aria-expanded={more} onClick={() => setMore(!more)}>{L("עוד סינונים", "More filters")}{n ? <> · <bdi>{n}</bdi></> : null}</Button>
         {n > 0 && <Button type="button" className="ghost" onClick={() => setF(noFilters())}>{L("נקה", "Clear")}</Button>}
       </div>
       {more && (
@@ -192,11 +192,11 @@ export function FlightOffers({ data, second }: { data: FlightRowsData; second?: 
           )}
           <div className="fl-row" role="group" aria-label={L("שעת יציאה", "Departure time")}>
             <span className="small muted fo-lab">{L("יציאה", "Leaves")}</span>
-            {DAY_PARTS.map((p) => <button key={p} type="button" className={`fl-chip${f.departParts.includes(p) ? " on" : ""}`} aria-pressed={f.departParts.includes(p)} onClick={() => set({ departParts: toggle(f.departParts, p) })}>{PART_TEXT[p]()}</button>)}
+            {DAY_PARTS.map((p) => <Button key={p} type="button" className={`fl-chip${f.departParts.includes(p) ? " on" : ""}`} aria-pressed={f.departParts.includes(p)} onClick={() => set({ departParts: toggle(f.departParts, p) })}>{PART_TEXT[p]()}</Button>)}
           </div>
           <div className="fl-row" role="group" aria-label={L("שעת נחיתה", "Arrival time")}>
             <span className="small muted fo-lab">{L("נוחתת", "Arrives")}</span>
-            {DAY_PARTS.map((p) => <button key={p} type="button" className={`fl-chip${f.arriveParts.includes(p) ? " on" : ""}`} aria-pressed={f.arriveParts.includes(p)} onClick={() => set({ arriveParts: toggle(f.arriveParts, p) })}>{PART_TEXT[p]()}</button>)}
+            {DAY_PARTS.map((p) => <Button key={p} type="button" className={`fl-chip${f.arriveParts.includes(p) ? " on" : ""}`} aria-pressed={f.arriveParts.includes(p)} onClick={() => set({ arriveParts: toggle(f.arriveParts, p) })}>{PART_TEXT[p]()}</Button>)}
           </div>
           <div className="fl-row" role="group" aria-label={L("אורך ההמתנה בחיבור", "Layover length")}>
             <span className="small muted fo-lab">{L("המתנה", "Layover")}</span>
@@ -208,7 +208,7 @@ export function FlightOffers({ data, second }: { data: FlightRowsData; second?: 
               <span className="small muted fo-lab">{L("דרך", "Via")}</span>
               {cities.map((c) => {
                 const s = viaState(c.at);
-                return <button key={c.at} type="button" className={`fl-chip${s === "in" ? " on" : ""}${s === "out" ? " fo-out" : ""}`} aria-pressed={s !== "off"} title={L("הקשה: רק דרך העיר הזו, שוב: לא דרכה", "Tap: only via this city, again: never via it")} onClick={() => cycleVia(c.at)}>{s === "out" ? "⊘ " : ""}<bdi dir="ltr">{c.at}</bdi> <bdi>{c.count}</bdi></button>;
+                return <Button key={c.at} type="button" className={`fl-chip${s === "in" ? " on" : ""}${s === "out" ? " fo-out" : ""}`} aria-pressed={s !== "off"} title={L("הקשה: רק דרך העיר הזו, שוב: לא דרכה", "Tap: only via this city, again: never via it")} onClick={() => cycleVia(c.at)}>{s === "out" ? "⊘ " : ""}<bdi dir="ltr">{c.at}</bdi> <bdi>{c.count}</bdi></Button>;
               })}
             </div>
           )}
@@ -217,7 +217,7 @@ export function FlightOffers({ data, second }: { data: FlightRowsData; second?: 
               <span className="small muted fo-lab">{L("חברות", "Airlines")}</span>
               {airlines.map((a) => {
                 const s = airlineState(a.name);
-                return <button key={a.name} type="button" className={`fl-chip${s === "in" ? " on" : ""}${s === "out" ? " fo-out" : ""}`} aria-pressed={s !== "off"} title={L("הקשה: רק החברה הזו, שוב: בלי החברה הזו", "Tap: only this airline, again: leave it out")} onClick={() => cycle(a.name)}>{s === "out" ? "⊘ " : ""}<bdi>{a.name}</bdi> <bdi>{a.count}</bdi></button>;
+                return <Button key={a.name} type="button" className={`fl-chip${s === "in" ? " on" : ""}${s === "out" ? " fo-out" : ""}`} aria-pressed={s !== "off"} title={L("הקשה: רק החברה הזו, שוב: בלי החברה הזו", "Tap: only this airline, again: leave it out")} onClick={() => cycle(a.name)}>{s === "out" ? "⊘ " : ""}<bdi>{a.name}</bdi> <bdi>{a.count}</bdi></Button>;
               })}
             </div>
           )}
@@ -226,14 +226,14 @@ export function FlightOffers({ data, second }: { data: FlightRowsData; second?: 
               <span className="small muted fo-lab">{L("ברית", "Alliance")}</span>
               {alliances.map((a) => {
                 const on = !!f.alliances?.includes(a.alliance);
-                return <button key={a.alliance} type="button" className={`fl-chip${on ? " on" : ""}`} aria-pressed={on} title={L("רק טיסות שכל החברות בהן באותה ברית (נקודות ומעמד)", "Only trips where every airline is in this alliance (miles and status)")} onClick={() => set({ alliances: toggle(f.alliances ?? [], a.alliance) })}><bdi dir="ltr">{ALLIANCE_NAMES[a.alliance]}</bdi> <bdi>{a.count}</bdi></button>;
+                return <Button key={a.alliance} type="button" className={`fl-chip${on ? " on" : ""}`} aria-pressed={on} title={L("רק טיסות שכל החברות בהן באותה ברית (נקודות ומעמד)", "Only trips where every airline is in this alliance (miles and status)")} onClick={() => set({ alliances: toggle(f.alliances ?? [], a.alliance) })}><bdi dir="ltr">{ALLIANCE_NAMES[a.alliance]}</bdi> <bdi>{a.count}</bdi></Button>;
               })}
             </div>
           )}
           {sources.length > 1 && (
             <div className="fl-row" role="group" aria-label={L("מקורות", "Sources")}>
               <span className="small muted fo-lab">{L("מקור", "Source")}</span>
-              {sources.map((s) => <button key={s} type="button" className={`fl-chip${f.sources.includes(s) ? " on" : ""}`} aria-pressed={f.sources.includes(s)} onClick={() => set({ sources: toggle(f.sources, s) })}><bdi>{SOURCE_NAMES[s] ?? s}</bdi></button>)}
+              {sources.map((s) => <Button key={s} type="button" className={`fl-chip${f.sources.includes(s) ? " on" : ""}`} aria-pressed={f.sources.includes(s)} onClick={() => set({ sources: toggle(f.sources, s) })}><bdi>{SOURCE_NAMES[s] ?? s}</bdi></Button>)}
             </div>
           )}
         </div>

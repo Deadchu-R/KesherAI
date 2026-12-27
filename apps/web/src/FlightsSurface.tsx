@@ -41,6 +41,7 @@ import { Button } from "./ui/Button.js";
 import { Card } from "./ui/Look";
 import { Switch } from "./ui/Switch";
 import { Dialog } from "./ui/Dialog";
+import { IconButton } from "./ui/IconButton";
 
 // The date grid and the multi-city result load when first shown: opening the flight panel stays small.
 const FlightGridView = lazy(() => import("./FlightGridView").then((m) => ({ default: m.FlightGridView })));
@@ -195,11 +196,11 @@ function Calendar({ d, prices, mode, day, onDay }: { d: FlightData; prices: Map<
         const t = priceText(p, mode, d.second, getLocale(), true);
         const min = p === lo;
         return (
-          <button key={date} type="button" className={`fl-day fl-h${heatStep(p, lo, hi)}${min ? " min" : ""}${day === date ? " on" : ""}`} aria-pressed={day === date} onClick={() => onDay(day === date ? undefined : date)} aria-label={`${dayText(date)}: ${t.main}${t.sub ? ` (${t.sub})` : ""}${min ? `, ${L("הכי זול", "cheapest")}` : ""}`}>
+          <Button key={date} type="button" className={`fl-day fl-h${heatStep(p, lo, hi)}${min ? " min" : ""}${day === date ? " on" : ""}`} aria-pressed={day === date} onClick={() => onDay(day === date ? undefined : date)} aria-label={`${dayText(date)}: ${t.main}${t.sub ? ` (${t.sub})` : ""}${min ? `, ${L("הכי זול", "cheapest")}` : ""}`}>
             <small>{n}</small>
             <b><bdi>{t.main}</bdi></b>
             {t.sub && <u><bdi>{t.sub}</bdi></u>}
-          </button>
+          </Button>
         );
       })}
     </div>
@@ -245,13 +246,13 @@ function OptionRow({ o, d, mode, onWarn }: { o: FlightOption; d: FlightData; mod
       <div className="fl-row">
         {self ? (
           <>
-            <button type="button" className="fl-grow" onClick={() => onWarn(o)}>{openLabel()}</button>
+            <Button type="button" className="fl-grow" onClick={() => onWarn(o)}>{openLabel()}</Button>
             <Button type="button" onClick={() => onWarn(o)}>⚠ {L("מה צריך לבדוק", "What to check")}</Button>
           </>
         ) : o.legs.length > 1 ? (
-          o.legs.map((l, i) => <button key={i} type="button" className="fl-grow" onClick={() => openFare(legUrl(l))}>{openLabel()} · <bdi dir="ltr">{l.from} → {l.to}</bdi></button>)
+          o.legs.map((l, i) => <Button key={i} type="button" className="fl-grow" onClick={() => openFare(legUrl(l))}><span>{openLabel()} · <bdi dir="ltr">{l.from} → {l.to}</bdi></span></Button>)
         ) : (
-          <button type="button" className="fl-grow" onClick={() => openFare(legUrl(first))}>{openLabel()}</button>
+          <Button type="button" className="fl-grow" onClick={() => openFare(legUrl(first))}>{openLabel()}</Button>
         )}
       </div>
     </div>
@@ -309,7 +310,7 @@ export function WarningSheet({ o, d, mode, onClose }: { o: FlightOption; d: Flig
       <Switch checked={read} className="fl-read" showState={false} onChange={(on) => setRead(on)} label={L("קראתי. אני מבין שאין אחריות על החיבור וההזמנה בידיים שלי.", "I read this. I understand the connection is not protected and the booking is mine.")} />
       <div className="fl-row">
         {o.legs.map((l, i) => (
-          <button key={i} type="button" className={`fl-grow${i === 0 ? " primary" : ""}`} disabled={!read} onClick={() => openFare(legUrl(l))}>{openLabel()} · {ticket(i)}</button>
+          <Button key={i} type="button" variant={i === 0 ? "primary" : "normal"} className="fl-grow" disabled={!read} onClick={() => openFare(legUrl(l))}><span>{openLabel()} · {ticket(i)}</span></Button>
         ))}
       </div>
       <p className="small muted">{L("KesherAI לא מזמין ולא מקליד פרטי תשלום.", "KesherAI never books or types payment details.")}</p>
@@ -347,10 +348,10 @@ function MultiPanel({ full, onFull, data }: SurfacePanelProps & { data: MultiDat
   return (
     <div className="fl-sf">
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">✈ {L("כמה ערים", "Multi-city")}</strong>
-        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton type="button" className="artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton type="button" className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       <div className="fl-body" dir="auto"><Suspense fallback={<p className="muted small">…</p>}><MultiCityResultView data={data} /></Suspense></div>
     </div>
@@ -405,21 +406,21 @@ function AnywherePanel({ item, full, onFull, first }: SurfacePanelProps & { firs
   return (
     <div className="fl-sf">
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">✈ {L("לכל מקום", "Anywhere")} · <bdi>{first.from}</bdi></strong>
-        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton type="button" className="artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton type="button" className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       <div className="fl-body" dir="auto">
         <h2>{L("מ-", "From ")}<bdi dir="ltr">{first.from}</bdi> {L("לכל מקום", "to anywhere")}{first.month ? <> · <bdi>{monthText(first.month)}</bdi></> : null}</h2>
         {first.cities.length === 0 && <p className="muted small">{L("לא נמצאו יעדים עם מחיר. נסו בלי חודש, חודש אחר או שדה תעופה קרוב.", "No destinations with a price were found. Try without a month, another month or a nearby airport.")}</p>}
         <div className="fl-cities">
           {first.cities.map((c) => (
-            <button key={c.city} type="button" className="fl-city" disabled={!!busy} onClick={() => void open(c)}>
+            <Button key={c.city} type="button" className="fl-city" disabled={!!busy} onClick={() => void open(c)}>
               <span><b><bdi>{cityLabel(c.city)}</bdi></b> <small className="muted"><bdi dir="ltr">{c.city}</bdi></small></span>
               <span><Price usd={c.price} mode={defaultCurrencyMode(first.second)} d={first} /></span>
               <small className="muted"><bdi>{dayText(c.date)}</bdi> · {c.transfers ? L(`${c.transfers} עצירות`, `${c.transfers} stop(s)`) : L("ישירה", "direct")}{busy === c.city ? ` · ${L("טוען…", "Loading…")}` : ""}</small>
-            </button>
+            </Button>
           ))}
         </div>
         <p className="fl-note small">{L("מחיר לכיוון אחד, ממטמון של חיפושים מ-48 השעות האחרונות. הקשה על עיר פותחת את לוח החודש שלה.", "One-way prices cached from searches in the last 48 h. Tap a city for its month calendar.")}</p>
@@ -492,22 +493,22 @@ function MonthPanel({ item, full, onFull }: SurfacePanelProps) {
   return (
     <div className="fl-sf">
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">✈ {L("טיסות", "Flights")} · <bdi>{monthText(d.month)}</bdi></strong>
         <TravelPageButton prefill={prefillFromFlights(d)} />
         <TravelFullButton prefill={prefillFull({ from: d.from, to: d.to, city: cityName(d.to, false) })} />
-        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton type="button" className="artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton type="button" className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       <div className="fl-body" dir="auto">
         <h2><bdi dir="ltr">{d.from} {d.returnMonth ? "⇄" : "→"} {d.to}</bdi> · <bdi>{monthText(d.month)}</bdi>{d.returnMonth && d.returnMonth !== d.month ? <> · {L("חזרה", "back")} <bdi>{monthText(d.returnMonth)}</bdi></> : null}</h2>
         <div className="fl-row">
           <span className="fl-seg">
-            <button type="button" disabled={busy} onClick={() => void askMonth(-1)} aria-label={L("החודש הקודם", "Previous month")}>‹</button>
+            <IconButton type="button" disabled={busy} onClick={() => void askMonth(-1)} aria-label={L("החודש הקודם", "Previous month")}>‹</IconButton>
             <span className="on"><bdi>{monthText(d.month)}</bdi></span>
-            <button type="button" disabled={busy} onClick={() => void askMonth(1)} aria-label={L("החודש הבא", "Next month")}>›</button>
+            <IconButton type="button" disabled={busy} onClick={() => void askMonth(1)} aria-label={L("החודש הבא", "Next month")}>›</IconButton>
           </span>
-          <button type="button" className="fl-chip" disabled={busy} onClick={() => void askAnywhere()}>🌍 {L("לכל מקום", "Anywhere")}</button>
+          <Button type="button" className="fl-chip" disabled={busy} onClick={() => void askAnywhere()}>🌍 {L("לכל מקום", "Anywhere")}</Button>
           <span className="fl-grow" />
           {s && (
             <Segmented kind="pressed" className="inline" aria-label={L("מטבע", "Currency")} value={mode} onChange={setMode}
@@ -523,7 +524,7 @@ function MonthPanel({ item, full, onFull }: SurfacePanelProps) {
         {view === "grid" && d.grid && <Suspense fallback={<p className="muted small">…</p>}><FlightGridView key={`${d.from}${d.to}${d.month}${d.returnMonth ?? ""}`} grid={d.grid} from={d.from} to={d.to} second={d.second} /></Suspense>}
         <div className="fl-row" role="group" aria-label={L("סינון", "Filter")}>
           {OPTION_KINDS.map((k) => (
-            <button key={k} type="button" className={`fl-chip${on.has(k) ? " on" : ""}`} aria-pressed={on.has(k)} disabled={!counts[k] && !on.has(k)} onClick={() => toggle(k)}>{KIND_TEXT[k]()} <bdi>{counts[k]}</bdi></button>
+            <Button key={k} type="button" className={`fl-chip${on.has(k) ? " on" : ""}`} aria-pressed={on.has(k)} disabled={!counts[k] && !on.has(k)} onClick={() => toggle(k)}>{KIND_TEXT[k]()} <bdi>{counts[k]}</bdi></Button>
           ))}
         </div>
         {view === "calendar" && <div className="fl-legend" aria-hidden="true"><span>{L("זול", "cheap")}</span><i /><span>{L("יקר", "expensive")}</span></div>}
@@ -532,7 +533,7 @@ function MonthPanel({ item, full, onFull }: SurfacePanelProps) {
         {day && (
           <div className="fl-row fl-dayline">
             <b className="fl-grow">{L("אפשרויות ב-", "Options on ")}<bdi>{dayText(day)}</bdi></b>
-            <button type="button" onClick={() => openFare(searchUrl(d.from, d.to, day))}>{openLabel()}</button>
+            <Button type="button" onClick={() => openFare(searchUrl(d.from, d.to, day))}>{openLabel()}</Button>
             <Button type="button" className="ghost" onClick={() => setDay(undefined)}>{L("הכל", "Show all")}</Button>
           </div>
         )}

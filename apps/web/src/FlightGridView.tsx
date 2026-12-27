@@ -11,6 +11,7 @@ import "./flights.css";
 import "./flight-grid.css";
 import { Segmented } from "./ui/Segmented";
 import { Button } from "./ui/Button.js";
+import { IconButton } from "./ui/IconButton";
 
 /**
  * The date grid of a return trip (design board TravelFlightsGrid, desktop + phone), like Skyscanner's and Google Flights':
@@ -129,9 +130,9 @@ export function FlightGridView({ grid, from, to, second, onPick }: { grid: Fligh
     <section className="fg" aria-label={L("לוח מחירים לפי תאריכים", "Price grid by dates")}>
       <div className="fl-row fg-head">
         <span className="fl-seg">
-          <button type="button" disabled={busy} onClick={() => void go(shiftView(view, -1))} aria-label={view.mode === "month" ? L("החודש הקודם", "Previous month") : L("שבוע קודם", "Previous week")}>‹</button>
+          <IconButton type="button" disabled={busy} onClick={() => void go(shiftView(view, -1))} aria-label={view.mode === "month" ? L("החודש הקודם", "Previous month") : L("שבוע קודם", "Previous week")}>‹</IconButton>
           <span className="on"><bdi>{label}</bdi></span>
-          <button type="button" disabled={busy} onClick={() => void go(shiftView(view, 1))} aria-label={view.mode === "month" ? L("החודש הבא", "Next month") : L("שבוע הבא", "Next week")}>›</button>
+          <IconButton type="button" disabled={busy} onClick={() => void go(shiftView(view, 1))} aria-label={view.mode === "month" ? L("החודש הבא", "Next month") : L("שבוע הבא", "Next week")}>›</IconButton>
         </span>
         {busy && <span className="muted small fg-busy" role="status" aria-live="polite">{L("טוען…", "Loading…")}</span>}
         <span className="fl-grow" />
@@ -173,9 +174,9 @@ export function FlightGridView({ grid, from, to, second, onPick }: { grid: Fligh
                     const chosen = g.chosen?.depart === d && g.chosen.back === r;
                     return (
                       <td key={r} className="fg-cell">
-                        <button type="button" className={`fg-b fl-h${heatStep(c.price * adults, lo, hi)}${isMin ? " min" : ""}${on ? " on" : ""}${chosen ? " chosen" : ""}`} aria-pressed={on} onClick={() => setPicked(on ? undefined : { depart: d, back: r })} aria-label={`${dayText(d)} → ${dayText(r)}: ${p.main}${isMin ? `, ${L("הכי זול", "cheapest")}` : ""}`}>
+                        <Button type="button" className={`fg-b fl-h${heatStep(c.price * adults, lo, hi)}${isMin ? " min" : ""}${on ? " on" : ""}${chosen ? " chosen" : ""}`} aria-pressed={on} onClick={() => setPicked(on ? undefined : { depart: d, back: r })} aria-label={`${dayText(d)} → ${dayText(r)}: ${p.main}${isMin ? `, ${L("הכי זול", "cheapest")}` : ""}`}>
                           <bdi>{p.main}</bdi>
-                        </button>
+                        </Button>
                       </td>
                     );
                   })}
@@ -188,7 +189,7 @@ export function FlightGridView({ grid, from, to, second, onPick }: { grid: Fligh
       {nearby.length > 0 && (
         <div className="fl-row fg-near" role="group" aria-label={L("זול יותר בתאריכים קרובים", "Cheaper on nearby days")}>
           <span className="small muted">💡 {L("זול יותר בתאריכים קרובים", "Cheaper nearby")}</span>
-          {nearby.map((n) => <button key={`${n.depart}${n.back}`} type="button" className="fl-chip acc" onClick={() => setPicked({ depart: n.depart, back: n.back })}><bdi>{dayText(n.depart)}</bdi>→<bdi>{dayText(n.back)}</bdi> · −<bdi>{priceText(n.saving, mode, sec, getLocale(), true).main}</bdi></button>)}
+          {nearby.map((n) => <Button key={`${n.depart}${n.back}`} type="button" className="fl-chip acc" onClick={() => setPicked({ depart: n.depart, back: n.back })}><bdi>{dayText(n.depart)}</bdi>→<bdi>{dayText(n.back)}</bdi> · −<bdi>{priceText(n.saving, mode, sec, getLocale(), true).main}</bdi></Button>)}
         </div>
       )}
       <div className="fl-legend" aria-hidden="true"><span>{L("זול", "cheap")}</span><i /><span>{L("יקר", "expensive")}</span></div>
@@ -202,7 +203,7 @@ export function FlightGridView({ grid, from, to, second, onPick }: { grid: Fligh
           </span>
           <div className="fl-row">
             {onPick && <Button variant="primary" type="button" onClick={() => onPick(picked.depart, picked.back)}>✈ {L("הטיסות לתאריכים האלה", "Flights for these dates")}</Button>}
-            <button type="button" onClick={() => openPage(safeFlightUrl(cell.url) ?? searchUrl(view.from, view.to, picked.depart, picked.back))}>{openLabel()}</button>
+            <Button type="button" onClick={() => openPage(safeFlightUrl(cell.url) ?? searchUrl(view.from, view.to, picked.depart, picked.back))}>{openLabel()}</Button>
           </div>
         </div>
       )}
