@@ -184,3 +184,17 @@ fn a_socket_is_left_behind_and_a_relative_folder_keeps_the_files() {
     assert!(!root.join("engines/s").exists());
     fs::remove_dir_all(&dir).unwrap();
 }
+
+#[cfg(unix)]
+#[test]
+fn a_folder_copied_into_itself_is_copied_once() {
+    use std::fs;
+    let dir = std::env::temp_dir().join(format!("kesherd-hv3-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    let from = dir.join("engines");
+    fs::create_dir_all(from.join("moved")).unwrap();
+    fs::write(from.join("a"), "x").unwrap();
+    assert_eq!(heavy_folder::sync_folder(&from, &from.join("moved"), &|| false), Ok(1));
+    assert!(!from.join("moved/moved").exists());
+    fs::remove_dir_all(&dir).unwrap();
+}

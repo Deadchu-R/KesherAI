@@ -203,10 +203,11 @@ export class ChatTrainer {
         const gguf = (await readdir(join(out, "gguf")).catch(() => [] as string[])).find((f) => f.endsWith(".gguf"));
         await done(gguf ? join(out, "gguf", gguf) : undefined);
       } catch (e) {
+        // A training in kesherd leaves no lines in the log here: its last ones come in the error.
         const msg = (e as Error).message;
         log?.(this.state.log.at(-1) ?? msg);
         if (abort.signal.aborted) Object.assign(this.state, { phase: undefined, message: "Stopped." });
-        else Object.assign(this.state, { phase: "error", message: this.state.log.some((l) => /out of memory|CUDA error: out/i.test(l)) ? "The graphics card ran out of memory: try a smaller base model, fewer steps or a lower rank." : msg });
+        else Object.assign(this.state, { phase: "error", message: [...this.state.log, msg].some((l) => /out of memory|CUDA error: out/i.test(l)) ? "The graphics card ran out of memory: try a smaller base model, fewer steps or a lower rank." : msg });
         throw e;
       } finally {
         this.busy = undefined;
