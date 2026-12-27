@@ -1,11 +1,113 @@
 {
   "group": "דפדפן ומחשב · Browser & computer",
   "now": "2026-12-07T10:00:00Z",
-  "mocks": [],
+  "mocks": [
+    {
+      "url": "**/api/models",
+      "method": "GET",
+      "json": {
+        "models": [
+          {
+            "id": "llamacpp/Qwen3.6-27B-Q4_K_M",
+            "providerId": "llamacpp",
+            "providerModelId": "Qwen3.6-27B-Q4_K_M",
+            "name": "Qwen3.6-27B",
+            "category": "chat",
+            "location": "local"
+          },
+          {
+            "id": "gemini/gemini-2.5-flash",
+            "providerId": "gemini",
+            "providerModelId": "gemini-2.5-flash",
+            "name": "Gemini 2.5 Flash",
+            "category": "chat",
+            "location": "cloud"
+          }
+        ],
+        "errors": []
+      }
+    }
+  ],
   "boards": [
+    {
+      "id": "RemoteWakeNoteChatCardCloud",
+      "replaces": "RemoteWakeNoteChatCardBefore",
+      "title": "כרטיס שליטה עם כפתור Wake נפרד וכפתור ענן שקט (Button quiet) עם שם המודל, במקום כפתור ghost ישן",
+      "titleEn": "Remote card with a separate Wake button and a quiet cloud Button with the model name, instead of the old ghost button",
+      "route": "#/c/c84",
+      "viewports": ["desktop", "phone"],
+      "locale": "he",
+      "height": { "desktop": 900, "phone": 1100 },
+      "mocks": [
         {
-          "id": "RemoteWakeNoteChatCardBefore",
-          "title": "לפני: כרטיס שליטה עם טקסט ארוך \"שומר עליו ער בזמן הצפייה\" וללא כפתור Wake נפרד",
+          "url": "**/api/conversations/c84",
+          "method": "GET",
+          "json": {
+            "id": "c84",
+            "projectId": null,
+            "title": "הסבר על ההתחברות",
+            "kind": "chat",
+            "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+            "messages": [
+              {
+                "id": "m1",
+                "role": "user",
+                "content": "הסבר על ההתחברות",
+                "createdAt": "2026-12-07T09:00:00Z"
+              },
+              {
+                "id": "m2",
+                "role": "assistant",
+                "content": "המחשב כבוי, אז מעירים אותו.",
+                "createdAt": "2026-12-07T09:01:00Z",
+                "surfaces": [
+                  {
+                    "surface": "remote-control",
+                    "id": "remote-control",
+                    "ver": 1,
+                    "data": {
+                      "kind": "remote-control",
+                      "enabled": true,
+                      "hasPin": true,
+                      "active": false,
+                      "monitors": 1,
+                      "wake": {
+                        "state": "loading",
+                        "mac": "A4:5E:60:C1:9B:2F",
+                        "elapsed": 7
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".remote-card"
+        },
+        {
+          "wait": ".remote-card-wake button:has-text(\"העיר את המסך\")"
+        },
+        {
+          "wait": ".remote-wake-cloud:has-text(\"המשך במודל בענן בינתיים\")"
+        },
+        {
+          "wait": ".remote-wake-cloud:has-text(\"Gemini 2.5 Flash\")"
+        },
+        {
+          "scroll": ".remote-card-wrap"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "RemoteWakeNoteChatCardBefore",
+      "title": "לפני: כרטיס שליטה עם טקסט ארוך \"שומר עליו ער בזמן הצפייה\" וללא כפתור Wake נפרד",
           "titleEn": "Before: remote card with long text keeping it awake while you watch and no separate Wake button",
           "route": "#/c/c84",
           "viewports": ["desktop", "phone"],
