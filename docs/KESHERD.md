@@ -62,6 +62,24 @@ No other new direct crate: the HTTP is kesherd's own (the client of `net::loopba
   answer as it came; the app reads it with the code it uses for its own `fetch`, and fetches itself when kesherd is off
   or declines. The GitHub token goes with the one call, only to the repository list, which follows no redirect.
 
+## Update reads (K42, part 6J)
+With `kesherd.enabled`, `port/library_updates.rs` answers two reads; off, or on anything it declines, the app answers
+itself. Identity: `kesherd-port-updates.test.ts` (with `KESHERD_BIN`).
+- `GET /api/jobs`: the job records and log ends in the data folder's `jobs`. The app still starts and stops jobs.
+- `GET /api/updates/progress`: the status file of a git checkout's update script, only when that checkout is inside the
+  allowed folders (it is one of the user's projects). A packaged install's progress is in the app's memory.
+- **Release lists** of `/api/updates` and `/history` were already read through `web-read` (below).
+- **Stays in TypeScript:**
+  - `/api/version`: a git checkout runs git, and a packaged install reads its own install folder; both are outside the
+    allowed folders, which are not widened for a one-line read.
+  - `/api/updates` and `/history`: the check fetches into the checkout (git) or reads the lists above, the other
+    computers' feeds and the last install tries, and remembers what the install then takes. One updater keeps it.
+  - `/api/updates/waiting`, `ready`, `when-free`, `parts`: live app state.
+  - `/api/updates/feed-status`, `feed/:file`, `build-folder`: the source of installers for the user's other computers.
+  - `quick-install`, `apply`, `reinstall`, `stop-and-update`, parts apply: they change the program. Their sources,
+    checks and approvals (the one-time code is in the app's memory) stay with the one updater.
+- Not run on Windows (there the job check runs `tasklist`).
+
 ## The app starts kesherd
 `apps/desktop/src/kesherd-launch.ts`: only while `kesherd.enabled` is on (at the app's start, or when the core first
 asks after the setting went on) and only when the program exists: `resources/kesherd/kesherd(.exe)` or
@@ -1577,7 +1595,7 @@ The TLS set was the only approval the port really needed.
 | K39 | 5 | - | live chats (D5) |
 | K40 | 2.5 | - | import: live chats (D5) |
 | K41 | 0.5 | - | changes moved (D3); the two reads stay: app memory |
-| K42 | 6 | - | the update check's release list is read through kesherd (`web-read`); jobs (D5) |
+| K42 | 6 | - | built: the reads of `/api/jobs` and `/api/updates/progress`, and the release lists (`web-read`); the rest stays ("Update reads") |
 | K43 | 2 | - (zip avoidable) | writes: one owner (D2); zip and pictures stay TS |
 | K44 | 3 | - | live rooms and locks (D5) |
 | K45 | 4.5 | randomness (avoidable) | guest sessions (D5) |

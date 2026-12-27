@@ -1422,13 +1422,20 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       return reply.code(503).send({ error: (err as Error).message });
     }
   });
-  app.get("/api/updates/progress", async () => s.updater.status());
+  // kesherd reads the update script's status file when it is on and may read it (port/library_updates.rs).
+  app.get("/api/updates/progress", async (_req, reply) => {
+    const ask = s.updater.statusAsk();
+    return kesherdOr(sendFromKesherd(ask && ((u) => askKesherdFor(u, s, ask)), "/api/updates/progress", reply), reply, () => s.updater.status());
+  });
   /** What's new: the last releases and their notes (the updates screen's list). */
   app.get("/api/updates/history", async () => ({ releases: await s.updater.history() }));
   /** Long builds running now (they keep going through an update; the chat joins them again after the restart). */
-  app.get("/api/jobs", async () => ({
-    running: (await s.conversations.jobs().running()).map((j) => ({ id: j.id, key: j.key, startedAt: j.startedAt })),
-  }));
+  // kesherd reads the job records when it is on (port/library_updates.rs: change both).
+  app.get("/api/jobs", async (_req, reply) =>
+    kesherdOr(sendFromKesherd((u) => askKesherdFor(u, s), "/api/jobs", reply), reply, async () => ({
+      running: (await s.conversations.jobs().running()).map((j) => ({ id: j.id, key: j.key, startedAt: j.startedAt })),
+    })),
+  );
   // Updates without GitHub: this computer passes on the newest installer it has (one it built, or the one it last
   // downloaded and checked) to my other computers, in electron-builder's feed shape. Read-only, fixed names only.
   const feedFolders = () => [join(s.paths.root, "update-feed"), ...(s.config.updateBuildFolder ? [s.config.updateBuildFolder] : [])];
