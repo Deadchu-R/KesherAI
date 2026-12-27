@@ -1174,6 +1174,31 @@ Read-only, asked only while `kesherd.enabled` is on; the app walks whatever is n
   file not written as `JSON.stringify` writes it (half written included) is declined. Identity test:
   `packages/core/src/kesherd-disk-rules.test.ts`.
 
+## The cleaner's delete (K81, stage 7A, 27.12)
+With `kesherd.enabled` on, the delete behind `POST /api/storage/clean` runs in kesherd as the run `clean-spots`
+(`clean_spots.rs`, `kesherd-clean.ts`), after the app's own checks. kesherd derives the folders from its own
+environment and takes only the places with no program to close (`cache`, `thumbs`; on Windows `temp`, `shaders`,
+`crash`). The request repeats the folders and their ages and both lists must be equal, so it cannot choose what is
+deleted; a folder to clean that is itself a link is refused. Refused, or nobody listening: the app cleans as before. A
+run that may have started and whose end is not known (a lost reply to the start too) is not run again by the app: the
+route answers 502. Identity test: `packages/core/src/kesherd-clean.test.ts` (with `KESHERD_BIN`; a
+made-up tree, links and new files). New for a holder of kesherd's token: this one delete of the fixed places. Not run
+on Windows: a read-only file there may count as skipped.
+
+**Stays in TypeScript (stage 7A), and why.**
+- **Cleaning Chrome, Edge and Steam** (also a tick that includes one of them): which programs run is the app's check.
+- **`/disk/fix`, `/disk/undo`, `/disk/trash/free`, the automatic cleaning:** they act by the app's risk rules, its
+  never-delete list and the ledger. A copy in Rust would be a second rule engine for deletes.
+- **`/disk/dupes/link`:** changes the user's files from a search the app holds.
+- **Windows tools, virtual disks, the Recycle Bin, uninstall, closing a program, the update cache:** elevated or control
+  the computer.
+- **`/storage/trash` and the originals of compressed videos:** the ids are only in the app's memory.
+- **`GET /disk/win-tasks`:** a fixed list; a copy would only repeat its texts (salvage of `20261226-11` r2 not taken).
+- **The other disk manager and health reads:** live state (checked 26.12: the scan, the index and the risk rules are in the app).
+
+The size route (`/api/storage/clean/sizes`) answers only folders under `kesherd-roots.json`; the home folder is never
+one, so for the usual cache folders the app still counts itself.
+
 Stage 7, looked at again (25.12): no other part moves without the live state, a program run or a delete. The Noctalia
 status (K81) is a few file checks against the app's own environment: asking over HTTP would cost more than it saves.
 
@@ -1581,7 +1606,7 @@ The TLS set was the only approval the port really needed.
 | K79 | 2 | image codecs | part built: the web picture's fetch; editing needs codecs, background removal a program |
 | K101 | 1.5 | - | the datasets list (`port/training.rs`) and the `chat-train` run (`train_runs.rs`) built; left in the app: setting the trainer up, putting the model with the chat models, the live training routes |
 | K80 | 3 | - | part built: the walks are runs (`disk-index`, `big-folders`, `dupes`, `storage-walk`, `drive-walk`) and the growth comparison and the reads of the fix ledger and the imported rules are moved; the other routes and everything that deletes or writes remain |
-| K81 | 3 | - | part built: the walks of the health reading, the cleaner, the data drive and the Xbox games; the data drive's setting moved (D3); what is left runs programs or deletes |
+| K81 | 2.5 | - | part built: the walks of the health reading, the cleaner, the data drive and the Xbox games; the data drive's setting moved (D3); the cleaner's delete of the places with no program to close ("The cleaner's delete"); what is left runs programs or deletes by the app's rules |
 | K82 | 4.5 | - | the internet link's settings moved (D3); restart the app |
 | K83 | 6 | - | capture and input stay in the app (D4) |
 | K84 | 5 | - | browser session (D5) |

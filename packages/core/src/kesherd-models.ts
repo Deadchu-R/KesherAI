@@ -32,6 +32,15 @@ async function ask<T>(s: Services, path: string, body?: unknown): Promise<T | un
   }
 }
 
+/** Starts a run: its number, `"refused"` when none was started, or `"lost"` when that is not known. */
+export type RunStart = (s: Services, body: Record<string, unknown>) => Promise<number | "refused" | "lost">;
+
+/** A start with no answer to read counts as refused. */
+const startRun: RunStart = async (s, body) => {
+  const id = (await ask<{ run?: unknown }>(s, "/v1/runs", body))?.run;
+  return typeof id === "number" ? id : "refused";
+};
+
 /**
  * Starts a run and follows it to its end.
  *
@@ -39,11 +48,12 @@ async function ask<T>(s: Services, path: string, body?: unknown): Promise<T | un
  * @param body - The run's kind and names.
  * @param at - Told each state of the run.
  * @param signal - Cancels the run.
+ * @param start - How the run is started.
  * @returns The run at its end; `"refused"` when none was started, `"lost"` when kesherd stopped answering.
  */
-export async function followRun<T>(s: Services, body: Record<string, unknown>, at: (a: RunAnswer<T>) => void, signal?: AbortSignal): Promise<RunAnswer<T> | "refused" | "lost"> {
-  const id = (await ask<{ run?: unknown }>(s, "/v1/runs", body))?.run;
-  if (typeof id !== "number") return "refused";
+export async function followRun<T>(s: Services, body: Record<string, unknown>, at: (a: RunAnswer<T>) => void, signal?: AbortSignal, start = startRun): Promise<RunAnswer<T> | "refused" | "lost"> {
+  const id = await start(s, body);
+  if (typeof id !== "number") return id;
   let lost = 0;
   let asked = false;
   for (;;) {

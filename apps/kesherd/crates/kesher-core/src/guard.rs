@@ -396,6 +396,8 @@ const RUNS: &[(&str, &[&str])] = &[
     // `model_files` holds them to the app's models folder and the folders `config.json` lists.
     ("models-delete", &["path"]),
     ("models-move", &["from"]),
+    // Names places by id; kesherd derives the folders, and the ones a request repeats are only compared (`clean_spots`).
+    ("clean-spots", &[]),
     ("godot-script", &["project"]),
     ("unreal-headless", &["project"]),
     // Also writes a night build, see `may_build`.
