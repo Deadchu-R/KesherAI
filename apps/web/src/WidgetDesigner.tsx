@@ -249,9 +249,9 @@ export function WidgetDesigner({ path, editable, model }: { path: string; editab
   const parent = useMemo(() => (sel ? parentOf(root, sel) : undefined), [root, sel]);
   const tree = (w: WNode, depth: number): React.ReactNode => (
     <li key={w.name}>
-      <button type="button" className={sel === w.name ? "on" : ""} style={{ paddingInlineStart: 8 + depth * 14 }} onClick={() => setSel(w.name)}>
+      <Button className={sel === w.name ? "on" : ""} style={{ paddingInlineStart: 8 + depth * 14 }} onClick={() => setSel(w.name)}>
         <span dir="ltr">{w.name}</span> <span className="muted small">{w.class}</span>
-      </button>
+      </Button>
       {(w.children ?? []).length > 0 && <ul>{w.children!.map((k) => tree(k, depth + 1))}</ul>}
     </li>
   );

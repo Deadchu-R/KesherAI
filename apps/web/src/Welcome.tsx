@@ -175,7 +175,7 @@ export function Welcome({ onLocale }: { onLocale: () => void }) {
             <li><b>{L("רק מה שצריך", "Only what you need")}</b>{L("כל כלי הוא חלק שאפשר להדליק ולכבות.", "Every tool is a part you turn on or off.")}</li>
             <li><b>{L("גם מהטלפון", "From your phone too")}</b>{L("ממשיכים מהטלפון כשלא ליד המחשב.", "Carry on from your phone when you are away.")}</li>
           </ul>
-          <div className="welcome-actions"><button type="button" className="primary big" onClick={() => go("role")}>{L("בוא נתחיל", "Let's start")}</button></div>
+          <div className="welcome-actions"><Button variant="primary" className="big" onClick={() => go("role")}>{L("בוא נתחיל", "Let's start")}</Button></div>
         </section>
       )}
 
@@ -185,12 +185,12 @@ export function Welcome({ onLocale }: { onLocale: () => void }) {
           <p className="welcome-lead">{L("לחץ על כל מה שמתאים — אפשר כמה. לפי זה נסדר את הכלים, ובשלב הבא אפשר לשנות.", "Tap everything that fits — more than one is fine. The tools are set from it, and you can change them next.")}</p>
           <div className="welcome-roles">
             {ROLES.map((r) => (
-              <button key={r.id} type="button" className={`welcome-role${roles.includes(r.id) ? " on" : ""}`} aria-pressed={roles.includes(r.id)} onClick={() => toggleRole(r.id)}>
+              <Button key={r.id} className={`welcome-role${roles.includes(r.id) ? " on" : ""}`} aria-pressed={roles.includes(r.id)} onClick={() => toggleRole(r.id)}>
                 {roles.includes(r.id) && <span className="welcome-role-check" aria-hidden="true">✓</span>}
                 <span className="welcome-role-icon" aria-hidden="true">{r.icon}</span>
                 <span className="welcome-role-title">{pick(r.title)}</span>
                 <span className="welcome-role-desc">{pick(r.description)}</span>
-              </button>
+              </Button>
             ))}
           </div>
           <div className="welcome-actions">
@@ -261,7 +261,7 @@ export function Welcome({ onLocale }: { onLocale: () => void }) {
           <p className="welcome-lead">{L("לחץ על רעיון והוא יחכה לך בתיבת ההודעה. הרעיונות האלה נשארים גם במסך הפתיחה.", "Tap an idea and it waits for you in the message box. These ideas stay on the start screen too.")}</p>
           <div className="welcome-prompts">
             {(mixRoles(roles)?.ideas[getLocale() === "he" ? "he" : "en"] ?? []).map((idea) => (
-              <button key={idea} type="button" className="welcome-prompt" dir="auto" disabled={saving} onClick={() => void finish(false, idea)}>{idea}</button>
+              <Button key={idea} className="welcome-prompt" dir="auto" disabled={saving} onClick={() => void finish(false, idea)}>{idea}</Button>
             ))}
           </div>
           {!isRemote() && (
@@ -270,17 +270,17 @@ export function Welcome({ onLocale }: { onLocale: () => void }) {
               <p className="welcome-lead">{L("אפליקציית הטלפון מתחברת למחשב הזה. חשבון Google עוזר לה למצוא אותו מכל מקום; אפשר גם בלי חשבון, עם קוד QR.", "The phone app connects to this computer. A Google account helps it find it from anywhere; you can also skip the account and use a QR code.")}</p>
               <div className="welcome-options">
                 {info.google.configured && (
-                  <button type="button" className="welcome-option" onClick={() => void google()} disabled={info.google.connected}>
+                  <Button className="welcome-option" onClick={() => void google()} disabled={info.google.connected}>
                     <span aria-hidden="true">🔐</span>
                     <b>{info.google.connected ? L("מחובר ל-Google", "Signed in with Google") : L("התחבר עם Google", "Sign in with Google")}</b>
                     <small>{L("הטלפון ימצא את המחשב לבד, והפרויקטים יגובו ל-Drive.", "The phone finds this computer by itself, and projects back up to Drive.")}</small>
-                  </button>
+                  </Button>
                 )}
-                <button type="button" className="welcome-option" onClick={() => { void finish().then(() => (location.hash = "#/settings/phone")); }}>
+                <Button className="welcome-option" onClick={() => { void finish().then(() => (location.hash = "#/settings/phone")); }}>
                   <span aria-hidden="true">📱</span>
                   <b>{L("חבר טלפון עכשיו", "Connect a phone now")}</b>
                   <small>{L("פותח את ההגדרות עם קוד QR ואפליקציה להורדה.", "Opens Settings with a QR code and the app to download.")}</small>
-                </button>
+                </Button>
               </div>
             </>
           )}

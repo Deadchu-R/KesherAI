@@ -29,11 +29,11 @@ const VIEWS: Array<[View, () => string]> = [["list", () => L("רשימה", "List
 
 /** The filter bar's controls (inline on the computer, inside the sheet on the phone). */
 function Filters({ f, set }: { f: FullFilters; set: (p: Partial<FullFilters>) => void }) {
-  const chip = (on: boolean, label: string, toggle: () => void) => <button type="button" className={`fl-chip${on ? " on" : ""}`} aria-pressed={on} onClick={toggle}>{label}</button>;
+  const chip = (on: boolean, label: string, toggle: () => void) => <Button className={`fl-chip${on ? " on" : ""}`} aria-pressed={on} onClick={toggle}>{label}</Button>;
   return (
     <div className="fl-row" role="group" aria-label={L("סינון", "Filter")}>
       {chip(f.directOnly, L("טיסות ישירות", "Direct flights"), () => set({ directOnly: !f.directOnly }))}
-      {[50, 100, 200].map((n) => <button key={n} type="button" className={`fl-chip${f.maxNight === n ? " on" : ""}`} aria-pressed={f.maxNight === n} onClick={() => set({ maxNight: f.maxNight === n ? undefined : n })}>{L("לילה עד", "Night up to")} <bdi>${n}</bdi></button>)}
+      {[50, 100, 200].map((n) => <Button key={n} className={`fl-chip${f.maxNight === n ? " on" : ""}`} aria-pressed={f.maxNight === n} onClick={() => set({ maxNight: f.maxNight === n ? undefined : n })}>{L("לילה עד", "Night up to")} <bdi>${n}</bdi></Button>)}
       {chip(f.goodRating, L("דירוג 8+", "Rating 8+"), () => set({ goodRating: !f.goodRating }))}
       {chip(f.freeCancel, L("ביטול חינם", "Free cancellation"), () => set({ freeCancel: !f.freeCancel }))}
     </div>
@@ -133,7 +133,7 @@ export function TravelFull({ origin, init }: { origin: string; init?: Partial<Fu
               {stayData && !stayData.read && <p className="fl-note small">{readNoteText(stayData.readNote)}</p>}
               {stayData && stayData.stays.length > 0 && !list.length && <p className="muted small">{L("אין לינה שמתאימה לסינון הזה.", "No stays match this filter.")}</p>}
               {stayData && list.map((s) => <StayRow key={s.id} s={s} d={stayData} pick={pickOf(s)} />)}
-              {stayData && <div className="fl-row">{stayData.links.map((l) => <button key={l.site} type="button" className="fl-grow" onClick={() => openPage(safeSiteUrl(l.url, l.site))}><bdi>{l.site}</bdi></button>)}</div>}
+              {stayData && <div className="fl-row">{stayData.links.map((l) => <Button key={l.site} className="fl-grow" onClick={() => openPage(safeSiteUrl(l.url, l.site))}><bdi>{l.site}</bdi></Button>)}</div>}
             </section>
             <section className="tfull-map" data-part="map">
               <h3>{L("מפה: מחיר ומרחק", "Map: price and distance")}</h3>

@@ -9,6 +9,7 @@ import { LEAK_LABEL, connectionTrainingRisk, trainingRiskOf, type LeakKind, type
 import { api, type ModelInfo } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { Card } from "./ui/Look";
+import { Button } from "./ui/Button";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -61,7 +62,7 @@ export function TrainWarnLine(p: { convId: string; modelId: string }) {
         {L("השירות של המודל הזה עשוי לאמן על מה שנשלח אליו. לפני כל שליחה KesherAI בודק אם יש מפתחות, סיסמאות או מידע אישי, ושואל מה לעשות.", "This model's service may train on what you send. Before each message KesherAI checks for keys, passwords and personal info, and asks what to do.")}{" "}
         <a href="#/settings/privacy">{L("הגדרות פרטיות", "Privacy settings")}</a>
       </span>
-      <button type="button" className="small" onClick={() => { localStorage.setItem(key, "1"); setSeen(true); }}>{L("הבנתי", "Got it")}</button>
+      <Button size="small" onClick={() => { localStorage.setItem(key, "1"); setSeen(true); }}>{L("הבנתי", "Got it")}</Button>
     </div>
   );
 }
@@ -138,13 +139,13 @@ export function PrivacyHitHost() {
         )}
         {blocked && <p className="small">{L("לפי ההגדרות שלך, מידע כזה לא נשלח לשירותים שמאמנים.", "By your settings, such info is never sent to services that train.")}</p>}
         <div className="privacy-actions">
-          {!blocked && <button type="button" className="primary" autoFocus onClick={() => done({ kind: "hide", text: req.check.hidden })}>{L("להסתיר ולשלוח", "Hide and send")}</button>}
+          {!blocked && <Button variant="primary" autoFocus onClick={() => done({ kind: "hide", text: req.check.hidden })}>{L("להסתיר ולשלוח", "Hide and send")}</Button>}
           {req.alt && (
-            <button type="button" {...(blocked ? { className: "primary", autoFocus: true } : {})} onClick={() => done({ kind: "model", modelId: req.alt!.id })}>
-              {L("לשלוח ל", "Send to ")}<bdi dir="ltr">{req.alt.name}</bdi>{req.alt.location === "cloud" ? L(" (לא מאמן)", " (does not train)") : L(" (מקומי)", " (local)")}
-            </button>
+            <Button {...(blocked ? { className: "primary", autoFocus: true } : {})} onClick={() => done({ kind: "model", modelId: req.alt!.id })}>
+              <span>{L("לשלוח ל", "Send to ")}<bdi dir="ltr">{req.alt.name}</bdi>{req.alt.location === "cloud" ? L(" (לא מאמן)", " (does not train)") : L(" (מקומי)", " (local)")}</span>
+            </Button>
           )}
-          <button type="button" onClick={() => done(null)}>{L("ביטול", "Cancel")}</button>
+          <Button onClick={() => done(null)}>{L("ביטול", "Cancel")}</Button>
         </div>
         <a className="small" href="#/settings/privacy" onClick={() => done(null)}>{L("הגדרות פרטיות", "Privacy settings")}</a>
       </Card>

@@ -100,8 +100,7 @@ export function VariablesPanel(p: { /** Lists get a starting value typed as code
         <ul className="vars-list">
           {p.vars.map((v) => (
             <li key={v.name} className={v.name === sel ? "on" : ""}>
-              <button
-                type="button"
+              <Button
                 className="vars-row"
                 onClick={() => setSel(v.name === sel ? "" : v.name)}
                 aria-expanded={v.name === sel}
@@ -118,7 +117,7 @@ export function VariablesPanel(p: { /** Lists get a starting value typed as code
                 <span className="grow vars-name">{v.name}{ARRAY.test(v.type) ? " [ ]" : ""}</span>
                 {v.access && v.access !== "public" && <span className="vars-lock" title={p.access?.find((a) => a.value === v.access)?.label ?? v.access} aria-label={v.access}>🔒</span>}
                 <span className="muted vars-type" title={v.type}>{typeLabel(p.types, v.type)}</span>
-              </button>
+              </Button>
               {p.shownLabel && <Button className="vars-eye" disabled={v.locked || p.busy} aria-pressed={v.shown} title={`${p.shownLabel}: ${v.shown ? L("כן", "yes") : L("לא", "no")}`} onClick={() => void run(() => p.actions.change(v.name, { ...v, shown: !v.shown }))}>{v.shown ? "👁" : "◌"}</Button>}
             </li>
           ))}

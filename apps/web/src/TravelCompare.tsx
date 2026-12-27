@@ -6,6 +6,8 @@ import { compareSaved, parseSaved, savedName, type CompareKey, type SavedData, t
 import "./flights.css";
 import "./travel-saved.css";
 import { Card } from "./ui/Look";
+import { Button } from "./ui/Button";
+import { IconButton } from "./ui/IconButton";
 
 /**
  * The side-by-side comparison of 2-4 saved options (design boards TravelSavedCompare and TravelCompareInChat, desktop
@@ -134,10 +136,10 @@ export function TravelComparePanel({ item, full, onFull }: SurfacePanelProps) {
   return (
     <div className="fl-sf">
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button variant="quiet" className="artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">⚖ {L("השוואת אפשרויות", "Compare options")}</strong>
-        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton className="artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       <div className="fl-body" dir="auto">
         {items ? <CompareTable items={items} /> : <p className="muted small">{L("אין מה להשוות.", "Nothing to compare.")}</p>}

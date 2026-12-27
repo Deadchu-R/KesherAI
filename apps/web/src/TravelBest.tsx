@@ -16,6 +16,7 @@ import "./flight-offers.css";
 import "./travel-best.css";
 import { Button } from "./ui/Button";
 import { Card } from "./ui/Look";
+import { IconButton } from "./ui/IconButton";
 
 /**
  * Two parts of the Travel page's flights tab (design boards TravelBestOption and TravelSplitTickets, desktop + phone):
@@ -80,14 +81,14 @@ export function BestOption({ from, to, depart, back, adults, sources, onPick }: 
     }
   };
 
-  if (!open) return <button type="button" className="tb-open" onClick={() => setOpen(true)}>🏆 {L("השוואה: מה הכי כדאי? (כמה יעדים או תאריכים, עם מזג אוויר)", "Compare: which is best? (several destinations or dates, with the weather)")}</button>;
+  if (!open) return <Button className="tb-open" onClick={() => setOpen(true)}>🏆 {L("השוואה: מה הכי כדאי? (כמה יעדים או תאריכים, עם מזג אוויר)", "Compare: which is best? (several destinations or dates, with the weather)")}</Button>;
   return (
     <section className="tb" aria-label={L("האפשרות הכי טובה", "Best option")}>
       <h3>🏆 {L("האפשרות הכי טובה", "Best option")}</h3>
       <label className="travel-field">{L("יעדים (קודי שדות, מופרדים בפסיק)", "Destinations (airport codes, comma separated)")}<input dir="ltr" value={dests} placeholder="ROM, ATH, BCN" autoCapitalize="characters" onChange={(e) => setDests(e.target.value)} /></label>
       {parsed.bad && <p className="travel-err small">{L("כל יעד הוא קוד של שלוש אותיות.", "Each destination is a 3-letter code.")}</p>}
       <div className="fl-row" role="group" aria-label={L("תאריכים להשוואה", "Dates to compare")}>
-        {pairs.map((p, i) => <button key={`${p.depart}${p.back ?? ""}`} type="button" className={`fl-chip${p.on ? " on" : ""}`} aria-pressed={p.on} onClick={() => setPairs((x) => x.map((y, j) => (j === i ? { ...y, on: !y.on } : y)))}><bdi>{tripText(p.depart, p.back)}</bdi></button>)}
+        {pairs.map((p, i) => <Button key={`${p.depart}${p.back ?? ""}`} className={`fl-chip${p.on ? " on" : ""}`} aria-pressed={p.on} onClick={() => setPairs((x) => x.map((y, j) => (j === i ? { ...y, on: !y.on } : y)))}><bdi>{tripText(p.depart, p.back)}</bdi></Button>)}
       </div>
       <div className="fl-row tb-add">
         <label className="travel-field">{L("יציאה", "Depart")}<input type="date" value={add.depart} onChange={(e) => setAdd({ ...add, depart: e.target.value })} /></label>
@@ -102,7 +103,7 @@ export function BestOption({ from, to, depart, back, adults, sources, onPick }: 
         <>
           <BestList res={res} onPick={onPick} />
           {res.errors.length > 0 && <p className="small muted" dir="auto">{res.errors.join("; ")}</p>}
-          <p className="small muted">{L("מזג אוויר: ", "Weather: ")}<button type="button" className="link-btn tb-credit" onClick={() => openPage("https://open-meteo.com/")}>{res.weatherCredit}</button></p>
+          <p className="small muted">{L("מזג אוויר: ", "Weather: ")}<Button variant="link" className="tb-credit" onClick={() => openPage("https://open-meteo.com/")}>{res.weatherCredit}</Button></p>
         </>
       )}
     </section>
@@ -225,10 +226,10 @@ export function TravelBestPanel({ item, full, onFull }: SurfacePanelProps) {
   return (
     <div className="fl-sf">
       <div className="artifact-bar">
-        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <Button variant="quiet" className="artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</Button>
         <strong className="grow" dir="auto">🏆 {L("האפשרות הכי טובה", "Best option")}</strong>
-        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
-        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+        <IconButton className="artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</IconButton>
+        <IconButton className="artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</IconButton>
       </div>
       <div className="fl-body" dir="auto">
         {res ? (
