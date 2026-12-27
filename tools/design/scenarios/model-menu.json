@@ -1,0 +1,213 @@
+{
+ "group": "תפריט המודל · Model menu",
+ "now": "2026-12-27T02:14:00Z",
+ "mocks": [
+  {
+   "url": "**/api/models",
+   "method": "GET",
+   "json": {
+    "models": [
+     {
+      "id": "llamacpp/Qwen3.6-27B-Q4_K_M",
+      "name": "Qwen3.6 27B",
+      "providerId": "llamacpp",
+      "providerModelId": "Qwen3.6-27B-Q4_K_M",
+      "category": "chat",
+      "location": "local"
+     },
+     {
+      "id": "google/gemini-flash-latest",
+      "name": "Gemini Flash (latest)",
+      "providerId": "google",
+      "providerModelId": "gemini-flash-latest",
+      "category": "chat",
+      "location": "cloud"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/guard",
+   "method": "GET",
+   "json": {
+    "enabled": true,
+    "mode": "ask",
+    "cloudAllowed": true,
+    "trainAllowed": true
+   }
+  },
+  {
+   "url": "**/api/computers",
+   "method": "GET",
+   "json": {
+    "computers": []
+   }
+  },
+  {
+   "url": "**/api/conversations/c1",
+   "method": "GET",
+   "json": {
+    "id": "c1",
+    "projectId": null,
+    "title": "כרטיסי מסך",
+    "kind": "chat",
+    "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+    "auto": false,
+    "mode": "auto-edit",
+    "createdAt": {
+     "$ago": "7m"
+    },
+    "updatedAt": {
+     "$ago": "1m"
+    },
+    "messageCount": 2,
+    "session": {
+     "id": "c1",
+     "status": "idle",
+     "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+     "grants": [],
+     "queued": [],
+     "contextTokens": 32768
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "6m"
+      },
+      "type": "user",
+      "text": "תכתוב לי סקריפט שמזיז את השחקן ב-Unity"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "5m"
+      },
+      "type": "assistant",
+      "text": "בטח. הנה סקריפט פשוט שמזיז את השחקן עם החצים:"
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "viewports": [
+    "phone",
+    "desktop"
+   ],
+   "locale": "he",
+   "id": "ModelMenuHome",
+   "title": "מסך הפתיחה: שורת הכתיבה עם כפתור המודל, \"מהיר\" ומיקרופון ליד השליחה, ותפריט \"⋯\" רגוע שיורד מהכפתור",
+   "titleEn": "Start screen: the composer row with the model button, Fast and a microphone beside send, and a calm \"⋯\" menu dropping from its button",
+   "route": "#/",
+   "height": {
+    "phone": 900,
+    "desktop": 800
+   },
+   "steps": [
+    {
+     "wait": ".home-composer .box-bar"
+    },
+    {
+     "click": ".home-composer .model-chip"
+    },
+    {
+     "wait": ".model-pop"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "replaces": "ComposerBarHome"
+  },
+  {
+   "viewports": [
+    "phone",
+    "desktop"
+   ],
+   "locale": "en",
+   "id": "ModelMenuHomeEn",
+   "title": "Start screen: the composer row with the model button, Fast and a microphone beside send, and a calm \"⋯\" menu dropping from its button",
+   "titleEn": "Start screen: the composer row with the model button, Fast and a microphone beside send, and a calm \"⋯\" menu dropping from its button",
+   "route": "#/",
+   "height": {
+    "phone": 900,
+    "desktop": 800
+   },
+   "steps": [
+    {
+     "wait": ".home-composer .box-bar"
+    },
+    {
+     "click": ".home-composer .model-chip"
+    },
+    {
+     "wait": ".model-pop"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "replaces": "ComposerBarEn"
+  },
+  {
+   "viewports": [
+    "phone",
+    "desktop"
+   ],
+   "locale": "he",
+   "id": "ModelMenuChat",
+   "title": "צ'אט: שורת הכתיבה עם כפתור המודל, \"מהיר\" ומיקרופון ליד השליחה, ותפריט \"⋯\" רגוע שיורד מהכפתור",
+   "titleEn": "Chat: the composer row with the model button, Fast and a microphone beside send, and a calm \"⋯\" menu dropping from its button",
+   "route": "#/c/c1",
+   "height": {
+    "phone": 900,
+    "desktop": 900
+   },
+   "steps": [
+    {
+     "wait": ".model-chip"
+    },
+    {
+     "click": ".model-chip"
+    },
+    {
+     "wait": ".model-pop"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "viewports": [
+    "phone",
+    "desktop"
+   ],
+   "locale": "en",
+   "id": "ModelMenuChatEn",
+   "title": "Chat: the composer row with the model button, Fast and a microphone beside send, and a calm \"⋯\" menu dropping from its button",
+   "titleEn": "Chat: the composer row with the model button, Fast and a microphone beside send, and a calm \"⋯\" menu dropping from its button",
+   "route": "#/c/c1",
+   "height": {
+    "phone": 900,
+    "desktop": 900
+   },
+   "steps": [
+    {
+     "wait": ".model-chip"
+    },
+    {
+     "click": ".model-chip"
+    },
+    {
+     "wait": ".model-pop"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  }
+ ]
+}
