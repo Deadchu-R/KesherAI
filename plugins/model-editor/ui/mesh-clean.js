@@ -49,7 +49,8 @@ function area2(p, a, b, c) {
  *
  * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array}} mesh
  * @param {number} [distance] corners closer than this count as the same place (0 = exactly the same)
- * @returns {{corners: number, tris: number, doubles: number, degenerate: number, unused: number, flipped: number}}
+ * @returns {{corners: number, tris: number, doubles: number, degenerate: number, unused: number, flipped: number, nonManifoldEdges: number, nonManifoldCorners: number}}
+ *   `nonManifoldEdges`: edges used by more than two triangles; `nonManifoldCorners`: places where two fans touch at a point (see `repairNonManifold`)
  *   `doubles`: corners that a merge would remove; `degenerate`: triangles with no area; `unused`: corners no triangle
  *   uses; `flipped`: triangles whose front side is turned the other way from their neighbours' (see `unifyWinding`)
  */
@@ -65,7 +66,8 @@ export function analyze(mesh, distance = 0) {
   for (let i = 0; i < idx.length; i++) used[idx[i]] = 1;
   let unused = 0;
   for (let i = 0; i < n; i++) if (!used[i]) unused++;
-  return { corners: n, tris: idx.length / 3, doubles: n - m.kept, degenerate, unused, flipped: unifyWinding(mesh.positions, idx, false).flipped };
+  const nm = countNonManifold(mesh);
+  return { corners: n, tris: idx.length / 3, doubles: n - m.kept, degenerate, unused, flipped: unifyWinding(mesh.positions, idx, false).flipped, nonManifoldEdges: nm.edges, nonManifoldCorners: nm.corners };
 }
 
 /**
@@ -413,6 +415,126 @@ export function removeLoose(mesh, o = {}) {
     if (nm) nm.set(mesh.normals.subarray(i * 3, i * 3 + 3), k * 3);
   }
   return { positions, index: Uint32Array.from(keepTris, (i) => keep[i]), ...(uv ? { uv } : {}), ...(nm ? { normals: nm } : {}), pieces: size.size, removed: drop.size, trisRemoved };
+}
+
+/**
+ * The edges of the triangles that are not thrown out, by the places of their corners: key "a,b" (a < b) -> the triangles on it
+ * and the way each runs along it (+1 from a to b, -1 from b to a). Triangles with two corners at one place have no edges.
+ *
+ * @param {Uint32Array} w the place of each corner (see `weld`)
+ * @param {Uint32Array} idx
+ * @param {Uint8Array | null} dead 1 = triangle left out
+ * @returns {Map<string, {t: number, dir: number}[]>}
+ */
+function edgeMap(w, idx, dead) {
+  const edges = new Map();
+  for (let t = 0; t < idx.length / 3; t++) {
+    if (dead?.[t]) continue;
+    const p = [w[idx[t * 3]], w[idx[t * 3 + 1]], w[idx[t * 3 + 2]]];
+    if (p[0] === p[1] || p[1] === p[2] || p[0] === p[2]) continue;
+    for (let k = 0; k < 3; k++) {
+      const a = p[k], b = p[(k + 1) % 3], key = a < b ? `${a},${b}` : `${b},${a}`;
+      const list = edges.get(key);
+      const e = { t, dir: a < b ? 1 : -1 };
+      if (list) list.push(e); else edges.set(key, [e]);
+    }
+  }
+  return edges;
+}
+
+/**
+ * The fans at each corner (one vertex of the mesh): its triangles, joined through edges that touch it (edges are compared by
+ * place, so duplicated neighbours still join). A corner with more than one fan is non-manifold (two cones touching at a point).
+ *
+ * @returns {Map<number, number[][]>} corner -> its fans (each a list of corner slots, `triangle * 3 + corner`); only places with 2+ fans
+ */
+function cornerFans(w, idx, dead) {
+  const nt = idx.length / 3, parent = new Int32Array(nt * 3).map((_, i) => i);
+  const find = (i) => { while (parent[i] !== i) { parent[i] = parent[parent[i]]; i = parent[i]; } return i; };
+  const first = new Map(), slots = new Map();
+  for (let t = 0; t < nt; t++) {
+    if (dead?.[t]) continue;
+    const p = [w[idx[t * 3]], w[idx[t * 3 + 1]], w[idx[t * 3 + 2]]];
+    if (p[0] === p[1] || p[1] === p[2] || p[0] === p[2]) continue;
+    for (let k = 0; k < 3; k++) {
+      const slot = t * 3 + k, place = idx[slot]; // a corner is one vertex of the mesh, so a split copy is a different corner
+      const list = slots.get(place);
+      if (list) list.push(slot); else slots.set(place, [slot]);
+      for (const o of [p[(k + 1) % 3], p[(k + 2) % 3]]) {
+        const key = `${place}:${o}`, f = first.get(key);
+        if (f === undefined) first.set(key, slot); else parent[find(slot)] = find(f);
+      }
+    }
+  }
+  const out = new Map();
+  for (const [place, list] of slots) {
+    const groups = new Map();
+    for (const s of list) { const r = find(s), g = groups.get(r); if (g) g.push(s); else groups.set(r, [s]); }
+    if (groups.size > 1) out.set(place, [...groups.values()]);
+  }
+  return out;
+}
+
+/**
+ * Finds the non-manifold edges (an edge used by more than two triangles) and corners (a place where two fans of triangles touch
+ * only at a point) of a mesh, without changing it. Places are compared like `weld` does, so unwelded corners count too.
+ *
+ * @param {{positions: Float32Array, index?: Uint32Array | null}} mesh
+ * @returns {{edges: number, corners: number}}
+ * @throws {CleanError} for an unusable or too big mesh
+ */
+export function countNonManifold(mesh) {
+  const idx = check(mesh), w = weld(mesh.positions, mesh.positions.length / 3);
+  let edges = 0;
+  for (const list of edgeMap(w, idx, null).values()) if (list.length > 2) edges++;
+  return { edges, corners: cornerFans(w, idx, null).size };
+}
+
+/**
+ * Repairs non-manifold geometry. First an edge used by more than two triangles keeps the two largest triangles that agree in
+ * winding (they run along the edge in opposite ways) and the others are removed. Then a corner where two fans touch only at a
+ * point is split: each extra fan gets its own copy of the corner (position, uv and normal), so the fans no longer share it.
+ *
+ * @param {{positions: Float32Array, index?: Uint32Array | null, uv?: Float32Array, normals?: Float32Array}} mesh
+ * @returns {{positions: Float32Array, index: Uint32Array, uv?: Float32Array, normals?: Float32Array, edges: number, trisRemoved: number, corners: number, added: number}}
+ *   `edges`: non-manifold edges fixed; `trisRemoved`: triangles dropped for them; `corners`: places split; `added`: new corners
+ * @throws {CleanError} for an unusable or too big mesh
+ */
+export function repairNonManifold(mesh) {
+  const idx = check(mesh), n = mesh.positions.length / 3, w = weld(mesh.positions, n), tc = idx.length / 3;
+  const dead = new Uint8Array(tc);
+  let edges = 0, trisRemoved = 0;
+  for (const [, list0] of edgeMap(w, idx, null)) {
+    if (list0.length <= 2) continue;
+    const list = list0.filter((e) => !dead[e.t]);
+    if (list.length <= 2) { edges++; continue; }
+    edges++;
+    const big = list.map((e) => ({ ...e, a: area2(mesh.positions, idx[e.t * 3], idx[e.t * 3 + 1], idx[e.t * 3 + 2]) })).sort((x, y) => y.a - x.a || x.t - y.t);
+    let keep = [big[0], big[1]];
+    search: for (let i = 0; i < big.length; i++) for (let j = i + 1; j < big.length; j++) if (big[i].dir !== big[j].dir) { keep = [big[i], big[j]]; break search; }
+    for (const e of list) if (e !== undefined && !keep.some((k) => k.t === e.t)) { dead[e.t] = 1; trisRemoved++; }
+  }
+  const fans = cornerFans(w, idx, dead);
+  const out = Uint32Array.from(idx);
+  const extra = [];
+  for (const groups of fans.values()) for (const g of groups.slice(1)) {
+    const src = idx[g[0]], at = n + extra.length;
+    extra.push(src);
+    for (const s of g) out[s] = at;
+  }
+  const keepIdx = [];
+  for (let t = 0; t < tc; t++) if (!dead[t]) keepIdx.push(out[t * 3], out[t * 3 + 1], out[t * 3 + 2]);
+  const m = n + extra.length;
+  const positions = new Float32Array(m * 3), uv = mesh.uv ? new Float32Array(m * 2) : null, nm = mesh.normals ? new Float32Array(m * 3) : null;
+  positions.set(mesh.positions);
+  if (uv) uv.set(mesh.uv);
+  if (nm) nm.set(mesh.normals);
+  extra.forEach((s, i) => {
+    positions.set(mesh.positions.subarray(s * 3, s * 3 + 3), (n + i) * 3);
+    if (uv) uv.set(mesh.uv.subarray(s * 2, s * 2 + 2), (n + i) * 2);
+    if (nm) nm.set(mesh.normals.subarray(s * 3, s * 3 + 3), (n + i) * 3);
+  });
+  return { positions, index: Uint32Array.from(keepIdx), ...(uv ? { uv } : {}), ...(nm ? { normals: nm } : {}), edges, trisRemoved, corners: fans.size, added: extra.length };
 }
 
 /** The operations the panel and the chat tool offer, in the order of the panel. */

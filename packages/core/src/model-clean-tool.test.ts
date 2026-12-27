@@ -97,6 +97,20 @@ test("model_clean writes a new file, never over a file, and is in the 3D area", 
   assert.ok(EXPOSURE_AREAS.find((a) => a.id === "3d")!.tools.test("model_clean"));
 });
 
+test("clean with the non-manifold option fixes two bow-tied triangles, and is unchanged without it", async () => {
+  const bow = await meshGlb({ positions: [0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0, 0, 0, -1, 0], index: [0, 1, 2, 0, 3, 4] });
+  const plain = cleanGlb(api, glb, bow, "clean");
+  assert.ok(!("error" in plain));
+  if ("error" in plain) return;
+  assert.equal(plain.manifoldCorners, 0);
+  assert.equal(readBack(plain.bytes).pos.length / 3, 5);
+  const fixed = cleanGlb(api, glb, bow, "clean", 0, undefined, { manifold: true });
+  assert.ok(!("error" in fixed));
+  if ("error" in fixed) return;
+  assert.equal(fixed.manifoldCorners, 1);
+  assert.equal(readBack(fixed.bytes).pos.length / 3, 6);
+});
+
 test("fill closes the missing top of a cube and loose removes a floating triangle", async () => {
   // The cube without its last two triangles (a hole), plus a far-away triangle.
   const open = Array.from(CUBE_I.slice(0, 30));
