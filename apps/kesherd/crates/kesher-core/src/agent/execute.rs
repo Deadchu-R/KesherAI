@@ -13,7 +13,6 @@ use super::api::{AgentMessage, Event, EventSink, ModelReply, ModelRequest, Model
 use super::js::{found, head, len, pattern, tail, trim};
 use super::routing::{Loaded, FIND_TOOLS_TOOL};
 use super::budget::{open_tool_output, TOOL_OUTPUT_TOOL};
-use super::code_intel::symbols_with_lines;
 use super::prompt::PathRules;
 use super::safety::{taint_ask, taint_raised_by, Taint, UNTAINTED};
 use super::shape::{open_original, whole_long_doc_note, ReadMemo};
@@ -21,6 +20,7 @@ use super::todo::{apply_todo, latest_todo, todo_reply};
 use crate::agent_files::{policy_file_ask_resolved, Roots};
 use crate::agent_rules::{danger_reason, policy_file_ask, Risk};
 use crate::json::{Value, Wire};
+use crate::tools_api::CodeReader;
 
 const MAX_OUTPUT: usize = 30_000;
 
@@ -314,12 +314,14 @@ pub struct Chat<'a> {
     pub images: Option<Vec<super::api::Image>>,
     /// The gates and memory of the calls.
     pub guards: Guards<'a>,
+    /// Outlines a long file that is read again; without it the note has no outline.
+    pub code: Option<&'a dyn CodeReader>,
 }
 
 impl<'a> Chat<'a> {
     /// An empty chat.
     pub fn new(mode: Mode, tools: &'a mut dyn ToolRunner, asker: &'a mut dyn Asker, sink: &'a mut dyn EventSink, now: &'a dyn Fn() -> String) -> Chat<'a> {
-        Chat { mode, tools, asker, sink, now, events: vec![], messages: vec![], always_allowed: HashSet::new(), loaded: Loaded::default(), unattended: false, last_said: String::new(), repeats: HashMap::new(), images: None, guards: Guards::default() }
+        Chat { mode, tools, asker, sink, now, events: vec![], messages: vec![], always_allowed: HashSet::new(), loaded: Loaded::default(), unattended: false, last_said: String::new(), repeats: HashMap::new(), images: None, guards: Guards::default(), code: None }
     }
 
     /// Sends an event; a saved one gets the next number.
@@ -473,14 +475,15 @@ impl<'a> Chat<'a> {
     }
 
     /// Outline of a long file, for the note that stands for a repeated read.
-    fn outline(path: &Path, size: u64, rel: &str) -> String {
+    fn outline(&self, path: &Path, size: u64, rel: &str) -> String {
+        let Some(code) = self.code else { return String::new() };
         let text = if size < 5 << 20 { std::fs::read_to_string(path).unwrap_or_default() } else { String::new() };
         let total = text.split('\n').count();
         if total < 400 {
             return String::new();
         }
         let ext = Path::new(rel).extension().map_or_else(String::new, |e| format!(".{}", e.to_string_lossy()));
-        let symbols = symbols_with_lines(&text, &ext, 40);
+        let symbols = code.symbols_with_lines(&text, &ext, 40);
         if symbols.is_empty() {
             return String::new();
         }
@@ -520,7 +523,7 @@ impl<'a> Chat<'a> {
                 let mtime = meta.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_millis() as u64);
                 let key = ReadMemo::key(&abs.to_string_lossy(), offset.and_then(Value::as_f64), limit.and_then(Value::as_f64));
                 let shown = &self.guards.sent_in_full;
-                let outline = Self::outline(&abs, meta.len(), rel);
+                let outline = self.outline(&abs, meta.len(), rel);
                 if let Some(note) = self.guards.memo.repeat(&key, meta.len(), mtime, &|id| shown.contains(id), rel, &outline) {
                     return self.done(call, true, &note);
                 }

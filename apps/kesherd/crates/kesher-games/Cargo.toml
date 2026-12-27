@@ -11,6 +11,7 @@ grep-matcher = "0.1.10"
 grep-regex = "0.1.15"
 kesher-base = { path = "../kesher-base" }
 kesher-core = { path = "../kesher-core" }
+kesher-tools = { path = "../kesher-tools" }
 
 [dev-dependencies]
 kesher-base = { path = "../kesher-base", features = ["test-lines"] }

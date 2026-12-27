@@ -613,7 +613,7 @@ The moved reads (a plugin page's saved value, the development folders) stay move
 ## Work moved into kesherd: PowerPoint and Excel import (`/api/import`, K51, part)
 `port/import_read.rs` (`POST /api/import/read`), asked while `kesherd.enabled` is on: the app saves the upload in
 `import-tmp` of the data folder, sends its id, and removes it after. kesherd unzips it with the readers of
-`agent/documents.rs` and returns the slides' text or the first sheet's rows; the app shapes them and writes the deck or
+`kesher-tools/src/documents.rs` and returns the slides' text or the first sheet's rows; the app shapes them and writes the deck or
 sheet. CSV, Markdown, text, PDF and Word stay in the app, and so does any file kesherd declines. Test:
 `kesherd-import.test.ts` (with `KESHERD_BIN`).
 
@@ -1607,7 +1607,7 @@ Hours are the open hours of the table below, corrected on 25.12 for what was bui
 | 4 | Chats | K24 built (home-network chat turns too), K93's reads moved; the rest is built or stays with the app's session (K36, K37: "after the session host") | K24, K36-K41, K44-K48, K93 | 39 |
 | 5 | Task inbox | after the K10 Windows hang is explained | K10, K90, K97-K99, K104 | 22.5 |
 | 6 | Engines and programs | open | K20, K42, K61-K68, K70-K73, K75-K78, K101, K129, K131, K136, K137, K139, K141 | 63 |
-| 6b | Tools out of the core: shared base crate, core traits, tools in their own crate (S.O.L.I.D; Roee 25.12: after stage 6) | after stage 6 | - | 12-20 (rough) |
+| 6b | Tools out of the core: shared base crate, core traits, tools in their own crate (S.O.L.I.D; Roee 25.12: after stage 6) | done (27.12) | - | 12-20 (rough) |
 | 7 | Computer and remote connection | open | K23, K80-K82, K84, K88, K89, K92, K94, K95 | 33 |
 | 8 | Documents and study | open | K49, K51-K54, K58-K60, K79, K96 | 20 |
 | - | Stays in the app or not worth moving (not decided by Roee) | open | K43, K69, K74, K83, K85-K87, K91, K100 | 26 |
@@ -1843,6 +1843,10 @@ stays is in the K75 row), 6K (training end report, heavy folder copy). The other
 #### Stage 6b: tools out of the core (about 19 h; max 1 agent, 2 during T2/T3 prep; about 19 h)
 It moves files across the tree: no other Rust writer in `kesher-core` while it runs. Done: `kesher-core`'s manifest does
 not name the tools crates (the compiler enforces it), the same tests pass, no behaviour change.
+
+**Done (27.12): T0 to T4.** The crates are `kesher-base`, `kesher-core`, `kesher-tools` (the agent tools),
+`kesher-games` (over the core and `kesher-tools`) and the binary, which passes `KesherGames` and `KesherTools` to the
+server (`games_api.rs`, `tools_api.rs`).
 | Part | h | Files | Waits for | Done also means | Who |
 |---|---|---|---|---|---|
 | T0 | 4 | new `crates/kesher-base`: `json.rs`, `v8_math.rs`, `owned.rs`, `agent/js.rs`, `agent_rules.rs` | stage 6 merged | base depends on nothing of ours | C |
@@ -2093,12 +2097,12 @@ in its own place (a file and its fixtures) and no shared file.
 | K115 | external agents and team turns (built) | M | 4 | Claude | agent/external.rs | session.ts (runExternal, askTeammate), acp-server.ts | fake agent: same protocol lines | K32 |
 | K116 | write and edit tools (built) | M | 5 | Claude | agent/tools_write.rs | tools.ts (write, edit), workspace.ts, build.ts | golden files; refused paths compared | K32 |
 | K117 | taint tracking, public address checks and desktop system tools (built) | M | 6 | Claude | agent/safety.rs | taint.ts, public-url.ts, system-tools.ts | golden per function | K32 |
-| K118 | code intelligence tool (built) | M | 5 | GhostCLI/Codex | agent/code_intel.rs | code-intel.ts, unreal-cpp-check.ts | same answers on a made-up project | K32 |
+| K118 | code intelligence tool (built) | M | 5 | GhostCLI/Codex | kesher-tools/src/code_intel.rs | code-intel.ts, unreal-cpp-check.ts | same answers on a made-up project | K32 |
 | K119 | turn shape, effort, distill, read memo, context (built) | M | 5 | GhostCLI/Codex | agent/shape.rs | turn-shape.ts, effort.ts, distill.ts, read-memo.ts, context.ts | golden per function | K32 |
 | K120 | team: debate, fan-out and role reports (built) | M | 4 | GhostCLI/Codex | agent/team.rs | debate.ts, fanout.ts, role-report.ts | scripted models: same outputs | K32 |
 | K121 | prompt, path rules, answer links and send file (built) | M | 4 | GhostCLI/Codex | agent/prompt.rs | prompt.ts, path-rules.ts, answer-links.ts, send-file.ts | golden: byte-identical prompt | K32 |
 | K122 | web search result parsing and ranking (HTTPS fetch excluded) (built) | M | 4 | GhostCLI/Codex | agent/web_parse.rs | web-search.ts (parsing) | golden from saved synthetic pages | K32 |
-| K123 | office and document readers (zip) (built; PDF and Word are read by JavaScript libraries and stay in TypeScript) | M | 5 | GhostCLI/Codex | agent/documents.rs | office.ts, documents.ts | golden on made-up files | K32 |
+| K123 | office and document readers (zip) (built; PDF and Word are read by JavaScript libraries and stay in TypeScript) | M | 5 | GhostCLI/Codex | kesher-tools/src/documents.rs | office.ts, documents.ts | golden on made-up files | K32 |
 
 #### Engines
 | Item | What | Size | Hours | Owner | Rust files | TypeScript source | Identity test | After |

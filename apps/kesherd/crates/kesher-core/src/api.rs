@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use crate::games_api::Games;
+use crate::tools_api::DocumentReader;
 pub use crate::json::Value as Json;
 use crate::protocol;
 
@@ -110,6 +111,10 @@ pub trait Host {
     }
     /// The game tools.
     fn games(&self) -> Option<&dyn Games> {
+        None
+    }
+    /// The document readers.
+    fn documents(&self) -> Option<&dyn DocumentReader> {
         None
     }
     /// One model turn.

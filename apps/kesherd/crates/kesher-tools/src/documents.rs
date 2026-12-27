@@ -7,7 +7,8 @@ use std::sync::OnceLock;
 use grep_matcher::{Captures, Matcher};
 use grep_regex::RegexMatcher;
 
-use crate::agent_rules::{js_space, pattern};
+use kesher_base::agent_rules::{js_space, pattern};
+pub use kesher_core::tools_api::Sheet;
 
 /// The most a file may unpack to, in total.
 const MAX_TOTAL: u64 = 64 * 1024 * 1024;
@@ -126,7 +127,7 @@ impl<'a> Zip<'a> {
             // Never more than the entry says (nor the total left): a lying header stops here.
             8 => {
                 let max = (*size).min(MAX_TOTAL - self.used).max(1) as usize;
-                crate::gzip::inflate(body, max).map(|(out, _)| out).filter(|out| out.len() <= max)?
+                kesher_core::gzip::inflate(body, max).map(|(out, _)| out).filter(|out| out.len() <= max)?
             }
             _ => return None,
         };
@@ -196,15 +197,6 @@ fn texts_of(xml: &str, re: &RegexMatcher) -> String {
 
 fn text_tags() -> &'static RegexMatcher {
     re!(r"<(?:(?-u:\w)+:)?t(?:{S}[^>]*)?>([^<]*)</(?:(?-u:\w)+:)?t>")
-}
-
-/// One sheet as rows of cell text.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Sheet {
-    pub name: String,
-    pub rows: Vec<Vec<String>>,
-    /// Rows left out (over the limit).
-    pub more: usize,
 }
 
 fn column(letters: &str) -> u64 {

@@ -6,7 +6,7 @@
 use std::fs;
 use std::path::Path;
 
-use crate::agent::tools_write::sha256;
+use crate::hash::sha256;
 use crate::agent_rules::js_space;
 use crate::chat_search::is_letter;
 use crate::date::iso;

@@ -198,7 +198,7 @@ export function pathsOutside(text: string, allowed: readonly string[]): string[]
 }
 
 /** The Rust check of a kesherd item, when the owner put `cargo test` on the allowed command list. */
-const RUST_CHECK = "cargo test --manifest-path apps/kesherd/Cargo.toml -p kesher-core --locked";
+const RUST_CHECK = "cargo test --manifest-path apps/kesherd/Cargo.toml --workspace --locked";
 
 /** What every fed task is told besides the item's own text. */
 const FEED_RULES =

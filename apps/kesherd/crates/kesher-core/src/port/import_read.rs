@@ -5,7 +5,6 @@
 
 use std::io::Read;
 
-use crate::agent::documents::{pptx_slides, xlsx_sheets};
 use crate::api::{Host, Json, Request, Response};
 use crate::store_files::is_id;
 
@@ -29,11 +28,12 @@ fn read(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     if data.len() as u64 > MAX_FILE {
         return None;
     }
+    let documents = host.documents()?;
     let texts = |list: Vec<String>| Json::Arr(list.into_iter().map(Json::text).collect());
     let answer = match body.get("kind")?.as_str()? {
-        "pptx" => ("slides", texts(pptx_slides(&data).ok()?)),
+        "pptx" => ("slides", texts(documents.slides(&data)?)),
         // A book without a sheet is refused by the app, in its own words.
-        "xlsx" => ("rows", Json::Arr(xlsx_sheets(&data, MAX_ROWS).ok()?.into_iter().next()?.rows.into_iter().map(texts).collect())),
+        "xlsx" => ("rows", Json::Arr(documents.sheets(&data, MAX_ROWS)?.into_iter().next()?.rows.into_iter().map(texts).collect())),
         _ => return None,
     };
     Some(Response::ok(&Json::Obj(vec![(answer.0.into(), answer.1)])))

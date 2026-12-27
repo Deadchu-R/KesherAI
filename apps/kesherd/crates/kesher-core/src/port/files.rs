@@ -6,7 +6,6 @@
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 
-use crate::agent::documents::{csv_rows, document_text, pptx_slides, xlsx_sheets};
 use crate::api::{Host, Json, Request, Response};
 use crate::date::iso;
 use crate::store_files::{list_folder, mtime_ms};
@@ -120,7 +119,7 @@ fn table(name: &str, rows: Vec<Vec<String>>, more: usize) -> Json {
 /// The largest file shown; a bigger one is the app's to refuse.
 const MAX_PREVIEW: u64 = 50 * 1024 * 1024;
 
-fn preview(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
+fn preview(req: &Request<'_>, host: &dyn Host) -> Option<Response> {
     let root = folder(req)?;
     // The app answers with a path relative to the folder as it names it: only for a folder named by its real path.
     let real_root = std::fs::canonicalize(&root).ok()?;
@@ -151,19 +150,20 @@ fn preview(req: &Request<'_>, _: &dyn Host) -> Option<Response> {
     if data.len() as u64 > MAX_PREVIEW {
         return None;
     }
+    let documents = host.documents()?;
     Some(match ext.as_str() {
         ".xlsx" => {
-            let sheets = xlsx_sheets(&data, 300).ok()?;
+            let sheets = documents.sheets(&data, 300)?;
             answer("table", "sheets", Json::Arr(sheets.into_iter().map(|s| table(&s.name, s.rows, s.more)).collect()))
         }
         ".csv" | ".tsv" => {
-            let (rows, more) = csv_rows(std::str::from_utf8(&data).ok()?, 300, (ext == ".tsv").then_some('\t'));
+            let (rows, more) = documents.csv_rows(std::str::from_utf8(&data).ok()?, 300, (ext == ".tsv").then_some('\t'));
             answer("table", "sheets", Json::Arr(vec![table(name, rows, more)]))
         }
-        ".pptx" => answer("slides", "slides", Json::Arr(pptx_slides(&data).ok()?.into_iter().map(Json::text).collect())),
+        ".pptx" => answer("slides", "slides", Json::Arr(documents.slides(&data)?.into_iter().map(Json::text).collect())),
         ".html" | ".htm" => answer("html", "html", Json::text(cut(std::str::from_utf8(&data).ok()?, 2_000_000)?)),
         ".epub" | ".odt" | ".odp" => {
-            let text = document_text(&data, name).ok()??.pages.join("\n\n");
+            let text = documents.pages(&data, name)?.join("\n\n");
             answer("text", "text", Json::text(cut(&text, 300_000)?))
         }
         _ if data.iter().take(8000).any(|&b| b == 0) => answer("none", "path", Json::text(rel.as_str())),

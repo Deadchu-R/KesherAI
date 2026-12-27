@@ -1,12 +1,12 @@
 //! The project index's search (K146), as game-index.ts does it: classes, functions, scripts and assets of one game
-//! project, best first. The files are read by the code index (`agent::code_intel`), and an Unreal asset's kind and parent
+//! project, best first. The files are read by the code index (`kesher_tools::code_intel`), and an Unreal asset's kind and parent
 //! from its package header (`unreal_assets`). Change them together; `tests/games_index.rs` replays what the
 //! TypeScript writes. Library only, no endpoint.
 
 use std::path::Path;
 use std::time::Duration;
 
-use kesher_core::agent::code_intel::{bare, compare, index_project, list_assets, Indexed};
+use kesher_tools::code_intel::{bare, compare, index_project, list_assets, Indexed};
 use crate::unreal_assets;
 
 /// The kinds of results, in the order the search sheet shows them.

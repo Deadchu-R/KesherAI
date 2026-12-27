@@ -8,7 +8,7 @@ use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::{Instant, UNIX_EPOCH};
 
-use crate::agent::tools_write::Sha256;
+use crate::hash::Sha256;
 use crate::disk_index::{full_path, is_link};
 use crate::json::Value;
 use crate::runs::{Control, Progress};

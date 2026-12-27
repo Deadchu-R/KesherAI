@@ -7,6 +7,7 @@ publish = false
 description = "The agent's tools, over kesher-core's traits. The core never names this crate."
 
 [dependencies]
+grep-matcher = "0.1.10"
 grep-regex = "0.1.15"
 kesher-base = { path = "../kesher-base" }
 kesher-core = { path = "../kesher-core" }

@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use crate::agent::tools_write::sha256;
+use crate::hash::sha256;
 use crate::api::{Host, Json, Request, Response};
 
 use super::Route;

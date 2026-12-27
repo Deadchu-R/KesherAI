@@ -1,5 +1,6 @@
 //! The gates of agent/execute.rs against the TypeScript's session (tools/identity/fixtures/agent-gates.ts).
 
+#[path = "../../kesher-core/tests/golden.rs"]
 mod golden;
 
 use std::collections::VecDeque;
@@ -11,6 +12,7 @@ use kesher_core::agent::execute::*;
 use kesher_core::agent::prompt::PathRules;
 use kesher_core::agent::run::{run, Limits};
 use kesher_core::json::{Value, Wire};
+use kesher_tools::KesherTools;
 
 struct Scripted(VecDeque<Value>);
 
@@ -122,6 +124,7 @@ fn same_as_typescript() {
         let guard = |path: &str| (!path.starts_with("src/")).then(|| format!("only src/ (not \"{path}\")"));
         let results = {
             let mut chat = Chat::new(mode, &mut tools, &mut person, &mut sink, &now);
+            chat.code = Some(&KesherTools);
             chat.guards.roots.workspace = Some(workspace.clone());
             chat.guards.rules = Some(PathRules::load(&workspace, &|text, _| (text.to_string(), String::new())));
             if name == "call gate" {

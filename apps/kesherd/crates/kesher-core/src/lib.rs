@@ -17,6 +17,7 @@
 //! - [`code_search`]: the agent's code search, with ripgrep's libraries (`/v1/code-search`).
 //! - [`config`]: the command line.
 //! - [`games_api`]: what the core asks of the game tools; the binary passes them in.
+//! - [`tools_api`]: what the core asks of the agent tools; the binary passes them in.
 //! - `endpoints`: one module per endpoint, collected by `build.rs`.
 //! - `hash`: SHA-256.
 //! - [`git_state`]: what the Changes panel reads from git (`/v1/git-state`), read-only.
@@ -94,6 +95,7 @@ pub mod gzip;
 pub mod zip;
 pub mod jobs;
 pub use kesher_base::json;
+pub mod tools_api;
 pub mod train_runs;
 pub mod voice_runs;
 pub mod state;

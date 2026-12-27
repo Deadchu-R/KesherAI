@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use crate::agent::tools_write::sha256;
+use crate::hash::sha256;
 use crate::owned::FileLock;
 use crate::agent_rules::js_space;
 use crate::date::iso;

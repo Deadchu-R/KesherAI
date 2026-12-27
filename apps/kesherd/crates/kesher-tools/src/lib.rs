@@ -1,12 +1,53 @@
 //! `kesher-tools`: the agent's tools (docs/KESHERD.md, stage 6b). They are written against `kesher-core`'s interfaces
-//! (`agent::api`, `agent::command_api`); the core never names this crate. Library only, like the rest of the agent port.
+//! (`agent::api`, `agent::command_api`, `tools_api`); the core never names this crate. The binary passes [`KesherTools`] to the
+//! server; the rest is library only, like the rest of the agent port.
 //!
+//! - [`code_intel`]: the symbols of source files, and `/v1/code-intel`.
+//! - [`documents`]: office, EPUB, LibreOffice and text files as text.
 //! - [`system_tools`]: running commands and reading web pages.
 //! - [`tools_write`]: writing and editing files, with their undo records.
 //! - [`unreal_check`]: the check of an Unreal C++ file after a write.
 //! - [`web_parse`]: web pages as text, and search results.
 
+use kesher_core::tools_api::{AgentTools, CodeIntelRequest, CodeReader, DocumentReader, Sheet};
+
+pub mod code_intel;
+pub mod documents;
 pub mod system_tools;
 pub mod tools_write;
 pub mod unreal_check;
 pub mod web_parse;
+
+/// The agent tools as the core asks for them.
+#[derive(Debug)]
+pub struct KesherTools;
+
+impl CodeReader for KesherTools {
+    fn symbols_with_lines(&self, text: &str, ext: &str, max: usize) -> Vec<(String, usize)> {
+        code_intel::symbols_with_lines(text, ext, max)
+    }
+
+    fn code_intel(&self, request: &CodeIntelRequest) -> (u16, String) {
+        code_intel::code_intel_reply(request)
+    }
+}
+
+impl DocumentReader for KesherTools {
+    fn sheets(&self, data: &[u8], max_rows: usize) -> Option<Vec<Sheet>> {
+        documents::xlsx_sheets(data, max_rows).ok()
+    }
+
+    fn csv_rows(&self, text: &str, max_rows: usize, separator: Option<char>) -> (Vec<Vec<String>>, usize) {
+        documents::csv_rows(text, max_rows, separator)
+    }
+
+    fn slides(&self, data: &[u8]) -> Option<Vec<String>> {
+        documents::pptx_slides(data).ok()
+    }
+
+    fn pages(&self, data: &[u8], name: &str) -> Option<Vec<String>> {
+        documents::document_text(data, name).ok().flatten().map(|d| d.pages)
+    }
+}
+
+impl AgentTools for KesherTools {}

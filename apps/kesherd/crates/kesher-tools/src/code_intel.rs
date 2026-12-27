@@ -6,9 +6,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use super::scan::{is_word, Cur};
-use crate::agent_files::{display_path, name_order};
-use crate::protocol::{error_body, json_string, Request};
+use kesher_base::js;
+use kesher_base::scan::{is_word, Cur};
+use kesher_core::agent_files::{display_path, name_order};
+use kesher_core::protocol::{error_body, json_string};
+pub use kesher_core::tools_api::CodeIntelRequest;
 
 const IGNORED: &str = ".git node_modules dist build out .next .venv venv __pycache__ .cache target Library Temp Binaries Intermediate DerivedDataCache Saved Logs obj Obj Build Builds UserSettings Packages .vs";
 
@@ -59,7 +61,7 @@ fn modified<'a>(mut c: Cur<'a>, modifiers: &[&str], keywords: &[&'static str]) -
 /// The head before the first `(` when it is all type characters.
 fn head_of<'a>(rest: &'a str, extra: &str) -> Option<&'a str> {
     let (head, _) = rest.split_once('(')?;
-    head.chars().all(|c| is_word(c) || super::js::js_space(c) || extra.contains(c)).then(|| head.trim_end_matches(super::js::js_space))
+    head.chars().all(|c| is_word(c) || js::js_space(c) || extra.contains(c)).then(|| head.trim_end_matches(js::js_space))
 }
 
 /// `access\s+…type\s+name\s*(`.
@@ -69,11 +71,11 @@ fn method<'a>(mut c: Cur<'a>, access: &[&str]) -> Option<&'a str> {
     let head = head_of(c.rest, "<>[],")?;
     let start = head.rfind(|c: char| !is_word(c)).map_or(0, |i| i + 1);
     let (before, name) = head.split_at(start);
-    (before.ends_with(super::js::js_space) && !trimmed(before).is_empty() && !name.is_empty()).then_some(name)
+    (before.ends_with(js::js_space) && !trimmed(before).is_empty() && !name.is_empty()).then_some(name)
 }
 
 fn trimmed(text: &str) -> &str {
-    text.trim_matches(super::js::js_space)
+    text.trim_matches(js::js_space)
 }
 
 fn ts_method(mut c: Cur<'_>) -> Option<&str> {
@@ -115,7 +117,7 @@ fn cpp_function(mut c: Cur<'_>) -> Option<&str> {
         break;
     }
     let head = head_of(c.rest, ":<>*&")?;
-    let start = head.rfind(super::js::js_space).map(|i| i + head[i..].chars().next().map_or(1, char::len_utf8))?;
+    let start = head.rfind(js::js_space).map(|i| i + head[i..].chars().next().map_or(1, char::len_utf8))?;
     let (before, mut name) = head.split_at(start);
     name = name.strip_prefix(['*', '&']).unwrap_or(name);
     let plain = |w: &str| !w.is_empty() && w.chars().all(is_word);
@@ -125,9 +127,9 @@ fn cpp_function(mut c: Cur<'_>) -> Option<&str> {
     }
     // After `(`: `[^;]*\)\s*(const)?\s*(override)?\s*{?\s*$`.
     let (_, args) = c.rest.split_once('(')?;
-    let mut tail = args.trim_end_matches(super::js::js_space);
+    let mut tail = args.trim_end_matches(js::js_space);
     for word in ["{", "override", "const"] {
-        tail = tail.strip_suffix(word).unwrap_or(tail).trim_end_matches(super::js::js_space);
+        tail = tail.strip_suffix(word).unwrap_or(tail).trim_end_matches(js::js_space);
     }
     (tail.ends_with(')') && !tail.contains(';')).then_some(name)
 }
@@ -244,8 +246,8 @@ pub fn symbols_with_lines(text: &str, ext: &str, max: usize) -> Vec<(String, usi
         if out.len() >= max {
             break;
         }
-        let start = line.trim_start_matches(super::js::js_space);
-        if super::js::len(line) > 300 || ["//", "#", "*", "/*"].iter().any(|p| start.starts_with(p)) {
+        let start = line.trim_start_matches(js::js_space);
+        if js::len(line) > 300 || ["//", "#", "*", "/*"].iter().any(|p| start.starts_with(p)) {
             continue;
         }
         let Some((kind, name)) = declaration(line, lang) else { continue };
@@ -350,9 +352,9 @@ pub fn index_project(root: &Path, under: &Path) -> Vec<Indexed> {
 
 /// A file that holds keys, or a link that leads out of the project, is not read.
 fn readable(root: &Path, f: &Path) -> bool {
-    !crate::guard::secret(f)
+    !kesher_core::guard::secret(f)
         && (!f.symlink_metadata().is_ok_and(|m| m.is_symlink())
-            || fs::canonicalize(f).ok().zip(fs::canonicalize(root).ok()).is_some_and(|(real, root)| real.starts_with(root) && !crate::guard::secret(&real)))
+            || fs::canonicalize(f).ok().zip(fs::canonicalize(root).ok()).is_some_and(|(real, root)| real.starts_with(root) && !kesher_core::guard::secret(&real)))
 }
 
 fn indexed(root: &Path, f: &Path) -> Option<Indexed> {
@@ -406,7 +408,7 @@ fn map_of(files: &[Indexed], budget: usize, query: &str) -> String {
         let names: Vec<&str> = f.symbols.iter().map(|s| s.0.as_str()).collect();
         let list = if names.is_empty() { String::new() } else { format!(": {}", names.join(", ")) };
         let line = format!("{}{by}{list}", f.path);
-        let count = super::js::len(&line);
+        let count = js::len(&line);
         if size + count > budget {
             skipped += 1;
             continue;
@@ -586,32 +588,6 @@ pub fn problems_from(output: &str) -> (Vec<String>, usize) {
 
 /// How long one answer may take; the caller then reads the project itself.
 const MAX_TIME: Duration = Duration::from_secs(10);
-
-/// Which tool to answer, checked.
-#[derive(Debug, PartialEq)]
-pub struct CodeIntelRequest {
-    /// `code_map`, `find_symbol` or `find_assets`.
-    pub tool: String,
-    /// The project, a full path.
-    pub root: PathBuf,
-    /// `code_map`: the folder to map, a full path (default: the project). The caller has checked it.
-    pub under: Option<PathBuf>,
-    /// `code_map`: the task's words. `find_symbol`: the name. `find_assets`: what to look for.
-    pub query: String,
-}
-
-impl CodeIntelRequest {
-    /// Reads `tool`, `root`, `under` and `query`; the error is the fixed text of a 400.
-    pub fn from_request(req: &Request) -> Result<Self, &'static str> {
-        let tool = req.query_value("tool").filter(|t| ["code_map", "find_symbol", "find_assets"].contains(&t.as_str())).ok_or("tool must be code_map, find_symbol or find_assets")?;
-        let root = req.query_value("root").map(PathBuf::from).filter(|p| p.is_absolute()).ok_or("root must be a full path")?;
-        let under = req.query_value("under").filter(|u| !u.is_empty()).map(PathBuf::from);
-        if under.as_ref().is_some_and(|u| !u.is_absolute()) {
-            return Err("under must be a full path");
-        }
-        Ok(CodeIntelRequest { tool, root, under, query: req.query_value("query").unwrap_or_default() })
-    }
-}
 
 /// The index of `under`, or `None` when it cannot be the TypeScript's: a path that is not ASCII (the order of such
 /// names is `localeCompare`'s), more files than are walked, or past the deadline.

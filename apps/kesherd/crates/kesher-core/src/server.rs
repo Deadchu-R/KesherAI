@@ -10,6 +10,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::api::Response;
 use crate::games_api::Games;
+use crate::tools_api::AgentTools;
 use crate::guard;
 use crate::launcher::LauncherStatus;
 use crate::web_files;
@@ -33,12 +34,14 @@ pub struct ServiceStatus {
     pub(crate) app: Option<PathBuf>,
     /// The game tools, when the program that runs the server has them.
     pub(crate) games: Option<Arc<dyn Games>>,
+    /// The agent tools, when the program that runs the server has them.
+    pub(crate) tools: Option<Arc<dyn AgentTools>>,
 }
 
 impl ServiceStatus {
     /// Started now, with this launcher's status.
     pub fn new(launcher: Arc<LauncherStatus>) -> Self {
-        ServiceStatus { started: Instant::now(), launcher, pty: false, ptys: AtomicUsize::new(0), web: None, app: None, games: None }
+        ServiceStatus { started: Instant::now(), launcher, pty: false, ptys: AtomicUsize::new(0), web: None, app: None, games: None, tools: None }
     }
 
     /// Lets `/v1/pty` run programs: only for `--allow-pty`.
@@ -50,6 +53,12 @@ impl ServiceStatus {
     /// Passes in the game tools: without them the routes that need them are left to the app.
     pub fn games(mut self, games: Arc<dyn Games>) -> Self {
         self.games = Some(games);
+        self
+    }
+
+    /// Passes in the agent tools: without them the routes that need them are left to the app.
+    pub fn tools(mut self, tools: Arc<dyn AgentTools>) -> Self {
+        self.tools = Some(tools);
         self
     }
 

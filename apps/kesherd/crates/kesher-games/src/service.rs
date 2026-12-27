@@ -7,7 +7,7 @@ use super::index::{definitions_of, game_files, search, Asset, HIT_KINDS};
 use super::unity_hub::Editor;
 use super::unreal_assets::{asset_info, with_unreal_kinds};
 use super::{build_run, checkpoints, engine_find, engine_run, graph_page, projects};
-use kesher_core::agent::code_intel::list_assets;
+use kesher_tools::code_intel::list_assets;
 use kesher_core::games_api::{EngineTools, GameProject, Games, Known, ProjectContent, ProjectFinder, RunWork};
 use kesher_core::json::Value;
 

@@ -625,7 +625,7 @@ export class PullBackoff {
 }
 
 /** What a task that changes kesherd is checked with. */
-export const RUST_CHECK = "cargo test --manifest-path apps/kesherd/Cargo.toml -p kesher-core --locked";
+export const RUST_CHECK = "cargo test --manifest-path apps/kesherd/Cargo.toml --workspace --locked";
 
 /** The biggest docs/ file {@link TaskInbox.docFiles} reads (WORK_LIST.md is 740 KB on 24.12). */
 const DOC_MAX_BYTES = 4 * 1024 * 1024;

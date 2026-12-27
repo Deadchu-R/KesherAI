@@ -20,6 +20,7 @@ use kesher_core::launcher::{supervise, CommandSpawner, LauncherStatus, Policy, S
 use kesher_core::pty::kill_sessions_on_stop;
 use kesher_core::{parse_args, read_token, serve_with, Command, ServiceStatus, StateError, StateStore, DATA_DIR_ENV, NAME, PORT_ENV, RPC, SPEC, TOKEN_ENV, USAGE, VERSION};
 use kesher_games::KesherGames;
+use kesher_tools::KesherTools;
 
 /// The launcher's status, saved in `dir` when there is one. Without a usable store it only lives in memory: a locked
 /// or damaged file must not keep the service down.
@@ -89,7 +90,7 @@ fn main() -> ExitCode {
     }
     // Told to stop (not on Windows), kesherd ends the programs it started first: terminals and runs.
     kill_sessions_on_stop();
-    let mut status = ServiceStatus::new(launcher).games(Arc::new(KesherGames));
+    let mut status = ServiceStatus::new(launcher).games(Arc::new(KesherGames)).tools(Arc::new(KesherTools));
     if config.allow_pty {
         println!("{NAME}: terminals are on (--allow-pty): a caller with the token can run any program");
         status = status.allow_pty();

@@ -1,12 +1,13 @@
 //! K123: office, EPUB, LibreOffice and text files read as the TypeScript reads them
 //! (tools/identity/fixtures/agent-documents.ts writes the fixture).
 
+#[path = "../../kesher-core/tests/golden.rs"]
 mod golden;
 
 use std::collections::HashMap;
 
-use kesher_core::agent::documents::*;
 use kesher_core::json::{Value, Wire};
+use kesher_tools::documents::*;
 
 fn bytes(hex: &str) -> Vec<u8> {
     (0..hex.len()).step_by(2).map(|i| u8::from_str_radix(&hex[i..i + 2], 16).expect("hex")).collect()

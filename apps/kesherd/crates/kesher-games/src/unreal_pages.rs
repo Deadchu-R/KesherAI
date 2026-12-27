@@ -6,7 +6,7 @@
 use super::bp_ops::apply_bp_ops;
 use super::unreal_bridge::{file_for, slug, UnrealBridge};
 use super::unreal_tools::Bridge;
-use kesher_core::agent::code_intel::compare;
+use kesher_tools::code_intel::compare;
 use kesher_core::json::Value;
 
 /// The plugin version that can close the editor.

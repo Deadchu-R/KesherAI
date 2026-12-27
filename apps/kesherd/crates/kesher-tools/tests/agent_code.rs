@@ -3,7 +3,7 @@
 #[path = "../../kesher-core/tests/golden.rs"]
 mod golden;
 
-use kesher_core::agent::code_intel::*;
+use kesher_tools::code_intel::*;
 use kesher_tools::unreal_check::{check_unreal_folder, unreal_cpp_problems};
 use kesher_base::json::{Value, Wire};
 

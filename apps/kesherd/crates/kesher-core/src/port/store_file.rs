@@ -6,7 +6,7 @@
 use std::io::{ErrorKind, Read};
 use std::path::{Path, PathBuf};
 
-use crate::agent::tools_write::sha256;
+use crate::hash::sha256;
 use crate::api::{Host, Json, Request, Response};
 use crate::owned::FileLock;
 use crate::store::chats::patiently;

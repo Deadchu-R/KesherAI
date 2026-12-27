@@ -9,7 +9,7 @@ use std::path::{Component, Path, PathBuf};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use super::unreal_install::read_project;
-use kesher_core::agent::code_intel::compare;
+use kesher_tools::code_intel::compare;
 pub use kesher_core::games_api::{GameProject, Known};
 use kesher_core::json::Value;
 use kesher_core::list_folder;

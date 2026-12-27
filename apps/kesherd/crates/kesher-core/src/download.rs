@@ -13,7 +13,7 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
-use crate::agent::tools_write::Sha256;
+use crate::hash::Sha256;
 use crate::json::Value;
 use crate::runs::{Control, Progress};
 

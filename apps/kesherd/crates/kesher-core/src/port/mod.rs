@@ -12,6 +12,7 @@ use std::time::Duration;
 
 use crate::api::{Host, Json, Request, Response, DATA_HEADER};
 use crate::games_api::Games;
+use crate::tools_api::{AgentTools, DocumentReader};
 use crate::protocol::{self, json_response};
 use crate::routing::Reply;
 
@@ -83,11 +84,18 @@ struct RequestHost {
     data: Option<PathBuf>,
     events: Mutex<Vec<(String, Json)>>,
     games: Option<Arc<dyn Games>>,
+    tools: Option<Arc<dyn AgentTools>>,
 }
 
 impl Host for RequestHost {
     fn games(&self) -> Option<&dyn Games> {
         self.games.as_deref()
+    }
+    fn documents(&self) -> Option<&dyn DocumentReader> {
+        match self.tools.as_deref() {
+            Some(tools) => Some(tools),
+            None => None,
+        }
     }
     fn data_dir(&self) -> Option<&Path> {
         self.data.as_deref()
@@ -213,7 +221,7 @@ pub(crate) fn reply(head: &protocol::Request) -> Option<Reply> {
     Some(Reply::Answer(
         length,
         Box::new(move |body, stream, status| {
-            let host = RequestHost { data, events: Mutex::default(), games: status.games.clone() };
+            let host = RequestHost { data, events: Mutex::default(), games: status.games.clone(), tools: status.tools.clone() };
             let response = (route.handle)(&Request { head: &head, params, body: body.to_vec() }, &host);
             let events = host.events.lock().map(|e| e.clone()).unwrap_or_default();
             send(stream, &response, &events);
