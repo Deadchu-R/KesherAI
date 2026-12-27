@@ -5,6 +5,7 @@ import { EDITOR_NAMES, returnChipHref, ticketOf } from "../editor-handoff";
 import { getLocale } from "../i18n";
 import { offerPart } from "../plugins";
 import { godotSceneInput, pageInput, unitySceneInput, unrealLevelInput } from "../page-input";
+import { Button } from "../ui/Button";
 
 /**
  * A page a plugin adds (`#/p/<plugin>/<page>`), shown full size.
@@ -34,9 +35,9 @@ export function PluginPage({ route }: { route: string }) {
   return (
     <div className={page.layout === "app" ? "plugin-page plugin-app" : "plugin-page"}>
       {ticket && (
-        <button type="button" className="return-chip" onClick={goBack} title={he ? "חזרה בלי להחזיר תוצאה" : "Go back without a result"}>
-          <span aria-hidden>↩</span> {he ? `חזרה ל${name}` : `Return to ${name}`}
-        </button>
+        <Button className="return-chip" onClick={goBack} title={he ? "חזרה בלי להחזיר תוצאה" : "Go back without a result"}>
+          <span className="return-chip-text"><span aria-hidden>↩</span> {he ? `חזרה ל${name}` : `Return to ${name}`}</span>
+        </Button>
       )}
       <PluginFrame pluginId={page.pluginId} file={page.file} title={page.title} uses={page.uses ?? []} input={input} godot={godot} unity={unity} unreal={unreal} />
     </div>

@@ -90,7 +90,7 @@ export function MemoryPage() {
               <li key={`${r.topicId}-${r.index}-${r.text}`} className="row">
                 <span className="grow" dir="auto">{r.text}</span>
                 <span className="muted small" dir="auto">{r.project ? `${m.projects[r.project] ?? ""} · ` : ""}{r.title}</span>
-                <button type="button" className="link-btn" onClick={() => removeFact(r.topicId, r.index)}>{L("הסר", "Remove")}</button>
+                <Button variant="link" onClick={() => removeFact(r.topicId, r.index)}>{L("הסר", "Remove")}</Button>
               </li>
             ))}
           </ul>
@@ -170,8 +170,8 @@ export function MemoryPage() {
               <Card as="article" variant="card" key={t.id} className="stack memory-topic">
                 <div className="row memory-topic-bar">
                   <h3 className="grow" dir="auto">{t.title}</h3>
-                  <button type="button" className="link-btn" onClick={() => void askText(L("שם הנושא:", "Topic name:"), t.title).then((v) => { if (v?.trim()) void call(() => api<Memory>(`/api/memory/topics/${t.id}`, { method: "PUT", body: { title: v } })); })}>{L("שינוי שם", "Rename")}</button>
-                  <button type="button" className="link-btn" onClick={() => confirm(L(`למחוק את הנושא "${t.title}"?`, `Delete the topic "${t.title}"?`)) && void call(() => api<Memory>(`/api/memory/topics/${t.id}`, { method: "DELETE" }))}>{L("מחק נושא", "Delete topic")}</button>
+                  <Button variant="link" onClick={() => void askText(L("שם הנושא:", "Topic name:"), t.title).then((v) => { if (v?.trim()) void call(() => api<Memory>(`/api/memory/topics/${t.id}`, { method: "PUT", body: { title: v } })); })}>{L("שינוי שם", "Rename")}</Button>
+                  <Button variant="link" onClick={() => confirm(L(`למחוק את הנושא "${t.title}"?`, `Delete the topic "${t.title}"?`)) && void call(() => api<Memory>(`/api/memory/topics/${t.id}`, { method: "DELETE" }))}>{L("מחק נושא", "Delete topic")}</Button>
                   {peers(t).length > 0 && (
                     <Select className="ksel-field" value="" onChange={(e) => merge(t, e.target.value)} aria-label={L("איחוד עם נושא אחר", "Merge into another topic")}>
                       <option value="">{L("איחוד לתוך…", "Merge into…")}</option>
@@ -192,13 +192,13 @@ export function MemoryPage() {
                         <>
                           <span className="grow" dir="auto">{f.text}</span>
                           <span className="muted small" title={new Date(f.at).toLocaleString()}>{f.source === "auto" ? L("נשמר לבד", "filed") : L("ממך", "from you")}</span>
-                          <button type="button" className="link-btn" onClick={() => setEditing({ topic: t.id, i, text: f.text })}>{L("ערוך", "Edit")}</button>
+                          <Button variant="link" onClick={() => setEditing({ topic: t.id, i, text: f.text })}>{L("ערוך", "Edit")}</Button>
                           <Select className="memory-move ksel-field" value="" onChange={(e) => move(t, i, e.target.value)} aria-label={L("העברה לנושא אחר", "Move to another topic")}>
                             <option value="">{L("העבר…", "Move…")}</option>
                             {peers(t).map((x) => <option key={x.id} value={x.id}>{x.title}</option>)}
                             <option value="+">{L("+ נושא חדש…", "+ New topic…")}</option>
                           </Select>
-                          <button type="button" className="link-btn" onClick={() => removeFact(t.id, i)}>{L("מחק", "Delete")}</button>
+                          <Button variant="link" onClick={() => removeFact(t.id, i)}>{L("מחק", "Delete")}</Button>
                         </>
                       )}
                     </li>
@@ -217,7 +217,7 @@ export function MemoryPage() {
             {coach.notes.map((n, i) => (
               <li key={`${i}-${n}`} className="row">
                 <span className="grow" dir="auto">{n}</span>
-                <button type="button" className="link-btn" onClick={() => void api(`/api/coach/profile?index=${i}`, { method: "DELETE" }).then(load)}>{L("מחק", "Delete")}</button>
+                <Button variant="link" onClick={() => void api(`/api/coach/profile?index=${i}`, { method: "DELETE" }).then(load)}>{L("מחק", "Delete")}</Button>
               </li>
             ))}
           </ul>
@@ -225,9 +225,9 @@ export function MemoryPage() {
       )}
 
       {m.topics.length > 0 && (
-        <button type="button" className="as-link danger" style={{ alignSelf: "start" }} onClick={() => confirm(L("למחוק את כל הזיכרון, כולל של הפרויקטים? אי אפשר לבטל את זה.", "Delete all memory, projects' too? This cannot be undone.")) && void call(() => api<Memory>("/api/memory/reset", { method: "POST" }))}>
+        <Button variant="danger" className="as-link" style={{ alignSelf: "start" }} onClick={() => confirm(L("למחוק את כל הזיכרון, כולל של הפרויקטים? אי אפשר לבטל את זה.", "Delete all memory, projects' too? This cannot be undone.")) && void call(() => api<Memory>("/api/memory/reset", { method: "POST" }))}>
           {L("איפוס: מחק את כל הזיכרון", "Reset: delete all memory")}
-        </button>
+        </Button>
       )}
     </div>
   );

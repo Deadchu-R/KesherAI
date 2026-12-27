@@ -133,10 +133,10 @@ export function OneListSync({ onAdded, here }: { onAdded: () => void; here?: boo
   };
   return (
     <Card as="section" variant="card" className="stack tinbox-wl">
-      <button type="button" className="link row" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <Button className="link row" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <b className="grow">{L("פריטים ברשימת העבודה בלי משימה", "Work list items without a task")}</b>
         <span aria-hidden>{open ? "▴" : "▾"}</span>
-      </button>
+      </Button>
       {open && failed && <ErrorRetry what={L("לא הצלחנו לקרוא את רשימת העבודה.", "The work list could not be read.")} onRetry={load} />}
       {open && !failed && !drafts && <LoadingRows what={L("את רשימת העבודה", "the work list")} />}
       {open && !failed && drafts && <OneListDrafts drafts={drafts} busy={busy} armed={armed} onAdd={add} />}

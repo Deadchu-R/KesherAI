@@ -9,6 +9,7 @@ import { getLocale } from "../i18n";
 import { L } from "../StatusSurfaceShell";
 import { StatusRow, SwitchRow } from "../ui/Rows";
 import { limitDetail, NONE_WAITING, OWN_ONLY, SWITCH_OFF } from "../limit-fallback-view";
+import { IconButton } from "../ui/IconButton";
 
 /** "HH:MM" in the user's own time (24 h). */
 const clock = (ms: number) => new Date(ms).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
@@ -57,8 +58,8 @@ export function LimitFallbackBody({ s, put }: { s: InboxState; put: (body: Recor
           <li key={x} className="row tinbox-fo-item">
             <span className="mono">{i + 1}.</span>
             <span className="grow" dir="auto" style={{ overflowWrap: "anywhere" }}>{nameOf(x)}</span>
-            <button type="button" className="chip-text" style={{ minWidth: 44, minHeight: 44 }} disabled={!f.enabled || i === 0} onClick={() => move(i, -1)} aria-label={L(`העבר למעלה: ${nameOf(x)}`, `Move up: ${nameOf(x)}`)}>▲</button>
-            <button type="button" className="chip-text" style={{ minWidth: 44, minHeight: 44 }} disabled={!f.enabled || i === list.length - 1} onClick={() => move(i, 1)} aria-label={L(`העבר למטה: ${nameOf(x)}`, `Move down: ${nameOf(x)}`)}>▼</button>
+            <IconButton className="chip-text" style={{ minWidth: 44, minHeight: 44 }} disabled={!f.enabled || i === 0} onClick={() => move(i, -1)} aria-label={L(`העבר למעלה: ${nameOf(x)}`, `Move up: ${nameOf(x)}`)}>▲</IconButton>
+            <IconButton className="chip-text" style={{ minWidth: 44, minHeight: 44 }} disabled={!f.enabled || i === list.length - 1} onClick={() => move(i, 1)} aria-label={L(`העבר למטה: ${nameOf(x)}`, `Move down: ${nameOf(x)}`)}>▼</IconButton>
           </li>
         ))}
       </ol>

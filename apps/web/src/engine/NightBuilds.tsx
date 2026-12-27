@@ -86,7 +86,7 @@ export function NightBuilds() {
         <ul className="games-cps">
           {card.rows.map((r) => (
             <li key={r.id} className="games-cp">
-              <button type="button" className="games-cp-head" aria-expanded={open === r.id} onClick={() => { setOpen(open === r.id ? "" : r.id); if (!r.ok && open !== r.id) showLog(r.id); }}>
+              <Button className="games-cp-head" aria-expanded={open === r.id} onClick={() => { setOpen(open === r.id ? "" : r.id); if (!r.ok && open !== r.id) showLog(r.id); }}>
                 <span className="games-cp-label" dir="auto">{r.ok ? "✓" : "✕"} {r.name} · {PLATFORM[r.platform]}</span>
                 <span className="row wrap small games-cp-meta">
                   <span className="muted">{minutes(r.durationMs)}{r.sizeBytes ? ` · ${sizeText(r.sizeBytes)}` : ""}</span>
@@ -94,7 +94,7 @@ export function NightBuilds() {
                   {r.errors > 0 && <span className="games-chip bad">{L(`${r.errors} שגיאות`, `${r.errors} error(s)`)}</span>}
                   {r.smoke && <span className={`games-chip ${r.smoke.ok ? "" : "bad"}`}>{L("בדיקת עשן", "Smoke")} {r.smoke.ok ? "✓" : "✕"}</span>}
                 </span>
-              </button>
+              </Button>
               {open === r.id && (
                 <div className="games-cp-body">
                   {r.smoke && <p className="muted small games-sub" dir="auto">{r.smoke.note}</p>}
