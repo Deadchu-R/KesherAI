@@ -584,6 +584,19 @@ read their file once, then answer from memory, write it back and (the watches) p
 kept the same way. A kesherd read of the files would be a second reader that can disagree with the app, so these
 wait until the store itself moves (D2). The saved places stay moved. Test: `kesherd-travel.test.ts`.
 
+## The extension and plugin lists stay in the app (K92, part 7F)
+Not moved: `GET /api/extensions`, `/api/extensions/sync`, `/api/connector-compat`, `/api/claude-plugins`,
+`/api/claude-import`, `/api/plugins/ui`, `/store`, `/catalog` and `/preview`.
+- Claude Code plugins and marketplaces: `ClaudePluginStore` loads each plugin once and answers from that. The approval
+  card sends back the hashes of what was loaded, which is what runs; a kesherd read of the folders could show other
+  commands, and would need a second plugin loader.
+- Extensions: `ready` needs the sealed settings opened, `runHash` is what the user approves, and the sandbox state is a
+  probe of this computer's sandbox tool. kesherd is not given the sealed settings.
+- KesherAI plugins: the lists come from the loaded plugins and the install requests in memory. The store's and the
+  catalog's public downloads already go through kesherd (`web-read`).
+
+The moved reads (a plugin page's saved value, the development folders) stay moved. Test: `kesherd-extensions.test.ts`.
+
 ## Work moved into kesherd: PowerPoint and Excel import (`/api/import`, K51, part)
 `port/import_read.rs` (`POST /api/import/read`), asked while `kesherd.enabled` is on: the app saves the upload in
 `import-tmp` of the data folder, sends its id, and removes it after. kesherd unzips it with the readers of
