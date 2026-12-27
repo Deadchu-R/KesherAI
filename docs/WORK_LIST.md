@@ -46,6 +46,11 @@ Nothing here approves other libraries, large model downloads, installs on the ow
    then succeeds (test). Rough size: 6 to 10 hours, not measured. Not in tonight's version. (12)
 9. Firefox add-on id: kesherai@deadchu-r.github.io (15).
 
+**Hub design, second round (owner, 27.12; after the morning version):** full design consistency with the app, on
+branch `wip/hub-design`: the app's screen structure and card order, the app's icons in the bottom bar and headings
+(no emoji), a small language button in the top bar. Then new pictures next to the matching app screens. Not a yes to
+merge or deploy the hub. (16, part HB2)
+
 ## Standing rule: parts and cards (owner, 27.12)
 Every category, and every new one added here, is split into parallel parts in [WORK_PARTS.md](WORK_PARTS.md) (same
 change), so the number of agents can be chosen. Search first: built rows are listed apart, with where. No two parts of
