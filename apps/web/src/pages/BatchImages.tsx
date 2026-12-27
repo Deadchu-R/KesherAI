@@ -6,6 +6,7 @@ import { t } from "../i18n";
 import { Select } from "../ui/Select";
 import { startPolling } from "../poll";
 import "./batch-images.page.css";
+import { Card } from "../ui/Look";
 
 /** How many images one batch takes. */
 const MAX = 50;
@@ -164,7 +165,7 @@ export function BatchImagesPage() {
       <h1>{t("batchTitle")}</h1>
       <ImageTabs at="#/batch" />
       <p className="muted">{t("batchIntro", { n: MAX })}</p>
-      <div className="card stack">
+      <Card variant="card" className="stack">
         <div className="row" style={{ flexWrap: "wrap", gap: "var(--sp-2)" }}>
           <button type="button" onClick={() => fileInput.current?.click()} disabled={running || items.length >= MAX}>{t("batchAdd")}</button>
           <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={(e) => { add(e.target.files); e.target.value = ""; }} />
@@ -189,7 +190,7 @@ export function BatchImagesPage() {
           </p>
         )}
         {action !== "upscale" && <p className="muted small">{modelPct !== null ? t("batchModelLoading", { pct: Math.round(modelPct) }) : t("batchBgNote")}</p>}
-      </div>
+      </Card>
       {error && <p className="error">{error}</p>}
       <div
         className="batch-grid"

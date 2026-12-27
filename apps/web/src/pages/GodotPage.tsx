@@ -6,6 +6,7 @@ import { StandInScenes } from "../StandInScenes";
 import { GameSource } from "../engine/GameSource";
 import { startPolling } from "../poll";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -50,15 +51,15 @@ export function GodotPage() {
   return (
     <div className="page godot-page">
       <h1>Godot</h1>
-      <section className="card">
+      <Card as="section" variant="card">
         <div className="row">
           <span className={`hub-led ${st.connected ? "ok" : "off"}`} aria-hidden />
           <strong className="grow" dir="auto">{st.connected && e ? L(`מחובר: ${e.project} · Godot ${e.engine}${e.csharp ? " · C#" : ""}`, `Connected: ${e.project} · Godot ${e.engine}${e.csharp ? " · C#" : ""}`) : L("Godot לא מחובר", "Godot is not connected")}</strong>
         </div>
         <p className="muted small">{L("כל שינוי שהצ׳אט עושה בעורך הוא צעד אחד ב-Ctrl+Z של Godot.", "Every change the chat makes in the editor is one Ctrl+Z step in Godot.")}</p>
-      </section>
+      </Card>
       {st.connected && (
-        <section className="card">
+        <Card as="section" variant="card">
           <strong>{tree?.scene ? L(`הסצנה הפתוחה: ${tree.scene.replace(/^res:\/\//, "")}`, `Open scene: ${tree.scene.replace(/^res:\/\//, "")}`) : L("אין סצנה פתוחה", "No scene is open")}</strong>
           {tree?.root && <div className="mono small godot-tree" dir="ltr"><TreeLines n={tree.root} /></div>}
           <div className="row wrap">
@@ -70,12 +71,12 @@ export function GodotPage() {
           </div>
           {shot && <img src={shot} alt={L("תצוגת העורך", "The editor view")} className="godot-shot" />}
           {log && <pre className="mono small godot-log" dir="ltr">{log}</pre>}
-        </section>
+        </Card>
       )}
       <StandInScenes engine="godot" connectedProject={e?.projectFile?.replace(/[\\/]project\.godot$/i, "")} />
       <h2>{L("קוד", "Code")}</h2>
       <GameSource engine="godot" />
-      <section className="card">
+      <Card as="section" variant="card">
         <strong>{L("לחבר פרויקט", "Connect a project")}</strong>
         <p className="small">{L("KesherAI מוסיף לפרויקט את התוסף addons/kesher_bridge ומפעיל אותו. אפשר להסיר אותו מתי שרוצים, והפרויקט עובד גם בלעדיו.", "KesherAI adds the addon addons/kesher_bridge to the project and turns it on. Remove it any time; the project works without it.")}</p>
         {desktop() && !isRemote() ? (
@@ -87,7 +88,7 @@ export function GodotPage() {
           <p className="muted small">{L("חיבור פרויקט נעשה במחשב עצמו. מכאן אפשר לבקש מהצ׳אט: \"חבר את הפרויקט ב-…\".", "Connecting a project is done on the computer itself; from here, ask the chat: \"connect the project in …\".")}</p>
         )}
         <p className="muted small">{st.editors.length ? L(`Godot במחשב: ${st.editors.map((g) => `${g.version}${g.csharp ? " (.NET)" : ""}`).join(", ")}`, `Godot here: ${st.editors.map((g) => `${g.version}${g.csharp ? " (.NET)" : ""}`).join(", ")}`) : L("לא נמצא Godot במחשב.", "No Godot was found on this computer.")}</p>
-      </section>
+      </Card>
     </div>
   );
 }

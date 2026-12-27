@@ -8,6 +8,7 @@ import { getLocale, he$ } from "../i18n";
 import { text, unzipSome, waTitle } from "../ImportPeopleChats";
 import { toast } from "../library";
 import "./chat-reports-page.page.css";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -54,7 +55,7 @@ export function ChatReportsPage() {
   useEffect(load, []);
   return (
     <div className="chat-reports">
-      <aside className="card stack cr-list">
+      <Card as="aside" variant="card" className="stack cr-list">
         <h2>{L("אנליזת מערכות יחסים", "Relationship analysis")}</h2>
         <button type="button" className="primary" onClick={() => setOpen("new")}>{L("+ דוח חדש", "+ New report")}</button>
         <WindowedRows items={items} resetKey={open} keep={(it) => it.id === open} render={(it) => (
@@ -64,7 +65,7 @@ export function ChatReportsPage() {
           </button>
         )} />
         <p className="muted small">{L("הכל נקרא על המחשב הזה. שום הודעה לא יוצאת ממנו.", "Everything is read on this computer. No message leaves it.")}</p>
-      </aside>
+      </Card>
       <main className="cr-main">
         {open === "new" ? <NewReport onMade={(id) => { load(); setOpen(id); }} /> : open ? <ReportView key={open} id={open} onGone={() => { setOpen(null); load(); }} /> : null}
       </main>
@@ -91,7 +92,7 @@ function ImportProgress({ r }: { r: Stored }) {
     return "";
   };
   return (
-    <div className="cr-card navy stack" aria-live="polite">
+    <Card variant="bare" className="cr-card navy stack" aria-live="polite">
       <h3>{L("מייבא את הדוח…", "Importing the report…")}</h3>
       <ol className="cr-steps">
         {IMPORT_STEPS.filter(([k]) => fromLink || (k !== "open" && k !== "wait")).map(([k, he, en]) => {
@@ -101,7 +102,7 @@ function ImportProgress({ r }: { r: Stored }) {
         })}
       </ol>
       <span className="muted small">{L("המודל על המחשב שלך. אפשר לצאת ולחזור; הייבוא ממשיך.", "The model on your computer. You can leave and come back; the import goes on.")}</span>
-    </div>
+    </Card>
   );
 }
 
@@ -176,7 +177,7 @@ function NewReport({ onMade }: { onMade: (id: string) => void }) {
   const opt = (on: boolean, label: React.ReactNode, onClick: () => void, extra?: React.ReactNode) => <button type="button" className={`cr-opt${on ? " on" : ""}`} onClick={onClick}>{label}{extra}</button>;
   const people = peek?.people.slice(0, 12) ?? [];
   return (
-    <section className="card stack cr-wizard">
+    <Card as="section" variant="card" className="stack cr-wizard">
       {step === 1 && <ModelSuggest tool="chat-report" />}
       <div className="row muted small"><span className="grow">{L(`${step} מתוך ${STEPS}`, `${step} of ${STEPS}`)}</span><span>{L(...STEP_NAMES[step - 1]!)}</span></div>
       <div className="cr-track" role="progressbar" aria-valuemin={1} aria-valuemax={STEPS} aria-valuenow={step}><span style={{ width: `${(step / STEPS) * 100}%` }} /></div>
@@ -250,7 +251,7 @@ function NewReport({ onMade }: { onMade: (id: string) => void }) {
         <span className="grow" />
         {step >= 4 && step < STEPS && <button type="button" onClick={() => go(step + 1)} disabled={!body}>{L("המשך ←", "Next →")}</button>}
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -279,7 +280,7 @@ function ImportBrandon({ onMade, onBack }: { onMade: (id: string) => void; onBac
     await send({ pdf: btoa(bin) });
   };
   return (
-    <section className="card stack">
+    <Card as="section" variant="card" className="stack">
       <h2>{L("ייבוא דוח מ-What Brandon Thinks", "Import a report from What Brandon Thinks")}</h2>
       <div className="row wrap" role="radiogroup">{([["url", "קישור לדוח", "The report's link"], ["pdf", "PDF", "PDF"], ["text", "הדבקת טקסט", "Paste its text"]] as const).map(([v, he, en]) => <button key={v} type="button" role="radio" aria-checked={how === v} className={`chip${how === v ? " on" : ""}`} onClick={() => setHow(v)}>{L(he, en)}</button>)}</div>
       {how === "url" && <><input dir="ltr" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://www.whatbrandonthinks.com/…" aria-label={L("הקישור לדוח", "The report's link")} /><p className="muted small">{L("KesherAI פותח את הדוח בדפדפן הפנימי שלו (עם החשבון שלך שם), קורא אותו ומסדר אותו כאן.", "KesherAI opens the report in its own browser (with your sign-in there), reads it and lays it out here.")}</p><button type="button" className="primary" disabled={busy || !/^https:\/\//.test(url)} onClick={() => void send({ url })}>{busy ? L("מייבא…", "Importing…") : L("ייבא", "Import")}</button></>}
@@ -288,7 +289,7 @@ function ImportBrandon({ onMade, onBack }: { onMade: (id: string) => void; onBac
       <p className="muted small">{L("אחר כך אפשר להוסיף את הצ'אט עצמו, כדי לבדוק ציטוטים, לשאול ולעדכן.", "Later you can add the chat itself, to check quotes, ask and update.")}</p>
       <p className="muted small">{L("לדוח שלך, לשימוש שלך. KesherAI לא קשור ל-What Brandon Thinks.", "For your own report, for your own use. KesherAI is not affiliated with What Brandon Thinks.")}</p>
       <button type="button" className="ghost" onClick={onBack}>{L("→ חזרה", "← Back")}</button>
-    </section>
+    </Card>
   );
 }
 
@@ -415,7 +416,7 @@ function ReportView({ id, onGone }: { id: string; onGone: () => void }) {
       {rep ? <h1 className="cr-headline" dir="auto">"{rep.headline}"</h1>
         : r.status === "error" ? <div className="stack"><p className="bad" dir="auto">{r.error}</p>{r.hasChat !== false && <button type="button" className="primary" style={{ alignSelf: "flex-start" }} onClick={() => void api(`/api/chat-reports/${id}/retry`, { method: "POST", body: {} }).then(() => window.location.reload(), (e: Error) => toast(e.message))}>{L("↻ לנסות שוב", "↻ Try again")}</button>}</div>
         : r.origin === "brandon" && !rep ? <ImportProgress r={r} />
-        : <div className="cr-card navy stack"><h3>{r.status === "writing" ? L("כותב את הדוח…", "Writing the report…") : L(`קורא חלק ${r.progress?.part ?? 1} מתוך ${r.progress?.parts ?? "?"}…`, `Reading part ${r.progress?.part ?? 1} of ${r.progress?.parts ?? "?"}…`)}</h3><progress max={(r.progress?.parts ?? 1) + 1} value={r.status === "writing" ? r.progress?.parts ?? 1 : (r.progress?.part ?? 1) - 1} /><span className="muted small">{L("המודל על המחשב שלך. אפשר לצאת ולחזור; הדוח ממשיך להיכתב.", "The model on your computer. You can leave and come back; it keeps writing.")}</span></div>}
+        : <Card variant="bare" className="cr-card navy stack"><h3>{r.status === "writing" ? L("כותב את הדוח…", "Writing the report…") : L(`קורא חלק ${r.progress?.part ?? 1} מתוך ${r.progress?.parts ?? "?"}…`, `Reading part ${r.progress?.part ?? 1} of ${r.progress?.parts ?? "?"}…`)}</h3><progress max={(r.progress?.parts ?? 1) + 1} value={r.status === "writing" ? r.progress?.parts ?? 1 : (r.progress?.part ?? 1) - 1} /><span className="muted small">{L("המודל על המחשב שלך. אפשר לצאת ולחזור; הדוח ממשיך להיכתב.", "The model on your computer. You can leave and come back; it keeps writing.")}</span></Card>}
       {n.people.length > 0 && <div className="row wrap">{n.people.slice(0, 6).map((p) => <span key={p.name}>{who(p.name, p.name === r.me)}</span>)}{n.from && <span className="muted small">· {monthName(n.from)} – {monthName(n.to)}</span>}</div>}
       {rep?.read && <p className="cr-read" dir="auto">{rep.read}</p>}
       {rep?.mixed && <p className="cr-kinder">{L("המודל ערבב כאן אותיות משפות אחרות, כלומר העברית שלו חלשה. מודל צ'אט כללי (לא מודל קוד) יכתוב עברית טובה יותר: בחר אחד בעמוד ", "The model mixed in letters of other languages here: its Hebrew is weak. A general chat model (not a coding one) writes better Hebrew: choose one on the ")}<a href="#/models">{L("המודלים", "Models page")}</a>{L(" ושלח שוב מ'רוצה לדעת עוד'.", " and send again from \"Want to know more\".")}</p>}
@@ -427,92 +428,92 @@ function ReportView({ id, onGone }: { id: string; onGone: () => void }) {
     { id: "original", name: ["📜 הדוח של Brandon", "📜 Brandon's report"], has: !!r.imported, body: <FullReport sections={originalSections(r.imported ?? "")} bubbles={bubbles} original /> },
     { id: "numbers", name: ["המספרים", "The numbers"], has: n.messages > 0 || n.people.length > 1, body: <>
       {n.people.length > 1 && (
-        <div className="cr-card lav w2">
+        <Card variant="bare" className="cr-card lav w2">
           <h3>{L("מי מדבר כמה", "Who talks how much")}</h3>
           <div className="cr-share"><div className="cr-donut" style={{ background: `conic-gradient(${deg})` }} aria-hidden />
             <ol className="cr-rank">{n.people.slice(0, 6).map((p) => <li key={p.name}>{who(p.name)}<b>{Math.round((p.messages / total) * 100)}% · {p.messages.toLocaleString()}</b></li>)}</ol></div>
-        </div>
+        </Card>
       )}
       {(opener || me?.replyMinutes !== undefined) && (
         <>
-          {opener && opener.starts > 0 && <div className="cr-card pink w2"><h3>{L("מי פותח שיחות", "Who opens")}</h3><p className="cr-big">{Math.round((opener.starts / starts) * 100)}%<small dir="auto">{L(`מהשיחות נפתחות ע״י ${opener.name}`, `of conversations are opened by ${opener.name}`)}</small></p></div>}
-          {(me ?? n.people[0])?.replyMinutes !== undefined && <div className="cr-card mint w2"><h3>{L("זמן תגובה", "Reply time")}</h3><p className="cr-big">{mins((me ?? n.people[0])!.replyMinutes!)}<small dir="auto">{(me ?? n.people[0])!.name}{other && other.name !== (me ?? n.people[0])!.name ? ` · ${other.name}: ${mins(other.replyMinutes!)}` : ""}</small></p></div>}
+          {opener && opener.starts > 0 && <Card variant="bare" className="cr-card pink w2"><h3>{L("מי פותח שיחות", "Who opens")}</h3><p className="cr-big">{Math.round((opener.starts / starts) * 100)}%<small dir="auto">{L(`מהשיחות נפתחות ע״י ${opener.name}`, `of conversations are opened by ${opener.name}`)}</small></p></Card>}
+          {(me ?? n.people[0])?.replyMinutes !== undefined && <Card variant="bare" className="cr-card mint w2"><h3>{L("זמן תגובה", "Reply time")}</h3><p className="cr-big">{mins((me ?? n.people[0])!.replyMinutes!)}<small dir="auto">{(me ?? n.people[0])!.name}{other && other.name !== (me ?? n.people[0])!.name ? ` · ${other.name}: ${mins(other.replyMinutes!)}` : ""}</small></p></Card>}
         </>
       )}
       {n.messages > 0 && (
-        <div className="cr-card yel w4">
+        <Card variant="bare" className="cr-card yel w4">
           <h3>{L("מתי מדברים", "When you talk")}</h3>
           <div className="cr-bars" aria-label={L("הודעות לפי שעה", "Messages by hour")}>{n.hours.map((h, i) => <div key={i} title={`${String(i).padStart(2, "0")}:00 · ${h}`} style={{ height: `${Math.max(2, (h / max) * 100)}%` }} />)}</div>
           <div className="cr-axis"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
           <p className="cr-note">{L(`השעה הכי חמה: ${String(peak).padStart(2, "0")}:00`, `The busiest hour: ${String(peak).padStart(2, "0")}:00`)}</p>
-        </div>
+        </Card>
       )}
       {(n.busiestDay || n.longestSilence || n.longestStreak > 1) && (
         <div className="cr-stack w2">
-          {n.busiestDay && <div className="cr-card peach"><h3>{L("היום הכי עמוס", "The busiest day")}</h3><p className="cr-big">{n.busiestDay.messages.toLocaleString()}<small>{L("הודעות ב-", "messages on ")}{dayName(n.busiestDay.day)}</small></p></div>}
-          {n.longestSilence ? <div className="cr-card navy"><h3>{L("השתיקה הכי ארוכה", "The longest silence")}</h3><p className="cr-big">{n.longestSilence.days} {L("ימים", "days")}<small>{monthName(n.longestSilence.from)}</small></p></div>
-            : n.longestStreak > 1 && <div className="cr-card navy"><h3>{L("הרצף הכי ארוך", "The longest streak")}</h3><p className="cr-big">{n.longestStreak} {L("ימים", "days")}<small>{L("ברצף בלי יום שקט", "in a row without a quiet day")}</small></p></div>}
+          {n.busiestDay && <Card variant="bare" className="cr-card peach"><h3>{L("היום הכי עמוס", "The busiest day")}</h3><p className="cr-big">{n.busiestDay.messages.toLocaleString()}<small>{L("הודעות ב-", "messages on ")}{dayName(n.busiestDay.day)}</small></p></Card>}
+          {n.longestSilence ? <Card variant="bare" className="cr-card navy"><h3>{L("השתיקה הכי ארוכה", "The longest silence")}</h3><p className="cr-big">{n.longestSilence.days} {L("ימים", "days")}<small>{monthName(n.longestSilence.from)}</small></p></Card>
+            : n.longestStreak > 1 && <Card variant="bare" className="cr-card navy"><h3>{L("הרצף הכי ארוך", "The longest streak")}</h3><p className="cr-big">{n.longestStreak} {L("ימים", "days")}<small>{L("ברצף בלי יום שקט", "in a row without a quiet day")}</small></p></Card>}
         </div>
       )}
-      {(emojis.length > 0 || laughs > 0) && <div className="cr-card mint w2"><h3>{L("האימוג'ים שלכם", "Your emojis")}</h3>{emojis.length > 0 && <div className="cr-emojis">{emojis.join(" ")}</div>}{laughs > 0 && <p className="cr-note">{L(`צחקתם ${laughs.toLocaleString()} פעמים בכתב.`, `You laughed in writing ${laughs.toLocaleString()} times.`)}</p>}{n.topWords.length > 0 && <p className="muted small" dir="auto">{L("מילים שחוזרות: ", "Words that come back: ")}{n.topWords.slice(0, 8).join(" · ")}</p>}</div>}
+      {(emojis.length > 0 || laughs > 0) && <Card variant="bare" className="cr-card mint w2"><h3>{L("האימוג'ים שלכם", "Your emojis")}</h3>{emojis.length > 0 && <div className="cr-emojis">{emojis.join(" ")}</div>}{laughs > 0 && <p className="cr-note">{L(`צחקתם ${laughs.toLocaleString()} פעמים בכתב.`, `You laughed in writing ${laughs.toLocaleString()} times.`)}</p>}{n.topWords.length > 0 && <p className="muted small" dir="auto">{L("מילים שחוזרות: ", "Words that come back: ")}{n.topWords.slice(0, 8).join(" · ")}</p>}</Card>}
 </> },
     { id: "reads", name: ["הקריאות שלי", "My reads"], has: !!rep && (rep.scores.length > 0 || rep.roles.length > 0) || prizes.length > 0, body: <>
       {rep && rep.scores.length > 0 && (
-        <div className="cr-card beige w3">
+        <Card variant="bare" className="cr-card beige w3">
           <h3>{L("הקריאות שלי", "My reads")}</h3>
           <div className="cr-scores">{rep.scores.map((x) => (
             <div key={x.name} className="cr-score"><b dir="auto">{x.name}</b>
               {x.of5 ? <span className="cr-dots" aria-label={`${x.of5}/5`}>{[1, 2, 3, 4, 5].map((i) => <i key={i} className={i <= x.of5! ? "on" : ""} />)}</span> : <span className="cr-val" dir="auto">{x.value}</span>}
               {x.of5 && x.value ? <small className="muted" dir="auto">{x.value}</small> : null}{tag(x.measured)}
             </div>))}</div>
-        </div>
+        </Card>
       )}
-      {rep && rep.roles.length > 0 && <div className="cr-card beige w2"><h3>{L("מי מה בצ'אט", "Who is who")}</h3><div className="stack">{rep.roles.map((x) => <div key={x.name}>{who(x.name)} <span dir="auto">{x.role}</span></div>)}</div></div>}
-      {prizes.length > 0 && <div className="cr-card lav w3"><h3>{L("פרסים", "Awards")}</h3><div className="cr-awards">{prizes.map((a) => <div key={a.title}><span aria-hidden>{a.icon}</span> <b>{a.title}</b><br />{who(a.who)}</div>)}</div></div>}
+      {rep && rep.roles.length > 0 && <Card variant="bare" className="cr-card beige w2"><h3>{L("מי מה בצ'אט", "Who is who")}</h3><div className="stack">{rep.roles.map((x) => <div key={x.name}>{who(x.name)} <span dir="auto">{x.role}</span></div>)}</div></Card>}
+      {prizes.length > 0 && <Card variant="bare" className="cr-card lav w3"><h3>{L("פרסים", "Awards")}</h3><div className="cr-awards">{prizes.map((a) => <div key={a.title}><span aria-hidden>{a.icon}</span> <b>{a.title}</b><br />{who(a.who)}</div>)}</div></Card>}
 </> },
     { id: "findings", name: ["ממצאים", "Findings"], has: !!rep?.findings.length, body: <>
       {rep?.findings.map((f, i) => (
-        <div key={i} className={`cr-card w3 ${tones[(i + 1) % tones.length]}`}>
+        <Card variant="bare" key={i} className={`cr-card w3 ${tones[(i + 1) % tones.length]}`}>
           <h3 dir="auto">{f.title} {tag(f.measured)}</h3>
           <p dir="auto">{f.body}</p>
           {bubbles(f.quotes)}
-        </div>
+        </Card>
       ))}
 </> },
     { id: "turning", name: ["נקודת המפנה", "The turning point"], has: !!rep?.turningPoint, body: <>
-      {rep?.turningPoint && <div className="cr-card navy w6"><h3>{L("נקודת המפנה", "The turning point")} <small className="muted">{rep.turningPoint.when}</small></h3><p dir="auto">{rep.turningPoint.what}</p>{bubbles(rep.turningPoint.quotes)}</div>}
+      {rep?.turningPoint && <Card variant="bare" className="cr-card navy w6"><h3>{L("נקודת המפנה", "The turning point")} <small className="muted">{rep.turningPoint.when}</small></h3><p dir="auto">{rep.turningPoint.what}</p>{bubbles(rep.turningPoint.quotes)}</Card>}
 </> },
     { id: "next", name: ["הצעד הבא", "Your next move"], has: !!rep && !!(rep.moves || rep.next), body: <>
       {rep && (rep.moves || rep.next) && (
-        <div className="cr-card yel w2">
+        <Card variant="bare" className="cr-card yel w2">
           <h3>{L("הצעד הבא", "Your next move")}</h3>
           {rep.moves ? <div className="stack">
             {rep.moves.keep.map((x, i) => <div key={`k${i}`} dir="auto">✅ <b>{L("להמשיך:", "Keep:")}</b> {x}</div>)}
             {rep.moves.stop.map((x, i) => <div key={`s${i}`} dir="auto">✋ <b>{L("להפסיק:", "Stop:")}</b> {x}</div>)}
             {rep.moves.say.map((x, i) => <div key={`t${i}`} dir="auto">💬 <b>{L("לנסות להגיד:", "Try saying:")}</b> "{x}"</div>)}
           </div> : <p dir="auto">{rep.next}</p>}
-        </div>
+        </Card>
       )}
 </> },
     // Each follow-on page is a chapter of its own (What Brandon Thinks' guiding questions), with two more to go on.
     ...r.followUps.map((f, i) => ({ id: `fu${i}`, name: [`🔎 ${f.page?.title ?? f.q}`, `🔎 ${f.page?.title ?? f.q}`] as [string, string], has: true, body: <>
-      <div className="cr-card beige w6 stack">
+      <Card variant="bare" className="cr-card beige w6 stack">
         <small className="muted" dir="auto">{f.q}</small>
         {f.page ? <>
           <h3 dir="auto">{f.page.title}</h3>
           {f.page.sections.map((x, k) => <div key={k} className="stack">{x.heading && <h4 dir="auto">{x.heading}</h4>}<p dir="auto">{x.body}</p>{bubbles(x.quotes)}</div>)}
         </> : <><p dir="auto">{f.a}</p>{bubbles(f.quotes)}</>}
-      </div>
+      </Card>
       {(f.next?.length ?? 0) > 0 && r.status === "done" && (
-        <div className="cr-card navy stack w6">
+        <Card variant="bare" className="cr-card navy stack w6">
           <h3>{L("להמשיך מכאן", "Go on from here")}</h3>
           <div className="row wrap">{f.next!.map((x) => <button key={x} type="button" className="cr-ask" disabled={busy} onClick={() => void ask(x)} dir="auto">{x}</button>)}</div>
-        </div>
+        </Card>
       )}
 </> })),
     { id: "more", name: ["עוד", "More"], has: !!rep && r.status === "done", body: <>
       {rep && r.status === "done" && (
-        <div className="cr-card navy stack w6">
+        <Card variant="bare" className="cr-card navy stack w6">
           {!rep.story?.length && r.origin !== "brandon" && (
             <div className="stack">
               <p className="muted small" dir="auto">{r.error ?? L("לדוח הזה עוד אין דוח מלא (הקריאה הארוכה בפרקים).", "This report has no full report yet (the long read in chapters).")}</p>
@@ -530,7 +531,7 @@ function ReportView({ id, onGone }: { id: string; onGone: () => void }) {
           </form>
           <input ref={addInput} type="file" multiple hidden accept=".txt,.zip,.json,text/plain,application/zip,application/json" onChange={(e) => e.target.files?.length && void addExport([...e.target.files])} />
           <span className="muted small">{L("שאלה מקבלת תשובה מהצ'אט. מידע חדש או עוד ייצוא מעדכנים את הדוח לגרסה הבאה.", "A question is answered from the chat. New context or another export updates the report to its next version.")}</span>
-        </div>
+        </Card>
       )}
 </> },
   ];
@@ -554,7 +555,7 @@ function ReportView({ id, onGone }: { id: string; onGone: () => void }) {
       </div>
       {/* A new version being written (or one that went on by itself after a restart), over the one shown. */}
       {rep && (r.status === "reading" || r.status === "writing") && (
-        <div className="card row cr-next" role="status"><span aria-hidden>⏳</span><span className="small grow">{r.status === "writing" ? L("כותב את הגרסה הבאה… (ממשיך גם אחרי הפעלה מחדש)", "Writing the next version… (it goes on after a restart too)") : L(`קורא חלק ${r.progress?.part ?? 1} מתוך ${r.progress?.parts ?? "?"} לגרסה הבאה… (ממשיך גם אחרי הפעלה מחדש)`, `Reading part ${r.progress?.part ?? 1} of ${r.progress?.parts ?? "?"} for the next version… (it goes on after a restart too)`)}</span></div>
+        <Card variant="card" className="row cr-next" role="status"><span aria-hidden>⏳</span><span className="small grow">{r.status === "writing" ? L("כותב את הגרסה הבאה… (ממשיך גם אחרי הפעלה מחדש)", "Writing the next version… (it goes on after a restart too)") : L(`קורא חלק ${r.progress?.part ?? 1} מתוך ${r.progress?.parts ?? "?"} לגרסה הבאה… (ממשיך גם אחרי הפעלה מחדש)`, `Reading part ${r.progress?.part ?? 1} of ${r.progress?.parts ?? "?"} for the next version… (it goes on after a restart too)`)}</span></Card>
       )}
       {!all && chapters.length > 1 && (
         <nav className="cr-chapters" aria-label={L("פרקי הדוח", "The report's chapters")}>

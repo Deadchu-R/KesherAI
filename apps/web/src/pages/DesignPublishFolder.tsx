@@ -14,6 +14,8 @@ import { closePanel } from "../ArtifactPanel";
 import type { SurfacePanelProps } from "../surfaces";
 import type { Proposal } from "./GeminiDesigns";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 const when = (iso: string) => new Date(iso).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { dateStyle: "short", timeStyle: "short" });
@@ -269,7 +271,7 @@ export function PublishFolderPanel({ approved, reload, withBatch = true }: { app
     load();
   });
   return (
-    <div className="card stack dpub" dir="auto">
+    <Card variant="card" className="stack dpub" dir="auto">
       <b>📁 {L("תיקיית פרסום", "Publish folder")}</b>
       <p className="small muted">{L("המחשב כותב כל עיצוב מאושר לתיקייה משלו (הלוח, התמונות ו-meta.json) ו-index.json אחד לכל פרסום, כדי ש-Claude יקרא אותם.", "The PC writes each approved design to its own folder (the board, its pictures and meta.json) plus one index.json per batch, so Claude can read them.")}</p>
       <p className="small muted dpub-hint">☁ {L("לשמור ב-Google Drive: התקינו את Google Drive למחשב ובחרו כאן תיקייה בתוך \"הכונן שלי\", למשל ", "To land them in Google Drive: install Google Drive for desktop and pick a folder inside \"My Drive\" here, for example ")}<bdi dir="ltr">G:\My Drive\KesherAI</bdi>{L(". Claude קורא אותה דרך מחבר Drive, בלי הרשאת תיקייה. KesherAI עצמו לא מתחבר ל-Drive ולא שומר סיסמאות או אסימונים.", ". Claude reads it through its Drive connector, with no folder grant. KesherAI itself does not sign in to Drive and stores no passwords or tokens.")}</p>
@@ -282,10 +284,12 @@ export function PublishFolderPanel({ approved, reload, withBatch = true }: { app
       )}
       {info && <CheckLine check={info.check} />}
       {info && (
-        <label className="row dpub-drive">
-          <input type="checkbox" checked={info.drive.on} disabled={busy || (!info.drive.available && !info.drive.on)} onChange={(e) => run(async () => { await api(`${INFO_URL}/drive`, { method: "PUT", body: { on: e.target.checked } }); load(); })} />
-          <span className="small" dir="auto">{L("העתק כל פרסום גם ל-Google Drive שלי (בחיבור ה-Google שכבר קיים; נוצרת תיקייה \"KesherAI designs\")", "Also copy every batch to my Google Drive (uses the Google sign-in you already made; a folder \"KesherAI designs\" is made)")}{!info.drive.available && !info.drive.on ? ` — ${L("התחברו ל-Google בהגדרות קודם", "sign in to Google in Settings first")}` : ""}</span>
-        </label>
+        <Switch
+          checked={info.drive.on}
+          disabled={busy || (!info.drive.available && !info.drive.on)}
+          onChange={(on) => run(async () => { await api(`${INFO_URL}/drive`, { method: "PUT", body: { on } }); load(); })}
+          label={<>{L("העתק כל פרסום גם ל-Google Drive שלי (בחיבור ה-Google שכבר קיים; נוצרת תיקייה \"KesherAI designs\")", "Also copy every batch to my Google Drive (uses the Google sign-in you already made; a folder \"KesherAI designs\" is made)")}{!info.drive.available && !info.drive.on ? ` — ${L("התחברו ל-Google בהגדרות קודם", "sign in to Google in Settings first")}` : ""}</>}
+        />
       )}
       {edit ? (
         <div className="stack">
@@ -313,7 +317,7 @@ export function PublishFolderPanel({ approved, reload, withBatch = true }: { app
           <Button type="button" disabled={busy} onClick={() => one(b.file)}>📁 {b.folder ? L("כתוב שוב", "Write again") : L("פרסם לתיקייה", "Publish to folder")}</Button>
         </div>
       ))}
-    </div>
+    </Card>
   );
 }
 
@@ -325,7 +329,7 @@ export function PublishFolderPanel({ approved, reload, withBatch = true }: { app
 export function PublishStatusCard() {
   const { info, load } = useFolderInfo();
   return (
-    <div className="item-card dpub-card" dir="auto">
+    <Card variant="bare" className="item-card dpub-card" dir="auto">
       <div className="row">
         <span className="item-card-icon" aria-hidden="true">📁</span>
         <span className="item-card-text grow">
@@ -338,7 +342,7 @@ export function PublishStatusCard() {
       {info && <CheckLine check={info.check} />}
       {info?.lastBatch && <BatchLine r={info.lastBatch} driveShown={!!info.lastDrive} />}
       {info?.lastDrive && <DriveCopy view={info.lastDrive} reload={load} />}
-    </div>
+    </Card>
   );
 }
 

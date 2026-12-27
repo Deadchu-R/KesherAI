@@ -22,6 +22,9 @@ import { startPolling } from "../poll";
 import { ChipRow } from "../ui/ChipRow";
 import { EmptyState, LoadingRows } from "../ui/StateViews";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -119,10 +122,7 @@ function GeminiGemSetup({ onChange }: { onChange: () => void }) {
           <div className="gbatch-copies">
             <Button type="button" onClick={copy}>📋 {L("העתק הוראות", "Copy instructions")}</Button>
           </div>
-          <label className="small gbatch-row">
-            <input type="checkbox" checked={gem.setUp} onChange={(e) => toggle(e.target.checked)} />
-            <span className="gbatch-title" dir="auto">{L("הגדרתי Gem עם ההוראות האלה (בלי הכללים בכל העתקה)", "I set up a Gem with these instructions (no rules in each copy)")}</span>
-          </label>
+          <Switch checked={gem.setUp} onChange={(on) => toggle(on)} label={L("הגדרתי Gem עם ההוראות האלה (בלי הכללים בכל העתקה)", "I set up a Gem with these instructions (no rules in each copy)")} />
         </>
       )}
     </div>
@@ -297,10 +297,10 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
       <div className="gbatch-tools" role="group" aria-label={L("בחירה מהירה", "Quick select")}>
         <Button type="button" disabled={!waiting || slotsFull} onClick={() => pick([...new Set([...ids, ...quickPickKeys(all, { scope: "all" }, shown)])])}>☑ {L("בחר הכול", "Select all")}</Button>
         <Button type="button" disabled={!waiting || slotsFull} onClick={() => pick([...new Set([...ids, ...quickPickKeys(all, { scope: "waiting" }, shown)])])}>⏳ {L("רק הממתינים", "Only waiting")}</Button>
-        <select aria-label={L("בחר לפי קטגוריה", "Select by category")} value="" disabled={slotsFull} onChange={(e) => e.target.value && pick([...new Set([...ids, ...quickPickKeys(all, { scope: "category", category: e.target.value === "-" ? "" : e.target.value }, shown)])])}>
+        <Select className="ksel-field" aria-label={L("בחר לפי קטגוריה", "Select by category")} value="" disabled={slotsFull} onChange={(e) => e.target.value && pick([...new Set([...ids, ...quickPickKeys(all, { scope: "category", category: e.target.value === "-" ? "" : e.target.value }, shown)])])}>
           <option value="">{L("לפי קטגוריה…", "By category…")}</option>
           {list.categories.map((c) => <option key={c.id || "-"} value={c.id || "-"}>{batchCategoryName(c.id, he)} ({c.count})</option>)}
-        </select>
+        </Select>
         <Button type="button" className="ghost" disabled={!ticked.length} onClick={() => pick([])}>{L("נקה", "Clear")}</Button>
       </div>
       {note && <span className="small research-hint" role="status" dir="auto">{note}</span>}
@@ -385,7 +385,7 @@ export function GeminiBatchTabCard({ kind }: { kind?: BatchKind }) {
   const [open, setOpen] = useState(false);
   const n = useSyncExternalStore(subscribeTicked, () => getTicked().length, () => getTicked().length);
   return (
-    <div className="card stack gbatch-card">
+    <Card variant="card" className="stack gbatch-card">
       <button type="button" className="ghost gbatch-head" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         <b className="grow" dir="auto">📦 {L("העתקה מרוכזת ל-Gemini", "Copy many for Gemini")}{n ? ` (${n})` : ""}</b> <span aria-hidden="true">{open ? "▴" : "▾"}</span>
       </button>
@@ -395,21 +395,21 @@ export function GeminiBatchTabCard({ kind }: { kind?: BatchKind }) {
           <GeminiBatchPanel {...(kind ? { kind } : {})} />
         </>
       )}
-    </div>
+    </Card>
   );
 }
 
 /** The card in a chat message (the `gemini_batch_status` tool): the same buttons, a shorter list. */
 export function GeminiBatchCard() {
   return (
-    <div className="item-card" dir="auto">
+    <Card variant="bare" className="item-card" dir="auto">
       <div className="row">
         <span className="item-card-icon" aria-hidden="true">📦</span>
         <strong className="grow">{L("העתקה מרוכזת ל-Gemini", "Copy many for Gemini")}</strong>
         <a className="button" href="#/task-inbox">{L("למשימות", "Tasks")} ›</a>
       </div>
       <GeminiBatchPanel compact />
-    </div>
+    </Card>
   );
 }
 

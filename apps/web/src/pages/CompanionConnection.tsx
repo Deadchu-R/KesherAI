@@ -2,6 +2,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { SECRET_MASK, SecretField } from "../ui/SecretField";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -34,7 +35,7 @@ export function CompanionConnection({ connection, live }: { connection: Connecti
   }
   const status = live === null ? L("בודק…", "Checking…") : live ? L("מחובר ועונה", "Connected, answering") : L("לא עונה", "Not answering");
   return (
-    <section className="card stack" aria-label={L("חיבור מקומי", "Local connection")}>
+    <Card as="section" variant="card" className="stack" aria-label={L("חיבור מקומי", "Local connection")}>
       <strong>{L("חיבור מקומי", "Local connection")}</strong>
       <div className="row small"><span className="muted grow">{L("מצב", "Status")}</span><strong role="status" aria-live="polite">{status}</strong></div>
       <SecretField label={L("כתובת", "Address")} value={connection.address} />
@@ -44,6 +45,6 @@ export function CompanionConnection({ connection, live }: { connection: Connecti
         <p className="muted small">{L("המפתח מוצג ומועתק רק במחשב עצמו, לא מרחוק.", "The key is shown and copied only on the computer itself, not over remote.")}</p>
       )}
       <p className="muted small">{L("כלי מקומי שולח אותו בכותרת Authorization: Bearer. שמרו אותו בסוד.", "A local tool sends it in the Authorization: Bearer header. Keep it secret.")}</p>
-    </section>
+    </Card>
   );
 }

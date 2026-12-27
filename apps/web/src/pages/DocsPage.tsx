@@ -9,6 +9,8 @@ import { RichText } from "../RichText";
 import { clipboardWrite } from "../clipboard";
 import "./docs-page.page.css";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -101,7 +103,7 @@ function DocList() {
       </header>
       <p className="muted">{L("מסמכים שנשמרים ב-KesherAI: כותבים, עורכים ומורידים כ-PDF, בלי Word. אפשר גם לבקש מהצ'אט \"תכתוב לי מסמך על…\".", "Documents kept in KesherAI: write, edit and save as PDF, no Word needed. You can also ask a chat to \"write a document about…\".")}</p>
       {!docs ? <p className="muted">…</p> : !docs.length ? <p className="muted">{L("עוד אין מסמכים.", "No documents yet.")}</p> : (
-        <ul className="slides-list">{docs.map((d) => <li key={d.id}><a href={`#/docs/${d.id}`} className="card"><b dir="auto">{d.title}</b><span className="muted small">{L(`${d.words} מילים`, `${d.words} words`)} · {new Date(d.updatedAt).toLocaleDateString(getLocale() === "he" ? "he-IL" : "en-GB")}</span></a></li>)}</ul>
+        <ul className="slides-list">{docs.map((d) => <li key={d.id}><Card as="a" variant="card" href={`#/docs/${d.id}`}><b dir="auto">{d.title}</b><span className="muted small">{L(`${d.words} מילים`, `${d.words} words`)} · {new Date(d.updatedAt).toLocaleDateString(getLocale() === "he" ? "he-IL" : "en-GB")}</span></Card></li>)}</ul>
       )}
     </div>
   );
@@ -237,10 +239,10 @@ function DocEditor({ id }: { id: string }) {
         </span>
         <span className="muted small">{saving === "saving" ? L("שומר…", "Saving…") : saving === "saved" ? L("נשמר", "Saved") : ""}</span>
         {!!doc.versions?.length && (
-          <select aria-label={L("גרסאות", "Versions")} value="" onChange={(e) => e.target.value && void api<Doc>(`/api/docs/${id}/restore`, { method: "POST", body: { rev: Number(e.target.value) } }).then(setDoc, (er: Error) => toast(er.message))}>
+          <Select className="ksel-field" aria-label={L("גרסאות", "Versions")} value="" onChange={(e) => e.target.value && void api<Doc>(`/api/docs/${id}/restore`, { method: "POST", body: { rev: Number(e.target.value) } }).then(setDoc, (er: Error) => toast(er.message))}>
             <option value="">{`v${doc.ver ?? doc.versions.length + 1}`} ▾</option>
             {[...doc.versions].reverse().map((v) => <option key={v.rev} value={v.rev}>{L("לחזור לגרסה", "Back to version")} v{v.ver ?? v.rev} · {new Date(v.at).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</option>)}
-          </select>
+          </Select>
         )}
         <span className="grow" />
         <Button type="button" onClick={() => printDoc(doc.title, view.current?.innerHTML ?? "")}>⬇ PDF</Button>

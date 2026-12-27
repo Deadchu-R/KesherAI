@@ -7,6 +7,7 @@ import { PromptTextarea, expandSlash } from "../SlashMenu";
 import { useModels } from "../useModels";
 import { RichText } from "../RichText";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -149,7 +150,7 @@ export function ComparePage() {
         {panes.length > 0 && <Button type="button" onClick={() => { setPanes([]); setBest(""); }}>{L("השוואה חדשה", "New comparison")}</Button>}
       </div>
       {!panes.length && (
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <p className="muted">{L("אותה שאלה לכמה מודלים, זה לצד זה. כל מודל מקבל שיחה משלו, כך שאפשר להמשיך עם המנצח.", "The same question to several models, side by side. Each gets its own chat, so you can carry on with the winner.")}</p>
           <div className="row">
             {picked.map((m, i) => (
@@ -161,7 +162,7 @@ export function ComparePage() {
             ))}
             {picked.length < 4 && models.length > picked.length && <Button type="button" onClick={() => setPicked([...picked, models.find((m) => !picked.includes(m.id))?.id ?? models[0]!.id])}>{L("+ מודל", "+ Model")}</Button>}
           </div>
-        </section>
+        </Card>
       )}
       {panes.length > 0 && (
         <div className={`cmp-grid n${panes.length}`}>

@@ -12,6 +12,7 @@ import { nativeRec, useLongRecorder } from "../long-recorder";
 import { RecNote } from "../RecNote";
 import { Button } from "../ui/Button";
 import "./ideas-page.page.css";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Row = Omit<IdeaSession, "transcript" | "ideas"> & { count: number; good: number; titles?: string[] };
@@ -182,7 +183,7 @@ function Recorder({ onDone }: { onDone: (id: string) => void }) {
 
   const pct = Math.min(1, long.secs / limit);
   return (
-    <section className="card ideas-rec">
+    <Card as="section" variant="card" className="ideas-rec">
       <b>{L("הקלטה", "Recording")}</b>
       <span className="muted small">{L("שב בנוח, דבר כל מה שעולה. אפשר לחזור על עצמך, לקפוץ בין נושאים ולשתוק.", "Sit back and say whatever comes. Repeat yourself, jump between topics, be quiet a while.")}</span>
       {state === "idle" ? (
@@ -217,7 +218,7 @@ function Recorder({ onDone }: { onDone: (id: string) => void }) {
           <a href={URL.createObjectURL(failed.blob)} download={`ideas-${new Date().toISOString().slice(0, 16)}.${failed.blob.type.includes("wav") ? "wav" : "webm"}`}>{L("להוריד", "Download")}</a>
         </p>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -498,7 +499,7 @@ function IdeaCard({ idea: i, picked, onPick, act, onResearch, onChat, lang }: { 
   };
   const kind = i.kind ?? "idea";
   return (
-    <li className={`card idea ${VERDICT[i.verdict][2]}${picked ? " picked" : ""}`}>
+    <Card as="li" variant="card" className={`idea ${VERDICT[i.verdict][2]}${picked ? " picked" : ""}`}>
       <div className="idea-top">
         <input type="checkbox" checked={picked} onChange={(e) => onPick(e.target.checked)} aria-label={L("לבחור לאיחוד", "Choose to merge")} title={L("לבחור לאיחוד", "Choose to merge")} />
         <b dir="auto" className="idea-title">{i.title}</b>
@@ -511,9 +512,9 @@ function IdeaCard({ idea: i, picked, onPick, act, onResearch, onChat, lang }: { 
         <form className="idea-edit" onSubmit={(e) => { e.preventDefault(); void run(() => act("", "PATCH", draft, L("נשמר", "Saved"))); }}>
           <label>{L("כותרת", "Title")}<input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} dir="auto" maxLength={120} /></label>
           <label>{L("סוג", "Kind")}
-            <select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as IdeaKind })}>
+            <Select className="ksel-field" value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value as IdeaKind })}>
               {(Object.keys(KIND) as IdeaKind[]).map((k) => <option key={k} value={k}>{L(...KIND[k])}</option>)}
-            </select>
+            </Select>
           </label>
           <label>{L("המילים שלך", "Your words")}<textarea value={draft.quote} onChange={(e) => setDraft({ ...draft, quote: e.target.value })} dir="auto" rows={2} /></label>
           <label>{L("הפרומפט", "The prompt")}<textarea value={draft.prompt} onChange={(e) => setDraft({ ...draft, prompt: e.target.value })} dir="auto" rows={4} /></label>
@@ -566,6 +567,6 @@ function IdeaCard({ idea: i, picked, onPick, act, onResearch, onChat, lang }: { 
           </div>
         </>
       )}
-    </li>
+    </Card>
   );
 }

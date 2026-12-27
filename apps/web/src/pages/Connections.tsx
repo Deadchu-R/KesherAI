@@ -10,6 +10,7 @@ import { TrainTag } from "../privacy";
 import { Select } from "../ui/Select";
 import { LocalEngineCard } from "../LocalEngineCard";
 import "./connections.page.css";
+import { Card } from "../ui/Look";
 
 interface ProviderRow {
   id: string; type: string; name?: string; baseUrl?: string; location?: string;
@@ -80,7 +81,7 @@ export function ConnectionsPage() {
         ))}
       </div>
 
-      <section className="card" style={{ display: "flex", flexDirection: "column", gap: "var(--sp-3)" }}>
+      <Card as="section" variant="card" style={{ display: "flex", flexDirection: "column", gap: "var(--sp-3)" }}>
         <h2>{t("presets")}</h2>
         <div className="row">
           {presets.map((p) => (
@@ -106,7 +107,7 @@ export function ConnectionsPage() {
           <label>{t("apiKey")}<input type="password" autoComplete="off" value={form.apiKey} onChange={(e) => setForm({ ...form, apiKey: e.target.value })} /></label>
           <div style={{ alignSelf: "end" }}><button type="submit" className="primary">{t("add")}</button></div>
         </form>
-      </section>
+      </Card>
 
       <LocalEngineCard onAdded={reload} />
 
@@ -118,7 +119,7 @@ export function ConnectionsPage() {
       <McpSection />
       <ClaudeExtensions />
 
-      <section className="card">
+      <Card as="section" variant="card">
         <h2>{t("plugins")}</h2>
         <div className="list">
           {plugins.map((p) => (
@@ -128,7 +129,7 @@ export function ConnectionsPage() {
             </div>
           ))}
         </div>
-      </section>
+      </Card>
     </div>
   );
 }

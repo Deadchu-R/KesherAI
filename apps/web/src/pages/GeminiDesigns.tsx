@@ -23,6 +23,8 @@ import { keepIfSame, startPolling } from "../poll";
 import { CardHead } from "../ui/Rows";
 import { LoadingRows } from "../ui/StateViews";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -247,7 +249,7 @@ function DesignCard({ p, reload, all = [], older = [], arrivals = 1 }: { p: Prop
     void markProposalPublished(p.id).then(reload, (e) => toast((e as Error).message)).finally(() => setBusy(false));
   };
   return (
-    <div className={`card stack gdesign-card gdesign-${p.state}`}>
+    <Card variant="card" className={`stack gdesign-card gdesign-${p.state}`}>
       <div className="row wrap">
         <b className="grow" dir="auto">{p.title}</b>
         <ArrivalsChip n={arrivals} />
@@ -288,10 +290,7 @@ function DesignCard({ p, reload, all = [], older = [], arrivals = 1 }: { p: Prop
       )}
       <div className="row wrap">
         {p.state !== "accepted" && p.state !== "published" && p.state !== "folder" && (
-          <label className="row small">
-            <input type="checkbox" checked={task} onChange={(e) => setTask(e.target.checked)} />
-            <span>{L("גם משימה \"לבנות את המסך\"", "Also a \"build this screen\" task")}</span>
-          </label>
+          <Switch checked={task} onChange={setTask} label={L("גם משימה \"לבנות את המסך\"", "Also a \"build this screen\" task")} />
         )}
       </div>
       <div className="row wrap">
@@ -304,7 +303,7 @@ function DesignCard({ p, reload, all = [], older = [], arrivals = 1 }: { p: Prop
       </div>
       {choosing && <ApprovedChoiceBox busy={busy} onPick={(c) => void decide("accepted", c)} onCancel={() => setChoosing(false)} />}
       <OlderVersions older={older} />
-    </div>
+    </Card>
   );
 }
 
@@ -381,7 +380,7 @@ export function DesignPromptCard() {
     }
   };
   return (
-    <details className="card stack design-prompt">
+    <Card as="details" variant="card" className="stack design-prompt">
       <summary>🎨 {L("בקשת עיצוב ל-Gemini", "Design prompt for Gemini")}</summary>
       <p className="small muted">{L("בקשה עם כללי העיצוב של KesherAI (צבעים, פינות, RTL, טלפון 390), שני וריאנטים, ובסוף שליחה ל-KesherAI עם kesher_submit_design.", "A prompt with KesherAI's design rules (colours, radii, RTL, 390 px phone), two variants, ending with sending to KesherAI via kesher_submit_design.")}</p>
       <input value={screen} onChange={(e) => setScreen(e.target.value)} placeholder={L("איזה מסך או פיצ'ר?", "Which screen or feature?")} aria-label={L("מסך", "Screen")} maxLength={120} />
@@ -396,6 +395,6 @@ export function DesignPromptCard() {
         <a className="button" href="#/research/designs">🖼 {L("עיצובים שהתקבלו", "Received designs")}</a>
       </div>
       {prompt && <pre className="research-text" dir="ltr">{prompt}</pre>}
-    </details>
+    </Card>
   );
 }

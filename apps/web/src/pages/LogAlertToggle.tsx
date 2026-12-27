@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { Switch } from "../ui/Switch";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -26,12 +27,12 @@ export function LogAlertToggle() {
   };
 
   return (
-    <label className="row small logs-alert" dir="auto">
-      <input type="checkbox" checked={on} disabled={busy} onChange={(e) => change(e.target.checked)} />
-      <span className="grow">
-        {L("הודע לטלפון על שגיאה חדשה ביומן של KesherAI", "Tell my phone about a new error in KesherAI's log")}
-        <span className="muted"> · {L("בדיקה כל 10 דקות, פעם אחת לכל שגיאה; שגיאות שסימנת 'ידוע' או 'התעלם' לא נשלחות", "checked every 10 minutes, once per error; errors you marked known or ignored are not sent")}</span>
-      </span>
-    </label>
+    <Switch
+      checked={on}
+      disabled={busy}
+      onChange={(next) => change(next)}
+      label={L("הודע לטלפון על שגיאה חדשה ביומן של KesherAI", "Tell my phone about a new error in KesherAI's log")}
+      hint={L("בדיקה כל 10 דקות, פעם אחת לכל שגיאה; שגיאות שסימנת 'ידוע' או 'התעלם' לא נשלחות", "checked every 10 minutes, once per error; errors you marked known or ignored are not sent")}
+    />
   );
 }

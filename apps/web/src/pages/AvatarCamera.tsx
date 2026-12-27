@@ -7,6 +7,8 @@ import { clipboardWrite } from "../clipboard";
 import { startPolling } from "../poll";
 import "./avatar-camera.page.css";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -105,14 +107,14 @@ export function AvatarCamera() {
   if (!info) return <p className="muted">…</p>;
   if (!info.accepted)
     return (
-      <section className="card study-avatar-warn" role="alertdialog" aria-labelledby="av-warn">
+      <Card as="section" variant="card" className="study-avatar-warn" role="alertdialog" aria-labelledby="av-warn">
         <h2 id="av-warn">{L("לפני שמשתמשים במצלמת האווטאר", "Before using the avatar camera")}</h2>
         <p>{L("מצלמת האווטאר מציגה בשיעור סרטון שלך במקום המצלמה החיה. אם הקורס או המוסד יגלו שהשתמשת בה, זה עלול להיחשב הפרה של הכללים שלהם, עם כל מה שנובע מזה. ההחלטה והאחריות הן שלך.", "The avatar camera shows a video of you in class instead of your live camera. If the course or your school finds out, it may be treated as breaking their rules, with what follows from that. The choice and the responsibility are yours.")}</p>
         <div className="study-actions">
           <Button variant="primary" type="button" onClick={async () => { await api("/api/study/avatar/accept", { method: "POST" }); load(); }}>{L("הבנתי, להמשיך", "I understand, continue")}</Button>
           <a className="button" href="#/study">{L("חזרה", "Back")}</a>
         </div>
-      </section>
+      </Card>
     );
   const feed = `${location.origin}/#/avatar-feed`;
   const secs = rec?.secs ?? 0;
@@ -125,7 +127,7 @@ export function AvatarCamera() {
       </ol>
 
       {step === 0 && (
-        <section className="card">
+        <Card as="section" variant="card">
           <h2>{L("לפני שמקליטים: 2 דקות של הכנה", "Before recording: 2 minutes to get ready")}</h2>
           <p className="muted small">{L("הסרטון יוצג בשיעורים במקומך, אז כדאי שייראה בדיוק כמו שאת נראית בשיעור רגיל.", "The video stands in for you in class, so it should look exactly like you do in a normal lesson.")}</p>
           <ul className="avatar-checklist">
@@ -138,11 +140,11 @@ export function AvatarCamera() {
           <div className="study-actions">
             <button type="button" className="primary" onClick={() => { setStep(1); void openCamera(); }}>{L("פתחי מצלמה כדי להמשיך", "Open the camera to continue")}</button>
           </div>
-        </section>
+        </Card>
       )}
 
       {step === 1 && (
-        <section className="card">
+        <Card as="section" variant="card">
           <h2>{L("הקלטה: 3–5 דקות של הקשבה", "Record: 3–5 minutes of listening")}</h2>
           <p className="muted small">{L("שימי את הראש והכתפיים בתוך המסגרת, והעיניים על הקו. בזמן ההקלטה יופיעו רמזים קטנים לתזוזות טבעיות. לא מדברים ולא קמים.", "Keep head and shoulders inside the frame, eyes on the line. Small hints for natural movement show while recording. Don't talk or get up.")}</p>
           <div className="avatar-frame">
@@ -165,11 +167,11 @@ export function AvatarCamera() {
             )}
           </div>
           <p className="muted small">{L("ההקלטה נעצרת לבד אחרי 5 דקות. הסרטון נשמר רק במחשב הזה.", "It stops by itself after 5 minutes. The video stays on this computer.")}</p>
-        </section>
+        </Card>
       )}
 
       {step === 2 && info.clip && (
-        <section className="card">
+        <Card as="section" variant="card">
           <h2>{L("בדיקה: ככה זה ייראה", "Check: this is how it will look")}</h2>
           <video className="study-avatar-video" src={withToken(`/api/study/avatar/clip?at=${info.clip.at}`)} autoPlay muted loop playsInline />
           <ul className="avatar-checklist">
@@ -182,14 +184,14 @@ export function AvatarCamera() {
             <Button type="button" onClick={() => { setStep(1); void openCamera(); }}>{L("הקלטה מחדש", "Record again")}</Button>
             <Button type="button" className="ghost" onClick={async () => { if (confirm(L("למחוק את הסרטון?", "Delete the video?"))) { await api("/api/study/avatar/clip", { method: "DELETE" }); setStep(0); load(); } }}>{L("מחק", "Delete")}</Button>
           </div>
-        </section>
+        </Card>
       )}
 
       {step === 3 && info.clip && (
         <>
           <DirectCamera />
           <LipSyncCard />
-          <section className="card">
+          <Card as="section" variant="card">
             <h2>{L("ב-Teams, ב-Meet או בדפדפן: דרך OBS", "In Teams, Meet or a browser: through OBS")}</h2>
             <p className="muted small">{L("דפדפנים ו-Teams החדש לא רואים את המצלמה הישירה; OBS כן.", "Browsers and the new Teams do not see the direct camera; OBS works there.")}</p>
             <ol className="study-avatar-steps">
@@ -199,13 +201,13 @@ export function AvatarCamera() {
               <li>{L("מימין למטה: \"התחל מצלמה וירטואלית\".", "Bottom right: \"Start Virtual Camera\".")}</li>
               <li>{L("ב-Teams או ב-Meet: הגדרות ← וידאו ← מצלמה ← OBS Virtual Camera.", "In Teams or Meet: settings → video → camera → OBS Virtual Camera.")}</li>
             </ol>
-          </section>
+          </Card>
           <CameraMode />
-          <section className="card">
+          <Card as="section" variant="card">
             <h2>{L("ניסיון לפני השיעור הראשון", "A try before the first lesson")}</h2>
             <p className="muted small">{L("פתחי פגישת ניסיון ב-Zoom לבד (\"פגישה חדשה\"), בחרי את המצלמה, והחליפי כמה פעמים בין \"אווטאר\" ל\"מצלמה אמיתית\" כאן או מהטלפון.", "Start a test meeting in Zoom on your own (\"New meeting\"), choose the camera, and switch a few times between \"Avatar\" and \"Real camera\" here or from the phone.")}</p>
             <a className="button" href="#/avatar-feed" target="_blank" rel="noreferrer">{L("תצוגה מקדימה של המצלמה", "Preview the camera")}</a>
-          </section>
+          </Card>
         </>
       )}
     </div>
@@ -225,14 +227,14 @@ function CameraMode() {
     }
   };
   return (
-    <section className="card study-remote">
+    <Card as="section" variant="card" className="study-remote">
       <h2>{L("שלט רחוק: מה רואים בשיעור", "Remote control: what the class sees")}</h2>
       <p className="muted small">{L("אפשר לשלוט מכאן גם מהטלפון, כשהוא מחובר למחשב: השיעור רץ בלפטופ, ואת חופשייה לזוז.", "You can control this from the phone too, connected to the computer: the lesson runs on the laptop and you are free to move.")}</p>
       <div className="study-remote-btns" role="radiogroup" aria-label={L("מה רואים", "What they see")}>
         <Button type="button" role="radio" aria-checked={mode === "avatar"} className={mode === "avatar" ? "primary" : ""} onClick={() => void set("avatar")}>{L("אווטאר", "Avatar")}</Button>
         <Button type="button" role="radio" aria-checked={mode === "live"} className={mode === "live" ? "primary" : ""} onClick={() => void set("live")}>{L("המצלמה האמיתית", "Real camera")}</Button>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -273,7 +275,7 @@ function LipSyncCard() {
     }
   };
   return (
-    <section className="card">
+    <Card as="section" variant="card">
       <h2>{L("שפתיים שזזות כשאת מדברת", "Lips that move when you talk")}</h2>
       <p className="muted small">{L("למחשבים עם כרטיס NVIDIA חזק: כשאת עונה בקול בלי לשבת מול המצלמה, השפתיים של האווטאר זזות עם הקול שלך (MuseTalk, במחשב, בלי ענן).", "For computers with a strong NVIDIA card: when you answer by voice away from the camera, the avatar's lips move with your voice (MuseTalk, on this computer, no cloud).")}</p>
       {!st.installed ? (
@@ -288,10 +290,10 @@ function LipSyncCard() {
           {mics.length > 0 && (
             <label className="study-field">
               <span>{L("מיקרופון", "Microphone")}</span>
-              <select value={st.mic ?? ""} onChange={(e) => void act({ action: "set", mic: e.target.value })}>
+              <Select className="ksel-field" value={st.mic ?? ""} onChange={(e) => void act({ action: "set", mic: e.target.value })}>
                 <option value="">{L("ברירת המחדל של Windows", "Windows' default")}{(() => { const d = mics.find((m) => m.default); return d ? ` (${d.name})` : ""; })()}</option>
                 {mics.map((m) => <option key={m.name} value={m.name}>{m.name}</option>)}
-              </select>
+              </Select>
             </label>
           )}
           {!st.running && <Button type="button" onClick={() => void act({ action: "test" })}>{L("בדיקת הקלטה לדוגמה (20 שניות)", "Test sample recording (20s)")}</Button>}
@@ -312,7 +314,7 @@ function LipSyncCard() {
         </>
       )}
       {st.error && <p className="error small">{st.error}</p>}
-    </section>
+    </Card>
   );
 }
 
@@ -332,7 +334,7 @@ function DirectCamera() {
     setBusy(false);
   };
   return (
-    <section className="card">
+    <Card as="section" variant="card">
       <h2>{L("ב-Zoom: מצלמה ישירה (בלי OBS)", "In Zoom: a direct camera (no OBS)")}</h2>
       <ol className="study-avatar-steps">
         <li>{L("פעם ראשונה: \"הוסף את המצלמה ל-Windows\" ואשרי בחלון של Windows.", "First time: \"Add the camera to Windows\" and allow it in Windows' window.")}</li>
@@ -345,7 +347,7 @@ function DirectCamera() {
           : <Button variant="primary" type="button" disabled={busy} onClick={() => void act("start")}>{L("הפעל את מצלמת האווטאר", "Turn the avatar camera on")}</Button>}
         {st.running && <span className="good small">{L("פועלת", "On")}</span>}
       </div>
-    </section>
+    </Card>
   );
 }
 

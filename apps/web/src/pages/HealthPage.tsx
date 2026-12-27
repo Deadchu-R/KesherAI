@@ -23,6 +23,7 @@ import type { HealthSnapshot } from "../health-glance";
 import { Segmented } from "../ui/Segmented";
 import { EmptyState, ErrorRetry, LoadingRows } from "../ui/StateViews";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const PHONE_VERSION_URL = "https://github.com/Deadchu-R/KesherAI/releases/download/android-latest/android-version.json";
@@ -150,13 +151,13 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
       )}
       <p className="muted">{L("מה חסר למחשב ומה לעשות. \"תקן לי\" עושה בעצמו את מה שבטוח, רק בדברים של KesherAI ורק אחרי שתאשר. כל השאר הם צעדים שאתה עושה.", "What the computer is short of and what to do. \"Fix it for me\" does the safe part itself, only with KesherAI's own things and only after you confirm; the rest are steps you take.")}</p>
       {(device === "phone" ? !!phone : !!data) && (
-        <section className="card health-score">
+        <Card as="section" variant="card" className="health-score">
           <span className={`score-ring ${score >= 85 ? "good" : score >= 60 ? "warn" : "bad"}`} aria-hidden="true">{score}</span>
           <div className="stack">
             <strong>{todo === 0 ? L("הכל תקין", "All good") : todo === 1 ? L("דבר אחד שכדאי לעשות", "One thing worth doing") : L(`${todo} דברים שכדאי לעשות`, `${todo} things worth doing`)}</strong>
             <span className="muted small">{L(`ציון ${score} מתוך 100`, `Score ${score} of 100`)}</span>
           </div>
-        </section>
+        </Card>
       )}
       {device === "pc" && (
         <nav className="tabs" role="tablist" aria-label={L("בריאות המחשב", "PC Health")}>
@@ -165,14 +166,14 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
         </nav>
       )}
       {device === "pc" && loadError && (
-        <section className="card">
+        <Card as="section" variant="card">
           <ErrorRetry what={L("לא הצלחתי לקרוא את בריאות המחשב", "Could not read the PC's health")} why={loadError} busy={busy} onRetry={() => load(true)} />
-        </section>
+        </Card>
       )}
       {device === "pc" && !!(data as { unavailable?: string[] } | null)?.unavailable?.length && (
         <p className="muted small" role="status" dir="auto">{L("חלק מהנתונים לא זמינים כרגע (", "Some parts are not available right now (")}{(data as { unavailable?: string[] }).unavailable!.join(", ")}{L("); השאר מוצג.", "); the rest is shown.")}</p>
       )}
-      {device === "pc" && tab === "overview" && !data && !loadError && <section className="card"><LoadingRows what={L("את המחשב", "the computer")} /></section>}
+      {device === "pc" && tab === "overview" && !data && !loadError && <Card as="section" variant="card"><LoadingRows what={L("את המחשב", "the computer")} /></Card>}
       {/* At a glance first (built for the phone): temperatures, memory, every drive, models loaded, what runs now. */}
       {device === "pc" && tab === "overview" && data && <HealthGlance data={data} onFix={() => setFixing(true)} />}
       {/* What's big on the system drive, and what grew fast (big-folders.ts on the PC). */}
@@ -182,7 +183,7 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
       {device === "pc" && tab === "overview" && data && <DataDriveSection />}
       {device === "pc" && tab === "overview" && data && <CheckpointsSection />}
       {device === "pc" && tab === "overview" && data && (
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <h2>{L("מה לעשות", "What to do")}</h2>
           <ul className="health-items">
             {data.items.map((i, n) => (
@@ -197,10 +198,10 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
           ) : (
             <div className="health-advice"><RichText text={advice} /></div>
           )}
-        </section>
+        </Card>
       )}
       {device === "pc" && tab === "overview" && data && (data.shutdown?.line || data.shutdown?.windows.length || data.heavy?.running || data.heavy?.lowMemory) && (
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <h2>{L("כיבוי ועבודות כבדות", "Shutdown and heavy jobs")}</h2>
           {data.shutdown?.line && <p className="small" dir="auto">{L(data.shutdown.line.he, data.shutdown.line.en)}</p>}
           {data.shutdown?.windows.map((e) => (
@@ -209,10 +210,10 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
           {data.heavy?.lowMemory && <p className="small" role="status" dir="auto">{L(data.heavy.lowMemory.he, data.heavy.lowMemory.en)}{L(" — עבודות כבדות חדשות לא יתחילו", " — new heavy jobs will not start")}</p>}
           {data.heavy?.running && <p className="small" role="status" dir="auto">{L("רץ עכשיו:", "Running now:")} {L(data.heavy.running.he, data.heavy.running.en)}</p>}
           {data.heavy?.waiting.map((w, n) => <p key={n} className="small muted" dir="auto">{L("ממתין ל:", "Waiting for:")} {L(data.heavy!.running?.he ?? "", data.heavy!.running?.en ?? "")} → {L(w.he, w.en)}</p>)}
-        </section>
+        </Card>
       )}
       {device === "pc" && tab === "overview" && data?.live && (data.live.model || data.live.gpuApps.length > 0) && (
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <h2>{L("מודל וכרטיס המסך עכשיו", "Model and graphics card now")}</h2>
           {data.live.model && <p className="small">{L("מודל בזיכרון:", "Model in memory:")} <bdi dir="ltr">{data.live.model}</bdi></p>}
           <ul className="health-folders">
@@ -222,12 +223,12 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
           </ul>
           {/* The same "Fix it for me" as on the computer: it lists what is safe and asks before doing anything. */}
           <Button style={{ alignSelf: "start" }} onClick={() => setFixing(true)}>{L("שחרר זיכרון…", "Free memory…")}</Button>
-        </section>
+        </Card>
       )}
       {device === "pc" && tab === "overview" && data && <><ProcessorCard /><CpuModelsCard /><FastModelCard /></>}
       {device === "pc" && tab === "storage" && <StorageSection />}
       {device === "phone" && phone && (
-        <section className="card stack">
+        <Card as="section" variant="card" className="stack">
           <div className="row wrap">
             <h2 className="grow">{L(`הטלפון${phone.model ? ` (${phone.model})` : ""}`, `This phone${phone.model ? ` (${phone.model})` : ""}`)}</h2>
             {/* Apps and games, cleaning and memory live on the phone's own page (they work without the computer too). */}
@@ -246,11 +247,11 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
           {phone.batteryPercent !== undefined && phone.batteryPercent >= 0 && <p className="small">{L(`סוללה: \u2066${phone.batteryPercent}%\u2069${phone.charging ? " (בטעינה)" : ""} · \u2066${phone.batteryTempC}°C\u2069`, `Battery: ${phone.batteryPercent}%${phone.charging ? " (charging)" : ""} · ${phone.batteryTempC}°C`)}</p>}
           <PhoneNumbers p={phone} appVersion={appVersion} />
           <PhoneHabits list={samples} />
-        </section>
+        </Card>
       )}
       {device === "pc" && tab === "overview" && r && (
         <>
-          <section className="card stack">
+          <Card as="section" variant="card" className="stack">
             <h2>{L("מקום בכוננים", "Drive space")}</h2>
             {r.drives.map((d) => <Meter key={d.name} label={d.name} used={d.totalBytes - d.freeBytes} total={d.totalBytes} note={L(`\u2066${gb(d.freeBytes)} GB\u2069 פנויים מתוך \u2066${gb(d.totalBytes)} GB\u2069`, `${gb(d.freeBytes)} GB free of ${gb(d.totalBytes)}`)} />)}
             {data?.taskSpace && (
@@ -274,36 +275,36 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
                 {r.janitor.agentsPaused ? L(" · הסוכנים מושהים: הדיסק כמעט מלא", " · agents paused: the drive is almost full") : ""}
               </p>
             )}
-          </section>
-          <section className="card stack">
+          </Card>
+          <Card as="section" variant="card" className="stack">
             <h2>{L("זיכרון, מעבד וכרטיסים", "Memory, processor and cards")}</h2>
             <Meter label={L("זיכרון (RAM)", "Memory (RAM)")} used={r.ram.usedBytes} total={r.ram.totalBytes} note={`${gb(r.ram.usedBytes)} / ${gb(r.ram.totalBytes)} GB`} />
             {r.cpu && <p className="small">{L(`מעבד: \u2066${r.cpu.percent}%\u2069`, `Processor: ${r.cpu.percent}%`)}{r.cpu.temp !== undefined ? ` · ${r.cpu.temp}°C` : ""}</p>}
             {r.gpus.map((g, i) => <Meter key={i} label={`${g.name} · ${g.temp}°C`} used={g.memUsedBytes} total={g.memTotalBytes} note={L(`זיכרון \u2066${gb(g.memUsedBytes)} / ${gb(g.memTotalBytes)} GB\u2069`, `Memory ${gb(g.memUsedBytes)} / ${gb(g.memTotalBytes)} GB`)} />)}
             <p className="muted small">{L(`פועל ${r.uptimeHours} שעות מאז ההפעלה האחרונה`, `Up ${r.uptimeHours} hours since the last restart`)}{r.restartPending ? L(" · עדכון מחכה להפעלה מחדש", " · an update waits for a restart") : ""}</p>
-          </section>
+          </Card>
           <EngineDiagnosticsCard />
           {r.kesher.length > 0 && (
-            <section className="card stack">
+            <Card as="section" variant="card" className="stack">
               <h2>{L("התיקיות של KesherAI", "KesherAI's folders")}</h2>
               <ul className="health-folders">{r.kesher.map((f) => <li key={f.name} className="row small"><span className="grow" dir="ltr">{f.name}</span><span dir="ltr">{gb(f.bytes)} GB{f.partial ? "+" : ""}</span></li>)}</ul>
-            </section>
+            </Card>
           )}
           {faults.length > 0 && (
-            <details className="card">
+            <Card as="details" variant="card">
               <summary>{L(`תקלות אחרונות של KesherAI (${faults.length})`, `KesherAI's recent faults (${faults.length})`)}</summary>
               <ul className="health-folders">{faults.map((f, i) => <li key={i} className="small" dir="auto"><span className="muted">{new Date(f.at).toLocaleString([], { dateStyle: "short", timeStyle: "short" })} · {f.where}</span><br />{f.message}</li>)}</ul>
               <Button style={{ alignSelf: "start" }} onClick={() => setReporting(true)}>{L("📮 דווח למפתחים", "📮 Report to the developers")}</Button>
               <p className="muted small">{L("בצ'אט שנכשל יש כפתור \"🔎 חקור\", והמודל יכול לבדוק את התקלות האלה בעצמו.", "A chat that failed has a \"🔎 Investigate\" button; the model can look into these faults itself.")}</p>
-            </details>
+            </Card>
           )}
-          {kesherd?.enabled && <p className="card small" dir="ltr" role="status" data-testid="kesherd-line">{kesherdLineText(kesherd, L)}</p>}
+          {kesherd?.enabled && <Card as="p" variant="card" className="small" dir="ltr" role="status" data-testid="kesherd-line">{kesherdLineText(kesherd, L)}</Card>}
           {r.startup.length > 0 && (
-            <details className="card">
+            <Card as="details" variant="card">
               <summary>{L(`${r.startup.length} תוכנות שעולות עם המחשב`, `${r.startup.length} programs start with the computer`)}</summary>
               <ul className="health-folders">{r.startup.map((n) => <li key={n} className="small" dir="auto">{n}</li>)}</ul>
               <p className="muted small">{L("לכבות: מנהל המשימות ← אפליקציות הפעלה.", "To turn off: Task Manager → Startup apps.")}</p>
-            </details>
+            </Card>
           )}
         </>
       )}

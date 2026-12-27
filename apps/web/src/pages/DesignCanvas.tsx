@@ -47,6 +47,8 @@ import { clipboardWrite } from "../clipboard";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 import "./design-canvas.css";
 import { Button } from "../ui/Button.js";
+import { Card } from "../ui/Look";
+import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 const when = (iso: string) => {
@@ -141,9 +143,9 @@ function useCanvasProposals(): { items: CanvasProposal[] | null; error: string; 
 /** What a failed read shows: what failed and one "Try again" (not the empty state). */
 function LoadError({ error, onRetry }: { error: string; onRetry: () => void }) {
   return (
-    <div className="card dcv-error" data-testid="dcv-error">
+    <Card variant="card" className="dcv-error" data-testid="dcv-error">
       <ErrorRetry what={L("לא הצלחתי לטעון את רשימת העיצובים מהמחשב", "Could not load the design list from the PC")} why={error} onRetry={onRetry} />
-    </div>
+    </Card>
   );
 }
 
@@ -565,10 +567,10 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
             <label className="dcv-date"><span>{L("מתאריך", "From")}</span><input type="date" value={filter.from} max={filter.to || undefined} data-testid="dcv-from" onChange={(e) => filterSet({ from: e.target.value })} /></label>
             <label className="dcv-date"><span>{L("עד תאריך", "To")}</span><input type="date" value={filter.to} min={filter.from || undefined} data-testid="dcv-to" onChange={(e) => filterSet({ to: e.target.value })} /></label>
             <label className="dcv-date"><span>{L("קטגוריה", "Category")}</span>
-              <select value={filter.category} data-testid="dcv-category" onChange={(e) => filterSet({ category: e.target.value })}>
+              <Select className="ksel-field" value={filter.category} data-testid="dcv-category" onChange={(e) => filterSet({ category: e.target.value })}>
                 <option value="">{L("כל הקטגוריות", "All categories")}</option>
                 {DESIGN_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{he ? c.he : c.en}</option>)}
-              </select>
+              </Select>
             </label>
             {filtering && <Button type="button" data-testid="dcv-filter-reset" onClick={() => setFilter(CANVAS_FILTER_ALL)}>✕ {L("נקה סינון", "Clear filters")}</Button>}
           </div>
@@ -632,14 +634,14 @@ export function DesignCanvas({ mode = "page", onOpenPanel }: { mode?: "page" | "
         </div>
         <div className="dcv-float" dir={he ? "rtl" : "ltr"}>
           {choose && (
-            <div className="card stack dcv-choose" role="group" aria-label={L("כבר יש עיצוב מאושר", "An approved design exists")}>
+            <Card variant="card" className="stack dcv-choose" role="group" aria-label={L("כבר יש עיצוב מאושר", "An approved design exists")}>
               <span className="small" dir="auto">{L("כבר יש עיצוב מאושר למסך ולמשימה האלה. מה לעשות?", "This screen and task already have an approved design. What now?")}</span>
               <div className="row wrap dcv-btns">
                 <Button variant="primary" type="button" autoFocus disabled={busy} onClick={() => pickApproved("replace")}>⇄ {L("החלף את המאושר", "Replace the approved one")}</Button>
                 <Button type="button" disabled={busy} onClick={() => pickApproved("keep")}>⧉ {L("השאר את שניהם", "Keep both")}</Button>
                 <Button type="button" className="ghost" disabled={busy} onClick={() => setChoose(null)}>{L("ביטול", "Cancel")}</Button>
               </div>
-            </div>
+            </Card>
           )}
           {sel && stripBar && (
             <div className="dcv-selbar">

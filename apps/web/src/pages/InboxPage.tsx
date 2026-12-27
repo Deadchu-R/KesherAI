@@ -5,6 +5,7 @@ import { getLocale } from "../i18n";
 import { noteTitle } from "../note-text";
 import { useInbox, answerApproval, resolvedLabel, time, L, SEEN_KEY, SEEN_EVENT, seenAt, type InboxApproval } from "./InboxBell";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 // Who waits on whom (the other waits and each agent's line) loads with the page, not with the bell.
 const WhoWaits = lazy(() => import("../WhoWaits").then((m) => ({ default: m.WhoWaits })));
@@ -82,7 +83,7 @@ export function InboxPage({ tab: first, item }: { tab?: InboxTab; item?: string 
       <WhoWaits mine={box.approvals.length}>
         {box.approvals.length === 0 && <p className="muted">{L("אין מה לאשר כרגע. כשסוכן יחכה לך, זה יופיע כאן ובפעמון.", "Nothing to approve now. When an agent waits for you, it shows here and on the bell.")}</p>}
         {box.approvals.map((p) => (
-          <article key={p.requestId} className={`card inbox-approval${encodeURIComponent(p.requestId) === item ? " asked" : ""}`}>
+          <Card as="article" variant="card" key={p.requestId} className={`inbox-approval${encodeURIComponent(p.requestId) === item ? " asked" : ""}`}>
             <div className="row wrap">
               <span className="inbox-src"><span className="waiting-dot" aria-hidden="true" />{p.kind === "self-work" ? L("עבודה עצמית", "Self-work") : L("שיחה", "Chat")}</span>
               {p.kind === "chat" ? <a href={`#/c/${p.conversationId}`} dir="auto"><strong>{p.title || L("שיחה", "Chat")}</strong></a> : <a href="#/self-work" dir="auto"><strong>{L("עבודה עצמית", "Self-work")}</strong></a>}
@@ -98,7 +99,7 @@ export function InboxPage({ tab: first, item }: { tab?: InboxTab; item?: string 
               <span className="grow" />
               <a className="small" href={p.kind === "chat" ? `#/c/${p.conversationId}` : "#/self-work"}>{p.kind === "chat" ? L("פתח את הצ׳אט", "Open the chat") : L("לעבודה העצמית", "Open self-work")}</a>
             </div>
-          </article>
+          </Card>
         ))}
       </WhoWaits>
       </Suspense>

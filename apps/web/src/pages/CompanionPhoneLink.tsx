@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -44,7 +45,7 @@ export function CompanionPhoneLink() {
 
   if (!s) return null;
   return (
-    <section className="card stack companion-phone" aria-label={L("שליטה מהטלפון", "Control from the phone")}>
+    <Card as="section" variant="card" className="stack companion-phone" aria-label={L("שליטה מהטלפון", "Control from the phone")}>
       <strong>{L("שליטה מהטלפון כש-KesherAI כבוי", "Control from the phone while KesherAI is off")}</strong>
       <p className="muted small">{L("ה-Companion מתחבר ל-Hub (בקשה יוצאת בלבד, בלי פורט פתוח). מהטלפון אפשר להפעיל, לתקן ולעדכן את KesherAI. הפקודות מוצפנות, תקפות כמה דקות ורצות פעם אחת.", "The Companion connects to the hub (outgoing requests only, no open port). From the phone you can start, repair and update KesherAI. Commands are sealed, valid a few minutes and run once.")}</p>
       {s.linked && (
@@ -65,6 +66,6 @@ export function CompanionPhoneLink() {
         {!s.linked && !s.pairing && <button className="primary" disabled={busy} onClick={() => void call("pair")}>{L("חבר לטלפון", "Connect to the phone")}</button>}
         {s.linked && <Button disabled={busy} onClick={() => void call("unlink")}>{L("נתק", "Disconnect")}</Button>}
       </div>
-    </section>
+    </Card>
   );
 }

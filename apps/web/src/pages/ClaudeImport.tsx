@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -69,7 +70,7 @@ function SettingsHooks() {
   };
   const chosen = (rows ?? []).filter((h) => picked.has(h.id));
   return (
-    <section className="card stack claude-import-hooks">
+    <Card as="section" variant="card" className="stack claude-import-hooks">
       <h2>{L("הוקים בהגדרות של Claude Code", "Hooks in Claude Code's settings")}</h2>
       <p className="muted small" dir="auto">{L("הקובץ ‎~/.claude/settings.json נקרא רק כשלוחצים כאן, ולעולם לא נכתב. סודות שבתוך פקודה מוסתרים והפקודה לא מיובאת. הוקים מיובאים לא רצים עד שתאשרו אותם בחיבורים.", "The file ~/.claude/settings.json is read only when you press here, and never written. Secrets inside a command are hidden and that command is not imported. Imported hooks do not run until you approve them on Connections.")}</p>
       <div className="row"><Button type="button" disabled={busy} onClick={() => void look()}>{rows ? L("קריאה מחדש", "Read again") : L("הצגת ההוקים בהגדרות", "Show the hooks in the settings")}</Button></div>
@@ -116,7 +117,7 @@ function SettingsHooks() {
               </>}
         </div>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -172,7 +173,7 @@ export function ClaudeImportPage() {
       {GROUPS.map(([kind, he, en]) => {
         const rows = (items ?? []).filter((i) => i.kind === kind);
         return rows.length === 0 ? null : (
-          <section key={kind} className="card stack">
+          <Card as="section" variant="card" key={kind} className="stack">
             <h2>{L(he, en)} · {rows.length}</h2>
             <ul className="list">
               {rows.map((i) => {
@@ -193,7 +194,7 @@ export function ClaudeImportPage() {
                 );
               })}
             </ul>
-          </section>
+          </Card>
         );
       })}
       {!remote && <SettingsHooks />}

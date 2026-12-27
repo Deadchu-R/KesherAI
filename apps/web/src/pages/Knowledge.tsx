@@ -7,6 +7,7 @@ import { categoryStyle } from "../category-hue";
 import { groupBases, type KbKind } from "../knowledge-groups";
 import { Segmented } from "../ui/Segmented";
 import { Button } from "../ui/Button";
+import { Card } from "../ui/Look";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -39,7 +40,7 @@ function BaseForm({ base, onDone }: { base?: Base; onDone: () => void }) {
     }
   };
   return (
-    <form className="card kb-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+    <Card as="form" variant="card" className="kb-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <label>{L("שם", "Name")}<input value={name} onChange={(e) => setName(e.target.value)} placeholder={L("למשל: מסמכי העבודה", "e.g. Work documents")} autoFocus /></label>
       <label>{L("על מה זה (עוזר למודל לדעת מתי לחפש כאן)", "What it's about (helps the model know when to look here)")}<input value={description} onChange={(e) => setDescription(e.target.value)} /></label>
       <label>
@@ -60,7 +61,7 @@ function BaseForm({ base, onDone }: { base?: Base; onDone: () => void }) {
         <Button type="submit" variant="primary" disabled={busy || !name.trim() || (!lines(folders).length && !lines(urls).length)}>{base ? L("שמור", "Save") : L("צור ואנדקס", "Create and index")}</Button>
         <Button onClick={onDone}>{L("ביטול", "Cancel")}</Button>
       </div>
-    </form>
+    </Card>
   );
 }
 
@@ -108,7 +109,7 @@ export function KnowledgePage() {
         <p className="muted">{L("תיקיות ודפי אינטרנט שכל צ׳אט וסוכן יכולים לחפש בהם ולענות מהם, עם מקור לכל עובדה. האינדקס מתעדכן לבד כשקבצים משתנים.", "Folders and web pages every chat and agent can search and answer from, citing the source of each fact. The index updates itself when files change.")}</p>
       </div>
       {sem && (
-        <section className="card kb-sem">
+        <Card as="section" variant="card" className="kb-sem">
           <div className="row">
             <strong className="grow">{L("חיפוש לפי משמעות", "Search by meaning")}</strong>
             {sem.usable ? <span className="pill good">{L("פעיל", "On")}</span> : null}
@@ -122,7 +123,7 @@ export function KnowledgePage() {
           </p>
           {!sem.usable && !sem.phase && <div className="row"><Button variant="primary" onClick={() => void api<Semantic>("/api/knowledge/semantic/setup", { method: "POST" }).then(setSem, (e: Error) => toast(e.message))}>{L("הפעלת חיפוש לפי משמעות", "Turn on search by meaning")}</Button></div>}
           {sem.message && <p className={sem.phase === "error" ? "error small" : "muted small"}>{sem.message}</p>}
-        </section>
+        </Card>
       )}
       {editing ? (
         <BaseForm base={editing === "new" ? undefined : editing} onDone={() => { setEditing(null); void load(); }} />
@@ -142,7 +143,7 @@ export function KnowledgePage() {
         <div key={g.kind} className="kb-group cat-coded" style={categoryStyle(g.kind, document.documentElement.dataset.light === "1")}>
           <h2>{{ folders: L("תיקיות", "Folders"), web: L("דפי אינטרנט", "Web pages"), mixed: L("תיקיות ואינטרנט", "Folders and web") }[g.kind]}</h2>
           {g.bases.map((b) => (
-            <section key={b.id} className="card kb-base">
+            <Card as="section" variant="card" key={b.id} className="kb-base">
               <div className="row">
                 <strong>{b.name}</strong>
                 <span className="muted small">
@@ -159,12 +160,12 @@ export function KnowledgePage() {
                 {[...b.folders, ...b.urls].map((s) => <li key={s}>{s}</li>)}
               </ul>
               {b.error && <p className="error small">{b.error}</p>}
-            </section>
+            </Card>
           ))}
         </div>
       ))}
       {!!bases?.length && (
-        <section className="card">
+        <Card as="section" variant="card">
           <form className="row" onSubmit={(e) => { e.preventDefault(); void search(); }}>
             <input className="grow" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={L("נסו חיפוש — כך המודל רואה את הידע שלכם", "Try a search — this is what the model sees")} />
             <Button type="submit">{L("חיפוש", "Search")}</Button>
@@ -177,7 +178,7 @@ export function KnowledgePage() {
               <p dir="auto">{h.text.length > 500 ? `${h.text.slice(0, 500)}…` : h.text}</p>
             </div>
           ))}
-        </section>
+        </Card>
       )}
     </div>
   );

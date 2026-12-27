@@ -3,6 +3,8 @@ import { api } from "../api";
 import { refreshPluginUi } from "../plugins";
 import { getLocale, t, type StringKey } from "../i18n";
 import { LibraryStore } from "./LibraryStore";
+import { Card } from "../ui/Look";
+import { Switch } from "../ui/Switch";
 
 /** One store item (a GitHub repository with a kesher-plugin.json). */
 export interface StoreItem {
@@ -145,7 +147,7 @@ function PluginStore({ kinds }: { kinds: React.ReactNode }) {
 
       <div className="store-grid">
         {list.map((it) => (
-          <article key={it.repo} className={`store-card ${it.official ? "official" : ""}`}>
+          <Card as="article" variant="bare" key={it.repo} className={`store-card ${it.official ? "official" : ""}`}>
             <div className="store-card-top">
               <span className="store-avatar" aria-hidden>{it.repo.split("/")[1]?.[0]?.toUpperCase()}</span>
               <div className="store-card-name">
@@ -170,7 +172,7 @@ function PluginStore({ kinds }: { kinds: React.ReactNode }) {
               )}
               <a href={it.url} target="_blank" rel="noreferrer">{t("stViewCode")}</a>
             </div>
-          </article>
+          </Card>
         ))}
       </div>
 
@@ -183,10 +185,7 @@ function PluginStore({ kinds }: { kinds: React.ReactNode }) {
             <p dir="ltr" className="mono small">{confirm.repo}</p>
             <p>{t("stConfirmText")}</p>
             <a href={confirm.url} target="_blank" rel="noreferrer">{t("stViewCode")}</a>
-            <label className="row stc-check">
-              <input type="checkbox" checked={understood} onChange={(e) => setUnderstood(e.target.checked)} />
-              <span>{t("stUnderstand")}</span>
-            </label>
+            <Switch checked={understood} onChange={setUnderstood} label={t("stUnderstand")} />
             <div className="row" style={{ justifyContent: "flex-end" }}>
               <button type="button" onClick={() => setConfirm(null)}>{t("cancel")}</button>
               <button type="button" className="primary" disabled={!understood || !!busy} onClick={() => void install(confirm)}>{t("stInstallAnyway")}</button>
